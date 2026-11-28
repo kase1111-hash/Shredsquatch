@@ -25,23 +25,31 @@ Unlike the top-down original, this is a full 3D experience with arcade physics, 
 - Terrain features: rollers, halfpipe chutes, cornice drops, and park lines of kickers and boxes
 - Sasquatch chase AI with rubber-band distance tracking
 - Rail grinding with 7 rail types, 3 park boxes and balance mechanics
-- HUD with distance/speed, trick and grind popups, combo counter, Sasquatch proximity bar
-- 17 achievements and local leaderboards
+- A complete game flow: title screen (mode select, your records, local top runs), pause menu, results screen (new bests, unlocks, achievements, leaderboard rank) and settings (volumes, look sensitivity, rumble), usable with keyboard, gamepad or mouse
+- A HUD built in code: distance and best, trick score and coins, speed, the Sasquatch chase meter with a danger tint, trick and combo popups, a grind balance meter, a jump charge meter, powerup timers, announcements, achievement toasts, hazard warnings and first-run how-to prompts
+- Sound: every effect, loop and music track is synthesized at runtime and wired to gameplay (see [Audio](#audio))
+- Day/night cycle by distance driving the sun, ambient light and fog, a headlamp at night once unlocked, and snowfall
+- Avalanche Mode (waves of boulders from behind) and Storm Mode (blizzard visibility and wind gusts)
+- 17 achievements and local leaderboards, recorded for every finished run
 - Crash/ragdoll system with recovery and invincibility frames
 - Procedural animation: the first-person rider carves, tucks, crouches and pops jumps, absorbs landings, grabs, spins, flips, boardslides, wipes out and gets back up; the Sasquatch runs, roars, swats when repelled and lunges
 - Screen shake and controller haptic feedback
 - Error recovery system with automatic reset
-- 9 custom URP shaders
 - Powerups (Golden Board, Nitro, Repellent) and coin collectibles
 
 **What doesn't work yet:**
-- Avalanche Mode (selectable in menu but plays identically to Standard — no boulders)
-- Storm Mode (selectable in menu but plays identically to Standard — no wind)
+- Sasquatch skins and board trails: they unlock and are announced, but there is no way to select them yet
+- The 9 custom URP shaders (snow sparkle, fur, glows, trails, aurora) are written, but no object uses them: everything renders with URP Lit
 - Platform leaderboard integration (Steam/itch.io — currently local-only)
 - Object pooling (terrain uses Instantiate/Destroy — planned optimization)
-- Moon phase cycling (night mode exists but moon is static)
+- Moon phases, stars and the aurora (night is a dark sky, a moonlit slope and the headlamp)
+- Fog that varies with the terrain (forest, chutes, ridges)
 - Dynamic LOD for terrain chunks
 - Cabin A-frame and log ramps (the ramp types exist, but nothing places them in the world)
+- The end-of-run score multipliers (no-crash streak, average speed)
+- Recorded audio: the WAV files under `Assets/Audio` are silent placeholders and are not used
+
+**Not yet play-tested in Unity:** the recent work (menus, HUD, audio, day/night, game modes) was written without access to a Unity editor. Every assembly compiles against Unity reference assemblies and the engine-free logic is unit-tested on plain .NET (see [Testing](#testing)), but the result has not been seen or heard running.
 
 ### Homages to SkiFree
 
@@ -57,9 +65,10 @@ Unlike the top-down original, this is a full 3D experience with arcade physics, 
 - **Dynamic Chase System:** Sasquatch rubber-bands to keep 200-800m behind at top speeds. Faster if you slow/crash; lags if you're flawless.
 - **Trick System:** 14 base tricks (6 spins, 4 grabs, 4 flips) with 50+ combinations, multipliers, and a dedicated score/counter.
 - **Rail Grinding:** 7 rail types including fallen pines, fences, log piles, metal barriers, cabin ridges, pipes, and chairlift cables, plus Fun, Flat and Down park boxes.
-- **Visual/SFX Polish:** 9 custom URP shaders, snow particles, dynamic lighting (dawn-to-dusk cycle), and Sasquatch roars.
+- **Visual/SFX Polish:** Snowfall, dynamic lighting (dawn-to-night cycle), and a fully synthesized soundtrack and effects. 9 custom URP shaders are written for later.
 - **Collectibles & Powerups:** Golden boards (trick multipliers), speed bursts, and "Yeti Repellent" (temp slow for beast).
-- **UI/Meters:** Clean HUD—distance/speed, trick combo/counter/score, Sasquatch proximity bar (green >600m, yellow 300-600m, red <300m, pulsing red <150m).
+- **UI/Meters:** Clean HUD—distance/speed, trick combo/counter/score, grind balance and jump charge meters, powerup timers, and a Sasquatch proximity bar (green >600m, yellow 300-600m, red <300m, pulsing red with a red screen-edge tint <150m).
+- **Menus:** Title screen with mode select, records and top runs; pause, results and settings screens.
 - **Achievements/Leaderboards:** 17 achievements with local leaderboard tracking. Platform integration (Steam, itch.io) planned.
 
 ## Controls
@@ -106,6 +115,18 @@ Unlike the top-down original, this is a full 3D experience with arcade physics, 
 | Flip (at ramp) | Left Stick Up/Down + Jump |
 | Grab Tricks | D-Pad |
 | Pause/Menu | Start/Options |
+
+### Menus
+
+| Action | Keyboard | Gamepad |
+|--------|----------|---------|
+| Move the cursor | W/S or Up/Down | D-Pad or Left Stick |
+| Change a value (mode, volume, sensitivity) | A/D or Left/Right (hold to repeat) | D-Pad or Left Stick |
+| Select | Enter or Space | A / Cross |
+| Back, or resume from pause | Esc | B / Circle, Start |
+| Ride again / menu (results screen) | R / M | A / B |
+
+The mouse works everywhere: hover to move the cursor, click to select.
 
 **Trick Inputs:** In air, combine spins (Q/E or Mouse X) + grabs for multipliers (e.g., 540 Indy = x5).
 
@@ -249,7 +270,7 @@ Park lines carry three box types. They have solid decks you ride on top of, rath
 | Down Box | 18m | 500 | 2km+ | Ramp up onto a 14m deck that drops 0.8m more than the slope |
 
 - **Entry:** Ride straight on from the lead-in ramp; no jump needed. The slide starts once you are on the deck heading within 50° of the box.
-- **Heading Lock:** Within 1.3m of the box's centre line your heading follows the box and you are pulled back to the middle, so A/D only adjusts your grind balance. There is no on-screen meter: keep making small A/D corrections, because 2s without input (or leaning too far one way) makes you fall off and lose the slide.
+- **Heading Lock:** Within 1.3m of the box's centre line your heading follows the box and you are pulled back to the middle, so A/D only adjusts your grind balance. A BALANCE meter appears while you slide: the marker moves the way you push, drifts on its own, and turns red near either end or when you stop correcting. Keep it near the middle, because 2s without input (or leaning too far one way) makes you fall off and lose the slide.
 - **Balance:** A/D balances as on rails, but at half the rail sensitivity, so boxes are more forgiving.
 - **Clear Bonus:** +300 for riding at least 90% of the deck's length (landing near the end and riding off doesn't count).
 - **Ollie Bonus:** +200 for an ollie off the last 20% of the deck. The ollie counts as a Small Bump ramp launch (+1m of pop, and flips are allowed), including a release just after the board leaves the end of the deck.
@@ -285,58 +306,34 @@ Park lines carry three box types. They have solid decks you ride on top of, rath
 
 ### Day/Night Cycle
 
-The mountain transitions through lighting phases as you descend:
+The mountain lives through a day as you descend. `SkyModel` turns the distance into a sun (or moon) direction, light colour and strength, ambient light, sky colour and a visibility range, blending smoothly from one phase to the next over the half kilometre either side of each boundary:
 
 | Distance | Time of Day | Visibility | Notes |
 |----------|-------------|------------|-------|
-| 0-3km | Dawn | 150m | Orange/pink sky, long shadows |
-| 3-6km | Midday | 200m (max) | Full brightness, clearest visibility |
-| 6-10km | Dusk | 120m | Golden hour, shadows lengthen |
-| 10km+ | Night | 80m | Headlamp mode (if unlocked), stars visible |
+| 0-3km | Dawn | 150m | Low warm sun behind you, pink haze |
+| 3-6km | Midday | 200m (max) | High sun, clearest view |
+| 6-10km | Dusk | 120m | Low golden sun ahead of you, then red, then gone |
+| 10km+ | Night | 80m with the headlamp, 40m without | Dim blue moonlight |
 
-**Dynamic Lighting:**
-- Real-time sun position affects shadow direction and length
-- Shadows affect obstacle visibility (trees harder to see in shadow)
-- Snow sparkle intensity changes with sun angle (brightest at low angles)
-- Tree shadows sweep across the slope as time progresses
-- Powder spray catches light differently based on sun position
+A banner announces each new phase. Every run starts again at dawn.
 
-**Moonlight (Night Phase) — *Planned*:**
-Moon phase cycling is not yet implemented. Planned mechanics:
-- Full moon provides 40m ambient visibility (bluish tint)
-- Moon phases cycle daily: Full → Half → New → Half → Full
-- New moon nights = near-total darkness (20m visibility without headlamp)
+**What is implemented:**
+- The sun moves and changes colour with distance, so shadows swing round and lengthen through the day; it fades out completely at sunset before the moon takes over
+- Ambient light and the sky colour follow the same curve (the sky is drawn as one colour, the same as the fog, so the slope fades into it without a seam)
+- Snow falls around you all the time; the flakes stay where they fell, so riding through them reads as speed
 
-**Night Mode (10km unlock):**
-- Headlamp provides 40m cone of bright visibility
-- Peripheral vision reduced to 20m
-- Sasquatch eyes visible at 100m (glowing red dots)
-- Stars and aurora borealis visual effects
+**Night:**
+- The headlamp is a spot light on the camera. It is the 10km unlock: the first time you reach night you ride it without one (40m of visibility); from then on it switches on by itself as night falls and you can see 80m
+- Stars, moon phases and the aurora are not implemented yet (the aurora shader exists but nothing uses it)
 
 ### Fog System
 
-Fog dynamically limits visibility, creating tension and preventing players from planning too far ahead:
+Fog is what limits how far you can see, so you react rather than plan.
 
-**Fog Behavior:**
-- Forward visibility: Capped at phase maximum (80-200m depending on time of day)
-- Rear visibility: Always limited to 50m (can't see Sasquatch until close)
-- Fog density increases at dawn/dusk transitions (+20% thickness)
-- Fog rolls in waves—momentary clear patches followed by dense banks
-
-**Fog Density by Terrain:**
-
-| Location | Fog Modifier | Effect |
-|----------|--------------|--------|
-| Open slopes | Standard | Normal visibility |
-| Forest | +30% density | Trees fade into mist |
-| Valleys/Chutes | +50% density | Very limited sightlines |
-| Peaks/Ridges | -20% density | Clearer views, exposed |
-
-**Gameplay Impact:**
-- Cannot see upcoming obstacles beyond fog limit—react, don't plan
-- Sasquatch roars echo in fog (audio cue more important than visual)
-- Powerups glow through light fog (visible at 1.5x normal range)
-- Coin trails shimmer to help navigation in dense fog
+- "Visibility" is the distance at which fog hides half of what is there; at twice that distance almost nothing is left. The scene uses exponential-squared fog and only its density and colour are driven (`SkyModel.FogDensity`)
+- The fog colour is the sky colour for the time of day
+- Storm Mode caps visibility at 50m whatever the time of day
+- Not implemented yet: fog that changes with the terrain (forest, chutes, ridges), rolling fog banks, and limited rear visibility
 
 ### Procedural Terrain Generation
 
@@ -513,7 +510,7 @@ Repeating the same trick consecutively degrades its point value—variety is rew
 
 **Total Run Score:** Distance x (1 + Tricks/10000) – Encourages style without sacrificing survival.
 
-**Multipliers:**
+**Multipliers (planned, not implemented yet):**
 - No-Crash Streak: x1.1 per km survived without crashing.
 - Speed Avg >100km/h: x1.5 end-of-run bonus.
 - Collect 10 Golds: x2 trick points for remainder of run.
@@ -528,41 +525,42 @@ Repeating the same trick consecutively degrades its point value—variety is rew
 | 2-5km | Every 300m | 8 per 100m |
 | 5km+ | Every 500m | 5 per 100m |
 
-- **Golden Board:** x2 trick points (10s duration).
+- **Golden Board:** x2 trick and grind points (10s duration).
 - **Nitro Tuck:** +50 km/h instant boost (5s duration).
 - **Repellent Cloud:** Sasquatch slows 50% (15s duration). Does not stack.
 - **Coins:** 50 trick pts each. During active combo, coins within 5m are magnetically pulled toward you.
 
 ## Game Modes
 
+Pick the mode on the title screen (A/D on the mode row). Locked modes are shown with the distance that unlocks them.
+
 ### Standard Mode
 The default endless run experience. Survive as long as possible, rack up distance, and escape the Sasquatch.
 
-### Avalanche Mode (15km unlock) — *Planned*
-Selectable in menu after unlocking, but currently plays identically to Standard Mode. Planned unique mechanics:
-- Boulders spawning every 5-10 seconds after 2km
-- Shadow warning before impact
-- Boulders destroying trees on contact
+### Avalanche Mode (15km unlock)
+Everything in Standard, plus boulders rolling down the mountain from behind you.
 
-### Storm Mode (20km unlock) — *Planned*
-Selectable in menu after unlocking, but currently plays identically to Standard Mode. Planned unique mechanics:
-- Reduced visibility (50m vs 200m)
-- Wind gusts with lateral push
-- Amplified audio cues
+- From 0.4km, waves of 1-3 boulders come down every 4.5-9.5 seconds (faster and bigger the further you get, full strength by 8km)
+- Each wave is sent from 75m uphill and gains on you at a fixed 16-22 m/s whatever you do, so it arrives 3.5-4.5 seconds after its warning: an alarm sounds, a rumble builds, and a BOULDER warning shows on the side of the screen each one will pass (both sides, reading BEHIND YOU, when one is coming straight at you)
+- Every boulder holds a straight line down the slope. A wave always leaves at least 5m of clear snow between its boulders, so there is always somewhere to go
+- Get caught and you wipe out like any other crash, with the Sasquatch still coming. A boulder that misses by less than 2.5m pays a +300 Close Call; being high enough in the air for one to pass under you pays a +2,500 Boulder Hop
+- Boulders flatten the trees in their path, then roll on ahead of you
+
+### Storm Mode (20km unlock)
+Everything in Standard, in a blizzard.
+
+- Visibility is capped at 50m, the light is flat and grey, and the snowfall is heavy
+- Gusts shove you sideways: 3.5-8 seconds of calm, then a GUST COMING warning (with a rising whoosh) on the side you are about to be pushed toward, then 2-3.5 seconds of wind that builds and fades smoothly. Gusts peak at 4 m/s sideways early on and 7.5 m/s by 8km
+- Tucking gives the wind less to push on (60% of the shove); in the air it has nothing to push against (140%)
+- The first gust waits 8 seconds, so the run starts calm
 
 ## Game Over & Progression
 
-**Defeat:** Sasq touches you → Explosive squash anim, scores screen.
+**Defeat:** The Sasquatch reaches you → it lunges, and the results screen fades in. Ending the run from the pause menu shows the same screen ("RUN OVER"); restarting or quitting mid-run still banks the distance.
 
-**Stats Shown:**
-```
-Distance: 12.4 km [New PB!]
-Tricks: 247 (Score: 1,245,600)
-Max Speed: 118 km/h
-Max Combo: 7
-```
+**The results screen shows:** distance, trick score, tricks landed, best combo, top speed, coins, time and total score; whether it was a new best distance or trick score (with the previous best); the run's rank on the local leaderboard; anything it unlocked; and the achievements earned along the way.
 
-**Unlocks (local/savefile):**
+**Unlocks (local/savefile):** the modes and the headlamp are live; skins and trails are recorded but cannot be selected yet.
 
 | Distance PB | Unlock |
 |-------------|--------|
@@ -587,12 +585,15 @@ Max Combo: 7
 | Combo King | Achieve a 10-trick combo |
 | Rail Rider | Grind for 100 total meters |
 | Night Owl | Survive past 10km in Night Mode |
-| Avalanche Survivor | Survive 5km in Avalanche Mode *(requires Avalanche Mode implementation)* |
-| Storm Chaser | Survive 5km in Storm Mode *(requires Storm Mode implementation)* |
+| Avalanche Survivor | Survive 5km in Avalanche Mode |
+| Storm Chaser | Survive 5km in Storm Mode |
 | Speed Demon | Reach 120 km/h |
 | Close Call | Escape when proximity bar is pulsing red |
 | Old Friend | Unlock the Classic Yeti skin |
 | Golden Legend | Unlock the Golden Sasquatch |
+| *(hidden)* | One more, for bailing out at the right moment |
+
+Distance achievements unlock as you pass the mark, with a toast on the HUD; the rest unlock when their condition is met. Runs you end, restart or quit from the pause menu count too.
 
 ---
 
@@ -605,23 +606,26 @@ Shredsquatch uses a modular architecture with assembly definitions for clean dep
 ```
 Assets/
 ├── Scripts/
-│   ├── Core/              # GameManager, GameState, Constants, error handling
+│   ├── Core/              # GameManager, GameState, GameSettings, Constants, error handling
 │   ├── Player/            # PlayerController, physics, input, camera, crash handling
 │   ├── Tricks/            # TrickController, TrickData, RailGrindController, GrindSurface
 │   ├── Terrain/           # TerrainGenerator, TerrainChunk, TerrainFeatures, ParkFeatureBuilder, NoiseGenerator
 │   ├── Sasquatch/         # SasquatchAI, SasquatchSkin
 │   ├── Powerups/          # PowerupBase, individual powerups, spawner
-│   ├── UI/                # HUD, menus, game over, tutorials
-│   ├── Audio/             # AudioManager, placeholder generator
+│   ├── Modes/             # Avalanche (AvalancheSim + AvalancheDirector), Storm (WindModel + StormDirector)
+│   ├── UI/                # HUDController, GameFlowUI (menus), TutorialPrompts, UiFactory
+│   │   └── Layout/        # Engine-free screen layouts (HudLayout, MenuLayout) and their solver
+│   ├── Audio/             # AudioManager, GameAudioDirector
+│   │   └── Synth/         # Engine-free synthesis of every sound and music track
 │   ├── Progression/       # AchievementManager, LeaderboardManager
 │   ├── Configuration/     # PrefabRegistry, audio/visual configs
 │   ├── Procedural/        # ProceduralAssetFactory, mesh generation
-│   ├── Rendering/         # ShaderManager
+│   ├── Rendering/         # EnvironmentController, SkyModel, ShaderManager
 │   └── Editor/            # Editor tools, validators, scene wiring
 ├── Shaders/               # 9 custom URP shaders
 ├── Prefabs/               # Procedural placeholder prefabs (generated at runtime via ProceduralAssetFactory)
 ├── Scenes/                # GameScene.unity
-├── Audio/                 # Music/ and SFX/ subdirectories
+├── Audio/                 # Music/ and SFX/ placeholder WAVs (silent, unused)
 ├── Materials/             # 20+ materials
 ├── Input/                 # Input action mappings
 └── Settings/              # Project configuration
@@ -657,10 +661,18 @@ would create circular references. Namespaces still separate the modules.
 | TrailLightning | Electric blue lightning trail with sparks |
 | AuroraBorealis | Northern lights sky effect for night mode |
 
-**Shader Features:**
-- Dynamic snow sparkle based on time of day
-- Sasquatch eye glow intensity controlled by distance/state
-- Aurora visibility tied to night phase
+Only the URP Lit materials are in use so far. The custom shaders and `ShaderManager` are written but nothing in the scene uses them yet.
+
+### Audio
+
+The project ships no recorded audio (the WAV files under `Assets/Audio` are silent placeholders). Everything you hear is synthesized when the game starts by `Shredsquatch.Audio.Synth`, an engine-free DSP library:
+
+- **Effects:** jump, soft and hard landings, wipeout, recovery, near miss, grab, trick stingers, a combo pluck that climbs a step per link, grind start/end/fail, coin (climbing in pitch through a streak), each powerup, powerup expiry, menu sounds, run start, game over, new best, achievement, and the mode hazards
+- **Loops mixed to what the rider is doing:** wind by speed (louder in the air and under Nitro), the board on snow by speed, edge angle and braking, the grind scrape (duller on boxes), a low rumble for boulders, and the storm
+- **The Sasquatch:** an entrance roar that fills the valley, then footfalls, breathing and snarls placed where it is, so it can be heard closing in from behind, plus a heartbeat that speeds up inside 150m
+- **Music:** a menu theme, a riding track and a chase track in the same key; the chase track takes over when the Sasquatch is within 300m and hands back beyond 450m. Music ducks under the pause menu and stops for the results
+
+Clips are generated a few milliseconds per frame behind the title screen, menu sounds first. Volumes (master, music, effects) are in Settings.
 
 ### Key Systems
 
@@ -702,8 +714,25 @@ would create circular references. Namespaces still separate the modules.
 
 **ShaderManager (`Rendering/ShaderManager.cs`)**
 - Runtime shader property management
-- Time-of-day visual updates
-- Weather effect control (blizzard, frost)
+- Not in the scene yet: nothing calls it
+
+**HUDController, GameFlowUI and UiFactory (`UI/`)**
+- Every screen is described as plain data in `UI/Layout` (`HudLayout`, `MenuLayout`): nodes placed with anchors, pivots and offsets on a 1920x1080 reference canvas
+- `UiFactory` turns a layout into uGUI objects on a runtime canvas, so the scene needs no UI wiring; `UiLayoutSolver` solves the same data without Unity, which is how the layouts are tested for clipping and overlap at several aspect ratios
+- `HUDController` drives the in-run HUD; `GameFlowUI` shows the title, pause, results and settings pages from the game state and owns the pause key
+
+**AudioManager and GameAudioDirector (`Audio/`)**
+- `AudioManager` synthesizes the clips a few milliseconds per frame, plays one-shots, mixes the looping beds and crossfades the music
+- `GameAudioDirector` decides what plays: it listens to the rider, the tricks, the pickups and the Sasquatch
+
+**EnvironmentController and SkyModel (`Rendering/`)**
+- `SkyModel` is the day/night curve as pure functions of distance; `EnvironmentController` applies it to the sun, ambient light, fog and sky, runs the headlamp and the snowfall, and applies Storm Mode's visibility
+
+**AvalancheDirector and StormDirector (`Modes/`)**
+- Each mode's rules live in an engine-free core (`AvalancheSim`, `WindModel`) that is deterministic for a seed; the directors give the boulders bodies, push the rider, and drive the warnings and sound
+
+**SceneInitializer (`SceneInitializer.cs`)**
+- Wires the scene at boot and creates everything that is built in code: audio, HUD, menus, progression managers, environment and game modes
 
 ### Engine & Dependencies
 
@@ -750,10 +779,20 @@ Uses Unity's new Input System with `ShredsquatchControls.inputactions`:
 
 ### Save System
 
-- JSON-based progression save (local files)
-- Tracks best distance, trick scores, unlocks
-- Skin and trail unlock persistence
-- Achievement state tracking
+- JSON in PlayerPrefs: bests (distance, trick score, combo), lifetime totals (runs, distance, coins) and unlocks
+- Achievement state and the local leaderboard
+- Settings (volumes, look sensitivity, rumble) and the last mode played
+
+### Testing
+
+- **In Unity:** Window → Testing → Test Runner runs the Edit Mode and Play Mode suites under `Assets/Tests`
+- **Without Unity:** the gameplay rules that do not touch the engine are kept in engine-free classes, and their Edit Mode tests also run on plain .NET:
+
+```bash
+dotnet test Tools/LogicTests
+```
+
+That covers the UI layouts (every screen stays on the canvas and nothing overlaps at 16:9, 16:10, 21:9 and 4:3), the day/night curve, Avalanche and Storm Mode's rules, progression and unlocks, the terrain feature math and the sound synthesis. CI runs it on every push.
 
 ---
 
