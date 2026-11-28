@@ -831,9 +831,6 @@ MonoBehaviour:
   _autoStart: 1
   _startDelay: 0.5
   _defaultMode: 0
-  _player: {fileID: 400000020}
-  _terrainGenerator: {fileID: 114000001}
-  _sasquatch: {fileID: 0}
 --- !u!1 &100000040
 GameObject:
   m_ObjectHideFlags: 0
@@ -1474,15 +1471,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Shredsquatch.UI.HUDController
   _distanceText: {fileID: 114000060}
   _speedText: {fileID: 114000061}
-  _speedGauge: {fileID: 0}
   _trickNameText: {fileID: 114000062}
-  _trickScoreText: {fileID: 0}
-  _comboText: {fileID: 0}
   _totalTrickScoreText: {fileID: 114000063}
-  _trickAnimator: {fileID: 0}
-  _proximityBar: {fileID: 0}
-  _proximityFill: {fileID: 0}
-  _proximityAnimator: {fileID: 0}
   _safeColor: {r: 0, g: 1, b: 0, a: 1}
   _warningColor: {r: 1, g: 1, b: 0, a: 1}
   _dangerColor: {r: 1, g: 0, b: 0, a: 1}

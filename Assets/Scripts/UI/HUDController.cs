@@ -1,38 +1,41 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using Shredsquatch.Core;
 using Shredsquatch.Player;
+using Shredsquatch.Powerups;
+using Shredsquatch.Progression;
 using Shredsquatch.Tricks;
 using Shredsquatch.Sasquatch;
+using Shredsquatch.UI.Layout;
 
 namespace Shredsquatch.UI
 {
+    /// <summary>
+    /// The in-run HUD. Builds itself from HudLayout on its own canvas, so nothing needs wiring in
+    /// the scene: distance and best, trick score and coins, speed, the Sasquatch chase meter with
+    /// a danger tint, trick and combo popups, grind balance and jump charge meters, powerup timers,
+    /// announcements, unlock toasts, how-to prompts and hazard warnings.
+    /// </summary>
     public class HUDController : MonoBehaviour
     {
-        [Header("Distance/Speed Panel")]
+        public static HUDController Instance { get; private set; }
+
+        [Header("Scene texts (replaced by the runtime HUD; only their font is reused)")]
         [SerializeField] private Text _distanceText;
         [SerializeField] private Text _speedText;
-        [SerializeField] private Image _speedGauge;
-
-        [Header("Trick Panel")]
         [SerializeField] private Text _trickNameText;
-        [SerializeField] private Text _trickScoreText;
-        [SerializeField] private Text _comboText;
         [SerializeField] private Text _totalTrickScoreText;
-        [Tooltip("Optional. Without one the trick text pops in and fades out in code.")]
-        [SerializeField] private Animator _trickAnimator;
+
+        [Header("Popups")]
         [SerializeField] private float _trickPopScale = 1.5f;
         [SerializeField] private float _trickFadeTime = 0.4f;
-
-        [Header("Sasquatch Proximity")]
-        [SerializeField] private Slider _proximityBar;
-        [SerializeField] private Image _proximityFill;
-        [SerializeField] private Animator _proximityAnimator;
+        [SerializeField] private float _trickDisplayTime = 2f;
 
         [Header("Proximity Colors")]
-        [SerializeField] private Color _safeColor = Color.green;      // >600m
-        [SerializeField] private Color _warningColor = Color.yellow;  // 300-600m
-        [SerializeField] private Color _dangerColor = Color.red;      // <300m
+        [SerializeField] private Color _safeColor = new Color(0.3f, 0.85f, 0.39f);      // >600m
+        [SerializeField] private Color _warningColor = new Color(1f, 0.8f, 0f);         // 300-600m
+        [SerializeField] private Color _dangerColor = new Color(1f, 0.23f, 0.19f);      // <300m
 
         [Header("References")]
         [SerializeField] private PlayerController _player;
@@ -40,25 +43,79 @@ namespace Shredsquatch.UI
         [SerializeField] private RailGrindController _railController;
         [SerializeField] private SasquatchAI _sasquatch;
 
+        private const float ChaseBarRange = 800f;       // m shown by the chase meter
+        private const float ChaseWarnDistance = 600f;
+        private const float ChaseDangerDistance = 300f;
+        private const float ChasePulseDistance = 150f;
+        private const float SpeedBarMax = 130f;         // km/h at a full speed bar
+        private const float FastSpeed = 100f;           // km/h where the speed bar turns hot
+        private const float ToastTime = 3.5f;
+        private const int SortingOrder = 10;
+
+        // Runtime HUD
+        private Canvas _canvas;
+        private UiView _view;
+
+        // Player parts, found from _player
+        private JumpController _jump;
+        private PowerupManager _powerups;
+        private CrashHandler _crash;
+        private AchievementManager _achievements;
+
+        // Last values written to the texts, so they are only rebuilt when they change
+        private int _shownDistance = -1;
+        private int _shownSpeed = -1;
+        private int _shownScore = -1;
+        private int _shownCoins = -1;
+        private int _shownChase = -1;
+        private readonly int[] _shownPowerupTenths = { -1, -1, -1 };
+
+        // Popups
         private string _lastGrindName = "Grind";
-        private float _trickDisplayTimer;
-        private float _trickPopTime;
-        private bool _isPulsing;
-        private float _errorMessageTimer;
+        private float _trickTimer;
+        private float _trickAge;
+        private float _announceTimer;
+        private float _announceDuration;
+        private float _announceAge;
+        private Color _announceColor = Color.white;
+        private float _promptTimer;
+        private float _toastTimer;
+        private readonly Queue<string> _toastTitles = new Queue<string>();
+        private readonly Queue<string> _toastTexts = new Queue<string>();
+
+        // Chase
+        private bool _chaseVisible;
+        private float _chaseDistance = float.MaxValue;
+        private float _pulse;
+
+        // Hazards (boulders, gusts): each side clears itself unless refreshed
+        private float _hazardLeftTimer;
+        private float _hazardRightTimer;
+
+        /// <summary>How close the Sasquatch is as a 0-1 danger level (0 beyond 300 m).</summary>
+        public float Danger { get; private set; }
+
+        private void Awake()
+        {
+            if (Instance == null) Instance = this;
+            BuildHud();
+        }
 
         private void Start()
         {
-            // Subscribe to events
-            if (_trickController != null)
-            {
-                _trickController.OnTrickCompleted += ShowTrick;
-                _trickController.OnComboUpdated += UpdateCombo;
-            }
+            // SetPlayer / SetTrickController / SetSasquatch subscribe when called; this covers
+            // references assigned in the Inspector instead
+            if (_trickController != null) SubscribeTricks(_trickController);
+            if (_railController != null) SubscribeRails(_railController);
+            if (_sasquatch != null) SubscribeSasquatch(_sasquatch);
+            if (_player != null) AdoptPlayer(_player);
 
-            if (_sasquatch != null)
+            if (GameManager.Instance != null)
             {
-                _sasquatch.OnDistanceChanged += UpdateProximity;
-                _sasquatch.OnSpawn += OnSasquatchSpawn;
+                GameManager.Instance.OnStateChanged += HandleStateChanged;
+                GameManager.Instance.OnRunStarted += HandleRunStarted;
+                GameManager.Instance.OnBestDistanceBeaten += HandleBestBeaten;
+                HandleStateChanged(GameManager.Instance.CurrentState);
             }
 
             // Subscribe to error recovery events for user-visible feedback
@@ -66,95 +123,200 @@ namespace Shredsquatch.UI
             {
                 ErrorRecoveryManager.Instance.OnRecoveryStarted += OnErrorRecoveryStarted;
             }
-
-            // Initial state
-            HideTrickDisplay();
-            HideProximityBar();
         }
 
         private void OnDestroy()
         {
-            if (_trickController != null)
-            {
-                _trickController.OnTrickCompleted -= ShowTrick;
-                _trickController.OnComboUpdated -= UpdateCombo;
-            }
+            if (Instance == this) Instance = null;
 
-            if (_railController != null)
-            {
-                _railController.OnGrindStart -= CacheGrindName;
-                _railController.OnGrindComplete -= ShowGrindScore;
-            }
+            UnsubscribeTricks();
+            UnsubscribeRails();
+            UnsubscribeSasquatch();
+            UnsubscribeCrash();
+            SetAchievementManager(null);
 
-            if (_sasquatch != null)
+            if (GameManager.Instance != null)
             {
-                _sasquatch.OnDistanceChanged -= UpdateProximity;
-                _sasquatch.OnSpawn -= OnSasquatchSpawn;
+                GameManager.Instance.OnStateChanged -= HandleStateChanged;
+                GameManager.Instance.OnRunStarted -= HandleRunStarted;
+                GameManager.Instance.OnBestDistanceBeaten -= HandleBestBeaten;
             }
 
             if (ErrorRecoveryManager.Instance != null)
             {
                 ErrorRecoveryManager.Instance.OnRecoveryStarted -= OnErrorRecoveryStarted;
             }
+
+            if (_canvas != null) Destroy(_canvas.gameObject);
+        }
+
+        private void BuildHud()
+        {
+            // The scene's four labels are superseded; keep their font so the look stays consistent
+            Font font = null;
+            HideSceneText(_distanceText, ref font);
+            HideSceneText(_speedText, ref font);
+            HideSceneText(_trickNameText, ref font);
+            HideSceneText(_totalTrickScoreText, ref font);
+
+            _canvas = UiFactory.CreateCanvas("HUD Canvas", SortingOrder);
+            _view = UiFactory.Build(HudLayout.Build(), _canvas.transform, font);
+
+            // Nothing on the HUD is clickable; don't let it swallow menu clicks
+            var raycaster = _canvas.GetComponent<GraphicRaycaster>();
+            if (raycaster != null) raycaster.enabled = false;
+        }
+
+        private static void HideSceneText(Text text, ref Font font)
+        {
+            if (text == null) return;
+            if (font == null) font = text.font;
+            text.gameObject.SetActive(false);
         }
 
         private void Update()
         {
-            if (GameManager.Instance?.CurrentState != GameState.Playing)
-                return;
+            GameManager gm = GameManager.Instance;
+            if (gm == null || gm.CurrentState != GameState.Playing) return;
 
-            UpdateDistanceSpeed();
-            UpdateTrickDisplay();
-            UpdateTotalScore();
+            float dt = Time.deltaTime;
+            UpdateStats(gm);
+            UpdateTrickPopup(dt);
+            UpdateAnnouncement(dt);
+            UpdateMeters();
+            UpdatePowerups();
+            UpdateChase(dt);
+            UpdateToast(dt);
+            UpdatePrompt(dt);
+            UpdateHazards(dt);
         }
 
-        private void UpdateDistanceSpeed()
+        #region Stats
+
+        private void UpdateStats(GameManager gm)
         {
-            if (GameManager.Instance == null) return;
+            RunStats run = gm.CurrentRun;
 
-            // Distance
-            float distance = GameManager.Instance.CurrentRun.Distance;
-            if (_distanceText != null)
+            int hundredths = Mathf.FloorToInt(run.Distance * 100f);
+            if (hundredths != _shownDistance)
             {
-                _distanceText.text = $"{distance:F2} km";
+                _shownDistance = hundredths;
+                _view.SetText(HudLayout.Distance, FormatKm(hundredths));
             }
 
-            // Speed
-            float speed = _player != null ? _player.GetCurrentSpeedKmh() : 0f;
-            if (_speedText != null)
+            int speed = _player != null ? Mathf.RoundToInt(_player.GetCurrentSpeedKmh()) : 0;
+            if (speed != _shownSpeed)
             {
-                _speedText.text = $"{speed:F0} km/h";
+                _shownSpeed = speed;
+                _view.SetText(HudLayout.Speed, speed.ToString());
+                _view.SetFill(HudLayout.SpeedBar, speed / SpeedBarMax);
+                _view.SetFillColor(HudLayout.SpeedBar,
+                    UiFactory.ToColor(speed >= FastSpeed ? UiColors.Accent : UiColors.Ice));
             }
 
-            // Speed gauge (0-120 km/h range)
-            if (_speedGauge != null)
+            if (run.TrickScore != _shownScore)
             {
-                _speedGauge.fillAmount = Mathf.Clamp01(speed / 120f);
+                _shownScore = run.TrickScore;
+                _view.SetText(HudLayout.Score, run.TrickScore.ToString("N0"));
+            }
+
+            if (run.CoinsCollected != _shownCoins)
+            {
+                _shownCoins = run.CoinsCollected;
+                _view.SetText(HudLayout.Coins, run.CoinsCollected == 1 ? "1 COIN" : run.CoinsCollected + " COINS");
             }
         }
+
+        private static string FormatKm(int hundredths)
+        {
+            return (hundredths / 100) + "." + (hundredths % 100).ToString("00") + " km";
+        }
+
+        private void HandleRunStarted()
+        {
+            GameManager gm = GameManager.Instance;
+
+            _shownDistance = _shownSpeed = _shownScore = _shownCoins = _shownChase = -1;
+
+            // Unlocks earned as the last run ended are listed on its results screen
+            _toastTitles.Clear();
+            _toastTexts.Clear();
+            _toastTimer = 0f;
+            _view.SetActive(HudLayout.Toast, false);
+
+            float best = gm != null ? gm.Progress.BestDistance : 0f;
+            _view.SetText(HudLayout.Best, best > 0f ? "BEST " + best.ToString("F2") + " km" : "FIRST RUN");
+            _view.SetTextColor(HudLayout.Best, UiFactory.ToColor(UiColors.Dim));
+
+            GameMode mode = gm != null ? gm.CurrentMode : GameMode.Standard;
+            _view.SetActive(HudLayout.ModeLabel, mode != GameMode.Standard);
+            _view.SetText(HudLayout.ModeLabel, mode.ToString().ToUpperInvariant() + " MODE");
+
+            // Everything transient starts clean
+            _trickTimer = 0f;
+            HideTrickPopup();
+            _announceTimer = 0f;
+            _view.SetActive(HudLayout.Announce, false);
+            _view.SetActive(HudLayout.AnnounceSub, false);
+            _promptTimer = 0f;
+            _view.SetActive(HudLayout.Prompt, false);
+            _view.SetActive(HudLayout.Balance, false);
+            _view.SetActive(HudLayout.Charge, false);
+            ClearHazards();
+
+            // The Sasquatch goes back into hiding at the start of every run
+            _chaseVisible = false;
+            _chaseDistance = float.MaxValue;
+            Danger = 0f;
+            _view.SetActive(HudLayout.ChasePanel, false);
+            _view.SetActive(HudLayout.Vignette, false);
+
+            for (int i = 0; i < HudLayout.PowerupRows.Length; i++)
+            {
+                _view.SetActive(HudLayout.PowerupRows[i], false);
+                _shownPowerupTenths[i] = -1;
+            }
+        }
+
+        private void HandleBestBeaten()
+        {
+            _view.SetText(HudLayout.Best, "NEW BEST!");
+            _view.SetTextColor(HudLayout.Best, UiFactory.ToColor(UiColors.Gold));
+            Announce("NEW BEST!", "Every metre from here is a record", 2.5f, UiFactory.ToColor(UiColors.Gold));
+        }
+
+        private void HandleStateChanged(GameState state)
+        {
+            // Shown during the run and under the pause menu; menus and game over have their own screens
+            bool visible = state == GameState.Playing || state == GameState.Paused;
+            if (_canvas != null && _canvas.gameObject.activeSelf != visible)
+            {
+                _canvas.gameObject.SetActive(visible);
+            }
+        }
+
+        #endregion
+
+        #region Tricks and grinds
 
         private void ShowTrick(string trickName, int points)
         {
-            if (_trickNameText != null)
-            {
-                _trickNameText.text = trickName;
-                _trickNameText.gameObject.SetActive(true);
-            }
+            _view.SetText(HudLayout.TrickName, trickName);
+            _view.SetText(HudLayout.TrickPoints, "+" + points.ToString("N0"));
+            _view.SetActive(HudLayout.TrickName, true);
+            _view.SetActive(HudLayout.TrickPoints, true);
 
-            if (_trickScoreText != null)
-            {
-                _trickScoreText.text = $"+{points:N0}";
-                _trickScoreText.gameObject.SetActive(true);
-            }
-
-            if (_trickAnimator != null)
-            {
-                _trickAnimator.SetTrigger("ShowTrick");
-            }
-
-            _trickDisplayTimer = 2f;
-            _trickPopTime = 0f;
+            _trickTimer = _trickDisplayTime;
+            _trickAge = 0f;
             AnimateTrickPopup();
+        }
+
+        /// <summary>
+        /// Pop up a bonus that was scored outside the trick system (a boulder hop, a close call).
+        /// </summary>
+        public void ShowBonus(string bonusName, int points)
+        {
+            if (_view != null) ShowTrick(bonusName, points);
         }
 
         private void CacheGrindName(string railName)
@@ -171,48 +333,43 @@ namespace Shredsquatch.UI
             }
         }
 
-        private void UpdateCombo(int comboCount)
+        private void ShowGrindFail()
         {
-            if (_comboText != null)
-            {
-                if (comboCount > 1)
-                {
-                    _comboText.text = $"x{comboCount} COMBO!";
-                    _comboText.gameObject.SetActive(true);
-                }
-                else
-                {
-                    _comboText.gameObject.SetActive(false);
-                }
-            }
+            _view.SetText(HudLayout.TrickName, "Slipped off");
+            _view.SetText(HudLayout.TrickPoints, "no points");
+            _view.SetActive(HudLayout.TrickName, true);
+            _view.SetActive(HudLayout.TrickPoints, true);
+            _trickTimer = 1.2f;
+            _trickAge = 0f;
+            AnimateTrickPopup();
         }
 
-        private void UpdateTrickDisplay()
+        private void UpdateCombo(int comboCount)
         {
-            // Error message takes priority over trick display
-            if (_errorMessageTimer > 0)
+            bool show = comboCount > 1;
+            if (show) _view.SetText(HudLayout.Combo, "x" + comboCount + " COMBO");
+            _view.SetActive(HudLayout.Combo, show);
+        }
+
+        private void HandleComboEnded(int comboCount)
+        {
+            _view.SetActive(HudLayout.Combo, false);
+        }
+
+        private void UpdateTrickPopup(float dt)
+        {
+            if (_trickTimer <= 0f) return;
+
+            _trickTimer -= dt;
+            _trickAge += dt;
+
+            if (_trickTimer <= 0f)
             {
-                _errorMessageTimer -= Time.deltaTime;
-                if (_errorMessageTimer <= 0)
-                {
-                    HideTrickDisplay();
-                }
-                return;
+                HideTrickPopup();
             }
-
-            if (_trickDisplayTimer > 0)
+            else
             {
-                _trickDisplayTimer -= Time.deltaTime;
-                _trickPopTime += Time.deltaTime;
-
-                if (_trickDisplayTimer <= 0)
-                {
-                    HideTrickDisplay();
-                }
-                else
-                {
-                    AnimateTrickPopup();
-                }
+                AnimateTrickPopup();
             }
         }
 
@@ -221,170 +378,397 @@ namespace Shredsquatch.UI
         /// </summary>
         private void AnimateTrickPopup()
         {
-            if (_trickAnimator != null) return;
-
-            float punch = Mathf.Exp(-9f * _trickPopTime) * Mathf.Cos(16f * _trickPopTime);
+            float punch = Mathf.Exp(-9f * _trickAge) * Mathf.Cos(16f * _trickAge);
             float scale = 1f + (_trickPopScale - 1f) * punch;
-            float alpha = Mathf.Clamp01(_trickDisplayTimer / _trickFadeTime);
+            float alpha = _trickFadeTime > 0f ? Mathf.Clamp01(_trickTimer / _trickFadeTime) : 1f;
 
-            SetPopupStyle(_trickNameText, scale, alpha);
-            SetPopupStyle(_trickScoreText, scale, alpha);
-            SetPopupStyle(_comboText, scale, alpha);
+            SetPopupStyle(_view.Label(HudLayout.TrickName), scale, alpha);
+            SetPopupStyle(_view.Label(HudLayout.TrickPoints), scale, alpha);
+            SetPopupStyle(_view.Label(HudLayout.Combo), scale, 1f);
         }
 
         private static void SetPopupStyle(Text text, float scale, float alpha)
         {
             if (text == null) return;
 
-            text.rectTransform.localScale = Vector3.one * scale;
+            text.rectTransform.localScale = new Vector3(scale, scale, 1f);
             Color color = text.color;
-            color.a = alpha;
-            text.color = color;
-        }
-
-        private void HideTrickDisplay()
-        {
-            if (_trickNameText != null)
-                _trickNameText.gameObject.SetActive(false);
-
-            if (_trickScoreText != null)
-                _trickScoreText.gameObject.SetActive(false);
-
-            if (_comboText != null)
-                _comboText.gameObject.SetActive(false);
-
-            // The error message reuses the trick text; show it plainly
-            SetPopupStyle(_trickNameText, 1f, 1f);
-            SetPopupStyle(_trickScoreText, 1f, 1f);
-            SetPopupStyle(_comboText, 1f, 1f);
-        }
-
-        private void UpdateTotalScore()
-        {
-            if (_totalTrickScoreText != null && GameManager.Instance != null)
+            if (!Mathf.Approximately(color.a, alpha))
             {
-                int score = GameManager.Instance.CurrentRun.TrickScore;
-                _totalTrickScoreText.text = $"Tricks: {score:N0}";
+                color.a = alpha;
+                text.color = color;
             }
         }
 
-        private void OnSasquatchSpawn()
+        private void HideTrickPopup()
         {
-            ShowProximityBar();
-
-            if (_proximityAnimator != null)
-            {
-                _proximityAnimator.SetTrigger("Spawn");
-            }
+            _view.SetActive(HudLayout.TrickName, false);
+            _view.SetActive(HudLayout.TrickPoints, false);
+            SetPopupStyle(_view.Label(HudLayout.Combo), 1f, 1f);
         }
 
-        private void UpdateProximity(float distance)
+        #endregion
+
+        #region Announcements, toasts and prompts
+
+        /// <summary>
+        /// Big centre-top text for moments that matter: the Sasquatch appearing, a new best, a wipeout.
+        /// </summary>
+        public void Announce(string title, string subtitle = null, float seconds = 2.5f)
         {
-            if (_proximityBar == null) return;
+            Announce(title, subtitle, seconds, Color.white);
+        }
 
-            // Map distance to bar (800m = safe, 0m = caught)
-            float normalizedDistance = Mathf.Clamp01(distance / 800f);
-            _proximityBar.value = 1f - normalizedDistance; // Inverted: fuller = closer
+        public void Announce(string title, string subtitle, float seconds, Color color)
+        {
+            if (_view == null) return;
 
-            // Color based on distance
-            Color targetColor;
-            if (distance > 600f)
+            _announceColor = color;
+            _announceDuration = Mathf.Max(0.5f, seconds);
+            _announceTimer = _announceDuration;
+            _announceAge = 0f;
+
+            _view.SetText(HudLayout.Announce, title ?? string.Empty);
+            _view.SetActive(HudLayout.Announce, true);
+
+            bool hasSubtitle = !string.IsNullOrEmpty(subtitle);
+            if (hasSubtitle) _view.SetText(HudLayout.AnnounceSub, subtitle);
+            _view.SetActive(HudLayout.AnnounceSub, hasSubtitle);
+
+            AnimateAnnouncement();
+        }
+
+        private void UpdateAnnouncement(float dt)
+        {
+            if (_announceTimer <= 0f) return;
+
+            _announceTimer -= dt;
+            _announceAge += dt;
+
+            if (_announceTimer <= 0f)
             {
-                targetColor = _safeColor;
-                StopPulsing();
-            }
-            else if (distance > 300f)
-            {
-                targetColor = _warningColor;
-                StopPulsing();
+                _view.SetActive(HudLayout.Announce, false);
+                _view.SetActive(HudLayout.AnnounceSub, false);
             }
             else
             {
-                targetColor = _dangerColor;
-
-                // Pulsing when very close
-                if (distance < 150f)
-                {
-                    StartPulsing();
-                }
-            }
-
-            if (_proximityFill != null)
-            {
-                _proximityFill.color = targetColor;
+                AnimateAnnouncement();
             }
         }
 
-        private void ShowProximityBar()
+        private void AnimateAnnouncement()
         {
-            if (_proximityBar != null)
+            float punch = Mathf.Exp(-7f * _announceAge) * Mathf.Cos(12f * _announceAge);
+            float scale = 1f + 0.35f * punch;
+            float alpha = Mathf.Clamp01(_announceTimer / 0.4f);
+
+            Text title = _view.Label(HudLayout.Announce);
+            if (title != null)
             {
-                _proximityBar.gameObject.SetActive(true);
+                title.rectTransform.localScale = new Vector3(scale, scale, 1f);
+                title.color = new Color(_announceColor.r, _announceColor.g, _announceColor.b, alpha);
+            }
+
+            Text subtitle = _view.Label(HudLayout.AnnounceSub);
+            if (subtitle != null)
+            {
+                Color color = subtitle.color;
+                color.a = alpha;
+                subtitle.color = color;
             }
         }
 
-        private void HideProximityBar()
+        /// <summary>
+        /// Queue a small notice under the distance panel (achievements, unlocks).
+        /// </summary>
+        public void ShowToast(string title, string text)
         {
-            if (_proximityBar != null)
+            if (string.IsNullOrEmpty(text)) return;
+            _toastTitles.Enqueue(title ?? string.Empty);
+            _toastTexts.Enqueue(text);
+        }
+
+        private void UpdateToast(float dt)
+        {
+            if (_toastTimer > 0f)
             {
-                _proximityBar.gameObject.SetActive(false);
+                _toastTimer -= dt;
+                if (_toastTimer > 0f) return;
+                _view.SetActive(HudLayout.Toast, false);
+            }
+
+            if (_toastTexts.Count == 0) return;
+
+            _view.SetText(HudLayout.ToastTitle, _toastTitles.Dequeue());
+            _view.SetText(HudLayout.ToastText, _toastTexts.Dequeue());
+            _view.SetActive(HudLayout.Toast, true);
+            _toastTimer = ToastTime;
+        }
+
+        /// <summary>
+        /// Show a how-to prompt at the bottom of the screen. An empty message hides it.
+        /// </summary>
+        public void ShowPrompt(string message, float seconds = 4f)
+        {
+            if (_view == null) return;
+
+            if (string.IsNullOrEmpty(message) || seconds <= 0f)
+            {
+                _promptTimer = 0f;
+                _view.SetActive(HudLayout.Prompt, false);
+                return;
+            }
+
+            _view.SetText(HudLayout.PromptText, message);
+            _view.SetActive(HudLayout.Prompt, true);
+            _promptTimer = seconds;
+        }
+
+        public bool IsPromptVisible => _promptTimer > 0f;
+
+        private void UpdatePrompt(float dt)
+        {
+            if (_promptTimer <= 0f) return;
+
+            _promptTimer -= dt;
+            if (_promptTimer <= 0f)
+            {
+                _view.SetActive(HudLayout.Prompt, false);
             }
         }
 
-        private void StartPulsing()
+        private void HandleAchievementUnlocked(Achievement achievement)
         {
-            if (_isPulsing) return;
-            _isPulsing = true;
-
-            if (_proximityAnimator != null)
+            if (achievement != null)
             {
-                _proximityAnimator.SetBool("Pulsing", true);
-            }
-        }
-
-        private void StopPulsing()
-        {
-            if (!_isPulsing) return;
-            _isPulsing = false;
-
-            if (_proximityAnimator != null)
-            {
-                _proximityAnimator.SetBool("Pulsing", false);
+                ShowToast("ACHIEVEMENT UNLOCKED", achievement.Name);
             }
         }
 
         private void OnErrorRecoveryStarted()
         {
-            // Show a brief warning using the trick display text
-            if (_trickNameText != null)
-            {
-                _trickNameText.text = "Recovering...";
-                _trickNameText.gameObject.SetActive(true);
-                SetPopupStyle(_trickNameText, 1f, 1f);
-            }
-
-            if (_trickScoreText != null)
-            {
-                _trickScoreText.gameObject.SetActive(false);
-            }
-
-            if (_comboText != null)
-            {
-                _comboText.gameObject.SetActive(false);
-            }
-
-            _errorMessageTimer = 2f;
-            _trickDisplayTimer = 0f;
+            Announce("RECOVERING...", null, 2f);
         }
+
+        #endregion
+
+        #region Meters
+
+        private void UpdateMeters()
+        {
+            // Jump charge
+            bool charging = _jump != null && _jump.IsCharging;
+            _view.SetActive(HudLayout.Charge, charging);
+            if (charging)
+            {
+                float charge = _jump.ChargeProgress;
+                _view.SetFill(HudLayout.ChargeBar, charge);
+                _view.SetFillColor(HudLayout.ChargeBar, UiFactory.ToColor(charge >= 1f ? UiColors.Gold : UiColors.Accent));
+            }
+
+            // Grind balance: the marker moves the way the stick is pushed, so the player steers it
+            // back to the middle (RailGrindController's balance runs the other way)
+            bool grinding = _railController != null && _railController.IsGrinding;
+            _view.SetActive(HudLayout.Balance, grinding);
+            if (grinding)
+            {
+                float position = Mathf.Clamp01(0.5f - 0.5f * _railController.Balance);
+                RectTransform marker = _view.Rect(HudLayout.BalanceMarker);
+                if (marker != null)
+                {
+                    marker.anchorMin = new Vector2(position, 0.5f);
+                    marker.anchorMax = new Vector2(position, 0.5f);
+                }
+
+                // Turns red as the rider nears the edge, or stops correcting for too long
+                float offCentre = Mathf.Abs(_railController.Balance);
+                float edge = Mathf.InverseLerp(1f - 2.5f * HudLayout.BalanceDangerFraction, 1f, offCentre);
+                float risk = Mathf.Max(edge, _railController.IdleFallProgress);
+                _view.SetColor(HudLayout.BalanceMarker,
+                    Color.Lerp(UiFactory.ToColor(UiColors.Gold), UiFactory.ToColor(UiColors.Danger), risk));
+            }
+        }
+
+        private void UpdatePowerups()
+        {
+            if (_powerups == null) return;
+
+            UpdatePowerupRow(0, _powerups.GoldenBoardActive, PowerupType.GoldenBoard, Constants.Powerup.GoldenBoardDuration);
+            UpdatePowerupRow(1, _powerups.NitroActive, PowerupType.NitroTuck, Constants.Powerup.NitroDuration);
+            UpdatePowerupRow(2, _powerups.RepellentActive, PowerupType.Repellent, Constants.Powerup.RepellentDuration);
+        }
+
+        private void UpdatePowerupRow(int index, bool active, PowerupType type, float duration)
+        {
+            string row = HudLayout.PowerupRows[index];
+            _view.SetActive(row, active);
+            if (!active)
+            {
+                _shownPowerupTenths[index] = -1;
+                return;
+            }
+
+            float remaining = Mathf.Max(0f, _powerups.GetRemainingTime(type));
+            _view.SetFill(row + "Bar", duration > 0f ? remaining / duration : 0f);
+
+            int tenths = Mathf.CeilToInt(remaining * 10f);
+            if (tenths != _shownPowerupTenths[index])
+            {
+                _shownPowerupTenths[index] = tenths;
+                _view.SetText(row + "Time", (tenths / 10) + "." + (tenths % 10) + "s");
+            }
+        }
+
+        #endregion
+
+        #region Sasquatch chase
+
+        private void OnSasquatchSpawn()
+        {
+            _chaseVisible = true;
+            _view.SetActive(HudLayout.ChasePanel, true);
+            Announce("SASQUATCH!", "It's behind you. Don't crash.", 3.5f, _dangerColor);
+        }
+
+        private void UpdateProximity(float distance)
+        {
+            _chaseDistance = distance;
+
+            // Covers a Sasquatch wired in after it had already appeared
+            if (!_chaseVisible && _sasquatch != null && _sasquatch.IsActive)
+            {
+                _chaseVisible = true;
+                _view.SetActive(HudLayout.ChasePanel, true);
+            }
+        }
+
+        private void UpdateChase(float dt)
+        {
+            if (!_chaseVisible)
+            {
+                Danger = 0f;
+                return;
+            }
+
+            float distance = _chaseDistance;
+
+            // Fuller = closer
+            _view.SetFill(HudLayout.ChaseBar, 1f - Mathf.Clamp01(distance / ChaseBarRange));
+
+            int metres = Mathf.Clamp(Mathf.RoundToInt(distance), 0, 9999);
+            if (metres != _shownChase)
+            {
+                _shownChase = metres;
+                _view.SetText(HudLayout.ChaseDistance, metres + " m");
+            }
+
+            Color barColor = distance > ChaseWarnDistance ? _safeColor
+                : (distance > ChaseDangerDistance ? _warningColor : _dangerColor);
+            _view.SetFillColor(HudLayout.ChaseBar, barColor);
+
+            Danger = Mathf.InverseLerp(ChaseDangerDistance, 40f, distance);
+
+            // Under 150 m the panel and the screen edges pulse, faster the closer it gets
+            bool pulsing = distance < ChasePulseDistance;
+            _pulse += dt * Mathf.Lerp(4f, 11f, Danger);
+            float beat = pulsing ? 0.5f + 0.5f * Mathf.Sin(_pulse) : 0f;
+
+            _view.SetColor(HudLayout.ChasePanel,
+                Color.Lerp(UiFactory.ToColor(UiColors.Panel), UiFactory.ToColor(UiColors.DangerPanel), beat));
+
+            bool tinted = Danger > 0.01f;
+            _view.SetActive(HudLayout.Vignette, tinted);
+            if (tinted)
+            {
+                float alpha = Danger * (0.35f + 0.3f * beat);
+                _view.SetColor(HudLayout.Vignette, new Color(_dangerColor.r, _dangerColor.g, _dangerColor.b, alpha));
+            }
+        }
+
+        #endregion
+
+        #region Hazards
+
+        /// <summary>
+        /// Warn about something coming from the left or right (or both). Call it every frame the
+        /// warning applies; each side clears a moment after the calls stop.
+        /// </summary>
+        public void ShowHazard(bool left, bool right, string label)
+        {
+            if (_view == null) return;
+
+            if (left)
+            {
+                _hazardLeftTimer = 0.25f;
+                _view.SetText(HudLayout.HazardLeftLabel, label);
+                _view.SetActive(HudLayout.HazardLeft, true);
+            }
+
+            if (right)
+            {
+                _hazardRightTimer = 0.25f;
+                _view.SetText(HudLayout.HazardRightLabel, label);
+                _view.SetActive(HudLayout.HazardRight, true);
+            }
+        }
+
+        private void UpdateHazards(float dt)
+        {
+            if (_hazardLeftTimer > 0f)
+            {
+                _hazardLeftTimer -= dt;
+                if (_hazardLeftTimer <= 0f) _view.SetActive(HudLayout.HazardLeft, false);
+            }
+
+            if (_hazardRightTimer > 0f)
+            {
+                _hazardRightTimer -= dt;
+                if (_hazardRightTimer <= 0f) _view.SetActive(HudLayout.HazardRight, false);
+            }
+        }
+
+        private void ClearHazards()
+        {
+            _hazardLeftTimer = 0f;
+            _hazardRightTimer = 0f;
+            _view.SetActive(HudLayout.HazardLeft, false);
+            _view.SetActive(HudLayout.HazardRight, false);
+        }
+
+        #endregion
 
         #region Runtime Wiring
 
         /// <summary>
-        /// Set the player reference at runtime.
+        /// Set the player reference at runtime. The jump, powerup and crash components are read
+        /// from the same object.
         /// </summary>
         public void SetPlayer(PlayerController player)
         {
             _player = player;
+            AdoptPlayer(player);
+        }
+
+        private void AdoptPlayer(PlayerController player)
+        {
+            UnsubscribeCrash();
+
+            _jump = player != null ? player.GetComponent<JumpController>() : null;
+            _powerups = player != null ? player.GetComponent<PowerupManager>() : null;
+            _crash = player != null ? player.GetComponent<CrashHandler>() : null;
+
+            if (_crash != null) _crash.OnRagdollStart += HandleWipeout;
+        }
+
+        private void UnsubscribeCrash()
+        {
+            if (_crash != null) _crash.OnRagdollStart -= HandleWipeout;
+            _crash = null;
+        }
+
+        private void HandleWipeout()
+        {
+            Announce("WIPEOUT!", _chaseVisible ? "Get up! It's coming!" : null, 1.6f);
         }
 
         /// <summary>
@@ -392,44 +776,58 @@ namespace Shredsquatch.UI
         /// </summary>
         public void SetTrickController(TrickController trickController)
         {
-            // Unsubscribe from old
-            if (_trickController != null)
-            {
-                _trickController.OnTrickCompleted -= ShowTrick;
-                _trickController.OnComboUpdated -= UpdateCombo;
-            }
-
+            UnsubscribeTricks();
             _trickController = trickController;
+            if (_trickController != null) SubscribeTricks(_trickController);
+        }
 
-            // Subscribe to new
-            if (_trickController != null)
-            {
-                _trickController.OnTrickCompleted += ShowTrick;
-                _trickController.OnComboUpdated += UpdateCombo;
-            }
+        private void SubscribeTricks(TrickController tricks)
+        {
+            // Start and the setter can both get here; never double up
+            tricks.OnTrickCompleted -= ShowTrick;
+            tricks.OnComboUpdated -= UpdateCombo;
+            tricks.OnComboEnded -= HandleComboEnded;
+
+            tricks.OnTrickCompleted += ShowTrick;
+            tricks.OnComboUpdated += UpdateCombo;
+            tricks.OnComboEnded += HandleComboEnded;
+        }
+
+        private void UnsubscribeTricks()
+        {
+            if (_trickController == null) return;
+            _trickController.OnTrickCompleted -= ShowTrick;
+            _trickController.OnComboUpdated -= UpdateCombo;
+            _trickController.OnComboEnded -= HandleComboEnded;
         }
 
         /// <summary>
-        /// Set the rail grind controller reference at runtime (grind and box slide popups).
-        /// Start does not subscribe to it, so wiring it here never double-subscribes.
+        /// Set the rail grind controller reference at runtime (grind and box slide popups, balance meter).
         /// </summary>
         public void SetRailGrindController(RailGrindController rails)
         {
-            // Unsubscribe from old
-            if (_railController != null)
-            {
-                _railController.OnGrindStart -= CacheGrindName;
-                _railController.OnGrindComplete -= ShowGrindScore;
-            }
-
+            UnsubscribeRails();
             _railController = rails;
+            if (_railController != null) SubscribeRails(_railController);
+        }
 
-            // Subscribe to new
-            if (_railController != null)
-            {
-                _railController.OnGrindStart += CacheGrindName;
-                _railController.OnGrindComplete += ShowGrindScore;
-            }
+        private void SubscribeRails(RailGrindController rails)
+        {
+            rails.OnGrindStart -= CacheGrindName;
+            rails.OnGrindComplete -= ShowGrindScore;
+            rails.OnGrindFail -= ShowGrindFail;
+
+            rails.OnGrindStart += CacheGrindName;
+            rails.OnGrindComplete += ShowGrindScore;
+            rails.OnGrindFail += ShowGrindFail;
+        }
+
+        private void UnsubscribeRails()
+        {
+            if (_railController == null) return;
+            _railController.OnGrindStart -= CacheGrindName;
+            _railController.OnGrindComplete -= ShowGrindScore;
+            _railController.OnGrindFail -= ShowGrindFail;
         }
 
         /// <summary>
@@ -437,26 +835,42 @@ namespace Shredsquatch.UI
         /// </summary>
         public void SetSasquatch(SasquatchAI sasquatch)
         {
-            // Unsubscribe from old
-            if (_sasquatch != null)
+            UnsubscribeSasquatch();
+            _sasquatch = sasquatch;
+            if (_sasquatch != null) SubscribeSasquatch(_sasquatch);
+        }
+
+        private void SubscribeSasquatch(SasquatchAI sasquatch)
+        {
+            sasquatch.OnDistanceChanged -= UpdateProximity;
+            sasquatch.OnSpawn -= OnSasquatchSpawn;
+
+            sasquatch.OnDistanceChanged += UpdateProximity;
+            sasquatch.OnSpawn += OnSasquatchSpawn;
+        }
+
+        private void UnsubscribeSasquatch()
+        {
+            if (_sasquatch == null) return;
+            _sasquatch.OnDistanceChanged -= UpdateProximity;
+            _sasquatch.OnSpawn -= OnSasquatchSpawn;
+        }
+
+        /// <summary>
+        /// Show a toast for every achievement the manager unlocks.
+        /// </summary>
+        public void SetAchievementManager(AchievementManager achievements)
+        {
+            if (_achievements != null)
             {
-                _sasquatch.OnDistanceChanged -= UpdateProximity;
-                _sasquatch.OnSpawn -= OnSasquatchSpawn;
+                _achievements.OnAchievementUnlocked -= HandleAchievementUnlocked;
             }
 
-            _sasquatch = sasquatch;
+            _achievements = achievements;
 
-            // Subscribe to new
-            if (_sasquatch != null)
+            if (_achievements != null)
             {
-                _sasquatch.OnDistanceChanged += UpdateProximity;
-                _sasquatch.OnSpawn += OnSasquatchSpawn;
-                // Only show proximity bar if Sasquatch has already spawned (is active)
-                // Otherwise wait for OnSpawn event to be triggered
-                if (_sasquatch.IsActive)
-                {
-                    ShowProximityBar();
-                }
+                _achievements.OnAchievementUnlocked += HandleAchievementUnlocked;
             }
         }
 

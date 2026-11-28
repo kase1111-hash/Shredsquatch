@@ -1,11 +1,13 @@
 using UnityEngine;
 using Shredsquatch.Core;
+using Shredsquatch.UI;
 
 namespace Shredsquatch
 {
     /// <summary>
-    /// Auto-starts the game run. SceneInitializer handles all wiring;
-    /// this script only triggers the state transition to Playing.
+    /// Fallback flow for scenes without the menu UI: auto-starts the run, restarts on R and draws
+    /// a bare overlay. When GameFlowUI exists (SceneInitializer creates it) this stands down and
+    /// the title screen starts the run instead.
     /// </summary>
     public class GameStarter : MonoBehaviour
     {
@@ -26,8 +28,10 @@ namespace Shredsquatch
 
         private void Update()
         {
+            if (GameFlowUI.Instance != null) return;
+
             // R to restart during Game Over, or from the menu state that error recovery
-            // returns to (the scene has no menu UI yet)
+            // returns to
             if (GameManager.Instance != null
                 && (GameManager.Instance.CurrentState == GameState.GameOver
                     || (GameManager.Instance.CurrentState == GameState.MainMenu && _hasStartedOnce))
@@ -39,6 +43,9 @@ namespace Shredsquatch
 
         public void StartGame()
         {
+            // The title screen decides when (and in which mode) to drop in
+            if (GameFlowUI.Instance != null) return;
+
             if (GameManager.Instance != null)
             {
                 _hasStartedOnce = true;
@@ -60,12 +67,12 @@ namespace Shredsquatch
             }
         }
 
-        // The scene has no menu/game-over canvas yet, so draw a minimal overlay
-        // so the player can tell the run ended (or is paused) and how to continue.
+        // Without the menu UI, draw a minimal overlay so the player can tell the run ended
+        // (or is paused) and how to continue.
         private void OnGUI()
         {
             var gm = GameManager.Instance;
-            if (gm == null) return;
+            if (gm == null || GameFlowUI.Instance != null) return;
 
             if (gm.CurrentState == GameState.GameOver)
             {
