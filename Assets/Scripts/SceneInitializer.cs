@@ -1,9 +1,12 @@
 using UnityEngine;
+using Shredsquatch.Audio;
 using Shredsquatch.Configuration;
+using Shredsquatch.Modes;
 using Shredsquatch.Procedural;
 using Shredsquatch.Terrain;
 using Shredsquatch.UI;
 using Shredsquatch.Progression;
+using Shredsquatch.Rendering;
 using Shredsquatch.Sasquatch;
 
 namespace Shredsquatch.Core
@@ -33,6 +36,11 @@ namespace Shredsquatch.Core
         // Runtime references
         private GameObject _playerInstance;
         private GameObject _sasquatchInstance;
+        private GameAudioDirector _audioDirector;
+        private GameFlowUI _flowUI;
+        private TutorialPrompts _tutorial;
+        private AvalancheDirector _avalanche;
+        private StormDirector _storm;
 
         private void Awake()
         {
@@ -48,6 +56,7 @@ namespace Shredsquatch.Core
                 feedbackObj.AddComponent<GameFeedback>();
             }
 
+            EnsureSystems();
             PopulateRegistryIfNeeded();
             WireTerrainGenerator();
 
@@ -137,6 +146,57 @@ namespace Shredsquatch.Core
             {
                 _playerInstance.transform.position = spawn;
             }
+        }
+
+        /// <summary>
+        /// Create the systems that live outside the scene file: sound, the HUD and menus, and
+        /// progression. Each is built in code, so the scene needs nothing wired for them.
+        /// </summary>
+        private void EnsureSystems()
+        {
+            if (AudioManager.Instance == null)
+            {
+                new GameObject("AudioManager").AddComponent<AudioManager>();
+            }
+
+            _audioDirector = GameAudioDirector.Instance;
+            if (_audioDirector == null)
+            {
+                _audioDirector = new GameObject("GameAudioDirector").AddComponent<GameAudioDirector>();
+            }
+
+            if (AchievementManager.Instance == null)
+            {
+                new GameObject("AchievementManager").AddComponent<AchievementManager>();
+            }
+
+            if (LeaderboardManager.Instance == null)
+            {
+                new GameObject("LeaderboardManager").AddComponent<LeaderboardManager>();
+            }
+
+            if (_hudController == null)
+            {
+                _hudController = new GameObject("HUD").AddComponent<HUDController>();
+            }
+
+            _flowUI = GameFlowUI.Instance;
+            if (_flowUI == null)
+            {
+                _flowUI = new GameObject("GameFlowUI").AddComponent<GameFlowUI>();
+            }
+
+            _tutorial = new GameObject("TutorialPrompts").AddComponent<TutorialPrompts>();
+
+            if (EnvironmentController.Instance == null)
+            {
+                new GameObject("Environment").AddComponent<EnvironmentController>();
+            }
+
+            // Each only does anything while its mode is being played
+            var modes = new GameObject("GameModes");
+            _avalanche = modes.AddComponent<AvalancheDirector>();
+            _storm = modes.AddComponent<StormDirector>();
         }
 
         private void ValidateReferences()
@@ -303,6 +363,12 @@ namespace Shredsquatch.Core
                 achievementManager.SetSasquatch(sasquatchAI);
             }
 
+            // Give it its voice
+            if (_audioDirector != null && sasquatchAI != null)
+            {
+                _audioDirector.SetSasquatch(sasquatchAI);
+            }
+
             Debug.Log("[SceneInitializer] Sasquatch spawned");
         }
 
@@ -335,7 +401,7 @@ namespace Shredsquatch.Core
         private void WireManagers()
         {
             // Wire AchievementManager to trick controller and rail grind controller
-            var achievementManager = FindObjectOfType<AchievementManager>();
+            var achievementManager = AchievementManager.Instance;
             if (achievementManager != null && _playerInstance != null)
             {
                 var trickController = _playerInstance.GetComponent<Tricks.TrickController>();
@@ -349,6 +415,22 @@ namespace Shredsquatch.Core
                 {
                     achievementManager.SetRailGrindController(railController);
                 }
+            }
+
+            // Unlock toasts on the HUD, and the results screen lists what a run unlocked
+            if (achievementManager != null)
+            {
+                if (_hudController != null) _hudController.SetAchievementManager(achievementManager);
+                if (_flowUI != null) _flowUI.SetAchievementManager(achievementManager);
+                if (_audioDirector != null) _audioDirector.SetAchievementManager(achievementManager);
+            }
+
+            if (_playerInstance != null)
+            {
+                if (_audioDirector != null) _audioDirector.SetPlayer(_playerInstance);
+                if (_tutorial != null) _tutorial.SetPlayer(_playerInstance);
+                if (_avalanche != null) _avalanche.SetPlayer(_playerInstance);
+                if (_storm != null) _storm.SetPlayer(_playerInstance);
             }
 
             Debug.Log("[SceneInitializer] Managers wired");
