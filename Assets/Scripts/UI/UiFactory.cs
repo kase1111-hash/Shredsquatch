@@ -1,0 +1,396 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+using Shredsquatch.UI.Layout;
+
+namespace Shredsquatch.UI
+{
+    /// <summary>
+    /// The built form of a UiScreen: its objects by node id, with null-safe setters that only
+    /// touch a component when the value actually changes.
+    /// </summary>
+    public sealed class UiView
+    {
+        public RectTransform Root { get; internal set; }
+
+        internal readonly Dictionary<string, RectTransform> Rects = new Dictionary<string, RectTransform>();
+        internal readonly Dictionary<string, Text> Texts = new Dictionary<string, Text>();
+        internal readonly Dictionary<string, Image> Images = new Dictionary<string, Image>();
+        internal readonly Dictionary<string, RectTransform> Fills = new Dictionary<string, RectTransform>();
+        internal readonly Dictionary<string, Image> FillImages = new Dictionary<string, Image>();
+        internal readonly Dictionary<string, UiClickable> Clickables = new Dictionary<string, UiClickable>();
+
+        public RectTransform Rect(string id)
+        {
+            return Rects.TryGetValue(id, out RectTransform rect) ? rect : null;
+        }
+
+        /// <summary>The Text of a text node, or the label of a button.</summary>
+        public Text Label(string id)
+        {
+            return Texts.TryGetValue(id, out Text text) ? text : null;
+        }
+
+        /// <summary>The Image of a panel, image, button or bar track.</summary>
+        public Image Graphic(string id)
+        {
+            return Images.TryGetValue(id, out Image image) ? image : null;
+        }
+
+        public UiClickable Clickable(string id)
+        {
+            return Clickables.TryGetValue(id, out UiClickable clickable) ? clickable : null;
+        }
+
+        public void SetText(string id, string value)
+        {
+            if (Texts.TryGetValue(id, out Text text) && text != null && text.text != value)
+            {
+                text.text = value;
+            }
+        }
+
+        public void SetActive(string id, bool active)
+        {
+            if (Rects.TryGetValue(id, out RectTransform rect) && rect != null && rect.gameObject.activeSelf != active)
+            {
+                rect.gameObject.SetActive(active);
+            }
+        }
+
+        public bool IsActive(string id)
+        {
+            return Rects.TryGetValue(id, out RectTransform rect) && rect != null && rect.gameObject.activeSelf;
+        }
+
+        /// <summary>Set how full a bar is, 0 to 1.</summary>
+        public void SetFill(string id, float fill)
+        {
+            if (!Fills.TryGetValue(id, out RectTransform rect) || rect == null) return;
+
+            fill = Mathf.Clamp01(fill);
+            if (!Mathf.Approximately(rect.anchorMax.x, fill))
+            {
+                rect.anchorMax = new Vector2(fill, 1f);
+            }
+        }
+
+        public void SetFillColor(string id, Color color)
+        {
+            if (FillImages.TryGetValue(id, out Image image) && image != null && image.color != color)
+            {
+                image.color = color;
+            }
+        }
+
+        /// <summary>Tint a panel, image, button background or bar track.</summary>
+        public void SetColor(string id, Color color)
+        {
+            if (Images.TryGetValue(id, out Image image) && image != null && image.color != color)
+            {
+                image.color = color;
+            }
+        }
+
+        public void SetTextColor(string id, Color color)
+        {
+            if (Texts.TryGetValue(id, out Text text) && text != null && text.color != color)
+            {
+                text.color = color;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Builds uGUI objects from the engine-free layouts in Shredsquatch.UI.Layout, so the HUD and
+    /// menus need nothing wired in the scene.
+    /// </summary>
+    public static class UiFactory
+    {
+        private const float ButtonLabelPadding = 24f;
+
+        private static Font _font;
+        private static readonly Dictionary<string, Sprite> _sprites = new Dictionary<string, Sprite>();
+
+        public static Color ToColor(uint rgba)
+        {
+            return new Color32((byte)(rgba >> 24), (byte)(rgba >> 16), (byte)(rgba >> 8), (byte)rgba);
+        }
+
+        /// <summary>
+        /// The font for runtime-built text: a preferred font (e.g. one a scene Text already uses),
+        /// then the engine's built-in one.
+        /// </summary>
+        public static Font ResolveFont(Font preferred = null)
+        {
+            if (preferred != null) return preferred;
+            if (_font != null) return _font;
+
+            // The built-in font was renamed in 2022.2, and asking for the wrong name logs an error
+#if UNITY_2022_2_OR_NEWER
+            _font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+#else
+            _font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+#endif
+            if (_font == null)
+            {
+                _font = Font.CreateDynamicFontFromOSFont("Arial", 32);
+            }
+            return _font;
+        }
+
+        /// <summary>
+        /// A screen-space overlay canvas that scales with the screen like the layout solver assumes.
+        /// </summary>
+        public static Canvas CreateCanvas(string name, int sortingOrder, Transform parent = null)
+        {
+            var go = new GameObject(name, typeof(RectTransform));
+            go.layer = UiLayer;
+            if (parent != null) go.transform.SetParent(parent, false);
+
+            var canvas = go.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = sortingOrder;
+
+            var scaler = go.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(UiLayoutSolver.ReferenceWidth, UiLayoutSolver.ReferenceHeight);
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+            scaler.matchWidthOrHeight = UiLayoutSolver.MatchWidthOrHeight;
+
+            go.AddComponent<GraphicRaycaster>();
+            return canvas;
+        }
+
+        /// <summary>
+        /// Clicks need an EventSystem; make one if the scene has none.
+        /// </summary>
+        public static void EnsureEventSystem()
+        {
+            if (EventSystem.current != null) return;
+            if (UnityEngine.Object.FindAnyObjectByType<EventSystem>() != null) return;
+
+            var go = new GameObject("EventSystem");
+            go.AddComponent<EventSystem>();
+            go.AddComponent<StandaloneInputModule>();
+        }
+
+        private static int UiLayer
+        {
+            get
+            {
+                int layer = LayerMask.NameToLayer("UI");
+                return layer >= 0 ? layer : 5;
+            }
+        }
+
+        /// <summary>
+        /// Build every node of a screen under parent. Nodes flagged Hidden start inactive.
+        /// </summary>
+        public static UiView Build(UiScreen screen, Transform parent, Font font = null)
+        {
+            font = ResolveFont(font);
+
+            var view = new UiView();
+            view.Root = CreateRect(screen.Name, parent);
+            Stretch(view.Root);
+
+            for (int i = 0; i < screen.Nodes.Count; i++)
+            {
+                UiNode node = screen.Nodes[i];
+                Transform nodeParent = view.Root;
+                if (node.Parent != null && view.Rects.TryGetValue(node.Parent, out RectTransform parentRect))
+                {
+                    nodeParent = parentRect;
+                }
+
+                RectTransform rect = CreateRect(node.Id, nodeParent);
+                rect.anchorMin = new Vector2(node.AnchorMinX, node.AnchorMinY);
+                rect.anchorMax = new Vector2(node.AnchorMaxX, node.AnchorMaxY);
+                rect.pivot = new Vector2(node.PivotX, node.PivotY);
+                rect.anchoredPosition = new Vector2(node.X, node.Y);
+                rect.sizeDelta = new Vector2(node.W, node.H);
+                view.Rects[node.Id] = rect;
+
+                switch (node.Kind)
+                {
+                    case UiKind.Panel:
+                        view.Images[node.Id] = AddImage(rect, ToColor(node.Color), null);
+                        break;
+
+                    case UiKind.Image:
+                        view.Images[node.Id] = AddImage(rect, ToColor(node.Color), GetSprite(node.Sprite));
+                        break;
+
+                    case UiKind.Text:
+                        view.Texts[node.Id] = AddText(rect, node, font, ToColor(node.Color));
+                        break;
+
+                    case UiKind.Bar:
+                        BuildBar(view, node, rect);
+                        break;
+
+                    case UiKind.Button:
+                        BuildButton(view, node, rect, font);
+                        break;
+                }
+
+                if (node.Hidden) rect.gameObject.SetActive(false);
+            }
+
+            return view;
+        }
+
+        private static void BuildBar(UiView view, UiNode node, RectTransform rect)
+        {
+            view.Images[node.Id] = AddImage(rect, ToColor(node.Color), null);
+
+            // The fill grows by moving its right anchor, which needs no sprite (Image.fillAmount does)
+            RectTransform fill = CreateRect("Fill", rect);
+            fill.anchorMin = Vector2.zero;
+            fill.anchorMax = new Vector2(0f, 1f);
+            fill.offsetMin = Vector2.zero;
+            fill.offsetMax = Vector2.zero;
+            view.Fills[node.Id] = fill;
+            view.FillImages[node.Id] = AddImage(fill, ToColor(node.FillColor), null);
+        }
+
+        private static void BuildButton(UiView view, UiNode node, RectTransform rect, Font font)
+        {
+            Image background = AddImage(rect, ToColor(node.Color), null);
+            background.raycastTarget = true;
+            view.Images[node.Id] = background;
+            view.Clickables[node.Id] = rect.gameObject.AddComponent<UiClickable>();
+
+            RectTransform label = CreateRect("Label", rect);
+            Stretch(label);
+            if (node.Align == UiAlign.Left || node.Align == UiAlign.Right)
+            {
+                label.offsetMin = new Vector2(ButtonLabelPadding, 0f);
+                label.offsetMax = new Vector2(-ButtonLabelPadding, 0f);
+            }
+            view.Texts[node.Id] = AddText(label, node, font, ToColor(node.FillColor));
+        }
+
+        private static RectTransform CreateRect(string name, Transform parent)
+        {
+            var go = new GameObject(name, typeof(RectTransform));
+            go.layer = UiLayer;
+            var rect = (RectTransform)go.transform;
+            rect.SetParent(parent, false);
+            return rect;
+        }
+
+        private static void Stretch(RectTransform rect)
+        {
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
+        }
+
+        private static Image AddImage(RectTransform rect, Color color, Sprite sprite)
+        {
+            var image = rect.gameObject.AddComponent<Image>();
+            image.sprite = sprite;
+            image.color = color;
+            image.raycastTarget = false;
+            return image;
+        }
+
+        private static Text AddText(RectTransform rect, UiNode node, Font font, Color color)
+        {
+            var text = rect.gameObject.AddComponent<Text>();
+            text.font = font;
+            text.fontSize = node.FontSize;
+            text.fontStyle = node.Bold ? FontStyle.Bold : FontStyle.Normal;
+            text.alignment = ToAnchor(node.Align);
+            text.color = color;
+            text.text = node.Text ?? string.Empty;
+            text.supportRichText = false;
+            text.raycastTarget = false;
+
+            // Never clip: a value a little wider than planned should still be readable
+            text.horizontalOverflow = HorizontalWrapMode.Overflow;
+            text.verticalOverflow = VerticalWrapMode.Overflow;
+
+            if (node.Outline)
+            {
+                var outline = rect.gameObject.AddComponent<Outline>();
+                outline.effectColor = new Color(0f, 0f, 0f, 0.85f);
+                outline.effectDistance = new Vector2(2f, -2f);
+            }
+            else if (node.Shadow)
+            {
+                var shadow = rect.gameObject.AddComponent<Shadow>();
+                shadow.effectColor = new Color(0f, 0f, 0f, 0.6f);
+                shadow.effectDistance = new Vector2(2f, -2f);
+            }
+
+            return text;
+        }
+
+        private static TextAnchor ToAnchor(UiAlign align)
+        {
+            return align switch
+            {
+                UiAlign.TopLeft => TextAnchor.UpperLeft,
+                UiAlign.Top => TextAnchor.UpperCenter,
+                UiAlign.TopRight => TextAnchor.UpperRight,
+                UiAlign.Left => TextAnchor.MiddleLeft,
+                UiAlign.Right => TextAnchor.MiddleRight,
+                UiAlign.BottomLeft => TextAnchor.LowerLeft,
+                UiAlign.Bottom => TextAnchor.LowerCenter,
+                UiAlign.BottomRight => TextAnchor.LowerRight,
+                _ => TextAnchor.MiddleCenter
+            };
+        }
+
+        /// <summary>Generated sprites by name; unknown names give a plain rectangle.</summary>
+        private static Sprite GetSprite(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return null;
+            if (_sprites.TryGetValue(name, out Sprite sprite) && sprite != null) return sprite;
+
+            sprite = name == "vignette" ? CreateVignette() : null;
+            _sprites[name] = sprite;
+            return sprite;
+        }
+
+        /// <summary>
+        /// White, clear in the middle and opaque toward the corners; tinted and faded by its Image.
+        /// </summary>
+        private static Sprite CreateVignette()
+        {
+            const int size = 64;
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                name = "HudVignette",
+                wrapMode = TextureWrapMode.Clamp,
+                hideFlags = HideFlags.HideAndDontSave
+            };
+
+            var pixels = new Color32[size * size];
+            float half = (size - 1) * 0.5f;
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = (x - half) / half;
+                    float dy = (y - half) / half;
+                    float edge = Mathf.InverseLerp(0.55f, 1.25f, Mathf.Sqrt(dx * dx + dy * dy));
+                    edge = edge * edge * (3f - 2f * edge);
+                    pixels[y * size + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(edge * 255f));
+                }
+            }
+
+            texture.SetPixels32(pixels);
+            texture.Apply(false, true);
+
+            return Sprite.Create(texture, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), 100f);
+        }
+    }
+}
