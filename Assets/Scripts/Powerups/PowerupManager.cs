@@ -53,6 +53,19 @@ namespace Shredsquatch.Powerups
             {
                 _originalBoardMaterial = _boardRenderer.sharedMaterial;
             }
+
+            if (GameManager.Instance != null)
+            {
+                GameManager.Instance.OnRunStarted += ClearAllPowerups;
+            }
+        }
+
+        private void OnDestroy()
+        {
+            if (GameManager.Instance != null)
+            {
+                GameManager.Instance.OnRunStarted -= ClearAllPowerups;
+            }
         }
 
         private void Update()

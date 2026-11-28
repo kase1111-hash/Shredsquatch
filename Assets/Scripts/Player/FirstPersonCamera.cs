@@ -58,13 +58,18 @@ namespace Shredsquatch.Player
 
         private void Start()
         {
-            // Lock cursor for first-person control
-            Cursor.lockState = CursorLockMode.Locked;
-            Cursor.visible = false;
-
             if (GameManager.Instance != null)
             {
                 GameManager.Instance.OnStateChanged += HandleStateChanged;
+                GameManager.Instance.OnRunStarted += ResetRotation;
+
+                // Lock the cursor only while riding: the game boots into a menu that needs it
+                HandleStateChanged(GameManager.Instance.CurrentState);
+            }
+            else
+            {
+                Cursor.lockState = CursorLockMode.Locked;
+                Cursor.visible = false;
             }
         }
 
@@ -73,6 +78,7 @@ namespace Shredsquatch.Player
             if (GameManager.Instance != null)
             {
                 GameManager.Instance.OnStateChanged -= HandleStateChanged;
+                GameManager.Instance.OnRunStarted -= ResetRotation;
             }
         }
 
@@ -102,7 +108,7 @@ namespace Shredsquatch.Player
                 ? _controllerSensitivity * Time.deltaTime
                 : _mouseSensitivity;
 
-            Vector2 targetInput = lookInput * sensitivity;
+            Vector2 targetInput = lookInput * (sensitivity * GameSettings.LookSensitivity);
 
             // Apply smoothing
             if (_enableSmoothing)
@@ -205,6 +211,8 @@ namespace Shredsquatch.Player
             _xRotation = 0f;
             _yRotation = 0f;
             _currentTilt = 0f;
+            _smoothedInput = Vector2.zero;
+            _inputVelocity = Vector2.zero;
         }
     }
 }

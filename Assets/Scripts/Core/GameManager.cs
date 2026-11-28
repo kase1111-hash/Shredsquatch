@@ -25,6 +25,12 @@ namespace Shredsquatch.Core
         /// <summary>Why the most recently finished run ended.</summary>
         public RunEndReason LastEndReason { get; private set; } = RunEndReason.Caught;
 
+        /// <summary>
+        /// Set by the menu UI while it exists: it reads the pause key itself (Esc also means
+        /// "back" in its sub-pages), so the rider must not toggle pause on the same press.
+        /// </summary>
+        public bool MenuOwnsPause { get; set; }
+
         // Events
         public event Action<GameState> OnStateChanged;
         public event Action<float> OnDistanceChanged;
@@ -39,6 +45,14 @@ namespace Shredsquatch.Core
 
         /// <summary>A coin was picked up; the argument is the run's coin count so far.</summary>
         public event Action<int> OnCoinCollected;
+
+        /// <summary>The run just passed the previous best distance (once per run).</summary>
+        public event Action OnBestDistanceBeaten;
+
+        // A first best of a few metres is not worth a fanfare
+        private const float MinBestToCelebrateKm = 0.5f;
+
+        private bool _bestBeaten;
 
         // Shorter runs than this that the player abandoned are not worth a leaderboard entry
         private const float MinRecordedDistanceKm = 0.05f;
@@ -102,6 +116,7 @@ namespace Shredsquatch.Core
             CurrentRun.Reset();
             _lastDistanceUpdate = 0f;
             _runRecorded = false;
+            _bestBeaten = false;
 
             SetState(GameState.Playing);
             SafeExecution.TryInvoke(OnRunStarted, "OnRunStarted");
@@ -223,6 +238,12 @@ namespace Shredsquatch.Core
             // Using Max ensures we only count forward progress (can't go backwards)
             float downhillDistance = Mathf.Max(0f, _player.position.z - _startPosition.z);
             CurrentRun.Distance = downhillDistance / 1000f; // Convert to km
+
+            if (!_bestBeaten && Progress.BestDistance >= MinBestToCelebrateKm && CurrentRun.Distance > Progress.BestDistance)
+            {
+                _bestBeaten = true;
+                SafeExecution.TryInvoke(OnBestDistanceBeaten, "OnBestDistanceBeaten");
+            }
 
             // Notify listeners periodically (every 0.1km)
             if (CurrentRun.Distance - _lastDistanceUpdate >= 0.1f)

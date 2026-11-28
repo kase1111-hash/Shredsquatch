@@ -37,6 +37,9 @@ namespace Shredsquatch.Core
         private CrashHandler _crashHandler;
         private SasquatchAI _sasquatch;
 
+        // True while the Sasquatch-is-close rumble is holding the motors on
+        private bool _proximityRumble;
+
         // Near-miss tracking
         private float _lastNearMissTime;
         private const float NearMissCooldown = 0.5f;
@@ -57,13 +60,34 @@ namespace Shredsquatch.Core
             if (GameManager.Instance != null)
             {
                 GameManager.Instance.OnRunStarted += OnRunStarted;
+                GameManager.Instance.OnStateChanged += OnStateChanged;
             }
+
+            GameSettings.Changed += ApplySettings;
+            ApplySettings();
         }
 
         private void OnDestroy()
         {
+            GameSettings.Changed -= ApplySettings;
+            if (GameManager.Instance != null)
+            {
+                GameManager.Instance.OnStateChanged -= OnStateChanged;
+            }
+
             UnsubscribeFromEvents();
             StopAllRumble();
+        }
+
+        private void ApplySettings()
+        {
+            SetHapticsEnabled(GameSettings.Haptics);
+        }
+
+        private void OnStateChanged(GameState state)
+        {
+            // The chase rumble is set every frame while riding; nothing would stop it in a menu
+            if (state != GameState.Playing) StopAllRumble();
         }
 
         /// <summary>
@@ -190,12 +214,14 @@ namespace Shredsquatch.Core
                 {
                     float lowFreq = Mathf.Lerp(0.1f, 0.5f, intensity);
                     _activeGamepad.SetMotorSpeeds(lowFreq, 0f);
+                    _proximityRumble = true;
                 }
             }
-            else if (distance < 300f)
+            else if (_proximityRumble)
             {
-                // Occasional pulse when in danger zone
-                // Handled by proximity pulsing in HUD
+                // It fell back: nothing else would ever switch the motors off again
+                _proximityRumble = false;
+                if (_rumbleTimer <= 0f) StopRumble();
             }
         }
 
@@ -293,6 +319,7 @@ namespace Shredsquatch.Core
         private void StopAllRumble()
         {
             _rumbleTimer = 0f;
+            _proximityRumble = false;
             StopRumble();
         }
 

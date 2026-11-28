@@ -65,6 +65,10 @@ namespace Shredsquatch.Tricks
         public bool IsBoxGrinding => _isGrinding && _isBoxGrind;
         public float Balance => _balance;
         public float GrindDuration => _grindDuration;
+        public RailType CurrentRailType => _currentRailType;
+
+        /// <summary>0 while the rider keeps correcting; 1 at the moment they fall off for not doing so.</summary>
+        public float IdleFallProgress => _isGrinding ? Mathf.Clamp01(_wobbleTimer / Constants.Rail.BalanceDecayTime) : 0f;
 
         // Events
         public event System.Action<int> OnGrindComplete;         // points

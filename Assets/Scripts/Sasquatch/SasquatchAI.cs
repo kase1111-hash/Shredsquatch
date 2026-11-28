@@ -304,8 +304,8 @@ namespace Shredsquatch.Sasquatch
                 if (_currentDistance < _proximityMaxDistance)
                 {
                     float t = Mathf.InverseLerp(_proximityMaxDistance, 30f, _currentDistance);
-                    _proximityAudio.volume = Mathf.Lerp(0.05f, _proximityFullVolume, t);
-                    if (!_proximityAudio.isPlaying) _proximityAudio.Play();
+                    _proximityAudio.volume = Mathf.Lerp(0.05f, _proximityFullVolume, t) * GameSettings.SfxVolume;
+                    if (!_proximityAudio.isPlaying && _proximityAudio.clip != null) _proximityAudio.Play();
                 }
                 else
                 {
@@ -354,6 +354,7 @@ namespace Shredsquatch.Sasquatch
             _isRepelled = false;
             _currentSpeed = 0f;
             _rubberBandMultiplier = 1f;
+            _currentDistance = float.MaxValue;   // nowhere near, until it spawns again
             gameObject.SetActive(false);
         }
 
@@ -361,6 +362,23 @@ namespace Shredsquatch.Sasquatch
         {
             _player = player;
             _playerPhysics = null; // Clear cached reference so it gets re-fetched
+        }
+
+        /// <summary>
+        /// Give the proximity loop (its breathing, louder the closer it gets) a clip to play.
+        /// </summary>
+        public void SetProximityClip(AudioClip clip)
+        {
+            if (_proximityAudio == null) return;
+
+            _proximityAudio.clip = clip;
+
+            // The volume is already scripted by distance; keep the 3D falloff gentle so it stays
+            // audible across the whole proximity range and only adds direction
+            _proximityAudio.dopplerLevel = 0f;
+            _proximityAudio.rolloffMode = AudioRolloffMode.Linear;
+            _proximityAudio.minDistance = 60f;
+            _proximityAudio.maxDistance = _proximityMaxDistance * 2f;
         }
 
         private float SampleGroundHeight(Vector3 position, float fallback)

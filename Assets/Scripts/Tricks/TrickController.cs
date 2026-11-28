@@ -35,6 +35,7 @@ namespace Shredsquatch.Tricks
         public event System.Action<string, int> OnTrickCompleted;   // name, points
         public event System.Action<int> OnComboUpdated;             // combo count
         public event System.Action<int> OnComboEnded;               // total points
+        public event System.Action<GrabType> OnGrabStarted;         // the grab that will score this jump
 
         // Properties
         public int ComboCount => _comboCount;
@@ -89,6 +90,12 @@ namespace Shredsquatch.Tricks
                 ProcessFlipInput();
                 UpdateTrickProgress();
             }
+            else if (_comboCount > 0 && Time.time - _lastLandTime > Constants.Combo.ChainWindow)
+            {
+                // No jump inside the chain window: the combo is over. Ending it here (rather than
+                // silently at the next landing) lets the HUD and the coin magnet stop on time.
+                EndCombo(true);
+            }
         }
 
         private void OnJumpStarted(float estimatedAirtime)
@@ -133,6 +140,7 @@ namespace Shredsquatch.Tricks
                 // Start grab
                 _currentTrick.Grab = (GrabType)grabInput;
                 _currentTrick.GrabStartTime = Time.time - _airStartTime;
+                OnGrabStarted?.Invoke(_currentTrick.Grab);
             }
             else if (grabInput > 0 && _currentTrick.Grab == (GrabType)grabInput)
             {

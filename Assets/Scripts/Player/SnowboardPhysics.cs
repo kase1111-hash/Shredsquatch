@@ -66,6 +66,12 @@ namespace Shredsquatch.Player
         /// </summary>
         public bool MovementLocked { get; set; }
 
+        /// <summary>
+        /// Extra velocity (m/s) from outside the rider, added to every move: Storm Mode's gusts.
+        /// Whoever sets it must keep it current and zero it when done. Cleared by ResetMotion.
+        /// </summary>
+        public Vector3 ExternalVelocity { get; set; }
+
         // Events
         public event System.Action OnCrash;
         public event System.Action OnEdgeCatch;
@@ -347,13 +353,14 @@ namespace Shredsquatch.Player
 
         private void MovePlayer()
         {
+            Vector3 motion = (_velocity + ExternalVelocity) * Time.deltaTime;
             if (_controller != null && _controller.enabled)
             {
-                _controller.Move(_velocity * Time.deltaTime);
+                _controller.Move(motion);
             }
             else
             {
-                transform.position += _velocity * Time.deltaTime;
+                transform.position += motion;
             }
         }
 
@@ -408,6 +415,7 @@ namespace Shredsquatch.Player
             _isGrounded = false;
             _groundNormal = Vector3.up;
             MovementLocked = false;
+            ExternalVelocity = Vector3.zero;
             ClearGroundSurface();
 
             OnMotionReset?.Invoke();
