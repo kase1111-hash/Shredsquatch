@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.CompilerServices;
 
 namespace Shredsquatch.Audio.Synth
 {
@@ -48,7 +49,7 @@ namespace Shredsquatch.Audio.Synth
     {
         private const float KickSeconds = 0.28f;
         private const float SnareSeconds = 0.22f;
-        private const float HatClosedSeconds = 0.06f;
+        private const float HatClosedSeconds = 0.09f;
         private const float HatOpenSeconds = 0.26f;
         private const float TomSeconds = 0.5f;
         private const float PluckSeconds = 0.45f;
@@ -60,6 +61,15 @@ namespace Shredsquatch.Audio.Synth
         private const float PulseBassRelease = 0.012f;
         private const float PadRelease = 0.9f;
         private const float LeadRelease = 0.06f;
+
+        // The bell's partials are strictly harmonic: softer than a real bell, but never out of
+        // tune with the pad. Higher ones are quieter and die sooner.
+        private static readonly float[] BellGains = { 1f, 0.4f, 0.18f, 0.08f };
+        private static readonly float[] BellTaus = { 0.4f, 0.25f, 0.15f, 0.1f };
+
+        // The lead is five sine harmonics falling off like a filtered sawtooth. It is built
+        // additively because it plays highest, where an edge-corrected oscillator still aliases a little.
+        private static readonly float[] LeadGains = { 1f, 0.35f, 0.2f, 0.12f, 0.08f };
 
         /// <summary>Number of samples <see cref="Render"/> will write for this note.</summary>
         public static int Length(in NoteEvent note, int sampleRate)
@@ -96,7 +106,7 @@ namespace Shredsquatch.Audio.Synth
             {
                 case Instrument.Kick: Kick(scratch, length, sampleRate, ref rng); break;
                 case Instrument.Snare: Snare(scratch, length, sampleRate, ref rng); break;
-                case Instrument.HatClosed: Hat(scratch, length, sampleRate, ref rng, 0.012f); break;
+                case Instrument.HatClosed: Hat(scratch, length, sampleRate, ref rng, 0.018f); break;
                 case Instrument.HatOpen: Hat(scratch, length, sampleRate, ref rng, 0.07f); break;
                 case Instrument.Tom: Tom(scratch, length, sampleRate, hz, ref rng); break;
                 case Instrument.SubBass: SubBass(scratch, length, note.Gate, sampleRate, hz); break;
@@ -119,6 +129,7 @@ namespace Shredsquatch.Audio.Synth
         /// Envelope shared by every voice: a linear attack, and a linear fade over the last
         /// <paramref name="release"/> samples so no note can end on a click.
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static float Edge(int i, int length, int attack, int release)
         {
             float gain = i < attack ? (float)i / attack : 1f;
@@ -126,11 +137,13 @@ namespace Shredsquatch.Audio.Synth
             return remaining < release ? gain * remaining / release : gain;
         }
 
-        // ------------------------------------------------------------------ drums
+        #region Drums
 
         private static void Kick(float[] buffer, int length, int sampleRate, ref Rng rng)
         {
-            // A sine dropping from about 165 Hz to 46 Hz: the sweep is the beater, the tail is the drum
+            // A sine dropping from about 175 Hz onto A1, the key note: the sweep is the beater,
+            // the tail is the drum
+            const float RestHz = 55f;
             float sweep = 120f;
             float sweepDecay = Dsp.DecayRate(0.028f, sampleRate);
             float level = 1f;
@@ -145,11 +158,11 @@ namespace Shredsquatch.Audio.Synth
             for (int i = 0; i < length; i++)
             {
                 // The click is what lets the kick be heard on speakers too small for its body
-                float body = Dsp.SoftClip(1.6f * MathF.Sin(Dsp.TwoPi * phase)) * normalise;
+                float body = Dsp.SoftClip(1.6f * Dsp.Sine(phase)) * normalise;
                 buffer[i] = (body * level + rng.NextBipolar() * click) * (1f / 1.15f) * Edge(i, length, attack, release);
                 click *= clickDecay;
 
-                phase += (46f + sweep) / sampleRate;
+                phase += (RestHz + sweep) / sampleRate;
                 if (phase >= 1f) phase -= 1f;
                 sweep *= sweepDecay;
                 level *= levelDecay;
@@ -169,12 +182,12 @@ namespace Shredsquatch.Audio.Synth
 
             for (int i = 0; i < length; i++)
             {
-                // Two shell modes a little under and over an octave apart, as on a real drum
-                float shell = MathF.Sin(Dsp.TwoPi * phase) + 0.5f * MathF.Sin(Dsp.TwoPi * phase * 1.78f);
+                // Shell tuned to A and the E above it, so the drum agrees with every chord in the key
+                float shell = Dsp.Sine(phase) + 0.5f * Dsp.Sine(phase * 1.5f);
                 float rattle = wires.Process(rng.NextBipolar());
                 buffer[i] = (0.85f * rattle * noiseLevel + 0.28f * shell * toneLevel) * Edge(i, length, attack, release);
 
-                phase += 185f / sampleRate;
+                phase += 220f / sampleRate;
                 noiseLevel *= noiseDecay;
                 toneLevel *= toneDecay;
             }
@@ -210,7 +223,7 @@ namespace Shredsquatch.Audio.Synth
 
             for (int i = 0; i < length; i++)
             {
-                float value = MathF.Sin(Dsp.TwoPi * phase) * level + rng.NextBipolar() * stick;
+                float value = Dsp.Sine(phase) * level + rng.NextBipolar() * stick;
                 buffer[i] = value * 0.85f * Edge(i, length, attack, release);
 
                 phase += hz * (1f + bend) / sampleRate;
@@ -221,7 +234,9 @@ namespace Shredsquatch.Audio.Synth
             }
         }
 
-        // ------------------------------------------------------------------ bass
+        #endregion
+
+        #region Bass
 
         private static void SubBass(float[] buffer, int length, int gate, int sampleRate, float hz)
         {
@@ -233,8 +248,7 @@ namespace Shredsquatch.Audio.Synth
             for (int i = 0; i < length; i++)
             {
                 // Second and third harmonics are what phones and laptops actually reproduce
-                float angle = Dsp.TwoPi * phase;
-                float value = MathF.Sin(angle) + 0.3f * MathF.Sin(2f * angle) + 0.12f * MathF.Sin(3f * angle);
+                float value = Dsp.Sine(phase) + 0.3f * Dsp.Sine(2f * phase) + 0.12f * Dsp.Sine(3f * phase);
                 buffer[i] = value * (1f / 1.3f) * Edge(i, length, attack, release);
 
                 phase += increment;
@@ -249,7 +263,7 @@ namespace Shredsquatch.Audio.Synth
             float increment = hz / sampleRate;
             float open = 2200f;
             float openDecay = Dsp.DecayRate(0.05f, sampleRate);
-            float accent = 0.45f;
+            float accent = 0.3f;
             float accentDecay = Dsp.DecayRate(0.06f, sampleRate);
             int attack = Count(0.002f, sampleRate);
             int release = length - gate;
@@ -260,13 +274,15 @@ namespace Shredsquatch.Audio.Synth
                 if (i % 8 == 0) filter.Set(220f + open, 1.3f, sampleRate);
 
                 float value = filter.LowPass(osc.Saw(increment));
-                buffer[i] = value * (0.4f + 0.3f * accent / 0.45f) * Edge(i, length, attack, release);
+                buffer[i] = value * (0.4f + accent) * Edge(i, length, attack, release);
                 open *= openDecay;
                 accent *= accentDecay;
             }
         }
 
-        // ------------------------------------------------------------------ pitched
+        #endregion
+
+        #region Pitched
 
         private static void Pluck(float[] buffer, int length, int sampleRate, float hz)
         {
@@ -294,24 +310,21 @@ namespace Shredsquatch.Audio.Synth
 
         private static void Bell(float[] buffer, int length, int sampleRate, float hz)
         {
-            // Strictly harmonic partials: softer than a real bell, but never out of tune with the pad
-            float[] gains = { 1f, 0.3f, 0.1f, 0.04f };
-            float[] taus = { 0.4f, 0.25f, 0.15f, 0.1f };
             int attack = Count(0.003f, sampleRate);
             int release = Count(0.05f, sampleRate);
 
             Array.Clear(buffer, 0, length);
-            for (int partial = 0; partial < gains.Length; partial++)
+            for (int partial = 0; partial < BellGains.Length; partial++)
             {
                 float increment = hz * (partial + 1) / sampleRate;
                 if (increment >= 0.45f) break;
 
-                float level = gains[partial] / 1.44f;
-                float decay = Dsp.DecayRate(taus[partial], sampleRate);
+                float level = BellGains[partial] / 1.66f;
+                float decay = Dsp.DecayRate(BellTaus[partial], sampleRate);
                 float phase = 0f;
                 for (int i = 0; i < length; i++)
                 {
-                    buffer[i] += MathF.Sin(Dsp.TwoPi * phase) * level;
+                    buffer[i] += Dsp.Sine(phase) * level;
                     phase += increment;
                     if (phase >= 1f) phase -= 1f;
                     level *= decay;
@@ -328,7 +341,7 @@ namespace Shredsquatch.Audio.Synth
         {
             var triangle = new Osc(0.25f);
             var octave = new Osc(0f);
-            var tone = new OnePole(1400f, sampleRate);
+            var tone = new OnePole(2000f, sampleRate);
             float increment = hz / sampleRate;
             int attack = Math.Min(Count(0.35f, sampleRate), gate);
             int release = length - gate;
@@ -345,19 +358,30 @@ namespace Shredsquatch.Audio.Synth
 
         private static void Lead(float[] buffer, int length, int gate, int sampleRate, float hz)
         {
-            var triangle = new Osc(0.25f);
-            var pulse = new Osc(0f);
-            var tone = new OnePole(4500f, sampleRate);
             float increment = hz / sampleRate;
             float bloom = 0.25f;
             float bloomDecay = Dsp.DecayRate(0.15f, sampleRate);
             int attack = Count(0.01f, sampleRate);
             int release = length - gate;
+            float phase = 0f;
+
+            int partials = LeadGains.Length;
+            while (partials > 1 && increment * partials >= 0.45f)
+            {
+                partials--;
+            }
 
             for (int i = 0; i < length; i++)
             {
-                float value = tone.LowPass(triangle.Triangle(increment) + 0.35f * pulse.Pulse(increment, 0.5f));
-                buffer[i] = value * (0.75f + bloom) * (1f / 1.35f) * Edge(i, length, attack, release);
+                float value = 0f;
+                for (int p = 0; p < partials; p++)
+                {
+                    value += LeadGains[p] * Dsp.Sine(phase * (p + 1));
+                }
+                buffer[i] = value * (0.75f + bloom) * (1f / 1.17f) * Edge(i, length, attack, release);
+
+                phase += increment;
+                if (phase >= 1f) phase -= 1f;
                 bloom *= bloomDecay;
             }
         }
@@ -383,5 +407,7 @@ namespace Shredsquatch.Audio.Synth
                 level *= levelDecay;
             }
         }
+
+        #endregion
     }
 }

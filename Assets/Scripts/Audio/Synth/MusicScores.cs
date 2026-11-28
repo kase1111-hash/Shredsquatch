@@ -88,7 +88,7 @@ namespace Shredsquatch.Audio.Synth
             }
         }
 
-        // ------------------------------------------------------------------ menu
+        #region Tracks
 
         /// <summary>90 BPM, 8 bars. Am - F - C - G, two bars each: a pad, a soft bass and a bell figure.</summary>
         private static Score Menu(int sampleRate)
@@ -101,7 +101,7 @@ namespace Shredsquatch.Audio.Synth
                 EchoFeedback = 0.35f,
                 EchoMix = 0.5f,
                 ReverbSeconds = 2.4f,
-                ReverbMix = 0.6f
+                ReverbMix = 0.85f
             };
 
             // Voiced so each chord keeps two notes of the one before it
@@ -140,12 +140,12 @@ namespace Shredsquatch.Audio.Synth
                 {
                     foreach (int note in chords[chord])
                     {
-                        score.Add(Instrument.Pad, bar, 0f, 32f, note, 0.04f, 0.5f);
+                        score.Add(Instrument.Pad, bar, 0f, 32f, note, 0.055f, 0.5f);
                     }
                 }
 
                 // Half notes on the root: the only pulse the track has
-                score.Add(Instrument.SubBass, bar, 0f, 8f, roots[chord], 0.085f, 0f);
+                score.Add(Instrument.SubBass, bar, 0f, 8f, roots[chord], 0.09f, 0f);
                 score.Add(Instrument.SubBass, bar, 8f, 8f, roots[chord], 0.06f, 0f);
 
                 for (int i = 0; i < bellSteps.Length; i++)
@@ -158,8 +158,6 @@ namespace Shredsquatch.Audio.Synth
             score.Add(Instrument.Bell, score.Bars - 1, 14f, 2f, D5, 0.28f, 0.6f);
             return score;
         }
-
-        // ------------------------------------------------------------------ ride
 
         /// <summary>
         /// 124 BPM, 16 bars. Am - F - C - G, a bar each: four-on-the-floor drums, off-beat bass,
@@ -175,7 +173,7 @@ namespace Shredsquatch.Audio.Synth
                 EchoFeedback = 0.3f,
                 EchoMix = 0.5f,
                 ReverbSeconds = 1.2f,
-                ReverbMix = 0.35f
+                ReverbMix = 0.5f
             };
 
             int[] roots = { A2, F2, C3, G2 };
@@ -207,8 +205,8 @@ namespace Shredsquatch.Audio.Synth
                 bool secondHalf = bar >= 8;
                 bool fill = bar % 8 == 7;
 
-                Drums(score, Instrument.Kick, bar, "x...x...x...x...", 0.6f, 0f);
-                Drums(score, Instrument.Snare, bar, "....x.......x...", 0.52f, 0.12f);
+                Drums(score, Instrument.Kick, bar, "x...x...x...x...", 0.56f, 0f);
+                Drums(score, Instrument.Snare, bar, "....x.......x...", 0.56f, 0.12f);
                 Drums(score, Instrument.HatClosed, bar, fill ? "o.x.o.x.o.x.o..." : "o.x.o.x.o.x.o.x.", 0.26f, 0f);
 
                 if (fill)
@@ -228,20 +226,18 @@ namespace Shredsquatch.Audio.Synth
                 for (int beat = 0; beat < 4; beat++)
                 {
                     bool lift = secondHalf && beat % 2 == 1;
-                    score.Add(Instrument.SubBass, bar, beat * 4 + 2, 2f, roots[chord] + (lift ? 12 : 0), 0.3f, 0f);
+                    score.Add(Instrument.SubBass, bar, beat * 4 + 2, 2f, roots[chord] + (lift ? 12 : 0), 0.28f, 0f);
                 }
 
                 for (int i = 0; i < 8; i++)
                 {
-                    score.Add(Instrument.Pluck, bar, i * 2, 2f, arpeggios[chord][i], 0.22f * accents[i], 0.5f);
+                    score.Add(Instrument.Pluck, bar, i * 2, 2f, arpeggios[chord][i], 0.27f * accents[i], 0.5f);
                 }
 
                 if (secondHalf) Melody(score, Instrument.Lead, bar, lead[bar - 8], 0.2f, 0.5f);
             }
             return score;
         }
-
-        // ------------------------------------------------------------------ chase
 
         /// <summary>
         /// 150 BPM, 16 bars. Am - Am - F - E, a bar each (the E major chord's G sharp pulls back
@@ -253,12 +249,12 @@ namespace Shredsquatch.Audio.Synth
             var score = new Score(150, 16, sampleRate)
             {
                 Peak = 0.75f,
-                Drive = 1.3f,
+                Drive = 1.15f,
                 EchoSteps = 2f,
                 EchoFeedback = 0.3f,
                 EchoMix = 0.4f,
                 ReverbSeconds = 1f,
-                ReverbMix = 0.3f
+                ReverbMix = 0.4f
             };
 
             int[] roots = { A2, A2, F2, E2 };
@@ -291,22 +287,22 @@ namespace Shredsquatch.Audio.Synth
                 // colour rather than a jump in level
                 if (longFill)
                 {
-                    Drums(score, Instrument.Kick, bar, "x...x...........", 0.6f, 0f);
-                    Drums(score, Instrument.Snare, bar, "....x...........", 0.45f, 0.15f);
+                    Drums(score, Instrument.Kick, bar, "x...x...........", 0.64f, 0f);
+                    Drums(score, Instrument.Snare, bar, "....x...........", 0.5f, 0.15f);
                     Drums(score, Instrument.HatClosed, bar, "xoxoxoxo........", 0.15f, 0f);
                     Toms(score, bar, 8, new[] { E3, E3, E3, B2, B2, B2, E2, E2 });
                 }
                 else if (shortFill)
                 {
-                    Drums(score, Instrument.Kick, bar, "x...x...x.......", 0.6f, 0f);
-                    Drums(score, Instrument.Snare, bar, "....x...........", 0.45f, 0.15f);
+                    Drums(score, Instrument.Kick, bar, "x...x...x.......", 0.64f, 0f);
+                    Drums(score, Instrument.Snare, bar, "....x...........", 0.5f, 0.15f);
                     Drums(score, Instrument.HatClosed, bar, "xoxoxoxoxoxo....", 0.15f, 0f);
                     Toms(score, bar, 12, new[] { E3, E3, B2, E2 });
                 }
                 else
                 {
-                    Drums(score, Instrument.Kick, bar, bar % 2 == 1 ? "x...x...x...x.x." : "x...x...x...x...", 0.6f, 0f);
-                    Drums(score, Instrument.Snare, bar, "....x.......x...", 0.45f, 0.15f);
+                    Drums(score, Instrument.Kick, bar, bar % 2 == 1 ? "x...x...x...x.x." : "x...x...x...x...", 0.64f, 0f);
+                    Drums(score, Instrument.Snare, bar, "....x.......x...", 0.5f, 0.15f);
                     Drums(score, Instrument.HatClosed, bar, "xoxoxoxoxoxoxoxo", 0.15f, 0f);
                 }
 
@@ -319,7 +315,7 @@ namespace Shredsquatch.Audio.Synth
                 {
                     foreach (int note in chords[chord])
                     {
-                        score.Add(Instrument.Stab, bar, step, 1f, note, 0.15f, 0.35f);
+                        score.Add(Instrument.Stab, bar, step, 1f, note, 0.19f, 0.35f);
                     }
                 }
 
@@ -328,7 +324,9 @@ namespace Shredsquatch.Audio.Synth
             return score;
         }
 
-        // ------------------------------------------------------------------ helpers
+        #endregion
+
+        #region Notation helpers
 
         /// <summary>One bar of a drum from a sixteen-character pattern: 'x' hit, 'o' soft hit, '.' rest.</summary>
         private static void Drums(Score score, Instrument drum, int bar, string pattern, float level, float send)
@@ -361,5 +359,7 @@ namespace Shredsquatch.Audio.Synth
                 step += steps;
             }
         }
+
+        #endregion
     }
 }

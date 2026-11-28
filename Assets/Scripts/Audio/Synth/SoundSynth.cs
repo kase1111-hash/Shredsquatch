@@ -4,10 +4,11 @@ namespace Shredsquatch.Audio.Synth
 {
     /// <summary>
     /// Renders every sound effect and ambience loop procedurally. Pure math: no engine types,
-    /// no shared state, and the same samples on every call.
+    /// no mutable shared state, and the same samples on every call.
     /// </summary>
     public static partial class SoundSynth
     {
+        /// <summary>Sample rate of every buffer <see cref="Render"/> returns.</summary>
         public const int SampleRate = 44100;
 
         /// <summary>Number of <see cref="SoundId"/> values, for iterating 0..Count-1 without Enum.GetValues.</summary>

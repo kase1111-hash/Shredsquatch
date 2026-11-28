@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.CompilerServices;
 
 namespace Shredsquatch.Audio.Synth
 {
@@ -19,6 +20,7 @@ namespace Shredsquatch.Audio.Synth
             _state = mixed != 0u ? mixed : 0x9E3779B9u;
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public uint NextUInt()
         {
             uint x = _state;
@@ -36,6 +38,7 @@ namespace Shredsquatch.Audio.Synth
         }
 
         /// <summary>Uniform in [-1, 1): white noise.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public float NextBipolar()
         {
             return (NextUInt() >> 8) * (1f / 8388608f) - 1f;
@@ -45,12 +48,36 @@ namespace Shredsquatch.Audio.Synth
         {
             return min + (max - min) * NextFloat();
         }
+
+        /// <summary>
+        /// Uniform in [0, 1) as a pure function of position: the same (seed, index) always gives
+        /// the same value. Loops draw their noise this way so they can be rendered starting
+        /// from any sample and still repeat exactly.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static float UnitAt(uint seed, int index)
+        {
+            uint x = seed + (uint)index * 0x9E3779B9u;
+            x ^= x >> 16;
+            x *= 0x7FEB352Du;
+            x ^= x >> 15;
+            x *= 0x846CA68Bu;
+            x ^= x >> 16;
+            return (x >> 8) * (1f / 16777216f);
+        }
+
+        /// <summary>White noise in [-1, 1) as a pure function of position; see <see cref="UnitAt"/>.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static float NoiseAt(uint seed, int index)
+        {
+            return UnitAt(seed, index) * 2f - 1f;
+        }
     }
 
     /// <summary>Six dB per octave smoother, usable as a low-pass or (input minus low-pass) high-pass.</summary>
     internal struct OnePole
     {
-        private float _coefficient;
+        private readonly float _coefficient;
         private float _state;
 
         public OnePole(float hz, float sampleRate)
@@ -59,12 +86,14 @@ namespace Shredsquatch.Audio.Synth
             _state = 0f;
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public float LowPass(float x)
         {
             _state = x + (_state - x) * _coefficient + Dsp.Tiny;
             return _state;
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public float HighPass(float x)
         {
             return x - LowPass(x);
@@ -81,6 +110,7 @@ namespace Shredsquatch.Audio.Synth
         private float _b1;
         private float _b2;
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public float Process(float white)
         {
             _b0 = 0.99765f * _b0 + white * 0.0990460f;
@@ -118,6 +148,7 @@ namespace Shredsquatch.Audio.Synth
             _a3 = g * _a2;
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public float LowPass(float x)
         {
             Tick(x, out _, out float low);
@@ -125,18 +156,21 @@ namespace Shredsquatch.Audio.Synth
         }
 
         /// <summary>Band-pass with unity gain at the centre frequency whatever the Q.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public float BandPass(float x)
         {
             Tick(x, out float band, out _);
             return band * _k;
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public float HighPass(float x)
         {
             Tick(x, out float band, out float low);
             return x - _k * band - low;
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private void Tick(float x, out float band, out float low)
         {
             float v3 = x - _ic2;
@@ -158,12 +192,6 @@ namespace Shredsquatch.Audio.Synth
         private float _z1;
         private float _z2;
 
-        public static Biquad LowPass(float hz, float q, float sampleRate)
-        {
-            Prepare(hz, q, sampleRate, out float cos, out float alpha);
-            return Create((1f - cos) * 0.5f, 1f - cos, (1f - cos) * 0.5f, cos, alpha);
-        }
-
         public static Biquad HighPass(float hz, float q, float sampleRate)
         {
             Prepare(hz, q, sampleRate, out float cos, out float alpha);
@@ -177,6 +205,7 @@ namespace Shredsquatch.Audio.Synth
             return Create(alpha, 0f, -alpha, cos, alpha);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public float Process(float x)
         {
             float y = _b0 * x + _z1;
@@ -214,18 +243,21 @@ namespace Shredsquatch.Audio.Synth
     {
         private float _phase;
 
+        /// <param name="phase">Starting phase in cycles; 0.5 starts a saw and 0.25 a triangle at a zero crossing.</param>
         public Osc(float phase)
         {
             _phase = phase - MathF.Floor(phase);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public float Sine(float increment)
         {
-            float value = MathF.Sin(Dsp.TwoPi * _phase);
+            float value = Dsp.Sine(_phase);
             Advance(increment);
             return value;
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public float Saw(float increment)
         {
             float value = 2f * _phase - 1f - Dsp.PolyBlep(_phase, increment);
@@ -234,6 +266,7 @@ namespace Shredsquatch.Audio.Synth
         }
 
         /// <summary>Rectangular wave, high for the first <paramref name="width"/> of each cycle; DC free.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public float Pulse(float increment, float width)
         {
             float falling = _phase - width;
@@ -245,6 +278,7 @@ namespace Shredsquatch.Audio.Synth
             return value;
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public float Triangle(float increment)
         {
             float top = _phase + 0.5f;
@@ -257,6 +291,7 @@ namespace Shredsquatch.Audio.Synth
             return value;
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private void Advance(float increment)
         {
             _phase += increment;
@@ -310,9 +345,14 @@ namespace Shredsquatch.Audio.Synth
         private readonly float _damping;
         private readonly float _outputGain;
 
+        /// <param name="sampleRate">Sample rate the reverb will run at.</param>
+        /// <param name="decaySeconds">Time for the low end of the tail to fall by 60 dB.</param>
+        /// <param name="dampingHz">Low-pass inside the combs: above this the tail dies sooner and sounds duller.</param>
         public Reverb(float sampleRate, float decaySeconds, float dampingHz)
         {
             float scale = sampleRate / TuningRate;
+            _damping = MathF.Exp(-Dsp.TwoPi * dampingHz / sampleRate);
+
             float energy = 0f;
             for (int i = 0; i < _combs.Length; i++)
             {
@@ -320,16 +360,22 @@ namespace Shredsquatch.Audio.Synth
                 _combs[i] = new float[length];
 
                 // Each trip round the comb loses just enough for a 60 dB fall over decaySeconds
-                _combFeedback[i] = MathF.Pow(10f, -3f * length / (decaySeconds * sampleRate));
-                energy += 1f / (1f - _combFeedback[i] * _combFeedback[i]);
+                float feedback = MathF.Pow(10f, -3f * length / (decaySeconds * sampleRate));
+                _combFeedback[i] = feedback;
+
+                // Energy of this comb's impulse response, damping included: the average over
+                // frequency of 1 / (1 - |feedback * lowpass|^2), which has this closed form
+                float a = feedback * feedback * (1f - _damping) * (1f - _damping);
+                float b = 1f + _damping * _damping - a;
+                energy += 1f + a / MathF.Sqrt(b * b - 4f * _damping * _damping);
             }
             for (int i = 0; i < _allPasses.Length; i++)
             {
                 _allPasses[i] = new float[Math.Max(1, (int)MathF.Round(AllPassTuning[i] * scale))];
             }
 
-            _damping = MathF.Exp(-Dsp.TwoPi * dampingHz / sampleRate);
-            // Longer tails ring with more total energy; divide it out so decay does not change loudness
+            // Longer or brighter tails carry more energy; dividing it out keeps the wet level
+            // equal to the input's (for noise) whatever the settings
             _outputGain = 1f / MathF.Sqrt(energy);
         }
 
@@ -348,15 +394,18 @@ namespace Shredsquatch.Audio.Synth
                 sum += delayed;
             }
 
+            // True all-passes: they scatter the combs' echoes in time without colouring or
+            // amplifying them, which is what keeps the output level predictable
             float y = sum * _outputGain;
             for (int i = 0; i < _allPasses.Length; i++)
             {
                 float[] line = _allPasses[i];
                 int position = _allPassPosition[i];
                 float delayed = line[position];
-                line[position] = y + delayed * AllPassGain;
+                float stored = y + delayed * AllPassGain;
+                line[position] = stored;
                 _allPassPosition[i] = position + 1 == line.Length ? 0 : position + 1;
-                y = delayed - y * AllPassGain;
+                y = delayed - stored * AllPassGain;
             }
             return y;
         }
@@ -367,17 +416,34 @@ namespace Shredsquatch.Audio.Synth
     {
         public const float TwoPi = 6.2831855f;
 
-        /// <summary>Added inside feedback paths so decaying filter states never go denormal (slow on x86 and WebAssembly).</summary>
+        /// <summary>
+        /// Added inside feedback paths so decaying filter states never go denormal, which is
+        /// slow on x86 and in WebAssembly. At -400 dB it cannot be heard.
+        /// </summary>
         public const float Tiny = 1e-20f;
+
+        private const int SineTableSize = 2048;
+
+        // Two guard entries: rounding can land a lookup exactly on the last index
+        private static readonly float[] SineTable = BuildSineTable();
+
+        /// <summary>
+        /// sin(2 pi x) for x in turns, by interpolated table lookup. Sines are the inner loop
+        /// of most sounds here; this is several times cheaper than MathF.Sin (more so in
+        /// WebAssembly) and its error sits near -118 dB.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static float Sine(float turns)
+        {
+            float position = (turns - MathF.Floor(turns)) * SineTableSize;
+            int index = (int)position;
+            float value = SineTable[index];
+            return value + (SineTable[index + 1] - value) * (position - index);
+        }
 
         public static float Clamp(float value, float min, float max)
         {
             return value < min ? min : (value > max ? max : value);
-        }
-
-        public static float Lerp(float a, float b, float t)
-        {
-            return a + (b - a) * t;
         }
 
         /// <summary>Equal-tempered frequency of a MIDI note number (69 = A4 = 440 Hz).</summary>
@@ -393,21 +459,25 @@ namespace Shredsquatch.Audio.Synth
         }
 
         /// <summary>
-        /// Odd-symmetric saturator: the Padé approximant of tanh, clamped where it reaches ±1.
+        /// Odd-symmetric saturator: the Pade approximant of tanh, clamped where it reaches +/-1.
         /// Nearly linear below 0.3 and never exceeds full scale.
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static float SoftClip(float x)
         {
             if (x >= 3f) return 1f;
             if (x <= -3f) return -1f;
+
+            // Rounding can carry the quotient a hair past 1 just inside the limits, hence the clamp
             float x2 = x * x;
-            return x * (27f + x2) / (27f + 9f * x2);
+            return Clamp(x * (27f + x2) / (27f + 9f * x2), -1f, 1f);
         }
 
         /// <summary>
-        /// Two-sample polynomial band-limited step residual for a unit-phase oscillator at
-        /// phase <paramref name="t"/> advancing <paramref name="dt"/> per sample.
+        /// Two-sample polynomial band-limited step residual for an oscillator at phase
+        /// <paramref name="t"/> (0..1) advancing <paramref name="dt"/> per sample.
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static float PolyBlep(float t, float dt)
         {
             if (t < dt)
@@ -424,6 +494,7 @@ namespace Shredsquatch.Audio.Synth
         }
 
         /// <summary>Band-limited ramp residual: the integral of <see cref="PolyBlep"/>, for slope corners.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static float PolyBlamp(float t, float dt)
         {
             float x;
@@ -486,21 +557,14 @@ namespace Shredsquatch.Audio.Synth
             if (current > 0f) Scale(buffer, peak / current);
         }
 
-        public static void RemoveMean(float[] buffer)
+        private static float[] BuildSineTable()
         {
-            if (buffer.Length == 0) return;
-
-            double sum = 0.0;
-            for (int i = 0; i < buffer.Length; i++)
+            var table = new float[SineTableSize + 2];
+            for (int i = 0; i < table.Length; i++)
             {
-                sum += buffer[i];
+                table[i] = MathF.Sin(TwoPi * i / SineTableSize);
             }
-
-            float mean = (float)(sum / buffer.Length);
-            for (int i = 0; i < buffer.Length; i++)
-            {
-                buffer[i] -= mean;
-            }
+            return table;
         }
     }
 }

@@ -1,5 +1,3 @@
-using System;
-
 namespace Shredsquatch.Audio.Synth
 {
     // Recipes for the one-shot effects. Each starts with a layer that speaks at once (so the
@@ -7,7 +5,7 @@ namespace Shredsquatch.Audio.Synth
     // Musical effects use notes of A minor / C major so they sit in key with every music track.
     public static partial class SoundSynth
     {
-        // ------------------------------------------------------------------ rider
+        #region Rider
 
         private static float[] Jump(ref Rng rng)
         {
@@ -25,7 +23,7 @@ namespace Shredsquatch.Audio.Synth
             // Air rushing past as the rider leaves the ground: pitch and level climb together
             float[] air = NoiseBand(0.29f, ref rng, Pass.Band, 450f, 2800f, 1.3f);
             Shape(air, (0f, 0f), (0.004f, 0.25f), (0.06f, 0.5f), (0.16f, 1f), (0.29f, 0f));
-            Mix(sound, air, 0.008f, 0.5f);
+            Mix(sound, air, 0.008f, 0.9f);
 
             return Finish(sound, 0.7f);
         }
@@ -65,7 +63,7 @@ namespace Shredsquatch.Audio.Synth
             Perc(body, 0.002f, 0.045f);
             Mix(sound, body, 0f, 1f);
 
-            float[] slap = Modes(0.12f, 235f, 0.022f, Board);
+            float[] slap = Modes(0.12f, 220f, 0.022f, Board);
             Mix(sound, slap, 0.002f, 0.6f);
 
             float[] crunch = NoiseBand(0.4f, ref rng, Pass.Band, 1500f, 900f, 0.8f);
@@ -94,7 +92,7 @@ namespace Shredsquatch.Audio.Synth
             Perc(slam, 0.001f, 0.045f);
             Mix(sound, slam, 0f, 1.6f);
 
-            float[] clack = Modes(0.2f, 310f, 0.03f, Board);
+            float[] clack = Modes(0.2f, 330f, 0.03f, Board);
             Mix(sound, clack, 0.004f, 0.6f);
 
             float[] crunch = NoiseBand(0.5f, ref rng, Pass.Band, 1800f, 1000f, 0.9f);
@@ -166,7 +164,9 @@ namespace Shredsquatch.Audio.Synth
             return Finish(sound, 0.6f);
         }
 
-        // ------------------------------------------------------------------ tricks
+        #endregion
+
+        #region Tricks
 
         private static float[] GrabStart(ref Rng rng)
         {
@@ -245,14 +245,15 @@ namespace Shredsquatch.Audio.Synth
 
             float[] strike = NoiseBand(0.02f, ref rng, Pass.High, 1500f, 1500f, 0.7f);
             Perc(strike, 0.0005f, 0.004f);
-            Mix(sound, strike, 0f, 0.6f);
+            Mix(sound, strike, 0f, 0.5f);
 
             float[] thunk = Tone(0.08f, 180f, 115f, 0.02f, Pure);
             Perc(thunk, 0.001f, 0.02f);
-            Mix(sound, thunk, 0f, 0.6f);
+            Mix(sound, thunk, 0f, 0.45f);
 
+            // The ring of the steel is what makes this a clank rather than a knock, so it leads
             float[] clang = Modes(0.25f, 812f, 0.06f, Metal);
-            Mix(sound, clang, 0.001f, 0.8f);
+            Mix(sound, clang, 0.001f, 1.5f);
 
             return Finish(sound, 0.7f);
         }
@@ -274,7 +275,7 @@ namespace Shredsquatch.Audio.Synth
 
         private static float[] GrindFail(ref Rng rng)
         {
-            var sound = new float[Samples(0.44f)];
+            var sound = new float[Samples(0.42f)];
 
             float[] clunk = Tone(0.1f, 220f, 120f, 0.02f, Pure);
             Perc(clunk, 0.0015f, 0.035f);
@@ -287,15 +288,18 @@ namespace Shredsquatch.Audio.Synth
             Perc(thud, 0.001f, 0.02f);
             Mix(sound, thud, 0f, 0.5f);
 
-            // Falling pitch reads as failure; hollow harmonics keep it from sounding like a reward
-            float[] droop = Slide(0.3f, 740f, 310f, Hollow);
+            // G5 sliding down to E4. Falling pitch reads as failure; hollow harmonics keep it
+            // from sounding like a reward
+            float[] droop = Slide(0.3f, 783.99f, 329.63f, Hollow);
             Shape(droop, (0f, 0f), (0.004f, 1f), (0.2f, 0.7f), (0.3f, 0f));
             Mix(sound, droop, 0.1f, 0.5f);
 
             return Finish(sound, 0.65f);
         }
 
-        // ------------------------------------------------------------------ pickups
+        #endregion
+
+        #region Pickups
 
         private static float[] Coin()
         {
@@ -334,7 +338,7 @@ namespace Shredsquatch.Audio.Synth
             Shape(shimmer, (0f, 0f), (0.3f, 0.5f), (0.45f, 1f), (0.6f, 0f));
             Mix(sound, shimmer, 0.2f, 0.1f);
 
-            AddReverb(sound, 0.8f, 6000f, 0.25f);
+            AddReverb(sound, 0.8f, 6000f, 0.35f);
             return Finish(sound, 0.65f, 0.08f);
         }
 
@@ -381,8 +385,8 @@ namespace Shredsquatch.Audio.Synth
             Shape(hiss, (0f, 0f), (0.004f, 1f), (0.03f, 0.75f), (0.3f, 0.6f), (0.5f, 0f));
             Mix(sound, hiss, 0f, 1f);
 
-            // A slide-whistle fall: the comic "it wilts" under the hiss
-            float[] wilt = Slide(0.5f, 1250f, 320f, Soft);
+            // A slide-whistle fall of two octaves, E6 to E4: the comic "it wilts" under the hiss
+            float[] wilt = Slide(0.5f, 1318.51f, 329.63f, Soft);
             Shape(wilt, (0f, 0f), (0.01f, 0.8f), (0.3f, 1f), (0.5f, 0f));
             Mix(sound, wilt, 0.08f, 0.25f);
 
@@ -400,7 +404,9 @@ namespace Shredsquatch.Audio.Synth
             return Finish(sound, 0.45f);
         }
 
-        // ------------------------------------------------------------------ sasquatch (impacts)
+        #endregion
+
+        #region Sasquatch footfall and heartbeat
 
         private static float[] SasquatchFootstep(ref Rng rng)
         {
@@ -426,7 +432,7 @@ namespace Shredsquatch.Audio.Synth
 
         private static float[] Heartbeat(ref Rng rng)
         {
-            var sound = new float[Samples(0.5f)];
+            var sound = new float[Samples(0.46f)];
 
             // "Lub": the lower, longer first beat; a quieter upper layer keeps it audible on small speakers
             float[] lub = Tone(0.2f, 130f, 65f, 0.03f, Pure);
@@ -435,7 +441,7 @@ namespace Shredsquatch.Audio.Synth
 
             float[] lubKnock = Tone(0.1f, 220f, 160f, 0.02f, Pure);
             Perc(lubKnock, 0.003f, 0.025f);
-            Mix(sound, lubKnock, 0f, 0.6f);
+            Mix(sound, lubKnock, 0f, 0.8f);
 
             // "Dub": tighter and a little higher
             float[] dub = Tone(0.18f, 150f, 78f, 0.025f, Pure);
@@ -444,24 +450,26 @@ namespace Shredsquatch.Audio.Synth
 
             float[] dubKnock = Tone(0.1f, 250f, 180f, 0.02f, Pure);
             Perc(dubKnock, 0.003f, 0.02f);
-            Mix(sound, dubKnock, 0.2f, 0.5f);
+            Mix(sound, dubKnock, 0.2f, 0.65f);
 
             // A muffled knock on each beat, as heard through the chest wall
-            float[] valves = NoiseBand(0.5f, ref rng, Pass.Band, 420f, 420f, 1f);
+            float[] valves = NoiseBand(0.46f, ref rng, Pass.Band, 420f, 420f, 1f);
             Shape(valves, (0f, 0f), (0.004f, 1f), (0.05f, 0f), (0.2f, 0f), (0.204f, 0.8f), (0.245f, 0f));
-            Mix(sound, valves, 0f, 1.4f);
+            Mix(sound, valves, 0f, 2.2f);
 
             Punch(sound, 1.5f);
             return Finish(sound, 0.7f);
         }
 
-        // ------------------------------------------------------------------ ui / flow
+        #endregion
+
+        #region UI and flow
 
         private static float[] UiMove(ref Rng rng)
         {
             var sound = new float[Samples(0.045f)];
 
-            float[] tick = Tone(0.045f, 1400f, 1400f, 1f, Soft);
+            float[] tick = Tone(0.045f, 1396.91f, 1396.91f, 1f, Soft);
             Perc(tick, 0.0008f, 0.008f);
             Mix(sound, tick, 0f, 1f);
 
@@ -499,7 +507,8 @@ namespace Shredsquatch.Audio.Synth
         {
             var sound = new float[Samples(0.2f)];
 
-            float[] bloop = Tone(0.2f, 370f, 555f, 0.03f, Soft);
+            // G4 swooping up a fifth to D5: no third in it, so it reads as neither good news nor bad
+            float[] bloop = Tone(0.2f, 392f, 587.33f, 0.03f, Soft);
             Perc(bloop, 0.004f, 0.04f);
             Mix(sound, bloop, 0f, 1f);
 
@@ -517,28 +526,29 @@ namespace Shredsquatch.Audio.Synth
 
             float[] whoosh = NoiseBand(0.52f, ref rng, Pass.Band, 300f, 4200f, 1.5f);
             Shape(whoosh, (0f, 0f), (0.004f, 0.2f), (0.3f, 0.5f), (0.48f, 1f), (0.52f, 0.2f));
-            Mix(sound, whoosh, 0f, 0.6f);
+            Mix(sound, whoosh, 0f, 0.9f);
 
             // A3 gliding up two octaves into the hit
             float[] riser = Slide(0.5f, 220f, 880f, Warm);
             Shape(riser, (0f, 0f), (0.01f, 0.15f), (0.45f, 0.8f), (0.5f, 0f));
-            Mix(sound, riser, 0f, 0.25f);
+            Mix(sound, riser, 0f, 0.35f);
 
             // The hit: open fifths on A, neither major nor minor, over a kick
             const float Hit = 0.5f;
-            Struck(sound, Hit, 0.38f, 81f, 0.5f, Chime, 0.12f);
-            Struck(sound, Hit, 0.38f, 88f, 0.4f, Chime, 0.12f);
-            Struck(sound, Hit, 0.38f, 93f, 0.3f, Chime, 0.1f);
+            Struck(sound, Hit, 0.38f, 81f, 0.8f, Chime, 0.12f);
+            Struck(sound, Hit, 0.38f, 88f, 0.65f, Chime, 0.12f);
+            Struck(sound, Hit, 0.38f, 93f, 0.5f, Chime, 0.1f);
 
-            float[] kick = Tone(0.2f, 140f, 55f, 0.03f, Pure);
-            Perc(kick, 0.002f, 0.06f);
-            Mix(sound, kick, Hit, 0.8f);
+            float[] kick = Tone(0.2f, 165f, 55f, 0.03f, Pure);
+            Perc(kick, 0.002f, 0.05f);
+            Mix(sound, kick, Hit, 0.6f);
 
             float[] splash = NoiseBand(0.15f, ref rng, Pass.Band, 6000f, 6000f, 0.8f);
             Perc(splash, 0.001f, 0.04f);
-            Mix(sound, splash, Hit, 0.3f);
+            Mix(sound, splash, Hit, 0.5f);
 
-            AddReverb(sound, 0.7f, 6000f, 0.2f);
+            Punch(sound, 1.4f);
+            AddReverb(sound, 0.7f, 6000f, 0.28f);
             return Finish(sound, 0.7f, 0.06f);
         }
 
@@ -551,22 +561,22 @@ namespace Shredsquatch.Audio.Synth
             for (int i = 0; i < notes.Length; i++)
             {
                 float length = i == notes.Length - 1 ? 0.62f : 0.24f;
-                Brass(sound, 0.2f * i, length, notes[i], 0.55f, 3f);
-                Brass(sound, 0.2f * i, length, notes[i] - 12f, 0.4f, 3f);
+                Brass(sound, 0.2f * i, length, notes[i], 0.8f, 3f);
+                Brass(sound, 0.2f * i, length, notes[i] - 12f, 0.6f, 3f);
             }
 
             // The final note lands with a thud
             const float Landing = 0.6f;
-            float[] thud = Tone(0.4f, 100f, 38f, 0.06f, Pure);
-            Perc(thud, 0.003f, 0.12f);
+            float[] thud = Tone(0.3f, 120f, 55f, 0.05f, Pure);
+            Perc(thud, 0.003f, 0.08f);
             Saturate(thud, 1.6f);
-            Mix(sound, thud, Landing, 0.9f);
+            Mix(sound, thud, Landing, 0.7f);
 
             float[] weight = NoiseBand(0.2f, ref rng, Pass.Low, 500f, 200f, 0.7f);
             Perc(weight, 0.002f, 0.05f);
-            Mix(sound, weight, Landing, 0.4f);
+            Mix(sound, weight, Landing, 0.5f);
 
-            AddReverb(sound, 1f, 3500f, 0.3f);
+            AddReverb(sound, 1f, 3500f, 0.4f);
             return Finish(sound, 0.75f, 0.2f);
         }
 
@@ -586,7 +596,7 @@ namespace Shredsquatch.Audio.Synth
             Brass(sound, Arrival, 0.6f, 60f, 0.4f, 4f);
             Brass(sound, Arrival, 0.6f, 48f, 0.35f, 4f);
 
-            AddReverb(sound, 0.9f, 5000f, 0.22f);
+            AddReverb(sound, 0.9f, 5000f, 0.3f);
             return Finish(sound, 0.7f, 0.15f);
         }
 
@@ -599,30 +609,30 @@ namespace Shredsquatch.Audio.Synth
             Struck(sound, 0.13f, 0.55f, 86f, 0.9f, Chime, 0.13f);
             Struck(sound, 0.26f, 0.58f, 91f, 1f, Chime, 0.14f);
 
-            AddReverb(sound, 0.9f, 7000f, 0.25f);
+            AddReverb(sound, 0.9f, 7000f, 0.35f);
             return Finish(sound, 0.6f, 0.1f);
         }
 
-        // ------------------------------------------------------------------ hazards
+        #endregion
+
+        #region Mode hazards
 
         private static float[] BoulderWarning()
         {
-            var sound = new float[Samples(0.42f)];
+            var sound = new float[Samples(0.4f)];
 
             // A3 against D#4, a tritone: deliberately the one sound that is not in key
             for (int pulse = 0; pulse < 2; pulse++)
             {
                 float at = 0.21f * pulse;
 
-                float[] low = PulseTone(0.17f, 220f, 0.35f);
-                float[] high = PulseTone(0.17f, 311.13f, 0.35f);
-                float[] sub = Tone(0.17f, 110f, 110f, 1f, Pure);
-                Mix(low, high, 0f, 0.7f);
-                Mix(low, sub, 0f, 0.5f);
+                float[] alarm = PulseTone(0.17f, 220f, 0.35f);
+                Mix(alarm, PulseTone(0.17f, 311.13f, 0.35f), 0f, 0.7f);
+                Mix(alarm, Tone(0.17f, 110f, 110f, 1f, Pure), 0f, 0.5f);
 
-                Filter(low, Pass.Low, 1800f, 1800f, 0.8f);
-                Shape(low, (0f, 0f), (0.004f, 1f), (0.14f, 1f), (0.17f, 0f));
-                Mix(sound, low, at, 1f);
+                Filter(alarm, Pass.Low, 1800f, 1800f, 0.8f);
+                Shape(alarm, (0f, 0f), (0.004f, 1f), (0.14f, 1f), (0.17f, 0f));
+                Mix(sound, alarm, at, 1f);
             }
 
             return Finish(sound, 0.7f);
@@ -641,7 +651,7 @@ namespace Shredsquatch.Audio.Synth
             Perc(crack, 0.0008f, 0.03f);
             Mix(sound, crack, 0f, 1.6f);
 
-            float[] stone = Modes(0.2f, 190f, 0.05f, Rock);
+            float[] stone = Modes(0.2f, 196f, 0.05f, Rock);
             Mix(sound, stone, 0.001f, 1.2f);
 
             float[] split = Modes(0.15f, 330f, 0.035f, Rock);
@@ -688,5 +698,7 @@ namespace Shredsquatch.Audio.Synth
 
             return Finish(sound, 0.6f);
         }
+
+        #endregion
     }
 }

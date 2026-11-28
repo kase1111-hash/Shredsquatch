@@ -9,14 +9,19 @@ namespace Shredsquatch.Audio.Synth
     /// </summary>
     public sealed class MusicRenderer
     {
+        /// <summary>Sample rate of <see cref="Samples"/>. Half the effects' rate: the music has nothing above 11 kHz to lose.</summary>
         public const int SampleRate = 22050;
 
         // One unit of Step budget is one short note, or this many samples of a longer note
         // or of a post-processing pass
         private const int WorkUnit = 4096;
 
-        // Passes over the whole loop after the notes: effects warm-up, effects, master, level
-        private const int LoopPasses = 4;
+        // Passes over the whole loop after the notes: effects, master, level
+        private const int LoopPasses = 3;
+
+        // How much of the loop's end is played into the echo and reverb before the pass that
+        // is kept. Their tails are inaudible long before this, so it is as good as a full pass.
+        private const float EffectsWarmupSeconds = 6f;
 
         private const float SubsonicHz = 25f;
 
@@ -32,21 +37,26 @@ namespace Shredsquatch.Audio.Synth
 
         private readonly Score _score;
         private readonly float[] _mix;
+        private readonly long _unitsTotal;
+        private readonly int _warmupStart;
+
+        // Working state, released once the stage that needs it has run
         private float[] _send;
         private float[] _scratch;
         private Echo _echo;
         private Reverb _reverb;
         private OnePole _subsonic;
+
         private Stage _stage;
         private int _cursor;
         private long _unitsDone;
-        private readonly long _unitsTotal;
         private float _masterGain;
         private float _peak;
         private double _sum;
         private float _min;
         private float _max;
 
+        /// <summary>Builds the track's note list (cheap); no audio is rendered until <see cref="Step"/>.</summary>
         public MusicRenderer(MusicTrack track)
         {
             _score = MusicScores.Build(track, SampleRate);
@@ -63,7 +73,8 @@ namespace Shredsquatch.Audio.Synth
                 units += NoteCost(length);
             }
             _scratch = new float[longest];
-            _unitsTotal = units + LoopPasses * (long)PassCost(TotalSamples);
+            _warmupStart = Math.Max(0, TotalSamples - (int)(EffectsWarmupSeconds * SampleRate));
+            _unitsTotal = units + PassCost(TotalSamples - _warmupStart) + LoopPasses * (long)PassCost(TotalSamples);
 
             _echo = new Echo(_score.StepToSamples(_score.EchoSteps), _score.EchoFeedback, 3000f, SampleRate);
             _reverb = new Reverb(SampleRate, _score.ReverbSeconds, 4000f);
@@ -79,6 +90,7 @@ namespace Shredsquatch.Audio.Synth
             get { return IsDone ? 1f : Math.Min(0.999f, (float)_unitsDone / _unitsTotal); }
         }
 
+        /// <summary>True once <see cref="Samples"/> holds the finished loop.</summary>
         public bool IsDone
         {
             get { return _stage == Stage.Done; }
@@ -151,12 +163,16 @@ namespace Shredsquatch.Audio.Synth
                 _unitsDone += cost;
             }
 
-            if (_cursor == _score.Notes.Count) Advance(Stage.EffectsWarmup);
+            if (_cursor == _score.Notes.Count)
+            {
+                Advance(Stage.EffectsWarmup);
+                _cursor = _warmupStart;
+            }
         }
 
         /// <summary>
-        /// Echo and reverb over the send bus. The warm-up pass only fills the delay lines, so
-        /// the pass that is kept starts with the tails of the loop's own ending already ringing.
+        /// Echo and reverb over the send bus. The warm-up pass plays only the end of the loop
+        /// into the delay lines, so the pass that is kept starts with those tails already ringing.
         /// </summary>
         private void RunEffects(int units)
         {

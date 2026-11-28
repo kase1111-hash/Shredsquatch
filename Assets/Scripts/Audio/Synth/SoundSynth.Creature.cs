@@ -1,5 +1,3 @@
-using System;
-
 namespace Shredsquatch.Audio.Synth
 {
     // The Sasquatch's voice: a crude source-filter model of a very large throat.
@@ -17,6 +15,7 @@ namespace Shredsquatch.Audio.Synth
             /// <summary>Second formant in Hz: higher is a tenser, more snarling mouth shape.</summary>
             public (float time, float value)[] Formant2;
 
+            /// <summary>Third formant in Hz, fixed: it adds bite rather than vowel colour.</summary>
             public float Formant3;
 
             /// <summary>Loudness contour, 0..1. Drives the distortion too, so louder is rougher.</summary>
@@ -34,6 +33,7 @@ namespace Shredsquatch.Audio.Synth
             /// <summary>Level of the unfiltered low end: the size of the body behind the voice.</summary>
             public float Chest;
 
+            /// <summary>Gain into the saturator at full level: how hard the voice is being forced.</summary>
             public float Drive;
         }
 
@@ -87,7 +87,7 @@ namespace Shredsquatch.Audio.Synth
 
             // Heard from up the slope: one soft slap off the far side and a long, dull tail
             AddEcho(sound, 0.19f, 0.3f, 1800f, 0.22f);
-            AddReverb(sound, 1.6f, 3000f, 0.25f);
+            AddReverb(sound, 1.6f, 3000f, 0.35f);
             return Finish(sound, 0.95f, 0.3f);
         }
 
@@ -107,23 +107,23 @@ namespace Shredsquatch.Audio.Synth
             float[] gains = { 1f, 0.6f };
             for (int i = 0; i < times.Length; i++)
             {
-                float[] thud = Tone(0.4f, 100f, 32f, 0.06f, Pure);
-                Perc(thud, 0.002f, 0.12f);
+                float[] thud = Tone(0.4f, 130f, 45f, 0.05f, Pure);
+                Perc(thud, 0.002f, 0.1f);
                 Saturate(thud, 2.2f);
-                Mix(sound, thud, times[i], gains[i]);
+                Mix(sound, thud, times[i], gains[i] * 0.8f);
 
                 float[] slam = NoiseBand(0.2f, ref rng, Pass.Low, 3000f, 600f, 0.7f);
                 Perc(slam, 0.001f, 0.05f);
-                Mix(sound, slam, times[i], gains[i] * 0.8f);
+                Mix(sound, slam, times[i], gains[i]);
 
                 float[] crunch = NoiseBand(0.5f, ref rng, Pass.Band, 1600f, 800f, 0.8f);
                 Granulate(crunch, ref rng, 260f, 0.004f);
                 Shape(crunch, (0f, 0f), (0.004f, 1f), (0.12f, 0.6f), (0.5f, 0f));
-                Mix(sound, crunch, times[i], gains[i] * 0.6f);
+                Mix(sound, crunch, times[i], gains[i] * 1.2f);
             }
 
             Punch(sound, 2f);
-            AddReverb(sound, 0.8f, 3000f, 0.12f);
+            AddReverb(sound, 0.8f, 3000f, 0.16f);
             return Finish(sound, 0.98f, 0.15f);
         }
 
@@ -186,7 +186,7 @@ namespace Shredsquatch.Audio.Synth
 
                 growlPhase += growlHz / SampleRate;
                 if (growlPhase >= 1f) growlPhase -= 1f;
-                float pulse = 0.5f + 0.5f * MathF.Cos(Dsp.TwoPi * growlPhase);
+                float pulse = 0.5f + 0.5f * Dsp.Sine(growlPhase + 0.25f);
                 float gate = 1f - voice.GrowlDepth * (1f - pulse * pulse);
 
                 float excitation = tilt.LowPass(buzz) * gate

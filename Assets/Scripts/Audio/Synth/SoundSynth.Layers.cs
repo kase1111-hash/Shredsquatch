@@ -69,8 +69,14 @@ namespace Shredsquatch.Audio.Synth
         // Filtered noise layers are levelled to this RMS, which puts their peaks near 1
         private const float NoiseRms = 0.25f;
 
+        // Loops meet the soft clipper at this RMS: only the tallest noise peaks get rounded off
+        private const float LoopRms = 0.22f;
+
         // Swept filters retune this often; fast enough to be smooth, cheap next to a per-sample tan()
         private const int ControlInterval = 16;
+
+        // The loops' modulators all move slower than 2 Hz, so they can be updated less often
+        private const int LoopControlInterval = 64;
 
         private const float FadeOutSeconds = 0.012f;
 
@@ -79,7 +85,7 @@ namespace Shredsquatch.Audio.Synth
             return (int)MathF.Round(seconds * SampleRate);
         }
 
-        // ------------------------------------------------------------------ generators
+        #region Generators
 
         /// <summary>
         /// White noise through a 12 dB/octave filter whose cutoff sweeps geometrically from
@@ -155,11 +161,10 @@ namespace Shredsquatch.Audio.Synth
 
             for (int i = 0; i < layer.Length; i++)
             {
-                float angle = Dsp.TwoPi * phase;
-                float value = gains[0] * MathF.Sin(angle);
+                float value = gains[0] * Dsp.Sine(phase);
                 for (int h = 1; h < count; h++)
                 {
-                    if (gains[h] != 0f) value += gains[h] * MathF.Sin(angle * (h + 1));
+                    if (gains[h] != 0f) value += gains[h] * Dsp.Sine(phase * (h + 1));
                 }
                 layer[i] = value / norm;
 
@@ -190,18 +195,22 @@ namespace Shredsquatch.Audio.Synth
                 float hz = baseHz * set.Ratios[m];
                 if (hz >= SampleRate * 0.45f) continue;
 
-                float increment = hz / SampleRate;
-                float decay = Dsp.DecayRate(tau * set.Decays[m], SampleRate);
-                float gain = set.Gains[m];
-                float phase = 0f;
-                norm += gain;
+                // A damped sine is the impulse response of a two-pole resonator, so each sample
+                // costs two multiplies instead of a sine. Doubles keep low partials in tune.
+                double w = 2.0 * Math.PI * hz / SampleRate;
+                double r = Math.Exp(-1.0 / (tau * set.Decays[m] * SampleRate));
+                double a1 = 2.0 * r * Math.Cos(w);
+                double a2 = -r * r;
+                double previous = 0.0;
+                double current = set.Gains[m] * r * Math.Sin(w);
+                norm += set.Gains[m];
 
-                for (int i = 0; i < layer.Length; i++)
+                for (int i = 1; i < layer.Length; i++)
                 {
-                    layer[i] += gain * MathF.Sin(Dsp.TwoPi * phase);
-                    phase += increment;
-                    if (phase >= 1f) phase -= 1f;
-                    gain *= decay;
+                    layer[i] += (float)current;
+                    double next = a1 * current + a2 * previous;
+                    previous = current;
+                    current = next;
                 }
             }
 
@@ -239,7 +248,9 @@ namespace Shredsquatch.Audio.Synth
             return layer;
         }
 
-        // ------------------------------------------------------------------ processors
+        #endregion
+
+        #region Processors
 
         /// <summary>12 dB/octave filter, optionally swept geometrically across the layer.</summary>
         private static void Filter(float[] layer, Pass pass, float startHz, float endHz, float q)
@@ -281,10 +292,15 @@ namespace Shredsquatch.Audio.Synth
             }
         }
 
-        /// <summary>Percussive envelope: linear attack, then exponential decay with time constant <paramref name="tau"/>.</summary>
+        /// <summary>
+        /// Percussive envelope: linear attack, then exponential decay with time constant
+        /// <paramref name="tau"/>. The last few milliseconds ramp to zero so a layer shorter
+        /// than its own decay still ends cleanly.
+        /// </summary>
         private static void Perc(float[] layer, float attack, float tau)
         {
             int attackSamples = Math.Max(1, Samples(attack));
+            int releaseSamples = Math.Max(1, Math.Min(layer.Length / 4, Samples(0.003f)));
             float decay = Dsp.DecayRate(tau, SampleRate);
             float level = 1f;
 
@@ -299,6 +315,9 @@ namespace Shredsquatch.Audio.Synth
                     layer[i] *= level;
                     level *= decay;
                 }
+
+                int remaining = layer.Length - 1 - i;
+                if (remaining < releaseSamples) layer[i] *= (float)remaining / releaseSamples;
             }
         }
 
@@ -391,19 +410,36 @@ namespace Shredsquatch.Audio.Synth
         {
             for (int i = 0; i < layer.Length; i++)
             {
-                float wobble = 0.5f + 0.5f * MathF.Cos(Dsp.TwoPi * hz * i / SampleRate);
+                float wobble = 0.5f + 0.5f * Dsp.Sine(hz * i / SampleRate + 0.25f);
                 layer[i] *= 1f - depth * wobble;
             }
         }
 
+        /// <summary>Scales a layer to the given RMS level.</summary>
         private static void LevelRms(float[] layer, float rms)
         {
-            double sum = 0.0;
+            double energy = 0.0;
             for (int i = 0; i < layer.Length; i++)
             {
-                sum += layer[i] * layer[i];
+                energy += layer[i] * layer[i];
             }
-            if (sum > 0.0) Dsp.Scale(layer, rms / (float)Math.Sqrt(sum / layer.Length));
+            if (energy > 0.0) Dsp.Scale(layer, rms / (float)Math.Sqrt(energy / layer.Length));
+        }
+
+        /// <summary>
+        /// Adds <paramref name="layer"/> to <paramref name="bed"/> at <paramref name="level"/> times the
+        /// bed's own RMS. The energies (sums of squares) are passed in because the loops that
+        /// use this gather them while rendering, which saves a pass over several seconds of audio.
+        /// </summary>
+        private static void MixRelative(float[] bed, double bedEnergy, float[] layer, double layerEnergy, float level)
+        {
+            if (layerEnergy <= 0.0) return;
+
+            float gain = level * (float)Math.Sqrt(bedEnergy / layerEnergy);
+            for (int i = 0; i < bed.Length; i++)
+            {
+                bed[i] += layer[i] * gain;
+            }
         }
 
         /// <summary>Adds a layer into the sound starting <paramref name="at"/> seconds in; anything past the end is dropped.</summary>
@@ -417,6 +453,7 @@ namespace Shredsquatch.Audio.Synth
             }
         }
 
+        /// <summary>Adds feedback echoes of the whole sound to itself.</summary>
         private static void AddEcho(float[] sound, float delay, float feedback, float dampingHz, float mix)
         {
             var echo = new Echo(Samples(delay), feedback, dampingHz, SampleRate);
@@ -426,6 +463,7 @@ namespace Shredsquatch.Audio.Synth
             }
         }
 
+        /// <summary>Adds a reverb tail (60 dB decay time <paramref name="decay"/> seconds) of the whole sound to itself.</summary>
         private static void AddReverb(float[] sound, float decay, float dampingHz, float mix)
         {
             var reverb = new Reverb(SampleRate, decay, dampingHz);
@@ -435,7 +473,9 @@ namespace Shredsquatch.Audio.Synth
             }
         }
 
-        // ------------------------------------------------------------------ notes
+        #endregion
+
+        #region Notes
 
         /// <summary>One plain note: a harmonic tone with a percussive envelope.</summary>
         private static void Note(float[] sound, float at, float seconds, float midi, float gain, float[] timbre, float tau)
@@ -443,7 +483,6 @@ namespace Shredsquatch.Audio.Synth
             float hz = Dsp.MidiToHz(midi);
             float[] note = Tone(seconds, hz, hz, 1f, timbre);
             Perc(note, 0.002f, tau);
-            Fade(note, 0f, MathF.Min(0.01f, seconds * 0.25f));
             Mix(sound, note, at, gain);
         }
 
@@ -468,7 +507,9 @@ namespace Shredsquatch.Audio.Synth
             Mix(sound, note, at, gain);
         }
 
-        // ------------------------------------------------------------------ finishing
+        #endregion
+
+        #region Finishing
 
         /// <summary>
         /// Last step of every one-shot: strip subsonics, guarantee click-free ends and zero DC,
@@ -500,23 +541,53 @@ namespace Shredsquatch.Audio.Synth
             float correction = (float)(sum / (0.5 * sound.Length));
             for (int i = 0; i < sound.Length; i++)
             {
-                sound[i] -= correction * (0.5f - 0.5f * MathF.Cos(Dsp.TwoPi * (i + 0.5f) / sound.Length));
+                sound[i] -= correction * (0.5f - 0.5f * Dsp.Sine((i + 0.5f) / sound.Length + 0.25f));
             }
         }
 
         /// <summary>
-        /// Last step of every loop. Everything here is memoryless or exactly periodic, so the
-        /// seam the loop was built with survives. The soft clip trims noise peaks so more of
-        /// the peak budget is spent on loudness.
+        /// Last step of every loop: centre it, soft clip the tallest noise peaks so more of the
+        /// peak budget is spent on loudness, and set the final peak. Every operation is
+        /// memoryless or exactly periodic, so the seam the loop was built with survives.
         /// </summary>
         private static float[] FinishLoop(float[] loop, float peak)
         {
-            Dsp.RemoveMean(loop);
-            LevelRms(loop, 0.22f);
-            Saturate(loop, 1f);
-            Dsp.RemoveMean(loop);
-            Dsp.Normalize(loop, peak);
+            int length = loop.Length;
+            double sum = 0.0;
+            double energy = 0.0;
+            for (int i = 0; i < length; i++)
+            {
+                sum += loop[i];
+                energy += loop[i] * loop[i];
+            }
+
+            float mean = (float)(sum / length);
+            double variance = energy / length - (sum / length) * (sum / length);
+            float gain = variance > 0.0 ? LoopRms / (float)Math.Sqrt(variance) : 0f;
+
+            // The clipper can leave a small offset of its own, so the mean is taken out again after it
+            sum = 0.0;
+            float min = float.MaxValue;
+            float max = float.MinValue;
+            for (int i = 0; i < length; i++)
+            {
+                float value = Dsp.SoftClip((loop[i] - mean) * gain);
+                loop[i] = value;
+                sum += value;
+                if (value < min) min = value;
+                if (value > max) max = value;
+            }
+
+            mean = (float)(sum / length);
+            float top = Math.Max(max - mean, mean - min);
+            float scale = top > 0f ? peak / top : 0f;
+            for (int i = 0; i < length; i++)
+            {
+                loop[i] = (loop[i] - mean) * scale;
+            }
             return loop;
         }
+
+        #endregion
     }
 }
