@@ -13,19 +13,22 @@ A 3D first-person snowboarding infinite runner game built in Unity - a spiritual
 
 ```
 Assets/
-├── Scripts/           # C# source code (~14.4k lines, 65 files)
-│   ├── Core/          # GameManager, state, constants, error handling
+├── Scripts/           # C# source code
+│   ├── Core/          # GameManager, state, settings, constants, error handling
 │   ├── Player/        # PlayerController, physics, input, camera
 │   ├── Tricks/        # TrickController, RailGrindController
 │   ├── Terrain/       # TerrainGenerator, procedural generation
 │   ├── Sasquatch/     # SasquatchAI, chase mechanics
 │   ├── Powerups/      # Collectibles, power-ups, spawning
-│   ├── UI/            # HUD, menus, game over screens
-│   ├── Audio/         # AudioManager, sound handling
+│   ├── Modes/         # Avalanche and Storm: engine-free cores + directors
+│   ├── UI/            # HUDController, GameFlowUI (menus), UiFactory
+│   │   └── Layout/    # Engine-free screen layouts and their solver
+│   ├── Audio/         # AudioManager, GameAudioDirector
+│   │   └── Synth/     # Engine-free synthesis of every sound
 │   ├── Progression/   # Achievements, leaderboards, saves
 │   ├── Configuration/ # PrefabRegistry, configs
 │   ├── Procedural/    # ProceduralAssetFactory, mesh generation
-│   ├── Rendering/     # ShaderManager, visual effects
+│   ├── Rendering/     # EnvironmentController, SkyModel, ShaderManager
 │   └── Editor/        # Editor tools, validators
 ├── Shaders/           # 10 custom URP shaders
 ├── Prefabs/           # Game object prefabs
@@ -33,6 +36,8 @@ Assets/
 ├── Scenes/            # GameScene.unity (main scene)
 ├── Input/             # ShredsquatchControls.inputactions
 └── Tests/             # PlayMode and EditMode tests
+Tools/
+└── LogicTests/        # .NET project that runs the engine-free EditMode tests without Unity
 ```
 
 ## Building & Testing
@@ -51,12 +56,27 @@ Assets/
 - Select the Play Mode or Edit Mode tab
 - Run all tests
 
+### Running Tests Without Unity
+```bash
+dotnet test Tools/LogicTests
+```
+Runs the Edit Mode tests that use no Unity types (marked "engine-free" below) on plain
+.NET; CI does the same. A new engine-free class or test file has to be added to
+`Tools/LogicTests/LogicTests.csproj` by hand.
+
 Key test files:
+- `UiLayoutTests.cs` (Edit Mode, engine-free) - HUD and menu layouts: on-canvas, no overlap, ids the controllers use
+- `UiTextTests.cs` (Edit Mode, engine-free) - How numbers are written on screen: rounding, region-independence
+- `SkyModelTests.cs` (Edit Mode, engine-free) - Day/night curve: phase visibility, continuity, fog density, the sun actually lighting the slope without clipping it
+- `GameModeSimTests.cs` (Edit Mode, engine-free) - Avalanche boulders and Storm gusts: fairness, warnings, determinism
+- `ProgressTests.cs` (Edit Mode, engine-free) - Bests, totals and unlocks recorded for a run
+- `AudioSynthTests.cs` (Edit Mode, engine-free) - Every synthesized sound: level, length, clean ends, seamless loops
+- `PitchLadderTests.cs` (Edit Mode, engine-free) - Coin and combo pitch steps stay in key, and match the notes the synth plays
 - `TerrainStreamingTests.cs` - Chunk loading/unloading
 - `ErrorRecoveryTests.cs` - Safe execution and recovery
 - `SasquatchChaseTests.cs` - Chase AI behavior
 - `PlayerTrickScoringTests.cs` - Trick and combo system
-- `TerrainFeaturesTests.cs` (Edit Mode) - Terrain feature math: spawn area, determinism, slopes, drop/chute footprints stay inside their cell/lane
+- `TerrainFeaturesTests.cs` (Edit Mode, engine-free) - Terrain feature math: spawn area, determinism, slopes, drop/chute footprints stay inside their cell/lane
 - `ParkFeatureBuilderTests.cs` (Edit Mode) - Kicker/box builders, grind surface math, reservations
 
 ### Validation
@@ -94,7 +114,8 @@ Tricks), which per-feature assemblies cannot express.
 ### Key Systems
 | Class | Purpose |
 |-------|---------|
-| `GameManager` | Central state machine, run statistics |
+| `GameManager` | Central state machine, run statistics, run recording |
+| `SceneInitializer` | Wires the scene and creates the code-built systems (audio, HUD, menus, progression, environment, modes) |
 | `PlayerController` | Orchestrates physics, input, jumping, crashing |
 | `SnowboardPhysics` | Gravity-driven descent, carving, momentum |
 | `TrickController` | Trick execution, combo tracking |
@@ -107,7 +128,16 @@ Tricks), which per-feature assemblies cannot express.
 | `ParkFeatureBuilder` | Runtime kickers, boxes and ramp zones |
 | `RailGrindController` | Rail and park-box grinding with balance mechanics |
 | `ErrorRecoveryManager` | Safe execution wrappers |
-| `ShaderManager` | Runtime shader property management |
+| `HUDController` | The in-run HUD, built at runtime from `HudLayout` |
+| `GameFlowUI` | Title, pause, results and settings pages; owns the pause key |
+| `UiFactory` / `UiLayoutSolver` | Build uGUI from layout data / solve the same data without Unity |
+| `AudioManager` | Synthesizes clips over several frames, one-shots, loop mix, music crossfade |
+| `GameAudioDirector` | Turns gameplay events into sound and picks the music |
+| `SoundSynth` / `MusicRenderer` | Engine-free synthesis of every effect, loop and music track |
+| `EnvironmentController` / `SkyModel` | Day/night light, fog, headlamp and snowfall / the curves behind them |
+| `AvalancheDirector` / `AvalancheSim` | Avalanche Mode's boulders / their rules |
+| `StormDirector` / `WindModel` | Storm Mode's gusts / their rules |
+| `ShaderManager` | Runtime shader property management (not in the scene yet) |
 
 ### Design Patterns
 - **Singleton**: GameManager, ErrorRecoveryManager, AudioManager
@@ -116,7 +146,21 @@ Tricks), which per-feature assemblies cannot express.
 - **Object Pooling**: For powerups and obstacles
 - **Component**: MonoBehaviour-based composition
 
+### Engine-Free Cores
+Rules that do not need the engine live in classes with no `using UnityEngine`
+(`TerrainFeatures`, `UI/Layout`, `SkyModel`, `AvalancheSim`, `WindModel`, `Audio/Synth`,
+`GameState.cs`), with a thin MonoBehaviour applying them. That is what makes them
+testable outside Unity; keep it that way when extending them.
+
+### Code-Built Systems
+The HUD, the menus, audio, the environment and the game modes are created by
+`SceneInitializer.EnsureSystems` and build their own objects; nothing for them is wired
+in `GameScene.unity`. One MonoBehaviour per file, named after the class (several in one
+file can break player builds).
+
 ### Error Handling
+- `ErrorRecoveryManager` counts every logged error and resets the run after 5 in 10 s,
+  so nothing may throw or `Debug.LogError` every frame
 - Use `ErrorRecoveryManager.SafeExecute()` for critical operations
 - Implement `IRecoverable` interface for components that can recover from errors
 - Try-catch patterns in critical systems
@@ -154,6 +198,19 @@ Control mappings in `Assets/Input/ShredsquatchControls.inputactions`:
 4. Give it a pose in `RiderPoseSolver` (`Player/RiderPose.cs`; grabs are a
    `GrabStyle` entry) and cover it in `Tests/Editor/ProceduralAnimationTests.cs`
 
+### Adding a HUD Element or Menu Row
+1. Declare the node in `HudLayout` / `MenuLayout` (ids are constants there; menu rows
+   also go in the page's item list)
+2. Drive it from `HUDController` / `GameFlowUI` through the `UiView` setters
+3. Run `dotnet test Tools/LogicTests`: `UiLayoutTests` fails if it leaves the canvas or
+   overlaps another top-level HUD element at any tested aspect ratio
+
+### Adding a Sound
+1. Add the id to `SoundId` and render it in `SoundSynth` (loops must be seamless)
+2. Add its row to the table in `AudioSynthTests`
+3. Play it from `GameAudioDirector` (`AudioManager.Play`, `PlayPitched`, `PlayUi`, or
+   `SetLoop` for a bed)
+
 ### Animation
 Characters are animated procedurally; there are no Animator controllers or clips.
 `RiderAnimator` and `SasquatchAnimator` build primitive bodies at runtime and pose
@@ -186,6 +243,7 @@ free of scene access so they stay unit-testable.
 ## CI/CD
 
 GitHub Actions workflow in `.github/workflows/ci.yml`:
+- Engine-free logic tests (`dotnet test Tools/LogicTests`)
 - EditorConfig compliance checking
 - Unity project structure validation
 - Code analysis and pattern detection

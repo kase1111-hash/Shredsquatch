@@ -9,6 +9,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The best trick score was never saved: only the best distance was. Runs are
+  now folded into the saved progress in one place (`PlayerProgress.RecordRun`),
+  which also keeps the best combo and lifetime totals
+- Restarting from the pause menu left the new run frozen (time scale 0) and
+  threw the old run away; quitting to the menu lost it too. Any run that went
+  somewhere is now banked, and achievements and the local leaderboard record
+  every finished run (`GameManager.OnRunRecorded`), not only the ones the
+  Sasquatch ended
+- The Golden Board's x2 was shown but never applied to trick or grind points
+- A combo never ended on its own: the counter stayed up until the next
+  landing or a crash, so the coin magnet (which only works during a combo)
+  stayed on for the rest of the run. A combo now ends when its one-second
+  chain window lapses
+- Every coin searched the scene for the `Player` tag every frame; coins now
+  share one cached lookup
+- Coin and powerup prefabs carried a component written as an AudioSource but
+  tagged with the AudioListener class ID, giving every pickup on the slope
+  its own listener. Collected pickups now hide at once instead of hanging in
+  the air until their delayed destroy
+- Controller rumble from the Sasquatch being close never switched off again
+  after it fell back
+- Powerups still running when a run ended carried into the next one
+- The cursor was locked at boot regardless of the game state, which would
+  have left the new title screen unclickable; it is now locked only while riding
+
 - Terrain streaming no longer regenerates chunks every frame: chunks loaded
   in a square but unloaded by radius, so the corners were rebuilt and
   destroyed nonstop. Loading and unloading now share a circular distance
@@ -77,8 +102,62 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ends the grind
 - The Sasquatch placeholder used Unity's built-in default material, which
   renders magenta under URP; it now uses `SasquatchFur.mat`
+- The game's assembly definition did not list `UnityEngine.UI`, which its HUD
+  code uses and an assembly definition has to reference explicitly; added
+- `ProjectSettings.asset` set the colour space under a key Unity does not
+  read (`colorSpace`), so the Linear setting was never applied; it now uses
+  `m_ActiveColorSpace`
+- The manifest pinned TextMesh Pro 3.0.6, which Unity 2023.2 ships inside
+  `com.unity.ugui` 2.0 and nothing here uses; the pin and the asmdef
+  reference are removed
+- Camera shake only died away while playing, so it carried on behind any
+  menu; crash, trick and jump state survived a restart; the Sasquatch,
+  powerup timers and magnetised coins kept running after a run ended
+- The Sasquatch reported a distance of 0 on the frame it first appeared
 
 ### Added
+
+- A complete game flow, built in code (`GameFlowUI`): a title screen with mode
+  select, your records and the local top runs; a pause menu (resume, restart,
+  settings, end run); a results screen with the run's numbers, new bests,
+  leaderboard rank, unlocks and achievements; and settings for master, music
+  and effects volume, look sensitivity and controller rumble. Keyboard,
+  gamepad and mouse. The game now boots to the title screen instead of
+  starting a run by itself
+- A full HUD (`HUDController`, laid out in `HudLayout`): distance and best,
+  trick score and coins, speed with a bar, the Sasquatch chase meter (green,
+  yellow, red, then pulsing with a red tint at the screen edges), trick and
+  combo popups, a grind balance meter, a jump charge meter, powerup timers,
+  announcements (Sasquatch, new best, wipeout, time of day), achievement
+  toasts, hazard warnings and how-to prompts for a rider's first three runs
+- Sound. Every effect, loop and music track is synthesized at runtime by
+  `Shredsquatch.Audio.Synth` and played by a rewritten `AudioManager`;
+  `GameAudioDirector` wires it to gameplay: board, wind and snow loops that
+  follow speed, edge and braking; jumps, landings, wipeouts; trick and combo
+  stingers; grinds; coins that climb in pitch through a streak; powerups; the
+  Sasquatch's roar, footfalls, breathing and snarls, heard from where it is,
+  with a heartbeat inside 150 m; and a chase theme that takes over when it is
+  within 300 m
+- Day/night cycle (`SkyModel`, `EnvironmentController`): the sun, ambient
+  light, sky and fog follow the distance from dawn through midday and dusk to
+  night, with the documented visibility for each phase, a headlamp at night
+  once unlocked, and snowfall
+- Avalanche Mode (`AvalancheSim`, `AvalancheDirector`): waves of boulders roll
+  down from behind with an alarm, a rumble and on-screen warnings, flatten
+  trees, and wipe the rider out; near misses and hops over a boulder score
+- Storm Mode (`WindModel`, `StormDirector`): 50 m visibility, heavy snow and
+  announced gusts that push the rider sideways (less when tucked, more in the air)
+- Achievements and the local leaderboard are live: their managers are created
+  at boot, distance achievements unlock as the mark is passed, and the hidden
+  one can be found
+- `GameSettings` for player options, and `GameManager` events for a coin
+  pickup and for passing the previous best distance mid-run
+- Engine-free tests that also run without Unity (`dotnet test Tools/LogicTests`,
+  and in CI): UI layouts at five aspect ratios, number formatting, the
+  day/night curve and how its light meets the slope, both game modes' rules,
+  progression and unlocks, the sound synthesis and the in-key pitch ladders
+- P pauses as well as Esc (a browser keeps Esc for itself while the pointer
+  is locked)
 
 - Animations for every movement and trick, driven in code (the project has no
   rigged models or animation clips). `RiderAnimator` gives the first-person
@@ -155,6 +234,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- UI is described as data (`UI/Layout`) and built at runtime by `UiFactory`;
+  the scene's four HUD labels are no longer used
+- Fog density and colour are driven by the time of day (the scene's fixed
+  fog was much thinner than the documented visibility), and the sky is drawn
+  in the fog colour
+- The pause key is read by the menus while they exist; `PlayerController`
+  and `GameStarter` keep their old behaviour only as a fallback for scenes
+  without `GameFlowUI`
+- One MonoBehaviour per file: `CoinSpinner` and `SasquatchSkinManager` moved
+  out of files named after other classes
+
 - The registry ramp prefabs no longer spawn
   (`TerrainGenerator._spawnLegacyRamps`, off by default): Ramp_Medium
   spawned as a blocking cube, Ramp_Large's bonus trigger was unreachable,
@@ -163,6 +253,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   slope-projected speed
 - The grind grab bonus pays once per grind instead of on every grab press
 - The grind tutorial prompt now covers riding onto boxes
+
+### Removed
+
+- `MainMenuController`, `PauseMenuController`, `GameOverScreen`,
+  `TutorialController` and `AchievementNotification`: never in the scene,
+  written against TextMeshPro fonts the project does not have, and replaced
+  by `GameFlowUI`, `TutorialPrompts` and the HUD's toasts
+- `AudioPlaceholderGenerator`, replaced by `Shredsquatch.Audio.Synth`
 
 ## [0.1.0-alpha] - 2025-01-02
 

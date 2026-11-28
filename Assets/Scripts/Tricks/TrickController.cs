@@ -2,6 +2,7 @@ using UnityEngine;
 using System.Collections.Generic;
 using Shredsquatch.Core;
 using Shredsquatch.Player;
+using Shredsquatch.Powerups;
 
 namespace Shredsquatch.Tricks
 {
@@ -10,6 +11,8 @@ namespace Shredsquatch.Tricks
         [Header("References")]
         [SerializeField] private PlayerInput _input;
         [SerializeField] private JumpController _jumpController;
+        private PowerupManager _powerups;
+        private SnowboardPhysics _physics;
 
         [Header("Settings")]
         [SerializeField] private float _spinSpeed = 360f;
@@ -33,6 +36,7 @@ namespace Shredsquatch.Tricks
         public event System.Action<string, int> OnTrickCompleted;   // name, points
         public event System.Action<int> OnComboUpdated;             // combo count
         public event System.Action<int> OnComboEnded;               // total points
+        public event System.Action<GrabType> OnGrabStarted;         // the grab that will score this jump
 
         // Properties
         public int ComboCount => _comboCount;
@@ -54,6 +58,8 @@ namespace Shredsquatch.Tricks
         {
             if (_input == null) _input = GetComponent<PlayerInput>();
             if (_jumpController == null) _jumpController = GetComponent<JumpController>();
+            _powerups = GetComponent<PowerupManager>();
+            _physics = GetComponent<SnowboardPhysics>();
         }
 
         private void Start()
@@ -63,6 +69,8 @@ namespace Shredsquatch.Tricks
                 _jumpController.OnJump += OnJumpStarted;
                 _jumpController.OnLand += OnLandingInternal;
             }
+
+            if (_physics != null) _physics.OnMotionReset += HandleMotionReset;
         }
 
         private void OnDestroy()
@@ -72,6 +80,21 @@ namespace Shredsquatch.Tricks
                 _jumpController.OnJump -= OnJumpStarted;
                 _jumpController.OnLand -= OnLandingInternal;
             }
+
+            if (_physics != null) _physics.OnMotionReset -= HandleMotionReset;
+        }
+
+        /// <summary>
+        /// Teleport, run start or recovery: a jump, a held grab or a combo from before must not
+        /// score on the first landing afterwards (restarting mid-air used to do exactly that).
+        /// </summary>
+        private void HandleMotionReset()
+        {
+            _isAirborne = false;
+            _currentTrick.Reset();
+            _flipForwardBlocked = false;
+            _flipBackwardBlocked = false;
+            EndCombo(false);
         }
 
         private void Update()
@@ -85,6 +108,12 @@ namespace Shredsquatch.Tricks
                 ProcessGrabInput();
                 ProcessFlipInput();
                 UpdateTrickProgress();
+            }
+            else if (_comboCount > 0 && Time.time - _lastLandTime > Constants.Combo.ChainWindow)
+            {
+                // No jump inside the chain window: the combo is over. Ending it here (rather than
+                // silently at the next landing) lets the HUD and the coin magnet stop on time.
+                EndCombo(true);
             }
         }
 
@@ -130,6 +159,7 @@ namespace Shredsquatch.Tricks
                 // Start grab
                 _currentTrick.Grab = (GrabType)grabInput;
                 _currentTrick.GrabStartTime = Time.time - _airStartTime;
+                OnGrabStarted?.Invoke(_currentTrick.Grab);
             }
             else if (grabInput > 0 && _currentTrick.Grab == (GrabType)grabInput)
             {
@@ -200,8 +230,9 @@ namespace Shredsquatch.Tricks
                     _trickRepeatCount.Clear();
                 }
 
-                // Apply combo multiplier
+                // Apply combo multiplier, and the Golden Board's x2 while it lasts
                 float multiplier = GetComboMultiplier(_comboCount);
+                if (_powerups != null) multiplier *= _powerups.TrickMultiplier;
                 int finalPoints = Mathf.RoundToInt(totalPoints * multiplier);
 
                 // Report to game

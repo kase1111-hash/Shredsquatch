@@ -36,6 +36,7 @@ namespace Shredsquatch.Player
         public event System.Action OnRagdollStart;
         public event System.Action OnRagdollEnd;
         public event System.Action OnRecoveryComplete;
+        public event System.Action OnGraze;   // brushed an obstacle below crash speed
 
         private void Awake()
         {
@@ -51,6 +52,7 @@ namespace Shredsquatch.Player
             {
                 _physics.OnCrash += HandleCrash;
                 _physics.OnEdgeCatch += HandleEdgeCatch;
+                _physics.OnMotionReset += HandleMotionReset;
             }
         }
 
@@ -60,7 +62,29 @@ namespace Shredsquatch.Player
             {
                 _physics.OnCrash -= HandleCrash;
                 _physics.OnEdgeCatch -= HandleEdgeCatch;
+                _physics.OnMotionReset -= HandleMotionReset;
             }
+        }
+
+        /// <summary>
+        /// Teleport, run start or recovery: a wipeout from before must not play out in the new
+        /// place. Without this, restarting while down replayed the tumble at the start line and
+        /// then snapped the new run to recovery speed.
+        /// </summary>
+        private void HandleMotionReset()
+        {
+            StopAllCoroutines();
+
+            bool wasDown = _isInRagdoll;
+            _isInRagdoll = false;
+            _isRecovering = false;
+            _isInvincible = false;
+            _lastGrazeTime = -10f;
+
+            SetRagdollActive(false);
+            if (_animator != null) _animator.enabled = true;
+
+            if (wasDown) OnRagdollEnd?.Invoke();
         }
 
         public void HandleCollision(Collision collision, float currentSpeed)
@@ -93,7 +117,23 @@ namespace Shredsquatch.Player
 
                 TriggerPowderSpray(contactPoint);
                 _physics.ApplyBoost(-20f / 3.6f); // -20 km/h
+                OnGraze?.Invoke();
             }
+        }
+
+        /// <summary>
+        /// Wipe the rider out from something that never touches the CharacterController (an
+        /// Avalanche boulder catching them from behind). Returns false if they were already down
+        /// or still invincible.
+        /// </summary>
+        public bool Knockdown(Vector3 impactPoint, float impactSpeedKmh)
+        {
+            if (_isInvincible || _isInRagdoll || _isRecovering || _physics == null) return false;
+
+            // Same order as an obstacle hit: start the tumble, then stop the board
+            StartCoroutine(RagdollSequence(Mathf.Max(impactSpeedKmh, Constants.Speed.CrashThreshold), impactPoint));
+            _physics.TriggerCrash(impactPoint, _physics.CurrentSpeed);
+            return true;
         }
 
         private static bool IsObstacle(GameObject obj)

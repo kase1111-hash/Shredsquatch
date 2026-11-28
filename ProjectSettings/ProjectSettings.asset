@@ -18,7 +18,7 @@ PlayerSettings:
   runInBackground: 1
   captureSingleScreen: 0
   muteOtherAudioSources: 0
-  colorSpace: 1
+  m_ActiveColorSpace: 1
   activeInputHandler: 2
   cloudProjectId:
   projectName: Shredsquatch

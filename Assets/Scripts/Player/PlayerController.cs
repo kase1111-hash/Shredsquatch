@@ -145,6 +145,9 @@ namespace Shredsquatch.Player
         {
             if (_input == null || GameManager.Instance == null) return;
 
+            // The menu UI owns the key when present; this is the fallback for scenes without it
+            if (GameManager.Instance.MenuOwnsPause) return;
+
             if (_input.PausePressed)
             {
                 if (GameManager.Instance.CurrentState == GameState.Playing)

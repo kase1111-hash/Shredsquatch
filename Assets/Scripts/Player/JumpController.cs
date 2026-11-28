@@ -440,6 +440,9 @@ namespace Shredsquatch.Player
             _airTime = 0f;
             _lastGroundedTime = -999f;
             _lastLaunchRamp = RampType.None;
+
+            // Whatever air the rider was in is gone; the next touchdown is not that jump landing
+            _wasGrounded = true;
         }
     }
 }

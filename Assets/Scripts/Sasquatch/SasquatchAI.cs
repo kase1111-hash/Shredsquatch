@@ -33,7 +33,7 @@ namespace Shredsquatch.Sasquatch
         // State
         private bool _isActive;
         private bool _hasSpawned;
-        private float _currentDistance;
+        private float _currentDistance = float.MaxValue;   // nowhere near until it has spawned
         private float _currentSpeed;
         private bool _isRepelled;
         private float _repelTimer;
@@ -93,6 +93,7 @@ namespace Shredsquatch.Sasquatch
             {
                 GameManager.Instance.OnDistanceChanged += CheckSpawnCondition;
                 GameManager.Instance.OnRunStarted += Reset;
+                GameManager.Instance.OnStateChanged += HandleStateChanged;
             }
         }
 
@@ -102,12 +103,43 @@ namespace Shredsquatch.Sasquatch
             {
                 GameManager.Instance.OnDistanceChanged -= CheckSpawnCondition;
                 GameManager.Instance.OnRunStarted -= Reset;
+                GameManager.Instance.OnStateChanged -= HandleStateChanged;
+            }
+        }
+
+        /// <summary>
+        /// The hunt only exists inside a run. A run can end without a catch (the player quits
+        /// from the pause menu); without this it kept running at the parked rider and "caught"
+        /// them on the results screen or the title.
+        /// </summary>
+        private void HandleStateChanged(GameState state)
+        {
+            switch (state)
+            {
+                case GameState.GameOver:
+                    // Caught or not, it stops where it stands behind the results
+                    _isActive = false;
+                    if (_proximityAudio != null && _proximityAudio.isPlaying) _proximityAudio.Pause();
+                    break;
+
+                case GameState.Paused:
+                    // Its breathing stops with everything else; UpdateVisuals starts it again
+                    if (_proximityAudio != null && _proximityAudio.isPlaying) _proximityAudio.Pause();
+                    break;
+
+                case GameState.MainMenu:
+                    Reset();
+                    break;
             }
         }
 
         private void Update()
         {
             if (!_isActive) return;
+
+            // Frozen while paused: it must not close in, or keep reporting its distance (which
+            // drives the rumble and the camera shake), under the pause menu
+            if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameState.Playing) return;
 
             UpdateDistance();
             UpdateRubberBand();
@@ -142,6 +174,9 @@ namespace Shredsquatch.Sasquatch
             spawnPos.y = SampleGroundHeight(spawnPos, _player.position.y);
             transform.position = spawnPos;
             LookAtPlayerHorizontally();
+
+            // Known before anyone is told it has appeared: listeners read the distance at once
+            _currentDistance = Vector3.Distance(transform.position, _player.position);
 
             // Dramatic entrance
             PlayRoar();
@@ -304,8 +339,8 @@ namespace Shredsquatch.Sasquatch
                 if (_currentDistance < _proximityMaxDistance)
                 {
                     float t = Mathf.InverseLerp(_proximityMaxDistance, 30f, _currentDistance);
-                    _proximityAudio.volume = Mathf.Lerp(0.05f, _proximityFullVolume, t);
-                    if (!_proximityAudio.isPlaying) _proximityAudio.Play();
+                    _proximityAudio.volume = Mathf.Lerp(0.05f, _proximityFullVolume, t) * GameSettings.SfxVolume;
+                    if (!_proximityAudio.isPlaying && _proximityAudio.clip != null) _proximityAudio.Play();
                 }
                 else
                 {
@@ -354,6 +389,7 @@ namespace Shredsquatch.Sasquatch
             _isRepelled = false;
             _currentSpeed = 0f;
             _rubberBandMultiplier = 1f;
+            _currentDistance = float.MaxValue;   // nowhere near, until it spawns again
             gameObject.SetActive(false);
         }
 
@@ -361,6 +397,23 @@ namespace Shredsquatch.Sasquatch
         {
             _player = player;
             _playerPhysics = null; // Clear cached reference so it gets re-fetched
+        }
+
+        /// <summary>
+        /// Give the proximity loop (its breathing, louder the closer it gets) a clip to play.
+        /// </summary>
+        public void SetProximityClip(AudioClip clip)
+        {
+            if (_proximityAudio == null) return;
+
+            _proximityAudio.clip = clip;
+
+            // The volume is already scripted by distance; keep the 3D falloff gentle so it stays
+            // audible across the whole proximity range and only adds direction
+            _proximityAudio.dopplerLevel = 0f;
+            _proximityAudio.rolloffMode = AudioRolloffMode.Linear;
+            _proximityAudio.minDistance = 60f;
+            _proximityAudio.maxDistance = _proximityMaxDistance * 2f;
         }
 
         private float SampleGroundHeight(Vector3 position, float fallback)

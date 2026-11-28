@@ -37,6 +37,9 @@ namespace Shredsquatch.Core
         private CrashHandler _crashHandler;
         private SasquatchAI _sasquatch;
 
+        // True while the Sasquatch-is-close rumble is holding the motors on
+        private bool _proximityRumble;
+
         // Near-miss tracking
         private float _lastNearMissTime;
         private const float NearMissCooldown = 0.5f;
@@ -57,13 +60,38 @@ namespace Shredsquatch.Core
             if (GameManager.Instance != null)
             {
                 GameManager.Instance.OnRunStarted += OnRunStarted;
+                GameManager.Instance.OnStateChanged += OnStateChanged;
             }
+
+            GameSettings.Changed += ApplySettings;
+            ApplySettings();
         }
 
         private void OnDestroy()
         {
+            GameSettings.Changed -= ApplySettings;
+            if (GameManager.Instance != null)
+            {
+                GameManager.Instance.OnStateChanged -= OnStateChanged;
+            }
+
             UnsubscribeFromEvents();
             StopAllRumble();
+        }
+
+        private void ApplySettings()
+        {
+            SetHapticsEnabled(GameSettings.Haptics);
+        }
+
+        private void OnStateChanged(GameState state)
+        {
+            if (state == GameState.Playing) return;
+
+            // The chase rumble is refreshed every frame while riding; nothing would stop it in a
+            // menu. A timed rumble (the catch itself) is left to run out on its own clock
+            _proximityRumble = false;
+            if (_rumbleTimer <= 0f) StopRumble();
         }
 
         /// <summary>
@@ -167,12 +195,18 @@ namespace Shredsquatch.Core
 
         private void OnPlayerRecovery()
         {
+            // A rider caught while down still finishes getting up, behind the results screen
+            if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameState.Playing) return;
+
             // Light feedback on getting back up
             TriggerRumble(0.2f, 0f, 0.1f);
         }
 
         private void OnSasquatchDistanceChanged(float distance)
         {
+            // Only while riding: under a menu this would hold the motors and the shake on
+            if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameState.Playing) return;
+
             // Continuous low rumble when Sasquatch is close
             if (distance < 150f)
             {
@@ -190,12 +224,14 @@ namespace Shredsquatch.Core
                 {
                     float lowFreq = Mathf.Lerp(0.1f, 0.5f, intensity);
                     _activeGamepad.SetMotorSpeeds(lowFreq, 0f);
+                    _proximityRumble = true;
                 }
             }
-            else if (distance < 300f)
+            else if (_proximityRumble)
             {
-                // Occasional pulse when in danger zone
-                // Handled by proximity pulsing in HUD
+                // It fell back: nothing else would ever switch the motors off again
+                _proximityRumble = false;
+                if (_rumbleTimer <= 0f) StopRumble();
             }
         }
 
@@ -293,6 +329,7 @@ namespace Shredsquatch.Core
         private void StopAllRumble()
         {
             _rumbleTimer = 0f;
+            _proximityRumble = false;
             StopRumble();
         }
 

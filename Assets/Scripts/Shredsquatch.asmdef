@@ -3,8 +3,8 @@
     "rootNamespace": "Shredsquatch",
     "references": [
         "Unity.InputSystem",
-        "Unity.TextMeshPro",
-        "Unity.AI.Navigation"
+        "Unity.AI.Navigation",
+        "UnityEngine.UI"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

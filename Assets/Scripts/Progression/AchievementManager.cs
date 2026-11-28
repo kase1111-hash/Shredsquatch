@@ -190,8 +190,9 @@ namespace Shredsquatch.Progression
         {
             if (GameManager.Instance != null)
             {
-                GameManager.Instance.OnGameOver += OnGameOver;
+                GameManager.Instance.OnRunRecorded += OnRunRecorded;
                 GameManager.Instance.OnDistanceChanged += OnDistanceChanged;
+                GameManager.Instance.OnRunStarted += OnRunStarted;
             }
         }
 
@@ -257,8 +258,9 @@ namespace Shredsquatch.Progression
         {
             if (GameManager.Instance != null)
             {
-                GameManager.Instance.OnGameOver -= OnGameOver;
+                GameManager.Instance.OnRunRecorded -= OnRunRecorded;
                 GameManager.Instance.OnDistanceChanged -= OnDistanceChanged;
+                GameManager.Instance.OnRunStarted -= OnRunStarted;
             }
 
             if (_trickController != null)
@@ -278,7 +280,13 @@ namespace Shredsquatch.Progression
             }
         }
 
-        private void OnGameOver()
+        private void OnRunStarted()
+        {
+            // A close call has to happen within one run
+            _wasInPulsingRed = false;
+        }
+
+        private void OnRunRecorded()
         {
             // First run achievement
             TryUnlock(AchievementId.FirstRun);
@@ -290,12 +298,21 @@ namespace Shredsquatch.Progression
             // Check game mode achievements
             CheckGameModeAchievements(distance);
 
+            // "Get me off this mountain!": bailing out of a run with the Sasquatch already hunting
+            if (GameManager.Instance.LastEndReason == RunEndReason.Quit && _sasquatch != null && _sasquatch.IsActive)
+            {
+                TriggerEasterEgg();
+            }
+
             // Save progress
             SaveProgress();
         }
 
         private void OnDistanceChanged(float distance)
         {
+            // Unlock distance marks as they are passed, not only when the run ends
+            CheckDistanceAchievements(distance);
+
             // Check speed
             if (GameManager.Instance != null)
             {
