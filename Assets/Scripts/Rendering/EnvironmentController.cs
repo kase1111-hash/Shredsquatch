@@ -1,0 +1,377 @@
+using UnityEngine;
+using Shredsquatch.Core;
+using Shredsquatch.Procedural;
+using Shredsquatch.UI;
+
+namespace Shredsquatch.Rendering
+{
+    /// <summary>
+    /// Turns the mountain's day into light, fog and weather: applies SkyModel to the sun, the
+    /// ambient light, the fog and the sky colour as the rider descends, switches on the headlamp
+    /// at night, and keeps snow falling around the camera (a blizzard in Storm mode).
+    /// </summary>
+    public class EnvironmentController : MonoBehaviour
+    {
+        public static EnvironmentController Instance { get; private set; }
+
+        [Header("References (found automatically when empty)")]
+        [SerializeField] private Light _sun;
+        [SerializeField] private Camera _camera;
+
+        [Header("Fog and sky")]
+        [SerializeField] private bool _driveFog = true;
+        [Tooltip("Fill the sky with the fog colour so the fogged slope fades into it without a seam.")]
+        [SerializeField] private bool _solidSky = true;
+        [SerializeField] private float _blendSpeed = 2.5f;
+
+        [Header("Snowfall")]
+        [SerializeField] private bool _snowfall = true;
+        [SerializeField] private float _snowRate = 110f;
+        [SerializeField] private float _stormSnowRate = 420f;
+        [SerializeField] private int _maxSnowflakes = 1200;
+
+        [Header("Headlamp (night, once unlocked)")]
+        [SerializeField] private float _headlampIntensity = 2.2f;
+        [SerializeField] private float _headlampRange = 70f;
+        [SerializeField] private float _headlampAngle = 75f;
+
+        private const float SnowBoxSize = 70f;
+        private const float SnowBoxHeight = 6f;
+        private const float SnowLeadSeconds = 1.6f;     // flakes are seeded where the rider will be
+        private const float SnowFallSpeed = 3f;
+
+        private Light _headlamp;
+        private ParticleSystem _snow;
+        private Material _snowMaterial;
+        private Vector3 _lastCameraPosition;
+        private bool _hasLastCameraPosition;
+
+        // What is currently applied; eased toward the model so restarts and mode changes don't snap
+        private SkyState _applied;
+        private bool _hasApplied;
+        private float _appliedStorm;
+        private TimeOfDay _lastPhase = TimeOfDay.Dawn;
+        private bool _announcePhases;
+
+        /// <summary>Sideways wind on the snowfall in m/s (+X = blowing right). Set by Storm mode.</summary>
+        public float WindX { get; set; }
+
+        /// <summary>How far the rider can see right now, in metres (after storm and night).</summary>
+        public float Visibility => _hasApplied ? _applied.Visibility : SkyModel.DawnVisibility;
+
+        private void Awake()
+        {
+            if (Instance != null && Instance != this)
+            {
+                Destroy(this);
+                return;
+            }
+            Instance = this;
+        }
+
+        private void Start()
+        {
+            if (_camera == null) _camera = Camera.main;
+            if (_sun == null) _sun = FindSun();
+
+            if (_driveFog)
+            {
+                // The fog mode stays whatever the scene uses: builds only keep the shader variants
+                // for that mode, so only colour and density are driven here
+                RenderSettings.fog = true;
+            }
+
+            // Flat ambient follows RenderSettings.ambientLight at runtime without any baking
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
+
+            if (_solidSky && _camera != null)
+            {
+                _camera.clearFlags = CameraClearFlags.SolidColor;
+            }
+
+            BuildHeadlamp();
+            if (_snowfall) BuildSnow();
+
+            if (GameManager.Instance != null)
+            {
+                GameManager.Instance.OnRunStarted += HandleRunStarted;
+            }
+
+            Apply(Target(out float storm), storm, 1f);
+        }
+
+        private void OnDestroy()
+        {
+            if (Instance == this) Instance = null;
+
+            if (GameManager.Instance != null)
+            {
+                GameManager.Instance.OnRunStarted -= HandleRunStarted;
+            }
+
+            if (_snowMaterial != null) Destroy(_snowMaterial);
+        }
+
+        private static Light FindSun()
+        {
+            if (RenderSettings.sun != null) return RenderSettings.sun;
+
+            Light[] lights = FindObjectsByType<Light>(FindObjectsSortMode.None);
+            Light best = null;
+            for (int i = 0; i < lights.Length; i++)
+            {
+                if (lights[i].type != LightType.Directional) continue;
+                if (best == null || lights[i].intensity > best.intensity) best = lights[i];
+            }
+            return best;
+        }
+
+        private void HandleRunStarted()
+        {
+            // A new run starts at dawn; no "MIDDAY" banner for the rewind
+            _lastPhase = TimeOfDay.Dawn;
+            _announcePhases = true;
+            if (_snow != null) _snow.Clear();
+            _hasLastCameraPosition = false;
+        }
+
+        private void LateUpdate()
+        {
+            SkyState target = Target(out float storm);
+
+            // Unscaled: the sky keeps settling behind the pause and title screens
+            float k = 1f - Mathf.Exp(-_blendSpeed * Time.unscaledDeltaTime);
+            Apply(target, storm, k);
+
+            UpdateSnow();
+            AnnouncePhaseChanges();
+        }
+
+        /// <summary>The sky the model asks for right now, and how stormy it is (0-1).</summary>
+        private SkyState Target(out float storm)
+        {
+            GameManager gm = GameManager.Instance;
+            storm = 0f;
+            if (gm == null) return SkyModel.Evaluate(0f, false);
+
+            // The title screen always shows the top of the mountain at dawn
+            bool inMenu = gm.CurrentState == GameState.MainMenu;
+            float distance = inMenu ? 0f : gm.CurrentRun.Distance;
+            SkyState state = SkyModel.Evaluate(distance, gm.Progress.NightModeUnlocked);
+
+            if (!inMenu && gm.CurrentMode == GameMode.Storm)
+            {
+                storm = 1f;
+                state.Visibility = Mathf.Min(state.Visibility, SkyModel.StormVisibility);
+            }
+
+            return state;
+        }
+
+        private void Apply(SkyState target, float storm, float k)
+        {
+            if (!_hasApplied)
+            {
+                _applied = target;
+                _appliedStorm = storm;
+                _hasApplied = true;
+            }
+            else
+            {
+                _applied.LightElevation = Mathf.Lerp(_applied.LightElevation, target.LightElevation, k);
+                _applied.LightAzimuth = Mathf.LerpAngle(_applied.LightAzimuth, target.LightAzimuth, k);
+                _applied.LightColor = SkyColor.Lerp(_applied.LightColor, target.LightColor, k);
+                _applied.LightIntensity = Mathf.Lerp(_applied.LightIntensity, target.LightIntensity, k);
+                _applied.Ambient = SkyColor.Lerp(_applied.Ambient, target.Ambient, k);
+                _applied.Horizon = SkyColor.Lerp(_applied.Horizon, target.Horizon, k);
+                _applied.Visibility = Mathf.Lerp(_applied.Visibility, target.Visibility, k);
+                _applied.Night = Mathf.Lerp(_applied.Night, target.Night, k);
+                _appliedStorm = Mathf.Lerp(_appliedStorm, storm, k);
+            }
+
+            // A storm greys everything out and takes the edge off the sun
+            Color horizon = ToColor(_applied.Horizon);
+            Color ambient = ToColor(_applied.Ambient);
+            float grey = horizon.grayscale * 0.92f;
+            horizon = Color.Lerp(horizon, new Color(grey, grey, grey * 1.03f), 0.75f * _appliedStorm);
+            ambient = Color.Lerp(ambient, ambient * 0.85f, _appliedStorm);
+
+            if (_sun != null)
+            {
+                _sun.transform.rotation = Quaternion.Euler(_applied.LightElevation, _applied.LightAzimuth, 0f);
+                _sun.color = ToColor(_applied.LightColor);
+                _sun.intensity = _applied.LightIntensity * Mathf.Lerp(1f, 0.55f, _appliedStorm);
+            }
+
+            RenderSettings.ambientLight = ambient;
+
+            if (_driveFog)
+            {
+                RenderSettings.fogColor = horizon;
+                RenderSettings.fogDensity = SkyModel.FogDensity(_applied.Visibility);
+
+                // In case the scene is switched to linear fog later
+                RenderSettings.fogStartDistance = _applied.Visibility * 0.3f;
+                RenderSettings.fogEndDistance = _applied.Visibility * 2f;
+            }
+
+            if (_camera != null)
+            {
+                _camera.backgroundColor = horizon;
+            }
+
+            if (_headlamp != null)
+            {
+                GameManager gm = GameManager.Instance;
+                bool unlocked = gm != null && gm.Progress.NightModeUnlocked;
+                bool on = unlocked && _applied.Night > 0.05f;
+                if (_headlamp.enabled != on) _headlamp.enabled = on;
+                if (on) _headlamp.intensity = _headlampIntensity * _applied.Night;
+            }
+        }
+
+        private static Color ToColor(SkyColor c)
+        {
+            return new Color(c.R, c.G, c.B, 1f);
+        }
+
+        private void BuildHeadlamp()
+        {
+            if (_camera == null) return;
+
+            var go = new GameObject("Headlamp");
+            go.transform.SetParent(_camera.transform, false);
+            go.transform.localPosition = new Vector3(0f, 0.1f, 0f);
+            go.transform.localRotation = Quaternion.Euler(8f, 0f, 0f);   // dipped onto the snow ahead
+
+            _headlamp = go.AddComponent<Light>();
+            _headlamp.type = LightType.Spot;
+            _headlamp.range = _headlampRange;
+            _headlamp.spotAngle = _headlampAngle;
+            _headlamp.color = new Color(1f, 0.96f, 0.86f);
+            _headlamp.intensity = 0f;
+            _headlamp.shadows = LightShadows.None;
+            _headlamp.enabled = false;
+        }
+
+        #region Snowfall
+
+        private void BuildSnow()
+        {
+            var go = new GameObject("Snowfall");
+            go.transform.SetParent(transform, false);
+
+            _snow = go.AddComponent<ParticleSystem>();
+
+            // Flakes stay where they were born, so riding through them reads as speed
+            ParticleSystem.MainModule main = _snow.main;
+            main.loop = true;
+            main.playOnAwake = true;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(2.5f, 4f);
+            main.startSpeed = 0f;
+            main.startSize = new ParticleSystem.MinMaxCurve(0.04f, 0.09f);
+            main.startColor = new Color(1f, 1f, 1f, 1f);
+            main.gravityModifier = 0f;
+            main.maxParticles = _maxSnowflakes;
+
+            ParticleSystem.EmissionModule emission = _snow.emission;
+            emission.enabled = true;
+            emission.rateOverTime = _snowRate;
+
+            ParticleSystem.ShapeModule shape = _snow.shape;
+            shape.enabled = true;
+            shape.shapeType = ParticleSystemShapeType.Box;
+            shape.scale = new Vector3(SnowBoxSize, SnowBoxHeight, SnowBoxSize);
+
+            // All three axes must use the same curve mode
+            ParticleSystem.VelocityOverLifetimeModule velocity = _snow.velocityOverLifetime;
+            velocity.enabled = true;
+            velocity.space = ParticleSystemSimulationSpace.World;
+            velocity.x = new ParticleSystem.MinMaxCurve(-0.4f, 0.4f);
+            velocity.y = new ParticleSystem.MinMaxCurve(-SnowFallSpeed - 1f, -SnowFallSpeed + 1f);
+            velocity.z = new ParticleSystem.MinMaxCurve(-0.4f, 0.4f);
+
+            var snowRenderer = go.GetComponent<ParticleSystemRenderer>();
+
+            // Small opaque flakes: no transparent material to set up, and they catch the light.
+            // Without a usable shader there is no snowfall rather than magenta squares.
+            if (Shader.Find("Universal Render Pipeline/Lit") == null && Shader.Find("Standard") == null)
+            {
+                Debug.LogWarning("[EnvironmentController] No lit shader available for snowflakes; snowfall disabled");
+                Destroy(go);
+                _snow = null;
+                return;
+            }
+
+            _snowMaterial = ProceduralRig.CreateMaterial(null, Color.white);
+            ProceduralRig.SetEmission(_snowMaterial, new Color(0.55f, 0.58f, 0.62f));
+
+            snowRenderer.renderMode = ParticleSystemRenderMode.Billboard;
+            snowRenderer.sharedMaterial = _snowMaterial;
+            snowRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            snowRenderer.receiveShadows = false;
+
+            _snow.Play();
+        }
+
+        private void UpdateSnow()
+        {
+            if (_snow == null || _camera == null) return;
+
+            Vector3 position = _camera.transform.position;
+            float dt = Time.deltaTime;
+
+            // Seed the flakes ahead of the rider, along the way they are really moving
+            Vector3 lead = Vector3.zero;
+            if (_hasLastCameraPosition && dt > 0f)
+            {
+                Vector3 velocity = (position - _lastCameraPosition) / dt;
+                if (velocity.sqrMagnitude < 80f * 80f)   // ignore teleports
+                {
+                    lead = velocity * SnowLeadSeconds;
+                }
+            }
+            _lastCameraPosition = position;
+            _hasLastCameraPosition = true;
+
+            // High enough that the flakes fall into view on the way to the rider
+            _snow.transform.position = position + lead + Vector3.up * (SnowFallSpeed * SnowLeadSeconds + SnowBoxHeight * 0.5f);
+
+            ParticleSystem.EmissionModule emission = _snow.emission;
+            emission.rateOverTime = Mathf.Lerp(_snowRate, _stormSnowRate, _appliedStorm);
+
+            float wind = WindX;
+            ParticleSystem.VelocityOverLifetimeModule drift = _snow.velocityOverLifetime;
+            drift.x = new ParticleSystem.MinMaxCurve(wind - 0.4f, wind + 0.4f);
+        }
+
+        #endregion
+
+        private void AnnouncePhaseChanges()
+        {
+            GameManager gm = GameManager.Instance;
+            if (gm == null || gm.CurrentState != GameState.Playing) return;
+
+            TimeOfDay phase = gm.GetTimeOfDay();
+            if (phase == _lastPhase) return;
+            _lastPhase = phase;
+
+            if (!_announcePhases || HUDController.Instance == null) return;
+
+            switch (phase)
+            {
+                case TimeOfDay.Midday:
+                    HUDController.Instance.Announce("MIDDAY", "The fog lifts. Make it count.", 2.5f);
+                    break;
+                case TimeOfDay.Dusk:
+                    HUDController.Instance.Announce("DUSK", "The light is going, and so is your view.", 2.5f);
+                    break;
+                case TimeOfDay.Night:
+                    HUDController.Instance.Announce("NIGHT",
+                        gm.Progress.NightModeUnlocked ? "Headlamp on." : "No headlamp yet. Finish this run and it's yours.", 3f);
+                    break;
+            }
+        }
+    }
+}
