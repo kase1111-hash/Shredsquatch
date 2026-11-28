@@ -66,6 +66,18 @@ namespace Shredsquatch.Powerups
             {
                 _visual.SetActive(false);
             }
+            else
+            {
+                // No visual wired on the prefab: hide every child (mesh, glow light) so the
+                // pickup doesn't hang in the air until the delayed destroy
+                for (int i = 0; i < transform.childCount; i++)
+                {
+                    Transform child = transform.GetChild(i);
+                    if (_collectParticles != null && _collectParticles.transform.IsChildOf(child)) continue;
+                    if (_collectSound != null && _collectSound.transform.IsChildOf(child)) continue;
+                    child.gameObject.SetActive(false);
+                }
+            }
 
             // Stop idle particles
             if (_idleParticles != null)

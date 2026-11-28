@@ -52,7 +52,7 @@ namespace Shredsquatch.Progression
         {
             if (GameManager.Instance != null && _autoSubmitOnGameOver)
             {
-                GameManager.Instance.OnGameOver += OnGameOver;
+                GameManager.Instance.OnRunRecorded += OnRunRecorded;
             }
         }
 
@@ -60,11 +60,11 @@ namespace Shredsquatch.Progression
         {
             if (GameManager.Instance != null)
             {
-                GameManager.Instance.OnGameOver -= OnGameOver;
+                GameManager.Instance.OnRunRecorded -= OnRunRecorded;
             }
         }
 
-        private void OnGameOver()
+        private void OnRunRecorded()
         {
             if (GameManager.Instance == null) return;
 
@@ -127,6 +127,23 @@ namespace Shredsquatch.Progression
             }
 
             OnLeaderboardLoaded?.Invoke(results);
+        }
+
+        /// <summary>
+        /// The best local entries, highest score first. The list is a copy; Rank is filled in.
+        /// </summary>
+        public List<LeaderboardEntry> GetTopEntries(LeaderboardType type, int count = 5)
+        {
+            var entries = GetLocalEntries(type);
+            int resultCount = Mathf.Min(Mathf.Max(count, 0), entries.Count);
+
+            var results = new List<LeaderboardEntry>(resultCount);
+            for (int i = 0; i < resultCount; i++)
+            {
+                entries[i].Rank = i + 1;
+                results.Add(entries[i]);
+            }
+            return results;
         }
 
         /// <summary>

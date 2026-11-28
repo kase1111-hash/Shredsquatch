@@ -1,6 +1,7 @@
 using UnityEngine;
 using Shredsquatch.Core;
 using Shredsquatch.Player;
+using Shredsquatch.Powerups;
 
 namespace Shredsquatch.Tricks
 {
@@ -49,6 +50,8 @@ namespace Shredsquatch.Tricks
         private float _scoreRemainder;       // Fractional points carried between frames
         private bool _grabAwarded;           // Grab bonus pays once per grind
 
+        private PowerupManager _powerups;
+
         // Park boxes (ridden on top; contact comes from SnowboardPhysics' box lock)
         private JumpController _jumpController;
         private bool _isBoxGrind;
@@ -75,6 +78,7 @@ namespace Shredsquatch.Tricks
             if (_input == null) _input = GetComponent<PlayerInput>();
             if (_trickController == null) _trickController = GetComponent<TrickController>();
             _jumpController = GetComponent<JumpController>();
+            _powerups = GetComponent<PowerupManager>();
         }
 
         private void Start()
@@ -431,6 +435,12 @@ namespace Shredsquatch.Tricks
                 else if (jumped)
                 {
                     _physics.ApplyJumpForce(_ollieForce);
+                }
+
+                // The Golden Board doubles grind points like any other trick
+                if (_powerups != null)
+                {
+                    _grindScore = Mathf.RoundToInt(_grindScore * _powerups.TrickMultiplier);
                 }
 
                 OnGrindComplete?.Invoke(_grindScore);

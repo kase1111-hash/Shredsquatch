@@ -11,7 +11,6 @@ GameObject:
   - component: {fileID: 4000000000000000}
   - component: {fileID: 135000000000000000}
   - component: {fileID: 114000000000000000}
-  - component: {fileID: 81000000000000000}
   m_Layer: 0
   m_Name: Repellent_Powerup
   m_TagString: Untagged
@@ -69,33 +68,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: af593e7bf4613bd2b6502db3457f1566, type: 3}
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::Shredsquatch.Powerups.RepellentPowerup
---- !u!81 &81000000000000000
-AudioSource:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1000000000000000}
-  m_Enabled: 1
-  serializedVersion: 4
-  OutputAudioMixerGroup: {fileID: 0}
-  m_audioClip: {fileID: 0}
-  m_PlayOnAwake: 0
-  m_Volume: 1
-  m_Pitch: 1
-  Loop: 0
-  Mute: 0
-  Spatialize: 0
-  SpatializePostEffects: 0
-  Priority: 128
-  DopplerLevel: 1
-  MinDistance: 1
-  MaxDistance: 500
-  Pan2D: 0
-  rolloffMode: 0
-  BypassEffects: 0
-  BypassListenerEffects: 0
-  BypassReverbZones: 0
 --- !u!1 &1000000000000001
 GameObject:
   m_ObjectHideFlags: 0

@@ -2,6 +2,7 @@ using UnityEngine;
 using System.Collections.Generic;
 using Shredsquatch.Core;
 using Shredsquatch.Player;
+using Shredsquatch.Powerups;
 
 namespace Shredsquatch.Tricks
 {
@@ -10,6 +11,7 @@ namespace Shredsquatch.Tricks
         [Header("References")]
         [SerializeField] private PlayerInput _input;
         [SerializeField] private JumpController _jumpController;
+        private PowerupManager _powerups;
 
         [Header("Settings")]
         [SerializeField] private float _spinSpeed = 360f;
@@ -54,6 +56,7 @@ namespace Shredsquatch.Tricks
         {
             if (_input == null) _input = GetComponent<PlayerInput>();
             if (_jumpController == null) _jumpController = GetComponent<JumpController>();
+            _powerups = GetComponent<PowerupManager>();
         }
 
         private void Start()
@@ -200,8 +203,9 @@ namespace Shredsquatch.Tricks
                     _trickRepeatCount.Clear();
                 }
 
-                // Apply combo multiplier
+                // Apply combo multiplier, and the Golden Board's x2 while it lasts
                 float multiplier = GetComboMultiplier(_comboCount);
+                if (_powerups != null) multiplier *= _powerups.TrickMultiplier;
                 int finalPoints = Mathf.RoundToInt(totalPoints * multiplier);
 
                 // Report to game

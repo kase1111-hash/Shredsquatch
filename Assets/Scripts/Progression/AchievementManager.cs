@@ -190,8 +190,9 @@ namespace Shredsquatch.Progression
         {
             if (GameManager.Instance != null)
             {
-                GameManager.Instance.OnGameOver += OnGameOver;
+                GameManager.Instance.OnRunRecorded += OnRunRecorded;
                 GameManager.Instance.OnDistanceChanged += OnDistanceChanged;
+                GameManager.Instance.OnRunStarted += OnRunStarted;
             }
         }
 
@@ -257,8 +258,9 @@ namespace Shredsquatch.Progression
         {
             if (GameManager.Instance != null)
             {
-                GameManager.Instance.OnGameOver -= OnGameOver;
+                GameManager.Instance.OnRunRecorded -= OnRunRecorded;
                 GameManager.Instance.OnDistanceChanged -= OnDistanceChanged;
+                GameManager.Instance.OnRunStarted -= OnRunStarted;
             }
 
             if (_trickController != null)
@@ -278,7 +280,13 @@ namespace Shredsquatch.Progression
             }
         }
 
-        private void OnGameOver()
+        private void OnRunStarted()
+        {
+            // A close call has to happen within one run
+            _wasInPulsingRed = false;
+        }
+
+        private void OnRunRecorded()
         {
             // First run achievement
             TryUnlock(AchievementId.FirstRun);

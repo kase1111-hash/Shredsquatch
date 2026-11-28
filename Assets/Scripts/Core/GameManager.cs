@@ -19,11 +19,31 @@ namespace Shredsquatch.Core
         public RunStats CurrentRun { get; private set; } = new RunStats();
         public PlayerProgress Progress { get; private set; } = new PlayerProgress();
 
+        /// <summary>What the most recently finished run changed in the saved progress.</summary>
+        public RunResult LastRunResult { get; private set; } = new RunResult();
+
+        /// <summary>Why the most recently finished run ended.</summary>
+        public RunEndReason LastEndReason { get; private set; } = RunEndReason.Caught;
+
         // Events
         public event Action<GameState> OnStateChanged;
         public event Action<float> OnDistanceChanged;
         public event Action OnGameOver;
         public event Action OnRunStarted;
+
+        /// <summary>
+        /// A run's stats are final and saved (caught, ended from the pause menu, or restarted).
+        /// Raised before OnGameOver; a restart raises this without ever entering GameOver.
+        /// </summary>
+        public event Action OnRunRecorded;
+
+        /// <summary>A coin was picked up; the argument is the run's coin count so far.</summary>
+        public event Action<int> OnCoinCollected;
+
+        // Shorter runs than this that the player abandoned are not worth a leaderboard entry
+        private const float MinRecordedDistanceKm = 0.05f;
+
+        private bool _runRecorded = true;   // nothing to record until a run starts
 
         // Distance tracking
         private Vector3 _startPosition;
@@ -69,9 +89,19 @@ namespace Shredsquatch.Core
 
         public void StartRun(GameMode mode = GameMode.Standard)
         {
+            // Starting over from the pause menu (or mid-run) must not throw the old run away
+            if (_currentState == GameState.Playing || _currentState == GameState.Paused)
+            {
+                RecordRun(RunEndReason.Quit);
+            }
+
+            // Restarting from pause would otherwise leave the new run frozen
+            Time.timeScale = 1f;
+
             _currentMode = mode;
             CurrentRun.Reset();
             _lastDistanceUpdate = 0f;
+            _runRecorded = false;
 
             SetState(GameState.Playing);
             SafeExecution.TryInvoke(OnRunStarted, "OnRunStarted");
@@ -103,17 +133,53 @@ namespace Shredsquatch.Core
 
         public void EndRun()
         {
-            Time.timeScale = 1f;
+            EndRun(RunEndReason.Caught);
+        }
 
-            // CheckUnlocks and SaveProgress should not be silently swallowed —
+        /// <summary>
+        /// Finish the run in progress and show its results. Does nothing outside a run.
+        /// </summary>
+        public void EndRun(RunEndReason reason)
+        {
+            if (_currentState != GameState.Playing && _currentState != GameState.Paused) return;
+
+            Time.timeScale = 1f;
+            RecordRun(reason);
+
+            SetState(GameState.GameOver);
+            SafeExecution.TryInvoke(OnGameOver, "OnGameOver");
+        }
+
+        /// <summary>
+        /// Fold the current run into the saved progress, once. A caught run always counts;
+        /// one the player gave up on only counts if it actually went somewhere.
+        /// </summary>
+        private void RecordRun(RunEndReason reason)
+        {
+            if (_runRecorded) return;
+            _runRecorded = true;
+
+            LastEndReason = reason;
+
+            if (reason != RunEndReason.Caught && CurrentRun.Distance < MinRecordedDistanceKm)
+            {
+                LastRunResult = new RunResult
+                {
+                    PreviousBestDistance = Progress.BestDistance,
+                    PreviousBestTrickScore = Progress.BestTrickScore
+                };
+                return;
+            }
+
+            // Recording and saving should not be silently swallowed:
             // failing here means the player loses earned progress
             try
             {
-                Progress.CheckUnlocks(CurrentRun.Distance);
+                LastRunResult = Progress.RecordRun(CurrentRun);
             }
             catch (System.Exception ex)
             {
-                Debug.LogError($"[GameManager] CheckUnlocks failed — progress may be incomplete: {ex.Message}");
+                Debug.LogError($"[GameManager] Recording the run failed — progress may be incomplete: {ex.Message}");
             }
 
             try
@@ -125,12 +191,17 @@ namespace Shredsquatch.Core
                 Debug.LogError($"[GameManager] SaveProgress failed — run data may be lost: {ex.Message}");
             }
 
-            SetState(GameState.GameOver);
-            SafeExecution.TryInvoke(OnGameOver, "OnGameOver");
+            SafeExecution.TryInvoke(OnRunRecorded, "OnRunRecorded");
         }
 
         public void ReturnToMenu()
         {
+            // Leaving mid-run (pause menu) still banks the distance
+            if (_currentState == GameState.Playing || _currentState == GameState.Paused)
+            {
+                RecordRun(RunEndReason.Quit);
+            }
+
             Time.timeScale = 1f;
             SetState(GameState.MainMenu);
         }
@@ -189,8 +260,10 @@ namespace Shredsquatch.Core
         {
             CurrentRun.CoinsCollected++;
             // Clamp to prevent integer overflow
-            if (CurrentRun.TrickScore <= int.MaxValue - 50)
-                CurrentRun.TrickScore += 50;
+            if (CurrentRun.TrickScore <= int.MaxValue - Constants.Score.CoinValue)
+                CurrentRun.TrickScore += Constants.Score.CoinValue;
+
+            SafeExecution.TryInvoke(OnCoinCollected, CurrentRun.CoinsCollected, "OnCoinCollected");
         }
 
         public TimeOfDay GetTimeOfDay()
@@ -206,11 +279,11 @@ namespace Shredsquatch.Core
         {
             return GetTimeOfDay() switch
             {
-                TimeOfDay.Dawn => 150f,
-                TimeOfDay.Midday => 200f,
-                TimeOfDay.Dusk => 120f,
-                TimeOfDay.Night => Progress.NightModeUnlocked ? 80f : 40f,
-                _ => 150f
+                TimeOfDay.Dawn => Constants.Visibility.Dawn,
+                TimeOfDay.Midday => Constants.Visibility.Midday,
+                TimeOfDay.Dusk => Constants.Visibility.Dusk,
+                TimeOfDay.Night => Progress.NightModeUnlocked ? Constants.Visibility.Night : Constants.Visibility.NightNoHeadlamp,
+                _ => Constants.Visibility.Dawn
             };
         }
 
@@ -258,8 +331,8 @@ namespace Shredsquatch.Core
             // If we were playing, end the run gracefully
             if (_currentState == GameState.Playing || _currentState == GameState.Paused)
             {
-                // Save any progress we can
-                SafeExecution.Try(SaveProgress, "RecoverySave");
+                // Bank whatever the interrupted run achieved (this also saves)
+                SafeExecution.Try(() => RecordRun(RunEndReason.Quit), "RecoveryRecord");
 
                 // Return to menu
                 _currentState = GameState.MainMenu;
@@ -269,6 +342,7 @@ namespace Shredsquatch.Core
             // Reset run stats
             CurrentRun.Reset();
             _lastDistanceUpdate = 0f;
+            _runRecorded = true;
 
             Debug.Log("[GameManager] Recovery complete - returned to safe state");
         }
