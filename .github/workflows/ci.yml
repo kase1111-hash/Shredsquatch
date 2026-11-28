@@ -50,6 +50,23 @@ jobs:
           echo "=== Checking for hardcoded strings (potential localization issues) ==="
           grep -rn --include="*.cs" -E '"\w{20,}"' Assets/Scripts/UI | head -10 || echo "No long hardcoded strings found in UI"
 
+  logic-tests:
+    name: Engine-free Logic Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      # The Edit Mode tests that use no Unity types, run on plain .NET
+      - name: Run tests
+        run: dotnet test Tools/LogicTests --nologo
+
   unity-validation:
     name: Unity Project Validation
     runs-on: ubuntu-latest

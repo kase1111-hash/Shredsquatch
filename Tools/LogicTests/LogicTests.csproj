@@ -1,0 +1,51 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Runs the engine-free Edit Mode tests on plain .NET, without Unity:
+
+        dotnet test Tools/LogicTests
+
+    Everything listed here must compile without UnityEngine. Game rules that do not need the
+    engine live in such classes (layouts, sky, game modes, progression, terrain features, sound
+    synthesis) precisely so they can be tested here and in CI; the same test files also run in
+    Unity's Test Runner. This folder is outside Assets/, so Unity ignores it.
+  -->
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <IsPackable>false</IsPackable>
+    <Scripts>../../Assets/Scripts</Scripts>
+    <Tests>../../Assets/Tests/Editor</Tests>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Engine-free game code -->
+    <Compile Include="$(Scripts)/Core/Constants.cs" />
+    <Compile Include="$(Scripts)/Core/GameState.cs" />
+    <Compile Include="$(Scripts)/Terrain/TerrainFeatures.cs" />
+    <Compile Include="$(Scripts)/UI/Layout/*.cs" />
+    <Compile Include="$(Scripts)/Rendering/SkyModel.cs" />
+    <Compile Include="$(Scripts)/Modes/AvalancheSim.cs" />
+    <Compile Include="$(Scripts)/Modes/WindModel.cs" />
+    <Compile Include="$(Scripts)/Audio/Synth/*.cs" />
+
+    <!-- Their tests (the Edit Mode tests that use no Unity types) -->
+    <Compile Include="$(Tests)/TerrainFeaturesTests.cs" />
+    <Compile Include="$(Tests)/UiLayoutTests.cs" />
+    <Compile Include="$(Tests)/SkyModelTests.cs" />
+    <Compile Include="$(Tests)/GameModeSimTests.cs" />
+    <Compile Include="$(Tests)/ProgressTests.cs" />
+    <Compile Include="$(Tests)/AudioSynthTests.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="NUnit" Version="3.13.3" />
+    <PackageReference Include="NUnit3TestAdapter" Version="4.5.0" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.8.0" />
+  </ItemGroup>
+
+</Project>
