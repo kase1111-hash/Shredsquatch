@@ -1,0 +1,157 @@
+using System;
+using NUnit.Framework;
+using Shredsquatch.Rendering;
+
+namespace Shredsquatch.Tests.Editor
+{
+    /// <summary>
+    /// SkyModel is pure math over distance, so the day/night curves run without a scene.
+    /// </summary>
+    [TestFixture]
+    public class SkyModelTests
+    {
+        private const float Step = 0.01f;   // km
+        private const float MaxKm = 14f;
+
+        [Test]
+        public void Visibility_MatchesEachPhase()
+        {
+            Assert.AreEqual(SkyModel.DawnVisibility, SkyModel.VisibilityAt(0f, true), 0.01f);
+            Assert.AreEqual(SkyModel.DawnVisibility, SkyModel.VisibilityAt(1.5f, true), 0.01f);
+            Assert.AreEqual(SkyModel.MiddayVisibility, SkyModel.VisibilityAt(4.5f, true), 0.01f);
+            Assert.AreEqual(SkyModel.DuskVisibility, SkyModel.VisibilityAt(8f, true), 0.01f);
+            Assert.AreEqual(SkyModel.NightVisibility, SkyModel.VisibilityAt(12f, true), 0.01f);
+            Assert.AreEqual(SkyModel.NightVisibilityNoLamp, SkyModel.VisibilityAt(12f, false), 0.01f);
+        }
+
+        [Test]
+        public void Headlamp_OnlyMattersAtNight()
+        {
+            for (float km = 0f; km <= SkyModel.NightStartKm - SkyModel.BlendKm; km += 0.25f)
+            {
+                Assert.AreEqual(SkyModel.VisibilityAt(km, true), SkyModel.VisibilityAt(km, false), 0.001f, $"at {km} km");
+            }
+
+            Assert.Greater(SkyModel.VisibilityAt(11f, true), SkyModel.VisibilityAt(11f, false));
+        }
+
+        [Test]
+        public void Sky_ChangesSmoothlyAllTheWayDown()
+        {
+            SkyState previous = SkyModel.Evaluate(0f, true);
+            for (float km = Step; km <= MaxKm; km += Step)
+            {
+                SkyState state = SkyModel.Evaluate(km, true);
+                string at = $"at {km:F2} km";
+
+                // Nothing the eye would catch as a pop: 10 m of riding moves each value a little
+                Assert.Less(Math.Abs(state.LightIntensity - previous.LightIntensity), 0.02f, "light intensity " + at);
+                Assert.Less(Math.Abs(state.Visibility - previous.Visibility), 3f, "visibility " + at);
+                Assert.Less(Math.Abs(state.Night - previous.Night), 0.04f, "night " + at);
+                AssertColorNear(previous.Ambient, state.Ambient, 0.02f, "ambient " + at);
+                AssertColorNear(previous.Horizon, state.Horizon, 0.02f, "horizon " + at);
+                AssertColorNear(previous.LightColor, state.LightColor, 0.02f, "light colour " + at);
+
+                // The light may only swing while it is too dim to see it move (sun handing over to the moon)
+                float swing = Math.Abs(state.LightElevation - previous.LightElevation) + Math.Abs(state.LightAzimuth - previous.LightAzimuth);
+                if (swing > 1.5f)
+                {
+                    Assert.Less(state.LightIntensity, 0.05f, "light direction jumps while lit " + at);
+                }
+
+                previous = state;
+            }
+        }
+
+        [Test]
+        public void Sky_StaysInRange()
+        {
+            for (float km = 0f; km <= MaxKm; km += Step)
+            {
+                SkyState state = SkyModel.Evaluate(km, km % 2f < 1f);
+                string at = $"at {km:F2} km";
+
+                Assert.GreaterOrEqual(state.LightElevation, 1f, "the light never comes from below the slope " + at);
+                Assert.LessOrEqual(state.LightElevation, 90f, at);
+                Assert.GreaterOrEqual(state.LightIntensity, 0f, at);
+                Assert.LessOrEqual(state.LightIntensity, 1.5f, at);
+                Assert.GreaterOrEqual(state.Visibility, SkyModel.NightVisibilityNoLamp - 0.01f, at);
+                Assert.LessOrEqual(state.Visibility, SkyModel.MiddayVisibility + 0.01f, at);
+                Assert.GreaterOrEqual(state.Night, 0f, at);
+                Assert.LessOrEqual(state.Night, 1f, at);
+                AssertColorInRange(state.LightColor, "light colour " + at);
+                AssertColorInRange(state.Ambient, "ambient " + at);
+                AssertColorInRange(state.Horizon, "horizon " + at);
+            }
+        }
+
+        [Test]
+        public void Night_IsDarkAndDayIsNot()
+        {
+            SkyState midday = SkyModel.Evaluate(4.5f, true);
+            SkyState night = SkyModel.Evaluate(12f, true);
+
+            Assert.AreEqual(0f, midday.Night, 0.0001f);
+            Assert.AreEqual(1f, night.Night, 0.0001f);
+            Assert.Greater(midday.LightIntensity, 3f * night.LightIntensity);
+            Assert.Greater(Brightness(midday.Ambient), 2f * Brightness(night.Ambient));
+            Assert.Greater(Brightness(midday.Horizon), 4f * Brightness(night.Horizon));
+        }
+
+        [Test]
+        public void Evaluate_ToleratesBadDistances()
+        {
+            SkyState atStart = SkyModel.Evaluate(0f, true);
+            SkyState negative = SkyModel.Evaluate(-5f, true);
+            SkyState nan = SkyModel.Evaluate(float.NaN, true);
+            SkyState far = SkyModel.Evaluate(5000f, true);
+
+            Assert.AreEqual(atStart.Visibility, negative.Visibility);
+            Assert.AreEqual(atStart.LightIntensity, nan.LightIntensity);
+            Assert.AreEqual(SkyModel.NightVisibility, far.Visibility, 0.01f);
+            Assert.AreEqual(1f, far.Night, 0.0001f);
+        }
+
+        [Test]
+        public void FogDensity_HidesHalfAtTheVisibilityDistance()
+        {
+            foreach (float visibility in new[] { 40f, 50f, 80f, 120f, 150f, 200f })
+            {
+                float density = SkyModel.FogDensity(visibility);
+                Assert.AreEqual(0.5f, SkyModel.FogTransmittance(density, visibility), 0.005f, $"visibility {visibility}");
+
+                // Nearly gone at twice the distance, barely touched up close
+                Assert.Less(SkyModel.FogTransmittance(density, 2f * visibility), 0.08f, $"visibility {visibility}");
+                Assert.Greater(SkyModel.FogTransmittance(density, 0.25f * visibility), 0.94f, $"visibility {visibility}");
+            }
+
+            // Thicker fog for a shorter view, and no division by zero
+            Assert.Greater(SkyModel.FogDensity(40f), SkyModel.FogDensity(200f));
+            Assert.IsFalse(float.IsInfinity(SkyModel.FogDensity(0f)));
+        }
+
+        [Test]
+        public void Storm_SeesLessThanAnyClearDay()
+        {
+            Assert.Less(SkyModel.StormVisibility, SkyModel.DuskVisibility);
+            Assert.Less(SkyModel.StormVisibility, SkyModel.NightVisibility);
+        }
+
+        private static float Brightness(SkyColor c)
+        {
+            return (c.R + c.G + c.B) / 3f;
+        }
+
+        private static void AssertColorNear(SkyColor a, SkyColor b, float tolerance, string message)
+        {
+            Assert.Less(Math.Abs(a.R - b.R), tolerance, message);
+            Assert.Less(Math.Abs(a.G - b.G), tolerance, message);
+            Assert.Less(Math.Abs(a.B - b.B), tolerance, message);
+        }
+
+        private static void AssertColorInRange(SkyColor c, string message)
+        {
+            Assert.IsTrue(c.R >= 0f && c.R <= 1f && c.G >= 0f && c.G <= 1f && c.B >= 0f && c.B <= 1f, message);
+        }
+    }
+}
