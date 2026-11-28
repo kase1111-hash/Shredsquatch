@@ -310,7 +310,7 @@ The mountain lives through a day as you descend. `SkyModel` turns the distance i
 
 | Distance | Time of Day | Visibility | Notes |
 |----------|-------------|------------|-------|
-| 0-3km | Dawn | 150m | Low warm sun behind you, pink haze |
+| 0-3km | Dawn | 150m | Low warm sun square across the run, long shadows, pink haze |
 | 3-6km | Midday | 200m (max) | High sun, clearest view |
 | 6-10km | Dusk | 120m | Low golden sun ahead of you, then red, then gone |
 | 10km+ | Night | 80m with the headlamp, 40m without | Dim blue moonlight |
@@ -318,12 +318,12 @@ The mountain lives through a day as you descend. `SkyModel` turns the distance i
 A banner announces each new phase. Every run starts again at dawn.
 
 **What is implemented:**
-- The sun moves and changes colour with distance, so shadows swing round and lengthen through the day; it fades out completely at sunset before the moon takes over
+- The sun moves and changes colour with distance, so shadows swing round and lengthen through the day; it fades out completely at sunset before the moon takes over. It is kept where it actually lights the slope you are on (never low behind the hill), and at a level where sunlit snow stays just inside white and keeps its shape
 - Ambient light and the sky colour follow the same curve (the sky is drawn as one colour, the same as the fog, so the slope fades into it without a seam)
 - Snow falls around you all the time; the flakes stay where they fell, so riding through them reads as speed
 
 **Night:**
-- The headlamp is a spot light on the camera. It is the 10km unlock: the first time you reach night you ride it without one (40m of visibility); from then on it switches on by itself as night falls and you can see 80m
+- The headlamp is a spot light on the camera. It is the 10km unlock: the first time you reach night you ride it without one (40m of visibility); from then on it switches on by itself as night falls and you can see 80m. The lamp itself lights the snow for about ten metres and picks trees out of the dark at twenty or thirty; the rest of the 80m is the fog lifting, so on a quality tier with additional lights switched off only the visibility changes
 - Stars, moon phases and the aurora are not implemented yet (the aurora shader exists but nothing uses it)
 
 ### Fog System
@@ -541,9 +541,9 @@ The default endless run experience. Survive as long as possible, rack up distanc
 Everything in Standard, plus boulders rolling down the mountain from behind you.
 
 - From 0.4km, waves of 1-3 boulders come down every 4.5-9.5 seconds (faster and bigger the further you get, full strength by 8km)
-- Each wave is sent from 75m uphill and gains on you at a fixed 16-22 m/s whatever you do, so it arrives 3.5-4.5 seconds after its warning: an alarm sounds, a rumble builds, and a BOULDER warning shows on the side of the screen each one will pass (both sides, reading BEHIND YOU, when one is coming straight at you)
+- Each wave is sent from 75m uphill and gains on you at a fixed 16-22 m/s whatever you do, so it arrives 3.5-4.5 seconds after its warning: an alarm sounds, a rumble builds, and a BOULDER alarm shows on the side of the screen each one will pass. When one is coming down your own line, both sides read BEHIND YOU with arrows pointing the ways out. A boulder on each side shows two BOULDER alarms: the gap between them is the place to be
 - Every boulder holds a straight line down the slope. A wave always leaves at least 5m of clear snow between its boulders, so there is always somewhere to go
-- Get caught and you wipe out like any other crash, with the Sasquatch still coming. A boulder that misses by less than 2.5m pays a +300 Close Call; being high enough in the air for one to pass under you pays a +2,500 Boulder Hop
+- Get caught and you wipe out like any other crash, with the Sasquatch still coming. A boulder that misses by less than 2.5m pays a +300 Close Call; being high enough in the air for one to pass under you pays a +2,500 Boulder Hop. Both add to the trick score without counting as tricks landed
 - Boulders flatten the trees in their path, then roll on ahead of you
 
 ### Storm Mode (20km unlock)
@@ -551,7 +551,7 @@ Everything in Standard, in a blizzard.
 
 - Visibility is capped at 50m, the light is flat and grey, and the snowfall is heavy
 - Gusts shove you sideways: 3.5-8 seconds of calm, then a GUST COMING warning (with a rising whoosh) on the side you are about to be pushed toward, then 2-3.5 seconds of wind that builds and fades smoothly. Gusts peak at 4 m/s sideways early on and 7.5 m/s by 8km
-- Tucking gives the wind less to push on (60% of the shove); in the air it has nothing to push against (140%)
+- Tucking gives the wind less to push on (60% of the shove); in the air it has nothing to push against (140%). On a rail or box it is held to 50% so a grind can still be balanced, and a rider who is down is barely moved (20%). Moving between these is eased over a fraction of a second, so taking off out of a tuck is not a sideways jolt
 - The first gust waits 8 seconds, so the run starts calm
 
 ## Game Over & Progression
@@ -667,12 +667,12 @@ Only the URP Lit materials are in use so far. The custom shaders and `ShaderMana
 
 The project ships no recorded audio (the WAV files under `Assets/Audio` are silent placeholders). Everything you hear is synthesized when the game starts by `Shredsquatch.Audio.Synth`, an engine-free DSP library:
 
-- **Effects:** jump, soft and hard landings, wipeout, recovery, near miss, grab, trick stingers, a combo pluck that climbs a step per link, grind start/end/fail, coin (climbing in pitch through a streak), each powerup, powerup expiry, menu sounds, run start, game over, new best, achievement, and the mode hazards
+- **Effects:** jump, soft and hard landings, wipeout, recovery, near miss, grab, trick stingers, a combo pluck that climbs the pentatonic scale a step per link, grind start/end/fail, coin (climbing through a streak in steps that keep it in the music's key), each powerup, powerup expiry, menu sounds, run start, game over, new best, achievement, and the mode hazards
 - **Loops mixed to what the rider is doing:** wind by speed (louder in the air and under Nitro), the board on snow by speed, edge angle and braking, the grind scrape (duller on boxes), a low rumble for boulders, and the storm
 - **The Sasquatch:** an entrance roar that fills the valley, then footfalls, breathing and snarls placed where it is, so it can be heard closing in from behind, plus a heartbeat that speeds up inside 150m
 - **Music:** a menu theme, a riding track and a chase track in the same key; the chase track takes over when the Sasquatch is within 300m and hands back beyond 450m. Music ducks under the pause menu and stops for the results
 
-Clips are generated a few milliseconds per frame behind the title screen, menu sounds first. Volumes (master, music, effects) are in Settings.
+Clips are generated a few milliseconds per frame behind the title screen: the menu's sounds and theme first, then the loops and the riding track, then the effects (an effect asked for early is rendered on the spot). If a run starts before the riding track is ready, the menu theme carries on until it is. Volumes (master, music, effects) are in Settings.
 
 ### Key Systems
 

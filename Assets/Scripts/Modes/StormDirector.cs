@@ -4,6 +4,7 @@ using Shredsquatch.Audio.Synth;
 using Shredsquatch.Core;
 using Shredsquatch.Player;
 using Shredsquatch.Rendering;
+using Shredsquatch.Tricks;
 using Shredsquatch.UI;
 
 namespace Shredsquatch.Modes
@@ -21,6 +22,7 @@ namespace Shredsquatch.Modes
         private WindModel _wind;
         private SnowboardPhysics _physics;
         private PlayerInput _input;
+        private RailGrindController _rails;
         private bool _active;
 
         private void Awake()
@@ -48,6 +50,7 @@ namespace Shredsquatch.Modes
         {
             _physics = player != null ? player.GetComponent<SnowboardPhysics>() : null;
             _input = player != null ? player.GetComponent<PlayerInput>() : null;
+            _rails = player != null ? player.GetComponent<RailGrindController>() : null;
         }
 
         private void HandleRunStarted()
@@ -74,10 +77,16 @@ namespace Shredsquatch.Modes
             }
 
             _active = true;
-            _wind.Step(Time.deltaTime, gm.CurrentRun.Distance);
 
+            // What the rider is doing decides how much of the gust they catch. The model eases
+            // between stances, so popping off a kicker out of a tuck is not a sideways jolt.
             bool tucking = _input != null && _input.IsTucking;
-            _physics.ExternalVelocity = new Vector3(_wind.Push(tucking, !_physics.IsGrounded), 0f, 0f);
+            bool down = _physics.MovementLocked;                    // wiped out: barely pushed along
+            bool grinding = _rails != null && _rails.IsGrinding;    // and a rail can still be held
+            float exposure = WindModel.TargetExposure(tucking, !_physics.IsGrounded, down, grinding);
+
+            _wind.Step(Time.deltaTime, gm.CurrentRun.Distance, exposure);
+            _physics.ExternalVelocity = new Vector3(_wind.Push(), 0f, 0f);
 
             if (EnvironmentController.Instance != null)
             {

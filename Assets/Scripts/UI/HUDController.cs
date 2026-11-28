@@ -703,16 +703,20 @@ namespace Shredsquatch.UI
         #region Hazards
 
         /// <summary>
-        /// Warn about something coming from the left or right (or both). Call it every frame the
-        /// warning applies; each side clears a moment after the calls stop.
+        /// Warn about something on the left or right (or both). Call it every frame the warning
+        /// applies; each side clears a moment after the calls stop. With arrows the panel points
+        /// outward: right for the way a gust will push, or the ways out from under a boulder.
+        /// Without, it is a plain alarm: a boulder is on that side, and an arrow there would
+        /// read as "go this way".
         /// </summary>
-        public void ShowHazard(bool left, bool right, string label)
+        public void ShowHazard(bool left, bool right, string label, bool arrows = true)
         {
             if (_view == null) return;
 
             if (left)
             {
                 _hazardLeftTimer = 0.25f;
+                _view.SetText(HudLayout.HazardLeftMark, arrows ? HudLayout.MarkLeft : HudLayout.MarkAlert);
                 _view.SetText(HudLayout.HazardLeftLabel, label);
                 _view.SetActive(HudLayout.HazardLeft, true);
             }
@@ -720,6 +724,7 @@ namespace Shredsquatch.UI
             if (right)
             {
                 _hazardRightTimer = 0.25f;
+                _view.SetText(HudLayout.HazardRightMark, arrows ? HudLayout.MarkRight : HudLayout.MarkAlert);
                 _view.SetText(HudLayout.HazardRightLabel, label);
                 _view.SetActive(HudLayout.HazardRight, true);
             }

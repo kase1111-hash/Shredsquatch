@@ -33,7 +33,7 @@ namespace Shredsquatch.Sasquatch
         // State
         private bool _isActive;
         private bool _hasSpawned;
-        private float _currentDistance;
+        private float _currentDistance = float.MaxValue;   // nowhere near until it has spawned
         private float _currentSpeed;
         private bool _isRepelled;
         private float _repelTimer;
@@ -122,6 +122,11 @@ namespace Shredsquatch.Sasquatch
                     if (_proximityAudio != null && _proximityAudio.isPlaying) _proximityAudio.Pause();
                     break;
 
+                case GameState.Paused:
+                    // Its breathing stops with everything else; UpdateVisuals starts it again
+                    if (_proximityAudio != null && _proximityAudio.isPlaying) _proximityAudio.Pause();
+                    break;
+
                 case GameState.MainMenu:
                     Reset();
                     break;
@@ -169,6 +174,9 @@ namespace Shredsquatch.Sasquatch
             spawnPos.y = SampleGroundHeight(spawnPos, _player.position.y);
             transform.position = spawnPos;
             LookAtPlayerHorizontally();
+
+            // Known before anyone is told it has appeared: listeners read the distance at once
+            _currentDistance = Vector3.Distance(transform.position, _player.position);
 
             // Dramatic entrance
             PlayRoar();

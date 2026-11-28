@@ -195,6 +195,9 @@ namespace Shredsquatch.Core
 
         private void OnPlayerRecovery()
         {
+            // A rider caught while down still finishes getting up, behind the results screen
+            if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameState.Playing) return;
+
             // Light feedback on getting back up
             TriggerRumble(0.2f, 0f, 0.1f);
         }

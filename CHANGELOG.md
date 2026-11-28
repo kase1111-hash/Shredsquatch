@@ -102,6 +102,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ends the grind
 - The Sasquatch placeholder used Unity's built-in default material, which
   renders magenta under URP; it now uses `SasquatchFur.mat`
+- The game's assembly definition did not list `UnityEngine.UI`, which its HUD
+  code uses and an assembly definition has to reference explicitly; added
+- `ProjectSettings.asset` set the colour space under a key Unity does not
+  read (`colorSpace`), so the Linear setting was never applied; it now uses
+  `m_ActiveColorSpace`
+- The manifest pinned TextMesh Pro 3.0.6, which Unity 2023.2 ships inside
+  `com.unity.ugui` 2.0 and nothing here uses; the pin and the asmdef
+  reference are removed
+- Camera shake only died away while playing, so it carried on behind any
+  menu; crash, trick and jump state survived a restart; the Sasquatch,
+  powerup timers and magnetised coins kept running after a run ended
+- The Sasquatch reported a distance of 0 on the frame it first appeared
 
 ### Added
 
@@ -141,8 +153,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `GameSettings` for player options, and `GameManager` events for a coin
   pickup and for passing the previous best distance mid-run
 - Engine-free tests that also run without Unity (`dotnet test Tools/LogicTests`,
-  and in CI): UI layouts at five aspect ratios, the day/night curve, both game
-  modes' rules, progression and unlocks, and the sound synthesis
+  and in CI): UI layouts at five aspect ratios, number formatting, the
+  day/night curve and how its light meets the slope, both game modes' rules,
+  progression and unlocks, the sound synthesis and the in-key pitch ladders
+- P pauses as well as Esc (a browser keeps Esc for itself while the pointer
+  is locked)
 
 - Animations for every movement and trick, driven in code (the project has no
   rigged models or animation clips). `RiderAnimator` gives the first-person

@@ -269,6 +269,20 @@ namespace Shredsquatch.Core
             }
         }
 
+        /// <summary>
+        /// Points for something that is not a trick (a close call, hopping a boulder): they count
+        /// toward the trick score without counting as a trick landed.
+        /// </summary>
+        public void AddBonusScore(int points)
+        {
+            if (points <= 0) return;
+
+            if (CurrentRun.TrickScore <= int.MaxValue - points)
+                CurrentRun.TrickScore += points;
+            else
+                CurrentRun.TrickScore = int.MaxValue;
+        }
+
         public void UpdateMaxSpeed(float speed)
         {
             if (speed > CurrentRun.MaxSpeed)

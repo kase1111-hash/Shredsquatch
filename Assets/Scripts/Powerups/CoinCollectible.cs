@@ -20,12 +20,27 @@ namespace Shredsquatch.Powerups
 
         private const float PlayerLookupInterval = 1f;
 
+        // With domain reload off in the editor, statics outlive a play session
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics()
+        {
+            _player = null;
+            _playerTricks = null;
+            _nextPlayerLookup = 0f;
+        }
+
         protected override void Update()
         {
             if (_collected) return;
 
+            // A coin already on its way to the rider must not finish the trip, and ring up, on
+            // the results screen or the title
+            bool riding = GameManager.Instance == null || GameManager.Instance.CurrentState == GameState.Playing;
+
             if (_beingMagnetized && _magnetTarget != null)
             {
+                if (!riding) return;
+
                 // Move toward player
                 Vector3 direction = (_magnetTarget.position - transform.position).normalized;
                 transform.position += direction * _magnetSpeed * Time.deltaTime;

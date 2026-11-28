@@ -26,25 +26,38 @@ namespace Shredsquatch.Rendering
 
         [Header("Snowfall")]
         [SerializeField] private bool _snowfall = true;
-        [SerializeField] private float _snowRate = 110f;
-        [SerializeField] private float _stormSnowRate = 420f;
-        [SerializeField] private int _maxSnowflakes = 1200;
+        [SerializeField] private float _snowRate = 160f;
+        [SerializeField] private float _stormSnowRate = 650f;
+        [SerializeField] private int _maxSnowflakes = 2400;
 
+        // A spot light's reach falls with the square of the distance, and on the snow itself with
+        // the cube (it meets the slope at a shallower and shallower angle). With the lamp 1.7 m
+        // up, intensity 70 gives about 0.5 on the snow 6 m ahead and 0.1 at 10 m, and lights a
+        // tree 20 m away at about 0.2. Beyond that the headlamp's work is done by the fog: with
+        // it the rider sees 80 m at night instead of 40.
         [Header("Headlamp (night, once unlocked)")]
-        [SerializeField] private float _headlampIntensity = 2.2f;
-        [SerializeField] private float _headlampRange = 70f;
-        [SerializeField] private float _headlampAngle = 75f;
+        [SerializeField] private float _headlampIntensity = 70f;
+        [SerializeField] private float _headlampRange = 80f;
+        [SerializeField] private float _headlampAngle = 44f;
+        [SerializeField] private float _headlampInnerAngle = 20f;
+        [Tooltip("Degrees below the camera's forward. The slope falls away at 8.5 degrees, so less than that never meets it.")]
+        [SerializeField] private float _headlampDip = 18f;
 
-        private const float SnowBoxSize = 70f;
+        private const float SnowBoxSize = 32f;          // Storm visibility is 50 m; flakes further out are specks
         private const float SnowBoxHeight = 6f;
         private const float SnowLeadSeconds = 1.6f;     // flakes are seeded where the rider will be
         private const float SnowFallSpeed = 3f;
+        private const float SnowLifetime = 4f;
+        private const float DayReflections = 0.6f;      // the scene's reflections are its daytime sky
+        private const float NightReflections = 0.1f;
 
         private Light _headlamp;
         private ParticleSystem _snow;
         private Material _snowMaterial;
         private Vector3 _lastCameraPosition;
         private bool _hasLastCameraPosition;
+        private bool _refillSnow;
+        private bool _snapSky;
 
         // What is currently applied; eased toward the model so restarts and mode changes don't snap
         private SkyState _applied;
@@ -131,8 +144,13 @@ namespace Shredsquatch.Rendering
             // A new run starts at dawn; no "MIDDAY" banner for the rewind
             _lastPhase = TimeOfDay.Dawn;
             _announcePhases = true;
-            if (_snow != null) _snow.Clear();
             _hasLastCameraPosition = false;
+
+            // Once the rider has been moved to the start: the air there is filled with snow at
+            // once (emptying it left a second and a half without any), and the sky starts at dawn
+            // instead of swinging back to it from wherever the last run ended
+            _refillSnow = true;
+            _snapSky = true;
         }
 
         private void LateUpdate()
@@ -140,7 +158,8 @@ namespace Shredsquatch.Rendering
             SkyState target = Target(out float storm);
 
             // Unscaled: the sky keeps settling behind the pause and title screens
-            float k = 1f - Mathf.Exp(-_blendSpeed * Time.unscaledDeltaTime);
+            float k = _snapSky ? 1f : 1f - Mathf.Exp(-_blendSpeed * Time.unscaledDeltaTime);
+            _snapSky = false;
             Apply(target, storm, k);
 
             UpdateSnow();
@@ -220,6 +239,11 @@ namespace Shredsquatch.Rendering
                 _camera.backgroundColor = horizon;
             }
 
+            // The scene's default reflection is its daytime sky. Left at full strength the snow
+            // keeps a daylight-blue sheen at grazing angles at night and in a storm
+            RenderSettings.reflectionIntensity =
+                Mathf.Lerp(DayReflections, NightReflections, _applied.Night) * Mathf.Lerp(1f, 0.5f, _appliedStorm);
+
             if (_headlamp != null)
             {
                 GameManager gm = GameManager.Instance;
@@ -242,15 +266,23 @@ namespace Shredsquatch.Rendering
             var go = new GameObject("Headlamp");
             go.transform.SetParent(_camera.transform, false);
             go.transform.localPosition = new Vector3(0f, 0.1f, 0f);
-            go.transform.localRotation = Quaternion.Euler(8f, 0f, 0f);   // dipped onto the snow ahead
+
+            // Dipped past the fall of the slope so the beam lands on the snow ahead. The cone's
+            // lower edge then reaches the ground about 3 m out, which keeps the patch at the
+            // rider's feet (where an inverse-square light would be blinding) out of it.
+            go.transform.localRotation = Quaternion.Euler(_headlampDip, 0f, 0f);
 
             _headlamp = go.AddComponent<Light>();
             _headlamp.type = LightType.Spot;
             _headlamp.range = _headlampRange;
             _headlamp.spotAngle = _headlampAngle;
+            _headlamp.innerSpotAngle = Mathf.Min(_headlampInnerAngle, _headlampAngle);
             _headlamp.color = new Color(1f, 0.96f, 0.86f);
             _headlamp.intensity = 0f;
             _headlamp.shadows = LightShadows.None;
+
+            // Coins carry small lights of their own and a surface only takes a few: this one wins
+            _headlamp.renderMode = LightRenderMode.ForcePixel;
             _headlamp.enabled = false;
         }
 
@@ -268,9 +300,11 @@ namespace Shredsquatch.Rendering
             main.loop = true;
             main.playOnAwake = true;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
-            main.startLifetime = new ParticleSystem.MinMaxCurve(2.5f, 4f);
-            main.startSpeed = 0f;
-            main.startSize = new ParticleSystem.MinMaxCurve(0.04f, 0.09f);
+            main.startLifetime = new ParticleSystem.MinMaxCurve(2.5f, SnowLifetime);
+
+            // Each flake wanders a little its own way (the shape below gives it a random heading)
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0f, 0.8f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.025f, 0.05f);
             main.startColor = new Color(1f, 1f, 1f, 1f);
             main.gravityModifier = 0f;
             main.maxParticles = _maxSnowflakes;
@@ -283,14 +317,16 @@ namespace Shredsquatch.Rendering
             shape.enabled = true;
             shape.shapeType = ParticleSystemShapeType.Box;
             shape.scale = new Vector3(SnowBoxSize, SnowBoxHeight, SnowBoxSize);
+            shape.randomDirectionAmount = 1f;
 
-            // All three axes must use the same curve mode
+            // The fall and the wind. All three axes stay plain constants: the module refuses a
+            // mix of curve modes, and they are assigned one at a time
             ParticleSystem.VelocityOverLifetimeModule velocity = _snow.velocityOverLifetime;
             velocity.enabled = true;
             velocity.space = ParticleSystemSimulationSpace.World;
-            velocity.x = new ParticleSystem.MinMaxCurve(-0.4f, 0.4f);
-            velocity.y = new ParticleSystem.MinMaxCurve(-SnowFallSpeed - 1f, -SnowFallSpeed + 1f);
-            velocity.z = new ParticleSystem.MinMaxCurve(-0.4f, 0.4f);
+            velocity.x = 0f;
+            velocity.y = -SnowFallSpeed;
+            velocity.z = 0f;
 
             var snowRenderer = go.GetComponent<ParticleSystemRenderer>();
 
@@ -309,6 +345,12 @@ namespace Shredsquatch.Rendering
 
             snowRenderer.renderMode = ParticleSystemRenderMode.Billboard;
             snowRenderer.sharedMaterial = _snowMaterial;
+
+            // As fractions of the screen's height. The flakes are plain squares, so they are
+            // kept to dots: uncapped, one drifting past the lens fills a quarter of the view for
+            // a frame. The floor keeps distant ones from flickering in and out below a pixel.
+            snowRenderer.maxParticleSize = 0.006f;
+            snowRenderer.minParticleSize = 0.0012f;
             snowRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             snowRenderer.receiveShadows = false;
 
@@ -341,9 +383,16 @@ namespace Shredsquatch.Rendering
             ParticleSystem.EmissionModule emission = _snow.emission;
             emission.rateOverTime = Mathf.Lerp(_snowRate, _stormSnowRate, _appliedStorm);
 
-            float wind = WindX;
             ParticleSystem.VelocityOverLifetimeModule drift = _snow.velocityOverLifetime;
-            drift.x = new ParticleSystem.MinMaxCurve(wind - 0.4f, wind + 0.4f);
+            drift.x = WindX;
+
+            if (_refillSnow)
+            {
+                // A new run: start with the air around the rider already full of falling snow
+                _refillSnow = false;
+                _snow.Simulate(SnowLifetime, true, true);
+                _snow.Play();
+            }
         }
 
         #endregion

@@ -219,8 +219,8 @@ namespace Shredsquatch.Tests.Editor
                 HudLayout.ChaseBar, HudLayout.Announce, HudLayout.AnnounceSub, HudLayout.TrickName,
                 HudLayout.TrickPoints, HudLayout.Combo, HudLayout.Balance, HudLayout.BalanceMarker, HudLayout.Charge,
                 HudLayout.ChargeBar, HudLayout.Toast, HudLayout.ToastTitle, HudLayout.ToastText, HudLayout.Prompt,
-                HudLayout.PromptText, HudLayout.HazardLeft, HudLayout.HazardLeftLabel, HudLayout.HazardRight,
-                HudLayout.HazardRightLabel
+                HudLayout.PromptText, HudLayout.HazardLeft, HudLayout.HazardLeftMark, HudLayout.HazardLeftLabel,
+                HudLayout.HazardRight, HudLayout.HazardRightMark, HudLayout.HazardRightLabel
             };
 
             foreach (string id in ids)

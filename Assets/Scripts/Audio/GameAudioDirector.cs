@@ -23,7 +23,8 @@ namespace Shredsquatch.Audio
         private const float MinLandingAirtime = 0.25f;   // shorter hops over bumps stay quiet
         private const float HardLandingAirtime = 1.4f;
         private const float BigTrickPoints = 3000f;
-        private const float CoinStreakWindow = 0.6f;
+        private const float CoinStreakWindow = 1.2f;     // coins along a line are 8-14 m apart: up to a second at cruise
+        private const float AchievementGap = 0.25f;      // two unlocked together must not play as one doubled sting
         private const float ChaseMusicEnter = 300f;      // m
         private const float ChaseMusicExit = 450f;
         private const float HeartbeatDistance = 150f;
@@ -43,7 +44,8 @@ namespace Shredsquatch.Audio
 
         // Sasquatch
         private SasquatchAI _sasquatch;
-        private AudioSource _sasquatchVoice;   // footfalls and growls, heard from where it is
+        private AudioSource _sasquatchSteps;   // footfalls, heard from where it is
+        private AudioSource _sasquatchVoice;   // growls, on their own source: each footfall changes its source's pitch
         private float _footstepTimer;
         private float _growlTimer;
         private float _heartbeatTimer;
@@ -54,6 +56,7 @@ namespace Shredsquatch.Audio
 
         private float _lastCoinTime = -10f;
         private int _coinStreak;
+        private float _lastAchievementTime = -10f;
         private float _rumble;
         private float _gust;
         private GameState _lastState = GameState.MainMenu;
@@ -177,14 +180,21 @@ namespace Shredsquatch.Audio
         /// <summary>Give the Sasquatch its voice and listen for its entrance and its catch.</summary>
         public void SetSasquatch(SasquatchAI sasquatch)
         {
+            if (sasquatch == _sasquatch && (sasquatch == null || _sasquatchSteps != null)) return;
+
             if (_sasquatch != null)
             {
                 _sasquatch.OnSpawn -= HandleSasquatchSpawn;
                 _sasquatch.OnCatchPlayer -= HandleSasquatchCatch;
             }
 
-            _sasquatch = sasquatch;
+            // The sources live on the Sasquatch; take them back before moving on
+            if (_sasquatchSteps != null) Destroy(_sasquatchSteps);
+            if (_sasquatchVoice != null) Destroy(_sasquatchVoice);
+            _sasquatchSteps = null;
             _sasquatchVoice = null;
+
+            _sasquatch = sasquatch;
             _chaseMusic = false;
 
             if (_sasquatch == null) return;
@@ -195,7 +205,9 @@ namespace Shredsquatch.Audio
             AudioManager audio = AudioManager.Instance;
             if (audio != null)
             {
-                _sasquatchVoice = audio.CreateWorldSource(_sasquatch.gameObject, SoundId.SasquatchFootstep, false,
+                _sasquatchSteps = audio.CreateWorldSource(_sasquatch.gameObject, SoundId.SasquatchFootstep, false,
+                    SasquatchMinDistance, SasquatchMaxDistance);
+                _sasquatchVoice = audio.CreateWorldSource(_sasquatch.gameObject, SoundId.SasquatchGrowl, false,
                     SasquatchMinDistance, SasquatchMaxDistance);
                 _sasquatch.SetProximityClip(audio.EnsureClip(SoundId.BreathLoop));
             }
@@ -321,7 +333,7 @@ namespace Shredsquatch.Audio
                 _heartbeatTimer = 0f;
             }
 
-            if (_sasquatchVoice == null) return;
+            if (_sasquatchSteps == null || _sasquatchVoice == null) return;
 
             // Footfalls at its bounding cadence, positioned on the beast itself
             if (distance < FootstepDistance)
@@ -335,9 +347,9 @@ namespace Shredsquatch.Audio
                     AudioClip step = audio.EnsureClip(SoundId.SasquatchFootstep);
                     if (step != null)
                     {
-                        _sasquatchVoice.pitch = Random.Range(0.92f, 1.06f);
-                        _sasquatchVoice.volume = GameSettings.SfxVolume;
-                        _sasquatchVoice.PlayOneShot(step, Mathf.Lerp(0.5f, 1f, Mathf.InverseLerp(FootstepDistance, 40f, distance)));
+                        _sasquatchSteps.pitch = Random.Range(0.92f, 1.06f);
+                        _sasquatchSteps.volume = GameSettings.SfxVolume;
+                        _sasquatchSteps.PlayOneShot(step, Mathf.Lerp(0.5f, 1f, Mathf.InverseLerp(FootstepDistance, 40f, distance)));
                     }
                 }
             }
@@ -420,17 +432,27 @@ namespace Shredsquatch.Audio
         {
             // Coins picked up in quick succession climb in pitch
             float now = Time.unscaledTime;
-            _coinStreak = now - _lastCoinTime <= CoinStreakWindow ? Mathf.Min(_coinStreak + 1, 12) : 0;
+            _coinStreak = now - _lastCoinTime <= CoinStreakWindow ? Mathf.Min(_coinStreak + 1, PitchLadder.CoinRungs - 1) : 0;
             _lastCoinTime = now;
 
             if (AudioManager.Instance != null)
             {
-                AudioManager.Instance.PlayPitched(SoundId.Coin, 1f + 0.05f * _coinStreak, 0.9f);
+                // Each step of the ladder keeps the coin's two notes in the music's key
+                AudioManager.Instance.PlayPitched(SoundId.Coin, PitchLadder.Coin(_coinStreak), 0.9f);
             }
         }
 
         private void HandleBestBeaten() => Play(SoundId.NewBest);
-        private void HandleAchievement(Achievement achievement) => Play(SoundId.Achievement, 0.9f);
+
+        private void HandleAchievement(Achievement achievement)
+        {
+            // Several can unlock in the same frame (a run that ends on two milestones)
+            float now = Time.unscaledTime;
+            if (now - _lastAchievementTime < AchievementGap) return;
+            _lastAchievementTime = now;
+
+            Play(SoundId.Achievement, 0.9f);
+        }
 
         private void HandleJump(float estimatedAirtime)
         {
@@ -452,7 +474,16 @@ namespace Shredsquatch.Audio
         }
 
         private void HandleCrash() => Play(SoundId.Crash);
-        private void HandleRecovered() => Play(SoundId.Recover);
+
+        private void HandleRecovered()
+        {
+            // A rider caught while down still finishes getting up, behind the results screen
+            GameManager gm = GameManager.Instance;
+            if (gm != null && gm.CurrentState != GameState.Playing) return;
+
+            Play(SoundId.Recover);
+        }
+
         private void HandleGraze() => Play(SoundId.NearMiss, 0.9f);
         private void HandleGrab(GrabType grab) => Play(SoundId.GrabStart, 0.8f);
 
@@ -465,8 +496,8 @@ namespace Shredsquatch.Audio
         {
             if (combo < 2 || AudioManager.Instance == null) return;
 
-            // One step up the scale per link in the chain
-            AudioManager.Instance.PlayPitched(SoundId.ComboUp, Mathf.Min(2f, 1f + 0.12f * (combo - 1)));
+            // One step up the pentatonic scale per link in the chain
+            AudioManager.Instance.PlayPitched(SoundId.ComboUp, PitchLadder.Combo(combo));
         }
 
         private void HandleGrindStart(string railName) => Play(SoundId.GrindStart);

@@ -41,6 +41,7 @@
     <Compile Include="$(Tests)/GameModeSimTests.cs" />
     <Compile Include="$(Tests)/ProgressTests.cs" />
     <Compile Include="$(Tests)/AudioSynthTests.cs" />
+    <Compile Include="$(Tests)/PitchLadderTests.cs" />
   </ItemGroup>
 
   <ItemGroup>

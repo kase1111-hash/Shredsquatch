@@ -179,39 +179,56 @@ namespace Shredsquatch.Modes
 
                 // Until it reaches the rider a boulder gains on them at a fixed rate, whatever they
                 // do: every wave arrives a known time after its warning, in the order it was sent.
-                // Past them it just keeps the speed it had.
-                if (!b.Resolved) b.Speed = Math.Max(MinSpeed, rider.Speed + b.Closing);
+                // Past them it never slows and keeps pulling away at least as fast, so a rider who
+                // tucks afterwards cannot catch it up and ride through it.
+                b.Speed = b.Resolved
+                    ? Math.Max(b.Speed, rider.Speed + b.Closing)
+                    : Math.Max(MinSpeed, rider.Speed + b.Closing);
 
                 b.Z += b.Speed * dt;
                 b.Roll += b.Speed * dt / b.Radius;
                 b.Age += dt;
 
-                // The rider's line is crossed when the boulder draws level with them. Both move
-                // during the step, so compare against where the rider is now.
-                if (!b.Resolved && previousZ <= rider.Z + b.Radius && b.Z >= rider.Z - b.Radius)
+                if (!b.Resolved)
                 {
-                    float offset = b.X - rider.X;
-                    float clear = Math.Abs(offset) - b.Radius - RiderRadius;
+                    // Both move during the step, so measure against where the rider is now
+                    float reach = b.Radius + RiderRadius;
+                    float before = previousZ - rider.Z;
+                    float now = b.Z - rider.Z;
 
-                    if (clear < 0f)
+                    if (before > reach)
                     {
+                        // Already clear ahead without ever drawing level: the rider was put
+                        // back up the hill (a recovery teleport). Nothing left to decide.
                         b.Resolved = true;
-                        if (rider.Altitude >= 2f * b.Radius * HopClearance)
-                        {
-                            Emit(b.Id, BoulderOutcome.Hopped, offset);
-                        }
-                        else if (rider.Vulnerable)
-                        {
-                            Emit(b.Id, BoulderOutcome.Hit, offset);
-                        }
                     }
-                    else if (b.Z >= rider.Z)
+                    else
                     {
-                        // Fully level without touching: decide once whether it was close
-                        b.Resolved = true;
-                        if (clear < NearMissMargin && rider.Vulnerable)
+                        // Two circles on the snow: they touch when the centres are within reach
+                        // of each other at the closest point of this step
+                        float offset = b.X - rider.X;
+                        float along = before > 0f ? before : (now < 0f ? now : 0f);
+
+                        if (offset * offset + along * along < reach * reach)
                         {
-                            Emit(b.Id, BoulderOutcome.NearMiss, offset);
+                            b.Resolved = true;
+                            if (rider.Altitude >= 2f * b.Radius * HopClearance)
+                            {
+                                Emit(b.Id, BoulderOutcome.Hopped, offset);
+                            }
+                            else if (rider.Vulnerable)
+                            {
+                                Emit(b.Id, BoulderOutcome.Hit, offset);
+                            }
+                        }
+                        else if (now >= 0f)
+                        {
+                            // Level without touching: decide once whether it was close
+                            b.Resolved = true;
+                            if (Math.Abs(offset) - reach < NearMissMargin && rider.Vulnerable)
+                            {
+                                Emit(b.Id, BoulderOutcome.NearMiss, offset);
+                            }
                         }
                     }
                 }

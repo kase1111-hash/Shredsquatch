@@ -86,6 +86,58 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void SlopeFacing_IsTheLightingFactorForTheMeanSlope()
+        {
+            // Straight down onto level ground would be 1; the slope tilts away by its grade
+            Assert.AreEqual(1.0 / Math.Sqrt(1.0 + SkyModel.SlopeGrade * SkyModel.SlopeGrade), SkyModel.SlopeFacing(90f, 0f), 0.0001);
+
+            // A sun up the hill (its light travelling downhill) at the slope's own angle skims it
+            float slopeAngle = (float)(Math.Atan(SkyModel.SlopeGrade) * 180.0 / Math.PI);
+            Assert.AreEqual(0f, SkyModel.SlopeFacing(slopeAngle, 0f), 0.0001f);
+            Assert.AreEqual(0f, SkyModel.SlopeFacing(2f, 0f), "lower than that it is behind the hill");
+
+            // The same low sun ahead of the rider lights the slope, and from the side it is in between
+            Assert.Greater(SkyModel.SlopeFacing(slopeAngle, 180f), SkyModel.SlopeFacing(slopeAngle, 90f));
+            Assert.Greater(SkyModel.SlopeFacing(slopeAngle, 90f), 0.1f);
+        }
+
+        [Test]
+        public void Daylight_ReachesTheSlope()
+        {
+            // From the start line to sunset the sun has to light the snow the rider is on. (The
+            // first dawn key once pointed exactly along the slope: no direct light for a kilometre.)
+            for (float km = 0f; km <= 9.4f; km += Step)
+            {
+                SkyState state = SkyModel.Evaluate(km, true);
+                float facing = SkyModel.SlopeFacing(state.LightElevation, state.LightAzimuth);
+                Assert.GreaterOrEqual(facing, 0.15f, $"at {km:F2} km");
+
+                // ...and strongly enough that the shaded side of a bump reads as shade, until the
+                // last of the dusk, when the light is meant to be going
+                if (km > 8f) continue;
+                float direct = facing * state.LightIntensity * Brightness(state.LightColor);
+                Assert.GreaterOrEqual(direct, 0.2f * Brightness(state.Ambient), $"relief at {km:F2} km");
+            }
+        }
+
+        [Test]
+        public void SunlitSnow_StaysInsideWhite()
+        {
+            // Ambient plus direct light on near-white snow: past about 1.1 it clips to flat white
+            // (there is no tonemapper on the web tier) and the slope loses all its shape
+            for (float km = 0f; km <= MaxKm; km += Step)
+            {
+                SkyState state = SkyModel.Evaluate(km, true);
+                float sun = SkyModel.SlopeFacing(state.LightElevation, state.LightAzimuth) * state.LightIntensity;
+                string at = $"at {km:F2} km";
+
+                Assert.LessOrEqual(state.Ambient.R + sun * state.LightColor.R, 1.1f, "red " + at);
+                Assert.LessOrEqual(state.Ambient.G + sun * state.LightColor.G, 1.1f, "green " + at);
+                Assert.LessOrEqual(state.Ambient.B + sun * state.LightColor.B, 1.1f, "blue " + at);
+            }
+        }
+
+        [Test]
         public void Night_IsDarkAndDayIsNot()
         {
             SkyState midday = SkyModel.Evaluate(4.5f, true);

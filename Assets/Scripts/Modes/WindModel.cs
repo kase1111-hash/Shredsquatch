@@ -27,6 +27,9 @@ namespace Shredsquatch.Modes
         public const float BreezeSpeed = 1.2f;      // m/s of steady drift on the snowfall between gusts
         public const float TuckFactor = 0.6f;       // a tucked rider gives the wind less to push on
         public const float AirFactor = 1.4f;        // an airborne one has nothing to push back with
+        public const float RailFactor = 0.5f;       // on a rail or box a full gust would just blow them off it
+        public const float DownFactor = 0.2f;       // lying in the snow after a wipeout
+        public const float ExposureRate = 4f;       // how fast the rider's exposure may change, per second
 
         private readonly int _seed;
         private uint _rng;
@@ -34,6 +37,7 @@ namespace Shredsquatch.Modes
         private float _duration;    // length of the current gust
         private float _peak;        // peak push of the current gust, m/s
         private int _direction = 1;
+        private float _exposure = 1f;
 
         public WindModel(int seed)
         {
@@ -62,6 +66,7 @@ namespace Shredsquatch.Modes
             _timer = MaxCalm;       // a grace period at the start of the run
             Strength = 0f;
             _direction = 1;
+            _exposure = 1f;
             WarningStarted = false;
             GustStarted = false;
         }
@@ -72,6 +77,37 @@ namespace Shredsquatch.Modes
             float t = distanceKm / FullStrengthKm;
             t = t < 0f ? 0f : (t > 1f ? 1f : t);
             return BasePush + (MaxPush - BasePush) * t;
+        }
+
+        /// <summary>
+        /// How much of the wind a rider catches, as a multiple of standing upright on the snow.
+        /// </summary>
+        public static float TargetExposure(bool tucking, bool airborne, bool down = false, bool grinding = false)
+        {
+            if (down) return DownFactor;
+            if (grinding) return RailFactor;
+            if (airborne) return AirFactor;
+            return tucking ? TuckFactor : 1f;
+        }
+
+        /// <summary>The rider's current exposure: it eases toward the target given to Step.</summary>
+        public float Exposure => _exposure;
+
+        /// <summary>
+        /// Advance the wind, easing the rider's exposure toward a target (see TargetExposure).
+        /// Taking off from a tuck in the middle of a gust more than doubles the exposure, and
+        /// applied at once that is a sideways jolt of several m/s in a single frame.
+        /// </summary>
+        public void Step(float dt, float distanceKm, float exposureTarget)
+        {
+            if (dt > 0f && !float.IsNaN(exposureTarget))
+            {
+                float change = exposureTarget - _exposure;
+                float limit = ExposureRate * dt;
+                _exposure += change > limit ? limit : (change < -limit ? -limit : change);
+            }
+
+            Step(dt, distanceKm);
         }
 
         public void Step(float dt, float distanceKm)
@@ -128,14 +164,20 @@ namespace Shredsquatch.Modes
         }
 
         /// <summary>
-        /// Sideways velocity (m/s, +X = right) the wind adds to the rider right now.
+        /// Sideways velocity (m/s, +X = right) the wind adds to the rider right now, at the eased
+        /// exposure.
+        /// </summary>
+        public float Push()
+        {
+            return _direction * _peak * Strength * _exposure;
+        }
+
+        /// <summary>
+        /// The push a rider in a given stance would settle at, with no easing.
         /// </summary>
         public float Push(bool tucking, bool airborne)
         {
-            float push = _direction * _peak * Strength;
-            if (airborne) push *= AirFactor;
-            else if (tucking) push *= TuckFactor;
-            return push;
+            return _direction * _peak * Strength * TargetExposure(tucking, airborne);
         }
 
         /// <summary>Sideways drift (m/s) of the snowfall: a steady breeze plus the gust.</summary>

@@ -32,8 +32,10 @@ namespace Shredsquatch.Audio
         [SerializeField] private float _loopFadeSpeed = 6f;      // per second, toward the target volume
 
         [Header("Generation")]
-        [Tooltip("Milliseconds per frame spent synthesizing clips until all of them exist.")]
-        [SerializeField] private float _generationBudgetMs = 5f;
+        [Tooltip("Milliseconds per frame spent synthesizing clips during a run, until all of them exist.")]
+        [SerializeField] private float _generationBudgetMs = 4f;
+        [Tooltip("The same on the menus, where a few slower frames go unnoticed and the run's sounds are still to come.")]
+        [SerializeField] private float _menuGenerationBudgetMs = 12f;
 
         private const int MusicTrackCount = 3;
         private const int LoopCount = 5;
@@ -43,6 +45,10 @@ namespace Shredsquatch.Audio
         {
             SoundId.WindLoop, SoundId.SnowLoop, SoundId.GrindLoop, SoundId.RumbleLoop, SoundId.StormLoop
         };
+
+        // The menu theme has no drums, so at the same level it sounds as loud as the riding
+        // track; it should sit under it
+        private static readonly float[] TrackGain = { 0.85f, 1f, 1f };
 
         // What to synthesize first: the menu has to click and sing before anything else matters
         private static readonly SoundId[] FirstSounds =
@@ -63,6 +69,7 @@ namespace Shredsquatch.Audio
         private readonly float[] _loopVolumes = new float[LoopCount];
 
         private int _musicTarget = -1;  // index into MusicTrack, or -1 for silence
+        private int _musicCurrent = -1; // the track actually playing: the target, once it has been synthesized
         private float _musicDuck = 1f;
         private float _musicDuckTarget = 1f;
 
@@ -157,7 +164,17 @@ namespace Shredsquatch.Audio
 
             yield return GenerateMusic(MusicTrack.Menu, watch);
 
-            // Short effects next, so a run started straight away already has its sounds
+            // Then what a run needs but cannot make on demand: the beds and the riding track.
+            // (A one-shot that is asked for early is simply rendered on the spot.)
+            for (int i = 0; i < LoopSounds.Length; i++)
+            {
+                EnsureClip(LoopSounds[i]);
+                yield return null;
+                watch.Restart();
+            }
+
+            yield return GenerateMusic(MusicTrack.Ride, watch);
+
             for (int i = 0; i < SoundSynth.Count; i++)
             {
                 var id = (SoundId)i;
@@ -170,15 +187,6 @@ namespace Shredsquatch.Audio
                 }
             }
 
-            for (int i = 0; i < LoopSounds.Length; i++)
-            {
-                EnsureClip(LoopSounds[i]);
-                yield return null;
-                watch.Restart();
-            }
-
-            yield return GenerateMusic(MusicTrack.Ride, watch);
-
             EnsureClip(SoundId.BreathLoop);
             yield return null;
             watch.Restart();
@@ -190,7 +198,9 @@ namespace Shredsquatch.Audio
 
         private bool OverBudget(Stopwatch watch)
         {
-            return watch.Elapsed.TotalMilliseconds >= _generationBudgetMs;
+            GameManager gm = GameManager.Instance;
+            bool riding = gm != null && gm.CurrentState == GameState.Playing;
+            return watch.Elapsed.TotalMilliseconds >= (riding ? _generationBudgetMs : _menuGenerationBudgetMs);
         }
 
         private IEnumerator GenerateMusic(MusicTrack track, Stopwatch watch)
@@ -379,26 +389,31 @@ namespace Shredsquatch.Audio
             _musicDuck = Mathf.MoveTowards(_musicDuck, _musicDuckTarget, dt * 2f);
             float level = _musicLevel * GameSettings.MusicVolume * _musicDuck;
 
+            // Switch only once the wanted track has been synthesized. Until then whatever is
+            // playing carries on: a run started in the first seconds keeps the menu theme for a
+            // moment rather than fading into silence while the riding track is still being made
+            if (_musicTarget < 0)
+            {
+                _musicCurrent = -1;
+            }
+            else
+            {
+                AudioSource target = _musicSources[_musicTarget];
+                if (target != null && target.clip == null) target.clip = _musicClips[_musicTarget];
+                if (target != null && target.clip != null) _musicCurrent = _musicTarget;
+            }
+
             for (int i = 0; i < MusicTrackCount; i++)
             {
                 AudioSource source = _musicSources[i];
                 if (source == null) continue;
 
-                bool wanted = i == _musicTarget;
-
-                // A track fades in only once its clip exists
-                if (wanted && source.clip == null)
-                {
-                    source.clip = _musicClips[i];
-                    if (source.clip == null) wanted = false;
-                }
-
-                _musicWeights[i] = Mathf.MoveTowards(_musicWeights[i], wanted ? 1f : 0f, fadeStep);
+                _musicWeights[i] = Mathf.MoveTowards(_musicWeights[i], i == _musicCurrent ? 1f : 0f, fadeStep);
                 float weight = _musicWeights[i];
 
                 if (weight > SilentVolume)
                 {
-                    source.volume = weight * level;
+                    source.volume = weight * level * TrackGain[i];
                     if (!source.isPlaying) source.Play();
                 }
                 else if (source.isPlaying)

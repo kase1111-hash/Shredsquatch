@@ -334,6 +334,153 @@ namespace Shredsquatch.Tests.Editor
             Assert.LessOrEqual(max, 3 * AvalancheSim.MaxWaveSize, "old boulders are removed");
         }
 
+        [Test]
+        public void Avalanche_APassedBoulderIsNeverCaughtUp()
+        {
+            // Crawling when the wave goes by, flat out straight after (a tuck, a nitro): the rocks
+            // must keep pulling away and leave by distance. They used to keep the speed they
+            // passed at, so the rider rode through them or watched them vanish in plain view.
+            var sim = new AvalancheSim(5);
+            float z = 0f;
+            float speed = 10f;
+            bool passed = false;
+
+            for (float t = 0f; t < 120f; t += Dt)
+            {
+                if (passed) speed = Math.Min(45f, speed + 12f * Dt);
+                z += speed * Dt;
+                sim.Step(Dt, Rider(0f, z, speed, 0f, false), 6f);
+
+                foreach (Boulder b in sim.Boulders)
+                {
+                    if (!b.Resolved) continue;
+                    passed = true;
+
+                    float reach = b.Radius + AvalancheSim.RiderRadius;
+                    Assert.GreaterOrEqual(b.Z, z - reach - 0.01f, "a passed boulder never drops back behind the rider");
+                    Assert.GreaterOrEqual(b.Speed, speed + AvalancheSim.MinClosingSpeed - 0.01f, "it keeps pulling away");
+                    Assert.Less(b.Age, AvalancheSim.MaxAge - 5f, "it leaves by distance long before it would time out");
+                }
+            }
+
+            Assert.IsTrue(passed, "no wave passed in two minutes");
+        }
+
+        [Test]
+        public void Avalanche_ABoulderOnlyHitsWhenItTouches()
+        {
+            // Just inside the edge of a boulder's path: the hit comes when the two circles meet,
+            // not when the rock's leading edge draws level with the rider most of a radius early
+            var sim = new AvalancheSim(3);
+            float x = 0f;
+            float z = 0f;
+            int target = -1;
+            bool hit = false;
+
+            for (float t = 0f; t < 60f && !hit; t += Dt)
+            {
+                z += 25f * Dt;
+
+                if (target < 0 && sim.Boulders.Count > 0)
+                {
+                    Boulder first = sim.Boulders[0];
+                    target = first.Id;
+                    x = first.X - (first.Radius + AvalancheSim.RiderRadius - 0.1f);
+                }
+
+                sim.Step(Dt, Rider(x, z), 1f);
+
+                foreach (BoulderEvent e in sim.Events)
+                {
+                    if (e.Id != target) continue;
+                    Assert.AreEqual(BoulderOutcome.Hit, e.Outcome);
+                    Assert.AreEqual(1f, e.Side, "the rock is on the rider's right");
+
+                    foreach (Boulder b in sim.Boulders)
+                    {
+                        if (b.Id != target) continue;
+                        float reach = b.Radius + AvalancheSim.RiderRadius;
+                        float dx = b.X - x;
+                        float dz = b.Z - z;
+                        float step = (b.Speed - 25f) * Dt;   // how far it closed during the step
+
+                        // Its centre is within the stretch of its path where the circles overlap
+                        double overlap = Math.Sqrt(reach * reach - dx * dx);
+                        Assert.LessOrEqual(Math.Abs(dz), overlap + step + 0.001, "the circles were touching");
+                    }
+                    hit = true;
+                }
+            }
+
+            Assert.IsTrue(hit, "the boulder never arrived");
+        }
+
+        [Test]
+        public void Avalanche_ABoulderJustOutsideItsReachMisses()
+        {
+            var sim = new AvalancheSim(3);
+            float x = 0f;
+            float z = 0f;
+            int target = -1;
+            BoulderOutcome? outcome = null;
+
+            for (float t = 0f; t < 60f && outcome == null; t += Dt)
+            {
+                z += 25f * Dt;
+
+                if (target < 0 && sim.Boulders.Count > 0)
+                {
+                    Boulder first = sim.Boulders[0];
+                    target = first.Id;
+                    x = first.X - (first.Radius + AvalancheSim.RiderRadius + 0.1f);
+                }
+
+                sim.Step(Dt, Rider(x, z), 1f);
+
+                foreach (BoulderEvent e in sim.Events)
+                {
+                    if (e.Id == target) outcome = e.Outcome;
+                }
+            }
+
+            Assert.AreEqual(BoulderOutcome.NearMiss, outcome, "ten centimetres clear is a close call, not a hit");
+        }
+
+        [Test]
+        public void Avalanche_ARiderPutBackUphillIsNotChasedByRocksAlreadyAhead()
+        {
+            // A recovery teleport can drop the rider behind a wave that had not reached them yet.
+            // Those boulders are ahead now: they must stop counting as a threat, silently.
+            var sim = new AvalancheSim(11);
+            float z = 0f;
+            bool wave = false;
+
+            for (float t = 0f; t < 60f && !wave; t += Dt)
+            {
+                z += 25f * Dt;
+                sim.Step(Dt, Rider(0f, z), 3f);
+
+                foreach (Boulder b in sim.Boulders)
+                {
+                    if (!b.Resolved && b.Z > z - 20f) wave = true;
+                }
+            }
+            Assert.IsTrue(wave, "no wave got within 20 m");
+
+            z -= 60f;
+            sim.Step(Dt, Rider(0f, z), 3f);
+
+            Assert.AreEqual(0, sim.Events.Count, "nothing is scored or hit by a teleport");
+            int ahead = 0;
+            foreach (Boulder b in sim.Boulders)
+            {
+                if (b.Z <= z + b.Radius + AvalancheSim.RiderRadius) continue;
+                ahead++;
+                Assert.IsTrue(b.Resolved, "a boulder ahead of the rider is no longer pending");
+            }
+            Assert.Greater(ahead, 0);
+        }
+
         #endregion
 
         #region Storm
@@ -464,6 +611,67 @@ namespace Shredsquatch.Tests.Editor
             a.Reset();
             Assert.AreEqual(GustPhase.Calm, a.Phase);
             Assert.AreEqual(0f, a.Push(false, false));
+        }
+
+        [Test]
+        public void Wind_ExposureDependsOnWhatTheRiderIsDoing()
+        {
+            Assert.AreEqual(1f, WindModel.TargetExposure(false, false));
+            Assert.AreEqual(WindModel.TuckFactor, WindModel.TargetExposure(true, false));
+            Assert.AreEqual(WindModel.AirFactor, WindModel.TargetExposure(false, true));
+            Assert.AreEqual(WindModel.AirFactor, WindModel.TargetExposure(true, true), "tucking does not help in the air");
+
+            // On a rail the push is held under the speed the rider can correct at, and a rider
+            // lying in the snow is barely moved, whatever else is true of them
+            Assert.AreEqual(WindModel.RailFactor, WindModel.TargetExposure(false, true, false, true));
+            Assert.AreEqual(WindModel.DownFactor, WindModel.TargetExposure(true, true, true, true));
+            Assert.Less(WindModel.RailFactor, WindModel.TuckFactor);
+            Assert.Less(WindModel.DownFactor, WindModel.RailFactor);
+        }
+
+        [Test]
+        public void Wind_ChangingStanceIsEasedNotStepped()
+        {
+            // Tucked through the gust, then off a kicker at its peak: the exposure more than
+            // doubles, and the push has to follow over a few frames rather than in one
+            var wind = new WindModel(6);
+            bool airborne = false;
+            float last = 0f;
+            float lastStrength = 0f;
+            int framesToSettle = 0;
+
+            for (float t = 0f; t < 120f; t += Dt)
+            {
+                if (!airborne && wind.Phase == GustPhase.Blowing && wind.Strength > 0.95f) airborne = true;
+
+                wind.Step(Dt, 8f, WindModel.TargetExposure(!airborne, airborne));
+                float push = Math.Abs(wind.Push());
+
+                if (!airborne)
+                {
+                    Assert.AreEqual(Math.Abs(wind.Push(true, false)), push, 0.001f, "settled in the tuck");
+                }
+                else
+                {
+                    // Per frame: the exposure may move by its rate, and the gust itself a little
+                    float gust = WindModel.MaxPush * WindModel.AirFactor * Math.Abs(wind.Strength - lastStrength);
+                    Assert.LessOrEqual(Math.Abs(push - last), WindModel.MaxPush * WindModel.ExposureRate * Dt + gust + 0.001f);
+
+                    framesToSettle++;
+                    if (Math.Abs(wind.Exposure - WindModel.AirFactor) < 0.0001f) break;
+                    Assert.Less(framesToSettle, 60, "it settles well inside a second");
+                }
+
+                last = push;
+                lastStrength = wind.Strength;
+            }
+
+            Assert.IsTrue(airborne, "no gust peaked in two minutes");
+            Assert.AreEqual(WindModel.AirFactor, wind.Exposure, 0.0001f);
+            Assert.Greater(framesToSettle, 5, "and not in a single frame");
+
+            wind.Reset();
+            Assert.AreEqual(1f, wind.Exposure);
         }
 
         #endregion

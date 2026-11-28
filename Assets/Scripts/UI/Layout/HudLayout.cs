@@ -33,9 +33,18 @@ namespace Shredsquatch.UI.Layout
         public const string Prompt = "prompt";
         public const string PromptText = "promptText";
         public const string HazardLeft = "hazardLeft";
+        public const string HazardLeftMark = "hazardLeftMark";
         public const string HazardLeftLabel = "hazardLeftLabel";
         public const string HazardRight = "hazardRight";
+        public const string HazardRightMark = "hazardRightMark";
         public const string HazardRightLabel = "hazardRightLabel";
+
+        /// <summary>Hazard marks: arrows for "you are being pushed, or must go, this way".</summary>
+        public const string MarkLeft = "<<<";
+        public const string MarkRight = ">>>";
+
+        /// <summary>...and a plain alarm for "something is on this side", which arrows would misstate.</summary>
+        public const string MarkAlert = "! ! !";
 
         public static readonly string[] PowerupRows = { "puGolden", "puNitro", "puRepellent" };
         public static readonly string[] PowerupTimeIds = { "puGoldenTime", "puNitroTime", "puRepellentTime" };
@@ -87,10 +96,10 @@ namespace Shredsquatch.UI.Layout
 
             // Screen edges: hazard warnings (boulders, gusts)
             s.Panel(HazardLeft, null, UiPlace.LeftCenter(40f, 40f, 250f, 100f), UiColors.DangerPanel).Hide();
-            s.Text("hazardLeftArrow", HazardLeft, UiPlace.TopStretch(0f, 4f, 54f), "<<<", 44, UiColors.White, UiAlign.Center, true);
+            s.Text(HazardLeftMark, HazardLeft, UiPlace.TopStretch(0f, 4f, 54f), MarkLeft, 44, UiColors.White, UiAlign.Center, true);
             s.Text(HazardLeftLabel, HazardLeft, UiPlace.BottomStretch(0f, 8f, 32f), "BOULDER", 24, UiColors.White, UiAlign.Center, true);
             s.Panel(HazardRight, null, UiPlace.RightCenter(40f, 40f, 250f, 100f), UiColors.DangerPanel).Hide();
-            s.Text("hazardRightArrow", HazardRight, UiPlace.TopStretch(0f, 4f, 54f), ">>>", 44, UiColors.White, UiAlign.Center, true);
+            s.Text(HazardRightMark, HazardRight, UiPlace.TopStretch(0f, 4f, 54f), MarkRight, 44, UiColors.White, UiAlign.Center, true);
             s.Text(HazardRightLabel, HazardRight, UiPlace.BottomStretch(0f, 8f, 32f), "BOULDER", 24, UiColors.White, UiAlign.Center, true);
 
             // Below the horizon: grind balance, then jump charge. Both sit on bare snow, so each

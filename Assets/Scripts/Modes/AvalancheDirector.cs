@@ -23,7 +23,8 @@ namespace Shredsquatch.Modes
         [SerializeField] private int _hopPoints = 2500;
 
         private const float WarnLateralRange = 14f;     // boulders passing further away are not worth a warning
-        private const float BehindMargin = 1.5f;        // closer to the lane than this: "it's right behind you"
+        private const float BehindMargin = 0.5f;        // closer to the lane than this: "it's right behind you"
+        private const float WarningVolume = 0.7f;       // the alarm is dense for its peak level
         private const float RumbleRange = 90f;
         private const float ShakeRange = 9f;
         private const float GroundProbeHeight = 60f;
@@ -33,6 +34,7 @@ namespace Shredsquatch.Modes
 
         private AvalancheSim _sim;
         private readonly Dictionary<int, Transform> _bodies = new Dictionary<int, Transform>();
+        private readonly Dictionary<int, float> _ground = new Dictionary<int, float>();
         private readonly Stack<Transform> _pool = new Stack<Transform>();
         private readonly List<int> _stale = new List<int>();
         private readonly Collider[] _overlaps = new Collider[16];
@@ -118,7 +120,7 @@ namespace Shredsquatch.Modes
 
             _sim.Step(Time.deltaTime, rider, gm.CurrentRun.Distance);
 
-            if (_sim.Spawned.Count > 0) Play(SoundId.BoulderWarning);
+            if (_sim.Spawned.Count > 0) Play(SoundId.BoulderWarning, WarningVolume);
             HandleEvents(riderPosition);
             SyncBodies(riderPosition);
             Warn(rider);
@@ -156,7 +158,8 @@ namespace Shredsquatch.Modes
 
         private void Score(string bonusName, int points)
         {
-            GameManager.Instance?.AddTrickScore(points, 1);
+            // A bonus, not a trick: it must not raise "tricks landed" on the results screen
+            GameManager.Instance?.AddBonusScore(points);
             if (HUDController.Instance != null) HUDController.Instance.ShowBonus(bonusName, points);
             Play(SoundId.TrickSmall);
         }
@@ -184,11 +187,15 @@ namespace Shredsquatch.Modes
                 {
                     body = AcquireBody();
                     _bodies[b.Id] = body;
-                    body.position = new Vector3(b.X, riderPosition.y, b.Z);
+                    _ground[b.Id] = riderPosition.y;
                 }
 
+                // If the probe ever misses, stay at the last height it found (not at the body's
+                // own height, which includes the bounce and would climb every frame)
+                float ground = GroundHeight(b.X, b.Z, riderPosition.y, _ground[b.Id]);
+                _ground[b.Id] = ground;
+
                 // It bounds a little as it rolls
-                float ground = GroundHeight(b.X, b.Z, riderPosition.y, body.position.y - b.Radius);
                 float hop = Mathf.Abs(Mathf.Sin(b.Roll * 0.35f)) * 0.3f * b.Radius;
                 var position = new Vector3(b.X, ground + b.Radius + hop, b.Z);
                 body.SetPositionAndRotation(position, Quaternion.Euler(b.Roll * Mathf.Rad2Deg, 0f, 0f));
@@ -196,6 +203,9 @@ namespace Shredsquatch.Modes
                 // Shrinks into the distance instead of popping out of existence
                 float ahead = b.Z - riderPosition.z;
                 float fade = Mathf.InverseLerp(AvalancheSim.DespawnAhead, AvalancheSim.DespawnAhead - FadeDistance, ahead);
+
+                // The same for the rare one that times out before it gets that far
+                fade = Mathf.Min(fade, Mathf.InverseLerp(AvalancheSim.MaxAge, AvalancheSim.MaxAge - 2f, b.Age));
                 body.localScale = Vector3.one * (b.Radius * Mathf.Max(0.05f, fade));
 
                 SmashTrees(position, b.Radius, riderPosition);
@@ -227,6 +237,7 @@ namespace Shredsquatch.Modes
 
             bool left = false;
             bool right = false;
+            bool behind = false;
             IReadOnlyList<Boulder> boulders = _sim.Boulders;
             for (int i = 0; i < boulders.Count; i++)
             {
@@ -237,23 +248,22 @@ namespace Shredsquatch.Modes
                 float reach = b.Radius + AvalancheSim.RiderRadius;
                 if (Mathf.Abs(offset) > WarnLateralRange) continue;
 
-                // In its lane (or nearly): flag both sides, the rider has to pick one and go
-                if (Mathf.Abs(offset) < reach + BehindMargin)
-                {
-                    left = true;
-                    right = true;
-                }
-                else if (offset < 0f)
-                {
-                    left = true;
-                }
-                else
-                {
-                    right = true;
-                }
+                if (Mathf.Abs(offset) < reach + BehindMargin) behind = true;
+                else if (offset < 0f) left = true;
+                else right = true;
             }
 
-            if (left || right) hud.ShowHazard(left, right, left && right ? "BEHIND YOU" : "BOULDER");
+            if (behind)
+            {
+                // One is coming down the rider's own line: both sides, with arrows, because they
+                // have to pick one and go. (Never for a rock on each side: the gap between two
+                // boulders is exactly where the rider should stay.)
+                hud.ShowHazard(true, true, "BEHIND YOU", true);
+            }
+            else if (left || right)
+            {
+                hud.ShowHazard(left, right, "BOULDER", false);
+            }
         }
 
         private void SmashTrees(Vector3 position, float radius, Vector3 riderPosition)
@@ -264,11 +274,16 @@ namespace Shredsquatch.Modes
                 Collider hit = _overlaps[i];
                 if (hit == null) continue;
 
-                // The collider is on the tagged tree or on a child of it
-                GameObject tree = null;
-                if (hit.CompareTag("Tree")) tree = hit.gameObject;
-                else if (hit.transform.parent != null && hit.transform.parent.CompareTag("Tree")) tree = hit.transform.parent.gameObject;
-                if (tree == null) continue;
+                // The collider may sit on a part of the tree (the pine's is on its foliage, and
+                // every part carries the tag): take the whole tree, not the part that was touched
+                Transform part = hit.transform;
+                if (!part.CompareTag("Tree"))
+                {
+                    part = part.parent;
+                    if (part == null || !part.CompareTag("Tree")) continue;
+                }
+                while (part.parent != null && part.parent.CompareTag("Tree")) part = part.parent;
+                GameObject tree = part.gameObject;
 
                 // Out of the way at once (Destroy only lands at the end of the frame)
                 tree.SetActive(false);
@@ -343,6 +358,7 @@ namespace Shredsquatch.Modes
         {
             if (!_bodies.TryGetValue(id, out Transform body)) return;
             _bodies.Remove(id);
+            _ground.Remove(id);
 
             if (body != null)
             {
@@ -360,6 +376,7 @@ namespace Shredsquatch.Modes
                 _pool.Push(pair.Value);
             }
             _bodies.Clear();
+            _ground.Clear();
         }
 
         #endregion

@@ -66,10 +66,12 @@ Runs the Edit Mode tests that use no Unity types (marked "engine-free" below) on
 
 Key test files:
 - `UiLayoutTests.cs` (Edit Mode, engine-free) - HUD and menu layouts: on-canvas, no overlap, ids the controllers use
-- `SkyModelTests.cs` (Edit Mode, engine-free) - Day/night curve: phase visibility, continuity, fog density
+- `UiTextTests.cs` (Edit Mode, engine-free) - How numbers are written on screen: rounding, region-independence
+- `SkyModelTests.cs` (Edit Mode, engine-free) - Day/night curve: phase visibility, continuity, fog density, the sun actually lighting the slope without clipping it
 - `GameModeSimTests.cs` (Edit Mode, engine-free) - Avalanche boulders and Storm gusts: fairness, warnings, determinism
 - `ProgressTests.cs` (Edit Mode, engine-free) - Bests, totals and unlocks recorded for a run
 - `AudioSynthTests.cs` (Edit Mode, engine-free) - Every synthesized sound: level, length, clean ends, seamless loops
+- `PitchLadderTests.cs` (Edit Mode, engine-free) - Coin and combo pitch steps stay in key, and match the notes the synth plays
 - `TerrainStreamingTests.cs` - Chunk loading/unloading
 - `ErrorRecoveryTests.cs` - Safe execution and recovery
 - `SasquatchChaseTests.cs` - Chase AI behavior

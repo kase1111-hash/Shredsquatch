@@ -2,7 +2,10 @@ using System;
 
 namespace Shredsquatch.Rendering
 {
-    /// <summary>An RGB colour in linear 0-1 components (engine-free stand-in for UnityEngine.Color).</summary>
+    /// <summary>
+    /// An RGB colour in 0-1 components, as UnityEngine.Color takes them for a light, the ambient
+    /// light or the fog (engine-free stand-in for it).
+    /// </summary>
     public struct SkyColor
     {
         public float R, G, B;
@@ -55,6 +58,12 @@ namespace Shredsquatch.Rendering
         public const float NightVisibilityNoLamp = 40f;
         public const float StormVisibility = 50f;
 
+        /// <summary>
+        /// The mountain's mean fall, metres down per metre forward (TerrainGenerator's slope bias).
+        /// The light is placed against it: see SlopeFacing.
+        /// </summary>
+        public const float SlopeGrade = 0.15f;
+
         // exp(-(d * k)^2) = 0.5 at d = visibility
         private const float HalfFogFactor = 0.8326f;
 
@@ -80,14 +89,20 @@ namespace Shredsquatch.Rendering
             }
         }
 
-        // The sun rises behind the rider, peaks around 4.5 km and sets ahead of them
+        // The sun comes up square across the run, so even a low dawn sun rakes the slope and
+        // throws shadows over it, climbs, and sets ahead of the rider. It never starts behind
+        // them: the slope faces downhill, and a low sun up the hill would not reach it at all.
+        //
+        // Levels are set so the slope's sunlit side stays just inside full white (ambient plus
+        // sun times SlopeFacing, at most about 1.1 before the snow's own colour) and its shaded
+        // side stays clearly darker. Snow lit past white loses all its shape.
         private static readonly Key[] SunKeys =
         {
-            new Key(0.0f, 8f, 20f, new SkyColor(1.00f, 0.62f, 0.45f), 0.75f, new SkyColor(0.56f, 0.50f, 0.60f), new SkyColor(0.95f, 0.76f, 0.72f)),
-            new Key(2.0f, 24f, 35f, new SkyColor(1.00f, 0.84f, 0.68f), 1.05f, new SkyColor(0.64f, 0.66f, 0.74f), new SkyColor(0.90f, 0.86f, 0.88f)),
-            new Key(3.5f, 50f, 60f, new SkyColor(1.00f, 0.97f, 0.92f), 1.20f, new SkyColor(0.70f, 0.76f, 0.86f), new SkyColor(0.78f, 0.87f, 0.96f)),
-            new Key(5.5f, 50f, 100f, new SkyColor(1.00f, 0.97f, 0.92f), 1.20f, new SkyColor(0.70f, 0.76f, 0.86f), new SkyColor(0.78f, 0.87f, 0.96f)),
-            new Key(7.0f, 20f, 135f, new SkyColor(1.00f, 0.72f, 0.42f), 1.00f, new SkyColor(0.60f, 0.52f, 0.56f), new SkyColor(0.96f, 0.74f, 0.56f)),
+            new Key(0.0f, 12f, 85f, new SkyColor(1.00f, 0.62f, 0.45f), 1.20f, new SkyColor(0.50f, 0.46f, 0.56f), new SkyColor(0.95f, 0.76f, 0.72f)),
+            new Key(2.0f, 26f, 90f, new SkyColor(1.00f, 0.84f, 0.68f), 1.00f, new SkyColor(0.52f, 0.54f, 0.62f), new SkyColor(0.90f, 0.86f, 0.88f)),
+            new Key(3.5f, 50f, 95f, new SkyColor(1.00f, 0.97f, 0.92f), 0.78f, new SkyColor(0.44f, 0.48f, 0.53f), new SkyColor(0.78f, 0.87f, 0.96f)),
+            new Key(5.5f, 50f, 110f, new SkyColor(1.00f, 0.97f, 0.92f), 0.78f, new SkyColor(0.44f, 0.48f, 0.53f), new SkyColor(0.78f, 0.87f, 0.96f)),
+            new Key(7.0f, 20f, 135f, new SkyColor(1.00f, 0.72f, 0.42f), 1.00f, new SkyColor(0.56f, 0.50f, 0.54f), new SkyColor(0.96f, 0.74f, 0.56f)),
             new Key(9.4f, 5f, 155f, new SkyColor(1.00f, 0.45f, 0.30f), 0.50f, new SkyColor(0.40f, 0.34f, 0.46f), new SkyColor(0.72f, 0.42f, 0.44f)),
 
             // Sunset: the light fades to nothing just before the moon takes over at NightStartKm
@@ -95,7 +110,7 @@ namespace Shredsquatch.Rendering
         };
 
         private static readonly Key Moon = new Key(
-            NightStartKm + BlendKm, 40f, 150f, new SkyColor(0.60f, 0.70f, 1.00f), 0.30f,
+            NightStartKm + BlendKm, 40f, 150f, new SkyColor(0.60f, 0.70f, 1.00f), 0.24f,
             new SkyColor(0.17f, 0.21f, 0.33f), new SkyColor(0.06f, 0.08f, 0.15f));
 
         /// <summary>
@@ -151,6 +166,23 @@ namespace Shredsquatch.Rendering
                 Ambient = SkyColor.Lerp(a.Ambient, b.Ambient, t),
                 Horizon = SkyColor.Lerp(a.Horizon, b.Horizon, t)
             };
+        }
+
+        /// <summary>
+        /// How squarely a light meets the mountain's mean slope: 0 when it skims along the snow
+        /// or comes from behind the hill, 1 when it falls straight onto it. This is the factor
+        /// the slope's direct light is multiplied by.
+        /// </summary>
+        public static float SlopeFacing(float elevationDegrees, float azimuthDegrees)
+        {
+            double elevation = elevationDegrees * Math.PI / 180.0;
+            double azimuth = azimuthDegrees * Math.PI / 180.0;
+
+            // The slope's normal is (0, 1, grade) normalised; the light travels along
+            // (sin a cos e, -sin e, cos a cos e)
+            double facing = (Math.Sin(elevation) - SlopeGrade * Math.Cos(azimuth) * Math.Cos(elevation))
+                / Math.Sqrt(1.0 + SlopeGrade * SlopeGrade);
+            return facing < 0.0 ? 0f : (float)facing;
         }
 
         /// <summary>
