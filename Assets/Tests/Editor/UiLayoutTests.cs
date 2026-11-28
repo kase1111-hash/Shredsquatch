@@ -230,12 +230,23 @@ namespace Shredsquatch.Tests.Editor
 
             Assert.AreEqual(HudLayout.PowerupRows.Length, HudLayout.PowerupLabels.Length);
             Assert.AreEqual(HudLayout.PowerupRows.Length, HudLayout.PowerupColors.Length);
-            foreach (string row in HudLayout.PowerupRows)
+            Assert.AreEqual(HudLayout.PowerupRows.Length, HudLayout.PowerupTimeIds.Length);
+            Assert.AreEqual(HudLayout.PowerupRows.Length, HudLayout.PowerupBarIds.Length);
+            for (int i = 0; i < HudLayout.PowerupRows.Length; i++)
             {
+                string row = HudLayout.PowerupRows[i];
                 Assert.IsNotNull(hud.Find(row), row);
                 Assert.AreEqual(UiKind.Text, hud.Find(row + "Label").Kind, row);
-                Assert.AreEqual(UiKind.Text, hud.Find(row + "Time").Kind, row);
-                Assert.AreEqual(UiKind.Bar, hud.Find(row + "Bar").Kind, row);
+
+                // The timer and the bar the controller updates each frame belong to that row
+                UiNode time = hud.Find(HudLayout.PowerupTimeIds[i]);
+                UiNode bar = hud.Find(HudLayout.PowerupBarIds[i]);
+                Assert.IsNotNull(time, HudLayout.PowerupTimeIds[i]);
+                Assert.IsNotNull(bar, HudLayout.PowerupBarIds[i]);
+                Assert.AreEqual(UiKind.Text, time.Kind, row);
+                Assert.AreEqual(UiKind.Bar, bar.Kind, row);
+                Assert.AreEqual(row, time.Parent, row);
+                Assert.AreEqual(row, bar.Parent, row);
             }
         }
 

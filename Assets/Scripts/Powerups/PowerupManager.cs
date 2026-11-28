@@ -70,6 +70,10 @@ namespace Shredsquatch.Powerups
 
         private void Update()
         {
+            // Timers only run during a run: otherwise a powerup held when the run ended would
+            // expire, with its sound, on the results screen or the title
+            if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameState.Playing) return;
+
             UpdateGoldenBoard();
             UpdateNitro();
             UpdateRepellent();

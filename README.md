@@ -84,7 +84,7 @@ Unlike the top-down original, this is a full 3D experience with arcade physics, 
 | Look Around | Mouse Free-Look |
 | Spin Left/Right | Q/E or Mouse X (in air) |
 | Grab Tricks | 1-4 Keys (Nose/Indy/Melon/Stale) |
-| Pause/Menu | Esc |
+| Pause/Menu | Esc or P |
 
 ### Xbox 360 Controller (Windows)
 
@@ -123,7 +123,7 @@ Unlike the top-down original, this is a full 3D experience with arcade physics, 
 | Move the cursor | W/S or Up/Down | D-Pad or Left Stick |
 | Change a value (mode, volume, sensitivity) | A/D or Left/Right (hold to repeat) | D-Pad or Left Stick |
 | Select | Enter or Space | A / Cross |
-| Back, or resume from pause | Esc | B / Circle, Start |
+| Back, or resume from pause | Esc or P | B / Circle, Start |
 | Ride again / menu (results screen) | R / M | A / B |
 
 The mouse works everywhere: hover to move the cursor, click to select.
@@ -740,7 +740,7 @@ Clips are generated a few milliseconds per frame behind the title screen, menu s
 - **Render Pipeline:** Universal Render Pipeline (URP) 16.0.4
 - **Input System:** Unity InputSystem 1.7.0
 - **AI Navigation:** com.unity.ai.navigation 1.1.5
-- **UI Text:** TextMeshPro 3.0.6
+- **UI:** uGUI 2.0, built in code at runtime with the engine's built-in font (no TextMesh Pro, no font assets)
 - **Animation:** Timeline 1.8.5
 - **Language:** C# 9+ with namespace organization
 
@@ -792,7 +792,7 @@ Uses Unity's new Input System with `ShredsquatchControls.inputactions`:
 dotnet test Tools/LogicTests
 ```
 
-That covers the UI layouts (every screen stays on the canvas and nothing overlaps at 16:9, 16:10, 21:9 and 4:3), the day/night curve, Avalanche and Storm Mode's rules, progression and unlocks, the terrain feature math and the sound synthesis. CI runs it on every push.
+That covers the UI layouts (every screen stays on the canvas and nothing overlaps at 16:9, 16:10, 21:9 and 4:3), the day/night curve, Avalanche and Storm Mode's rules, progression and unlocks, the terrain feature math and the sound synthesis. CI runs it on pushes and pull requests to the main branches.
 
 ---
 

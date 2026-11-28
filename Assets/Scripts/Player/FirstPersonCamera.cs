@@ -89,11 +89,13 @@ namespace Shredsquatch.Player
 
             HandleLookInput();
             UpdateCameraEffects();
-            UpdateShake();
         }
 
         private void LateUpdate()
         {
+            // Shake is applied in every state (the catch shakes the view behind the results),
+            // so it has to die away in every state too, paused or not
+            UpdateShake();
             ApplyCameraTransform();
         }
 
@@ -153,7 +155,7 @@ namespace Shredsquatch.Player
         {
             if (_shakeIntensity > 0)
             {
-                _shakeIntensity -= _shakeDecay * Time.deltaTime;
+                _shakeIntensity -= _shakeDecay * Time.unscaledDeltaTime;
                 _shakeIntensity = Mathf.Max(0, _shakeIntensity);
             }
         }
@@ -213,6 +215,7 @@ namespace Shredsquatch.Player
             _currentTilt = 0f;
             _smoothedInput = Vector2.zero;
             _inputVelocity = Vector2.zero;
+            _shakeIntensity = 0f;
         }
     }
 }

@@ -88,7 +88,7 @@ namespace Shredsquatch.UI.Layout
             s.Text(TitleBoardModes, "titleBoardPanel", UiPlace.Stretch(22f, 14f, 22f, 60f), "", 26, UiColors.Dim, UiAlign.TopRight);
 
             s.Text("titleControls", null, UiPlace.BottomStretch(40f, 92f, 36f),
-                "A/D steer    W tuck    S brake    SPACE jump (hold to charge)    Q/E spin    1-4 grab    ESC pause", 24, UiColors.White, UiAlign.Center);
+                "A/D steer    W tuck    S brake    SPACE jump (hold to charge)    Q/E spin    1-4 grab    ESC or P pause", 24, UiColors.White, UiAlign.Center);
             s.Text("titleNavHint", null, UiPlace.BottomStretch(40f, 48f, 30f),
                 "W/S or stick: choose      A/D: change      ENTER, SPACE or (A): select", 20, UiColors.Dim, UiAlign.Center);
             s.Text(TitleVersion, null, UiPlace.BottomRight(24f, 14f, 320f, 24f), "", 18, UiColors.Dim, UiAlign.Right);

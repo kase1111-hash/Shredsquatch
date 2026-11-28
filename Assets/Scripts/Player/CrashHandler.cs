@@ -52,6 +52,7 @@ namespace Shredsquatch.Player
             {
                 _physics.OnCrash += HandleCrash;
                 _physics.OnEdgeCatch += HandleEdgeCatch;
+                _physics.OnMotionReset += HandleMotionReset;
             }
         }
 
@@ -61,7 +62,29 @@ namespace Shredsquatch.Player
             {
                 _physics.OnCrash -= HandleCrash;
                 _physics.OnEdgeCatch -= HandleEdgeCatch;
+                _physics.OnMotionReset -= HandleMotionReset;
             }
+        }
+
+        /// <summary>
+        /// Teleport, run start or recovery: a wipeout from before must not play out in the new
+        /// place. Without this, restarting while down replayed the tumble at the start line and
+        /// then snapped the new run to recovery speed.
+        /// </summary>
+        private void HandleMotionReset()
+        {
+            StopAllCoroutines();
+
+            bool wasDown = _isInRagdoll;
+            _isInRagdoll = false;
+            _isRecovering = false;
+            _isInvincible = false;
+            _lastGrazeTime = -10f;
+
+            SetRagdollActive(false);
+            if (_animator != null) _animator.enabled = true;
+
+            if (wasDown) OnRagdollEnd?.Invoke();
         }
 
         public void HandleCollision(Collision collision, float currentSpeed)

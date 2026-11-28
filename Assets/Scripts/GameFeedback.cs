@@ -86,8 +86,12 @@ namespace Shredsquatch.Core
 
         private void OnStateChanged(GameState state)
         {
-            // The chase rumble is set every frame while riding; nothing would stop it in a menu
-            if (state != GameState.Playing) StopAllRumble();
+            if (state == GameState.Playing) return;
+
+            // The chase rumble is refreshed every frame while riding; nothing would stop it in a
+            // menu. A timed rumble (the catch itself) is left to run out on its own clock
+            _proximityRumble = false;
+            if (_rumbleTimer <= 0f) StopRumble();
         }
 
         /// <summary>
@@ -197,6 +201,9 @@ namespace Shredsquatch.Core
 
         private void OnSasquatchDistanceChanged(float distance)
         {
+            // Only while riding: under a menu this would hold the motors and the shake on
+            if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameState.Playing) return;
+
             // Continuous low rumble when Sasquatch is close
             if (distance < 150f)
             {

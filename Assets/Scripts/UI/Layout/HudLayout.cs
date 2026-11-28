@@ -38,6 +38,8 @@ namespace Shredsquatch.UI.Layout
         public const string HazardRightLabel = "hazardRightLabel";
 
         public static readonly string[] PowerupRows = { "puGolden", "puNitro", "puRepellent" };
+        public static readonly string[] PowerupTimeIds = { "puGoldenTime", "puNitroTime", "puRepellentTime" };
+        public static readonly string[] PowerupBarIds = { "puGoldenBar", "puNitroBar", "puRepellentBar" };
         public static readonly string[] PowerupLabels = { "GOLDEN BOARD  x2", "NITRO TUCK", "YETI REPELLENT" };
         public static readonly uint[] PowerupColors = { UiColors.Gold, UiColors.Accent, UiColors.Safe };
 
@@ -116,8 +118,8 @@ namespace Shredsquatch.UI.Layout
                 string row = PowerupRows[i];
                 s.Panel(row, "powerups", UiPlace.BottomStretch(0f, i * 52f, 46f), UiColors.Panel).Hide();
                 s.Text(row + "Label", row, UiPlace.TopLeft(14f, 4f, 250f, 26f), PowerupLabels[i], 20, PowerupColors[i], UiAlign.Left, true);
-                s.Text(row + "Time", row, UiPlace.TopRight(14f, 4f, 80f, 26f), "0.0s", 20, UiColors.White, UiAlign.Right);
-                s.Bar(row + "Bar", row, UiPlace.BottomStretch(14f, 7f, 8f), UiColors.Track, PowerupColors[i]);
+                s.Text(PowerupTimeIds[i], row, UiPlace.TopRight(14f, 4f, 80f, 26f), "0.0s", 20, UiColors.White, UiAlign.Right);
+                s.Bar(PowerupBarIds[i], row, UiPlace.BottomStretch(14f, 7f, 8f), UiColors.Track, PowerupColors[i]);
             }
 
             // Bottom right: how fast

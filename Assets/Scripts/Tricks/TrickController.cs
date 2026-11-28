@@ -12,6 +12,7 @@ namespace Shredsquatch.Tricks
         [SerializeField] private PlayerInput _input;
         [SerializeField] private JumpController _jumpController;
         private PowerupManager _powerups;
+        private SnowboardPhysics _physics;
 
         [Header("Settings")]
         [SerializeField] private float _spinSpeed = 360f;
@@ -58,6 +59,7 @@ namespace Shredsquatch.Tricks
             if (_input == null) _input = GetComponent<PlayerInput>();
             if (_jumpController == null) _jumpController = GetComponent<JumpController>();
             _powerups = GetComponent<PowerupManager>();
+            _physics = GetComponent<SnowboardPhysics>();
         }
 
         private void Start()
@@ -67,6 +69,8 @@ namespace Shredsquatch.Tricks
                 _jumpController.OnJump += OnJumpStarted;
                 _jumpController.OnLand += OnLandingInternal;
             }
+
+            if (_physics != null) _physics.OnMotionReset += HandleMotionReset;
         }
 
         private void OnDestroy()
@@ -76,6 +80,21 @@ namespace Shredsquatch.Tricks
                 _jumpController.OnJump -= OnJumpStarted;
                 _jumpController.OnLand -= OnLandingInternal;
             }
+
+            if (_physics != null) _physics.OnMotionReset -= HandleMotionReset;
+        }
+
+        /// <summary>
+        /// Teleport, run start or recovery: a jump, a held grab or a combo from before must not
+        /// score on the first landing afterwards (restarting mid-air used to do exactly that).
+        /// </summary>
+        private void HandleMotionReset()
+        {
+            _isAirborne = false;
+            _currentTrick.Reset();
+            _flipForwardBlocked = false;
+            _flipBackwardBlocked = false;
+            EndCombo(false);
         }
 
         private void Update()

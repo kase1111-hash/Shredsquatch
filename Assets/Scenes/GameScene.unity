@@ -1473,9 +1473,6 @@ MonoBehaviour:
   _speedText: {fileID: 114000061}
   _trickNameText: {fileID: 114000062}
   _totalTrickScoreText: {fileID: 114000063}
-  _safeColor: {r: 0, g: 1, b: 0, a: 1}
-  _warningColor: {r: 1, g: 1, b: 0, a: 1}
-  _dangerColor: {r: 1, g: 0, b: 0, a: 1}
   _player: {fileID: 114000024}
   _trickController: {fileID: 114000025}
   _sasquatch: {fileID: 0}

@@ -390,7 +390,10 @@ namespace Shredsquatch.UI
             texture.SetPixels32(pixels);
             texture.Apply(false, true);
 
-            return Sprite.Create(texture, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), 100f);
+            // A full-rect mesh: the default tight mesh is cut from the pixels, which Apply just
+            // released, and failing to read them logs an error
+            return Sprite.Create(texture, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), 100f,
+                0, SpriteMeshType.FullRect);
         }
     }
 }

@@ -393,18 +393,6 @@ namespace Shredsquatch.Editor
                         FixAction = null // Can't auto-fix package installation easily
                     });
                 }
-                
-                if (!content.Contains("com.unity.textmeshpro"))
-                {
-                    _issues.Add(new SetupIssue
-                    {
-                        Category = "Packages",
-                        Description = "TextMeshPro package not installed",
-                        FixDescription = "Add via Package Manager",
-                        IsCritical = false,
-                        FixAction = null
-                    });
-                }
             }
         }
 

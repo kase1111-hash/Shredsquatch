@@ -36,6 +36,7 @@
     <!-- Their tests (the Edit Mode tests that use no Unity types) -->
     <Compile Include="$(Tests)/TerrainFeaturesTests.cs" />
     <Compile Include="$(Tests)/UiLayoutTests.cs" />
+    <Compile Include="$(Tests)/UiTextTests.cs" />
     <Compile Include="$(Tests)/SkyModelTests.cs" />
     <Compile Include="$(Tests)/GameModeSimTests.cs" />
     <Compile Include="$(Tests)/ProgressTests.cs" />

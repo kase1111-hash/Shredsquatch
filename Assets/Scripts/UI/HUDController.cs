@@ -32,11 +32,6 @@ namespace Shredsquatch.UI
         [SerializeField] private float _trickFadeTime = 0.4f;
         [SerializeField] private float _trickDisplayTime = 2f;
 
-        [Header("Proximity Colors")]
-        [SerializeField] private Color _safeColor = new Color(0.3f, 0.85f, 0.39f);      // >600m
-        [SerializeField] private Color _warningColor = new Color(1f, 0.8f, 0f);         // 300-600m
-        [SerializeField] private Color _dangerColor = new Color(1f, 0.23f, 0.19f);      // <300m
-
         [Header("References")]
         [SerializeField] private PlayerController _player;
         [SerializeField] private TrickController _trickController;
@@ -51,6 +46,11 @@ namespace Shredsquatch.UI
         private const float FastSpeed = 100f;           // km/h where the speed bar turns hot
         private const float ToastTime = 3.5f;
         private const int SortingOrder = 10;
+
+        // Chase meter colours from the HUD's palette: beyond 600 m, down to 300 m, inside 300 m
+        private static readonly Color SafeColor = UiFactory.ToColor(UiColors.Safe);
+        private static readonly Color WarningColor = UiFactory.ToColor(UiColors.Warning);
+        private static readonly Color DangerColor = UiFactory.ToColor(UiColors.Danger);
 
         // Runtime HUD
         private Canvas _canvas;
@@ -159,12 +159,22 @@ namespace Shredsquatch.UI
             HideSceneText(_trickNameText, ref font);
             HideSceneText(_totalTrickScoreText, ref font);
 
-            _canvas = UiFactory.CreateCanvas("HUD Canvas", SortingOrder);
-            _view = UiFactory.Build(HudLayout.Build(), _canvas.transform, font);
+            try
+            {
+                _canvas = UiFactory.CreateCanvas("HUD Canvas", SortingOrder);
+                _view = UiFactory.Build(HudLayout.Build(), _canvas.transform, font);
 
-            // Nothing on the HUD is clickable; don't let it swallow menu clicks
-            var raycaster = _canvas.GetComponent<GraphicRaycaster>();
-            if (raycaster != null) raycaster.enabled = false;
+                // Nothing on the HUD is clickable; don't let it swallow menu clicks
+                var raycaster = _canvas.GetComponent<GraphicRaycaster>();
+                if (raycaster != null) raycaster.enabled = false;
+            }
+            catch (System.Exception ex)
+            {
+                // Everything below talks to the view by id, and an empty view ignores every id:
+                // a HUD that could not be built costs the player the HUD, not the run
+                Debug.LogError("[HUD] Could not build the HUD: " + ex);
+                _view = new UiView();
+            }
         }
 
         private static void HideSceneText(Text text, ref Font font)
@@ -197,18 +207,18 @@ namespace Shredsquatch.UI
         {
             RunStats run = gm.CurrentRun;
 
-            int hundredths = Mathf.FloorToInt(run.Distance * 100f);
+            int hundredths = UiText.Hundredths(run.Distance);
             if (hundredths != _shownDistance)
             {
                 _shownDistance = hundredths;
-                _view.SetText(HudLayout.Distance, FormatKm(hundredths));
+                _view.SetText(HudLayout.Distance, UiText.KmFromHundredths(hundredths));
             }
 
             int speed = _player != null ? Mathf.RoundToInt(_player.GetCurrentSpeedKmh()) : 0;
             if (speed != _shownSpeed)
             {
                 _shownSpeed = speed;
-                _view.SetText(HudLayout.Speed, speed.ToString());
+                _view.SetText(HudLayout.Speed, UiText.Whole(speed));
                 _view.SetFill(HudLayout.SpeedBar, speed / SpeedBarMax);
                 _view.SetFillColor(HudLayout.SpeedBar,
                     UiFactory.ToColor(speed >= FastSpeed ? UiColors.Accent : UiColors.Ice));
@@ -217,7 +227,7 @@ namespace Shredsquatch.UI
             if (run.TrickScore != _shownScore)
             {
                 _shownScore = run.TrickScore;
-                _view.SetText(HudLayout.Score, run.TrickScore.ToString("N0"));
+                _view.SetText(HudLayout.Score, UiText.Number(run.TrickScore));
             }
 
             if (run.CoinsCollected != _shownCoins)
@@ -227,25 +237,17 @@ namespace Shredsquatch.UI
             }
         }
 
-        private static string FormatKm(int hundredths)
-        {
-            return (hundredths / 100) + "." + (hundredths % 100).ToString("00") + " km";
-        }
-
         private void HandleRunStarted()
         {
             GameManager gm = GameManager.Instance;
 
             _shownDistance = _shownSpeed = _shownScore = _shownCoins = _shownChase = -1;
 
-            // Unlocks earned as the last run ended are listed on its results screen
-            _toastTitles.Clear();
-            _toastTexts.Clear();
-            _toastTimer = 0f;
-            _view.SetActive(HudLayout.Toast, false);
+            // Toasts are deliberately left alone: a run ended by RESTART has no results screen,
+            // so what it unlocked is shown as the next run begins (see HandleStateChanged)
 
             float best = gm != null ? gm.Progress.BestDistance : 0f;
-            _view.SetText(HudLayout.Best, best > 0f ? "BEST " + best.ToString("F2") + " km" : "FIRST RUN");
+            _view.SetText(HudLayout.Best, best > 0f ? "BEST " + UiText.Km(best) : "FIRST RUN");
             _view.SetTextColor(HudLayout.Best, UiFactory.ToColor(UiColors.Dim));
 
             GameMode mode = gm != null ? gm.CurrentMode : GameMode.Standard;
@@ -255,6 +257,7 @@ namespace Shredsquatch.UI
             // Everything transient starts clean
             _trickTimer = 0f;
             HideTrickPopup();
+            _view.SetActive(HudLayout.Combo, false);
             _announceTimer = 0f;
             _view.SetActive(HudLayout.Announce, false);
             _view.SetActive(HudLayout.AnnounceSub, false);
@@ -287,11 +290,21 @@ namespace Shredsquatch.UI
 
         private void HandleStateChanged(GameState state)
         {
-            // Shown during the run and under the pause menu; menus and game over have their own screens
-            bool visible = state == GameState.Playing || state == GameState.Paused;
+            // Only during the run. Under the pause menu its frozen popups would sit behind the
+            // menu's own text, and the pause screen repeats the numbers that matter
+            bool visible = state == GameState.Playing;
             if (_canvas != null && _canvas.gameObject.activeSelf != visible)
             {
                 _canvas.gameObject.SetActive(visible);
+            }
+
+            if (state == GameState.GameOver)
+            {
+                // The results screen lists what the run unlocked; don't repeat it next run
+                _toastTitles.Clear();
+                _toastTexts.Clear();
+                _toastTimer = 0f;
+                _view.SetActive(HudLayout.Toast, false);
             }
         }
 
@@ -302,7 +315,7 @@ namespace Shredsquatch.UI
         private void ShowTrick(string trickName, int points)
         {
             _view.SetText(HudLayout.TrickName, trickName);
-            _view.SetText(HudLayout.TrickPoints, "+" + points.ToString("N0"));
+            _view.SetText(HudLayout.TrickPoints, "+" + UiText.Number(points));
             _view.SetActive(HudLayout.TrickName, true);
             _view.SetActive(HudLayout.TrickPoints, true);
 
@@ -609,13 +622,13 @@ namespace Shredsquatch.UI
             }
 
             float remaining = Mathf.Max(0f, _powerups.GetRemainingTime(type));
-            _view.SetFill(row + "Bar", duration > 0f ? remaining / duration : 0f);
+            _view.SetFill(HudLayout.PowerupBarIds[index], duration > 0f ? remaining / duration : 0f);
 
             int tenths = Mathf.CeilToInt(remaining * 10f);
             if (tenths != _shownPowerupTenths[index])
             {
                 _shownPowerupTenths[index] = tenths;
-                _view.SetText(row + "Time", (tenths / 10) + "." + (tenths % 10) + "s");
+                _view.SetText(HudLayout.PowerupTimeIds[index], (tenths / 10) + "." + (tenths % 10) + "s");
             }
         }
 
@@ -627,7 +640,7 @@ namespace Shredsquatch.UI
         {
             _chaseVisible = true;
             _view.SetActive(HudLayout.ChasePanel, true);
-            Announce("SASQUATCH!", "It's behind you. Don't crash.", 3.5f, _dangerColor);
+            Announce("SASQUATCH!", "It's behind you. Don't crash.", 3.5f, DangerColor);
         }
 
         private void UpdateProximity(float distance)
@@ -655,15 +668,15 @@ namespace Shredsquatch.UI
             // Fuller = closer
             _view.SetFill(HudLayout.ChaseBar, 1f - Mathf.Clamp01(distance / ChaseBarRange));
 
-            int metres = Mathf.Clamp(Mathf.RoundToInt(distance), 0, 9999);
+            int metres = Mathf.RoundToInt(Mathf.Clamp(distance, 0f, 9999f));
             if (metres != _shownChase)
             {
                 _shownChase = metres;
                 _view.SetText(HudLayout.ChaseDistance, metres + " m");
             }
 
-            Color barColor = distance > ChaseWarnDistance ? _safeColor
-                : (distance > ChaseDangerDistance ? _warningColor : _dangerColor);
+            Color barColor = distance > ChaseWarnDistance ? SafeColor
+                : (distance > ChaseDangerDistance ? WarningColor : DangerColor);
             _view.SetFillColor(HudLayout.ChaseBar, barColor);
 
             Danger = Mathf.InverseLerp(ChaseDangerDistance, 40f, distance);
@@ -681,7 +694,7 @@ namespace Shredsquatch.UI
             if (tinted)
             {
                 float alpha = Danger * (0.35f + 0.3f * beat);
-                _view.SetColor(HudLayout.Vignette, new Color(_dangerColor.r, _dangerColor.g, _dangerColor.b, alpha));
+                _view.SetColor(HudLayout.Vignette, new Color(DangerColor.r, DangerColor.g, DangerColor.b, alpha));
             }
         }
 

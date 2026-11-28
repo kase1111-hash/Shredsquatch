@@ -93,6 +93,7 @@ namespace Shredsquatch.Sasquatch
             {
                 GameManager.Instance.OnDistanceChanged += CheckSpawnCondition;
                 GameManager.Instance.OnRunStarted += Reset;
+                GameManager.Instance.OnStateChanged += HandleStateChanged;
             }
         }
 
@@ -102,12 +103,38 @@ namespace Shredsquatch.Sasquatch
             {
                 GameManager.Instance.OnDistanceChanged -= CheckSpawnCondition;
                 GameManager.Instance.OnRunStarted -= Reset;
+                GameManager.Instance.OnStateChanged -= HandleStateChanged;
+            }
+        }
+
+        /// <summary>
+        /// The hunt only exists inside a run. A run can end without a catch (the player quits
+        /// from the pause menu); without this it kept running at the parked rider and "caught"
+        /// them on the results screen or the title.
+        /// </summary>
+        private void HandleStateChanged(GameState state)
+        {
+            switch (state)
+            {
+                case GameState.GameOver:
+                    // Caught or not, it stops where it stands behind the results
+                    _isActive = false;
+                    if (_proximityAudio != null && _proximityAudio.isPlaying) _proximityAudio.Pause();
+                    break;
+
+                case GameState.MainMenu:
+                    Reset();
+                    break;
             }
         }
 
         private void Update()
         {
             if (!_isActive) return;
+
+            // Frozen while paused: it must not close in, or keep reporting its distance (which
+            // drives the rumble and the camera shake), under the pause menu
+            if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameState.Playing) return;
 
             UpdateDistance();
             UpdateRubberBand();

@@ -55,6 +55,8 @@ namespace Shredsquatch.UI
         private float _repeatAt;
         private int _repeatDirection;
         private bool _requireRelease;   // a direction held while a page opened does not count as a press
+        private bool _stepIsRepeat;     // the last horizontal step came from holding the key down
+        private bool _soundFailed;
 
         private GameMode _mode = GameMode.Standard;
         private float _hintFlash;
@@ -80,6 +82,9 @@ namespace Shredsquatch.UI
 
         private void Start()
         {
+            // A duplicate was destroyed in Awake before it built anything
+            if (Instance != this) return;
+
             GameManager gm = GameManager.Instance;
             if (gm != null)
             {
@@ -199,7 +204,7 @@ namespace Shredsquatch.UI
             }
         }
 
-        private void Show(Page screen)
+        private void Show(Page screen, string selectedItem = null)
         {
             // Leaving settings is the moment its changes are worth a disk write
             if (_screen == Page.Settings && screen != Page.Settings) GameSettings.Save();
@@ -218,6 +223,8 @@ namespace Shredsquatch.UI
             _repeatDirection = 0;
             _requireRelease = true;
             if (screen == Page.None) return;
+
+            if (selectedItem != null) _selected = Mathf.Max(0, _items[screen].IndexOf(selectedItem));
 
             _fadeDuration = screen == Page.GameOver ? GameOverFadeTime : FadeTime;
             _groups[screen].alpha = 0f;
@@ -265,17 +272,17 @@ namespace Shredsquatch.UI
             PlayerProgress progress = gm.Progress;
 
             _builder.Length = 0;
-            _builder.Append(progress.BestDistance.ToString("F2")).Append(" km\n");
-            _builder.Append(progress.BestTrickScore.ToString("N0")).Append('\n');
+            _builder.Append(UiText.Km(progress.BestDistance)).Append('\n');
+            _builder.Append(UiText.Number(progress.BestTrickScore)).Append('\n');
             _builder.Append('x').Append(progress.BestCombo).Append('\n');
             _builder.Append(progress.TotalRuns).Append('\n');
-            _builder.Append(progress.TotalDistance.ToString("F1")).Append(" km\n");
-            _builder.Append(progress.TotalCoins.ToString("N0")).Append('\n');
+            _builder.Append(UiText.Tenths(progress.TotalDistance)).Append(" km\n");
+            _builder.Append(UiText.Number(progress.TotalCoins)).Append('\n');
             AppendAchievementCount(_builder);
             view.SetText(MenuLayout.TitleRecordValues, _builder.ToString());
 
             view.SetText(MenuLayout.TitleNextUnlock, progress.TryGetNextUnlock(out DistanceUnlock next)
-                ? "NEXT UNLOCK: " + next.Description + " at " + next.DistanceKm.ToString("F0") + " km"
+                ? "NEXT UNLOCK: " + next.Description + " at " + UiText.Whole(next.DistanceKm) + " km"
                 : "Everything unlocked. The mountain is yours.");
 
             RefreshBoard(view);
@@ -323,7 +330,7 @@ namespace Shredsquatch.UI
                     _builder.Append('\n');
                     modes.Append('\n');
                 }
-                _builder.Append(i + 1).Append(".  ").Append(entries[i].Score.ToString("F2")).Append(" km");
+                _builder.Append(i + 1).Append(".  ").Append(UiText.Km(entries[i].Score));
                 modes.Append(entries[i].GameMode.ToString());
             }
             view.SetText(MenuLayout.TitleBoardRuns, _builder.ToString());
@@ -348,8 +355,8 @@ namespace Shredsquatch.UI
         {
             if (!unlocked)
             {
-                return mode + " Mode unlocks at " + PlayerProgress.ModeUnlockDistance(mode).ToString("F0")
-                    + " km (your best: " + progress.BestDistance.ToString("F2") + " km)";
+                return mode + " Mode unlocks at " + UiText.Whole(PlayerProgress.ModeUnlockDistance(mode))
+                    + " km (your best: " + UiText.Km(progress.BestDistance) + ")";
             }
 
             return mode switch
@@ -367,7 +374,7 @@ namespace Shredsquatch.UI
 
             RunStats run = gm.CurrentRun;
             _views[Page.Pause].SetText(MenuLayout.PauseStats,
-                run.Distance.ToString("F2") + " km      " + run.TrickScore.ToString("N0") + " trick score      " + gm.CurrentMode);
+                UiText.Km(run.Distance) + "      " + UiText.Number(run.TrickScore) + " trick score      " + gm.CurrentMode);
         }
 
         private void RefreshGameOver()
@@ -382,19 +389,20 @@ namespace Shredsquatch.UI
 
             view.SetText(MenuLayout.OverTitle, caught ? "SQUATCHED!" : "RUN OVER");
             view.SetText(MenuLayout.OverSubtitle, caught
-                ? "It caught you " + run.Distance.ToString("F2") + " km down the mountain."
-                : "You called it at " + run.Distance.ToString("F2") + " km.");
+                ? "It caught you " + UiText.Km(run.Distance) + " down the mountain."
+                : "You called it at " + UiText.Km(run.Distance) + ".");
 
-            int seconds = Mathf.FloorToInt(run.RunTime);
             _builder.Length = 0;
-            _builder.Append(run.Distance.ToString("F2")).Append(" km\n");
-            _builder.Append(run.TrickScore.ToString("N0")).Append('\n');
+            _builder.Append(UiText.Km(run.Distance)).Append('\n');
+            _builder.Append(UiText.Number(run.TrickScore)).Append('\n');
             _builder.Append(run.TrickCount).Append('\n');
             _builder.Append('x').Append(run.MaxCombo).Append('\n');
-            _builder.Append(run.MaxSpeed.ToString("F0")).Append(" km/h\n");
+            _builder.Append(UiText.Whole(run.MaxSpeed)).Append(" km/h\n");
             _builder.Append(run.CoinsCollected).Append('\n');
-            _builder.Append(seconds / 60).Append(':').Append((seconds % 60).ToString("00")).Append('\n');
-            _builder.Append(run.CalculateTotalScore().ToString("N0"));
+            _builder.Append(UiText.Clock(run.RunTime)).Append('\n');
+
+            // Distance x (1 + tricks / 10,000): small numbers, so keep a decimal
+            _builder.Append(UiText.Tenths(run.CalculateTotalScore()));
             view.SetText(MenuLayout.OverValues, _builder.ToString());
 
             string badge = result.NewBestDistance ? "NEW BEST DISTANCE!"
@@ -408,12 +416,12 @@ namespace Shredsquatch.UI
             {
                 if (result.PreviousBestDistance > 0f)
                 {
-                    _builder.Append("Previous best: ").Append(result.PreviousBestDistance.ToString("F2")).Append(" km\n");
+                    _builder.Append("Previous best: ").Append(UiText.Km(result.PreviousBestDistance)).Append('\n');
                 }
             }
             else
             {
-                _builder.Append("Best: ").Append(gm.Progress.BestDistance.ToString("F2")).Append(" km\n");
+                _builder.Append("Best: ").Append(UiText.Km(gm.Progress.BestDistance)).Append('\n');
             }
             if (result.NewBestTrickScore && result.NewBestDistance)
             {
@@ -440,7 +448,7 @@ namespace Shredsquatch.UI
             if (result.Unlocks.Count == 0 && _runAchievements.Count == 0
                 && gm.Progress.TryGetNextUnlock(out DistanceUnlock next))
             {
-                _builder.Append("\nNext unlock at ").Append(next.DistanceKm.ToString("F0")).Append(" km:\n").Append(next.Description);
+                _builder.Append("\nNext unlock at ").Append(UiText.Whole(next.DistanceKm)).Append(" km:\n").Append(next.Description);
             }
             view.SetText(MenuLayout.OverNews, _builder.ToString());
         }
@@ -463,13 +471,13 @@ namespace Shredsquatch.UI
         {
             UiView view = _views[Page.Settings];
 
-            SetSlider(view, MenuLayout.SetMaster, GameSettings.MasterVolume, Percent(GameSettings.MasterVolume));
-            SetSlider(view, MenuLayout.SetMusic, GameSettings.MusicVolume, Percent(GameSettings.MusicVolume));
-            SetSlider(view, MenuLayout.SetSfx, GameSettings.SfxVolume, Percent(GameSettings.SfxVolume));
+            SetSlider(view, MenuLayout.SetMaster, GameSettings.MasterVolume, UiText.Percent(GameSettings.MasterVolume));
+            SetSlider(view, MenuLayout.SetMusic, GameSettings.MusicVolume, UiText.Percent(GameSettings.MusicVolume));
+            SetSlider(view, MenuLayout.SetSfx, GameSettings.SfxVolume, UiText.Percent(GameSettings.SfxVolume));
 
             float look = GameSettings.LookSensitivity;
             float lookFill = Mathf.InverseLerp(GameSettings.MinLookSensitivity, GameSettings.MaxLookSensitivity, look);
-            SetSlider(view, MenuLayout.SetLook, lookFill, look.ToString("F1") + "x");
+            SetSlider(view, MenuLayout.SetLook, lookFill, UiText.Tenths(look) + "x");
 
             view.SetText(MenuLayout.SetHaptics + MenuLayout.ValueSuffix, GameSettings.Haptics ? "ON" : "OFF");
         }
@@ -478,11 +486,6 @@ namespace Shredsquatch.UI
         {
             view.SetFill(id + MenuLayout.BarSuffix, fill);
             view.SetText(id + MenuLayout.ValueSuffix, label);
-        }
-
-        private static string Percent(float value)
-        {
-            return Mathf.RoundToInt(value * 100f) + "%";
         }
 
         #endregion
@@ -516,7 +519,9 @@ namespace Shredsquatch.UI
             Gamepad gamepad = Gamepad.current;
 
             // The pause key works without any screen up
-            bool pausePressed = (keyboard != null && keyboard.escapeKey.wasPressedThisFrame)
+            // P as well as Esc: while the pointer is locked a browser keeps the first Esc for
+            // itself (it releases the pointer), so on the web Esc alone takes two presses
+            bool pausePressed = (keyboard != null && (keyboard.escapeKey.wasPressedThisFrame || keyboard.pKey.wasPressedThisFrame))
                 || (gamepad != null && gamepad.startButton.wasPressedThisFrame);
 
             if (_screen == Page.None)
@@ -576,7 +581,7 @@ namespace Shredsquatch.UI
             {
                 if (up) MoveSelection(-1);
                 else if (down) MoveSelection(1);
-                if (horizontal != 0) Adjust(CurrentItem(), horizontal);
+                if (horizontal != 0) Adjust(CurrentItem(), horizontal, false, _stepIsRepeat);
             }
 
             if (confirm) Activate(CurrentItem());
@@ -601,12 +606,14 @@ namespace Shredsquatch.UI
             {
                 _repeatDirection = direction;
                 _repeatAt = now + RepeatDelay;
+                _stepIsRepeat = false;
                 return direction;
             }
 
             if (now >= _repeatAt)
             {
                 _repeatAt = now + RepeatInterval;
+                _stepIsRepeat = true;
                 return direction;
             }
 
@@ -661,7 +668,7 @@ namespace Shredsquatch.UI
             {
                 case Page.Settings:
                     PlayUi(SoundId.UiBack);
-                    Show(_settingsReturn);
+                    LeaveSettings();
                     break;
                 case Page.Pause:
                     PlayUi(SoundId.UiPause);
@@ -723,13 +730,19 @@ namespace Shredsquatch.UI
 
                 case MenuLayout.SetBack:
                     PlayUi(SoundId.UiBack);
-                    Show(_settingsReturn);
+                    LeaveSettings();
                     break;
                 default:
                     // A settings row: confirming nudges it up, wrapping at the top
                     Adjust(id, 1, true);
                     break;
             }
+        }
+
+        /// <summary>Back to the screen that opened settings, with the cursor on its SETTINGS row.</summary>
+        private void LeaveSettings()
+        {
+            Show(_settingsReturn, _settingsReturn == Page.Pause ? MenuLayout.PauseSettings : MenuLayout.TitleSettings);
         }
 
         private void StartSelectedMode(GameManager gm)
@@ -750,13 +763,15 @@ namespace Shredsquatch.UI
         /// <summary>
         /// Change the value of the row under the cursor: the mode on the title, a slider or toggle in settings.
         /// </summary>
-        private void Adjust(string id, int direction, bool wrap = false)
+        private void Adjust(string id, int direction, bool wrap = false, bool repeat = false)
         {
             if (string.IsNullOrEmpty(id) || direction == 0) return;
 
             switch (id)
             {
                 case MenuLayout.TitleMode:
+                    // A choice, not a slider: holding the key must not spin through it
+                    if (repeat) break;
                     int index = System.Array.IndexOf(Modes, _mode);
                     _mode = Modes[(index + direction + Modes.Length) % Modes.Length];
                     _hintFlash = 0f;
@@ -765,23 +780,40 @@ namespace Shredsquatch.UI
                     break;
 
                 case MenuLayout.SetMaster:
-                    GameSettings.MasterVolume = Step(GameSettings.MasterVolume, direction * VolumeStep, 0f, 1f, wrap);
+                {
+                    float next = Step(GameSettings.MasterVolume, direction * VolumeStep, 0f, 1f, wrap);
+                    if (Mathf.Approximately(next, GameSettings.MasterVolume)) break;
+                    GameSettings.MasterVolume = next;
                     AfterSettingChanged();
                     break;
+                }
                 case MenuLayout.SetMusic:
-                    GameSettings.MusicVolume = Step(GameSettings.MusicVolume, direction * VolumeStep, 0f, 1f, wrap);
+                {
+                    float next = Step(GameSettings.MusicVolume, direction * VolumeStep, 0f, 1f, wrap);
+                    if (Mathf.Approximately(next, GameSettings.MusicVolume)) break;
+                    GameSettings.MusicVolume = next;
                     AfterSettingChanged();
                     break;
+                }
                 case MenuLayout.SetSfx:
-                    GameSettings.SfxVolume = Step(GameSettings.SfxVolume, direction * VolumeStep, 0f, 1f, wrap);
+                {
+                    float next = Step(GameSettings.SfxVolume, direction * VolumeStep, 0f, 1f, wrap);
+                    if (Mathf.Approximately(next, GameSettings.SfxVolume)) break;
+                    GameSettings.SfxVolume = next;
                     AfterSettingChanged();
                     break;
+                }
                 case MenuLayout.SetLook:
-                    GameSettings.LookSensitivity = Step(GameSettings.LookSensitivity, direction * LookStep,
+                {
+                    float next = Step(GameSettings.LookSensitivity, direction * LookStep,
                         GameSettings.MinLookSensitivity, GameSettings.MaxLookSensitivity, wrap);
+                    if (Mathf.Approximately(next, GameSettings.LookSensitivity)) break;
+                    GameSettings.LookSensitivity = next;
                     AfterSettingChanged();
                     break;
+                }
                 case MenuLayout.SetHaptics:
+                    if (repeat) break;
                     GameSettings.Haptics = !GameSettings.Haptics;
                     AfterSettingChanged();
                     break;
@@ -810,9 +842,23 @@ namespace Shredsquatch.UI
 #endif
         }
 
-        private static void PlayUi(SoundId sound)
+        /// <summary>
+        /// Menu sounds are rendered on first use and are played just before the action they
+        /// belong to. If one ever fails, RESUME must still resume: note it once and carry on.
+        /// </summary>
+        private void PlayUi(SoundId sound)
         {
-            if (AudioManager.Instance != null) AudioManager.Instance.PlayUi(sound);
+            if (AudioManager.Instance == null) return;
+
+            try
+            {
+                AudioManager.Instance.PlayUi(sound);
+            }
+            catch (System.Exception ex)
+            {
+                if (!_soundFailed) Debug.LogWarning("[GameFlowUI] A menu sound failed: " + ex.Message);
+                _soundFailed = true;
+            }
         }
 
         #endregion
