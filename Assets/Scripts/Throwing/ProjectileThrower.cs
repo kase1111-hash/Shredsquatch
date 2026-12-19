@@ -274,6 +274,9 @@ namespace Shredsquatch.Throwing
                 FindParts();
             }
 
+            // The rider may have fallen back to the classic outfit after the ammo was picked
+            if (UsesPellets && _rider != null && _rider.OutfitFailed) ResolveAmmo();
+
             if (_lookDirty) EnsureViews();
 
             bool riding = game != null && game.CurrentState == GameState.Playing;
@@ -801,7 +804,8 @@ namespace Shredsquatch.Throwing
             if (game != null && game.Progress != null) bestKm = game.Progress.BestDistance;
 
             RiderSkinType skin = Cosmetics.Resolve(GameSettings.RiderSkin, bestKm);
-            bool pellets = Cosmetics.RiderSkin(skin).ShootsPellets;
+            // A toy soldier whose gear could not be built rides as the classic rider: snowballs
+            bool pellets = Cosmetics.RiderSkin(skin).ShootsPellets && (_rider == null || !_rider.OutfitFailed);
             ToyColor toy = Cosmetics.Resolve(GameSettings.RiderColor);
             CosmeticColor plastic = Cosmetics.Toy(toy).Plastic;
 

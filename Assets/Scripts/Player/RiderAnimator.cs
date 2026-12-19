@@ -215,6 +215,12 @@ namespace Shredsquatch.Player
             }
         }
 
+        /// <summary>
+        /// True once an outfit could not be built. The rider then wears the classic outfit for the
+        /// rest of the session, whatever the settings say, so it throws snowballs, not pellets.
+        /// </summary>
+        public bool OutfitFailed => _outfitFailed;
+
         private void HandleJump(float estimatedAirtime) => _solver.Jump();
         private void HandleLand(float airTime, bool wasClean) => _solver.Land(airTime);
         private void HandleHeadingCorrected(float deltaDegrees) => _solver.CorrectHeading(deltaDegrees);
@@ -245,7 +251,6 @@ namespace Shredsquatch.Player
             float best = game != null ? game.Progress.BestDistance : 0f;
             RiderSkinType skin = Cosmetics.Resolve(GameSettings.RiderSkin, best);
             ToyColorDefinition toy = Cosmetics.Toy(Cosmetics.Resolve(GameSettings.RiderColor));
-            _shootsPellets = Cosmetics.RiderSkin(skin).ShootsPellets;
             RiderLook look = _outfitFailed ? RiderLook.Classic : RiderOutfit.LookOf(skin);
 
             // Every settings change comes through here: an outfit that cannot be built must not
@@ -260,6 +265,10 @@ namespace Shredsquatch.Player
                 Debug.LogWarning("[RiderAnimator] Could not dress the rider as " + skin + "; riding in the classic outfit: " + ex.Message);
                 WearClassic();
             }
+
+            // Pose by what is worn: a toy soldier whose gear could not be built is dressed as the
+            // classic rider, so it throws overarm instead of raising and recoiling a rifle it lacks
+            _shootsPellets = _outfit.HasRifle;
         }
 
         private void WearClassic()
