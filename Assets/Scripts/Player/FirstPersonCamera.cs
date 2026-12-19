@@ -226,6 +226,14 @@ namespace Shredsquatch.Player
         {
         }
 
+        /// <summary>
+        /// Ease the view to a fixed pitch (degrees, positive looks down) while <paramref name="on"/>
+        /// is true, ignoring look input; false hands the view back. Used to stare down into a crevasse.
+        /// </summary>
+        public void SetLookOverride(bool on, float pitchDegrees)
+        {
+        }
+
         public void SetSensitivity(float mouse, float controller)
         {
             _mouseSensitivity = mouse;
