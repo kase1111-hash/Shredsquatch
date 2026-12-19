@@ -1,7 +1,2 @@
-# Unity C# Compiler Response File
-
-# Additional warnings to enable
 -warn:4
-
-# Suppress specific warnings that are common in Unity
--nowarn:CS0649  # Field is never assigned (common with SerializeField)
+-nowarn:CS0649

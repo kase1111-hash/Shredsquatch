@@ -20,7 +20,7 @@ Shader "Shredsquatch/Sasquatch Fur"
         _SubsurfaceRadius("Subsurface Radius", Range(0, 2)) = 0.5
         _SubsurfaceStrength("Subsurface Strength", Range(0, 1)) = 0.4
 
-        [Header(Eye Glow - Controlled by Script)]
+        [Header(Eye Glow controlled by script)]
         _EyeGlowColor("Eye Glow Color", Color) = (1, 0.2, 0.1, 1)
         _EyeGlowIntensity("Eye Glow Intensity", Range(0, 5)) = 0
 
@@ -29,7 +29,7 @@ Shader "Shredsquatch/Sasquatch Fur"
         _RimPower("Rim Power", Range(0.5, 8)) = 2
         _RimStrength("Rim Strength", Range(0, 1)) = 0.4
 
-        [Header(Frost Effect - For Blizzard)]
+        [Header(Frost Effect for blizzard)]
         _FrostAmount("Frost Amount", Range(0, 1)) = 0
         _FrostColor("Frost Color", Color) = (0.9, 0.95, 1, 1)
     }
@@ -225,6 +225,7 @@ Shader "Shredsquatch/Sasquatch Fur"
             #pragma fragment ShadowPassFragment
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/CommonMaterial.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
 
             struct Attributes

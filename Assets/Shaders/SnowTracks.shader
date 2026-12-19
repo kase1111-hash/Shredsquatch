@@ -15,7 +15,7 @@ Shader "Shredsquatch/Snow Tracks"
         _SparkleScale("Sparkle Scale", Range(1, 100)) = 50
         _SparkleIntensity("Sparkle Intensity", Range(0, 2)) = 0.8
 
-        [Header(Displacement - Requires Tessellation)]
+        [Header(Displacement requires tessellation)]
         _DisplacementMap("Displacement Map (R = depth)", 2D) = "black" {}
         _DisplacementStrength("Displacement Strength", Range(0, 1)) = 0.2
     }
@@ -177,6 +177,7 @@ Shader "Shredsquatch/Snow Tracks"
             #pragma fragment ShadowPassFragment
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/CommonMaterial.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
 
             struct Attributes
