@@ -12,7 +12,9 @@ namespace Shredsquatch.Wildlife
     /// Gaits blend by speed: a four-beat walk, a trot on diagonal pairs and a gallop, each foot
     /// on the snow for its share of the stride and lifted through the rest; the stride rate
     /// follows the speed so a planted foot moves back under the body as fast as the animal
-    /// moves forward (up to MaxRate, beyond which it slides a little). Over the gait: the head
+    /// moves forward (up to MaxRate; faster, the feet spend less of the stride down, and flat
+    /// out they slide a little). Long strides run the body lower so the feet reach the snow,
+    /// and a leg never snaps straight. Gaits change over a moment. Over the gait: the head
     /// looks (shared between the neck and the head, clamped), grazes or rises in alarm; the
     /// animal lies down (the fox curls nose to tail, an elk folds its legs under, the bear sits
     /// back), rears up on its hind legs, stumbles with its front end buckling, toboggans on its
@@ -35,6 +37,19 @@ namespace Shredsquatch.Wildlife
 
         private const float Deg = MathF.PI / 180f;
 
+        // How quickly the gait can go from a walk to a trot or from a trot to a gallop (a second)
+        private const float GaitChange = 2f;
+
+        // Past this share of its length a leg reaches out ever more slowly toward the next, so
+        // its knee straightens gradually instead of snapping across
+        private const float SoftReach = 0.97f;
+        private const float FullReach = 0.998f;
+
+        // Long strides: the body runs lower so the feet reach the snow at both ends of a stance
+        // (up to this share of its height), and flat out each foot spends less of the stride down
+        private const float MaxCrouch = 0.08f;
+        private const float MinDuty = 0.15f;
+
         private static readonly Vec3 Up = NpcMath.Up;
         private static readonly Vec3 Fwd = NpcMath.Forward;
         private static readonly Vec3 Right = NpcMath.Right;
@@ -53,7 +68,6 @@ namespace Shredsquatch.Wildlife
         private static readonly float[] FoxCurlPitch = { 3f, 0f, 14f };
 
         private readonly CritterShape _shape;
-        private readonly Vec3[] _target = new Vec3[CritterRig.LegCount];
         private readonly Vec3[] _hint = new Vec3[CritterRig.LegCount];
         private readonly Vec3[] _foot = new Vec3[CritterRig.LegCount];
         private readonly Vec3[] _footfalls = new Vec3[CritterRig.LegCount];
@@ -64,11 +78,12 @@ namespace Shredsquatch.Wildlife
 
         // Gait of the current step
         private float _phase;
-        private float _stepSpeed;
+        private float _gait;
         private float _duty;
         private float _sweep;
         private float _lift;
         private float _bob;
+        private float _crouch;
         private float _walk;
         private float _trot;
         private float _gallop;
@@ -161,11 +176,12 @@ namespace Shredsquatch.Wildlife
         {
             dt = Finite(dt, 0f, MaxStep);
             CritterMotion m = Clamp(motion);
+            bool snap = _snap;
             Ease(dt, m);
             Time += dt;
             if (Time > 3600f) Time -= 3600f;
 
-            AdvanceGait(dt, m.Speed);
+            AdvanceGait(dt, m.Speed, snap);
             Solve();
         }
 
@@ -209,16 +225,20 @@ namespace Shredsquatch.Wildlife
 
         #region Gait
 
-        private void AdvanceGait(float dt, float speed)
+        private void AdvanceGait(float dt, float speed, bool snap)
         {
             CritterShape s = _shape;
 
             // Turning on the spot still steps the feet round
             float step = speed + MathF.Abs(TurnRate) * s.SpineHeight * 0.5f;
-            _stepSpeed = step;
 
-            float trot = Smooth01((step - s.WalkTop) / Math.Max(0.01f, s.TrotFrom - s.WalkTop));
-            float gallop = Smooth01((step - s.TrotTop) / Math.Max(0.01f, s.GallopFrom - s.TrotTop));
+            // The gait for this speed (0 walk, 1 trot, 2 gallop), changed over a moment so the feet
+            // shift to their new beat without skipping
+            float gait = Smooth01((step - s.WalkTop) / Math.Max(0.01f, s.TrotFrom - s.WalkTop))
+                + Smooth01((step - s.TrotTop) / Math.Max(0.01f, s.GallopFrom - s.TrotTop));
+            _gait = snap ? gait : Toward(_gait, gait, GaitChange * dt);
+            float trot = Math.Min(_gait, 1f);
+            float gallop = Math.Max(_gait - 1f, 0f);
             _walk = 1f - trot;
             _trot = trot * (1f - gallop);
             _gallop = trot * gallop;
@@ -237,8 +257,20 @@ namespace Shredsquatch.Wildlife
             float slow = 0.6f * sweepMax * rateMin / Math.Max(0.05f, _duty);
             float rate = Math.Max(rateMin * Clamp01(step / Math.Max(0.01f, slow)), step * _duty / Math.Max(0.01f, sweepMax));
             rate = Math.Min(rate, s.MaxRate) * (1f + 0.8f * Ease01(Stumble));
-            _sweep = rate > 1e-4f ? Math.Min(step * _duty / rate, sweepMax * 1.6f) : 0f;
-            _moving = Smooth01(step / (0.25f * s.Scale));
+            if (rate > 1e-4f)
+            {
+                // Past the quickest rate each foot spends less of the stride down (to MinDuty),
+                // keeping its sweep; faster still the sweep grows, and then the feet slide a little
+                _duty = Math.Max(Math.Min(_duty, MinDuty), Math.Min(_duty, sweepMax * rate / step));
+                _sweep = Math.Min(step * _duty / rate, sweepMax * 1.6f);
+            }
+            else
+            {
+                _sweep = 0.6f * sweepMax;
+            }
+            _crouch = Crouch();
+            float moving = Smooth01(step / (0.25f * s.Scale));
+            _moving = snap ? moving : Toward(_moving, moving, 4f * dt);
 
             float before = _phase;
             float advance = rate * dt;
@@ -259,6 +291,21 @@ namespace Shredsquatch.Wildlife
                 _footfallLegs[FootfallCount] = leg;
                 FootfallCount++;
             }
+        }
+
+        /// <summary>How far the body runs lower so each leg reaches the snow at both ends of its stance.</summary>
+        private float Crouch()
+        {
+            CritterShape s = _shape;
+            float half = 0.5f * _sweep;
+            float need = 0f;
+            for (int leg = 0; leg < CritterRig.LegCount; leg += 2)
+            {
+                float reach = SoftReach * (s.Upper(leg) + s.Lower(leg));
+                float height = s.SpineHeight + s.Socket(leg).Y + _bob - s.GallopDrop * _gallop;
+                need = Math.Max(need, height - MathF.Sqrt(Math.Max(0f, reach * reach - half * half)));
+            }
+            return Math.Min(need, MaxCrouch * s.SpineHeight);
         }
 
         /// <summary>How much the feet are stepping on the snow (not lying, rearing, sliding or in the air), 0..1.</summary>
@@ -401,8 +448,9 @@ namespace Shredsquatch.Wildlife
             Frame chest = MakeFrame(Vec3.Zero, chestYaw * Deg, (pitch + chestPitch) * Deg, roll0);
 
             // --- Where the trunk sits: the gait's bob, then each pose's own height or anchor
-            float bob = _bob * stepping * (gallop > 0.5f ? MathF.Sin(cycle) : MathF.Cos(cycle * 2f));
-            Vec3 origin = new Vec3(0f, s.SpineHeight + bob - s.GallopDrop * gallop - 0.02f * sc * graze - 0.015f * sc * alert, 0f);
+            // Twice a stride at a walk or trot, once at a gallop
+            float bob = _bob * stepping * Lerp(MathF.Cos(cycle * 2f), MathF.Sin(cycle), _gallop);
+            Vec3 origin = new Vec3(0f, s.SpineHeight + bob - (s.GallopDrop * _gallop + _crouch * (1f - stumble)) * stepping - 0.02f * sc * graze - 0.015f * sc * alert, 0f);
             if (lie > 0f)
             {
                 Vec3 rest;
@@ -530,10 +578,10 @@ namespace Shredsquatch.Wildlife
                 }
 
                 if (target.Y < 0f) target.Y = 0f;
-                _target[leg] = target;
                 _hint[leg] = NpcMath.Normalize(hint, trunk.F);
 
                 Vec3 socket = trunk.Point(socketLocal);
+                target = InReach(socket, target, length);
                 NpcMath.TwoBone(socket, target, s.Upper(leg), s.Lower(leg), _hint[leg], out Vec3 knee, out Vec3 end);
                 _foot[leg] = end;
                 SetLeg(CritterRig.Upper(leg), socket, knee, trunk.R);
@@ -541,6 +589,21 @@ namespace Shredsquatch.Wildlife
 
                 SolvePaw(leg, end, trunk.F);
             }
+        }
+
+        /// <summary>
+        /// A foot's target, drawn in toward its socket as the leg nears full stretch: the leg
+        /// reaches out ever more slowly and never quite straightens, so its knee can't snap.
+        /// </summary>
+        private static Vec3 InReach(Vec3 socket, Vec3 target, float length)
+        {
+            Vec3 to = target - socket;
+            float distance = to.Length;
+            float soft = SoftReach * length;
+            if (distance <= soft) return target;
+            float room = (FullReach - SoftReach) * length;
+            float reach = soft + room * (1f - MathF.Exp((soft - distance) / room));
+            return socket + to * (reach / distance);
         }
 
         /// <summary>

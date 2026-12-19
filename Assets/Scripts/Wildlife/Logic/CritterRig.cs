@@ -159,8 +159,8 @@ namespace Shredsquatch.Wildlife
         {
         }
 
-        /// <summary>This shape at another size (gait speeds scale with it too).</summary>
-        internal CritterShape Scaled(CritterKind kind, float k)
+        /// <summary>This shape at another size (gait speeds scale with it too), its head topped at headTop before scaling (no antlers, say).</summary>
+        internal CritterShape Scaled(CritterKind kind, float k, float headTop)
         {
             CritterShape s = CopyShape();
             s.Kind = kind;
@@ -169,7 +169,7 @@ namespace Shredsquatch.Wildlife
             s.Belly *= k;
             s.NeckBase = NeckBase * k;
             s.NeckLength *= k;
-            s.HeadTop *= k;
+            s.HeadTop = headTop * k;
             s.TailSocket = TailSocket * k;
             s.TailBase *= k;
             s.TailMid *= k;
@@ -344,13 +344,13 @@ namespace Shredsquatch.Wildlife
                 TrotFrom = 2.2f,
                 TrotTop = 3.6f,
                 GallopFrom = 5f,
-                MaxRate = 3.4f,
+                MaxRate = 4f,
                 Flex = 15f,
-                GallopDrop = 0.05f
+                GallopDrop = 0.03f
             };
             Gaits(s,
                 new[] { 0.66f, 0.5f, 0.36f },
-                new[] { 0.4f, 0.5f, 0.7f },
+                new[] { 0.4f, 0.5f, 0.6f },
                 new[] { 0.85f, 1.7f, 2.2f },
                 new[] { 0.09f, 0.13f, 0.2f },
                 new[] { 0.012f, 0.03f, 0.07f });
@@ -427,8 +427,9 @@ namespace Shredsquatch.Wildlife
         public const int LegCount = 4;
         public const int TailBones = 3;
 
-        /// <summary>An elk cow is a bull at this size, without antlers.</summary>
+        /// <summary>An elk cow is a bull at this size, without antlers (her head tops out at her ears).</summary>
         public const float CowScale = 0.92f;
+        private const float CowHeadTop = 0.25f;
 
         /// <summary>The bear's scarf knot, in its Neck bone's space (back and to the right of the neck), and the two ends that hang from it.</summary>
         public static readonly Vec3 ScarfKnot = new Vec3(0.13f, 0.09f, -0.21f);
@@ -436,7 +437,7 @@ namespace Shredsquatch.Wildlife
         public const float ScarfShortLength = 0.22f;
 
         private static readonly CritterShape ElkBullShape = CritterShape.Elk();
-        private static readonly CritterShape ElkCowShape = ElkBullShape.Scaled(CritterKind.ElkCow, CowScale);
+        private static readonly CritterShape ElkCowShape = ElkBullShape.Scaled(CritterKind.ElkCow, CowScale, CowHeadTop);
         private static readonly CritterShape BearShape = CritterShape.Bear();
         private static readonly CritterShape FoxShape = CritterShape.Fox();
 

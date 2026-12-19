@@ -59,7 +59,7 @@ namespace Shredsquatch.Art
         private static readonly Finish BearScarf = F(ScarfPart, 0.92f, 0.16f, 0.12f, 0.42f, 0.2f);
 
         // Fox: a white winter coat a touch warmer than the snow (0.95, 0.97, 1.00); no glow, ever
-        private static readonly Finish FoxFur = F("Fur", 0.97f, 0.95f, 0.9f, 0.4f);
+        private static readonly Finish FoxFur = F("Fur", 0.97f, 0.955f, 0.92f, 0.4f);
         private static readonly Finish FoxDark = F(DarkPart, 0.06f, 0.05f, 0.06f, 0.8f);
 
         /// <summary>How many looks a kind comes in (antler sets for a bull; one for the rest).</summary>
