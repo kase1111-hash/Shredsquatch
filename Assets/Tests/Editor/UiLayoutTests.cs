@@ -220,7 +220,8 @@ namespace Shredsquatch.Tests.Editor
             {
                 HudLayout.Vignette, HudLayout.Distance, HudLayout.Best, HudLayout.ModeLabel, HudLayout.Score,
                 HudLayout.ScoreLabel, HudLayout.Coins, HudLayout.Speed, HudLayout.SpeedBar, HudLayout.ChasePanel, HudLayout.ChaseLabel,
-                HudLayout.ChaseDistance, HudLayout.ChaseBar, HudLayout.Announce, HudLayout.AnnounceSub, HudLayout.TrickName,
+                HudLayout.ChaseDistance, HudLayout.ChaseBar, HudLayout.BearPanel, HudLayout.BearLabel, HudLayout.BearDistance,
+                HudLayout.BearBar, HudLayout.Announce, HudLayout.AnnounceSub, HudLayout.TrickName,
                 HudLayout.TrickPoints, HudLayout.Combo, HudLayout.Balance, HudLayout.BalanceMarker, HudLayout.Charge,
                 HudLayout.ChargeBar, HudLayout.Toast, HudLayout.ToastTitle, HudLayout.ToastText, HudLayout.Prompt,
                 HudLayout.PromptText, HudLayout.HazardLeft, HudLayout.HazardLeftMark, HudLayout.HazardLeftLabel,
@@ -234,9 +235,21 @@ namespace Shredsquatch.Tests.Editor
             }
 
             // The score caption is rewritten with the multiplier in force, the chase caption when
-            // the Sasquatch is dazed
+            // the Sasquatch is dazed, the bear's when it stumbles or gets away
             Assert.AreEqual(HudLayout.ScoreCaption, hud.Find(HudLayout.ScoreLabel).Text);
             Assert.AreEqual(HudLayout.ChaseName, hud.Find(HudLayout.ChaseLabel).Text);
+            Assert.AreEqual(HudLayout.BearName, hud.Find(HudLayout.BearLabel).Text);
+
+            // The bear meter is the chase meter's pattern: a caption, a distance and a bar in a
+            // panel that waits hidden until a chase starts
+            Assert.IsTrue(hud.Find(HudLayout.BearPanel).Hidden, "the bear meter waits for a chase");
+            Assert.AreEqual(UiKind.Text, hud.Find(HudLayout.BearLabel).Kind);
+            Assert.AreEqual(UiKind.Text, hud.Find(HudLayout.BearDistance).Kind);
+            Assert.AreEqual(UiKind.Bar, hud.Find(HudLayout.BearBar).Kind);
+            foreach (string id in new[] { HudLayout.BearLabel, HudLayout.BearDistance, HudLayout.BearBar })
+            {
+                Assert.AreEqual(HudLayout.BearPanel, hud.Find(id).Parent, id);
+            }
 
             Assert.AreEqual(HudLayout.PowerupRows.Length, HudLayout.PowerupLabels.Length);
             Assert.AreEqual(HudLayout.PowerupRows.Length, HudLayout.PowerupColors.Length);
@@ -258,6 +271,45 @@ namespace Shredsquatch.Tests.Editor
                 Assert.AreEqual(row, time.Parent, row);
                 Assert.AreEqual(row, bar.Parent, row);
             }
+        }
+
+        [Test]
+        public void Hud_BearMeterSitsBetweenTheChaseMeterAndTheAnnouncements()
+        {
+            UiScreen hud = HudLayout.Build();
+            foreach (float[] size in ScreenSizes)
+            {
+                Dictionary<string, UiRect> rects = Solve(hud, size, out UiRect canvas);
+                UiRect bear = rects[HudLayout.BearPanel];
+                string at = $" at {size[0]}x{size[1]}";
+
+                // Under the Sasquatch's meter (the predator behind on top, the prey ahead under
+                // it), above the announcement, centred like both
+                Assert.LessOrEqual(bear.Top, rects[HudLayout.ChasePanel].Y, "bear meter vs chase meter" + at);
+                Assert.GreaterOrEqual(bear.Y, rects[HudLayout.Announce].Top, "bear meter vs announcement" + at);
+                Assert.AreEqual(canvas.W * 0.5f, bear.X + bear.W * 0.5f, 0.01f, "centred" + at);
+                Assert.AreEqual(rects[HudLayout.ChasePanel].W, bear.W, 0.01f, "as wide as the chase meter" + at);
+
+                // Caption, bar and distance side by side, none on another
+                UiRect label = rects[HudLayout.BearLabel];
+                UiRect bar = rects[HudLayout.BearBar];
+                UiRect distance = rects[HudLayout.BearDistance];
+                Assert.LessOrEqual(label.Right, bar.X, "caption vs bar" + at);
+                Assert.LessOrEqual(bar.Right, distance.X, "bar vs distance" + at);
+            }
+
+            // Every caption fits its box, and so does the widest distance it shows
+            UiNode caption = hud.Find(HudLayout.BearLabel);
+            UiNode metres = hud.Find(HudLayout.BearDistance);
+            UiRect captionBox = UiLayoutSolver.Solve(hud, 1920f, 1080f)[HudLayout.BearLabel];
+            UiRect metresBox = UiLayoutSolver.Solve(hud, 1920f, 1080f)[HudLayout.BearDistance];
+            foreach (string text in new[] { HudLayout.BearName, HudLayout.BearStumbled, HudLayout.BearGotAway })
+            {
+                Assert.LessOrEqual(BoldWidth(text, caption.FontSize), captionBox.W, text);
+            }
+            Assert.LessOrEqual(BoldWidth(BearMeter.MaxMetres + " m", metres.FontSize), metresBox.W);
+            Assert.LessOrEqual(caption.FontSize * 1.15f, captionBox.H);
+            Assert.LessOrEqual(metres.FontSize * 1.15f, metresBox.H);
         }
 
         [Test]

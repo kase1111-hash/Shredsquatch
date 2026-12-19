@@ -3,6 +3,7 @@ using Shredsquatch.Core;
 using Shredsquatch.Player;
 using Shredsquatch.Throwing;
 using Shredsquatch.Tricks;
+using Shredsquatch.Wildlife;
 
 namespace Shredsquatch.UI
 {
@@ -11,7 +12,8 @@ namespace Shredsquatch.UI
     /// waits for its moment (and for the previous prompt to clear) and is skipped once the rider
     /// has already done what it teaches. The throwing toys get two hints of their own that every
     /// rider sees once, new or not: the keys, on the first run that gets going, and dazing the
-    /// Sasquatch, a few seconds after it first shows up.
+    /// Sasquatch, a few seconds after it first shows up. The bear chase gets one too: how to
+    /// catch a bear, a moment after the first one breaks into a run.
     /// </summary>
     public class TutorialPrompts : MonoBehaviour
     {
@@ -59,15 +61,24 @@ namespace Shredsquatch.UI
         private bool _lastThirdPerson;
         private float _chaseSeenAt = -1f;
 
+        // The bear chase: whether its hint has been seen (ever), and when a bear first broke into
+        // a run this run
+        private bool _bearHintSeen;
+        private float _bearSeenAt = -1f;
+
         private void Start()
         {
             _throwHintSeen = PlayerPrefs.GetInt(ToyHints.ThrowSeenKey, 0) != 0;
             _stunHintSeen = PlayerPrefs.GetInt(ToyHints.StunSeenKey, 0) != 0;
+            _bearHintSeen = PlayerPrefs.GetInt(ToyHints.BearSeenKey, 0) != 0;
             Subscribe();
+            WildlifeEvents.Happened += HandleWildlife;
         }
 
         private void OnDestroy()
         {
+            WildlifeEvents.Happened -= HandleWildlife;
+
             if (_gameManager != null)
             {
                 _gameManager.OnRunStarted -= HandleRunStarted;
@@ -126,6 +137,7 @@ namespace Shredsquatch.UI
 
             _watchingToys = false;
             _chaseSeenAt = -1f;
+            _bearSeenAt = -1f;
         }
 
         private void HandleJump(float estimatedAirtime)
@@ -151,6 +163,22 @@ namespace Shredsquatch.UI
             MarkSeen(ref _stunHintSeen, ToyHints.StunSeenKey);
         }
 
+        /// <summary>
+        /// The bear chase: the first bear of a run starts the hint's clock, and a rider who has
+        /// tagged one needs no hint about it.
+        /// </summary>
+        private void HandleWildlife(WildlifeNews news)
+        {
+            if (news.Moment == WildlifeMoment.BearAppeared)
+            {
+                if (_bearSeenAt < 0f) _bearSeenAt = _runTime;
+            }
+            else if (news.Moment == WildlifeMoment.BearTagged)
+            {
+                MarkSeen(ref _bearHintSeen, ToyHints.BearSeenKey);
+            }
+        }
+
         private void Update()
         {
             // A GameManager made after this object is still heard
@@ -172,7 +200,21 @@ namespace Shredsquatch.UI
             // The first-runs tutorial goes first; the toys' hints fill the gaps between its steps
             float distance = gm.CurrentRun.Distance;
             if (_active && _step != Step.Done && TutorialStep(distance)) return;
+            if (BearHint()) return;
             ToyHint(distance);
+        }
+
+        /// <summary>
+        /// The bear hint, once ever, a moment after the first bear breaks into a run (once
+        /// "BEAR!" has cleared): true when it took this moment.
+        /// </summary>
+        private bool BearHint()
+        {
+            if (!ToyHints.BearHintDue(_bearHintSeen, _bearSeenAt, _runTime)) return false;
+
+            MarkSeen(ref _bearHintSeen, ToyHints.BearSeenKey);
+            Show(ToyHints.Bear);
+            return true;
         }
 
         /// <summary>The next tutorial step when its moment has come: true when it took this moment.</summary>

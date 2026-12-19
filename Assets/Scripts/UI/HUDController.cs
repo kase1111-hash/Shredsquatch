@@ -10,15 +10,17 @@ using Shredsquatch.Sasquatch;
 using Shredsquatch.Throwing;
 using Shredsquatch.Toys;
 using Shredsquatch.UI.Layout;
+using Shredsquatch.Wildlife;
 
 namespace Shredsquatch.UI
 {
     /// <summary>
     /// The in-run HUD. Builds itself from HudLayout on its own canvas, so nothing needs wiring in
     /// the scene: distance and best, trick score and coins, speed, the Sasquatch chase meter with
-    /// a danger tint, trick and combo popups, grind balance and jump charge meters, powerup timers,
-    /// announcements, unlock toasts, how-to prompts, hazard warnings, and the throwing crosshair
-    /// with its reload arc and hit marker.
+    /// a danger tint, the bear meter under it while the rider chases a bear, trick and combo
+    /// popups, grind balance and jump charge meters, powerup timers, announcements, unlock toasts,
+    /// how-to prompts, hazard warnings, and the throwing crosshair with its reload arc and hit
+    /// marker.
     /// </summary>
     public class HUDController : MonoBehaviour
     {
@@ -64,6 +66,12 @@ namespace Shredsquatch.UI
         private static readonly Color DangerColor = UiFactory.ToColor(UiColors.Danger);
         private static readonly Color DazedColor = UiFactory.ToColor(UiColors.Ice);
 
+        // The bear meter, in honey; its caption turns ice while a throw has the bear down and dim
+        // once it got away. A tag is announced in the gold of a reward
+        private static readonly Color BearColor = UiFactory.ToColor(LabelStyle.BearColor);
+        private static readonly Color GotAwayColor = UiFactory.ToColor(UiColors.Dim);
+        private static readonly Color RewardColor = UiFactory.ToColor(UiColors.Gold);
+
         // Runtime HUD
         private Canvas _canvas;
         private UiView _view;
@@ -91,6 +99,7 @@ namespace Shredsquatch.UI
         private float _announceDuration;
         private float _announceAge;
         private Color _announceColor = Color.white;
+        private AnnounceSource _announceSource;
         private float _promptTimer;
         private float _toastTimer;
         private readonly Queue<string> _toastTitles = new Queue<string>();
@@ -101,6 +110,12 @@ namespace Shredsquatch.UI
         private float _chaseDistance = float.MaxValue;
         private float _pulse;
         private bool _shownDazed;
+
+        // Bear chase: the meter's state, and what was last written to it
+        private readonly BearMeter _bearMeter = new BearMeter();
+        private bool _shownBearVisible;
+        private BearCaption _shownBearCaption;
+        private int _shownBearMetres = -1;
 
         // Hazards (boulders, gusts): each side clears itself unless refreshed
         private float _hazardLeftTimer;
@@ -122,6 +137,12 @@ namespace Shredsquatch.UI
 
         /// <summary>The chase meter is up: the Sasquatch has appeared this run.</summary>
         public bool IsChaseVisible => _chaseVisible;
+
+        /// <summary>The bear meter is up: a bear chase is on, or one has just got away.</summary>
+        public bool IsBearMeterVisible => _bearMeter.Visible;
+
+        /// <summary>An announcement (the big centre text) is up.</summary>
+        public bool IsAnnouncing => _announceTimer > 0f;
 
         private void Awake()
         {
@@ -153,6 +174,9 @@ namespace Shredsquatch.UI
             // Throws report where they land; a hit shows on the crosshair
             ToyEvents.ShotLandedAt += HandleShotLanded;
 
+            // The animals report what they do: a bear chase starts, is won or gets away
+            WildlifeEvents.Happened += HandleWildlife;
+
             // Subscribe to error recovery events for user-visible feedback
             if (ErrorRecoveryManager.Instance != null)
             {
@@ -170,6 +194,7 @@ namespace Shredsquatch.UI
             UnsubscribeCrash();
             SetAchievementManager(null);
             ToyEvents.ShotLandedAt -= HandleShotLanded;
+            WildlifeEvents.Happened -= HandleWildlife;
 
             if (_gameManager != null)
             {
@@ -249,6 +274,7 @@ namespace Shredsquatch.UI
             UpdateMeters();
             UpdatePowerups();
             UpdateChase(dt);
+            UpdateBear(dt);
             UpdateToast(dt);
             UpdatePrompt(dt);
             UpdateHazards(dt);
@@ -357,6 +383,17 @@ namespace Shredsquatch.UI
             _shownDazed = false;
             _view.SetText(HudLayout.ChaseLabel, HudLayout.ChaseName);
             _view.SetTextColor(HudLayout.ChaseLabel, UiFactory.ToColor(UiColors.White));
+
+            // ...and every bear chase with it
+            _bearMeter.Reset();
+            _shownBearVisible = false;
+            _shownBearMetres = -1;
+            _shownBearCaption = BearCaption.Bear;
+            _view.SetActive(HudLayout.BearPanel, false);
+            _view.SetText(HudLayout.BearLabel, HudLayout.BearName);
+            _view.SetTextColor(HudLayout.BearLabel, BearColor);
+            _view.SetFill(HudLayout.BearBar, 0f);
+            _announceSource = AnnounceSource.General;
 
             for (int i = 0; i < HudLayout.PowerupRows.Length; i++)
             {
@@ -531,6 +568,7 @@ namespace Shredsquatch.UI
         {
             if (_view == null) return;
 
+            _announceSource = AnnounceSource.General;
             _announceColor = color;
             _announceDuration = Mathf.Max(0.5f, seconds);
             _announceTimer = _announceDuration;
@@ -544,6 +582,19 @@ namespace Shredsquatch.UI
             _view.SetActive(HudLayout.AnnounceSub, hasSubtitle);
 
             AnimateAnnouncement();
+        }
+
+        /// <summary>
+        /// Announce for someone, if the slot may be theirs: the last line wins, but an animal's
+        /// never covers the Sasquatch's while that is up (AnnounceRules). True when it showed.
+        /// </summary>
+        private bool AnnounceAs(AnnounceSource source, string title, string subtitle, float seconds, Color color)
+        {
+            if (_view == null || !AnnounceRules.MayReplace(IsAnnouncing, _announceSource, source)) return false;
+
+            Announce(title, subtitle, seconds, color);
+            _announceSource = source;
+            return true;
         }
 
         private void UpdateAnnouncement(float dt)
@@ -735,7 +786,7 @@ namespace Shredsquatch.UI
         {
             _chaseVisible = true;
             _view.SetActive(HudLayout.ChasePanel, true);
-            Announce("SASQUATCH!", "It's behind you. Don't crash.", 3.5f, DangerColor);
+            AnnounceAs(AnnounceSource.Sasquatch, "SASQUATCH!", "It's behind you. Don't crash.", 3.5f, DangerColor);
         }
 
         private void UpdateProximity(float distance)
@@ -800,6 +851,88 @@ namespace Shredsquatch.UI
             {
                 float alpha = Danger * (0.35f + 0.3f * beat);
                 _view.SetColor(HudLayout.Vignette, new Color(DangerColor.r, DangerColor.g, DangerColor.b, alpha));
+            }
+        }
+
+        #endregion
+
+        #region Bear chase
+
+        /// <summary>
+        /// The bear meter, under the chase meter: up while a bear chase is on, fuller the closer
+        /// the rider gets, saying so while a throw has the bear down, and for a moment after a
+        /// chase ends without a tag. The bear is prey, not a threat: no tint and no pulse, and
+        /// the danger level stays the Sasquatch's alone.
+        /// </summary>
+        private void UpdateBear(float dt)
+        {
+            WildlifeDirector wildlife = WildlifeDirector.Instance;
+            BearStatus status = wildlife != null ? wildlife.Bear : default;
+            _bearMeter.Update(status, dt);
+            ShowBearMeter();
+        }
+
+        /// <summary>Write the meter's state to the view, touching only what changed.</summary>
+        private void ShowBearMeter()
+        {
+            bool visible = _bearMeter.Visible;
+            if (visible != _shownBearVisible)
+            {
+                _shownBearVisible = visible;
+                _view.SetActive(HudLayout.BearPanel, visible);
+            }
+            if (!visible) return;
+
+            BearCaption caption = _bearMeter.Caption;
+            if (caption != _shownBearCaption)
+            {
+                _shownBearCaption = caption;
+                Color color = caption == BearCaption.Stumbled ? DazedColor
+                    : (caption == BearCaption.GotAway ? GotAwayColor : BearColor);
+                _view.SetText(HudLayout.BearLabel, BearMeter.Text(caption));
+                _view.SetTextColor(HudLayout.BearLabel, color);
+            }
+
+            int metres = _bearMeter.Metres;
+            if (metres != _shownBearMetres)
+            {
+                _shownBearMetres = metres;
+                _view.SetText(HudLayout.BearDistance, metres + " m");
+            }
+
+            _view.SetFill(HudLayout.BearBar, _bearMeter.Fill);
+        }
+
+        /// <summary>
+        /// The animals' news the HUD shows: a bear breaking into a run (announced), tagged
+        /// (announced, and the meter goes) or getting away (the meter says so a moment). The
+        /// rest are for the sounds and the achievements.
+        /// </summary>
+        private void HandleWildlife(WildlifeNews news)
+        {
+            if (_view == null) return;
+
+            GameManager gm = GameManager.Instance;
+            if (gm == null || gm.CurrentState != GameState.Playing) return;
+
+            switch (news.Moment)
+            {
+                case WildlifeMoment.BearAppeared:
+                    AnnounceAs(AnnounceSource.Wildlife, WildlifeText.BearTitle, WildlifeText.BearSubtitle,
+                        WildlifeText.BearSeconds, BearColor);
+                    break;
+
+                case WildlifeMoment.BearTagged:
+                    _bearMeter.Tagged();
+                    ShowBearMeter();
+                    AnnounceAs(AnnounceSource.Wildlife, WildlifeText.TaggedTitle, WildlifeText.TaggedSubtitle(news.Points),
+                        WildlifeText.TaggedSeconds, RewardColor);
+                    break;
+
+                case WildlifeMoment.BearGotAway:
+                    _bearMeter.GotAway();
+                    ShowBearMeter();
+                    break;
             }
         }
 
@@ -938,10 +1071,11 @@ namespace Shredsquatch.UI
 
         /// <summary>
         /// A throw landed. Only hits mark the crosshair: gold when the target it hit paid points,
-        /// ice for a dazed Sasquatch, white for something that reacted without paying (a rider who
-        /// was hit). A target pays while the shot lands, so when the shot says it paid, the last
-        /// score raised is that target's; payouts for anything else (props the rider rides
-        /// through, other shots) never colour this shot's marker.
+        /// ice for a dazed Sasquatch, honey for a bear, white for something that reacted without
+        /// paying (a rider who was hit, an animal startled or tripped). A target pays while the
+        /// shot lands, so when the shot says it paid, the last score raised is that target's;
+        /// payouts for anything else (props the rider rides through, other shots) never colour
+        /// this shot's marker.
         /// </summary>
         private void HandleShotLanded(ShotLanded shot)
         {
@@ -961,7 +1095,12 @@ namespace Shredsquatch.UI
 
         private static Color HitColor(ScoreTargetKind kind)
         {
-            return UiFactory.ToColor(kind == ScoreTargetKind.Sasquatch ? UiColors.Ice : UiColors.Gold);
+            switch (kind)
+            {
+                case ScoreTargetKind.Sasquatch: return DazedColor;
+                case ScoreTargetKind.Bear: return BearColor;
+                default: return RewardColor;
+            }
         }
 
         private void ResetCrosshair()
@@ -1008,7 +1147,15 @@ namespace Shredsquatch.UI
 
         private void HandleWipeout()
         {
-            Announce("WIPEOUT!", _chaseVisible ? "Get up! It's coming!" : null, 1.6f);
+            // With the Sasquatch on the chase, the line is about it: no animal's covers it
+            if (_chaseVisible)
+            {
+                AnnounceAs(AnnounceSource.Sasquatch, "WIPEOUT!", "Get up! It's coming!", 1.6f, Color.white);
+            }
+            else
+            {
+                Announce("WIPEOUT!", null, 1.6f);
+            }
         }
 
         /// <summary>

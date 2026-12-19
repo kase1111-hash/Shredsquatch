@@ -1,15 +1,16 @@
 namespace Shredsquatch.UI
 {
     /// <summary>
-    /// The one-time hints for the throwing toys, shown on the HUD's prompt panel (two lines of
-    /// 28 px at most, each under the panel's 840 px). Every rider sees them once, new or not:
-    /// the first-runs tutorial only reaches riders with fewer than three runs.
+    /// The one-time hints for the throwing toys and the bear chase, shown on the HUD's prompt
+    /// panel (two lines of 28 px at most, each under the panel's 840 px). Every rider sees them
+    /// once, new or not: the first-runs tutorial only reaches riders with fewer than three runs.
     /// </summary>
     public static class ToyHints
     {
         /// <summary>PlayerPrefs keys that remember a hint was shown.</summary>
         public const string ThrowSeenKey = "HintThrowSeen";
         public const string StunSeenKey = "HintStunSeen";
+        public const string BearSeenKey = "HintBearSeen";
 
         /// <summary>The throw hint comes on the first run that gets this far (km).</summary>
         public const float ThrowHintKm = 0.2f;
@@ -17,9 +18,13 @@ namespace Shredsquatch.UI
         /// <summary>The stun hint waits this long after the Sasquatch shows up, for its announcement to clear.</summary>
         public const float StunHintDelay = 4f;
 
+        /// <summary>The bear hint waits this long after the first bear breaks into a run, for "BEAR!" to clear.</summary>
+        public const float BearHintDelay = WildlifeText.BearSeconds;
+
         public const string ThrowAndAim = "F, left click or (X) throws - hold right click or (Y) to aim";
         public const string CrosshairAndView = "C or R3 shows the crosshair - V or SELECT for the chase view";
         public const string Stun = "Look back and hit the Sasquatch with a throw to daze it";
+        public const string Bear = "Catch the bear: ride into it - a throw makes it stumble";
 
         /// <summary>
         /// The throw hint for what this rider has not found yet: both lines, one of them, or null
@@ -34,6 +39,16 @@ namespace Shredsquatch.UI
             if (throwing) return ThrowAndAim;
             if (looking) return CrosshairAndView;
             return null;
+        }
+
+        /// <summary>
+        /// Whether the bear hint is due now: never seen (a rider who has tagged a bear has seen it
+        /// done), and a bear broke into a run this run (at <paramref name="appearedAt"/>, run
+        /// seconds, or below 0 for not yet) at least <see cref="BearHintDelay"/> ago.
+        /// </summary>
+        public static bool BearHintDue(bool seen, float appearedAt, float now)
+        {
+            return !seen && appearedAt >= 0f && now >= appearedAt + BearHintDelay;
         }
     }
 }

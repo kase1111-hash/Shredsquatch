@@ -1,0 +1,46 @@
+namespace Shredsquatch.Progression
+{
+    /// <summary>
+    /// Achievement identifiers. Saved as their numbers and reported to the leaderboard by name:
+    /// add new ones at the end, and never rename or reorder one.
+    /// </summary>
+    public enum AchievementId
+    {
+        // Distance
+        FirstRun,
+        Distance5K,
+        Distance10K,
+        Distance20K,
+        Distance30K,
+
+        // Tricks
+        TrickNovice,
+        TrickMaster,
+        ComboKing,
+
+        // Rails
+        RailRider,
+
+        // Game Modes
+        NightOwl,
+        AvalancheSurvivor,
+        StormChaser,
+
+        // Skill
+        SpeedDemon,
+        CloseCall,
+
+        // Unlocks
+        OldFriend,
+        GoldenLegend,
+
+        // Easter Egg
+        GetMeOff,
+
+        // Wildlife
+        BearTag,        // tag a running bear
+        BearTracker,    // tag five, over any number of runs
+        Birdwatcher,    // flush 25 flocks from the trees, over any number of runs
+        FoxSpotter      // find a fox hidden in the snow
+    }
+}

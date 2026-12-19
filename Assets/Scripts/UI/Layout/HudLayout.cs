@@ -20,6 +20,10 @@ namespace Shredsquatch.UI.Layout
         public const string ChaseLabel = "chaseLabel";
         public const string ChaseDistance = "chaseDistance";
         public const string ChaseBar = "chaseBar";
+        public const string BearPanel = "bearPanel";
+        public const string BearLabel = "bearLabel";
+        public const string BearDistance = "bearDistance";
+        public const string BearBar = "bearBar";
         public const string Announce = "announce";
         public const string AnnounceSub = "announceSub";
         public const string TrickName = "trickName";
@@ -56,6 +60,14 @@ namespace Shredsquatch.UI.Layout
         /// <summary>The chase panel's caption, and what it says while the Sasquatch is dazed.</summary>
         public const string ChaseName = "SASQUATCH";
         public const string ChaseDazed = "SASQUATCH  DAZED";
+
+        /// <summary>
+        /// The bear meter's caption, what it says while a throw has the bear down, and what it says
+        /// for a moment after a chase ends without a tag.
+        /// </summary>
+        public const string BearName = "BEAR";
+        public const string BearStumbled = "BEAR  STUMBLED";
+        public const string BearGotAway = "BEAR  GOT AWAY";
 
         /// <summary>Hazard marks: arrows for "you are being pushed, or must go, this way".</summary>
         public const string MarkLeft = "<<<";
@@ -100,6 +112,13 @@ namespace Shredsquatch.UI.Layout
             s.Text(ChaseLabel, ChasePanel, UiPlace.TopLeft(18f, 8f, 300f, 30f), ChaseName, 22, UiColors.White, UiAlign.Left, true);
             s.Text(ChaseDistance, ChasePanel, UiPlace.TopRight(18f, 8f, 220f, 30f), "800 m", 22, UiColors.White, UiAlign.Right, true);
             s.Bar(ChaseBar, ChasePanel, UiPlace.BottomStretch(18f, 12f, 14f), UiColors.Track, UiColors.Safe);
+
+            // ...and under it, the bear the rider chases (appears with a chase): one slim row in
+            // the gap above the announcements, in honey, fuller the closer the rider gets
+            s.Panel(BearPanel, null, UiPlace.TopCenter(0f, 96f, 560f, 32f), UiColors.Panel).Hide();
+            s.Text(BearLabel, BearPanel, UiPlace.LeftCenter(14f, 0f, 170f, 24f), BearName, 18, LabelStyle.BearColor, UiAlign.Left, true);
+            s.Bar(BearBar, BearPanel, UiPlace.Stretch(190f, 11f, 104f, 11f), UiColors.Track, LabelStyle.BearColor);
+            s.Text(BearDistance, BearPanel, UiPlace.RightCenter(14f, 0f, 84f, 24f), "80 m", 18, UiColors.White, UiAlign.Right, true);
 
             // Left, under the distance: unlock toasts
             s.Panel(Toast, null, UiPlace.TopLeft(24f, 178f, 420f, 70f), UiColors.PanelStrong).Hide();

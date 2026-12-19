@@ -8,6 +8,7 @@ using Shredsquatch.Audio.Synth;
 using Shredsquatch.Core;
 using Shredsquatch.Progression;
 using Shredsquatch.UI.Layout;
+using Shredsquatch.Wildlife;
 using RiderPreview = Shredsquatch.Player.RiderPreview;
 
 namespace Shredsquatch.UI
@@ -67,6 +68,7 @@ namespace Shredsquatch.UI
 
         private AchievementManager _achievements;
         private readonly List<string> _runAchievements = new List<string>();
+        private int _runBearsTagged;
         private readonly StringBuilder _builder = new StringBuilder(256);
 
         // The results rows' labels, with and without the targets row
@@ -105,6 +107,7 @@ namespace Shredsquatch.UI
             {
                 gm.OnStateChanged += HandleStateChanged;
                 gm.OnRunStarted += HandleRunStarted;
+                gm.OnReturnedToMenu += HandleReturnedToMenu;
                 gm.MenuOwnsPause = true;
 
                 int saved = PlayerPrefs.GetInt(LastModeKey, 0);
@@ -115,6 +118,9 @@ namespace Shredsquatch.UI
 
                 HandleStateChanged(gm.CurrentState);
             }
+
+            // A bear tagged on the run is named on its results
+            WildlifeEvents.Happened += HandleWildlife;
         }
 
         private void OnDestroy()
@@ -128,8 +134,11 @@ namespace Shredsquatch.UI
             {
                 gm.OnStateChanged -= HandleStateChanged;
                 gm.OnRunStarted -= HandleRunStarted;
+                gm.OnReturnedToMenu -= HandleReturnedToMenu;
                 gm.MenuOwnsPause = false;
             }
+
+            WildlifeEvents.Happened -= HandleWildlife;
 
             SetAchievementManager(null);
             SetPreviewActive(false);
@@ -154,6 +163,17 @@ namespace Shredsquatch.UI
         private void HandleRunStarted()
         {
             _runAchievements.Clear();
+            _runBearsTagged = 0;
+        }
+
+        private void HandleReturnedToMenu()
+        {
+            _runBearsTagged = 0;
+        }
+
+        private void HandleWildlife(WildlifeNews news)
+        {
+            if (news.Moment == WildlifeMoment.BearTagged) _runBearsTagged++;
         }
 
         #region Building
@@ -504,12 +524,17 @@ namespace Shredsquatch.UI
             int rank = FindRank(run.Distance);
             if (rank > 0) _builder.Append("Leaderboard rank #").Append(rank).Append('\n');
 
+            // The chase the rider won: "Tagged a bear!"
+            string bears = WildlifeText.BearsTagged(_runBearsTagged);
+            if (bears != null) _builder.Append(bears).Append('\n');
+
             for (int i = 0; i < result.Unlocks.Count; i++)
             {
                 _builder.Append("\nUnlocked: ").Append(result.Unlocks[i]);
             }
-            // The panel has room for a handful of lines; summarise the rest
-            const int shownAchievements = 4;
+            // The panel has room for a handful of lines (one fewer achievement when a bear line
+            // took one); summarise the rest
+            int shownAchievements = bears != null ? 3 : 4;
             for (int i = 0; i < _runAchievements.Count && i < shownAchievements; i++)
             {
                 _builder.Append("\nAchievement: ").Append(_runAchievements[i]);
