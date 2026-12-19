@@ -811,6 +811,9 @@ namespace Shredsquatch.Terrain
 
         public float ChunkSize => _chunkSize;
 
+        /// <summary>The snow's own material, the one every chunk is drawn with (null before the generator has initialised).</summary>
+        public Material SnowMaterial => _terrainMaterial;
+
         /// <summary>
         /// Height of the ground at world (x, z), from the chunk that is loaded there. False where no
         /// chunk is loaded yet (height is then 0).

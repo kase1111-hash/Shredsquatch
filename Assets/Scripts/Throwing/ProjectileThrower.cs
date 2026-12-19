@@ -445,7 +445,8 @@ namespace Shredsquatch.Throwing
 
         /// <summary>
         /// How the thing the view is on moves while a throw is on its way to it: the Sasquatch
-        /// on the hunt, a rider carving the slope, or nothing (anything else stands still).
+        /// on the hunt, a rider carving the slope, a running animal, or nothing (anything else
+        /// stands still).
         /// </summary>
         private static Vector3 LeadFor(Collider found)
         {
@@ -453,7 +454,13 @@ namespace Shredsquatch.Throwing
             if (sasquatch != null) return sasquatch.Velocity;
 
             NpcRider rider = found.GetComponentInParent<NpcRider>();
-            if (rider == null || !rider.IsActive) return Vector3.zero;
+            if (rider == null)
+            {
+                IMovingTarget moving = found.GetComponentInParent<IMovingTarget>();
+                Vector3 running = moving != null ? moving.Velocity : Vector3.zero;
+                return IsFinite(running) ? running : Vector3.zero;
+            }
+            if (!rider.IsActive) return Vector3.zero;
 
             // A rider is turned to its heading and then tilted onto the snow: untilted, its
             // forward is the way it is going, and it keeps to the slope its up is the normal of

@@ -36,7 +36,8 @@ namespace Shredsquatch.Core
         InfoSign,       // trail and run signs
         Balloon,        // popped
         ChristmasTree,  // its lights go out
-        Sasquatch       // stunned by a snowball or a pellet
+        Sasquatch,      // stunned by a snowball or a pellet
+        Bear            // caught up with and tagged in a chase
     }
 
     public enum TimeOfDay

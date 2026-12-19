@@ -61,4 +61,16 @@ namespace Shredsquatch.Toys
         /// </summary>
         bool OnShot(ShotInfo shot);
     }
+
+    /// <summary>
+    /// Something that moves while a throw is on its way to it (a running animal): the aim leads
+    /// it by its velocity. Put it on the object that has the collider or on one of its parents;
+    /// the thrower finds it with GetComponentInParent. (The Sasquatch and the NPC riders are led
+    /// without it.)
+    /// </summary>
+    public interface IMovingTarget
+    {
+        /// <summary>How it is moving now, metres a second in world space.</summary>
+        Vector3 Velocity { get; }
+    }
 }

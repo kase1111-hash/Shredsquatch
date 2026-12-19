@@ -198,6 +198,7 @@ namespace Shredsquatch.Core
             public const int Snowman = 250;
             public const int ChristmasTree = 300;   // its lights go out
             public const int SasquatchStun = 500;   // only when the stun takes (not while immune)
+            public const int BearTag = 2000;        // riding into a bear in a chase: once per chase
 
             public const float StunSeconds = 1.0f;          // "a slight stun": the Sasquatch staggers and stops
             public const float StunImmunitySeconds = 3f;    // after a stun ends, hits only thud

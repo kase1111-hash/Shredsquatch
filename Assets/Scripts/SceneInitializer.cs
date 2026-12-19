@@ -47,6 +47,8 @@ namespace Shredsquatch.Core
         private StormDirector _storm;
         private Npc.NpcDirector _npcs;
         private Props.PropDirector _props;
+        private Wildlife.WildlifeDirector _wildlife;
+        private Tracks.SnowTrackSystem _tracks;
 
         private void Awake()
         {
@@ -251,6 +253,20 @@ namespace Shredsquatch.Core
                 _props = new GameObject("PropDirector").AddComponent<Props.PropDirector>();
             }
 
+            // The animals: birds in the trees, elk herds, snow foxes and the bear to chase
+            _wildlife = Wildlife.WildlifeDirector.Instance;
+            if (_wildlife == null)
+            {
+                _wildlife = new GameObject("Wildlife").AddComponent<Wildlife.WildlifeDirector>();
+            }
+
+            // The marks boards, skis, feet and paws leave in the snow
+            _tracks = Tracks.SnowTrackSystem.Instance;
+            if (_tracks == null)
+            {
+                _tracks = new GameObject("SnowTracks").AddComponent<Tracks.SnowTrackSystem>();
+            }
+
             // The settings page's picture of the chosen rider skin
             if (Player.RiderPreview.Instance == null)
             {
@@ -453,6 +469,12 @@ namespace Shredsquatch.Core
                 _npcs.SetSasquatch(sasquatchAI);
             }
 
+            // The animals scatter from it, and a chased bear breaks off
+            if (_wildlife != null && sasquatchAI != null)
+            {
+                _wildlife.SetSasquatch(sasquatchAI);
+            }
+
             Debug.Log("[SceneInitializer] Sasquatch spawned");
         }
 
@@ -517,9 +539,13 @@ namespace Shredsquatch.Core
                 if (_storm != null) _storm.SetPlayer(_playerInstance);
                 if (_npcs != null) _npcs.SetPlayer(_playerInstance);
                 if (_props != null) _props.SetPlayer(_playerInstance);
+                if (_wildlife != null) _wildlife.SetPlayer(_playerInstance);
+                if (_tracks != null) _tracks.SetPlayer(_playerInstance);
             }
 
             if (_npcs != null) _npcs.SetTerrain(_terrainGenerator);
+            if (_wildlife != null) _wildlife.SetTerrain(_terrainGenerator);
+            if (_tracks != null) _tracks.SetTerrain(_terrainGenerator);
 
             Debug.Log("[SceneInitializer] Managers wired");
         }
