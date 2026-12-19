@@ -127,6 +127,48 @@ namespace Shredsquatch.Audio.Synth
             return Finish(sound, 0.98f, 0.15f);
         }
 
+        // Dazed: a slack, confused groan that wanders down, with little of the growl's rattle
+        private static readonly Utterance DazedVoice = new Utterance
+        {
+            Pitch = new[] { (0f, 92f), (0.12f, 118f), (0.45f, 96f), (0.8f, 72f) },
+            Formant1 = new[] { (0f, 420f), (0.2f, 480f), (0.8f, 330f) },
+            Formant2 = new[] { (0f, 900f), (0.2f, 1000f), (0.8f, 700f) },
+            Formant3 = 2000f,
+            Level = new[] { (0f, 0f), (0.004f, 0.3f), (0.08f, 0.9f), (0.3f, 1f), (0.6f, 0.5f), (0.8f, 0f) },
+            GrowlHz = 24f,
+            GrowlDepth = 0.35f,
+            Breath = 0.45f,
+            Chest = 0.6f,
+            Drive = 1.8f
+        };
+
+        /// <summary>A snowball or pellet to the head: a bonk, a wobbly groan and cartoon birdies circling.</summary>
+        private static float[] SasquatchDazed(ref Rng rng)
+        {
+            var sound = new float[Samples(1.45f)];
+
+            // The bonk on the head
+            float[] bonk = Tone(0.12f, 620f, 420f, 0.015f, Hollow);
+            Perc(bonk, 0.001f, 0.03f);
+            Mix(sound, bonk, 0f, 0.6f);
+            float[] knock = Modes(0.15f, 300f, 0.03f, Board);
+            Mix(sound, knock, 0f, 0.5f);
+
+            Mix(sound, Vocal(0.8f, ref rng, DazedVoice), 0.06f, 0.9f);
+
+            // Two birds chirping round its head, fading away
+            for (int i = 0; i < 9; i++)
+            {
+                float at = 0.35f + 0.11f * i;
+                float lift = i % 2 == 0 ? 1f : 1.12f;
+                float[] chirp = Slide(0.07f, 2400f * lift, 3500f * lift, Soft);
+                Shape(chirp, (0f, 0f), (0.005f, 1f), (0.05f, 0.6f), (0.07f, 0f));
+                Mix(sound, chirp, at, 0.22f * (1f - i / 11f));
+            }
+
+            return Finish(sound, 0.85f);
+        }
+
         /// <summary>
         /// Source-filter voice. The source is a sawtooth "glottal" buzz with an octave-down
         /// sub-harmonic, per-cycle jitter and breath noise, chopped by slow growl pulses; the

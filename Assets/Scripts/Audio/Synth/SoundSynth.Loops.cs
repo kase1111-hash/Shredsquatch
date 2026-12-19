@@ -288,6 +288,67 @@ namespace Shredsquatch.Audio.Synth
             return FinishLoop(loop, 0.7f);
         }
 
+        /// <summary>
+        /// The board skittering over glacier ice instead of snow: a glassy hiss that judders as
+        /// the edge chatters, a faint singing edge and crystal ticks.
+        /// </summary>
+        private static float[] IceLoop(ref Rng rng)
+        {
+            const int ChatterCycles = 68;   // a 34 Hz judder that still wraps exactly in two seconds
+
+            int length = Samples(2f);
+            var bed = new float[length];
+            var sing = new float[length];
+            var ticks = new float[length];
+            var hiss = new Svf(2600f, 0.7f, SampleRate);
+            var edge = new Svf(3300f, 12f, SampleRate);
+            var crystal = new Svf(5200f, 1.2f, SampleRate);
+            var body = new Svf(240f, 1.5f, SampleRate);
+            uint seed = rng.NextUInt();
+            uint grainSeed = rng.NextUInt();
+            float grainChance = 140f / SampleRate;
+            float grainDecay = Dsp.DecayRate(0.002f, SampleRate);
+            float grain = 0f;
+            float sway = 1f;
+            float swell = 0.5f;
+            double bedEnergy = 0.0;
+            double singEnergy = 0.0;
+            double tickEnergy = 0.0;
+
+            for (int k = -LoopWarmup; k < length; k++)
+            {
+                int i = k < 0 ? k + length : k;
+                float turn = (float)i / length;
+                if (i % LoopControlInterval == 0)
+                {
+                    edge.Set(3300f * MathF.Pow(2f, 0.2f * Wave(turn, 2, 0.3f)), 12f, SampleRate);
+                    sway = 1f + 0.2f * Wave(turn, 3, 0.15f) + 0.1f * Wave(turn, 7, 0.55f);
+                    float s = 0.5f + 0.5f * Wave(turn, 1, 0.7f);
+                    swell = 0.2f + 0.8f * s * s;
+                }
+
+                grain = Grain(grain, grainDecay, grainChance, grainSeed, i);
+                float white = Rng.NoiseAt(seed, i);
+                float chatter = 1f - 0.35f * (0.5f + 0.5f * Dsp.Sine(ChatterCycles * turn + 0.25f));
+
+                float glass = (0.8f * hiss.HighPass(white) + 0.5f * body.BandPass(white)) * chatter * sway;
+                float singing = edge.BandPass(white) * swell * sway;
+                float tick = crystal.BandPass(white) * grain;
+                bed[i] = glass;
+                sing[i] = singing;
+                ticks[i] = tick;
+                if (k < 0) continue;
+
+                bedEnergy += glass * glass;
+                singEnergy += singing * singing;
+                tickEnergy += tick * tick;
+            }
+
+            MixRelative(bed, bedEnergy, sing, singEnergy, 0.35f);
+            MixRelative(bed, bedEnergy, ticks, tickEnergy, 0.5f);
+            return FinishLoop(bed, 0.5f);
+        }
+
         private static float[] StormLoop(ref Rng rng)
         {
             // Three narrow resonances whose pitch and strength drift independently: the moans
