@@ -195,5 +195,21 @@ namespace Shredsquatch.Tests.Editor
             Assert.IsTrue(NpcSpawnRules.ShouldDespawn(210f, -210f, 4f), "too far behind to ever catch up");
             Assert.Greater(NpcSpawnRules.FarBehind, NpcSpawnRules.BehindMax, "a new overtaker is not dropped at once");
         }
+
+        [Test]
+        public void TheBodies_AreBuiltAhead_OnlyWhileNoRiderCanJoin()
+        {
+            Assert.IsTrue(NpcSpawnRules.CanWarmUp(false, 1500f), "at the title, paused or on the results");
+            Assert.IsTrue(NpcSpawnRules.CanWarmUp(true, 0f), "the start of a run");
+            Assert.IsTrue(NpcSpawnRules.CanWarmUp(true, NpcSpawnRules.StartZ - 1f));
+            Assert.IsFalse(NpcSpawnRules.CanWarmUp(true, NpcSpawnRules.StartZ), "riders start joining");
+            Assert.IsFalse(NpcSpawnRules.CanWarmUp(true, 2000f));
+
+            // Never while a rider might be placed: building one would hitch the frame it joins in
+            for (float z = -100f; z <= NpcSpawnRules.LimitZ + 100f; z += 25f)
+            {
+                if (NpcSpawnRules.CanWarmUp(true, z)) Assert.AreEqual(0, NpcSpawnRules.DesiredCount(z), $"z {z}");
+            }
+        }
     }
 }

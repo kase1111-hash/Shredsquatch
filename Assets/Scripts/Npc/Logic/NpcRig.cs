@@ -71,6 +71,29 @@ namespace Shredsquatch.Npc
 
         /// <summary>The highest any part reaches (poles held up in a cheer), for render bounds.</summary>
         public const float Reach = 2.9f;
+
+        /// <summary>
+        /// The flat of the skis and of the board runs at least this far ahead of and behind the
+        /// rider's middle, whichever ski leads: where they rest on the snow.
+        /// </summary>
+        public const float GearReach = 0.55f;
+
+        /// <summary>
+        /// The root height (the snow level in the rider's own space) that lays the flat of the
+        /// skis or the board on the snow. back, middle and front are the snow heights under its
+        /// tail end, its middle and its nose end (GearReach behind, at and ahead of the middle);
+        /// climb is how much higher the nose end sits than the middle once the rider is tilted
+        /// to the slope. No end sinks into the snow and the lowest touches it. NaN marks snow that
+        /// was not found; with none found the answer is fallback.
+        /// </summary>
+        public static float RestHeight(float back, float middle, float front, float climb, float fallback)
+        {
+            float rest = float.NegativeInfinity;
+            if (!float.IsNaN(back)) rest = Math.Max(rest, back + climb);
+            if (!float.IsNaN(middle)) rest = Math.Max(rest, middle);
+            if (!float.IsNaN(front)) rest = Math.Max(rest, front - climb);
+            return float.IsNegativeInfinity(rest) ? fallback : rest;
+        }
     }
 
     /// <summary>Small vector helpers for the pose solver (the art's Vec3 carries the data).</summary>

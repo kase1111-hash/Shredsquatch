@@ -166,6 +166,75 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void TheSkisAndBoard_AreFlat_OutToWhereTheyRestOnTheSnow()
+        {
+            // A rider rests on the snow at GearReach behind and ahead of its middle: under the
+            // flat of the board, and of both skis wherever the inside one leads (the pose puts
+            // it up to 6 cm ahead)
+            const float lead = 0.06f;
+            foreach (NpcArchetype archetype in Archetypes())
+            {
+                bool skier = NpcArchetypes.Get(archetype).IsSkier;
+                ArtModel gear = NpcArt.BuildBone(archetype, skier ? NpcBone.FootL : NpcBone.Board);
+                Assert.IsTrue(FlatBase(gear, out float back, out float front), archetype.ToString());
+
+                float slack = skier ? lead : 0f;
+                Assert.LessOrEqual(back, -NpcRig.GearReach - slack, archetype + ": the tail end");
+                Assert.GreaterOrEqual(front, NpcRig.GearReach + slack, archetype + ": the nose end");
+            }
+        }
+
+        // How far back and forward the lowest face of a model runs: its base on the snow
+        private static bool FlatBase(ArtModel model, out float back, out float front)
+        {
+            back = float.MaxValue;
+            front = float.MinValue;
+            if (!Bounds(model, out Vec3 min, out _)) return false;
+
+            foreach (ArtPart part in model.Parts)
+            {
+                foreach (Vec3 v in part.Vertices)
+                {
+                    if (v.Y > min.Y + 0.002f) continue;
+                    back = Math.Min(back, v.Z);
+                    front = Math.Max(front, v.Z);
+                }
+            }
+            return front >= back;
+        }
+
+        [Test]
+        public void TheGear_RestsOnTheSnow_TouchingItAndNeverSunkIn()
+        {
+            float[] heights = { -0.3f, -0.05f, 0f, 0.02f, 0.2f };
+            foreach (float back in heights)
+            {
+                foreach (float middle in heights)
+                {
+                    foreach (float front in heights)
+                    {
+                        foreach (float climb in new[] { -0.25f, -0.03f, 0f, 0.1f })
+                        {
+                            // How high the tail end, the middle and the nose end sit over the snow under each
+                            float rest = NpcRig.RestHeight(back, middle, front, climb, 99f);
+                            float lowest = Math.Min(rest - climb - back, Math.Min(rest - middle, rest + climb - front));
+                            string what = $"snow {back}/{middle}/{front} climb {climb}";
+                            Assert.AreEqual(0f, lowest, 1e-5f, what + ": one end touches, none sinks in");
+                        }
+                    }
+                }
+            }
+
+            // Down a slope it is tilted to, every point touches
+            Assert.AreEqual(5f, NpcRig.RestHeight(5.2f, 5f, 4.8f, -0.2f, 0f), 1e-5f);
+
+            // Snow that was not found is left out; with none found, the fallback
+            Assert.AreEqual(0.3f, NpcRig.RestHeight(float.NaN, 0.3f, float.NaN, 0.1f, 9f), 1e-6f);
+            Assert.AreEqual(0.5f, NpcRig.RestHeight(0.4f, float.NaN, float.NaN, 0.1f, 9f), 1e-6f);
+            Assert.AreEqual(9f, NpcRig.RestHeight(float.NaN, float.NaN, float.NaN, 0.1f, 9f));
+        }
+
+        [Test]
         public void Limbs_RunAlongTheirBones_FromJointToJoint()
         {
             foreach (NpcArchetype archetype in Archetypes())

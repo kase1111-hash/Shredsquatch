@@ -10,11 +10,12 @@ namespace Shredsquatch.Npc
 {
     /// <summary>
     /// One rider on the slope, pooled and moved by NpcDirector: it carves S-turns down the hill
-    /// near the player, keeps to a groomed run when one is near, steers round trees, glides
-    /// over the snow and poses its toy body (one skinned renderer). It reacts to snowballs and
-    /// pellets (swerve, speed burst, an angry line, a shaken fist), to the Sasquatch (a scared
-    /// line, flailing, fleeing) and to the player's tricks (a cheer). No physics body: a
-    /// trigger on Default catches shots and never touches the player.
+    /// near the player, keeps to a groomed run when one is near, steers round trees, rocks and
+    /// park pieces, glides over the snow and poses its toy body (one skinned renderer). It
+    /// reacts to snowballs and pellets (a hit sound and a puff, swerve, speed burst, an angry
+    /// line, a shaken fist), to the Sasquatch (a scared line, flailing, fleeing) and to the
+    /// player's tricks (a cheer). No physics body: a trigger on Default catches shots and
+    /// never touches the player.
     /// </summary>
     public class NpcRider : MonoBehaviour, IShotTarget
     {
@@ -38,12 +39,20 @@ namespace Shredsquatch.Npc
         private const float LaneRefresh = 0.25f;
         private const float PlantSeconds = 0.45f;
 
+        /// <summary>Within this distance of the player the skis or board rest on the snow as it is drawn.</summary>
+        private const float ContactRange = 45f;
+
         /// <summary>
         /// Solid things a rider steers round: trees and rocks sit on Obstacles (10) or on Default
         /// (0) depending on whether a prefab or the procedural factory made them, and lift towers
-        /// and ramps are on Default. Triggers (targets, coins, other riders) are ignored.
+        /// and ramps are on Default. The terrain park's kickers, boxes and rails are on Ground
+        /// (8) with the snow itself, so a probe skips the snow (NpcDirector.IsSnow). Triggers
+        /// (targets, coins, other riders) are ignored.
         /// </summary>
-        internal const int ObstacleMask = (1 << 0) | (1 << 10);
+        internal const int ObstacleMask = (1 << 0) | (1 << 8) | (1 << 10);
+
+        /// <summary>Where the terrain chunks' colliders are: Ground (8) in the game, Default (0) when built in code.</summary>
+        internal const int SnowMask = (1 << 0) | (1 << 8);
 
         private NpcDirector _director;
         private NpcArchetypeInfo _info;
@@ -291,8 +300,31 @@ namespace Shredsquatch.Npc
         private void PlaceRoot(float ground)
         {
             Quaternion yaw = Quaternion.Euler(0f, _carver.Heading * Mathf.Rad2Deg, 0f);
-            Quaternion tilt = Quaternion.FromToRotation(Vector3.up, _normal);
-            transform.SetPositionAndRotation(new Vector3(_carver.X, ground, _carver.Z), tilt * yaw);
+            Quaternion rotation = Quaternion.FromToRotation(Vector3.up, _normal) * yaw;
+
+            // ground is smooth between the terrain's grid points, but the snow is drawn as flat
+            // triangles: close to the player the skis or board are laid on those instead
+            float height = _playerDistance < ContactRange ? RestHeight(ground, rotation * Vector3.forward) : ground;
+            transform.SetPositionAndRotation(new Vector3(_carver.X, height, _carver.Z), rotation);
+        }
+
+        // Of the tail end, the middle and the nose end of the skis or board, the lowest touches
+        // the drawn snow and none sinks into it
+        private float RestHeight(float ground, Vector3 along)
+        {
+            float reach = NpcRig.GearReach;
+            float back = DrawnSnow(-reach, along, ground);
+            float middle = DrawnSnow(0f, along, ground);
+            float front = DrawnSnow(reach, along, ground);
+            return NpcRig.RestHeight(back, middle, front, along.y * reach, ground);
+        }
+
+        // The drawn snow under the point offset metres along the gear; NaN where none is found
+        private float DrawnSnow(float offset, Vector3 along, float ground)
+        {
+            float x = _carver.X + along.x * offset;
+            float z = _carver.Z + along.z * offset;
+            return _director.TryGetSnow(x, z, ground + along.y * offset, out float snow) ? snow : float.NaN;
         }
 
         private void SetHidden(bool hidden)
@@ -320,8 +352,8 @@ namespace Shredsquatch.Npc
                 ? _carver.HeadingToward(player.x + _passSide * 4.5f)
                 : _carver.CarveHeading(LaneAhead());
 
-            // Trees ahead: hold the strongest recent swerve and let it ease off, so the rider
-            // does not wobble round a trunk; slow down when one is very close
+            // Trees, rocks or park pieces ahead: hold the strongest recent swerve and let it ease
+            // off, so the rider does not wobble round a trunk; slow down when one is very close
             float bias = AvoidTrees(preferSide, out float nearest);
             _avoid = Mathf.Abs(bias) >= Mathf.Abs(_avoid) ? bias : Mathf.MoveTowards(_avoid, 0f, dt * 2.5f);
             if (nearest < 4f) slow = 0.75f;
@@ -394,37 +426,66 @@ namespace Shredsquatch.Npc
             if (hits == null) return 0f;
 
             float heading = _carver.Heading;
-            var direction = new Vector3(Mathf.Sin(heading), 0f, Mathf.Cos(heading));
-            var right = new Vector3(direction.z, 0f, -direction.x);
-            float range = Mathf.Clamp(_carver.Speed * 1.1f, 8f, 30f);
-            Vector3 origin = transform.position + Vector3.up;
+            var flat = new Vector3(Mathf.Sin(heading), 0f, Mathf.Cos(heading));
+            var right = new Vector3(flat.z, 0f, -flat.x);
+            float range = NpcSteering.ProbeRange(_carver.Speed);
+            Vector3 origin = transform.position + Vector3.up * NpcSteering.ProbeHeight;
 
-            int count = Physics.SphereCastNonAlloc(origin, 0.7f, direction, hits, range, ObstacleMask, QueryTriggerInteraction.Ignore);
-            bool any = false;
-            float lateral = 0f;
-            float best = range;
-            for (int i = 0; i < count; i++)
+            // The probe runs down the snow in a few straight legs, each ending at the same height
+            // over the snow, so it stays low enough for rocks on a steep pitch and over a roller.
+            // The first leg that meets something holds the nearest thing ahead.
+            Vector3 from = origin;
+            for (int leg = 0; leg < NpcSteering.ProbeLegs; leg++)
             {
-                RaycastHit hit = hits[i];
-                float distance = hit.distance;
-                Vector3 point = hit.point;
-                if (distance <= 0f)
+                float reach = NpcSteering.ProbeLegEnd(range, leg);
+                float x = _carver.X + flat.x * reach;
+                float z = _carver.Z + flat.z * reach;
+                if (!_director.TryGetHeight(x, z, out float snow)) break;
+
+                var to = new Vector3(x, snow + NpcSteering.ProbeHeight, z);
+                Vector3 path = to - from;
+                float length = path.magnitude;
+                if (length < 0.01f) break;
+                Vector3 direction = path / length;
+
+                int count = Physics.SphereCastNonAlloc(from, NpcSteering.ProbeRadius, direction, hits, length,
+                    ObstacleMask, QueryTriggerInteraction.Ignore);
+                bool any = false;
+                float lateral = 0f;
+                float best = range;
+                for (int i = 0; i < count; i++)
                 {
-                    // Already touching it: steer away from its middle
-                    point = hit.collider != null ? hit.collider.bounds.center : origin;
-                    distance = 0f;
+                    RaycastHit hit = hits[i];
+                    Collider collider = hit.collider;
+                    if (collider == null || NpcDirector.IsSnow(collider)) continue;
+
+                    // How far along the heading the probe got before it met this
+                    Vector3 point = hit.point;
+                    Vector3 centre = from + direction * hit.distance;
+                    if (hit.distance <= 0f)
+                    {
+                        // Already touching it: steer away from its middle
+                        point = collider.bounds.center;
+                        centre = from;
+                    }
+                    float distance = Mathf.Max(0f, Vector3.Dot(centre - origin, flat));
+                    if (distance < best || !any)
+                    {
+                        best = distance;
+                        lateral = Vector3.Dot(point - origin, right);
+                        any = true;
+                    }
                 }
-                if (distance < best || !any)
+
+                if (any)
                 {
-                    best = distance;
-                    lateral = Vector3.Dot(point - origin, right);
-                    any = true;
+                    nearest = best;
+                    return NpcSteering.AvoidObstacle(best, lateral, range, preferSide);
                 }
+                from = to;
             }
 
-            if (!any) return 0f;
-            nearest = best;
-            return NpcSteering.AvoidObstacle(best, lateral, range, preferSide);
+            return 0f;
         }
 
         #endregion
@@ -517,6 +578,12 @@ namespace Shredsquatch.Npc
             _queued = NpcGesture.FistShake;
             _queuedSeconds = 2.2f;
 
+            // The thrower leaves a target that reacts to show its own hit: a crunch or a tick
+            // every time, and the snow (or chips of plastic) knocked off, flying on with the
+            // rider. The angry line comes on top, when the slope is not too busy for it.
+            PlayHit(shot);
+            _director.Splat(shot, transform.forward * _carver.Speed);
+
             RequestLine(NpcMood.Angry, now);
             return true;
         }
@@ -586,6 +653,22 @@ namespace Shredsquatch.Npc
             try
             {
                 ToyAudio.PlayAt(cue, transform.position + transform.up, 1f);
+            }
+            catch (Exception e)
+            {
+                _director.Mute(e);
+            }
+        }
+
+        // The impact, as loud as the thrower makes a hit on anything else: softer further off
+        private void PlayHit(in ShotInfo shot)
+        {
+            if (_director.Muted) return;
+            try
+            {
+                ToyCue cue = shot.Ammo == AmmoKind.Pellet ? ToyCue.PelletHit : ToyCue.SnowballHit;
+                float volume = Mathf.Lerp(0.7f, 0.12f, Mathf.Clamp01(_playerDistance / 90f));
+                ToyAudio.PlayAt(cue, shot.Point, volume);
             }
             catch (Exception e)
             {
