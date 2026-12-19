@@ -35,6 +35,19 @@ namespace Shredsquatch.Art
         /// <summary>The Christmas tree to the tip of its star.</summary>
         public const float TreeHeight = 3.56f;
 
+        // The Christmas tree's colliders, fitted to the model. Shots land on a twelve-sided cone
+        // round the branches and bulbs and on a flat box round the star, so a throw beside the
+        // narrow top flies on past it; the solid trunk a rider crashes into stays inside the cone
+        public const int TreeHullSides = 12;
+        public const float TreeHullBaseY = 0.35f;
+        public const float TreeHullBaseRadius = 1.3f;       // to the middle of a flat side
+        public const float TreeHullTopY = 3.62f;
+        public const float TreeStarY = 3.32f;
+        public const float TreeStarReach = 0.25f;           // half the star box's width and height
+        public const float TreeStarDepth = 0.05f;           // half its depth
+        public const float TreeTrunkRadius = 0.4f;
+        public const float TreeTrunkHeight = 2.8f;
+
         /// <summary>Balloon strings meet at the top of the stake, this high above the snow.</summary>
         public const float BalloonTieY = 0.32f;
         public const float BalloonRadius = 0.34f;
@@ -578,19 +591,37 @@ namespace Shredsquatch.Art
 
             // The star, gold like the gold string
             b.Paint(LightsGoldPart, BulbGold, BulbGold, 0.6f);
-            const float starY = 3.32f;
             for (int i = 0; i < 5; i++)
             {
-                b.Push().Translate(0f, starY, 0f).RotateZ(i * 72f).Translate(0f, 0.07f, 0f).Scale(1f, 1f, 0.4f)
+                b.Push().Translate(0f, TreeStarY, 0f).RotateZ(i * 72f).Translate(0f, 0.07f, 0f).Scale(1f, 1f, 0.4f)
                     .Cone(0.075f, 0f, 0.17f, 4, false, false).Pop();
             }
-            b.Push().Translate(0f, starY, 0f).Scale(1f, 1f, 0.55f).Ball(0.08f, 0).Pop();
+            b.Push().Translate(0f, TreeStarY, 0f).Scale(1f, 1f, 0.55f).Ball(0.08f, 0).Pop();
 
             // Two gifts out in front of the lowest branches
             b.Paint("Gifts", DangerRed, 0.45f);
             b.Push().Translate(0.62f, 0.16f, -1.18f).RotateY(15f).Box(0.32f, 0.32f, 0.32f).Pop();
             b.Push().Translate(-0.75f, 0.12f, -0.98f).RotateY(-22f).Box(0.38f, 0.24f, 0.28f).Pop();
             return b.Build();
+        }
+
+        /// <summary>
+        /// How far the tree's shot cone reaches from its axis at height y (0 below or above it):
+        /// to the middle of a flat side, or with corner to the edge between two sides.
+        /// </summary>
+        public static float TreeHullRadius(float y, bool corner = false)
+        {
+            if (y < TreeHullBaseY || y > TreeHullTopY) return 0f;
+            float side = TreeHullBaseRadius * (TreeHullTopY - y) / (TreeHullTopY - TreeHullBaseY);
+            return corner ? side / MathF.Cos(MathF.PI / TreeHullSides) : side;
+        }
+
+        /// <summary>Corner i of the shot cone's base (0 to TreeHullSides - 1); its apex is (0, TreeHullTopY, 0).</summary>
+        public static Vec3 TreeHullCorner(int i)
+        {
+            float angle = Wrap(i, TreeHullSides) * 2f * MathF.PI / TreeHullSides;
+            float r = TreeHullRadius(TreeHullBaseY, true);
+            return new Vec3(MathF.Sin(angle) * r, TreeHullBaseY, MathF.Cos(angle) * r);
         }
 
         // An 8-triangle bulb: two four-sided cones base to base

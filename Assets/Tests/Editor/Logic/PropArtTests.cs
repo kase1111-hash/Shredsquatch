@@ -4,6 +4,7 @@ using NUnit.Framework;
 using Shredsquatch.Art;
 using Shredsquatch.Props;
 using Shredsquatch.Terrain;
+using Shredsquatch.Throwing;
 
 namespace Shredsquatch.Tests.Editor
 {
@@ -297,6 +298,73 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void ChristmasTree_ShotConeHoldsTheBranchesAndHugsTheNarrowTop()
+        {
+            // The cone's corners lie round its flat sides, the middle of each TreeHullRadius out
+            for (int i = 0; i < PropArt.TreeHullSides; i++)
+            {
+                Vec3 a = PropArt.TreeHullCorner(i), b = PropArt.TreeHullCorner(i + 1);
+                Assert.AreEqual(PropArt.TreeHullBaseY, a.Y, 1e-5f);
+                Assert.AreEqual(PropArt.TreeHullRadius(PropArt.TreeHullBaseY), Radial((a + b) * 0.5f), 1e-4f);
+            }
+            Assert.GreaterOrEqual(PropArt.TreeHullTopY, PropArt.TreeHeight, "the apex is above the star's tip");
+            Assert.AreEqual(0f, PropArt.TreeHullRadius(PropArt.TreeHullTopY + 0.01f));
+
+            // Every branch and bulb is inside the cone's flat sides whichever way the tree turns,
+            // and the star inside its box, so a throw that touches the tree is a hit. Below the
+            // cone there is only the trunk, inside the solid one
+            ArtModel tree = PropArt.ChristmasTree();
+            foreach (ArtPart part in tree.Parts)
+            {
+                if (part.Name == "Gifts") continue;     // out on the snow in front: never a target
+                for (int i = 0; i < part.Vertices.Count; i += 3)
+                {
+                    float low = Math.Min(part.Vertices[i].Y, Math.Min(part.Vertices[i + 1].Y, part.Vertices[i + 2].Y));
+                    bool star = part.Name == PropArt.LightsGoldPart && low > 3f;
+                    for (int k = 0; k < 3; k++)
+                    {
+                        Vec3 v = part.Vertices[i + k];
+                        string where = part.Name + " at (" + v.X + ", " + v.Y + ", " + v.Z + ")";
+                        if (star)
+                        {
+                            Assert.LessOrEqual(Math.Abs(v.X), PropArt.TreeStarReach, where);
+                            Assert.LessOrEqual(Math.Abs(v.Y - PropArt.TreeStarY), PropArt.TreeStarReach, where);
+                            Assert.LessOrEqual(Math.Abs(v.Z), PropArt.TreeStarDepth, where);
+                        }
+                        else if (v.Y >= PropArt.TreeHullBaseY)
+                        {
+                            Assert.LessOrEqual(Radial(v), PropArt.TreeHullRadius(v.Y) + 0.001f, where);
+                        }
+                        else
+                        {
+                            Assert.LessOrEqual(Radial(v), PropArt.TreeTrunkRadius, where);
+                        }
+                    }
+                }
+            }
+
+            // The solid trunk stops inside the cone, so no throw splats on it beside the top
+            for (int k = 0; k <= 100; k++)
+            {
+                float y = PropArt.TreeHullBaseY + (PropArt.TreeTrunkHeight - PropArt.TreeHullBaseY) * k / 100f;
+                float r = PropArt.TreeTrunkRadius;
+                float end = Math.Max(0f, Math.Max(r - y, y - (PropArt.TreeTrunkHeight - r)));
+                float trunk = (float)Math.Sqrt(Math.Max(0f, r * r - end * end));
+                Assert.LessOrEqual(trunk, PropArt.TreeHullRadius(y) + 1e-4f, "trunk at y " + y);
+            }
+
+            // From the top tier's hem to its tip, a throw that grazes the cone, even at a corner,
+            // splats within a snowball's width of the needles
+            ArtPart needles = Part(tree, "Needles");
+            for (int k = 0; k <= 19; k++)
+            {
+                float y = 2.25f + 0.05f * k;
+                float gap = PropArt.TreeHullRadius(y, true) - Reach(needles, y);
+                Assert.LessOrEqual(gap, 2f * ThrowTuning.SnowballRadius, "at y " + y);
+            }
+        }
+
+        [Test]
         public void Balloons_ComeInSixColoursAtThreeHeights()
         {
             var colours = new HashSet<string>();
@@ -380,6 +448,27 @@ namespace Shredsquatch.Tests.Editor
                 }
             }
             return faces;
+        }
+
+        private static float Radial(Vec3 v)
+        {
+            return (float)Math.Sqrt(v.X * v.X + v.Z * v.Z);
+        }
+
+        // How far a part reaches from the y axis where the level plane at height y cuts it
+        private static float Reach(ArtPart part, float y)
+        {
+            float reach = 0f;
+            for (int i = 0; i < part.Vertices.Count; i += 3)
+            {
+                for (int k = 0; k < 3; k++)
+                {
+                    Vec3 a = part.Vertices[i + k], b = part.Vertices[i + (k + 1) % 3];
+                    if (a.Y == b.Y || (a.Y - y) * (b.Y - y) > 0f) continue;
+                    reach = Math.Max(reach, Radial(Vec3.Lerp(a, b, (y - a.Y) / (b.Y - a.Y))));
+                }
+            }
+            return reach;
         }
     }
 }

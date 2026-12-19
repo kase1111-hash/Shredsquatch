@@ -22,12 +22,14 @@ namespace Shredsquatch.Props
 
         private static readonly int[] _colours = new int[MaxBalloons];
         private static Material _snow;
+        private static Mesh _treeHull;
 
         // With domain reload off in the editor, statics outlive the objects they point at
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()
         {
             _snow = null;
+            _treeHull = null;
         }
 
         /// <summary>
@@ -209,23 +211,28 @@ namespace Shredsquatch.Props
             if (obstacles >= 0) root.layer = obstacles;
             root.tag = TreeTag;
 
-            // The trunk, solid like a pine's (and, like a pine's, the Sasquatch can knock it flying)
+            // The trunk, solid like a pine's (and, like a pine's, the Sasquatch can knock it flying).
+            // It stops below the narrow top, inside the cone the shots land on
             var trunk = root.AddComponent<CapsuleCollider>();
-            trunk.radius = 0.4f;
-            trunk.height = 3.2f;
-            trunk.center = new Vector3(0f, 1.6f, 0f);
+            trunk.radius = PropArt.TreeTrunkRadius;
+            trunk.height = PropArt.TreeTrunkHeight;
+            trunk.center = new Vector3(0f, PropArt.TreeTrunkHeight * 0.5f, 0f);
             var body = root.AddComponent<Rigidbody>();
             body.isKinematic = true;
             body.mass = 60f;
 
-            // Where shots land: the branches, a trigger on Default
+            // Where shots land: triggers on Default fitted to the branches (a cone) and the star
+            // (a flat box), so a throw beside the narrow top flies on past it
             Transform zone = Child("ShotZone", root.transform);
             zone.gameObject.layer = 0;
-            var shots = zone.gameObject.AddComponent<CapsuleCollider>();
+            var shots = zone.gameObject.AddComponent<MeshCollider>();
+            shots.convex = true;
+            shots.sharedMesh = TreeHull();
             shots.isTrigger = true;
-            shots.radius = 1.0f;
-            shots.height = 3.6f;
-            shots.center = new Vector3(0f, 1.8f, 0f);
+            var star = zone.gameObject.AddComponent<BoxCollider>();
+            star.isTrigger = true;
+            star.center = new Vector3(0f, PropArt.TreeStarY, 0f);
+            star.size = new Vector3(PropArt.TreeStarReach * 2f, PropArt.TreeStarReach * 2f, PropArt.TreeStarDepth * 2f);
 
             Transform look = Child("Look", root.transform);
             look.gameObject.layer = 0;
@@ -235,6 +242,44 @@ namespace Shredsquatch.Props
             float phase = (float)TerrainFeatures.U01(plan.Seed, 0, 4, PropLayout.SaltVariant) * 2f;
             root.AddComponent<ChristmasTreeProp>().Init(look, art, phase);
             return root;
+        }
+
+        // The Christmas tree's shot cone (PropArt's corners round the foot of the branches and
+        // an apex above the star), built once and shared by every tree
+        private static Mesh TreeHull()
+        {
+            if (_treeHull != null) return _treeHull;
+
+            int sides = PropArt.TreeHullSides;
+            var vertices = new Vector3[sides + 1];
+            for (int i = 0; i < sides; i++)
+            {
+                Vec3 corner = PropArt.TreeHullCorner(i);
+                vertices[i] = new Vector3(corner.X, corner.Y, corner.Z);
+            }
+            vertices[sides] = new Vector3(0f, PropArt.TreeHullTopY, 0f);
+
+            // The sides up to the apex and the base as a fan, all wound to face out
+            var triangles = new int[(sides * 2 - 2) * 3];
+            int t = 0;
+            for (int i = 0; i < sides; i++)
+            {
+                triangles[t++] = i;
+                triangles[t++] = (i + 1) % sides;
+                triangles[t++] = sides;
+            }
+            for (int i = 1; i < sides - 1; i++)
+            {
+                triangles[t++] = 0;
+                triangles[t++] = i + 1;
+                triangles[t++] = i;
+            }
+
+            _treeHull = new Mesh { name = "ChristmasTreeHull" };
+            _treeHull.vertices = vertices;
+            _treeHull.triangles = triangles;
+            _treeHull.RecalculateBounds();
+            return _treeHull;
         }
 
         private static Transform Child(string name, Transform parent)
