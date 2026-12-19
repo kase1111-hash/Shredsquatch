@@ -1,6 +1,8 @@
 using UnityEngine;
 using System.Collections.Generic;
+using Shredsquatch.Art;
 using Shredsquatch.Core;
+using Shredsquatch.Procedural;
 
 namespace Shredsquatch.Terrain
 {
@@ -40,6 +42,8 @@ namespace Shredsquatch.Terrain
         [SerializeField] private TerrainFeatureSettings _features = new TerrainFeatureSettings();
         [Tooltip("Also spawn the registry ramp prefabs. Off: they are broken (Medium blocks, Large gives no bonus, Cliff is a Rock crash wall) and park kickers replace them.")]
         [SerializeField] private bool _spawnLegacyRamps = false;
+        [Tooltip("Scatter drifts, grass, pebbles and twigs over the snow. They are only looked at, never hit.")]
+        [SerializeField] private bool _groundDetail = true;
 
         [Header("References")]
         [SerializeField] private Transform _player;
@@ -284,6 +288,9 @@ namespace Shredsquatch.Terrain
             // Spawn obstacles based on distance/zone
             SpawnObstacles(chunk, coord, heightMap);
 
+            // Last, while this chunk's park reservations are still in place
+            if (_groundDetail) AddGroundDetail(chunk, coord);
+
             _chunks[coord] = chunk;
         }
 
@@ -385,6 +392,28 @@ namespace Shredsquatch.Terrain
 
             // Rails (sparse, increase with zone)
             SpawnRails(chunk, heightMap, zone);
+        }
+
+        /// <summary>
+        /// The small things on the snow (GroundScatter), as one object owned by the chunk. They
+        /// keep off park features and landings like everything else that is scattered.
+        /// </summary>
+        private void AddGroundDetail(TerrainChunk chunk, Vector2Int coord)
+        {
+            try
+            {
+                ArtModel model = GroundScatter.Build(_seed, coord.x, coord.y, _chunkSize,
+                    chunk.SampleHeight, (x, z) => IsReserved(chunk, x, z));
+
+                GroundDetail detail = GroundDetail.Build(model, _terrainMaterial, chunk.gameObject.layer);
+                if (detail != null) chunk.AdoptObject(detail.gameObject, Vector3.zero, Quaternion.identity);
+            }
+            catch (System.Exception ex)
+            {
+                // The slope is complete without it: say so once and stop trying
+                _groundDetail = false;
+                Debug.LogWarning("[TerrainGenerator] Ground detail switched off: " + ex.Message);
+            }
         }
 
         private void SpawnParkFeatures(TerrainChunk chunk, TerrainZone zone)

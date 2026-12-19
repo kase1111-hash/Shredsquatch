@@ -84,7 +84,8 @@ namespace Shredsquatch.Procedural
             return parts;
         }
 
-        private static Mesh BuildMesh(string name, ArtPart part)
+        /// <summary>A part as a mesh of its own (flat shaded). The caller owns it.</summary>
+        public static Mesh BuildMesh(string name, ArtPart part)
         {
             int count = part.Vertices.Count;
             var vertices = new Vector3[count];
@@ -110,7 +111,8 @@ namespace Shredsquatch.Procedural
             return mesh;
         }
 
-        private static Material GetMaterial(ArtPart part, Material template)
+        /// <summary>The shared material for a part's colour and finish, made on first use.</summary>
+        public static Material GetMaterial(ArtPart part, Material template)
         {
             string key = part.Color.R.ToString("F3") + "," + part.Color.G.ToString("F3") + "," + part.Color.B.ToString("F3")
                 + "|" + part.Emission.R.ToString("F3") + "," + part.Emission.G.ToString("F3") + "," + part.Emission.B.ToString("F3")

@@ -49,6 +49,7 @@
     <Compile Include="$(Tests)/AudioSynthTests.cs" />
     <Compile Include="$(Tests)/PitchLadderTests.cs" />
     <Compile Include="$(Tests)/ArtLibraryTests.cs" />
+    <Compile Include="$(Tests)/GroundScatterTests.cs" />
   </ItemGroup>
 
   <ItemGroup>

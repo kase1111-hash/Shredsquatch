@@ -116,6 +116,7 @@ namespace Shredsquatch.Rendering
             if (GameManager.Instance != null)
             {
                 GameManager.Instance.OnRunStarted += HandleRunStarted;
+                GameManager.Instance.OnReturnedToMenu += HandleReturnedToMenu;
             }
 
             Apply(Target(out float storm), storm, 1f);
@@ -128,6 +129,7 @@ namespace Shredsquatch.Rendering
             if (GameManager.Instance != null)
             {
                 GameManager.Instance.OnRunStarted -= HandleRunStarted;
+                GameManager.Instance.OnReturnedToMenu -= HandleReturnedToMenu;
             }
 
             if (_snowMaterial != null) Destroy(_snowMaterial);
@@ -158,6 +160,15 @@ namespace Shredsquatch.Rendering
             // Once the rider has been moved to the start: the air there is filled with snow at
             // once (emptying it left a second and a half without any), and the sky starts at dawn
             // instead of swinging back to it from wherever the last run ended
+            _refillSnow = true;
+            _snapSky = true;
+        }
+
+        private void HandleReturnedToMenu()
+        {
+            // The rider is put back at the start line under the title: snow in the air there
+            // and the dawn sky at once, as at a run start, but no phase banners
+            _hasLastCameraPosition = false;
             _refillSnow = true;
             _snapSky = true;
         }
