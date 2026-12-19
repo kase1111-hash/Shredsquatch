@@ -560,6 +560,8 @@ Everything in Standard, in a blizzard.
 
 **Defeat:** The Sasquatch reaches you → it lunges, and the results screen fades in. Ending the run from the pause menu shows the same screen ("RUN OVER"); restarting or quitting mid-run still banks the distance.
 
+**Back to the menu:** MENU on the results screen takes the rider back to the top of the mountain, so the title screen always sits over the start line at dawn, the same view the game boots into. The finished run is not recorded a second time, and the powerups and coin lines spawned for it are removed.
+
 **The results screen shows:** distance, trick score, tricks landed, best combo, top speed, coins (and whether the coin bonus kicked in), time, the score multipliers that applied and the total score; whether it was a new best distance or trick score (with the previous best); the run's rank on the local leaderboard; anything it unlocked; and the achievements earned along the way.
 
 **Unlocks (local/savefile):** the modes and the headlamp are live; skins and trails are recorded but cannot be selected yet.
@@ -682,6 +684,7 @@ Clips are generated a few milliseconds per frame behind the title screen: the me
 - Central game controller and state machine
 - Handles game states: MainMenu, Playing, Paused, GameOver
 - Manages run statistics and progression
+- `OnRunStarted` and `OnReturnedToMenu` are the two moments the world goes back to the start line (rider, terrain, camera, pickups); only the first starts a run
 - Singleton pattern for global access
 
 **PlayerController (`Player/PlayerController.cs`)**

@@ -36,6 +36,9 @@ namespace Shredsquatch.Powerups
             if (GameManager.Instance != null)
             {
                 GameManager.Instance.OnRunStarted += Reset;
+
+                // Nothing from the last run is left lying around the start line under the title
+                GameManager.Instance.OnReturnedToMenu += Reset;
             }
         }
 
@@ -44,6 +47,7 @@ namespace Shredsquatch.Powerups
             if (GameManager.Instance != null)
             {
                 GameManager.Instance.OnRunStarted -= Reset;
+                GameManager.Instance.OnReturnedToMenu -= Reset;
             }
         }
 

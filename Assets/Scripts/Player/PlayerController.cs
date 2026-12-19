@@ -71,6 +71,7 @@ namespace Shredsquatch.Player
                 GameManager.Instance.SetPlayerReference(transform);
                 GameManager.Instance.OnStateChanged += HandleGameStateChanged;
                 GameManager.Instance.OnRunStarted += OnRunStarted;
+                GameManager.Instance.OnReturnedToMenu += OnReturnedToMenu;
             }
 
             // Register with error recovery system
@@ -94,6 +95,7 @@ namespace Shredsquatch.Player
             {
                 GameManager.Instance.OnStateChanged -= HandleGameStateChanged;
                 GameManager.Instance.OnRunStarted -= OnRunStarted;
+                GameManager.Instance.OnReturnedToMenu -= OnReturnedToMenu;
             }
 
             if (ErrorRecoveryManager.Instance != null)
@@ -216,6 +218,16 @@ namespace Shredsquatch.Player
         private void OnRunStarted()
         {
             _isActive = true;
+            ResetPlayer();
+        }
+
+        /// <summary>
+        /// Back at the title: stand at the start line again, the way a run start would put the
+        /// rider there, but stay inactive (the state change has already seen to that). The
+        /// teleport also ends a wipeout, a jump or a grind left over from the run.
+        /// </summary>
+        private void OnReturnedToMenu()
+        {
             ResetPlayer();
         }
 

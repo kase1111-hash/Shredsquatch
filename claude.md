@@ -75,6 +75,7 @@ Key test files:
 - `PitchLadderTests.cs` (Edit Mode, engine-free) - Coin and combo pitch steps stay in key, and match the notes the synth plays
 - `TerrainStreamingTests.cs` - Chunk loading/unloading
 - `ErrorRecoveryTests.cs` - Safe execution and recovery
+- `MenuReturnTests.cs` - Going back to the title resets the rider to the start line without starting or re-recording a run
 - `SasquatchChaseTests.cs` - Chase AI behavior
 - `PlayerTrickScoringTests.cs` - Trick and combo system
 - `TerrainFeaturesTests.cs` (Edit Mode, engine-free) - Terrain feature math: spawn area, determinism, slopes, drop/chute footprints stay inside their cell/lane
@@ -142,7 +143,9 @@ Tricks), which per-feature assemblies cannot express.
 
 ### Design Patterns
 - **Singleton**: GameManager, ErrorRecoveryManager, AudioManager
-- **Observer**: Events (OnStateChanged, OnDistanceChanged, OnGameOver)
+- **Observer**: Events (OnStateChanged, OnDistanceChanged, OnGameOver). Anything that resets
+  the world for a new run on `OnRunStarted` should do the same on `OnReturnedToMenu`, so the
+  title screen shows the top of the mountain
 - **State Machine**: GameState enum (MainMenu, Playing, Paused, GameOver)
 - **Object Pooling**: For powerups and obstacles
 - **Component**: MonoBehaviour-based composition

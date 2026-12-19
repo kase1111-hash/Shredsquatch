@@ -75,7 +75,8 @@ namespace Shredsquatch.Core
 
             if (GameManager.Instance != null)
             {
-                GameManager.Instance.OnRunStarted += HandleRunStarted;
+                GameManager.Instance.OnRunStarted += ResetToStartLine;
+                GameManager.Instance.OnReturnedToMenu += ResetToStartLine;
             }
 
             Debug.Log("[SceneInitializer] Scene initialization complete");
@@ -85,15 +86,18 @@ namespace Shredsquatch.Core
         {
             if (GameManager.Instance != null)
             {
-                GameManager.Instance.OnRunStarted -= HandleRunStarted;
+                GameManager.Instance.OnRunStarted -= ResetToStartLine;
+                GameManager.Instance.OnReturnedToMenu -= ResetToStartLine;
             }
         }
 
         /// <summary>
         /// Every run (including restarts after a long descent) begins at the spawn point,
-        /// so make sure terrain exists there and the rider stands on it.
+        /// so make sure terrain exists there and the rider stands on it. Going back to the title
+        /// does the same, so the menu sits over the top of the mountain and not over the place
+        /// the last run ended.
         /// </summary>
-        private void HandleRunStarted()
+        private void ResetToStartLine()
         {
             if (_playerInstance == null) return;
 

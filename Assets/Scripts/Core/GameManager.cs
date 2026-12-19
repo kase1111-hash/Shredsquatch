@@ -38,6 +38,15 @@ namespace Shredsquatch.Core
         public event Action OnRunStarted;
 
         /// <summary>
+        /// The game is back at the title (from the results, the pause menu or an error recovery)
+        /// and no run is starting. Raised after the state change. Whatever a run start puts back
+        /// at the top of the mountain (the rider, the terrain around them, the camera, what the
+        /// last run left lying on the slope) listens to this as well, so the title is shown over
+        /// the start line instead of wherever the last run ended.
+        /// </summary>
+        public event Action OnReturnedToMenu;
+
+        /// <summary>
         /// A run's stats are final and saved (caught, ended from the pause menu, or restarted).
         /// Raised before OnGameOver; a restart raises this without ever entering GameOver.
         /// </summary>
@@ -219,6 +228,9 @@ namespace Shredsquatch.Core
 
             Time.timeScale = 1f;
             SetState(GameState.MainMenu);
+
+            // Not a run start: nothing here resets the stats, starts the clock or records again
+            SafeExecution.TryInvoke(OnReturnedToMenu, "OnReturnedToMenu");
         }
 
         private void SetState(GameState newState)
@@ -380,9 +392,10 @@ namespace Shredsquatch.Core
                 // Bank whatever the interrupted run achieved (this also saves)
                 SafeExecution.Try(() => RecordRun(RunEndReason.Quit), "RecoveryRecord");
 
-                // Return to menu
+                // Return to menu, and to the top of the mountain like any other way back to it
                 _currentState = GameState.MainMenu;
                 SafeExecution.TryInvoke(OnStateChanged, _currentState, "RecoveryStateChange");
+                SafeExecution.TryInvoke(OnReturnedToMenu, "RecoveryReturnToMenu");
             }
 
             // Reset run stats

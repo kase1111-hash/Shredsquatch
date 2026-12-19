@@ -63,6 +63,9 @@ namespace Shredsquatch.Player
                 GameManager.Instance.OnStateChanged += HandleStateChanged;
                 GameManager.Instance.OnRunStarted += ResetRotation;
 
+                // The title looks down the mountain, not wherever the rider was looking when caught
+                GameManager.Instance.OnReturnedToMenu += ResetRotation;
+
                 // Lock the cursor only while riding: the game boots into a menu that needs it
                 HandleStateChanged(GameManager.Instance.CurrentState);
             }
@@ -79,6 +82,7 @@ namespace Shredsquatch.Player
             {
                 GameManager.Instance.OnStateChanged -= HandleStateChanged;
                 GameManager.Instance.OnRunStarted -= ResetRotation;
+                GameManager.Instance.OnReturnedToMenu -= ResetRotation;
             }
         }
 
