@@ -1,0 +1,218 @@
+using System.Collections;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.TestTools;
+using Shredsquatch.Core;
+using Shredsquatch.Toys;
+using Shredsquatch.Wildlife;
+
+namespace Shredsquatch.Tests.PlayMode
+{
+    /// <summary>
+    /// The bear chase in a code-built world: a game in a Standard run, a bare rider object the
+    /// test moves by hand, and the wildlife director with natural spawning off, so the only bear
+    /// is the scripted one. No terrain (the bear runs on level), no camera (nothing is in sight).
+    /// </summary>
+    [TestFixture]
+    public class BearChaseTests
+    {
+        private const float StartGap = 100f;    // beyond BearChase.StartleGap: the bear waits
+
+        private GameObject _gameObj;
+        private GameObject _rider;
+        private GameObject _wildlifeObj;
+        private GameManager _game;
+        private WildlifeDirector _wildlife;
+        private float _savedTimeScale;
+
+        private int _bearPayouts;
+        private int _bearPoints;
+        private int _appeared;
+        private int _stumbled;
+        private int _tagged;
+        private int _taggedPoints;
+        private int _gotAway;
+
+        [UnitySetUp]
+        public IEnumerator SetUp()
+        {
+            _savedTimeScale = Time.timeScale;
+            Time.timeScale = 1f;
+
+            _gameObj = new GameObject("GameManager");
+            _game = _gameObj.AddComponent<GameManager>();
+            yield return null;
+
+            _rider = new GameObject("Rider");
+            _rider.transform.position = Vector3.zero;
+            _game.SetPlayerReference(_rider.transform);
+
+            _wildlifeObj = new GameObject("Wildlife");
+            _wildlife = _wildlifeObj.AddComponent<WildlifeDirector>();
+            _wildlife.SetPlayer(_rider);
+            _wildlife.Spawning = false;
+
+            _bearPayouts = 0;
+            _bearPoints = 0;
+            _appeared = 0;
+            _stumbled = 0;
+            _tagged = 0;
+            _taggedPoints = 0;
+            _gotAway = 0;
+            _game.OnTargetScored += CountPayout;
+            WildlifeEvents.Happened += CountNews;
+            yield return null;      // the director finds the game in Start
+
+            _game.StartRun(GameMode.Standard);
+            yield return null;
+        }
+
+        [UnityTearDown]
+        public IEnumerator TearDown()
+        {
+            WildlifeEvents.Happened -= CountNews;
+            if (_game != null) _game.OnTargetScored -= CountPayout;
+
+            if (_wildlifeObj != null) Object.Destroy(_wildlifeObj);
+            if (_rider != null) Object.Destroy(_rider);
+            if (_gameObj != null) Object.Destroy(_gameObj);
+
+            Time.timeScale = _savedTimeScale;
+            yield return null;
+        }
+
+        private void CountPayout(TargetScore score)
+        {
+            if (score.Kind != ScoreTargetKind.Bear) return;
+            _bearPayouts++;
+            _bearPoints += score.Points;
+        }
+
+        private void CountNews(WildlifeNews news)
+        {
+            switch (news.Moment)
+            {
+                case WildlifeMoment.BearAppeared:
+                    _appeared++;
+                    break;
+                case WildlifeMoment.BearStumbled:
+                    _stumbled++;
+                    break;
+                case WildlifeMoment.BearTagged:
+                    _tagged++;
+                    _taggedPoints += news.Points;
+                    break;
+                case WildlifeMoment.BearGotAway:
+                    _gotAway++;
+                    break;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator StartledBear_RunsDownTheSlope()
+        {
+            BearActor bear = _wildlife.Bears.SpawnBear(new Vector3(0f, 0f, StartGap), 0f);
+            yield return null;
+            yield return null;
+
+            Assert.AreEqual(BearState.Waiting, bear.State, "out of range, it waits");
+            Assert.IsFalse(_wildlife.Bear.Active, "no chase on the HUD yet");
+            Vector3 start = bear.transform.position;
+
+            bear.Startle();
+            Assert.AreEqual(BearState.Startled, bear.State, "up on its hind legs");
+            Assert.AreEqual(1, _appeared, "it says it appeared");
+
+            yield return RunFor(1.5f, null, 0f);
+
+            Assert.AreEqual(BearState.Running, bear.State, "then it runs");
+            Assert.Greater(bear.transform.position.z, start.z + 5f, "down the slope (+Z)");
+            Assert.Greater(bear.Speed, 5f, "picking up speed");
+            Assert.Greater(bear.Body.Velocity.z, 5f, "its body says how it moves, so throws lead it");
+            Assert.IsTrue(_wildlife.Bear.Active, "the HUD shows the chase");
+            Assert.AreEqual(bear.Distance, _wildlife.Bear.Gap, 0.01f, "the HUD's gap is the bear's distance");
+            Assert.AreEqual(BearChase.TagRadius, _wildlife.Bear.TagRadius);
+            Assert.AreEqual(0, _gotAway, "it has not got away");
+        }
+
+        [UnityTest]
+        public IEnumerator ThrowAtTheRunningBear_TripsIt_AndIsAHit()
+        {
+            BearActor bear = _wildlife.Bears.SpawnBear(new Vector3(0f, 0f, StartGap), 0f);
+            yield return null;
+            bear.Startle();
+
+            // Ride along behind it until it has been running long enough to trip
+            yield return RunFor(BearChase.StartleSeconds + BearChase.FirstStumbleAfter + 0.7f, bear, 60f);
+            Assert.AreEqual(BearState.Running, bear.State, "running hard");
+
+            float before = bear.Speed;
+            Assert.Greater(before, 10f, "at speed");
+
+            ShotInfo shot = SnowballAt(bear);
+            Assert.IsTrue(bear.OnShot(shot), "a hit shows the hit marker");
+            Assert.AreEqual(BearState.Stumbling, bear.State, "it trips");
+            Assert.LessOrEqual(bear.Speed, before * BearChase.StumbleSpeedKept + 0.01f, "it loses half its speed at once");
+            Assert.AreEqual(1, _stumbled, "it says it stumbled");
+            Assert.IsTrue(_wildlife.Bear.Stumbling, "the HUD shows the stumble");
+            Assert.AreEqual(0, _bearPayouts, "a stumble pays nothing");
+
+            float tripped = bear.Speed;
+            yield return RunFor(0.2f, bear, 60f);
+            Assert.Less(bear.Speed, tripped, "and slows on while it is down");
+
+            Assert.IsTrue(bear.OnShot(SnowballAt(bear)), "another hit straight away still shows the marker");
+            Assert.AreEqual(1, _stumbled, "but trips it no further");
+        }
+
+        [UnityTest]
+        public IEnumerator RidingIntoTheBear_TagsItOnce_ForTheBearPoints()
+        {
+            BearActor bear = _wildlife.Bears.SpawnBear(new Vector3(0f, 0f, StartGap), 0f);
+            yield return null;
+            bear.Startle();
+            yield return RunFor(BearChase.StartleSeconds + 0.3f, bear, 40f);
+            Assert.AreEqual(BearState.Running, bear.State, "the chase is on");
+            Assert.AreEqual(0, _game.CurrentRun.TargetPoints, "nothing paid yet");
+
+            // Close right in on its tail and stay there a while
+            yield return RunFor(1.5f, bear, 1f);
+
+            Assert.AreEqual(BearEnd.Tagged, bear.End, "the chase ends as a tag");
+            Assert.IsFalse(bear.IsChasing, "and is over");
+            Assert.IsFalse(_wildlife.Bear.Active, "the HUD lets it go");
+            Assert.AreEqual(1, _bearPayouts, "paid exactly once");
+            Assert.AreEqual(Constants.Targets.BearTag, _bearPoints, "the bear's points");
+            Assert.AreEqual(Constants.Targets.BearTag, _game.CurrentRun.TargetPoints, "counted in the run");
+            Assert.AreEqual(1, _tagged, "it says it was tagged");
+            Assert.AreEqual(Constants.Targets.BearTag, _taggedPoints, "with what it paid");
+            Assert.AreEqual(0, _gotAway, "it did not get away");
+        }
+
+        // Let the game run for seconds (as the director counts them). With a bear, the rider rides
+        // along gap metres up the slope behind it (on its tail when gap is small).
+        private IEnumerator RunFor(float seconds, BearActor bear, float gap)
+        {
+            float elapsed = 0f;
+            while (elapsed < seconds)
+            {
+                if (bear != null && bear.State != BearState.Gone)
+                {
+                    Vector3 at = bear.transform.position;
+                    _rider.transform.position = new Vector3(at.x, at.y, at.z - gap);
+                }
+                yield return null;
+                elapsed += Mathf.Min(Time.deltaTime, 0.1f);
+            }
+        }
+
+        private ShotInfo SnowballAt(BearActor bear)
+        {
+            Vector3 point = bear.transform.position + Vector3.up;
+            Vector3 from = _rider.transform.position + Vector3.up * 1.5f;
+            Vector3 direction = (point - from).normalized;
+            return new ShotInfo(AmmoKind.Snowball, point, -direction, direction, 25f, Color.white,
+                _rider.transform.position);
+        }
+    }
+}
