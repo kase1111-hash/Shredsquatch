@@ -40,6 +40,7 @@ namespace Shredsquatch.Player
 
         // The warning
         private const string Label = "CREVASSE";
+        private const int WarningPriority = 1;       // its side of the HUD over a gust's or a boulder's (0): only this ends the run
         private const float CreakVolume = 0.9f;
         private const int CreakMemory = 4;
 
@@ -428,12 +429,12 @@ namespace Shredsquatch.Player
                 {
                     // Dead ahead: point the quicker way round
                     bool left = CrevasseAhead.WayOutLeft(warning.Crevasse, p.x, p.z, dirX, dirZ, warning.Distance);
-                    hud.ShowHazard(left, !left, Label, true);
+                    hud.ShowHazard(left, !left, Label, true, WarningPriority);
                 }
                 else
                 {
                     // Close beside the line: an alarm on that side, not an arrow toward it
-                    hud.ShowHazard(warning.Left, warning.Right, Label, false);
+                    hud.ShowHazard(warning.Left, warning.Right, Label, false, WarningPriority);
                 }
             }
 
