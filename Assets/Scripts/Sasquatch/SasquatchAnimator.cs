@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using Shredsquatch.Art;
 using Shredsquatch.Procedural;
 
 namespace Shredsquatch.Sasquatch
@@ -8,7 +9,8 @@ namespace Shredsquatch.Sasquatch
     /// Procedurally animates the Sasquatch. Replaces the placeholder capsule with a furry body
     /// (legs, long arms, head with glowing eyes) and drives it with SasquatchGait: a loping bound
     /// matched to how fast it is really covering ground, a roar when it appears, a dazed swat
-    /// while repelled and a lunge when it catches the rider.
+    /// while repelled and a lunge when it catches the rider. The body's parts carry the models
+    /// of SasquatchArt (a face, a crest and mane, claws), which move with them.
     /// </summary>
     public class SasquatchAnimator : MonoBehaviour
     {
@@ -234,6 +236,47 @@ namespace Shredsquatch.Sasquatch
             _shinRight = CreateFurPart("Shin_R", PrimitiveType.Capsule);
             _footRight = CreateFurPart("Foot_R", PrimitiveType.Cube);
             _footLeft.localScale = _footRight.localScale = FootSize;
+
+            Dress();
+        }
+
+        /// <summary>
+        /// Hang the face, the mane and the claws on the parts that carry them. Each model is
+        /// made in its part's own space, so it stretches and turns with the part. Its fur is
+        /// the body's fur (and takes a skin's colour with it); the rest keeps its own colours.
+        /// </summary>
+        private void Dress()
+        {
+            try
+            {
+                Wear(ArtKind.SasquatchHead, 0, _head);
+                Wear(ArtKind.SasquatchMane, 0, _torso);
+                Wear(ArtKind.SasquatchClaws, 0, _handLeft);
+                Wear(ArtKind.SasquatchClaws, 0, _handRight);
+                Wear(ArtKind.SasquatchClaws, 1, _footLeft);
+                Wear(ArtKind.SasquatchClaws, 1, _footRight);
+            }
+            catch (System.Exception ex)
+            {
+                // The plain body is still a Sasquatch
+                Debug.LogWarning("[SasquatchAnimator] Could not build the face and fur, keeping the plain body: " + ex.Message);
+            }
+        }
+
+        private void Wear(ArtKind kind, int variant, Transform part)
+        {
+            Transform art = ArtMeshFactory.Attach(kind, variant, part, _furMaterial);
+
+            for (int i = 0; i < art.childCount; i++)
+            {
+                Transform piece = art.GetChild(i);
+                if (piece.name != SasquatchArt.FurPart) continue;
+
+                var fur = piece.GetComponent<Renderer>();
+                if (fur == null) continue;
+                fur.sharedMaterial = _furMaterial;
+                _furRenderers.Add(fur);
+            }
         }
 
         private Transform CreateFurPart(string name, PrimitiveType shape)
@@ -241,6 +284,12 @@ namespace Shredsquatch.Sasquatch
             Transform part = ProceduralRig.CreatePart(name, shape, _model, _furMaterial);
             _furRenderers.Add(part.GetComponent<Renderer>());
             return part;
+        }
+
+        /// <summary>An eye's place on the head in metres: where the face (SasquatchArt) leaves room for it.</summary>
+        private static Vector3 EyeOffset(float side)
+        {
+            return new Vector3(side * SasquatchArt.EyeX * HeadSize.x, SasquatchArt.EyeY * HeadSize.y, SasquatchArt.EyeZ * HeadSize.z);
         }
 
         private static float SafeScale(float value)
@@ -254,8 +303,8 @@ namespace Shredsquatch.Sasquatch
 
             _head.localPosition = pose.Head;
             _head.localRotation = pose.HeadRotation;
-            _eyeLeft.localPosition = pose.Head + pose.HeadRotation * new Vector3(-0.13f, 0.06f, 0.29f);
-            _eyeRight.localPosition = pose.Head + pose.HeadRotation * new Vector3(0.13f, 0.06f, 0.29f);
+            _eyeLeft.localPosition = pose.Head + pose.HeadRotation * EyeOffset(-1f);
+            _eyeRight.localPosition = pose.Head + pose.HeadRotation * EyeOffset(1f);
 
             ProceduralRig.PlaceCapsule(_upperArmLeft, pose.ShoulderLeft, pose.ElbowLeft, UpperArmThickness);
             ProceduralRig.PlaceCapsule(_forearmLeft, pose.ElbowLeft, pose.HandLeft, ForearmThickness);

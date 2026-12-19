@@ -59,6 +59,9 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(12, (int)ArtKind.MetalRail);
             Assert.AreEqual(13, (int)ArtKind.ChairliftTower);
             Assert.AreEqual(14, (int)ArtKind.ChairliftChair);
+            Assert.AreEqual(15, (int)ArtKind.SasquatchHead);
+            Assert.AreEqual(16, (int)ArtKind.SasquatchMane);
+            Assert.AreEqual(17, (int)ArtKind.SasquatchClaws);
         }
 
         [Test]
@@ -350,6 +353,100 @@ namespace Shredsquatch.Tests.Editor
 
             Assert.IsFalse(b.Build().Bounds(out Vec3 min, out Vec3 max));
             Assert.AreEqual(0f, min.X + max.X);
+        }
+
+        #endregion
+
+        #region The Sasquatch's face, mane and claws
+
+        private static ArtPart PartNamed(ArtModel model, string name)
+        {
+            foreach (ArtPart part in model.Parts)
+            {
+                if (part.Name == name) return part;
+            }
+            return null;
+        }
+
+        [Test]
+        public void SasquatchHead_HasAFace_AndTheEyesLookOutOfIt()
+        {
+            ArtModel head = ArtLibrary.Build(ArtKind.SasquatchHead, 0);
+
+            foreach (string name in new[] { SasquatchArt.FurPart, "Face", "Mouth", "Teeth" })
+            {
+                ArtPart part = PartNamed(head, name);
+                Assert.IsNotNull(part, name);
+                Assert.Greater(part.TriangleCount, 0, name);
+            }
+
+            // The eyes are balls the animator places; nothing of the face may stand in front of
+            // them, and the brow must be above them, not across them
+            float eyeFront = SasquatchArt.EyeZ + SasquatchArt.EyeRadius;
+            foreach (ArtPart part in head.Parts)
+            {
+                foreach (Vec3 v in part.Vertices)
+                {
+                    bool level = Math.Abs(v.Y - SasquatchArt.EyeY) < SasquatchArt.EyeRadius;
+                    bool inLine = Math.Abs(Math.Abs(v.X) - SasquatchArt.EyeX) < SasquatchArt.EyeRadius;
+                    if (level && inLine) Assert.Less(v.Z, eyeFront - 0.02f, part.Name + " covers an eye");
+                }
+            }
+
+            // It is a head's worth of detail: it stays near the ball it is on
+            head.Bounds(out Vec3 min, out Vec3 max);
+            Assert.That(min.X, Is.InRange(-0.6f, -0.3f));
+            Assert.That(max.X, Is.InRange(0.3f, 0.6f));
+            Assert.That(max.Y, Is.InRange(0.5f, 0.75f), "the crown stands above the skull");
+            Assert.That(min.Y, Is.InRange(-0.75f, -0.4f), "the beard hangs below it");
+            Assert.That(max.Z, Is.InRange(0.55f, 0.7f), "the muzzle is the foremost thing");
+            Assert.Greater(min.Z, -0.5f);
+
+            // The fangs point down from the top lip, in front of the mouth
+            ArtPart teeth = PartNamed(head, "Teeth");
+            ArtPart mouth = PartNamed(head, "Mouth");
+            float teethFront = float.MinValue, mouthFront = float.MinValue;
+            foreach (Vec3 v in teeth.Vertices) teethFront = Math.Max(teethFront, v.Z);
+            foreach (Vec3 v in mouth.Vertices) mouthFront = Math.Max(mouthFront, v.Z);
+            Assert.Greater(teethFront, mouthFront, "teeth are in front of the dark of the mouth");
+        }
+
+        [Test]
+        public void SasquatchMane_IsAllFur_AndKeepsToTheBackAndShoulders()
+        {
+            ArtModel mane = ArtLibrary.Build(ArtKind.SasquatchMane, 0);
+
+            Assert.AreEqual(1, mane.Parts.Count);
+            Assert.AreEqual(SasquatchArt.FurPart, mane.Parts[0].Name);
+
+            mane.Bounds(out Vec3 min, out Vec3 max);
+            Assert.Less(min.Z, -0.6f, "it stands out behind the back");
+            Assert.Less(max.Z, 0.35f, "and leaves the chest alone");
+            Assert.Greater(max.X, 0.6f, "it widens the shoulders");
+            Assert.Less(min.X, -0.6f);
+            Assert.That(max.Y, Is.InRange(0.8f, 1.15f), "it does not bury the head");
+        }
+
+        [Test]
+        public void SasquatchClaws_AreAHandsAndAFoots()
+        {
+            Assert.AreEqual(2, ArtLibrary.VariantCount(ArtKind.SasquatchClaws));
+
+            ArtModel hand = ArtLibrary.Build(ArtKind.SasquatchClaws, 0);
+            ArtModel foot = ArtLibrary.Build(ArtKind.SasquatchClaws, 1);
+            Assert.AreNotEqual(hand.TriangleCount, foot.TriangleCount);
+
+            // A hand's hang below the fist and reach forward of it
+            hand.Bounds(out Vec3 handMin, out Vec3 handMax);
+            Assert.Less(handMin.Y, -0.55f);
+            Assert.Greater(handMax.Z, 0.5f);
+            Assert.Less(handMax.Y, 0f, "none stick up through the hand");
+
+            // A foot's come out of its front, low
+            foot.Bounds(out Vec3 footMin, out Vec3 footMax);
+            Assert.Greater(footMax.Z, 0.62f);
+            Assert.Greater(footMin.Z, 0.3f);
+            Assert.Less(footMax.Y, 0.25f);
         }
 
         #endregion

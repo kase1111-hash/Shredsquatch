@@ -19,7 +19,12 @@ namespace Shredsquatch.Art
         PipeRail,
         MetalRail,
         ChairliftTower,
-        ChairliftChair
+        ChairliftChair,
+
+        // Worn by the Sasquatch's animated body (SasquatchArt); not on any prefab
+        SasquatchHead,
+        SasquatchMane,
+        SasquatchClaws
     }
 
     /// <summary>
@@ -70,6 +75,7 @@ namespace Shredsquatch.Art
                 case ArtKind.FallenLog: return 2;
                 case ArtKind.Rock: return 4;
                 case ArtKind.RockLarge: return 3;
+                case ArtKind.SasquatchClaws: return 2;      // a hand's, a foot's
                 default: return 1;
             }
         }
@@ -116,6 +122,9 @@ namespace Shredsquatch.Art
                 case ArtKind.MetalRail: return MetalRail();
                 case ArtKind.ChairliftTower: return ChairliftTower();
                 case ArtKind.ChairliftChair: return ChairliftChair();
+                case ArtKind.SasquatchHead: return SasquatchArt.Head();
+                case ArtKind.SasquatchMane: return SasquatchArt.Mane();
+                case ArtKind.SasquatchClaws: return SasquatchArt.Claws(variant);
                 default: throw new ArgumentOutOfRangeException(nameof(kind));
             }
         }
