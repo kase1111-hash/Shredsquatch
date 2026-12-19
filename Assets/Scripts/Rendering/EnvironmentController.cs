@@ -61,6 +61,7 @@ namespace Shredsquatch.Rendering
         private SkyBackdrop _sky;
         private ParticleSystem _snow;
         private Material _snowMaterial;
+        private Texture2D _snowTexture;
         private Vector3 _lastCameraPosition;
         private bool _hasLastCameraPosition;
         private bool _refillSnow;
@@ -133,6 +134,7 @@ namespace Shredsquatch.Rendering
             }
 
             if (_snowMaterial != null) Destroy(_snowMaterial);
+            if (_snowTexture != null) Destroy(_snowTexture);
             if (_sky != null) Destroy(_sky.gameObject);
         }
 
@@ -370,19 +372,66 @@ namespace Shredsquatch.Rendering
 
             _snowMaterial = ProceduralRig.CreateMaterial(null, Color.white);
             ProceduralRig.SetEmission(_snowMaterial, new Color(0.55f, 0.58f, 0.62f));
+            MakeFlakesRound(_snowMaterial);
 
             snowRenderer.renderMode = ParticleSystemRenderMode.Billboard;
             snowRenderer.sharedMaterial = _snowMaterial;
 
-            // As fractions of the screen's height. The flakes are plain squares, so they are
-            // kept to dots: uncapped, one drifting past the lens fills a quarter of the view for
-            // a frame. The floor keeps distant ones from flickering in and out below a pixel.
-            snowRenderer.maxParticleSize = 0.006f;
-            snowRenderer.minParticleSize = 0.0012f;
+            // As fractions of the screen's height. Uncapped, a flake drifting past the lens fills
+            // a quarter of the view for a frame. The floor keeps distant ones from flickering in
+            // and out below a pixel.
+            snowRenderer.maxParticleSize = 0.008f;
+            snowRenderer.minParticleSize = 0.0016f;
             snowRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             snowRenderer.receiveShadows = false;
 
             _snow.Play();
+        }
+
+        /// <summary>
+        /// A billboard is a square. This gives the flake material a soft round dot to draw in it
+        /// and blends it over the scene. It is done with the lit shader's own blend settings
+        /// (plain material properties) rather than a keyword, so it needs no shader variant that
+        /// a build might have left out. Without those properties the flakes stay square.
+        /// </summary>
+        private void MakeFlakesRound(Material material)
+        {
+            if (!material.HasProperty("_BaseMap") || !material.HasProperty("_Surface") ||
+                !material.HasProperty("_SrcBlend") || !material.HasProperty("_DstBlend")) return;
+
+            const int size = 32;
+            _snowTexture = new Texture2D(size, size, TextureFormat.RGBA32, true)
+            {
+                name = "Snowflake",
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear
+            };
+
+            var pixels = new Color32[size * size];
+            float centre = (size - 1) * 0.5f;
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    // Solid to 60% of the radius, gone before the edge of the square
+                    float r = Mathf.Sqrt((x - centre) * (x - centre) + (y - centre) * (y - centre)) / (size * 0.5f);
+                    float t = Mathf.Clamp01((0.95f - r) / 0.35f);
+                    byte alpha = (byte)Mathf.RoundToInt(255f * t * t * (3f - 2f * t));
+                    pixels[y * size + x] = new Color32(255, 255, 255, alpha);
+                }
+            }
+            _snowTexture.SetPixels32(pixels);
+            _snowTexture.Apply(true, true);
+
+            material.SetTexture("_BaseMap", _snowTexture);
+            material.SetFloat("_Surface", 1f);
+            material.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            material.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            if (material.HasProperty("_SrcBlendAlpha")) material.SetFloat("_SrcBlendAlpha", (float)UnityEngine.Rendering.BlendMode.One);
+            if (material.HasProperty("_DstBlendAlpha")) material.SetFloat("_DstBlendAlpha", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            if (material.HasProperty("_ZWrite")) material.SetFloat("_ZWrite", 0f);
+            material.SetOverrideTag("RenderType", "Transparent");
+            material.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
         }
 
         private void UpdateSnow()

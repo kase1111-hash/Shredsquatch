@@ -53,7 +53,7 @@ Unlike the top-down original, this is a full 3D experience with arcade physics, 
 - Abandoned chairlifts (the tower and chair models exist, but nothing places them on the slope; the cable grind and night lighting are design only)
 - Recorded audio: the WAV files under `Assets/Audio` are silent placeholders and are not used
 
-**Not yet play-tested in Unity:** the recent work (menus, HUD, audio, day/night, game modes, the models, the sky and the ground cover) was written without access to a Unity editor. Every assembly compiles against Unity reference assemblies and the engine-free logic is unit-tested on plain .NET (see [Testing](#testing)), but the result has not been seen or heard running. The models and the sky were looked at in a separate renderer that reads the same engine-free model and sky data; that shows their shapes and colours, not what Unity's own lighting, fog and shaders do with them.
+**Run in Unity, not yet played by hand:** the project opens and compiles in Unity 2023.2.20f1, its Edit Mode (261) and Play Mode (59) suites pass in the Editor, and a scripted Play Mode run from the title screen to the results screen finishes with nothing in the console. Screenshots of that run were taken with software rendering on a machine with no graphics card, so they show what the game draws but not how fast. Nobody has ridden it with a keyboard or controller yet: feel, 3D sound, frame rate on real graphics hardware and the WebGL build are untested, and how the forest rides at speed is the first thing to judge.
 
 ### Homages to SkiFree
 
@@ -354,9 +354,11 @@ Fog is what limits how far you can see, so you react rather than plan.
 **Park Lines:** Kickers and boxes laid down the fall line (`ParkFeatureBuilder`), planned per chunk and deterministic for a given seed and chunk coordinate. Every chunk below the spawn row has 1/2/3 line slots (Tutorial/Forest/Extreme), each filled 70% of the time; the first line straight ahead of the spawn (a small kicker, then a fun box, from about 0.2km) always appears where the terrain allows. Lines steer clear of rollers, chutes and drops. Trees, rocks, rails and terrain-placed coin trails are kept out of chutes, drops and park landing zones (the rider-following coin lines from `PowerupSpawner` can still cross them).
 
 **Variety Over Distance:**
-- 0-2km: Tutorial slopes, sparse trees
-- 2-5km: Dense forests, jumps
-- 5km+: Extreme terrain, powder fields, abandoned chairlifts
+- 0-2km: Tutorial slopes, sparse trees (about 3 per hectare)
+- 2-5km: Dense forests (about 10 trees per hectare), jumps
+- 5km+: Extreme terrain (about 5 trees and up to 2 rocks per hectare), powder fields, abandoned chairlifts
+
+Trees stand in groves some 60-90m across, with open glades between them to ride through.
 
 **Seeding:** Daily global seed for leaderboards + player-custom seeds.
 
@@ -819,7 +821,16 @@ Uses Unity's new Input System with `ShredsquatchControls.inputactions`:
 
 ### Testing
 
-- **In Unity:** Window → Testing → Test Runner runs the Edit Mode and Play Mode suites under `Assets/Tests`
+- **In Unity:** Window → Testing → Test Runner runs the Edit Mode and Play Mode suites under `Assets/Tests`. From a shell, with `Unity` standing for the Editor binary:
+
+```bash
+Unity -batchmode -projectPath . -runTests -testPlatform EditMode -testResults editmode.xml
+```
+
+```bash
+Unity -batchmode -projectPath . -runTests -testPlatform PlayMode -testResults playmode.xml
+```
+
 - **Without Unity:** the gameplay rules that do not touch the engine are kept in engine-free classes, and their Edit Mode tests also run on plain .NET:
 
 ```bash

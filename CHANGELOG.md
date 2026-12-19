@@ -9,6 +9,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The project now opens, compiles and runs in Unity 2023.2.20f1. Opening it
+  for the first time turned up, in order:
+  - `Assets/csc.rsp` had comments in it. Unity passes every word of that file
+    to the compiler, which took them for source files (CS2001) and built
+    nothing. It holds only the two options now
+  - `ProjectSettings/TagManager.asset` was written in a form Unity read as
+    having no custom layers. `LayerMask.NameToLayer("Ground")` returned -1,
+    so ground raycasts hit the rider's own collider and each new run started
+    the rider a body-height higher. Unity has rewritten the file
+  - The scene's skybox setting pointed at a shader instead of a material,
+    which raised a cast error from `RenderSettings` during a run and tripped
+    error recovery
+  - Shader errors: hyphens inside `[Header(...)]` in SnowTracks and
+    SasquatchFur, and four shadow passes that used `LerpWhiteTo` without
+    including `CommonMaterial.hlsl`
+  - `ShredsquatchControls.inputactions` used ids that are not GUIDs and
+    failed to import
+  - Two Play Mode tests were wrong (one moved a CharacterController by its
+    transform, one expected a catch from a Sasquatch that had not spawned)
+- `StartingGround`, a 1 km by 2 km plane left in the scene from before the
+  terrain was procedural, lay above the real slope from about 0.3 km to
+  1 km. Its renderer is off (the collider under the spawn point stays), so
+  the first kilometre is no longer hidden under it or in its shadow
+- Snowflakes were drawn as squares. They are soft round dots: the flake
+  material blends a small generated disc texture using the lit shader's own
+  blend properties, so no extra shader variant is needed
+
 - Going back to the title screen left the world where the last run ended.
   The rider, terrain, powerups, camera, snowfall and sky now return to the
   start line (`GameManager.OnReturnedToMenu`)
@@ -272,6 +299,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The slope is planted far more thickly. Tree and rock counts were a
+  fraction of what the zone names promise (about one tree per two hectares
+  in the "dense forest"); they are now set per hectare
+  (`TerrainGenerator.TreesPerHectare`, `RocksPerHectare`) and come out at
+  about 3 trees per hectare on the tutorial slope, 10 in the forest and 5
+  below 5 km, with up to 2 rocks per hectare. Trees stand in groves with
+  glades between them, from noise read in world space so a grove runs across
+  chunk edges. Obstacle layouts for a given seed have changed
+- Terrain streaming builds one chunk a frame instead of two, now that a
+  chunk plants a few dozen trees
 - The sky is no longer one flat colour: the camera still clears to the fog
   colour, and the sky dome is drawn over it
 - The Settings rows are tighter, to make room for the skin and trail rows

@@ -224,8 +224,9 @@ namespace Shredsquatch.Terrain
 
         private void ProcessChunkQueue()
         {
-            // Generate 1-2 chunks per frame to avoid hitching
-            int chunksPerFrame = 2;
+            // One chunk a frame: a forest chunk plants a few dozen trees, and two at once shows
+            // as a hitch
+            int chunksPerFrame = 1;
 
             while (_chunksToGenerate.Count > 0 && chunksPerFrame > 0)
             {
@@ -484,12 +485,40 @@ namespace Shredsquatch.Terrain
             return _seededRandom.Next(min, maxExclusive);
         }
 
+        // How thickly the slope is planted where a zone's density is 1, per hectare (100 m x 100 m).
+        // Trees are thinned by the grove noise below to roughly half this over a whole chunk.
+        private const float TreesPerHectare = 24f;
+        private const float RocksPerHectare = 2.5f;
+
+        // Trees stand in groves with open glades between them. A grove is some 60 to 90 m across.
+        private const float GroveScale = 1f / 75f;
+        private const float GroveEdgeLow = 0.40f;       // below this: glade, only stragglers
+        private const float GroveEdgeHigh = 0.60f;      // above this: every tree stands
+        private const float GladeStragglers = 0.08f;    // share of trees that stand in a glade anyway
+
+        private float ChunkHectares => _chunkSize * _chunkSize / 10000f;
+
+        /// <summary>
+        /// Share (0-1) of the trees that stand at a world position. The noise is read in world
+        /// space so a grove runs on across chunk edges, and the seed only shifts it by a small
+        /// amount: Perlin noise loses its detail when it is sampled millions of units out.
+        /// </summary>
+        private float GroveCover(float worldX, float worldZ)
+        {
+            float shift = Mathf.Abs(_seed % 4096) * 0.731f;
+            float grove = Mathf.PerlinNoise(worldX * GroveScale + shift, worldZ * GroveScale + shift * 1.618f);
+            float t = Mathf.Clamp01((grove - GroveEdgeLow) / (GroveEdgeHigh - GroveEdgeLow));
+            return Mathf.Max(GladeStragglers, t * t * (3f - 2f * t));
+        }
+
         private void SpawnTrees(TerrainChunk chunk, float[,] heightMap, float density, TerrainZone zone)
         {
             if (_treePrefabs == null || _treePrefabs.Length == 0) return;
 
-            // Poisson disk sampling approximation
-            int treeCount = Mathf.RoundToInt(density * _chunkSize * _chunkSize * 0.0001f);
+            int treeCount = Mathf.RoundToInt(density * TreesPerHectare * ChunkHectares);
+            float half = _chunkSize / 2;
+            float originX = chunk.ChunkCoord.x * _chunkSize;
+            float originZ = chunk.ChunkCoord.y * _chunkSize;
 
             for (int i = 0; i < treeCount; i++)
             {
@@ -497,19 +526,17 @@ namespace Shredsquatch.Terrain
                 float z = SeededRandomRange(0f, _chunkSize);
 
                 // Sample height at this position
-                float height = chunk.SampleHeight(x - _chunkSize / 2, z - _chunkSize / 2);
+                float height = chunk.SampleHeight(x - half, z - half);
 
-                // Cluster trees using noise
-                float clusterNoise = Mathf.PerlinNoise(x * 0.05f + _seed, z * 0.05f + _seed);
-                if (clusterNoise < 0.4f) continue; // Skip for sparse areas
-
-                Vector3 localPos = new Vector3(x - _chunkSize / 2, height, z - _chunkSize / 2);
+                Vector3 localPos = new Vector3(x - half, height, z - half);
                 Quaternion rotation = Quaternion.Euler(0, SeededRandomRange(0, 360), 0);
                 float scale = SeededRandomRange(0.8f, 1.5f);
 
                 GameObject prefab = _treePrefabs[SeededRandomRange(0, _treePrefabs.Length)];
+                float stands = SeededRandomRange(0f, 1f);
 
                 // Skip only after the last draw so the seeded stream stays unchanged
+                if (stands > GroveCover(originX + localPos.x, originZ + localPos.z)) continue;
                 if (IsReserved(chunk, localPos.x, localPos.z)) continue;
 
                 chunk.SpawnObject(prefab, localPos, rotation, Vector3.one * scale);
@@ -520,7 +547,7 @@ namespace Shredsquatch.Terrain
         {
             if (_rockPrefabs == null || _rockPrefabs.Length == 0) return;
 
-            int rockCount = Mathf.RoundToInt(density * _chunkSize * _chunkSize * 0.00002f);
+            int rockCount = Mathf.RoundToInt(density * RocksPerHectare * ChunkHectares);
 
             for (int i = 0; i < rockCount; i++)
             {

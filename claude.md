@@ -57,6 +57,23 @@ Tools/
 - Select the Play Mode or Edit Mode tab
 - Run all tests
 
+Or from a shell (`Unity` is the Editor binary; both suites pass in 2023.2.20f1):
+```bash
+Unity -batchmode -projectPath . -runTests -testPlatform EditMode -testResults editmode.xml
+Unity -batchmode -projectPath . -runTests -testPlatform PlayMode -testResults playmode.xml
+```
+On a machine with no GPU, run under Xvfb with Mesa's software renderer
+(`LIBGL_ALWAYS_SOFTWARE=1`) and add `-force-glcore`; do not use `-nographics` for
+anything that renders.
+
+### Things Unity Is Strict About
+- `Assets/csc.rsp` holds compiler options only. Unity hands every word in it to the
+  compiler, so a comment there becomes a list of missing source files and nothing builds.
+- Keep shader `[Header(...)]` text to plain words: a hyphen in it is a parse error.
+- A URP shadow pass that includes `Shadows.hlsl` needs `CommonMaterial.hlsl` before it.
+- Let Unity write `ProjectSettings/TagManager.asset`. Hand-written, it can load with no
+  custom layers, and then `LayerMask.NameToLayer("Ground")` is -1 everywhere.
+
 ### Running Tests Without Unity
 ```bash
 dotnet test Tools/LogicTests
@@ -205,7 +222,11 @@ Control mappings in `Assets/Input/ShredsquatchControls.inputactions`:
 - Use PropertyToID for shader property access
 - Avoid FindObjectOfType in gameplay code
 - Target 60 FPS for WebGL builds
-- Terrain chunks: load 512 m, unload 768 m
+- Terrain chunks: load 512 m, unload 768 m, one chunk built per frame
+- Planting is set per hectare in `TerrainGenerator` (`TreesPerHectare`, `RocksPerHectare`,
+  scaled by the zone's density). Each tree is its own object with a collider: the forest
+  zone holds about 770 trees in the loaded area and the Editor reports about 1,300 draw
+  calls a frame there. Raise the numbers with that in mind
 
 ## Common Tasks
 
