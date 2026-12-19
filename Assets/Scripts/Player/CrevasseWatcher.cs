@@ -28,8 +28,7 @@ namespace Shredsquatch.Player
         // The fall
         private const float SquashDepth = 12f;       // the bottom of the drop, below the rim
         private const float SquashTime = 1.3f;       // the bottom comes by this long after the drop at the latest
-        private const float EndTime = 2f;            // the run ends this long after the drop
-        private const float FadeTime = 0.9f;         // the dark closes in over this long
+        private const float EndTime = 2f;            // the run ends this long after the drop, in the black
         private const float LookDownPitch = 70f;
         private const float CarryDecay = 4f;         // per second: the ride's own motion dies away
         private const float CentreGain = 1.5f;       // per second, toward the middle of the slot
@@ -65,6 +64,7 @@ namespace Shredsquatch.Player
         private float _rimY;
         private Vector3 _carry;
         private bool _squashed;
+        private float _squashTime;                   // when the bottom came, after the drop
         private bool _endSent;
         private bool _lookOverridden;
 
@@ -146,6 +146,7 @@ namespace Shredsquatch.Player
             _overHoleTime = 0f;
             _carry = Vector3.zero;
             _squashed = false;
+            _squashTime = 0f;
             _endSent = false;
 
             SetFade(0f);
@@ -339,9 +340,12 @@ namespace Shredsquatch.Player
                 if (depth >= SquashDepth || _fallTime >= SquashTime) Squash();
             }
 
-            SetFade(_squashed ? 1f : FadeAt(_fallTime));
+            // Some light is left until just after the bottom, so the squash's shake is seen; it
+            // is black when the run ends, however long the last frames took
+            bool over = _fallTime >= EndTime;
+            SetFade(over ? 1f : CrevasseDark.At(_fallTime, _squashed ? _squashTime : -1f));
 
-            if (!_endSent && _fallTime >= EndTime)
+            if (!_endSent && over)
             {
                 _endSent = true;
                 GameManager.Instance?.EndRun(RunEndReason.Crevasse);
@@ -372,10 +376,11 @@ namespace Shredsquatch.Player
             _physics.SetCrevasseDrift(drift);
         }
 
-        /// <summary>The bottom, in the dark: a dead stop, a thump and a hard shake.</summary>
+        /// <summary>The bottom, in the last of the light: a dead stop, a thump and a hard shake, then black.</summary>
         private void Squash()
         {
             _squashed = true;
+            _squashTime = _fallTime;
             if (_physics != null) _physics.StopCrevasseFall();
 
             ToyAudio.Play(ToyCue.CrevasseSquash);
@@ -390,12 +395,6 @@ namespace Shredsquatch.Player
                 FirstPersonCamera view = FindCamera();
                 if (view != null) view.AddShake(SquashShake);
             }
-        }
-
-        private static float FadeAt(float time)
-        {
-            float t = Mathf.Clamp01(time / FadeTime);
-            return t * t;
         }
 
         private FirstPersonCamera FindCamera()
