@@ -74,7 +74,7 @@ namespace Shredsquatch.Tests.Editor
                 Assert.GreaterOrEqual(state.LightElevation, 1f, "the light never comes from below the slope " + at);
                 Assert.LessOrEqual(state.LightElevation, 90f, at);
                 Assert.GreaterOrEqual(state.LightIntensity, 0f, at);
-                Assert.LessOrEqual(state.LightIntensity, 1.5f, at);
+                Assert.LessOrEqual(state.LightIntensity, 2.5f, at);
                 Assert.GreaterOrEqual(state.Visibility, SkyModel.NightVisibilityNoLamp - 0.01f, at);
                 Assert.LessOrEqual(state.Visibility, SkyModel.MiddayVisibility + 0.01f, at);
                 Assert.GreaterOrEqual(state.Night, 0f, at);
@@ -113,28 +113,57 @@ namespace Shredsquatch.Tests.Editor
                 Assert.GreaterOrEqual(facing, 0.15f, $"at {km:F2} km");
 
                 // ...and strongly enough that the shaded side of a bump reads as shade, until the
-                // last of the dusk, when the light is meant to be going
+                // last of the dusk, when the light is meant to be going. In linear light, the
+                // sunlit slope is at least a quarter brighter than its shade.
                 if (km > 8f) continue;
-                float direct = facing * state.LightIntensity * Brightness(state.LightColor);
-                Assert.GreaterOrEqual(direct, 0.2f * Brightness(state.Ambient), $"relief at {km:F2} km");
+                float lit = SkyModel.SlopeLight(state, 1);
+                float shade = SkyModel.ToLinear(state.Ambient.G);
+                Assert.GreaterOrEqual(lit, 1.25f * shade, $"relief at {km:F2} km");
             }
         }
 
         [Test]
         public void SunlitSnow_StaysInsideWhite()
         {
-            // Ambient plus direct light on near-white snow: past about 1.1 it clips to flat white
-            // (there is no tonemapper on the web tier) and the slope loses all its shape
+            // Ambient plus direct light on near-white snow, in linear light: past about 1.1 it
+            // clips to flat white (there is no tonemapper on the web tier) and the slope loses
+            // all its shape
             for (float km = 0f; km <= MaxKm; km += Step)
             {
                 SkyState state = SkyModel.Evaluate(km, true);
-                float sun = SkyModel.SlopeFacing(state.LightElevation, state.LightAzimuth) * state.LightIntensity;
                 string at = $"at {km:F2} km";
 
-                Assert.LessOrEqual(state.Ambient.R + sun * state.LightColor.R, 1.1f, "red " + at);
-                Assert.LessOrEqual(state.Ambient.G + sun * state.LightColor.G, 1.1f, "green " + at);
-                Assert.LessOrEqual(state.Ambient.B + sun * state.LightColor.B, 1.1f, "blue " + at);
+                Assert.LessOrEqual(SkyModel.SlopeLight(state, 0), 1.1f, "red " + at);
+                Assert.LessOrEqual(SkyModel.SlopeLight(state, 1), 1.1f, "green " + at);
+                Assert.LessOrEqual(SkyModel.SlopeLight(state, 2), 1.1f, "blue " + at);
             }
+        }
+
+        [Test]
+        public void MiddaySnow_IsWhiteAndItsShadeIsBlue()
+        {
+            SkyState midday = SkyModel.Evaluate(4.5f, true);
+
+            // Sunlit snow uses nearly the whole range, evenly: white, not grey and not tinted
+            for (int channel = 0; channel < 3; channel++)
+            {
+                Assert.Greater(SkyModel.SlopeLight(midday, channel), 0.92f, "channel " + channel);
+            }
+            Assert.Less(Math.Abs(SkyModel.SlopeLight(midday, 0) - SkyModel.SlopeLight(midday, 2)), 0.08f);
+
+            // The shade is clearly darker, and bluer than it is red
+            Assert.Less(SkyModel.ToLinear(midday.Ambient.G), 0.55f * SkyModel.SlopeLight(midday, 1));
+            Assert.Greater(midday.Ambient.B, midday.Ambient.R + 0.08f);
+        }
+
+        [Test]
+        public void ToLinear_IsTheDisplayCurve()
+        {
+            Assert.AreEqual(0f, SkyModel.ToLinear(0f));
+            Assert.AreEqual(1f, SkyModel.ToLinear(1f), 0.0001f);
+            Assert.AreEqual(0.2140f, SkyModel.ToLinear(0.5f), 0.0005f);
+            Assert.AreEqual(0.0030f, SkyModel.ToLinear(0.0392f), 0.0002f);
+            Assert.AreEqual(0f, SkyModel.ToLinear(-1f));
         }
 
         [Test]
@@ -145,7 +174,7 @@ namespace Shredsquatch.Tests.Editor
 
             Assert.AreEqual(0f, midday.Night, 0.0001f);
             Assert.AreEqual(1f, night.Night, 0.0001f);
-            Assert.Greater(midday.LightIntensity, 3f * night.LightIntensity);
+            Assert.Greater(SkyModel.SlopeLight(midday, 1), 3f * SkyModel.SlopeLight(night, 1), "the slope gets several times the light by day");
             Assert.Greater(Brightness(midday.Ambient), 2f * Brightness(night.Ambient));
             Assert.Greater(Brightness(midday.Horizon), 4f * Brightness(night.Horizon));
         }
