@@ -29,6 +29,9 @@ Unlike the top-down original, this is a full 3D experience with arcade physics, 
 - A HUD built in code: distance and best, trick score and coins, speed, the Sasquatch chase meter with a danger tint, trick and combo popups, a grind balance meter, a jump charge meter, powerup timers, announcements, achievement toasts, hazard warnings and first-run how-to prompts
 - Sound: every effect, loop and music track is synthesized at runtime and wired to gameplay (see [Audio](#audio))
 - Day/night cycle by distance driving the sun, ambient light and fog, a headlamp at night once unlocked, and snowfall
+- A sky: a gradient from the haze at the horizon up to a deeper colour overhead, a sun and moon you can see, stars at night and three layers of far ridges with the summit behind you
+- Low-poly models built in code for the trees, rocks, logs, pickups, rails and chairlifts, and drifts, grass tufts, pebbles and twigs scattered on the snow
+- A Sasquatch with a face (scowling brow, muzzle, fangs), a crest and beard, a shoulder mane and claws
 - Avalanche Mode (waves of boulders from behind) and Storm Mode (blizzard visibility and wind gusts)
 - 17 achievements and local leaderboards, recorded for every finished run
 - Crash/ragdoll system with recovery and invincibility frames
@@ -43,13 +46,13 @@ Unlike the top-down original, this is a full 3D experience with arcade physics, 
 - The 9 custom URP shaders (snow sparkle, fur, glows, trails, aurora) are written, but no object uses them: everything renders with URP Lit
 - Platform leaderboard integration (Steam/itch.io — currently local-only)
 - Object pooling (terrain uses Instantiate/Destroy — planned optimization)
-- Moon phases, stars and the aurora (night is a dark sky, a moonlit slope and the headlamp)
+- Moon phases and the aurora (night has stars, a moon, a moonlit slope and the headlamp)
 - Fog that varies with the terrain (forest, chutes, ridges)
 - Dynamic LOD for terrain chunks
 - Cabin A-frame and log ramps (the ramp types exist, but nothing places them in the world)
 - Recorded audio: the WAV files under `Assets/Audio` are silent placeholders and are not used
 
-**Not yet play-tested in Unity:** the recent work (menus, HUD, audio, day/night, game modes) was written without access to a Unity editor. Every assembly compiles against Unity reference assemblies and the engine-free logic is unit-tested on plain .NET (see [Testing](#testing)), but the result has not been seen or heard running.
+**Not yet play-tested in Unity:** the recent work (menus, HUD, audio, day/night, game modes, the models, the sky and the ground cover) was written without access to a Unity editor. Every assembly compiles against Unity reference assemblies and the engine-free logic is unit-tested on plain .NET (see [Testing](#testing)), but the result has not been seen or heard running. The models and the sky were looked at in a separate renderer that reads the same engine-free model and sky data; that shows their shapes and colours, not what Unity's own lighting, fog and shaders do with them.
 
 ### Homages to SkiFree
 
@@ -319,12 +322,17 @@ A banner announces each new phase. Every run starts again at dawn.
 
 **What is implemented:**
 - The sun moves and changes colour with distance, so shadows swing round and lengthen through the day; it fades out completely at sunset before the moon takes over. It is kept where it actually lights the slope you are on (never low behind the hill), and at a level where sunlit snow stays just inside white and keeps its shape
-- Ambient light and the sky colour follow the same curve (the sky is drawn as one colour, the same as the fog, so the slope fades into it without a seam)
+- Ambient light and the sky follow the same curve. The sky is a dome around the camera (`SkyDome`, drawn by `SkyBackdrop`): the fog colour in a band just above the slope's horizon, so the slope still fades into it without a seam, rising to a deeper colour overhead, with a glow around the sun or moon
+- The sun and the moon are discs in the sky, in the direction the light actually comes from, each with a soft halo; the sun sinks behind the ridges ahead at dusk
+- Three layers of far ridges ring the horizon, each paler than the one in front, with the summit you came from behind you
+- In Storm Mode the sun, moon, stars and ridges fade out and the whole sky closes to the fog colour
 - Snow falls around you all the time; the flakes stay where they fell, so riding through them reads as speed
 
 **Night:**
 - The headlamp is a spot light on the camera. It is the 10km unlock: the first time you reach night you ride it without one (40m of visibility); from then on it switches on by itself as night falls and you can see 80m. The lamp itself lights the snow for about ten metres and picks trees out of the dark at twenty or thirty; the rest of the 80m is the fog lifting, so on a quality tier with additional lights switched off only the visibility changes
-- Stars, moon phases and the aurora are not implemented yet (the aurora shader exists but nothing uses it)
+- 320 stars come out as the sun goes down
+- The headlamp's beam has a soft edge (a 6° bright core widening to the full cone), so it lays a pool of light ahead instead of burning the snow at your feet to white
+- Moon phases and the aurora are not implemented yet (the aurora shader exists but nothing uses it)
 
 ### Fog System
 
@@ -405,7 +413,7 @@ At night (10km+), chairlifts become beacons:
 | <200m ahead | -20% (tired) |
 
 - **Catches you?** Game Over screen with slow-mo squash.
-- **Visuals:** 3m tall, furry beast with snowboard? No—raw primal chase (bounds over powder, smashes trees).
+- **Visuals:** 3m tall, furry beast with snowboard? No—raw primal chase (bounds over powder, smashes trees). Its animated body wears models built in code (`SasquatchArt`): a scowling brow over glowing eyes, a face plate with a muzzle, nose and fangs, a crest and beard, a shoulder mane with tufts down the spine, and claws on its hands and feet. The fur pieces take the colour of the chosen skin.
 
 ## Trick System
 
@@ -628,11 +636,12 @@ Assets/
 │   │   └── Synth/         # Engine-free synthesis of every sound and music track
 │   ├── Progression/       # AchievementManager, LeaderboardManager
 │   ├── Configuration/     # PrefabRegistry, audio/visual configs
-│   ├── Procedural/        # ProceduralAssetFactory, mesh generation
-│   ├── Rendering/         # EnvironmentController, SkyModel, ShaderManager
+│   ├── Art/               # Engine-free low-poly models: ModelBuilder, ArtLibrary, SasquatchArt, GroundScatter
+│   ├── Procedural/        # ArtMeshFactory, ModelArt, GroundDetail, ProceduralAssetFactory, mesh generation
+│   ├── Rendering/         # EnvironmentController, SkyModel, SkyDome, SkyBackdrop, ShaderManager
 │   └── Editor/            # Editor tools, validators, scene wiring
 ├── Shaders/               # 9 custom URP shaders
-├── Prefabs/               # Procedural placeholder prefabs (generated at runtime via ProceduralAssetFactory)
+├── Prefabs/               # Prefabs with simple collision shapes; `ModelArt` swaps in their code-built model at runtime
 ├── Scenes/                # GameScene.unity
 ├── Audio/                 # Music/ and SFX/ placeholder WAVs (silent, unused)
 ├── Materials/             # 20+ materials
@@ -707,8 +716,13 @@ Clips are generated a few milliseconds per frame behind the title screen: the me
 - Poses it every frame from physics, jump, trick, rail and crash state via `RiderPoseSolver` (`Player/RiderPose.cs`)
 - Flips and wipeouts rotate the view with the body; grabs tip the view down to the hand on the board
 
+**The art kit (`Art/`, `Procedural/ArtMeshFactory.cs`, `Procedural/ModelArt.cs`)**
+- `ModelBuilder` assembles flat-shaded low-poly models from tubes, cones, boxes and balls as plain data (`ArtModel`: named parts, each one colour and finish); `ArtLibrary` holds the models, several variants of each kind
+- `ArtMeshFactory` turns a model into shared meshes and URP Lit materials; `ModelArt` sits on a prefab, hides its placeholder shapes and shows the model in their place. The colliders, tags and layers on the prefab are untouched, so gameplay is the same
+- If a model cannot be built the prefab keeps its placeholder shapes and one warning is logged
+
 **SasquatchAnimator (`Sasquatch/SasquatchAnimator.cs`)**
-- Replaces the placeholder capsule with an animated body
+- Replaces the placeholder capsule with an animated body, then dresses it with the `SasquatchArt` models (head, mane, claws) parented to the bones
 - `SasquatchGait`: a loping bound matched to ground speed, plus roar, repelled and lunge actions
 
 **Cosmetics, SasquatchSkinManager and BoardTrail (`Core/Cosmetics.cs`, `Sasquatch/`, `Player/`)**
@@ -725,6 +739,7 @@ Clips are generated a few milliseconds per frame behind the title screen: the me
 - Infinite procedural terrain with chunking system
 - Perlin noise-based height generation plus world-space terrain features (`TerrainFeatures`)
 - Park lines of kickers and boxes built in code per chunk (`ParkFeatureBuilder`)
+- Ground cover per chunk (`GroundScatter` picks the places, `GroundDetail` shows them): snow drifts, grass tufts, pebbles and twigs, kept off the park lines, chute floors and drop landings, and drawn only within 240 m of the camera
 - 512 m load distance, 768 m unload distance (circular, with hysteresis)
 
 **ShaderManager (`Rendering/ShaderManager.cs`)**
@@ -742,6 +757,7 @@ Clips are generated a few milliseconds per frame behind the title screen: the me
 
 **EnvironmentController and SkyModel (`Rendering/`)**
 - `SkyModel` is the day/night curve as pure functions of distance; `EnvironmentController` applies it to the sun, ambient light, fog and sky, runs the headlamp and the snowfall, and applies Storm Mode's visibility
+- `SkyDome` is the sky's geometry and colours as pure functions of the sky state (dome gradient, sun and moon disc, stars, ridges), measured from the slope's tilted horizon; `SkyBackdrop` draws it around the camera after the opaque geometry, unlit and behind everything
 
 **AvalancheDirector and StormDirector (`Modes/`)**
 - Each mode's rules live in an engine-free core (`AvalancheSim`, `WindModel`) that is deterministic for a seed; the directors give the boulders bodies, push the rider, and drive the warnings and sound
@@ -807,7 +823,7 @@ Uses Unity's new Input System with `ShredsquatchControls.inputactions`:
 dotnet test Tools/LogicTests
 ```
 
-That covers the UI layouts (every screen stays on the canvas and nothing overlaps at 16:9, 16:10, 21:9 and 4:3), the day/night curve, Avalanche and Storm Mode's rules, progression and unlocks, which skins and trails can be picked, the terrain feature math and the sound synthesis. CI runs it on pushes and pull requests to the main branches.
+That covers the UI layouts (every screen stays on the canvas and nothing overlaps at 16:9, 16:10, 21:9 and 4:3), the day/night curve, the sky dome, the models (sound triangles facing outward, sizes that match their colliders, pickups inside their triggers), the ground cover, Avalanche and Storm Mode's rules, progression and unlocks, the run score, which skins and trails can be picked, the terrain feature math and the sound synthesis. CI runs it on pushes and pull requests to the main branches.
 
 ---
 

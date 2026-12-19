@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Going back to the title screen left the world where the last run ended.
+  The rider, terrain, powerups, camera, snowfall and sky now return to the
+  start line (`GameManager.OnReturnedToMenu`)
+- The headlamp burned the snow at the rider's feet to plain white: its
+  bright core was 20° wide. The core is now 6°, so the beam lays a soft
+  pool of light ahead
+- The daylight was tuned as if colours were added up the way they look on
+  screen; the project renders in linear light, where the same numbers
+  washed the snow out. The sun, ambient light and sky colours are worked
+  out in linear light now
 - The best trick score was never saved: only the best distance was. Runs are
   now folded into the saved progress in one place (`PlayerProgress.RecordRun`),
   which also keeps the best combo and lifetime totals
@@ -117,6 +127,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Models. The trees, rocks, logs, coins, powerups, rails and chairlifts were
+  placeholder cubes, cylinders and capsules, several of them on Unity's
+  built-in default material, which URP draws as solid magenta. They are now
+  low-poly models built in code (`Shredsquatch.Art`:
+  `ModelBuilder`, `ArtLibrary`), several variants of each, shown by a
+  `ModelArt` component on the prefab. Colliders, tags and layers are
+  unchanged
+- A sky (`SkyDome`, `SkyBackdrop`): a gradient from the fog colour at the
+  horizon to a deeper colour overhead, a visible sun and moon with a halo,
+  320 stars at night and three layers of far ridges with the summit behind
+  the rider. Storm Mode closes it to the fog colour
+- Ground cover (`GroundScatter`, `GroundDetail`): snow drifts, grass tufts,
+  pebbles and twigs on every chunk, kept off the park lines, chute floors
+  and drop landings, and drawn only near the camera
+- The Sasquatch has a face, a crest and beard, a shoulder mane and claws
+  (`SasquatchArt`), worn by its animated body and recoloured by its skin
+- A total run score with its multipliers: the longest stretch without a
+  crash (x1.1 per whole kilometre, up to x2), an average speed of 100 km/h
+  or more on a run of at least a kilometre (x1.5), and ten coins doubling
+  trick and grind points. Shown on the HUD and the results screen
+- Selectable Sasquatch skins and board trails: the ones your best distance
+  has unlocked are picked in Settings (`Cosmetics`, `SasquatchSkinManager`,
+  `BoardTrail`)
 - A complete game flow, built in code (`GameFlowUI`): a title screen with mode
   select, your records and the local top runs; a pause menu (resume, restart,
   settings, end run); a results screen with the run's numbers, new bests,
@@ -234,6 +267,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The sky is no longer one flat colour: the camera still clears to the fog
+  colour, and the sky dome is drawn over it
+- The Settings rows are tighter, to make room for the skin and trail rows
 - UI is described as data (`UI/Layout`) and built at runtime by `UiFactory`;
   the scene's four HUD labels are no longer used
 - Fog density and colour are driven by the time of day (the scene's fixed
@@ -256,6 +292,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 
+- The unused `SasquatchSkin` ScriptableObject, replaced by `Cosmetics`
 - `MainMenuController`, `PauseMenuController`, `GameOverScreen`,
   `TutorialController` and `AchievementNotification`: never in the scene,
   written against TextMeshPro fonts the project does not have, and replaced
