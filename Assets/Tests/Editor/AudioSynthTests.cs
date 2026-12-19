@@ -116,6 +116,18 @@ namespace Shredsquatch.Tests.Editor
             new Spec(SoundId.CrevasseFall, 1.8f, 2.2f, 0.8f),
             new Spec(SoundId.CrevasseSquash, 0.8f, 1.1f, 0.95f),
 
+            // The animals: short, so they can play often out in the world
+            new Spec(SoundId.BirdFlush, 0.75f, 0.95f, 0.6f),
+            new Spec(SoundId.ElkSnort, 0.36f, 0.48f, 0.6f),
+            new Spec(SoundId.ElkBugle, 1.05f, 1.2f, 0.7f),
+            new Spec(SoundId.ElkHooves, 0.72f, 0.88f, 0.75f),
+            new Spec(SoundId.BearHuff, 0.4f, 0.5f, 0.6f),
+            new Spec(SoundId.BearGrowl, 0.75f, 0.95f, 0.75f),
+            new Spec(SoundId.BearRoar, 1f, 1.2f, 0.9f),
+            new Spec(SoundId.BearStumble, 0.75f, 0.95f, 0.75f),
+            new Spec(SoundId.FoxYip, 0.32f, 0.4f, 0.5f),
+            new Spec(SoundId.FoxHide, 0.32f, 0.4f, 0.4f),
+
             new Spec(SoundId.WindLoop, 4f, 4f, 0.5f),
             new Spec(SoundId.SnowLoop, 2f, 2f, 0.5f),
             new Spec(SoundId.GrindLoop, 2f, 2f, 0.6f),

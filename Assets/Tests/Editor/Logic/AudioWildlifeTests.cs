@@ -1,0 +1,389 @@
+using System;
+using NUnit.Framework;
+using Shredsquatch.Audio;
+using Shredsquatch.Audio.Synth;
+using Shredsquatch.Wildlife;
+
+namespace Shredsquatch.Tests.Editor
+{
+    /// <summary>
+    /// The animals' sounds: every piece of wildlife news has a short call that carries like the
+    /// toy sounds, the chased bear breathes from its roar until the chase ends, and only a bear
+    /// tag makes the rider cheer.
+    /// </summary>
+    [TestFixture]
+    public class AudioWildlifeTests
+    {
+        private const float LongestCall = 1.2f;   // s: every animal sound is a short toy call
+
+        private static readonly SoundId[] AnimalSounds =
+        {
+            SoundId.BirdFlush, SoundId.ElkSnort, SoundId.ElkBugle, SoundId.ElkHooves, SoundId.BearHuff,
+            SoundId.BearGrowl, SoundId.BearRoar, SoundId.BearStumble, SoundId.FoxYip, SoundId.FoxHide
+        };
+
+        private static WildlifeMoment[] Moments()
+        {
+            return (WildlifeMoment[])Enum.GetValues(typeof(WildlifeMoment));
+        }
+
+        private static AnimalCall Call(WildlifeMoment moment)
+        {
+            Assert.IsTrue(WildlifeSounds.TryGet(moment, out AnimalCall call), moment + " has no call");
+            return call;
+        }
+
+        private static bool IsBearMoment(WildlifeMoment moment)
+        {
+            return moment.ToString().StartsWith("Bear");
+        }
+
+        private static void AssertCarriesLikeAToySound(CueSound sound, string what)
+        {
+            Assert.IsTrue((int)sound.Id >= 0 && (int)sound.Id < SoundSynth.Count, what);
+            Assert.IsFalse(SoundSynth.IsLoop(sound.Id), what);
+
+            Assert.Greater(sound.Volume, 0f, what);
+            Assert.LessOrEqual(sound.Volume, 1f, what);
+
+            Assert.LessOrEqual(sound.PitchLow, 1f, what);
+            Assert.GreaterOrEqual(sound.PitchHigh, 1f, what);
+            Assert.GreaterOrEqual(sound.PitchLow, 0.85f, what);
+            Assert.LessOrEqual(sound.PitchHigh, 1.2f, what);
+
+            Assert.Greater(sound.Near, 0f, what);
+            Assert.Greater(sound.Far, sound.Near, what);
+            Assert.GreaterOrEqual(sound.Gap, 0f, what);
+            Assert.Less(sound.Gap, 1f, what);
+        }
+
+        // ------------------------------------------------------------------ the sounds
+
+        [Test]
+        public void EveryAnimalSound_IsAShortOneShot()
+        {
+            foreach (SoundId id in AnimalSounds)
+            {
+                Assert.IsFalse(SoundSynth.IsLoop(id), id.ToString());
+                float seconds = (float)SoundSynth.Render(id).Length / SoundSynth.SampleRate;
+                Assert.LessOrEqual(seconds, LongestCall, id + " is " + seconds.ToString("0.00") + " s");
+            }
+        }
+
+        [Test]
+        public void TheAnimalSounds_FollowTheGlacierAndPrecedeTheLoops()
+        {
+            // Appended after the last one-shot before them, so no earlier sound was re-seeded
+            Assert.AreEqual((int)SoundId.CrevasseSquash + 1, (int)SoundId.BirdFlush);
+            for (int i = 1; i < AnimalSounds.Length; i++)
+            {
+                Assert.AreEqual((int)AnimalSounds[i - 1] + 1, (int)AnimalSounds[i], AnimalSounds[i].ToString());
+            }
+            Assert.AreEqual((int)SoundId.FoxHide + 1, (int)SoundId.WindLoop);
+        }
+
+        // ------------------------------------------------------------------ the news -> sound table
+
+        [Test]
+        public void EveryMoment_HasACall()
+        {
+            Assert.AreEqual(Moments().Length, WildlifeSounds.Count);
+            foreach (WildlifeMoment moment in Moments())
+            {
+                Call(moment);
+            }
+        }
+
+        [TestCase(WildlifeMoment.FlockFlushed, SoundId.BirdFlush)]
+        [TestCase(WildlifeMoment.HerdAlerted, SoundId.ElkSnort)]
+        [TestCase(WildlifeMoment.HerdScattered, SoundId.ElkHooves)]
+        [TestCase(WildlifeMoment.FoxAlerted, SoundId.FoxYip)]
+        [TestCase(WildlifeMoment.FoxHidden, SoundId.FoxHide)]
+        [TestCase(WildlifeMoment.FoxBolted, SoundId.FoxYip)]
+        [TestCase(WildlifeMoment.BearAppeared, SoundId.BearRoar)]
+        [TestCase(WildlifeMoment.BearStumbled, SoundId.BearStumble)]
+        [TestCase(WildlifeMoment.BearTagged, SoundId.BearGrowl)]
+        [TestCase(WildlifeMoment.BearGotAway, SoundId.BearHuff)]
+        public void EachMoment_PlaysItsAnimalsCall(WildlifeMoment moment, SoundId expected)
+        {
+            Assert.AreEqual(expected, Call(moment).Sound.Id);
+            Assert.IsTrue(Array.IndexOf(AnimalSounds, expected) >= 0, expected + " is an animal sound");
+        }
+
+        [Test]
+        public void EveryCall_CarriesLikeAToySound()
+        {
+            foreach (WildlifeMoment moment in Moments())
+            {
+                AnimalCall call = Call(moment);
+                AssertCarriesLikeAToySound(call.Sound, moment.ToString());
+                if (call.HasExtra) AssertCarriesLikeAToySound(call.Extra, moment + " (second call)");
+            }
+            AssertCarriesLikeAToySound(WildlifeSounds.Panting, "the bear's breathing");
+            Assert.AreEqual(SoundId.BearHuff, WildlifeSounds.Panting.Id);
+        }
+
+        [Test]
+        public void OnlyTheHerdsAlert_SometimesBringsTheBullsBugle()
+        {
+            foreach (WildlifeMoment moment in Moments())
+            {
+                AnimalCall call = Call(moment);
+                if (moment != WildlifeMoment.HerdAlerted)
+                {
+                    Assert.IsFalse(call.HasExtra, moment.ToString());
+                    continue;
+                }
+
+                // Sometimes, not always, after the snort, and rarely
+                Assert.AreEqual(SoundId.ElkBugle, call.Extra.Id);
+                Assert.Greater(call.ExtraChance, 0f);
+                Assert.Less(call.ExtraChance, 1f);
+                Assert.Greater(call.ExtraDelay, 0f);
+                Assert.Greater(call.ExtraRest, 5f);
+            }
+        }
+
+        [Test]
+        public void TheBearsCalls_AreSaidByItsOwnVoice_AndTheOthersShareTheWorldVoices()
+        {
+            foreach (WildlifeMoment moment in Moments())
+            {
+                Assert.AreEqual(IsBearMoment(moment), Call(moment).OnBear, moment.ToString());
+            }
+        }
+
+        [Test]
+        public void RunningAnimals_TakeTheirCallsWithThem()
+        {
+            Assert.IsTrue(Call(WildlifeMoment.HerdScattered).Follows, "the hooves run off with the herd");
+            Assert.IsTrue(Call(WildlifeMoment.FoxBolted).Follows, "the yip goes with the fox");
+            Assert.IsFalse(Call(WildlifeMoment.FoxHidden).Follows, "a hidden fox lies still");
+        }
+
+        [Test]
+        public void TheBearsStartleAndStumble_AreNeverDetuned()
+        {
+            // Scripted moments, like the dazed Sasquatch
+            Assert.IsFalse(Call(WildlifeMoment.BearAppeared).Sound.Varies);
+            Assert.IsFalse(Call(WildlifeMoment.BearStumbled).Sound.Varies);
+        }
+
+        [Test]
+        public void OnlyABearTag_MakesTheRiderCheer()
+        {
+            foreach (WildlifeMoment moment in Moments())
+            {
+                Assert.AreEqual(moment == WildlifeMoment.BearTagged, Call(moment).Cheers, moment.ToString());
+            }
+        }
+
+        [Test]
+        public void TryGet_RejectsAValueThatIsNoMoment()
+        {
+            Assert.IsFalse(WildlifeSounds.TryGet((WildlifeMoment)(-1), out AnimalCall before));
+            Assert.AreEqual(0f, before.Sound.Volume, "nothing to play");
+            Assert.IsFalse(before.HasExtra);
+            Assert.IsFalse(WildlifeSounds.TryGet((WildlifeMoment)WildlifeSounds.Count, out AnimalCall after));
+            Assert.AreEqual(0f, after.Sound.Volume, "nothing to play");
+            Assert.IsFalse(after.Cheers);
+        }
+
+        // ------------------------------------------------------------------ the bear's breathing
+
+        [Test]
+        public void Breathing_StartsWithTheChase_AfterTheRoar()
+        {
+            var panting = new BearPanting();
+            Assert.IsFalse(panting.Update(0f, 10f, out _), "no chase, no breath");
+
+            panting.Heard(WildlifeMoment.BearAppeared, 10f);
+            Assert.IsTrue(panting.IsRunning);
+            Assert.IsFalse(panting.Update(10f, 10f, out _), "the roar is heard out first");
+            Assert.IsFalse(panting.Update(10f + BearPanting.RoarHold - 0.01f, 10f, out _));
+            Assert.IsTrue(panting.Update(10f + BearPanting.RoarHold, 10f, out float volume));
+            Assert.Greater(volume, 0f);
+        }
+
+        [TestCase(WildlifeMoment.BearTagged)]
+        [TestCase(WildlifeMoment.BearGotAway)]
+        public void Breathing_EndsWithTheChase(WildlifeMoment end)
+        {
+            var panting = new BearPanting();
+            panting.Heard(WildlifeMoment.BearAppeared, 0f);
+            Assert.IsTrue(panting.Update(5f, 30f, out _));
+
+            Assert.IsTrue(BearPanting.Ends(end));
+            panting.Heard(end, 5.5f);
+            Assert.IsFalse(panting.IsRunning);
+            Assert.IsFalse(panting.Update(100f, 30f, out _));
+        }
+
+        [Test]
+        public void Breathing_IgnoresTheOtherAnimals()
+        {
+            var panting = new BearPanting();
+            foreach (WildlifeMoment moment in Moments())
+            {
+                if (IsBearMoment(moment)) continue;
+
+                Assert.IsFalse(BearPanting.Ends(moment), moment.ToString());
+                panting.Heard(moment, 0f);
+                Assert.IsFalse(panting.IsRunning, moment + " started the bear's breathing");
+            }
+
+            panting.Heard(WildlifeMoment.BearAppeared, 0f);
+            foreach (WildlifeMoment moment in Moments())
+            {
+                if (!IsBearMoment(moment)) panting.Heard(moment, 1f);
+            }
+            Assert.IsTrue(panting.IsRunning, "the other animals ended the chase");
+            Assert.IsTrue(panting.Update(BearPanting.RoarHold, 30f, out _), "the other animals moved the first breath");
+        }
+
+        [Test]
+        public void Breathing_RepeatsEveryHalfSecondToASecond_QuickerAndLouderWhenClose()
+        {
+            float far = BearPanting.Interval(BearPanting.Closeness(500f));
+            float near = BearPanting.Interval(BearPanting.Closeness(0f));
+            Assert.AreEqual(1f, far, 1e-4f);
+            Assert.AreEqual(0.6f, near, 1e-4f);
+
+            float lastInterval = float.MaxValue;
+            float lastVolume = 0f;
+            for (float distance = 120f; distance >= 0f; distance -= 5f)
+            {
+                float closeness = BearPanting.Closeness(distance);
+                float interval = BearPanting.Interval(closeness);
+                float volume = BearPanting.Volume(closeness);
+
+                Assert.GreaterOrEqual(interval, 0.6f - 1e-4f);
+                Assert.LessOrEqual(interval, 1f + 1e-4f);
+                Assert.LessOrEqual(interval, lastInterval, "slower as the rider closed in, at " + distance + " m");
+                Assert.GreaterOrEqual(volume, lastVolume, "quieter as the rider closed in, at " + distance + " m");
+                Assert.Greater(volume, 0f);
+                Assert.LessOrEqual(volume, 1f);
+                lastInterval = interval;
+                lastVolume = volume;
+            }
+            Assert.Greater(BearPanting.Volume(1f), BearPanting.Volume(0f));
+        }
+
+        [Test]
+        public void Breathing_KeepsItsPaceThroughTheChase()
+        {
+            var panting = new BearPanting();
+            panting.Heard(WildlifeMoment.BearAppeared, 0f);
+
+            // A frame every 1/60 s for 20 s, the rider closing from 100 m to 0
+            float last = float.NaN;
+            int huffs = 0;
+            for (int frame = 0; frame < 1200; frame++)
+            {
+                float time = frame / 60f;
+                float distance = 100f - 5f * time;
+                if (!panting.Update(time, distance, out float volume)) continue;
+
+                if (!float.IsNaN(last))
+                {
+                    float gap = time - last;
+                    Assert.GreaterOrEqual(gap, 0.6f - 1e-3f, "huffs at " + last + " and " + time + " s");
+                    Assert.LessOrEqual(gap, 1f + 1f / 60f + 1e-3f, "huffs at " + last + " and " + time + " s");
+                }
+                last = time;
+                huffs++;
+            }
+            Assert.Greater(huffs, 18);
+            Assert.Less(huffs, 33);
+        }
+
+        [Test]
+        public void Breathing_WaitsForAStumbleToBeHeard()
+        {
+            var panting = new BearPanting();
+            panting.Heard(WildlifeMoment.BearAppeared, 0f);
+            Assert.IsTrue(panting.Update(BearPanting.RoarHold, 50f, out _));
+
+            panting.Heard(WildlifeMoment.BearStumbled, 1.2f);
+            Assert.IsFalse(panting.Update(1.2f + BearPanting.StumbleHold - 0.01f, 50f, out _));
+            Assert.IsTrue(panting.Update(1.2f + BearPanting.StumbleHold, 50f, out _));
+
+            // A stumble with no chase on starts nothing
+            var idle = new BearPanting();
+            idle.Heard(WildlifeMoment.BearStumbled, 0f);
+            Assert.IsFalse(idle.IsRunning);
+        }
+
+        [Test]
+        public void Breathing_StopsWhenTheBearIsGone_AndANewChaseStartsAfresh()
+        {
+            var panting = new BearPanting();
+            panting.Heard(WildlifeMoment.BearAppeared, 0f);
+            panting.Stop();
+            Assert.IsFalse(panting.Update(10f, 10f, out _));
+
+            panting.Heard(WildlifeMoment.BearAppeared, 20f);
+            Assert.IsFalse(panting.Update(20f, 10f, out _));
+            Assert.IsTrue(panting.Update(20f + BearPanting.RoarHold, 10f, out _));
+        }
+
+        [Test]
+        public void Closeness_HandlesAMissingDistance()
+        {
+            Assert.AreEqual(0f, BearPanting.Closeness(float.NaN));
+            Assert.AreEqual(0f, BearPanting.Closeness(float.MaxValue));
+            Assert.AreEqual(0f, BearPanting.Closeness(float.PositiveInfinity));
+            Assert.AreEqual(1f, BearPanting.Closeness(-5f));
+        }
+
+        // ------------------------------------------------------------------ the rider's cheer
+
+        [Test]
+        public void ABearTag_MakesTheRiderCheerBig_AfterTheGrowlStarts()
+        {
+            var mood = new RiderMood();
+            mood.BearTagged(10f);
+            Assert.AreEqual(RiderLine.None, mood.Update(10f));
+            Assert.AreEqual(RiderLine.BigCheer, mood.Update(10f + RiderMood.CheerDelay));
+            Assert.AreEqual(RiderLine.None, mood.Update(20f), "once");
+        }
+
+        [Test]
+        public void ABearTag_IsCheeredEvenRightAfterATrick()
+        {
+            var mood = new RiderMood();
+            mood.TrickLanded(0f, "Backflip", 800, 1);
+            Assert.AreEqual(RiderLine.SmallCheer, mood.Update(RiderMood.CheerDelay));
+
+            mood.BearTagged(1f);
+            Assert.AreEqual(RiderLine.BigCheer, mood.Update(1f + RiderMood.CheerDelay));
+
+            // ... and the trick cheers rest after it as after any cheer
+            mood.TrickLanded(2f, "Frontflip", 9000, 5);
+            Assert.AreEqual(RiderLine.None, mood.Update(3f));
+        }
+
+        [Test]
+        public void ABearTag_ReplacesAWaitingSmallCheer_ButNotAGasp()
+        {
+            var mood = new RiderMood();
+            mood.TrickLanded(0f, "Backflip", 800, 1);
+            mood.BearTagged(0.05f);
+            Assert.AreEqual(RiderLine.BigCheer, mood.Update(1f));
+
+            mood.Reset();
+            mood.SasquatchAppeared(0f);
+            mood.BearTagged(0.1f);
+            Assert.AreEqual(RiderLine.Gasp, mood.Update(RiderMood.RoarGaspDelay));
+        }
+
+        [Test]
+        public void ABearTag_IsNotCheeredDownACrevasse()
+        {
+            var mood = new RiderMood();
+            mood.Fell();
+            mood.BearTagged(1f);
+            Assert.AreEqual(RiderLine.None, mood.Update(2f));
+        }
+    }
+}

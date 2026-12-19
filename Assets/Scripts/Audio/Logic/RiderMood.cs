@@ -4,8 +4,9 @@ namespace Shredsquatch.Audio
 {
     /// <summary>
     /// When the rider speaks, and what: a gasp at the Sasquatch's entrance roar and on its first
-    /// close approach, panicked yelps when it is right behind, a cheer when a trick lands, an oof
-    /// at a wipeout, a phew when it is dazed right behind, a scream down a crevasse.
+    /// close approach, panicked yelps when it is right behind, a cheer when a trick lands (and a
+    /// big one for tagging a bear), an oof at a wipeout, a phew when it is dazed right behind, a
+    /// scream down a crevasse.
     /// The rider has one mouth: a line cuts off only a line that matters less (Priority), and
     /// after the scream there is nothing more to say until the next run.
     /// Engine-free: GameAudioDirector feeds it the game and the time (Time.time, so nothing
@@ -171,6 +172,18 @@ namespace Shredsquatch.Audio
         {
             if (distance > PhewDistance) return;
             Schedule(RiderLine.Phew, time + PhewDelay);
+        }
+
+        /// <summary>
+        /// The rider tagged a bear: the big cheer. A tag is rarer than any trick, so it is cheered
+        /// even straight after a trick's cheer; trick cheers then rest as after any other.
+        /// </summary>
+        public void BearTagged(float time)
+        {
+            if (_falling) return;
+
+            _lastCheer = time;
+            Schedule(RiderLine.BigCheer, time + CheerDelay);
         }
 
         /// <summary>Into a crevasse: the scream (once), and nothing else until Reset.</summary>

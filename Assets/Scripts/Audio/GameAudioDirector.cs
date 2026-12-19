@@ -12,10 +12,11 @@ namespace Shredsquatch.Audio
     /// <summary>
     /// Decides what the game sounds like from moment to moment: turns gameplay events into
     /// one-shots, keeps the wind, snow, ice and grind loops in step with the rider, gives the
-    /// Sasquatch its footfalls, breath and growls, gives the rider a voice (RiderMood decides
+    /// Sasquatch its footfalls, breath and growls, gives the animals their calls and the chased
+    /// bear its breath (GameAudioDirector.Wildlife.cs), gives the rider a voice (RiderMood decides
     /// when) and picks the music for the state of the chase. AudioManager does the actual playing.
     /// </summary>
-    public class GameAudioDirector : MonoBehaviour
+    public partial class GameAudioDirector : MonoBehaviour
     {
         public static GameAudioDirector Instance { get; private set; }
 
@@ -311,6 +312,7 @@ namespace Shredsquatch.Audio
                 else UpdateRideLoops(audio, gm);
 
                 UpdateChase(audio, Time.deltaTime);
+                UpdateWildlife(audio);
 
                 // A trick whose combo count never followed it still gets its cheer
                 if (_trickWaiting) LandTrick(1);
@@ -574,6 +576,7 @@ namespace Shredsquatch.Audio
             _trickName = null;
             _falling = false;
             _squashed = false;
+            ResetWildlife();
 
             AudioManager audio = AudioManager.Instance;
             if (audio != null)
@@ -585,6 +588,8 @@ namespace Shredsquatch.Audio
 
         private void HandleGameOver()
         {
+            EndBearChase();
+
             GameManager gm = GameManager.Instance;
             RunEndReason reason = gm != null ? gm.LastEndReason : RunEndReason.Caught;
 

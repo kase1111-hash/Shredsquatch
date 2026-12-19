@@ -100,6 +100,18 @@ namespace Shredsquatch.Audio.Synth
         CrevasseFall,
         CrevasseSquash,
 
+        // The animals, heard where they are (GameAudioDirector plays them from WildlifeSounds)
+        BirdFlush,          // a flock bursting out of a tree: wings and alarm chirps
+        ElkSnort,           // a herd's heads come up to watch the rider
+        ElkBugle,           // ... and now and then the bull calls
+        ElkHooves,          // the herd galloping off
+        BearHuff,           // the chased bear panting, and its huff as it gets away
+        BearGrowl,          // the bear grumbling as the rider tags it
+        BearRoar,           // the bear's startle: the chase is on
+        BearStumble,        // a throw trips it: a bonk, an "oof" and a thump
+        FoxYip,             // a fox sees the rider, or bolts
+        FoxHide,            // a fox curls up and vanishes into the snow
+
         // Loops (seamless)
         WindLoop,
         SnowLoop,

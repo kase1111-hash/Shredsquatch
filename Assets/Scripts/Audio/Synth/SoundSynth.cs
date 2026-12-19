@@ -113,6 +113,17 @@ namespace Shredsquatch.Audio.Synth
                 case SoundId.CrevasseFall: return CrevasseFall(ref rng);
                 case SoundId.CrevasseSquash: return CrevasseSquash(ref rng);
 
+                case SoundId.BirdFlush: return BirdFlush(ref rng);
+                case SoundId.ElkSnort: return ElkSnort(ref rng);
+                case SoundId.ElkBugle: return ElkBugle(ref rng);
+                case SoundId.ElkHooves: return ElkHooves(ref rng);
+                case SoundId.BearHuff: return BearHuff(ref rng);
+                case SoundId.BearGrowl: return BearGrowl(ref rng);
+                case SoundId.BearRoar: return BearRoar(ref rng);
+                case SoundId.BearStumble: return BearStumble(ref rng);
+                case SoundId.FoxYip: return FoxYip(ref rng);
+                case SoundId.FoxHide: return FoxHide(ref rng);
+
                 case SoundId.WindLoop: return WindLoop(ref rng);
                 case SoundId.SnowLoop: return SnowLoop(ref rng);
                 case SoundId.GrindLoop: return GrindLoop(ref rng);
