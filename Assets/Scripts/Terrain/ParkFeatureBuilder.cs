@@ -473,15 +473,18 @@ namespace Shredsquatch.Terrain
 
                     float lx = (float)(drop.LipX - ctx.CentreX);
                     float lz = (float)(drop.LipZ - ctx.CentreZ);
-                    var go = new GameObject("DropZone");
+                    var go = new GameObject(drop.IsCliff ? "CliffZone" : "DropZone");
                     ctx.Chunk.AdoptObject(go, new Vector3(lx, ctx.Chunk.SampleHeight(lx, lz), lz), Quaternion.identity);
+
+                    // The zone spans the full-height core of the lip, a metre past it each side
+                    float halfWidth = (float)drop.Core + 1f;
                     ConfigureZone(go, JumpController.RampType.CliffJump, true, Constants.Launch.DropMaxEntryAngle,
-                        new Vector3(0f, 1.5f, -3f), new Vector3(26f, 6f, 8f));
+                        new Vector3(0f, 1.5f, -3f), new Vector3(halfWidth * 2f, 6f, 8f));
 
                     // Poles either side of the lip so the drop reads from the run-up
                     Vector3 poleScale = new Vector3(0.15f, 1.6f, 0.15f);
-                    AddVisualCube(go.transform, "MarkerL", new Vector3(-13f, 0.8f, 0f), Quaternion.identity, poleScale, marker);
-                    AddVisualCube(go.transform, "MarkerR", new Vector3(13f, 0.8f, 0f), Quaternion.identity, poleScale, marker);
+                    AddVisualCube(go.transform, "MarkerL", new Vector3(-halfWidth, 0.8f, 0f), Quaternion.identity, poleScale, marker);
+                    AddVisualCube(go.transform, "MarkerR", new Vector3(halfWidth, 0.8f, 0f), Quaternion.identity, poleScale, marker);
                 }
             }
         }
@@ -501,7 +504,7 @@ namespace Shredsquatch.Terrain
                 for (int k = 0; k < slices; k++)
                 {
                     double z = ctx.MinZ + (k + 0.5) * sliceLength;
-                    if (TerrainFeatures.ChutePresence(ctx.Seed, lane, z) < 0.6) continue;
+                    if (TerrainFeatures.ChutePresence(ctx.Seed, ctx.Settings, lane, z) < 0.6) continue;
 
                     double centre = TerrainFeatures.ChuteCentre(lane, z, jitter, phase);
                     float yaw = (float)(Math.Atan(TerrainFeatures.ChuteCentreSlope(z, phase)) * 180.0 / Math.PI);
