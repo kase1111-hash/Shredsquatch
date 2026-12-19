@@ -1,4 +1,12 @@
 using UnityEngine;
+using UnityEngine.Rendering;
+using Shredsquatch.Art;
+using Shredsquatch.Audio;
+using Shredsquatch.Core;
+using Shredsquatch.Player;
+using Shredsquatch.Procedural;
+using Shredsquatch.Sasquatch;
+using Shredsquatch.Toys;
 
 namespace Shredsquatch.Throwing
 {
@@ -7,9 +15,66 @@ namespace Shredsquatch.Throwing
     /// lobs one, holding aim narrows the view and steadies the throw, and the crosshair key shows
     /// or hides the crosshair. Targets react through IShotTarget; the Sasquatch is dazed by
     /// SasquatchAI.Stun.
+    ///
+    /// Each throw is solved to land where the middle of the screen points (the first thing along
+    /// the view within 160 m), leading the Sasquatch when that is what the view is on, and keeps
+    /// 40% of the rider's speed so a throw back up the slope still flies. Throws are moved by hand
+    /// each frame and swept with a sphere cast; they live in a fixed pool, as do the puffs and
+    /// ticks they leave where they land, so nothing is allocated while riding.
     /// </summary>
+    [DefaultExecutionOrder(30)]   // after the input (-100) and the camera's look (20) for the frame
     public class ProjectileThrower : MonoBehaviour
     {
+        private const string LitShader = "Universal Render Pipeline/Lit";
+
+        // What the throws look like in flight
+        private const float SnowballViewScale = 1.15f;  // the art's 0.1 m ball drawn at the 0.12 m it hits with
+        private const float PelletViewScale = 1.4f;     // a touch larger than life so it reads in flight
+        private const float GrowSeconds = 0.06f;        // it leaves the hand a little smaller and swells to size
+        private const float SnowballSpin = 540f;        // degrees per second a snowball tumbles
+
+        // What they leave where they land
+        private const int SplatCount = 10;
+        private const float SnowSplatSeconds = 0.5f;
+        private const float TickSplatSeconds = 0.22f;
+        private const float SnowSplatSize = 1.15f;
+        private const float TickSplatSize = 1.1f;
+
+        // The Sasquatch's trigger is far wider than its fur: a burst on it is drawn on the fur
+        private const float FurDepth = 0.8f;
+        private const float FurLow = 0.4f;
+        private const float FurHigh = 3.2f;
+
+        private const float AimedKickShare = 0.6f;
+        private const float PartLookupSeconds = 1f;
+
+        private static readonly Color SnowWhite = new Color(0.94f, 0.97f, 1f);
+
+        /// <summary>One throw in the air.</summary>
+        private struct Shot
+        {
+            public bool Live;
+            public AmmoKind Ammo;
+            public Vector3 Position;
+            public Vector3 Velocity;
+            public float Gravity;
+            public float Radius;
+            public float Age;
+            public float Lifetime;
+            public Vector3 Shooter;
+            public Color Tint;
+            public Vector3 SpinAxis;
+        }
+
+        /// <summary>One puff of powder or plastic tick where a throw landed.</summary>
+        private struct Splat
+        {
+            public bool Live;
+            public float Age;
+            public float Duration;
+            public float Size;
+        }
+
         /// <summary>The rider's thrower, for the HUD's crosshair.</summary>
         public static ProjectileThrower Local { get; private set; }
 
@@ -23,22 +88,847 @@ namespace Shredsquatch.Throwing
         public bool ShowCrosshair => CrosshairOn || IsAiming;
 
         /// <summary>How far the next throw has reloaded: 0 just thrown, 1 ready.</summary>
-        public float ReadyFraction => 1f;
+        public float ReadyFraction => _trigger.ReadyFraction;
 
         /// <summary>True when the rider's skin shoots plastic pellets instead of throwing snowballs.</summary>
-        public bool UsesPellets => false;
+        public bool UsesPellets { get; private set; }
 
         /// <summary>The colour of the ammunition: white snowballs, or pellets in the rider's toy colour.</summary>
-        public Color AmmoColor => Color.white;
+        public Color AmmoColor { get; private set; } = SnowWhite;
+
+        private readonly Shot[] _shots = new Shot[ThrowTuning.PoolSize];
+        private readonly Transform[] _shotViews = new Transform[ThrowTuning.PoolSize];
+        private readonly Splat[] _splats = new Splat[SplatCount];
+        private readonly Transform[] _splatViews = new Transform[SplatCount];
+        private readonly RaycastHit[] _sweepHits = new RaycastHit[16];
+        private readonly RaycastHit[] _aimHits = new RaycastHit[32];
+        private readonly ThrowTrigger _trigger =
+            new ThrowTrigger(ThrowTuning.SnowballInterval, false, ThrowTuning.PressBuffer);
+
+        private int _mask = ~0;
+
+        // The rider's parts, found once and looked for again while any is missing
+        private Transform _root;
+        private PlayerInput _input;
+        private FirstPersonCamera _view;
+        private RiderAnimator _rider;
+        private SnowboardPhysics _physics;
+        private CrashHandler _crash;
+        private CrevasseWatcher _crevasse;
+        private float _nextPartLookup;
+        private GameManager _game;
+
+        // The art the pooled views wear: rebuilt when the outfit or its colour changes
+        private Transform _pool;
+        private int _look = -1;
+        private bool _lookDirty = true;
+        private string _shotKey;
+        private string _splatKey;
+        private ArtColor _plastic;
+        private int _nextSplat;
+
+        // The click that starts or resumes a run is not a throw, nor is a button still held from it
+        private bool _needRelease = true;
+        private int _armFrame = -1;
+
+        private bool _buildFailed;
+        private bool _strikeFailed;
+
+        // With domain reload off in the editor, statics outlive the objects that set them
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics()
+        {
+            Local = null;
+        }
+
+        #region Lifecycle
+
+        private void Awake()
+        {
+            var controller = GetComponentInParent<PlayerController>();
+            _root = controller != null ? controller.transform : transform;
+
+            // Throws meet everything but the rider, what asks to be ignored, and the interface
+            ExcludeLayer("Player", 9);
+            ExcludeLayer("Ignore Raycast", 2);
+            ExcludeLayer("UI", 5);
+
+            FindParts();
+            ResolveAmmo();
+        }
 
         private void OnEnable()
         {
             Local = this;
         }
 
+        private void Start()
+        {
+            FindParts();
+            Hook(GameManager.Instance);
+            GameSettings.Changed += HandleSettingsChanged;
+            ResolveAmmo();
+            EnsureViews();
+        }
+
         private void OnDisable()
         {
             if (Local == this) Local = null;
+            if (IsAiming) SetAiming(false);
+            ReleaseAll();
+        }
+
+        private void OnDestroy()
+        {
+            GameSettings.Changed -= HandleSettingsChanged;
+            Hook(null);
+            if (_pool != null) Destroy(_pool.gameObject);
+        }
+
+        private void ExcludeLayer(string layerName, int fallback)
+        {
+            int layer = LayerMask.NameToLayer(layerName);
+            if (layer < 0) layer = fallback;
+            _mask &= ~(1 << layer);
+        }
+
+        private void FindParts()
+        {
+            if (_input == null) _input = _root.GetComponentInChildren<PlayerInput>(true);
+            if (_view == null) _view = _root.GetComponentInChildren<FirstPersonCamera>(true);
+            if (_rider == null) _rider = _root.GetComponentInChildren<RiderAnimator>(true);
+            if (_physics == null) _physics = _root.GetComponentInChildren<SnowboardPhysics>(true);
+            if (_crash == null) _crash = _root.GetComponentInChildren<CrashHandler>(true);
+            if (_crevasse == null) _crevasse = _root.GetComponentInChildren<CrevasseWatcher>(true);
+        }
+
+        private bool MissingParts()
+        {
+            return _input == null || _view == null || _rider == null || _physics == null
+                || _crash == null || _crevasse == null;
+        }
+
+        // Follow whichever GameManager is current: there may be none yet in a test, or a new one
+        private void Hook(GameManager game)
+        {
+            if (_game != null)
+            {
+                _game.OnRunStarted -= ResetRun;
+                _game.OnReturnedToMenu -= ResetRun;
+                _game.OnStateChanged -= HandleStateChanged;
+            }
+
+            _game = game;
+
+            if (_game != null)
+            {
+                _game.OnRunStarted += ResetRun;
+                _game.OnReturnedToMenu += ResetRun;
+                _game.OnStateChanged += HandleStateChanged;
+            }
+        }
+
+        private void HandleSettingsChanged()
+        {
+            ResolveAmmo();
+        }
+
+        private void HandleStateChanged(GameState state)
+        {
+            if (state == GameState.Playing)
+            {
+                _needRelease = true;
+                _armFrame = Time.frameCount;
+            }
+            else if (IsAiming)
+            {
+                SetAiming(false);
+            }
+        }
+
+        /// <summary>A new run, or back to the menu: nothing in the air, the arm ready, aim let go.</summary>
+        private void ResetRun()
+        {
+            ReleaseAll();
+            _trigger.Reset();
+            if (IsAiming) SetAiming(false);
+            _needRelease = true;
+            ResolveAmmo();
+        }
+
+        #endregion
+
+        #region Frame
+
+        private void Update()
+        {
+            float dt = Time.deltaTime;
+            if (!(dt > 0f)) return;     // paused
+
+            GameManager game = GameManager.Instance;
+            if (game != _game) Hook(game);
+
+            if (Time.unscaledTime >= _nextPartLookup && MissingParts())
+            {
+                _nextPartLookup = Time.unscaledTime + PartLookupSeconds;
+                FindParts();
+            }
+
+            if (_lookDirty) EnsureViews();
+
+            bool riding = game != null && game.CurrentState == GameState.Playing;
+            bool able = riding && CanThrow();
+
+            UpdateAim(able);
+            if (riding && _input != null && _input.CrosshairToggled) ToggleCrosshair();
+
+            bool held = _input != null && _input.ThrowHeld;
+            if (_needRelease && Time.frameCount > _armFrame && !held) _needRelease = false;
+
+            bool armed = able && !_needRelease && _input != null;
+            if (_trigger.Update(dt, armed && _input.ThrowPressed, armed && held)) Throw();
+
+            Fly(dt);
+            AnimateSplats(dt);
+        }
+
+        private bool CanThrow()
+        {
+            if (_crash != null && (_crash.IsInRagdoll || _crash.IsRecovering)) return false;
+            if (_crevasse != null && _crevasse.IsFalling) return false;
+            return true;
+        }
+
+        private void UpdateAim(bool able)
+        {
+            bool aim = able && _input != null && _input.AimHeld;
+            if (aim != IsAiming) SetAiming(aim);
+        }
+
+        private void SetAiming(bool aiming)
+        {
+            IsAiming = aiming;
+            if (_rider != null) _rider.SetAiming(aiming);
+            if (_view != null) _view.SetAimZoom(aiming);
+            if (aiming) ToyAudio.Play(ToyCue.AimIn, 0.5f);
+        }
+
+        private void ToggleCrosshair()
+        {
+            CrosshairOn = !CrosshairOn;
+            if (CrosshairOn && !IsAiming) ToyAudio.Play(ToyCue.AimIn, 0.35f);
+        }
+
+        #endregion
+
+        #region Throwing
+
+        /// <summary>
+        /// Throw one now at a point in the world with the ammo the rider carries: from the hand,
+        /// solved to land there (or to carry as far as it can), steady, and without waiting for
+        /// the arm to reload. False when nothing could be thrown. For scripted throws and tests;
+        /// the rider's own throws come from the throw button.
+        /// </summary>
+        public bool ThrowAt(Vector3 point)
+        {
+            return ThrowFrom(ThrowOrigin(), point, Vector3.zero, true);
+        }
+
+        private void Throw()
+        {
+            Vector3 origin = ThrowOrigin();
+            Vector3 target = FindAimPoint(AimRay(), origin, out SasquatchAI quarry);
+            Vector3 lead = quarry != null ? quarry.Velocity : Vector3.zero;
+            ThrowFrom(origin, target, lead, IsAiming);
+        }
+
+        private bool ThrowFrom(Vector3 origin, Vector3 target, Vector3 lead, bool steady)
+        {
+            if (!Launch(origin, target, lead, steady)) return false;
+
+            if (_rider != null) _rider.PlayThrow();
+
+            float kick = UsesPellets ? ThrowTuning.PelletKick : ThrowTuning.SnowballKick;
+            if (_view != null) _view.AddKick(IsAiming ? kick * AimedKickShare : kick);
+
+            if (UsesPellets) ToyAudio.Play(ToyCue.PelletShot, 0.55f);
+            else ToyAudio.Play(ToyCue.SnowballThrow, 0.8f);
+            return true;
+        }
+
+        /// <summary>Where throws leave from: the right glove, or about where it would be.</summary>
+        private Vector3 ThrowOrigin()
+        {
+            if (_rider != null)
+            {
+                Vector3 hand = _rider.ThrowOrigin;
+                if (IsFinite(hand)) return hand;
+            }
+
+            return _root.position + Vector3.up * 1.4f + _root.right * 0.3f;
+        }
+
+        private Ray AimRay()
+        {
+            if (_view != null)
+            {
+                Ray ray = _view.AimRay;
+                if (IsFinite(ray.origin) && IsFinite(ray.direction) && ray.direction.sqrMagnitude > 0.5f) return ray;
+            }
+
+            return new Ray(_root.position + Vector3.up * 1.6f, _root.forward);
+        }
+
+        /// <summary>
+        /// The first thing along the view within range, or the point at the end of the range.
+        /// quarry is the Sasquatch when the view is on it, so the throw can lead it.
+        /// </summary>
+        private Vector3 FindAimPoint(Ray ray, Vector3 origin, out SasquatchAI quarry)
+        {
+            quarry = null;
+            Vector3 direction = ray.direction;
+
+            // Over the shoulder the view starts behind the rider: only what lies beyond the hand counts
+            float skip = Mathf.Max(0f, Vector3.Dot(origin - ray.origin, direction));
+            Vector3 start = ray.origin + direction * skip;
+            float range = ThrowTuning.AimRange;
+
+            Vector3 point = start + direction * range;
+            Collider found = null;
+
+            // The nearest solid thing (stepping past any piece of the rider)...
+            float reach = range;
+            float travelled = 0f;
+            for (int tries = 0; tries < 4 && travelled < range; tries++)
+            {
+                if (!Physics.Raycast(start + direction * travelled, direction, out RaycastHit solid,
+                        range - travelled, _mask, QueryTriggerInteraction.Ignore))
+                {
+                    break;
+                }
+
+                if (!IsMine(solid.collider))
+                {
+                    reach = travelled + solid.distance;
+                    point = solid.point;
+                    found = solid.collider;
+                    break;
+                }
+
+                travelled += solid.distance + 0.05f;
+            }
+
+            // ...unless something that is ridden through but can be hit (a balloon, the Sasquatch) is nearer
+            int count = Physics.RaycastNonAlloc(start, direction, _aimHits, reach, _mask, QueryTriggerInteraction.Collide);
+            float nearest = float.MaxValue;
+            for (int i = 0; i < count; i++)
+            {
+                Collider c = _aimHits[i].collider;
+                if (c == null || !c.isTrigger || IsMine(c) || !IsTarget(c)) continue;
+                if (_aimHits[i].distance >= nearest) continue;
+
+                nearest = _aimHits[i].distance;
+                point = _aimHits[i].distance > 0f ? _aimHits[i].point : start;
+                found = c;
+            }
+
+            if (found != null) quarry = found.GetComponentInParent<SasquatchAI>();
+            return point;
+        }
+
+        private bool Launch(Vector3 origin, Vector3 target, Vector3 lead, bool steady)
+        {
+            if (!isActiveAndEnabled || !IsFinite(origin) || !IsFinite(target)) return false;
+            if (_lookDirty || _pool == null) EnsureViews();
+            if (_lookDirty || _pool == null) return false;
+
+            bool pellets = UsesPellets;
+            float speed = pellets ? ThrowTuning.PelletSpeed : ThrowTuning.SnowballSpeed;
+            float gravity = pellets ? ThrowTuning.PelletGravity : ThrowTuning.SnowballGravity;
+
+            Vector3 carry = _physics != null ? _physics.Velocity * ThrowTuning.CarryShare : Vector3.zero;
+            if (!IsFinite(carry)) carry = Vector3.zero;
+            if (!IsFinite(lead)) lead = Vector3.zero;
+
+            Ballistics.SolveLaunch(ToFloat3(origin), ToFloat3(target), ToFloat3(lead), speed, gravity,
+                ToFloat3(carry), out Float3 solved);
+            Vector3 velocity = ToVector3(solved);
+
+            float spread = pellets
+                ? (steady ? ThrowTuning.PelletAimedSpread : ThrowTuning.PelletSpread)
+                : (steady ? 0f : ThrowTuning.SnowballSpread);
+            Vector3 own = velocity - carry;
+            if (spread > 0f && own.sqrMagnitude > 1e-4f) velocity = carry + Wobble(own, spread);
+            if (!IsFinite(velocity) || velocity.sqrMagnitude < 1e-4f) return false;
+
+            int slot = TakeSlot();
+            Transform view = _shotViews[slot];
+            if (view == null) return false;
+
+            _shots[slot] = new Shot
+            {
+                Live = true,
+                Ammo = pellets ? AmmoKind.Pellet : AmmoKind.Snowball,
+                Position = origin,
+                Velocity = velocity,
+                Gravity = gravity,
+                Radius = pellets ? ThrowTuning.PelletRadius : ThrowTuning.SnowballRadius,
+                Age = 0f,
+                Lifetime = pellets ? ThrowTuning.PelletLifetime : ThrowTuning.SnowballLifetime,
+                Shooter = _root.position,
+                Tint = AmmoColor,
+                SpinAxis = SpinAxisAcross(velocity)
+            };
+
+            view.SetPositionAndRotation(origin, pellets ? Quaternion.LookRotation(velocity) : Random.rotationUniform);
+            view.gameObject.SetActive(true);
+            PoseShot(slot, 0f);
+            return true;
+        }
+
+        /// <summary>Turn a throw a little off its line, up to degrees in any direction.</summary>
+        private static Vector3 Wobble(Vector3 velocity, float degrees)
+        {
+            Vector2 offset = Random.insideUnitCircle * degrees;
+            Quaternion frame = Quaternion.LookRotation(velocity);
+            return frame * (Quaternion.Euler(-offset.y, offset.x, 0f) * new Vector3(0f, 0f, velocity.magnitude));
+        }
+
+        // Mostly end over end, which reads as a throw; never twice the same
+        private static Vector3 SpinAxisAcross(Vector3 velocity)
+        {
+            Vector3 axis = Vector3.Cross(velocity, Vector3.up + Random.insideUnitSphere * 0.5f);
+            return axis.sqrMagnitude > 1e-6f ? axis.normalized : Vector3.right;
+        }
+
+        private int TakeSlot()
+        {
+            int oldest = 0;
+            for (int i = 0; i < _shots.Length; i++)
+            {
+                if (!_shots[i].Live) return i;
+                if (_shots[i].Age > _shots[oldest].Age) oldest = i;
+            }
+
+            Release(oldest);    // a full pool recycles the throw that has flown longest
+            return oldest;
+        }
+
+        #endregion
+
+        #region Flight
+
+        private void Fly(float dt)
+        {
+            for (int i = 0; i < _shots.Length; i++)
+            {
+                if (_shots[i].Live) FlyOne(i, dt);
+            }
+        }
+
+        private void FlyOne(int i, float dt)
+        {
+            ref Shot shot = ref _shots[i];
+            shot.Age += dt;
+            if (shot.Age >= shot.Lifetime)
+            {
+                Release(i);
+                return;
+            }
+
+            Float3 position = ToFloat3(shot.Position);
+            Float3 velocity = ToFloat3(shot.Velocity);
+            Ballistics.Step(ref position, ref velocity, shot.Gravity, dt);
+
+            Vector3 next = ToVector3(position);
+            Vector3 delta = next - shot.Position;
+            float length = delta.magnitude;
+            if (!IsFinite(next))
+            {
+                Release(i);
+                return;
+            }
+
+            if (length > 1e-5f)
+            {
+                Vector3 direction = delta / length;
+                if (Sweep(shot.Position, direction, length, shot.Radius, out RaycastHit hit))
+                {
+                    // A sweep that starts inside something reports distance 0 and no point
+                    bool inside = hit.distance <= 0f && hit.point == Vector3.zero;
+                    Vector3 point = inside ? shot.Position : hit.point;
+                    Vector3 normal = inside || hit.normal.sqrMagnitude < 0.5f ? -direction : hit.normal;
+                    Land(i, hit.collider, point, normal, direction, length / dt);
+                    return;
+                }
+            }
+
+            shot.Position = next;
+            shot.Velocity = ToVector3(velocity);
+            PoseShot(i, dt);
+        }
+
+        /// <summary>The nearest thing a throw of this radius meets on its way, or false.</summary>
+        private bool Sweep(Vector3 from, Vector3 direction, float length, float radius, out RaycastHit best)
+        {
+            best = default;
+            int count = Physics.SphereCastNonAlloc(from, radius, direction, _sweepHits, length, _mask,
+                QueryTriggerInteraction.Collide);
+
+            bool found = false;
+            float nearest = float.MaxValue;
+            for (int i = 0; i < count; i++)
+            {
+                Collider c = _sweepHits[i].collider;
+                if (c == null || IsMine(c)) continue;
+                if (c.isTrigger && !IsTarget(c)) continue;      // coins, power-ups, zones
+                if (_sweepHits[i].distance >= nearest) continue; // the results are in no order
+
+                nearest = _sweepHits[i].distance;
+                best = _sweepHits[i];
+                found = true;
+            }
+
+            return found;
+        }
+
+        private void PoseShot(int i, float dt)
+        {
+            Transform view = _shotViews[i];
+            if (view == null) return;
+
+            ref Shot shot = ref _shots[i];
+            bool pellet = shot.Ammo == AmmoKind.Pellet;
+
+            Quaternion rotation = view.rotation;
+            if (pellet)
+            {
+                if (shot.Velocity.sqrMagnitude > 1e-4f) rotation = Quaternion.LookRotation(shot.Velocity);
+            }
+            else
+            {
+                rotation = Quaternion.AngleAxis(SnowballSpin * dt, shot.SpinAxis) * rotation;
+            }
+
+            float grow = Mathf.Lerp(0.6f, 1f, ProceduralAnimation.EaseOutCubic(Mathf.Clamp01(shot.Age / GrowSeconds)));
+            float fade = Mathf.Clamp01((shot.Lifetime - shot.Age) / ThrowTuning.FadeSeconds);
+            float scale = (pellet ? PelletViewScale : SnowballViewScale) * grow * fade;
+
+            view.SetPositionAndRotation(shot.Position, rotation);
+            view.localScale = new Vector3(scale, scale, scale);
+        }
+
+        /// <summary>A throw arrived: the target reacts, the Sasquatch is dazed, or it just bursts.</summary>
+        private void Land(int i, Collider collider, Vector3 point, Vector3 normal, Vector3 direction, float speed)
+        {
+            Shot shot = _shots[i];
+            Release(i);
+
+            bool reacted = false;
+            bool splat = true;
+
+            IShotTarget target = collider != null ? collider.GetComponentInParent<IShotTarget>() : null;
+            if (target != null)
+            {
+                var info = new ShotInfo(shot.Ammo, point, normal, direction, speed, shot.Tint, shot.Shooter);
+                reacted = Strike(target, info);
+                splat = !reacted;               // a target that reacts shows its own hit
+            }
+            else
+            {
+                SasquatchAI sasquatch = collider != null ? collider.GetComponentInParent<SasquatchAI>() : null;
+                if (sasquatch != null)
+                {
+                    point = OntoFur(sasquatch, point);
+                    reacted = Daze(sasquatch);  // its fur still gets the burst
+                }
+            }
+
+            if (splat) ShowSplat(shot.Ammo, point, normal);
+            if (!reacted)
+            {
+                ToyAudio.PlayAt(shot.Ammo == AmmoKind.Pellet ? ToyCue.PelletHit : ToyCue.SnowballHit, point, HitVolume(point));
+            }
+
+            ToyEvents.ReportShot(new ShotLanded(shot.Ammo, point, reacted));
+        }
+
+        private bool Strike(IShotTarget target, ShotInfo shot)
+        {
+            try
+            {
+                return target.OnShot(shot);
+            }
+            catch (System.Exception e)
+            {
+                // One broken target must not take the rest of the run down with it
+                if (!_strikeFailed)
+                {
+                    _strikeFailed = true;
+                    Debug.LogWarning("[ProjectileThrower] a target failed to take a hit: " + e.Message);
+                }
+
+                return false;
+            }
+        }
+
+        private static bool Daze(SasquatchAI sasquatch)
+        {
+            if (!sasquatch.Stun(Constants.Targets.StunSeconds)) return false;
+
+            GameManager game = GameManager.Instance;
+            if (game != null)
+            {
+                game.ScoreTarget(ScoreTargetKind.Sasquatch, Constants.Targets.SasquatchStun, sasquatch.TopOfHead, "DAZED!");
+            }
+
+            GameFeedback feedback = GameFeedback.Instance;
+            if (feedback != null) feedback.TriggerRumble(0.25f, 0.45f, 0.15f);
+            return true;
+        }
+
+        private static Vector3 OntoFur(SasquatchAI sasquatch, Vector3 point)
+        {
+            Vector3 feet = sasquatch.transform.position;
+            var middle = new Vector3(feet.x, Mathf.Clamp(point.y, feet.y + FurLow, feet.y + FurHigh), feet.z);
+            return Vector3.MoveTowards(point, middle, FurDepth);
+        }
+
+        private float HitVolume(Vector3 point)
+        {
+            Camera eye = _view != null ? _view.ViewCamera : null;
+            Vector3 ear = eye != null ? eye.transform.position : _root.position;
+            return Mathf.Lerp(0.7f, 0.12f, Mathf.Clamp01(Vector3.Distance(ear, point) / 90f));
+        }
+
+        private bool IsMine(Collider c)
+        {
+            return c.transform.IsChildOf(_root);
+        }
+
+        private static bool IsTarget(Collider c)
+        {
+            return c.GetComponentInParent<IShotTarget>() != null || c.GetComponentInParent<SasquatchAI>() != null;
+        }
+
+        private void Release(int i)
+        {
+            _shots[i].Live = false;
+            if (_shotViews[i] != null) _shotViews[i].gameObject.SetActive(false);
+        }
+
+        private void ReleaseAll()
+        {
+            for (int i = 0; i < _shots.Length; i++)
+            {
+                if (_shots[i].Live) Release(i);
+            }
+
+            for (int i = 0; i < _splats.Length; i++)
+            {
+                if (_splats[i].Live) HideSplat(i);
+            }
+        }
+
+        #endregion
+
+        #region Splats
+
+        private void ShowSplat(AmmoKind ammo, Vector3 point, Vector3 normal)
+        {
+            int slot = _nextSplat;
+            _nextSplat = (_nextSplat + 1) % _splats.Length;
+
+            Transform view = _splatViews[slot];
+            if (view == null) return;
+
+            bool pellet = ammo == AmmoKind.Pellet;
+            Vector3 up = normal.sqrMagnitude > 0.5f ? normal.normalized : Vector3.up;
+            Quaternion rotation = Quaternion.FromToRotation(Vector3.up, up) * Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
+
+            view.SetPositionAndRotation(point, rotation);
+            view.localScale = Vector3.zero;
+            view.gameObject.SetActive(true);
+
+            _splats[slot] = new Splat
+            {
+                Live = true,
+                Age = 0f,
+                Duration = pellet ? TickSplatSeconds : SnowSplatSeconds,
+                Size = (pellet ? TickSplatSize : SnowSplatSize) * Random.Range(0.85f, 1.15f)
+            };
+        }
+
+        private void AnimateSplats(float dt)
+        {
+            for (int i = 0; i < _splats.Length; i++)
+            {
+                if (!_splats[i].Live) continue;
+
+                ref Splat splat = ref _splats[i];
+                splat.Age += dt;
+                Transform view = _splatViews[i];
+                if (splat.Age >= splat.Duration || view == null)
+                {
+                    HideSplat(i);
+                    continue;
+                }
+
+                // Bursts out a little past its size, holds, then sinks away
+                float t = splat.Age / splat.Duration;
+                float grow = ProceduralAnimation.EaseOutBack(Mathf.Clamp01(t / 0.3f));
+                float shrink = 1f - ProceduralAnimation.EaseInOutCubic(Mathf.Clamp01((t - 0.55f) / 0.45f));
+                float scale = Mathf.Max(0f, splat.Size * grow * shrink);
+                view.localScale = new Vector3(scale, scale, scale);
+            }
+        }
+
+        private void HideSplat(int i)
+        {
+            _splats[i].Live = false;
+            if (_splatViews[i] != null) _splatViews[i].gameObject.SetActive(false);
+        }
+
+        #endregion
+
+        #region Look
+
+        /// <summary>Which ammo the worn outfit uses, in which colour, and how fast the arm reloads.</summary>
+        private void ResolveAmmo()
+        {
+            float bestKm = 0f;
+            GameManager game = GameManager.Instance;
+            if (game != null && game.Progress != null) bestKm = game.Progress.BestDistance;
+
+            RiderSkinType skin = Cosmetics.Resolve(GameSettings.RiderSkin, bestKm);
+            bool pellets = Cosmetics.RiderSkin(skin).ShootsPellets;
+            ToyColor toy = Cosmetics.Resolve(GameSettings.RiderColor);
+            CosmeticColor plastic = Cosmetics.Toy(toy).Plastic;
+
+            UsesPellets = pellets;
+            AmmoColor = pellets ? new Color(plastic.R, plastic.G, plastic.B) : SnowWhite;
+            _trigger.Configure(pellets ? ThrowTuning.PelletInterval : ThrowTuning.SnowballInterval, pellets);
+
+            int look = pellets ? 1 + (int)toy : 0;
+            if (look == _look) return;
+
+            _look = look;
+            _plastic = new ArtColor(plastic.R, plastic.G, plastic.B);
+            _shotKey = pellets ? "Throwing/Pellet/" + (int)toy : "Throwing/Snowball";
+            _splatKey = pellets ? "Throwing/Tick/" + (int)toy : "Throwing/SnowPuff";
+            _lookDirty = true;
+        }
+
+        private void EnsureViews()
+        {
+            if (!_lookDirty && _pool != null) return;
+            if (_buildFailed) return;
+
+            try
+            {
+                BuildViews();
+                _lookDirty = false;
+            }
+            catch (System.Exception e)
+            {
+                _buildFailed = true;
+                Debug.LogWarning("[ProjectileThrower] could not build the throws, so there will be none: " + e.Message);
+            }
+        }
+
+        private void BuildViews()
+        {
+            ReleaseAll();
+
+            if (_pool == null)
+            {
+                // In the world, not under the rider: a throw flies on its own once it leaves the hand
+                var pool = new GameObject("Throws");
+                _pool = pool.transform;
+                for (int i = 0; i < _shotViews.Length; i++) _shotViews[i] = null;
+                for (int i = 0; i < _splatViews.Length; i++) _splatViews[i] = null;
+            }
+
+            Material template = FindTemplate();
+            ArtColor plastic = _plastic;
+            System.Func<ArtModel> shot;
+            System.Func<ArtModel> splat;
+            if (UsesPellets)
+            {
+                shot = () => ProjectileArt.Pellet(plastic);
+                splat = () => ProjectileArt.PlasticTick(plastic);
+            }
+            else
+            {
+                shot = ProjectileArt.Snowball;
+                splat = ProjectileArt.SnowPuff;
+            }
+
+            for (int i = 0; i < _shotViews.Length; i++)
+            {
+                _shotViews[i] = Dress(_shotViews[i], "Shot", _shotKey, shot, template);
+            }
+
+            for (int i = 0; i < _splatViews.Length; i++)
+            {
+                _splatViews[i] = Dress(_splatViews[i], "Splat", _splatKey, splat, template);
+            }
+        }
+
+        /// <summary>Put the given art on a pooled holder (made if missing), in place of what it wore.</summary>
+        private Transform Dress(Transform holder, string holderName, string key, System.Func<ArtModel> build, Material template)
+        {
+            if (holder == null)
+            {
+                var go = new GameObject(holderName);
+                go.SetActive(false);
+                holder = go.transform;
+                holder.SetParent(_pool, false);
+            }
+
+            for (int c = holder.childCount - 1; c >= 0; c--)
+            {
+                GameObject old = holder.GetChild(c).gameObject;
+                old.SetActive(false);
+                Destroy(old);
+            }
+
+            Transform art = ArtMeshFactory.AttachModel(key, build, holder, template);
+
+            // Small and quick: not worth a shadow pass
+            MeshRenderer[] renderers = art.GetComponentsInChildren<MeshRenderer>(true);
+            for (int r = 0; r < renderers.Length; r++)
+            {
+                renderers[r].shadowCastingMode = ShadowCastingMode.Off;
+                renderers[r].receiveShadows = false;
+            }
+
+            return holder;
+        }
+
+        // A lit material already on the rider, so the throws render with the scene's pipeline
+        private Material FindTemplate()
+        {
+            MeshRenderer[] renderers = _root.GetComponentsInChildren<MeshRenderer>(true);
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                Material material = renderers[i].sharedMaterial;
+                if (material != null && material.shader != null && material.shader.name == LitShader) return material;
+            }
+
+            return null;    // the factory falls back to the pipeline's lit shader
+        }
+
+        #endregion
+
+        private static Float3 ToFloat3(Vector3 v) => new Float3(v.x, v.y, v.z);
+
+        private static Vector3 ToVector3(Float3 f) => new Vector3(f.X, f.Y, f.Z);
+
+        private static bool IsFinite(Vector3 v)
+        {
+            return !float.IsNaN(v.x) && !float.IsNaN(v.y) && !float.IsNaN(v.z)
+                && !float.IsInfinity(v.x) && !float.IsInfinity(v.y) && !float.IsInfinity(v.z);
         }
     }
 }
