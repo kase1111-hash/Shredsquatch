@@ -52,11 +52,18 @@ namespace Shredsquatch.Toys
         /// <summary>It hit something that reacted (an IShotTarget that returned true, or a stun).</summary>
         public readonly bool HitTarget;
 
-        public ShotLanded(AmmoKind ammo, Vector3 point, bool hitTarget)
+        /// <summary>
+        /// What it hit paid points for it: that target's GameManager.OnTargetScored was raised
+        /// while the shot landed, so it is the last one raised before this report.
+        /// </summary>
+        public readonly bool Paid;
+
+        public ShotLanded(AmmoKind ammo, Vector3 point, bool hitTarget, bool paid = false)
         {
             Ammo = ammo;
             Point = point;
             HitTarget = hitTarget;
+            Paid = paid;
         }
     }
 
