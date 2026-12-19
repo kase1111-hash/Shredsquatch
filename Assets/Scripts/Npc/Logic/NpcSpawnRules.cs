@@ -93,6 +93,15 @@ namespace Shredsquatch.Npc
         }
 
         /// <summary>
+        /// A quiet moment to build the riders' bodies ahead of time: not riding (the title, a
+        /// pause, the results) or riding where no rider joins (the first StartZ metres).
+        /// </summary>
+        public static bool CanWarmUp(bool riding, float playerZ)
+        {
+            return !riding || DesiredCount(playerZ) == 0;
+        }
+
+        /// <summary>
         /// The distance at which exponential-squared fog of this density leaves HiddenTransmittance
         /// of a colour: past it a new rider appears without popping in. No fog hides nothing.
         /// </summary>

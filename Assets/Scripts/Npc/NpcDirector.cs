@@ -1,9 +1,13 @@
 using System;
 using UnityEngine;
+using Shredsquatch.Art;
 using Shredsquatch.Core;
 using Shredsquatch.Player;
+using Shredsquatch.Procedural;
+using Shredsquatch.Props;
 using Shredsquatch.Sasquatch;
 using Shredsquatch.Terrain;
+using Shredsquatch.Toys;
 using Shredsquatch.Tricks;
 
 namespace Shredsquatch.Npc
@@ -16,7 +20,9 @@ namespace Shredsquatch.Npc
     /// Up to four pooled riders join from 300 m down, out of sight (in the fog or behind a rise
     /// ahead, or behind the player and faster, to overtake), never past the glacier limit, and
     /// leave when they fall far behind or away. The director moves them all from its own
-    /// Update, so they share the player's position, the line gate and one physics buffer.
+    /// Update, so they share the player's position, the line gate and the physics buffers.
+    /// Their bodies are built ahead, one a frame at a quiet moment (the title, or the first
+    /// few hundred metres of a run), so a rider joining mid-run costs no more than a spawn.
     /// </summary>
     public class NpcDirector : MonoBehaviour
     {
@@ -27,6 +33,12 @@ namespace Shredsquatch.Npc
         private const float CheerRange = 40f;
         private const int SpawnAttempts = 6;
         private const string LitShader = "Universal Render Pipeline/Lit";
+
+        /// <summary>The drawn snow is looked for this far above and below where it should be, metres.</summary>
+        private const float SnowSearch = 1.5f;
+
+        /// <summary>Things built ahead of the riders, one a frame: every archetype's body, then the snow of a hit.</summary>
+        private const int WarmSteps = NpcArchetypes.Count + 1;
 
         // Hash salts (TerrainFeatures.Hash/U01): 81-89 are the riders'
         private const int SaltBehind = 81;
@@ -54,11 +66,18 @@ namespace Shredsquatch.Npc
         private readonly NpcBodyCache _bodies = new NpcBodyCache();
         private readonly NpcLineGate _gate = new NpcLineGate();
         private readonly int[] _lastLine = new int[NpcArchetypes.Count * NpcLines.MoodCount];
-        private readonly RaycastHit[] _hits = new RaycastHit[8];
+        private readonly RaycastHit[] _hits = new RaycastHit[16];
+        private readonly RaycastHit[] _snowHits = new RaycastHit[8];
+        private readonly Collider[] _overlaps = new Collider[16];
         private readonly Plane[] _frustum = new Plane[6];
 
         private Material _template;
         private bool _templateSearched;
+        private int _warmed;
+        private Material _snowBits;
+        private Material _plasticBits;
+        private Color _plasticTint;
+        private bool _splatsOff;
         private float _nextSpawn;
         private int _spawnSerial;
         private int _rollSerial;
@@ -272,6 +291,7 @@ namespace Shredsquatch.Npc
             // behind the results rather than freezing mid-turn, and no new ones join
             GameState state = manager.CurrentState;
             bool playing = state == GameState.Playing;
+            if (_warmed < WarmSteps && NpcSpawnRules.CanWarmUp(playing, _playerTransform.position.z)) WarmUp();
             if (!playing && state != GameState.GameOver) return;
             _quiet = !playing;
 
@@ -323,6 +343,25 @@ namespace Shredsquatch.Npc
             if (_sasquatchActive) _sasquatchPosition = _sasquatch.transform.position;
         }
 
+        // One thing a frame at a quiet moment (the title, or the first few hundred metres of a
+        // run): every archetype's body, so a rider's first appearance mid-run only puts on a
+        // body made earlier, then the snow a hit knocks off a rider
+        private void WarmUp()
+        {
+            try
+            {
+                if (_warmed < NpcArchetypes.Count) _bodies.TryGet((NpcArchetype)_warmed, Template(), out _, out _);
+                else SnowBits();
+                _warmed++;
+            }
+            catch (Exception e)
+            {
+                // Spawning still builds whatever is missing, as it always could
+                _warmed = WarmSteps;
+                Report("Rider bodies not built ahead after an error: ", e);
+            }
+        }
+
         #endregion
 
         #region Services for the riders
@@ -343,6 +382,74 @@ namespace Shredsquatch.Npc
                 normal = new Vector3(west - east, 2f * step, north - south).normalized;
             }
             return true;
+        }
+
+        /// <summary>Ground height at (x, z), smooth between the terrain's grid points; false while that chunk is not loaded.</summary>
+        internal bool TryGetHeight(float x, float z, out float height)
+        {
+            height = 0f;
+            return _terrain != null && _terrain.TryGetGroundHeight(x, z, out height);
+        }
+
+        /// <summary>
+        /// Height of the snow as it is drawn at (x, z): the chunk's own flat triangles, which the
+        /// smooth height cuts across between grid points by a few centimetres. Looked for within
+        /// SnowSearch of near; false where no chunk is found there.
+        /// </summary>
+        internal bool TryGetSnow(float x, float z, float near, out float height)
+        {
+            height = near;
+            var top = new Vector3(x, near + SnowSearch, z);
+            int count = Physics.RaycastNonAlloc(top, Vector3.down, _snowHits, 2f * SnowSearch, NpcRider.SnowMask,
+                QueryTriggerInteraction.Ignore);
+
+            bool found = false;
+            float best = float.MaxValue;
+            for (int i = 0; i < count; i++)
+            {
+                RaycastHit hit = _snowHits[i];
+                if (hit.distance >= best || hit.collider == null || !IsSnow(hit.collider)) continue;
+
+                best = hit.distance;
+                height = hit.point.y;
+                found = true;
+            }
+            return found;
+        }
+
+        /// <summary>A terrain chunk's own collider: the snow the riders ride on, never something to steer round.</summary>
+        internal static bool IsSnow(Collider collider)
+        {
+            return collider.TryGetComponent(out TerrainChunk _);
+        }
+
+        /// <summary>
+        /// A shot's hit on a rider: a puff of snow, or a few chips of a pellet's plastic, knocked
+        /// off where it struck. They fly on with the rider (velocity) and drop into the snow
+        /// wherever it has carried them, so they get no floor of their own.
+        /// </summary>
+        internal void Splat(in ShotInfo shot, Vector3 velocity)
+        {
+            if (_splatsOff) return;
+
+            try
+            {
+                if (shot.Ammo == AmmoKind.Pellet)
+                {
+                    PropDirector.Burst(shot.Point, velocity - shot.Direction * 2f, PlasticBits(shot.Tint), 4, 1.6f, 0.035f,
+                        float.NegativeInfinity, 1.5f);
+                }
+                else
+                {
+                    PropDirector.Burst(shot.Point, velocity + shot.Direction * 1.5f, SnowBits(), 9, 2.2f, 0.08f,
+                        float.NegativeInfinity, 1.5f);
+                }
+            }
+            catch (Exception e)
+            {
+                _splatsOff = true;
+                Report("Hit puffs on riders switched off after an error: ", e);
+            }
         }
 
         /// <summary>The centre line of a groomed run on the track at (x, z), if there is one there.</summary>
@@ -499,7 +606,7 @@ namespace Shredsquatch.Npc
                 bool visible = InView(camera, position)
                     && (behind || !fogged || ViewDepth(camera, position) < hidden);
                 if (visible && !BehindRise(camera, position)) continue;
-                if (Physics.CheckSphere(position + Vector3.up, 1.2f, NpcRider.ObstacleMask, QueryTriggerInteraction.Ignore)) continue;
+                if (Blocked(position)) continue;
 
                 NpcRider free = _riders[freeIndex] != null ? _riders[freeIndex] : CreateRider(freeIndex);
                 Spawn(free, seed, serial, behind, x, z, busy);
@@ -560,6 +667,19 @@ namespace Shredsquatch.Npc
             rider.Build(this);
             _riders[index] = rider;
             return rider;
+        }
+
+        // Room to start: no tree, rock or park piece where the rider would stand (the snow does not count)
+        private bool Blocked(Vector3 ground)
+        {
+            int count = Physics.OverlapSphereNonAlloc(ground + Vector3.up, 1.2f, _overlaps, NpcRider.ObstacleMask,
+                QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                Collider collider = _overlaps[i];
+                if (collider != null && !IsSnow(collider)) return true;
+            }
+            return false;
         }
 
         private bool TooCloseToOthers(Vector3 position)
@@ -639,6 +759,29 @@ namespace Shredsquatch.Npc
                 break;
             }
             return _template;
+        }
+
+        // The snowball's own snow: the thrower's material for it, from the shared cache
+        private Material SnowBits()
+        {
+            if (_snowBits == null)
+            {
+                ArtModel snowball = ProjectileArt.Snowball();
+                if (snowball.Parts.Count > 0) _snowBits = ArtMeshFactory.GetMaterial(snowball.Parts[0], Template());
+            }
+            return _snowBits;
+        }
+
+        // A pellet's plastic in the shot's colour (one per outfit), likewise the thrower's own
+        private Material PlasticBits(Color tint)
+        {
+            if (_plasticBits == null || tint != _plasticTint)
+            {
+                ArtModel pellet = ProjectileArt.Pellet(new ArtColor(tint.r, tint.g, tint.b));
+                _plasticBits = pellet.Parts.Count > 0 ? ArtMeshFactory.GetMaterial(pellet.Parts[0], Template()) : null;
+                _plasticTint = tint;
+            }
+            return _plasticBits;
         }
 
         #endregion

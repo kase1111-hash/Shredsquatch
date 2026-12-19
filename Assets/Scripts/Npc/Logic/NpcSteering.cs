@@ -43,6 +43,20 @@ namespace Shredsquatch.Npc
         public const float Accel = 3.5f;
         public const float Brake = 6f;
 
+        /// <summary>
+        /// The probe that looks ahead for trees, rocks and park pieces is a sphere this big,
+        /// its centre this high over the snow: it spans 0.1-1.5 m, from a knee-high rock to the
+        /// lowest branches.
+        /// </summary>
+        public const float ProbeRadius = 0.7f;
+        public const float ProbeHeight = 0.8f;
+
+        /// <summary>
+        /// The probe follows the snow in this many straight legs, each from snow height to snow
+        /// height further down, so it neither flies over a steep pitch nor dives into a roller.
+        /// </summary>
+        public const int ProbeLegs = 3;
+
         private const float Gravity = 9.81f;
         private const float TwoPi = MathF.PI * 2f;
 
@@ -50,6 +64,19 @@ namespace Shredsquatch.Npc
         public static float LookAhead(float speed)
         {
             return Math.Max(9f, speed * 0.75f);
+        }
+
+        /// <summary>How far ahead a rider looks for things to steer round at this speed, metres.</summary>
+        public static float ProbeRange(float speed)
+        {
+            return Clamp(speed * 1.1f, 8f, 30f);
+        }
+
+        /// <summary>Where leg (from 0) of the probe ends, metres ahead along the heading: equal legs out to range.</summary>
+        public static float ProbeLegEnd(float range, int leg)
+        {
+            int end = Math.Min(Math.Max(leg + 1, 1), ProbeLegs);
+            return range * end / ProbeLegs;
         }
 
         /// <summary>

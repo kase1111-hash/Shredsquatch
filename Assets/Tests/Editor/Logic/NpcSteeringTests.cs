@@ -151,7 +151,7 @@ namespace Shredsquatch.Tests.Editor
         }
 
         // Rides a carver down a wide lane past one tree, avoiding it the way NpcRider does: a
-        // forward sphere cast (0.7 m) whose strongest recent swerve is held and eased off.
+        // forward sphere cast (ProbeRadius) whose strongest recent swerve is held and eased off.
         private static float RideByATree(float dt, float speed, float amplitude, float treeX, float treeZ, float trunk)
         {
             var carver = new NpcCarver();
@@ -161,7 +161,7 @@ namespace Shredsquatch.Tests.Editor
             float closest = float.MaxValue;
             while (carver.Z < treeZ + 40f)
             {
-                float range = NpcSteering.Clamp(carver.Speed * 1.1f, 8f, 30f);
+                float range = NpcSteering.ProbeRange(carver.Speed);
                 float bias = 0f;
                 float slow = 1f;
                 if (SphereCast(carver, range, treeX, treeZ, trunk, out float distance, out float lateral))
@@ -179,7 +179,7 @@ namespace Shredsquatch.Tests.Editor
             return closest;
         }
 
-        // A 0.7 m sphere swept along the heading against a vertical trunk, in plan
+        // The probe's sphere swept along the heading against a vertical trunk, in plan
         private static bool SphereCast(NpcCarver carver, float range, float treeX, float treeZ, float trunk,
             out float distance, out float lateral)
         {
@@ -191,12 +191,62 @@ namespace Shredsquatch.Tests.Editor
             lateral = ox * dirZ - oz * dirX;
             distance = 0f;
 
-            float reach = 0.7f + trunk;
+            float reach = NpcSteering.ProbeRadius + trunk;
             if (Math.Abs(lateral) >= reach) return false;
             float back = (float)Math.Sqrt(reach * reach - lateral * lateral);
             if (along + back < 0f) return false;
             distance = Math.Max(0f, along - back);
             return distance <= range;
+        }
+
+        [Test]
+        public void TheProbe_RunsDownTheSnow_LowEnoughForAKneeHighRock()
+        {
+            // Down every pitch from flat to steep, over the rollers (1.6 m high, 60 m long) and
+            // swells standing in for the terrain noise's shorter octaves (1.7 m over 100 m, 3.3 m
+            // over 200 m), at many phases: all along the probe its sphere reaches from below
+            // knee height to above a metre, so a knee-high rock or the foot of a tree is in its
+            // way. (A level probe from a metre up passes over that rock 2 m down a 0.15 grade.)
+            const double kneeHigh = 0.5;
+            const double metreUp = 1.0;
+            foreach (double grade in new[] { 0.0, 0.15, 0.3, 0.45 })
+            {
+                foreach (float speed in new[] { NpcSteering.MinSpeed, 20f, NpcSteering.MaxSpeed })
+                {
+                    float range = NpcSteering.ProbeRange(speed);
+                    for (int step = 0; step < 36; step++)
+                    {
+                        double phase = step * Math.PI / 18.0;
+                        double Snow(double s) => -grade * s
+                            + 1.6 * Math.Sin(2.0 * Math.PI * s / 60.0 + phase)
+                            + 1.7 * Math.Sin(2.0 * Math.PI * s / 100.0 + 1.7 * phase)
+                            + 3.3 * Math.Sin(2.0 * Math.PI * s / 200.0 + 2.3 * phase);
+
+                        double from = 0.0;
+                        double fromHeight = Snow(0.0) + NpcSteering.ProbeHeight;
+                        for (int leg = 0; leg < NpcSteering.ProbeLegs; leg++)
+                        {
+                            double to = NpcSteering.ProbeLegEnd(range, leg);
+                            Assert.Greater(to, from, "each leg runs on down the hill");
+                            double toHeight = Snow(to) + NpcSteering.ProbeHeight;
+
+                            for (int k = 0; k <= 40; k++)
+                            {
+                                double t = k / 40.0;
+                                double s = from + (to - from) * t;
+                                double clearance = fromHeight + (toHeight - fromHeight) * t - Snow(s);
+                                string where = $"grade {grade} v {speed} phase {step} at {s:F1} m";
+                                Assert.Less(clearance - NpcSteering.ProbeRadius, kneeHigh, where + ": over a knee-high rock");
+                                Assert.Greater(clearance + NpcSteering.ProbeRadius, metreUp, where + ": down in the snow");
+                            }
+
+                            from = to;
+                            fromHeight = toHeight;
+                        }
+                        Assert.AreEqual(range, from, 1e-4, "out to its whole range");
+                    }
+                }
+            }
         }
 
         [Test]
