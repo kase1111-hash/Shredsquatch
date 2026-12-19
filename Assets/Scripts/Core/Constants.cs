@@ -95,6 +95,15 @@ namespace Shredsquatch.Core
             public const int RailTransferMultiplier = 2;
             public const int RailSpinEntry = 500;
             public const int RailGrabBonus = 300;
+
+            // Run score multipliers (see RunStats)
+            public const float StreakBonusPerKm = 0.1f;        // per whole km without a wipeout
+            public const float StreakMultiplierMax = 2f;
+            public const float FastRunAverageKmh = 100f;       // average speed that earns the speed bonus
+            public const float FastRunMultiplier = 1.5f;
+            public const float FastRunMinDistanceKm = 1f;      // shorter runs have no meaningful average
+            public const int CoinBonusCoins = 10;              // coins in one run that start the coin bonus
+            public const float CoinBonusTrickMultiplier = 2f;  // on trick and grind points from then on
         }
 
         // Combo

@@ -124,11 +124,12 @@ namespace Shredsquatch.UI.Layout
             s.Text(OverTitle, null, UiPlace.TopStretch(40f, 70f, 150f), "SQUATCHED!", 128, UiColors.White, UiAlign.Center, true);
             s.Text(OverSubtitle, null, UiPlace.TopStretch(60f, 226f, 44f), "", 32, UiColors.Ice, UiAlign.Center);
 
-            // Left: the run's numbers, labels and values as two aligned columns
+            // Left: the run's numbers, labels and values as two aligned columns. Nine lines of
+            // 30 px text are about 310 px, which is what the panel has under its title.
             s.Panel("overStatsPanel", null, UiPlace.Center(-320f, -60f, 600f, 400f), UiColors.Panel);
             s.Text("overStatsTitle", "overStatsPanel", UiPlace.TopStretch(28f, 16f, 36f), "THIS RUN", 26, UiColors.Ice, UiAlign.Left, true);
             s.Text(OverLabels, "overStatsPanel", UiPlace.Stretch(28f, 20f, 28f, 64f),
-                "Distance\nTrick score\nTricks landed\nBest combo\nTop speed\nCoins\nTime\nTotal score", 30, UiColors.Dim, UiAlign.TopLeft);
+                "Distance\nTrick score\nTricks landed\nBest combo\nTop speed\nCoins\nTime\nBonus\nTotal score", 30, UiColors.Dim, UiAlign.TopLeft);
             s.Text(OverValues, "overStatsPanel", UiPlace.Stretch(28f, 20f, 28f, 64f), "", 30, UiColors.White, UiAlign.TopRight, true);
 
             // Right: what the run earned

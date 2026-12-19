@@ -12,6 +12,7 @@ namespace Shredsquatch.UI.Layout
         public const string Best = "best";
         public const string ModeLabel = "modeLabel";
         public const string Score = "score";
+        public const string ScoreLabel = "scoreLabel";
         public const string Coins = "coins";
         public const string Speed = "speed";
         public const string SpeedBar = "speedBar";
@@ -52,6 +53,9 @@ namespace Shredsquatch.UI.Layout
         public static readonly string[] PowerupLabels = { "GOLDEN BOARD  x2", "NITRO TUCK", "YETI REPELLENT" };
         public static readonly uint[] PowerupColors = { UiColors.Gold, UiColors.Accent, UiColors.Safe };
 
+        /// <summary>The caption over the trick score; the HUD adds the multiplier in force ("TRICK SCORE x2").</summary>
+        public const string ScoreCaption = "TRICK SCORE";
+
         /// <summary>Fraction of the balance track at each end where the rider is about to fall.</summary>
         public const float BalanceDangerFraction = 0.14f;
 
@@ -71,7 +75,7 @@ namespace Shredsquatch.UI.Layout
             // Top right: style
             s.Panel("scorePanel", null, UiPlace.TopRight(24f, 20f, 340f, 112f), UiColors.Panel);
             s.Text(Coins, "scorePanel", UiPlace.TopLeft(18f, 10f, 150f, 26f), "0 COINS", 20, UiColors.Gold, UiAlign.Left, true);
-            s.Text("scoreLabel", "scorePanel", UiPlace.TopRight(18f, 10f, 170f, 26f), "TRICK SCORE", 20, UiColors.Dim, UiAlign.Right);
+            s.Text(ScoreLabel, "scorePanel", UiPlace.TopRight(18f, 10f, 170f, 26f), ScoreCaption, 20, UiColors.Dim, UiAlign.Right);
             s.Text(Score, "scorePanel", UiPlace.TopRight(18f, 40f, 304f, 60f), "0", 50, UiColors.White, UiAlign.Right, true);
 
             // Top centre: the chase (appears when the Sasquatch does)

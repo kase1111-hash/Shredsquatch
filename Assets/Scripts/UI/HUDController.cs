@@ -68,6 +68,7 @@ namespace Shredsquatch.UI
         private int _shownScore = -1;
         private int _shownCoins = -1;
         private int _shownChase = -1;
+        private int _shownMultiplierTenths = -1;
         private readonly int[] _shownPowerupTenths = { -1, -1, -1 };
 
         // Popups
@@ -115,6 +116,7 @@ namespace Shredsquatch.UI
                 GameManager.Instance.OnStateChanged += HandleStateChanged;
                 GameManager.Instance.OnRunStarted += HandleRunStarted;
                 GameManager.Instance.OnBestDistanceBeaten += HandleBestBeaten;
+                GameManager.Instance.OnCoinCollected += HandleCoinCollected;
                 HandleStateChanged(GameManager.Instance.CurrentState);
             }
 
@@ -140,6 +142,7 @@ namespace Shredsquatch.UI
                 GameManager.Instance.OnStateChanged -= HandleStateChanged;
                 GameManager.Instance.OnRunStarted -= HandleRunStarted;
                 GameManager.Instance.OnBestDistanceBeaten -= HandleBestBeaten;
+                GameManager.Instance.OnCoinCollected -= HandleCoinCollected;
             }
 
             if (ErrorRecoveryManager.Instance != null)
@@ -235,13 +238,26 @@ namespace Shredsquatch.UI
                 _shownCoins = run.CoinsCollected;
                 _view.SetText(HudLayout.Coins, run.CoinsCollected == 1 ? "1 COIN" : run.CoinsCollected + " COINS");
             }
+
+            // What a trick landed right now would be multiplied by: the Golden Board while it
+            // lasts and the coin bonus once earned. Shown on the score's caption while above x1.
+            float multiplier = run.CoinTrickMultiplier * (_powerups != null ? _powerups.TrickMultiplier : 1f);
+            int multiplierTenths = Mathf.RoundToInt(multiplier * 10f);
+            if (multiplierTenths != _shownMultiplierTenths)
+            {
+                _shownMultiplierTenths = multiplierTenths;
+                bool boosted = multiplierTenths > 10;
+                _view.SetText(HudLayout.ScoreLabel,
+                    boosted ? HudLayout.ScoreCaption + " " + UiText.Times(multiplier) : HudLayout.ScoreCaption);
+                _view.SetTextColor(HudLayout.ScoreLabel, UiFactory.ToColor(boosted ? UiColors.Gold : UiColors.Dim));
+            }
         }
 
         private void HandleRunStarted()
         {
             GameManager gm = GameManager.Instance;
 
-            _shownDistance = _shownSpeed = _shownScore = _shownCoins = _shownChase = -1;
+            _shownDistance = _shownSpeed = _shownScore = _shownCoins = _shownChase = _shownMultiplierTenths = -1;
 
             // Toasts are deliberately left alone: a run ended by RESTART has no results screen,
             // so what it unlocked is shown as the next run begins (see HandleStateChanged)
@@ -286,6 +302,15 @@ namespace Shredsquatch.UI
             _view.SetText(HudLayout.Best, "NEW BEST!");
             _view.SetTextColor(HudLayout.Best, UiFactory.ToColor(UiColors.Gold));
             Announce("NEW BEST!", "Every metre from here is a record", 2.5f, UiFactory.ToColor(UiColors.Gold));
+        }
+
+        private void HandleCoinCollected(int coins)
+        {
+            // The coin that starts the bonus, not every coin after it
+            if (coins != Constants.Score.CoinBonusCoins) return;
+
+            Announce("COIN BONUS!",
+                coins + " coins: trick points are doubled for the rest of the run", 3f, UiFactory.ToColor(UiColors.Gold));
         }
 
         private void HandleStateChanged(GameState state)

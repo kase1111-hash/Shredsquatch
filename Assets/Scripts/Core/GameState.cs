@@ -42,6 +42,9 @@ namespace Shredsquatch.Core
         public int MaxCombo;
         public int CoinsCollected;
         public float RunTime;
+        public int Wipeouts;
+        public float CleanSince;         // km: where the stretch being ridden without a wipeout began
+        public float BestCleanStretch;   // km: the longest stretch a wipeout has ended so far
 
         public void Reset()
         {
@@ -52,12 +55,86 @@ namespace Shredsquatch.Core
             MaxCombo = 0;
             CoinsCollected = 0;
             RunTime = 0f;
+            Wipeouts = 0;
+            CleanSince = 0f;
+            BestCleanStretch = 0f;
         }
 
+        /// <summary>
+        /// The rider went down: the stretch without a wipeout ends here and a new one begins.
+        /// </summary>
+        public void RecordWipeout()
+        {
+            Wipeouts++;
+
+            float stretch = Distance - CleanSince;
+            if (stretch > BestCleanStretch) BestCleanStretch = stretch;
+            CleanSince = Distance;
+        }
+
+        /// <summary>
+        /// The run's longest stretch without a wipeout, in km. The one being ridden counts, so a
+        /// run with no wipeout at all is one stretch as long as the run.
+        /// </summary>
+        public float LongestCleanStretch
+        {
+            get
+            {
+                float current = Distance - CleanSince;
+                float longest = current > BestCleanStretch ? current : BestCleanStretch;
+                return longest > 0f ? longest : 0f;
+            }
+        }
+
+        /// <summary>Downhill distance over time on the board, in km/h (0 until the clock has run).</summary>
+        public float AverageSpeedKmh => RunTime > 0f ? Distance / RunTime * 3600f : 0f;
+
+        /// <summary>
+        /// No-crash streak: +0.1 for every whole km of the longest stretch without a wipeout,
+        /// up to x2. The longest stretch rather than the last one, because most runs end with
+        /// the wipeout that lets the Sasquatch catch up.
+        /// </summary>
+        public float StreakMultiplier
+        {
+            get
+            {
+                // The nudge keeps a stretch of 3 km (stored as 2.9999998) from counting as 2
+                double wholeKm = System.Math.Floor(LongestCleanStretch + 1e-4);
+                double multiplier = 1.0 + Constants.Score.StreakBonusPerKm * wholeKm;
+                return multiplier < Constants.Score.StreakMultiplierMax
+                    ? (float)multiplier
+                    : Constants.Score.StreakMultiplierMax;
+            }
+        }
+
+        /// <summary>
+        /// Speed bonus: x1.5 for a run that averaged 100 km/h or more down the mountain. Short
+        /// runs do not count: a few fast seconds are not an average.
+        /// </summary>
+        public float SpeedMultiplier =>
+            Distance >= Constants.Score.FastRunMinDistanceKm && AverageSpeedKmh >= Constants.Score.FastRunAverageKmh
+                ? Constants.Score.FastRunMultiplier
+                : 1f;
+
+        /// <summary>Ten coins in one run double trick and grind points for the rest of it.</summary>
+        public bool CoinBonusActive => CoinsCollected >= Constants.Score.CoinBonusCoins;
+
+        /// <summary>What the coin bonus multiplies trick and grind points by right now.</summary>
+        public float CoinTrickMultiplier => CoinBonusActive ? Constants.Score.CoinBonusTrickMultiplier : 1f;
+
+        /// <summary>Distance x (1 + tricks / 10,000), before the run's multipliers.</summary>
+        public float CalculateBaseScore()
+        {
+            return Distance * (1f + TrickScore / 10000f);
+        }
+
+        /// <summary>
+        /// Total run score: the base score times the no-crash streak and the speed bonus. (The
+        /// coin bonus is already in the trick score it doubled.)
+        /// </summary>
         public float CalculateTotalScore()
         {
-            // Total Run Score: Distance x (1 + Tricks/10000)
-            return Distance * (1f + TrickScore / 10000f);
+            return CalculateBaseScore() * StreakMultiplier * SpeedMultiplier;
         }
     }
 

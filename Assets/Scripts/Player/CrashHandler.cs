@@ -183,6 +183,10 @@ namespace Shredsquatch.Player
         {
             _isInRagdoll = true;
             if (_physics != null) _physics.MovementLocked = true;
+
+            // Every wipeout comes through here (obstacles, bad landings, edge catches, boulders),
+            // so this is where the run's no-crash streak is broken
+            GameManager.Instance?.RecordWipeout();
             OnRagdollStart?.Invoke();
 
             // Disable normal controls

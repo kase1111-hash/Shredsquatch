@@ -36,6 +36,7 @@ Unlike the top-down original, this is a full 3D experience with arcade physics, 
 - Screen shake and controller haptic feedback
 - Error recovery system with automatic reset
 - Powerups (Golden Board, Nitro, Repellent) and coin collectibles
+- A total run score with its multipliers: no-crash streak, average speed and the 10-coin trick bonus
 
 **What doesn't work yet:**
 - Sasquatch skins and board trails: they unlock and are announced, but there is no way to select them yet
@@ -46,7 +47,6 @@ Unlike the top-down original, this is a full 3D experience with arcade physics, 
 - Fog that varies with the terrain (forest, chutes, ridges)
 - Dynamic LOD for terrain chunks
 - Cabin A-frame and log ramps (the ramp types exist, but nothing places them in the world)
-- The end-of-run score multipliers (no-crash streak, average speed)
 - Recorded audio: the WAV files under `Assets/Audio` are silent placeholders and are not used
 
 **Not yet play-tested in Unity:** the recent work (menus, HUD, audio, day/night, game modes) was written without access to a Unity editor. Every assembly compiles against Unity reference assemblies and the engine-free logic is unit-tested on plain .NET (see [Testing](#testing)), but the result has not been seen or heard running.
@@ -508,12 +508,14 @@ Repeating the same trick consecutively degrades its point value—variety is rew
 | Flip | 2,000-5,000 | x2 |
 | Full Combo (Spin + Grab + Clean) | Sum + bonuses | x5 max |
 
-**Total Run Score:** Distance x (1 + Tricks/10000) – Encourages style without sacrificing survival.
+**Total Run Score:** Distance x (1 + Tricks/10000) x the run's multipliers – Encourages style without sacrificing survival.
 
-**Multipliers (planned, not implemented yet):**
-- No-Crash Streak: x1.1 per km survived without crashing.
-- Speed Avg >100km/h: x1.5 end-of-run bonus.
-- Collect 10 Golds: x2 trick points for remainder of run.
+**Multipliers:**
+- **No-Crash Streak:** +0.1 for every whole km of the run's longest stretch without a wipeout, up to x2.0 at 10 km (3.5 km clean is x1.3). It is the longest stretch that counts, not the last one, so the wipeout that lets the Sasquatch catch you does not cost you the bonus.
+- **Speed:** x1.5 if the run averaged 100 km/h or more down the mountain (distance over time on the board). Runs shorter than 1 km do not count.
+- **10 Coins:** from the 10th coin of a run, trick and grind points are doubled for the rest of that run (x4 while a Golden Board is also active). The HUD announces it, and the trick score's caption shows the multiplier in force.
+
+The streak and speed multipliers apply to the total at the end of the run; the results screen lists the ones that applied on its Bonus line.
 
 ## Powerups & Collectibles
 
@@ -528,7 +530,7 @@ Repeating the same trick consecutively degrades its point value—variety is rew
 - **Golden Board:** x2 trick and grind points (10s duration).
 - **Nitro Tuck:** +50 km/h instant boost (5s duration).
 - **Repellent Cloud:** Sasquatch slows 50% (15s duration). Does not stack.
-- **Coins:** 50 trick pts each. During active combo, coins within 5m are magnetically pulled toward you.
+- **Coins:** 50 trick pts each. During active combo, coins within 5m are magnetically pulled toward you. The 10th coin of a run doubles trick and grind points for the rest of it (see [Scoring System](#scoring-system)).
 
 ## Game Modes
 
@@ -558,7 +560,7 @@ Everything in Standard, in a blizzard.
 
 **Defeat:** The Sasquatch reaches you → it lunges, and the results screen fades in. Ending the run from the pause menu shows the same screen ("RUN OVER"); restarting or quitting mid-run still banks the distance.
 
-**The results screen shows:** distance, trick score, tricks landed, best combo, top speed, coins, time and total score; whether it was a new best distance or trick score (with the previous best); the run's rank on the local leaderboard; anything it unlocked; and the achievements earned along the way.
+**The results screen shows:** distance, trick score, tricks landed, best combo, top speed, coins (and whether the coin bonus kicked in), time, the score multipliers that applied and the total score; whether it was a new best distance or trick score (with the previous best); the run's rank on the local leaderboard; anything it unlocked; and the achievements earned along the way.
 
 **Unlocks (local/savefile):** the modes and the headlamp are live; skins and trails are recorded but cannot be selected yet.
 

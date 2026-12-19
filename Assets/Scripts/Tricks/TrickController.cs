@@ -230,9 +230,11 @@ namespace Shredsquatch.Tricks
                     _trickRepeatCount.Clear();
                 }
 
-                // Apply combo multiplier, and the Golden Board's x2 while it lasts
+                // Apply combo multiplier, the Golden Board's x2 while it lasts, and the coin
+                // bonus's x2 once the run has earned it
                 float multiplier = GetComboMultiplier(_comboCount);
                 if (_powerups != null) multiplier *= _powerups.TrickMultiplier;
+                if (GameManager.Instance != null) multiplier *= GameManager.Instance.CurrentRun.CoinTrickMultiplier;
                 int finalPoints = Mathf.RoundToInt(totalPoints * multiplier);
 
                 // Report to game

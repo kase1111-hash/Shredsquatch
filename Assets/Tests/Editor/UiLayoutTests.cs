@@ -215,7 +215,7 @@ namespace Shredsquatch.Tests.Editor
             string[] ids =
             {
                 HudLayout.Vignette, HudLayout.Distance, HudLayout.Best, HudLayout.ModeLabel, HudLayout.Score,
-                HudLayout.Coins, HudLayout.Speed, HudLayout.SpeedBar, HudLayout.ChasePanel, HudLayout.ChaseDistance,
+                HudLayout.ScoreLabel, HudLayout.Coins, HudLayout.Speed, HudLayout.SpeedBar, HudLayout.ChasePanel, HudLayout.ChaseDistance,
                 HudLayout.ChaseBar, HudLayout.Announce, HudLayout.AnnounceSub, HudLayout.TrickName,
                 HudLayout.TrickPoints, HudLayout.Combo, HudLayout.Balance, HudLayout.BalanceMarker, HudLayout.Charge,
                 HudLayout.ChargeBar, HudLayout.Toast, HudLayout.ToastTitle, HudLayout.ToastText, HudLayout.Prompt,
@@ -227,6 +227,9 @@ namespace Shredsquatch.Tests.Editor
             {
                 Assert.IsNotNull(hud.Find(id), id);
             }
+
+            // The score caption is rewritten with the multiplier in force
+            Assert.AreEqual(HudLayout.ScoreCaption, hud.Find(HudLayout.ScoreLabel).Text);
 
             Assert.AreEqual(HudLayout.PowerupRows.Length, HudLayout.PowerupLabels.Length);
             Assert.AreEqual(HudLayout.PowerupRows.Length, HudLayout.PowerupColors.Length);
@@ -306,9 +309,17 @@ namespace Shredsquatch.Tests.Editor
                 Assert.AreEqual(UiKind.Text, over.Find(id).Kind, id);
             }
 
-            // The results labels and values are two columns of the same lines
+            // The results labels and values are two columns of the same lines: GameFlowUI writes
+            // nine values (distance, trick score, tricks, combo, speed, coins, time, bonus, total)
             int labelLines = over.Find(MenuLayout.OverLabels).Text.Split('\n').Length;
-            Assert.AreEqual(8, labelLines);
+            Assert.AreEqual(9, labelLines);
+
+            // ...and nine lines of that size have to fit the panel they are in (a line of Unity's
+            // built-in font is 1.15 x its size)
+            UiNode labels = over.Find(MenuLayout.OverLabels);
+            UiRect labelBox = UiLayoutSolver.Solve(over, 1920f, 1080f)[MenuLayout.OverLabels];
+            Assert.LessOrEqual(labelLines * labels.FontSize * 1.15f, labelBox.H, "results rows overflow their panel");
+            Assert.AreEqual(labels.FontSize, over.Find(MenuLayout.OverValues).FontSize);
 
             UiScreen settings = MenuLayout.BuildSettings();
             foreach (string id in new[] { MenuLayout.SetMaster, MenuLayout.SetMusic, MenuLayout.SetSfx, MenuLayout.SetLook })

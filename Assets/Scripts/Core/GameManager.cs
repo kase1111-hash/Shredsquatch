@@ -283,6 +283,17 @@ namespace Shredsquatch.Core
                 CurrentRun.TrickScore = int.MaxValue;
         }
 
+        /// <summary>
+        /// The rider wiped out (called by CrashHandler for every tumble): the run's stretch
+        /// without a wipeout starts over, which is what the no-crash streak is counted from.
+        /// </summary>
+        public void RecordWipeout()
+        {
+            if (_currentState != GameState.Playing) return;
+
+            CurrentRun.RecordWipeout();
+        }
+
         public void UpdateMaxSpeed(float speed)
         {
             if (speed > CurrentRun.MaxSpeed)

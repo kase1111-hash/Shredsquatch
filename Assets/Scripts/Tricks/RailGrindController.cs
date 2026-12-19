@@ -441,10 +441,12 @@ namespace Shredsquatch.Tricks
                     _physics.ApplyJumpForce(_ollieForce);
                 }
 
-                // The Golden Board doubles grind points like any other trick
-                if (_powerups != null)
+                // The Golden Board and the coin bonus double grind points like any other trick
+                float multiplier = _powerups != null ? _powerups.TrickMultiplier : 1f;
+                if (GameManager.Instance != null) multiplier *= GameManager.Instance.CurrentRun.CoinTrickMultiplier;
+                if (multiplier != 1f)
                 {
-                    _grindScore = Mathf.RoundToInt(_grindScore * _powerups.TrickMultiplier);
+                    _grindScore = Mathf.RoundToInt(_grindScore * multiplier);
                 }
 
                 OnGrindComplete?.Invoke(_grindScore);

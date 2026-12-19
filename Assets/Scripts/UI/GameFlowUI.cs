@@ -398,10 +398,18 @@ namespace Shredsquatch.UI
             _builder.Append(run.TrickCount).Append('\n');
             _builder.Append('x').Append(run.MaxCombo).Append('\n');
             _builder.Append(UiText.Whole(run.MaxSpeed)).Append(" km/h\n");
-            _builder.Append(run.CoinsCollected).Append('\n');
+            _builder.Append(run.CoinsCollected);
+            if (run.CoinBonusActive)
+            {
+                // The coin bonus is already in the trick score it doubled; say that it applied
+                _builder.Append(" (").Append(UiText.Times(run.CoinTrickMultiplier)).Append(" tricks)");
+            }
+            _builder.Append('\n');
             _builder.Append(UiText.Clock(run.RunTime)).Append('\n');
+            AppendScoreBonuses(_builder, run);
+            _builder.Append('\n');
 
-            // Distance x (1 + tricks / 10,000): small numbers, so keep a decimal
+            // Distance x (1 + tricks / 10,000) x the bonuses: small numbers, so keep a decimal
             _builder.Append(UiText.Tenths(run.CalculateTotalScore()));
             view.SetText(MenuLayout.OverValues, _builder.ToString());
 
@@ -451,6 +459,22 @@ namespace Shredsquatch.UI
                 _builder.Append("\nNext unlock at ").Append(UiText.Whole(next.DistanceKm)).Append(" km:\n").Append(next.Description);
             }
             view.SetText(MenuLayout.OverNews, _builder.ToString());
+        }
+
+        /// <summary>
+        /// The multipliers the total score was given: "x1.3 streak  x1.5 speed", or "none".
+        /// </summary>
+        private static void AppendScoreBonuses(StringBuilder builder, RunStats run)
+        {
+            float streak = run.StreakMultiplier;
+            float speed = run.SpeedMultiplier;
+            bool hasStreak = streak > 1f;
+            bool hasSpeed = speed > 1f;
+
+            if (hasStreak) builder.Append(UiText.Times(streak)).Append(" streak");
+            if (hasStreak && hasSpeed) builder.Append("  ");
+            if (hasSpeed) builder.Append(UiText.Times(speed)).Append(" speed");
+            if (!hasStreak && !hasSpeed) builder.Append("none");
         }
 
         /// <summary>Where this run's distance sits on the local board, or 0 when it is not on it.</summary>
