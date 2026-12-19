@@ -127,7 +127,7 @@ namespace Shredsquatch.Wildlife
         /// <summary>Feet that came down on the snow during the last Step.</summary>
         public int FootfallCount { get; private set; }
 
-        /// <summary>Where a footfall came down (the animal's own space, on the snow).</summary>
+        /// <summary>Where a footfall came down: on the snow under that foot as the step left it (the animal's own space).</summary>
         public Vec3 Footfall(int index)
         {
             return index >= 0 && index < FootfallCount ? _footfalls[index] : Vec3.Zero;
@@ -183,6 +183,7 @@ namespace Shredsquatch.Wildlife
 
             AdvanceGait(dt, m.Speed, snap);
             Solve();
+            PlaceFootfalls();
         }
 
         #region Easing
@@ -285,11 +286,23 @@ namespace Shredsquatch.Wildlife
                 float now = Frac(_phase + _offset[leg]);
                 if (now >= was) continue;
 
-                // The foot comes down at the front of its sweep
-                Vec3 socket = _shape.Socket(leg);
-                _footfalls[FootfallCount] = new Vec3(FootX(leg, socket), 0f, socket.Z + _moving * _sweep * 0.5f);
+                // Where it stands is known once the legs are solved (PlaceFootfalls)
                 _footfallLegs[FootfallCount] = leg;
                 FootfallCount++;
+            }
+        }
+
+        /// <summary>
+        /// Each foot that came down this step leaves its print under the sole as solved, not at the
+        /// front of its sweep: by now the foot is up to a frame of travel into its stance, and a
+        /// stumble or a stride longer than the leg puts it elsewhere again.
+        /// </summary>
+        private void PlaceFootfalls()
+        {
+            for (int i = 0; i < FootfallCount; i++)
+            {
+                Vec3 foot = _foot[_footfallLegs[i]];
+                _footfalls[i] = new Vec3(foot.X, 0f, foot.Z);
             }
         }
 

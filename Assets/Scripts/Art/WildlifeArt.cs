@@ -23,6 +23,9 @@ namespace Shredsquatch.Art
         /// <summary>The bear's knitted scarf: the one thing on an animal that glows a little.</summary>
         public const string ScarfPart = "Scarf";
 
+        /// <summary>The bear's pale snout.</summary>
+        public const string MuzzlePart = "Muzzle";
+
         public const string AntlerPart = "Antler";
 
         private sealed class Finish
@@ -54,7 +57,7 @@ namespace Shredsquatch.Art
 
         // Bear: brown and round, a pale muzzle, a red knitted scarf that glows a little at dusk
         private static readonly Finish BearFur = F("Fur", 0.4f, 0.25f, 0.14f, 0.36f);
-        private static readonly Finish BearMuzzle = F("Muzzle", 0.74f, 0.57f, 0.4f, 0.4f);
+        private static readonly Finish BearMuzzle = F(MuzzlePart, 0.74f, 0.57f, 0.4f, 0.4f);
         private static readonly Finish BearDark = F(DarkPart, 0.07f, 0.05f, 0.05f, 0.7f);
         private static readonly Finish BearScarf = F(ScarfPart, 0.92f, 0.16f, 0.12f, 0.42f, 0.2f);
 
@@ -79,6 +82,16 @@ namespace Shredsquatch.Art
         public static string CoatPart(CritterKind kind)
         {
             return kind == CritterKind.ElkBull || kind == CritterKind.ElkCow ? ElkHide.Name : "Fur";
+        }
+
+        /// <summary>
+        /// Whether a surface takes on the snow along with the coat as the animal hides or fades away
+        /// (CritterBody.SetCamouflage): all but the dark eyes, nose, hooves and claws, so a bear
+        /// going white keeps no tan snout or red scarf to give it away.
+        /// </summary>
+        public static bool TakesOnSnow(string part)
+        {
+            return part != DarkPart;
         }
 
         /// <summary>The animal's body: one model per bone, in CritterBone order (bones a kind does not use are empty).</summary>

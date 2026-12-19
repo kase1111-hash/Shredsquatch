@@ -10,8 +10,9 @@ namespace Shredsquatch.Tests.Editor
     /// The animals' procedural poses: square frames and kept lengths whatever they are asked to
     /// do (garbage included), feet flat on the snow standing and nothing deep in it on the move,
     /// a curled fox under 0.3 m with its brush over its nose, a rearing bear over 2 m, a head
-    /// that looks no further than its neck reaches, a footfall per foot per stride on the snow,
-    /// gaits that flow from frame to frame, and the same poses from the same motions.
+    /// that looks no further than its neck reaches, a footfall per foot per stride on the snow
+    /// right under that foot at any frame rate, gaits that flow from frame to frame, and the
+    /// same poses from the same motions.
     /// </summary>
     [TestFixture]
     public class CritterPoseTests
@@ -430,7 +431,7 @@ namespace Shredsquatch.Tests.Editor
                             Assert.AreEqual(0f, at.Y, 1e-5f, what + ": on the snow");
                             Assert.AreEqual(socket.X, at.X, 0.04f, what + ": under its own side");
                             Assert.AreEqual(socket.Z, at.Z, 0.5f * s.Sweep[2] * 1.6f + 0.01f, what + ": within its stride");
-                            Assert.Less(Distance(pose.Foot(leg), at), speed * Dt + 0.03f, what + ": the foot is down on its print");
+                            Assert.Less(Distance(pose.Foot(leg), at), 0.03f, what + ": the foot is down on its print");
                         }
                     }
 
@@ -445,6 +446,47 @@ namespace Shredsquatch.Tests.Editor
             var still = new CritterPose(CritterKind.Fox);
             Assert.AreEqual(Vec3.Zero.X, still.Footfall(-1).X);
             Assert.AreEqual(0, still.FootfallLeg(99));
+        }
+
+        [Test]
+        public void Prints_GoUnderTheFeet_AtAnyFrameRate_FlatOut_AndInAStumble()
+        {
+            // By the frame a foot is seen to come down it is up to a frame of travel into its
+            // stance (0.47 m for an elk at 14 m/s and 30 fps), a sprinting bear's stride is longer
+            // than its legs reach, and a stumbling animal's front feet fold under its shoulders
+            var motions = new[]
+            {
+                Moving(3f), Moving(14f), Moving(30f), Moving(14f, 1.5f),
+                new CritterMotion { Speed = 13f, Stumble = 1f }
+            };
+            foreach (CritterKind kind in Kinds)
+            {
+                foreach (float fps in new[] { 60f, 30f })
+                {
+                    float dt = 1f / fps;
+                    foreach (CritterMotion motion in motions)
+                    {
+                        string what = kind + " at " + fps + " fps, speed " + motion.Speed + " turn " + motion.TurnRate + " stumble " + motion.Stumble;
+                        var pose = new CritterPose(kind);
+                        for (int frame = 0; frame < fps; frame++) pose.Step(dt, motion);
+
+                        int prints = 0;
+                        for (int frame = 0; frame < 3f * fps; frame++)
+                        {
+                            pose.Step(dt, motion);
+                            for (int i = 0; i < pose.FootfallCount; i++)
+                            {
+                                Vec3 foot = pose.Foot(pose.FootfallLeg(i));
+                                Vec3 at = pose.Footfall(i);
+                                Assert.AreEqual(0f, at.Y, 1e-5f, what + ": on the snow");
+                                Assert.Less(Distance(new Vec3(foot.X, 0f, foot.Z), at), 1e-3f, what + ": right under the foot that came down");
+                                prints++;
+                            }
+                        }
+                        Assert.Greater(prints, 4, what);
+                    }
+                }
+            }
         }
 
         [Test]

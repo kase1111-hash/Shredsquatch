@@ -10,8 +10,8 @@ namespace Shredsquatch.Tests.Editor
     /// The elk, the bear and the fox as toys: one model per bone built in that bone's own space,
     /// a few flat-shaded surfaces with one finish each, legs that run joint to joint down to
     /// paws that stand on their soles, the colours each animal is known by (a pale rump, a red
-    /// scarf that glows a little, a white coat with dark eyes and nose), a bull's antler sets,
-    /// and the same models every time.
+    /// scarf that glows a little, a white coat with dark eyes and nose), only those dark bits
+    /// left when it takes on the snow, a bull's antler sets, and the same models every time.
     /// </summary>
     [TestFixture]
     public class WildlifeArtTests
@@ -224,6 +224,43 @@ namespace Shredsquatch.Tests.Editor
                 ArtPart hide = Parts(WildlifeArt.BuildBody(kind), WildlifeArt.CoatPart(kind))[0];
                 Assert.Less(Luminance(hide.Color), 0.6f, kind.ToString());
             }
+        }
+
+        [Test]
+        public void TakingOnTheSnow_LeavesOnlyTheDarkEyesNoseHoovesAndClaws()
+        {
+            foreach (CritterKind kind in Kinds)
+            {
+                for (int variant = 0; variant < WildlifeArt.VariantCount(kind); variant++)
+                {
+                    string what = kind + " look " + variant;
+                    CritterSkin skin = CritterSkin.Build(WildlifeArt.BuildBody(kind, variant));
+                    var snowy = new HashSet<int>(skin.SnowSurfaces());
+                    Assert.IsTrue(snowy.Contains(skin.SurfaceIndex(WildlifeArt.CoatPart(kind))), what + ": the coat");
+
+                    // Whatever keeps its own colour is the dark surface, which reads as eyes and a nose
+                    for (int i = 0; i < skin.Surfaces.Count; i++)
+                    {
+                        ArtPart surface = skin.Surfaces[i];
+                        Assert.AreEqual(WildlifeArt.TakesOnSnow(surface.Name), snowy.Contains(i), what + " " + surface.Name);
+                        if (snowy.Contains(i)) continue;
+                        Assert.AreEqual(WildlifeArt.DarkPart, surface.Name, what + " keeps its " + surface.Name);
+                        Assert.Less(Luminance(surface.Color), 0.1f, what + " " + surface.Name);
+                    }
+                    Assert.AreEqual(skin.Surfaces.Count - 1, snowy.Count, what + ": all but the dark surface");
+                }
+            }
+
+            // A bear going white takes its pale muzzle and red scarf with it: no tan snout or red band left on the snow
+            CritterSkin bear = CritterSkin.Build(WildlifeArt.BuildBody(CritterKind.Bear));
+            var bearSnowy = new List<int>(bear.SnowSurfaces());
+            foreach (string part in new[] { WildlifeArt.MuzzlePart, WildlifeArt.ScarfPart })
+            {
+                int index = bear.SurfaceIndex(part);
+                Assert.GreaterOrEqual(index, 0, "the bear has its " + part);
+                Assert.IsTrue(bearSnowy.Contains(index), "the bear's " + part + " takes on the snow");
+            }
+            Assert.IsFalse(bearSnowy.Contains(bear.SurfaceIndex(WildlifeArt.DarkPart)), "its eyes, nose and claws stay dark");
         }
 
         [Test]

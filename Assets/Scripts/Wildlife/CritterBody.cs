@@ -37,20 +37,25 @@ namespace Shredsquatch.Wildlife
         private const float SnowSmoothness = 0.3f;
 
         /// <summary>
-        /// A kind's body in one look: the shared mesh, its materials, which submesh is the coat and
-        /// which (the bear's) is the scarf, which takes on the snow along with the coat.
+        /// A kind's body in one look: the shared mesh, its materials, and the surfaces that take on
+        /// the snow (CritterSkin.SnowSurfaces: the coat and all else but the dark eyes, nose, hooves
+        /// and claws).
         /// </summary>
         private sealed class Look
         {
             public Mesh Mesh;
             public Material[] Materials;
-            public int Coat = -1;
-            public Color CoatColor;
-            public float CoatSmoothness;
-            public int Scarf = -1;
-            public Color ScarfColor;
-            public Color ScarfGlow;
-            public float ScarfSmoothness;
+            public Surface[] Camouflaged;
+        }
+
+        /// <summary>A surface that takes on the snow: its submesh, and the finish it blends from.</summary>
+        private struct Surface
+        {
+            public int Index;
+            public Color Color;
+            public float Smoothness;
+            public bool Glows;
+            public Color Glow;
         }
 
         private static Look[][] _looks;
@@ -273,10 +278,11 @@ namespace Shredsquatch.Wildlife
 
         /// <summary>
         /// How far the coat has taken on the snow: 0 its own colour, 1 the slope's (the fox lying
-        /// hidden, the bear fading away). Its eyes and nose stay dark, and it keeps its shadow. In
-        /// between, the coat's colour and gloss (and the bear's scarf, glow and all) blend toward
-        /// the snow's; at 1 they are drawn with the snow's own material, so nothing but its shape,
-        /// eyes and nose tell it from the slope.
+        /// hidden, the bear fading away). Its dark eyes, nose, hooves and claws stay dark, and it
+        /// keeps its shadow; everything else goes with the coat (the bear's muzzle, and its scarf,
+        /// glow and all). In between, their colour and gloss blend toward the snow's; at 1 they are
+        /// drawn with the snow's own material, so nothing but its shape and those dark bits tell it
+        /// from the slope. Only in between does the body carry property blocks.
         /// </summary>
         public void SetCamouflage(float amount)
         {
@@ -285,18 +291,12 @@ namespace Shredsquatch.Wildlife
             if (Mathf.Abs(amount - _camouflage) < 0.001f) return;
             _camouflage = amount;
 
-            if (_skin == null || _look == null || _look.Coat < 0) return;
-            int coat = _look.Coat;
-            if (_block == null) _block = new MaterialPropertyBlock();
-
-            int scarf = _look.Scarf;
+            if (_skin == null || _look == null || _look.Camouflaged.Length == 0) return;
 
             if (amount >= 0.999f)
             {
                 if (_hidden == null) _hidden = HiddenMaterials();
-                _block.Clear();
-                _skin.SetPropertyBlock(_block, coat);
-                if (scarf >= 0) _skin.SetPropertyBlock(_block, scarf);
+                ClearBlends();
                 if (!_swapped)
                 {
                     _skin.sharedMaterials = _hidden;
@@ -311,11 +311,9 @@ namespace Shredsquatch.Wildlife
                 _swapped = false;
             }
 
-            _block.Clear();
             if (amount <= 0.001f)
             {
-                _skin.SetPropertyBlock(_block, coat);
-                if (scarf >= 0) _skin.SetPropertyBlock(_block, scarf);
+                ClearBlends();
                 return;
             }
 
@@ -324,19 +322,27 @@ namespace Shredsquatch.Wildlife
                 ? snow.GetColor(BaseColor)
                 : new Color(SnowWhite.R, SnowWhite.G, SnowWhite.B);
             float snowGloss = snow != null && snow.HasProperty(Smoothness) ? snow.GetFloat(Smoothness) : SnowSmoothness;
-            _block.SetColor(BaseColor, Color.Lerp(_look.CoatColor, snowColor, amount));
-            _block.SetFloat(Smoothness, Mathf.Lerp(_look.CoatSmoothness, snowGloss, amount));
-            _skin.SetPropertyBlock(_block, coat);
+            if (_block == null) _block = new MaterialPropertyBlock();
 
-            if (scarf >= 0)
+            Surface[] surfaces = _look.Camouflaged;
+            for (int i = 0; i < surfaces.Length; i++)
             {
                 // The same block, refilled: each submesh keeps the values it was given
+                Surface surface = surfaces[i];
                 _block.Clear();
-                _block.SetColor(BaseColor, Color.Lerp(_look.ScarfColor, snowColor, amount));
-                _block.SetFloat(Smoothness, Mathf.Lerp(_look.ScarfSmoothness, snowGloss, amount));
-                _block.SetColor(EmissionColor, Color.Lerp(_look.ScarfGlow, Color.black, amount));
-                _skin.SetPropertyBlock(_block, scarf);
+                _block.SetColor(BaseColor, Color.Lerp(surface.Color, snowColor, amount));
+                _block.SetFloat(Smoothness, Mathf.Lerp(surface.Smoothness, snowGloss, amount));
+                if (surface.Glows) _block.SetColor(EmissionColor, Color.Lerp(surface.Glow, Color.black, amount));
+                _skin.SetPropertyBlock(_block, surface.Index);
             }
+        }
+
+        // Null takes a submesh's block off; an empty block would stay attached, and a renderer that
+        // carries any block is drawn outside the SRP Batcher even while its animal is in its own colours
+        private void ClearBlends()
+        {
+            Surface[] surfaces = _look.Camouflaged;
+            for (int i = 0; i < surfaces.Length; i++) _skin.SetPropertyBlock(null, surfaces[i].Index);
         }
 
         private Material[] HiddenMaterials()
@@ -345,8 +351,8 @@ namespace Shredsquatch.Wildlife
             Material snow = SnowMaterial();
             if (snow != null)
             {
-                materials[_look.Coat] = snow;
-                if (_look.Scarf >= 0) materials[_look.Scarf] = snow;
+                Surface[] surfaces = _look.Camouflaged;
+                for (int i = 0; i < surfaces.Length; i++) materials[surfaces[i].Index] = snow;
             }
             return materials;
         }
@@ -459,23 +465,29 @@ namespace Shredsquatch.Wildlife
                 return null;
             }
 
-            look = new Look { Mesh = mesh, Materials = materials, Coat = skin.SurfaceIndex(WildlifeArt.CoatPart(kind)) };
-            if (look.Coat >= 0)
-            {
-                ArtPart coat = skin.Surfaces[look.Coat];
-                look.CoatColor = new Color(coat.Color.R, coat.Color.G, coat.Color.B);
-                look.CoatSmoothness = coat.Smoothness;
-            }
-            look.Scarf = skin.SurfaceIndex(WildlifeArt.ScarfPart);
-            if (look.Scarf >= 0)
-            {
-                ArtPart scarf = skin.Surfaces[look.Scarf];
-                look.ScarfColor = new Color(scarf.Color.R, scarf.Color.G, scarf.Color.B);
-                look.ScarfGlow = new Color(scarf.Emission.R, scarf.Emission.G, scarf.Emission.B);
-                look.ScarfSmoothness = scarf.Smoothness;
-            }
+            look = new Look { Mesh = mesh, Materials = materials, Camouflaged = CamouflagedSurfaces(skin) };
             _looks[k][variant] = look;
             return look;
+        }
+
+        /// <summary>The surfaces that take on the snow, each with the colour, gloss and glow it starts from.</summary>
+        private static Surface[] CamouflagedSurfaces(CritterSkin skin)
+        {
+            int[] snowy = skin.SnowSurfaces();
+            var surfaces = new Surface[snowy.Length];
+            for (int i = 0; i < snowy.Length; i++)
+            {
+                ArtPart part = skin.Surfaces[snowy[i]];
+                surfaces[i] = new Surface
+                {
+                    Index = snowy[i],
+                    Color = new Color(part.Color.R, part.Color.G, part.Color.B),
+                    Smoothness = part.Smoothness,
+                    Glows = !part.Emission.IsBlack,
+                    Glow = new Color(part.Emission.R, part.Emission.G, part.Emission.B)
+                };
+            }
+            return surfaces;
         }
 
         /// <summary>A box round every pose a kind takes (a rearing bear, a galloping elk looking back, a curled fox), in its own space.</summary>

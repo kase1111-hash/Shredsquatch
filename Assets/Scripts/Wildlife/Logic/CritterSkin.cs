@@ -42,6 +42,20 @@ namespace Shredsquatch.Wildlife
             return -1;
         }
 
+        /// <summary>
+        /// The submeshes that take on the snow as the animal hides or fades away, in order: every
+        /// surface but the dark ones (WildlifeArt.TakesOnSnow).
+        /// </summary>
+        public int[] SnowSurfaces()
+        {
+            var surfaces = new List<int>();
+            for (int i = 0; i < Surfaces.Count; i++)
+            {
+                if (WildlifeArt.TakesOnSnow(Surfaces[i].Name)) surfaces.Add(i);
+            }
+            return surfaces.ToArray();
+        }
+
         public static CritterSkin Build(IReadOnlyList<ArtModel> bones)
         {
             var skin = new CritterSkin { BoneCount = bones.Count };
