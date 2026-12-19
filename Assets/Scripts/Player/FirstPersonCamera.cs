@@ -83,6 +83,9 @@ namespace Shredsquatch.Player
         // Changing views glides rather than cuts
         private const float ViewBlendSeconds = 0.3f;
 
+        // Closer than this to the eyes the rider's own head and torso would fill the picture
+        private const float HeadClearance = 0.5f;
+
         private Camera _camera;
         private Transform _cameraTransform;
         private bool _cameraIsChild;     // the camera hangs under the holder (the chase view needs it apart)
@@ -232,6 +235,7 @@ namespace Shredsquatch.Player
 
             ApplyViewBlend();
             ApplyFieldOfView();
+            UpdateCameraAtHead();
         }
 
         #region Look
@@ -630,6 +634,23 @@ namespace Shredsquatch.Player
         }
 
         /// <summary>
+        /// Once the camera is placed for the frame: is it in or right by the rider's head (the
+        /// holder sits at the eyes)? Tells the rider when that changes, so the head and torso hide
+        /// from where the camera really is, glides between the views included.
+        /// </summary>
+        private void UpdateCameraAtHead()
+        {
+            if (_cameraTransform == null || _cameraHolder == null) return;
+
+            Vector3 offset = _cameraTransform.position - _cameraHolder.position;
+            bool atHead = offset.sqrMagnitude < HeadClearance * HeadClearance;
+            if (atHead == CameraAtHead) return;
+
+            CameraAtHead = atHead;
+            OnCameraAtHeadChanged?.Invoke(atHead);
+        }
+
+        /// <summary>
         /// Lights hung on the camera (the night headlamp) belong on the rider's head: move them
         /// to the holder, where the eyes are, so they stay with the rider in the chase view.
         /// </summary>
@@ -667,6 +688,16 @@ namespace Shredsquatch.Player
 
         /// <summary>True while the camera rides behind the rider instead of at their eyes.</summary>
         public bool ThirdPerson { get; private set; }
+
+        /// <summary>
+        /// True while the camera is in or right by the rider's head, where their own head and
+        /// torso would fill the picture: first person, the near end of a glide between the views,
+        /// or a chase boom pushed in against the rider. Follows where the camera really is.
+        /// </summary>
+        public bool CameraAtHead { get; private set; } = true;
+
+        /// <summary>Raised when CameraAtHead changes, after the camera has been placed for the frame.</summary>
+        public event System.Action<bool> OnCameraAtHeadChanged;
 
         /// <summary>The camera this view drives.</summary>
         public Camera ViewCamera => _camera;

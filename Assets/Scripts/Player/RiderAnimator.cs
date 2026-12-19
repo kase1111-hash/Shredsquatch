@@ -12,8 +12,9 @@ namespace Shredsquatch.Player
     /// camera (RiderBody) and dresses it in the outfit picked in Settings (RiderOutfit), then poses
     /// it every frame from the physics, jump, trick, rail, crash, crevasse and throwing state via
     /// RiderPoseSolver. Owns the board's pose: edge lean, ollie, grab tweaks, skids and slides.
-    /// In first person the head, the torso and everything worn on them only cast shadows, so they
-    /// never block the view; the chase view shows the whole rider.
+    /// While the camera is in or right by the head (first person) the head, the torso and
+    /// everything worn on them only cast shadows, so they never block the view; the chase view
+    /// shows the whole rider.
     /// </summary>
     /// <remarks>
     /// Hierarchy built at runtime:
@@ -116,10 +117,12 @@ namespace Shredsquatch.Player
 
             GameSettings.Changed += RefreshOutfit;
 
+            // Head and torso hide by where the camera really is, not by which view was picked:
+            // the switch glides, and the camera is still far off (or still in the head) at first
             if (_view != null)
             {
-                _view.OnViewChanged += HandleViewChanged;
-                HandleViewChanged(_view.ThirdPerson);
+                _view.OnCameraAtHeadChanged += HandleCameraAtHead;
+                HandleCameraAtHead(_view.CameraAtHead);
             }
 
             // The progress has loaded by now
@@ -147,7 +150,7 @@ namespace Shredsquatch.Player
             }
 
             GameSettings.Changed -= RefreshOutfit;
-            if (_view != null) _view.OnViewChanged -= HandleViewChanged;
+            if (_view != null) _view.OnCameraAtHeadChanged -= HandleCameraAtHead;
 
             if (_outfit != null) _outfit.RemoveGear();
             if (OutfitTemplate == _template) OutfitTemplate = null;
@@ -217,9 +220,9 @@ namespace Shredsquatch.Player
         private void HandleHeadingCorrected(float deltaDegrees) => _solver.CorrectHeading(deltaDegrees);
         private void HandleEdgeCatch() => _solver.EdgeCatch();
 
-        private void HandleViewChanged(bool thirdPerson)
+        private void HandleCameraAtHead(bool atHead)
         {
-            if (_outfit != null) _outfit.SetFirstPerson(!thirdPerson);
+            if (_outfit != null) _outfit.SetFirstPerson(atHead);
         }
 
         private void HandleRunReset()
@@ -416,7 +419,7 @@ namespace Shredsquatch.Player
             if (_template != null) OutfitTemplate = _template;
 
             _body = new RiderBody(_rig, _board, boardMaterial);
-            bool firstPerson = _view == null || !_view.ThirdPerson;
+            bool firstPerson = _view == null || _view.CameraAtHead;
             _outfit = new RiderOutfit(_body, _template, boardMaterial, firstPerson);
         }
 
