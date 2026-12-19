@@ -208,7 +208,10 @@ namespace Shredsquatch.Tests.Editor
                 }
 
                 Assert.Greater(starts, 10, "the test area has runs in it");
-                Assert.GreaterOrEqual(signed, starts * 0.95, "seed " + seed + ": " + signed + " of " + starts + " run starts signed");
+
+                // Every unsigned start was checked above to lie in a drop's or cliff's landing.
+                // Cliffs have wide landings, so a few more run tops land in one than with drops alone.
+                Assert.GreaterOrEqual(signed, starts * 0.9, "seed " + seed + ": " + signed + " of " + starts + " run starts signed");
             }
 
             Assert.AreEqual("TREE RUN", PropLayout.TrailWord(RunKind.TreeRun));
