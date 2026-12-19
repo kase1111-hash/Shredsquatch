@@ -72,6 +72,9 @@ namespace Shredsquatch.Player
         /// </summary>
         public Vector3 ExternalVelocity { get; set; }
 
+        /// <summary>How icy the ground underfoot is: 0 on snow, 1 on the glacier's bare ice (less grip).</summary>
+        public float IceAmount { get; private set; }
+
         // Events
         public event System.Action OnCrash;
         public event System.Action OnEdgeCatch;

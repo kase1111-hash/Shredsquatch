@@ -35,6 +35,8 @@
     <Compile Include="$(Scripts)/Modes/WindModel.cs" />
     <Compile Include="$(Scripts)/Audio/Synth/*.cs" />
     <Compile Include="$(Scripts)/Art/*.cs" />
+    <!-- Every Logic folder holds engine-free rules (run and glacier layouts, prop plans, rider lines) -->
+    <Compile Include="$(Scripts)/**/Logic/*.cs" />
 
     <!-- Their tests (the Edit Mode tests that use no Unity types) -->
     <Compile Include="$(Tests)/TerrainFeaturesTests.cs" />
@@ -50,6 +52,7 @@
     <Compile Include="$(Tests)/PitchLadderTests.cs" />
     <Compile Include="$(Tests)/ArtLibraryTests.cs" />
     <Compile Include="$(Tests)/GroundScatterTests.cs" />
+    <Compile Include="$(Tests)/Logic/*.cs" />
   </ItemGroup>
 
   <ItemGroup>

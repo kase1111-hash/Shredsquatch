@@ -1,0 +1,64 @@
+using UnityEngine;
+
+namespace Shredsquatch.Toys
+{
+    /// <summary>What the rider throws or fires.</summary>
+    public enum AmmoKind
+    {
+        Snowball,   // every outfit but the toy soldier: lobbed, it arcs and bursts into powder
+        Pellet      // the toy soldier: a small plastic bullet in its own colour, fast and nearly flat
+    }
+
+    /// <summary>One projectile arriving at something.</summary>
+    public readonly struct ShotInfo
+    {
+        public readonly AmmoKind Ammo;
+
+        /// <summary>Where it struck, in world space.</summary>
+        public readonly Vector3 Point;
+
+        /// <summary>The surface normal there (from the sweep that found the hit).</summary>
+        public readonly Vector3 Normal;
+
+        /// <summary>The way it was travelling (normalised).</summary>
+        public readonly Vector3 Direction;
+
+        /// <summary>How fast it was going, m/s.</summary>
+        public readonly float Speed;
+
+        /// <summary>The colour of the projectile (white for snowballs, the toy colour for pellets).</summary>
+        public readonly Color Tint;
+
+        /// <summary>Where the rider stood when it was thrown, so a target can turn toward them.</summary>
+        public readonly Vector3 ShooterPosition;
+
+        public ShotInfo(AmmoKind ammo, Vector3 point, Vector3 normal, Vector3 direction, float speed,
+            Color tint, Vector3 shooterPosition)
+        {
+            Ammo = ammo;
+            Point = point;
+            Normal = normal;
+            Direction = direction;
+            Speed = speed;
+            Tint = tint;
+            ShooterPosition = shooterPosition;
+        }
+    }
+
+    /// <summary>
+    /// Anything a snowball or a pellet can hit and do something to: snowmen, signs, balloons,
+    /// Christmas trees, NPC riders. Put it on the object that has the collider or on one of its
+    /// parents; the thrower finds it with GetComponentInParent. Targets are usually trigger
+    /// colliders on the Default layer, which the rider rides through. (The Sasquatch is not an
+    /// IShotTarget: the thrower stuns it through SasquatchAI.Stun.)
+    /// </summary>
+    public interface IShotTarget
+    {
+        /// <summary>
+        /// A projectile arrived. Return true when the target reacted (it shows the hit marker),
+        /// false when it ignores the shot (already knocked down, already popped). Paying points
+        /// is the target's own job: GameManager.ScoreTarget, once per object.
+        /// </summary>
+        bool OnShot(ShotInfo shot);
+    }
+}

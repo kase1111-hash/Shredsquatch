@@ -19,6 +19,7 @@ namespace Shredsquatch.Procedural
         }
 
         private static readonly Dictionary<int, BuiltPart[]> _models = new Dictionary<int, BuiltPart[]>();
+        private static readonly Dictionary<string, BuiltPart[]> _namedModels = new Dictionary<string, BuiltPart[]>();
         private static readonly Dictionary<string, Material> _materials = new Dictionary<string, Material>();
 
         // With domain reload off in the editor, statics outlive the objects they point at
@@ -26,7 +27,26 @@ namespace Shredsquatch.Procedural
         private static void ResetStatics()
         {
             _models.Clear();
+            _namedModels.Clear();
             _materials.Clear();
+        }
+
+        /// <summary>
+        /// Add a model that is not one of the ArtKinds (a prop, an NPC, a piece of the rider's
+        /// outfit) under parent as a child named "Art", one child per part, named after the part.
+        /// key names the model: build runs only the first time a key is asked for, and every
+        /// object with the same key shares its meshes. Use one key per distinct model
+        /// ("Snowman/Body/2"). Parts with no triangles are skipped.
+        /// </summary>
+        public static Transform AttachModel(string key, System.Func<ArtModel> build, Transform parent, Material template = null)
+        {
+            if (!_namedModels.TryGetValue(key, out BuiltPart[] parts) || parts.Length == 0 || parts[0].Mesh == null)
+            {
+                parts = BuildParts(build(), template);
+                _namedModels[key] = parts;
+            }
+
+            return AttachParts(parts, parent);
         }
 
         /// <summary>
@@ -35,8 +55,11 @@ namespace Shredsquatch.Procedural
         /// </summary>
         public static Transform Attach(ArtKind kind, int variant, Transform parent, Material template = null)
         {
-            BuiltPart[] parts = GetParts(kind, variant, template);
+            return AttachParts(GetParts(kind, variant, template), parent);
+        }
 
+        private static Transform AttachParts(BuiltPart[] parts, Transform parent)
+        {
             var root = new GameObject("Art");
             root.layer = parent.gameObject.layer;
             root.transform.SetParent(parent, false);
@@ -64,7 +87,13 @@ namespace Shredsquatch.Procedural
                 return parts;
             }
 
-            ArtModel model = ArtLibrary.Build(kind, variant);
+            parts = BuildParts(ArtLibrary.Build(kind, variant), template);
+            _models[key] = parts;
+            return parts;
+        }
+
+        private static BuiltPart[] BuildParts(ArtModel model, Material template)
+        {
             var built = new List<BuiltPart>(model.Parts.Count);
             for (int i = 0; i < model.Parts.Count; i++)
             {
@@ -79,9 +108,7 @@ namespace Shredsquatch.Procedural
                 });
             }
 
-            parts = built.ToArray();
-            _models[key] = parts;
-            return parts;
+            return built.ToArray();
         }
 
         /// <summary>A part as a mesh of its own (flat shaded). The caller owns it.</summary>

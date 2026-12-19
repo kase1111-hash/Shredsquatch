@@ -58,6 +58,12 @@ namespace Shredsquatch.Core
         /// <summary>The run just passed the previous best distance (once per run).</summary>
         public event Action OnBestDistanceBeaten;
 
+        /// <summary>
+        /// Something on the slope paid points (ScoreTarget): raised after the points are added, so
+        /// the run's trick score already includes them. The points pop up from its Position.
+        /// </summary>
+        public event Action<TargetScore> OnTargetScored;
+
         // A first best of a few metres is not worth a fanfare
         private const float MinBestToCelebrateKm = 0.5f;
 
@@ -185,7 +191,9 @@ namespace Shredsquatch.Core
 
             LastEndReason = reason;
 
-            if (reason != RunEndReason.Caught && CurrentRun.Distance < MinRecordedDistanceKm)
+            // Only a run the player gave up on can be too short to count: being caught or
+            // falling into a crevasse always ends a real run
+            if (reason == RunEndReason.Quit && CurrentRun.Distance < MinRecordedDistanceKm)
             {
                 LastRunResult = new RunResult
                 {
@@ -293,6 +301,23 @@ namespace Shredsquatch.Core
                 CurrentRun.TrickScore += points;
             else
                 CurrentRun.TrickScore = int.MaxValue;
+        }
+
+        /// <summary>
+        /// A target on the slope was hit (a snowman knocked down, a sign hit, a balloon popped, a
+        /// Christmas tree's lights put out, the Sasquatch stunned). Its points go into the trick
+        /// score, it is counted in the run's stats, and OnTargetScored lets the popups and sounds
+        /// react. Only while riding; each object should pay once, which the caller keeps track of.
+        /// Returns false (and does nothing) outside a run.
+        /// </summary>
+        public bool ScoreTarget(ScoreTargetKind kind, int points, Vector3 position, string label = null)
+        {
+            if (_currentState != GameState.Playing) return false;
+
+            AddBonusScore(points);
+            CurrentRun.RecordTarget(points);
+            SafeExecution.TryInvoke(OnTargetScored, new TargetScore(kind, points, position, label), "OnTargetScored");
+            return true;
         }
 
         /// <summary>

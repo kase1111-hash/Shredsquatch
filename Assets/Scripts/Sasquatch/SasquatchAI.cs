@@ -388,6 +388,22 @@ namespace Shredsquatch.Sasquatch
             }
         }
 
+        /// <summary>Raised once each time a hit dazes it (not while it is still dazed or briefly immune after).</summary>
+        public event System.Action OnStunned;
+
+        /// <summary>True while it is dazed by a hit and has stopped chasing.</summary>
+        public bool IsStunned { get; private set; }
+
+        /// <summary>
+        /// Daze it for a moment after a snowball or pellet hit. Returns true when the hit dazed it
+        /// (it is chasing and neither dazed already nor in the immunity window after a daze);
+        /// only then is the hit worth points.
+        /// </summary>
+        public bool Stun(float seconds)
+        {
+            return false;
+        }
+
         private void Reset()
         {
             _hasSpawned = false;

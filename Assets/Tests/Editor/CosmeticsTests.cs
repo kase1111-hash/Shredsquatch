@@ -331,6 +331,124 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void RiderSkinsAndToyColours_AreInEnumOrderWithDistinctNames()
+        {
+            Assert.AreEqual(System.Enum.GetValues(typeof(RiderSkinType)).Length, Cosmetics.RiderSkins.Length);
+            Assert.AreEqual(System.Enum.GetValues(typeof(ToyColor)).Length, Cosmetics.ToyColors.Length);
+
+            var names = new HashSet<string>();
+            for (int i = 0; i < Cosmetics.RiderSkins.Length; i++)
+            {
+                RiderSkinDefinition skin = Cosmetics.RiderSkins[i];
+                Assert.AreEqual((RiderSkinType)i, skin.Type);
+                Assert.AreSame(skin, Cosmetics.RiderSkin((RiderSkinType)i));
+                Assert.IsFalse(string.IsNullOrEmpty(skin.Name));
+                Assert.IsFalse(string.IsNullOrEmpty(skin.Blurb), skin.Name);
+                Assert.LessOrEqual(skin.Name.Length, 12, skin.Name + " must fit the settings row");
+                Assert.IsTrue(names.Add(skin.Name), skin.Name);
+            }
+
+            names.Clear();
+            for (int i = 0; i < Cosmetics.ToyColors.Length; i++)
+            {
+                ToyColorDefinition toy = Cosmetics.ToyColors[i];
+                Assert.AreEqual((ToyColor)i, toy.Type);
+                Assert.AreSame(toy, Cosmetics.Toy((ToyColor)i));
+                Assert.IsFalse(string.IsNullOrEmpty(toy.Name));
+                Assert.IsTrue(names.Add(toy.Name), toy.Name);
+                AssertIsAColour(toy.Plastic, toy.Name);
+                AssertIsAColour(toy.Shade, toy.Name);
+            }
+        }
+
+        [Test]
+        public void EveryRiderSkinAndToyColour_IsFreeFromTheStart()
+        {
+            foreach (RiderSkinDefinition skin in Cosmetics.RiderSkins)
+            {
+                Assert.AreEqual(0f, skin.UnlockKm, skin.Name);
+                Assert.AreEqual(skin.Type, Cosmetics.Resolve(skin.Type, 0f), skin.Name);
+            }
+
+            foreach (ToyColorDefinition toy in Cosmetics.ToyColors)
+            {
+                Assert.AreEqual(0f, toy.UnlockKm, toy.Name);
+                Assert.AreEqual(toy.Type, Cosmetics.Resolve(toy.Type), toy.Name);
+            }
+        }
+
+        [Test]
+        public void OnlyTheToySoldier_ShootsPellets_InItsToyColour()
+        {
+            foreach (RiderSkinDefinition skin in Cosmetics.RiderSkins)
+            {
+                bool soldier = skin.Type == RiderSkinType.ToySoldier;
+                Assert.AreEqual(soldier, skin.ShootsPellets, skin.Name);
+                Assert.AreEqual(soldier, skin.UsesToyColor, skin.Name);
+            }
+        }
+
+        [Test]
+        public void ARiderChoiceThatIsNoSkinOrColour_FallsBackToTheFirst()
+        {
+            Assert.AreEqual(RiderSkinType.Classic, Cosmetics.Resolve((RiderSkinType)99, 1000f));
+            Assert.AreEqual(RiderSkinType.Classic, Cosmetics.Resolve((RiderSkinType)(-1), 1000f));
+            Assert.AreEqual(ToyColor.Green, Cosmetics.Resolve((ToyColor)99));
+            Assert.AreEqual(ToyColor.Green, Cosmetics.Resolve((ToyColor)(-1)));
+            Assert.AreSame(Cosmetics.RiderSkins[0], Cosmetics.RiderSkin((RiderSkinType)99));
+            Assert.AreSame(Cosmetics.ToyColors[0], Cosmetics.Toy((ToyColor)99));
+        }
+
+        [Test]
+        public void NextRiderSkinAndToyColour_VisitEveryOne_AndWrapRound()
+        {
+            var skins = new HashSet<RiderSkinType>();
+            RiderSkinType skin = RiderSkinType.Classic;
+            for (int i = 0; i < Cosmetics.RiderSkins.Length; i++)
+            {
+                Assert.IsTrue(skins.Add(skin), skin.ToString());
+                skin = Cosmetics.Next(skin, 1, 0f);
+            }
+            Assert.AreEqual(RiderSkinType.Classic, skin, "forward wraps round to the first");
+            Assert.AreEqual(Cosmetics.RiderSkins[Cosmetics.RiderSkins.Length - 1].Type,
+                Cosmetics.Next(RiderSkinType.Classic, -1, 0f), "back from the first is the last");
+
+            var colours = new HashSet<ToyColor>();
+            ToyColor colour = ToyColor.Green;
+            for (int i = 0; i < Cosmetics.ToyColors.Length; i++)
+            {
+                Assert.IsTrue(colours.Add(colour), colour.ToString());
+                colour = Cosmetics.Next(colour, 1);
+            }
+            Assert.AreEqual(ToyColor.Green, colour, "forward wraps round to the first");
+            Assert.AreEqual(Cosmetics.ToyColors[Cosmetics.ToyColors.Length - 1].Type,
+                Cosmetics.Next(ToyColor.Green, -1), "back from the first is the last");
+        }
+
+        [Test]
+        public void ToyColours_LookDifferent_AndEachShadeIsDarker()
+        {
+            ToyColorDefinition[] toys = Cosmetics.ToyColors;
+            for (int i = 0; i < toys.Length; i++)
+            {
+                Assert.Less(Luma(toys[i].Shade), Luma(toys[i].Plastic), toys[i].Name);
+                for (int j = i + 1; j < toys.Length; j++)
+                {
+                    Assert.Greater(Difference(toys[i].Plastic, toys[j].Plastic), 0.25f, toys[i].Name + " / " + toys[j].Name);
+                }
+            }
+
+            // Green is green, tan is warm, blue is blue
+            CosmeticColor green = Cosmetics.Toy(ToyColor.Green).Plastic;
+            Assert.Greater(green.G, green.R);
+            Assert.Greater(green.G, green.B);
+            CosmeticColor tan = Cosmetics.Toy(ToyColor.Tan).Plastic;
+            Assert.Greater(tan.R, tan.B + 0.2f);
+            CosmeticColor blue = Cosmetics.Toy(ToyColor.Blue).Plastic;
+            Assert.Greater(blue.B, blue.R + 0.2f);
+        }
+
+        [Test]
         public void Colours_ComeFromHex()
         {
             CosmeticColor colour = CosmeticColor.FromHex(0xFF8000);
@@ -349,6 +467,11 @@ namespace Shredsquatch.Tests.Editor
         private static float Difference(CosmeticColor a, CosmeticColor b)
         {
             return System.Math.Abs(a.R - b.R) + System.Math.Abs(a.G - b.G) + System.Math.Abs(a.B - b.B);
+        }
+
+        private static float Luma(CosmeticColor c)
+        {
+            return 0.2126f * c.R + 0.7152f * c.G + 0.0722f * c.B;
         }
     }
 }

@@ -126,6 +126,26 @@ namespace Shredsquatch.Player
             ApplyPose(_solver.Pose);
         }
 
+        /// <summary>Hold the throwing arm up, ready to throw or shoot, while the rider aims.</summary>
+        public void SetAiming(bool aiming)
+        {
+        }
+
+        /// <summary>Swing the throwing arm once (a throw, or the recoil of a shot).</summary>
+        public void PlayThrow()
+        {
+        }
+
+        /// <summary>Where snowballs and pellets leave from: the right glove.</summary>
+        public Vector3 ThrowOrigin
+        {
+            get
+            {
+                if (_gloveRight != null) return _gloveRight.position;
+                return _cameraMount != null ? _cameraMount.position : transform.position + Vector3.up * 1.4f;
+            }
+        }
+
         private void HandleJump(float estimatedAirtime) => _solver.Jump();
         private void HandleLand(float airTime, bool wasClean) => _solver.Land(airTime);
         private void HandleHeadingCorrected(float deltaDegrees) => _solver.CorrectHeading(deltaDegrees);

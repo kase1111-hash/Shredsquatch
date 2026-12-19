@@ -189,6 +189,43 @@ namespace Shredsquatch.Player
             _shakeIntensity = Mathf.Max(_shakeIntensity, intensity);
         }
 
+        /// <summary>Raised when the view changes: true for the chase view behind the rider, false for first person.</summary>
+        public event System.Action<bool> OnViewChanged;
+
+        /// <summary>True while the camera rides behind the rider instead of at their eyes.</summary>
+        public bool ThirdPerson { get; private set; }
+
+        /// <summary>The camera this view drives.</summary>
+        public Camera ViewCamera => _camera;
+
+        /// <summary>Where a throw aims: from the camera through the middle of the screen.</summary>
+        public Ray AimRay
+        {
+            get
+            {
+                Transform t = _camera != null ? _camera.transform : transform;
+                return new Ray(t.position, t.forward);
+            }
+        }
+
+        /// <summary>Switch between first person and the chase view.</summary>
+        public void SetThirdPerson(bool thirdPerson)
+        {
+            if (ThirdPerson == thirdPerson) return;
+            ThirdPerson = thirdPerson;
+            OnViewChanged?.Invoke(thirdPerson);
+        }
+
+        /// <summary>Narrow the view while the rider holds aim.</summary>
+        public void SetAimZoom(bool aiming)
+        {
+        }
+
+        /// <summary>A small upward kick of the view when the rider throws or shoots.</summary>
+        public void AddKick(float degrees)
+        {
+        }
+
         public void SetSensitivity(float mouse, float controller)
         {
             _mouseSensitivity = mouse;

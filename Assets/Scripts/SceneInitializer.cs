@@ -45,6 +45,8 @@ namespace Shredsquatch.Core
         private TutorialPrompts _tutorial;
         private AvalancheDirector _avalanche;
         private StormDirector _storm;
+        private Npc.NpcDirector _npcs;
+        private Props.PropDirector _props;
 
         private void Awake()
         {
@@ -228,6 +230,32 @@ namespace Shredsquatch.Core
             var modes = new GameObject("GameModes");
             _avalanche = modes.AddComponent<AvalancheDirector>();
             _storm = modes.AddComponent<StormDirector>();
+
+            // Points over hit targets and speech bubbles over shouting riders
+            if (WorldLabels.Instance == null)
+            {
+                new GameObject("WorldLabels").AddComponent<WorldLabels>();
+            }
+
+            // The other riders on the mountain
+            _npcs = Npc.NpcDirector.Instance;
+            if (_npcs == null)
+            {
+                _npcs = new GameObject("NpcRiders").AddComponent<Npc.NpcDirector>();
+            }
+
+            // Snowmen, signs, decorated trees and balloons near the rider
+            _props = Props.PropDirector.Instance;
+            if (_props == null)
+            {
+                _props = new GameObject("PropDirector").AddComponent<Props.PropDirector>();
+            }
+
+            // The settings page's picture of the chosen rider skin
+            if (Player.RiderPreview.Instance == null)
+            {
+                new GameObject("RiderPreview").AddComponent<Player.RiderPreview>();
+            }
         }
 
         private void ValidateReferences()
@@ -342,6 +370,19 @@ namespace Shredsquatch.Core
                 _playerInstance.AddComponent<Player.BoardTrail>();
             }
 
+            // So are the throwing arm and the watch for crevasses
+            if (_playerInstance.GetComponent<Throwing.ProjectileThrower>() == null)
+            {
+                _playerInstance.AddComponent<Throwing.ProjectileThrower>();
+            }
+
+            var crevasses = _playerInstance.GetComponent<Player.CrevasseWatcher>();
+            if (crevasses == null)
+            {
+                crevasses = _playerInstance.AddComponent<Player.CrevasseWatcher>();
+            }
+            crevasses.SetTerrain(_terrainGenerator);
+
             // Wire GameFeedback to player components
             if (GameFeedback.Instance != null)
             {
@@ -406,6 +447,12 @@ namespace Shredsquatch.Core
                 _audioDirector.SetSasquatch(sasquatchAI);
             }
 
+            // The other riders flee it and shout about it
+            if (_npcs != null && sasquatchAI != null)
+            {
+                _npcs.SetSasquatch(sasquatchAI);
+            }
+
             Debug.Log("[SceneInitializer] Sasquatch spawned");
         }
 
@@ -468,7 +515,11 @@ namespace Shredsquatch.Core
                 if (_tutorial != null) _tutorial.SetPlayer(_playerInstance);
                 if (_avalanche != null) _avalanche.SetPlayer(_playerInstance);
                 if (_storm != null) _storm.SetPlayer(_playerInstance);
+                if (_npcs != null) _npcs.SetPlayer(_playerInstance);
+                if (_props != null) _props.SetPlayer(_playerInstance);
             }
+
+            if (_npcs != null) _npcs.SetTerrain(_terrainGenerator);
 
             Debug.Log("[SceneInitializer] Managers wired");
         }

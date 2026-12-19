@@ -18,6 +18,31 @@ namespace Shredsquatch.Core
         Lightning       // 25 km
     }
 
+    /// <summary>
+    /// The rider's outfit. Saved by number: add new ones at the end. Names in the game are
+    /// original: the homages are in the look, never in the words.
+    /// </summary>
+    public enum RiderSkinType
+    {
+        Classic,        // the orange jacket the rider has always worn
+        ToySoldier,     // a green (or tan, or blue...) plastic soldier; the board is the base it stands on
+        SpikyMerc,      // spiky blond hair, a sleeveless dark top and a blade far too big for it
+        SnowBunny,      // a pink bunny suit with long ears
+        LostHiker,      // red and white stripes, a bobble hat and round glasses
+        NeonRad         // a one-piece neon suit from the golden age of snowboard games
+    }
+
+    /// <summary>The toy soldier's plastic. Saved by number: add new ones at the end.</summary>
+    public enum ToyColor
+    {
+        Green,
+        Tan,
+        Blue,
+        Grey,
+        Red,
+        Black
+    }
+
     /// <summary>A colour as plain numbers, so the cosmetics can be defined without the engine.</summary>
     public readonly struct CosmeticColor
     {
@@ -100,12 +125,121 @@ namespace Shredsquatch.Core
     }
 
     /// <summary>
+    /// A rider outfit: what the settings call it and how it plays. Its look (colours, parts) is
+    /// built by the rider's art; this is only what the rest of the game needs to know.
+    /// </summary>
+    public sealed class RiderSkinDefinition : CosmeticDefinition
+    {
+        public readonly RiderSkinType Type;
+
+        /// <summary>One short line for the settings hint.</summary>
+        public readonly string Blurb;
+
+        /// <summary>Fires plastic pellets in its toy colour instead of throwing snowballs.</summary>
+        public readonly bool ShootsPellets;
+
+        /// <summary>The colour setting changes this outfit.</summary>
+        public readonly bool UsesToyColor;
+
+        public RiderSkinDefinition(RiderSkinType type, string name, float unlockKm, string blurb,
+            bool shootsPellets = false, bool usesToyColor = false) : base(name, unlockKm)
+        {
+            Type = type;
+            Blurb = blurb;
+            ShootsPellets = shootsPellets;
+            UsesToyColor = usesToyColor;
+        }
+    }
+
+    /// <summary>One of the toy soldier's plastics, and the pellets it fires.</summary>
+    public sealed class ToyColorDefinition : CosmeticDefinition
+    {
+        public readonly ToyColor Type;
+
+        /// <summary>The plastic itself, as it looks in daylight.</summary>
+        public readonly CosmeticColor Plastic;
+
+        /// <summary>A darker shade of it, for seams, straps and the edge of the base.</summary>
+        public readonly CosmeticColor Shade;
+
+        public ToyColorDefinition(ToyColor type, string name, uint plastic, uint shade) : base(name, 0f)
+        {
+            Type = type;
+            Plastic = CosmeticColor.FromHex(plastic);
+            Shade = CosmeticColor.FromHex(shade);
+        }
+    }
+
+    /// <summary>
     /// The Sasquatch skins and board trails: which exist, what unlocks them, and how the player
     /// steps through the ones they have. Unlocks follow the best distance alone (the same
     /// distances as PlayerProgress.Unlocks), so an old save needs nothing migrated.
+    /// The rider's outfits and the toy colours are all free from the start.
     /// </summary>
     public static class Cosmetics
     {
+        /// <summary>Every rider outfit, in enum order (RiderSkins[(int)type] is that type).</summary>
+        public static readonly RiderSkinDefinition[] RiderSkins =
+        {
+            new RiderSkinDefinition(RiderSkinType.Classic, "Classic", 0f, "The orange jacket. Throws snowballs."),
+            new RiderSkinDefinition(RiderSkinType.ToySoldier, "Toy Soldier", 0f,
+                "Plastic from helmet to base. Fires pellets in its colour.", shootsPellets: true, usesToyColor: true),
+            new RiderSkinDefinition(RiderSkinType.SpikyMerc, "Spiky Merc", 0f, "Big hair, bigger blade. Throws snowballs."),
+            new RiderSkinDefinition(RiderSkinType.SnowBunny, "Snow Bunny", 0f, "Pink, fluffy and fast. Throws snowballs."),
+            new RiderSkinDefinition(RiderSkinType.LostHiker, "Lost Hiker", 0f, "Stripes, bobble hat, glasses. Hard to miss."),
+            new RiderSkinDefinition(RiderSkinType.NeonRad, "Neon Rad", 0f, "A one-piece straight out of 1989.")
+        };
+
+        /// <summary>Every toy colour, in enum order. All are free.</summary>
+        public static readonly ToyColorDefinition[] ToyColors =
+        {
+            // The classic toy-soldier plastics, a touch saturated so they read through fog
+            new ToyColorDefinition(ToyColor.Green, "Green", 0x4F7D2E, 0x355620),
+            new ToyColorDefinition(ToyColor.Tan, "Tan", 0xC8A56A, 0x8F7447),
+            new ToyColorDefinition(ToyColor.Blue, "Blue", 0x3D63B8, 0x283F78),
+            new ToyColorDefinition(ToyColor.Grey, "Grey", 0x8A9097, 0x5C6167),
+            new ToyColorDefinition(ToyColor.Red, "Red", 0xB8392E, 0x7A251E),
+            new ToyColorDefinition(ToyColor.Black, "Black", 0x2A2C30, 0x16171A)
+        };
+
+        /// <summary>The definition of an outfit; a value that is not an outfit gives the classic one.</summary>
+        public static RiderSkinDefinition RiderSkin(RiderSkinType type)
+        {
+            return RiderSkins[Index(RiderSkins, (int)type)];
+        }
+
+        /// <summary>The definition of a toy colour; a value that is not one gives green.</summary>
+        public static ToyColorDefinition Toy(ToyColor type)
+        {
+            return ToyColors[Index(ToyColors, (int)type)];
+        }
+
+        /// <summary>The outfit to wear for a saved choice: the choice while it is one, otherwise the classic one.</summary>
+        public static RiderSkinType Resolve(RiderSkinType chosen, float bestDistanceKm)
+        {
+            return IsValid(RiderSkins, (int)chosen) && IsUnlocked(RiderSkins[(int)chosen], bestDistanceKm)
+                ? chosen
+                : RiderSkinType.Classic;
+        }
+
+        /// <summary>The toy colour for a saved choice: the choice while it is one, otherwise green.</summary>
+        public static ToyColor Resolve(ToyColor chosen)
+        {
+            return IsValid(ToyColors, (int)chosen) ? chosen : ToyColor.Green;
+        }
+
+        /// <summary>The outfit after (+1) or before (-1) the current one, wrapping round.</summary>
+        public static RiderSkinType Next(RiderSkinType current, int direction, float bestDistanceKm)
+        {
+            return (RiderSkinType)Step(RiderSkins, (int)Resolve(current, bestDistanceKm), direction, bestDistanceKm);
+        }
+
+        /// <summary>The toy colour after (+1) or before (-1) the current one, wrapping round.</summary>
+        public static ToyColor Next(ToyColor current, int direction)
+        {
+            return (ToyColor)Step(ToyColors, (int)Resolve(current), direction, 0f);
+        }
+
         /// <summary>Every skin, in enum order (Skins[(int)type] is that type).</summary>
         public static readonly SkinDefinition[] Skins =
         {

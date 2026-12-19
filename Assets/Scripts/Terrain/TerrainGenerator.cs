@@ -6,7 +6,14 @@ using Shredsquatch.Procedural;
 
 namespace Shredsquatch.Terrain
 {
-    public class TerrainGenerator : MonoBehaviour, IRecoverable
+    /// <summary>
+    /// Builds the mountain chunk by chunk around the rider. The features that dress a chunk live
+    /// in partial files beside this one: TerrainGenerator.Props.cs (snowmen, signs, trees with
+    /// lights, balloons), TerrainGenerator.Runs.cs (ski runs, tree runs, cliff jumps) and
+    /// TerrainGenerator.Glacier.cs (ice and crevasses). None of them draws from the shared seeded
+    /// stream: each uses TerrainFeatures.Hash/U01 so the trees and rocks stay where they were.
+    /// </summary>
+    public partial class TerrainGenerator : MonoBehaviour, IRecoverable
     {
         [Header("Chunk Settings")]
         [SerializeField] private float _chunkSize = 256f;
@@ -284,13 +291,16 @@ namespace Shredsquatch.Terrain
 
             // Height curve is already applied in GenerateHeightMap (before the slope bias). The apron
             // gives border vertices the same normals as the neighbouring chunk's matching vertices.
-            chunk.GenerateMesh(heightMap, _heightMultiplier, null, apronMap);
+            // On the glacier the mesh also gets its ice and its crevasse holes.
+            GenerateChunkMesh(chunk, coord, heightMap, apronMap);
 
             // Spawn obstacles based on distance/zone
             SpawnObstacles(chunk, coord, heightMap);
 
             // Last, while this chunk's park reservations are still in place
             if (_groundDetail) AddGroundDetail(chunk, coord);
+            AddRunLining(chunk, coord);
+            AddGlacierDetail(chunk, coord);
 
             _chunks[coord] = chunk;
         }
@@ -377,6 +387,9 @@ namespace Shredsquatch.Terrain
             // Park features first, so the scattered obstacles below can keep clear of them
             SpawnParkFeatures(chunk, zone);
 
+            // Snowmen, signs, decorated trees and balloons: they reserve their spots the same way
+            SpawnChunkProps(chunk, coord, zone);
+
             // Tree density based on zone
             float treeDensity = GetTreeDensity(zone);
             SpawnTrees(chunk, heightMap, treeDensity, zone);
@@ -393,6 +406,9 @@ namespace Shredsquatch.Terrain
 
             // Rails (sparse, increase with zone)
             SpawnRails(chunk, heightMap, zone);
+
+            // Tree-run edges and cliff faces, after everything that draws from the seeded stream
+            SpawnRunFeatures(chunk, coord, zone);
         }
 
         /// <summary>
@@ -404,7 +420,7 @@ namespace Shredsquatch.Terrain
             try
             {
                 ArtModel model = GroundScatter.Build(_seed, coord.x, coord.y, _chunkSize,
-                    chunk.SampleHeight, (x, z) => IsReserved(chunk, x, z));
+                    chunk.SampleHeight, (x, z) => IsScatterBlocked(chunk, x, z));
 
                 GroundDetail detail = GroundDetail.Build(model, _terrainMaterial, chunk.gameObject.layer);
                 if (detail != null) chunk.AdoptObject(detail.gameObject, Vector3.zero, Quaternion.identity);
@@ -450,6 +466,22 @@ namespace Shredsquatch.Terrain
                 _features,
                 chunk.ChunkCoord.x * (double)_chunkSize + localX,
                 chunk.ChunkCoord.y * (double)_chunkSize + localZ);
+        }
+
+        /// <summary>True where the ground scatter must not go: reserved ground, groomed runs and ice.</summary>
+        private bool IsScatterBlocked(TerrainChunk chunk, float localX, float localZ)
+        {
+            if (IsReserved(chunk, localX, localZ)) return true;
+
+            double wx = chunk.ChunkCoord.x * (double)_chunkSize + localX;
+            double wz = chunk.ChunkCoord.y * (double)_chunkSize + localZ;
+            return RunBlocksScatter(wx, wz) || GlacierBlocksScatter(wx, wz);
+        }
+
+        /// <summary>True where the scattered trees and rocks must not stand: runs and the glacier's ice.</summary>
+        private bool IsTreeCleared(double wx, double wz)
+        {
+            return RunClearsTrees(wx, wz) || GlacierClearsTrees(wx, wz);
         }
 
         /// <summary>Park materials are tinted copies of the terrain material, created once.</summary>
@@ -538,6 +570,7 @@ namespace Shredsquatch.Terrain
                 // Skip only after the last draw so the seeded stream stays unchanged
                 if (stands > GroveCover(originX + localPos.x, originZ + localPos.z)) continue;
                 if (IsReserved(chunk, localPos.x, localPos.z)) continue;
+                if (IsTreeCleared(originX + (double)localPos.x, originZ + (double)localPos.z)) continue;
 
                 chunk.SpawnObject(prefab, localPos, rotation, Vector3.one * scale);
             }
@@ -566,6 +599,8 @@ namespace Shredsquatch.Terrain
 
                 GameObject prefab = _rockPrefabs[SeededRandomRange(0, _rockPrefabs.Length)];
                 if (IsReserved(chunk, localPos.x, localPos.z)) continue;
+                if (IsTreeCleared(chunk.ChunkCoord.x * (double)_chunkSize + localPos.x,
+                    chunk.ChunkCoord.y * (double)_chunkSize + localPos.z)) continue;
 
                 chunk.SpawnObject(prefab, localPos, rotation, Vector3.one * scale);
             }
@@ -750,6 +785,38 @@ namespace Shredsquatch.Terrain
         public void SetPlayerReference(Transform player)
         {
             _player = player;
+        }
+
+        /// <summary>The seed every feature layout is hashed from (the daily seed when the inspector says 0).</summary>
+        public int Seed
+        {
+            get
+            {
+                EnsureInitialized();
+                return _seed;
+            }
+        }
+
+        /// <summary>The terrain feature switches (runs, cliffs, glacier and the rest) this mountain is built with.</summary>
+        public TerrainFeatureSettings Features => _features;
+
+        public float ChunkSize => _chunkSize;
+
+        /// <summary>
+        /// Height of the ground at world (x, z), from the chunk that is loaded there. False where no
+        /// chunk is loaded yet (height is then 0).
+        /// </summary>
+        public bool TryGetGroundHeight(float worldX, float worldZ, out float height)
+        {
+            Vector2Int coord = GetChunkCoord(new Vector3(worldX, 0f, worldZ));
+            if (!_chunks.TryGetValue(coord, out TerrainChunk chunk) || chunk == null)
+            {
+                height = 0f;
+                return false;
+            }
+
+            height = chunk.SampleHeight(worldX - coord.x * _chunkSize, worldZ - coord.y * _chunkSize);
+            return true;
         }
 
         /// <summary>

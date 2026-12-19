@@ -187,5 +187,20 @@ namespace Shredsquatch.Core
             public const float HeadlampPeripheral = 20f;
             public const float RearFog = 50f;
         }
+
+        // The toy box: things on the slope that pay points when hit, and the Sasquatch stun.
+        // Each object pays once per run; the points count toward the trick score.
+        public static class Targets
+        {
+            public const int Balloon = 100;
+            public const int WarningSign = 150;
+            public const int InfoSign = 200;
+            public const int Snowman = 250;
+            public const int ChristmasTree = 300;   // its lights go out
+            public const int SasquatchStun = 500;   // only when the stun takes (not while immune)
+
+            public const float StunSeconds = 1.0f;          // "a slight stun": the Sasquatch staggers and stops
+            public const float StunImmunitySeconds = 3f;    // after a stun ends, hits only thud
+        }
     }
 }

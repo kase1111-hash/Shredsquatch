@@ -17,11 +17,26 @@ namespace Shredsquatch.Core
         Storm
     }
 
-    /// <summary>How a run finished.</summary>
+    /// <summary>How a run finished. Add new reasons at the end.</summary>
     public enum RunEndReason
     {
         Caught,   // the Sasquatch got the rider
-        Quit      // ended, restarted or abandoned from the pause menu
+        Quit,     // ended, restarted or abandoned from the pause menu
+        Crevasse  // fell into a crevasse on the glacier and was squashed in the dark
+    }
+
+    /// <summary>
+    /// Things on the slope that pay points when they are hit (knocked over, popped, switched off,
+    /// stunned). Saved nowhere, but keep the order: add new kinds at the end.
+    /// </summary>
+    public enum ScoreTargetKind
+    {
+        Snowman,        // knocked down
+        WarningSign,    // hit: points pop up above it
+        InfoSign,       // trail and run signs
+        Balloon,        // popped
+        ChristmasTree,  // its lights go out
+        Sasquatch       // stunned by a snowball or a pellet
     }
 
     public enum TimeOfDay
@@ -45,6 +60,8 @@ namespace Shredsquatch.Core
         public int Wipeouts;
         public float CleanSince;         // km: where the stretch being ridden without a wipeout began
         public float BestCleanStretch;   // km: the longest stretch a wipeout has ended so far
+        public int TargetsHit;           // snowmen, signs, balloons, tree lights and stuns that paid points
+        public int TargetPoints;         // what they paid (already inside TrickScore)
 
         public void Reset()
         {
@@ -58,6 +75,19 @@ namespace Shredsquatch.Core
             Wipeouts = 0;
             CleanSince = 0f;
             BestCleanStretch = 0f;
+            TargetsHit = 0;
+            TargetPoints = 0;
+        }
+
+        /// <summary>
+        /// A target paid points: count it. The points themselves go into TrickScore through
+        /// GameManager.AddBonusScore, so the run total already includes them.
+        /// </summary>
+        public void RecordTarget(int points)
+        {
+            if (TargetsHit < int.MaxValue) TargetsHit++;
+            if (points <= 0) return;
+            TargetPoints = TargetPoints <= int.MaxValue - points ? TargetPoints + points : int.MaxValue;
         }
 
         /// <summary>
