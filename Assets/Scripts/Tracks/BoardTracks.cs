@@ -25,9 +25,6 @@ namespace Shredsquatch.Tracks
         /// <summary>The line is laid from this far ahead of the feet, under the board's nose, so the unfinished end is always beneath the board.</summary>
         private const float NoseReach = 0.7f;
 
-        /// <summary>Ice amount over which the board scratches instead of cutting.</summary>
-        private const float IceAbove = 0.5f;
-
         private const float SitzmarkStrength = 0.9f;
 
         private SnowboardPhysics _physics;
@@ -107,6 +104,7 @@ namespace Shredsquatch.Tracks
             }
 
             Vector3 travel = Travel();
+            Vector3 mark = transform.position + travel * NoseReach;
             float heading = Mathf.Atan2(travel.x, travel.z);
             float speed = _physics.CurrentSpeed;
             bool contact = OnTheSnow() && speed >= MinSpeed;
@@ -120,11 +118,14 @@ namespace Shredsquatch.Tracks
             }
             else
             {
+                // Scratch where the snow under the mark is drawn as ice. The ice's edge is ragged,
+                // cell by cell, while the physics' IceAmount is the same right across the slope:
+                // by that, the board would cut grooves into drawn ice and scratch drawn snow.
                 bool braking = _input != null && _input.IsBraking;
-                look = TrackProfile.Board(_physics.LeanAngle, braking, _physics.IceAmount > IceAbove);
+                look = TrackProfile.Board(_physics.LeanAngle, braking, system.IsIceAt(mark.x, mark.z));
             }
 
-            system.Mark(_stroke, transform.position + travel * NoseReach, heading, look, contact);
+            system.Mark(_stroke, mark, heading, look, contact);
         }
 
         private bool TryGetStroke(out SnowTrackSystem system)

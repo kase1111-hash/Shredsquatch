@@ -30,7 +30,7 @@ namespace Shredsquatch.Tracks
         public const int Capacity = 4096;
 
         /// <summary>How far above the drawn snow the marks lie (metres).</summary>
-        public const float SurfaceLift = 0.02f;
+        public const float SurfaceLift = TrackProfile.SurfaceLift;
 
         /// <summary>Drawn after the sky (2501-2504) and before the falling snow (3000).</summary>
         public const int RenderQueue = 2990;
@@ -292,6 +292,16 @@ namespace Shredsquatch.Tracks
             return true;
         }
 
+        /// <summary>
+        /// True where the snow at (x, z) is drawn as the glacier's bare ice: the cell of the mesh
+        /// under it, not how icy the slope is there on the whole, so the board's scratch and the
+        /// prints beside it start and stop with the ragged edge of the ice as it is drawn.
+        /// </summary>
+        public bool IsIceAt(float x, float z)
+        {
+            return _terrain != null && z >= GlacierLayout.StartZ && _terrain.IsDrawnAsIce(x, z);
+        }
+
         /// <summary>Every mark gone now (a run starts, back to the title).</summary>
         public void ClearAll()
         {
@@ -433,7 +443,7 @@ namespace Shredsquatch.Tracks
             if (length <= 0f || width <= 0f || life <= 0f || !OnSnow(x, z)) return;
 
             // Feet on the glacier's bare ice leave a frosty scratch, not a print
-            if (kind == TrackKind.Print && IsIce(x, z)) kind = TrackKind.Scratch;
+            if (kind == TrackKind.Print && IsIceAt(x, z)) kind = TrackKind.Scratch;
 
             float u = TrackFade.Encode(Time.time + life, _epoch);
             float half = length * 0.5f;
@@ -667,13 +677,6 @@ namespace Shredsquatch.Tracks
                 if (features != null && GlacierLayout.IsCrevasse(_terrain.Seed, features, x, z)) return false;
             }
             return _terrain.TryGetSurfaceHeight(x, z, out _);
-        }
-
-        private bool IsIce(float x, float z)
-        {
-            if (_terrain == null || z < GlacierLayout.StartZ) return false;
-            TerrainFeatureSettings features = _terrain.Features;
-            return features != null && GlacierMesh.IsIce(_terrain.Seed, features, x, z);
         }
 
         private bool IsGroomed(float x, float z)

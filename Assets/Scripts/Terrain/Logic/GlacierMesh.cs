@@ -49,6 +49,18 @@ namespace Shredsquatch.Terrain
             return (coord * span + i + 0.5) * (chunkSize / span) - chunkSize * 0.5;
         }
 
+        /// <summary>
+        /// World X (or Z) of the middle of the cell that holds coordinate: CellCentre of whichever
+        /// chunk and cell it falls in, to the bit.
+        /// </summary>
+        public static double CellCentreAt(double coordinate, double chunkSize, int resolution)
+        {
+            int span = Math.Max(1, resolution - 1);
+            double spacing = chunkSize / span;
+            double cell = Math.Floor((coordinate + chunkSize * 0.5) / spacing);
+            return (cell + 0.5) * spacing - chunkSize * 0.5;
+        }
+
         /// <summary>True when some ice lies between minZ and maxZ (so the chunk there needs a plan).</summary>
         public static bool MayHoldIce(int seed, TerrainFeatureSettings s, double minZ, double maxZ)
         {
@@ -77,6 +89,19 @@ namespace Shredsquatch.Terrain
             if (ice <= 0) return false;
             if (ice >= 1) return true;
             return ice >= EdgeThreshold(seed, x, z);
+        }
+
+        /// <summary>
+        /// True when the cell of a chunk's mesh that holds world (x, z) is drawn as ice, for chunks
+        /// chunkSize metres across with resolution vertices a side. The cell is judged at its
+        /// centre, as Plan judges it: in the fades the ice amount changes across a cell, so judged
+        /// at the point itself, a mark near the cell's uphill or downhill edge could disagree with
+        /// what is drawn under it.
+        /// </summary>
+        public static bool IsIceUnder(int seed, TerrainFeatureSettings s, double x, double z, double chunkSize,
+            int resolution)
+        {
+            return IsIce(seed, s, CellCentreAt(x, chunkSize, resolution), CellCentreAt(z, chunkSize, resolution));
         }
 
         /// <summary>The IceAmount at which the quad holding (x, z) turns to ice: 0.05 to 0.95.</summary>

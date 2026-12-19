@@ -77,9 +77,21 @@ namespace Shredsquatch.Tracks
         /// <summary>A body's slide, a sitzmark, a bed.</summary>
         public const float SlideLife = 40f;
 
-        /// <summary>Metres between another rider's sections at bends and on a straight: their lines are long, fast and seen from afar.</summary>
+        /// <summary>
+        /// How far above the drawn snow every mark lies (metres). A straight segment between two
+        /// sections sags toward the snow where it crosses a convex fold, by about the fold's angle
+        /// times a quarter of the segment's length; whatever sinks below the snow is hidden by it.
+        /// </summary>
+        public const float SurfaceLift = 0.02f;
+
+        /// <summary>
+        /// Metres between another rider's sections at bends and on a straight. At a bend no closer
+        /// than 1 m: their lines are long, fast and seen from afar. On a straight no further apart
+        /// than the board's, because the crease rule cannot see the drawn snow's folds over the
+        /// rollers, and a longer segment sags into the snow there.
+        /// </summary>
         public const float NpcMinSpacing = 1f;
-        public const float NpcMaxSpacing = 2.5f;
+        public const float NpcMaxSpacing = TrackPen.MaxSpacing;
 
         /// <summary>The rider sliding on their side after an edge catch: metres across.</summary>
         public const float BodyWidth = 0.7f;

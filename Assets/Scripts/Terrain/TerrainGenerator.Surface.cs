@@ -28,5 +28,16 @@ namespace Shredsquatch.Terrain
 
         /// <summary>Metres between the grid points the snow is drawn through (4 in the game, 2 when built in code).</summary>
         public float SurfaceSpacing => VertexSpacing;
+
+        /// <summary>
+        /// True where the snow at world (x, z) is drawn as the glacier's ice: the cell of the
+        /// chunk's mesh under it, judged as the mesh judges it (GlacierMesh.IsIceUnder). False off
+        /// the glacier, and once the glacier mesh has failed (chunks are built as plain snow then).
+        /// </summary>
+        public bool IsDrawnAsIce(float worldX, float worldZ)
+        {
+            if (_glacierMeshFailed) return false;
+            return GlacierMesh.IsIceUnder(Seed, _features, worldX, worldZ, _chunkSize, _chunkResolution);
+        }
     }
 }

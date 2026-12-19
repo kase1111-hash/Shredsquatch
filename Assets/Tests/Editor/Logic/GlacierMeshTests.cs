@@ -327,6 +327,114 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void CellCentreAt_IsTheCentreOfTheCellAPointIsIn()
+        {
+            foreach (int resolution in Resolutions)
+            {
+                int n = resolution - 1;
+                double spacing = ChunkSize / n;
+                foreach (int coord in new[] { -3, -1, 0, 2, FirstGlacierRow, FirstGlacierRow + 9 })
+                {
+                    for (int i = 0; i < n; i++)
+                    {
+                        double corner = GlacierMesh.VertexCoord(coord, ChunkSize, resolution, i);
+                        double centre = GlacierMesh.CellCentre(coord, ChunkSize, resolution, i);
+                        foreach (double across in new[] { 0.01, 0.5, 0.99 })
+                        {
+                            // To the bit, so a point is judged on exactly the numbers its cell was
+                            Assert.AreEqual(centre, GlacierMesh.CellCentreAt(corner + across * spacing, ChunkSize, resolution),
+                                $"res {resolution} chunk {coord} cell {i} at {across}");
+                        }
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public void IceUnder_AnyPointOfACell_IsHowTheCellIsDrawn()
+        {
+            var s = DefaultSettings();
+            foreach (int seed in Seeds)
+            {
+                foreach (int resolution in Resolutions)
+                {
+                    var tally = new FadeTally();
+
+                    // The fades at both ends of the first two ice fields, where the edge is ragged
+                    for (int band = 0; band < 2; band++)
+                    {
+                        CheckFade(seed, s, resolution, GlacierLayout.FieldStart(band), ref tally);
+                        CheckFade(seed, s, resolution, GlacierLayout.FieldEnd(seed, band) - GlacierLayout.Edge, ref tally);
+                    }
+
+                    string where = $"seed {seed} res {resolution}";
+                    Assert.Greater(tally.IceCells, 0, where + ": no ice in the fades");
+                    Assert.Greater(tally.SnowCells, 0, where + ": no snow in the fades");
+
+                    // The ice amount changes across a cell in the fades: judged where a mark is rather than
+                    // at the cell's centre, some marks would not match the cell drawn under them
+                    Assert.Greater(tally.WrongAtThePoint, 0, where + ": no cell the ice amount turns inside");
+                }
+            }
+        }
+
+        /// <summary>How the cells looked at were drawn, and how often the ice at the point itself said otherwise.</summary>
+        private struct FadeTally
+        {
+            public int IceCells, SnowCells, WrongAtThePoint;
+        }
+
+        /// <summary>Shares of the way across a cell, each way: near either edge and in the middle.</summary>
+        private static readonly double[] Across = { 0.02, 0.5, 0.98 };
+
+        /// <summary>Every cell of chunk column 0 in the fade that starts at fadeTop: IsIceUnder says how it is drawn.</summary>
+        private static void CheckFade(int seed, TerrainFeatureSettings s, int resolution, double fadeTop, ref FadeTally tally)
+        {
+            int n = resolution - 1;
+            double spacing = ChunkSize / n;
+            int firstRow = (int)Math.Round(fadeTop / ChunkSize);
+            int lastRow = (int)Math.Round((fadeTop + GlacierLayout.Edge) / ChunkSize);
+            for (int cz = firstRow; cz <= lastRow; cz++)
+            {
+                GlacierCell[] plan = GlacierMesh.Plan(seed, s, 0, cz, ChunkSize, resolution);
+                for (int j = 0; j < n; j++)
+                {
+                    double top = GlacierMesh.VertexCoord(cz, ChunkSize, resolution, j);
+                    if (top + spacing < fadeTop || top > fadeTop + GlacierLayout.Edge) continue;
+
+                    for (int i = 0; i < n; i++)
+                    {
+                        GlacierCell cell = plan == null ? GlacierCell.Snow : plan[j * n + i];
+                        if (cell == GlacierCell.Hole) continue;
+                        if (cell == GlacierCell.Ice) tally.IceCells++;
+                        else tally.SnowCells++;
+
+                        double left = GlacierMesh.VertexCoord(0, ChunkSize, resolution, i);
+                        CheckCell(seed, s, resolution, left, top, cell == GlacierCell.Ice, ref tally);
+                    }
+                }
+            }
+        }
+
+        /// <summary>Nine points of the cell that starts at (left, top), a grid spacing each way.</summary>
+        private static void CheckCell(int seed, TerrainFeatureSettings s, int resolution, double left, double top,
+            bool drawnIce, ref FadeTally tally)
+        {
+            double spacing = ChunkSize / (resolution - 1);
+            foreach (double down in Across)
+            {
+                foreach (double side in Across)
+                {
+                    double x = left + side * spacing;
+                    double z = top + down * spacing;
+                    Assert.AreEqual(drawnIce, GlacierMesh.IsIceUnder(seed, s, x, z, ChunkSize, resolution),
+                        $"seed {seed} res {resolution} at ({x}, {z})");
+                    if (GlacierMesh.IsIce(seed, s, x, z) != drawnIce) tally.WrongAtThePoint++;
+                }
+            }
+        }
+
+        [Test]
         public void EdgeThreshold_StaysInsideTheFade()
         {
             foreach (int seed in Seeds)
