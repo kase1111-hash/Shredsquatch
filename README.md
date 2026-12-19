@@ -12,6 +12,8 @@ Shredsquatch is an addictive snowboarding infinite runner built in Unity (WebGL/
 
 Unlike the top-down original, this is a full 3D experience with arcade physics, dynamic powder effects, and heart-pounding chase tension. Snowboards replace skis, Sasquatch swaps in for the Yeti (with a nod via hidden Easter eggs), and rubber-banded pursuit ensures you're always on edge. Primary score is distance traveled (in kilometers), with a separate trick score for style points. Top speeds let you pull ahead, but one mistake and those glowing red eyes close in.
 
+Along the way you can throw snowballs: snowmen, signs, balloons and decorated Christmas trees react when hit and pay trick points, and a hit on the Sasquatch dazes it for a second. Other skiers and snowboarders share the slope and shout at you, groomed runs and tree runs cut down the mountain, cliff jumps appear from 2km, and from 9km the slope turns to glacier ice split by crevasses. You can ride in one of six outfits, in first person or from a chase view behind the rider.
+
 **Core Loop:** Accelerate → Steer & trick → Survive → Outrun or get squatched. Never-ending until caught. High-score chases fuel replayability.
 
 **Playtime:** 2-10 minutes per run. Perfect for itch.io and browsers.
@@ -22,11 +24,12 @@ Unlike the top-down original, this is a full 3D experience with arcade physics, 
 - Snowboard physics with slope acceleration, carving, tuck, braking, powder drag
 - 14 trick types (6 spins, 4 grabs, 4 flips) with combo multipliers and repetition penalties
 - Procedural infinite terrain with seeded generation and chunk streaming
-- Terrain features: rollers, halfpipe chutes, cornice drops, and park lines of kickers and boxes
+- Terrain features: rollers, halfpipe chutes, cornice drops, cliff jumps, and park lines of kickers and boxes
 - Sasquatch chase AI with rubber-band distance tracking
 - Rail grinding with 7 rail types, 3 park boxes and balance mechanics
-- A complete game flow: title screen (mode select, your records, local top runs), pause menu, results screen (new bests, unlocks, achievements, leaderboard rank) and settings (volumes, look sensitivity, rumble, Sasquatch skin, board trail), usable with keyboard, gamepad or mouse
-- A HUD built in code: distance and best, trick score and coins, speed, the Sasquatch chase meter with a danger tint, trick and combo popups, a grind balance meter, a jump charge meter, powerup timers, announcements, achievement toasts, hazard warnings and first-run how-to prompts
+- A complete game flow: title screen (mode select, your records, local top runs), pause menu, results screen (new bests, unlocks, achievements, leaderboard rank) and settings (volumes, look sensitivity, rumble, rider outfit and toy colour with a turning picture of the rider, Sasquatch skin, board trail), usable with keyboard, gamepad or mouse
+- A HUD built in code: distance and best, trick score and coins, speed, the Sasquatch chase meter with a danger tint, trick and combo popups, a grind balance meter, a jump charge meter, powerup timers, announcements, achievement toasts, hazard warnings (CREVASSE on the glacier among them), a crosshair with a reload arc and a hit marker, first-run how-to prompts and one-time hints for throwing and for dazing the Sasquatch
+- Points that pop up over hit targets and speech bubbles over the other riders, placed in the world on their own canvas under the HUD
 - Sound: every effect, loop and music track is synthesized at runtime and wired to gameplay (see [Audio](#audio))
 - Day/night cycle by distance driving the sun, ambient light and fog, a headlamp at night once unlocked, and snowfall
 - A sky: a gradient from the haze at the horizon up to a deeper colour overhead, a sun and moon you can see, stars at night and three layers of far ridges with the summit behind you
@@ -35,12 +38,18 @@ Unlike the top-down original, this is a full 3D experience with arcade physics, 
 - Avalanche Mode (waves of boulders from behind) and Storm Mode (blizzard visibility and wind gusts)
 - 17 achievements and local leaderboards, recorded for every finished run
 - Crash/ragdoll system with recovery and invincibility frames
-- Procedural animation: the first-person rider carves, tucks, crouches and pops jumps, absorbs landings, grabs, spins, flips, boardslides, wipes out and gets back up; the Sasquatch runs, roars, swats when repelled and lunges
+- Procedural animation: the rider carves, tucks, crouches and pops jumps, absorbs landings, grabs, spins, flips, boardslides, wipes out and gets back up, aims and throws; the Sasquatch runs, roars, swats when repelled, lunges, and sways about seeing stars when dazed
 - Screen shake and controller haptic feedback
 - Error recovery system with automatic reset
 - Powerups (Golden Board, Nitro, Repellent) and coin collectibles
 - A total run score with its multipliers: no-crash streak, average speed and the 10-coin trick bonus
 - Unlockable Sasquatch skins (the same body with its fur and eyes recoloured) and board trails (a glowing ribbon behind the board), picked in Settings from the ones your best distance has unlocked
+- Six rider outfits, all available from the start and picked in Settings: Classic, Toy Soldier (in six colours of plastic), Spiky Merc, Snow Bunny, Lost Hiker and Neon Rad, each with its own voice
+- A chase view behind the rider as well as first person (V), remembered between runs
+- Throwing: snowballs, or plastic pellets for the Toy Soldier, with an aim mode and a crosshair. Snowmen, signs, balloons and Christmas trees react and pay trick points once each, and a hit dazes the Sasquatch for a second
+- Other riders: seven characters who ski or board near you, overtake you, shout lines in speech bubbles over a babbling voice, cheer your tricks, flee the Sasquatch and get cross when hit
+- Groomed runs (open, fenced or lit) and narrow tree runs with a trail sign at the top of each, cliff jumps from 2km, and warning and info signs where they mean something
+- The glacier: from 9km, fields of slippery ice split by crevasses. Fall into one and the run ends (SQUASHED!)
 
 **What doesn't work yet:**
 - The 9 custom URP shaders (snow sparkle, fur, glows, trails, aurora) are written, but no object uses them: everything renders with URP Lit
@@ -53,7 +62,7 @@ Unlike the top-down original, this is a full 3D experience with arcade physics, 
 - Abandoned chairlifts (the tower and chair models exist, but nothing places them on the slope; the cable grind and night lighting are design only)
 - Recorded audio: the WAV files under `Assets/Audio` are silent placeholders and are not used
 
-**Run in Unity, not yet played by hand:** the project opens and compiles in Unity 2023.2.20f1, its Edit Mode (261) and Play Mode (59) suites pass in the Editor, and a scripted Play Mode run from the title screen to the results screen finishes with nothing in the console. Screenshots of that run were taken with software rendering on a machine with no graphics card, so they show what the game draws but not how fast. Nobody has ridden it with a keyboard or controller yet: feel, 3D sound, frame rate on real graphics hardware and the WebGL build are untested, and how the forest rides at speed is the first thing to judge.
+**Run in Unity, not yet played by hand:** the project opens and compiles in Unity 2023.2.20f1, its Edit Mode (621) and Play Mode (70) suites pass in the Editor, and a scripted Play Mode run from the title screen to the results screen finishes with nothing in the console. Screenshots of that run were taken with software rendering on a machine with no graphics card, so they show what the game draws but not how fast. Nobody has ridden it with a keyboard or controller yet: feel, 3D sound, frame rate on real graphics hardware and the WebGL build are untested, and how the forest rides at speed is the first thing to judge.
 
 ### Homages to SkiFree
 
@@ -69,6 +78,10 @@ Unlike the top-down original, this is a full 3D experience with arcade physics, 
 - **Dynamic Chase System:** Sasquatch rubber-bands to keep 200-800m behind at top speeds. Faster if you slow/crash; lags if you're flawless.
 - **Trick System:** 14 base tricks (6 spins, 4 grabs, 4 flips) with 50+ combinations, multipliers, and a dedicated score/counter.
 - **Rail Grinding:** 7 rail types including fallen pines, fences, log piles, metal barriers, cabin ridges, pipes, and chairlift cables, plus Fun, Flat and Down park boxes.
+- **Throwing & Targets:** Snowballs (or the Toy Soldier's pellets) knock down snowmen, ring signs, pop balloons and put out Christmas tree lights for trick points, and daze the Sasquatch for a second.
+- **Rider Outfits:** Six looks, from the orange-jacketed classic to a plastic toy soldier in six colours, seen in first person or from the chase view.
+- **Other Riders:** Seven skiers and snowboarders who share the slope, shout, cheer your tricks and scatter from the Sasquatch.
+- **Runs, Cliffs & Glacier:** Groomed runs and tree runs with trail signs, cliff jumps from 2km, and glacier ice split by crevasses from 9km.
 - **Visual/SFX Polish:** Snowfall, dynamic lighting (dawn-to-night cycle), and a fully synthesized soundtrack and effects. 9 custom URP shaders are written for later.
 - **Collectibles & Powerups:** Golden boards (trick multipliers), speed bursts, and "Yeti Repellent" (temp slow for beast).
 - **UI/Meters:** Clean HUD—distance/speed, trick combo/counter/score, grind balance and jump charge meters, powerup timers, and a Sasquatch proximity bar (green >600m, yellow 300-600m, red <300m, pulsing red with a red screen-edge tint <150m).
@@ -88,6 +101,10 @@ Unlike the top-down original, this is a full 3D experience with arcade physics, 
 | Look Around | Mouse Free-Look |
 | Spin Left/Right | Q/E or Mouse X (in air) |
 | Grab Tricks | 1-4 Keys (Nose/Indy/Melon/Stale) |
+| Throw | F or Left Click (the Toy Soldier keeps firing while held) |
+| Aim | Hold Right Click |
+| Crosshair On/Off | C |
+| First Person / Chase View | V |
 | Pause/Menu | Esc or P |
 
 ### Xbox 360 Controller (Windows)
@@ -102,6 +119,10 @@ Unlike the top-down original, this is a full 3D experience with arcade physics, 
 | Spin Left/Right | LB/RB (in air) |
 | Flip (at ramp) | Left Stick Up/Down + A |
 | Grab Tricks | D-Pad (Up/Down/Left/Right) |
+| Throw | X Button (the Toy Soldier keeps firing while held) |
+| Aim | Hold Y Button |
+| Crosshair On/Off | Right Stick Click |
+| First Person / Chase View | Back |
 | Pause/Menu | Start |
 
 **Windows Setup:** Xbox 360 controllers are natively supported on Windows 10/11. Simply plug in via USB or connect wirelessly with an Xbox 360 Wireless Gaming Receiver. The game auto-detects the controller—no additional drivers needed. For wired controllers, Windows will automatically install the driver. For wireless, ensure the receiver is plugged in and the controller is synced (press the sync button on both receiver and controller).
@@ -118,14 +139,20 @@ Unlike the top-down original, this is a full 3D experience with arcade physics, 
 | Spin Left/Right | Left/Right Bumpers (in air) |
 | Flip (at ramp) | Left Stick Up/Down + Jump |
 | Grab Tricks | D-Pad |
+| Throw | Face Button West (X/Square) |
+| Aim | Hold Face Button North (Y/Triangle) |
+| Crosshair On/Off | Right Stick Press |
+| First Person / Chase View | Select |
 | Pause/Menu | Start/Options |
+
+The title screen lists the throwing keys under the riding keys (F/LMB throw, RMB aim, C crosshair, V view). The first run that reaches 0.2km also shows them as a hint, leaving out any line whose keys you have already used, and 4 seconds after the Sasquatch appears on the chase meter a second hint says to look back and hit it with a throw (skipped if you already have). Each hint is shown once, ever, to new and old players alike.
 
 ### Menus
 
 | Action | Keyboard | Gamepad |
 |--------|----------|---------|
 | Move the cursor | W/S or Up/Down | D-Pad or Left Stick |
-| Change a value (mode, volume, sensitivity, skin, trail) | A/D or Left/Right (hold to repeat a volume or the sensitivity) | D-Pad or Left Stick |
+| Change a value (mode, volume, sensitivity, rider, colour, skin, trail) | A/D or Left/Right (hold to repeat a volume or the sensitivity) | D-Pad or Left Stick |
 | Select | Enter or Space | A / Cross |
 | Back, or resume from pause | Esc or P | B / Circle, Start |
 | Ride again / menu (results screen) | R / M | A / B |
@@ -161,7 +188,7 @@ The mouse works everywhere: hover to move the cursor, click to select.
 
 ### Jump Mechanics
 
-- **Jump Height:** Base 2m from flat ground. Ramps add 1-6.5m depending on ramp type (see table below).
+- **Jump Height:** Base 2m from flat ground. Ramps add 1-6.5m depending on ramp type (see table below), and a cliff's lip another 2.5m.
 - **Charge Jump:** Hold jump to charge (max 1.5s). Full charge = +50% height/distance.
 - **Late Release:** Releasing jump up to 0.12s after leaving the ground still jumps.
 - **Airtime Windows:**
@@ -182,7 +209,7 @@ The mouse works everywhere: hover to move the cursor, click to select.
 | Large Kicker | +4m | +20 km/h | Large park kicker (5km+) | Biggest air of the park kickers |
 | Half-pipe Lip | +3m | Maintains speed | Chute walls, press jump | Found in chutes |
 | Cabin A-Frame | +3m | +15 km/h | Planned, not yet in the world | Abandoned cabin roofs, grindable peak |
-| Cliff Jump | +6.5m | +25 km/h | Cornice drops (2km+) | Auto-launches off the knuckle |
+| Cliff Jump | +6.5m | +25 km/h | Cornice drops and cliffs (2km+) | Auto-launches off the knuckle; a cliff's lip adds 2.5m more |
 | Log Ramp | +2m | +5 km/h | Planned, not yet in the world | Fallen trees angled upward |
 
 **Park Kickers:**
@@ -298,7 +325,12 @@ Park lines carry three box types. They have solid decks you ride on top of, rath
 | Tree/Rock (<50 km/h) | Powder spray, -20 km/h |
 | Edge catch (over-lean) | Tumble forward, half ragdoll time |
 | Bad landing (>30° off) | Stumble, -30 km/h |
-| Cornice drop | No crash: auto-launches at the lip (Cliff Jump); too slow or too sideways and you roll down the landing |
+| Cornice drop or cliff | No crash: auto-launches at the lip (Cliff Jump); too slow or too sideways and you roll down the landing |
+| Rock beside a cliff's lip | Solid, so it crashes you like any rock |
+| Snowman, sign or balloons | No crash: they react and pay their points (see [Throwing & Targets](#throwing--targets)) |
+| Christmas tree | Its trunk is solid, so it crashes you like any tree |
+| Another rider | Never a crash: they give way, and have no solid body to hit |
+| Crevasse | No crash: you fall in and the run ends (see [The Glacier](#the-glacier)) |
 
 ### Collision System
 
@@ -330,7 +362,7 @@ A banner announces each new phase. Every run starts again at dawn.
 - Snow falls around you all the time; the flakes stay where they fell, so riding through them reads as speed
 
 **Night:**
-- The headlamp is a spot light on the camera. It is the 10km unlock: the first time you reach night you ride it without one (40m of visibility); from then on it switches on by itself as night falls and you can see 80m. The lamp itself lights the snow for about ten metres and picks trees out of the dark at twenty or thirty; the rest of the 80m is the fog lifting, so on a quality tier with additional lights switched off only the visibility changes
+- The headlamp is a spot light on the rider's head. It is the 10km unlock: the first time you reach night you ride it without one (40m of visibility); from then on it switches on by itself as night falls and you can see 80m. The lamp itself lights the snow for about ten metres and picks trees out of the dark at twenty or thirty; the rest of the 80m is the fog lifting, so on a quality tier with additional lights switched off only the visibility changes
 - 320 stars come out as the sun goes down
 - The headlamp's beam has a soft edge (a 6° bright core widening to the full cone), so it lays a pool of light ahead instead of burning the snow at your feet to white
 - Moon phases and the aurora are not implemented yet (the aurora shader exists but nothing uses it)
@@ -350,6 +382,9 @@ Fog is what limits how far you can see, so you react rather than plan.
 - **Rollers:** 60m-wavelength whoops across the fall line (±1m, up to ±1.6m from 5km), on about a third of the slope
 - **Chutes:** Meandering halfpipe channels in lanes every 288m (55% of lanes, along about half their length), 32m wide and 4.5-6.5m deep, with walls no steeper than 34°
 - **Drops:** Cornice tables from 2km (see Cornice Drops above)
+- **Cliffs:** Bigger drops with rock on their faces, from 2km, in cells that hold no cornice drop (see Runs, Tree Runs & Cliffs below)
+- **Runs:** Groomed runs and tree runs down lines every 288m on the boundaries between the chute lanes, where no chute can reach (see Runs, Tree Runs & Cliffs below)
+- **Glacier:** Ice fields and crevasses from 9km; no drops, cliffs, park lines or runs from 200m above the first ice, and the chutes fill in before it (see The Glacier below)
 
 **Park Lines:** Kickers and boxes laid down the fall line (`ParkFeatureBuilder`), planned per chunk and deterministic for a given seed and chunk coordinate. Every chunk below the spawn row has 1/2/3 line slots (Tutorial/Forest/Extreme), each filled 70% of the time; the first line straight ahead of the spawn (a small kicker, then a fun box, from about 0.2km) always appears where the terrain allows. Lines steer clear of rollers, chutes and drops. Trees, rocks, rails and terrain-placed coin trails are kept out of chutes, drops and park landing zones (the rider-following coin lines from `PowerupSpawner` can still cross them).
 
@@ -357,6 +392,7 @@ Fog is what limits how far you can see, so you react rather than plan.
 - 0-2km: Tutorial slopes, sparse trees (about 3 per hectare)
 - 2-5km: Dense forests (about 10 trees per hectare), jumps
 - 5km+: Extreme terrain (about 5 trees and up to 2 rocks per hectare), powder fields, abandoned chairlifts
+- 9km+: Glacier ice fields split by crevasses, with snow between them; no trees or rocks stand on the ice
 
 Trees stand in groves some 60-90m across, with open glades between them to ride through.
 
@@ -419,6 +455,167 @@ At night (10km+), chairlifts become beacons:
 
 - **Catches you?** Game Over screen with slow-mo squash.
 - **Visuals:** 3m tall, furry beast with snowboard? No—raw primal chase (bounds over powder, smashes trees). Its animated body wears models built in code (`SasquatchArt`): a scowling brow over glowing eyes, a face plate with a muzzle, nose and fangs, a crest and beard, a shoulder mane with tufts down the spine, and claws on its hands and feet. The fur pieces take the colour of the chosen skin.
+- **Dazed:** Hit it with a snowball or a pellet while it is chasing you and it is knocked off its stride and stops for a second, swaying on sagging knees with its head lolling, its arms hanging limp and three gold stars circling over its head. Each daze pays +500 trick points (DAZED!). It cannot catch you while dazed, and for 3 seconds after it comes round hits do nothing.
+
+### Rider Outfits
+
+Pick the rider on the RIDER row in Settings (A/D, Enter or a click). All six outfits are available from the start; the choice is saved with the other settings and takes effect at once, from the pause menu too. The line under the rows describes the outfit, and beside the rows the chosen rider turns on a small stage, carving from side to side and throwing every 7 seconds (the Toy Soldier fires a burst), over its name and what it throws. The stage has its own lights, so the rider looks the same there at any hour of the run and at any graphics quality.
+
+| Outfit | Look | Throws |
+|--------|------|--------|
+| Classic | Orange jacket, dark navy trousers, white helmet, black gloves, dark brown boots | Snowballs |
+| Toy Soldier | Moulded plastic in one colour from helmet to base, a darker shade in the recesses: a round helmet with a chin strap, a belt with four ammo pouches, braces, a canteen on the right hip, laced boots and a rifle slung across the back. The board is hidden under a moulded base | Plastic pellets in its colour |
+| Spiky Merc | Tall spiky blond hair, a dark sleeveless top, baggy trousers flaring over strapped boots, one big plate on the left shoulder, bracers, and a huge cleaver of a blade strapped flat on the back with its hilt over the right shoulder; a steel-grey board | Snowballs |
+| Snow Bunny | A pink fluffy one-piece with a hood and long upright ears (white fluff inside), a round tail, a fluffy collar, white mitts and puffy white boots; a pink board with a white heart near the nose | Snowballs |
+| Lost Hiker | A white jumper with red stripes and a roll neck, a red-and-white bobble hat, round dark glasses, blue jeans, brown laced boots and a rucksack with a walking stick strapped behind it; a wooden board | Snowballs |
+| Neon Rad | A one-piece in blocks of magenta, cyan and yellow that glow a little after dark, a bum bag, leg warmers, white puffy boots, big hair with a mullet, a glowing yellow headband and mirrored wraparound shades; a purple board with two glowing stripes | Snowballs |
+
+- **Toy colours:** The Toy Soldier comes in six colours of plastic, picked on the COLOUR row: Green, Tan, Blue, Grey, Red and Black, with a chip of the plastic beside the name. The colour changes at once, and the pellets, the crosshair and the soldier's voice go with it. For any other outfit the row is dimmed and reads TOY SOLDIER ONLY.
+- **Aiming:** The Toy Soldier brings the rifle round from its back into both hands, and the pellets leave the muzzle with a short recoil. The other outfits hold a snowball up and throw it overarm.
+- **First person and chase view:** In first person you see the arms, legs, boots and board; the head, the body and everything worn on them only cast shadows, so they never block the view. The chase view shows the whole rider, and hides the head and body the same way whenever something pulls the camera in to the rider's head.
+- Each outfit has its own voice (see [Voices & Sound](#voices--sound)).
+
+### Throwing & Targets
+
+Throw with F, a left click or the X button. You can throw whenever you are riding a run, but not in a wipeout or while getting back up, nor down a crevasse, and the click that starts or resumes a run never throws.
+
+- **Snowballs:** One per press, no more than one every 0.45s, at 38 m/s on a soft arc that still reaches about 120m. A press up to 0.15s before the arm is ready still throws, as soon as it is.
+- **Pellets (Toy Soldier):** 65 m/s and almost flat, one every 0.16s for as long as the button is held.
+- **Where a throw goes:** It lands where the middle of the screen points: on the first thing along the view within 160m, or at the point 160m out. A snowball takes the lowest arc that lands there; one out of reach is lobbed at 45°, as far as it will go. When the view is on the Sasquatch or another rider, the throw leads it. Every throw keeps 40% of your own speed, so one thrown back up the slope still flies.
+- **Aiming:** Hold right click or the Y button. The view narrows to 58°, the look slows to 0.6x for a steady hand, and the throw steadies: a snowball wobbles by 1.1° unaimed and not at all aimed, and pellets spread 1.6° unaimed and 0.2° aimed.
+- **Crosshair:** C or a right stick click shows or hides it, and holding aim always shows it. It is a ring and a dot in the colour of what you throw (white for snowballs, the soldier's plastic for pellets, lightened when it is too dark to see at night). The ring tightens while you aim, and an arc fills round it as the next throw gets ready. A hit flashes four ticks round the centre for 0.2s, crosshair or not: gold when the target paid points, ice blue for a dazed Sasquatch, white for a hit that paid nothing (another rider, or a target that has already paid).
+- **Chase view:** V or the Back button swaps between the rider's eyes and a camera behind them, 4.5m back and 1.8m up, looking down your line. It follows the way you are going rather than the way you face, so spins and flips do not whirl it round, and trees, rocks, ramps and the slope pull it in. It tilts with the slope of the line you ride and keeps that tilt when you stop; in the air it holds a downhill slope, and an uphill one (off a kicker or a wall) levels out. Looking around swings it round the rider, and it drifts back behind after 1.2s. Aiming moves it over the right shoulder. The view swaps only during a run, with a 0.3s glide, and the choice is kept for the next run.
+
+**Targets:** Each one pays once (the Sasquatch pays for every daze), and only during a run. Its points go straight into the trick score: the combo, Golden Board and coin multipliers do not apply to them, and they do not count as tricks landed. The points pop up over the target in the target's colour (carrot orange for snowmen, yellow for warning signs, sky blue for trail signs and boards, pink for balloons, green for Christmas trees, ice blue for the Sasquatch) with the word in white, rise 1.2m over 1.2s and fade out over the last 0.4s. A second hit of the same kind within 3m and 0.6s adds to the first popup instead (POP! x3). The results screen counts them on its Targets hit line.
+
+| Target | How to hit it | Points | Popup |
+|--------|---------------|--------|-------|
+| Balloon | Throw at it or ride through it: it pops in a burst of confetti in its own colour | 100 | POP! |
+| Warning sign | Throw at it or ride into it: it clangs, wobbles on its post like a spring and leans back a little further with every hit (after it has paid it still wobbles) | 150 | CLANG! |
+| Trail sign or info board | The same, with a wooden knock | 200 | BONK! |
+| Snowman | Throw at it or ride into it: it topples away from the hit, its head and hat fly off and the head rolls. It stays down | 250 | TIMBER! |
+| Christmas tree | Throw at it: its lights fizz, spark and go out. Its trunk is solid, so riding into it is a crash | 300 | LIGHTS OUT! |
+| Sasquatch | Throw at it while it chases you: it is dazed for a second, then shrugs hits off for 3 seconds | 500 | DAZED! |
+
+The other riders react to a hit but pay nothing (see [NPC Riders](#npc-riders)).
+
+**Where they stand:**
+- Each 64m square of the slope may hold one spot: 28% of them to 2km, 25% to 5km, 24% to 9km, and 22% beyond, where only the snow between the ice fields is used. A spot is a snowman or a group of two or three, a bunch of three to five balloons, a Christmas tree or an info board. Balloons gather at the tops of runs; snowmen and Christmas trees favour the glades
+- Nothing is scattered on or beside the runs, in the chutes, on drops, cliffs or park lines, on the ice, in the first 120m, or in a 32m-wide lane straight down from the start for the first 400m
+- Signs stand where they mean something: a trail sign at the top of every run, a DROP or CLIFF warning either side of where each run-up begins, a HALFPIPE board just above where each chute opens, a row of GLACIER warnings above each ice field, a CREVASSE warning beside the top of every crevasse, and a BUNNY HILL board and a SLOW warning at the start
+- Snowmen come in three looks (red scarf and top hat; green scarf and blue bobble hat; carrot-orange scarf and purple bobble hat), with a carrot nose, pebble buttons and twig arms. Balloons are red, yellow, blue, green, pink and purple, never two alike in a bunch, and bob while you are near. Christmas trees carry strings of red, blue and gold bulbs and a star, and the red and blue strings twinkle in turn while you are near
+- Warning signs are black-bordered caution-yellow diamonds with a "!" on a steel post, with the word on a yellow plank below, and glow faintly. Info boards stand on two timber posts in lodge green, timber, patrol red, sky blue or park orange and say TRAIL MAP, LODGE 2KM, SKI PATROL, NO YETIS, SLOW ZONE, HOT COCOA, YETI XING or BIG AIR (and BUNNY HILL before 2km)
+
+### NPC Riders
+
+Other skiers and snowboarders share the mountain from 300m down: two at a time at first, three from 1.2km and four from 3km. There are seven characters, each with its own look, pace and voice, and the slope shows a mix of them:
+
+| Rider | Rides | Look |
+|-------|-------|------|
+| Neon Hot-Dogger | Skis | Teal one-piece with a hot-pink flash, pink headband, blond mullet, red skis |
+| Powder Bro | Snowboard | Baggy red flannel, olive trousers, orange beanie with lime goggles pushed up, lime board |
+| Ski Instructor | Skis | Red jacket with a white stripe, white trousers, aviators, mullet and moustache, navy skis |
+| Lodge Snob | Skis | Gold jacket, fur hat, collar and cuffs, black stretch pants, shades, white skis, gold poles |
+| Team Rival | Snowboard | Blue team suit with a yellow chevron, navy trousers, helmet, orange mirrored goggles, white board |
+| Old-Timer | Skis | Cream jumper with red bands, red bobble cap and socks, tweed breeches, white beard, wooden skis |
+| Ski Bunny | Snowboard | Pastel pink one-piece, white fluffy trim and earmuffs, mint belt, ponytail, lilac board |
+
+- **Joining:** A rider appears 80-200m ahead where you cannot see it yet (outside the view, deep in the fog or behind a rise), or, 35% of the time, 60-110m behind you to overtake. A new rider joins at least 30m from the others, and when a groomed run passes within 70m of you, most (70%) join on it. None is placed in the last 200m above the glacier, and any that ride that far pull up and stop.
+- **Riding:** Riders ahead go a little slower than you, so you catch them; an overtaker comes past at least 12% faster and lines up to pass about 4.5m to one side of you. They carve S-turns, keep to a groomed run when one is near and steer round trees, rocks and the park's kickers, boxes and rails. They have no solid body and give way to you, so they never knock you down. They leave when they are more than 350m away, more than 200m behind, or more than 130m behind and not catching up.
+- **Talking:** A line shows in a speech bubble over the rider for 2.5s, over a burst of babble in its voice (see [Voices & Sound](#voices--sound)). Every character has three lines for each of four moods (chatter, cheer, angry and scared), from the Old-Timer's "Back in my day, skis were wood!" to the Lodge Snob's "Out of my way, peasant!". A rider says at most one line every 4.5s, the whole slope one every 1.5s, never the same line twice running, and nothing more than 70m from you.
+- **Bubbles:** Up to three show at once (a fourth replaces the oldest). Each has a pale fill tinted by its mood, an edge in the speaker's colour and a tail to the head, and it bobs, hops, shakes or shivers with the mood. While the speaker is out of view, the line shows as a caption at the nearest side of the screen with an arrow. Bubbles show only while you are riding.
+- **Reactions:**
+  - Ride past within 12m and half the time a rider says something friendly; within 6.5m there is a whoosh as it carves by.
+  - Land a trick within 40m and the riders there usually cheer with their arms, and the nearest may shout a cheer line; after a plain jump both are less likely.
+  - Hit one with a throw and a puff of snow (or chips of plastic) flies off it with a crump (or a tick); it flinches, swerves off the throw's line with a burst of speed, shakes its fist and shouts at you. It pays nothing and holds a grudge for 25s: pass within 12m again and it shakes its fist, usually with another angry line.
+  - When the Sasquatch comes within 60m, a rider shouts in fright, flails its arms and flees, faster and away from it, for 3s.
+  - After a run they ride on quietly behind the results screen; a new run or the menu clears them away.
+
+### Runs, Tree Runs & Cliffs
+
+Ski runs follow lines down the mountain every 288m, on the boundaries between the chute lanes where no chute can reach, wandering a few metres either way. Each line is cut into 384m stretches, and from 768m down each stretch is either ordinary mountain or a run:
+
+| Run | Trail sign | Width | Lining |
+|-----|------------|-------|--------|
+| Open | CRUISER | 32m | A few bamboo marker poles with orange tops down both edges, 40-90m apart |
+| Fenced | GROOMED | 32m | Orange slope fencing on bamboo poles, in stretches of 40-120m with gaps between, along one edge or both |
+| Lit | NIGHT RUN | 32m | Strings of glowing bulbs sagging between green posts, in stretches of 48-128m with gaps between, along one edge or both; most stretches are red, green, blue and warm white, the rest all warm white |
+| Tree run | TREE RUN | 10m | A narrow corridor that winds more, lined on both sides by a row of trees every 6-9m |
+
+**Chance of each kind of stretch:**
+
+| Distance | Ordinary mountain | Open | Fenced | Lit | Tree run |
+|----------|-------------------|------|--------|-----|----------|
+| 0-2km | 30% | 30% | 40% | None | None |
+| 2-5km | 30% | 15% | 25% | 10% | 20% |
+| 5km+ | 30% | 10% | 15% | 25% | 20% |
+
+A stretch takes the chances of the band its middle falls in, so the first lit runs and tree runs can start a little before 2km.
+
+- **Trail signs:** A white board on two timber posts with the difficulty symbol over the run's word, at the top of every run: on both edges of a groomed run, on one side of a tree run. Difficulty goes by distance: green circle to 2km, blue square to 5km, black diamond to 7.5km, then double black diamond. Tree runs are black diamond at least.
+- **Lining:** Stands a metre outside the run's edge and cannot be hit: it is there to read the run by, at night too. The top of each edge is left open for the trail sign.
+- **Clear ground:** Scattered trees and rocks keep 2m back from a groomed run's edges and 1.5m from a tree run's. Above a tree run's entry and below its exit the cleared ground flares out by up to 8m a side, so you can find the way in and nothing stands in the way out.
+- **Tree runs:** Each starts and ends 32m inside its stretch. The rows that line it are real trees, evergreens with a few birches, the first pair standing at the entry like a gate: ride into one and you crash, and the Sasquatch smashes through them. No edge tree stands within 3m of a coin, by a rail or on a prop's spot.
+- Runs keep off the glacier: none comes within 200m of its first ice.
+
+**Cliff Jumps:**
+- From 2km, a 224x320m cell that holds no cornice drop has a 25% chance of a cliff (35% from about 5km), kept at least 96m across the slope from any chute
+- A cliff is a cornice drop's shape, bigger: 10m tall (13m from about 5km), with a 90m run-up (110m), a 12m table and a 40m landing (48m), full height across 28m and shouldering off over 32m either side (34m from about 5km)
+- It auto-launches at the lip like a cornice drop (Cliff Jump), with 2.5m more height
+- Banded orange-and-black hazard poles mark the lip (a cornice drop's poles are plain orange), and a CLIFF warning sign stands either side of where the run-up begins
+- A ridge of grey, faceted rock capped with snow runs out either side of the lip, with two shorter bands beside the table above it, rounded outcrops beside the lip and boulders out on the table's shoulders. This rock is solid, so it crashes you like any rock. Below the lip, slabs of rock lie flush in the snow of the face and the board rides over them. The cliff's own lane stays clean snow, and the rock is drawn out to 400m so a cliff reads from far off
+
+### The Glacier
+
+From 9km, at dusk, the mountain turns to glacier. From there down it is cut into 1,280m bands: each is an ice field for its first 900-1,150m, then snow to the next band. The ice spans the whole slope and fades in and out over 64m at either end of a field, along a ragged edge.
+
+- **The ice:** Pale blue and glossy, with a faint glow so it still reads at night. No trees, rocks or ground cover stand on it, and the scattered props keep to the snow between the fields. A row of GLACIER warning signs, about one every 96m across the slope, stands on the snow 150m above the first ice of each field (nearer when the field above ends closer than that).
+- **Before it:** No cornice drops, cliffs, park lines or runs from 200m above the first ice, and the chutes fill in between 400m and 100m above it. The other riders stay off it.
+- **Riding on ice:** The edges barely bite. On bare ice the board has 20% of its grip: the slope pulls 30% harder, the brakes keep 35% of their strength, it turns 65% as fast, carving builds speed at 20% of the snow's rate, an untucked board settles at 70 km/h instead of 50 km/h, and top speed is 8% higher. The way the board is going swings round to the way it points only slowly, so turns slide wide. Grip changes smoothly across the edge of a field, and only the slope itself is ice: on a box, a ramp or in the air the board grips as on snow. Bare ice throws up no spray, and the board's hiss turns into a glassy scrape.
+- **Crevasses:** Long slots in the ice along the fall line, 8m or 12m across and 104-128m long, and 4m narrower for the last 8m at each end, like a crack. They open only well inside a field (at least 96m from either end), on a grid of 64m columns and 160m rows: a cell holds one 35% of the time near the top of the glacier, rising to 60% by 4km down it. Between columns there are always at least 24m of solid ice to ride down, and at least 32m of ice between one crevasse and the next in its column.
+- **What they look like:** Walls of ice drop 26m, pale at the lip and darkening through blue to black, under a jagged snow overhang hung with icicles. Bamboo marker wands with glowing tips stand every 16m, 3m outside both long sides, their pennants flying away from the slot, so a crevasse can be seen coming at night. A CREVASSE warning sign stands beside the top of every one. No coin or powerup is placed over one or within 6m of it: they step sideways to clear it, or are left out.
+- **The warning:** A crevasse on your line within 25m shows CREVASSE on the HUD with an arrow pointing the quicker way round; one close beside your line raises the alarm on that side instead. It keeps its side of the HUD over a gust or boulder warning. The ice creaks once for each crevasse.
+- **The fall:** Sink more than 1.2m below the rim over a crevasse, or hang on its lip with nothing under the board for 0.35s, and you fall in; a jump across is fine as long as it reaches the far lip. On the way down the view stares into the dark, and the dark closes in over 0.8s but leaves a little light. Your combo is lost, and the Sasquatch cannot reach you. At the bottom (12m down, or 1.3s after the drop at the latest) comes a dead stop, a thump and a hard shake in the last of the light, then the screen goes black within 0.4s, and 2s after the drop the run ends. The results screen's title is SQUASHED! in ice blue, over "Lost in the dark at the bottom of a crevasse" and the distance. The run is recorded like any other.
+
+### Voices & Sound
+
+All of it is synthesized at runtime like the rest of the game's sound (see [Audio](#audio)).
+
+**The rider's voice:** The rider says a few things during a run, in the voice of the outfit being worn. There is one mouth: a line cuts off only a line that matters less, and after the scream down a crevasse there is nothing more to say until the next run.
+
+| Line | When |
+|------|------|
+| Small cheer | A trick landed (not a plain jump), or a grind worth 1,000 points or more |
+| Big cheer | A trick worth 3,000 points or more, a combo of 3 or more, or a grind worth 3,000 points or more |
+| Gasp | A second after the Sasquatch's entrance roar, and when it first comes within 150m (again only once it has dropped back beyond 300m) |
+| Yelp | Every 4.5s while the Sasquatch is within 50m, but not while it is dazed |
+| Oof | A wipeout; a cheer that was still waiting is dropped |
+| Phew | You daze the Sasquatch within 120m of you |
+| Scream | You fall into a crevasse |
+
+Cheers come just after the trick's sting, no more often than every 2.5s.
+
+| Outfit | Voice | Small cheer | Big cheer |
+|--------|-------|-------------|-----------|
+| Classic | Neutral | "Yeah!" | "Woo-hoo!" |
+| Toy Soldier | Deep and gruff, its own barks through a toy speaker; each plastic colour a little higher or lower | "Hup!" | "Hoo-ah!" |
+| Spiky Merc | A little low | "Hyah!" | "Woo-hoo!" |
+| Snow Bunny | High and squeaky | A squeaky toy | "Woo-hoo!" |
+| Lost Hiker | A little high | "Yeah!" | A yodelled "Yoo-hoo!" |
+| Neon Rad | High | "Yeah!" | A breathy "Whooo!" sliding up |
+
+The gasp, yelp, oof, phew and scream are the same lines for everyone, said at each outfit's pitch. The voices are more than a semitone apart whatever the toy colour, so even those tell the outfits apart.
+
+**The other riders' voices:** They babble rather than speak: a burst of gibberish under each speech bubble, in a low or a high voice at one of eight pitches, in the mood's tune (chatter rises then falls, a cheer climbs and holds its last word, an angry line is high, flat and bitten off, a scared one is fast and trembling and rises to a squeak). The voice comes from the rider and moves with it, carries about 90m, and two never babble over each other: a voice within 0.6s of the last is left out.
+
+**The toys:**
+- **Throwing:** A whoosh of the arm for a snowball and a plastic pop for a pellet. A snowball bursts with a soft crump and a puff of powder; a pellet ticks off whatever it hits. Bringing the crosshair up clicks like a toy scope, and changing view is a soft swoosh.
+- **Targets:** A balloon pops; a snowman goes over with a toy slide whistle, lands and bounces its head; a warning sign clangs and rings on its post; a wooden sign knocks; a Christmas tree's lights fizz, the bulbs pop and the power sags away. The points pop with a rising two-note sound, and hits within 2s of each other climb in pitch, keeping to the music's key, like the coins.
+- **The Sasquatch:** A daze is a bonk, a wobbly groan and cartoon birdies circling, from where it stands. It makes no footfalls or snarls while dazed, and no snarl for 2.5s after the hit.
+- **Other riders:** An edge swish and a spray of snow when one carves past within 6.5m.
+- **The glacier:** The board's scrape on ice; a creak through the ice near a crevasse; the fall (the ice giving way, rushing air, a cartoon falling whistle and scrapes off the walls, echoing), with the rider's scream over it; at the bottom a deep crunch, shards settling, a squashed squeak, then silence. The ride's loops cut out as you drop, the Sasquatch's breathing fades out, the music sinks away and stops at the bottom, and no game-over sting follows.
+
+Sounds from things on the slope come from where they happen: full volume within a few metres, fading to nothing 55-120m away (a clanging sign and the ice's creak carry furthest; the Sasquatch's daze carries to 420m), up to eight at once (a ninth cuts off the oldest). A sound is not restarted within its own short gap (a few hundredths of a second for hits), so a volley does not stack into one blast.
 
 ## Trick System
 
@@ -511,6 +708,7 @@ Repeating the same trick consecutively degrades its point value—variety is rew
 
 - **Primary: Distance** – Real-time km counter. High score = farthest run.
 - **Trick Score** – Separate total/this-run counter.
+- **Targets** – Snowmen, signs, balloons and Christmas trees pay 100-300 points once each, and every daze of the Sasquatch pays 500, straight into the trick score (see [Throwing & Targets](#throwing--targets)). The combo, Golden Board and coin multipliers do not apply to them, and they do not count as tricks landed.
 
 | Trick Type | Base Points | Combo Multiplier |
 |------------|-------------|------------------|
@@ -571,13 +769,13 @@ Everything in Standard, in a blizzard.
 
 ## Game Over & Progression
 
-**Defeat:** The Sasquatch reaches you → it lunges, and the results screen fades in. Ending the run from the pause menu shows the same screen ("RUN OVER"); restarting or quitting mid-run still banks the distance.
+**Defeat:** The Sasquatch reaches you → it lunges, and the results screen fades in ("SQUATCHED!"). Fall into a crevasse on the glacier and the run ends in the dark at the bottom ("SQUASHED!", see [The Glacier](#the-glacier)). Ending the run from the pause menu shows the same screen ("RUN OVER"); restarting or quitting mid-run still banks the distance.
 
 **Back to the menu:** MENU on the results screen takes the rider back to the top of the mountain, so the title screen always sits over the start line at dawn, the same view the game boots into. The finished run is not recorded a second time, and the powerups and coin lines spawned for it are removed.
 
-**The results screen shows:** distance, trick score, tricks landed, best combo, top speed, coins (and whether the coin bonus kicked in), time, the score multipliers that applied and the total score; whether it was a new best distance or trick score (with the previous best); the run's rank on the local leaderboard; anything it unlocked; and the achievements earned along the way.
+**The results screen shows:** distance, trick score, tricks landed, best combo, targets hit and the points they paid (only when there were any), top speed, coins (and whether the coin bonus kicked in), time, the score multipliers that applied and the total score; whether it was a new best distance or trick score (with the previous best); the run's rank on the local leaderboard; anything it unlocked; and the achievements earned along the way.
 
-**Unlocks (local/savefile):** everything follows your best distance. Modes are picked on the title screen and the headlamp switches itself on; skins and trails are picked in Settings.
+**Unlocks (local/savefile):** everything follows your best distance. Modes are picked on the title screen and the headlamp switches itself on; skins and trails are picked in Settings. Rider outfits and toy colours need no unlocking.
 
 | Distance PB | Unlock |
 |-------------|--------|
@@ -591,7 +789,7 @@ Everything in Standard, in a blizzard.
 **Skins and trails:** the SASQUATCH and BOARD TRAIL rows in Settings step through what you have unlocked (A/D, Enter or a click). Locked ones are skipped; the line under the rows says how many you have and the distance that unlocks the next. The choice is saved with the other settings, and the original brown Sasquatch and no trail are always available.
 
 - A skin is the same Sasquatch with its fur and eyes recoloured: there are no separate models. It changes as soon as you pick it, from the pause menu too.
-- A trail is a glowing ribbon laid from the tail of the board while it is on the snow in a run (not in the air, on a rail or box, or during a wipeout) that tapers away behind you. Each landing starts a new stretch, and each run starts with none. There are no particles or sparks. You ride in first person and the trail is behind you: you see it when you look back, or when a flip or a wipeout turns the view. Nothing else in the game reacts to it.
+- A trail is a glowing ribbon laid from the tail of the board while it is on the snow in a run (not in the air, on a rail or box, or during a wipeout) that tapers away behind you. Each landing starts a new stretch, and each run starts with none. There are no particles or sparks. In first person the trail is behind you: you see it when you look back, or when a flip or a wipeout turns the view. Nothing else in the game reacts to it.
 
 ## Achievements
 
@@ -628,20 +826,31 @@ Shredsquatch uses a modular architecture with assembly definitions for clean dep
 ```
 Assets/
 ├── Scripts/
-│   ├── Core/              # GameManager, GameState, GameSettings, Constants, error handling
-│   ├── Player/            # PlayerController, physics, input, camera, crash handling
+│   ├── Core/              # GameManager, GameState, GameSettings, Constants, Cosmetics, TargetScore, error handling
+│   ├── Player/            # PlayerController, physics, input, camera and chase view, crash handling, rider body and outfits, CrevasseWatcher
+│   │   └── Logic/         # Engine-free board grip on glacier ice (IceGrip), the crevasse warning (CrevasseAhead), the dark down a crevasse (CrevasseDark) and the chase view's tilt (ChaseSlope)
 │   ├── Tricks/            # TrickController, TrickData, RailGrindController, GrindSurface
-│   ├── Terrain/           # TerrainGenerator, TerrainChunk, TerrainFeatures, ParkFeatureBuilder, NoiseGenerator
+│   ├── Terrain/           # TerrainGenerator (with its Runs, Props and Glacier parts), TerrainChunk, TerrainFeatures, ParkFeatureBuilder, NoiseGenerator
+│   │   └── Logic/         # Engine-free runs (RunLayout), cliffs (TerrainFeatures.Cliffs), glacier (GlacierLayout, GlacierMesh) and the neighbouring chunks' prop squares (NeighbourPropSquares)
 │   ├── Sasquatch/         # SasquatchAI, SasquatchAnimator, SasquatchSkinManager
+│   ├── Toys/              # What throwing, the targets and the other riders share: IShotTarget, ShotInfo, ToyEvents
+│   ├── Throwing/          # ProjectileThrower
+│   │   └── Logic/         # Engine-free Ballistics, ThrowTrigger, ThrowTuning, StunWindow
+│   ├── Props/             # PropDirector, PropFactory, and the snowman, sign, balloon and Christmas tree props
+│   │   └── Logic/         # Engine-free PropLayout, PropMotion
+│   ├── Npc/               # NpcDirector, NpcRider, NpcBodyCache
+│   │   └── Logic/         # Engine-free archetypes, lines, line gate, spawn rules, steering, pose and rig
 │   ├── Powerups/          # PowerupBase, individual powerups, spawner
 │   ├── Modes/             # Avalanche (AvalancheSim + AvalancheDirector), Storm (WindModel + StormDirector)
-│   ├── UI/                # HUDController, GameFlowUI (menus), TutorialPrompts, UiFactory
-│   │   └── Layout/        # Engine-free screen layouts (HudLayout, MenuLayout) and their solver
-│   ├── Audio/             # AudioManager, GameAudioDirector
-│   │   └── Synth/         # Engine-free synthesis of every sound and music track
+│   ├── UI/                # HUDController, GameFlowUI (menus), TutorialPrompts, UiFactory, WorldLabels
+│   │   ├── Layout/        # Engine-free screen layouts (HudLayout, MenuLayout, WorldLabelLayout) and their solver
+│   │   └── Logic/         # Engine-free popup and bubble motion, placement, slots and style; run-end, settings and hint wording; sprites
+│   ├── Audio/             # AudioManager, GameAudioDirector, ToyAudio
+│   │   ├── Synth/         # Engine-free synthesis of every sound and music track
+│   │   └── Logic/         # Engine-free voices (RiderVoices, RiderMood, NpcVoices) and toy sounds (ToyCue, ToySounds)
 │   ├── Progression/       # AchievementManager, LeaderboardManager
 │   ├── Configuration/     # PrefabRegistry, audio/visual configs
-│   ├── Art/               # Engine-free low-poly models: ModelBuilder, ArtLibrary, SasquatchArt, GroundScatter
+│   ├── Art/               # Engine-free low-poly models: ModelBuilder, ArtLibrary, SasquatchArt, GroundScatter, RiderGearArt, NpcArt, PropArt, ProjectileArt, CliffArt, CrevasseArt, RunLiningArt
 │   ├── Procedural/        # ArtMeshFactory, ModelArt, GroundDetail, ProceduralAssetFactory, mesh generation
 │   ├── Rendering/         # EnvironmentController, SkyModel, SkyDome, SkyBackdrop, ShaderManager
 │   └── Editor/            # Editor tools, validators, scene wiring
@@ -658,7 +867,7 @@ Assets/
 
 | Assembly | Purpose |
 |----------|---------|
-| Shredsquatch | All runtime code (Core, Player, Tricks, Terrain, Sasquatch, Powerups, UI, Audio namespaces) |
+| Shredsquatch | All runtime code (Core, Player, Tricks, Terrain, Sasquatch, Powerups, UI, Audio, Toys, Throwing, Props, Npc namespaces) |
 | Shredsquatch.Editor | Editor-only tools and utilities |
 | Shredsquatch.Tests.PlayMode | Play mode tests |
 | Shredsquatch.Tests.Editor | Editor tests |
@@ -691,9 +900,11 @@ Only the URP Lit materials are in use so far. The custom shaders and `ShaderMana
 The project ships no recorded audio (the WAV files under `Assets/Audio` are silent placeholders). Everything you hear is synthesized when the game starts by `Shredsquatch.Audio.Synth`, an engine-free DSP library:
 
 - **Effects:** jump, soft and hard landings, wipeout, recovery, near miss, grab, trick stingers, a combo pluck that climbs the pentatonic scale a step per link, grind start/end/fail, coin (climbing through a streak in steps that keep it in the music's key), each powerup, powerup expiry, menu sounds, run start, game over, new best, achievement, and the mode hazards
-- **Loops mixed to what the rider is doing:** wind by speed (louder in the air and under Nitro), the board on snow by speed, edge angle and braking, the grind scrape (duller on boxes), a low rumble for boulders, and the storm
-- **The Sasquatch:** an entrance roar that fills the valley, then footfalls, breathing and snarls placed where it is, so it can be heard closing in from behind, plus a heartbeat that speeds up inside 150m
-- **Music:** a menu theme, a riding track and a chase track in the same key; the chase track takes over when the Sasquatch is within 300m and hands back beyond 450m. Music ducks under the pause menu and stops for the results
+- **Loops mixed to what the rider is doing:** wind by speed (louder in the air and under Nitro), the board on snow by speed, edge angle and braking (crossfading to a glassy scrape on glacier ice), the grind scrape (duller on boxes), a low rumble for boulders, and the storm
+- **The Sasquatch:** an entrance roar that fills the valley, then footfalls, breathing and snarls placed where it is, so it can be heard closing in from behind, plus a heartbeat that speeds up inside 150m. A daze is a bonk, a wobbly groan and circling birdies
+- **Voices:** the rider's lines in the voice of the outfit worn, and the other riders' babble under their speech bubbles (see [Voices & Sound](#voices--sound))
+- **The toys:** throws and hits, each target's reaction, the points pop (climbing through a streak of hits in steps that keep it in the music's key), the other riders' carve-by whoosh, and the glacier's creak, fall and squash. Hits, reactions, whooshes and creaks are placed where they happen and fade out 55-120m away, up to eight at once
+- **Music:** a menu theme, a riding track and a chase track in the same key; the chase track takes over when the Sasquatch is within 300m and hands back beyond 450m. Music ducks under the pause menu and stops for the results. A fall into a crevasse sinks it away to nothing, and no game-over sting follows
 
 Clips are generated a few milliseconds per frame behind the title screen: the menu's sounds and theme first, then the loops and the riding track, then the effects (an effect asked for early is rendered on the spot). If a run starts before the riding track is ready, the menu theme carries on until it is. Volumes (master, music, effects) are in Settings.
 
@@ -704,6 +915,8 @@ Clips are generated a few milliseconds per frame behind the title screen: the me
 - Handles game states: MainMenu, Playing, Paused, GameOver
 - Manages run statistics and progression
 - `OnRunStarted` and `OnReturnedToMenu` are the two moments the world goes back to the start line (rider, terrain, camera, pickups); only the first starts a run
+- `EndRun` takes the reason the run ended (`RunEndReason`: Caught, Quit or Crevasse), which the results screen and the sound follow
+- `ScoreTarget` pays a hit target's points into the trick score (only during a run), counts it in the run's stats and raises `OnTargetScored` with what it was and where (`TargetScore`), which the popups, the hit marker, the sounds and the hints listen to
 - Singleton pattern for global access
 
 **PlayerController (`Player/PlayerController.cs`)**
@@ -716,22 +929,30 @@ Clips are generated a few milliseconds per frame behind the title screen: the me
 - Processes spin/grab/flip inputs
 - Manages repetition penalties and style bonuses
 
-**RiderAnimator (`Player/RiderAnimator.cs`)**
-- Builds the rider's body (legs, boots, arms, gloves; shadow-only torso and head) around the board and first-person camera
-- Poses it every frame from physics, jump, trick, rail and crash state via `RiderPoseSolver` (`Player/RiderPose.cs`)
-- Flips and wipeouts rotate the view with the body; grabs tip the view down to the hand on the board
+**RiderAnimator, RiderBody, RiderOutfit and RiderPreview (`Player/`)**
+- `RiderBody` is the rider's body (torso, head, limbs, gloves and boots) with a socket for every place gear is worn; `RiderOutfit` dresses it in the outfit picked in Settings from the `RiderGearArt` models, and switches what shows: while the camera is at the rider's head (`FirstPersonCamera.CameraAtHead`: first person, or the chase view pulled in that close) the head, the torso and everything worn on them only cast shadows, the toy rifle moves between the back and the hands, and a snowball shows while one is held up
+- `RiderAnimator` builds the body around the board and camera, follows the outfit setting live, and poses it every frame from physics, jump, trick, rail, crash, crevasse and throwing state via `RiderPoseSolver` (`Player/RiderPose.cs`). If an outfit cannot be built, the rider wears the classic one for the rest of the session and throws snowballs
+- Flips and wipeouts rotate the first-person view with the body; grabs tip the view down to the hand on the board
+- `RiderPreview` renders a small turntable of the chosen rider to a texture for the settings page, lit by its own lights alone so it looks the same at any hour and on every quality level, and renders nothing unless the page asks for it
+
+**FirstPersonCamera (`Player/FirstPersonCamera.cs`)**
+- The first-person view in the rider's eyes, and the chase view behind and above the rider: it follows the line ridden rather than the way the board points, tilts with that line's slope (`ChaseSlope`), is pulled in by trees, rocks, ramps and the slope, and orbits with the look
+- Aiming narrows the view and slows the look in both; the throw is aimed from the camera through the middle of the screen
+- Lights hung on the camera (the night headlamp) are moved to the rider's head, so they stay with the rider in the chase view
 
 **The art kit (`Art/`, `Procedural/ArtMeshFactory.cs`, `Procedural/ModelArt.cs`)**
 - `ModelBuilder` assembles flat-shaded low-poly models from tubes, cones, boxes and balls as plain data (`ArtModel`: named parts, each one colour and finish); `ArtLibrary` holds the models, several variants of each kind
 - `ArtMeshFactory` turns a model into shared meshes and URP Lit materials; `ModelArt` sits on a prefab, hides its placeholder shapes and shows the model in their place. The colliders, tags and layers on the prefab are untouched, so gameplay is the same
 - If a model cannot be built the prefab keeps its placeholder shapes and one warning is logged
+- The same kit builds the rider's outfits (`RiderGearArt`), the other riders (`NpcArt`, one model per bone), the props (`PropArt`), the snowball, the pellet, the puffs and the dazed stars (`ProjectileArt`), and, one model per chunk, the cliff rock (`CliffArt`), the crevasse walls and wands (`CrevasseArt`) and the run lining (`RunLiningArt`)
 
 **SasquatchAnimator (`Sasquatch/SasquatchAnimator.cs`)**
 - Replaces the placeholder capsule with an animated body, then dresses it with the `SasquatchArt` models (head, mane, claws) parented to the bones
 - `SasquatchGait`: a loping bound matched to ground speed, plus roar, repelled and lunge actions
+- A daze is layered on top: swaying on sagging knees, the head lolling round, the arms hanging limp, and a ring of gold stars circling over its head
 
 **Cosmetics, SasquatchSkinManager and BoardTrail (`Core/Cosmetics.cs`, `Sasquatch/`, `Player/`)**
-- `Cosmetics` is the engine-free table of skins and trails: their colours, the best distance that unlocks each, and the rule for stepping through the unlocked ones (what the Settings rows use)
+- `Cosmetics` is the engine-free table of skins and trails: their colours, the best distance that unlocks each, and the rule for stepping through the unlocked ones (what the Settings rows use). It also lists the rider outfits (whether each fires pellets and takes a toy colour) and the six toy colours, all available from the start
 - `SasquatchSkinManager` recolours the body `SasquatchAnimator` builds (a tinted copy of its fur material, and the eye glow) to the chosen skin, and follows the setting live
 - `BoardTrail` lays the chosen trail: two `TrailRenderer` ribbons used in turn, so a jump leaves a gap instead of a line through the air
 
@@ -739,13 +960,36 @@ Clips are generated a few milliseconds per frame behind the title screen: the me
 - Chase AI with rubber-band mechanics
 - NavMesh-based pathfinding
 - Dynamic speed adjustment based on player distance
+- `Stun` dazes it for 1 s when a throw hits it during the chase, then hits do nothing for 3 s (`StunWindow`); while dazed it stops and cannot catch the rider, and it cannot reach a rider falling into a crevasse
 
 **TerrainGenerator (`Terrain/TerrainGenerator.cs`)**
 - Infinite procedural terrain with chunking system
-- Perlin noise-based height generation plus world-space terrain features (`TerrainFeatures`)
-- Park lines of kickers and boxes built in code per chunk (`ParkFeatureBuilder`)
-- Ground cover per chunk (`GroundScatter` picks the places, `GroundDetail` shows them): snow drifts, grass tufts, pebbles and twigs, kept off the park lines, chute floors and drop landings, and drawn only within 240 m of the camera
+- Perlin noise-based height generation plus world-space terrain features (`TerrainFeatures`, with the cliffs in `TerrainFeatures.Cliffs`)
+- Park lines of kickers and boxes built in code per chunk (`ParkFeatureBuilder`), which also places the launch zones and lip poles of the cornice drops and cliffs
+- Ground cover per chunk (`GroundScatter` picks the places, `GroundDetail` shows them): snow drifts, grass tufts, pebbles and twigs, kept off the park lines, chute floors, drop landings, groomed runs, the ice and the ground around each rail and prop, and drawn only within 240 m of the camera
+- Three partial files dress each chunk further: `TerrainGenerator.Runs` the trees lining the tree runs (planted up to 16 a frame after the chunk is built), the cliff rock with a collider tagged Rock for each solid piece, and the run lining (where the runs go is `RunLayout`); `TerrainGenerator.Props` the props (`PropLayout`); `TerrainGenerator.Glacier` the ice and the crevasse holes, cut from the drawn mesh and the collider alike (`GlacierLayout`, `GlacierMesh`), and the crevasse walls and wands
+- These parts place everything from hashes of the seed and the world position, never from the shared seeded stream, so a chunk comes out the same however often it is rebuilt. The exception is what keeps off the coins and rails, which do come from that stream: the edge trees keep off the chunk's coins and rails, and the run lining off its rails, so these can differ where a rebuilt chunk's coins and rails do. If one of them throws, it switches itself off with one warning and the slope carries on without it
 - 512 m load distance, 768 m unload distance (circular, with hysteresis)
+
+**ProjectileThrower (`Throwing/ProjectileThrower.cs`)**
+- The rider's throwing arm: snowballs, or pellets for the Toy Soldier, at the rhythm `ThrowTrigger` keeps and with the numbers in `ThrowTuning`; it also owns aiming and the crosshair switch
+- Each throw is solved to land where the middle of the screen points (`Ballistics`), leading the Sasquatch or another rider when the view is on it. The physics scene is brought up to date before a frame's first aim or sweep, so a moving target is met where it is drawn. Throws are moved by hand each frame and swept with a sphere cast; they come from a pool of 24 and the puffs and ticks they leave from a pool of 10, so nothing is allocated while riding
+- A hit calls the target's `IShotTarget.OnShot` (snowmen, signs, balloons, Christmas trees, the other riders), and the target pays its own points through `GameManager.ScoreTarget`; the Sasquatch is dazed through `SasquatchAI.Stun` instead. Every landing is reported on `ToyEvents` for the hit marker, with whether its target paid
+
+**CrevasseWatcher (`Player/CrevasseWatcher.cs`)**
+- Looks ahead along the rider's line for crevasses (`CrevasseAhead`) and raises the CREVASSE warning on the HUD and the creak
+- When the rider drops in, it plays out the fall, the dark and the squash, then ends the run with `RunEndReason.Crevasse`
+- The board's grip on the ice is `IceGrip`, which `SnowboardPhysics` applies by how icy the ground under it is (`GlacierLayout`)
+
+**PropDirector, PropFactory and the props (`Props/`)**
+- `PropFactory` builds what `PropLayout` plans: the model, the colliders and the behaviour (`SnowmanProp`, `SignProp`, `BalloonProp`, `ChristmasTreeProp`). Hit volumes are triggers on Default, except a Christmas tree's trunk, which is solid on the Obstacles layer and tagged Tree like every other tree
+- `PropDirector` keeps them cheap: 48 a frame are checked against the rider; within 250 m they may animate (they sleep again beyond 270 m), and beyond 430 m they are not drawn (shown again within 400 m). It also flies the pooled bursts of snow, confetti and sparks (`PropBits`)
+- Each prop pays its points once and only during a run. The props are built again with the chunks for every run, so nothing needs resetting
+
+**NpcDirector and NpcRider (`Npc/`)**
+- `NpcDirector` keeps up to four pooled riders near the player: where and when they join and leave (`NpcSpawnRules`), which character each is (`NpcArchetypes`), who may speak when (`NpcLineGate`) and which line they say (`NpcLines`). It moves them all from its own Update, and at quiet moments (the title, a pause, the results, or a stretch where no rider joins, such as the first 300 m of a run) builds each character's body ahead, one a frame
+- `NpcRider` carves S-turns and steers round trees, rocks and park pieces (`NpcSteering`), rests its skis or board on the snow as drawn within 45 m of the player, poses its body every frame (`NpcPose` on the `NpcRig` bones) and reacts to throws (`IShotTarget`), the Sasquatch and the player's tricks. It has no physics body: a trigger on Default catches shots and never touches the player
+- `NpcBodyCache` skins each character's `NpcArt` models into one mesh, so a rider is one renderer with a handful of materials, skinned on the CPU in WebGL
 
 **ShaderManager (`Rendering/ShaderManager.cs`)**
 - Runtime shader property management
@@ -754,11 +998,14 @@ Clips are generated a few milliseconds per frame behind the title screen: the me
 **HUDController, GameFlowUI and UiFactory (`UI/`)**
 - Every screen is described as plain data in `UI/Layout` (`HudLayout`, `MenuLayout`): nodes placed with anchors, pivots and offsets on a 1920x1080 reference canvas
 - `UiFactory` turns a layout into uGUI objects on a runtime canvas, so the scene needs no UI wiring; `UiLayoutSolver` solves the same data without Unity, which is how the layouts are tested for clipping and overlap at several aspect ratios
-- `HUDController` drives the in-run HUD; `GameFlowUI` shows the title, pause, results and settings pages from the game state and owns the pause key
+- `HUDController` drives the in-run HUD, including the crosshair and its hit marker and the hazard warnings; `GameFlowUI` shows the title, pause, results and settings pages from the game state and owns the pause key; `TutorialPrompts` shows the how-to prompts of a rider's first few runs and the one-time throwing and Sasquatch hints (`ToyHints`)
+- `WorldLabels` puts words in the world on its own canvas just under the HUD: 8 pooled points popups and 3 pooled speech bubbles (`WorldLabelLayout`), each placed every frame by projecting its point through the camera. How they move, where bubbles go on the screen, which slot a new one takes and their colours are engine-free (`LabelMotion`, `LabelPlacement`, `LabelSlots`, `LabelStyle`)
+- The crosshair, bubble, arrow and colour-chip sprites are drawn as plain pixels in code (`ToySprites`) and turned into textures at runtime
 
-**AudioManager and GameAudioDirector (`Audio/`)**
-- `AudioManager` synthesizes the clips a few milliseconds per frame, plays one-shots, mixes the looping beds and crossfades the music
-- `GameAudioDirector` decides what plays: it listens to the rider, the tricks, the pickups and the Sasquatch
+**AudioManager, GameAudioDirector and ToyAudio (`Audio/`)**
+- `AudioManager` synthesizes the clips a few milliseconds per frame, plays one-shots, mixes the looping beds and crossfades the music. It also has eight voices for sounds placed in the world (another cuts off the oldest), four that sounds at a pitch take turns on (so a new pitch never bends one still sounding), the rider's mouth (one line at a time) and one long scripted sound at a time (the crevasse fall, then the squash)
+- `GameAudioDirector` decides what plays: it listens to the rider, the tricks, the pickups, the targets and the Sasquatch, and gives the rider a voice (`RiderMood` decides when, `RiderVoices` how each outfit says it)
+- `ToyAudio` plays what throwing, the props, the other riders and the glacier ask for by name (`ToyCue`), at the level, pitch and carry `ToySounds` gives each cue, and says the other riders' lines in their babble voices (`NpcVoices`)
 
 **EnvironmentController and SkyModel (`Rendering/`)**
 - `SkyModel` is the day/night curve as pure functions of distance; `EnvironmentController` applies it to the sun, ambient light, fog and sky, runs the headlamp and the snowfall, and applies Storm Mode's visibility
@@ -769,6 +1016,7 @@ Clips are generated a few milliseconds per frame behind the title screen: the me
 
 **SceneInitializer (`SceneInitializer.cs`)**
 - Wires the scene at boot and creates everything that is built in code: audio, HUD, menus, progression managers, environment and game modes
+- Also creates the world labels, the other riders' director, the props' director and the settings page's rider preview, adds the throwing arm and the crevasse watch to the rider, and hands the other riders the rider, the Sasquatch and the terrain
 
 ### Engine & Dependencies
 
@@ -817,7 +1065,8 @@ Uses Unity's new Input System with `ShredsquatchControls.inputactions`:
 
 - JSON in PlayerPrefs: bests (distance, trick score, combo), lifetime totals (runs, distance, coins) and unlocks
 - Achievement state and the local leaderboard
-- Settings (volumes, look sensitivity, rumble, the chosen Sasquatch skin and board trail) and the last mode played
+- Settings (volumes, look sensitivity, rumble, the chosen Sasquatch skin and board trail, the rider outfit and toy colour, and first person or chase view) and the last mode played; the crosshair switch is not saved
+- Whether the throwing and Sasquatch hints have been shown
 
 ### Testing
 
@@ -837,7 +1086,9 @@ Unity -batchmode -projectPath . -runTests -testPlatform PlayMode -testResults pl
 dotnet test Tools/LogicTests
 ```
 
-That covers the UI layouts (every screen stays on the canvas and nothing overlaps at 16:9, 16:10, 21:9 and 4:3), the day/night curve, the sky dome, the models (sound triangles facing outward, sizes that match their colliders, pickups inside their triggers), the ground cover, Avalanche and Storm Mode's rules, progression and unlocks, the run score, which skins and trails can be picked, the terrain feature math and the sound synthesis. CI runs it on pushes and pull requests to the main branches.
+That covers the UI layouts (every screen stays on the canvas and nothing overlaps at 16:9, 16:10, 21:9 and 4:3), the day/night curve, the sky dome, the models (sound triangles facing outward, sizes that match their colliders, pickups inside their triggers), the ground cover, Avalanche and Storm Mode's rules, progression and unlocks, the run score, which skins, trails, outfits and toy colours can be picked, the terrain feature math and the sound synthesis. Every `Logic` folder under `Assets/Scripts`, and every test in `Assets/Tests/Editor/Logic`, is picked up by folder, which adds the throwing (ballistics, the throwing rhythm, the Sasquatch's stun window, the snowball, pellet and star models), what targets pay and how a run counts them, the rider's outfits, where the props stand and their models, the other riders (characters, lines, joining, steering, poses and models), the runs and their lining, the cliffs and their rock, the glacier (layout, chunk meshes with their holes, crevasse walls, the grip on ice, the crevasse warning and the dark down a crevasse), the chase view's tilt, the popups and speech bubbles (motion, placement, pools and colours), the generated sprites, the hint, results and settings wording, the voices and the toy sounds. CI runs it on pushes and pull requests to the main branches.
+
+The Play Mode suite also throws a snowball at a target in the real physics scene and checks that it gets there, that the target hears of it exactly once, that the landing is reported once as a hit and that a target moved by its transform, as the riders and the Sasquatch are, is met where it is.
 
 ---
 
