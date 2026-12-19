@@ -52,10 +52,16 @@ namespace Shredsquatch.Wildlife
         /// <summary>The widest a scattering herd fans out, degrees from its first heading to its last.</summary>
         public const float FanMax = 150f;
 
-        /// <summary>No elk runs more than this many degrees off straight away from the threat.</summary>
+        /// <summary>
+        /// No scattering elk is sent more than this many degrees off straight away from the threat
+        /// (a moment's dodge round a tree, ElkHerd.Probe, may turn it further for half a second).
+        /// </summary>
         public const float AwayLimit = 85f;
 
-        /// <summary>No elk runs further than this from straight downhill, whatever the threat (they run across or down, not up).</summary>
+        /// <summary>
+        /// No scattering elk is sent further than this from straight downhill, whatever the threat:
+        /// they run across or down, not up (a moment's dodge round a tree may turn one further).
+        /// </summary>
         public const float UphillLimit = 110f;
 
         /// <summary>How long a fleeing elk runs before it leaves (sooner once nobody sees it), seconds.</summary>

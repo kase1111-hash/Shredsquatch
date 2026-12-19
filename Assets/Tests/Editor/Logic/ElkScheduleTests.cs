@@ -120,6 +120,43 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void TheSameSeed_GivesTheSameHerds_WhileTheCapHoldsTheSchedule()
+        {
+            // While two herds are out no new one is tried (ElkSpecies.TrySpawn), so a herd can come
+            // hundreds of metres past the z it was due at: fewer herds may fit in the run, but it
+            // must not change which herds come, or where to the side, or how they stand
+            foreach (int seed in new[] { 42, 424242, 31337, 7 })
+            {
+                for (int missEvery = 0; missEvery <= 2; missEvery++)
+                {
+                    List<Placed> reference = RideFrames(seed, 0f, 30f, 1f / 60f, missEvery);
+                    foreach (float hold in new[] { 1200f, 2000f, 3000f })
+                    {
+                        List<Placed> ride = RideFrames(seed, 0.25f, 27f, 1f / 30f, missEvery, hold);
+                        string label = "seed " + seed + ", missing every " + missEvery + ", held " + hold + " m";
+                        Assert.Greater(ride.Count, 1, label);
+                        Assert.LessOrEqual(ride.Count, reference.Count, label);
+
+                        bool late = false;
+                        for (int i = 0; i < ride.Count; i++)
+                        {
+                            ElkSpot expected = reference[i].Spot;
+                            ElkSpot actual = ride[i].Spot;
+                            string herd = label + ", herd " + (i + 1);
+                            Assert.AreEqual(expected.Key, actual.Key, herd);
+                            Assert.AreEqual(expected.Count, actual.Count, herd);
+                            Assert.AreEqual(expected.Yaw, actual.Yaw, herd);
+                            Assert.AreEqual(Math.Sign(expected.X - RiderX), Math.Sign(actual.X - RiderX), herd + ": the same side");
+                            late |= ride[i].RiderZ > reference[i].RiderZ + 100f;
+                        }
+                        // A hold longer than the longest gap always puts the next herd well past its due point
+                        if (hold > ElkSchedule.GapMax) Assert.IsTrue(late, label + ": the hold put a herd well past where it was due");
+                    }
+                }
+            }
+        }
+
+        [Test]
         public void Herds_StandBetweenTheStartAndTheGlacier()
         {
             for (int seed = 1; seed <= 60; seed++)
@@ -283,17 +320,21 @@ namespace Shredsquatch.Tests.Editor
 
         // A rider coming straight down from startZ at speed metres a second, seen once a frame of
         // dt seconds, a herd tried on the first frame it is due; misses every (missEvery)th try
-        // when not zero, as trees and runs would
-        private static List<Placed> RideFrames(int seed, float startZ, float speed, float dt, int missEvery)
+        // when not zero, as trees and runs would; and after each herd, when holdMetres is above 0,
+        // nothing tried for that far, as the cap on herds out at once would
+        private static List<Placed> RideFrames(int seed, float startZ, float speed, float dt, int missEvery,
+            float holdMetres = 0f)
         {
             var placed = new List<Placed>();
             var schedule = new ElkSchedule();
             schedule.Reset(seed);
             int tries = 0;
+            float heldTo = float.MinValue;
             for (int frame = 0; ; frame++)
             {
                 float z = startZ + speed * dt * frame;
                 if (z > 9200f) break;
+                if (z < heldTo) continue;
                 if (!schedule.IsDue(z)) continue;
 
                 ElkSpot spot = schedule.Spot(seed, RiderX, z);
@@ -306,6 +347,7 @@ namespace Shredsquatch.Tests.Editor
 
                 placed.Add(new Placed { RiderZ = z, Spot = spot });
                 schedule.Place(seed, z);
+                heldTo = z + holdMetres;
             }
             return placed;
         }
