@@ -71,10 +71,10 @@ namespace Shredsquatch.Audio
             return true;
         }
 
-        /// <summary>True for the news that ends a chase.</summary>
+        /// <summary>True for the news that ends a chase (BearChase.EndedBy).</summary>
         public static bool Ends(WildlifeMoment moment)
         {
-            return moment == WildlifeMoment.BearTagged || moment == WildlifeMoment.BearGotAway;
+            return BearChase.EndedBy(moment);
         }
 
         /// <summary>

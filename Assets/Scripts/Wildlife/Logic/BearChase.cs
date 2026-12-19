@@ -206,6 +206,15 @@ namespace Shredsquatch.Wildlife
             return planar <= TagRadius && Math.Abs(rise) <= TagHeight;
         }
 
+        /// <summary>
+        /// True for the news that ends a chase: tagged, or it got away. The one rule for every
+        /// listener that follows a chase by its news (the breathing, the bear hint).
+        /// </summary>
+        public static bool EndedBy(WildlifeMoment moment)
+        {
+            return moment == WildlifeMoment.BearTagged || moment == WildlifeMoment.BearGotAway;
+        }
+
         /// <summary>A bear waiting to be found: no chase, no speed, no stumble.</summary>
         public void Reset()
         {

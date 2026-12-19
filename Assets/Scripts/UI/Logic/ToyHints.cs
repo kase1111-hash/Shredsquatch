@@ -20,7 +20,7 @@ namespace Shredsquatch.UI
         /// <summary>The stun hint waits this long after the Sasquatch shows up, for its announcement to clear.</summary>
         public const float StunHintDelay = 4f;
 
-        /// <summary>The bear hint waits this long after the first bear breaks into a run, for "BEAR!" to clear.</summary>
+        /// <summary>The bear hint waits this long after the bear being chased breaks into a run, for "BEAR!" to clear.</summary>
         public const float BearHintDelay = WildlifeText.BearSeconds;
 
         public const string ThrowAndAim = "F, left click or (X) throws - hold right click or (Y) to aim";
@@ -54,21 +54,23 @@ namespace Shredsquatch.UI
             return !seen && appearedAt >= 0f && now >= appearedAt + BearHintDelay;
         }
 
-        /// <summary>True for the bear news that ends the chase the bear hint teaches: tagged, or it got away.</summary>
+        /// <summary>True for the bear news that ends the chase the bear hint teaches: tagged, or it got away (BearChase.EndedBy).</summary>
         public static bool EndsBearChase(WildlifeMoment moment)
         {
-            return moment == WildlifeMoment.BearTagged || moment == WildlifeMoment.BearGotAway;
+            return BearChase.EndedBy(moment);
         }
 
         /// <summary>
         /// The bear hint's clock after a piece of wildlife news at <paramref name="now"/>: a bear
-        /// breaking into a run starts it (unless it is already running), and the chase's end stops
-        /// it (below 0), so a hint not shown by then waits for the next bear rather than teach a
-        /// chase that is over. Any other news leaves it as it was.
+        /// breaking into a run (re)starts it, as its chase is the one on now, and the chase's end
+        /// stops it (below 0), so a hint not shown by then waits for the next bear rather than
+        /// teach a chase that is over. Any other news leaves it as it was. A chase can also end
+        /// with no news (a scripted bear put in the chased one's place); TutorialPrompts stops the
+        /// clock for that by watching WildlifeDirector.Bear.Active.
         /// </summary>
         public static float BearAppearedAt(WildlifeMoment moment, float appearedAt, float now)
         {
-            if (moment == WildlifeMoment.BearAppeared) return appearedAt < 0f ? now : appearedAt;
+            if (moment == WildlifeMoment.BearAppeared) return now;
             return EndsBearChase(moment) ? -1f : appearedAt;
         }
     }

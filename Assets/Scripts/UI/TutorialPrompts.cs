@@ -175,11 +175,22 @@ namespace Shredsquatch.UI
             if (!ToyHints.EndsBearChase(news.Moment)) return;
 
             if (news.Moment == WildlifeMoment.BearTagged) MarkSeen(ref _bearHintSeen, ToyHints.BearSeenKey);
+            TakeDownBearHint();
+        }
 
-            // A hint still up comes down with its chase; a prompt shown after it keeps its time
+        /// <summary>A bear hint still up comes down with its chase; a prompt shown after it keeps its time.</summary>
+        private void TakeDownBearHint()
+        {
             HUDController hud = HUDController.Instance;
             if (_bearHintUp && hud != null && hud.IsPromptVisible) hud.ShowPrompt(null);
             _bearHintUp = false;
+        }
+
+        /// <summary>Whether the game has a bear chase on (the status the HUD's bear meter reads).</summary>
+        private static bool IsBearChased()
+        {
+            WildlifeDirector wildlife = WildlifeDirector.Instance;
+            return wildlife != null && wildlife.Bear.Active;
         }
 
         private void Update()
@@ -197,6 +208,14 @@ namespace Shredsquatch.UI
             TrackInput();
             TrackToys();
             if (_chaseSeenAt < 0f && hud.IsChaseVisible) _chaseSeenAt = _runTime;
+
+            // A chase can also end with no news (a scripted bear put in the chased one's place):
+            // the bear hint's clock, and the hint, follow the game's own view of the chase too
+            if (_bearSeenAt >= 0f && !IsBearChased())
+            {
+                _bearSeenAt = -1f;
+                TakeDownBearHint();
+            }
 
             if (_runTime < _quietUntil || hud.IsPromptVisible) return;
 

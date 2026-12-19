@@ -131,7 +131,7 @@ namespace Shredsquatch.Tests.Editor
         public void TheBearHintsClock_RunsOnlyWhileTheChaseIsOn()
         {
             Assert.AreEqual(30f, ToyHints.BearAppearedAt(WildlifeMoment.BearAppeared, -1f, 30f));
-            Assert.AreEqual(30f, ToyHints.BearAppearedAt(WildlifeMoment.BearAppeared, 30f, 31f), "already running");
+            Assert.AreEqual(31f, ToyHints.BearAppearedAt(WildlifeMoment.BearAppeared, 30f, 31f), "a new chase restarts it");
             Assert.AreEqual(30f, ToyHints.BearAppearedAt(WildlifeMoment.BearStumbled, 30f, 32f));
             Assert.AreEqual(30f, ToyHints.BearAppearedAt(WildlifeMoment.FlockFlushed, 30f, 32f));
             Assert.AreEqual(-1f, ToyHints.BearAppearedAt(WildlifeMoment.FoxBolted, -1f, 32f), "no bear, no clock");
