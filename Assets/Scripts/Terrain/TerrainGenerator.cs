@@ -765,6 +765,37 @@ namespace Shredsquatch.Terrain
             Debug.Log($"[TerrainGenerator] Generated {_chunks.Count} initial chunks");
         }
 
+        /// <summary>How many chunks are loaded right now.</summary>
+        public int LoadedChunkCount => _chunks.Count;
+
+        /// <summary>
+        /// Start the mountain again for a new run: every loaded chunk is thrown away and the
+        /// ones around the rider are built fresh, from the start of the seeded stream.
+        /// Without this a chunk that was still loaded kept what the last run did to it (its
+        /// collected coins stayed gone), and one that had been unloaded came back with its
+        /// trees somewhere else, because the stream had moved on.
+        /// </summary>
+        public void RebuildForNewRun()
+        {
+            if (_player == null) return;
+
+            EnsureInitialized();
+
+            _chunksToGenerate.Clear();
+            _queuedChunks.Clear();
+
+            var loaded = new List<Vector2Int>(_chunks.Keys);
+            for (int i = 0; i < loaded.Count; i++)
+            {
+                UnloadChunk(loaded[i]);
+            }
+            _chunks.Clear();
+
+            _seededRandom = new System.Random(_seed);
+
+            GenerateInitialChunks();
+        }
+
         /// <summary>
         /// IRecoverable implementation - clear bad chunks and reset generation state.
         /// </summary>

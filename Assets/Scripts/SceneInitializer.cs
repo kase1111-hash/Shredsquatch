@@ -35,6 +35,10 @@ namespace Shredsquatch.Core
 
         // Runtime references
         private GameObject _playerInstance;
+
+        // True from the start of a run until the world is next put back at the start line
+        private bool _mountainRidden;
+
         private GameObject _sasquatchInstance;
         private GameAudioDirector _audioDirector;
         private GameFlowUI _flowUI;
@@ -75,8 +79,8 @@ namespace Shredsquatch.Core
 
             if (GameManager.Instance != null)
             {
-                GameManager.Instance.OnRunStarted += ResetToStartLine;
-                GameManager.Instance.OnReturnedToMenu += ResetToStartLine;
+                GameManager.Instance.OnRunStarted += HandleRunStarted;
+                GameManager.Instance.OnReturnedToMenu += HandleReturnedToMenu;
             }
 
             Debug.Log("[SceneInitializer] Scene initialization complete");
@@ -86,9 +90,21 @@ namespace Shredsquatch.Core
         {
             if (GameManager.Instance != null)
             {
-                GameManager.Instance.OnRunStarted -= ResetToStartLine;
-                GameManager.Instance.OnReturnedToMenu -= ResetToStartLine;
+                GameManager.Instance.OnRunStarted -= HandleRunStarted;
+                GameManager.Instance.OnReturnedToMenu -= HandleReturnedToMenu;
             }
+        }
+
+        private void HandleRunStarted()
+        {
+            ResetToStartLine();
+            _mountainRidden = true;
+        }
+
+        private void HandleReturnedToMenu()
+        {
+            ResetToStartLine();
+            _mountainRidden = false;
         }
 
         /// <summary>
@@ -109,7 +125,18 @@ namespace Shredsquatch.Core
 
             if (_terrainGenerator != null)
             {
-                _terrainGenerator.GenerateInitialChunks();
+                // A mountain that has been ridden is built again, so the coins that were
+                // collected and anything else the run changed are back. One that has not
+                // (the first run, or a run started from the title) is left as it is: building
+                // it twice would only add a pause when the run starts.
+                if (_mountainRidden)
+                {
+                    _terrainGenerator.RebuildForNewRun();
+                }
+                else
+                {
+                    _terrainGenerator.GenerateInitialChunks();
+                }
             }
 
             PlacePlayerOnTerrain();

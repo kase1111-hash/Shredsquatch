@@ -50,6 +50,7 @@ Unlike the top-down original, this is a full 3D experience with arcade physics, 
 - Fog that varies with the terrain (forest, chutes, ridges)
 - Dynamic LOD for terrain chunks
 - Cabin A-frame and log ramps (the ramp types exist, but nothing places them in the world)
+- Abandoned chairlifts (the tower and chair models exist, but nothing places them on the slope; the cable grind and night lighting are design only)
 - Recorded audio: the WAV files under `Assets/Audio` are silent placeholders and are not used
 
 **Not yet play-tested in Unity:** the recent work (menus, HUD, audio, day/night, game modes, the models, the sky and the ground cover) was written without access to a Unity editor. Every assembly compiles against Unity reference assemblies and the engine-free logic is unit-tested on plain .NET (see [Testing](#testing)), but the result has not been seen or heard running. The models and the sky were looked at in a separate renderer that reads the same engine-free model and sky data; that shows their shapes and colours, not what Unity's own lighting, fog and shaders do with them.
@@ -362,6 +363,8 @@ Fog is what limits how far you can see, so you react rather than plan.
 ### Abandoned Chairlifts
 
 Derelict ski infrastructure appears in the 5km+ zone, serving as both obstacles and trick opportunities:
+
+**Not in the game yet.** The tower and chair have prefabs and models, and the cable has a rail type with its score, but nothing places chairlifts on the slope. The rest of this section is the design.
 
 **Structure:**
 - Towers: 15m tall steel pylons, spaced 50-80m apart

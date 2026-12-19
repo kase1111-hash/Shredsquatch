@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Going back to the title screen left the world where the last run ended.
   The rider, terrain, powerups, camera, snowfall and sky now return to the
   start line (`GameManager.OnReturnedToMenu`)
+- After a short run, the coins already collected near the start stayed gone
+  on the next run, because the chunks they were on were still loaded. A
+  mountain that has been ridden is now rebuilt from the start of its seed for
+  the next run (`TerrainGenerator.RebuildForNewRun`), which also puts the
+  trees and rocks at the start in the same places every run
 - The headlamp burned the snow at the rider's feet to plain white: its
   bright core was 20° wide. The core is now 6°, so the beam lays a soft
   pool of light ahead

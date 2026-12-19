@@ -78,7 +78,7 @@ Key test files:
 - `CosmeticsTests.cs` (Edit Mode, engine-free) - Sasquatch skins and board trails: unlock distances, stepping through the unlocked ones, fallback for a locked choice
 - `AudioSynthTests.cs` (Edit Mode, engine-free) - Every synthesized sound: level, length, clean ends, seamless loops
 - `PitchLadderTests.cs` (Edit Mode, engine-free) - Coin and combo pitch steps stay in key, and match the notes the synth plays
-- `TerrainStreamingTests.cs` - Chunk loading/unloading
+- `TerrainStreamingTests.cs` - Chunk loading/unloading, and the mountain being rebuilt for a new run
 - `ErrorRecoveryTests.cs` - Safe execution and recovery
 - `MenuReturnTests.cs` - Going back to the title resets the rider to the start line without starting or re-recording a run
 - `CosmeticsApplyTests.cs` - The skin and trail picked in Settings reach the Sasquatch and the board; a locked choice shows as the default
