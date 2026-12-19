@@ -3,6 +3,7 @@ using UnityEngine.Rendering;
 using Shredsquatch.Art;
 using Shredsquatch.Audio;
 using Shredsquatch.Core;
+using Shredsquatch.Npc;
 using Shredsquatch.Player;
 using Shredsquatch.Procedural;
 using Shredsquatch.Sasquatch;
@@ -17,10 +18,10 @@ namespace Shredsquatch.Throwing
     /// SasquatchAI.Stun.
     ///
     /// Each throw is solved to land where the middle of the screen points (the first thing along
-    /// the view within 160 m), leading the Sasquatch when that is what the view is on, and keeps
-    /// 40% of the rider's speed so a throw back up the slope still flies. Throws are moved by hand
-    /// each frame and swept with a sphere cast; they live in a fixed pool, as do the puffs and
-    /// ticks they leave where they land, so nothing is allocated while riding.
+    /// the view within 160 m), leading the Sasquatch or another rider when that is what the view
+    /// is on, and keeps 40% of the rider's speed so a throw back up the slope still flies. Throws
+    /// are moved by hand each frame and swept with a sphere cast; they live in a fixed pool, as do
+    /// the puffs and ticks they leave where they land, so nothing is allocated while riding.
     /// </summary>
     [DefaultExecutionOrder(30)]   // after the input (-100) and the camera's look (20) for the frame
     public class ProjectileThrower : MonoBehaviour
@@ -133,6 +134,9 @@ namespace Shredsquatch.Throwing
 
         private bool _buildFailed;
         private bool _strikeFailed;
+
+        // The frame the physics scene was last brought up to date for a query
+        private int _syncedFrame = -1;
 
         // With domain reload off in the editor, statics outlive the objects that set them
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -340,8 +344,7 @@ namespace Shredsquatch.Throwing
         private void Throw()
         {
             Vector3 origin = ThrowOrigin();
-            Vector3 target = FindAimPoint(AimRay(), origin, out SasquatchAI quarry);
-            Vector3 lead = quarry != null ? quarry.Velocity : Vector3.zero;
+            Vector3 target = FindAimPoint(AimRay(), origin, out Vector3 lead);
             ThrowFrom(origin, target, lead, IsAiming);
         }
 
@@ -384,11 +387,12 @@ namespace Shredsquatch.Throwing
 
         /// <summary>
         /// The first thing along the view within range, or the point at the end of the range.
-        /// quarry is the Sasquatch when the view is on it, so the throw can lead it.
+        /// lead is how that thing moves (the Sasquatch, a rider), so the throw can lead it.
         /// </summary>
-        private Vector3 FindAimPoint(Ray ray, Vector3 origin, out SasquatchAI quarry)
+        private Vector3 FindAimPoint(Ray ray, Vector3 origin, out Vector3 lead)
         {
-            quarry = null;
+            lead = Vector3.zero;
+            SyncPhysics();
             Vector3 direction = ray.direction;
 
             // Over the shoulder the view starts behind the rider: only what lies beyond the hand counts
@@ -435,8 +439,46 @@ namespace Shredsquatch.Throwing
                 found = c;
             }
 
-            if (found != null) quarry = found.GetComponentInParent<SasquatchAI>();
+            if (found != null) lead = LeadFor(found);
             return point;
+        }
+
+        /// <summary>
+        /// How the thing the view is on moves while a throw is on its way to it: the Sasquatch
+        /// on the hunt, a rider carving the slope, or nothing (anything else stands still).
+        /// </summary>
+        private static Vector3 LeadFor(Collider found)
+        {
+            SasquatchAI sasquatch = found.GetComponentInParent<SasquatchAI>();
+            if (sasquatch != null) return sasquatch.Velocity;
+
+            NpcRider rider = found.GetComponentInParent<NpcRider>();
+            if (rider == null || !rider.IsActive) return Vector3.zero;
+
+            // A rider is turned to its heading and then tilted onto the snow: untilted, its
+            // forward is the way it is going, and it keeps to the slope its up is the normal of
+            Transform body = rider.transform;
+            Vector3 normal = body.up;
+            Vector3 heading = Quaternion.Inverse(Quaternion.FromToRotation(Vector3.up, normal)) * body.forward;
+            Vector3 velocity = ToVector3(Ballistics.RidingVelocity(ToFloat3(heading), rider.Speed, ToFloat3(normal)));
+            return IsFinite(velocity) ? velocity : Vector3.zero;
+        }
+
+        /// <summary>
+        /// The Sasquatch and the riders are moved by their transforms in Update, and the physics
+        /// scene only takes those moves at its next step (auto-sync is off): until then a ray or a
+        /// sweep meets them a frame or two behind where they are drawn, which at their speeds is
+        /// most of a rider's width. So the scene is brought up to date once in a frame, just before
+        /// its first query (the aim's rays or a throw's sweep); a frame that asks nothing pays
+        /// nothing. It pushes only what moved since the last physics step (the riders, the
+        /// Sasquatch, a few props), which that step would have pushed anyway.
+        /// </summary>
+        private void SyncPhysics()
+        {
+            int frame = Time.frameCount;
+            if (frame == _syncedFrame) return;
+            _syncedFrame = frame;
+            Physics.SyncTransforms();
         }
 
         private bool Launch(Vector3 origin, Vector3 target, Vector3 lead, bool steady)
@@ -575,6 +617,7 @@ namespace Shredsquatch.Throwing
         private bool Sweep(Vector3 from, Vector3 direction, float length, float radius, out RaycastHit best)
         {
             best = default;
+            SyncPhysics();
             int count = Physics.SphereCastNonAlloc(from, radius, direction, _sweepHits, length, _mask,
                 QueryTriggerInteraction.Collide);
 

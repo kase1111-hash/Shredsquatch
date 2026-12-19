@@ -10,7 +10,9 @@ namespace Shredsquatch.Tests.PlayMode
 {
     /// <summary>
     /// A throw in the real physics scene: a snowball thrown at a target flies there, the target
-    /// hears about it exactly once, and the landing is reported once as a hit.
+    /// hears about it exactly once, and the landing is reported once as a hit. A target moved by
+    /// its transform, as the riders and the Sasquatch are, is met where it is, not where the
+    /// last physics step left it.
     /// </summary>
     [TestFixture]
     public class ThrowProjectileTests
@@ -20,6 +22,25 @@ namespace Shredsquatch.Tests.PlayMode
         {
             public int Hits;
             public ShotInfo Last;
+
+            /// <summary>
+            /// When set it stands in for a rider moved by its transform: each Update (before the
+            /// thrower's) puts it Here, and LateUpdate takes it back Away, so every physics step
+            /// finds it away and only a query that brings the physics scene up to date meets it.
+            /// </summary>
+            public bool Flits;
+            public Vector3 Here;
+            public Vector3 Away;
+
+            private void Update()
+            {
+                if (Flits) transform.position = Here;
+            }
+
+            private void LateUpdate()
+            {
+                if (Flits) transform.position = Away;
+            }
 
             public bool OnShot(ShotInfo shot)
             {
@@ -105,6 +126,38 @@ namespace Shredsquatch.Tests.PlayMode
             Assert.Greater(target.Last.Speed, 30f, "it arrived at throwing speed");
             Assert.AreEqual(1, _landings, "landings reported");
             Assert.IsTrue(_landedOnTarget, "the landing was reported as a hit");
+        }
+
+        [UnityTest]
+        public IEnumerator Snowball_MeetsAMovingTarget_WhereItIs_NotWhereTheLastPhysicsStepLeftIt()
+        {
+            var start = new Vector3(0f, 500f, 0f);
+            _rider = new GameObject("Rider");
+            _rider.transform.position = start;
+            var thrower = _rider.AddComponent<ProjectileThrower>();
+
+            // A board 14 m down the slope whenever the thrower looks, and 6 m off to the side
+            // whenever the physics scene catches up by itself (its auto-sync is off)
+            _target = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            _target.name = "Target";
+            _target.transform.localScale = new Vector3(2f, 2f, 0.5f);
+            var target = _target.AddComponent<CountingTarget>();
+            target.Here = start + new Vector3(0f, 1.4f, 14f);
+            target.Away = start + new Vector3(6f, 1.4f, 14f);
+            _target.transform.position = target.Away;
+            Physics.SyncTransforms();
+            target.Flits = true;
+
+            yield return null;      // the thrower dresses its pool in Start; the board is Here now
+
+            Assert.IsTrue(thrower.ThrowAt(target.Here), "the throw left the hand");
+
+            float deadline = Time.time + 2f;
+            while (target.Hits == 0 && Time.time < deadline) yield return null;
+
+            Assert.AreEqual(1, target.Hits, "the throw met the board where it was when the throw got there");
+            Assert.Less(Mathf.Abs(target.Last.Point.x - target.Here.x), 1.1f, "on the board as it stood, not 6 m off");
+            Assert.Less(Mathf.Abs(target.Last.Point.z - (target.Here.z - 0.25f)), 0.3f, "on its near face");
         }
     }
 }

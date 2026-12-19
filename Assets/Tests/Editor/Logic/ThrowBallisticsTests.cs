@@ -138,6 +138,80 @@ namespace Shredsquatch.Tests.Editor
                 "without the lead it misses by more than the Sasquatch is wide");
         }
 
+        /// <summary>The snow's normal on a slope falling away down +Z at this many degrees.</summary>
+        private static Float3 SlopeNormal(float degrees)
+        {
+            float grade = MathF.Tan(degrees / Deg);
+            return new Float3(0f, 1f, grade) * (1f / MathF.Sqrt(1f + grade * grade));
+        }
+
+        [Test]
+        public void ARidersVelocity_FollowsTheSnow_AtItsSpeedAcrossTheGround()
+        {
+            Float3 normal = SlopeNormal(15f);
+            float grade = MathF.Tan(15f / Deg);
+
+            // Straight down the fall line: its speed across the ground, and dropping with the slope
+            Float3 down = Ballistics.RidingVelocity(new Float3(0f, 0f, 1f), 25f, normal);
+            Assert.AreEqual(25f, down.FlatLength, 1e-3f);
+            Assert.AreEqual(0f, down.X, 1e-4f);
+            Assert.AreEqual(-25f * grade, down.Y, 1e-3f);
+
+            // Carving 40 degrees across it: only the heading's way across the ground counts
+            var heading = new Float3(MathF.Sin(40f / Deg), 0.3f, MathF.Cos(40f / Deg));
+            Float3 across = Ballistics.RidingVelocity(heading, 25f, normal);
+            Assert.AreEqual(25f, across.FlatLength, 1e-3f);
+            Assert.AreEqual(MathF.Sin(40f / Deg), across.X / across.FlatLength, 1e-4f);
+            Assert.AreEqual(0f, across.X * normal.X + across.Y * normal.Y + across.Z * normal.Z, 1e-3f,
+                "along the snow, not into it or off it");
+
+            // Across the fall line it neither climbs nor drops
+            Assert.AreEqual(0f, Ballistics.RidingVelocity(new Float3(1f, 0f, 0f), 25f, normal).Y, 1e-4f);
+
+            // Standing still, or with no way across the ground: nothing to lead
+            Assert.AreEqual(0f, Ballistics.RidingVelocity(new Float3(0f, 0f, 1f), 0f, normal).Length);
+            Assert.AreEqual(0f, Ballistics.RidingVelocity(new Float3(0f, 1f, 0f), 25f, normal).Length);
+            Assert.AreEqual(0f, Ballistics.RidingVelocity(new Float3(float.NaN, 0f, 1f), 25f, normal).Length);
+            Assert.AreEqual(0f, Ballistics.RidingVelocity(new Float3(0f, 0f, 1f), float.NaN, normal).Length);
+
+            // A broken normal leaves it level; a wall-steep one never sends the lead off the scale
+            Float3 broken = Ballistics.RidingVelocity(new Float3(0f, 0f, 1f), 25f, new Float3(float.NaN, 1f, 0f));
+            Assert.AreEqual(25f, broken.Z, 1e-4f);
+            Assert.AreEqual(0f, broken.Y);
+            Float3 wall = Ballistics.RidingVelocity(new Float3(0f, 0f, 1f), 25f, new Float3(0f, 0.01f, 1f));
+            Assert.IsFalse(float.IsNaN(wall.Y) || float.IsInfinity(wall.Y));
+            Assert.LessOrEqual(MathF.Abs(wall.Y), 25f * 5f + 0.01f);
+        }
+
+        [Test]
+        public void AThrowAtARiderKeepingPace_LeadsIt()
+        {
+            // The player and a skier side by side down a 15-degree slope at 25 m/s, the skier
+            // 15 m off to the right; a throw keeps 40% of the player's speed
+            Float3 pace = Ballistics.RidingVelocity(new Float3(0f, 0f, 1f), 25f, SlopeNormal(15f));
+            Float3 carry = pace * ThrowTuning.CarryShare;
+            Float3 origin = new Float3(0.3f, 1.4f, 0f);
+            Float3 skier = new Float3(15f, 1f, 0.5f);
+
+            Assert.IsTrue(Ballistics.SolveLaunch(origin, skier, pace, ThrowTuning.SnowballSpeed,
+                ThrowTuning.SnowballGravity, carry, out Float3 snowball));
+            Assert.Less(ClosestApproach(origin, snowball, ThrowTuning.SnowballGravity, skier, pace), 0.1f,
+                "led, a snowball meets the skier");
+
+            Assert.IsTrue(Ballistics.SolveLaunch(origin, skier, pace, ThrowTuning.PelletSpeed,
+                ThrowTuning.PelletGravity, carry, out Float3 pellet));
+            Assert.Less(ClosestApproach(origin, pellet, ThrowTuning.PelletGravity, skier, pace), 0.1f,
+                "and so does a pellet");
+
+            // Thrown at where the skier was, both pass metres behind it: far more than its 0.5 m
+            Ballistics.SolveLaunch(origin, skier, Float3.Zero, ThrowTuning.SnowballSpeed,
+                ThrowTuning.SnowballGravity, carry, out Float3 unledSnowball);
+            Assert.Greater(ClosestApproach(origin, unledSnowball, ThrowTuning.SnowballGravity, skier, pace), 5f);
+            Ballistics.SolveLaunch(origin, skier, Float3.Zero, ThrowTuning.PelletSpeed,
+                ThrowTuning.PelletGravity, carry, out Float3 unledPellet);
+            Assert.Greater(ClosestApproach(origin, unledPellet, ThrowTuning.PelletGravity, skier, pace), 2f);
+        }
+
         [Test]
         public void OutOfReach_ThrowsAtFortyFiveDegrees_AsFarAsItGoes()
         {
