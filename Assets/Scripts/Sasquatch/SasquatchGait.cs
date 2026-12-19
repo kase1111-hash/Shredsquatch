@@ -57,6 +57,12 @@ namespace Shredsquatch.Sasquatch
 
         public SasquatchPose Pose { get; private set; }
 
+        /// <summary>
+        /// Where the stride cycle is, radians 0..2pi: the left foot comes down as it passes 0 and
+        /// the right foot as it passes pi (the prints in the snow are left there).
+        /// </summary>
+        public float Phase => _phase;
+
         public SasquatchGait()
         {
             Pose = BuildPose(0f, 0f);

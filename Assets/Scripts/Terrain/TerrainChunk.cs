@@ -282,6 +282,30 @@ namespace Shredsquatch.Terrain
             return Mathf.Lerp(near, far, tz);
         }
 
+        /// <summary>
+        /// Surface height (local Y) at a chunk-local XZ position on the flat triangles the chunk
+        /// is drawn with (TerrainSurface.PlanarHeight), clamped to the chunk like SampleHeight.
+        /// What lies flat on the snow uses this: the bilinear height cuts through the triangles.
+        /// Returns 0 before the mesh has been generated.
+        /// </summary>
+        public float SampleSurfaceHeight(float localX, float localZ)
+        {
+            if (_heights == null) return 0f;
+
+            int width = _heights.GetLength(0);
+            int height = _heights.GetLength(1);
+            if (width < 2 || height < 2) return _heights[0, 0];
+
+            float fx = Mathf.Clamp((localX + Size / 2f) / _vertexSpacing, 0f, width - 1);
+            float fz = Mathf.Clamp((localZ + Size / 2f) / _vertexSpacing, 0f, height - 1);
+
+            // The cell the point is in (the last row and column belong to the cell before them)
+            int x0 = Mathf.Min(Mathf.FloorToInt(fx), width - 2);
+            int z0 = Mathf.Min(Mathf.FloorToInt(fz), height - 2);
+            return TerrainSurface.PlanarHeight(_heights[x0, z0], _heights[x0 + 1, z0], _heights[x0, z0 + 1],
+                _heights[x0 + 1, z0 + 1], fx - x0, fz - z0);
+        }
+
         public void SpawnObject(GameObject prefab, Vector3 localPosition, Quaternion rotation, Vector3 scale)
         {
             GameObject obj = Instantiate(prefab, transform);

@@ -2,7 +2,9 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 using Shredsquatch.Art;
+using Shredsquatch.Core;
 using Shredsquatch.Procedural;
+using Shredsquatch.Tracks;
 
 namespace Shredsquatch.Sasquatch
 {
@@ -33,6 +35,10 @@ namespace Shredsquatch.Sasquatch
         private const float ThighThickness = 0.4f;
         private const float ShinThickness = 0.32f;
         private static readonly Vector3 FootSize = new Vector3(0.32f, 0.16f, 0.56f);
+
+        // The foot models sit this far ahead of the ankle; each print is the foot's size
+        private static readonly Vector3 FootReach = new Vector3(0f, 0f, 0.12f);
+        private const float PrintStrength = 0.9f;
 
         // Dazed: a slow sway round in a loop, the head lolling faster, stars wheeling overhead
         private const float DazeSwaySpeed = 4.2f;       // radians per second
@@ -161,13 +167,38 @@ namespace Shredsquatch.Sasquatch
             MeasureSpeed(dt);
 
             bool repelled = _ai != null && _ai.IsRepelled;
+            float phase = _gait.Phase;
             SasquatchPose pose = _gait.Step(_speed, repelled, dt);
+            LeavePrints(phase, _gait.Phase, pose);
 
             UpdateDaze(dt);
             if (_daze > 0.001f) pose = Dazed(pose, _daze, _dazeTime);
 
             ApplyPose(pose);
             PlaceStars(pose, dt);
+        }
+
+        /// <summary>Each foot that came down this frame leaves a print in the snow (only in a run, while it chases).</summary>
+        private void LeavePrints(float before, float after, in SasquatchPose pose)
+        {
+            Footfall.Crossed(before, after, out bool left, out bool right);
+            if (!left && !right) return;
+
+            SnowTrackSystem tracks = SnowTrackSystem.Instance;
+            if (tracks == null || _model == null || _ai == null || !_ai.IsActive || _ai.IsStunned) return;
+
+            GameManager manager = GameManager.Instance;
+            if (manager == null || manager.CurrentState != GameState.Playing) return;
+
+            float yaw = transform.eulerAngles.y * Mathf.Deg2Rad;
+            if (left) PrintFoot(tracks, pose.FootLeft, yaw);
+            if (right) PrintFoot(tracks, pose.FootRight, yaw);
+        }
+
+        private void PrintFoot(SnowTrackSystem tracks, Vector3 foot, float yaw)
+        {
+            Vector3 at = _model.TransformPoint(foot + FootReach);
+            tracks.Stamp(at, yaw, FootSize.z, FootSize.x, TrackKind.Print, PrintStrength, TrackProfile.PrintLife);
         }
 
         private void UpdateDaze(float dt)

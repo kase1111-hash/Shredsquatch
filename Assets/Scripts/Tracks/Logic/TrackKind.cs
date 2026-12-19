@@ -11,6 +11,8 @@ namespace Shredsquatch.Tracks
         Skid,       // a wide, shallow scrape (braking, sliding sideways)
         Scratch,    // a thin, faint line on ice
         Print,      // one foot's print (the Sasquatch, the animals)
-        Slide       // a body-wide smear: a fall, a fox's bed, a bear on its belly
+        Slide,      // a body-wide smear: a fall, a fox's bed, a bear on its belly
+        Carve,      // a board on its edge: a narrower, deeper cut with the snow thrown up on the outside of the turn
+        Skis        // two parallel ski lines
     }
 }

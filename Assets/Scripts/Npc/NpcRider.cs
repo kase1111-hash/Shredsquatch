@@ -5,6 +5,7 @@ using Shredsquatch.Art;
 using Shredsquatch.Audio;
 using Shredsquatch.Terrain;
 using Shredsquatch.Toys;
+using Shredsquatch.Tracks;
 
 namespace Shredsquatch.Npc
 {
@@ -114,6 +115,10 @@ namespace Shredsquatch.Npc
         private float _queuedSeconds;
         private bool _goofy;
 
+        // The line its skis or board leave in the snow
+        private SnowTrackSystem _tracks;
+        private int _stroke = -1;
+
         public bool IsActive => _active;
         public NpcArchetype Archetype => _info != null ? _info.Kind : NpcArchetype.HotDogger;
         public float Speed => _carver.Speed;
@@ -211,6 +216,7 @@ namespace Shredsquatch.Npc
             gameObject.SetActive(true);
             _hidden = true;
             SetHidden(false);
+            OpenTrack();
 
             // Stand on the snow and take a pose before the first frame is drawn
             if (_director.TryGetGround(plan.X, plan.Z, out float ground, out Vector3 normal))
@@ -226,7 +232,13 @@ namespace Shredsquatch.Npc
         {
             _active = false;
             _request.Clear();
+            CloseTrack();
             gameObject.SetActive(false);
+        }
+
+        private void OnDestroy()
+        {
+            CloseTrack();
         }
 
         #endregion
@@ -242,6 +254,7 @@ namespace Shredsquatch.Npc
             {
                 _unloadedFor += dt;
                 if (_unloadedFor > HideAfter) SetHidden(true);
+                LiftTrack();
                 return;
             }
             _unloadedFor = 0f;
@@ -266,12 +279,14 @@ namespace Shredsquatch.Npc
             if (!_director.TryGetGround(_carver.X, _carver.Z, out float ground, out Vector3 normal))
             {
                 _unloadedFor += dt;
+                LiftTrack();
                 return;
             }
 
             _normal = Vector3.Slerp(_normal, normal, 1f - Mathf.Exp(-10f * dt));
             PlaceRoot(ground);
             if (_hidden) SetHidden(false);
+            MarkTrack();
 
             Pose(now, dt, player);
         }
@@ -333,6 +348,38 @@ namespace Shredsquatch.Npc
             _hidden = hidden;
             if (_skin != null) _skin.enabled = !hidden;
             if (_collider != null) _collider.enabled = !hidden;
+            if (hidden) LiftTrack();
+        }
+
+        private void OpenTrack()
+        {
+            CloseTrack();
+            _tracks = SnowTrackSystem.Instance;
+            if (_tracks != null) _stroke = _tracks.OpenStroke(TrackProfile.NpcMinSpacing, TrackProfile.NpcMaxSpacing);
+        }
+
+        private void CloseTrack()
+        {
+            if (_tracks != null && _stroke >= 0) _tracks.CloseStroke(_stroke);
+            _tracks = null;
+            _stroke = -1;
+        }
+
+        private void LiftTrack()
+        {
+            if (_tracks != null && _stroke >= 0) _tracks.Lift(_stroke);
+        }
+
+        // Two ski lines or a board's groove, carved deeper the harder it turns; the track system
+        // puts it on the snow as drawn and decides when to lay the next section
+        private void MarkTrack()
+        {
+            if (_tracks == null || _stroke < 0 || _info == null) return;
+
+            TrackLook look = _info.IsSkier
+                ? TrackProfile.NpcSkis(_carver.TurnRate, _carver.Speed)
+                : TrackProfile.NpcBoard(_carver.TurnRate, _carver.Speed);
+            _tracks.Mark(_stroke, new Vector3(_carver.X, 0f, _carver.Z), _carver.Heading, look, true);
         }
 
         #endregion

@@ -76,6 +76,12 @@ namespace Shredsquatch.Player
         /// <summary>Collider under the ground ray; null when airborne or rising.</summary>
         public Collider GroundCollider { get; private set; }
 
+        /// <summary>
+        /// True while the ground under the ray is the mountain's own snow (a terrain chunk): not
+        /// a box, a rail, a kicker or the invisible start box, and not the air.
+        /// </summary>
+        public bool GroundIsTerrain => _groundIsTerrain;
+
         /// <summary>The park box the heading is locked to, or null when not riding one.</summary>
         public GrindSurface CurrentGrindSurface => _boxLocked ? _lockedSurface : null;
 
