@@ -9,8 +9,10 @@ namespace Shredsquatch.Wildlife
     /// joint and +Z is its front: Hips and Chest sit together at the middle of the spine with +Y
     /// up the back and +Z toward the head (the hips' half of the trunk reaches back, the chest's
     /// forward); the neck's +Z is its throat; the head's +Z is its snout; a leg's +Y runs down
-    /// to the next joint, the lower leg's to the sole of the foot; a tail bone's +Y runs away
-    /// from the body. The bear's scarf ends hang from the knot on its neck.
+    /// to the next joint, the lower leg's to the sole of the foot; a paw (or hoof) has its
+    /// joint on the sole with +Y down through the sole and +Z toward the toes, so a foot that
+    /// bears weight stands flat on the snow; a tail bone's +Y runs away from the body. The
+    /// bear's scarf ends hang from the knot on its neck.
     /// </summary>
     public enum CritterBone
     {
@@ -30,7 +32,11 @@ namespace Shredsquatch.Wildlife
         HindLowerL,
         HindLowerR,
         ScarfLong,
-        ScarfShort
+        ScarfShort,
+        FrontPawL,
+        FrontPawR,
+        HindPawL,
+        HindPawR
     }
 
     /// <summary>
@@ -84,6 +90,9 @@ namespace Shredsquatch.Wildlife
         /// <summary>How far the tail hangs below straight back, at ease.</summary>
         public float TailHang { get; private set; }
 
+        /// <summary>How thick the tail is (its radius): how far above the snow it rests when it would droop into it.</summary>
+        public float TailRadius { get; private set; }
+
         /// <summary>The right shoulder in Chest space and the right hip in Hips space (the left ones mirror x).</summary>
         public Vec3 FrontSocket { get; private set; }
         public Vec3 HindSocket { get; private set; }
@@ -92,6 +101,11 @@ namespace Shredsquatch.Wildlife
         public float FrontLower { get; private set; }
         public float HindUpper { get; private set; }
         public float HindLower { get; private set; }
+
+        /// <summary>How far a paw (or hoof) reaches ahead of its sole joint to the tip of the toes or claws, behind it to the heel, and how wide it is.</summary>
+        public float PawToe { get; private set; }
+        public float PawHeel { get; private set; }
+        public float PawWidth { get; private set; }
 
         /// <summary>Which way the middle joint of each leg bends: +1 forward (+Z), -1 back.</summary>
         public float FrontKnee { get; private set; }
@@ -160,12 +174,16 @@ namespace Shredsquatch.Wildlife
             s.TailBase *= k;
             s.TailMid *= k;
             s.TailTip *= k;
+            s.TailRadius *= k;
             s.FrontSocket = FrontSocket * k;
             s.HindSocket = HindSocket * k;
             s.FrontUpper *= k;
             s.FrontLower *= k;
             s.HindUpper *= k;
             s.HindLower *= k;
+            s.PawToe *= k;
+            s.PawHeel *= k;
+            s.PawWidth *= k;
             s.WalkTop *= k;
             s.TrotFrom *= k;
             s.TrotTop *= k;
@@ -201,12 +219,16 @@ namespace Shredsquatch.Wildlife
             s.TailMid = TailMid;
             s.TailTip = TailTip;
             s.TailHang = TailHang;
+            s.TailRadius = TailRadius;
             s.FrontSocket = FrontSocket;
             s.HindSocket = HindSocket;
             s.FrontUpper = FrontUpper;
             s.FrontLower = FrontLower;
             s.HindUpper = HindUpper;
             s.HindLower = HindLower;
+            s.PawToe = PawToe;
+            s.PawHeel = PawHeel;
+            s.PawWidth = PawWidth;
             s.FrontKnee = FrontKnee;
             s.HindKnee = HindKnee;
             s.WalkTop = WalkTop;
@@ -255,12 +277,16 @@ namespace Shredsquatch.Wildlife
                 TailSocket = new Vec3(0f, 0.2f, -0.98f),
                 TailBase = 0.14f,
                 TailHang = 55f,
+                TailRadius = 0.055f,
                 FrontSocket = new Vec3(0.18f, -0.12f, 0.62f),
                 HindSocket = new Vec3(0.18f, -0.06f, -0.62f),
                 FrontUpper = 0.5f,
                 FrontLower = 0.55f,
                 HindUpper = 0.52f,
                 HindLower = 0.6f,
+                PawToe = 0.085f,
+                PawHeel = 0.045f,
+                PawWidth = 0.1f,
                 FrontKnee = 1f,
                 HindKnee = -1f,
                 WalkTop = 1.4f,
@@ -302,12 +328,16 @@ namespace Shredsquatch.Wildlife
                 TailSocket = new Vec3(0f, 0.18f, -0.72f),
                 TailBase = 0.1f,
                 TailHang = 40f,
+                TailRadius = 0.08f,
                 FrontSocket = new Vec3(0.24f, -0.1f, 0.44f),
                 HindSocket = new Vec3(0.24f, -0.08f, -0.46f),
                 FrontUpper = 0.3f,
                 FrontLower = 0.3f,
                 HindUpper = 0.33f,
                 HindLower = 0.3f,
+                PawToe = 0.25f,
+                PawHeel = 0.09f,
+                PawWidth = 0.22f,
                 FrontKnee = -1f,
                 HindKnee = 1f,
                 WalkTop = 1.3f,
@@ -351,12 +381,16 @@ namespace Shredsquatch.Wildlife
                 TailMid = 0.16f,
                 TailTip = 0.16f,
                 TailHang = 30f,
+                TailRadius = 0.095f,
                 FrontSocket = new Vec3(0.08f, -0.08f, 0.26f),
                 HindSocket = new Vec3(0.08f, -0.05f, -0.25f),
                 FrontUpper = 0.15f,
                 FrontLower = 0.13f,
                 HindUpper = 0.17f,
                 HindLower = 0.15f,
+                PawToe = 0.06f,
+                PawHeel = 0.02f,
+                PawWidth = 0.06f,
                 FrontKnee = 1f,
                 HindKnee = -1f,
                 WalkTop = 0.7f,
@@ -389,7 +423,7 @@ namespace Shredsquatch.Wildlife
     /// <summary>The shared quadruped rig: its bones, its legs and each kind's shape.</summary>
     public static class CritterRig
     {
-        public const int BoneCount = 17;
+        public const int BoneCount = 21;
         public const int LegCount = 4;
         public const int TailBones = 3;
 
@@ -447,6 +481,17 @@ namespace Shredsquatch.Wildlife
                 case 1: return CritterBone.FrontLowerR;
                 case 2: return CritterBone.HindLowerL;
                 default: return CritterBone.HindLowerR;
+            }
+        }
+
+        public static CritterBone Paw(int leg)
+        {
+            switch (leg)
+            {
+                case 0: return CritterBone.FrontPawL;
+                case 1: return CritterBone.FrontPawR;
+                case 2: return CritterBone.HindPawL;
+                default: return CritterBone.HindPawR;
             }
         }
 

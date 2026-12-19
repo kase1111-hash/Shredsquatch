@@ -46,11 +46,11 @@ namespace Shredsquatch.Wildlife
         private static readonly float[] TrotOffset = { 0.5f, 1f, 0f, 0.5f };
 
         // The fox's tail, three bones: below straight back (degrees) standing, alert and running
-        private static readonly float[] FoxTailHang = { 37f, 51f, 66f };
+        private static readonly float[] FoxTailHang = { 33f, 44f, 56f };
         private static readonly float[] FoxTailAlert = { 5f, 0f, -5f };
         private static readonly float[] FoxTailRun = { 12f, 6f, 2f };
-        private static readonly float[] FoxCurlYaw = { 32f, 97f, 152f };
-        private static readonly float[] FoxCurlPitch = { 3f, -3f, -3f };
+        private static readonly float[] FoxCurlYaw = { 32f, 110f, 168f };
+        private static readonly float[] FoxCurlPitch = { 3f, 0f, 14f };
 
         private readonly CritterShape _shape;
         private readonly Vec3[] _target = new Vec3[CritterRig.LegCount];
@@ -352,7 +352,7 @@ namespace Shredsquatch.Wildlife
             float cycle = MathF.PI * 2f * _phase;
 
             // --- The trunk's turn (degrees): gallop rocking and the spine's flex, the lean into turns
-            float lean = Math.Clamp(TurnRate * Speed * 0.035f, -0.3f, 0.3f) / Deg;
+            float lean = Math.Clamp(TurnRate * Speed * 0.025f, -0.2f, 0.2f) / Deg;
             float pitch = 3f * gallop * MathF.Sin(cycle + 1f) + 4f * graze - 2f * alert;
             float roll = lean * (1f - lie);
             float flex = s.Flex * gallop * MathF.Sin(cycle);
@@ -387,9 +387,9 @@ namespace Shredsquatch.Wildlife
             }
             if (stumble > 0f)
             {
-                pitch += 14f * stumble;
-                chestPitch += 6f * stumble;
-                roll += 22f * stumble * MathF.Sin(Time * 4.2f);
+                pitch += 9f * stumble;
+                chestPitch += 4f * stumble;
+                roll += 14f * stumble * MathF.Sin(Time * 4.2f);
             }
             if (air > 0f)
             {
@@ -406,14 +406,14 @@ namespace Shredsquatch.Wildlife
             if (lie > 0f)
             {
                 Vec3 rest;
-                if (fox) rest = new Vec3(0f, 0.13f, 0f);
+                if (fox) rest = new Vec3(0f, 0.125f, 0f);
                 else if (bear) rest = Anchor(hips, new Vec3(0f, -0.3f, -0.52f), new Vec3(0f, 0.08f, -0.32f));
                 else rest = new Vec3(0f, 0.52f * sc, 0f);
                 origin = NpcMath.Lerp(origin, rest, lie);
             }
             if (slide > 0f)
             {
-                origin = NpcMath.Lerp(origin, new Vec3(0f, s.Belly - 0.02f * sc, 0f), slide);
+                origin = NpcMath.Lerp(origin, new Vec3(0f, s.Belly, 0f), slide);
             }
             if (rear > 0f)
             {
@@ -422,7 +422,7 @@ namespace Shredsquatch.Wildlife
             }
             if (stumble > 0f)
             {
-                origin = origin + Up * (-0.12f * s.FrontLeg * stumble);
+                origin = origin + Up * (-0.05f * s.FrontLeg * stumble);
             }
             hips.O = origin;
             chest.O = origin;
@@ -476,9 +476,9 @@ namespace Shredsquatch.Wildlife
                     Vec3 restHint;
                     if (fox)
                     {
-                        // Folded inside the curled trunk
-                        rest = front ? chest.Point(new Vec3(side * 0.06f, -0.12f, 0.42f)) : hips.Point(new Vec3(side * 0.09f, -0.12f, -0.24f));
-                        restHint = front ? chest.Dir(new Vec3(0f, -1f, 0.3f)) : hips.Dir(Fwd);
+                        // Folded inside the curl: front paws under the chin, hind feet under the belly
+                        rest = front ? chest.Point(new Vec3(side * 0.045f - 0.07f, -0.12f, 0.38f)) : hips.Point(new Vec3(side * 0.09f, -0.12f, -0.1f));
+                        restHint = front ? chest.Dir(new Vec3(side, 0.3f, 0f)) : hips.Dir(new Vec3(side * 0.3f, 1f, 0.3f));
                     }
                     else if (bear)
                     {
@@ -489,7 +489,7 @@ namespace Shredsquatch.Wildlife
                     else
                     {
                         // Legs folded under: front knees forward, hocks back
-                        rest = front ? chest.Point(new Vec3(side * 0.16f, -0.48f, 0.3f) * sc) : hips.Point(new Vec3(side * 0.3f, -0.46f, -0.1f) * sc);
+                        rest = front ? chest.Point(socketLocal + new Vec3(side * 0.02f, -0.3f, -0.16f) * sc) : hips.Point(new Vec3(side * 0.25f, -0.45f, -0.33f) * sc);
                         restHint = front ? chest.Dir(new Vec3(0f, -0.3f, 1f)) : hips.Dir(Back);
                     }
                     target = NpcMath.Lerp(target, rest, lie);
@@ -498,12 +498,12 @@ namespace Shredsquatch.Wildlife
 
                 if (slide > 0f)
                 {
-                    // Tobogganing: forelegs swept back along the sides, hind legs trailing
+                    // Tobogganing: forelegs stretched out in front, hind legs trailing, paws off the snow
                     Vec3 swept = front
-                        ? chest.Point(socketLocal + new Vec3(side * 0.12f * length, -0.38f * length, -0.55f * length))
-                        : hips.Point(socketLocal + new Vec3(side * 0.04f * length, -0.3f * length, -0.95f * length));
+                        ? chest.Point(socketLocal + new Vec3(side * 0.15f * length, -0.28f * length, 0.92f * length))
+                        : hips.Point(socketLocal + new Vec3(side * 0.08f * length, -0.2f * length, -0.95f * length));
                     target = NpcMath.Lerp(target, swept, slide);
-                    hint = NpcMath.Lerp(hint, trunk.Dir(Down), slide);
+                    hint = NpcMath.Lerp(hint, trunk.Dir(new Vec3(side, 0.5f, 0f)), slide);
                 }
 
                 if (rear > 0f && front)
@@ -515,8 +515,10 @@ namespace Shredsquatch.Wildlife
 
                 if (stumble > 0f && front)
                 {
-                    // The front end buckles: the front feet are pulled under the chest
-                    target = target + new Vec3(-side * 0.05f * length, 0f, -0.3f * length) * stumble;
+                    // The front end buckles: the front feet stop and fold under the shoulders
+                    Vec3 shoulder = chest.Point(socketLocal);
+                    Vec3 under = new Vec3(shoulder.X - side * 0.05f * length, 0f, shoulder.Z - 0.15f * length);
+                    target = NpcMath.Lerp(target, under, stumble);
                 }
 
                 if (air > 0f)
@@ -536,7 +538,33 @@ namespace Shredsquatch.Wildlife
                 _foot[leg] = end;
                 SetLeg(CritterRig.Upper(leg), socket, knee, trunk.R);
                 SetLeg(CritterRig.Lower(leg), knee, end, trunk.R);
+
+                SolvePaw(leg, end, trunk.F);
             }
+        }
+
+        /// <summary>
+        /// The paw or hoof: flat on the snow while it bears weight, going with its leg as it
+        /// lifts, and never tipping its toes, heel or side into the snow on the way.
+        /// </summary>
+        private void SolvePaw(int leg, Vec3 sole, Vec3 trunkFront)
+        {
+            CritterShape s = _shape;
+            int lower = (int)CritterRig.Lower(leg);
+            Vec3 level = NpcMath.Normalize(new Vec3(trunkFront.X, 0f, trunkFront.Z), Fwd);
+            float planted = 1f - Smooth01(sole.Y / s.PawToe);
+            Vec3 axis = Down;
+            Vec3 front = level;
+            for (int pass = 0; pass < 3; pass++)
+            {
+                axis = NpcMath.Normalize(NpcMath.Lerp(Axis[lower], Down, planted), Down);
+                front = NpcMath.Square(NpcMath.Lerp(Front[lower], level, planted), axis, level);
+                float side = Vec3.Cross(axis, front).Y;
+                float low = Math.Min(front.Y * s.PawToe, -front.Y * s.PawHeel) - MathF.Abs(side) * s.PawWidth * 0.5f;
+                if (planted >= 1f || sole.Y + low >= -1e-3f) break;
+                planted = 1f - (1f - planted) * Clamp01(sole.Y / -low) * 0.9f;
+            }
+            Set(CritterRig.Paw(leg), sole, axis, front);
         }
 
         private void SolveHead(Frame chest, float chestYaw, float chestPitch, float graze, float alert, float lie,
@@ -571,9 +599,9 @@ namespace Shredsquatch.Wildlife
                     // Curled: the neck runs round to the left, the head lies back along the flank
                     neckYaw = Lerp(neckYaw, -62f, lie);
                     headYaw = Lerp(headYaw, -50f, lie);
-                    neckPitch = Lerp(neckPitch, -4f, lie);
-                    headDown = Lerp(headDown, 18f, lie);
-                    headRoll = Lerp(headRoll, -42f, lie);
+                    neckPitch = Lerp(neckPitch, -20f, lie);
+                    headDown = Lerp(headDown, 22f, lie);
+                    headRoll = Lerp(headRoll, -70f, lie);
                 }
                 else
                 {
@@ -593,8 +621,8 @@ namespace Shredsquatch.Wildlife
             }
             if (stumble > 0f)
             {
-                neckPitch = Lerp(neckPitch, -35f, stumble);
-                headDown = Lerp(headDown, 50f, stumble);
+                neckPitch = Lerp(neckPitch, -25f, stumble);
+                headDown = Lerp(headDown, 35f, stumble);
                 headRoll += 25f * stumble * MathF.Sin(Time * 4.2f + 1.3f);
             }
             if (air > 0f)
@@ -633,7 +661,7 @@ namespace Shredsquatch.Wildlife
                     hang = FoxTailHang[i];
                     hang = Lerp(hang, FoxTailRun[i], Math.Max(gallop, _trot * stepping));
                     hang = Lerp(hang, FoxTailAlert[i], alert);
-                    hang = Lerp(hang, FoxTailHang[i] + 10f, graze);
+                    hang = Lerp(hang, FoxTailHang[i] + 3f, graze);
                     yaw = i > 0 ? swish * i * 0.6f : 0f;
                     if (lie > 0f)
                     {
@@ -653,9 +681,20 @@ namespace Shredsquatch.Wildlife
 
                 Vec3 local = NpcMath.YawY(NpcMath.PitchX(Back, -hang * Deg), yaw * Deg);
                 Vec3 axis = NpcMath.Normalize(hips.Dir(local), Down);
+                axis = RestOnSnow(at, axis, s.TailLength(i), s.TailRadius, hips.F);
                 Set(CritterRig.Tail(i), at, axis, NpcMath.Square(Up, axis, Fwd));
                 at = at + axis * s.TailLength(i);
             }
+        }
+
+        /// <summary>A bone's direction, lifted so that its far end rests on the snow instead of going into it.</summary>
+        private static Vec3 RestOnSnow(Vec3 from, Vec3 axis, float length, float radius, Vec3 trunkFront)
+        {
+            if (length <= 0f || from.Y + axis.Y * length >= radius) return axis;
+            float y = Math.Clamp((radius - from.Y) / length, -1f, 1f);
+            Vec3 flat = NpcMath.Normalize(new Vec3(axis.X, 0f, axis.Z), new Vec3(-trunkFront.X, 0f, -trunkFront.Z));
+            flat = NpcMath.Normalize(flat, Back);
+            return NpcMath.Normalize(flat * MathF.Sqrt(1f - y * y) + Up * y, axis);
         }
 
         private void SolveScarf()

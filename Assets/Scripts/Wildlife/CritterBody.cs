@@ -17,9 +17,9 @@ namespace Shredsquatch.Wildlife
     /// (CritterSize): throws hit it and the rider rides through it. The owner implements
     /// IShotTarget; the aim leads the body by Velocity (IMovingTarget).
     ///
-    /// It is one SkinnedMeshRenderer over 17 bone transforms (CritterBone), its mesh and
-    /// materials shared by every body of the same kind and look; the bear adds the dizzy stars
-    /// while it is stumbling.
+    /// It is one SkinnedMeshRenderer over a transform per bone of the shared rig (CritterBone),
+    /// its mesh and materials shared by every body of the same kind and look; the bear adds the
+    /// dizzy stars while it is stumbling.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class CritterBody : MonoBehaviour, IMovingTarget

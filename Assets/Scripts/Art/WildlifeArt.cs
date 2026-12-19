@@ -5,7 +5,8 @@ namespace Shredsquatch.Art
     /// <summary>
     /// The four-legged animals as chunky, flat-shaded toys: one model per bone (CritterBone
     /// order), each built in that bone's own space (see CritterBone and CritterRig), so the game
-    /// skins them into one mesh per animal. A part name is one surface: the same name always
+    /// skins them into one mesh per animal. Hooves and paws are bones of their own, so a foot
+    /// on the snow stands flat whatever angle its leg is at. A part name is one surface: the same name always
     /// has the same finish across an animal's bones, and an animal uses at most MaxParts of
     /// them. Bulls carry one of a few antler sets (variants); everything else has one look.
     /// </summary>
@@ -184,6 +185,14 @@ namespace Shredsquatch.Art
                 case CritterBone.HindLowerR:
                     ElkLower(b, u.HindLower);
                     break;
+
+                case CritterBone.FrontPawL:
+                case CritterBone.FrontPawR:
+                case CritterBone.HindPawL:
+                case CritterBone.HindPawR:
+                    Paint(b, ElkDark);
+                    b.Push().Translate(0f, -0.045f, 0.02f).Box(0.1f, 0.09f, 0.13f).Pop();
+                    break;
             }
         }
 
@@ -194,14 +203,12 @@ namespace Shredsquatch.Art
             b.Tube(P(0f, 0f, 0f), P(0f, length, 0f), 0.11f, 0.065f, 6);
         }
 
-        // Knee at the origin, the sole of the hoof at y = length, the toe toward +Z
+        // Knee at the origin, down to the sole of the hoof at y = length (the hoof is its own bone)
         private static void ElkLower(ModelBuilder b, float length)
         {
             Paint(b, ElkMane);
             b.Ball(0.065f, 0);
-            b.Tube(P(0f, 0f, 0f), P(0f, length - 0.08f, 0f), 0.055f, 0.045f, 5);
-            Paint(b, ElkDark);
-            b.Push().Translate(0f, length - 0.045f, 0.02f).Box(0.1f, 0.09f, 0.13f).Pop();
+            b.Tube(P(0f, 0f, 0f), P(0f, length - 0.05f, 0f), 0.055f, 0.045f, 5);
         }
 
         // Neck joint at the origin, +Y the head's up, +Z the snout
@@ -352,6 +359,19 @@ namespace Shredsquatch.Art
                     BearLower(b, u.HindLower);
                     break;
 
+                case CritterBone.FrontPawL:
+                case CritterBone.FrontPawR:
+                case CritterBone.HindPawL:
+                case CritterBone.HindPawR:
+                    Paint(b, BearFur);
+                    b.Push().Translate(0f, -0.06f, 0.05f).Box(0.22f, 0.12f, 0.28f).Pop();
+                    Paint(b, BearDark);
+                    for (int s = -1; s <= 1; s++)
+                    {
+                        b.Push().Translate(s * 0.065f, -0.03f, 0.19f).RotateX(90f).Cone(0.022f, 0f, 0.06f, 3).Pop();
+                    }
+                    break;
+
                 case CritterBone.ScarfLong:
                     ScarfEnd(b, CritterRig.ScarfLongLength);
                     break;
@@ -368,18 +388,12 @@ namespace Shredsquatch.Art
             b.Tube(P(0f, 0f, 0f), P(0f, length, 0f), 0.16f, 0.12f, 6);
         }
 
-        // Elbow or knee at the origin, the sole of the paw at y = length, the claws toward +Z
+        // Elbow or knee at the origin, down to the sole of the paw at y = length (the paw is its own bone)
         private static void BearLower(ModelBuilder b, float length)
         {
             Paint(b, BearFur);
             b.Ball(0.12f, 0);
-            b.Tube(P(0f, 0f, 0f), P(0f, length - 0.07f, 0f), 0.115f, 0.105f, 6);
-            b.Push().Translate(0f, length - 0.04f, 0.05f).Box(0.22f, 0.08f, 0.28f).Pop();
-            Paint(b, BearDark);
-            for (int s = -1; s <= 1; s++)
-            {
-                b.Push().Translate(s * 0.065f, length - 0.03f, 0.19f).RotateX(90f).Cone(0.022f, 0f, 0.06f, 3).Pop();
-            }
+            b.Tube(P(0f, 0f, 0f), P(0f, length - 0.11f, 0f), 0.115f, 0.09f, 6);
         }
 
         // A flat knitted end hanging from the knot along +Y, a short fringe at its end
@@ -461,6 +475,14 @@ namespace Shredsquatch.Art
                 case CritterBone.HindLowerR:
                     FoxLower(b, u.HindLower);
                     break;
+
+                case CritterBone.FrontPawL:
+                case CritterBone.FrontPawR:
+                case CritterBone.HindPawL:
+                case CritterBone.HindPawR:
+                    Paint(b, FoxFur);
+                    b.Push().Translate(0f, -0.02f, 0.02f).Box(0.06f, 0.04f, 0.08f).Pop();
+                    break;
             }
         }
 
@@ -479,12 +501,11 @@ namespace Shredsquatch.Art
             b.Tube(P(0f, 0f, 0f), P(0f, length, 0f), 0.045f, 0.03f, 4);
         }
 
-        // Knee at the origin, the sole of the paw at y = length
+        // Knee at the origin, down to the sole of the paw at y = length (the paw is its own bone)
         private static void FoxLower(ModelBuilder b, float length)
         {
             Paint(b, FoxFur);
-            b.Tube(P(0f, 0f, 0f), P(0f, length - 0.03f, 0f), 0.03f, 0.026f, 4);
-            b.Push().Translate(0f, length - 0.02f, 0.02f).Box(0.06f, 0.04f, 0.08f).Pop();
+            b.Tube(P(0f, 0f, 0f), P(0f, length - 0.02f, 0f), 0.03f, 0.026f, 4);
         }
 
         #endregion
