@@ -1,8 +1,20 @@
 using UnityEngine;
+using Shredsquatch.Audio;
 using Shredsquatch.Core;
+using Shredsquatch.Procedural;
+using Shredsquatch.Throwing;
 
 namespace Shredsquatch.Player
 {
+    /// <summary>
+    /// The rider's view. In first person the camera sits in the rider's eyes: mouse and stick
+    /// look, a wider view at speed, a tilt into carves, shake. The chase view (V, gamepad Select)
+    /// rides behind and above the rider instead, swinging round behind the line they ride, kept
+    /// clear of the snow and the trees; look input orbits it, and aiming slides it over the right
+    /// shoulder. Aiming narrows the view and steadies the look in both; throws kick it up a touch.
+    /// </summary>
+    // After RiderAnimator (order 0), which places the camera mount and the body for the frame
+    [DefaultExecutionOrder(20)]
     public class FirstPersonCamera : MonoBehaviour
     {
         [Header("References")]
@@ -29,8 +41,52 @@ namespace Shredsquatch.Player
         [Header("Shake")]
         [SerializeField] private float _shakeDecay = 5f;
 
+        // Aiming: the view narrows over about a sixth of a second
+        private const float AimZoomSeconds = 0.16f;
+
+        // A throw nods the view up, and it settles back
+        private const float MaxKick = 6f;
+        private const float KickSettleRate = 12f;
+
+        // Look override (staring down into a crevasse): eased to the angle over this long
+        private const float OverrideSeconds = 0.4f;
+        private const float OverrideMaxPitch = 85f;
+        private const float OverrideSettleRate = 90f;   // degrees per second back into the view's range after
+
+        // Chase view, metres: behind and above the rider, looking a little way down their line
+        private const float ChasePivotHeight = 0.9f;
+        private const float ChaseBack = 4.5f;
+        private const float ChaseUp = 1.8f;
+        private const float ChaseLookAhead = 10f;
+        private const float ChaseLookUp = 0.6f;
+        private const float ChaseAnchorHeight = 1.2f;   // where the boom is swept from: the rider's chest
+        private const float ChaseSlopeFollow = 0.6f;    // how much of the slope's pitch the view takes on
+        private const float ChaseTurnRate = 5f;         // swinging round behind a new heading, 1/s
+        private const float ChasePitchMin = -15f;
+        private const float ChasePitchMax = 50f;
+        private const float ChaseTiltShare = 0.5f;
+        private const float ChaseRecentreDelay = 1.2f;  // seconds of no look input before it drifts back behind
+        private const float ChaseRecentreRate = 1.5f;
+        private const float ChaseClearance = 0.5f;      // above the snow
+        private const float ChaseCollisionRadius = 0.3f;
+        private const float ChaseReturnSpeed = 6f;      // m/s the boom grows back after something pulled it in
+        private const float ChaseSnapDistance = 20f;    // a jump this far (teleport, respawn) cuts instead of gliding
+        private const float MinChaseSpeed = 3f;         // slower than this, the rider's facing sets the heading
+
+        // Aiming in the chase view: over the right shoulder
+        private const float ShoulderHeight = 1.55f;
+        private const float ShoulderRight = 0.7f;
+        private const float ShoulderBack = 2.2f;
+        private const float ShoulderUp = 0.3f;
+
+        // Changing views glides rather than cuts
+        private const float ViewBlendSeconds = 0.3f;
+
         private Camera _camera;
+        private Transform _cameraTransform;
+        private bool _cameraIsChild;     // the camera hangs under the holder (the chase view needs it apart)
         private SnowboardPhysics _physics;
+        private Transform _root;
         private float _xRotation;
         private float _yRotation;
         private Vector2 _smoothedInput;
@@ -38,10 +94,49 @@ namespace Shredsquatch.Player
         private float _currentTilt;
         private float _shakeIntensity;
         private float _targetFOV;
+        private float _speedFOV;
+
+        // Aim, kick, override
+        private bool _aimZoom;
+        private float _aimBlend;
+        private float _kickPitch;
+        private bool _overrideOn;
+        private float _overrideFrom;
+        private float _overrideTarget;
+        private float _overrideTime;
+        private bool _settlePitch;
+
+        // Camera rest pose under the holder (identity in the scene), and its lights
+        private Vector3 _cameraRestPosition;
+        private Quaternion _cameraRestRotation = Quaternion.identity;
+        private int _cameraChildCount = -1;
+
+        // Chase state
+        private float _chaseYaw;
+        private float _chaseSlope;
+        private bool _chaseSnap = true;
+        private float _boomLength = -1f;
+        private float _lookIdle;
+        private Vector3 _lastRootPosition;
+        private bool _hasLastRootPosition;
+        private int _groundMask;
+        private int _boomMask;
+
+        // View switch glide
+        private float _viewBlend = 1f;
+        private Vector3 _blendFromPosition;
+        private Quaternion _blendFromRotation = Quaternion.identity;
 
         private void Awake()
         {
             _camera = GetComponentInChildren<Camera>();
+            if (_camera != null)
+            {
+                _cameraTransform = _camera.transform;
+                _cameraIsChild = _cameraTransform != transform;
+                _cameraRestPosition = _cameraTransform.localPosition;
+                _cameraRestRotation = _cameraTransform.localRotation;
+            }
 
             // Wire references if not Inspector-assigned (procedural player). RiderAnimator
             // re-parents the holder under its rig, so look up the player through the ancestors.
@@ -49,11 +144,19 @@ namespace Shredsquatch.Player
             if (_cameraHolder == null) _cameraHolder = transform;
             if (_input == null) _input = GetComponentInParent<PlayerInput>();
 
-            if (_camera != null)
-            {
-                _targetFOV = _baseFOV;
-                _camera.fieldOfView = _baseFOV;
-            }
+            var player = GetComponentInParent<PlayerController>();
+            if (player != null) _root = player.transform;
+            else if (_physics != null) _root = _physics.transform;
+            else _root = transform.root;
+
+            int ground = LayerMask.GetMask("Ground");
+            int obstacles = LayerMask.GetMask("Obstacles");
+            _groundMask = ground != 0 ? ground : 1 << 8;
+            _boomMask = _groundMask | (obstacles != 0 ? obstacles : 1 << 10);
+
+            _targetFOV = _baseFOV;
+            _speedFOV = _baseFOV;
+            if (_camera != null) _camera.fieldOfView = _baseFOV;
         }
 
         private void Start()
@@ -74,6 +177,13 @@ namespace Shredsquatch.Player
                 Cursor.lockState = CursorLockMode.Locked;
                 Cursor.visible = false;
             }
+
+            if (_physics != null) _physics.OnMotionReset += HandleMotionReset;
+            GameSettings.Changed += HandleSettingsChanged;
+
+            // The view the player chose last time, straight away (listeners hear about it now)
+            SetThirdPerson(GameSettings.ThirdPerson);
+            _viewBlend = 1f;
         }
 
         private void OnDestroy()
@@ -84,6 +194,9 @@ namespace Shredsquatch.Player
                 GameManager.Instance.OnRunStarted -= ResetRotation;
                 GameManager.Instance.OnReturnedToMenu -= ResetRotation;
             }
+
+            if (_physics != null) _physics.OnMotionReset -= HandleMotionReset;
+            GameSettings.Changed -= HandleSettingsChanged;
         }
 
         private void Update()
@@ -91,30 +204,63 @@ namespace Shredsquatch.Player
             if (GameManager.Instance?.CurrentState != GameState.Playing)
                 return;
 
+            HandleViewToggle();
             HandleLookInput();
             UpdateCameraEffects();
         }
 
         private void LateUpdate()
         {
+            float dt = Time.deltaTime;
+
             // Shake is applied in every state (the catch shakes the view behind the results),
             // so it has to die away in every state too, paused or not
             UpdateShake();
-            ApplyCameraTransform();
+            UpdateOverride(dt);
+            UpdateAimAndKick(dt);
+            AdoptCameraLights();
+
+            // A camera on the holder itself (the fallback rider) can only see through the eyes
+            if (ThirdPerson && _cameraIsChild) ApplyChaseView(dt);
+            else ApplyCameraTransform();
+
+            ApplyViewBlend();
+            ApplyFieldOfView();
+        }
+
+        #region Look
+
+        private void HandleViewToggle()
+        {
+            if (_input == null || !_input.ViewToggled) return;
+
+            // Remembered for the next run (and the next visit: browsers only keep what is saved)
+            GameSettings.ThirdPerson = !ThirdPerson;
+            GameSettings.Save();
+            SetThirdPerson(GameSettings.ThirdPerson);
+            ToyAudio.Play(ToyCue.ViewSwitch);
         }
 
         private void HandleLookInput()
         {
             if (_input == null) return;
 
-            Vector2 lookInput = _input.LookInput;
+            Vector2 mouse = _input.MouseLook;
+            Vector2 stick = _input.StickLook;
+            bool looking = mouse.sqrMagnitude > 0.0001f || stick.sqrMagnitude > 0.0001f;
+            _lookIdle = looking ? 0f : _lookIdle + Time.deltaTime;
 
-            // Determine sensitivity based on input type
-            float sensitivity = Mathf.Abs(lookInput.x) > 0.5f || Mathf.Abs(lookInput.y) > 0.5f
-                ? _controllerSensitivity * Time.deltaTime
-                : _mouseSensitivity;
+            // Staring into a crevasse: the view is not the player's to turn
+            if (_overrideOn)
+            {
+                _smoothedInput = Vector2.zero;
+                _inputVelocity = Vector2.zero;
+                return;
+            }
 
-            Vector2 targetInput = lookInput * (sensitivity * GameSettings.LookSensitivity);
+            // The mouse moves the view by how far it moved; the stick turns it at a rate
+            float scale = GameSettings.LookSensitivity * Mathf.Lerp(1f, ThrowTuning.AimLookScale, _aimBlend);
+            Vector2 targetInput = (mouse * _mouseSensitivity + stick * (_controllerSensitivity * Time.deltaTime)) * scale;
 
             // Apply smoothing
             if (_enableSmoothing)
@@ -134,8 +280,52 @@ namespace Shredsquatch.Player
             // Apply rotation
             _yRotation += _smoothedInput.x;
             _xRotation -= _smoothedInput.y;
-            _xRotation = Mathf.Clamp(_xRotation, -_maxLookUp, _maxLookDown);
+
+            float lowest = ThirdPerson ? ChasePitchMin : -_maxLookUp;
+            float highest = ThirdPerson ? ChasePitchMax : _maxLookDown;
+            float inside = Mathf.Clamp(_xRotation, lowest, highest);
+            if (_settlePitch)
+            {
+                // Handed back from an override past this view's range: ease into it, no jump
+                _xRotation = Mathf.MoveTowards(_xRotation, inside, OverrideSettleRate * Time.deltaTime);
+                _settlePitch = _xRotation != inside;
+            }
+            else
+            {
+                _xRotation = inside;
+            }
+
+            // Left alone, the chase view drifts back round behind the rider
+            if (ThirdPerson && _lookIdle > ChaseRecentreDelay && !_aimZoom && !_settlePitch)
+            {
+                float k = 1f - Mathf.Exp(-ChaseRecentreRate * Time.deltaTime);
+                _yRotation = Mathf.DeltaAngle(0f, _yRotation) * (1f - k);
+                _xRotation *= 1f - k;
+            }
         }
+
+        private void UpdateOverride(float dt)
+        {
+            if (!_overrideOn) return;
+
+            _overrideTime += dt;
+            float t = ProceduralAnimation.EaseInOutCubic(_overrideTime / OverrideSeconds);
+            _xRotation = Mathf.Lerp(_overrideFrom, _overrideTarget, t);
+        }
+
+        private void UpdateAimAndKick(float dt)
+        {
+            float step = AimZoomSeconds > 0f ? dt / AimZoomSeconds : 1f;
+            _aimBlend = Mathf.MoveTowards(_aimBlend, _aimZoom ? 1f : 0f, step);
+
+            if (_kickPitch > 0f)
+            {
+                _kickPitch *= Mathf.Exp(-KickSettleRate * dt);
+                if (_kickPitch < 0.01f) _kickPitch = 0f;
+            }
+        }
+
+        #endregion
 
         private void UpdateCameraEffects()
         {
@@ -152,7 +342,15 @@ namespace Shredsquatch.Player
                 _currentTilt = Mathf.Lerp(_currentTilt, targetTilt, Time.deltaTime * _tiltSpeed);
             }
 
-            _camera.fieldOfView = Mathf.Lerp(_camera.fieldOfView, _targetFOV, Time.deltaTime * 5f);
+            _speedFOV = Mathf.Lerp(_speedFOV, _targetFOV, Time.deltaTime * 5f);
+        }
+
+        private void ApplyFieldOfView()
+        {
+            if (_camera == null) return;
+
+            float aim = ProceduralAnimation.EaseOutCubic(_aimBlend);
+            _camera.fieldOfView = Mathf.Lerp(_speedFOV, ThrowTuning.AimFov, aim);
         }
 
         private void UpdateShake()
@@ -164,25 +362,267 @@ namespace Shredsquatch.Player
             }
         }
 
+        private Vector2 ShakeOffset()
+        {
+            if (_shakeIntensity <= 0f) return Vector2.zero;
+            return new Vector2(Random.Range(-_shakeIntensity, _shakeIntensity), Random.Range(-_shakeIntensity, _shakeIntensity));
+        }
+
         private void ApplyCameraTransform()
         {
             if (_cameraHolder == null) return;
 
-            // Base rotation
-            Vector3 rotation = new Vector3(_xRotation, _yRotation, _currentTilt);
-
-            // Add shake
-            if (_shakeIntensity > 0)
-            {
-                rotation.x += Random.Range(-_shakeIntensity, _shakeIntensity);
-                rotation.y += Random.Range(-_shakeIntensity, _shakeIntensity);
-            }
+            // Base rotation, the throw's kick nodding it up, and the shake
+            Vector2 shake = ShakeOffset();
+            Vector3 rotation = new Vector3(_xRotation - _kickPitch + shake.x, _yRotation + shake.y, _currentTilt);
 
             // Local rotation: the holder sits under the player body (via RiderAnimator's rig),
             // whose yaw is driven by steering and whose flips and wipeouts turn the view.
             // A world-space assignment would cancel all of that.
             _cameraHolder.localRotation = Quaternion.Euler(rotation);
+
+            if (_cameraIsChild && _viewBlend >= 1f)
+            {
+                _cameraTransform.localPosition = _cameraRestPosition;
+                _cameraTransform.localRotation = _cameraRestRotation;
+            }
         }
+
+        #region Chase view
+
+        /// <summary>
+        /// Place the camera behind the rider: on a boom from the rider's middle, turned to follow
+        /// the way they are going (not the way the board points: spins and flips do not whirl it
+        /// round), pulled in by anything between it and the rider, and held above the snow.
+        /// </summary>
+        private void ApplyChaseView(float dt)
+        {
+            // The head (and the headlamp now on it) looks the way the rider rides
+            if (_cameraHolder != null) _cameraHolder.localRotation = Quaternion.identity;
+
+            Vector3 rootPosition = RootPosition();
+            if (_hasLastRootPosition && (rootPosition - _lastRootPosition).sqrMagnitude > ChaseSnapDistance * ChaseSnapDistance)
+            {
+                _chaseSnap = true;
+            }
+            _lastRootPosition = rootPosition;
+            _hasLastRootPosition = true;
+
+            TrackHeading(dt);
+
+            float aim = ProceduralAnimation.EaseInOutCubic(_aimBlend);
+            float pitch = Mathf.Clamp(_xRotation, ChasePitchMin, OverrideMaxPitch);
+            float yaw = _chaseYaw + _yRotation;
+
+            // Riding: up and back on the boom, looking a little way down the line
+            Quaternion rideFrame = Quaternion.Euler(_chaseSlope * ChaseSlopeFollow + pitch, yaw, 0f);
+            Vector3 pivot = rootPosition + Vector3.up * ChasePivotHeight;
+            Vector3 ridePosition = pivot + rideFrame * new Vector3(0f, ChaseUp, -ChaseBack);
+            Vector3 lookPoint = pivot + rideFrame * new Vector3(0f, ChaseLookUp, ChaseLookAhead);
+
+            // Aiming: close over the right shoulder, looking exactly where the look points
+            Quaternion aimFrame = Quaternion.Euler(pitch, yaw, 0f);
+            Vector3 shoulder = rootPosition + Vector3.up * ShoulderHeight + aimFrame * new Vector3(ShoulderRight, 0f, 0f);
+            Vector3 aimPosition = shoulder + aimFrame * new Vector3(0f, ShoulderUp, -ShoulderBack);
+
+            Vector3 anchor = Vector3.Lerp(rootPosition + Vector3.up * ChaseAnchorHeight, shoulder, aim);
+            Vector3 desired = Vector3.Lerp(ridePosition, aimPosition, aim);
+            Vector3 position = KeepClear(anchor, desired, dt);
+
+            Quaternion rideRotation = LookAt(lookPoint - position, rideFrame);
+            Quaternion rotation = Quaternion.Slerp(rideRotation, aimFrame, aim);
+
+            Vector2 shake = ShakeOffset();
+            rotation *= Quaternion.Euler(-_kickPitch + shake.x, shake.y, _currentTilt * ChaseTiltShare);
+
+            if (IsFinite(position))
+            {
+                _cameraTransform.SetPositionAndRotation(position, rotation);
+            }
+            _chaseSnap = false;
+        }
+
+        /// <summary>Follow the line the rider is riding: their direction of travel, and the slope's pitch while on the snow.</summary>
+        private void TrackHeading(float dt)
+        {
+            Vector3 velocity = _physics != null ? _physics.Velocity : Vector3.zero;
+            Vector3 flat = new Vector3(velocity.x, 0f, velocity.z);
+
+            float yaw = _chaseYaw;
+            if (flat.sqrMagnitude > MinChaseSpeed * MinChaseSpeed)
+            {
+                yaw = Mathf.Atan2(flat.x, flat.z) * Mathf.Rad2Deg;
+            }
+            else if (_root != null)
+            {
+                Vector3 facing = _root.forward;
+                facing.y = 0f;
+                if (facing.sqrMagnitude > 0.0001f) yaw = Mathf.Atan2(facing.x, facing.z) * Mathf.Rad2Deg;
+            }
+
+            // In the air the arc would nod the view up and down: keep the slope it left from
+            float slope = _chaseSnap ? 0f : _chaseSlope;
+            float speed = velocity.magnitude;
+            bool grounded = _physics == null || _physics.IsGrounded;
+            if (grounded && speed > MinChaseSpeed)
+            {
+                slope = Mathf.Asin(Mathf.Clamp(-velocity.y / speed, -1f, 1f)) * Mathf.Rad2Deg;
+            }
+
+            if (_chaseSnap || float.IsNaN(_chaseYaw) || float.IsNaN(_chaseSlope))
+            {
+                _chaseYaw = yaw;
+                _chaseSlope = slope;
+                return;
+            }
+
+            float k = 1f - Mathf.Exp(-ChaseTurnRate * dt);
+            _chaseYaw += Mathf.DeltaAngle(_chaseYaw, yaw) * k;
+            _chaseSlope = Mathf.Lerp(_chaseSlope, slope, k);
+        }
+
+        /// <summary>
+        /// Pull the camera in towards the anchor if a tree or the slope is in the way (at once,
+        /// so it never shows the inside of anything), let it back out smoothly, and keep it above
+        /// the snow under it.
+        /// </summary>
+        private Vector3 KeepClear(Vector3 anchor, Vector3 desired, float dt)
+        {
+            Vector3 boom = desired - anchor;
+            float length = boom.magnitude;
+            if (length < 0.001f) return desired;
+            Vector3 direction = boom / length;
+
+            float allowed = length;
+            if (Physics.SphereCast(anchor, ChaseCollisionRadius, direction, out RaycastHit hit, length, _boomMask,
+                    QueryTriggerInteraction.Ignore))
+            {
+                allowed = Mathf.Max(0.3f, hit.distance - 0.05f);
+            }
+
+            if (_chaseSnap || _boomLength < 0f || allowed < _boomLength) _boomLength = allowed;
+            else _boomLength = Mathf.Min(allowed, _boomLength + ChaseReturnSpeed * dt);
+
+            Vector3 position = anchor + direction * Mathf.Min(_boomLength, length);
+
+            Vector3 probe = new Vector3(position.x, Mathf.Max(position.y, anchor.y) + 30f, position.z);
+            if (Physics.Raycast(probe, Vector3.down, out RaycastHit ground, 80f, _groundMask, QueryTriggerInteraction.Ignore))
+            {
+                float floor = ground.point.y + ChaseClearance;
+                if (position.y < floor) position.y = floor;
+            }
+
+            return position;
+        }
+
+        private static Quaternion LookAt(Vector3 direction, Quaternion fallback)
+        {
+            if (direction.sqrMagnitude < 0.0001f) return fallback;
+            return Quaternion.LookRotation(direction, Vector3.up);
+        }
+
+        private static bool IsFinite(Vector3 v)
+        {
+            return !float.IsNaN(v.x) && !float.IsNaN(v.y) && !float.IsNaN(v.z)
+                && !float.IsInfinity(v.x) && !float.IsInfinity(v.y) && !float.IsInfinity(v.z);
+        }
+
+        private void HandleMotionReset()
+        {
+            // Teleported (a new run, a respawn after a fall): cut straight to the new spot
+            _chaseSnap = true;
+            _viewBlend = 1f;
+        }
+
+        #endregion
+
+        #region View switching
+
+        private void BeginViewBlend()
+        {
+            bool riding = GameManager.Instance == null || GameManager.Instance.CurrentState == GameState.Playing;
+            if (!_cameraIsChild || !riding)
+            {
+                _viewBlend = 1f;
+                return;
+            }
+
+            // Kept relative to the rider: at speed they leave a fixed point metres behind mid-glide
+            _blendFromPosition = _cameraTransform.position - RootPosition();
+            _blendFromRotation = _cameraTransform.rotation;
+            _viewBlend = 0f;
+        }
+
+        private Vector3 RootPosition()
+        {
+            return _root != null ? _root.position : transform.position;
+        }
+
+        /// <summary>Glide from where the camera was when the view changed to where the new view puts it.</summary>
+        private void ApplyViewBlend()
+        {
+            if (_viewBlend >= 1f || !_cameraIsChild) return;
+
+            _viewBlend = Mathf.Min(1f, _viewBlend + Time.deltaTime / ViewBlendSeconds);
+
+            Vector3 targetPosition;
+            Quaternion targetRotation;
+            if (ThirdPerson)
+            {
+                targetPosition = _cameraTransform.position;
+                targetRotation = _cameraTransform.rotation;
+            }
+            else
+            {
+                // First person: the eyes, wherever the holder now points them
+                Transform parent = _cameraTransform.parent;
+                targetPosition = parent != null ? parent.TransformPoint(_cameraRestPosition) : _cameraRestPosition;
+                targetRotation = parent != null ? parent.rotation * _cameraRestRotation : _cameraRestRotation;
+            }
+
+            if (_viewBlend >= 1f)
+            {
+                if (!ThirdPerson)
+                {
+                    _cameraTransform.localPosition = _cameraRestPosition;
+                    _cameraTransform.localRotation = _cameraRestRotation;
+                }
+                return;
+            }
+
+            float t = ProceduralAnimation.EaseInOutCubic(_viewBlend);
+            _cameraTransform.SetPositionAndRotation(
+                Vector3.Lerp(RootPosition() + _blendFromPosition, targetPosition, t),
+                Quaternion.Slerp(_blendFromRotation, targetRotation, t));
+        }
+
+        /// <summary>
+        /// Lights hung on the camera (the night headlamp) belong on the rider's head: move them
+        /// to the holder, where the eyes are, so they stay with the rider in the chase view.
+        /// </summary>
+        private void AdoptCameraLights()
+        {
+            if (!_cameraIsChild || _cameraHolder == null || _cameraHolder == _cameraTransform) return;
+
+            int count = _cameraTransform.childCount;
+            if (count == _cameraChildCount) return;
+
+            for (int i = count - 1; i >= 0; i--)
+            {
+                Transform child = _cameraTransform.GetChild(i);
+                if (child.GetComponent<Light>() == null) continue;
+
+                Vector3 localPosition = _cameraRestPosition + _cameraRestRotation * child.localPosition;
+                Quaternion localRotation = _cameraRestRotation * child.localRotation;
+                child.SetParent(_cameraHolder, false);
+                child.localPosition = localPosition;
+                child.localRotation = localRotation;
+            }
+
+            _cameraChildCount = _cameraTransform.childCount;
+        }
+
+        #endregion
 
         public void AddShake(float intensity)
         {
@@ -212,18 +652,32 @@ namespace Shredsquatch.Player
         public void SetThirdPerson(bool thirdPerson)
         {
             if (ThirdPerson == thirdPerson) return;
+
+            BeginViewBlend();
             ThirdPerson = thirdPerson;
+            _chaseSnap = true;
+            _boomLength = -1f;
+            _hasLastRootPosition = false;
+
+            // Each view has its own range of pitch
+            _xRotation = thirdPerson
+                ? Mathf.Clamp(_xRotation, ChasePitchMin, ChasePitchMax)
+                : Mathf.Clamp(_xRotation, -_maxLookUp, _maxLookDown);
+
             OnViewChanged?.Invoke(thirdPerson);
         }
 
-        /// <summary>Narrow the view while the rider holds aim.</summary>
+        /// <summary>Narrow the view while the rider holds aim (and slow the look for a steady hand).</summary>
         public void SetAimZoom(bool aiming)
         {
+            _aimZoom = aiming;
         }
 
         /// <summary>A small upward kick of the view when the rider throws or shoots.</summary>
         public void AddKick(float degrees)
         {
+            if (!(degrees > 0f)) return;
+            _kickPitch = Mathf.Min(MaxKick, _kickPitch + degrees);
         }
 
         /// <summary>
@@ -232,12 +686,31 @@ namespace Shredsquatch.Player
         /// </summary>
         public void SetLookOverride(bool on, float pitchDegrees)
         {
+            if (!on)
+            {
+                if (_overrideOn) _settlePitch = true;
+                _overrideOn = false;
+                return;
+            }
+
+            float target = Mathf.Clamp(pitchDegrees, -OverrideMaxPitch, OverrideMaxPitch);
+            if (_overrideOn && Mathf.Approximately(target, _overrideTarget)) return;
+
+            _overrideOn = true;
+            _overrideFrom = _xRotation;
+            _overrideTarget = target;
+            _overrideTime = 0f;
         }
 
         public void SetSensitivity(float mouse, float controller)
         {
             _mouseSensitivity = mouse;
             _controllerSensitivity = controller;
+        }
+
+        private void HandleSettingsChanged()
+        {
+            if (GameSettings.ThirdPerson != ThirdPerson) SetThirdPerson(GameSettings.ThirdPerson);
         }
 
         private void HandleStateChanged(GameState state)
@@ -265,6 +738,18 @@ namespace Shredsquatch.Player
             _smoothedInput = Vector2.zero;
             _inputVelocity = Vector2.zero;
             _shakeIntensity = 0f;
+            _kickPitch = 0f;
+            _aimZoom = false;
+            _aimBlend = 0f;
+            _overrideOn = false;
+            _settlePitch = false;
+            _lookIdle = 0f;
+            _speedFOV = _baseFOV;
+            _targetFOV = _baseFOV;
+            _chaseSnap = true;
+            _boomLength = -1f;
+            _hasLastRootPosition = false;
+            _viewBlend = 1f;
         }
     }
 }

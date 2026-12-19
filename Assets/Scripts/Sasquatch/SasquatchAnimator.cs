@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Rendering;
 using Shredsquatch.Art;
 using Shredsquatch.Procedural;
 
@@ -10,7 +11,9 @@ namespace Shredsquatch.Sasquatch
     /// (legs, long arms, head with glowing eyes) and drives it with SasquatchGait: a loping bound
     /// matched to how fast it is really covering ground, a roar when it appears, a dazed swat
     /// while repelled and a lunge when it catches the rider. The body's parts carry the models
-    /// of SasquatchArt (a face, a crest and mane, claws), which move with them.
+    /// of SasquatchArt (a face, a crest and mane, claws), which move with them. A snowball stun
+    /// leaves it reeling on top of that: swaying on sagging knees, head lolling round, arms hanging
+    /// limp, with a ring of gold stars circling over its head.
     /// </summary>
     public class SasquatchAnimator : MonoBehaviour
     {
@@ -31,6 +34,14 @@ namespace Shredsquatch.Sasquatch
         private const float ShinThickness = 0.32f;
         private static readonly Vector3 FootSize = new Vector3(0.32f, 0.16f, 0.56f);
 
+        // Dazed: a slow sway round in a loop, the head lolling faster, stars wheeling overhead
+        private const float DazeSwaySpeed = 4.2f;       // radians per second
+        private const float DazeHeadSpeed = 7.5f;
+        private const float DazeFollowRate = 14f;
+        private const float StarHeight = 0.55f;         // above the middle of the head
+        private const float StarSpinSpeed = 260f;       // degrees per second
+        private const string StarsKey = "Throwing/DizzyStars";
+
         private SasquatchAI _ai;
         private readonly SasquatchGait _gait = new SasquatchGait();
 
@@ -50,6 +61,12 @@ namespace Shredsquatch.Sasquatch
         private Transform _upperArmRight, _forearmRight, _handRight;
         private Transform _thighLeft, _shinLeft, _footLeft;
         private Transform _thighRight, _shinRight, _footRight;
+
+        private float _daze;
+        private float _dazeTime;
+        private Transform _stars;
+        private bool _starsFailed;
+        private float _starSpin;
 
         private void Awake()
         {
@@ -144,7 +161,138 @@ namespace Shredsquatch.Sasquatch
             MeasureSpeed(dt);
 
             bool repelled = _ai != null && _ai.IsRepelled;
-            ApplyPose(_gait.Step(_speed, repelled, dt));
+            SasquatchPose pose = _gait.Step(_speed, repelled, dt);
+
+            UpdateDaze(dt);
+            if (_daze > 0.001f) pose = Dazed(pose, _daze, _dazeTime);
+
+            ApplyPose(pose);
+            PlaceStars(pose, dt);
+        }
+
+        private void UpdateDaze(float dt)
+        {
+            float target = _ai != null ? _ai.Daze : 0f;
+            _daze = ProceduralAnimation.Damp(_daze, target, DazeFollowRate, dt);
+
+            if (target <= 0f && _daze < 0.001f)
+            {
+                _daze = 0f;
+                _dazeTime = 0f;
+            }
+            else
+            {
+                _dazeTime += dt;
+            }
+        }
+
+        /// <summary>
+        /// Layer the daze over the gait's pose, weighted by amount: the upper body sways round a
+        /// slow loop on knees that sag, the head lolls round in circles, and the arms drop to hang
+        /// limp, swinging a little.
+        /// </summary>
+        private static SasquatchPose Dazed(SasquatchPose pose, float amount, float time)
+        {
+            float sway = time * DazeSwaySpeed;
+            Quaternion wobble = Quaternion.Euler(
+                (-5f + 6f * Mathf.Cos(sway)) * amount,
+                0f,
+                10f * Mathf.Sin(sway) * amount);
+            Vector3 sag = Vector3.down * ((0.12f + 0.03f * Mathf.Sin(sway * 2f)) * amount);
+
+            Vector3 pelvis = pose.Pelvis;
+            Vector3 lowered = pelvis + sag;
+            pose.Chest = lowered + wobble * (pose.Chest - pelvis);
+            pose.Head = lowered + wobble * (pose.Head - pelvis);
+            pose.ShoulderLeft = lowered + wobble * (pose.ShoulderLeft - pelvis);
+            pose.ShoulderRight = lowered + wobble * (pose.ShoulderRight - pelvis);
+            Vector3 handLeft = lowered + wobble * (pose.HandLeft - pelvis);
+            Vector3 handRight = lowered + wobble * (pose.HandRight - pelvis);
+            pose.Pelvis = lowered;
+            pose.BodyRotation = wobble * pose.BodyRotation;
+
+            // The head goes round and round, out of step with the body
+            float circle = time * DazeHeadSpeed;
+            Quaternion loll = Quaternion.Euler(
+                14f * Mathf.Sin(circle) * amount,
+                9f * Mathf.Sin(circle * 0.5f) * amount,
+                16f * Mathf.Cos(circle) * amount);
+            pose.HeadRotation = wobble * pose.HeadRotation * loll;
+
+            // Knees give a little: the hips drop, the feet stay where they are
+            pose.HipLeft += sag;
+            pose.HipRight += sag;
+            pose.KneeLeft = ProceduralAnimation.SolveTwoBone(pose.HipLeft, pose.FootLeft,
+                SasquatchGait.ThighLength, SasquatchGait.ShinLength, Vector3.forward, out pose.FootLeft);
+            pose.KneeRight = ProceduralAnimation.SolveTwoBone(pose.HipRight, pose.FootRight,
+                SasquatchGait.ThighLength, SasquatchGait.ShinLength, Vector3.forward, out pose.FootRight);
+
+            // Arms hang straight down from the shoulders, swaying
+            pose.ElbowLeft = LimpArm(pose.ShoulderLeft, handLeft, -1f, pose.BodyRotation, amount, time, out pose.HandLeft);
+            pose.ElbowRight = LimpArm(pose.ShoulderRight, handRight, 1f, pose.BodyRotation, amount, time, out pose.HandRight);
+
+            return pose;
+        }
+
+        private static Vector3 LimpArm(Vector3 shoulder, Vector3 gaitHand, float side, Quaternion body, float amount,
+            float time, out Vector3 hand)
+        {
+            float reach = (SasquatchGait.UpperArmLength + SasquatchGait.ForearmLength) * 0.96f;
+            float swing = 0.14f * Mathf.Sin(time * DazeSwaySpeed + side);
+            Vector3 hanging = shoulder + new Vector3(side * 0.12f, -reach, 0.1f + swing);
+            Vector3 target = Vector3.Lerp(gaitHand, hanging, amount);
+
+            return ProceduralAnimation.SolveTwoBone(shoulder, target, SasquatchGait.UpperArmLength,
+                SasquatchGait.ForearmLength, body * new Vector3(side * 0.6f, -0.2f, -1f), out hand);
+        }
+
+        /// <summary>The ring of stars over a dazed head: pops in with the daze, wheels round, shrinks away as it comes round.</summary>
+        private void PlaceStars(SasquatchPose pose, float dt)
+        {
+            if (_daze <= 0.02f)
+            {
+                if (_stars != null && _stars.gameObject.activeSelf) _stars.gameObject.SetActive(false);
+                return;
+            }
+
+            if (_stars == null && !BuildStars()) return;
+            if (!_stars.gameObject.activeSelf) _stars.gameObject.SetActive(true);
+
+            _starSpin = Mathf.Repeat(_starSpin + StarSpinSpeed * dt, 360f);
+            float tilt = _dazeTime * DazeSwaySpeed;
+            _stars.localPosition = pose.Head + Vector3.up * StarHeight;
+            _stars.localRotation = Quaternion.Euler(9f * Mathf.Cos(tilt), _starSpin, 9f * Mathf.Sin(tilt));
+            _stars.localScale = Vector3.one * Mathf.Max(0.001f, ProceduralAnimation.EaseOutBack(_daze));
+        }
+
+        private bool BuildStars()
+        {
+            if (_starsFailed || _model == null) return false;
+
+            try
+            {
+                _stars = new GameObject("DizzyStars").transform;
+                _stars.gameObject.layer = _model.gameObject.layer;
+                _stars.SetParent(_model, false);
+                ArtMeshFactory.AttachModel(StarsKey, ProjectileArt.DizzyStars, _stars, _furMaterial);
+
+                // Little glowing things: no shadows
+                foreach (Renderer renderer in _stars.GetComponentsInChildren<Renderer>(true))
+                {
+                    renderer.shadowCastingMode = ShadowCastingMode.Off;
+                    renderer.receiveShadows = false;
+                }
+                return true;
+            }
+            catch (System.Exception ex)
+            {
+                // The daze still shows in the pose
+                Debug.LogWarning("[SasquatchAnimator] Could not build the dazed stars: " + ex.Message);
+                _starsFailed = true;
+                if (_stars != null) Destroy(_stars.gameObject);
+                _stars = null;
+                return false;
+            }
         }
 
         private void HandleSpawn()
@@ -152,6 +300,8 @@ namespace Shredsquatch.Sasquatch
             // It has just been placed far up the slope; don't read that as speed
             _hasLastPosition = false;
             _speed = 0f;
+            _daze = 0f;
+            _dazeTime = 0f;
             _gait.Reset();
             _gait.Roar();
         }

@@ -18,10 +18,16 @@ namespace Shredsquatch.Player
         private InputAction _brakeAction;
         private InputAction _jumpAction;
         private InputAction _spinAction;
+        private InputAction _spinMouseAction;   // the mouse's share of Spin, apart so aiming can leave it out
         private InputAction _grabAction;
         private InputAction _flipAction;
-        private InputAction _lookAction;
+        private InputAction _lookAction;        // the mouse (with an asset: the mouse and the stick)
+        private InputAction _lookStickAction;
         private InputAction _pauseAction;
+        private InputAction _throwAction;
+        private InputAction _aimAction;
+        private InputAction _crosshairAction;
+        private InputAction _viewAction;
 
         // Movement
         public float SteerInput { get; private set; }      // -1 to 1
@@ -43,7 +49,30 @@ namespace Shredsquatch.Player
         public bool FlipBackwardHeld { get; private set; }
 
         // Camera
+        /// <summary>This frame's mouse movement, scaled to about a tenth of a pixel per unit: add it to the view as it is.</summary>
+        public Vector2 MouseLook { get; private set; }
+
+        /// <summary>How far the right stick is pushed (each axis -1 to 1): a turning rate, to be scaled by time.</summary>
+        public Vector2 StickLook { get; private set; }
+
+        /// <summary>Mouse and stick look together, for anything that only needs to know the player is looking round.</summary>
         public Vector2 LookInput { get; private set; }
+
+        // Throwing and the view
+        /// <summary>Throw (left mouse, F, gamepad X/Square) went down this frame.</summary>
+        public bool ThrowPressed { get; private set; }
+
+        /// <summary>Throw is held down (toy pellets keep firing).</summary>
+        public bool ThrowHeld { get; private set; }
+
+        /// <summary>Aim (right mouse, gamepad Y/Triangle) is held down.</summary>
+        public bool AimHeld { get; private set; }
+
+        /// <summary>The crosshair key (C, right-stick click) went down this frame.</summary>
+        public bool CrosshairToggled { get; private set; }
+
+        /// <summary>The view key (V, gamepad Select) went down this frame.</summary>
+        public bool ViewToggled { get; private set; }
 
         // Menu
         public bool PausePressed { get; private set; }
@@ -52,6 +81,9 @@ namespace Shredsquatch.Player
         private bool _jumpWasPressed;
         private bool _jumpWasReleased;
         private bool _pauseWasPressed;
+        private bool _throwWasPressed;
+        private bool _crosshairWasPressed;
+        private bool _viewWasPressed;
 
         private void Awake()
         {
@@ -64,24 +96,29 @@ namespace Shredsquatch.Player
             if (_inputActions == null)
             {
                 CreateDefaultInputActions();
-                // CreateDefaultInputActions already subscribes to button events, so return
-                // early to avoid double-subscribing.
-                return;
             }
-
-            // Get actions from asset
-            var gameplay = _inputActions.FindActionMap("Gameplay");
-            if (gameplay != null)
+            else
             {
-                _steerAction = gameplay.FindAction("Steer");
-                _tuckAction = gameplay.FindAction("Tuck");
-                _brakeAction = gameplay.FindAction("Brake");
-                _jumpAction = gameplay.FindAction("Jump");
-                _spinAction = gameplay.FindAction("Spin");
-                _grabAction = gameplay.FindAction("Grab");
-                _flipAction = gameplay.FindAction("Flip");
-                _lookAction = gameplay.FindAction("Look");
-                _pauseAction = gameplay.FindAction("Pause");
+                // Get actions from asset
+                var gameplay = _inputActions.FindActionMap("Gameplay");
+                if (gameplay != null)
+                {
+                    _steerAction = gameplay.FindAction("Steer");
+                    _tuckAction = gameplay.FindAction("Tuck");
+                    _brakeAction = gameplay.FindAction("Brake");
+                    _jumpAction = gameplay.FindAction("Jump");
+                    _spinAction = gameplay.FindAction("Spin");
+                    _spinMouseAction = gameplay.FindAction("SpinMouse");
+                    _grabAction = gameplay.FindAction("Grab");
+                    _flipAction = gameplay.FindAction("Flip");
+                    _lookAction = gameplay.FindAction("Look");
+                    _lookStickAction = gameplay.FindAction("LookStick");
+                    _pauseAction = gameplay.FindAction("Pause");
+                    _throwAction = gameplay.FindAction("Throw");
+                    _aimAction = gameplay.FindAction("Aim");
+                    _crosshairAction = gameplay.FindAction("Crosshair");
+                    _viewAction = gameplay.FindAction("View");
+                }
             }
 
             // Subscribe to button events
@@ -91,10 +128,10 @@ namespace Shredsquatch.Player
                 _jumpAction.canceled += OnJumpCanceled;
             }
 
-            if (_pauseAction != null)
-            {
-                _pauseAction.started += OnPauseStarted;
-            }
+            if (_pauseAction != null) _pauseAction.started += OnPauseStarted;
+            if (_throwAction != null) _throwAction.started += OnThrowStarted;
+            if (_crosshairAction != null) _crosshairAction.started += OnCrosshairStarted;
+            if (_viewAction != null) _viewAction.started += OnViewStarted;
         }
 
         private void CreateDefaultInputActions()
@@ -121,7 +158,7 @@ namespace Shredsquatch.Player
             _jumpAction.AddBinding("<Keyboard>/space");
             _jumpAction.AddBinding("<Gamepad>/buttonSouth");
 
-            // Spin: Q/E, Bumpers, Mouse X
+            // Spin: Q/E, Bumpers; Mouse X as its own action so aiming can leave it out
             _spinAction = new InputAction("Spin", InputActionType.Value);
             _spinAction.AddCompositeBinding("1DAxis")
                 .With("Negative", "<Keyboard>/q")
@@ -129,7 +166,8 @@ namespace Shredsquatch.Player
             _spinAction.AddCompositeBinding("1DAxis")
                 .With("Negative", "<Gamepad>/leftShoulder")
                 .With("Positive", "<Gamepad>/rightShoulder");
-            _spinAction.AddBinding("<Mouse>/delta/x")
+            _spinMouseAction = new InputAction("SpinMouse", InputActionType.Value);
+            _spinMouseAction.AddBinding("<Mouse>/delta/x")
                 .WithProcessor("scale(factor=0.05)")
                 .WithProcessor("clamp(min=-1,max=1)");
 
@@ -148,19 +186,38 @@ namespace Shredsquatch.Player
                 .With("Negative", "<Keyboard>/s")
                 .With("Positive", "<Keyboard>/w");
 
-            // Look: Mouse, Right Stick
-            _lookAction = new InputAction("Look", InputActionType.Value, binding: "<Mouse>/delta");
-            _lookAction.AddBinding("<Gamepad>/rightStick");
+            // Look: the mouse (pixels scaled down to degrees-sized steps) and the right stick
+            // (a rate) are separate actions, so a fast flick of the mouse is never read as a stick
+            _lookAction = new InputAction("Look", InputActionType.Value);
+            _lookAction.AddBinding("<Mouse>/delta").WithProcessor("scaleVector2(x=0.1,y=0.1)");
+            _lookStickAction = new InputAction("LookStick", InputActionType.Value);
+            _lookStickAction.AddBinding("<Gamepad>/rightStick").WithProcessor("stickDeadzone");
 
             // Pause: Escape, Start button
             _pauseAction = new InputAction("Pause", InputActionType.Button);
             _pauseAction.AddBinding("<Keyboard>/escape");
             _pauseAction.AddBinding("<Gamepad>/start");
 
-            // Subscribe to button events
-            _jumpAction.started += OnJumpStarted;
-            _jumpAction.canceled += OnJumpCanceled;
-            _pauseAction.started += OnPauseStarted;
+            // Throw: left mouse, F, X/Square
+            _throwAction = new InputAction("Throw", InputActionType.Button);
+            _throwAction.AddBinding("<Mouse>/leftButton");
+            _throwAction.AddBinding("<Keyboard>/f");
+            _throwAction.AddBinding("<Gamepad>/buttonWest");
+
+            // Aim (held): right mouse, Y/Triangle
+            _aimAction = new InputAction("Aim", InputActionType.Button);
+            _aimAction.AddBinding("<Mouse>/rightButton");
+            _aimAction.AddBinding("<Gamepad>/buttonNorth");
+
+            // Crosshair on/off: C, right-stick click
+            _crosshairAction = new InputAction("Crosshair", InputActionType.Button);
+            _crosshairAction.AddBinding("<Keyboard>/c");
+            _crosshairAction.AddBinding("<Gamepad>/rightStickPress");
+
+            // First person / chase view: V, Select
+            _viewAction = new InputAction("View", InputActionType.Button);
+            _viewAction.AddBinding("<Keyboard>/v");
+            _viewAction.AddBinding("<Gamepad>/select");
         }
 
         private void OnEnable()
@@ -170,10 +227,16 @@ namespace Shredsquatch.Player
             _brakeAction?.Enable();
             _jumpAction?.Enable();
             _spinAction?.Enable();
+            _spinMouseAction?.Enable();
             _grabAction?.Enable();
             _flipAction?.Enable();
             _lookAction?.Enable();
+            _lookStickAction?.Enable();
             _pauseAction?.Enable();
+            _throwAction?.Enable();
+            _aimAction?.Enable();
+            _crosshairAction?.Enable();
+            _viewAction?.Enable();
         }
 
         private void OnDisable()
@@ -183,10 +246,19 @@ namespace Shredsquatch.Player
             _brakeAction?.Disable();
             _jumpAction?.Disable();
             _spinAction?.Disable();
+            _spinMouseAction?.Disable();
             _grabAction?.Disable();
             _flipAction?.Disable();
             _lookAction?.Disable();
+            _lookStickAction?.Disable();
             _pauseAction?.Disable();
+            _throwAction?.Disable();
+            _aimAction?.Disable();
+            _crosshairAction?.Disable();
+            _viewAction?.Disable();
+
+            // A press seen just before the player was switched off is not news when it comes back
+            ClearPresses();
         }
 
         private void OnDestroy()
@@ -198,10 +270,10 @@ namespace Shredsquatch.Player
                 _jumpAction.canceled -= OnJumpCanceled;
             }
 
-            if (_pauseAction != null)
-            {
-                _pauseAction.started -= OnPauseStarted;
-            }
+            if (_pauseAction != null) _pauseAction.started -= OnPauseStarted;
+            if (_throwAction != null) _throwAction.started -= OnThrowStarted;
+            if (_crosshairAction != null) _crosshairAction.started -= OnCrosshairStarted;
+            if (_viewAction != null) _viewAction.started -= OnViewStarted;
 
             // Dispose inline actions if we created them
             if (_inputActions == null)
@@ -211,10 +283,16 @@ namespace Shredsquatch.Player
                 _brakeAction?.Dispose();
                 _jumpAction?.Dispose();
                 _spinAction?.Dispose();
+                _spinMouseAction?.Dispose();
                 _grabAction?.Dispose();
                 _flipAction?.Dispose();
                 _lookAction?.Dispose();
+                _lookStickAction?.Dispose();
                 _pauseAction?.Dispose();
+                _throwAction?.Dispose();
+                _aimAction?.Dispose();
+                _crosshairAction?.Dispose();
+                _viewAction?.Dispose();
             }
         }
 
@@ -222,6 +300,7 @@ namespace Shredsquatch.Player
         {
             ReadMovementInput();
             ReadJumpInput();
+            ReadThrowInput();
             ReadTrickInput();
             ReadCameraInput();
             ReadMenuInput();
@@ -229,16 +308,27 @@ namespace Shredsquatch.Player
 
         private void LateUpdate()
         {
-            // Clear one-frame button states
+            ClearPresses();
+        }
+
+        // One-frame button states
+        private void ClearPresses()
+        {
             _jumpWasPressed = false;
             _jumpWasReleased = false;
             _pauseWasPressed = false;
+            _throwWasPressed = false;
+            _crosshairWasPressed = false;
+            _viewWasPressed = false;
         }
 
         // Input action callbacks
         private void OnJumpStarted(InputAction.CallbackContext ctx) => _jumpWasPressed = true;
         private void OnJumpCanceled(InputAction.CallbackContext ctx) => _jumpWasReleased = true;
         private void OnPauseStarted(InputAction.CallbackContext ctx) => _pauseWasPressed = true;
+        private void OnThrowStarted(InputAction.CallbackContext ctx) => _throwWasPressed = true;
+        private void OnCrosshairStarted(InputAction.CallbackContext ctx) => _crosshairWasPressed = true;
+        private void OnViewStarted(InputAction.CallbackContext ctx) => _viewWasPressed = true;
 
         private void ReadMovementInput()
         {
@@ -254,10 +344,18 @@ namespace Shredsquatch.Player
             JumpReleased = _jumpWasReleased;
         }
 
+        private void ReadThrowInput()
+        {
+            ThrowPressed = _throwWasPressed;
+            ThrowHeld = _throwAction?.IsPressed() ?? false;
+            AimHeld = _aimAction?.IsPressed() ?? false;
+            CrosshairToggled = _crosshairWasPressed;
+            ViewToggled = _viewWasPressed;
+        }
+
         private void ReadTrickInput()
         {
-            // Spin input
-            SpinInput = _spinAction?.ReadValue<float>() ?? 0f;
+            ReadSpin();
 
             // Grab input: Convert D-Pad Vector2 to grab index
             Vector2 grabVec = _grabAction?.ReadValue<Vector2>() ?? Vector2.zero;
@@ -272,6 +370,29 @@ namespace Shredsquatch.Player
             FlipForward = flipValue > 0.5f;
             FlipBackward = flipValue < -0.5f;
             ReadFlipKeysHeld();
+        }
+
+        /// <summary>
+        /// Spin from the keys and bumpers, or from the mouse when it is pushed harder (as one action
+        /// with both bindings would). While aiming the mouse only aims: sweeping the crosshair
+        /// across the sky in the air must not spin the rider (and the aim) round with it.
+        /// </summary>
+        private void ReadSpin()
+        {
+            float spin = _spinAction?.ReadValue<float>() ?? 0f;
+
+            if (_spinMouseAction != null)
+            {
+                float mouse = AimHeld ? 0f : _spinMouseAction.ReadValue<float>();
+                if (Mathf.Abs(mouse) > Mathf.Abs(spin)) spin = mouse;
+            }
+            else if (AimHeld && IsFromMouse(_spinAction))
+            {
+                // An asset with the mouse bound on Spin itself: drop it while aiming
+                spin = 0f;
+            }
+
+            SpinInput = spin;
         }
 
         /// <summary>
@@ -301,7 +422,32 @@ namespace Shredsquatch.Player
 
         private void ReadCameraInput()
         {
-            LookInput = _lookAction?.ReadValue<Vector2>() ?? Vector2.zero;
+            Vector2 look = _lookAction?.ReadValue<Vector2>() ?? Vector2.zero;
+
+            if (_lookStickAction != null)
+            {
+                MouseLook = look;
+                StickLook = _lookStickAction.ReadValue<Vector2>();
+            }
+            else if (IsFromMouse(_lookAction))
+            {
+                // An asset with the mouse and the stick on one Look action: sort by the device
+                MouseLook = look;
+                StickLook = Vector2.zero;
+            }
+            else
+            {
+                MouseLook = Vector2.zero;
+                StickLook = Vector2.ClampMagnitude(look, 1f);
+            }
+
+            LookInput = MouseLook + StickLook;
+        }
+
+        private static bool IsFromMouse(InputAction action)
+        {
+            InputControl control = action?.activeControl;
+            return control != null && control.device is Mouse;
         }
 
         private void ReadMenuInput()
