@@ -1,3 +1,5 @@
+using Shredsquatch.Wildlife;
+
 namespace Shredsquatch.UI
 {
     /// <summary>
@@ -43,12 +45,31 @@ namespace Shredsquatch.UI
 
         /// <summary>
         /// Whether the bear hint is due now: never seen (a rider who has tagged a bear has seen it
-        /// done), and a bear broke into a run this run (at <paramref name="appearedAt"/>, run
-        /// seconds, or below 0 for not yet) at least <see cref="BearHintDelay"/> ago.
+        /// done), and the bear being chased broke into a run (at <paramref name="appearedAt"/>, run
+        /// seconds, or below 0 for no chase on: <see cref="BearAppearedAt"/>) at least
+        /// <see cref="BearHintDelay"/> ago.
         /// </summary>
         public static bool BearHintDue(bool seen, float appearedAt, float now)
         {
             return !seen && appearedAt >= 0f && now >= appearedAt + BearHintDelay;
+        }
+
+        /// <summary>True for the bear news that ends the chase the bear hint teaches: tagged, or it got away.</summary>
+        public static bool EndsBearChase(WildlifeMoment moment)
+        {
+            return moment == WildlifeMoment.BearTagged || moment == WildlifeMoment.BearGotAway;
+        }
+
+        /// <summary>
+        /// The bear hint's clock after a piece of wildlife news at <paramref name="now"/>: a bear
+        /// breaking into a run starts it (unless it is already running), and the chase's end stops
+        /// it (below 0), so a hint not shown by then waits for the next bear rather than teach a
+        /// chase that is over. Any other news leaves it as it was.
+        /// </summary>
+        public static float BearAppearedAt(WildlifeMoment moment, float appearedAt, float now)
+        {
+            if (moment == WildlifeMoment.BearAppeared) return appearedAt < 0f ? now : appearedAt;
+            return EndsBearChase(moment) ? -1f : appearedAt;
         }
     }
 }

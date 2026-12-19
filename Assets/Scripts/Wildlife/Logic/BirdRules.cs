@@ -191,9 +191,10 @@ namespace Shredsquatch.Wildlife
 
         /// <summary>
         /// Which pooled flock goes to the next tree: the one that has been gone (Flown) longest.
-        /// since[i] is when flock i took up its state (never used: as early as can be). With
-        /// force (a scripted spawn) and none gone, the flock that has been flying longest is
-        /// taken, then the one perched longest. -1: none may be taken.
+        /// since[i] is flock i's stamp from when it took up its state (Stamp; never used:
+        /// float.MinValue, as early as can be). With force (a scripted spawn) and none gone, the
+        /// flock that has been flying longest is taken, then the one perched longest. -1: none
+        /// may be taken.
         /// </summary>
         public static int PickSlot(BirdState[] states, float[] since, bool force)
         {
@@ -202,6 +203,23 @@ namespace Shredsquatch.Wildlife
 
             pick = Oldest(states, since, BirdState.Bursting);
             return pick >= 0 ? pick : Oldest(states, since, BirdState.Perched);
+        }
+
+        /// <summary>
+        /// Flock slot has just taken up its state (perched, burst out of its tree, gone): its
+        /// stamp goes one past the latest in since. A clock would give flocks that change in the
+        /// same frame (several scripted spawns), or while the game is paused or at the title, the
+        /// same stamp, and PickSlot would then take the first of them every time; this keeps them
+        /// in the order they changed.
+        /// </summary>
+        public static void Stamp(float[] since, int slot)
+        {
+            float latest = float.MinValue;
+            for (int i = 0; i < since.Length; i++)
+            {
+                if (since[i] > latest) latest = since[i];
+            }
+            since[slot] = latest > float.MinValue ? latest + 1f : 0f;
         }
 
         private static int Oldest(BirdState[] states, float[] since, BirdState state)

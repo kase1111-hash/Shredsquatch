@@ -37,7 +37,6 @@ namespace Shredsquatch.Wildlife
 
         private bool _poolBuilt;
         private float _scanTimer;
-        private float _clock;
 
         internal BirdSpecies(WildlifeDirector director) : base(director)
         {
@@ -85,8 +84,6 @@ namespace Shredsquatch.Wildlife
 
         internal override void Tick(float dt)
         {
-            _clock += dt;
-
             if (Director.Spawning)
             {
                 _scanTimer -= dt;
@@ -110,7 +107,6 @@ namespace Shredsquatch.Wildlife
         internal override void Coast(float dt)
         {
             // The results are up: birds already in the air fly on; the rest sit tight
-            _clock += dt;
             for (int i = 0; i < _flocks.Length; i++)
             {
                 BirdFlock flock = _flocks[i];
@@ -149,7 +145,7 @@ namespace Shredsquatch.Wildlife
         {
             for (int i = 0; i < _flocks.Length; i++)
             {
-                if (_flocks[i] == flock) _since[i] = _clock;
+                if (_flocks[i] == flock) BirdRules.Stamp(_since, i);
             }
         }
 
@@ -222,7 +218,7 @@ namespace Shredsquatch.Wildlife
         private void Retire(int index)
         {
             _flocks[index].Retire();
-            _since[index] = _clock;
+            BirdRules.Stamp(_since, index);
         }
 
         private float CameraDistance(Vector3 position)
@@ -370,7 +366,7 @@ namespace Shredsquatch.Wildlife
             }
 
             _flocks[slot].Perch(collider, treeBase, height, seed, placed, _positions, _yaws);
-            _since[slot] = _clock;
+            BirdRules.Stamp(_since, slot);
             _trees.Add(BirdRules.TreeKey(treeBase.x, treeBase.z));
         }
 

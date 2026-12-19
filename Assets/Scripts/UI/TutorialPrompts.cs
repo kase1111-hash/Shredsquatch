@@ -13,7 +13,7 @@ namespace Shredsquatch.UI
     /// has already done what it teaches. The throwing toys get two hints of their own that every
     /// rider sees once, new or not: the keys, on the first run that gets going, and dazing the
     /// Sasquatch, a few seconds after it first shows up. The bear chase gets one too: how to
-    /// catch a bear, a moment after the first one breaks into a run.
+    /// catch a bear, a moment after one breaks into a run, and only while that chase is on.
     /// </summary>
     public class TutorialPrompts : MonoBehaviour
     {
@@ -61,10 +61,11 @@ namespace Shredsquatch.UI
         private bool _lastThirdPerson;
         private float _chaseSeenAt = -1f;
 
-        // The bear chase: whether its hint has been seen (ever), and when a bear first broke into
-        // a run this run
+        // The bear chase: whether its hint has been seen (ever), when the bear being chased broke
+        // into a run (below 0: no chase on), and whether the prompt last put up is the hint
         private bool _bearHintSeen;
         private float _bearSeenAt = -1f;
+        private bool _bearHintUp;
 
         private void Start()
         {
@@ -138,6 +139,7 @@ namespace Shredsquatch.UI
             _watchingToys = false;
             _chaseSeenAt = -1f;
             _bearSeenAt = -1f;
+            _bearHintUp = false;
         }
 
         private void HandleJump(float estimatedAirtime)
@@ -164,19 +166,20 @@ namespace Shredsquatch.UI
         }
 
         /// <summary>
-        /// The bear chase: the first bear of a run starts the hint's clock, and a rider who has
-        /// tagged one needs no hint about it.
+        /// The bear chase: a bear breaking into a run starts the hint's clock and the chase's end
+        /// stops it, and a rider who has tagged one needs no hint about it.
         /// </summary>
         private void HandleWildlife(WildlifeNews news)
         {
-            if (news.Moment == WildlifeMoment.BearAppeared)
-            {
-                if (_bearSeenAt < 0f) _bearSeenAt = _runTime;
-            }
-            else if (news.Moment == WildlifeMoment.BearTagged)
-            {
-                MarkSeen(ref _bearHintSeen, ToyHints.BearSeenKey);
-            }
+            _bearSeenAt = ToyHints.BearAppearedAt(news.Moment, _bearSeenAt, _runTime);
+            if (!ToyHints.EndsBearChase(news.Moment)) return;
+
+            if (news.Moment == WildlifeMoment.BearTagged) MarkSeen(ref _bearHintSeen, ToyHints.BearSeenKey);
+
+            // A hint still up comes down with its chase; a prompt shown after it keeps its time
+            HUDController hud = HUDController.Instance;
+            if (_bearHintUp && hud != null && hud.IsPromptVisible) hud.ShowPrompt(null);
+            _bearHintUp = false;
         }
 
         private void Update()
@@ -205,8 +208,8 @@ namespace Shredsquatch.UI
         }
 
         /// <summary>
-        /// The bear hint, once ever, a moment after the first bear breaks into a run (once
-        /// "BEAR!" has cleared): true when it took this moment.
+        /// The bear hint, once ever, a moment after a bear breaks into a run (once "BEAR!" has
+        /// cleared) while its chase is on: true when it took this moment.
         /// </summary>
         private bool BearHint()
         {
@@ -339,6 +342,7 @@ namespace Shredsquatch.UI
 
             hud.ShowPrompt(message, _promptSeconds);
             _quietUntil = _runTime + _promptSeconds + _gapSeconds;
+            _bearHintUp = message == ToyHints.Bear;
         }
     }
 }

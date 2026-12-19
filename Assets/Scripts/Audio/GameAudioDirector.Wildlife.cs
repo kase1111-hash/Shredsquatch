@@ -83,7 +83,10 @@ namespace Shredsquatch.Audio
 
             // The breathing follows the bear until the chase ends or the bear is gone (it is
             // pooled: put away, not destroyed)
-            if (_bear != null && !_bear.gameObject.activeInHierarchy) _bear = null;
+            if (_bear != null && !BearPanting.StillChased(_bear.gameObject.activeInHierarchy, IsBearChased()))
+            {
+                _bear = null;
+            }
             if (_bear == null || _falling)
             {
                 _panting.Stop();
@@ -103,6 +106,14 @@ namespace Shredsquatch.Audio
             _bearBreath.pitch = Random.Range(breath.PitchLow, breath.PitchHigh);
             _bearBreath.volume = GameSettings.SfxVolume;
             _bearBreath.PlayOneShot(huff, breath.Volume * volume);
+        }
+
+        // Whether the game has a bear chase on, as the HUD's bear meter reads it: a chase that
+        // ends with no news (a scripted bear put in the chased one's place) ends here too
+        private static bool IsBearChased()
+        {
+            WildlifeDirector wildlife = WildlifeDirector.Instance;
+            return wildlife != null && wildlife.Bear.Active;
         }
 
         /// <summary>The run is over: the bear's breathing stops (its last words still ring out).</summary>

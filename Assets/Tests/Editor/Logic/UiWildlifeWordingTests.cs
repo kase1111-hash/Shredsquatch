@@ -1,13 +1,16 @@
+using System;
 using NUnit.Framework;
 using Shredsquatch.Core;
 using Shredsquatch.UI;
 using Shredsquatch.UI.Layout;
+using Shredsquatch.Wildlife;
 
 namespace Shredsquatch.Tests.Editor
 {
     /// <summary>
     /// The words the animals bring to the HUD and the results: the bear's announcements and who
-    /// may cover whom, the one-time bear hint, and the results' line for the bears a run tagged.
+    /// may cover whom, the one-time bear hint (only while its chase is on), and the results' line
+    /// for the bears a run tagged.
     /// </summary>
     [TestFixture]
     public class UiWildlifeWordingTests
@@ -112,6 +115,68 @@ namespace Shredsquatch.Tests.Editor
             // A new run starts without a bear; one seen once is never due again
             Assert.IsFalse(ToyHints.BearHintDue(false, -1f, 500f), "no bear yet");
             Assert.IsFalse(ToyHints.BearHintDue(true, 0f, 500f), "seen (or a bear already tagged)");
+        }
+
+        [Test]
+        public void OnlyATagOrAGetaway_EndsTheChaseTheBearHintTeaches()
+        {
+            foreach (WildlifeMoment moment in (WildlifeMoment[])Enum.GetValues(typeof(WildlifeMoment)))
+            {
+                bool ends = moment == WildlifeMoment.BearTagged || moment == WildlifeMoment.BearGotAway;
+                Assert.AreEqual(ends, ToyHints.EndsBearChase(moment), moment.ToString());
+            }
+        }
+
+        [Test]
+        public void TheBearHintsClock_RunsOnlyWhileTheChaseIsOn()
+        {
+            Assert.AreEqual(30f, ToyHints.BearAppearedAt(WildlifeMoment.BearAppeared, -1f, 30f));
+            Assert.AreEqual(30f, ToyHints.BearAppearedAt(WildlifeMoment.BearAppeared, 30f, 31f), "already running");
+            Assert.AreEqual(30f, ToyHints.BearAppearedAt(WildlifeMoment.BearStumbled, 30f, 32f));
+            Assert.AreEqual(30f, ToyHints.BearAppearedAt(WildlifeMoment.FlockFlushed, 30f, 32f));
+            Assert.AreEqual(-1f, ToyHints.BearAppearedAt(WildlifeMoment.FoxBolted, -1f, 32f), "no bear, no clock");
+            Assert.Less(ToyHints.BearAppearedAt(WildlifeMoment.BearTagged, 30f, 32f), 0f);
+            Assert.Less(ToyHints.BearAppearedAt(WildlifeMoment.BearGotAway, 30f, 32f), 0f);
+        }
+
+        [Test]
+        public void BearHint_IsOnlyUpWhileItsChaseIsOn()
+        {
+            // As TutorialPrompts runs it, a quarter second at a time, the hint up for 5 s unless
+            // its chase ends first: a bear at 30 s gets away at 32 s, before its hint is due; the
+            // next breaks into a run at 50 s and is tagged at 54 s
+            var news = new (float At, WildlifeMoment Moment)[]
+            {
+                (30f, WildlifeMoment.BearAppeared), (32f, WildlifeMoment.BearGotAway),
+                (50f, WildlifeMoment.BearAppeared), (54f, WildlifeMoment.BearTagged)
+            };
+
+            bool seen = false;
+            float bearAt = -1f;
+            float hintUntil = -1f;
+            float shownAt = -1f;
+            for (float now = 0f; now < 80f; now += 0.25f)
+            {
+                foreach (var item in news)
+                {
+                    if (item.At != now) continue;
+                    bearAt = ToyHints.BearAppearedAt(item.Moment, bearAt, now);
+                    if (item.Moment == WildlifeMoment.BearTagged) seen = true;
+                    if (ToyHints.EndsBearChase(item.Moment)) hintUntil = -1f;
+                }
+
+                if (ToyHints.BearHintDue(seen, bearAt, now))
+                {
+                    seen = true;
+                    shownAt = now;
+                    hintUntil = now + 5f;
+                }
+
+                bool chaseOn = (now >= 30f && now < 32f) || (now >= 50f && now < 54f);
+                if (now < hintUntil) Assert.IsTrue(chaseOn, "the bear hint is up at " + now + " s with no chase on");
+            }
+
+            Assert.AreEqual(50f + ToyHints.BearHintDelay, shownAt, "shown once, for the bear being chased");
         }
 
         [Test]

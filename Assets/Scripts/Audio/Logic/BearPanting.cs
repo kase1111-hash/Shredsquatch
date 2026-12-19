@@ -8,7 +8,8 @@ namespace Shredsquatch.Audio
     /// until the chase ends (tagged, or it got away), quicker and louder the closer the rider is,
     /// and held back while its roar or its stumble is heard. Engine-free: GameAudioDirector feeds
     /// it the wildlife news, the time (Time.time, so nothing runs on under the pause menu) and the
-    /// rider's distance, and plays the huffs it asks for.
+    /// rider's distance, stops it once the bear is no longer chased (StillChased), and plays the
+    /// huffs it asks for.
     /// </summary>
     public sealed class BearPanting
     {
@@ -74,6 +75,18 @@ namespace Shredsquatch.Audio
         public static bool Ends(WildlifeMoment moment)
         {
             return moment == WildlifeMoment.BearTagged || moment == WildlifeMoment.BearGotAway;
+        }
+
+        /// <summary>
+        /// Every frame: whether the bear being followed is still chased. It must be on the slope
+        /// (bears are pooled: put away, not destroyed) and the game must still have a chase on
+        /// (WildlifeDirector.Bear.Active). A chase can end with no news: a scripted bear put in
+        /// the chased one's place is the same bear, back on the slope at once, waiting quietly
+        /// until it startles.
+        /// </summary>
+        public static bool StillChased(bool onSlope, bool chaseOn)
+        {
+            return onSlope && chaseOn;
         }
 
         /// <summary>0 with the rider at FarDistance or further, 1 at NearDistance or closer.</summary>

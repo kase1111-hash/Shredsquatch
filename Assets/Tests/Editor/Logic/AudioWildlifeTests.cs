@@ -328,6 +328,45 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void Breathing_EndsWithAChaseThatEndsWithNoNews()
+        {
+            Assert.IsTrue(BearPanting.StillChased(true, true));
+            Assert.IsFalse(BearPanting.StillChased(false, true), "the bear was put away");
+            Assert.IsFalse(BearPanting.StillChased(true, false), "the bear is on the slope with no chase on");
+            Assert.IsFalse(BearPanting.StillChased(false, false));
+
+            // As GameAudioDirector follows it, a frame every 1/60 s: a chase from 0 s; at 5 s a
+            // scripted bear takes the chased one's place (the same pooled bear, on the slope again
+            // at once, waiting: no news); at 8 s it startles
+            var panting = new BearPanting();
+            bool following = false;
+            var huffs = new int[3];     // in the first chase, while the new bear waits, in its chase
+            for (int frame = 0; frame < 720; frame++)
+            {
+                float time = frame / 60f;
+                int part = time < 5f ? 0 : (time < 8f ? 1 : 2);
+                if (frame == 0 || frame == 480)
+                {
+                    panting.Heard(WildlifeMoment.BearAppeared, time);
+                    following = true;
+                }
+
+                if (following && !BearPanting.StillChased(true, part != 1)) following = false;
+                if (!following)
+                {
+                    panting.Stop();
+                    continue;
+                }
+
+                if (panting.Update(time, 20f, out _)) huffs[part]++;
+            }
+
+            Assert.Greater(huffs[0], 0, "the first chase breathes");
+            Assert.AreEqual(0, huffs[1], "the bear waiting in the chased one's place breathed");
+            Assert.Greater(huffs[2], 0, "the new bear breathes once it startles");
+        }
+
+        [Test]
         public void Closeness_HandlesAMissingDistance()
         {
             Assert.AreEqual(0f, BearPanting.Closeness(float.NaN));

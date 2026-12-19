@@ -272,6 +272,47 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void AStamp_PutsAFlockAfterEveryOther_AndNeverTiesTwo()
+        {
+            var since = new[] { float.MinValue, float.MinValue, float.MinValue, float.MinValue };
+            BirdRules.Stamp(since, 2);
+            Assert.AreEqual(0f, since[2], "the first stamp of a new pool");
+
+            // However many changes come together, each is later than the one before
+            int[] order = { 0, 3, 2, 0, 0, 3 };
+            float last = since[2];
+            foreach (int slot in order)
+            {
+                BirdRules.Stamp(since, slot);
+                Assert.Greater(since[slot], last, "flock " + slot);
+                last = since[slot];
+            }
+
+            Assert.AreEqual(float.MinValue, since[1], "a flock never used is still the earliest");
+            Assert.AreEqual(1, BirdRules.PickSlot(NewPool(out _), since, false));
+        }
+
+        [Test]
+        public void ScriptedSpawnsInOneFrame_TakeTheFlockOutLongest()
+        {
+            // Six trees given a flock in one frame (a test or a screenshot setting up): A to D
+            // fill the pool, E takes the place of A, sitting longest, and F then B's, not E's
+            BirdState[] states = NewPool(out float[] since);
+            var trees = new string[BirdRules.PoolSize];
+            foreach (string tree in new[] { "A", "B", "C", "D", "E", "F" })
+            {
+                trees[SpawnScripted(states, since)] = tree;
+            }
+            CollectionAssert.AreEqual(new[] { "E", "F", "C", "D" }, trees, string.Join(", ", trees));
+
+            // ... and so on round the pool, never taking the flock just perched
+            for (int spawn = 0; spawn < 12; spawn++)
+            {
+                Assert.AreEqual((spawn + 2) % BirdRules.PoolSize, SpawnScripted(states, since), "spawn " + spawn);
+            }
+        }
+
+        [Test]
         public void TheTreesThatHadAFlock_AreRemembered()
         {
             var ring = new BirdTreeRing(4);
@@ -294,6 +335,34 @@ namespace Shredsquatch.Tests.Editor
             ring.Clear();
             Assert.AreEqual(0, ring.Count);
             Assert.IsFalse(ring.Contains(5));
+        }
+
+        // A pool as BirdSpecies builds it: every flock gone and never used
+        private static BirdState[] NewPool(out float[] since)
+        {
+            var states = new BirdState[BirdRules.PoolSize];
+            since = new float[BirdRules.PoolSize];
+            for (int i = 0; i < states.Length; i++)
+            {
+                states[i] = BirdState.Flown;
+                since[i] = float.MinValue;
+            }
+            return states;
+        }
+
+        // As BirdSpecies.SpawnFlock: the flock picked is retired if it is out, then perched, and
+        // each change is stamped. Returns the flock used
+        private static int SpawnScripted(BirdState[] states, float[] since)
+        {
+            int slot = BirdRules.PickSlot(states, since, true);
+            if (states[slot] != BirdState.Flown)
+            {
+                states[slot] = BirdState.Flown;
+                BirdRules.Stamp(since, slot);
+            }
+            states[slot] = BirdState.Perched;
+            BirdRules.Stamp(since, slot);
+            return slot;
         }
 
         #endregion
