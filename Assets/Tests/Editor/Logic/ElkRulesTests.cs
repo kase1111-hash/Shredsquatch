@@ -7,7 +7,8 @@ namespace Shredsquatch.Tests.Editor
 {
     /// <summary>
     /// How an elk herd is made up and stands, and how it scatters: a fan of headings spread 30-60
-    /// degrees apart, every one away from the threat, across or down the slope rather than up it.
+    /// degrees apart (closer when the threat beside or below leaves less room), every one away
+    /// from the threat, across or down the slope and never up it.
     /// </summary>
     [TestFixture]
     public class ElkRulesTests
@@ -124,7 +125,72 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
-        public void Headings_SpreadThirtyToSixtyApart()
+        public void NoElk_RunsUpTheSlope_WhateverTheThreat()
+        {
+            var lateral = new float[ElkRules.MaxHerd];
+            var headings = new float[ElkRules.MaxHerd];
+            for (int away = -180; away <= 180; away += 5)
+            {
+                for (int count = 1; count <= ElkRules.MaxHerd; count++)
+                {
+                    for (int r = 0; r <= 10; r++)
+                    {
+                        Fill(lateral, count, r - away);
+                        ElkRules.Scatter(away, count, ElkRules.Spread(r / 10.0, count), lateral, headings);
+
+                        for (int i = 0; i < count; i++)
+                        {
+                            Assert.LessOrEqual(Math.Abs(headings[i]), ElkRules.UphillLimit + Eps,
+                                "away " + away + ", count " + count + ": heading " + headings[i] + " runs up the slope");
+                        }
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public void AThreatStraightBelow_SendsTheHerdAcrossTheSlope()
+        {
+            // The rider gone by below the herd, or a throw from down there: away is straight uphill
+            float away = ElkRules.AwayYaw(0f, -10f, 0f);
+            Assert.AreEqual(180f, away, Eps);
+
+            var lateral = new float[ElkRules.MaxHerd];
+            var headings = new float[ElkRules.MaxHerd];
+            for (int count = 1; count <= ElkRules.MaxHerd; count++)
+            {
+                for (int r = 0; r <= 10; r++)
+                {
+                    Fill(lateral, count, 7 * r + count);
+                    ElkRules.Scatter(away, count, ElkRules.Spread(r / 10.0, count), lateral, headings);
+
+                    string label = "count " + count + ", roll " + r;
+                    float furthestUp = 0f;
+                    for (int i = 0; i < count; i++)
+                    {
+                        // Across the slope, a little up at most, and still away from the threat
+                        Assert.LessOrEqual(Math.Abs(headings[i]), ElkRules.UphillLimit + Eps, label);
+                        Assert.LessOrEqual(Math.Abs(ElkRules.DeltaAngle(away, headings[i])), ElkRules.AwayLimit + Eps, label);
+                        furthestUp = Math.Max(furthestUp, Math.Abs(headings[i]));
+
+                        // Nobody crosses: the further left of the away line an elk stands, the further left it runs
+                        for (int j = 0; j < count; j++)
+                        {
+                            if (lateral[j] < lateral[i])
+                            {
+                                Assert.Less(ElkRules.DeltaAngle(away, headings[j]), ElkRules.DeltaAngle(away, headings[i]) + Eps, label);
+                            }
+                        }
+                    }
+
+                    // ...as far from the threat as the uphill limit lets it go
+                    Assert.AreEqual(ElkRules.UphillLimit, furthestUp, Eps, label);
+                }
+            }
+        }
+
+        [Test]
+        public void Headings_SpreadThirtyToSixtyApart_OrCloserWhereTheThreatLeavesLessRoom()
         {
             var lateral = new float[ElkRules.MaxHerd];
             var headings = new float[ElkRules.MaxHerd];
@@ -139,6 +205,11 @@ namespace Shredsquatch.Tests.Editor
                         float spread = ElkRules.Spread(r / 10.0, count);
                         ElkRules.Scatter(away, count, spread, lateral, headings);
 
+                        // Evenly spread, as given, unless the fan is wider than the room between running
+                        // back at the threat and running up the slope: then it fills that room
+                        bool fits = spread * (count - 1) <= Room(away) + Eps;
+                        float expected = fits ? spread : Room(away) / (count - 1);
+
                         // Measured round the away line, so the fan does not wrap
                         sorted.Clear();
                         for (int i = 0; i < count; i++) sorted.Add(ElkRules.DeltaAngle(away, headings[i]));
@@ -146,12 +217,16 @@ namespace Shredsquatch.Tests.Editor
                         for (int i = 1; i < count; i++)
                         {
                             float gap = sorted[i] - sorted[i - 1];
-                            Assert.AreEqual(spread, gap, 0.01f, "away " + away + ", count " + count);
-                            Assert.That(gap, Is.InRange(ElkRules.SpreadMin - 0.01f, ElkRules.SpreadMax + 0.01f));
+                            Assert.AreEqual(expected, gap, 0.01f, "away " + away + ", count " + count);
+                            if (fits) Assert.That(gap, Is.InRange(ElkRules.SpreadMin - 0.01f, ElkRules.SpreadMax + 0.01f));
                         }
                     }
                 }
             }
+
+            // Only a threat beside or below the herd narrows the fan
+            Assert.AreEqual(2f * ElkRules.AwayLimit, Room(0f), Eps);
+            Assert.GreaterOrEqual(Room(25f), ElkRules.FanMax);
         }
 
         [Test]
@@ -164,12 +239,24 @@ namespace Shredsquatch.Tests.Editor
                 for (int count = 1; count <= ElkRules.MaxHerd; count++)
                 {
                     Fill(lateral, count, away);
-                    ElkRules.Scatter(away, count, ElkRules.Spread(0.5, count), lateral, headings);
+                    float spread = ElkRules.Spread(0.5, count);
+                    ElkRules.Scatter(away, count, spread, lateral, headings);
+                    string label = "away " + away + ", count " + count;
 
-                    float mean = 0f;
-                    for (int i = 0; i < count; i++) mean += ElkRules.DeltaAngle(away, headings[i]);
-                    mean /= count;
-                    Assert.AreEqual(0f, mean, 0.01f, "away " + away + ", count " + count + ": the fan is centred on the away line");
+                    if (Math.Abs(away) + 0.5f * spread * (count - 1) <= ElkRules.UphillLimit)
+                    {
+                        float mean = 0f;
+                        for (int i = 0; i < count; i++) mean += ElkRules.DeltaAngle(away, headings[i]);
+                        mean /= count;
+                        Assert.AreEqual(0f, mean, 0.01f, label + ": the fan is centred on the away line");
+                    }
+                    else
+                    {
+                        // Centred, its uphill end would run up the slope: that end runs along the limit instead
+                        float furthestUp = float.MinValue;
+                        for (int i = 0; i < count; i++) furthestUp = Math.Max(furthestUp, Math.Sign(away) * headings[i]);
+                        Assert.AreEqual(ElkRules.UphillLimit, furthestUp, Eps, label + ": as near the away line as the slope allows");
+                    }
                 }
             }
         }
@@ -186,6 +273,13 @@ namespace Shredsquatch.Tests.Editor
                     Fill(lateral, count, count);
                     ElkRules.Scatter(away, count, ElkRules.Spread(0.5, count), lateral, headings);
 
+                    // Every elk across the slope or down it, on the away line's side
+                    for (int i = 0; i < count; i++)
+                    {
+                        Assert.LessOrEqual(Math.Abs(headings[i]), ElkRules.UphillLimit + Eps, "away " + away + ", count " + count);
+                        Assert.GreaterOrEqual(Math.Sign(away) * headings[i], 0f, "away " + away + ", count " + count);
+                    }
+
                     // The fan's middle, as a direction: never more uphill than the threat's straight-away line
                     double x = 0.0;
                     double z = 0.0;
@@ -197,7 +291,7 @@ namespace Shredsquatch.Tests.Editor
                     }
                     float middle = (float)(Math.Atan2(x, z) * 180.0 / Math.PI);
                     Assert.Less(Math.Abs(middle), Math.Abs(away) + Eps, "away " + away + ", count " + count);
-                    Assert.LessOrEqual(Math.Abs(middle), ElkRules.UphillLimit + ElkRules.FanMax * 0.5f);
+                    Assert.LessOrEqual(Math.Abs(middle), ElkRules.UphillLimit + Eps);
                 }
             }
 
@@ -306,6 +400,14 @@ namespace Shredsquatch.Tests.Editor
         private static void Fill(float[] lateral, int count, int salt)
         {
             for (int i = 0; i < count; i++) lateral[i] = (float)Math.Sin(salt * 12.9898 + i * 78.233) * 6f;
+        }
+
+        // How wide a fan fits between running back at a threat that way (AwayLimit) and running
+        // up the slope (UphillLimit), degrees
+        private static float Room(float away)
+        {
+            float off = Math.Abs(ElkRules.Wrap180(away));
+            return Math.Min(2f * ElkRules.AwayLimit, ElkRules.AwayLimit + ElkRules.UphillLimit - off);
         }
     }
 }

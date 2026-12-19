@@ -285,6 +285,35 @@ namespace Shredsquatch.Tests.Editor
 
             senses.SasquatchDistance = FoxRules.SasquatchBoltRange - 1f;
             Assert.AreEqual(FoxSignal.Bolted, brain.Step(Frame, senses));
+            Assert.IsFalse(brain.WasHidden, "the rider never came near: nobody found it");
+        }
+
+        [Test]
+        public void AHiddenFoxTheSasquatchFlushes_IsFoundOnlyIfTheRiderCameCloseEnoughToo()
+        {
+            // The rider gone by just out of the bolt range, the Sasquatch close behind: the rider
+            // is the nearer of the two, but it was the Sasquatch that made the fox run
+            FoxBrain passed = HiddenFox(15u);
+            var senses = new FoxSenses { RiderDistance = 11f, RiderSpeed = 20f, SasquatchDistance = 11.9f };
+            Assert.AreEqual(FoxSignal.Bolted, passed.Step(Frame, senses));
+            Assert.IsFalse(passed.WasHidden, "the rider never found it");
+
+            // The rider down beside it and creeping, the Sasquatch arriving
+            FoxBrain creeping = HiddenFox(16u);
+            senses = new FoxSenses { RiderDistance = 6f, RiderSpeed = 1f, SasquatchDistance = 4f };
+            Assert.AreEqual(FoxSignal.Bolted, creeping.Step(Frame, senses));
+            Assert.IsFalse(creeping.WasHidden, "creeping at 6 m the rider was not close enough to find it");
+
+            // The rider riding past within the bolt range, the Sasquatch even closer: the rider found it
+            FoxBrain found = HiddenFox(17u);
+            senses = new FoxSenses { RiderDistance = 6f, RiderSpeed = 20f, SasquatchDistance = 4f };
+            Assert.AreEqual(FoxSignal.Bolted, found.Step(Frame, senses));
+            Assert.IsTrue(found.WasHidden, "the rider came within the bolt range");
+
+            // A throw finds it whoever is about
+            FoxBrain hit = HiddenFox(18u);
+            Assert.AreEqual(FoxSignal.Bolted, hit.Bolt());
+            Assert.IsTrue(hit.WasHidden, "hit while blended in");
         }
 
         [Test]

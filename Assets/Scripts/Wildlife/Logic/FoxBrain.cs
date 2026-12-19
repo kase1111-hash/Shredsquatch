@@ -39,7 +39,8 @@ namespace Shredsquatch.Wildlife
     /// comes within AlertRange, stops and stares (Alert), lies down and curls up while its coat
     /// takes on the snow (Hiding), and lies blended in and still (Hidden) while the rider goes by.
     /// The rider within BoltRange, a throw or a script makes it break cover and run (Bolting),
-    /// its coat back to its own colour in a fifth of a second. It never hides twice. The body's
+    /// its coat back to its own colour in a fifth of a second; so does the Sasquatch stomping
+    /// close, but that does not count as the rider finding it. It never hides twice. The body's
     /// owner moves and poses the fox from what this says; Gone is set by the owner when it leaves.
     /// </summary>
     public sealed class FoxBrain
@@ -66,7 +67,11 @@ namespace Shredsquatch.Wildlife
         /// <summary>How far its body is sunk into the snow, metres.</summary>
         public float Sink => FoxRules.SinkDepth * Lie;
 
-        /// <summary>It broke cover blended into the snow (the rider found it), rather than running before it hid.</summary>
+        /// <summary>
+        /// It broke cover blended into the snow and the rider found it (came within its bolt
+        /// range, or a throw or a script made it run), rather than running before it hid or being
+        /// flushed by the Sasquatch alone.
+        /// </summary>
         public bool WasHidden { get; private set; }
 
         /// <summary>Its top speed once it runs, metres a second.</summary>
@@ -158,8 +163,13 @@ namespace Shredsquatch.Wildlife
             StateTime += dt;
             FoxSignal signal = FoxSignal.None;
 
-            // Too close for comfort: it breaks cover (or runs before it could hide)
-            if (State != FoxState.Bolting && IsThreatened(senses)) signal |= Bolt();
+            // Too close for comfort: it breaks cover (or runs before it could hide). Only the
+            // rider coming that close finds a hidden fox; the Sasquatch flushing it does not
+            if (State != FoxState.Bolting)
+            {
+                bool riderClose = RiderTooClose(senses);
+                if (riderClose || senses.SasquatchDistance <= FoxRules.SasquatchBoltRange) signal |= Bolt(riderClose);
+            }
 
             switch (State)
             {
@@ -218,11 +228,7 @@ namespace Shredsquatch.Wildlife
         /// </summary>
         public FoxSignal Bolt()
         {
-            if (State == FoxState.Bolting || State == FoxState.Gone) return FoxSignal.None;
-
-            WasHidden = Camouflage >= FoxRules.BlendedIn;
-            Enter(FoxState.Bolting);
-            return FoxSignal.Bolted;
+            return Bolt(true);
         }
 
         /// <summary>Off the slope: nothing more happens until the next Start.</summary>
@@ -251,10 +257,20 @@ namespace Shredsquatch.Wildlife
             return Math.Clamp((time - start) / ramp, 0f, 1f);
         }
 
-        private bool IsThreatened(in FoxSenses senses)
+        // found: what made it run could find it hiding (the rider close by, a throw, a script);
+        // the Sasquatch stomping by finds nothing
+        private FoxSignal Bolt(bool found)
         {
-            return senses.RiderDistance <= FoxRules.BoltRangeFor(senses.RiderSpeed)
-                || senses.SasquatchDistance <= FoxRules.SasquatchBoltRange;
+            if (State == FoxState.Bolting || State == FoxState.Gone) return FoxSignal.None;
+
+            WasHidden = found && Camouflage >= FoxRules.BlendedIn;
+            Enter(FoxState.Bolting);
+            return FoxSignal.Bolted;
+        }
+
+        private static bool RiderTooClose(in FoxSenses senses)
+        {
+            return senses.RiderDistance <= FoxRules.BoltRangeFor(senses.RiderSpeed);
         }
 
         private void Enter(FoxState state)

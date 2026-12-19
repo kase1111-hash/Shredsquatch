@@ -1,17 +1,23 @@
 using System;
 using System.Collections.Generic;
 using NUnit.Framework;
+using Shredsquatch.Npc;
+using Shredsquatch.Rendering;
 using Shredsquatch.Wildlife;
 
 namespace Shredsquatch.Tests.Editor
 {
     /// <summary>
     /// Where the elk herds stand down a run: the same seed gives the same herds in the same
-    /// places, and none stands before the start or past the end of the snow above the glacier.
+    /// places whatever the speed or frame rate, a herd the fog would show stands just past it,
+    /// and none stands before the start or past the end of the snow above the glacier.
     /// </summary>
     [TestFixture]
     public class ElkScheduleTests
     {
+        /// <summary>Where across the slope the riders in these tests come down.</summary>
+        private const float RiderX = 12f;
+
         private struct Placed
         {
             public float RiderZ;
@@ -70,6 +76,50 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void TheSameSeed_GivesTheSameHerds_WhateverTheSpeedOrFrameRate()
+        {
+            // A herd is tried on the first frame the rider is past the z it is due at, so how far
+            // past depends on the speed, the frame rate and where the ride began: none of that may
+            // change which herds come, or where to the side of the rider's line, or how they stand
+            foreach (int seed in new[] { 42, 424242, 31337, 7 })
+            {
+                for (int missEvery = 0; missEvery <= 2; missEvery++)
+                {
+                    List<Placed> reference = RideFrames(seed, 0f, 30f, 1f / 60f, missEvery);
+                    Assert.Greater(reference.Count, 3, "a whole run has several herds");
+
+                    foreach (float speed in new[] { 21f, 27f, 33f })
+                    {
+                        foreach (float fps in new[] { 30f, 60f, 144f })
+                        {
+                            foreach (float start in new[] { 0f, 0.25f, 3.7f })
+                            {
+                                List<Placed> ride = RideFrames(seed, start, speed, 1f / fps, missEvery);
+                                string label = "seed " + seed + ", missing every " + missEvery + ", " + speed + " m/s at "
+                                    + fps + " fps from " + start + " m";
+
+                                // Only the last herd may come or not: the rider reaches the end of the
+                                // snow above the glacier a frame sooner or later
+                                Assert.LessOrEqual(Math.Abs(ride.Count - reference.Count), 1, label);
+                                int common = Math.Min(ride.Count, reference.Count);
+                                for (int i = 0; i < common; i++)
+                                {
+                                    ElkSpot expected = reference[i].Spot;
+                                    ElkSpot actual = ride[i].Spot;
+                                    string herd = label + ", herd " + (i + 1);
+                                    Assert.AreEqual(expected.Key, actual.Key, herd);
+                                    Assert.AreEqual(expected.Count, actual.Count, herd);
+                                    Assert.AreEqual(expected.Yaw, actual.Yaw, herd);
+                                    Assert.AreEqual(Math.Sign(expected.X - RiderX), Math.Sign(actual.X - RiderX), herd + ": the same side");
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        [Test]
         public void Herds_StandBetweenTheStartAndTheGlacier()
         {
             for (int seed = 1; seed <= 60; seed++)
@@ -120,6 +170,61 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void AHerdTheFogWouldShow_StandsJustPastTheFogLine()
+        {
+            // The fog of three times of day, as the game sets it
+            float dawn = FogHidden(SkyModel.DawnVisibility);
+            float midday = FogHidden(SkyModel.MiddayVisibility);
+            float storm = FogHidden(SkyModel.StormVisibility);
+            const float riderZ = 3700f;
+
+            for (float ahead = ElkSchedule.AheadMin; ahead <= ElkSchedule.AheadMax; ahead += 5f)
+            {
+                float rolled = riderZ + ahead;
+                string label = "rolled " + ahead + " m ahead";
+
+                // The clear midday air hides no spot the rolls can reach: every herd moves out past the fog
+                Assert.AreEqual(riderZ + midday + ElkSchedule.FogMargin, ElkSchedule.PastFog(rolled, riderZ, midday), 1e-3f,
+                    "midday, " + label);
+
+                // In a storm every spot is deep in the fog already
+                Assert.AreEqual(rolled, ElkSchedule.PastFog(rolled, riderZ, storm), "storm, " + label);
+
+                // At dawn the nearer spots move out and the further ones stay where they were rolled
+                float atDawn = ElkSchedule.PastFog(rolled, riderZ, dawn);
+                if (ahead >= dawn + ElkSchedule.FogMargin) Assert.AreEqual(rolled, atDawn, "dawn, " + label);
+                else Assert.AreEqual(riderZ + dawn + ElkSchedule.FogMargin, atDawn, 1e-3f, "dawn, " + label);
+            }
+        }
+
+        [Test]
+        public void WithNoFog_AHerdStandsAsFarOutAsItMay_AndStaysCloseEnoughToKeep()
+        {
+            const float riderZ = 1500f;
+            float furthest = riderZ + ElkSchedule.FogReach + ElkSchedule.FogMargin;
+            Assert.AreEqual(furthest, ElkSchedule.PastFog(riderZ + ElkSchedule.AheadMin, riderZ, float.MaxValue), 1e-3f);
+            Assert.AreEqual(furthest, ElkSchedule.PastFog(riderZ + ElkSchedule.AheadMax, riderZ, float.MaxValue), 1e-3f);
+            Assert.AreEqual(furthest, ElkSchedule.PastFog(riderZ + ElkSchedule.AheadMin, riderZ, float.NaN), 1e-3f,
+                "no reading of the fog");
+
+            // Out to the side, and spread round its middle, every elk is still well short of being cleared away
+            double reach = Math.Sqrt(Math.Pow(ElkSchedule.FogReach + ElkSchedule.FogMargin, 2) + Math.Pow(ElkSchedule.SideMax, 2));
+            Assert.Less(reach + 2f * ElkRules.SpacingMax, WildlifeRules.DespawnDistance);
+        }
+
+        [Test]
+        public void NearTheGlacier_AHerdMovedPastTheFog_StaysOnTheSnow()
+        {
+            float midday = FogHidden(SkyModel.MiddayVisibility);
+            for (float riderZ = WildlifeRules.LimitZ - 600f; riderZ <= WildlifeRules.LimitZ - ElkSchedule.AheadMin; riderZ += 10f)
+            {
+                float z = ElkSchedule.PastFog(riderZ + ElkSchedule.AheadMin, riderZ, midday);
+                Assert.LessOrEqual(z, WildlifeRules.LimitZ, "rider at " + riderZ);
+                Assert.GreaterOrEqual(z, riderZ + ElkSchedule.AheadMin, "rider at " + riderZ + ": never nearer than it was rolled");
+            }
+        }
+
+        [Test]
         public void NothingIsDue_WithNoRoomLeftBeforeTheGlacier()
         {
             var schedule = new ElkSchedule();
@@ -163,19 +268,35 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(ElkSchedule.FirstZ(19), schedule.NextZ);
         }
 
+        // How far off the fog of a time of day hides a new thing, worked out as the game does it
+        private static float FogHidden(float visibility)
+        {
+            return NpcSpawnRules.FogHiddenDistance(SkyModel.FogDensity(visibility));
+        }
+
         // A rider coming straight down the slope from the top in 5 m steps; misses every
         // (missEvery)th try when not zero, as trees and runs would
         private static List<Placed> Ride(int seed, int missEvery)
+        {
+            return RideFrames(seed, 0f, 5f, 1f, missEvery);
+        }
+
+        // A rider coming straight down from startZ at speed metres a second, seen once a frame of
+        // dt seconds, a herd tried on the first frame it is due; misses every (missEvery)th try
+        // when not zero, as trees and runs would
+        private static List<Placed> RideFrames(int seed, float startZ, float speed, float dt, int missEvery)
         {
             var placed = new List<Placed>();
             var schedule = new ElkSchedule();
             schedule.Reset(seed);
             int tries = 0;
-            for (float z = 0f; z <= 9200f; z += 5f)
+            for (int frame = 0; ; frame++)
             {
+                float z = startZ + speed * dt * frame;
+                if (z > 9200f) break;
                 if (!schedule.IsDue(z)) continue;
 
-                ElkSpot spot = schedule.Spot(seed, 12f, z);
+                ElkSpot spot = schedule.Spot(seed, RiderX, z);
                 tries++;
                 if (missEvery > 0 && tries % (missEvery + 1) == 0)
                 {

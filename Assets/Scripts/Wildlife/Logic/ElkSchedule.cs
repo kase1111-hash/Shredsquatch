@@ -20,9 +20,10 @@ namespace Shredsquatch.Wildlife
     /// <summary>
     /// When and where the elk herds appear down a run, from the run's seed and the distance down
     /// the slope alone: the first herd once the rider is 700-1100 m down, then one every
-    /// 900-1600 m after each herd is placed, each 140-260 m ahead of the rider and 20-60 m to one
-    /// side of its line, facing that line. When a spot will not do (trees, a run, in sight), the
-    /// next try is 50 m further on, with fresh rolls.
+    /// 900-1600 m after each herd is placed, each 140-260 m ahead of the rider (further out when
+    /// the fog would show it there: PastFog) and 20-60 m to one side of its line, facing that
+    /// line. When a spot will not do (trees, a run, in sight), the next try is 50 m further on,
+    /// with fresh rolls.
     /// </summary>
     public sealed class ElkSchedule
     {
@@ -39,6 +40,23 @@ namespace Shredsquatch.Wildlife
         /// <summary>A herd faces the rider's line, give or take this many degrees.</summary>
         public const float FacingJitter = 30f;
 
+        /// <summary>
+        /// A herd moved out of the fog stands this far past the fog line: room for its elk around
+        /// its middle and for the chase camera sitting behind the rider.
+        /// </summary>
+        public const float FogMargin = 20f;
+
+        /// <summary>
+        /// The fog line is taken as no further off than this, so a herd is never moved more than
+        /// FogReach + FogMargin ahead (well inside WildlifeRules.DespawnDistance and the loaded snow).
+        /// </summary>
+        public const float FogReach = 300f;
+
+        // Where the next herd is due by the schedule alone: the first herd's z plus every gap and
+        // retry since. Its rolls are keyed by this, never by where the rider happened to be on the
+        // frame a herd was placed, so a seed gives the same herds whatever the speed or frame rate
+        private float _keyZ;
+
         /// <summary>The rider's z at which the next herd is tried.</summary>
         public float NextZ { get; private set; }
 
@@ -49,6 +67,7 @@ namespace Shredsquatch.Wildlife
         public void Reset(int seed)
         {
             NextZ = FirstZ(seed);
+            _keyZ = NextZ;
             Placed = 0;
         }
 
@@ -58,7 +77,7 @@ namespace Shredsquatch.Wildlife
             return Lerp(FirstMin, FirstMax, TerrainFeatures.U01(seed, 0, 0, WildlifeRules.SaltElkSchedule));
         }
 
-        /// <summary>How much further down the next herd is tried after the one tried at triedZ was placed.</summary>
+        /// <summary>How much further down the next herd is tried after the one due at triedZ (by the schedule) was placed.</summary>
         public static float Gap(int seed, float triedZ)
         {
             return Lerp(GapMin, GapMax, TerrainFeatures.U01(seed, Key(triedZ), 1, WildlifeRules.SaltElkSchedule));
@@ -73,7 +92,7 @@ namespace Shredsquatch.Wildlife
         /// <summary>The spot for the herd tried now, with the rider at (riderX, riderZ).</summary>
         public ElkSpot Spot(int seed, float riderX, float riderZ)
         {
-            return SpotAt(seed, Key(NextZ), riderX, riderZ);
+            return SpotAt(seed, Key(_keyZ), riderX, riderZ);
         }
 
         /// <summary>The spot for the herd tried at key (the scheduled z in whole metres) with the rider at (riderX, riderZ).</summary>
@@ -103,13 +122,31 @@ namespace Shredsquatch.Wildlife
         public void Place(int seed, float riderZ)
         {
             Placed++;
-            NextZ = Math.Max(NextZ, riderZ) + Gap(seed, NextZ);
+
+            // Due a gap past where the rider really is, but rolled from where the schedule says
+            float gap = Gap(seed, _keyZ);
+            _keyZ += gap;
+            NextZ = Math.Max(NextZ, riderZ) + gap;
         }
 
         /// <summary>No room for the herd tried now: try again a little further on.</summary>
         public void Miss()
         {
+            _keyZ += RetryStep;
             NextZ += RetryStep;
+        }
+
+        /// <summary>
+        /// Where the middle of a herd rolled at spotZ stands, with the rider at riderZ and the fog
+        /// hiding a new thing fogHidden metres along the view (MaxValue: no fog): where it was
+        /// rolled when that is past the fog, else FogMargin past the fog line (taken as no further
+        /// than FogReach), so nobody sees it appear; never past WildlifeRules.LimitZ.
+        /// </summary>
+        public static float PastFog(float spotZ, float riderZ, float fogHidden)
+        {
+            float fog = float.IsNaN(fogHidden) ? FogReach : Math.Min(fogHidden, FogReach);
+            float clear = riderZ + fog + FogMargin;
+            return spotZ >= clear ? spotZ : Math.Min(clear, WildlifeRules.LimitZ);
         }
 
         private static int Key(float z)

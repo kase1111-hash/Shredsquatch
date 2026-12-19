@@ -42,7 +42,10 @@ namespace Shredsquatch.Wildlife
         public const float GallopMin = 12f;
         public const float GallopMax = 16f;
 
-        /// <summary>Degrees between neighbouring elk's headings when a herd scatters.</summary>
+        /// <summary>
+        /// Degrees between neighbouring elk's headings when a herd scatters (closer when the threat
+        /// beside or below the herd leaves less room: FanSpread).
+        /// </summary>
         public const float SpreadMin = 30f;
         public const float SpreadMax = 60f;
 
@@ -52,7 +55,7 @@ namespace Shredsquatch.Wildlife
         /// <summary>No elk runs more than this many degrees off straight away from the threat.</summary>
         public const float AwayLimit = 85f;
 
-        /// <summary>The middle of the fan is never further than this from straight downhill (they run across or down, not up).</summary>
+        /// <summary>No elk runs further than this from straight downhill, whatever the threat (they run across or down, not up).</summary>
         public const float UphillLimit = 110f;
 
         /// <summary>How long a fleeing elk runs before it leaves (sooner once nobody sees it), seconds.</summary>
@@ -126,25 +129,37 @@ namespace Shredsquatch.Wildlife
         }
 
         /// <summary>
+        /// Degrees between neighbouring headings of a scattering herd of count: spread, narrowed
+        /// only when the fan would be wider than the room between AwayLimit and UphillLimit (a
+        /// threat beside or below the herd), so that every elk still runs away from it and none
+        /// runs up the slope.
+        /// </summary>
+        public static float FanSpread(float awayYaw, int count, float spread)
+        {
+            if (count < 2) return spread;
+            Room(Wrap180(awayYaw), out float lowest, out float highest);
+            return Math.Min(spread, (highest - lowest) / (count - 1));
+        }
+
+        /// <summary>
         /// The first (leftmost, lowest) heading of a scattering herd's fan, degrees: the fan of
-        /// count headings spread apart faces away from the threat (awayYaw), turned off an uphill
-        /// line toward across the slope as far as UphillLimit, and every heading in it stays
-        /// within AwayLimit of awayYaw. Heading k of the fan is FanStart + k * spread.
+        /// count headings FanSpread apart faces away from the threat (awayYaw), turned off an
+        /// uphill line toward across the slope, and every heading in it stays within AwayLimit of
+        /// awayYaw and within UphillLimit of straight downhill. Heading k of the fan is
+        /// FanStart + k * FanSpread.
         /// </summary>
         public static float FanStart(float awayYaw, int count, float spread)
         {
             float away = Wrap180(awayYaw);
-            float width = spread * Math.Max(0, count - 1);
+            float width = FanSpread(away, count, spread) * Math.Max(0, count - 1);
 
             // The middle runs away, but no further uphill than UphillLimit: across the slope
             float middle = Math.Clamp(away, -UphillLimit, UphillLimit);
-            float first = middle - 0.5f * width;
 
-            // ...and the whole fan points away from the threat
-            float lowest = away - AwayLimit;
-            float highest = away + AwayLimit - width;
-            if (highest < lowest) highest = lowest;
-            return Math.Clamp(first, lowest, highest);
+            // ...and the whole fan keeps away from the threat and off the uphill line, as near
+            // that middle as it can
+            Room(away, out float lowest, out float highest);
+            return Math.Clamp(middle - 0.5f * width, lowest, Math.Max(lowest, highest - width));
         }
 
         /// <summary>
@@ -156,6 +171,7 @@ namespace Shredsquatch.Wildlife
         public static void Scatter(float awayYaw, int count, float spread, float[] lateral, float[] headings)
         {
             float start = FanStart(awayYaw, count, spread);
+            float step = FanSpread(awayYaw, count, spread);
             for (int i = 0; i < count; i++)
             {
                 // Its place from the left: how many stand left of it (ties by order)
@@ -164,7 +180,7 @@ namespace Shredsquatch.Wildlife
                 {
                     if (lateral[j] < lateral[i] || (lateral[j] == lateral[i] && j < i)) rank++;
                 }
-                headings[i] = Wrap180(start + rank * spread);
+                headings[i] = Wrap180(start + rank * step);
             }
         }
 
@@ -251,6 +267,15 @@ namespace Shredsquatch.Wildlife
         public static float DeltaAngle(float from, float to)
         {
             return Wrap180(to - from);
+        }
+
+        // The headings an elk running from a threat that way may take: within AwayLimit of away
+        // and within UphillLimit of straight downhill. With the threat below the herd, that is
+        // across the slope on away's own side (straight below counts as the +X side)
+        private static void Room(float away, out float lowest, out float highest)
+        {
+            lowest = Math.Max(away - AwayLimit, -UphillLimit);
+            highest = Math.Min(away + AwayLimit, UphillLimit);
         }
 
         // True when (x, z) keeps SpacingMin from every elk placed before index

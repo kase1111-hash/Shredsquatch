@@ -9,9 +9,10 @@ namespace Shredsquatch.Wildlife
     ///
     /// The first herd stands a little way down the run and then one every kilometre or so
     /// (ElkSchedule, from the run's seed and the distance down the slope): 140-260 m ahead of the
-    /// rider, 20-60 m to one side, on open snow off the groomed runs, clear of trees, where nobody
-    /// sees it appear. At most two natural herds are out at once. Herds are pooled: their bodies
-    /// are built once (ahead of time at a quiet moment) and only shown and hidden after that.
+    /// rider, or just past the fog line when the fog would show it nearer, 20-60 m to one side,
+    /// on open snow off the groomed runs, clear of trees, where nobody sees it appear. At most two
+    /// natural herds are out at once. Herds are pooled: their bodies are built once (ahead of
+    /// time at a quiet moment) and only shown and hidden after that.
     /// </summary>
     public sealed class ElkSpecies : WildlifeSpecies
     {
@@ -173,6 +174,10 @@ namespace Shredsquatch.Wildlife
 
             int seed = Director.Seed;
             ElkSpot spot = _schedule.Spot(seed, rider.x, rider.z);
+
+            // In clear air (midday most of all) the fog would not hide a herd appearing where it
+            // was rolled: it stands just past the fog line instead
+            spot.Z = ElkSchedule.PastFog(spot.Z, rider.z, Director.FogHidden);
             int count = Layout(spot, seed);
             if (count < ElkRules.MinHerd)
             {
