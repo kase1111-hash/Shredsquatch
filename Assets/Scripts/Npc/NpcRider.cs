@@ -1,0 +1,743 @@
+using System;
+using UnityEngine;
+using UnityEngine.Rendering;
+using Shredsquatch.Art;
+using Shredsquatch.Audio;
+using Shredsquatch.Terrain;
+using Shredsquatch.Toys;
+
+namespace Shredsquatch.Npc
+{
+    /// <summary>
+    /// One rider on the slope, pooled and moved by NpcDirector: it carves S-turns down the hill
+    /// near the player, keeps to a groomed run when one is near, steers round trees, glides
+    /// over the snow and poses its toy body (one skinned renderer). It reacts to snowballs and
+    /// pellets (swerve, speed burst, an angry line, a shaken fist), to the Sasquatch (a scared
+    /// line, flailing, fleeing) and to the player's tricks (a cheer). No physics body: a
+    /// trigger on Default catches shots and never touches the player.
+    /// </summary>
+    public class NpcRider : MonoBehaviour, IShotTarget
+    {
+        /// <summary>Render bounds about the rider's feet: wide enough for skis, poles held up and a lean.</summary>
+        public static readonly Bounds BodyBounds = new Bounds(new Vector3(0f, 1.25f, 0f), new Vector3(2.8f, 3.3f, 3.2f));
+
+        private const float BubbleHeight = 2.3f;
+        private const float BubbleSeconds = 2.5f;
+
+        /// <summary>Lines further than this from the player go unsaid: nobody would read them.</summary>
+        private const float HearingRange = 70f;
+
+        private const float FearRange = 60f;
+        private const float FleeSeconds = 3f;
+        private const float GrudgeSeconds = 25f;
+        private const float PassRange = 12f;
+        private const float WhooshRange = 6.5f;
+        private const float PoseRange = 300f;
+        private const float HideAfter = 0.3f;
+        private const float GiveUpAfter = 4f;
+        private const float LaneRefresh = 0.25f;
+        private const float PlantSeconds = 0.45f;
+
+        /// <summary>
+        /// Solid things a rider steers round: trees and rocks sit on Obstacles (10) or on Default
+        /// (0) depending on whether a prefab or the procedural factory made them, and lift towers
+        /// and ramps are on Default. Triggers (targets, coins, other riders) are ignored.
+        /// </summary>
+        internal const int ObstacleMask = (1 << 0) | (1 << 10);
+
+        private NpcDirector _director;
+        private NpcArchetypeInfo _info;
+        private readonly NpcCarver _carver = new NpcCarver();
+        private readonly NpcPose _pose = new NpcPose();
+        private NpcPoseInput _poseInput;
+
+        private Transform _rig;
+        private Transform[] _bones;
+        private SkinnedMeshRenderer _skin;
+        private CapsuleCollider _collider;
+
+        private bool _active;
+        private bool _hidden;
+        private bool _snapPose;
+        private float _unloadedFor;
+        private Vector3 _normal = Vector3.up;
+
+        // Riding
+        private NpcLane _lane;
+        private float _laneTimer;
+        private float _homeX;
+        private float _factor;
+        private float _cruiseFactor;
+        private bool _overtaking;
+        private float _passSide;
+        private float _avoid;
+        private float _swerve;
+        private float _burst = 1f;
+
+        // What it knows about the player
+        private float _playerDistance;
+        private float _aheadOfPlayer;
+        private float _closingSpeed;
+
+        // Moods
+        private float _fleeUntil = NpcLineGate.Never;
+        private float _threatX;
+        private float _threatDistance;
+        private float _grudgeUntil = NpcLineGate.Never;
+        private bool _passArmed = true;
+        private bool _whooshArmed = true;
+        private float _lastLine = NpcLineGate.Never;
+        private float _bubbleUntil = NpcLineGate.Never;
+        private NpcLineRequest _request;
+
+        // Body language
+        private float _lean;
+        private float _leanSign;
+        private float _tuck;
+        private float _lookYaw;
+        private float _plantLeftAt = NpcLineGate.Never;
+        private float _plantRightAt = NpcLineGate.Never;
+        private NpcGesture _gesture;
+        private float _gestureUntil;
+        private float _gestureSide = 1f;
+        private float _gestureWeight;
+        private NpcGesture _queued;
+        private float _queuedSeconds;
+        private bool _goofy;
+
+        public bool IsActive => _active;
+        public NpcArchetype Archetype => _info != null ? _info.Kind : NpcArchetype.HotDogger;
+        public float Speed => _carver.Speed;
+        public float X => _carver.X;
+        public float Z => _carver.Z;
+        public float PlayerDistance => _playerDistance;
+
+        #region Setup
+
+        /// <summary>Make the rider's pieces: the trigger, the bones and the skinned body. Inactive until spawned.</summary>
+        internal void Build(NpcDirector director)
+        {
+            _director = director;
+            gameObject.layer = 0;
+
+            _collider = gameObject.AddComponent<CapsuleCollider>();
+            _collider.isTrigger = true;
+            _collider.direction = 1;
+            _collider.center = new Vector3(0f, 0.95f, 0f);
+            _collider.radius = 0.5f;
+            _collider.height = 1.9f;
+
+            _rig = new GameObject("Rig").transform;
+            _rig.SetParent(transform, false);
+            _bones = new Transform[NpcRig.BoneCount];
+            for (int i = 0; i < _bones.Length; i++)
+            {
+                var bone = new GameObject(((NpcBone)i).ToString()).transform;
+                bone.SetParent(_rig, false);
+                _bones[i] = bone;
+            }
+
+            var body = new GameObject("Body");
+            body.layer = gameObject.layer;
+            body.transform.SetParent(transform, false);
+            _skin = body.AddComponent<SkinnedMeshRenderer>();
+            _skin.bones = _bones;
+            _skin.rootBone = _rig;
+            _skin.updateWhenOffscreen = false;
+            _skin.quality = SkinQuality.Bone1;
+            _skin.skinnedMotionVectors = false;
+            _skin.shadowCastingMode = ShadowCastingMode.On;
+            _skin.receiveShadows = true;
+
+            gameObject.SetActive(false);
+        }
+
+        /// <summary>Start down the slope with a body, from a plan the director made.</summary>
+        internal void Activate(in NpcSpawnPlan plan, NpcArchetypeInfo info, Mesh mesh, Material[] materials)
+        {
+            _info = info;
+
+            // Who is talking, for the hierarchy and for anything that names a bubble's speaker
+            gameObject.name = info.Title;
+            _carver.Reset(plan.X, plan.Z, plan.Speed, plan.Amplitude, plan.Phase);
+            _factor = plan.SpeedFactor;
+            _cruiseFactor = plan.CruiseFactor;
+            _overtaking = plan.FromBehind;
+            _passSide = plan.PassSide >= 0f ? 1f : -1f;
+            _goofy = plan.Goofy;
+            _homeX = plan.X;
+            _lane = new NpcLane(plan.X, 28f, false);
+            _laneTimer = 0f;
+
+            _unloadedFor = 0f;
+            _normal = Vector3.up;
+            _avoid = 0f;
+            _swerve = 0f;
+            _burst = 1f;
+            _playerDistance = float.MaxValue;
+            _aheadOfPlayer = 0f;
+            _closingSpeed = 0f;
+            _fleeUntil = NpcLineGate.Never;
+            _grudgeUntil = NpcLineGate.Never;
+            _passArmed = true;
+            _whooshArmed = true;
+            _lastLine = NpcLineGate.Never;
+            _bubbleUntil = NpcLineGate.Never;
+            _request.Clear();
+            _lean = 0f;
+            _leanSign = 0f;
+            _tuck = 0f;
+            _lookYaw = 0f;
+            _plantLeftAt = NpcLineGate.Never;
+            _plantRightAt = NpcLineGate.Never;
+            _gesture = NpcGesture.None;
+            _gestureWeight = 0f;
+            _queued = NpcGesture.None;
+
+            _skin.sharedMesh = mesh;
+            _skin.sharedMaterials = materials;
+            _skin.localBounds = BodyBounds;
+
+            _active = true;
+            gameObject.SetActive(true);
+            _hidden = true;
+            SetHidden(false);
+
+            // Stand on the snow and take a pose before the first frame is drawn
+            if (_director.TryGetGround(plan.X, plan.Z, out float ground, out Vector3 normal))
+            {
+                _normal = normal;
+                PlaceRoot(ground);
+            }
+            _snapPose = true;
+            Pose(Time.time, 0f, _director.PlayerPosition);
+        }
+
+        internal void Deactivate()
+        {
+            _active = false;
+            _request.Clear();
+            gameObject.SetActive(false);
+        }
+
+        #endregion
+
+        #region Per frame
+
+        internal void Tick(float dt, float now)
+        {
+            if (!_active) return;
+
+            // The snow under the rider: while its chunk is not loaded it waits, then hides
+            if (!_director.TryGetGround(_carver.X, _carver.Z, out _, out _))
+            {
+                _unloadedFor += dt;
+                if (_unloadedFor > HideAfter) SetHidden(true);
+                return;
+            }
+            _unloadedFor = 0f;
+
+            Vector3 player = _director.PlayerPosition;
+            MeasurePlayer(player);
+            React(now, dt, player);
+
+            float desired = Steer(now, dt, player, out float slow);
+            float target = TargetSpeed(now, dt) * slow;
+            _carver.Step(dt, desired, target);
+            if (_carver.Z > NpcSpawnRules.StopZ)
+            {
+                _carver.Z = NpcSpawnRules.StopZ;
+                _carver.Speed = 0f;
+            }
+
+            _swerve = Mathf.MoveTowards(_swerve, 0f, dt * 1.1f);
+            _burst = Mathf.MoveTowards(_burst, 1f, dt * 0.25f);
+
+            // The next stretch of snow may be a chunk that is still loading: wait for it there
+            if (!_director.TryGetGround(_carver.X, _carver.Z, out float ground, out Vector3 normal))
+            {
+                _unloadedFor += dt;
+                return;
+            }
+
+            _normal = Vector3.Slerp(_normal, normal, 1f - Mathf.Exp(-10f * dt));
+            PlaceRoot(ground);
+            if (_hidden) SetHidden(false);
+
+            Pose(now, dt, player);
+        }
+
+        /// <summary>Time to go: lost on an unloaded chunk, or too far from the player (but not mid-line).</summary>
+        internal bool WantsToLeave(float now)
+        {
+            if (!_active) return false;
+            if (_unloadedFor > GiveUpAfter) return true;
+            if (now < _bubbleUntil) return false;
+            return NpcSpawnRules.ShouldDespawn(_playerDistance, _aheadOfPlayer, _closingSpeed);
+        }
+
+        private void MeasurePlayer(Vector3 player)
+        {
+            Vector3 position = transform.position;
+            _playerDistance = Vector3.Distance(position, player);
+            _aheadOfPlayer = _carver.Z - player.z;
+
+            // How fast the gap to the player shrinks: positive when catching up from behind
+            float riderVz = Mathf.Cos(_carver.Heading) * _carver.Speed;
+            float playerVz = _director.PlayerVelocity.z;
+            _closingSpeed = _aheadOfPlayer < 0f ? riderVz - playerVz : playerVz - riderVz;
+        }
+
+        private void PlaceRoot(float ground)
+        {
+            Quaternion yaw = Quaternion.Euler(0f, _carver.Heading * Mathf.Rad2Deg, 0f);
+            Quaternion tilt = Quaternion.FromToRotation(Vector3.up, _normal);
+            transform.SetPositionAndRotation(new Vector3(_carver.X, ground, _carver.Z), tilt * yaw);
+        }
+
+        private void SetHidden(bool hidden)
+        {
+            if (_hidden == hidden) return;
+            _hidden = hidden;
+            if (_skin != null) _skin.enabled = !hidden;
+            if (_collider != null) _collider.enabled = !hidden;
+        }
+
+        #endregion
+
+        #region Riding
+
+        private float Steer(float now, float dt, Vector3 player, out float slow)
+        {
+            slow = 1f;
+            UpdateLane(dt);
+
+            float preferSide = _lane.Centre >= _carver.X ? 1f : -1f;
+            float playerAhead = player.z - _carver.Z;
+
+            // An overtaker lines up to pass close beside the player, then carves on
+            float desired = _overtaking && playerAhead > -6f && playerAhead < 45f
+                ? _carver.HeadingToward(player.x + _passSide * 4.5f)
+                : _carver.CarveHeading(LaneAhead());
+
+            // Trees ahead: hold the strongest recent swerve and let it ease off, so the rider
+            // does not wobble round a trunk; slow down when one is very close
+            float bias = AvoidTrees(preferSide, out float nearest);
+            _avoid = Mathf.Abs(bias) >= Mathf.Abs(_avoid) ? bias : Mathf.MoveTowards(_avoid, 0f, dt * 2.5f);
+            if (nearest < 4f) slow = 0.75f;
+            desired += _avoid;
+
+            // Never through the player: give way to them ahead, sidestep them coming from behind
+            float dx = player.x - _carver.X;
+            desired += NpcSteering.GiveWay(dx, playerAhead, 2.6f, 14f, preferSide);
+            desired += 0.6f * NpcSteering.GiveWay(dx, -playerAhead, 2f, 8f, preferSide);
+            desired += _director.Separation(this, preferSide);
+
+            if (now < _fleeUntil) desired += NpcSteering.FleeBias(_threatX, _threatDistance, FearRange + 15f, preferSide);
+            desired += _swerve;
+            return desired;
+        }
+
+        private float TargetSpeed(float now, float dt)
+        {
+            // Overtakers ease to cruising speed once they are well past the player
+            if (_overtaking && _aheadOfPlayer > 25f) _overtaking = false;
+            if (!_overtaking && _factor > _cruiseFactor && _aheadOfPlayer > 0f)
+            {
+                _factor = Mathf.MoveTowards(_factor, _cruiseFactor, dt * 0.06f);
+            }
+
+            float target = NpcSteering.TargetSpeed(_director.PlayerSpeed, _factor);
+            if (now < _fleeUntil) target = Mathf.Min(NpcSteering.MaxSpeed, target * 1.3f + 2f);
+            target *= _burst;
+
+            // Pull up at the bottom of the snow, short of the glacier
+            return Mathf.Min(target, NpcSteering.StoppingSpeed(_carver.Z, NpcSpawnRules.StopZ, 3f));
+        }
+
+        // Which lane to carve: a groomed run near the rider, else its own line over open snow
+        private void UpdateLane(float dt)
+        {
+            _laneTimer -= dt;
+            if (!_lane.OnRun)
+            {
+                // Over open snow the line follows the rider slowly, so a swerve round a tree sticks
+                _homeX = Mathf.MoveTowards(_homeX, _carver.X, dt * 0.5f);
+                _lane.Centre = _homeX;
+            }
+            if (_laneTimer > 0f) return;
+            _laneTimer = LaneRefresh;
+
+            if (_director.TryGetRun(_carver.X, _carver.Z + _carver.LookAhead, out float centre)
+                && Mathf.Abs(_carver.X - centre) < 40f)
+            {
+                _lane = new NpcLane(centre, (float)RunLayout.HalfWidth, true);
+                return;
+            }
+
+            if (_lane.OnRun) _homeX = _carver.X;
+            _lane = new NpcLane(_homeX, 28f, false);
+        }
+
+        private NpcLane LaneAhead()
+        {
+            if (!_lane.OnRun) return _lane;
+            return _director.TryGetRun(_carver.X, _carver.Z + _carver.LookAhead, out float centre)
+                ? new NpcLane(centre, _lane.HalfWidth, true)
+                : _lane;
+        }
+
+        private float AvoidTrees(float preferSide, out float nearest)
+        {
+            nearest = float.MaxValue;
+            RaycastHit[] hits = _director.Hits;
+            if (hits == null) return 0f;
+
+            float heading = _carver.Heading;
+            var direction = new Vector3(Mathf.Sin(heading), 0f, Mathf.Cos(heading));
+            var right = new Vector3(direction.z, 0f, -direction.x);
+            float range = Mathf.Clamp(_carver.Speed * 1.1f, 8f, 30f);
+            Vector3 origin = transform.position + Vector3.up;
+
+            int count = Physics.SphereCastNonAlloc(origin, 0.7f, direction, hits, range, ObstacleMask, QueryTriggerInteraction.Ignore);
+            bool any = false;
+            float lateral = 0f;
+            float best = range;
+            for (int i = 0; i < count; i++)
+            {
+                RaycastHit hit = hits[i];
+                float distance = hit.distance;
+                Vector3 point = hit.point;
+                if (distance <= 0f)
+                {
+                    // Already touching it: steer away from its middle
+                    point = hit.collider != null ? hit.collider.bounds.center : origin;
+                    distance = 0f;
+                }
+                if (distance < best || !any)
+                {
+                    best = distance;
+                    lateral = Vector3.Dot(point - origin, right);
+                    any = true;
+                }
+            }
+
+            if (!any) return 0f;
+            nearest = best;
+            return NpcSteering.AvoidObstacle(best, lateral, range, preferSide);
+        }
+
+        #endregion
+
+        #region Reactions
+
+        private void React(float now, float dt, Vector3 player)
+        {
+            // The Sasquatch: a scared line, flailing arms, and run
+            if (_director.SasquatchActive)
+            {
+                Vector3 beast = _director.SasquatchPosition;
+                float dx = beast.x - _carver.X;
+                float dz = beast.z - _carver.Z;
+                float distance = Mathf.Sqrt(dx * dx + dz * dz);
+                if (distance < FearRange)
+                {
+                    if (now >= _fleeUntil)
+                    {
+                        RequestLine(NpcMood.Scared, now);
+                        SetGesture(NpcGesture.Flail, 1.8f, 1f, now);
+                    }
+                    _fleeUntil = now + FleeSeconds;
+                    _threatX = dx;
+                    _threatDistance = distance;
+                }
+            }
+
+            // Close passes: a swish and maybe a word
+            bool moving = _carver.Speed > 4f || _director.PlayerSpeed > 4f;
+            if (_playerDistance < WhooshRange)
+            {
+                if (_whooshArmed && moving)
+                {
+                    _whooshArmed = false;
+                    Play(ToyCue.NpcWhoosh);
+                }
+            }
+            else if (_playerDistance > WhooshRange + 8f)
+            {
+                _whooshArmed = true;
+            }
+
+            if (_playerDistance < PassRange)
+            {
+                if (_passArmed)
+                {
+                    _passArmed = false;
+                    OnPass(now, player);
+                }
+            }
+            else if (_playerDistance > PassRange + 10f)
+            {
+                _passArmed = true;
+            }
+
+            TrySpeak(now);
+        }
+
+        private void OnPass(float now, Vector3 player)
+        {
+            float side = SideToward(player);
+            if (now < _grudgeUntil)
+            {
+                SetGesture(NpcGesture.FistShake, 2f, side, now);
+                if (_director.Roll(NpcDirector.SaltChance) < 0.7) RequestLine(NpcMood.Angry, now);
+                return;
+            }
+
+            if (now < _fleeUntil) return;
+            if (_carver.Speed < 2f) SetGesture(NpcGesture.Wave, 2.2f, side, now);
+            if (_director.Roll(NpcDirector.SaltChance) < 0.5) RequestLine(NpcMood.Chatter, now);
+        }
+
+        /// <summary>Hit by a snowball or a pellet: swerve off the shot's line, burst away, shout, and remember who did it.</summary>
+        public bool OnShot(ShotInfo shot)
+        {
+            if (!_active || _director == null) return false;
+
+            float now = Time.time;
+            float shotX = shot.Direction.x;
+            float shooterDx = shot.ShooterPosition.x - _carver.X;
+            float fallback = _director.Roll(NpcDirector.SaltSide) < 0.5 ? -1f : 1f;
+            _swerve = NpcSteering.SwerveSide(shotX, shooterDx, fallback) * 0.85f;
+            _burst = 1.35f;
+            _grudgeUntil = now + GrudgeSeconds;
+
+            float side = SideToward(shot.ShooterPosition);
+            SetGesture(NpcGesture.Flinch, 0.3f, side, now);
+            _queued = NpcGesture.FistShake;
+            _queuedSeconds = 2.2f;
+
+            RequestLine(NpcMood.Angry, now);
+            return true;
+        }
+
+        internal bool CanCheer(float now)
+        {
+            return _active && !_hidden && now >= _grudgeUntil && now >= _fleeUntil;
+        }
+
+        internal void Cheer(float now)
+        {
+            SetGesture(NpcGesture.Cheer, 1.4f, 1f, now);
+        }
+
+        /// <summary>Ask to say a line; it waits a moment if the slope is busy, and lapses if it stays busy.</summary>
+        internal void RequestLine(NpcMood mood, float now)
+        {
+            if (!_active) return;
+            _request.Offer(mood, now);
+            TrySpeak(now);
+        }
+
+        private void TrySpeak(float now)
+        {
+            if (!_request.IsWaiting(now)) return;
+            if (_hidden || _playerDistance > HearingRange || _director.Quiet)
+            {
+                _request.Clear();
+                return;
+            }
+
+            NpcLineGate gate = _director.Gate;
+            if (!gate.IsOpen(now, _lastLine)) return;
+
+            NpcMood mood = _request.Mood;
+            _request.Clear();
+            string line = _director.PickLine(_info.Kind, mood);
+            if (string.IsNullOrEmpty(line)) return;
+
+            gate.Spoke(now);
+            _lastLine = now;
+            _bubbleUntil = now + BubbleSeconds;
+            Shout(line, mood);
+        }
+
+        private void Shout(string line, NpcMood mood)
+        {
+            if (_director.Muted) return;
+
+            // The listeners (bubbles, voices) belong to others: a fault there must not stop the riders
+            try
+            {
+                ShoutMood shoutMood = ToShoutMood(mood);
+                var tint = new Color(_info.R, _info.G, _info.B);
+                ToyEvents.Shout(new ShoutInfo(transform, line, shoutMood, tint, BubbleHeight, BubbleSeconds));
+                ToyAudio.Shout(transform.position + transform.up * 1.6f, _info.Voice, shoutMood);
+            }
+            catch (Exception e)
+            {
+                _director.Mute(e);
+            }
+        }
+
+        private void Play(ToyCue cue)
+        {
+            if (_director.Muted || _director.Quiet) return;
+            try
+            {
+                ToyAudio.PlayAt(cue, transform.position + transform.up, 1f);
+            }
+            catch (Exception e)
+            {
+                _director.Mute(e);
+            }
+        }
+
+        private static ShoutMood ToShoutMood(NpcMood mood)
+        {
+            switch (mood)
+            {
+                case NpcMood.Cheer: return ShoutMood.Cheer;
+                case NpcMood.Angry: return ShoutMood.Angry;
+                case NpcMood.Scared: return ShoutMood.Scared;
+                default: return ShoutMood.Chatter;
+            }
+        }
+
+        // -1 when the point is on the rider's left, +1 on its right
+        private float SideToward(Vector3 point)
+        {
+            return transform.InverseTransformPoint(point).x >= 0f ? 1f : -1f;
+        }
+
+        #endregion
+
+        #region Body language
+
+        private static int Rank(NpcGesture gesture)
+        {
+            switch (gesture)
+            {
+                case NpcGesture.Flinch: return 5;
+                case NpcGesture.FistShake: return 4;
+                case NpcGesture.Flail: return 3;
+                case NpcGesture.Cheer: return 2;
+                case NpcGesture.Wave: return 1;
+                default: return 0;
+            }
+        }
+
+        private void SetGesture(NpcGesture gesture, float seconds, float side, float now)
+        {
+            bool busy = _gesture != NpcGesture.None && now < _gestureUntil;
+            if (busy && Rank(gesture) < Rank(_gesture)) return;
+
+            _gesture = gesture;
+            _gestureUntil = now + seconds;
+            _gestureSide = side;
+            _queued = NpcGesture.None;
+        }
+
+        private void UpdateGesture(float now, float dt)
+        {
+            bool live = _gesture != NpcGesture.None && now < _gestureUntil;
+            if (!live && _queued != NpcGesture.None)
+            {
+                _gesture = _queued;
+                _gestureUntil = now + _queuedSeconds;
+                _queued = NpcGesture.None;
+                live = true;
+            }
+
+            _gestureWeight = Mathf.MoveTowards(_gestureWeight, live ? 1f : 0f, dt * 6f);
+            if (!live && _gestureWeight <= 0f) _gesture = NpcGesture.None;
+        }
+
+        private void Pose(float now, float dt, Vector3 player)
+        {
+            UpdateGesture(now, dt);
+
+            // Lean from how hard it is turning; a new turn plants the inside pole
+            float leanTarget = NpcSteering.LeanFor(_carver.Speed, _carver.TurnRate);
+            _lean = dt > 0f ? Mathf.Lerp(_lean, leanTarget, 1f - Mathf.Exp(-8f * dt)) : leanTarget;
+            float sign = _lean > 0.08f ? 1f : _lean < -0.08f ? -1f : _leanSign;
+            if (sign != _leanSign)
+            {
+                if (sign > 0f) _plantRightAt = now;
+                else if (sign < 0f) _plantLeftAt = now;
+                _leanSign = sign;
+            }
+
+            // Skiers tuck when running fast and straight
+            float tuckTarget = _info.IsSkier
+                ? Mathf.Clamp01((_carver.Speed - 24f) / 6f) * Mathf.Clamp01(1f - Mathf.Abs(_lean) / 0.35f)
+                : 0f;
+            _tuck = Mathf.MoveTowards(_tuck, tuckTarget, dt * 1.5f);
+
+            // Look at the player while talking, gesturing, holding a grudge or passing close
+            bool engaged = now - _lastLine < BubbleSeconds || _gestureWeight > 0.1f
+                || (now < _grudgeUntil && _playerDistance < 30f) || _playerDistance < 12f;
+            float lookTarget = 0f;
+            if (engaged)
+            {
+                // Clamped before easing, so a player straight behind never flips the head across
+                Vector3 local = transform.InverseTransformPoint(player);
+                lookTarget = Mathf.Clamp(Mathf.Atan2(local.x, local.z), -1.4f, 1.4f);
+            }
+            _lookYaw = dt > 0f ? Mathf.MoveTowards(_lookYaw, lookTarget, dt * 5f) : lookTarget;
+
+            if (!_snapPose && !(_playerDistance < 45f || (_skin.isVisible && _playerDistance < PoseRange))) return;
+
+            float pump = 0.06f * Mathf.Sin(_carver.Phase * 2f);
+            _poseInput.Style = _info.Style;
+            _poseInput.Goofy = _goofy;
+            _poseInput.Lean = _lean;
+            _poseInput.Crouch = Mathf.Clamp01(_info.Crouch + 0.3f * Mathf.Abs(_lean) / NpcSteering.MaxLean + 0.15f * _tuck + pump);
+            _poseInput.Tuck = _tuck;
+            _poseInput.Stand = 1f - Mathf.Clamp01(_carver.Speed / 3f);
+            _poseInput.Time = now;
+            _poseInput.PlantLeft = Plant(now - _plantLeftAt);
+            _poseInput.PlantRight = Plant(now - _plantRightAt);
+            _poseInput.Gesture = _gesture;
+            _poseInput.GestureWeight = _gestureWeight;
+            _poseInput.GestureSide = _gestureSide;
+            _poseInput.LookYaw = _lookYaw;
+            _pose.Solve(_poseInput);
+
+            ApplyPose(dt);
+        }
+
+        private static float Plant(float since)
+        {
+            if (since < 0f || since > PlantSeconds) return 0f;
+            return Mathf.Sin(since / PlantSeconds * Mathf.PI);
+        }
+
+        private void ApplyPose(float dt)
+        {
+            // A light filter takes the pop out of a gesture changing; a new rider snaps straight in
+            float blend = _snapPose || dt <= 0f ? 1f : 1f - Mathf.Exp(-20f * dt);
+            _snapPose = false;
+
+            for (int i = 0; i < _bones.Length; i++)
+            {
+                Vec3 p = _pose.Position[i];
+                Vec3 a = _pose.Axis[i];
+                Vec3 f = _pose.Front[i];
+                var position = new Vector3(p.X, p.Y, p.Z);
+                Quaternion rotation = Quaternion.LookRotation(new Vector3(f.X, f.Y, f.Z), new Vector3(a.X, a.Y, a.Z));
+
+                Transform bone = _bones[i];
+                if (blend < 1f)
+                {
+                    position = Vector3.Lerp(bone.localPosition, position, blend);
+                    rotation = Quaternion.Slerp(bone.localRotation, rotation, blend);
+                }
+                bone.localPosition = position;
+                bone.localRotation = rotation;
+            }
+        }
+
+        #endregion
+    }
+}
