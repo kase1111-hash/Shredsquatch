@@ -1,0 +1,458 @@
+using System;
+using Shredsquatch.Art;
+
+namespace Shredsquatch.Wildlife
+{
+    /// <summary>
+    /// The bones of the shared quadruped rig, the same for the elk, the bear and the fox (each
+    /// leaves the bones it has no use for empty). Every bone's own +Y runs along it from its
+    /// joint and +Z is its front: Hips and Chest sit together at the middle of the spine with +Y
+    /// up the back and +Z toward the head (the hips' half of the trunk reaches back, the chest's
+    /// forward); the neck's +Z is its throat; the head's +Z is its snout; a leg's +Y runs down
+    /// to the next joint, the lower leg's to the sole of the foot; a tail bone's +Y runs away
+    /// from the body. The bear's scarf ends hang from the knot on its neck.
+    /// </summary>
+    public enum CritterBone
+    {
+        Hips,
+        Chest,
+        Neck,
+        Head,
+        TailBase,
+        TailMid,
+        TailTip,
+        FrontUpperL,
+        FrontUpperR,
+        FrontLowerL,
+        FrontLowerR,
+        HindUpperL,
+        HindUpperR,
+        HindLowerL,
+        HindLowerR,
+        ScarfLong,
+        ScarfShort
+    }
+
+    /// <summary>
+    /// One kind of animal's proportions (metres, degrees) and the numbers its gaits run on. The
+    /// art and the pose solver both build on these. The animal's own space has +Z the way it
+    /// faces, +Y up from the snow and the snow at y = 0 under its feet. Legs are numbered
+    /// front left, front right, hind left, hind right.
+    /// </summary>
+    public sealed class CritterShape
+    {
+        public CritterKind Kind { get; private set; }
+
+        /// <summary>The model's size against the species' base build (an elk cow is a smaller bull without antlers).</summary>
+        public float Scale { get; private set; }
+
+        /// <summary>The middle of the spine (where Hips and Chest meet) above the snow, standing.</summary>
+        public float SpineHeight { get; private set; }
+
+        /// <summary>How far the belly hangs below the spine joint (what touches the snow when it lies or slides).</summary>
+        public float Belly { get; private set; }
+
+        /// <summary>Where the neck leaves the chest, in the Chest bone's space.</summary>
+        public Vec3 NeckBase { get; private set; }
+        public float NeckLength { get; private set; }
+
+        /// <summary>The neck's rise above the level, standing at ease.</summary>
+        public float NeckPitch { get; private set; }
+
+        /// <summary>The snout's angle below the level, standing at ease.</summary>
+        public float HeadDown { get; private set; }
+
+        /// <summary>The head joint to the top of the head (antlers or ears), head level.</summary>
+        public float HeadTop { get; private set; }
+
+        /// <summary>How far the neck and then the head may turn to look, each way.</summary>
+        public float NeckYaw { get; private set; }
+        public float HeadYaw { get; private set; }
+
+        /// <summary>Head down at the snow: the neck's angle (below the level) and the snout's.</summary>
+        public float GrazeNeck { get; private set; }
+        public float GrazeHead { get; private set; }
+
+        /// <summary>Where the tail leaves the rump, in the Hips bone's space.</summary>
+        public Vec3 TailSocket { get; private set; }
+
+        /// <summary>Each tail bone's length (TailBase, TailMid, TailTip); 0 = not used.</summary>
+        public float TailBase { get; private set; }
+        public float TailMid { get; private set; }
+        public float TailTip { get; private set; }
+
+        /// <summary>How far the tail hangs below straight back, at ease.</summary>
+        public float TailHang { get; private set; }
+
+        /// <summary>The right shoulder in Chest space and the right hip in Hips space (the left ones mirror x).</summary>
+        public Vec3 FrontSocket { get; private set; }
+        public Vec3 HindSocket { get; private set; }
+
+        public float FrontUpper { get; private set; }
+        public float FrontLower { get; private set; }
+        public float HindUpper { get; private set; }
+        public float HindLower { get; private set; }
+
+        /// <summary>Which way the middle joint of each leg bends: +1 forward (+Z), -1 back.</summary>
+        public float FrontKnee { get; private set; }
+        public float HindKnee { get; private set; }
+
+        /// <summary>Gait bands, metres a second: walk up to WalkTop, trot from TrotFrom to TrotTop, gallop from GallopFrom.</summary>
+        public float WalkTop { get; private set; }
+        public float TrotFrom { get; private set; }
+        public float TrotTop { get; private set; }
+        public float GallopFrom { get; private set; }
+
+        /// <summary>Per gait (walk, trot, gallop): share of the stride a foot is down, its longest sweep under the body, the slowest stride rate (Hz), how high a foot lifts and how much the body bobs.</summary>
+        public readonly float[] Duty = new float[3];
+        public readonly float[] Sweep = new float[3];
+        public readonly float[] Rate = new float[3];
+        public readonly float[] Lift = new float[3];
+        public readonly float[] Bob = new float[3];
+
+        /// <summary>The fastest stride rate, Hz (faster would flicker at 60 frames a second; the feet slide beyond it).</summary>
+        public float MaxRate { get; private set; }
+
+        /// <summary>Galloping: the spine's flex each way, and how much lower the body runs.</summary>
+        public float Flex { get; private set; }
+        public float GallopDrop { get; private set; }
+
+        /// <summary>Galloping: where in the stride each foot comes down (front left, front right, hind left, hind right).</summary>
+        public readonly float[] GallopOffset = new float[4];
+
+        public float FrontLeg => FrontUpper + FrontLower;
+        public float HindLeg => HindUpper + HindLower;
+
+        public float TailLength(int index)
+        {
+            return index == 0 ? TailBase : index == 1 ? TailMid : index == 2 ? TailTip : 0f;
+        }
+
+        /// <summary>A leg's socket (shoulder or hip) in its trunk bone's space: Chest for the front legs, Hips for the hind.</summary>
+        public Vec3 Socket(int leg)
+        {
+            Vec3 socket = leg < 2 ? FrontSocket : HindSocket;
+            return new Vec3(socket.X * CritterRig.Side(leg), socket.Y, socket.Z);
+        }
+
+        public float Upper(int leg) => leg < 2 ? FrontUpper : HindUpper;
+
+        public float Lower(int leg) => leg < 2 ? FrontLower : HindLower;
+
+        public float Knee(int leg) => leg < 2 ? FrontKnee : HindKnee;
+
+        private CritterShape()
+        {
+        }
+
+        /// <summary>This shape at another size (gait speeds scale with it too).</summary>
+        internal CritterShape Scaled(CritterKind kind, float k)
+        {
+            CritterShape s = CopyShape();
+            s.Kind = kind;
+            s.Scale = Scale * k;
+            s.SpineHeight *= k;
+            s.Belly *= k;
+            s.NeckBase = NeckBase * k;
+            s.NeckLength *= k;
+            s.HeadTop *= k;
+            s.TailSocket = TailSocket * k;
+            s.TailBase *= k;
+            s.TailMid *= k;
+            s.TailTip *= k;
+            s.FrontSocket = FrontSocket * k;
+            s.HindSocket = HindSocket * k;
+            s.FrontUpper *= k;
+            s.FrontLower *= k;
+            s.HindUpper *= k;
+            s.HindLower *= k;
+            s.WalkTop *= k;
+            s.TrotFrom *= k;
+            s.TrotTop *= k;
+            s.GallopFrom *= k;
+            for (int g = 0; g < 3; g++)
+            {
+                s.Sweep[g] *= k;
+                s.Lift[g] *= k;
+                s.Bob[g] *= k;
+            }
+            s.GallopDrop *= k;
+            return s;
+        }
+
+        private CritterShape CopyShape()
+        {
+            var s = new CritterShape();
+            s.Kind = Kind;
+            s.Scale = Scale;
+            s.SpineHeight = SpineHeight;
+            s.Belly = Belly;
+            s.NeckBase = NeckBase;
+            s.NeckLength = NeckLength;
+            s.NeckPitch = NeckPitch;
+            s.HeadDown = HeadDown;
+            s.HeadTop = HeadTop;
+            s.NeckYaw = NeckYaw;
+            s.HeadYaw = HeadYaw;
+            s.GrazeNeck = GrazeNeck;
+            s.GrazeHead = GrazeHead;
+            s.TailSocket = TailSocket;
+            s.TailBase = TailBase;
+            s.TailMid = TailMid;
+            s.TailTip = TailTip;
+            s.TailHang = TailHang;
+            s.FrontSocket = FrontSocket;
+            s.HindSocket = HindSocket;
+            s.FrontUpper = FrontUpper;
+            s.FrontLower = FrontLower;
+            s.HindUpper = HindUpper;
+            s.HindLower = HindLower;
+            s.FrontKnee = FrontKnee;
+            s.HindKnee = HindKnee;
+            s.WalkTop = WalkTop;
+            s.TrotFrom = TrotFrom;
+            s.TrotTop = TrotTop;
+            s.GallopFrom = GallopFrom;
+            Array.Copy(Duty, s.Duty, 3);
+            Array.Copy(Sweep, s.Sweep, 3);
+            Array.Copy(Rate, s.Rate, 3);
+            Array.Copy(Lift, s.Lift, 3);
+            Array.Copy(Bob, s.Bob, 3);
+            s.MaxRate = MaxRate;
+            s.Flex = Flex;
+            s.GallopDrop = GallopDrop;
+            Array.Copy(GallopOffset, s.GallopOffset, 4);
+            return s;
+        }
+
+        private static void Gaits(CritterShape s, float[] duty, float[] sweep, float[] rate, float[] lift, float[] bob)
+        {
+            Array.Copy(duty, s.Duty, 3);
+            Array.Copy(sweep, s.Sweep, 3);
+            Array.Copy(rate, s.Rate, 3);
+            Array.Copy(lift, s.Lift, 3);
+            Array.Copy(bob, s.Bob, 3);
+        }
+
+        /// <summary>A bull elk: long legs, a long neck held high, antlers.</summary>
+        internal static CritterShape Elk()
+        {
+            var s = new CritterShape
+            {
+                Kind = CritterKind.ElkBull,
+                Scale = 1f,
+                SpineHeight = 1.13f,
+                Belly = 0.36f,
+                NeckBase = new Vec3(0f, 0.22f, 0.8f),
+                NeckLength = 0.62f,
+                NeckPitch = 40f,
+                HeadDown = 35f,
+                HeadTop = 0.95f,
+                NeckYaw = 45f,
+                HeadYaw = 60f,
+                GrazeNeck = 62f,
+                GrazeHead = 80f,
+                TailSocket = new Vec3(0f, 0.2f, -0.98f),
+                TailBase = 0.14f,
+                TailHang = 55f,
+                FrontSocket = new Vec3(0.18f, -0.12f, 0.62f),
+                HindSocket = new Vec3(0.18f, -0.06f, -0.62f),
+                FrontUpper = 0.5f,
+                FrontLower = 0.55f,
+                HindUpper = 0.52f,
+                HindLower = 0.6f,
+                FrontKnee = 1f,
+                HindKnee = -1f,
+                WalkTop = 1.4f,
+                TrotFrom = 2.2f,
+                TrotTop = 5f,
+                GallopFrom = 6.5f,
+                MaxRate = 3.2f,
+                Flex = 8f,
+                GallopDrop = 0.08f
+            };
+            Gaits(s,
+                new[] { 0.66f, 0.5f, 0.38f },
+                new[] { 0.62f, 0.85f, 1.15f },
+                new[] { 0.75f, 1.45f, 1.7f },
+                new[] { 0.12f, 0.2f, 0.32f },
+                new[] { 0.015f, 0.035f, 0.07f });
+            SetGallop(s, 0.5f, 0.6f, 0f, 0.1f);
+            return s;
+        }
+
+        /// <summary>The bear: round and low, short strong legs, a short neck under the scarf.</summary>
+        internal static CritterShape Bear()
+        {
+            var s = new CritterShape
+            {
+                Kind = CritterKind.Bear,
+                Scale = 1f,
+                SpineHeight = 0.66f,
+                Belly = 0.41f,
+                NeckBase = new Vec3(0f, 0.12f, 0.7f),
+                NeckLength = 0.22f,
+                NeckPitch = 25f,
+                HeadDown = 10f,
+                HeadTop = 0.33f,
+                NeckYaw = 40f,
+                HeadYaw = 60f,
+                GrazeNeck = 45f,
+                GrazeHead = 60f,
+                TailSocket = new Vec3(0f, 0.18f, -0.72f),
+                TailBase = 0.1f,
+                TailHang = 40f,
+                FrontSocket = new Vec3(0.24f, -0.1f, 0.44f),
+                HindSocket = new Vec3(0.24f, -0.08f, -0.46f),
+                FrontUpper = 0.3f,
+                FrontLower = 0.3f,
+                HindUpper = 0.33f,
+                HindLower = 0.3f,
+                FrontKnee = -1f,
+                HindKnee = 1f,
+                WalkTop = 1.3f,
+                TrotFrom = 2.2f,
+                TrotTop = 3.6f,
+                GallopFrom = 5f,
+                MaxRate = 3.4f,
+                Flex = 15f,
+                GallopDrop = 0.05f
+            };
+            Gaits(s,
+                new[] { 0.66f, 0.5f, 0.36f },
+                new[] { 0.4f, 0.5f, 0.7f },
+                new[] { 0.85f, 1.7f, 2.2f },
+                new[] { 0.09f, 0.13f, 0.2f },
+                new[] { 0.012f, 0.03f, 0.07f });
+            SetGallop(s, 0.5f, 0.58f, 0f, 0.08f);
+            return s;
+        }
+
+        /// <summary>The snow fox: small and light, a long brush of a tail in three bones.</summary>
+        internal static CritterShape Fox()
+        {
+            var s = new CritterShape
+            {
+                Kind = CritterKind.Fox,
+                Scale = 1f,
+                SpineHeight = 0.33f,
+                Belly = 0.14f,
+                NeckBase = new Vec3(0f, 0.06f, 0.32f),
+                NeckLength = 0.13f,
+                NeckPitch = 50f,
+                HeadDown = 10f,
+                HeadTop = 0.17f,
+                NeckYaw = 50f,
+                HeadYaw = 60f,
+                GrazeNeck = 50f,
+                GrazeHead = 70f,
+                TailSocket = new Vec3(0f, 0.06f, -0.32f),
+                TailBase = 0.16f,
+                TailMid = 0.16f,
+                TailTip = 0.16f,
+                TailHang = 30f,
+                FrontSocket = new Vec3(0.08f, -0.08f, 0.26f),
+                HindSocket = new Vec3(0.08f, -0.05f, -0.25f),
+                FrontUpper = 0.15f,
+                FrontLower = 0.13f,
+                HindUpper = 0.17f,
+                HindLower = 0.15f,
+                FrontKnee = 1f,
+                HindKnee = -1f,
+                WalkTop = 0.7f,
+                TrotFrom = 1.1f,
+                TrotTop = 5.5f,
+                GallopFrom = 7.5f,
+                MaxRate = 5.5f,
+                Flex = 10f,
+                GallopDrop = 0.025f
+            };
+            Gaits(s,
+                new[] { 0.66f, 0.48f, 0.36f },
+                new[] { 0.18f, 0.26f, 0.38f },
+                new[] { 1.2f, 2.6f, 3f },
+                new[] { 0.04f, 0.07f, 0.1f },
+                new[] { 0.006f, 0.014f, 0.03f });
+            SetGallop(s, 0.5f, 0.6f, 0f, 0.1f);
+            return s;
+        }
+
+        private static void SetGallop(CritterShape s, float frontL, float frontR, float hindL, float hindR)
+        {
+            s.GallopOffset[0] = frontL;
+            s.GallopOffset[1] = frontR;
+            s.GallopOffset[2] = hindL;
+            s.GallopOffset[3] = hindR;
+        }
+    }
+
+    /// <summary>The shared quadruped rig: its bones, its legs and each kind's shape.</summary>
+    public static class CritterRig
+    {
+        public const int BoneCount = 17;
+        public const int LegCount = 4;
+        public const int TailBones = 3;
+
+        /// <summary>An elk cow is a bull at this size, without antlers.</summary>
+        public const float CowScale = 0.92f;
+
+        /// <summary>The bear's scarf knot, in its Neck bone's space (back and to the right of the neck), and the two ends that hang from it.</summary>
+        public static readonly Vec3 ScarfKnot = new Vec3(0.13f, 0.09f, -0.21f);
+        public const float ScarfLongLength = 0.3f;
+        public const float ScarfShortLength = 0.22f;
+
+        private static readonly CritterShape ElkBullShape = CritterShape.Elk();
+        private static readonly CritterShape ElkCowShape = ElkBullShape.Scaled(CritterKind.ElkCow, CowScale);
+        private static readonly CritterShape BearShape = CritterShape.Bear();
+        private static readonly CritterShape FoxShape = CritterShape.Fox();
+
+        public static CritterShape Shape(CritterKind kind)
+        {
+            switch (kind)
+            {
+                case CritterKind.ElkBull: return ElkBullShape;
+                case CritterKind.ElkCow: return ElkCowShape;
+                case CritterKind.Bear: return BearShape;
+                default: return FoxShape;
+            }
+        }
+
+        /// <summary>-1 for a left leg, +1 for a right one.</summary>
+        public static float Side(int leg)
+        {
+            return (leg & 1) == 0 ? -1f : 1f;
+        }
+
+        public static bool IsFront(int leg)
+        {
+            return leg < 2;
+        }
+
+        public static CritterBone Upper(int leg)
+        {
+            switch (leg)
+            {
+                case 0: return CritterBone.FrontUpperL;
+                case 1: return CritterBone.FrontUpperR;
+                case 2: return CritterBone.HindUpperL;
+                default: return CritterBone.HindUpperR;
+            }
+        }
+
+        public static CritterBone Lower(int leg)
+        {
+            switch (leg)
+            {
+                case 0: return CritterBone.FrontLowerL;
+                case 1: return CritterBone.FrontLowerR;
+                case 2: return CritterBone.HindLowerL;
+                default: return CritterBone.HindLowerR;
+            }
+        }
+
+        public static CritterBone Tail(int index)
+        {
+            return index <= 0 ? CritterBone.TailBase : index == 1 ? CritterBone.TailMid : CritterBone.TailTip;
+        }
+    }
+}
