@@ -135,6 +135,9 @@ namespace Shredsquatch.Throwing
         private bool _buildFailed;
         private bool _strikeFailed;
 
+        // The frame the physics scene was last brought up to date for a query
+        private int _syncedFrame = -1;
+
         // With domain reload off in the editor, statics outlive the objects that set them
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()
@@ -386,6 +389,7 @@ namespace Shredsquatch.Throwing
         private Vector3 FindAimPoint(Ray ray, Vector3 origin, out Vector3 lead)
         {
             lead = Vector3.zero;
+            SyncPhysics();
             Vector3 direction = ray.direction;
 
             // Over the shoulder the view starts behind the rider: only what lies beyond the hand counts
@@ -455,6 +459,23 @@ namespace Shredsquatch.Throwing
             Vector3 heading = Quaternion.Inverse(Quaternion.FromToRotation(Vector3.up, normal)) * body.forward;
             Vector3 velocity = ToVector3(Ballistics.RidingVelocity(ToFloat3(heading), rider.Speed, ToFloat3(normal)));
             return IsFinite(velocity) ? velocity : Vector3.zero;
+        }
+
+        /// <summary>
+        /// The Sasquatch and the riders are moved by their transforms in Update, and the physics
+        /// scene only takes those moves at its next step (auto-sync is off): until then a ray or a
+        /// sweep meets them a frame or two behind where they are drawn, which at their speeds is
+        /// most of a rider's width. So the scene is brought up to date once in a frame, just before
+        /// its first query (the aim's rays or a throw's sweep); a frame that asks nothing pays
+        /// nothing. It pushes only what moved since the last physics step (the riders, the
+        /// Sasquatch, a few props), which that step would have pushed anyway.
+        /// </summary>
+        private void SyncPhysics()
+        {
+            int frame = Time.frameCount;
+            if (frame == _syncedFrame) return;
+            _syncedFrame = frame;
+            Physics.SyncTransforms();
         }
 
         private bool Launch(Vector3 origin, Vector3 target, Vector3 lead, bool steady)
@@ -593,6 +614,7 @@ namespace Shredsquatch.Throwing
         private bool Sweep(Vector3 from, Vector3 direction, float length, float radius, out RaycastHit best)
         {
             best = default;
+            SyncPhysics();
             int count = Physics.SphereCastNonAlloc(from, radius, direction, _sweepHits, length, _mask,
                 QueryTriggerInteraction.Collide);
 
