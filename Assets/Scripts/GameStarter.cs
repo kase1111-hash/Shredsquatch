@@ -77,7 +77,7 @@ namespace Shredsquatch
             if (gm.CurrentState == GameState.GameOver)
             {
                 var run = gm.CurrentRun;
-                DrawOverlay("SQUATCHED!",
+                DrawOverlay(RunEndText.Title(gm.LastEndReason),
                     $"Distance {run.Distance:F2} km   Trick score {run.TrickScore:N0}   Max speed {run.MaxSpeed:F0} km/h",
                     "Press R to ride again");
             }

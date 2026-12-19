@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
+using Shredsquatch.Core;
 using Shredsquatch.UI.Layout;
 
 namespace Shredsquatch.UI
@@ -114,9 +115,23 @@ namespace Shredsquatch.UI
         private static Font _font;
         private static readonly Dictionary<string, Sprite> _sprites = new Dictionary<string, Sprite>();
 
+        // With domain reload off in the editor, statics outlive a play session
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics()
+        {
+            _font = null;
+            _sprites.Clear();
+        }
+
         public static Color ToColor(uint rgba)
         {
             return new Color32((byte)(rgba >> 24), (byte)(rgba >> 16), (byte)(rgba >> 8), (byte)rgba);
+        }
+
+        /// <summary>A cosmetic's colour (0-1 channels), opaque.</summary>
+        public static Color ToColor(CosmeticColor color)
+        {
+            return new Color(color.R, color.G, color.B, 1f);
         }
 
         /// <summary>
@@ -221,8 +236,15 @@ namespace Shredsquatch.UI
                         break;
 
                     case UiKind.Image:
-                        view.Images[node.Id] = AddImage(rect, ToColor(node.Color), GetSprite(node.Sprite));
+                    {
+                        Sprite sprite = GetSprite(node.Sprite);
+                        Image image = AddImage(rect, ToColor(node.Color), sprite);
+
+                        // A sprite with a border is nine-sliced: its corners keep their size at any size
+                        if (sprite != null && sprite.border != Vector4.zero) image.type = Image.Type.Sliced;
+                        view.Images[node.Id] = image;
                         break;
+                    }
 
                     case UiKind.Text:
                         view.Texts[node.Id] = AddText(rect, node, font, ToColor(node.Color));
@@ -355,9 +377,32 @@ namespace Shredsquatch.UI
             if (string.IsNullOrEmpty(name)) return null;
             if (_sprites.TryGetValue(name, out Sprite sprite) && sprite != null) return sprite;
 
-            sprite = name == "vignette" ? CreateVignette() : null;
+            sprite = name == "vignette" ? CreateVignette() : CreateToySprite(name);
             _sprites[name] = sprite;
             return sprite;
+        }
+
+        /// <summary>One of the shapes ToySprites draws (crosshair, bubble, chip...), as a sprite.</summary>
+        private static Sprite CreateToySprite(string name)
+        {
+            SpriteImage image = ToySprites.Render(name);
+            if (image == null) return null;
+
+            var texture = new Texture2D(image.Width, image.Height, TextureFormat.RGBA32, image.Mipmaps)
+            {
+                name = "Ui_" + name,
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear,
+                hideFlags = HideFlags.HideAndDontSave
+            };
+            // The top level only; Apply makes the smaller ones from it
+            texture.SetPixelData(image.Pixels, 0);
+            texture.Apply(image.Mipmaps, true);
+
+            // Full-rect, like the vignette: the pixels are released once uploaded
+            float border = image.Border;
+            return Sprite.Create(texture, new Rect(0f, 0f, image.Width, image.Height), new Vector2(0.5f, 0.5f), 100f,
+                0, SpriteMeshType.FullRect, new Vector4(border, border, border, border));
         }
 
         /// <summary>

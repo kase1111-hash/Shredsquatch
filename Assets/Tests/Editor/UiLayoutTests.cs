@@ -1,5 +1,7 @@
 using System.Collections.Generic;
 using NUnit.Framework;
+using Shredsquatch.Core;
+using Shredsquatch.UI;
 using Shredsquatch.UI.Layout;
 
 namespace Shredsquatch.Tests.Editor
@@ -199,11 +201,13 @@ namespace Shredsquatch.Tests.Editor
             UiScreen hud = HudLayout.Build();
             Dictionary<string, UiRect> rects = Solve(hud, ScreenSizes[0], out UiRect canvas);
 
-            // The middle of the screen is where the slope ahead is; nothing may sit on it
+            // The middle of the screen is where the slope ahead is; nothing may sit on it but the
+            // crosshair, which is there to be aimed with
             var sightline = new UiRect(canvas.W * 0.5f - 300f, canvas.H * 0.5f - 150f, 600f, 240f);
             foreach (UiNode node in hud.Nodes)
             {
                 if (node.Id == HudLayout.Vignette) continue;
+                if (node.Id == HudLayout.Crosshair || node.Parent == HudLayout.Crosshair) continue;
                 Assert.IsFalse(rects[node.Id].Overlaps(sightline), $"{node.Id} covers the sightline");
             }
         }
@@ -215,12 +219,13 @@ namespace Shredsquatch.Tests.Editor
             string[] ids =
             {
                 HudLayout.Vignette, HudLayout.Distance, HudLayout.Best, HudLayout.ModeLabel, HudLayout.Score,
-                HudLayout.ScoreLabel, HudLayout.Coins, HudLayout.Speed, HudLayout.SpeedBar, HudLayout.ChasePanel, HudLayout.ChaseDistance,
-                HudLayout.ChaseBar, HudLayout.Announce, HudLayout.AnnounceSub, HudLayout.TrickName,
+                HudLayout.ScoreLabel, HudLayout.Coins, HudLayout.Speed, HudLayout.SpeedBar, HudLayout.ChasePanel, HudLayout.ChaseLabel,
+                HudLayout.ChaseDistance, HudLayout.ChaseBar, HudLayout.Announce, HudLayout.AnnounceSub, HudLayout.TrickName,
                 HudLayout.TrickPoints, HudLayout.Combo, HudLayout.Balance, HudLayout.BalanceMarker, HudLayout.Charge,
                 HudLayout.ChargeBar, HudLayout.Toast, HudLayout.ToastTitle, HudLayout.ToastText, HudLayout.Prompt,
                 HudLayout.PromptText, HudLayout.HazardLeft, HudLayout.HazardLeftMark, HudLayout.HazardLeftLabel,
-                HudLayout.HazardRight, HudLayout.HazardRightMark, HudLayout.HazardRightLabel
+                HudLayout.HazardRight, HudLayout.HazardRightMark, HudLayout.HazardRightLabel, HudLayout.Crosshair,
+                HudLayout.CrosshairArc, HudLayout.CrosshairRing, HudLayout.CrosshairDot, HudLayout.CrosshairHit
             };
 
             foreach (string id in ids)
@@ -228,8 +233,10 @@ namespace Shredsquatch.Tests.Editor
                 Assert.IsNotNull(hud.Find(id), id);
             }
 
-            // The score caption is rewritten with the multiplier in force
+            // The score caption is rewritten with the multiplier in force, the chase caption when
+            // the Sasquatch is dazed
             Assert.AreEqual(HudLayout.ScoreCaption, hud.Find(HudLayout.ScoreLabel).Text);
+            Assert.AreEqual(HudLayout.ChaseName, hud.Find(HudLayout.ChaseLabel).Text);
 
             Assert.AreEqual(HudLayout.PowerupRows.Length, HudLayout.PowerupLabels.Length);
             Assert.AreEqual(HudLayout.PowerupRows.Length, HudLayout.PowerupColors.Length);
@@ -361,11 +368,14 @@ namespace Shredsquatch.Tests.Editor
             }
 
             // The results labels and values are two columns of the same lines: GameFlowUI writes
-            // nine values (distance, trick score, tricks, combo, speed, coins, time, bonus, total)
+            // ten values (distance, trick score, tricks, combo, targets, speed, coins, time, bonus,
+            // total), or nine for a run that hit no targets
             int labelLines = over.Find(MenuLayout.OverLabels).Text.Split('\n').Length;
-            Assert.AreEqual(9, labelLines);
+            Assert.AreEqual(10, labelLines);
+            Assert.AreEqual(MenuLayout.OverRows.Length, labelLines);
+            Assert.AreEqual("Targets hit", MenuLayout.OverRows[MenuLayout.OverTargetsRow]);
 
-            // ...and nine lines of that size have to fit the panel they are in (a line of Unity's
+            // ...and ten lines of that size have to fit the panel they are in (a line of Unity's
             // built-in font is 1.15 x its size)
             UiNode labels = over.Find(MenuLayout.OverLabels);
             UiRect labelBox = UiLayoutSolver.Solve(over, 1920f, 1080f)[MenuLayout.OverLabels];
@@ -380,22 +390,347 @@ namespace Shredsquatch.Tests.Editor
             }
             Assert.AreEqual(UiKind.Text, settings.Find(MenuLayout.SetHaptics + MenuLayout.ValueSuffix).Kind);
 
-            // The skin and trail rows show a name, which needs more room than a number, and the
-            // line under the rows says what is unlocked
+            // The rider, colour, skin and trail rows show a name, which needs more room than a
+            // number, and the line under the rows says what is unlocked
             Dictionary<string, UiRect> settingRects = UiLayoutSolver.Solve(settings, 1920f, 1080f);
-            foreach (string id in new[] { MenuLayout.SetSkin, MenuLayout.SetTrail })
+            var choices = new Dictionary<string, CosmeticDefinition[]>
             {
+                { MenuLayout.SetRider, Cosmetics.RiderSkins },
+                { MenuLayout.SetColour, Cosmetics.ToyColors },
+                { MenuLayout.SetSkin, Cosmetics.Skins },
+                { MenuLayout.SetTrail, Cosmetics.Trails }
+            };
+            foreach (KeyValuePair<string, CosmeticDefinition[]> choice in choices)
+            {
+                string id = choice.Key;
                 string valueId = id + MenuLayout.ValueSuffix;
                 Assert.AreEqual(UiKind.Text, settings.Find(valueId).Kind, id);
                 Assert.AreEqual(id, settings.Find(valueId).Parent, id);
                 Assert.IsNull(settings.Find(id + MenuLayout.BarSuffix), id + " is a choice, not a level");
 
-                // "<  CLASSIC YETI  >" at this size: about 0.62 of the font size per character
-                float widest = "<  CLASSIC YETI  >".Length * settings.Find(valueId).FontSize * 0.62f;
+                // The longest name between its arrows ("<  TOY SOLDIER  >"), and the row's label
+                // to the left of it, at about 0.62 of the font size per bold capital
+                UiNode value = settings.Find(valueId);
+                float widest = BoldWidth(WidestChoice(choice.Value), value.FontSize);
                 Assert.GreaterOrEqual(settingRects[valueId].W, widest, id);
+
+                UiNode row = settings.Find(id);
+                float labelRight = settingRects[id].X + RowLabelPadding + BoldWidth(row.Text, row.FontSize);
+                Assert.Less(labelRight + 16f, settingRects[valueId].Right - widest, id + ": its label runs into its value");
             }
+
+            // An outfit that is not made of toy plastic shows which one is, in the colour's place
+            Assert.GreaterOrEqual(settingRects[MenuLayout.SetColour + MenuLayout.ValueSuffix].W,
+                BoldWidth(ColourOnlyValue(), settings.Find(MenuLayout.SetColour + MenuLayout.ValueSuffix).FontSize));
             Assert.AreEqual(UiKind.Text, settings.Find(MenuLayout.SetHint).Kind);
             Assert.AreEqual(string.Empty, settings.Find(MenuLayout.SetHint).Text);
+        }
+
+        [Test]
+        public void Hud_CrosshairIsSmallCentredAndHoldsItsParts()
+        {
+            UiScreen hud = HudLayout.Build();
+            Assert.IsTrue(hud.Find(HudLayout.Crosshair).Hidden, "drawn only while the thrower asks for it");
+            Assert.LessOrEqual(HudLayout.CrosshairSize, 38f, "small: the slope ahead shows round it");
+
+            var parts = new Dictionary<string, string>
+            {
+                { HudLayout.CrosshairArc, ToySprites.CrossArc },
+                { HudLayout.CrosshairRing, ToySprites.CrossRing },
+                { HudLayout.CrosshairDot, ToySprites.CrossDot },
+                { HudLayout.CrosshairHit, ToySprites.CrossHit }
+            };
+            foreach (KeyValuePair<string, string> part in parts)
+            {
+                UiNode node = hud.Find(part.Key);
+                Assert.AreEqual(HudLayout.Crosshair, node.Parent, part.Key);
+                Assert.AreEqual(UiKind.Image, node.Kind, part.Key);
+                Assert.AreEqual(part.Value, node.Sprite, part.Key);
+            }
+
+            // The reload arc and the hit marker come and go; the ring and its dot are the crosshair
+            Assert.IsTrue(hud.Find(HudLayout.CrosshairArc).Hidden);
+            Assert.IsTrue(hud.Find(HudLayout.CrosshairHit).Hidden);
+            Assert.IsFalse(hud.Find(HudLayout.CrosshairRing).Hidden);
+            Assert.IsFalse(hud.Find(HudLayout.CrosshairDot).Hidden);
+
+            foreach (float[] size in ScreenSizes)
+            {
+                Dictionary<string, UiRect> rects = Solve(hud, size, out UiRect canvas);
+                UiRect box = rects[HudLayout.Crosshair];
+                string at = $" at {size[0]}x{size[1]}";
+
+                // Where the throws go: the middle of the view
+                Assert.AreEqual(canvas.W * 0.5f, box.X + box.W * 0.5f, 0.01f, "centred across" + at);
+                Assert.AreEqual(canvas.H * 0.5f, box.Y + box.H * 0.5f, 0.01f, "centred up and down" + at);
+                foreach (string part in parts.Keys)
+                {
+                    Assert.IsTrue(rects[part].Inside(box), part + at);
+                }
+
+                // ...with nothing else of the HUD on it, even on the short ultrawide canvas
+                foreach (UiNode node in hud.Nodes)
+                {
+                    if (node.Parent != null || node.Id == HudLayout.Crosshair || node.Id == HudLayout.Vignette) continue;
+                    Assert.IsFalse(rects[node.Id].Overlaps(box), node.Id + " covers the crosshair" + at);
+                }
+            }
+        }
+
+        [Test]
+        public void Settings_RiderPreviewSitsBesideTheRows()
+        {
+            UiScreen settings = MenuLayout.BuildSettings();
+            foreach (float[] size in ScreenSizes)
+            {
+                Dictionary<string, UiRect> rects = Solve(settings, size, out _);
+                UiRect panel = rects[MenuLayout.SetPreviewPanel];
+                string at = $" at {size[0]}x{size[1]}";
+
+                Assert.IsFalse(panel.Overlaps(rects["setMenu"]), "preview vs rows" + at);
+                Assert.IsFalse(panel.Overlaps(rects[MenuLayout.SetTitle]), "preview vs title" + at);
+                Assert.IsFalse(panel.Overlaps(rects[MenuLayout.SetHint]), "preview vs hint" + at);
+                Assert.IsFalse(panel.Overlaps(rects[MenuLayout.SetNavHint]), "preview vs footer" + at);
+
+                // The picture over its caption: the outfit's name, then what it throws
+                UiRect picture = rects[MenuLayout.SetPreview];
+                Assert.IsTrue(picture.Inside(panel), "picture in its panel" + at);
+                Assert.IsFalse(picture.Overlaps(rects[MenuLayout.SetPreviewName]), "picture vs name" + at);
+                Assert.IsFalse(rects[MenuLayout.SetPreviewName].Overlaps(rects[MenuLayout.SetPreviewNote]), "name vs note" + at);
+            }
+
+            // The rider picture is 3:4; the box keeps close to that, so fitting it wastes little room
+            Dictionary<string, UiRect> reference = UiLayoutSolver.Solve(settings, 1920f, 1080f);
+            UiRect box = reference[MenuLayout.SetPreview];
+            Assert.AreEqual(0.75f, box.W / box.H, 0.05f);
+
+            // The caption fits the longest outfit name and the longest line about what it throws
+            UiNode name = settings.Find(MenuLayout.SetPreviewName);
+            UiNode note = settings.Find(MenuLayout.SetPreviewNote);
+            foreach (RiderSkinDefinition rider in Cosmetics.RiderSkins)
+            {
+                Assert.LessOrEqual(BoldWidth(rider.Name.ToUpperInvariant(), name.FontSize), reference[MenuLayout.SetPreviewName].W, rider.Name);
+                foreach (ToyColorDefinition toy in Cosmetics.ToyColors)
+                {
+                    string line = SettingsText.Throws(rider, toy);
+                    Assert.LessOrEqual(BoldWidth(line, note.FontSize), reference[MenuLayout.SetPreviewNote].W, line);
+                }
+            }
+        }
+
+        [Test]
+        public void Settings_ColourChipFitsBetweenTheLabelAndTheName()
+        {
+            UiScreen settings = MenuLayout.BuildSettings();
+            UiNode chip = settings.Find(MenuLayout.SetColourChip);
+            Assert.AreEqual(MenuLayout.SetColour, chip.Parent);
+            Assert.AreEqual(UiKind.Image, chip.Kind);
+            Assert.AreEqual(MenuLayout.ChipSize, chip.W);
+            Assert.AreEqual(MenuLayout.ChipSize, chip.H);
+            Assert.AreEqual(MenuLayout.SetColourChip, settings.Find(MenuLayout.SetColourFace).Parent);
+            Assert.AreEqual(MenuLayout.SetColourChip, settings.Find(MenuLayout.SetColourShine).Parent);
+
+            // GameFlowUI puts the chip just left of the colour's name; with the longest name it
+            // must still clear the row's own label
+            UiNode row = settings.Find(MenuLayout.SetColour);
+            UiNode value = settings.Find(MenuLayout.SetColour + MenuLayout.ValueSuffix);
+            UiRect rowRect = UiLayoutSolver.Solve(settings, 1920f, 1080f)[MenuLayout.SetColour];
+            float chipLeft = rowRect.Right - MenuLayout.ValueInset - BoldWidth(WidestChoice(Cosmetics.ToyColors), value.FontSize)
+                - MenuLayout.ChipGap - MenuLayout.ChipSize;
+            float labelRight = rowRect.X + RowLabelPadding + BoldWidth(row.Text, row.FontSize);
+            Assert.Less(labelRight + 16f, chipLeft, "the chip runs into the COLOUR label");
+            Assert.LessOrEqual(MenuLayout.ChipSize, rowRect.H);
+        }
+
+        [Test]
+        public void Title_FooterLinesStackWithoutOverlapping()
+        {
+            UiScreen title = MenuLayout.BuildTitle();
+            string[] footer = { MenuLayout.TitleControls, MenuLayout.TitleToyControls, MenuLayout.TitleNavHint, MenuLayout.TitleVersion };
+            string[] above = { MenuLayout.TitleModeHint, "titleRecordsPanel", "titleBoardPanel" };
+
+            foreach (float[] size in ScreenSizes)
+            {
+                Dictionary<string, UiRect> rects = Solve(title, size, out _);
+                string at = $" at {size[0]}x{size[1]}";
+                for (int i = 0; i < footer.Length; i++)
+                {
+                    for (int j = i + 1; j < footer.Length; j++)
+                    {
+                        Assert.IsFalse(rects[footer[i]].Overlaps(rects[footer[j]]), footer[i] + " vs " + footer[j] + at);
+                    }
+                    foreach (string id in above)
+                    {
+                        Assert.IsFalse(rects[footer[i]].Overlaps(rects[id]), footer[i] + " vs " + id + at);
+                    }
+                }
+            }
+
+            // Every key the throwing toys use is named
+            string toys = title.Find(MenuLayout.TitleToyControls).Text;
+            foreach (string key in new[] { "F/LMB throw", "RMB aim", "C crosshair", "V view" })
+            {
+                StringAssert.Contains(key, toys);
+            }
+        }
+
+        [Test]
+        public void WorldLabels_DeclareTheirPoolsAndNestTheirParts()
+        {
+            UiScreen labels = WorldLabelLayout.Build();
+
+            // Solve throws on a duplicate id or a parent declared after its child
+            Dictionary<string, UiRect> rects = UiLayoutSolver.Solve(labels, 1920f, 1080f);
+            Assert.AreEqual(labels.Nodes.Count, rects.Count);
+
+            Assert.LessOrEqual(WorldLabelLayout.PopupCount, 8, "points popups at once");
+            Assert.LessOrEqual(WorldLabelLayout.BubbleCount, 3, "speech bubbles at once");
+            foreach (string[] ids in new[] { WorldLabelLayout.PopupIds, WorldLabelLayout.PopupWordIds, WorldLabelLayout.PopupNumberIds })
+            {
+                Assert.AreEqual(WorldLabelLayout.PopupCount, ids.Length);
+            }
+            foreach (string[] ids in new[]
+            {
+                WorldLabelLayout.BubbleIds, WorldLabelLayout.BubbleShadowIds, WorldLabelLayout.BubbleTailEdgeIds,
+                WorldLabelLayout.BubbleEdgeIds, WorldLabelLayout.BubbleFillIds, WorldLabelLayout.BubbleTailIds,
+                WorldLabelLayout.BubbleArrowIds, WorldLabelLayout.BubbleTextIds
+            })
+            {
+                Assert.AreEqual(WorldLabelLayout.BubbleCount, ids.Length);
+            }
+
+            for (int i = 0; i < WorldLabelLayout.PopupCount; i++)
+            {
+                UiNode root = labels.Find(WorldLabelLayout.PopupIds[i]);
+                Assert.IsTrue(root.Hidden, "a popup waits hidden until something is hit");
+                Assert.IsNull(root.Parent);
+                foreach (string part in new[] { WorldLabelLayout.PopupWordIds[i], WorldLabelLayout.PopupNumberIds[i] })
+                {
+                    Assert.AreEqual(root.Id, labels.Find(part).Parent, part);
+                    Assert.AreEqual(UiKind.Text, labels.Find(part).Kind, part);
+                    Assert.IsTrue(rects[part].Inside(rects[root.Id]), part);
+                }
+            }
+
+            for (int i = 0; i < WorldLabelLayout.BubbleCount; i++)
+            {
+                UiNode root = labels.Find(WorldLabelLayout.BubbleIds[i]);
+                Assert.IsTrue(root.Hidden, "a bubble waits hidden until someone shouts");
+
+                // The words inside the fill, the fill inside the tinted edge
+                UiRect edge = rects[WorldLabelLayout.BubbleEdgeIds[i]];
+                UiRect fill = rects[WorldLabelLayout.BubbleFillIds[i]];
+                UiRect text = rects[WorldLabelLayout.BubbleTextIds[i]];
+                Assert.IsTrue(fill.Inside(edge), "fill in edge");
+                Assert.IsTrue(text.Inside(fill), "text in fill");
+                Assert.IsTrue(labels.Find(WorldLabelLayout.BubbleArrowIds[i]).Hidden, "the arrow is for edge captions only");
+
+                // Drawn back to front: shadow, the tail's edge, the box's edge, the fill, the fill's
+                // tail over the box's bottom edge, the arrow, then the words
+                string[] order =
+                {
+                    WorldLabelLayout.BubbleShadowIds[i], WorldLabelLayout.BubbleTailEdgeIds[i], WorldLabelLayout.BubbleEdgeIds[i],
+                    WorldLabelLayout.BubbleFillIds[i], WorldLabelLayout.BubbleTailIds[i], WorldLabelLayout.BubbleArrowIds[i],
+                    WorldLabelLayout.BubbleTextIds[i]
+                };
+                for (int k = 0; k < order.Length; k++)
+                {
+                    Assert.AreEqual(root.Id, labels.Find(order[k]).Parent, order[k]);
+                    if (k > 0) Assert.Less(labels.Nodes.IndexOf(labels.Find(order[k - 1])), labels.Nodes.IndexOf(labels.Find(order[k])), order[k]);
+                }
+            }
+        }
+
+        [Test]
+        public void WorldLabels_TextFitsItsBoxes()
+        {
+            // The popup's word over its points, each line in its own band
+            Assert.LessOrEqual(WorldLabelLayout.PopupNumberFont * 1.15f, WorldLabelLayout.PopupNumberHeight);
+            Assert.LessOrEqual(WorldLabelLayout.PopupWordFont * 1.15f, WorldLabelLayout.PopupHeight - WorldLabelLayout.PopupNumberHeight);
+            Assert.LessOrEqual(BoldWidth("LIGHTS OUT! x" + WorldLabelLayout.PopupCount, WorldLabelLayout.PopupWordFont), WorldLabelLayout.PopupWidth);
+            Assert.LessOrEqual(BoldWidth("+99,999", WorldLabelLayout.PopupNumberFont), WorldLabelLayout.PopupWidth);
+
+            // The shortest bubble still has room for both rounded corners, of the edge and of the
+            // fill inside it (whose corners are drawn tighter by the edge's width)
+            WorldLabelLayout.BubbleSize(0f, 0f, out float width, out float height);
+            Assert.GreaterOrEqual(height, 2f * ToySprites.BubbleBorder);
+            Assert.GreaterOrEqual(width, 2f * ToySprites.BubbleBorder);
+            float fillBorder = ToySprites.BubbleBorder * (ToySprites.BubbleRadius - WorldLabelLayout.BubbleEdge) / ToySprites.BubbleRadius;
+            Assert.GreaterOrEqual(height - 2f * WorldLabelLayout.BubbleEdge, 2f * fillBorder);
+
+            // ...and its tail leaves from the straight part of the bottom edge
+            Assert.LessOrEqual(width * 0.5f - LabelPlacement.TailInset, width * 0.5f - ToySprites.BubbleRadius);
+            Assert.Greater(WorldLabelLayout.TailEdgeWidth, WorldLabelLayout.TailWidth);
+            Assert.Less(WorldLabelLayout.TailMinLength, WorldLabelLayout.TailMaxLength);
+
+            // A long shout wraps to two lines in the widest box, which keeps its padding round them
+            float line = WorldLabelLayout.BubbleFont * 1.15f;
+            WorldLabelLayout.BubbleSize(WorldLabelLayout.BubbleMaxTextWidth, 2f * line, out width, out height);
+            Assert.AreEqual(WorldLabelLayout.BubbleMaxTextWidth + 2f * WorldLabelLayout.BubblePadX, width, 1f);
+            Assert.GreaterOrEqual(height - 2f * WorldLabelLayout.BubblePadY, 2f * line);
+        }
+
+        [Test]
+        public void WorldLabels_EdgeCaptionsStayClearOfTheHud()
+        {
+            // The biggest caption: a two-line shout in the widest box, at the captions' size
+            UiScreen hud = HudLayout.Build();
+            float line = WorldLabelLayout.BubbleFont * 1.15f;
+            WorldLabelLayout.BubbleSize(WorldLabelLayout.BubbleMaxTextWidth, 2f * line, out float boxWidth, out float boxHeight);
+            float w = boxWidth * WorldLabelLayout.CaptionScale;
+            float h = boxHeight * WorldLabelLayout.CaptionScale;
+
+            foreach (float[] size in ScreenSizes)
+            {
+                Dictionary<string, UiRect> rects = Solve(hud, size, out UiRect canvas);
+                foreach (EdgeSide side in new[] { EdgeSide.Left, EdgeSide.Right })
+                {
+                    // A full stack of them up one edge, each with its arrow out to the edge
+                    float bottom = LabelPlacement.CaptionBottom;
+                    for (int k = 0; k < WorldLabelLayout.BubbleCount; k++)
+                    {
+                        LabelPlacement.Caption(side, bottom, w, h, canvas.W, out float centreX, out float centreY);
+                        float left = side == EdgeSide.Left ? LabelPlacement.CaptionInset : centreX - w * 0.5f;
+                        float right = side == EdgeSide.Left ? centreX + w * 0.5f : canvas.W - LabelPlacement.CaptionInset;
+                        var caption = new UiRect(left, centreY - h * 0.5f, right - left, h);
+                        string at = $"{side} caption {k} at {size[0]}x{size[1]}";
+
+                        Assert.IsTrue(caption.Inside(canvas), at + " leaves the screen");
+                        foreach (UiNode node in hud.Nodes)
+                        {
+                            if (node.Parent != null || node.Id == HudLayout.Vignette) continue;
+                            Assert.IsFalse(caption.Overlaps(rects[node.Id]), at + " covers " + node.Id);
+                        }
+                        bottom += h + LabelPlacement.CaptionGap;
+                    }
+                }
+            }
+        }
+
+        // A menu row's label sits this far in from the row's left edge (UiFactory's button padding)
+        private const float RowLabelPadding = 24f;
+
+        /// <summary>Bold capitals of Unity's built-in font run about 0.62 of the font size wide.</summary>
+        private static float BoldWidth(string text, int fontSize)
+        {
+            return text.Length * fontSize * 0.62f;
+        }
+
+        /// <summary>The longest value a choice row shows for these items, with its arrows.</summary>
+        private static string WidestChoice(CosmeticDefinition[] items)
+        {
+            string widest = string.Empty;
+            foreach (CosmeticDefinition item in items)
+            {
+                string label = SettingsText.Choice(item.Name, true);
+                if (label.Length > widest.Length) widest = label;
+            }
+            return widest;
+        }
+
+        private static string ColourOnlyValue()
+        {
+            return SettingsText.ColourOnly();
         }
     }
 }
