@@ -433,7 +433,10 @@ namespace Shredsquatch.Tests.Editor
                             Assert.AreEqual(1.0, box.Up.Length, 1e-3, at);
                             Assert.AreEqual(1.0, box.Forward.Length, 1e-3, at);
                             Assert.AreEqual(0.0, Vec3.Dot(box.Up, box.Forward), 1e-3, at);
-                            Assert.Greater(box.Up.Y, 0.95f, at + " stands upright on the snow");
+                            // Square to the snow: up along the plane's own normal (a level or
+                            // tipped-the-wrong-way box fails this)
+                            Vec3 snowUp = new Vec3(-0.05f, 1f, 0.15f).Normalized();
+                            Assert.Greater(Vec3.Dot(box.Up, snowUp), 0.9999f, at + " is square to the snow");
                             Assert.Greater(Math.Min(box.HalfSize.X, box.HalfSize.Z), 0.3f, at);
 
                             Vec3 top = box.Centre + box.Up * box.HalfSize.Y;

@@ -7,7 +7,7 @@ namespace Shredsquatch.Tests.Editor
     /// <summary>
     /// The slope the chase view leans with (ChaseSlope): the pitch of the line ridden, whatever
     /// the speed, without the physics' press into the snow; level at a standstill after a cut;
-    /// kept in the air and when too slow to tell.
+    /// kept when too slow to tell, and in the air unless it was uphill.
     /// </summary>
     [TestFixture]
     public class ChaseSlopeTests
@@ -112,7 +112,21 @@ namespace Shredsquatch.Tests.Editor
             // Rising off a lip, and dropping back down
             Assert.AreEqual(6f, Target(6f, false, false, 0f, 8f, 20f));
             Assert.AreEqual(6f, Target(6f, false, false, 0f, -15f, 20f));
-            Assert.AreEqual(-12f, Target(-12f, false, false, 3f, -30f, 1f));
+
+            // An uphill pitch (a kicker face, a wall) is not held through the flight: level instead
+            Assert.AreEqual(0f, Target(-12f, false, false, 3f, -30f, 1f));
+        }
+
+        [Test]
+        public void LeavingAKicker_TheViewLevelsOut()
+        {
+            // Up the face the view tips up with it...
+            Grounded(12f, 0f, -14f, out float vx, out float vy, out float vz);
+            Assert.AreEqual(-14f, Target(0f, false, true, vx, vy, vz), 0.01f);
+
+            // ...and once off the lip it heads back to level, rising or falling
+            Assert.AreEqual(0f, Target(-14f, false, false, 0f, 8f, 20f));
+            Assert.AreEqual(0f, Target(-14f, false, false, 0f, -6f, 20f));
 
             // A cut (a teleport, a new view) while in the air starts level
             Assert.AreEqual(0f, Target(6f, true, false, 0f, -15f, 20f));

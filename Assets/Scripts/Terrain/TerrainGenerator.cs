@@ -154,8 +154,9 @@ namespace Shredsquatch.Terrain
             if (GameManager.Instance?.CurrentState == GameState.Playing)
             {
                 UpdateChunks();
-                ProcessChunkQueue();
-                PlantEdgeTrees(EdgeTreesPerFrame);
+
+                // A frame that built a chunk has paid enough; its edge trees wait for the next
+                if (!ProcessChunkQueue()) PlantEdgeTrees(EdgeTreesPerFrame);
             }
         }
 
@@ -230,7 +231,10 @@ namespace Shredsquatch.Terrain
             }
         }
 
-        private void ProcessChunkQueue()
+        /// <summary>
+        /// Build the next queued chunk the rider still needs. True when one was built this frame.
+        /// </summary>
+        private bool ProcessChunkQueue()
         {
             // One chunk a frame: a forest chunk plants a few dozen trees, and two at once shows
             // as a hitch
@@ -250,6 +254,8 @@ namespace Shredsquatch.Terrain
                     chunksPerFrame--;
                 }
             }
+
+            return chunksPerFrame == 0;
         }
 
         private void GenerateChunk(Vector2Int coord)

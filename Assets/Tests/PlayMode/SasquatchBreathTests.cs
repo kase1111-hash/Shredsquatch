@@ -77,7 +77,8 @@ namespace Shredsquatch.Tests.PlayMode
             yield return null;
             AudioSource breath = _sasquatchObj.GetComponent<AudioSource>();
             Assert.IsNotNull(breath, "The Sasquatch should have its proximity loop");
-            Assert.Greater(breath.volume, 0.3f, "It should be breathing down the rider's neck");
+            // Loud for this player's sound-effects setting (it scales the loop)
+            Assert.Greater(breath.volume, 0.3f * GameSettings.SfxVolume, "It should be breathing down the rider's neck");
 
             // The rider drops into a crevasse; the Sasquatch is still close behind
             SetFalling(_crevasse);

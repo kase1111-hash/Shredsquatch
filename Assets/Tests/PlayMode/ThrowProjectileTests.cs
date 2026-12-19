@@ -155,6 +155,10 @@ namespace Shredsquatch.Tests.PlayMode
             float deadline = Time.time + 2f;
             while (target.Hits == 0 && Time.time < deadline) yield return null;
 
+            // Long enough for a second strike to turn up while the board keeps flitting
+            float settle = Time.time + 0.5f;
+            while (Time.time < settle) yield return null;
+
             Assert.AreEqual(1, target.Hits, "the throw met the board where it was when the throw got there");
             Assert.Less(Mathf.Abs(target.Last.Point.x - target.Here.x), 1.1f, "on the board as it stood, not 6 m off");
             Assert.Less(Mathf.Abs(target.Last.Point.z - (target.Here.z - 0.25f)), 0.3f, "on its near face");

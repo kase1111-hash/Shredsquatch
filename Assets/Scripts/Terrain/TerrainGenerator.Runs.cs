@@ -10,8 +10,10 @@ namespace Shredsquatch.Terrain
     /// <summary>
     /// The ski runs' and cliffs' share of building a chunk: the trees that line the tree runs, the
     /// rock on the cliff faces, and the fences, strings of lights and marker poles along the
-    /// groomed runs. Everything is placed from hashes of the seed and world position, never from
-    /// the shared seeded stream, so a chunk comes out the same however often it is rebuilt.
+    /// groomed runs. Where they go comes from hashes of the seed and world position, and nothing
+    /// here draws from the shared seeded stream. They do keep off this chunk's coins and rails
+    /// (NearCoin, ReserveRail), which come from that stream, so they follow wherever this build's
+    /// coins and rails fell: a chunk rebuilt mid-run can differ where its coins and rails do.
     /// </summary>
     public partial class TerrainGenerator
     {
@@ -71,7 +73,9 @@ namespace Shredsquatch.Terrain
 
         /// <summary>
         /// The trees that line this chunk's tree runs and the rock faces of its cliff jumps. It runs
-        /// after everything that draws from _seededRandom and never draws from it itself.
+        /// after everything that draws from _seededRandom and never draws from it itself. It reads
+        /// the coin spots and rail reservations that SpawnCoins and SpawnRails leave behind, so the
+        /// edge trees stand clear of them.
         /// </summary>
         private void SpawnRunFeatures(TerrainChunk chunk, Vector2Int coord, TerrainZone zone)
         {
