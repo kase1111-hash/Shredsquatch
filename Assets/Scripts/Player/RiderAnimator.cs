@@ -12,8 +12,9 @@ namespace Shredsquatch.Player
     /// camera (RiderBody) and dresses it in the outfit picked in Settings (RiderOutfit), then poses
     /// it every frame from the physics, jump, trick, rail, crash, crevasse and throwing state via
     /// RiderPoseSolver. Owns the board's pose: edge lean, ollie, grab tweaks, skids and slides.
-    /// In first person the head, the torso and everything worn on them only cast shadows, so they
-    /// never block the view; the chase view shows the whole rider.
+    /// While the camera is in or right by the head (first person) the head, the torso and
+    /// everything worn on them only cast shadows, so they never block the view; the chase view
+    /// shows the whole rider.
     /// </summary>
     /// <remarks>
     /// Hierarchy built at runtime:
@@ -116,10 +117,12 @@ namespace Shredsquatch.Player
 
             GameSettings.Changed += RefreshOutfit;
 
+            // Head and torso hide by where the camera really is, not by which view was picked:
+            // the switch glides, and the camera is still far off (or still in the head) at first
             if (_view != null)
             {
-                _view.OnViewChanged += HandleViewChanged;
-                HandleViewChanged(_view.ThirdPerson);
+                _view.OnCameraAtHeadChanged += HandleCameraAtHead;
+                HandleCameraAtHead(_view.CameraAtHead);
             }
 
             // The progress has loaded by now
@@ -147,7 +150,7 @@ namespace Shredsquatch.Player
             }
 
             GameSettings.Changed -= RefreshOutfit;
-            if (_view != null) _view.OnViewChanged -= HandleViewChanged;
+            if (_view != null) _view.OnCameraAtHeadChanged -= HandleCameraAtHead;
 
             if (_outfit != null) _outfit.RemoveGear();
             if (OutfitTemplate == _template) OutfitTemplate = null;
@@ -212,14 +215,20 @@ namespace Shredsquatch.Player
             }
         }
 
+        /// <summary>
+        /// True once an outfit could not be built. The rider then wears the classic outfit for the
+        /// rest of the session, whatever the settings say, so it throws snowballs, not pellets.
+        /// </summary>
+        public bool OutfitFailed => _outfitFailed;
+
         private void HandleJump(float estimatedAirtime) => _solver.Jump();
         private void HandleLand(float airTime, bool wasClean) => _solver.Land(airTime);
         private void HandleHeadingCorrected(float deltaDegrees) => _solver.CorrectHeading(deltaDegrees);
         private void HandleEdgeCatch() => _solver.EdgeCatch();
 
-        private void HandleViewChanged(bool thirdPerson)
+        private void HandleCameraAtHead(bool atHead)
         {
-            if (_outfit != null) _outfit.SetFirstPerson(!thirdPerson);
+            if (_outfit != null) _outfit.SetFirstPerson(atHead);
         }
 
         private void HandleRunReset()
@@ -242,7 +251,6 @@ namespace Shredsquatch.Player
             float best = game != null ? game.Progress.BestDistance : 0f;
             RiderSkinType skin = Cosmetics.Resolve(GameSettings.RiderSkin, best);
             ToyColorDefinition toy = Cosmetics.Toy(Cosmetics.Resolve(GameSettings.RiderColor));
-            _shootsPellets = Cosmetics.RiderSkin(skin).ShootsPellets;
             RiderLook look = _outfitFailed ? RiderLook.Classic : RiderOutfit.LookOf(skin);
 
             // Every settings change comes through here: an outfit that cannot be built must not
@@ -257,6 +265,10 @@ namespace Shredsquatch.Player
                 Debug.LogWarning("[RiderAnimator] Could not dress the rider as " + skin + "; riding in the classic outfit: " + ex.Message);
                 WearClassic();
             }
+
+            // Pose by what is worn: a toy soldier whose gear could not be built is dressed as the
+            // classic rider, so it throws overarm instead of raising and recoiling a rifle it lacks
+            _shootsPellets = _outfit.HasRifle;
         }
 
         private void WearClassic()
@@ -416,7 +428,7 @@ namespace Shredsquatch.Player
             if (_template != null) OutfitTemplate = _template;
 
             _body = new RiderBody(_rig, _board, boardMaterial);
-            bool firstPerson = _view == null || !_view.ThirdPerson;
+            bool firstPerson = _view == null || _view.CameraAtHead;
             _outfit = new RiderOutfit(_body, _template, boardMaterial, firstPerson);
         }
 

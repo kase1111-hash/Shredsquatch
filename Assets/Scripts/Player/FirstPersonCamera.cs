@@ -69,9 +69,10 @@ namespace Shredsquatch.Player
         private const float ChaseRecentreRate = 1.5f;
         private const float ChaseClearance = 0.5f;      // above the snow
         private const float ChaseCollisionRadius = 0.3f;
+        private const int DefaultLayerMask = 1 << 0;   // most tree and rock prefabs: the boom keeps out of them too
         private const float ChaseReturnSpeed = 6f;      // m/s the boom grows back after something pulled it in
         private const float ChaseSnapDistance = 20f;    // a jump this far (teleport, respawn) cuts instead of gliding
-        private const float MinChaseSpeed = 3f;         // slower than this, the rider's facing sets the heading
+        private const float MinChaseSpeed = 3f;         // slower than this over the ground: facing sets the heading, the slope is kept
 
         // Aiming in the chase view: over the right shoulder
         private const float ShoulderHeight = 1.55f;
@@ -81,6 +82,9 @@ namespace Shredsquatch.Player
 
         // Changing views glides rather than cuts
         private const float ViewBlendSeconds = 0.3f;
+
+        // Closer than this to the eyes the rider's own head and torso would fill the picture
+        private const float HeadClearance = 0.5f;
 
         private Camera _camera;
         private Transform _cameraTransform;
@@ -121,6 +125,7 @@ namespace Shredsquatch.Player
         private bool _hasLastRootPosition;
         private int _groundMask;
         private int _boomMask;
+        private readonly RaycastHit[] _boomHits = new RaycastHit[16];
 
         // View switch glide
         private float _viewBlend = 1f;
@@ -149,10 +154,14 @@ namespace Shredsquatch.Player
             else if (_physics != null) _root = _physics.transform;
             else _root = transform.root;
 
+            // The boom keeps out of the snow and of solid things: trees and rocks sit on Obstacles
+            // or on Default depending on which prefab or factory made them, and lift towers and
+            // ramps are on Default. The rider is on Player; triggers and the rider's own colliders
+            // are passed over in KeepClear.
             int ground = LayerMask.GetMask("Ground");
             int obstacles = LayerMask.GetMask("Obstacles");
             _groundMask = ground != 0 ? ground : 1 << 8;
-            _boomMask = _groundMask | (obstacles != 0 ? obstacles : 1 << 10);
+            _boomMask = _groundMask | (obstacles != 0 ? obstacles : 1 << 10) | DefaultLayerMask;
 
             _targetFOV = _baseFOV;
             _speedFOV = _baseFOV;
@@ -226,6 +235,7 @@ namespace Shredsquatch.Player
 
             ApplyViewBlend();
             ApplyFieldOfView();
+            UpdateCameraAtHead();
         }
 
         #region Look
@@ -414,8 +424,10 @@ namespace Shredsquatch.Player
             float pitch = Mathf.Clamp(_xRotation, ChasePitchMin, OverrideMaxPitch);
             float yaw = _chaseYaw + _yRotation;
 
-            // Riding: up and back on the boom, looking a little way down the line
-            Quaternion rideFrame = Quaternion.Euler(_chaseSlope * ChaseSlopeFollow + pitch, yaw, 0f);
+            // Riding: up and back on the boom, looking a little way down the line. Never past
+            // OverrideMaxPitch: much further and the look would pass straight down and flip round.
+            float ridePitch = Mathf.Min(_chaseSlope * ChaseSlopeFollow + pitch, OverrideMaxPitch);
+            Quaternion rideFrame = Quaternion.Euler(ridePitch, yaw, 0f);
             Vector3 pivot = rootPosition + Vector3.up * ChasePivotHeight;
             Vector3 ridePosition = pivot + rideFrame * new Vector3(0f, ChaseUp, -ChaseBack);
             Vector3 lookPoint = pivot + rideFrame * new Vector3(0f, ChaseLookUp, ChaseLookAhead);
@@ -460,14 +472,13 @@ namespace Shredsquatch.Player
                 if (facing.sqrMagnitude > 0.0001f) yaw = Mathf.Atan2(facing.x, facing.z) * Mathf.Rad2Deg;
             }
 
-            // In the air the arc would nod the view up and down: keep the slope it left from
-            float slope = _chaseSnap ? 0f : _chaseSlope;
-            float speed = velocity.magnitude;
+            // On the snow, the pitch of the line ridden without the physics' press into the slope
+            // (stopped, that press alone would point the view straight down); in the air, where the
+            // arc would nod the view up and down, or too slow to tell, keep the slope it had
             bool grounded = _physics == null || _physics.IsGrounded;
-            if (grounded && speed > MinChaseSpeed)
-            {
-                slope = Mathf.Asin(Mathf.Clamp(-velocity.y / speed, -1f, 1f)) * Mathf.Rad2Deg;
-            }
+            float stick = _physics != null ? _physics.GroundStickSpeed : 0f;
+            float slope = ChaseSlope.Target(_chaseSlope, _chaseSnap, grounded,
+                velocity.x, velocity.y, velocity.z, stick, MinChaseSpeed);
 
             if (_chaseSnap || float.IsNaN(_chaseYaw) || float.IsNaN(_chaseSlope))
             {
@@ -494,10 +505,9 @@ namespace Shredsquatch.Player
             Vector3 direction = boom / length;
 
             float allowed = length;
-            if (Physics.SphereCast(anchor, ChaseCollisionRadius, direction, out RaycastHit hit, length, _boomMask,
-                    QueryTriggerInteraction.Ignore))
+            if (TryFindObstruction(anchor, direction, length, out float distance))
             {
-                allowed = Mathf.Max(0.3f, hit.distance - 0.05f);
+                allowed = Mathf.Max(0.3f, distance - 0.05f);
             }
 
             if (_chaseSnap || _boomLength < 0f || allowed < _boomLength) _boomLength = allowed;
@@ -513,6 +523,33 @@ namespace Shredsquatch.Player
             }
 
             return position;
+        }
+
+        /// <summary>
+        /// How far along the boom the first solid thing is. Triggers (coins, targets, other riders)
+        /// and the rider's own colliders do not count, nor does anything the sweep starts inside
+        /// (as with a single sphere cast).
+        /// </summary>
+        private bool TryFindObstruction(Vector3 anchor, Vector3 direction, float length, out float distance)
+        {
+            distance = float.MaxValue;
+            int count = Physics.SphereCastNonAlloc(anchor, ChaseCollisionRadius, direction, _boomHits, length,
+                _boomMask, QueryTriggerInteraction.Ignore);
+
+            bool found = false;
+            for (int i = 0; i < count; i++)
+            {
+                float d = _boomHits[i].distance;
+                if (d <= 0f || d >= distance) continue;     // started inside it, or a nearer one is known
+
+                Collider c = _boomHits[i].collider;
+                if (c == null || (_root != null && c.transform.IsChildOf(_root))) continue;
+
+                distance = d;
+                found = true;
+            }
+
+            return found;
         }
 
         private static Quaternion LookAt(Vector3 direction, Quaternion fallback)
@@ -597,6 +634,23 @@ namespace Shredsquatch.Player
         }
 
         /// <summary>
+        /// Once the camera is placed for the frame: is it in or right by the rider's head (the
+        /// holder sits at the eyes)? Tells the rider when that changes, so the head and torso hide
+        /// from where the camera really is, glides between the views included.
+        /// </summary>
+        private void UpdateCameraAtHead()
+        {
+            if (_cameraTransform == null || _cameraHolder == null) return;
+
+            Vector3 offset = _cameraTransform.position - _cameraHolder.position;
+            bool atHead = offset.sqrMagnitude < HeadClearance * HeadClearance;
+            if (atHead == CameraAtHead) return;
+
+            CameraAtHead = atHead;
+            OnCameraAtHeadChanged?.Invoke(atHead);
+        }
+
+        /// <summary>
         /// Lights hung on the camera (the night headlamp) belong on the rider's head: move them
         /// to the holder, where the eyes are, so they stay with the rider in the chase view.
         /// </summary>
@@ -634,6 +688,16 @@ namespace Shredsquatch.Player
 
         /// <summary>True while the camera rides behind the rider instead of at their eyes.</summary>
         public bool ThirdPerson { get; private set; }
+
+        /// <summary>
+        /// True while the camera is in or right by the rider's head, where their own head and
+        /// torso would fill the picture: first person, the near end of a glide between the views,
+        /// or a chase boom pushed in against the rider. Follows where the camera really is.
+        /// </summary>
+        public bool CameraAtHead { get; private set; } = true;
+
+        /// <summary>Raised when CameraAtHead changes, after the camera has been placed for the frame.</summary>
+        public event System.Action<bool> OnCameraAtHeadChanged;
 
         /// <summary>The camera this view drives.</summary>
         public Camera ViewCamera => _camera;
