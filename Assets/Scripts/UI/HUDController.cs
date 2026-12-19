@@ -7,6 +7,8 @@ using Shredsquatch.Powerups;
 using Shredsquatch.Progression;
 using Shredsquatch.Tricks;
 using Shredsquatch.Sasquatch;
+using Shredsquatch.Throwing;
+using Shredsquatch.Toys;
 using Shredsquatch.UI.Layout;
 
 namespace Shredsquatch.UI
@@ -15,7 +17,8 @@ namespace Shredsquatch.UI
     /// The in-run HUD. Builds itself from HudLayout on its own canvas, so nothing needs wiring in
     /// the scene: distance and best, trick score and coins, speed, the Sasquatch chase meter with
     /// a danger tint, trick and combo popups, grind balance and jump charge meters, powerup timers,
-    /// announcements, unlock toasts, how-to prompts and hazard warnings.
+    /// announcements, unlock toasts, how-to prompts, hazard warnings, and the throwing crosshair
+    /// with its reload arc and hit marker.
     /// </summary>
     public class HUDController : MonoBehaviour
     {
@@ -47,10 +50,19 @@ namespace Shredsquatch.UI
         private const float ToastTime = 3.5f;
         private const int SortingOrder = 10;
 
-        // Chase meter colours from the HUD's palette: beyond 600 m, down to 300 m, inside 300 m
+        // Crosshair: the ring draws in while aim is held; a hit shows four ticks for a moment,
+        // punched in a little (small enough to stay inside the crosshair's box)
+        private const float AimRingScale = 0.72f;
+        private const float RingEaseRate = 3f;          // scale per second
+        private const float HitMarkSeconds = 0.2f;
+        private const float HitPunch = 0.08f;
+
+        // Chase meter colours from the HUD's palette: beyond 600 m, down to 300 m, inside 300 m,
+        // and while the Sasquatch is dazed
         private static readonly Color SafeColor = UiFactory.ToColor(UiColors.Safe);
         private static readonly Color WarningColor = UiFactory.ToColor(UiColors.Warning);
         private static readonly Color DangerColor = UiFactory.ToColor(UiColors.Danger);
+        private static readonly Color DazedColor = UiFactory.ToColor(UiColors.Ice);
 
         // Runtime HUD
         private Canvas _canvas;
@@ -88,13 +100,30 @@ namespace Shredsquatch.UI
         private bool _chaseVisible;
         private float _chaseDistance = float.MaxValue;
         private float _pulse;
+        private bool _shownDazed;
 
         // Hazards (boulders, gusts): each side clears itself unless refreshed
         private float _hazardLeftTimer;
         private float _hazardRightTimer;
 
+        // Crosshair and hit marker
+        private RectTransform _ringRect;
+        private RectTransform _hitRect;
+        private Image _arcImage;
+        private float _ringScale = 1f;
+        private float _hitTimer;
+        private int _hitFrame = int.MinValue / 2;
+        private Color _hitColor = Color.white;
+        private int _scoreFrame = int.MinValue / 2;
+        private ScoreTargetKind _scoreKind;
+
+        private GameManager _gameManager;   // the one subscribed to
+
         /// <summary>How close the Sasquatch is as a 0-1 danger level (0 beyond 300 m).</summary>
         public float Danger { get; private set; }
+
+        /// <summary>The chase meter is up: the Sasquatch has appeared this run.</summary>
+        public bool IsChaseVisible => _chaseVisible;
 
         private void Awake()
         {
@@ -111,14 +140,20 @@ namespace Shredsquatch.UI
             if (_sasquatch != null) SubscribeSasquatch(_sasquatch);
             if (_player != null) AdoptPlayer(_player);
 
-            if (GameManager.Instance != null)
+            _gameManager = GameManager.Instance;
+            if (_gameManager != null)
             {
-                GameManager.Instance.OnStateChanged += HandleStateChanged;
-                GameManager.Instance.OnRunStarted += HandleRunStarted;
-                GameManager.Instance.OnBestDistanceBeaten += HandleBestBeaten;
-                GameManager.Instance.OnCoinCollected += HandleCoinCollected;
-                HandleStateChanged(GameManager.Instance.CurrentState);
+                _gameManager.OnStateChanged += HandleStateChanged;
+                _gameManager.OnRunStarted += HandleRunStarted;
+                _gameManager.OnReturnedToMenu += HandleReturnedToMenu;
+                _gameManager.OnBestDistanceBeaten += HandleBestBeaten;
+                _gameManager.OnCoinCollected += HandleCoinCollected;
+                _gameManager.OnTargetScored += HandleTargetScored;
+                HandleStateChanged(_gameManager.CurrentState);
             }
+
+            // Throws report where they land; a hit shows on the crosshair
+            ToyEvents.ShotLandedAt += HandleShotLanded;
 
             // Subscribe to error recovery events for user-visible feedback
             if (ErrorRecoveryManager.Instance != null)
@@ -136,13 +171,17 @@ namespace Shredsquatch.UI
             UnsubscribeSasquatch();
             UnsubscribeCrash();
             SetAchievementManager(null);
+            ToyEvents.ShotLandedAt -= HandleShotLanded;
 
-            if (GameManager.Instance != null)
+            if (_gameManager != null)
             {
-                GameManager.Instance.OnStateChanged -= HandleStateChanged;
-                GameManager.Instance.OnRunStarted -= HandleRunStarted;
-                GameManager.Instance.OnBestDistanceBeaten -= HandleBestBeaten;
-                GameManager.Instance.OnCoinCollected -= HandleCoinCollected;
+                _gameManager.OnStateChanged -= HandleStateChanged;
+                _gameManager.OnRunStarted -= HandleRunStarted;
+                _gameManager.OnReturnedToMenu -= HandleReturnedToMenu;
+                _gameManager.OnBestDistanceBeaten -= HandleBestBeaten;
+                _gameManager.OnCoinCollected -= HandleCoinCollected;
+                _gameManager.OnTargetScored -= HandleTargetScored;
+                _gameManager = null;
             }
 
             if (ErrorRecoveryManager.Instance != null)
@@ -170,6 +209,19 @@ namespace Shredsquatch.UI
                 // Nothing on the HUD is clickable; don't let it swallow menu clicks
                 var raycaster = _canvas.GetComponent<GraphicRaycaster>();
                 if (raycaster != null) raycaster.enabled = false;
+
+                // The reload arc fills round from the top, clockwise, as the next throw gets ready
+                _arcImage = _view.Graphic(HudLayout.CrosshairArc);
+                if (_arcImage != null)
+                {
+                    _arcImage.type = Image.Type.Filled;
+                    _arcImage.fillMethod = Image.FillMethod.Radial360;
+                    _arcImage.fillOrigin = (int)Image.Origin360.Top;
+                    _arcImage.fillClockwise = true;
+                    _arcImage.fillAmount = 0f;
+                }
+                _ringRect = _view.Rect(HudLayout.CrosshairRing);
+                _hitRect = _view.Rect(HudLayout.CrosshairHit);
             }
             catch (System.Exception ex)
             {
@@ -202,6 +254,7 @@ namespace Shredsquatch.UI
             UpdateToast(dt);
             UpdatePrompt(dt);
             UpdateHazards(dt);
+            UpdateCrosshair(dt);
         }
 
         #region Stats
@@ -270,7 +323,21 @@ namespace Shredsquatch.UI
             _view.SetActive(HudLayout.ModeLabel, mode != GameMode.Standard);
             _view.SetText(HudLayout.ModeLabel, mode.ToString().ToUpperInvariant() + " MODE");
 
-            // Everything transient starts clean
+            ResetTransients();
+        }
+
+        /// <summary>
+        /// Back on the title (error recovery comes here too): nothing from the run may be left
+        /// up, half way through, when the next one starts.
+        /// </summary>
+        private void HandleReturnedToMenu()
+        {
+            ResetTransients();
+        }
+
+        /// <summary>Everything transient starts clean: popups, meters, warnings, the chase and the crosshair.</summary>
+        private void ResetTransients()
+        {
             _trickTimer = 0f;
             HideTrickPopup();
             _view.SetActive(HudLayout.Combo, false);
@@ -289,12 +356,17 @@ namespace Shredsquatch.UI
             Danger = 0f;
             _view.SetActive(HudLayout.ChasePanel, false);
             _view.SetActive(HudLayout.Vignette, false);
+            _shownDazed = false;
+            _view.SetText(HudLayout.ChaseLabel, HudLayout.ChaseName);
+            _view.SetTextColor(HudLayout.ChaseLabel, UiFactory.ToColor(UiColors.White));
 
             for (int i = 0; i < HudLayout.PowerupRows.Length; i++)
             {
                 _view.SetActive(HudLayout.PowerupRows[i], false);
                 _shownPowerupTenths[i] = -1;
             }
+
+            ResetCrosshair();
         }
 
         private void HandleBestBeaten()
@@ -700,14 +772,24 @@ namespace Shredsquatch.UI
                 _view.SetText(HudLayout.ChaseDistance, metres + " m");
             }
 
-            Color barColor = distance > ChaseWarnDistance ? SafeColor
-                : (distance > ChaseDangerDistance ? WarningColor : DangerColor);
+            // A throw that dazes the Sasquatch stops it for a moment: the panel says so, in ice,
+            // and stops pulsing until it is back on its feet
+            bool dazed = _sasquatch != null && _sasquatch.IsStunned;
+            if (dazed != _shownDazed)
+            {
+                _shownDazed = dazed;
+                _view.SetText(HudLayout.ChaseLabel, dazed ? HudLayout.ChaseDazed : HudLayout.ChaseName);
+                _view.SetTextColor(HudLayout.ChaseLabel, dazed ? DazedColor : UiFactory.ToColor(UiColors.White));
+            }
+
+            Color barColor = dazed ? DazedColor
+                : (distance > ChaseWarnDistance ? SafeColor : (distance > ChaseDangerDistance ? WarningColor : DangerColor));
             _view.SetFillColor(HudLayout.ChaseBar, barColor);
 
             Danger = Mathf.InverseLerp(ChaseDangerDistance, 40f, distance);
 
             // Under 150 m the panel and the screen edges pulse, faster the closer it gets
-            bool pulsing = distance < ChasePulseDistance;
+            bool pulsing = !dazed && distance < ChasePulseDistance;
             _pulse += dt * Mathf.Lerp(4f, 11f, Danger);
             float beat = pulsing ? 0.5f + 0.5f * Mathf.Sin(_pulse) : 0f;
 
@@ -776,6 +858,116 @@ namespace Shredsquatch.UI
             _hazardRightTimer = 0f;
             _view.SetActive(HudLayout.HazardLeft, false);
             _view.SetActive(HudLayout.HazardRight, false);
+        }
+
+        #endregion
+
+        #region Crosshair
+
+        /// <summary>
+        /// The ring and dot show while the crosshair is switched on or aim is held, in the colour
+        /// of what is thrown (white snowballs, or the toy soldier's plastic), drawn in while
+        /// aiming. Round them, the reload arc fills as the next throw gets ready. A throw that
+        /// hits something flashes four ticks, even with the crosshair off.
+        /// </summary>
+        private void UpdateCrosshair(float dt)
+        {
+            ProjectileThrower thrower = ProjectileThrower.Local;
+            bool show = thrower != null && thrower.isActiveAndEnabled && thrower.ShowCrosshair;
+
+            if (_hitTimer > 0f) _hitTimer -= dt;
+            bool marking = _hitTimer > 0f;
+
+            bool visible = show || marking;
+            _view.SetActive(HudLayout.Crosshair, visible);
+            if (!visible) return;
+
+            _view.SetActive(HudLayout.CrosshairRing, show);
+            _view.SetActive(HudLayout.CrosshairDot, show);
+
+            if (show)
+            {
+                Color ammo = thrower.AmmoColor;
+                LabelStyle.Reticle(ammo.r, ammo.g, ammo.b, out float r, out float g, out float b);
+                var reticle = new Color(r, g, b, 1f);
+                _view.SetColor(HudLayout.CrosshairRing, reticle);
+                _view.SetColor(HudLayout.CrosshairDot, reticle);
+
+                // Tighter while aiming: aimed throws go where the dot is
+                float target = thrower.IsAiming ? AimRingScale : 1f;
+                if (!Mathf.Approximately(_ringScale, target))
+                {
+                    _ringScale = Mathf.MoveTowards(_ringScale, target, dt * RingEaseRate);
+                    if (_ringRect != null) _ringRect.localScale = new Vector3(_ringScale, _ringScale, 1f);
+                }
+
+                // The arc gives way to the hit marker, which shares its ring of the box
+                float ready = Mathf.Clamp01(thrower.ReadyFraction);
+                bool reloading = ready < 0.999f && !marking;
+                _view.SetActive(HudLayout.CrosshairArc, reloading);
+                if (reloading && _arcImage != null)
+                {
+                    _arcImage.fillAmount = ready;
+                    _view.SetColor(HudLayout.CrosshairArc, new Color(r, g, b, 0.9f));
+                }
+            }
+            else
+            {
+                _view.SetActive(HudLayout.CrosshairArc, false);
+            }
+
+            _view.SetActive(HudLayout.CrosshairHit, marking);
+            if (marking && _hitRect != null)
+            {
+                // 0 at the hit, 1 as it goes: a small punch, held, then a quick fade
+                float t = 1f - _hitTimer / HitMarkSeconds;
+                float punch = 1f + HitPunch * (1f - t) * (1f - t);
+                _hitRect.localScale = new Vector3(punch, punch, 1f);
+                float alpha = t < 0.6f ? 1f : Mathf.Clamp01((1f - t) / 0.4f);
+                _view.SetColor(HudLayout.CrosshairHit, new Color(_hitColor.r, _hitColor.g, _hitColor.b, alpha));
+            }
+        }
+
+        /// <summary>
+        /// A throw landed. Only hits mark the crosshair: gold when the target paid points, ice for
+        /// a dazed Sasquatch, white for something that reacted without paying (a rider who was hit).
+        /// The target pays before or after the landing is reported, in the same frame, so either
+        /// order ends with the right colour.
+        /// </summary>
+        private void HandleShotLanded(ShotLanded shot)
+        {
+            if (!shot.HitTarget || _view == null) return;
+
+            GameManager gm = GameManager.Instance;
+            if (gm == null || gm.CurrentState != GameState.Playing) return;
+
+            _hitTimer = HitMarkSeconds;
+            _hitFrame = Time.frameCount;
+            _hitColor = Time.frameCount - _scoreFrame <= 1 ? HitColor(_scoreKind) : Color.white;
+        }
+
+        private void HandleTargetScored(TargetScore score)
+        {
+            _scoreFrame = Time.frameCount;
+            _scoreKind = score.Kind;
+
+            if (_hitTimer > 0f && Time.frameCount - _hitFrame <= 1) _hitColor = HitColor(score.Kind);
+        }
+
+        private static Color HitColor(ScoreTargetKind kind)
+        {
+            return UiFactory.ToColor(kind == ScoreTargetKind.Sasquatch ? UiColors.Ice : UiColors.Gold);
+        }
+
+        private void ResetCrosshair()
+        {
+            _hitTimer = 0f;
+            _ringScale = 1f;
+            if (_ringRect != null) _ringRect.localScale = Vector3.one;
+            if (_hitRect != null) _hitRect.localScale = Vector3.one;
+            _view.SetActive(HudLayout.CrosshairArc, false);
+            _view.SetActive(HudLayout.CrosshairHit, false);
+            _view.SetActive(HudLayout.Crosshair, false);
         }
 
         #endregion

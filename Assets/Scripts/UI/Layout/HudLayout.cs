@@ -17,6 +17,7 @@ namespace Shredsquatch.UI.Layout
         public const string Speed = "speed";
         public const string SpeedBar = "speedBar";
         public const string ChasePanel = "chasePanel";
+        public const string ChaseLabel = "chaseLabel";
         public const string ChaseDistance = "chaseDistance";
         public const string ChaseBar = "chaseBar";
         public const string Announce = "announce";
@@ -39,6 +40,22 @@ namespace Shredsquatch.UI.Layout
         public const string HazardRight = "hazardRight";
         public const string HazardRightMark = "hazardRightMark";
         public const string HazardRightLabel = "hazardRightLabel";
+        public const string Crosshair = "crosshair";
+        public const string CrosshairArc = "crosshairArc";
+        public const string CrosshairRing = "crosshairRing";
+        public const string CrosshairDot = "crosshairDot";
+        public const string CrosshairHit = "crosshairHit";
+
+        /// <summary>
+        /// The crosshair's box. It sits on the screen centre, and at 2560x1080 the combo popup's
+        /// bottom edge is only 19.7 px above that, so the box (and the hit marker's punch inside
+        /// it) stays under 38 px.
+        /// </summary>
+        public const float CrosshairSize = 36f;
+
+        /// <summary>The chase panel's caption, and what it says while the Sasquatch is dazed.</summary>
+        public const string ChaseName = "SASQUATCH";
+        public const string ChaseDazed = "SASQUATCH  DAZED";
 
         /// <summary>Hazard marks: arrows for "you are being pushed, or must go, this way".</summary>
         public const string MarkLeft = "<<<";
@@ -80,7 +97,7 @@ namespace Shredsquatch.UI.Layout
 
             // Top centre: the chase (appears when the Sasquatch does)
             s.Panel(ChasePanel, null, UiPlace.TopCenter(0f, 20f, 560f, 70f), UiColors.Panel).Hide();
-            s.Text("chaseLabel", ChasePanel, UiPlace.TopLeft(18f, 8f, 300f, 30f), "SASQUATCH", 22, UiColors.White, UiAlign.Left, true);
+            s.Text(ChaseLabel, ChasePanel, UiPlace.TopLeft(18f, 8f, 300f, 30f), ChaseName, 22, UiColors.White, UiAlign.Left, true);
             s.Text(ChaseDistance, ChasePanel, UiPlace.TopRight(18f, 8f, 220f, 30f), "800 m", 22, UiColors.White, UiAlign.Right, true);
             s.Bar(ChaseBar, ChasePanel, UiPlace.BottomStretch(18f, 12f, 14f), UiColors.Track, UiColors.Safe);
 
@@ -140,6 +157,15 @@ namespace Shredsquatch.UI.Layout
             s.Text(Speed, "speedPanel", UiPlace.BottomRight(96f, 24f, 190f, 86f), "0", 76, UiColors.White, UiAlign.Right, true);
             s.Text("speedUnit", "speedPanel", UiPlace.BottomRight(18f, 36f, 72f, 30f), "km/h", 24, UiColors.Dim, UiAlign.Left);
             s.Bar(SpeedBar, "speedPanel", UiPlace.BottomStretch(18f, 10f, 10f), UiColors.Track, UiColors.Ice);
+
+            // The screen centre, where throws go: a ring and dot in the ammunition's colour while
+            // the crosshair is on or aim is held, a reload arc round it while the next throw gets
+            // ready, and four ticks for a moment when a throw hits something. Drawn last, on top.
+            s.Group(Crosshair, null, UiPlace.Center(0f, 0f, CrosshairSize, CrosshairSize)).Hide();
+            s.Image(CrosshairArc, Crosshair, UiPlace.Stretch(), ToySprites.CrossArc, UiColors.White).Hide();
+            s.Image(CrosshairRing, Crosshair, UiPlace.Stretch(), ToySprites.CrossRing, UiColors.White);
+            s.Image(CrosshairDot, Crosshair, UiPlace.Center(0f, 0f, 8f, 8f), ToySprites.CrossDot, UiColors.White);
+            s.Image(CrosshairHit, Crosshair, UiPlace.Stretch(), ToySprites.CrossHit, UiColors.Gold).Hide();
 
             return s;
         }

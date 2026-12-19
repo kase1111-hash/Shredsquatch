@@ -24,5 +24,6 @@ namespace Shredsquatch.UI.Layout
         public const uint Button = 0x1D2B3DE6;
         public const uint ButtonSelected = 0xFF7A1AFF;
         public const uint Clear = 0x00000000;
+        public const uint Glow = 0x6FD3FF40;          // ice, 25%: a soft spotlight
     }
 }
