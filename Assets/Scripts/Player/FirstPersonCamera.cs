@@ -71,7 +71,7 @@ namespace Shredsquatch.Player
         private const float ChaseCollisionRadius = 0.3f;
         private const float ChaseReturnSpeed = 6f;      // m/s the boom grows back after something pulled it in
         private const float ChaseSnapDistance = 20f;    // a jump this far (teleport, respawn) cuts instead of gliding
-        private const float MinChaseSpeed = 3f;         // slower than this, the rider's facing sets the heading
+        private const float MinChaseSpeed = 3f;         // slower than this over the ground: facing sets the heading, the slope is kept
 
         // Aiming in the chase view: over the right shoulder
         private const float ShoulderHeight = 1.55f;
@@ -414,8 +414,10 @@ namespace Shredsquatch.Player
             float pitch = Mathf.Clamp(_xRotation, ChasePitchMin, OverrideMaxPitch);
             float yaw = _chaseYaw + _yRotation;
 
-            // Riding: up and back on the boom, looking a little way down the line
-            Quaternion rideFrame = Quaternion.Euler(_chaseSlope * ChaseSlopeFollow + pitch, yaw, 0f);
+            // Riding: up and back on the boom, looking a little way down the line. Never past
+            // OverrideMaxPitch: much further and the look would pass straight down and flip round.
+            float ridePitch = Mathf.Min(_chaseSlope * ChaseSlopeFollow + pitch, OverrideMaxPitch);
+            Quaternion rideFrame = Quaternion.Euler(ridePitch, yaw, 0f);
             Vector3 pivot = rootPosition + Vector3.up * ChasePivotHeight;
             Vector3 ridePosition = pivot + rideFrame * new Vector3(0f, ChaseUp, -ChaseBack);
             Vector3 lookPoint = pivot + rideFrame * new Vector3(0f, ChaseLookUp, ChaseLookAhead);
@@ -460,14 +462,13 @@ namespace Shredsquatch.Player
                 if (facing.sqrMagnitude > 0.0001f) yaw = Mathf.Atan2(facing.x, facing.z) * Mathf.Rad2Deg;
             }
 
-            // In the air the arc would nod the view up and down: keep the slope it left from
-            float slope = _chaseSnap ? 0f : _chaseSlope;
-            float speed = velocity.magnitude;
+            // On the snow, the pitch of the line ridden without the physics' press into the slope
+            // (stopped, that press alone would point the view straight down); in the air, where the
+            // arc would nod the view up and down, or too slow to tell, keep the slope it had
             bool grounded = _physics == null || _physics.IsGrounded;
-            if (grounded && speed > MinChaseSpeed)
-            {
-                slope = Mathf.Asin(Mathf.Clamp(-velocity.y / speed, -1f, 1f)) * Mathf.Rad2Deg;
-            }
+            float stick = _physics != null ? _physics.GroundStickSpeed : 0f;
+            float slope = ChaseSlope.Target(_chaseSlope, _chaseSnap, grounded,
+                velocity.x, velocity.y, velocity.z, stick, MinChaseSpeed);
 
             if (_chaseSnap || float.IsNaN(_chaseYaw) || float.IsNaN(_chaseSlope))
             {

@@ -64,6 +64,12 @@ namespace Shredsquatch.Player
         public Vector3 Velocity => _velocity;
         public float Gravity => _gravity;
 
+        /// <summary>
+        /// How fast (m/s) a grounded rider is pressed down into the slope to keep contact. While
+        /// grounded it is part of Velocity's downward share, on top of the motion along the slope.
+        /// </summary>
+        public float GroundStickSpeed => _groundStickSpeed;
+
         /// <summary>True while still climbing after a jump (the ground ray is not consulted).</summary>
         public bool IsRising => _isJumping && _velocity.y > 0f;
 
