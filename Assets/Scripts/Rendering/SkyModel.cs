@@ -31,7 +31,8 @@ namespace Shredsquatch.Rendering
         public SkyColor LightColor;
         public float LightIntensity;
         public SkyColor Ambient;
-        public SkyColor Horizon;        // fog colour, and the sky behind it
+        public SkyColor Horizon;        // fog colour, and the sky where it meets the land
+        public SkyColor Zenith;         // the sky overhead
         public float Visibility;        // metres at which fog hides half of what is there
         public float Night;             // 0 by day, 1 at night (headlamp, glow effects)
     }
@@ -76,8 +77,9 @@ namespace Shredsquatch.Rendering
             public float Intensity;
             public SkyColor Ambient;
             public SkyColor Horizon;
+            public SkyColor Zenith;
 
-            public Key(float km, float elevation, float azimuth, SkyColor light, float intensity, SkyColor ambient, SkyColor horizon)
+            public Key(float km, float elevation, float azimuth, SkyColor light, float intensity, SkyColor ambient, SkyColor horizon, SkyColor zenith)
             {
                 Km = km;
                 Elevation = elevation;
@@ -86,6 +88,7 @@ namespace Shredsquatch.Rendering
                 Intensity = intensity;
                 Ambient = ambient;
                 Horizon = horizon;
+                Zenith = zenith;
             }
         }
 
@@ -100,20 +103,20 @@ namespace Shredsquatch.Rendering
         // shadow on snow reads as a shadow and not as a hole. Snow lit past white loses its shape.
         private static readonly Key[] SunKeys =
         {
-            new Key(0.0f, 18f, 85f, new SkyColor(1.00f, 0.70f, 0.36f), 1.90f, new SkyColor(0.60f, 0.58f, 0.71f), new SkyColor(0.95f, 0.76f, 0.72f)),
-            new Key(2.0f, 30f, 90f, new SkyColor(1.00f, 0.86f, 0.62f), 1.15f, new SkyColor(0.63f, 0.65f, 0.77f), new SkyColor(0.90f, 0.86f, 0.88f)),
-            new Key(3.5f, 50f, 95f, new SkyColor(1.00f, 0.94f, 0.80f), 0.82f, new SkyColor(0.66f, 0.71f, 0.80f), new SkyColor(0.78f, 0.87f, 0.96f)),
-            new Key(5.5f, 50f, 110f, new SkyColor(1.00f, 0.94f, 0.80f), 0.82f, new SkyColor(0.66f, 0.71f, 0.80f), new SkyColor(0.78f, 0.87f, 0.96f)),
-            new Key(7.0f, 22f, 135f, new SkyColor(1.00f, 0.72f, 0.36f), 1.25f, new SkyColor(0.60f, 0.56f, 0.68f), new SkyColor(0.96f, 0.74f, 0.56f)),
-            new Key(9.2f, 6f, 155f, new SkyColor(1.00f, 0.42f, 0.22f), 0.90f, new SkyColor(0.40f, 0.36f, 0.52f), new SkyColor(0.72f, 0.42f, 0.44f)),
+            new Key(0.0f, 18f, 85f, new SkyColor(1.00f, 0.70f, 0.36f), 1.90f, new SkyColor(0.60f, 0.58f, 0.71f), new SkyColor(0.95f, 0.76f, 0.72f), new SkyColor(0.44f, 0.50f, 0.78f)),
+            new Key(2.0f, 30f, 90f, new SkyColor(1.00f, 0.86f, 0.62f), 1.15f, new SkyColor(0.63f, 0.65f, 0.77f), new SkyColor(0.90f, 0.86f, 0.88f), new SkyColor(0.40f, 0.60f, 0.90f)),
+            new Key(3.5f, 50f, 95f, new SkyColor(1.00f, 0.94f, 0.80f), 0.82f, new SkyColor(0.66f, 0.71f, 0.80f), new SkyColor(0.78f, 0.87f, 0.96f), new SkyColor(0.28f, 0.54f, 0.92f)),
+            new Key(5.5f, 50f, 110f, new SkyColor(1.00f, 0.94f, 0.80f), 0.82f, new SkyColor(0.66f, 0.71f, 0.80f), new SkyColor(0.78f, 0.87f, 0.96f), new SkyColor(0.28f, 0.54f, 0.92f)),
+            new Key(7.0f, 22f, 135f, new SkyColor(1.00f, 0.72f, 0.36f), 1.25f, new SkyColor(0.60f, 0.56f, 0.68f), new SkyColor(0.96f, 0.74f, 0.56f), new SkyColor(0.34f, 0.38f, 0.68f)),
+            new Key(9.2f, 6f, 155f, new SkyColor(1.00f, 0.42f, 0.22f), 0.90f, new SkyColor(0.40f, 0.36f, 0.52f), new SkyColor(0.72f, 0.42f, 0.44f), new SkyColor(0.16f, 0.16f, 0.38f)),
 
             // Sunset: the light fades to nothing just before the moon takes over at NightStartKm
-            new Key(NightStartKm, 3f, 160f, new SkyColor(0.80f, 0.40f, 0.40f), 0.02f, new SkyColor(0.24f, 0.25f, 0.40f), new SkyColor(0.20f, 0.14f, 0.24f))
+            new Key(NightStartKm, 3f, 160f, new SkyColor(0.80f, 0.40f, 0.40f), 0.02f, new SkyColor(0.24f, 0.25f, 0.40f), new SkyColor(0.20f, 0.14f, 0.24f), new SkyColor(0.06f, 0.07f, 0.18f))
         };
 
         private static readonly Key Moon = new Key(
             NightStartKm + BlendKm, 40f, 150f, new SkyColor(0.60f, 0.72f, 1.00f), 0.42f,
-            new SkyColor(0.20f, 0.24f, 0.40f), new SkyColor(0.06f, 0.08f, 0.15f));
+            new SkyColor(0.20f, 0.24f, 0.40f), new SkyColor(0.06f, 0.08f, 0.15f), new SkyColor(0.015f, 0.025f, 0.07f));
 
         /// <summary>
         /// The sky at a distance down the mountain. headlamp widens what the rider can see at night.
@@ -140,7 +143,8 @@ namespace Shredsquatch.Rendering
                     LightColor = SkyColor.Lerp(sunset.Light, Moon.Light, t),
                     LightIntensity = sunset.Intensity + (Moon.Intensity - sunset.Intensity) * t,
                     Ambient = SkyColor.Lerp(sunset.Ambient, Moon.Ambient, t),
-                    Horizon = SkyColor.Lerp(sunset.Horizon, Moon.Horizon, t)
+                    Horizon = SkyColor.Lerp(sunset.Horizon, Moon.Horizon, t),
+                    Zenith = SkyColor.Lerp(sunset.Zenith, Moon.Zenith, t)
                 };
             }
 
@@ -166,7 +170,8 @@ namespace Shredsquatch.Rendering
                 LightColor = SkyColor.Lerp(a.Light, b.Light, t),
                 LightIntensity = a.Intensity + (b.Intensity - a.Intensity) * t,
                 Ambient = SkyColor.Lerp(a.Ambient, b.Ambient, t),
-                Horizon = SkyColor.Lerp(a.Horizon, b.Horizon, t)
+                Horizon = SkyColor.Lerp(a.Horizon, b.Horizon, t),
+                Zenith = SkyColor.Lerp(a.Zenith, b.Zenith, t)
             };
         }
 

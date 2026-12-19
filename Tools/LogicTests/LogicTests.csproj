@@ -29,6 +29,7 @@
     <Compile Include="$(Scripts)/Terrain/TerrainFeatures.cs" />
     <Compile Include="$(Scripts)/UI/Layout/*.cs" />
     <Compile Include="$(Scripts)/Rendering/SkyModel.cs" />
+    <Compile Include="$(Scripts)/Rendering/SkyDome.cs" />
     <Compile Include="$(Scripts)/Modes/AvalancheSim.cs" />
     <Compile Include="$(Scripts)/Modes/WindModel.cs" />
     <Compile Include="$(Scripts)/Audio/Synth/*.cs" />
@@ -39,6 +40,7 @@
     <Compile Include="$(Tests)/UiLayoutTests.cs" />
     <Compile Include="$(Tests)/UiTextTests.cs" />
     <Compile Include="$(Tests)/SkyModelTests.cs" />
+    <Compile Include="$(Tests)/SkyDomeTests.cs" />
     <Compile Include="$(Tests)/GameModeSimTests.cs" />
     <Compile Include="$(Tests)/ProgressTests.cs" />
     <Compile Include="$(Tests)/AudioSynthTests.cs" />

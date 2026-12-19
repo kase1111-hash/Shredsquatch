@@ -7,8 +7,8 @@ namespace Shredsquatch.Rendering
 {
     /// <summary>
     /// Turns the mountain's day into light, fog and weather: applies SkyModel to the sun, the
-    /// ambient light, the fog and the sky colour as the rider descends, switches on the headlamp
-    /// at night, and keeps snow falling around the camera (a blizzard in Storm mode).
+    /// ambient light, the fog and the sky as the rider descends, switches on the headlamp at
+    /// night, and keeps snow falling around the camera (a blizzard in Storm mode).
     /// </summary>
     public class EnvironmentController : MonoBehaviour
     {
@@ -22,6 +22,8 @@ namespace Shredsquatch.Rendering
         [SerializeField] private bool _driveFog = true;
         [Tooltip("Fill the sky with the fog colour so the fogged slope fades into it without a seam.")]
         [SerializeField] private bool _solidSky = true;
+        [Tooltip("Draw the sky over that colour: a gradient, the sun or moon, stars and far ridges.")]
+        [SerializeField] private bool _backdrop = true;
         [SerializeField] private float _blendSpeed = 2.5f;
 
         [Header("Snowfall")]
@@ -31,15 +33,19 @@ namespace Shredsquatch.Rendering
         [SerializeField] private int _maxSnowflakes = 2400;
 
         // A spot light's reach falls with the square of the distance, and on the snow itself with
-        // the cube (it meets the slope at a shallower and shallower angle). With the lamp 1.7 m
-        // up, intensity 70 gives about 0.5 on the snow 6 m ahead and 0.1 at 10 m, and lights a
-        // tree 20 m away at about 0.2. Beyond that the headlamp's work is done by the fog: with
-        // it the rider sees 80 m at night instead of 40.
+        // the cube (it meets the slope at a shallower and shallower angle), so the snow nearest
+        // the rider takes far more of it than the snow ahead. The beam's bright core is kept
+        // narrow for that reason: the light thins out toward the cone's lower edge about as fast
+        // as the snow there comes closer. With the lamp 1.7 m up and the view level, intensity 70
+        // then peaks at about 0.6 (in linear light: bright, not burnt out) on the snow 4 to 5 m
+        // ahead, gives 0.1 where the beam's centre lands 10 m out, and lights a tree 20 m away
+        // at about 0.2. Beyond that the headlamp's work is done by the fog: with it the rider
+        // sees 80 m at night instead of 40.
         [Header("Headlamp (night, once unlocked)")]
         [SerializeField] private float _headlampIntensity = 70f;
         [SerializeField] private float _headlampRange = 80f;
         [SerializeField] private float _headlampAngle = 44f;
-        [SerializeField] private float _headlampInnerAngle = 20f;
+        [SerializeField] private float _headlampInnerAngle = 6f;
         [Tooltip("Degrees below the camera's forward. The slope falls away at 8.5 degrees, so less than that never meets it.")]
         [SerializeField] private float _headlampDip = 18f;
 
@@ -52,6 +58,7 @@ namespace Shredsquatch.Rendering
         private const float NightReflections = 0.1f;
 
         private Light _headlamp;
+        private SkyBackdrop _sky;
         private ParticleSystem _snow;
         private Material _snowMaterial;
         private Vector3 _lastCameraPosition;
@@ -104,6 +111,7 @@ namespace Shredsquatch.Rendering
 
             BuildHeadlamp();
             if (_snowfall) BuildSnow();
+            if (_backdrop) _sky = SkyBackdrop.Create(_camera);
 
             if (GameManager.Instance != null)
             {
@@ -123,6 +131,7 @@ namespace Shredsquatch.Rendering
             }
 
             if (_snowMaterial != null) Destroy(_snowMaterial);
+            if (_sky != null) Destroy(_sky.gameObject);
         }
 
         private static Light FindSun()
@@ -203,6 +212,7 @@ namespace Shredsquatch.Rendering
                 _applied.LightIntensity = Mathf.Lerp(_applied.LightIntensity, target.LightIntensity, k);
                 _applied.Ambient = SkyColor.Lerp(_applied.Ambient, target.Ambient, k);
                 _applied.Horizon = SkyColor.Lerp(_applied.Horizon, target.Horizon, k);
+                _applied.Zenith = SkyColor.Lerp(_applied.Zenith, target.Zenith, k);
                 _applied.Visibility = Mathf.Lerp(_applied.Visibility, target.Visibility, k);
                 _applied.Night = Mathf.Lerp(_applied.Night, target.Night, k);
                 _appliedStorm = Mathf.Lerp(_appliedStorm, storm, k);
@@ -237,6 +247,13 @@ namespace Shredsquatch.Rendering
             if (_camera != null)
             {
                 _camera.backgroundColor = horizon;
+            }
+
+            if (_sky != null)
+            {
+                // The sky meets the land in the fog's own colour, storm and all
+                var fog = new SkyColor(horizon.r, horizon.g, horizon.b);
+                _sky.Show(SkyDome.Overcast(_applied, fog, _appliedStorm), 1f - _appliedStorm);
             }
 
             // The scene's default reflection is its daytime sky. Left at full strength the snow
