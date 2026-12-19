@@ -155,6 +155,7 @@ namespace Shredsquatch.Terrain
             {
                 UpdateChunks();
                 ProcessChunkQueue();
+                PlantEdgeTrees(EdgeTreesPerFrame);
             }
         }
 
@@ -675,6 +676,7 @@ namespace Shredsquatch.Terrain
                     if (IsReserved(chunk, localPos.x, localPos.z)) continue;
 
                     chunk.SpawnObject(_coinPrefab, localPos, Quaternion.identity, Vector3.one);
+                    ReserveCoin(chunk, localPos);
                 }
             }
         }
@@ -709,6 +711,7 @@ namespace Shredsquatch.Terrain
                 if (IsReserved(chunk, localPos.x, localPos.z)) continue;
 
                 chunk.SpawnObject(prefab, localPos, rotation, Vector3.one);
+                ReserveRail(localPos, rotation);
             }
         }
 
@@ -855,6 +858,9 @@ namespace Shredsquatch.Terrain
                     GenerateChunk(coord);
                 }
             }
+
+            // And every chunk's edge trees now, before the rider sets off among them
+            PlantEdgeTrees(int.MaxValue);
 
             Debug.Log($"[TerrainGenerator] Generated {_chunks.Count} initial chunks");
         }

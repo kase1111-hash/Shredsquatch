@@ -7,10 +7,12 @@ using Shredsquatch.Terrain;
 namespace Shredsquatch.Tests.Editor
 {
     /// <summary>
-    /// The rock on a cliff's face (bands of strata either side of the landing, outcrops by the
-    /// lip, boulders beside the landing) and the hazard poles at its lip. The lane riders use
-    /// stays clean snow, the rock keeps to the cliff's own ground and off the runs, each piece is
-    /// built by exactly one chunk, and it all stays cheap to draw.
+    /// The rock of a cliff (a snow-capped ridge either side of the lip, bands and boulders on the
+    /// table above it, strata lying flush in the face below it) and the hazard poles at its lip.
+    /// The lane riders use stays clean snow, the rock keeps to the cliff's own ground and off the
+    /// runs, the solid rock stands above the lip with a box collider each and nothing solid
+    /// stands on the face below it, each piece is built by exactly one chunk, and it all stays
+    /// cheap to draw.
     /// </summary>
     [TestFixture]
     public class CliffArtTests
@@ -207,15 +209,18 @@ namespace Shredsquatch.Tests.Editor
         public void CliffRock_StaysCheapToDraw()
         {
             var s = DefaultSettings();
-            int most = 0;
+            var colliders = new List<CliffArt.RockCollider>();
+            int most = 0, mostBoxes = 0;
             foreach (int seed in Seeds)
             {
                 for (int cx = -11; cx <= 11; cx++)
                 {
                     for (int cz = 6; cz <= 36; cz++)
                     {
-                        ArtModel model = CliffArt.BuildRocks(seed, s, cx, cz, ChunkSize, (x, z) => -0.15f * z);
+                        colliders.Clear();
+                        ArtModel model = CliffArt.BuildRocks(seed, s, cx, cz, ChunkSize, (x, z) => -0.15f * z, colliders);
                         most = Math.Max(most, model.TriangleCount);
+                        mostBoxes = Math.Max(mostBoxes, colliders.Count);
                         Assert.LessOrEqual(model.Parts.Count, 2, "rock and its snow: two renderers at most");
                         foreach (ArtPart part in model.Parts)
                         {
@@ -228,6 +233,8 @@ namespace Shredsquatch.Tests.Editor
             }
             Assert.Greater(most, 300);
             Assert.LessOrEqual(most, 6000, "triangles in the rockiest chunk");
+            Assert.Greater(mostBoxes, 10);
+            Assert.LessOrEqual(mostBoxes, 96, "box colliders in the rockiest chunk: each is an object made on its frame");
         }
 
         [Test]
@@ -278,34 +285,193 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
-        public void CliffRock_LedgesStandOutOfTheSlope()
+        public void CliffRock_NothingSolidStandsBelowTheLip()
         {
-            // On a steep face the slabs' tops sit above the snow under them, and their feet in it
+            // Riders launched off the lip come down anywhere on the face below it, up to 45 degrees
+            // off the lane: only strata lie there, flush with the snow. The solid rock ends above
+            // the lip, LipClearance short of it.
+            var s = DefaultSettings();
+            var rocks = new List<CliffArt.Rock>();
+            int solid = 0, flush = 0;
+            foreach (int seed in Seeds)
+            {
+                foreach (Cliff cliff in Cliffs(s, seed))
+                {
+                    rocks.Clear();
+                    CliffArt.PlanRocks(seed, s, cliff.I, cliff.J, cliff.Feature, rocks);
+                    foreach (CliffArt.Rock rock in rocks)
+                    {
+                        double u = rock.Z - cliff.Feature.LipZ;
+                        string at = $"seed {seed} cliff ({cliff.I}, {cliff.J}) {rock.Kind} at u {u:F2}";
+                        Assert.AreEqual(rock.Kind != CliffArt.RockKind.Stratum, rock.Solid, at);
+
+                        if (rock.Solid)
+                        {
+                            solid++;
+                            Assert.LessOrEqual(u + rock.ReachZ, -CliffArt.LipClearance + 1e-4, at + " reaches the lip");
+                        }
+                        else
+                        {
+                            flush++;
+                            Assert.Greater(u, 0.0, at + ": strata belong to the face below the lip");
+                            Assert.LessOrEqual(rock.Thickness, CliffArt.FlushHeight, at);
+                        }
+                    }
+                }
+            }
+            Assert.Greater(solid, 500);
+            Assert.Greater(flush, 500);
+        }
+
+        [Test]
+        public void CliffRock_StandsProudAboveTheLip_AndLiesFlushBelowIt()
+        {
+            // On a steep slope: above the lip the rock stands out of the snow with its foot in it;
+            // below the lip, where riders land, nothing stands higher than FlushHeight above it
             var s = DefaultSettings();
             int seed = 42;
-            int checkedChunks = 0;
+            Func<float, float, float> height = (x, z) => -0.4f * z + 0.1f * x;
+            int checkedCliffs = 0, faces = 0;
             foreach (Cliff cliff in Cliffs(s, seed))
             {
-                int cx = (int)Math.Round(cliff.Feature.LipX / ChunkSize);
-                int cz = (int)Math.Round((cliff.Feature.LipZ + 20) / ChunkSize);
-                Func<float, float, float> height = (x, z) => -0.4f * z + 0.1f * x;
-                ArtModel model = CliffArt.BuildRocks(seed, s, cx, cz, ChunkSize, height);
-                ArtPart rock = model.Parts.Find(p => p.Name == CliffArt.RockPart);
-                if (rock == null) continue;
-                checkedChunks++;
+                DropFeature d = cliff.Feature;
+                float lowest = float.MaxValue, highest = float.MinValue, flushHighest = float.MinValue;
+                int above = 0, below = 0;
 
-                float lowest = float.MaxValue, highest = float.MinValue;
-                foreach (Vec3 v in rock.Vertices)
+                // Every chunk the cliff's rock can stand on
+                int cx0 = (int)Math.Round((d.LipX - d.Core - d.Shoulder) / ChunkSize);
+                int cx1 = (int)Math.Round((d.LipX + d.Core + d.Shoulder) / ChunkSize);
+                int cz0 = (int)Math.Round((d.LipZ - 30) / ChunkSize);
+                int cz1 = (int)Math.Round((d.LipZ + d.Landing + 30) / ChunkSize);
+                for (int cx = cx0; cx <= cx1; cx++)
                 {
-                    float above = v.Y - height(v.X, v.Z);
-                    lowest = Math.Min(lowest, above);
-                    highest = Math.Max(highest, above);
+                    for (int cz = cz0; cz <= cz1; cz++)
+                    {
+                        double ox = cx * (double)ChunkSize, oz = cz * (double)ChunkSize;
+                        ArtModel model = CliffArt.BuildRocks(seed, s, cx, cz, ChunkSize, height);
+                        foreach (ArtPart part in model.Parts)
+                        {
+                            foreach (Vec3 v in part.Vertices)
+                            {
+                                double u = oz + v.Z - d.LipZ;
+                                if (Math.Abs(ox + v.X - d.LipX) > d.Core + d.Shoulder + 2 || u < -30 || u > d.Landing + 30) continue;
+
+                                float rise = v.Y - height(v.X, v.Z);
+                                if (u < 0)
+                                {
+                                    above++;
+                                    if (part.Name != CliffArt.RockPart) continue;
+                                    lowest = Math.Min(lowest, rise);
+                                    highest = Math.Max(highest, rise);
+                                }
+                                else
+                                {
+                                    below++;
+                                    flushHighest = Math.Max(flushHighest, rise);
+                                }
+                            }
+                        }
+                    }
                 }
-                Assert.Less(lowest, -0.2f, "the rock should reach into the snow");
-                Assert.Greater(highest, 0.8f, "the rock should stand out of the snow");
-                Assert.Less(highest, 4.5f, "no rock towers over the face");
+
+                if (above == 0) continue;   // every piece above the lip kept off a run
+                checkedCliffs++;
+                string at = $"cliff ({cliff.I}, {cliff.J})";
+                Assert.Less(lowest, -0.2f, at + ": the rock should reach into the snow");
+                Assert.Greater(highest, 0.8f, at + ": the rock above the lip should stand out of the snow");
+                Assert.Less(highest, 4.5f, at + ": no rock towers over the lip");
+
+                if (below == 0) continue;
+                faces++;
+                Assert.LessOrEqual(flushHighest, CliffArt.FlushHeight, at + ": the face below the lip is flush");
             }
-            Assert.Greater(checkedChunks, 5);
+            Assert.Greater(checkedCliffs, 5);
+            Assert.Greater(faces, 5);
+        }
+
+        [Test]
+        public void CliffRock_SolidPiecesGetABoxEach_AboveTheLipAndOutOfTheLane()
+        {
+            // The boxes the generator turns into colliders (tagged Rock): one for each solid piece
+            // built, square to the snow, standing out of it, and like the rock clear of the lane
+            // and ending above the lip, so the launch and the landing stay clear
+            var s = DefaultSettings();
+            Func<float, float, float> height = (x, z) => 0.05f * x - 0.15f * z;
+            var rocks = new List<CliffArt.Rock>();
+            var colliders = new List<CliffArt.RockCollider>();
+            int boxes = 0;
+            foreach (int seed in Seeds)
+            {
+                List<Cliff> cliffs = Cliffs(s, seed);
+                for (int kx = -3; kx <= 3; kx++)
+                {
+                    for (int kz = 3; kz <= 11; kz++)
+                    {
+                        // A block of 3 x 3 chunks, built as one
+                        float size = 3f * ChunkSize;
+                        double ox = kx * (double)size, oz = kz * (double)size, half = size * 0.5;
+                        colliders.Clear();
+                        CliffArt.BuildRocks(seed, s, kx, kz, size, height, colliders);
+
+                        int expected = 0;
+                        foreach (Cliff cliff in cliffs)
+                        {
+                            if (Math.Abs(cliff.Feature.LipX - ox) > size || Math.Abs(cliff.Feature.LipZ - oz) > size) continue;
+                            rocks.Clear();
+                            CliffArt.PlanRocks(seed, s, cliff.I, cliff.J, cliff.Feature, rocks);
+                            foreach (CliffArt.Rock rock in rocks)
+                            {
+                                if (rock.Solid && rock.X >= ox - half && rock.X < ox + half && rock.Z >= oz - half && rock.Z < oz + half) expected++;
+                            }
+                        }
+                        Assert.AreEqual(expected, colliders.Count, $"seed {seed} block ({kx}, {kz}): one box for each solid piece");
+                        boxes += colliders.Count;
+
+                        foreach (CliffArt.RockCollider box in colliders)
+                        {
+                            string at = $"seed {seed} box at ({ox + box.Centre.X:F1}, {oz + box.Centre.Z:F1})";
+                            Assert.AreEqual(1.0, box.Up.Length, 1e-3, at);
+                            Assert.AreEqual(1.0, box.Forward.Length, 1e-3, at);
+                            Assert.AreEqual(0.0, Vec3.Dot(box.Up, box.Forward), 1e-3, at);
+                            Assert.Greater(box.Up.Y, 0.95f, at + " stands upright on the snow");
+                            Assert.Greater(Math.Min(box.HalfSize.X, box.HalfSize.Z), 0.3f, at);
+
+                            Vec3 top = box.Centre + box.Up * box.HalfSize.Y;
+                            Vec3 foot = box.Centre - box.Up * box.HalfSize.Y;
+                            Assert.Greater(top.Y - height(top.X, top.Z), 0.4f, at + " stands out of the snow");
+                            Assert.That(foot.Y - height(foot.X, foot.Z), Is.InRange(-0.5f, 0f), at + " has its foot in the snow");
+
+                            // Its own cliff: the nearest lip
+                            DropFeature d = default;
+                            double best = double.MaxValue;
+                            foreach (Cliff cliff in cliffs)
+                            {
+                                double dx = cliff.Feature.LipX - (ox + box.Centre.X), dz = cliff.Feature.LipZ - (oz + box.Centre.Z);
+                                if (dx * dx + dz * dz < best)
+                                {
+                                    best = dx * dx + dz * dz;
+                                    d = cliff.Feature;
+                                }
+                            }
+
+                            for (int sx = -1; sx <= 1; sx += 2)
+                            {
+                                for (int sy = -1; sy <= 1; sy += 2)
+                                {
+                                    for (int sz = -1; sz <= 1; sz += 2)
+                                    {
+                                        Vec3 corner = box.Corner(sx, sy, sz);
+                                        double x = ox + corner.X, z = oz + corner.Z;
+                                        Assert.LessOrEqual(z - d.LipZ, 0.0, at + ": a box reaches past the lip");
+                                        Assert.GreaterOrEqual(Math.Abs(x - d.LipX), d.Core + 1, at + ": a box in the lane");
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            Assert.Greater(boxes, 300);
         }
 
         [Test]
