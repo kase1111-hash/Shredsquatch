@@ -807,28 +807,36 @@ namespace Shredsquatch.UI
 
         #region Hazards
 
+        // How much the warning up on each side matters. Until it lapses, a lesser one does not
+        // take the side over, whichever script calls last in the frame
+        private int _hazardLeftPriority;
+        private int _hazardRightPriority;
+
         /// <summary>
         /// Warn about something on the left or right (or both). Call it every frame the warning
         /// applies; each side clears a moment after the calls stop. With arrows the panel points
         /// outward: right for the way a gust will push, or the ways out from under a boulder.
         /// Without, it is a plain alarm: a boulder is on that side, and an arrow there would
-        /// read as "go this way".
+        /// read as "go this way". A side showing a warning of higher priority (a crevasse, which
+        /// ends the run, over a gust or a boulder) keeps it for as long as it is refreshed.
         /// </summary>
-        public void ShowHazard(bool left, bool right, string label, bool arrows = true)
+        public void ShowHazard(bool left, bool right, string label, bool arrows = true, int priority = 0)
         {
             if (_view == null) return;
 
-            if (left)
+            if (left && (_hazardLeftTimer <= 0f || priority >= _hazardLeftPriority))
             {
                 _hazardLeftTimer = 0.25f;
+                _hazardLeftPriority = priority;
                 _view.SetText(HudLayout.HazardLeftMark, arrows ? HudLayout.MarkLeft : HudLayout.MarkAlert);
                 _view.SetText(HudLayout.HazardLeftLabel, label);
                 _view.SetActive(HudLayout.HazardLeft, true);
             }
 
-            if (right)
+            if (right && (_hazardRightTimer <= 0f || priority >= _hazardRightPriority))
             {
                 _hazardRightTimer = 0.25f;
+                _hazardRightPriority = priority;
                 _view.SetText(HudLayout.HazardRightMark, arrows ? HudLayout.MarkRight : HudLayout.MarkAlert);
                 _view.SetText(HudLayout.HazardRightLabel, label);
                 _view.SetActive(HudLayout.HazardRight, true);
@@ -854,6 +862,8 @@ namespace Shredsquatch.UI
         {
             _hazardLeftTimer = 0f;
             _hazardRightTimer = 0f;
+            _hazardLeftPriority = 0;
+            _hazardRightPriority = 0;
             _view.SetActive(HudLayout.HazardLeft, false);
             _view.SetActive(HudLayout.HazardRight, false);
         }

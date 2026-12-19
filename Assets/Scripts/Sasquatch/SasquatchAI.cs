@@ -57,6 +57,7 @@ namespace Shredsquatch.Sasquatch
         private const float StunStopRate = 8f;      // ...and down to a standstill fast
         private const float ChaseRate = 2f;         // how quickly it gets back up to speed
         private const float TopOfHeadHeight = 3.5f; // just over its head, metres above its feet
+        private const float BreathFadeRate = 4f;    // volume per second: its breathing is gone a moment after the rider drops into a crevasse
 
         // Properties
         public bool IsActive => _isActive;
@@ -383,10 +384,16 @@ namespace Shredsquatch.Sasquatch
                 emission.enabled = _currentSpeed > _baseSpeed * 0.5f;
             }
 
-            // Proximity audio: louder as distance decreases
+            // Proximity audio: louder as distance decreases. None of it reaches a rider who has
+            // dropped into a crevasse: the breathing fades out and stays out in the dark
             if (_proximityAudio != null)
             {
-                if (_currentDistance < _proximityMaxDistance)
+                if (RiderIsFalling())
+                {
+                    _proximityAudio.volume = Mathf.MoveTowards(_proximityAudio.volume, 0f, BreathFadeRate * Time.deltaTime);
+                    if (_proximityAudio.volume <= 0f && _proximityAudio.isPlaying) _proximityAudio.Pause();
+                }
+                else if (_currentDistance < _proximityMaxDistance)
                 {
                     float t = Mathf.InverseLerp(_proximityMaxDistance, 30f, _currentDistance);
                     _proximityAudio.volume = Mathf.Lerp(0.05f, _proximityFullVolume, t) * GameSettings.SfxVolume;
