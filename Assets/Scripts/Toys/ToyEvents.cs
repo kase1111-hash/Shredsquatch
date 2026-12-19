@@ -52,11 +52,18 @@ namespace Shredsquatch.Toys
         /// <summary>It hit something that reacted (an IShotTarget that returned true, or a stun).</summary>
         public readonly bool HitTarget;
 
-        public ShotLanded(AmmoKind ammo, Vector3 point, bool hitTarget)
+        /// <summary>
+        /// What it hit paid points for it: that target's GameManager.OnTargetScored was raised
+        /// while the shot landed, so it is the last one raised before this report.
+        /// </summary>
+        public readonly bool Paid;
+
+        public ShotLanded(AmmoKind ammo, Vector3 point, bool hitTarget, bool paid = false)
         {
             Ammo = ammo;
             Point = point;
             HitTarget = hitTarget;
+            Paid = paid;
         }
     }
 
@@ -67,42 +74,80 @@ namespace Shredsquatch.Toys
     /// </summary>
     public static class ToyEvents
     {
+        private static Action<ShoutInfo> _shouted;
+        private static Action<ShotLanded> _shotLanded;
+
+        // Each event's listeners one by one, rebuilt only when one subscribes or unsubscribes, so
+        // raising an event (every landed shot, every shouted line) allocates nothing
+        private static Delegate[] _shoutedList = Array.Empty<Delegate>();
+        private static Delegate[] _shotLandedList = Array.Empty<Delegate>();
+
         /// <summary>A line was shouted (the speech bubbles and the voices listen).</summary>
-        public static event Action<ShoutInfo> Shouted;
+        public static event Action<ShoutInfo> Shouted
+        {
+            add
+            {
+                _shouted += value;
+                _shoutedList = Listeners(_shouted);
+            }
+            remove
+            {
+                _shouted -= value;
+                _shoutedList = Listeners(_shouted);
+            }
+        }
 
         /// <summary>A projectile landed (the crosshair's hit marker listens).</summary>
-        public static event Action<ShotLanded> ShotLandedAt;
+        public static event Action<ShotLanded> ShotLandedAt
+        {
+            add
+            {
+                _shotLanded += value;
+                _shotLandedList = Listeners(_shotLanded);
+            }
+            remove
+            {
+                _shotLanded -= value;
+                _shotLandedList = Listeners(_shotLanded);
+            }
+        }
 
         // With domain reload off in the editor, statics outlive the objects that subscribed
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()
         {
-            Shouted = null;
-            ShotLandedAt = null;
+            _shouted = null;
+            _shotLanded = null;
+            _shoutedList = Array.Empty<Delegate>();
+            _shotLandedList = Array.Empty<Delegate>();
         }
 
         public static void Shout(ShoutInfo shout)
         {
             if (shout.Speaker == null || string.IsNullOrEmpty(shout.Text)) return;
-            Raise(Shouted, shout, "ToyEvents.Shouted");
+            Raise(_shoutedList, shout, "ToyEvents.Shouted");
         }
 
         public static void ReportShot(ShotLanded shot)
         {
-            Raise(ShotLandedAt, shot, "ToyEvents.ShotLandedAt");
+            Raise(_shotLandedList, shot, "ToyEvents.ShotLandedAt");
         }
 
-        // One bad listener must not stop the others, nor count toward error recovery as an error
-        private static void Raise<T>(Action<T> handlers, T value, string context)
+        private static Delegate[] Listeners(Delegate handlers)
         {
-            if (handlers == null) return;
+            return handlers != null ? handlers.GetInvocationList() : Array.Empty<Delegate>();
+        }
 
-            Delegate[] list = handlers.GetInvocationList();
-            for (int i = 0; i < list.Length; i++)
+        // One bad listener must not stop the others, nor count toward error recovery as an error.
+        // A subscription swaps in a new array rather than changing this one, so a listener that
+        // subscribes or unsubscribes while it is being called does not upset the loop
+        private static void Raise<T>(Delegate[] listeners, T value, string context)
+        {
+            for (int i = 0; i < listeners.Length; i++)
             {
                 try
                 {
-                    ((Action<T>)list[i]).Invoke(value);
+                    ((Action<T>)listeners[i]).Invoke(value);
                 }
                 catch (Exception e)
                 {

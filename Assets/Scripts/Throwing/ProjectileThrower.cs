@@ -672,6 +672,7 @@ namespace Shredsquatch.Throwing
 
             bool reacted = false;
             bool splat = true;
+            int paid = TargetsPaid();
 
             IShotTarget target = collider != null ? collider.GetComponentInParent<IShotTarget>() : null;
             if (target != null)
@@ -696,7 +697,14 @@ namespace Shredsquatch.Throwing
                 ToyAudio.PlayAt(shot.Ammo == AmmoKind.Pellet ? ToyCue.PelletHit : ToyCue.SnowballHit, point, HitVolume(point));
             }
 
-            ToyEvents.ReportShot(new ShotLanded(shot.Ammo, point, reacted));
+            ToyEvents.ReportShot(new ShotLanded(shot.Ammo, point, reacted, TargetsPaid() != paid));
+        }
+
+        // How many targets have paid points this run: a hit that raises it paid for itself
+        private static int TargetsPaid()
+        {
+            GameManager game = GameManager.Instance;
+            return game != null ? game.CurrentRun.TargetsHit : 0;
         }
 
         private bool Strike(IShotTarget target, ShotInfo shot)

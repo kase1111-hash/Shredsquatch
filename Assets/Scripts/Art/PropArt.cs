@@ -35,6 +35,19 @@ namespace Shredsquatch.Art
         /// <summary>The Christmas tree to the tip of its star.</summary>
         public const float TreeHeight = 3.56f;
 
+        // The Christmas tree's colliders, fitted to the model. Shots land on a twelve-sided cone
+        // round the branches and bulbs and on a flat box round the star, so a throw beside the
+        // narrow top flies on past it; the solid trunk a rider crashes into stays inside the cone
+        public const int TreeHullSides = 12;
+        public const float TreeHullBaseY = 0.35f;
+        public const float TreeHullBaseRadius = 1.3f;       // to the middle of a flat side
+        public const float TreeHullTopY = 3.62f;
+        public const float TreeStarY = 3.32f;
+        public const float TreeStarReach = 0.25f;           // half the star box's width and height
+        public const float TreeStarDepth = 0.05f;           // half its depth
+        public const float TreeTrunkRadius = 0.4f;
+        public const float TreeTrunkHeight = 2.8f;
+
         /// <summary>Balloon strings meet at the top of the stake, this high above the snow.</summary>
         public const float BalloonTieY = 0.32f;
         public const float BalloonRadius = 0.34f;
@@ -49,6 +62,17 @@ namespace Shredsquatch.Art
         public const float TrailSignTop = 2.0f;
         public const float WarningSignTop = 2.245f;
         public const float InfoSignTop = 1.85f;
+
+        /// <summary>
+        /// How far lettering and symbols stand off the face behind them. WebGL has no reversed
+        /// depth, so with the camera's 0.1 m near plane its 24-bit depth buffer only tells apart
+        /// surfaces about distance * distance / 1.7e6 m apart (4 mm at 80 m, 1 cm at 130 m):
+        /// anything closer crawls and flickers at riding distance.
+        /// </summary>
+        public const float DecalLift = 0.02f;
+
+        /// <summary>How far a warning sign's yellow face stands in front of its black border.</summary>
+        public const float BorderSetBack = 0.03f;
 
         #region Palette
 
@@ -394,6 +418,7 @@ namespace Shredsquatch.Art
             float width = TrailSignWidth(word);
             const float boardZ = -0.03f;
             const float face = boardZ - 0.025f;
+            const float raised = face - DecalLift;      // the front of the symbol and the letters
             const float symbolY = 1.62f;
 
             b.Paint("Post", Wood, 0.15f);
@@ -413,26 +438,28 @@ namespace Shredsquatch.Art
             else if (difficulty == 1) b.Paint(SymbolPart, RunBlue, 0.3f);
             else b.Paint(InkPart, ink, 0.3f);
 
+            // Raised plates on the board, their fronts clear of it
+            const float plate = (face + raised) * 0.5f;
             switch (difficulty)
             {
                 case 0:
-                    b.Tube(new Vec3(0f, symbolY, face - 0.01f), new Vec3(0f, symbolY, face), 0.2f, 0.2f, 16, true, false);
+                    b.Tube(new Vec3(0f, symbolY, raised), new Vec3(0f, symbolY, face), 0.2f, 0.2f, 16, true, false);
                     break;
                 case 1:
-                    b.Push().Translate(0f, symbolY, face - 0.005f).Box(0.36f, 0.36f, 0.01f).Pop();
+                    b.Push().Translate(0f, symbolY, plate).Box(0.36f, 0.36f, DecalLift).Pop();
                     break;
                 case 2:
-                    b.Push().Translate(0f, symbolY, face - 0.005f).RotateZ(45f).Box(0.3f, 0.3f, 0.01f).Pop();
+                    b.Push().Translate(0f, symbolY, plate).RotateZ(45f).Box(0.3f, 0.3f, DecalLift).Pop();
                     break;
                 default:
-                    b.Push().Translate(-0.15f, symbolY, face - 0.005f).RotateZ(45f).Box(0.2f, 0.2f, 0.01f).Pop();
-                    b.Push().Translate(0.15f, symbolY, face - 0.005f).RotateZ(45f).Box(0.2f, 0.2f, 0.01f).Pop();
+                    b.Push().Translate(-0.15f, symbolY, plate).RotateZ(45f).Box(0.2f, 0.2f, DecalLift).Pop();
+                    b.Push().Translate(0.15f, symbolY, plate).RotateZ(45f).Box(0.2f, 0.2f, DecalLift).Pop();
                     break;
             }
 
             b.Paint(InkPart, ink, 0.3f);
             b.Push().Translate(0f, 1.2f, 0f);
-            BlockText(b, word, TrailCell, face - 0.004f);
+            BlockText(b, word, TrailCell, raised);
             b.Pop();
             return b.Build();
         }
@@ -461,19 +488,26 @@ namespace Shredsquatch.Art
                 }
             }
 
+            // Front to back: the black "!" and letters, the yellow face, the black border. The
+            // yellow runs back into the border, so no gap shows between them from the side
+            const float border = -0.015f;
+            const float yellow = border - BorderSetBack;
+            const float ink = yellow - DecalLift;
+            const float faceBack = -0.01f;
+
             // The border, the plank's frame, the "!" and the letters are all the same black
             b.Paint(InkPart, RunBlack, 0.3f);
-            b.Push().Translate(0f, diamondY, 0f).RotateZ(45f).Box(0.7f, 0.7f, 0.03f).Pop();
-            b.Push().Translate(0f, plankY, 0f).Box(plank + 0.06f, 0.42f, 0.03f).Pop();
-            b.Push().Translate(0f, diamondY + 0.06f, -0.035f).Box(0.08f, 0.3f, 0.01f).Pop();
-            b.Push().Translate(0f, diamondY - 0.19f, -0.035f).Box(0.08f, 0.08f, 0.01f).Pop();
+            b.Push().Translate(0f, diamondY, 0f).RotateZ(45f).Box(0.7f, 0.7f, -2f * border).Pop();
+            b.Push().Translate(0f, plankY, 0f).Box(plank + 0.06f, 0.42f, -2f * border).Pop();
+            b.Push().Translate(0f, diamondY + 0.06f, (ink + yellow) * 0.5f).Box(0.08f, 0.3f, DecalLift).Pop();
+            b.Push().Translate(0f, diamondY - 0.19f, (ink + yellow) * 0.5f).Box(0.08f, 0.08f, DecalLift).Pop();
             b.Push().Translate(0f, plankY, 0f);
-            BlockText(b, word, WarningCell, -0.035f);
+            BlockText(b, word, WarningCell, ink);
             b.Pop();
 
             b.Paint("Face", CautionYellow, CautionYellow.Scaled(0.12f), 0.3f);
-            b.Push().Translate(0f, diamondY, -0.02f).RotateZ(45f).Box(0.62f, 0.62f, 0.02f).Pop();
-            b.Push().Translate(0f, plankY, -0.02f).Box(plank, 0.36f, 0.02f).Pop();
+            b.Push().Translate(0f, diamondY, (yellow + faceBack) * 0.5f).RotateZ(45f).Box(0.62f, 0.62f, faceBack - yellow).Pop();
+            b.Push().Translate(0f, plankY, (yellow + faceBack) * 0.5f).Box(plank, 0.36f, faceBack - yellow).Pop();
             return b.Build();
         }
 
@@ -502,7 +536,7 @@ namespace Shredsquatch.Art
             b.Paint(LettersPart, LetterColours[style], 0.3f);
             b.Push().Translate(0f, 1.825f, boardZ).Box(width + 0.05f, 0.05f, 0.1f).Pop();
             b.Push().Translate(0f, boardY, 0f);
-            BlockText(b, text, InfoCell, boardZ - 0.025f - 0.004f);
+            BlockText(b, text, InfoCell, boardZ - 0.025f - DecalLift);
             b.Pop();
             return b.Build();
         }
@@ -557,19 +591,37 @@ namespace Shredsquatch.Art
 
             // The star, gold like the gold string
             b.Paint(LightsGoldPart, BulbGold, BulbGold, 0.6f);
-            const float starY = 3.32f;
             for (int i = 0; i < 5; i++)
             {
-                b.Push().Translate(0f, starY, 0f).RotateZ(i * 72f).Translate(0f, 0.07f, 0f).Scale(1f, 1f, 0.4f)
+                b.Push().Translate(0f, TreeStarY, 0f).RotateZ(i * 72f).Translate(0f, 0.07f, 0f).Scale(1f, 1f, 0.4f)
                     .Cone(0.075f, 0f, 0.17f, 4, false, false).Pop();
             }
-            b.Push().Translate(0f, starY, 0f).Scale(1f, 1f, 0.55f).Ball(0.08f, 0).Pop();
+            b.Push().Translate(0f, TreeStarY, 0f).Scale(1f, 1f, 0.55f).Ball(0.08f, 0).Pop();
 
             // Two gifts out in front of the lowest branches
             b.Paint("Gifts", DangerRed, 0.45f);
             b.Push().Translate(0.62f, 0.16f, -1.18f).RotateY(15f).Box(0.32f, 0.32f, 0.32f).Pop();
             b.Push().Translate(-0.75f, 0.12f, -0.98f).RotateY(-22f).Box(0.38f, 0.24f, 0.28f).Pop();
             return b.Build();
+        }
+
+        /// <summary>
+        /// How far the tree's shot cone reaches from its axis at height y (0 below or above it):
+        /// to the middle of a flat side, or with corner to the edge between two sides.
+        /// </summary>
+        public static float TreeHullRadius(float y, bool corner = false)
+        {
+            if (y < TreeHullBaseY || y > TreeHullTopY) return 0f;
+            float side = TreeHullBaseRadius * (TreeHullTopY - y) / (TreeHullTopY - TreeHullBaseY);
+            return corner ? side / MathF.Cos(MathF.PI / TreeHullSides) : side;
+        }
+
+        /// <summary>Corner i of the shot cone's base (0 to TreeHullSides - 1); its apex is (0, TreeHullTopY, 0).</summary>
+        public static Vec3 TreeHullCorner(int i)
+        {
+            float angle = Wrap(i, TreeHullSides) * 2f * MathF.PI / TreeHullSides;
+            float r = TreeHullRadius(TreeHullBaseY, true);
+            return new Vec3(MathF.Sin(angle) * r, TreeHullBaseY, MathF.Cos(angle) * r);
         }
 
         // An 8-triangle bulb: two four-sided cones base to base
