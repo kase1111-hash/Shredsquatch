@@ -112,9 +112,7 @@ namespace Shredsquatch.UI
         private Image _arcImage;
         private float _ringScale = 1f;
         private float _hitTimer;
-        private int _hitFrame = int.MinValue / 2;
         private Color _hitColor = Color.white;
-        private int _scoreFrame = int.MinValue / 2;
         private ScoreTargetKind _scoreKind;
 
         private GameManager _gameManager;   // the one subscribed to
@@ -929,10 +927,11 @@ namespace Shredsquatch.UI
         }
 
         /// <summary>
-        /// A throw landed. Only hits mark the crosshair: gold when the target paid points, ice for
-        /// a dazed Sasquatch, white for something that reacted without paying (a rider who was hit).
-        /// The target pays before or after the landing is reported, in the same frame, so either
-        /// order ends with the right colour.
+        /// A throw landed. Only hits mark the crosshair: gold when the target it hit paid points,
+        /// ice for a dazed Sasquatch, white for something that reacted without paying (a rider who
+        /// was hit). A target pays while the shot lands, so when the shot says it paid, the last
+        /// score raised is that target's; payouts for anything else (props the rider rides
+        /// through, other shots) never colour this shot's marker.
         /// </summary>
         private void HandleShotLanded(ShotLanded shot)
         {
@@ -942,16 +941,12 @@ namespace Shredsquatch.UI
             if (gm == null || gm.CurrentState != GameState.Playing) return;
 
             _hitTimer = HitMarkSeconds;
-            _hitFrame = Time.frameCount;
-            _hitColor = Time.frameCount - _scoreFrame <= 1 ? HitColor(_scoreKind) : Color.white;
+            _hitColor = shot.Paid ? HitColor(_scoreKind) : Color.white;
         }
 
         private void HandleTargetScored(TargetScore score)
         {
-            _scoreFrame = Time.frameCount;
             _scoreKind = score.Kind;
-
-            if (_hitTimer > 0f && Time.frameCount - _hitFrame <= 1) _hitColor = HitColor(score.Kind);
         }
 
         private static Color HitColor(ScoreTargetKind kind)
