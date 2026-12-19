@@ -309,6 +309,12 @@ namespace Shredsquatch.Core
             // Stand the rider on the generated surface
             PlacePlayerOnTerrain();
 
+            // The unlockable board trail is built in code, like the rest of the rider
+            if (_playerInstance.GetComponent<Player.BoardTrail>() == null)
+            {
+                _playerInstance.AddComponent<Player.BoardTrail>();
+            }
+
             // Wire GameFeedback to player components
             if (GameFeedback.Instance != null)
             {

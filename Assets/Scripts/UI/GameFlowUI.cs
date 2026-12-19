@@ -222,6 +222,7 @@ namespace Shredsquatch.UI
             _selected = 0;
             _repeatDirection = 0;
             _requireRelease = true;
+            _hintFlash = 0f;
             if (screen == Page.None) return;
 
             if (selectedItem != null) _selected = Mathf.Max(0, _items[screen].IndexOf(selectedItem));
@@ -260,6 +261,14 @@ namespace Shredsquatch.UI
             for (int i = 0; i < items.Count; i++)
             {
                 view.SetColor(items[i], UiFactory.ToColor(i == _selected ? UiColors.ButtonSelected : UiColors.Button));
+            }
+
+            // The line under the settings rows describes the row the cursor is on, and a flash of
+            // it was about the row the cursor was on before
+            if (_screen == Page.Settings)
+            {
+                _hintFlash = 0f;
+                RefreshSettingsHint();
             }
         }
 
@@ -504,6 +513,68 @@ namespace Shredsquatch.UI
             SetSlider(view, MenuLayout.SetLook, lookFill, UiText.Tenths(look) + "x");
 
             view.SetText(MenuLayout.SetHaptics + MenuLayout.ValueSuffix, GameSettings.Haptics ? "ON" : "OFF");
+
+            // What is worn, which is the saved choice only while that is unlocked
+            float best = BestDistance();
+            SkinDefinition skin = Cosmetics.Skin(Cosmetics.Resolve(GameSettings.SasquatchSkin, best));
+            view.SetText(MenuLayout.SetSkin + MenuLayout.ValueSuffix,
+                ChoiceLabel(skin.Name, Cosmetics.UnlockedCount(Cosmetics.Skins, best) > 1));
+
+            TrailDefinition trail = Cosmetics.Trail(Cosmetics.Resolve(GameSettings.BoardTrail, best));
+            view.SetText(MenuLayout.SetTrail + MenuLayout.ValueSuffix,
+                ChoiceLabel(trail.Name, Cosmetics.UnlockedCount(Cosmetics.Trails, best) > 1));
+
+            RefreshSettingsHint();
+        }
+
+        /// <summary>A choice row's value: arrows either side only when there is something to step to.</summary>
+        private static string ChoiceLabel(string name, bool canChange)
+        {
+            string upper = name.ToUpperInvariant();
+            return canChange ? "<  " + upper + "  >" : upper;
+        }
+
+        private static float BestDistance()
+        {
+            GameManager gm = GameManager.Instance;
+            return gm != null ? gm.Progress.BestDistance : 0f;
+        }
+
+        /// <summary>
+        /// Under the settings rows: for the skin and trail rows, how many are unlocked and where
+        /// the next one is. Locked ones are skipped when stepping, so this is where they show.
+        /// </summary>
+        private void RefreshSettingsHint()
+        {
+            UiView view = _views[Page.Settings];
+            float best = BestDistance();
+
+            string hint = string.Empty;
+            switch (_screen == Page.Settings ? CurrentItem() : null)
+            {
+                case MenuLayout.SetSkin:
+                    hint = UnlockHint("skins", Cosmetics.Skins, 0, best);
+                    break;
+                case MenuLayout.SetTrail:
+                    // "None" is not a trail to unlock
+                    hint = UnlockHint("trails", Cosmetics.Trails, 1, best);
+                    break;
+            }
+
+            view.SetText(MenuLayout.SetHint, hint);
+            view.SetTextColor(MenuLayout.SetHint, UiFactory.ToColor(_hintFlash > 0f ? UiColors.Warning : UiColors.Dim));
+        }
+
+        private static string UnlockHint(string plural, CosmeticDefinition[] items, int notCounted, float best)
+        {
+            int total = items.Length - notCounted;
+            int unlocked = Cosmetics.UnlockedCount(items, best) - notCounted;
+            float nextKm = Cosmetics.NextUnlockKm(items, best);
+
+            if (nextKm <= 0f) return "All " + total + " " + plural + " unlocked";
+
+            return unlocked + " of " + total + " " + plural + " unlocked. Next at " + UiText.Whole(nextKm)
+                + " km (your best: " + UiText.Km(best) + ")";
         }
 
         private static void SetSlider(UiView view, string id, float fill, string label)
@@ -536,7 +607,11 @@ namespace Shredsquatch.UI
             if (_hintFlash > 0f)
             {
                 _hintFlash -= dt;
-                if (_hintFlash <= 0f && _screen == Page.Title) RefreshMode();
+                if (_hintFlash <= 0f)
+                {
+                    if (_screen == Page.Title) RefreshMode();
+                    else if (_screen == Page.Settings) RefreshSettingsHint();
+                }
             }
 
             Keyboard keyboard = Keyboard.current;
@@ -785,7 +860,8 @@ namespace Shredsquatch.UI
         }
 
         /// <summary>
-        /// Change the value of the row under the cursor: the mode on the title, a slider or toggle in settings.
+        /// Change the value of the row under the cursor: the mode on the title, a slider, toggle
+        /// or choice (skin, trail) in settings.
         /// </summary>
         private void Adjust(string id, int direction, bool wrap = false, bool repeat = false)
         {
@@ -841,7 +917,50 @@ namespace Shredsquatch.UI
                     GameSettings.Haptics = !GameSettings.Haptics;
                     AfterSettingChanged();
                     break;
+
+                case MenuLayout.SetSkin:
+                {
+                    // A choice, like the mode row: holding the key must not spin through it
+                    if (repeat) break;
+                    float best = BestDistance();
+                    SasquatchSkinType current = Cosmetics.Resolve(GameSettings.SasquatchSkin, best);
+                    SasquatchSkinType next = Cosmetics.Next(current, direction, best);
+                    if (next == current)
+                    {
+                        NothingElseUnlocked();
+                        break;
+                    }
+                    GameSettings.SasquatchSkin = next;
+                    AfterSettingChanged();
+                    break;
+                }
+                case MenuLayout.SetTrail:
+                {
+                    if (repeat) break;
+                    float best = BestDistance();
+                    BoardTrailType current = Cosmetics.Resolve(GameSettings.BoardTrail, best);
+                    BoardTrailType next = Cosmetics.Next(current, direction, best);
+                    if (next == current)
+                    {
+                        NothingElseUnlocked();
+                        break;
+                    }
+                    GameSettings.BoardTrail = next;
+                    AfterSettingChanged();
+                    break;
+                }
             }
+        }
+
+        /// <summary>
+        /// A skin or trail row with only one thing unlocked: point at the line that says when the
+        /// next one comes instead of silently doing nothing.
+        /// </summary>
+        private void NothingElseUnlocked()
+        {
+            PlayUi(SoundId.UiBack);
+            _hintFlash = 1.2f;
+            RefreshSettingsHint();
         }
 
         private static float Step(float value, float delta, float min, float max, bool wrap)

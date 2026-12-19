@@ -71,11 +71,13 @@ Key test files:
 - `GameModeSimTests.cs` (Edit Mode, engine-free) - Avalanche boulders and Storm gusts: fairness, warnings, determinism
 - `ProgressTests.cs` (Edit Mode, engine-free) - Bests, totals and unlocks recorded for a run
 - `RunScoreTests.cs` (Edit Mode, engine-free) - Total run score and its multipliers: no-crash streak, average speed, ten coins
+- `CosmeticsTests.cs` (Edit Mode, engine-free) - Sasquatch skins and board trails: unlock distances, stepping through the unlocked ones, fallback for a locked choice
 - `AudioSynthTests.cs` (Edit Mode, engine-free) - Every synthesized sound: level, length, clean ends, seamless loops
 - `PitchLadderTests.cs` (Edit Mode, engine-free) - Coin and combo pitch steps stay in key, and match the notes the synth plays
 - `TerrainStreamingTests.cs` - Chunk loading/unloading
 - `ErrorRecoveryTests.cs` - Safe execution and recovery
 - `MenuReturnTests.cs` - Going back to the title resets the rider to the start line without starting or re-recording a run
+- `CosmeticsApplyTests.cs` - The skin and trail picked in Settings reach the Sasquatch and the board; a locked choice shows as the default
 - `SasquatchChaseTests.cs` - Chase AI behavior
 - `PlayerTrickScoringTests.cs` - Trick and combo system
 - `TerrainFeaturesTests.cs` (Edit Mode, engine-free) - Terrain feature math: spawn area, determinism, slopes, drop/chute footprints stay inside their cell/lane
@@ -125,6 +127,9 @@ Tricks), which per-feature assemblies cannot express.
 | `RiderPoseSolver` | Pure pose math for every movement and trick (`RiderPose.cs`) |
 | `SasquatchAI` | NavMesh pathfinding, rubber-band chase |
 | `SasquatchAnimator` / `SasquatchGait` | Sasquatch body, run cycle, roar, lunge |
+| `Cosmetics` | Engine-free table of Sasquatch skins and board trails: colours, unlock distances, stepping through the unlocked ones |
+| `SasquatchSkinManager` | Recolours the Sasquatch's fur and eyes to the skin chosen in Settings |
+| `BoardTrail` | The chosen trail: a glowing ribbon behind the board while it is on the snow (added to the rider by `SceneInitializer`) |
 | `TerrainGenerator` | Infinite procedural terrain with chunk streaming |
 | `TerrainFeatures` | Pure world-space terrain shape terms (rollers, chutes, drops) |
 | `ParkFeatureBuilder` | Runtime kickers, boxes and ramp zones |
@@ -153,7 +158,7 @@ Tricks), which per-feature assemblies cannot express.
 ### Engine-Free Cores
 Rules that do not need the engine live in classes with no `using UnityEngine`
 (`TerrainFeatures`, `UI/Layout`, `SkyModel`, `AvalancheSim`, `WindModel`, `Audio/Synth`,
-`GameState.cs`), with a thin MonoBehaviour applying them. That is what makes them
+`GameState.cs`, `Cosmetics.cs`), with a thin MonoBehaviour applying them. That is what makes them
 testable outside Unity; keep it that way when extending them.
 
 ### Code-Built Systems

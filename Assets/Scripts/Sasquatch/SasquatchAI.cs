@@ -67,6 +67,12 @@ namespace Shredsquatch.Sasquatch
                 gameObject.AddComponent<SasquatchAnimator>();
             }
 
+            // ...and wears the skin picked in Settings
+            if (GetComponent<SasquatchSkinManager>() == null)
+            {
+                gameObject.AddComponent<SasquatchSkinManager>();
+            }
+
             // Wire audio sources for procedural Sasquatch
             var sources = GetComponents<AudioSource>();
             if (_roarAudio == null && sources.Length > 0)

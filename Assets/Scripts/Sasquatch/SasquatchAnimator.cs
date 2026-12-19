@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using Shredsquatch.Procedural;
 
@@ -31,9 +32,11 @@ namespace Shredsquatch.Sasquatch
         private SasquatchAI _ai;
         private readonly SasquatchGait _gait = new SasquatchGait();
 
-        private Material _furMaterial;
+        private Material _furMaterial;      // the fur it is built with: the prefab's, or a brown of its own
         private bool _ownsFurMaterial;
+        private Material _skinMaterial;     // a recoloured copy of the fur while a skin is worn
         private Material _eyeMaterial;
+        private readonly List<Renderer> _furRenderers = new List<Renderer>();
 
         private Vector3 _lastPosition;
         private bool _hasLastPosition;
@@ -49,7 +52,7 @@ namespace Shredsquatch.Sasquatch
         private void Awake()
         {
             _ai = GetComponent<SasquatchAI>();
-            BuildModel();
+            EnsureModel();
             ApplyPose(_gait.Pose);
 
             // Subscribed for the object's lifetime: the AI keeps it inactive until it spawns
@@ -69,7 +72,63 @@ namespace Shredsquatch.Sasquatch
             }
 
             if (_ownsFurMaterial && _furMaterial != null) Destroy(_furMaterial);
+            if (_skinMaterial != null) Destroy(_skinMaterial);
             if (_eyeMaterial != null) Destroy(_eyeMaterial);
+        }
+
+        /// <summary>
+        /// Wear a skin: the same body with its fur and eyes recoloured. The fur is a copy of the
+        /// material the body was built with (never the shared asset), so RestoreLook can undo it.
+        /// </summary>
+        public void ApplyLook(Color fur, float furGlow, Color eyes, float eyeGlow)
+        {
+            EnsureModel();
+
+            Material previous = _skinMaterial;
+            _skinMaterial = ProceduralRig.CreateMaterial(_furMaterial, fur);
+            if (furGlow > 0f) ProceduralRig.SetEmission(_skinMaterial, fur * furGlow);
+
+            SetFur(_skinMaterial);
+            SetEyes(eyes, eyeGlow);
+
+            if (previous != null) Destroy(previous);
+        }
+
+        /// <summary>Back to the fur and eyes the body was built with.</summary>
+        public void RestoreLook()
+        {
+            EnsureModel();
+
+            SetFur(_furMaterial);
+            SetEyes(_eyeColor, _eyeGlow);
+
+            if (_skinMaterial != null) Destroy(_skinMaterial);
+            _skinMaterial = null;
+        }
+
+        private void SetFur(Material material)
+        {
+            for (int i = 0; i < _furRenderers.Count; i++)
+            {
+                if (_furRenderers[i] != null) _furRenderers[i].sharedMaterial = material;
+            }
+        }
+
+        private void SetEyes(Color color, float glow)
+        {
+            if (_eyeMaterial == null) return;
+
+            _eyeMaterial.color = color;
+            ProceduralRig.SetEmission(_eyeMaterial, color * glow);
+        }
+
+        /// <summary>
+        /// Build the body once. Normally from Awake, but a skin can be applied by a component
+        /// whose Awake ran first.
+        /// </summary>
+        private void EnsureModel()
+        {
+            if (_model == null) BuildModel();
         }
 
         private void OnEnable()
@@ -153,28 +212,35 @@ namespace Shredsquatch.Sasquatch
             Vector3 scale = transform.lossyScale;
             _model.localScale = new Vector3(1f / SafeScale(scale.x), 1f / SafeScale(scale.y), 1f / SafeScale(scale.z));
 
-            _torso = ProceduralRig.CreatePart("Torso", PrimitiveType.Capsule, _model, _furMaterial);
-            _head = ProceduralRig.CreatePart("Head", PrimitiveType.Sphere, _model, _furMaterial);
+            _torso = CreateFurPart("Torso", PrimitiveType.Capsule);
+            _head = CreateFurPart("Head", PrimitiveType.Sphere);
             _head.localScale = HeadSize;
             _eyeLeft = ProceduralRig.CreatePart("Eye_L", PrimitiveType.Sphere, _model, _eyeMaterial);
             _eyeRight = ProceduralRig.CreatePart("Eye_R", PrimitiveType.Sphere, _model, _eyeMaterial);
             _eyeLeft.localScale = _eyeRight.localScale = Vector3.one * EyeSize;
 
-            _upperArmLeft = ProceduralRig.CreatePart("UpperArm_L", PrimitiveType.Capsule, _model, _furMaterial);
-            _forearmLeft = ProceduralRig.CreatePart("Forearm_L", PrimitiveType.Capsule, _model, _furMaterial);
-            _handLeft = ProceduralRig.CreatePart("Hand_L", PrimitiveType.Sphere, _model, _furMaterial);
-            _upperArmRight = ProceduralRig.CreatePart("UpperArm_R", PrimitiveType.Capsule, _model, _furMaterial);
-            _forearmRight = ProceduralRig.CreatePart("Forearm_R", PrimitiveType.Capsule, _model, _furMaterial);
-            _handRight = ProceduralRig.CreatePart("Hand_R", PrimitiveType.Sphere, _model, _furMaterial);
+            _upperArmLeft = CreateFurPart("UpperArm_L", PrimitiveType.Capsule);
+            _forearmLeft = CreateFurPart("Forearm_L", PrimitiveType.Capsule);
+            _handLeft = CreateFurPart("Hand_L", PrimitiveType.Sphere);
+            _upperArmRight = CreateFurPart("UpperArm_R", PrimitiveType.Capsule);
+            _forearmRight = CreateFurPart("Forearm_R", PrimitiveType.Capsule);
+            _handRight = CreateFurPart("Hand_R", PrimitiveType.Sphere);
             _handLeft.localScale = _handRight.localScale = Vector3.one * HandSize;
 
-            _thighLeft = ProceduralRig.CreatePart("Thigh_L", PrimitiveType.Capsule, _model, _furMaterial);
-            _shinLeft = ProceduralRig.CreatePart("Shin_L", PrimitiveType.Capsule, _model, _furMaterial);
-            _footLeft = ProceduralRig.CreatePart("Foot_L", PrimitiveType.Cube, _model, _furMaterial);
-            _thighRight = ProceduralRig.CreatePart("Thigh_R", PrimitiveType.Capsule, _model, _furMaterial);
-            _shinRight = ProceduralRig.CreatePart("Shin_R", PrimitiveType.Capsule, _model, _furMaterial);
-            _footRight = ProceduralRig.CreatePart("Foot_R", PrimitiveType.Cube, _model, _furMaterial);
+            _thighLeft = CreateFurPart("Thigh_L", PrimitiveType.Capsule);
+            _shinLeft = CreateFurPart("Shin_L", PrimitiveType.Capsule);
+            _footLeft = CreateFurPart("Foot_L", PrimitiveType.Cube);
+            _thighRight = CreateFurPart("Thigh_R", PrimitiveType.Capsule);
+            _shinRight = CreateFurPart("Shin_R", PrimitiveType.Capsule);
+            _footRight = CreateFurPart("Foot_R", PrimitiveType.Cube);
             _footLeft.localScale = _footRight.localScale = FootSize;
+        }
+
+        private Transform CreateFurPart(string name, PrimitiveType shape)
+        {
+            Transform part = ProceduralRig.CreatePart(name, shape, _model, _furMaterial);
+            _furRenderers.Add(part.GetComponent<Renderer>());
+            return part;
         }
 
         private static float SafeScale(float value)

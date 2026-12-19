@@ -44,8 +44,14 @@ namespace Shredsquatch.UI.Layout
         public const string SetSfx = "setSfx";
         public const string SetLook = "setLook";
         public const string SetHaptics = "setHaptics";
+        public const string SetSkin = "setSkin";
+        public const string SetTrail = "setTrail";
         public const string SetBack = "setBack";
-        public static readonly string[] SettingsItems = { SetMaster, SetMusic, SetSfx, SetLook, SetHaptics, SetBack };
+        public const string SetHint = "setHint";
+        public static readonly string[] SettingsItems =
+        {
+            SetMaster, SetMusic, SetSfx, SetLook, SetHaptics, SetSkin, SetTrail, SetBack
+        };
 
         /// <summary>Suffix of the value text that sits at the right of a settings row.</summary>
         public const string ValueSuffix = "Value";
@@ -56,6 +62,12 @@ namespace Shredsquatch.UI.Layout
         private const float ItemHeight = 66f;
         private const float ItemPitch = 80f;
         private const int ItemFont = 34;
+
+        // Settings has twice the rows of the other pages, so they are a little tighter: on an
+        // ultrawide screen the canvas is only about 935 px tall
+        private const float SettingHeight = 62f;
+        private const float SettingPitch = 72f;
+        private const float SettingsCentreY = -36f;
 
         public static UiScreen BuildTitle()
         {
@@ -150,15 +162,24 @@ namespace Shredsquatch.UI.Layout
             var s = new UiScreen("Settings");
 
             s.Panel("setDim", null, UiPlace.Stretch(), UiColors.ScreenDark);
-            s.Text("setTitle", null, UiPlace.TopCenter(0f, 110f, 1200f, 110f), "SETTINGS", 92, UiColors.White, UiAlign.Center, true);
+            s.Text("setTitle", null, UiPlace.TopCenter(0f, 100f, 1200f, 104f), "SETTINGS", 88, UiColors.White, UiAlign.Center, true);
 
-            s.Group("setMenu", null, UiPlace.Center(0f, -70f, 760f, 5f * ItemPitch + ItemHeight));
+            float menuHeight = (SettingsItems.Length - 1) * SettingPitch + SettingHeight;
+            s.Group("setMenu", null, UiPlace.Center(0f, SettingsCentreY, 760f, menuHeight));
             SettingRow(s, SetMaster, 0, "MASTER VOLUME", true);
             SettingRow(s, SetMusic, 1, "MUSIC", true);
             SettingRow(s, SetSfx, 2, "SOUND EFFECTS", true);
             SettingRow(s, SetLook, 3, "LOOK SENSITIVITY", true);
             SettingRow(s, SetHaptics, 4, "CONTROLLER RUMBLE", false);
-            s.Button(SetBack, "setMenu", UiPlace.TopStretch(0f, 5f * ItemPitch, ItemHeight), "BACK", ItemFont, UiColors.Button, UiColors.White);
+
+            // What the player has unlocked: a name to step through rather than a level
+            SettingRow(s, SetSkin, 5, "SASQUATCH", false, 420f);
+            SettingRow(s, SetTrail, 6, "BOARD TRAIL", false, 420f);
+            s.Button(SetBack, "setMenu", UiPlace.TopStretch(0f, 7f * SettingPitch, SettingHeight), "BACK", ItemFont, UiColors.Button, UiColors.White);
+
+            // Under the rows: how many skins or trails are unlocked and where the next one is,
+            // while one of those two rows is under the cursor
+            s.Text(SetHint, null, UiPlace.Center(0f, SettingsCentreY - menuHeight * 0.5f - 30f, 1100f, 32f), "", 22, UiColors.Dim, UiAlign.Center);
 
             s.Text("setNavHint", null, UiPlace.BottomStretch(40f, 60f, 30f),
                 "W/S or stick: choose      A/D: change      ESC or (B): back", 20, UiColors.Dim, UiAlign.Center);
@@ -166,12 +187,12 @@ namespace Shredsquatch.UI.Layout
             return s;
         }
 
-        private static void SettingRow(UiScreen s, string id, int index, string label, bool hasBar)
+        private static void SettingRow(UiScreen s, string id, int index, string label, bool hasBar, float valueWidth = 160f)
         {
-            UiNode row = s.Button(id, "setMenu", UiPlace.TopStretch(0f, index * ItemPitch, ItemHeight), label, 28, UiColors.Button, UiColors.White);
+            UiNode row = s.Button(id, "setMenu", UiPlace.TopStretch(0f, index * SettingPitch, SettingHeight), label, 28, UiColors.Button, UiColors.White);
             row.Align = UiAlign.Left;
 
-            s.Text(id + ValueSuffix, id, UiPlace.RightCenter(24f, 0f, 160f, 40f), "", 28, UiColors.White, UiAlign.Right, true);
+            s.Text(id + ValueSuffix, id, UiPlace.RightCenter(24f, 0f, valueWidth, 40f), "", 28, UiColors.White, UiAlign.Right, true);
             if (hasBar)
             {
                 s.Bar(id + BarSuffix, id, UiPlace.RightCenter(196f, 0f, 220f, 10f), UiColors.Track, UiColors.Ice);

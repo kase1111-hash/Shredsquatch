@@ -15,6 +15,8 @@ namespace Shredsquatch.Core
         private const string SfxKey = "SFXVolume";
         private const string LookKey = "LookSensitivity";
         private const string HapticsKey = "Haptics";
+        private const string SkinKey = "SasquatchSkin";
+        private const string TrailKey = "BoardTrail";
 
         public const float MinLookSensitivity = 0.2f;
         public const float MaxLookSensitivity = 3f;
@@ -25,6 +27,8 @@ namespace Shredsquatch.Core
         private static float _sfxVolume = 1f;
         private static float _lookSensitivity = 1f;
         private static bool _haptics = true;
+        private static SasquatchSkinType _sasquatchSkin = SasquatchSkinType.Default;
+        private static BoardTrailType _boardTrail = BoardTrailType.None;
 
         /// <summary>Raised after any setting changes.</summary>
         public static event Action Changed;
@@ -67,6 +71,37 @@ namespace Shredsquatch.Core
             }
         }
 
+        /// <summary>
+        /// The Sasquatch skin the player picked. It is the choice as saved: what is actually
+        /// worn is Cosmetics.Resolve of it, which falls back while the choice is locked.
+        /// </summary>
+        public static SasquatchSkinType SasquatchSkin
+        {
+            get { EnsureLoaded(); return _sasquatchSkin; }
+            set
+            {
+                EnsureLoaded();
+                if (_sasquatchSkin == value) return;
+                _sasquatchSkin = value;
+                PlayerPrefs.SetInt(SkinKey, (int)value);
+                Changed?.Invoke();
+            }
+        }
+
+        /// <summary>The board trail the player picked (as saved; see SasquatchSkin).</summary>
+        public static BoardTrailType BoardTrail
+        {
+            get { EnsureLoaded(); return _boardTrail; }
+            set
+            {
+                EnsureLoaded();
+                if (_boardTrail == value) return;
+                _boardTrail = value;
+                PlayerPrefs.SetInt(TrailKey, (int)value);
+                Changed?.Invoke();
+            }
+        }
+
         /// <summary>Write pending changes to disk (call when leaving the settings screen).</summary>
         public static void Save()
         {
@@ -91,6 +126,8 @@ namespace Shredsquatch.Core
             _sfxVolume = Mathf.Clamp01(PlayerPrefs.GetFloat(SfxKey, 1f));
             _lookSensitivity = Mathf.Clamp(PlayerPrefs.GetFloat(LookKey, 1f), MinLookSensitivity, MaxLookSensitivity);
             _haptics = PlayerPrefs.GetInt(HapticsKey, 1) != 0;
+            _sasquatchSkin = (SasquatchSkinType)PlayerPrefs.GetInt(SkinKey, (int)SasquatchSkinType.Default);
+            _boardTrail = (BoardTrailType)PlayerPrefs.GetInt(TrailKey, (int)BoardTrailType.None);
         }
     }
 }

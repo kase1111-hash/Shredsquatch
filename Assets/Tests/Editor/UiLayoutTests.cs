@@ -285,6 +285,57 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void Menus_KeepTheirTextsClearOfTheButtons()
+        {
+            AssertTextsClearOfItems(MenuLayout.BuildTitle(), MenuLayout.TitleItems);
+            AssertTextsClearOfItems(MenuLayout.BuildPause(), MenuLayout.PauseItems);
+            AssertTextsClearOfItems(MenuLayout.BuildGameOver(), MenuLayout.OverItems);
+            AssertTextsClearOfItems(MenuLayout.BuildSettings(), MenuLayout.SettingsItems);
+        }
+
+        /// <summary>
+        /// Titles, hints and footers placed on the screen itself must not sit on a menu row at any
+        /// screen shape. The rows are centred and the texts hang off the edges, so a short canvas
+        /// (ultrawide) is where they would meet.
+        /// </summary>
+        private static void AssertTextsClearOfItems(UiScreen screen, string[] items)
+        {
+            foreach (float[] size in ScreenSizes)
+            {
+                Dictionary<string, UiRect> rects = Solve(screen, size, out _);
+                foreach (UiNode node in screen.Nodes)
+                {
+                    if (node.Kind != UiKind.Text || node.Parent != null) continue;
+
+                    foreach (string item in items)
+                    {
+                        Assert.IsFalse(rects[node.Id].Overlaps(rects[item]),
+                            $"{screen.Name}: {node.Id} sits on {item} at {size[0]}x{size[1]}");
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public void Settings_HintSitsBetweenTheRowsAndTheFooter()
+        {
+            UiScreen settings = MenuLayout.BuildSettings();
+            foreach (float[] size in ScreenSizes)
+            {
+                Dictionary<string, UiRect> rects = Solve(settings, size, out _);
+                UiRect hint = rects[MenuLayout.SetHint];
+
+                // Below the last row, above the key hints, and tall enough for its one line
+                Assert.LessOrEqual(hint.Top, rects[MenuLayout.SetBack].Y, $"hint vs BACK at {size[0]}x{size[1]}");
+                Assert.GreaterOrEqual(hint.Y, rects["setNavHint"].Top, $"hint vs footer at {size[0]}x{size[1]}");
+                Assert.GreaterOrEqual(hint.H, settings.Find(MenuLayout.SetHint).FontSize * 1.15f);
+
+                // The title stays above the first row
+                Assert.GreaterOrEqual(rects["setTitle"].Y, rects[MenuLayout.SetMaster].Top, $"title vs rows at {size[0]}x{size[1]}");
+            }
+        }
+
+        [Test]
         public void Menus_DeclareTheTextsTheirControllerFills()
         {
             UiScreen title = MenuLayout.BuildTitle();
@@ -328,6 +379,23 @@ namespace Shredsquatch.Tests.Editor
                 Assert.AreEqual(UiKind.Bar, settings.Find(id + MenuLayout.BarSuffix).Kind, id);
             }
             Assert.AreEqual(UiKind.Text, settings.Find(MenuLayout.SetHaptics + MenuLayout.ValueSuffix).Kind);
+
+            // The skin and trail rows show a name, which needs more room than a number, and the
+            // line under the rows says what is unlocked
+            Dictionary<string, UiRect> settingRects = UiLayoutSolver.Solve(settings, 1920f, 1080f);
+            foreach (string id in new[] { MenuLayout.SetSkin, MenuLayout.SetTrail })
+            {
+                string valueId = id + MenuLayout.ValueSuffix;
+                Assert.AreEqual(UiKind.Text, settings.Find(valueId).Kind, id);
+                Assert.AreEqual(id, settings.Find(valueId).Parent, id);
+                Assert.IsNull(settings.Find(id + MenuLayout.BarSuffix), id + " is a choice, not a level");
+
+                // "<  CLASSIC YETI  >" at this size: about 0.62 of the font size per character
+                float widest = "<  CLASSIC YETI  >".Length * settings.Find(valueId).FontSize * 0.62f;
+                Assert.GreaterOrEqual(settingRects[valueId].W, widest, id);
+            }
+            Assert.AreEqual(UiKind.Text, settings.Find(MenuLayout.SetHint).Kind);
+            Assert.AreEqual(string.Empty, settings.Find(MenuLayout.SetHint).Text);
         }
     }
 }

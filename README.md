@@ -25,7 +25,7 @@ Unlike the top-down original, this is a full 3D experience with arcade physics, 
 - Terrain features: rollers, halfpipe chutes, cornice drops, and park lines of kickers and boxes
 - Sasquatch chase AI with rubber-band distance tracking
 - Rail grinding with 7 rail types, 3 park boxes and balance mechanics
-- A complete game flow: title screen (mode select, your records, local top runs), pause menu, results screen (new bests, unlocks, achievements, leaderboard rank) and settings (volumes, look sensitivity, rumble), usable with keyboard, gamepad or mouse
+- A complete game flow: title screen (mode select, your records, local top runs), pause menu, results screen (new bests, unlocks, achievements, leaderboard rank) and settings (volumes, look sensitivity, rumble, Sasquatch skin, board trail), usable with keyboard, gamepad or mouse
 - A HUD built in code: distance and best, trick score and coins, speed, the Sasquatch chase meter with a danger tint, trick and combo popups, a grind balance meter, a jump charge meter, powerup timers, announcements, achievement toasts, hazard warnings and first-run how-to prompts
 - Sound: every effect, loop and music track is synthesized at runtime and wired to gameplay (see [Audio](#audio))
 - Day/night cycle by distance driving the sun, ambient light and fog, a headlamp at night once unlocked, and snowfall
@@ -37,9 +37,9 @@ Unlike the top-down original, this is a full 3D experience with arcade physics, 
 - Error recovery system with automatic reset
 - Powerups (Golden Board, Nitro, Repellent) and coin collectibles
 - A total run score with its multipliers: no-crash streak, average speed and the 10-coin trick bonus
+- Unlockable Sasquatch skins (the same body with its fur and eyes recoloured) and board trails (a glowing ribbon behind the board), picked in Settings from the ones your best distance has unlocked
 
 **What doesn't work yet:**
-- Sasquatch skins and board trails: they unlock and are announced, but there is no way to select them yet
 - The 9 custom URP shaders (snow sparkle, fur, glows, trails, aurora) are written, but no object uses them: everything renders with URP Lit
 - Platform leaderboard integration (Steam/itch.io — currently local-only)
 - Object pooling (terrain uses Instantiate/Destroy — planned optimization)
@@ -56,7 +56,7 @@ Unlike the top-down original, this is a full 3D experience with arcade physics, 
 - Distance-based monster spawn (~5km in)
 - Classic obstacles (trees, rocks) with modern flair
 - "Get me off this mountain!" achievement unlock
-- Hidden Yeti skin for Sasquatch (unlock via 10km run)
+- A Classic Yeti skin for the Sasquatch (unlocked by a 5km run, picked in Settings)
 
 ## Features
 
@@ -121,7 +121,7 @@ Unlike the top-down original, this is a full 3D experience with arcade physics, 
 | Action | Keyboard | Gamepad |
 |--------|----------|---------|
 | Move the cursor | W/S or Up/Down | D-Pad or Left Stick |
-| Change a value (mode, volume, sensitivity) | A/D or Left/Right (hold to repeat) | D-Pad or Left Stick |
+| Change a value (mode, volume, sensitivity, skin, trail) | A/D or Left/Right (hold to repeat a volume or the sensitivity) | D-Pad or Left Stick |
 | Select | Enter or Space | A / Cross |
 | Back, or resume from pause | Esc or P | B / Circle, Start |
 | Ride again / menu (results screen) | R / M | A / B |
@@ -564,16 +564,21 @@ Everything in Standard, in a blizzard.
 
 **The results screen shows:** distance, trick score, tricks landed, best combo, top speed, coins (and whether the coin bonus kicked in), time, the score multipliers that applied and the total score; whether it was a new best distance or trick score (with the previous best); the run's rank on the local leaderboard; anything it unlocked; and the achievements earned along the way.
 
-**Unlocks (local/savefile):** the modes and the headlamp are live; skins and trails are recorded but cannot be selected yet.
+**Unlocks (local/savefile):** everything follows your best distance. Modes are picked on the title screen and the headlamp switches itself on; skins and trails are picked in Settings.
 
 | Distance PB | Unlock |
 |-------------|--------|
-| 5km | Sasquatch Skins: Classic Yeti (white fur), Abominable (ice blue) |
-| 10km | Night Mode: Headlamp visibility, starfield sky |
-| 15km | Board Trail: Fire (orange/red particle trail) + Avalanche Mode |
-| 20km | Board Trail: Rainbow (multicolor cycling trail) + Storm Mode |
-| 25km | Board Trail: Lightning (electric blue with sparks) |
-| 30km | Golden Sasquatch skin + all trails unlocked |
+| 5km | Sasquatch skins: Classic Yeti (white fur), Abominable (blue-grey fur, ice-blue eyes) |
+| 10km | Headlamp: comes on by itself at night, 80m of visibility instead of 40m |
+| 15km | Board trail: Fire (orange) + Avalanche Mode |
+| 20km | Board trail: Rainbow (its colour runs round the hues, once every three seconds) + Storm Mode |
+| 25km | Board trail: Lightning (thin, bright, pale blue-white) |
+| 30km | Golden Sasquatch skin (gold fur with a faint glow, amber eyes) |
+
+**Skins and trails:** the SASQUATCH and BOARD TRAIL rows in Settings step through what you have unlocked (A/D, Enter or a click). Locked ones are skipped; the line under the rows says how many you have and the distance that unlocks the next. The choice is saved with the other settings, and the original brown Sasquatch and no trail are always available.
+
+- A skin is the same Sasquatch with its fur and eyes recoloured: there are no separate models. It changes as soon as you pick it, from the pause menu too.
+- A trail is a glowing ribbon laid from the tail of the board while it is on the snow in a run (not in the air, on a rail or box, or during a wipeout) that tapers away behind you. Each landing starts a new stretch, and each run starts with none. There are no particles or sparks. You ride in first person and the trail is behind you: you see it when you look back, or when a flip or a wipeout turns the view. Nothing else in the game reacts to it.
 
 ## Achievements
 
@@ -614,7 +619,7 @@ Assets/
 │   ├── Player/            # PlayerController, physics, input, camera, crash handling
 │   ├── Tricks/            # TrickController, TrickData, RailGrindController, GrindSurface
 │   ├── Terrain/           # TerrainGenerator, TerrainChunk, TerrainFeatures, ParkFeatureBuilder, NoiseGenerator
-│   ├── Sasquatch/         # SasquatchAI, SasquatchSkin
+│   ├── Sasquatch/         # SasquatchAI, SasquatchAnimator, SasquatchSkinManager
 │   ├── Powerups/          # PowerupBase, individual powerups, spawner
 │   ├── Modes/             # Avalanche (AvalancheSim + AvalancheDirector), Storm (WindModel + StormDirector)
 │   ├── UI/                # HUDController, GameFlowUI (menus), TutorialPrompts, UiFactory
@@ -665,7 +670,7 @@ would create circular references. Namespaces still separate the modules.
 | TrailLightning | Electric blue lightning trail with sparks |
 | AuroraBorealis | Northern lights sky effect for night mode |
 
-Only the URP Lit materials are in use so far. The custom shaders and `ShaderManager` are written but nothing in the scene uses them yet.
+Only the URP Lit materials are in use so far. The custom shaders and `ShaderManager` are written but nothing in the scene uses them yet; the board trails in the game are URP Lit ribbons with emission, not the Trail shaders.
 
 ### Audio
 
@@ -705,6 +710,11 @@ Clips are generated a few milliseconds per frame behind the title screen: the me
 **SasquatchAnimator (`Sasquatch/SasquatchAnimator.cs`)**
 - Replaces the placeholder capsule with an animated body
 - `SasquatchGait`: a loping bound matched to ground speed, plus roar, repelled and lunge actions
+
+**Cosmetics, SasquatchSkinManager and BoardTrail (`Core/Cosmetics.cs`, `Sasquatch/`, `Player/`)**
+- `Cosmetics` is the engine-free table of skins and trails: their colours, the best distance that unlocks each, and the rule for stepping through the unlocked ones (what the Settings rows use)
+- `SasquatchSkinManager` recolours the body `SasquatchAnimator` builds (a tinted copy of its fur material, and the eye glow) to the chosen skin, and follows the setting live
+- `BoardTrail` lays the chosen trail: two `TrailRenderer` ribbons used in turn, so a jump leaves a gap instead of a line through the air
 
 **SasquatchAI (`Sasquatch/SasquatchAI.cs`)**
 - Chase AI with rubber-band mechanics
@@ -786,7 +796,7 @@ Uses Unity's new Input System with `ShredsquatchControls.inputactions`:
 
 - JSON in PlayerPrefs: bests (distance, trick score, combo), lifetime totals (runs, distance, coins) and unlocks
 - Achievement state and the local leaderboard
-- Settings (volumes, look sensitivity, rumble) and the last mode played
+- Settings (volumes, look sensitivity, rumble, the chosen Sasquatch skin and board trail) and the last mode played
 
 ### Testing
 
@@ -797,7 +807,7 @@ Uses Unity's new Input System with `ShredsquatchControls.inputactions`:
 dotnet test Tools/LogicTests
 ```
 
-That covers the UI layouts (every screen stays on the canvas and nothing overlaps at 16:9, 16:10, 21:9 and 4:3), the day/night curve, Avalanche and Storm Mode's rules, progression and unlocks, the terrain feature math and the sound synthesis. CI runs it on pushes and pull requests to the main branches.
+That covers the UI layouts (every screen stays on the canvas and nothing overlaps at 16:9, 16:10, 21:9 and 4:3), the day/night curve, Avalanche and Storm Mode's rules, progression and unlocks, which skins and trails can be picked, the terrain feature math and the sound synthesis. CI runs it on pushes and pull requests to the main branches.
 
 ---
 
