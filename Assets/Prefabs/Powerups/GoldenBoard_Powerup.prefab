@@ -11,6 +11,7 @@ GameObject:
   - component: {fileID: 4000000000000000}
   - component: {fileID: 65000000000000000}
   - component: {fileID: 114000000000000000}
+  - component: {fileID: 114000000000009001}
   m_Layer: 0
   m_Name: GoldenBoard_Powerup
   m_TagString: Untagged
@@ -245,3 +246,16 @@ Light:
   m_UseViewFrustumForShadowCasterCull: 1
   m_ShadowRadius: 0
   m_ShadowAngle: 0
+--- !u!114 &114000000000009001
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1000000000000000}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d8e5ea9a75f3496fa29d501a3e947142, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  _kind: 8

@@ -1,0 +1,341 @@
+using System;
+using System.Collections.Generic;
+
+namespace Shredsquatch.Art
+{
+    /// <summary>
+    /// Builds an ArtModel out of simple faceted solids. Everything is flat shaded: the low-poly
+    /// look is the style, and it needs no textures. Triangles are wound the way Unity expects
+    /// (the normal is cross(b - a, c - a)), whatever order a solid was described in.
+    /// </summary>
+    public sealed class ModelBuilder
+    {
+        private readonly ArtModel _model;
+        private readonly Dictionary<string, ArtPart> _parts = new Dictionary<string, ArtPart>();
+        private readonly Stack<float[]> _stack = new Stack<float[]>();
+        private ArtPart _part;
+
+        // Current transform, row-major 3x4: [0..2 | 3], [4..6 | 7], [8..10 | 11]
+        private float[] _m = { 1f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 1f, 0f };
+
+        public ModelBuilder(string name)
+        {
+            _model = new ArtModel { Name = name };
+        }
+
+        public ArtModel Build()
+        {
+            return _model;
+        }
+
+        /// <summary>Choose the surface the following solids belong to (created on first use).</summary>
+        public ModelBuilder Paint(string name, ArtColor color, float smoothness = 0.1f, float metallic = 0f)
+        {
+            return Paint(name, color, ArtColor.Black, smoothness, metallic);
+        }
+
+        public ModelBuilder Paint(string name, ArtColor color, ArtColor emission, float smoothness = 0.1f, float metallic = 0f)
+        {
+            if (!_parts.TryGetValue(name, out _part))
+            {
+                _part = new ArtPart { Name = name, Color = color, Emission = emission, Smoothness = smoothness, Metallic = metallic };
+                _parts[name] = _part;
+                _model.Parts.Add(_part);
+            }
+            return this;
+        }
+
+        #region Transform
+
+        public ModelBuilder Push()
+        {
+            _stack.Push((float[])_m.Clone());
+            return this;
+        }
+
+        public ModelBuilder Pop()
+        {
+            if (_stack.Count > 0) _m = _stack.Pop();
+            return this;
+        }
+
+        public ModelBuilder Translate(float x, float y, float z)
+        {
+            _m[3] += _m[0] * x + _m[1] * y + _m[2] * z;
+            _m[7] += _m[4] * x + _m[5] * y + _m[6] * z;
+            _m[11] += _m[8] * x + _m[9] * y + _m[10] * z;
+            return this;
+        }
+
+        public ModelBuilder Scale(float x, float y, float z)
+        {
+            for (int row = 0; row < 3; row++)
+            {
+                _m[row * 4] *= x;
+                _m[row * 4 + 1] *= y;
+                _m[row * 4 + 2] *= z;
+            }
+            return this;
+        }
+
+        public ModelBuilder Scale(float s)
+        {
+            return Scale(s, s, s);
+        }
+
+        /// <summary>Degrees, the way Unity turns: positive X pitches forward down, positive Y turns right.</summary>
+        public ModelBuilder RotateX(float degrees)
+        {
+            Rotate(1, 2, degrees);
+            return this;
+        }
+
+        public ModelBuilder RotateY(float degrees)
+        {
+            Rotate(2, 0, degrees);
+            return this;
+        }
+
+        public ModelBuilder RotateZ(float degrees)
+        {
+            Rotate(0, 1, degrees);
+            return this;
+        }
+
+        // Multiply by a rotation in the plane of two axes (a toward b)
+        private void Rotate(int a, int b, float degrees)
+        {
+            float radians = degrees * (MathF.PI / 180f);
+            float c = MathF.Cos(radians);
+            float s = MathF.Sin(radians);
+            for (int row = 0; row < 3; row++)
+            {
+                float va = _m[row * 4 + a];
+                float vb = _m[row * 4 + b];
+                _m[row * 4 + a] = va * c + vb * s;
+                _m[row * 4 + b] = vb * c - va * s;
+            }
+        }
+
+        private Vec3 Apply(Vec3 p)
+        {
+            return new Vec3(
+                _m[0] * p.X + _m[1] * p.Y + _m[2] * p.Z + _m[3],
+                _m[4] * p.X + _m[5] * p.Y + _m[6] * p.Z + _m[7],
+                _m[8] * p.X + _m[9] * p.Y + _m[10] * p.Z + _m[11]);
+        }
+
+        private bool Mirrored
+        {
+            get
+            {
+                float determinant =
+                    _m[0] * (_m[5] * _m[10] - _m[6] * _m[9])
+                    - _m[1] * (_m[4] * _m[10] - _m[6] * _m[8])
+                    + _m[2] * (_m[4] * _m[9] - _m[5] * _m[8]);
+                return determinant < 0f;
+            }
+        }
+
+        #endregion
+
+        #region Triangles
+
+        /// <summary>
+        /// Add a triangle that faces the way outward points (in the solid's own space, before
+        /// the transform). The vertex order given does not matter.
+        /// </summary>
+        public void Triangle(Vec3 a, Vec3 b, Vec3 c, Vec3 outward)
+        {
+            if (_part == null) Paint("default", new ArtColor(0.8f, 0.8f, 0.8f));
+
+            Vec3 local = Vec3.Cross(b - a, c - a);
+            if (local.Length < 1e-10f) return;     // degenerate: nothing to draw
+
+            bool flip = Vec3.Dot(local, outward) < 0f;
+            if (Mirrored) flip = !flip;
+            if (flip)
+            {
+                Vec3 swap = b;
+                b = c;
+                c = swap;
+            }
+
+            Vec3 ta = Apply(a);
+            Vec3 tb = Apply(b);
+            Vec3 tc = Apply(c);
+            Vec3 normal = Vec3.Cross(tb - ta, tc - ta);
+            if (normal.Length < 1e-10f) return;
+            normal = normal.Normalized();
+
+            _part.Vertices.Add(ta);
+            _part.Vertices.Add(tb);
+            _part.Vertices.Add(tc);
+            _part.Normals.Add(normal);
+            _part.Normals.Add(normal);
+            _part.Normals.Add(normal);
+        }
+
+        private void Quad(Vec3 a, Vec3 b, Vec3 c, Vec3 d, Vec3 outward)
+        {
+            Triangle(a, b, c, outward);
+            Triangle(a, c, d, outward);
+        }
+
+        #endregion
+
+        #region Solids
+
+        /// <summary>
+        /// A tapered tube between two points: a trunk, a branch, a pole, and with one radius zero
+        /// a cone. Ends are closed unless a cap is switched off.
+        /// </summary>
+        public ModelBuilder Tube(Vec3 from, Vec3 to, float fromRadius, float toRadius, int sides,
+            bool capFrom = true, bool capTo = true, float twistDegrees = 0f)
+        {
+            if (sides < 3) sides = 3;
+            Vec3 axis = to - from;
+            if (axis.Length < 1e-6f) return this;
+            Vec3 forward = axis.Normalized();
+
+            // Any two directions square to the axis
+            Vec3 helper = MathF.Abs(forward.Y) < 0.95f ? Vec3.Up : new Vec3(1f, 0f, 0f);
+            Vec3 u = Vec3.Cross(helper, forward).Normalized();
+            Vec3 v = Vec3.Cross(forward, u);
+
+            float twist = twistDegrees * (MathF.PI / 180f);
+            for (int i = 0; i < sides; i++)
+            {
+                float a0 = MathF.PI * 2f * i / sides;
+                float a1 = MathF.PI * 2f * (i + 1) / sides;
+                Vec3 d0 = u * MathF.Cos(a0) + v * MathF.Sin(a0);
+                Vec3 d1 = u * MathF.Cos(a1) + v * MathF.Sin(a1);
+                Vec3 e0 = u * MathF.Cos(a0 + twist) + v * MathF.Sin(a0 + twist);
+                Vec3 e1 = u * MathF.Cos(a1 + twist) + v * MathF.Sin(a1 + twist);
+
+                Vec3 b0 = from + d0 * fromRadius;
+                Vec3 b1 = from + d1 * fromRadius;
+                Vec3 t0 = to + e0 * toRadius;
+                Vec3 t1 = to + e1 * toRadius;
+                Vec3 outward = d0 + d1;
+
+                if (toRadius > 0f) Triangle(b0, t0, t1, outward);
+                if (fromRadius > 0f) Triangle(b0, t1, b1, outward);
+
+                if (capFrom && fromRadius > 0f) Triangle(from, b0, b1, forward * -1f);
+                if (capTo && toRadius > 0f) Triangle(to, t0, t1, forward);
+            }
+            return this;
+        }
+
+        /// <summary>A cone or frustum standing on y = 0.</summary>
+        public ModelBuilder Cone(float baseRadius, float topRadius, float height, int sides,
+            bool capBase = true, bool capTop = true, float twistDegrees = 0f)
+        {
+            return Tube(Vec3.Zero, new Vec3(0f, height, 0f), baseRadius, topRadius, sides, capBase, capTop, twistDegrees);
+        }
+
+        /// <summary>A box centred on the origin.</summary>
+        public ModelBuilder Box(float width, float height, float depth)
+        {
+            float x = width * 0.5f, y = height * 0.5f, z = depth * 0.5f;
+            Vec3 p000 = new Vec3(-x, -y, -z), p100 = new Vec3(x, -y, -z), p010 = new Vec3(-x, y, -z), p110 = new Vec3(x, y, -z);
+            Vec3 p001 = new Vec3(-x, -y, z), p101 = new Vec3(x, -y, z), p011 = new Vec3(-x, y, z), p111 = new Vec3(x, y, z);
+
+            Quad(p000, p010, p110, p100, new Vec3(0f, 0f, -1f));
+            Quad(p001, p101, p111, p011, new Vec3(0f, 0f, 1f));
+            Quad(p000, p001, p011, p010, new Vec3(-1f, 0f, 0f));
+            Quad(p100, p110, p111, p101, new Vec3(1f, 0f, 0f));
+            Quad(p010, p011, p111, p110, new Vec3(0f, 1f, 0f));
+            Quad(p000, p100, p101, p001, new Vec3(0f, -1f, 0f));
+            return this;
+        }
+
+        /// <summary>
+        /// A box whose top face is smaller than its base (a wedge, a plinth, a snow cap on a
+        /// post), standing on y = 0.
+        /// </summary>
+        public ModelBuilder TaperedBox(float width, float depth, float height, float topWidth, float topDepth)
+        {
+            float x = width * 0.5f, z = depth * 0.5f, tx = topWidth * 0.5f, tz = topDepth * 0.5f;
+            Vec3 b00 = new Vec3(-x, 0f, -z), b10 = new Vec3(x, 0f, -z), b01 = new Vec3(-x, 0f, z), b11 = new Vec3(x, 0f, z);
+            Vec3 t00 = new Vec3(-tx, height, -tz), t10 = new Vec3(tx, height, -tz), t01 = new Vec3(-tx, height, tz), t11 = new Vec3(tx, height, tz);
+
+            Quad(b00, t00, t10, b10, new Vec3(0f, 0f, -1f));
+            Quad(b01, b11, t11, t01, new Vec3(0f, 0f, 1f));
+            Quad(b00, b01, t01, t00, new Vec3(-1f, 0f, 0f));
+            Quad(b10, t10, t11, b11, new Vec3(1f, 0f, 0f));
+            Quad(t00, t01, t11, t10, new Vec3(0f, 1f, 0f));
+            Quad(b00, b10, b11, b01, new Vec3(0f, -1f, 0f));
+            return this;
+        }
+
+        /// <summary>
+        /// A faceted ball centred on the origin. With roughness it becomes a boulder or a clump:
+        /// every corner is pushed in or out by up to that fraction of the radius.
+        /// </summary>
+        public ModelBuilder Ball(float radius, int detail, float roughness = 0f, int seed = 0)
+        {
+            // Icosahedron
+            float t = (1f + MathF.Sqrt(5f)) * 0.5f;
+            var corners = new List<Vec3>
+            {
+                new Vec3(-1f, t, 0f), new Vec3(1f, t, 0f), new Vec3(-1f, -t, 0f), new Vec3(1f, -t, 0f),
+                new Vec3(0f, -1f, t), new Vec3(0f, 1f, t), new Vec3(0f, -1f, -t), new Vec3(0f, 1f, -t),
+                new Vec3(t, 0f, -1f), new Vec3(t, 0f, 1f), new Vec3(-t, 0f, -1f), new Vec3(-t, 0f, 1f)
+            };
+            var faces = new List<int>
+            {
+                0, 11, 5, 0, 5, 1, 0, 1, 7, 0, 7, 10, 0, 10, 11,
+                1, 5, 9, 5, 11, 4, 11, 10, 2, 10, 7, 6, 7, 1, 8,
+                3, 9, 4, 3, 4, 2, 3, 2, 6, 3, 6, 8, 3, 8, 9,
+                4, 9, 5, 2, 4, 11, 6, 2, 10, 8, 6, 7, 9, 8, 1
+            };
+            for (int i = 0; i < corners.Count; i++) corners[i] = corners[i].Normalized();
+
+            if (detail > 3) detail = 3;
+            for (int level = 0; level < detail; level++)
+            {
+                var midpoints = new Dictionary<long, int>();
+                var next = new List<int>(faces.Count * 4);
+                for (int i = 0; i < faces.Count; i += 3)
+                {
+                    int a = faces[i], b = faces[i + 1], c = faces[i + 2];
+                    int ab = Midpoint(corners, midpoints, a, b);
+                    int bc = Midpoint(corners, midpoints, b, c);
+                    int ca = Midpoint(corners, midpoints, c, a);
+                    next.AddRange(new[] { a, ab, ca, b, bc, ab, c, ca, bc, ab, bc, ca });
+                }
+                faces = next;
+            }
+
+            var points = new Vec3[corners.Count];
+            var random = new ArtRandom(seed * 7919 + 13);
+            for (int i = 0; i < corners.Count; i++)
+            {
+                float push = roughness > 0f ? 1f + random.Range(-roughness, roughness) : 1f;
+                points[i] = corners[i] * (radius * push);
+            }
+
+            for (int i = 0; i < faces.Count; i += 3)
+            {
+                Vec3 a = points[faces[i]], b = points[faces[i + 1]], c = points[faces[i + 2]];
+                Triangle(a, b, c, a + b + c);
+            }
+            return this;
+        }
+
+        private static int Midpoint(List<Vec3> corners, Dictionary<long, int> cache, int a, int b)
+        {
+            long key = a < b ? ((long)a << 32) | (uint)b : ((long)b << 32) | (uint)a;
+            if (cache.TryGetValue(key, out int index)) return index;
+
+            corners.Add(((corners[a] + corners[b]) * 0.5f).Normalized());
+            index = corners.Count - 1;
+            cache[key] = index;
+            return index;
+        }
+
+        #endregion
+    }
+}

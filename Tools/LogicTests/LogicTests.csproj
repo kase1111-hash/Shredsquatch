@@ -32,6 +32,7 @@
     <Compile Include="$(Scripts)/Modes/AvalancheSim.cs" />
     <Compile Include="$(Scripts)/Modes/WindModel.cs" />
     <Compile Include="$(Scripts)/Audio/Synth/*.cs" />
+    <Compile Include="$(Scripts)/Art/*.cs" />
 
     <!-- Their tests (the Edit Mode tests that use no Unity types) -->
     <Compile Include="$(Tests)/TerrainFeaturesTests.cs" />
@@ -42,6 +43,7 @@
     <Compile Include="$(Tests)/ProgressTests.cs" />
     <Compile Include="$(Tests)/AudioSynthTests.cs" />
     <Compile Include="$(Tests)/PitchLadderTests.cs" />
+    <Compile Include="$(Tests)/ArtLibraryTests.cs" />
   </ItemGroup>
 
   <ItemGroup>
