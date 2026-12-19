@@ -1,0 +1,216 @@
+using System;
+using System.Collections.Generic;
+
+namespace Shredsquatch.Terrain
+{
+    /// <summary>What one cell of a chunk's mesh (the quad between four neighbouring vertices) is.</summary>
+    public enum GlacierCell : byte
+    {
+        Snow = 0,
+        Ice = 1,
+        Hole = 2
+    }
+
+    /// <summary>
+    /// How the glacier changes a chunk's mesh, as pure functions of world position: which cells
+    /// are drawn as ice, which are left out altogether (the crevasses), and the triangle lists
+    /// that follow. Every cell is judged at its world centre, so the two chunks either side of an
+    /// edge always agree and a rebuilt chunk gets the same mesh. Crevasse edges lie on the 4 m
+    /// quad grid, so at 4 m and 2 m vertex spacing the holes are exactly GlacierLayout's crevasse
+    /// quads.
+    /// </summary>
+    public static class GlacierMesh
+    {
+        /// <summary>Salts for the ragged line where the ice starts and stops (glacier detail: 67-69).</summary>
+        public const int SaltEdgeWave = 67;
+        public const int SaltEdgeGrain = 68;
+
+        /// <summary>The ice edge wanders across the slope in waves this many 4 m quads long (32 m).</summary>
+        public const int EdgeWaveQuads = 8;
+
+        /// <summary>How far (in IceAmount) the edge wanders with the waves, and how ragged it is quad by quad.</summary>
+        private const double WaveAmplitude = 0.3;
+        private const double GrainAmplitude = 0.15;
+
+        /// <summary>
+        /// World X (for coordX) or Z (for coordZ) of vertex i of a chunk's mesh: the same sum
+        /// TerrainGenerator uses for its heights, so both agree to the last bit.
+        /// </summary>
+        public static double VertexCoord(int coord, double chunkSize, int resolution, int i)
+        {
+            int span = Math.Max(1, resolution - 1);
+            return (coord * span + i) * (chunkSize / span) - chunkSize * 0.5;
+        }
+
+        /// <summary>World X (or Z) of the middle of cell i.</summary>
+        public static double CellCentre(int coord, double chunkSize, int resolution, int i)
+        {
+            int span = Math.Max(1, resolution - 1);
+            return (coord * span + i + 0.5) * (chunkSize / span) - chunkSize * 0.5;
+        }
+
+        /// <summary>True when some ice lies between minZ and maxZ (so the chunk there needs a plan).</summary>
+        public static bool MayHoldIce(int seed, TerrainFeatureSettings s, double minZ, double maxZ)
+        {
+            if (!GlacierLayout.Enabled(s) || maxZ <= GlacierLayout.StartZ) return false;
+
+            int first = GlacierLayout.BandOf(Math.Max(minZ, GlacierLayout.StartZ));
+            int last = GlacierLayout.BandOf(maxZ);
+            for (int band = first; band <= last; band++)
+            {
+                double start = GlacierLayout.FieldStart(band);
+                double end = GlacierLayout.FieldEnd(seed, band);
+                if (start < maxZ && end > minZ) return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// True when the cell centred on world (x, z) is drawn as ice. Where the ice is full, or
+        /// there is none, that is IceAmount alone. Across the fades at the ends of a field the
+        /// edge is a ragged line: it wanders across the slope in long waves around IceAmount 0.5,
+        /// and is decided quad by quad, so the snow gives way to the ice in bites, not along a ruler.
+        /// </summary>
+        public static bool IsIce(int seed, TerrainFeatureSettings s, double x, double z)
+        {
+            double ice = GlacierLayout.IceAmount(seed, s, z);
+            if (ice <= 0) return false;
+            if (ice >= 1) return true;
+            return ice >= EdgeThreshold(seed, x, z);
+        }
+
+        /// <summary>The IceAmount at which the quad holding (x, z) turns to ice: 0.05 to 0.95.</summary>
+        public static double EdgeThreshold(int seed, double x, double z)
+        {
+            int qa = (int)Math.Floor(x / GlacierLayout.Quad);
+            int qb = (int)Math.Floor(z / GlacierLayout.Quad);
+
+            // The top and the bottom edge of every field wander in their own way
+            int band = Math.Max(0, GlacierLayout.BandOf(z));
+            int end = z - GlacierLayout.FieldStart(band) < GlacierLayout.MinIce * 0.5 ? 0 : 1;
+            int edge = band * 2 + end;
+
+            int wave = FloorDiv(qa, EdgeWaveQuads);
+            double t = (qa - wave * EdgeWaveQuads + 0.5) / EdgeWaveQuads;
+            t = t * t * (3 - 2 * t);
+            double a = TerrainFeatures.U01(seed, wave, edge, SaltEdgeWave);
+            double b = TerrainFeatures.U01(seed, wave + 1, edge, SaltEdgeWave);
+            double along = a + (b - a) * t;
+
+            double grain = TerrainFeatures.U01(seed, qa, qb, SaltEdgeGrain);
+            return 0.5 + (along - 0.5) * 2 * WaveAmplitude + (grain - 0.5) * 2 * GrainAmplitude;
+        }
+
+        /// <summary>
+        /// The glacier plan for a chunk's mesh of resolution x resolution vertices: one cell per
+        /// quad between vertices, row by row from the uphill edge (cells[j * (resolution - 1) + i]).
+        /// Null when the chunk has no ice and no holes, which then is built exactly as before.
+        /// </summary>
+        public static GlacierCell[] Plan(int seed, TerrainFeatureSettings s, int coordX, int coordZ,
+            double chunkSize, int resolution)
+        {
+            if (resolution < 2 || !(chunkSize > 0)) return null;
+
+            int n = resolution - 1;
+            double minZ = VertexCoord(coordZ, chunkSize, resolution, 0);
+            double maxZ = VertexCoord(coordZ, chunkSize, resolution, n);
+            if (!MayHoldIce(seed, s, minZ, maxZ)) return null;
+
+            double minX = VertexCoord(coordX, chunkSize, resolution, 0);
+            double maxX = VertexCoord(coordX, chunkSize, resolution, n);
+            var crevasses = new List<Crevasse>(8);
+            GlacierLayout.CrevassesInRect(seed, s, minX, minZ, maxX, maxZ, crevasses);
+
+            var cells = new GlacierCell[n * n];
+            bool any = false;
+
+            for (int j = 0; j < n; j++)
+            {
+                double z = CellCentre(coordZ, chunkSize, resolution, j);
+                double ice = GlacierLayout.IceAmount(seed, s, z);
+                int qb = (int)Math.Floor(z / GlacierLayout.Quad);
+
+                for (int i = 0; i < n; i++)
+                {
+                    double x = CellCentre(coordX, chunkSize, resolution, i);
+                    GlacierCell cell = GlacierCell.Snow;
+
+                    if (crevasses.Count > 0 && InAny(crevasses, (int)Math.Floor(x / GlacierLayout.Quad), qb))
+                    {
+                        cell = GlacierCell.Hole;
+                    }
+                    else if (ice >= 1 || (ice > 0 && ice >= EdgeThreshold(seed, x, z)))
+                    {
+                        cell = GlacierCell.Ice;
+                    }
+
+                    cells[j * n + i] = cell;
+                    any |= cell != GlacierCell.Snow;
+                }
+            }
+
+            return any ? cells : null;
+        }
+
+        private static bool InAny(List<Crevasse> crevasses, int qa, int qb)
+        {
+            for (int k = 0; k < crevasses.Count; k++)
+            {
+                if (crevasses[k].ContainsQuad(qa, qb)) return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// The triangles to keep for a plan, as indices into the chunk's row-major vertices and
+        /// wound like TerrainChunk's own (normals up): snow cells to snow, ice cells to ice, and
+        /// holes in neither, so they are missing from the drawn mesh and its collider alike.
+        /// With no ice and no holes, snow is exactly the chunk's usual triangle list.
+        /// </summary>
+        public static void Triangles(GlacierCell[] cells, int resolution, out int[] snow, out int[] ice)
+        {
+            int n = resolution - 1;
+            int snowCells = 0;
+            int iceCells = 0;
+            for (int c = 0; c < cells.Length; c++)
+            {
+                if (cells[c] == GlacierCell.Snow) snowCells++;
+                else if (cells[c] == GlacierCell.Ice) iceCells++;
+            }
+
+            snow = new int[snowCells * 6];
+            ice = new int[iceCells * 6];
+            int s = 0;
+            int k = 0;
+
+            for (int y = 0; y < n; y++)
+            {
+                for (int x = 0; x < n; x++)
+                {
+                    GlacierCell cell = cells[y * n + x];
+                    int v = y * resolution + x;
+                    if (cell == GlacierCell.Snow) s = PutQuad(snow, s, v, resolution);
+                    else if (cell == GlacierCell.Ice) k = PutQuad(ice, k, v, resolution);
+                }
+            }
+        }
+
+        // Rows advance toward +Z, so (v, v+width, v+width+1), (v+width+1, v+1, v) faces up
+        private static int PutQuad(int[] list, int at, int v, int width)
+        {
+            list[at] = v;
+            list[at + 1] = v + width;
+            list[at + 2] = v + width + 1;
+            list[at + 3] = v + width + 1;
+            list[at + 4] = v + 1;
+            list[at + 5] = v;
+            return at + 6;
+        }
+
+        private static int FloorDiv(int a, int b)
+        {
+            int q = a / b;
+            return (a % b != 0 && (a < 0) != (b < 0)) ? q - 1 : q;
+        }
+    }
+}

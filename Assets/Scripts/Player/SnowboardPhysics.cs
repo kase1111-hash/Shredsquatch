@@ -1,5 +1,6 @@
 using UnityEngine;
 using Shredsquatch.Core;
+using Shredsquatch.Terrain;
 using Shredsquatch.Tricks;
 
 namespace Shredsquatch.Player
@@ -42,6 +43,18 @@ namespace Shredsquatch.Player
         private GrindSurface _lockedSurface;   // box the heading lock currently holds
         private bool _boxLocked;
 
+        // Glacier ice (GlacierLayout): how much the edges hold, and the way the board is really
+        // going, which on ice trails the way it points
+        private TerrainGenerator _terrain;
+        private bool _terrainSought;
+        private bool _groundIsTerrain;         // the collider under the ground ray is a terrain chunk
+        private float _grip = 1f;
+        private Vector3 _travel = Vector3.forward;   // flat, one long
+
+        // Down a crevasse: no ground, no steering, no collisions, only the drop
+        private bool _fallStopped;
+        private bool _controllerOffForFall;
+
         // Public properties
         public float CurrentSpeed => _currentSpeed;
         public float CurrentSpeedKmh => _currentSpeed * 3.6f;
@@ -75,6 +88,15 @@ namespace Shredsquatch.Player
         /// <summary>How icy the ground underfoot is: 0 on snow, 1 on the glacier's bare ice (less grip).</summary>
         public float IceAmount { get; private set; }
 
+        /// <summary>How much the board's edges hold: 1 on snow, IceGrip.BareIceGrip on bare ice.</summary>
+        public float Grip => _grip;
+
+        /// <summary>
+        /// True from the moment the rider drops into a crevasse (BeginCrevasseFall) until the
+        /// next ResetMotion: no ground, no steering, no collisions.
+        /// </summary>
+        public bool InCrevasse { get; private set; }
+
         // Events
         public event System.Action OnCrash;
         public event System.Action OnEdgeCatch;
@@ -98,7 +120,15 @@ namespace Shredsquatch.Player
             if (GameManager.Instance?.CurrentState != GameState.Playing)
                 return;
 
+            // Down a crevasse there is nothing to stand on or steer by: only the drop
+            if (InCrevasse)
+            {
+                FallInCrevasse();
+                return;
+            }
+
             CheckGround();
+            UpdateGrip();
             KeepHeadingDownhill();
 
             if (!MovementLocked)
@@ -156,6 +186,7 @@ namespace Shredsquatch.Player
                 {
                     GroundCollider = hit.collider;
                     _groundSurface = hit.collider.GetComponentInParent<GrindSurface>();
+                    _groundIsTerrain = hit.collider.GetComponent<TerrainChunk>() != null;
                 }
             }
             else
@@ -171,8 +202,47 @@ namespace Shredsquatch.Player
         {
             GroundCollider = null;
             _groundSurface = null;
+            _groundIsTerrain = false;
             _boxLocked = false;
             _lockedSurface = null;
+        }
+
+        /// <summary>
+        /// How icy it is underfoot. Only the mountain itself is ice: a box, a ramp or the air is
+        /// not, so the board grips as on snow there.
+        /// </summary>
+        private void UpdateGrip()
+        {
+            IceAmount = _isGrounded && _groundIsTerrain ? SampleIce() : 0f;
+            _grip = IceGrip.Grip(IceAmount);
+        }
+
+        private float SampleIce()
+        {
+            float z = transform.position.z;
+            if (z < GlacierLayout.StartZ) return 0f;
+
+            TerrainGenerator terrain = FindTerrain();
+            if (terrain == null) return 0f;
+            return (float)GlacierLayout.IceAmount(terrain.Seed, terrain.Features, z);
+        }
+
+        /// <summary>The terrain is looked for once (and again after a reset if it was missing).</summary>
+        private TerrainGenerator FindTerrain()
+        {
+            if (_terrain == null && !_terrainSought)
+            {
+                _terrainSought = true;
+                _terrain = FindAnyObjectByType<TerrainGenerator>();
+            }
+            return _terrain;
+        }
+
+        /// <summary>The terrain whose glacier the rider is on (SceneInitializer hands it over via CrevasseWatcher).</summary>
+        public void SetTerrain(TerrainGenerator terrain)
+        {
+            _terrain = terrain;
+            _terrainSought = terrain != null;
         }
 
         /// <summary>
@@ -242,38 +312,14 @@ namespace Shredsquatch.Player
         {
             if (!_isGrounded) return;
 
-            // Base acceleration from slope steepness
+            // The slope's pull (steeper is faster), tuck, brake, powder drag, the top speed and the
+            // drift back to cruising speed when not tucked. On ice the edges hold less: the slope
+            // pulls harder, the brakes are weak and the board runs a little faster (IceGrip; on
+            // snow, grip 1, this is the same arithmetic as ever).
             float slopeAngle = Vector3.Angle(_groundNormal, Vector3.up);
-            float slopeAccel = slopeAngle * _slopeAcceleration * 0.01f;
-
-            // Apply tuck bonus
-            if (_input.IsTucking)
-            {
-                slopeAccel *= _tuckSpeedBonus;
-            }
-
-            // Apply brake
-            if (_input.IsBraking)
-            {
-                slopeAccel -= _brakeStrength * _currentSpeed;
-            }
-
-            // Apply powder drag
-            if (_isInPowder)
-            {
-                slopeAccel *= Constants.Speed.PowderDrag;
-            }
-
-            // Update speed
-            _currentSpeed += slopeAccel * Time.deltaTime;
-            _currentSpeed = Mathf.Clamp(_currentSpeed, 0, MaxSpeedMs);
-
-            // Determine target speed range based on state (constants are km/h)
-            float targetMaxSpeed = (_input.IsTucking ? Constants.Speed.TuckMax : Constants.Speed.Cruise) * KmhToMs;
-            if (_currentSpeed > targetMaxSpeed && !_input.IsTucking)
-            {
-                _currentSpeed = Mathf.Lerp(_currentSpeed, targetMaxSpeed, Time.deltaTime * 0.5f);
-            }
+            _currentSpeed = IceGrip.StepSpeed(_currentSpeed, slopeAngle, _slopeAcceleration,
+                _input.IsTucking, _tuckSpeedBonus, _input.IsBraking, _brakeStrength, _isInPowder,
+                MaxSpeedMs, Time.deltaTime, _grip);
         }
 
         private void HandleCarving()
@@ -300,8 +346,8 @@ namespace Shredsquatch.Player
             float targetLean = steerInput * Constants.Carving.CarveMaxAngle;
             _currentLeanAngle = Mathf.Lerp(_currentLeanAngle, targetLean, Time.deltaTime * 5f);
 
-            // Apply turn (RiderAnimator puts the board on edge from LeanAngle)
-            float turnAmount = steerInput * _turnSpeed * Time.deltaTime;
+            // Apply turn (RiderAnimator puts the board on edge from LeanAngle); lazier on ice
+            float turnAmount = steerInput * IceGrip.Turn(_turnSpeed, _grip) * Time.deltaTime;
             transform.Rotate(0, turnAmount, 0);
 
             // Check for edge catch (at or above threshold)
@@ -318,7 +364,8 @@ namespace Shredsquatch.Player
                 _carveBoostAccumulator += Time.deltaTime;
                 if (_carveBoostAccumulator >= 1f)
                 {
-                    _currentSpeed += Constants.Speed.CarveBoost * KmhToMs;
+                    // An edge that barely bites on ice gives little back
+                    _currentSpeed += IceGrip.CarveBoost(Constants.Speed.CarveBoost, _grip) * KmhToMs;
                     _carveBoostAccumulator = 0f;
                 }
             }
@@ -343,6 +390,14 @@ namespace Shredsquatch.Player
                         -Constants.Box.CentringMaxSpeed, Constants.Box.CentringMaxSpeed);
                     desired = _lockedSurface.AxisFlat * _currentSpeed + _lockedSurface.RightFlat * side;
                 }
+                else if (_grip < 1f)
+                {
+                    // On ice the edges barely bite: the way the board is going swings round to
+                    // the way it points only slowly, so turns slide wide. The speed is the board's.
+                    Vector3 forward = transform.forward;
+                    IceGrip.Swing(ref _travel.x, ref _travel.z, forward.x, forward.z, _grip, Time.deltaTime);
+                    desired = new Vector3(_travel.x, 0f, _travel.z) * _currentSpeed;
+                }
 
                 _velocity = Vector3.ProjectOnPlane(desired, _groundNormal);
                 _velocity.y -= _groundStickSpeed;
@@ -351,6 +406,108 @@ namespace Shredsquatch.Player
             {
                 // Apply gravity when airborne
                 _velocity.y -= _gravity * Time.deltaTime;
+            }
+
+            TrackTravel();
+        }
+
+        /// <summary>
+        /// Off the ice the board goes where it points, and in the air where it flies; that is
+        /// where a slide starts from when it reaches (or lands on) the ice.
+        /// </summary>
+        private void TrackTravel()
+        {
+            if (_isGrounded)
+            {
+                if (_grip < 1f && !(_boxLocked && _lockedSurface != null)) return;
+                Vector3 forward = transform.forward;
+                SetTravel(forward.x, forward.z);
+            }
+            else
+            {
+                SetTravel(_velocity.x, _velocity.z);
+            }
+        }
+
+        private void SetTravel(float x, float z)
+        {
+            // Too slow to say which way: keep the last direction
+            float length = Mathf.Sqrt(x * x + z * z);
+            if (length < 0.5f) return;
+            _travel.x = x / length;
+            _travel.y = 0f;
+            _travel.z = z / length;
+        }
+
+        /// <summary>Down between the crevasse walls: gravity and the drift, nothing to hit, until the bottom.</summary>
+        private void FallInCrevasse()
+        {
+            if (_fallStopped) return;
+
+            _velocity.y -= _gravity * Time.deltaTime;
+            transform.position += _velocity * Time.deltaTime;
+        }
+
+        /// <summary>
+        /// The rider has dropped into a crevasse (CrevasseWatcher). From now until the next
+        /// ResetMotion there is no ground, no steering and nothing to collide with, only the
+        /// fall between the walls; drift is the little horizontal motion (m/s) kept on the way
+        /// down. The CharacterController is switched off so the rim cannot catch the rider.
+        /// </summary>
+        public void BeginCrevasseFall(Vector3 drift)
+        {
+            if (InCrevasse) return;
+
+            InCrevasse = true;
+            _fallStopped = false;
+            MovementLocked = true;
+
+            _isGrounded = false;
+            _isJumping = false;
+            _isInPowder = false;
+            _groundNormal = Vector3.up;
+            ClearGroundSurface();
+            IceAmount = 0f;
+            _grip = 1f;
+
+            _currentSpeed = 0f;
+            _currentLeanAngle = 0f;
+            _carveBoostAccumulator = 0f;
+            ExternalVelocity = Vector3.zero;
+            _velocity = new Vector3(drift.x, Mathf.Min(_velocity.y, 0f), drift.z);
+
+            if (_controller != null && _controller.enabled)
+            {
+                _controller.enabled = false;
+                _controllerOffForFall = true;
+            }
+        }
+
+        /// <summary>The horizontal motion (m/s) on the way down; CrevasseWatcher keeps the rider between the walls.</summary>
+        public void SetCrevasseDrift(Vector3 drift)
+        {
+            if (!InCrevasse || _fallStopped) return;
+            _velocity.x = drift.x;
+            _velocity.z = drift.z;
+        }
+
+        /// <summary>The bottom of the drop: the rider stops dead (and stays until the reset).</summary>
+        public void StopCrevasseFall()
+        {
+            if (!InCrevasse) return;
+            _fallStopped = true;
+            _velocity = Vector3.zero;
+        }
+
+        private void EndCrevasseFall()
+        {
+            InCrevasse = false;
+            _fallStopped = false;
+
+            if (_controllerOffForFall)
+            {
+                _controllerOffForFall = false;
+                if (_controller != null) _controller.enabled = true;
             }
         }
 
@@ -373,8 +530,10 @@ namespace Shredsquatch.Player
             _isJumping = true;
 
             // Leave at full heading speed (transform.forward is always horizontal): the slope-projected
-            // grounded velocity lost cos^2 of the deck angle.
-            _velocity = transform.forward * _currentSpeed;
+            // grounded velocity lost cos^2 of the deck angle. Off ice the board leaves the way it
+            // was sliding.
+            Vector3 launch = _grip < 1f ? new Vector3(_travel.x, 0f, _travel.z) : transform.forward;
+            _velocity = launch * _currentSpeed;
             _velocity.y = force;
 
             ClearGroundSurface();
@@ -420,6 +579,17 @@ namespace Shredsquatch.Player
             MovementLocked = false;
             ExternalVelocity = Vector3.zero;
             ClearGroundSurface();
+
+            IceAmount = 0f;
+            _grip = 1f;
+            Vector3 forward = transform.forward;
+            SetTravel(forward.x, forward.z);
+
+            // Out of any crevasse (the teleport has already put the rider back on the slope)
+            EndCrevasseFall();
+
+            // A terrain that was missing is looked for again
+            if (_terrain == null) _terrainSought = false;
 
             OnMotionReset?.Invoke();
         }

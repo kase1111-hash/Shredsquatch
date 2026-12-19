@@ -94,6 +94,9 @@ namespace Shredsquatch.Player
             if (GameManager.Instance?.CurrentState != GameState.Playing)
                 return;
 
+            // Down a crevasse there is no jumping, no air to time and no landing to come
+            if (_physics.InCrevasse) return;
+
             if (_physics.IsGrounded) _lastGroundedTime = Time.time;
             RefreshCurrentRamp();
 

@@ -1,6 +1,8 @@
 using UnityEngine;
 using System.Collections.Generic;
 using Shredsquatch.Core;
+using Shredsquatch.Player;
+using Shredsquatch.Terrain;
 
 namespace Shredsquatch.Powerups
 {
@@ -27,6 +29,13 @@ namespace Shredsquatch.Powerups
 
         // Seeded random for deterministic powerup spawning (leaderboard fairness)
         private System.Random _seededRandom;
+
+        // The glacier's crevasses: no pickup over one or close enough to lure the rider in
+        private TerrainGenerator _terrain;
+        private bool _terrainSought;
+
+        // Sideways steps (metres) tried, in order, to move a pickup clear of a crevasse
+        private static readonly float[] CrevasseDodges = { 0f, 8f, -8f, 16f, -16f, 24f, -24f };
 
         private void Start()
         {
@@ -137,6 +146,9 @@ namespace Shredsquatch.Powerups
             Vector3 spawnPos = _player.position;
             spawnPos.z += SeededRandomRange(100f, 200f);
             spawnPos.x += SeededRandomRange(-30f, 30f);
+
+            // Never over or beside a crevasse: step sideways clear of it, or leave this one out
+            if (!TryDodgeCrevasses(ref spawnPos.x, spawnPos.z)) return;
             spawnPos.y = GroundHeightAt(spawnPos) + _spawnHeight;
 
             GameObject powerup = Instantiate(prefab, spawnPos, Quaternion.identity);
@@ -153,11 +165,16 @@ namespace Shredsquatch.Powerups
             // Slight curve to the line
             float curveAmount = SeededRandomRange(-0.5f, 0.5f);
 
+            // On the glacier the whole line steps sideways clear of the crevasses; any coin
+            // still too close to one is left out
+            float dodge = CoinLineDodge(baseX, curveAmount, zPosition);
+
             for (int i = 0; i < _coinsPerLine; i++)
             {
                 float t = _coinsPerLine > 1 ? i / (float)(_coinsPerLine - 1) : 0f;
-                float x = baseX + Mathf.Sin(t * Mathf.PI) * curveAmount * 20f;
+                float x = baseX + dodge + Mathf.Sin(t * Mathf.PI) * curveAmount * 20f;
                 float z = zPosition + t * _coinLineLength;
+                if (NearCrevasse(x, z)) continue;
 
                 Vector3 spawnPos = new Vector3(x, 0f, z);
                 spawnPos.y = GroundHeightAt(spawnPos) + _spawnHeight;
@@ -165,6 +182,77 @@ namespace Shredsquatch.Powerups
                 GameObject coin = Instantiate(_coinPrefab, spawnPos, Quaternion.identity);
                 _spawnedPowerups.Add(coin);
             }
+        }
+
+        /// <summary>
+        /// The first sideways step (CrevasseDodges) that keeps a coin line clear of every
+        /// crevasse; 0 off the glacier, or when none does.
+        /// </summary>
+        private float CoinLineDodge(float baseX, float curveAmount, float zPosition)
+        {
+            if (!MayNearCrevasse(zPosition, zPosition + _coinLineLength)) return 0f;
+
+            for (int d = 0; d < CrevasseDodges.Length; d++)
+            {
+                bool clear = true;
+                for (int i = 0; i < _coinsPerLine && clear; i++)
+                {
+                    float t = _coinsPerLine > 1 ? i / (float)(_coinsPerLine - 1) : 0f;
+                    float x = baseX + CrevasseDodges[d] + Mathf.Sin(t * Mathf.PI) * curveAmount * 20f;
+                    clear = !NearCrevasse(x, zPosition + t * _coinLineLength);
+                }
+                if (clear) return CrevasseDodges[d];
+            }
+            return 0f;
+        }
+
+        /// <summary>
+        /// Move x sideways by the first step (CrevasseDodges) that puts (x, z) clear of the
+        /// crevasses. False when none does.
+        /// </summary>
+        private bool TryDodgeCrevasses(ref float x, float z)
+        {
+            if (!MayNearCrevasse(z, z)) return true;
+
+            for (int d = 0; d < CrevasseDodges.Length; d++)
+            {
+                float candidate = x + CrevasseDodges[d];
+                if (!NearCrevasse(candidate, z))
+                {
+                    x = candidate;
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>False for stretches of slope no crevasse can come near (all of it above the glacier).</summary>
+        private static bool MayNearCrevasse(float minZ, float maxZ)
+        {
+            return maxZ >= GlacierLayout.StartZ + GlacierLayout.CrevasseInset - GlacierLayout.KeepOut;
+        }
+
+        /// <summary>True over a crevasse or within GlacierLayout.KeepOut of one.</summary>
+        private bool NearCrevasse(float x, float z)
+        {
+            if (!MayNearCrevasse(z, z)) return false;
+
+            TerrainGenerator terrain = FindTerrain();
+            if (terrain == null) return false;
+            return GlacierLayout.NearCrevasse(terrain.Seed, terrain.Features, x, z, GlacierLayout.KeepOut);
+        }
+
+        /// <summary>The rider's terrain (as their CrevasseWatcher knows it), looked for once.</summary>
+        private TerrainGenerator FindTerrain()
+        {
+            if (_terrain == null && !_terrainSought)
+            {
+                _terrainSought = true;
+                CrevasseWatcher watcher = _player != null ? _player.GetComponent<CrevasseWatcher>() : null;
+                _terrain = watcher != null ? watcher.Terrain : null;
+                if (_terrain == null) _terrain = FindAnyObjectByType<TerrainGenerator>();
+            }
+            return _terrain;
         }
 
         /// <summary>
@@ -231,11 +319,15 @@ namespace Shredsquatch.Powerups
             _lastCoinSpawnZ = 0f;
             // Re-seed random on run reset for deterministic replay
             _seededRandom = new System.Random(42);
+
+            // A terrain that was missing is looked for again
+            if (_terrain == null) _terrainSought = false;
         }
 
         public void SetPlayerReference(Transform player)
         {
             _player = player;
+            if (_terrain == null) _terrainSought = false;
         }
     }
 }
