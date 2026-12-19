@@ -71,11 +71,54 @@ namespace Shredsquatch.Audio.Synth
                 case SoundId.BoulderImpact: return BoulderImpact(ref rng);
                 case SoundId.GustWarning: return GustWarning(ref rng);
 
+                case SoundId.CheerSmall: return CheerSmall(ref rng);
+                case SoundId.CheerBig: return CheerBig(ref rng);
+                case SoundId.FearGasp: return FearGasp(ref rng);
+                case SoundId.FearYelp: return FearYelp(ref rng);
+                case SoundId.Oof: return Oof(ref rng);
+                case SoundId.FallScream: return FallScream(ref rng);
+                case SoundId.Phew: return Phew(ref rng);
+                case SoundId.SoldierHup: return SoldierHup(ref rng);
+                case SoundId.SoldierHooAh: return SoldierHooAh(ref rng);
+                case SoundId.BunnySqueak: return BunnySqueak(ref rng);
+                case SoundId.HikerYooHoo: return HikerYooHoo(ref rng);
+                case SoundId.HeroHyah: return HeroHyah(ref rng);
+                case SoundId.NeonWhoo: return NeonWhoo(ref rng);
+
+                case SoundId.SnowballThrow: return SnowballThrow(ref rng);
+                case SoundId.ToyGunPop: return ToyGunPop(ref rng);
+                case SoundId.SnowballHit: return SnowballHit(ref rng);
+                case SoundId.PelletHit: return PelletHit(ref rng);
+                case SoundId.ScorePop: return ScorePop();
+                case SoundId.BalloonPop: return BalloonPop(ref rng);
+                case SoundId.SnowmanTopple: return SnowmanTopple(ref rng);
+                case SoundId.SignClang: return SignClang(ref rng);
+                case SoundId.SignKnock: return SignKnock(ref rng);
+                case SoundId.LightsOut: return LightsOut(ref rng);
+                case SoundId.AimIn: return AimIn(ref rng);
+                case SoundId.ViewSwitch: return ViewSwitch(ref rng);
+
+                case SoundId.NpcChatterLow: return NpcLine(ref rng, Tune.Chatter, false);
+                case SoundId.NpcChatterHigh: return NpcLine(ref rng, Tune.Chatter, true);
+                case SoundId.NpcCheerLow: return NpcLine(ref rng, Tune.Cheer, false);
+                case SoundId.NpcCheerHigh: return NpcLine(ref rng, Tune.Cheer, true);
+                case SoundId.NpcAngryLow: return NpcLine(ref rng, Tune.Angry, false);
+                case SoundId.NpcAngryHigh: return NpcLine(ref rng, Tune.Angry, true);
+                case SoundId.NpcScaredLow: return NpcLine(ref rng, Tune.Scared, false);
+                case SoundId.NpcScaredHigh: return NpcLine(ref rng, Tune.Scared, true);
+                case SoundId.NpcWhoosh: return NpcWhoosh(ref rng);
+
+                case SoundId.SasquatchDazed: return SasquatchDazed(ref rng);
+                case SoundId.CrevasseCreak: return CrevasseCreak(ref rng);
+                case SoundId.CrevasseFall: return CrevasseFall(ref rng);
+                case SoundId.CrevasseSquash: return CrevasseSquash(ref rng);
+
                 case SoundId.WindLoop: return WindLoop(ref rng);
                 case SoundId.SnowLoop: return SnowLoop(ref rng);
                 case SoundId.GrindLoop: return GrindLoop(ref rng);
                 case SoundId.BreathLoop: return BreathLoop(ref rng);
                 case SoundId.RumbleLoop: return RumbleLoop(ref rng);
+                case SoundId.IceLoop: return IceLoop(ref rng);
                 case SoundId.StormLoop: return StormLoop(ref rng);
 
                 default: throw new ArgumentOutOfRangeException(nameof(id));
