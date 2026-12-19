@@ -1,4 +1,5 @@
 using UnityEngine;
+using Shredsquatch.Art;
 using Shredsquatch.Procedural;
 using Shredsquatch.Tricks;
 
@@ -26,6 +27,10 @@ namespace Shredsquatch.Player
         public float Balance;       // -1..1 rail balance
         public bool Crashed;        // wiped out, tumbling or lying in the snow
         public bool Recovering;     // getting back up
+        public bool Falling;        // dropping into a crevasse
+        public bool Aiming;         // holding aim: the throwing arm (or the toy rifle) comes up
+        public bool Rifle;          // aims and shoots a two-handed toy rifle instead of throwing
+        public Vector3 AimDirection;    // where the rider looks, rig space; zero = straight ahead
     }
 
     /// <summary>
@@ -54,28 +59,64 @@ namespace Shredsquatch.Player
 
         public bool IsGrabbing;
         public Vector3 GrabPoint;           // where the held grab touches the board
+
+        public Quaternion UpperBody;        // the torso's turn: hunch, twist and carving lean
+        public Quaternion Hips;             // the legs' turn with the board
+        public Quaternion HeadRotation;     // where the head faces
+        public Quaternion WeaponRotation;   // the toy rifle in the right hand: +Z along the aim
+        public float AimWeight;             // 0 = arms riding as usual, 1 = fully in the aiming pose
     }
 
     /// <summary>
     /// Turns gameplay state into a full-body rider pose over time: soft-knee stance, carving,
     /// tuck, braking skid, jump charge and ollie pop, landing compression, grabs, spins, flips,
-    /// boardslides, wipeouts and getting back up. Pure math with no scene access, so it can be
-    /// unit tested; RiderAnimator applies the result to the rig's transforms.
+    /// boardslides, wipeouts, getting back up and dropping into a crevasse. On top of that the
+    /// head turns to where the rider looks, and aiming, throwing and the toy rifle's recoil move
+    /// the arms. Pure math with no scene access, so it can be unit tested; RiderAnimator applies
+    /// the result to the rig's transforms.
     /// </summary>
     public class RiderPoseSolver
     {
-        // Body proportions in metres for a ~1.8 m rider. Heights are above the player root.
-        public const float HipHeight = 0.9f;
-        public const float HipHalfWidth = 0.1f;
-        public const float ThighLength = 0.42f;
-        public const float ShinLength = 0.42f;
-        public const float AnkleHeight = 0.09f;         // above the board's centre
-        public const float StanceHalfLength = 0.22f;    // feet either side of the board's centre
-        public const float ShoulderHalfWidth = 0.19f;
-        public const float ShoulderHeight = 0.48f;      // above the hips
-        public const float NeckHeight = 0.56f;
-        public const float UpperArmLength = 0.32f;
-        public const float ForearmLength = 0.34f;       // elbow to the middle of the glove
+        // Body proportions in metres for a ~1.8 m rider (the outfit models are built to the same
+        // numbers). Heights are above the player root.
+        public const float HipHeight = RiderProportions.HipHeight;
+        public const float HipHalfWidth = RiderProportions.HipHalfWidth;
+        public const float ThighLength = RiderProportions.ThighLength;
+        public const float ShinLength = RiderProportions.ShinLength;
+        public const float AnkleHeight = RiderProportions.AnkleHeight;              // above the board's centre
+        public const float StanceHalfLength = RiderProportions.StanceHalfLength;    // feet either side of the board's centre
+        public const float ShoulderHalfWidth = RiderProportions.ShoulderHalfWidth;
+        public const float ShoulderHeight = RiderProportions.ShoulderHeight;        // above the hips
+        public const float NeckHeight = RiderProportions.NeckHeight;
+        public const float UpperArmLength = RiderProportions.UpperArmLength;
+        public const float ForearmLength = RiderProportions.ForearmLength;          // elbow to the middle of the glove
+
+        // Which way the elbows and knees bend: upper-body space for the elbows, hip space for the knees
+        public static readonly Vector3 ElbowHintLeft = new Vector3(-0.9f, -0.7f, -0.5f);
+        public static readonly Vector3 ElbowHintRight = new Vector3(0.9f, -0.7f, -0.5f);
+        public static readonly Vector3 KneeHintLeft = new Vector3(-0.3f, 0f, 1f);
+        public static readonly Vector3 KneeHintRight = new Vector3(0.3f, 0f, 1f);
+
+        // Throwing and aiming happen in aim space: the chest, turned (relative to the torso) to
+        // face where the rider looks. Right hand unless noted.
+        private static readonly Vector3 AimChest = new Vector3(0f, ShoulderHeight, 0f);
+        private static readonly Vector3 ThrowHold = new Vector3(0.2f, 0.07f, 0.45f);       // ready: the glove low in the right of the view
+        private static readonly Vector3 ThrowRelease = new Vector3(0.16f, 0.3f, 0.52f);    // let go ahead at eye height
+        private static readonly Vector3 ThrowFollow = new Vector3(0.02f, -0.16f, 0.42f);   // follow through low across the body
+        private static readonly Vector3 RifleGrip = new Vector3(0.17f, 0.02f, 0.32f);      // low in the right of the view
+        private static readonly Vector3 RifleFore = new Vector3(0.17f, -0.005f, 0.55f);    // left hand under the handguard
+        private const float MinForeHand = 0.5f;         // of the way to RifleFore: never closer to the grip than this
+        private const float ForeArmReach = (UpperArmLength + ForearmLength) * 0.97f;
+        private static readonly Vector3 RecoilKick = new Vector3(0f, 0.025f, -0.06f);
+        private const float ThrowDuration = 0.26f;
+        private const float ThrowReleaseShare = 0.3f;   // of the swing spent reaching the release
+        private const float RecoilDuration = 0.14f;
+        private const float RecoilPitch = 10f;          // muzzle flip, degrees
+        private const float RifleHoldTime = 0.6f;       // the rifle stays up this long after a shot
+        private const float AimTwistShare = 0.45f;      // how much of the aim the torso turns with
+        private const float MaxAimTwist = 50f;
+        private const float MaxArmYaw = 110f;           // the arm's reach either side of the chest
+        private const float AimHandRate = 30f;          // hands move quicker while aiming
 
         // Deepest knee bend: how far folded legs pull hips and board together
         public const float MaxFold = 0.48f;
@@ -122,6 +163,17 @@ namespace Shredsquatch.Player
         private Vector3 _handRightTarget;
         private bool _grabbing;
         private GrabStyle _grabStyle;
+
+        // Aim, throw and shot layer
+        private float _aimWeight;
+        private float _lookYaw;                 // where the rider looks, degrees from the hips' forward
+        private float _lookPitch;               // + = down
+        private float _headWeight;              // the head follows the look except in a wipeout
+        private float _throwTime;               // into the current throw, < 0 when not throwing
+        private float _shotTime;                // into the current recoil, < 0 when none
+        private float _sinceShot;
+        private Vector3 _swingFrom;             // upper-body space: where the hand began the throw
+        private bool _rifle;
 
         // Impulses
         private DampedSpring _compression;
@@ -179,6 +231,15 @@ namespace Shredsquatch.Player
             _handRight = _handRightTarget = new Vector3(0.32f, 0.06f, 0.22f);
             _grabbing = false;
 
+            _aimWeight = 0f;
+            _lookYaw = 0f;
+            _lookPitch = 0f;
+            _headWeight = 1f;
+            _throwTime = -1f;
+            _shotTime = -1f;
+            _sinceShot = RifleHoldTime;
+            _swingFrom = _handRight;
+
             _compression.Reset();
             _ollie = 0f;
             _yawOffset = 0f;
@@ -224,10 +285,32 @@ namespace Shredsquatch.Player
             _edgeCatchPending = true;
         }
 
+        /// <summary>
+        /// A quick overarm throw with the right hand towards where the rider looks. The ball
+        /// leaves the hand as the throw starts, so the hand snaps up and forward to let go at
+        /// eye height, then follows through low across the body.
+        /// </summary>
+        public void Throw()
+        {
+            _throwTime = 0f;
+            _swingFrom = _handRight;
+        }
+
+        /// <summary>The toy rifle's recoil: a short kick of both hands and the muzzle.</summary>
+        public void Shoot()
+        {
+            _shotTime = 0f;
+            _sinceShot = 0f;
+        }
+
+        /// <summary>True during the throwing arm's swing.</summary>
+        public bool IsSwinging => _throwTime >= 0f;
+
         public RiderPose Step(in RiderPoseInput input, float deltaTime)
         {
             float dt = Mathf.Clamp(deltaTime, 0f, MaxDeltaTime);
             _time += dt;
+            UpdateActions(input, dt);
 
             UpdateWipeout(input, dt);
             UpdateChannels(input, dt);
@@ -237,6 +320,50 @@ namespace Shredsquatch.Player
 
             Pose = BuildPose(dt);
             return Pose;
+        }
+
+        // The throw and shot timers, where the rider looks, and how far into the aiming pose they
+        // are. A wipeout or a fall drops all of it.
+        private void UpdateActions(in RiderPoseInput input, float dt)
+        {
+            bool busy = input.Crashed || input.Recovering || input.Falling;
+            if (busy)
+            {
+                _throwTime = -1f;
+                _shotTime = -1f;
+            }
+
+            if (_throwTime >= 0f)
+            {
+                _throwTime += dt;
+                if (_throwTime >= ThrowDuration) _throwTime = -1f;
+            }
+
+            if (_shotTime >= 0f)
+            {
+                _shotTime += dt;
+                if (_shotTime >= RecoilDuration) _shotTime = -1f;
+            }
+            _sinceShot = Mathf.Min(_sinceShot + dt, RifleHoldTime + 1f);
+
+            // Where the rider looks, relative to the hips. Looking round past straight behind keeps
+            // turning the same way until the look is well round the other side.
+            Vector3 look = input.AimDirection.sqrMagnitude > 0.000001f ? input.AimDirection.normalized : Vector3.forward;
+            float yaw = Mathf.Atan2(look.x, look.z) * Mathf.Rad2Deg;
+            float pitch = Mathf.Clamp(-Mathf.Asin(Mathf.Clamp(look.y, -1f, 1f)) * Mathf.Rad2Deg, -70f, 70f);
+            if (Mathf.Abs(yaw) > 150f && Mathf.Abs(_lookYaw) > 90f && yaw * _lookYaw < 0f)
+            {
+                yaw = Mathf.Sign(_lookYaw) * 180f;
+            }
+            _lookYaw = ProceduralAnimation.Damp(_lookYaw, yaw, 12f, dt);
+            _lookPitch = ProceduralAnimation.Damp(_lookPitch, pitch, 12f, dt);
+
+            // The rifle stays up a moment after each shot, aimed or not
+            _rifle = input.Rifle;
+            bool rifleUp = _rifle && _sinceShot < RifleHoldTime;
+            float aim = !busy && (input.Aiming || rifleUp) ? 1f : 0f;
+            _aimWeight = ProceduralAnimation.Damp(_aimWeight, aim, aim > _aimWeight ? 14f : 8f, dt);
+            _headWeight = ProceduralAnimation.Damp(_headWeight, input.Crashed || input.Recovering ? 0f : 1f, 6f, dt);
         }
 
         private void UpdateWipeout(in RiderPoseInput input, float dt)
@@ -435,7 +562,19 @@ namespace Shredsquatch.Player
                 }
             }
 
-            _grabbing = (airborne || input.Grinding) && !input.Crashed && input.Grab != GrabType.None;
+            if (input.Falling && !input.Crashed && !input.Recovering)
+            {
+                // Dropping into a crevasse: arms thrown up and flailing, knees up, leaning back
+                float t = _time;
+                legBend = 0.35f;
+                hunch = -6f;
+                handLeft = new Vector3(-0.38f, 0.78f, 0.12f)
+                    + new Vector3(0.12f * Mathf.Sin(t * 13f), 0.1f * Mathf.Cos(t * 11f), 0.1f * Mathf.Sin(t * 9f));
+                handRight = new Vector3(0.38f, 0.78f, 0.12f)
+                    + new Vector3(0.12f * Mathf.Sin(t * 12f + 1.1f), 0.1f * Mathf.Cos(t * 10f + 0.4f), 0.1f * Mathf.Sin(t * 8f));
+            }
+
+            _grabbing = (airborne || input.Grinding) && !input.Crashed && !input.Falling && input.Grab != GrabType.None;
             if (_grabbing)
             {
                 _grabStyle = GetGrabStyle(input.Grab);
@@ -451,6 +590,10 @@ namespace Shredsquatch.Player
                 if (_grabStyle.RightHand) handLeft = Mirror(_grabStyle.FreeHand);
                 else handRight = _grabStyle.FreeHand;
             }
+
+            // Aiming or throwing turns the shoulders part of the way towards the target
+            float aimTurn = Mathf.Max(_aimWeight, IsSwinging ? 1f : 0f);
+            if (aimTurn > 0f) twist += Mathf.Clamp(_lookYaw * AimTwistShare, -MaxAimTwist, MaxAimTwist) * aimTurn;
 
             _legBend = ProceduralAnimation.Damp(_legBend, legBend, 12f, dt);
             float groundTarget = input.Grounded || input.Grinding ? 1f : 0f;
@@ -549,14 +692,16 @@ namespace Shredsquatch.Player
 
             // Legs: hips turn with the board, feet stay planted on it (regular stance, left foot forward)
             Quaternion hips = Quaternion.Euler(0f, _boardEuler.y * 0.9f, 0f);
+            pose.Hips = hips;
+            pose.UpperBody = upper;
             pose.HipLeft = hips * new Vector3(-HipHalfWidth, -0.03f, 0f);
             pose.HipRight = hips * new Vector3(HipHalfWidth, -0.03f, 0f);
             Vector3 ankleLeft = pose.BoardPosition + pose.BoardRotation * new Vector3(0f, AnkleHeight, StanceHalfLength);
             Vector3 ankleRight = pose.BoardPosition + pose.BoardRotation * new Vector3(0f, AnkleHeight, -StanceHalfLength);
             pose.KneeLeft = ProceduralAnimation.SolveTwoBone(pose.HipLeft, ankleLeft, ThighLength, ShinLength,
-                hips * new Vector3(-0.3f, 0f, 1f), out pose.AnkleLeft);
+                hips * KneeHintLeft, out pose.AnkleLeft);
             pose.KneeRight = ProceduralAnimation.SolveTwoBone(pose.HipRight, ankleRight, ThighLength, ShinLength,
-                hips * new Vector3(0.3f, 0f, 1f), out pose.AnkleRight);
+                hips * KneeHintRight, out pose.AnkleRight);
 
             // Arms: a grabbing hand reaches for its spot on the board
             Vector3 handLeftTarget = _handLeftTarget;
@@ -570,17 +715,88 @@ namespace Shredsquatch.Player
                 else handLeftTarget = grabLocal;
             }
 
-            _handLeft = ProceduralAnimation.Damp(_handLeft, handLeftTarget, HandRate, dt);
-            _handRight = ProceduralAnimation.Damp(_handRight, handRightTarget, HandRate, dt);
+            // Where the rider looks, seen from the torso: the head turns to it (within a neck's
+            // reach) and so does the throwing arm
+            Vector3 look = Quaternion.Inverse(upper) * (Quaternion.Euler(_lookPitch, _lookYaw, 0f) * Vector3.forward);
+            float lookYaw = Mathf.Atan2(look.x, look.z) * Mathf.Rad2Deg;
+            float lookPitch = -Mathf.Asin(Mathf.Clamp(look.y, -1f, 1f)) * Mathf.Rad2Deg;
+            // Riding, the head only half follows a look up or down (the chase camera looks down
+            // at the rider); taking aim, it follows all the way
+            float headPitch = lookPitch * Mathf.Lerp(0.5f, 1f, _aimWeight);
+            Quaternion headLook = Quaternion.Euler(Mathf.Clamp(headPitch, -40f, 45f), Mathf.Clamp(lookYaw, -75f, 75f), 0f);
+            pose.HeadRotation = upper * Quaternion.Slerp(Quaternion.identity, headLook, _headWeight);
+            Quaternion armAim = Quaternion.Euler(Mathf.Clamp(lookPitch, -60f, 55f), Mathf.Clamp(lookYaw, -MaxArmYaw, MaxArmYaw), 0f);
+
+            // Aiming holds the right hand up ready to throw (or both hands on the toy rifle), over
+            // whatever the arms were doing; a grab with that hand lets go
+            float kick = _shotTime >= 0f ? ProceduralAnimation.Envelope(_shotTime, 0.02f, 0.04f, RecoilDuration) : 0f;
+            float handRate = HandRate;
+            if (_aimWeight > 0.001f)
+            {
+                Vector3 recoil = RecoilKick * kick;
+                Vector3 hold = AimChest + armAim * ((_rifle ? RifleGrip : ThrowHold) + recoil);
+                handRightTarget = Vector3.Lerp(handRightTarget, hold, _aimWeight);
+                bool leftHandGrabbing = _grabbing && !_grabStyle.RightHand;
+                if (_rifle && !leftHandGrabbing)
+                {
+                    handLeftTarget = Vector3.Lerp(handLeftTarget, ForeHand(hold, armAim), _aimWeight);
+                }
+                handRate = Mathf.Lerp(HandRate, AimHandRate, _aimWeight);
+            }
+
+            _handLeft = ProceduralAnimation.Damp(_handLeft, handLeftTarget, handRate, dt);
+            _handRight = ProceduralAnimation.Damp(_handRight, handRightTarget, handRate, dt);
+
+            if (_throwTime >= 0f)
+            {
+                // A throw is too quick to smooth: the hand follows the swing exactly, then eases
+                // back to wherever the arm is wanted next
+                float t = _throwTime / ThrowDuration;
+                Vector3 release = AimChest + armAim * ThrowRelease;
+                if (t < ThrowReleaseShare)
+                {
+                    _handRight = Vector3.Lerp(_swingFrom, release, ProceduralAnimation.EaseOutCubic(t / ThrowReleaseShare));
+                }
+                else
+                {
+                    Vector3 follow = AimChest + armAim * ThrowFollow;
+                    float through = (t - ThrowReleaseShare) / (1f - ThrowReleaseShare);
+                    _handRight = Vector3.Lerp(release, follow, ProceduralAnimation.EaseInOutCubic(through));
+                }
+            }
+
+            pose.AimWeight = _aimWeight;
+            pose.WeaponRotation = upper * armAim * Quaternion.Euler(-RecoilPitch * kick, 0f, 0f);
 
             pose.ShoulderLeft = pelvis + upper * new Vector3(-ShoulderHalfWidth, ShoulderHeight, 0f);
             pose.ShoulderRight = pelvis + upper * new Vector3(ShoulderHalfWidth, ShoulderHeight, 0f);
             pose.ElbowLeft = ProceduralAnimation.SolveTwoBone(pose.ShoulderLeft, pelvis + upper * _handLeft,
-                UpperArmLength, ForearmLength, upper * new Vector3(-0.9f, -0.7f, -0.5f), out pose.HandLeft);
+                UpperArmLength, ForearmLength, upper * ElbowHintLeft, out pose.HandLeft);
             pose.ElbowRight = ProceduralAnimation.SolveTwoBone(pose.ShoulderRight, pelvis + upper * _handRight,
-                UpperArmLength, ForearmLength, upper * new Vector3(0.9f, -0.7f, -0.5f), out pose.HandRight);
+                UpperArmLength, ForearmLength, upper * ElbowHintRight, out pose.HandRight);
 
             return pose;
+        }
+
+        /// <summary>
+        /// Where the left hand holds the rifle, in upper-body space: under the handguard, or, when
+        /// the rifle swings round to the right or behind, as far along it as the left arm reaches,
+        /// so the hand stays on the rifle rather than reaching for the air in front of it.
+        /// </summary>
+        private static Vector3 ForeHand(Vector3 grip, Quaternion armAim)
+        {
+            Vector3 along = armAim * (RifleFore - RifleGrip);
+            Vector3 fromShoulder = grip - new Vector3(-ShoulderHalfWidth, ShoulderHeight, 0f);
+            float reach = ForeArmReach * ForeArmReach;
+            if ((fromShoulder + along).sqrMagnitude <= reach) return grip + along;
+
+            // |fromShoulder + s * along| = reach: the furthest s along the rifle still in reach
+            float a = along.sqrMagnitude;
+            float b = Vector3.Dot(along, fromShoulder);
+            float c = fromShoulder.sqrMagnitude - reach;
+            float disc = b * b - a * c;
+            float s = disc >= 0f && a > 1e-6f ? (Mathf.Sqrt(disc) - b) / a : MinForeHand;
+            return grip + along * Mathf.Clamp(s, MinForeHand, 1f);
         }
 
         private static Vector3 Mirror(Vector3 local)

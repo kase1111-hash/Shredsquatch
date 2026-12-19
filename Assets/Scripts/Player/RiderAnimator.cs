@@ -1,21 +1,24 @@
-using System.Collections.Generic;
 using UnityEngine;
+using Shredsquatch.Art;
 using Shredsquatch.Core;
 using Shredsquatch.Procedural;
+using Shredsquatch.Throwing;
 using Shredsquatch.Tricks;
 
 namespace Shredsquatch.Player
 {
     /// <summary>
-    /// Procedurally animates the rider. Builds a simple body (legs, boots, arms and gloves, plus a
-    /// shadow-only torso and head so they never block the first-person view) around the board and
-    /// camera, then poses it every frame from the physics, jump, trick, rail and crash state via
+    /// Procedurally animates and dresses the rider. Builds a simple body around the board and
+    /// camera (RiderBody) and dresses it in the outfit picked in Settings (RiderOutfit), then poses
+    /// it every frame from the physics, jump, trick, rail, crash, crevasse and throwing state via
     /// RiderPoseSolver. Owns the board's pose: edge lean, ollie, grab tweaks, skids and slides.
+    /// In first person the head, the torso and everything worn on them only cast shadows, so they
+    /// never block the view; the chase view shows the whole rider.
     /// </summary>
     /// <remarks>
     /// Hierarchy built at runtime:
     /// Player > RiderRig (hips: flips, wipeouts, balance) > CameraMount > camera holder,
-    /// plus the board and body parts under RiderRig.
+    /// plus the board, the body parts and the outfit's sockets under RiderRig.
     /// </remarks>
     public class RiderAnimator : MonoBehaviour
     {
@@ -25,21 +28,24 @@ namespace Shredsquatch.Player
         [Tooltip("Transform the FirstPersonCamera rotates. Found automatically when empty.")]
         [SerializeField] private Transform _cameraHolder;
 
-        [Header("Outfit")]
-        [SerializeField] private Color _jacketColor = new Color(0.95f, 0.4f, 0.1f);
-        [SerializeField] private Color _pantsColor = new Color(0.12f, 0.15f, 0.25f);
-        [SerializeField] private Color _gloveColor = new Color(0.08f, 0.08f, 0.1f);
-        [SerializeField] private Color _bootColor = new Color(0.2f, 0.16f, 0.12f);
-        [SerializeField] private Color _helmetColor = new Color(0.92f, 0.92f, 0.96f);
+        // The toy rifle comes off the back once the arms are most of the way up. A snowball shows
+        // in the hand once it is up, and a new one takes a moment to appear after each throw.
+        private const float RifleDrawnWeight = 0.4f;
+        private const float SnowballHeldWeight = 0.6f;
+        private const float SnowballRegrowSeconds = 0.3f;
 
-        private const float TorsoThickness = 0.34f;
-        private const float HeadSize = 0.25f;
-        private const float UpperArmThickness = 0.11f;
-        private const float ForearmThickness = 0.09f;
-        private const float GloveSize = 0.11f;
-        private const float ThighThickness = 0.16f;
-        private const float ShinThickness = 0.13f;
-        private static readonly Vector3 BootSize = new Vector3(0.12f, 0.11f, 0.28f);
+        /// <summary>
+        /// The lit material every outfit copies (the board's own, so its shader is sure to be in
+        /// the build), for the settings-page preview. Null until a rider has been built.
+        /// </summary>
+        public static Material OutfitTemplate { get; private set; }
+
+        // With domain reload off in the editor, statics outlive the objects they point at
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics()
+        {
+            OutfitTemplate = null;
+        }
 
         // Gameplay state
         private SnowboardPhysics _physics;
@@ -48,19 +54,25 @@ namespace Shredsquatch.Player
         private TrickController _tricks;
         private RailGrindController _rails;
         private CrashHandler _crash;
+        private CrevasseWatcher _crevasse;
+        private FirstPersonCamera _view;
+        private GameManager _game;
 
         private RiderPoseSolver _solver;
-        private readonly List<Material> _materials = new List<Material>();
+        private RiderBody _body;
+        private RiderOutfit _outfit;
+        private Material _template;
+        private Material _ownBoardMaterial;     // made here when the scene has no board
 
         // Rig
         private Transform _rig;
         private Transform _cameraMount;
-        private Transform _torso;
-        private Transform _head;
-        private Transform _upperArmLeft, _forearmLeft, _gloveLeft;
-        private Transform _upperArmRight, _forearmRight, _gloveRight;
-        private Transform _thighLeft, _shinLeft, _bootLeft;
-        private Transform _thighRight, _shinRight, _bootRight;
+
+        // Throwing
+        private bool _aiming;
+        private bool _shootsPellets;
+        private float _sinceThrow = SnowballRegrowSeconds;
+        private bool _outfitFailed;
 
         private void Awake()
         {
@@ -70,8 +82,11 @@ namespace Shredsquatch.Player
             _tricks = GetComponent<TrickController>();
             _rails = GetComponent<RailGrindController>();
             _crash = GetComponent<CrashHandler>();
+            _crevasse = GetComponent<CrevasseWatcher>();
+            _view = GetComponentInChildren<FirstPersonCamera>(true);
 
             BuildRig();
+            RefreshOutfit();
             ApplyPose(_solver.Pose);
         }
 
@@ -88,6 +103,27 @@ namespace Shredsquatch.Player
                 _physics.OnHeadingCorrected += HandleHeadingCorrected;
                 _physics.OnEdgeCatch += HandleEdgeCatch;
             }
+
+            // Added to the rider after it was built
+            if (_crevasse == null) _crevasse = GetComponent<CrevasseWatcher>();
+
+            _game = GameManager.Instance;
+            if (_game != null)
+            {
+                _game.OnRunStarted += HandleRunReset;
+                _game.OnReturnedToMenu += HandleRunReset;
+            }
+
+            GameSettings.Changed += RefreshOutfit;
+
+            if (_view != null)
+            {
+                _view.OnViewChanged += HandleViewChanged;
+                HandleViewChanged(_view.ThirdPerson);
+            }
+
+            // The progress has loaded by now
+            RefreshOutfit();
         }
 
         private void OnDestroy()
@@ -104,16 +140,27 @@ namespace Shredsquatch.Player
                 _physics.OnEdgeCatch -= HandleEdgeCatch;
             }
 
-            foreach (var material in _materials)
+            if (_game != null)
             {
-                if (material != null) Destroy(material);
+                _game.OnRunStarted -= HandleRunReset;
+                _game.OnReturnedToMenu -= HandleRunReset;
             }
-            _materials.Clear();
+
+            GameSettings.Changed -= RefreshOutfit;
+            if (_view != null) _view.OnViewChanged -= HandleViewChanged;
+
+            if (_outfit != null) _outfit.RemoveGear();
+            if (OutfitTemplate == _template) OutfitTemplate = null;
+            if (_ownBoardMaterial != null) Destroy(_ownBoardMaterial);
         }
 
         private void LateUpdate()
         {
-            ApplyPose(_solver.Step(GatherInput(), Time.deltaTime));
+            if (_solver == null || _body == null) return;
+
+            RiderPose pose = _solver.Step(GatherInput(), Time.deltaTime);
+            ApplyPose(pose);
+            UpdateGear(pose);
         }
 
         /// <summary>
@@ -121,27 +168,46 @@ namespace Shredsquatch.Player
         /// </summary>
         public void ResetPose()
         {
-            if (_solver == null) return;
+            if (_solver == null || _body == null) return;
             _solver.Reset();
+            _aiming = false;
+            _sinceThrow = SnowballRegrowSeconds;
             ApplyPose(_solver.Pose);
+            if (_outfit != null) _outfit.SetGearState(false, false);
         }
 
-        /// <summary>Hold the throwing arm up, ready to throw or shoot, while the rider aims.</summary>
+        /// <summary>
+        /// Hold the throwing arm up with a snowball in it (the toy soldier: the rifle up in both
+        /// hands) for as long as aiming is true.
+        /// </summary>
         public void SetAiming(bool aiming)
         {
+            _aiming = aiming;
         }
 
-        /// <summary>Swing the throwing arm once (a throw, or the recoil of a shot).</summary>
+        /// <summary>
+        /// Swing the throwing arm once: a quick overarm throw, or for the toy soldier a short
+        /// recoil of the rifle. Ignored in a wipeout.
+        /// </summary>
         public void PlayThrow()
         {
+            if (_solver == null) return;
+
+            if (_shootsPellets) _solver.Shoot();
+            else _solver.Throw();
+            _sinceThrow = 0f;
         }
 
-        /// <summary>Where snowballs and pellets leave from: the right glove.</summary>
+        /// <summary>
+        /// Where snowballs and pellets leave from: the right glove, or the toy rifle's muzzle.
+        /// Always a sensible point, a wipeout included.
+        /// </summary>
         public Vector3 ThrowOrigin
         {
             get
             {
-                if (_gloveRight != null) return _gloveRight.position;
+                if (_outfit != null && _outfit.TryGetMuzzle(out Vector3 muzzle)) return muzzle;
+                if (_body != null && _body.GloveRight != null) return _body.GloveRight.position;
                 return _cameraMount != null ? _cameraMount.position : transform.position + Vector3.up * 1.4f;
             }
         }
@@ -151,9 +217,64 @@ namespace Shredsquatch.Player
         private void HandleHeadingCorrected(float deltaDegrees) => _solver.CorrectHeading(deltaDegrees);
         private void HandleEdgeCatch() => _solver.EdgeCatch();
 
+        private void HandleViewChanged(bool thirdPerson)
+        {
+            if (_outfit != null) _outfit.SetFirstPerson(!thirdPerson);
+        }
+
+        private void HandleRunReset()
+        {
+            // A new run, or back at the title: arms down with nothing in them, and a choice that
+            // the last run's progress now allows is worn
+            _aiming = false;
+            _sinceThrow = SnowballRegrowSeconds;
+            if (_crevasse == null) _crevasse = GetComponent<CrevasseWatcher>();
+            RefreshOutfit();
+            if (_outfit != null) _outfit.SetGearState(false, false);
+        }
+
+        /// <summary>Wear what the settings say. Cheap when nothing changed.</summary>
+        private void RefreshOutfit()
+        {
+            if (_outfit == null) return;
+
+            GameManager game = GameManager.Instance;
+            float best = game != null ? game.Progress.BestDistance : 0f;
+            RiderSkinType skin = Cosmetics.Resolve(GameSettings.RiderSkin, best);
+            ToyColorDefinition toy = Cosmetics.Toy(Cosmetics.Resolve(GameSettings.RiderColor));
+            _shootsPellets = Cosmetics.RiderSkin(skin).ShootsPellets;
+            RiderLook look = _outfitFailed ? RiderLook.Classic : RiderOutfit.LookOf(skin);
+
+            // Every settings change comes through here: an outfit that cannot be built must not
+            // take the settings screen down with it
+            try
+            {
+                _outfit.Wear(look, RiderOutfit.ToArt(toy.Plastic), RiderOutfit.ToArt(toy.Shade));
+            }
+            catch (System.Exception ex)
+            {
+                _outfitFailed = true;
+                Debug.LogWarning("[RiderAnimator] Could not dress the rider as " + skin + "; riding in the classic outfit: " + ex.Message);
+                WearClassic();
+            }
+        }
+
+        private void WearClassic()
+        {
+            try
+            {
+                _outfit.Wear(RiderLook.Classic, ArtColor.Black, ArtColor.Black);
+            }
+            catch (System.Exception)
+            {
+                // The plain body is left as it is, without gear
+                _outfit.RemoveGear();
+            }
+        }
+
         private RiderPoseInput GatherInput()
         {
-            var state = new RiderPoseInput { Grounded = true };
+            var state = new RiderPoseInput { Grounded = true, Rifle = _shootsPellets };
 
             if (_crash != null)
             {
@@ -161,12 +282,20 @@ namespace Shredsquatch.Player
                 state.Recovering = _crash.IsRecovering;
             }
 
+            // A fall into a crevasse lasts until the run is reset, past the end of the run
+            if (_crevasse != null) state.Falling = _crevasse.IsFalling;
+
+            // The head (and a raised arm) turn to where the camera looks
+            if (_view != null) state.AimDirection = _rig.InverseTransformDirection(_view.AimRay.direction);
+
             // Outside a run (menus, the start countdown, game over) the gameplay systems stop
             // updating, so just stand there rather than freeze mid-move
             if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameState.Playing)
             {
                 return state;
             }
+
+            state.Aiming = _aiming;
 
             if (_physics != null)
             {
@@ -211,14 +340,29 @@ namespace Shredsquatch.Player
             return state;
         }
 
+        // The rifle on the back or in the hands, and the snowball held up ready
+        private void UpdateGear(in RiderPose pose)
+        {
+            if (_outfit == null) return;
+
+            _sinceThrow = Mathf.Min(_sinceThrow + Time.deltaTime, SnowballRegrowSeconds + 1f);
+            bool playing = GameManager.Instance == null || GameManager.Instance.CurrentState == GameState.Playing;
+
+            bool drawn = _shootsPellets && pose.AimWeight > RifleDrawnWeight;
+            bool snowball = !_shootsPellets && playing && _aiming
+                && pose.AimWeight > SnowballHeldWeight
+                && _sinceThrow >= SnowballRegrowSeconds
+                && (ProjectileThrower.Local == null || ProjectileThrower.Local.ReadyFraction >= 0.999f);
+            _outfit.SetGearState(drawn, snowball);
+        }
+
         private void BuildRig()
         {
             if (_cameraHolder == null)
             {
-                var firstPersonCamera = GetComponentInChildren<FirstPersonCamera>(true);
-                if (firstPersonCamera != null)
+                if (_view != null)
                 {
-                    _cameraHolder = firstPersonCamera.transform;
+                    _cameraHolder = _view.transform;
                 }
                 else
                 {
@@ -263,55 +407,29 @@ namespace Shredsquatch.Player
 
             _board.SetParent(_rig, false);
 
-            // Match the board's shader so the body renders with whatever pipeline the scene uses
-            Material template = null;
+            // Every outfit copies the board's material, so the body renders with whatever
+            // pipeline the scene uses; the classic outfit keeps the board's own look
+            Material boardMaterial = null;
             var boardRenderer = _board.GetComponent<Renderer>();
-            if (boardRenderer != null) template = boardRenderer.sharedMaterial;
+            if (boardRenderer != null) boardMaterial = boardRenderer.sharedMaterial;
+            _template = boardMaterial;
+            if (_template != null) OutfitTemplate = _template;
 
-            Material jacket = TrackMaterial(ProceduralRig.CreateMaterial(template, _jacketColor));
-            Material pants = TrackMaterial(ProceduralRig.CreateMaterial(template, _pantsColor));
-            Material gloves = TrackMaterial(ProceduralRig.CreateMaterial(template, _gloveColor));
-            Material boots = TrackMaterial(ProceduralRig.CreateMaterial(template, _bootColor));
-            Material helmet = TrackMaterial(ProceduralRig.CreateMaterial(template, _helmetColor));
-
-            // The camera sits inside the head and just above the chest: those only cast shadows
-            _torso = ProceduralRig.CreatePart("Torso", PrimitiveType.Capsule, _rig, jacket, false);
-            _head = ProceduralRig.CreatePart("Head", PrimitiveType.Sphere, _rig, helmet, false);
-            _head.localScale = Vector3.one * HeadSize;
-
-            _upperArmLeft = ProceduralRig.CreatePart("UpperArm_L", PrimitiveType.Capsule, _rig, jacket);
-            _forearmLeft = ProceduralRig.CreatePart("Forearm_L", PrimitiveType.Capsule, _rig, jacket);
-            _gloveLeft = ProceduralRig.CreatePart("Glove_L", PrimitiveType.Sphere, _rig, gloves);
-            _upperArmRight = ProceduralRig.CreatePart("UpperArm_R", PrimitiveType.Capsule, _rig, jacket);
-            _forearmRight = ProceduralRig.CreatePart("Forearm_R", PrimitiveType.Capsule, _rig, jacket);
-            _gloveRight = ProceduralRig.CreatePart("Glove_R", PrimitiveType.Sphere, _rig, gloves);
-            _gloveLeft.localScale = _gloveRight.localScale = Vector3.one * GloveSize;
-
-            _thighLeft = ProceduralRig.CreatePart("Thigh_L", PrimitiveType.Capsule, _rig, pants);
-            _shinLeft = ProceduralRig.CreatePart("Shin_L", PrimitiveType.Capsule, _rig, pants);
-            _bootLeft = ProceduralRig.CreatePart("Boot_L", PrimitiveType.Cube, _rig, boots);
-            _thighRight = ProceduralRig.CreatePart("Thigh_R", PrimitiveType.Capsule, _rig, pants);
-            _shinRight = ProceduralRig.CreatePart("Shin_R", PrimitiveType.Capsule, _rig, pants);
-            _bootRight = ProceduralRig.CreatePart("Boot_R", PrimitiveType.Cube, _rig, boots);
-            _bootLeft.localScale = _bootRight.localScale = BootSize;
+            _body = new RiderBody(_rig, _board, boardMaterial);
+            bool firstPerson = _view == null || !_view.ThirdPerson;
+            _outfit = new RiderOutfit(_body, _template, boardMaterial, firstPerson);
         }
 
         private Transform CreateBoard()
         {
-            Material material = TrackMaterial(ProceduralRig.CreateMaterial(null, new Color(0.1f, 0.1f, 0.15f)));
-            Transform board = ProceduralRig.CreatePart("Snowboard", PrimitiveType.Cube, transform, material);
+            _ownBoardMaterial = ProceduralRig.CreateMaterial(null, new Color(0.1f, 0.1f, 0.15f));
+            Transform board = ProceduralRig.CreatePart("Snowboard", PrimitiveType.Cube, transform, _ownBoardMaterial);
             board.localPosition = new Vector3(0f, 0.05f, 0f);
-            board.localScale = new Vector3(0.3f, 0.02f, 1.5f);
+            board.localScale = new Vector3(RiderProportions.BoardWidth, RiderProportions.BoardThickness, RiderProportions.BoardLength);
             return board;
         }
 
-        private Material TrackMaterial(Material material)
-        {
-            _materials.Add(material);
-            return material;
-        }
-
-        private void ApplyPose(RiderPose pose)
+        private void ApplyPose(in RiderPose pose)
         {
             _rig.localPosition = pose.RigPosition;
             _rig.localRotation = pose.RigRotation;
@@ -322,29 +440,7 @@ namespace Shredsquatch.Player
             _board.localPosition = pose.BoardPosition;
             _board.localRotation = pose.BoardRotation;
 
-            ProceduralRig.PlaceCapsule(_torso, pose.Pelvis, pose.Neck, TorsoThickness);
-            _head.localPosition = pose.Head;
-
-            ProceduralRig.PlaceCapsule(_upperArmLeft, pose.ShoulderLeft, pose.ElbowLeft, UpperArmThickness);
-            ProceduralRig.PlaceCapsule(_forearmLeft, pose.ElbowLeft, pose.HandLeft, ForearmThickness);
-            _gloveLeft.localPosition = pose.HandLeft;
-            ProceduralRig.PlaceCapsule(_upperArmRight, pose.ShoulderRight, pose.ElbowRight, UpperArmThickness);
-            ProceduralRig.PlaceCapsule(_forearmRight, pose.ElbowRight, pose.HandRight, ForearmThickness);
-            _gloveRight.localPosition = pose.HandRight;
-
-            ProceduralRig.PlaceCapsule(_thighLeft, pose.HipLeft, pose.KneeLeft, ThighThickness);
-            ProceduralRig.PlaceCapsule(_shinLeft, pose.KneeLeft, pose.AnkleLeft, ShinThickness);
-            PlaceBoot(_bootLeft, pose.AnkleLeft, pose.BoardRotation);
-            ProceduralRig.PlaceCapsule(_thighRight, pose.HipRight, pose.KneeRight, ThighThickness);
-            ProceduralRig.PlaceCapsule(_shinRight, pose.KneeRight, pose.AnkleRight, ShinThickness);
-            PlaceBoot(_bootRight, pose.AnkleRight, pose.BoardRotation);
-        }
-
-        private static void PlaceBoot(Transform boot, Vector3 ankle, Quaternion boardRotation)
-        {
-            // Strapped flat to the board, sole on its top surface, toes a little ahead of the ankle
-            boot.localRotation = boardRotation;
-            boot.localPosition = ankle + boardRotation * new Vector3(0f, -0.04f, 0.03f);
+            _body.Place(pose);
         }
     }
 }
