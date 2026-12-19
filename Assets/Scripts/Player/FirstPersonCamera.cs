@@ -69,6 +69,7 @@ namespace Shredsquatch.Player
         private const float ChaseRecentreRate = 1.5f;
         private const float ChaseClearance = 0.5f;      // above the snow
         private const float ChaseCollisionRadius = 0.3f;
+        private const int DefaultLayerMask = 1 << 0;   // most tree and rock prefabs: the boom keeps out of them too
         private const float ChaseReturnSpeed = 6f;      // m/s the boom grows back after something pulled it in
         private const float ChaseSnapDistance = 20f;    // a jump this far (teleport, respawn) cuts instead of gliding
         private const float MinChaseSpeed = 3f;         // slower than this over the ground: facing sets the heading, the slope is kept
@@ -121,6 +122,7 @@ namespace Shredsquatch.Player
         private bool _hasLastRootPosition;
         private int _groundMask;
         private int _boomMask;
+        private readonly RaycastHit[] _boomHits = new RaycastHit[16];
 
         // View switch glide
         private float _viewBlend = 1f;
@@ -149,10 +151,14 @@ namespace Shredsquatch.Player
             else if (_physics != null) _root = _physics.transform;
             else _root = transform.root;
 
+            // The boom keeps out of the snow and of solid things: trees and rocks sit on Obstacles
+            // or on Default depending on which prefab or factory made them, and lift towers and
+            // ramps are on Default. The rider is on Player; triggers and the rider's own colliders
+            // are passed over in KeepClear.
             int ground = LayerMask.GetMask("Ground");
             int obstacles = LayerMask.GetMask("Obstacles");
             _groundMask = ground != 0 ? ground : 1 << 8;
-            _boomMask = _groundMask | (obstacles != 0 ? obstacles : 1 << 10);
+            _boomMask = _groundMask | (obstacles != 0 ? obstacles : 1 << 10) | DefaultLayerMask;
 
             _targetFOV = _baseFOV;
             _speedFOV = _baseFOV;
@@ -495,10 +501,9 @@ namespace Shredsquatch.Player
             Vector3 direction = boom / length;
 
             float allowed = length;
-            if (Physics.SphereCast(anchor, ChaseCollisionRadius, direction, out RaycastHit hit, length, _boomMask,
-                    QueryTriggerInteraction.Ignore))
+            if (TryFindObstruction(anchor, direction, length, out float distance))
             {
-                allowed = Mathf.Max(0.3f, hit.distance - 0.05f);
+                allowed = Mathf.Max(0.3f, distance - 0.05f);
             }
 
             if (_chaseSnap || _boomLength < 0f || allowed < _boomLength) _boomLength = allowed;
@@ -514,6 +519,33 @@ namespace Shredsquatch.Player
             }
 
             return position;
+        }
+
+        /// <summary>
+        /// How far along the boom the first solid thing is. Triggers (coins, targets, other riders)
+        /// and the rider's own colliders do not count, nor does anything the sweep starts inside
+        /// (as with a single sphere cast).
+        /// </summary>
+        private bool TryFindObstruction(Vector3 anchor, Vector3 direction, float length, out float distance)
+        {
+            distance = float.MaxValue;
+            int count = Physics.SphereCastNonAlloc(anchor, ChaseCollisionRadius, direction, _boomHits, length,
+                _boomMask, QueryTriggerInteraction.Ignore);
+
+            bool found = false;
+            for (int i = 0; i < count; i++)
+            {
+                float d = _boomHits[i].distance;
+                if (d <= 0f || d >= distance) continue;     // started inside it, or a nearer one is known
+
+                Collider c = _boomHits[i].collider;
+                if (c == null || (_root != null && c.transform.IsChildOf(_root))) continue;
+
+                distance = d;
+                found = true;
+            }
+
+            return found;
         }
 
         private static Quaternion LookAt(Vector3 direction, Quaternion fallback)
