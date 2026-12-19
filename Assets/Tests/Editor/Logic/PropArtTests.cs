@@ -194,6 +194,47 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void SignFaces_StandFarEnoughApartNotToFlickerOnWebGL()
+        {
+            // WebGL has no reversed depth: with the camera's 0.1 m near plane a 24-bit depth buffer
+            // only tells apart faces about distance^2 / 1.68e6 m apart. Lettering clears its board
+            // by two of those steps at 120 m, past where the rider can read it
+            float step = 120f * 120f / (0.1f * 16777216f);
+            Assert.GreaterOrEqual(PropArt.DecalLift, 2f * step);
+            Assert.GreaterOrEqual(PropArt.BorderSetBack, PropArt.DecalLift);
+
+            var signs = new List<ArtModel>();
+            foreach (string word in TrailWords())
+            {
+                for (int difficulty = 0; difficulty < PropArt.TrailDifficulties; difficulty++) signs.Add(PropArt.TrailSign(difficulty, word));
+            }
+            foreach (string word in WarningWords()) signs.Add(PropArt.WarningSign(word));
+            foreach (string text in InfoTexts()) signs.Add(PropArt.InfoSign(text, PropLayout.InfoStyle(text)));
+
+            // Faces of different colours that the rider sees one over the other (both facing -Z,
+            // overlapping as seen from the front) are at least DecalLift apart
+            foreach (ArtModel sign in signs)
+            {
+                List<FrontFace> faces = FrontFaces(sign);
+                Assert.Greater(faces.Count, 0, sign.Name);
+                for (int i = 0; i < faces.Count; i++)
+                {
+                    for (int j = i + 1; j < faces.Count; j++)
+                    {
+                        FrontFace f = faces[i], g = faces[j];
+                        if (f.Part == g.Part) continue;
+                        float wide = Math.Min(f.MaxX, g.MaxX) - Math.Max(f.MinX, g.MinX);
+                        float high = Math.Min(f.MaxY, g.MaxY) - Math.Max(f.MinY, g.MinY);
+                        if (wide <= 0.001f || high <= 0.001f) continue;
+
+                        Assert.GreaterOrEqual(Math.Abs(f.Z - g.Z), PropArt.DecalLift - 1e-4f,
+                            sign.Name + ": " + sign.Parts[f.Part].Name + " at z " + f.Z + " over " + sign.Parts[g.Part].Name + " at z " + g.Z);
+                    }
+                }
+            }
+        }
+
+        [Test]
         public void Snowman_PiecesAddUpToTheWhole()
         {
             for (int look = 0; look < PropArt.SnowmanLooks; look++)
@@ -308,6 +349,37 @@ namespace Shredsquatch.Tests.Editor
             // H: 101 101 111 101 101 = 9 runs; I: 111 010 010 010 111 = 5 runs; two triangles each
             Assert.AreEqual((9 + 5) * 2, b.Build().TriangleCount);
             Assert.AreEqual(0f, PropArt.TextWidth("", 0.1f));
+        }
+
+        // A triangle facing the rider (-Z): its part, depth and extent as seen from the front
+        private struct FrontFace
+        {
+            public int Part;
+            public float Z, MinX, MaxX, MinY, MaxY;
+        }
+
+        private static List<FrontFace> FrontFaces(ArtModel model)
+        {
+            var faces = new List<FrontFace>();
+            for (int p = 0; p < model.Parts.Count; p++)
+            {
+                ArtPart part = model.Parts[p];
+                for (int i = 0; i < part.Vertices.Count; i += 3)
+                {
+                    if (part.Normals[i].Z > -0.999f) continue;
+                    Vec3 a = part.Vertices[i], b = part.Vertices[i + 1], c = part.Vertices[i + 2];
+                    faces.Add(new FrontFace
+                    {
+                        Part = p,
+                        Z = (a.Z + b.Z + c.Z) / 3f,
+                        MinX = Math.Min(a.X, Math.Min(b.X, c.X)),
+                        MaxX = Math.Max(a.X, Math.Max(b.X, c.X)),
+                        MinY = Math.Min(a.Y, Math.Min(b.Y, c.Y)),
+                        MaxY = Math.Max(a.Y, Math.Max(b.Y, c.Y))
+                    });
+                }
+            }
+            return faces;
         }
     }
 }

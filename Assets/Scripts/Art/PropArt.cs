@@ -50,6 +50,17 @@ namespace Shredsquatch.Art
         public const float WarningSignTop = 2.245f;
         public const float InfoSignTop = 1.85f;
 
+        /// <summary>
+        /// How far lettering and symbols stand off the face behind them. WebGL has no reversed
+        /// depth, so with the camera's 0.1 m near plane its 24-bit depth buffer only tells apart
+        /// surfaces about distance * distance / 1.7e6 m apart (4 mm at 80 m, 1 cm at 130 m):
+        /// anything closer crawls and flickers at riding distance.
+        /// </summary>
+        public const float DecalLift = 0.02f;
+
+        /// <summary>How far a warning sign's yellow face stands in front of its black border.</summary>
+        public const float BorderSetBack = 0.03f;
+
         #region Palette
 
         private static readonly ArtColor Snow = new ArtColor(0.95f, 0.97f, 1.00f);
@@ -394,6 +405,7 @@ namespace Shredsquatch.Art
             float width = TrailSignWidth(word);
             const float boardZ = -0.03f;
             const float face = boardZ - 0.025f;
+            const float raised = face - DecalLift;      // the front of the symbol and the letters
             const float symbolY = 1.62f;
 
             b.Paint("Post", Wood, 0.15f);
@@ -413,26 +425,28 @@ namespace Shredsquatch.Art
             else if (difficulty == 1) b.Paint(SymbolPart, RunBlue, 0.3f);
             else b.Paint(InkPart, ink, 0.3f);
 
+            // Raised plates on the board, their fronts clear of it
+            const float plate = (face + raised) * 0.5f;
             switch (difficulty)
             {
                 case 0:
-                    b.Tube(new Vec3(0f, symbolY, face - 0.01f), new Vec3(0f, symbolY, face), 0.2f, 0.2f, 16, true, false);
+                    b.Tube(new Vec3(0f, symbolY, raised), new Vec3(0f, symbolY, face), 0.2f, 0.2f, 16, true, false);
                     break;
                 case 1:
-                    b.Push().Translate(0f, symbolY, face - 0.005f).Box(0.36f, 0.36f, 0.01f).Pop();
+                    b.Push().Translate(0f, symbolY, plate).Box(0.36f, 0.36f, DecalLift).Pop();
                     break;
                 case 2:
-                    b.Push().Translate(0f, symbolY, face - 0.005f).RotateZ(45f).Box(0.3f, 0.3f, 0.01f).Pop();
+                    b.Push().Translate(0f, symbolY, plate).RotateZ(45f).Box(0.3f, 0.3f, DecalLift).Pop();
                     break;
                 default:
-                    b.Push().Translate(-0.15f, symbolY, face - 0.005f).RotateZ(45f).Box(0.2f, 0.2f, 0.01f).Pop();
-                    b.Push().Translate(0.15f, symbolY, face - 0.005f).RotateZ(45f).Box(0.2f, 0.2f, 0.01f).Pop();
+                    b.Push().Translate(-0.15f, symbolY, plate).RotateZ(45f).Box(0.2f, 0.2f, DecalLift).Pop();
+                    b.Push().Translate(0.15f, symbolY, plate).RotateZ(45f).Box(0.2f, 0.2f, DecalLift).Pop();
                     break;
             }
 
             b.Paint(InkPart, ink, 0.3f);
             b.Push().Translate(0f, 1.2f, 0f);
-            BlockText(b, word, TrailCell, face - 0.004f);
+            BlockText(b, word, TrailCell, raised);
             b.Pop();
             return b.Build();
         }
@@ -461,19 +475,26 @@ namespace Shredsquatch.Art
                 }
             }
 
+            // Front to back: the black "!" and letters, the yellow face, the black border. The
+            // yellow runs back into the border, so no gap shows between them from the side
+            const float border = -0.015f;
+            const float yellow = border - BorderSetBack;
+            const float ink = yellow - DecalLift;
+            const float faceBack = -0.01f;
+
             // The border, the plank's frame, the "!" and the letters are all the same black
             b.Paint(InkPart, RunBlack, 0.3f);
-            b.Push().Translate(0f, diamondY, 0f).RotateZ(45f).Box(0.7f, 0.7f, 0.03f).Pop();
-            b.Push().Translate(0f, plankY, 0f).Box(plank + 0.06f, 0.42f, 0.03f).Pop();
-            b.Push().Translate(0f, diamondY + 0.06f, -0.035f).Box(0.08f, 0.3f, 0.01f).Pop();
-            b.Push().Translate(0f, diamondY - 0.19f, -0.035f).Box(0.08f, 0.08f, 0.01f).Pop();
+            b.Push().Translate(0f, diamondY, 0f).RotateZ(45f).Box(0.7f, 0.7f, -2f * border).Pop();
+            b.Push().Translate(0f, plankY, 0f).Box(plank + 0.06f, 0.42f, -2f * border).Pop();
+            b.Push().Translate(0f, diamondY + 0.06f, (ink + yellow) * 0.5f).Box(0.08f, 0.3f, DecalLift).Pop();
+            b.Push().Translate(0f, diamondY - 0.19f, (ink + yellow) * 0.5f).Box(0.08f, 0.08f, DecalLift).Pop();
             b.Push().Translate(0f, plankY, 0f);
-            BlockText(b, word, WarningCell, -0.035f);
+            BlockText(b, word, WarningCell, ink);
             b.Pop();
 
             b.Paint("Face", CautionYellow, CautionYellow.Scaled(0.12f), 0.3f);
-            b.Push().Translate(0f, diamondY, -0.02f).RotateZ(45f).Box(0.62f, 0.62f, 0.02f).Pop();
-            b.Push().Translate(0f, plankY, -0.02f).Box(plank, 0.36f, 0.02f).Pop();
+            b.Push().Translate(0f, diamondY, (yellow + faceBack) * 0.5f).RotateZ(45f).Box(0.62f, 0.62f, faceBack - yellow).Pop();
+            b.Push().Translate(0f, plankY, (yellow + faceBack) * 0.5f).Box(plank, 0.36f, faceBack - yellow).Pop();
             return b.Build();
         }
 
@@ -502,7 +523,7 @@ namespace Shredsquatch.Art
             b.Paint(LettersPart, LetterColours[style], 0.3f);
             b.Push().Translate(0f, 1.825f, boardZ).Box(width + 0.05f, 0.05f, 0.1f).Pop();
             b.Push().Translate(0f, boardY, 0f);
-            BlockText(b, text, InfoCell, boardZ - 0.025f - 0.004f);
+            BlockText(b, text, InfoCell, boardZ - 0.025f - DecalLift);
             b.Pop();
             return b.Build();
         }
