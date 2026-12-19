@@ -41,6 +41,25 @@ namespace Shredsquatch.Terrain
         public bool IsGroomed => Kind == RunKind.Open || Kind == RunKind.Fenced || Kind == RunKind.Lit;
     }
 
+    /// <summary>One of the trees that line a tree run's corridor (TreeRunEdgeTrees).</summary>
+    public struct TreeRunTree
+    {
+        /// <summary>World position of the trunk.</summary>
+        public double X;
+        public double Z;
+
+        /// <summary>-1 on the corridor's left (smaller x), +1 on its right.</summary>
+        public int Side;
+
+        public float Scale;
+
+        /// <summary>Turn about the trunk, degrees.</summary>
+        public float Yaw;
+
+        /// <summary>0-1: which kind of tree (the caller maps it onto its prefabs).</summary>
+        public float Pick;
+    }
+
     /// <summary>
     /// The ski runs, as pure functions of world position (plus the seed and settings), like
     /// TerrainFeatures. A run track follows every chute-lane boundary (x = 144 + 288 k), where no
@@ -48,8 +67,9 @@ namespace Shredsquatch.Terrain
     /// segments, and each segment is ordinary mountain or a run: a 32 m groomed run (open, fenced
     /// or lit) or a 10 m tree run. Runs keep off the glacier.
     ///
-    /// Groomed runs and tree-run corridors are cleared of the scattered trees (ClearsTrees). The
-    /// fences, lights, tree-run edge trees and trail signs are built from these segments.
+    /// Groomed runs and tree-run corridors are cleared of the scattered trees (ClearsTrees), and so
+    /// are the funnels that lead into and out of a tree run. The fences, lights, tree-run edge
+    /// trees and trail signs are built from these segments.
     /// </summary>
     public static class RunLayout
     {
@@ -75,12 +95,38 @@ namespace Shredsquatch.Terrain
         /// <summary>... and this far outside a tree run's edge (its own edge rows stand just beyond).</summary>
         public const double TreeRunClearance = 1.5;
 
+        /// <summary>
+        /// Above a tree run's entry and below its exit the cleared ground widens by this much (each
+        /// side) over the inset, so a rider can find the way in and nothing stands in the way out.
+        /// </summary>
+        public const double TreeRunApronFlare = 8;
+
+        /// <summary>A tree run's edge trees stand this far from its centre line, plus up to EdgeTreeJitter.</summary>
+        public const double EdgeTreeOffset = TreeRunHalfWidth + TreeRunClearance + 0.3;
+        public const double EdgeTreeJitter = 1.5;
+
+        /// <summary>Spacing of the edge trees along each side of a tree run.</summary>
+        public const double EdgeTreeSpacingMin = 6;
+        public const double EdgeTreeSpacingMax = 9;
+
+        public const float EdgeTreeScaleMin = 1.0f;
+        public const float EdgeTreeScaleMax = 1.4f;
+
         /// <summary>No runs in the spawn area.</summary>
         public const double FirstZ = TerrainFeatures.FullZ;
 
         public const int SaltKind = 51;
         public const int SaltPhase = 52;
         public const int SaltTreePhase = 53;
+        public const int SaltEdgeOffset = 54;
+        public const int SaltEdgeLook = 55;
+        public const int SaltEdgeEntry = 56;
+
+        /// <summary>Salt for the edge trees' spacing (0x5A1A is set aside for tree-run edges).</summary>
+        public const int SaltEdgeSpacing = 0x5A1A;
+
+        // The most stations a side of one tree run can have (320 m at the closest spacing, with room to spare)
+        private const int MaxEdgeStations = 64;
 
         private const double ForestStartZ = 2000;
         private const double ExtremeStartZ = 5000;
@@ -210,14 +256,115 @@ namespace Shredsquatch.Terrain
             return Math.Abs(x - centre) <= (kind == RunKind.TreeRun ? TreeRunHalfWidth : HalfWidth);
         }
 
-        /// <summary>True where the scattered trees (and rocks) must not stand: on a run and just beside it.</summary>
-        public static bool ClearsTrees(int seed, TerrainFeatureSettings s, double x, double z)
+        /// <summary>True on the snow of a groomed run (open, fenced or lit): no ground scatter there.</summary>
+        public static bool IsOnGroomedRun(int seed, TerrainFeatureSettings s, double x, double z)
         {
             RunKind kind = KindAt(seed, s, x, z, out _, out double centre);
+            return (kind == RunKind.Open || kind == RunKind.Fenced || kind == RunKind.Lit)
+                && Math.Abs(x - centre) <= HalfWidth;
+        }
+
+        /// <summary>
+        /// True where the scattered trees (and rocks) must not stand: on a run and just beside it,
+        /// and in the funnels that lead into a tree run's corridor and out of it.
+        /// </summary>
+        public static bool ClearsTrees(int seed, TerrainFeatureSettings s, double x, double z)
+        {
+            int track = TrackOf(x);
+            int index = SegmentOf(z);
+            RunKind kind = KindOf(seed, s, track, index);
             if (kind == RunKind.None) return false;
 
-            double clear = kind == RunKind.TreeRun ? TreeRunHalfWidth + TreeRunClearance : HalfWidth + TreeClearance;
-            return Math.Abs(x - centre) < clear;
+            if (kind != RunKind.TreeRun)
+            {
+                return Math.Abs(x - CentreX(seed, track, z)) < HalfWidth + TreeClearance;
+            }
+
+            double start = index * SegmentLength + TreeRunInset;
+            double end = (index + 1) * SegmentLength - TreeRunInset;
+            double clear = TreeRunHalfWidth + TreeRunClearance;
+            if (z < start) clear += TreeRunApronFlare * (start - z) / TreeRunInset;
+            else if (z >= end) clear += TreeRunApronFlare * (z - end) / TreeRunInset;
+            return Math.Abs(x - TreeRunCentreX(seed, track, z)) < clear;
+        }
+
+        /// <summary>
+        /// Adds the trees that line the tree runs and stand inside the world rectangle
+        /// [minX, maxX) x [minZ, maxZ) to output (not cleared first) and returns how many it added.
+        ///
+        /// Each side of a corridor has a row of trees every EdgeTreeSpacingMin to EdgeTreeSpacingMax
+        /// metres, from its entry to its exit, EdgeTreeOffset to EdgeTreeOffset + EdgeTreeJitter from
+        /// the centre line, so the corridor reads as a lane cut through thick forest. Every tree is
+        /// a pure function of the seed and its run, so neighbouring chunks agree on the rows and each
+        /// tree is in exactly one chunk's rectangle. The caller skips reserved ground.
+        /// </summary>
+        public static int TreeRunEdgeTrees(int seed, TerrainFeatureSettings s, double minX, double minZ,
+            double maxX, double maxZ, List<TreeRunTree> output)
+        {
+            if (!Enabled(s) || output == null) return 0;
+
+            double reach = TreeRunMeander + EdgeTreeOffset + EdgeTreeJitter + 1;
+            int t0 = TrackOf(minX - reach);
+            int t1 = TrackOf(maxX + reach);
+            int s0 = SegmentOf(minZ);
+            int s1 = SegmentOf(maxZ);
+
+            int added = 0;
+            for (int track = t0; track <= t1; track++)
+            {
+                double baseX = BaseX(track);
+                if (baseX + reach < minX || baseX - reach >= maxX) continue;
+
+                for (int index = s0; index <= s1; index++)
+                {
+                    if (KindOf(seed, s, track, index) != RunKind.TreeRun) continue;
+
+                    double start = index * SegmentLength + TreeRunInset;
+                    double end = (index + 1) * SegmentLength - TreeRunInset;
+                    if (end <= minZ || start >= maxZ) continue;
+
+                    for (int side = -1; side <= 1; side += 2)
+                    {
+                        added += AddEdgeRow(seed, track, index, side, start, end, minX, minZ, maxX, maxZ, output);
+                    }
+                }
+            }
+            return added;
+        }
+
+        private static int AddEdgeRow(int seed, int track, int index, int side, double start, double end,
+            double minX, double minZ, double maxX, double maxZ, List<TreeRunTree> output)
+        {
+            int row = (index * 2 + (side > 0 ? 1 : 0)) * MaxEdgeStations;
+            int added = 0;
+
+            // The first pair of trees stands at the entry, like a gate
+            double z = start + 3 * TerrainFeatures.U01(seed, track, row, SaltEdgeEntry);
+            for (int k = 0; k < MaxEdgeStations && z <= end; k++)
+            {
+                int station = row + k;
+                double offset = EdgeTreeOffset + EdgeTreeJitter * TerrainFeatures.U01(seed, track, station, SaltEdgeOffset);
+                double x = TreeRunCentreX(seed, track, z) + side * offset;
+
+                if (x >= minX && x < maxX && z >= minZ && z < maxZ)
+                {
+                    uint look = TerrainFeatures.Hash(seed, track, station, SaltEdgeLook);
+                    output.Add(new TreeRunTree
+                    {
+                        X = x,
+                        Z = z,
+                        Side = side,
+                        Scale = EdgeTreeScaleMin + (EdgeTreeScaleMax - EdgeTreeScaleMin) * ((look & 0xFF) / 255f),
+                        Yaw = 360f * (((look >> 8) & 0xFF) / 256f),
+                        Pick = ((look >> 16) & 0xFFFF) / 65536f
+                    });
+                    added++;
+                }
+
+                z += EdgeTreeSpacingMin + (EdgeTreeSpacingMax - EdgeTreeSpacingMin)
+                    * TerrainFeatures.U01(seed, track, station, SaltEdgeSpacing);
+            }
+            return added;
         }
 
         /// <summary>

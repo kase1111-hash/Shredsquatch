@@ -5,6 +5,7 @@ using Shredsquatch.Core;
 using Shredsquatch.Player;
 using Shredsquatch.Tricks;
 using Shredsquatch.Procedural;
+using Shredsquatch.Art;
 
 namespace Shredsquatch.Terrain
 {
@@ -144,6 +145,8 @@ namespace Shredsquatch.Terrain
         private const float ChunkEdgeMargin = 4f;
 
         // Shared, reused across chunks
+        private const string HazardPoleKey = "Cliff/HazardPole";
+
         private static Mesh _cubeMesh;
         private static readonly Mesh[] _kickerMeshes = new Mesh[3];
         private static readonly List<Vector2> _acceptedLines = new List<Vector2>();
@@ -164,6 +167,16 @@ namespace Shredsquatch.Terrain
             public double MaxX;
             public double MinZ;
             public double MaxZ;
+        }
+
+        // With domain reload off in the editor, statics outlive the objects they point at
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics()
+        {
+            _cubeMesh = null;
+            for (int i = 0; i < _kickerMeshes.Length; i++) _kickerMeshes[i] = null;
+            _acceptedLines.Clear();
+            _scratchReservations.Clear();
         }
 
         public static int GroundLayer
@@ -473,20 +486,78 @@ namespace Shredsquatch.Terrain
 
                     float lx = (float)(drop.LipX - ctx.CentreX);
                     float lz = (float)(drop.LipZ - ctx.CentreZ);
+                    float lipY = ctx.Chunk.SampleHeight(lx, lz);
                     var go = new GameObject(drop.IsCliff ? "CliffZone" : "DropZone");
-                    ctx.Chunk.AdoptObject(go, new Vector3(lx, ctx.Chunk.SampleHeight(lx, lz), lz), Quaternion.identity);
+                    ctx.Chunk.AdoptObject(go, new Vector3(lx, lipY, lz), Quaternion.identity);
 
                     // The zone spans the full-height core of the lip, a metre past it each side
                     float halfWidth = (float)drop.Core + 1f;
                     ConfigureZone(go, JumpController.RampType.CliffJump, true, Constants.Launch.DropMaxEntryAngle,
                         new Vector3(0f, 1.5f, -3f), new Vector3(halfWidth * 2f, 6f, 8f));
 
-                    // Poles either side of the lip so the drop reads from the run-up
-                    Vector3 poleScale = new Vector3(0.15f, 1.6f, 0.15f);
-                    AddVisualCube(go.transform, "MarkerL", new Vector3(-halfWidth, 0.8f, 0f), Quaternion.identity, poleScale, marker);
-                    AddVisualCube(go.transform, "MarkerR", new Vector3(halfWidth, 0.8f, 0f), Quaternion.identity, poleScale, marker);
+                    // Poles either side of the lip, standing on the snow, so the edge reads from the
+                    // run-up: orange for a drop, banded orange and black for a cliff
+                    for (int side = -1; side <= 1; side += 2)
+                    {
+                        float x = side * halfWidth;
+                        float ground = GroundHeight(ctx.Chunk, lx + x, lz) - lipY;
+                        string name = side < 0 ? "MarkerL" : "MarkerR";
+
+                        if (drop.IsCliff) AddHazardPole(go.transform, name, new Vector3(x, ground, 0f), side, marker);
+                        else AddVisualCube(go.transform, name, new Vector3(x, ground + 0.8f, 0f), Quaternion.identity, new Vector3(0.15f, 1.6f, 0.15f), marker);
+                    }
                 }
             }
+        }
+
+        /// <summary>
+        /// A cliff's lip pole (CliffArt.BuildHazardPole, meshes shared by every cliff), its pennant
+        /// flying away from the lane. No collider: riding past it is fine.
+        /// </summary>
+        private static void AddHazardPole(Transform zone, string name, Vector3 localPosition, int side, Material template)
+        {
+            Transform pole = ArtMeshFactory.AttachModel(HazardPoleKey, CliffArt.BuildHazardPole, zone, template);
+            pole.name = name;
+            pole.localPosition = localPosition;
+            pole.localRotation = side < 0 ? Quaternion.Euler(0f, 180f, 0f) : Quaternion.identity;
+
+            // Drawn like any prop, not on the zone's Ignore Raycast layer
+            pole.gameObject.layer = 0;
+            for (int i = 0; i < pole.childCount; i++)
+            {
+                pole.GetChild(i).gameObject.layer = 0;
+            }
+        }
+
+        /// <summary>
+        /// The snow's height at a chunk-local point, carried on past the chunk's edges along the
+        /// slope at the edge (TerrainChunk.SampleHeight stops at the edge). Good to a few
+        /// centimetres over the metre or two a lip pole, a fence span or a rock reaches past it.
+        /// </summary>
+        public static float GroundHeight(TerrainChunk chunk, float localX, float localZ)
+        {
+            if (chunk == null) return 0f;
+
+            const float Step = 1f;
+            float half = chunk.Size * 0.5f;
+            float x = Mathf.Clamp(localX, -half, half);
+            float z = Mathf.Clamp(localZ, -half, half);
+            float edge = chunk.SampleHeight(x, z);
+            float height = edge;
+
+            if (localX != x)
+            {
+                float outward = localX > x ? 1f : -1f;
+                height += (edge - chunk.SampleHeight(x - outward * Step, z)) / Step * Mathf.Abs(localX - x);
+            }
+
+            if (localZ != z)
+            {
+                float outward = localZ > z ? 1f : -1f;
+                height += (edge - chunk.SampleHeight(x, z - outward * Step)) / Step * Mathf.Abs(localZ - z);
+            }
+
+            return height;
         }
 
         /// <summary>Button-only HalfpipeLip zones along both upper walls of well-formed chute stretches.</summary>
