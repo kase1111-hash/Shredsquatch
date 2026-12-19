@@ -33,6 +33,7 @@ namespace Shredsquatch.Player
         private readonly List<Collider> _rampColliders = new List<Collider>();
         private readonly List<RampType> _rampTypes = new List<RampType>();
         private readonly List<RampZone> _rampZones = new List<RampZone>();   // null entries for legacy tag triggers
+        private float _currentExtraHeight;   // the extra launch height of the zone behind _currentRamp
 
         // Feet within this height of a lip count as being carried up the deck to it
         private const float LipCarryHeight = 0.35f;
@@ -168,16 +169,17 @@ namespace Shredsquatch.Player
                 ramp = RampType.SmallBump;
             }
 
-            Launch(ramp, _chargeTime / Constants.Jump.ChargeTimeMax, false);
+            float extra = ramp == _currentRamp ? _currentExtraHeight : 0f;
+            Launch(ramp, _chargeTime / Constants.Jump.ChargeTimeMax, false, extra);
         }
 
         /// <summary>
         /// The single launch path for button jumps and lip auto-launches.
         /// </summary>
-        private void Launch(RampType ramp, float charge01, bool auto)
+        private void Launch(RampType ramp, float charge01, bool auto, float extraHeight = 0f)
         {
             float gravity = Gravity;
-            float jumpHeight = LaunchHeight(ramp, charge01);
+            float jumpHeight = LaunchHeight(ramp, charge01, extraHeight);
 
             // Speed boost goes first so the flight carries it
             float speedBoost = GetRampSpeedBoost(ramp);
@@ -203,15 +205,19 @@ namespace Shredsquatch.Player
             // didn't leave, so dropping them would leave a chute wall or kicker dead after landing in it.
             // Cooldown, IsRising and the lip-carry check stop the same lip firing twice.
             _currentRamp = RampType.None;
+            _currentExtraHeight = 0f;
             _rampMemoryUntil = -1f;
         }
 
         private float Gravity => _physics.Gravity > 0f ? _physics.Gravity : 20f;
 
-        /// <summary>Base height from flat ground plus the ramp bonus, then the charge bonus (0 to 50%).</summary>
-        private float LaunchHeight(RampType ramp, float charge01)
+        /// <summary>
+        /// Base height from flat ground plus the ramp bonus and any extra the lip's zone adds
+        /// (cliffs launch bigger than drops of the same type), then the charge bonus (0 to 50%).
+        /// </summary>
+        private float LaunchHeight(RampType ramp, float charge01, float extraHeight = 0f)
         {
-            return (Constants.Jump.BaseHeight + GetRampBonus(ramp))
+            return (Constants.Jump.BaseHeight + GetRampBonus(ramp) + Mathf.Max(0f, extraHeight))
                 * (1f + Mathf.Clamp01(charge01) * Constants.Jump.ChargeBonus);
         }
 
@@ -261,7 +267,7 @@ namespace Shredsquatch.Player
                 if (!ridingDeck)
                 {
                     bool onDeck = _physics.IsGrounded || _physics.IsRising;
-                    float lipLaunchSpeed = Mathf.Sqrt(2f * Gravity * LaunchHeight(zone.Ramp, charge01));
+                    float lipLaunchSpeed = Mathf.Sqrt(2f * Gravity * LaunchHeight(zone.Ramp, charge01, zone.ExtraLaunchHeight));
                     float limit = _lastLaunchRamp == RampType.None ? lipLaunchSpeed : 0.5f * lipLaunchSpeed;
                     bool carriedToLip = onDeck && local.y <= LipCarryHeight && _physics.Velocity.y < limit;
                     if (!carriedToLip) continue;
@@ -275,7 +281,7 @@ namespace Shredsquatch.Player
                 bool auto = !jumpInvolved && (ridingDeck || LastLaunchWasAuto);
 
                 // Holding jump through the lip adds the charge
-                Launch(zone.Ramp, charge01, auto);
+                Launch(zone.Ramp, charge01, auto, zone.ExtraLaunchHeight);
                 return; // One launch per frame
             }
         }
@@ -348,6 +354,7 @@ namespace Shredsquatch.Player
         public void SetCurrentRamp(RampType ramp)
         {
             _currentRamp = ramp;
+            _currentExtraHeight = 0f;
             _rampMemoryUntil = Time.time + Constants.Launch.RampMemory;
         }
 
@@ -397,6 +404,7 @@ namespace Shredsquatch.Player
         private void RefreshCurrentRamp()
         {
             RampType best = RampType.None;
+            float bestExtra = 0f;
 
             for (int i = _rampColliders.Count - 1; i >= 0; i--)
             {
@@ -409,17 +417,29 @@ namespace Shredsquatch.Player
                     continue;
                 }
 
-                if (GetRampBonus(_rampTypes[i]) > GetRampBonus(best)) best = _rampTypes[i];
+                RampZone zone = _rampZones[i];
+                float extra = zone != null ? zone.ExtraLaunchHeight : 0f;
+                if (GetRampBonus(_rampTypes[i]) > GetRampBonus(best))
+                {
+                    best = _rampTypes[i];
+                    bestExtra = extra;
+                }
+                else if (_rampTypes[i] == best && extra > bestExtra)
+                {
+                    bestExtra = extra;
+                }
             }
 
             if (best != RampType.None)
             {
                 _currentRamp = best;
+                _currentExtraHeight = bestExtra;
                 _rampMemoryUntil = Time.time + Constants.Launch.RampMemory;
             }
             else if (Time.time > _rampMemoryUntil)
             {
                 _currentRamp = RampType.None;
+                _currentExtraHeight = 0f;
             }
         }
 
@@ -429,6 +449,7 @@ namespace Shredsquatch.Player
             _rampTypes.Clear();
             _rampZones.Clear();
             _currentRamp = RampType.None;
+            _currentExtraHeight = 0f;
             _rampMemoryUntil = -1f;
         }
 

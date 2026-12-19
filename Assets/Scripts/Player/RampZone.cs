@@ -15,5 +15,8 @@ namespace Shredsquatch.Player
         public float LipLocalZ = 0f;
         public float MaxEntryAngle = Constants.Launch.KickerMaxEntryAngle;
         public float MinSpeed = Constants.Launch.DefaultMinSpeed;
+
+        /// <summary>Metres of launch height this zone adds on top of its ramp type's bonus (cliff lips).</summary>
+        public float ExtraLaunchHeight = 0f;
     }
 }

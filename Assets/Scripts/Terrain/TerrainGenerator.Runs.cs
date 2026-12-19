@@ -144,6 +144,8 @@ namespace Shredsquatch.Terrain
         /// Bands of dark rock stepping down the faces of the cliff jumps on this chunk, outcrops
         /// beside their lips and boulders beside their landings: one object, no colliders.
         /// </summary>
+        private const float CliffRockShowDistance = 400f;
+
         private void AddCliffFaces(TerrainChunk chunk, Vector2Int coord)
         {
             if (_cliffFacesFailed || !_features.Drops || !_features.Cliffs) return;
@@ -153,7 +155,8 @@ namespace Shredsquatch.Terrain
                 ArtModel model = CliffArt.BuildRocks(_seed, _features, coord.x, coord.y, _chunkSize,
                     (x, z) => ParkFeatureBuilder.GroundHeight(chunk, x, z));
 
-                GroundDetail detail = GroundDetail.Build(model, _terrainMaterial, chunk.gameObject.layer);
+                // A cliff is a landmark: keep its rock in view well past the ground cover's range
+                GroundDetail detail = GroundDetail.Build(model, _terrainMaterial, chunk.gameObject.layer, CliffRockShowDistance);
                 if (detail == null) return;
 
                 detail.gameObject.name = "CliffRocks";

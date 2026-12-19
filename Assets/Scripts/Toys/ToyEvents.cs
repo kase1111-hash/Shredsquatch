@@ -15,7 +15,7 @@ namespace Shredsquatch.Toys
     /// <summary>Somebody on the slope shouts a line (an NPC rider, mostly).</summary>
     public readonly struct ShoutInfo
     {
-        /// <summary>Who is shouting: the bubble follows this transform and drops when it is destroyed.</summary>
+        /// <summary>Who is shouting: the bubble follows this transform and drops when it is destroyed or deactivated.</summary>
         public readonly Transform Speaker;
 
         /// <summary>The line itself, short enough for one bubble (about 40 characters at most).</summary>

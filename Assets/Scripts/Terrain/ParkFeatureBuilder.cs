@@ -62,6 +62,9 @@ namespace Shredsquatch.Terrain
     /// </summary>
     public static class ParkFeatureBuilder
     {
+        /// <summary>Extra launch height on a cliff's lip: its landing and runout leave room for it.</summary>
+        public const float CliffExtraLaunchHeight = 2.5f;
+
         // Kickers (index = (int)ParkPiece): the root is level and the deck rises at a fixed angle
         private static readonly float[] KickerWidth = { 4f, 5f, 6f };
         private static readonly float[] KickerAngle = { 16f, 20f, 24f };
@@ -494,6 +497,9 @@ namespace Shredsquatch.Terrain
                     float halfWidth = (float)drop.Core + 1f;
                     ConfigureZone(go, JumpController.RampType.CliffJump, true, Constants.Launch.DropMaxEntryAngle,
                         new Vector3(0f, 1.5f, -3f), new Vector3(halfWidth * 2f, 6f, 8f));
+
+                    // A cliff's lip throws the rider higher than a drop's, to match the bigger face
+                    if (drop.IsCliff) go.GetComponent<RampZone>().ExtraLaunchHeight = CliffExtraLaunchHeight;
 
                     // Poles either side of the lip, standing on the snow, so the edge reads from the
                     // run-up: orange for a drop, banded orange and black for a cliff

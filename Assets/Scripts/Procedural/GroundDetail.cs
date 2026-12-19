@@ -13,7 +13,7 @@ namespace Shredsquatch.Procedural
     public class GroundDetail : MonoBehaviour
     {
         // Past this the fog has most of it and what is left is a few pixels
-        private const float ShowDistance = 240f;
+        public const float DefaultShowDistance = 240f;
         private const float CheckInterval = 0.4f;
 
         private readonly List<Mesh> _meshes = new List<Mesh>();
@@ -22,19 +22,22 @@ namespace Shredsquatch.Procedural
         private bool _shown = true;
         private float _nextCheck;
         private Transform _viewer;
+        private float _showDistance = DefaultShowDistance;
 
         /// <summary>
         /// Build the objects for a model in chunk space. snow is the terrain's own material: the
         /// drifts are the same snow, and it is also the template the other colours are copied
-        /// from. Returns null when the model is empty.
+        /// from. Big landmarks (cliff rock) pass a longer show distance. Returns null when the
+        /// model is empty.
         /// </summary>
-        public static GroundDetail Build(ArtModel model, Material snow, int layer)
+        public static GroundDetail Build(ArtModel model, Material snow, int layer, float showDistance = DefaultShowDistance)
         {
             if (model == null || model.TriangleCount == 0) return null;
 
             var root = new GameObject("GroundDetail");
             root.layer = layer;
             var detail = root.AddComponent<GroundDetail>();
+            detail._showDistance = Mathf.Max(1f, showDistance);
 
             bool first = true;
             for (int i = 0; i < model.Parts.Count; i++)
@@ -87,7 +90,7 @@ namespace Shredsquatch.Procedural
 
             // The bounds are in the chunk's space, which is only ever moved, never turned or scaled
             Vector3 local = _viewer.position - transform.position;
-            bool show = _bounds.SqrDistance(local) < ShowDistance * ShowDistance;
+            bool show = _bounds.SqrDistance(local) < _showDistance * _showDistance;
             if (show == _shown) return;
 
             _shown = show;

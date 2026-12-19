@@ -102,6 +102,17 @@ namespace Shredsquatch.Tricks
             if (GameManager.Instance?.CurrentState != GameState.Playing)
                 return;
 
+            // Falling into a crevasse: no landing will come, so the jump is over and input can't spin the view
+            if (_physics != null && _physics.InCrevasse)
+            {
+                if (_isAirborne)
+                {
+                    _isAirborne = false;
+                    _currentTrick.Reset();
+                }
+                return;
+            }
+
             if (_isAirborne)
             {
                 ProcessSpinInput();
