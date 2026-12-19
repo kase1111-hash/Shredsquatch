@@ -18,6 +18,9 @@ namespace Shredsquatch.Throwing
         private const int ScanSteps = 600;          // 12 s: longer than any throw stays in the air
         private const int RefineSteps = 30;
 
+        // The steepest snow RidingVelocity follows: a normal at least this far up (about 78 degrees)
+        private const float SteepestNormalY = 0.2f;
+
         /// <summary>How far a throw at this speed carries over level ground at best (at 45 degrees).</summary>
         public static float MaxRange(float speed, float gravity)
         {
@@ -96,6 +99,31 @@ namespace Shredsquatch.Throwing
             Float3 heading = distance > 1e-4f ? new Float3(offset.X / distance, 0f, offset.Z / distance) : Float3.Zero;
             velocity = heading * (speed * MathF.Cos(angle)) + new Float3(0f, speed * MathF.Sin(angle), 0f) + carry;
             return false;
+        }
+
+        /// <summary>
+        /// How fast something riding over the snow moves, for a throw to lead it: speed metres a
+        /// second across the ground along heading (only its direction across the ground counts),
+        /// and down or up the slope under it, whose normal is normal, as it goes. Zero when it
+        /// has no speed or no direction across the ground.
+        /// </summary>
+        public static Float3 RidingVelocity(Float3 heading, float speed, Float3 normal)
+        {
+            float flat = heading.FlatLength;
+            if (!(speed > 0f) || !(flat > 1e-5f) || float.IsInfinity(speed) || float.IsInfinity(flat)) return Float3.Zero;
+
+            float x = heading.X / flat * speed;
+            float z = heading.Z / flat * speed;
+
+            // Along the snow, never into it or off it; a wall-steep or broken normal is held to
+            // a steep slope rather than sending the lead off the scale
+            float y = 0f;
+            if (IsFinite(normal) && normal.Length > 1e-5f)
+            {
+                float up = MathF.Max(normal.Y, SteepestNormalY * normal.Length);
+                y = -(normal.X * x + normal.Z * z) / up;
+            }
+            return new Float3(x, y, z);
         }
 
         /// <summary>Move a throw on by dt seconds under gravity.</summary>
