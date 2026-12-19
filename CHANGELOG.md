@@ -159,6 +159,217 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Tracks in the snow (`SnowTrackSystem`, `BoardTracks`). The board cuts a
+  groove; leaning 30° or more, a narrower, deeper carve with a berm of snow
+  on the outside of the turn; braking, a wide, shallow skid; where the
+  snow under its nose is drawn as the glacier's ice (cell by cell, along
+  the ice's ragged edge), a thin scratch. On a groomed run the line is
+  shallower and narrower than in powder
+- Wiped out by an edge catch or a bad landing and still sliding at 2 m/s or
+  more, the rider's body smears the snow. A crash that stops the rider dead
+  (a tree, a rock or a boulder) leaves a 1.2 by 0.8 m sitzmark. It is laid
+  on `SnowboardPhysics.OnCrash`, once the board has stopped, not when the
+  wipeout starts
+- The board lays no line below 1.5 m/s. The line breaks in the air, on
+  boxes, rails, kickers and the start box, over a crevasse and on a
+  teleport, and starts afresh on landing
+- The other riders leave two ski lines or a board's groove, the Sasquatch
+  leaves a 0.32 by 0.56 m print at each footfall while it hunts (not while
+  dazed), and the animals leave prints, beds and slides. A print where the
+  snow is drawn as ice is a frosty scratch, and nothing is marked over a
+  crevasse
+- A mark lasts 24 s behind the board, 16 s behind the other riders, 14 s
+  for the board's scratch on ice and 40 s for a print, bed, slide or
+  sitzmark, fading out over its last 6 s, and holds while paused. Every
+  mark is cleared when a run starts and at the title
+- All the marks are one mesh of 4,096 segments, the oldest written over
+  first, drawn in one call with the snow's own URP Lit shader, 2 cm above
+  the snow as it is drawn, their walls catching or losing the sun. Every
+  line, the other riders' as well as the board's, lays a section at least
+  every 1.4 m on a straight, so it stays on the snow over the rollers; on
+  the tallest rollers, from about 5 km down, a segment can still dip up to
+  about 1 cm into a crest. With four other riders at speed the ring wraps
+  in about 30 s, so a print or slide about 1 km behind goes before it has
+  faded. The `SnowTracks` shader is still unused, and the chosen board
+  trail still draws over the groove
+
+- Animals on the mountain (`WildlifeDirector`): birds in the trees, elk
+  herds and snow foxes in every mode, and a bear to chase in Standard runs.
+  They are placed from the run's seed between 0.5 and 8.8 km, 200 m above
+  the glacier, and none of them can crash into or block the rider. They
+  leave once 400 m away or out of sight behind the rider, and go when a run
+  starts and at the title. Paused they hold still; once a run ends they
+  carry on quietly behind the results
+- The elk, the bear and the fox share one four-legged rig built in code,
+  with one skinned mesh each (`CritterBody`, `WildlifeArt`). The elk are
+  warm brown with a pale rump, and each herd's bull wears one of three sets
+  of antlers. The bear is round and brown, in a red knitted scarf that
+  glows a little at dusk and streams back as it runs. The fox is white with
+  a big brush tail. They walk, trot, gallop, graze, lie down, rear and
+  stumble with their hooves and paws flat on the snow, and each print
+  lands under the foot as it comes down. Taking on the snow (a fox hiding,
+  the bear fading away), every part but the dark eyes, nose and claws goes
+  white with the coat
+
+- Flocks of 5-8 slate-grey birds with dark hoods perch in the crowns of
+  pines, birches and dead snags ahead of the rider (`BirdSpecies`,
+  `BirdFlock`): in 25% of those trees before 2 km, 12% to 5 km and 10%
+  beyond, with at most four flocks out. A flock settles only in a tree
+  the camera cannot see or that is 50 m or more away
+- A flock bursts from its tree in a puff of snow when the rider comes
+  within 26 m or will pass within 18 m in the next second, when a throw
+  lands within 10 m of the tree, when the Sasquatch comes within 40 m, or
+  when the tree goes (an avalanche flattens it). The birds fan out up and
+  away from what flushed them and are gone within 5 s
+
+- Elk herds, a bull and two to four cows, graze on open snow off the runs
+  (`ElkSpecies`, `ElkHerd`): the first once the rider is 0.7-1.1 km down,
+  then one every 0.9-1.6 km, placed 140-260 m ahead and 20-60 m to one side
+  of the rider's line, facing it, clear of trees and out of sight. Where the
+  fog would show a herd that close it stands 20 m past the fog line instead
+  (about 284 m out in clear midday air, 320 m at most). A seed gives the
+  same herds whatever the rider's speed or frame rate. At most two herds
+  are out
+- Within 110 m their heads come up one after another to watch the rider go
+  by, and in three herds out of five the bull turns to face it. A herd goes
+  back to grazing once the rider has been more than 135 m away for 3 s
+- A herd scatters when the rider comes within 32 m, the Sasquatch within
+  70 m, or a throw hits an elk or lands within 10 m of one. Each elk
+  gallops off at 12-16 m/s on its own heading, within 85° of straight away
+  from the threat and 110° of straight downhill, so across or down the
+  slope and never up it. The headings fan 30-60° apart where that leaves
+  room and closer where it does not: a threat straight below sends the
+  herd bunched across the slope. They steer round trees and steep ground,
+  which can turn one further for a moment. An elk leaves once it has run
+  2 s and is out of sight, or 4 s after its 6-10 s run ends
+
+- Snow foxes, one in five with a partner 2-4 m away (`FoxSpecies`,
+  `SnowFox`): the first 1.2-1.8 km down, then one every 0.7-1.3 km, placed
+  90-160 m ahead and 8-28 m to one side, on or off the runs, out of sight
+  or at least 120 m ahead. At most two are out
+- A fox stands or trots about sniffing the snow. At 55 m it stops and
+  stares at the rider with its ears up, then over 1-1.5 s lies down and
+  curls its tail over its nose while its coat takes on the colour of the
+  snow and it sinks 6 cm into a bed. It lies still while the rider goes by,
+  and never hides twice
+- It bolts when the rider comes within 6.5 m (5 m when slower than 2 m/s),
+  when a throw hits it or lands within 4 m, or when the Sasquatch comes
+  within 12 m: its white coat comes back in a fifth of a second, and it
+  springs up in a puff of snow and zig-zags away at 11-14 m/s, off the
+  rider's line
+
+- A bear to chase down the slope, in Standard runs (`BearSpecies`,
+  `BearActor`, `BearChase`): the first once the rider is 1.5-2.5 km down,
+  then one every 2.5-4 km, at most three a run and none past 7.4 km. A bear
+  is put off by 200 m while the Sasquatch is within 400 m, the rider is
+  down or the last bear is still out, or when no spot will do
+- It waits on open snow 120-335 m ahead, just past the fog line, within
+  30 m of the rider's line and out of sight, facing downhill with its nose
+  in the snow. When the rider comes within 85 m, or has had it in view for
+  3 s, it rears up with a roar for half a second, then races off down the
+  fall line
+- Against the rider's 120 km/h tuck it runs at 80% (96 km/h) while more
+  than 120 m ahead, 90% (108 km/h) from 120 m to 30 m and 96% (about
+  115 km/h) closer in, and at 90% while the rider is down. On a straight
+  line a flawless tuck catches it unaided, but only after 15 s or more; at
+  100 km/h it never does unaided and takes two to eight trips, and at
+  110 km/h one to four
+- It weaves 15° either side of its line, keeps to a groomed run within
+  45 m, steers round trees and rocks and flies off lips. Above 83 km/h, so
+  for most of a chase, it slides on its belly and leaves a slide in the
+  snow; slower, it gallops and leaves prints
+- A throw that hits it after its first 2 s of running trips it for 0.6 s
+  under circling stars: it drops to half its speed at once and slows
+  further, which gives a flawless rider 20-30 m. It cannot be tripped again
+  until 4 s after it is back up. A throw at a waiting bear startles it
+- Riding into it tags it (within 3.5 m across the snow and 2.5 m in height,
+  and not while the rider is down): 2,000 points into the trick score with
+  "TAGGED!" over it, once a chase (`Constants.Targets.BearTag`), counted in
+  the results' "Targets hit". It tumbles head over heels into a hollow in
+  the snow, sits up, lumbers off across the slope and fades into the snow
+- Otherwise it gets away: when the Sasquatch comes within 150 m of it, at
+  8.7 km, once the rider has gone 10 m past it, once it is further ahead
+  than the fog line (held to 140-200 m) or after 45 s. It lopes off at
+  13 m/s, 35-60° off the fall line, and fades into the snow if still in
+  view 12 s later. A run that ends during a chase lets it lope off quietly
+
+- Throws hit the elk, the foxes and the bear (each an `IShotTarget`): a puff
+  of snow and the white hit marker. A hit scatters the herd, makes the fox
+  bolt, and startles a waiting bear or trips a running one. Birds have no
+  body to hit; a throw that lands within 10 m of their tree flushes them.
+  No animal pays points for a hit, and the bear pays only for its tag
+- Animal calls (`WildlifeSounds`), synthesized like every other sound and
+  heard from where they happen, one per flock or herd: wings and alarm
+  chirps as birds burst out, a snort as a herd looks up (about one time in
+  three followed by the bull's bugle, at most once in 20 s), hooves as it
+  scatters, two quick yips as a fox sees the rider or bolts, and a soft
+  fwump as it curls up
+- The bear roars as it rears, gives a bonk and an "oof" when it stumbles,
+  growls when tagged and huffs as it gets away, on a voice of its own that
+  never takes one of the eight world voices. Through the chase it pants: a
+  huff every 1 s with the rider 90 m or more behind, quickening to every
+  0.6 s and louder as the rider closes to 6 m (`BearPanting`), and stops
+  as soon as no chase is on
+- A bear tag brings the rider's big cheer, even straight after a trick's
+  cheer, and a 0.25 s gamepad rumble. Animal calls play only during a run,
+  and none reach the bottom of a crevasse
+
+- A bear meter under the chase meter while a bear runs (`BearMeter`):
+  "BEAR" in honey, a bar that fills as the rider closes in, and the gap in
+  metres. It reads "BEAR  STUMBLED" while a throw has the bear down, and
+  "BEAR  GOT AWAY" for 1.5 s as the bar drains after an escape; a tag takes
+  it down at once
+- Announcements for the bear (`WildlifeText`): "BEAR!" over
+  "Ride it down. A throw trips it." in honey for 3 s as a chase starts, and
+  "BEAR TAGGED!" over "+2,000" in gold for 2.5 s. An animal's line never
+  covers the Sasquatch's ("SASQUATCH!", or "WIPEOUT!" while the chase meter
+  is up): it is dropped, not held back (`AnnounceRules`)
+- A one-time hint 3 s after a bear rears up, as "BEAR!" clears: "Catch
+  the bear: ride into it - a throw makes it stumble". It is up only while
+  that chase is on: a tag or a getaway takes it down, and a chase over
+  before it is due leaves it for the next bear. A rider who has tagged a
+  bear never gets it. The results add "Tagged a bear!" (or
+  "Tagged 2 bears!") after the leaderboard rank
+- Four achievements for the animals (`WildlifeAchievements`): "You're It!"
+  for tagging a running bear, "Bear Tracker" for tagging 5 bears,
+  "Birdwatcher" for flushing 25 flocks of birds and "Sharp Eyes" for
+  finding a snow fox hiding in the snow (one the rider or a throw flushes
+  after it has blended in, not one the Sasquatch flushes on its own). Bears and flocks count over any number of runs, in two new
+  save fields (`TotalBearsTagged`, `TotalFlocksFlushed`) that older saves
+  load as 0
+
+- Animals can be placed and set off from code, whether or not the director
+  places its own (`WildlifeDirector.Spawning`): `SpawnFlock` and `Flush`,
+  `SpawnHerd` and `Scatter`, `SpawnFox` and `Bolt`, `SpawnBear` and
+  `Startle`. A scripted flock takes the place of the flock gone longest,
+  else the one flying longest, else the one sitting longest
+- Engine-free rules for all of it, tested without Unity: 339 new test
+  cases, 925 in all
+  - Tracks (56): `TrackProfile`, `TrackPalette`, `TrackPen` (with every
+    segment's clearance over the rollers), `TrackFade`, `TrackRing`,
+    `Footfall`, `TerrainSurface` for the snow as drawn and
+    `GlacierMesh.IsIceUnder` for the ice as drawn
+  - Bodies (37): `CritterRig`, `CritterPose`, `WildlifeArt`
+  - Birds (48): `BirdRules`, `BirdFlight`, `BirdPerch`, `BirdCrowns`,
+    `BirdArt`
+  - Elk (48): `ElkRules`, `ElkMind`, `ElkSchedule`
+  - Foxes (34): `FoxRules`, `FoxBrain`, `FoxSchedule`
+  - The bear (46): `BearChase`, `BearPath`, `BearSchedule`
+  - Shared (6): `WildlifeRules`
+  - Sound (34): `WildlifeSounds`, `BearPanting`
+  - HUD (21): `BearMeter`, `AnnounceRules`, `WildlifeText` and the bear
+    hint (`ToyHints`)
+  - Achievements (9): `WildlifeAchievements`
+- Play Mode tests that riding lays a groove, that the line breaks in the
+  air and on a teleport, that a crash leaves a sitzmark and that a new run
+  and the title clear every mark (`SnowTrackTests`); that a startled bear
+  runs down the slope, a throw trips it and riding into it tags it once for
+  its points (`BearChaseTests`); and for the bear's announcements and meter
+  and the Sasquatch's line winning (`UiBearHudTests`). An Edit Mode test in
+  Unity checks that a fading bear takes on the snow in every part but its
+  dark eyes, nose and claws, and keeps no property block at rest or fully
+  hidden (`CritterCamouflageTests`)
+
 - Rider outfits, chosen on a new RIDER row in Settings and all free from the
   start (`RiderSkinType`, `Cosmetics.RiderSkins`, `RiderOutfit`,
   `RiderGearArt`):
@@ -497,6 +708,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `Assets/InputSystem` input actions asset
 
 ### Changed
+
+- 21 achievements, up from 17, one of them hidden as before: the four for
+  the animals come after `GetMeOff` (ids 17-20), so no saved id changes.
+  `AchievementId` moved, unchanged apart from them, to
+  `Assets/Scripts/Progression/Logic/AchievementId.cs` (same namespace), and
+  `AchievementManager` is an `IAchievementKeeper`
+- The ten animal calls are new one-shot `SoundId`s (`BirdFlush` to
+  `FoxHide`) after `CrevasseSquash`, before the loops, so only the seven
+  loops (`WindLoop` to `StormLoop`) are renumbered, ten higher. Nothing
+  saves these numbers
+- A throw leads a running animal (`IMovingTarget`) as it leads the
+  Sasquatch and the other riders
+- When the results name a tagged bear they list three of the run's
+  achievements before "...and N more", not four
+- `SnowboardPhysics.GroundIsTerrain` (read-only) says whether the board is
+  on the mountain's own snow, not a box, rail, kicker or the start box, and
+  `SasquatchGait.Phase` (where the stride is) is public, for the prints.
+  The terrain gives the height of its snow exactly as drawn
+  (`TerrainGenerator.TryGetSurfaceHeight`, `SurfaceSpacing`,
+  `TerrainChunk.SampleSurfaceHeight`) and its material
+  (`TerrainGenerator.SnowMaterial`)
+- `ScoreTargetKind` gains `Bear` at its end, `HUDController` gains
+  `IsBearMeterVisible` and `IsAnnouncing`, and `GameAudioDirector` is
+  partial, with the animals in `GameAudioDirector.Wildlife.cs`
 
 - `RampZone.ExtraLaunchHeight` adds metres of launch height on top of the
   ramp type's bonus, for the lip's own launch and for a jump pressed on it.
