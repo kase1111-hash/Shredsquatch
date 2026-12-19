@@ -1,0 +1,313 @@
+using System;
+using System.Collections.Generic;
+using NUnit.Framework;
+using Shredsquatch.Art;
+using Shredsquatch.Props;
+using Shredsquatch.Terrain;
+
+namespace Shredsquatch.Tests.Editor
+{
+    /// <summary>
+    /// The props' models: sound geometry within budget, signs that face the rider and can spell
+    /// what they say, lights that glow, balloons in different colours, and a snowman whose
+    /// pieces add up to the whole.
+    /// </summary>
+    [TestFixture]
+    public class PropArtTests
+    {
+        private static IEnumerable<ArtModel> AllModels()
+        {
+            for (int look = 0; look < PropArt.SnowmanLooks; look++)
+            {
+                yield return PropArt.Snowman(look);
+                yield return PropArt.SnowmanBody(look);
+                yield return PropArt.SnowmanHat(look);
+            }
+            yield return PropArt.SnowmanHead();
+
+            for (int difficulty = 0; difficulty < PropArt.TrailDifficulties; difficulty++)
+            {
+                yield return PropArt.TrailSign(difficulty, "TREE RUN");
+                yield return PropArt.TrailSign(difficulty, "CRUISER");
+            }
+            foreach (string word in WarningWords()) yield return PropArt.WarningSign(word);
+            foreach (string text in InfoTexts()) yield return PropArt.InfoSign(text, PropLayout.InfoStyle(text));
+
+            yield return PropArt.ChristmasTree();
+            for (int colour = 0; colour < PropArt.BalloonColourCount; colour++)
+            {
+                for (int height = 0; height < PropArt.BalloonHeights; height++) yield return PropArt.Balloon(colour, height);
+            }
+            yield return PropArt.BalloonStake();
+            yield return PropArt.Bit();
+        }
+
+        private static IEnumerable<string> WarningWords()
+        {
+            return new[] { PropLayout.DropWord, PropLayout.CliffWord, PropLayout.SlowWord, PropLayout.GlacierWord, PropLayout.CrevasseWord };
+        }
+
+        private static IEnumerable<string> InfoTexts()
+        {
+            foreach (string text in PropLayout.InfoTexts) yield return text;
+            yield return PropLayout.HalfpipeText;
+        }
+
+        private static IEnumerable<string> TrailWords()
+        {
+            foreach (RunKind kind in Enum.GetValues(typeof(RunKind))) yield return PropLayout.TrailWord(kind);
+        }
+
+        private static ArtPart Part(ArtModel model, string name)
+        {
+            foreach (ArtPart part in model.Parts)
+            {
+                if (part.Name == name) return part;
+            }
+            return null;
+        }
+
+        [Test]
+        public void EveryModel_IsSoundGeometryWithinBudget()
+        {
+            int models = 0;
+            foreach (ArtModel model in AllModels())
+            {
+                models++;
+                Assert.Greater(model.TriangleCount, 0, model.Name);
+                Assert.Less(model.TriangleCount, 2500, model.Name);
+                Assert.LessOrEqual(model.Parts.Count, 8, model.Name + ": each part is a draw call");
+
+                foreach (ArtPart part in model.Parts)
+                {
+                    string where = model.Name + "/" + part.Name;
+                    Assert.Greater(part.Vertices.Count, 0, where + " is empty");
+                    Assert.AreEqual(0, part.Vertices.Count % 3, where);
+                    Assert.AreEqual(part.Vertices.Count, part.Normals.Count, where);
+
+                    for (int i = 0; i < part.Vertices.Count; i += 3)
+                    {
+                        Vec3 a = part.Vertices[i], b = part.Vertices[i + 1], c = part.Vertices[i + 2];
+                        Vec3 n = part.Normals[i];
+                        Assert.IsFalse(float.IsNaN(a.X + a.Y + a.Z + b.X + b.Y + b.Z + c.X + c.Y + c.Z), where);
+                        Assert.AreEqual(1f, n.Length, 0.001f, where + " normal length");
+
+                        Vec3 face = Vec3.Cross(b - a, c - a);
+                        Assert.Greater(face.Length, 0f, where + " has a degenerate triangle");
+                        Assert.Greater(Vec3.Dot(face.Normalized(), n), 0.999f, where + " winding");
+                    }
+
+                    Assert.That(part.Smoothness, Is.InRange(0f, 1f), where);
+                    Assert.That(part.Metallic, Is.InRange(0f, 1f), where);
+                    Assert.LessOrEqual(Math.Max(part.Emission.R, Math.Max(part.Emission.G, part.Emission.B)), 1f, where + " glows too bright for WebGL");
+                }
+            }
+            Assert.Greater(models, 40);
+        }
+
+        [Test]
+        public void Props_AreAFewDrawCallsEach()
+        {
+            for (int look = 0; look < PropArt.SnowmanLooks; look++)
+            {
+                Assert.LessOrEqual(PropArt.Snowman(look).Parts.Count, 5, "standing snowman " + look);
+            }
+            foreach (string word in TrailWords())
+            {
+                for (int difficulty = 0; difficulty < PropArt.TrailDifficulties; difficulty++)
+                {
+                    Assert.LessOrEqual(PropArt.TrailSign(difficulty, word).Parts.Count, 4, word);
+                }
+            }
+            foreach (string word in WarningWords()) Assert.LessOrEqual(PropArt.WarningSign(word).Parts.Count, 3, word);
+            foreach (string text in InfoTexts()) Assert.LessOrEqual(PropArt.InfoSign(text, 0).Parts.Count, 3, text);
+            Assert.LessOrEqual(PropArt.ChristmasTree().Parts.Count, 5);
+
+            // A balloon is one draw call, its ribbon included
+            for (int colour = 0; colour < PropArt.BalloonColourCount; colour++)
+            {
+                ArtModel balloon = PropArt.Balloon(colour, 1);
+                Assert.AreEqual(1, balloon.Parts.Count);
+                Assert.AreEqual(PropArt.LatexPart, balloon.Parts[0].Name);
+            }
+        }
+
+        [Test]
+        public void EverySignText_CanBeSpelledInTheBlockFont()
+        {
+            foreach (string word in TrailWords()) Assert.IsTrue(PropArt.CanWrite(word), word);
+            foreach (string word in WarningWords()) Assert.IsTrue(PropArt.CanWrite(word), word);
+            foreach (string text in InfoTexts()) Assert.IsTrue(PropArt.CanWrite(text), text);
+
+            Assert.IsFalse(PropArt.CanWrite("WHAT?"));
+            Assert.IsFalse(PropArt.CanWrite(""));
+            Assert.IsFalse(PropArt.CanWrite(null));
+        }
+
+        [Test]
+        public void SignLettering_FacesUphillAndFitsItsBoard()
+        {
+            foreach (string word in TrailWords())
+            {
+                ArtModel sign = PropArt.TrailSign(0, word);
+                ArtPart ink = Part(sign, PropArt.InkPart);
+                Assert.IsNotNull(ink, word);
+                foreach (Vec3 n in ink.Normals) Assert.Less(n.Z, -0.999f, word + " letters face -Z, at the rider");
+
+                // The letters stay on the board and in front of it
+                sign.Bounds(out Vec3 min, out Vec3 max);
+                Assert.LessOrEqual(PropArt.TextWidth(word, PropArt.TrailCell), PropArt.TrailSignWidth(word) - 0.2f, word);
+                Assert.AreEqual(PropArt.TrailSignWidth(word), max.X - min.X, 0.06f, word + " is as wide as its board");
+                foreach (Vec3 v in ink.Vertices) Assert.Less(v.Z, -0.05f, word + " lettering is in front of the board");
+            }
+
+            foreach (string text in InfoTexts())
+            {
+                ArtPart letters = Part(PropArt.InfoSign(text, PropLayout.InfoStyle(text)), PropArt.LettersPart);
+                Assert.IsNotNull(letters, text);
+                int forward = 0;
+                foreach (Vec3 n in letters.Normals) if (n.Z < -0.999f) forward++;
+                Assert.Greater(forward, letters.Normals.Count / 2, text + " letters face -Z");
+            }
+
+            foreach (string word in WarningWords())
+            {
+                ArtModel sign = PropArt.WarningSign(word);
+                sign.Bounds(out Vec3 min, out Vec3 max);
+                Assert.AreEqual(PropArt.WarningSignTop, max.Y, 0.01f, word);
+                Assert.LessOrEqual(max.X - min.X, PropArt.WarningSignWidth(word) + 0.01f, word);
+                Assert.IsFalse(Part(sign, "Face").Emission.IsBlack, word + " glows a little for the night");
+            }
+        }
+
+        [Test]
+        public void SignsStandOnTheSnowAtTheirStatedHeights()
+        {
+            PropArt.TrailSign(2, "TREE RUN").Bounds(out Vec3 min, out Vec3 max);
+            Assert.AreEqual(PropArt.TrailSignTop, max.Y, 0.01f);
+            Assert.Less(min.Y, 0f, "posts are sunk into the snow");
+
+            PropArt.InfoSign("HOT COCOA", 1).Bounds(out min, out max);
+            Assert.AreEqual(PropArt.InfoSignTop, max.Y, 0.01f);
+            Assert.Less(min.Y, 0f);
+            Assert.AreEqual(PropArt.InfoSignWidth("HOT COCOA") + 0.05f, max.X - min.X, 0.01f);
+        }
+
+        [Test]
+        public void Snowman_PiecesAddUpToTheWhole()
+        {
+            for (int look = 0; look < PropArt.SnowmanLooks; look++)
+            {
+                int whole = PropArt.Snowman(look).TriangleCount;
+                int pieces = PropArt.SnowmanBody(look).TriangleCount + PropArt.SnowmanHead().TriangleCount
+                    + PropArt.SnowmanHat(look).TriangleCount;
+                Assert.AreEqual(whole, pieces, "look " + look);
+
+                PropArt.Snowman(look).Bounds(out Vec3 min, out Vec3 max);
+                Assert.AreEqual(PropArt.SnowmanHeight(look), max.Y, 0.02f, "look " + look + " height");
+                Assert.AreEqual(0f, min.Y, 0.05f, "look " + look + " stands on the snow");
+                Assert.Less(min.Z, -0.4f, "look " + look + "'s nose points uphill");
+
+                // The head piece is centred on its origin and the hat sits on its brim
+                PropArt.SnowmanHead().Bounds(out Vec3 headMin, out Vec3 headMax);
+                Assert.AreEqual(PropArt.SnowmanHeadRadius, headMax.Y, 0.03f);
+                PropArt.SnowmanHat(look).Bounds(out Vec3 hatMin, out Vec3 hatMax);
+                Assert.AreEqual(PropArt.SnowmanHatHeight(look), hatMax.Y, 0.02f);
+                Assert.Greater(hatMin.Y, -0.02f);
+            }
+
+            // The looks really differ
+            var seen = new HashSet<string>();
+            for (int look = 0; look < PropArt.SnowmanLooks; look++)
+            {
+                ArtModel model = PropArt.Snowman(look);
+                ArtPart hat = Part(model, "Hat");
+                seen.Add(model.TriangleCount + ":" + hat.Color.R + "," + hat.Color.G + "," + hat.Color.B);
+            }
+            Assert.AreEqual(PropArt.SnowmanLooks, seen.Count);
+        }
+
+        [Test]
+        public void ChristmasTree_HasThreeGlowingStringsAndAStar()
+        {
+            ArtModel tree = PropArt.ChristmasTree();
+            for (int light = 0; light < 3; light++)
+            {
+                ArtPart part = Part(tree, PropArt.TreeLightPart(light));
+                Assert.IsNotNull(part, PropArt.TreeLightPart(light));
+                Assert.IsFalse(part.Emission.IsBlack, part.Name + " glows");
+                ArtColor lit = PropArt.TreeLightColour(light);
+                Assert.AreEqual(lit.R, part.Color.R, 1e-6f);
+                Assert.AreEqual(lit.G, part.Color.G, 1e-6f);
+                Assert.AreEqual(lit.B, part.Color.B, 1e-6f);
+                Assert.GreaterOrEqual(part.TriangleCount, 8 * 10, part.Name + " has its share of bulbs");
+            }
+
+            tree.Bounds(out Vec3 min, out Vec3 max);
+            Assert.AreEqual(PropArt.TreeHeight, max.Y, 0.02f);
+            Assert.AreEqual(0f, min.Y, 0.01f);
+            Assert.Less(Math.Max(max.X, -min.X), 1.4f);
+
+            // The star is the gold string's, at the very top
+            ArtPart gold = Part(tree, PropArt.LightsGoldPart);
+            float top = float.MinValue;
+            foreach (Vec3 v in gold.Vertices) top = Math.Max(top, v.Y);
+            Assert.AreEqual(PropArt.TreeHeight, top, 0.02f);
+        }
+
+        [Test]
+        public void Balloons_ComeInSixColoursAtThreeHeights()
+        {
+            var colours = new HashSet<string>();
+            for (int colour = 0; colour < PropArt.BalloonColourCount; colour++)
+            {
+                ArtColor c = PropArt.BalloonColour(colour);
+                colours.Add(c.R.ToString("F2") + c.G.ToString("F2") + c.B.ToString("F2"));
+
+                float previous = 0f;
+                for (int height = 0; height < PropArt.BalloonHeights; height++)
+                {
+                    PropArt.Balloon(colour, height).Bounds(out Vec3 min, out Vec3 max);
+                    Assert.AreEqual(0f, min.Y, 0.02f, "the ribbon reaches down to the stake");
+                    float centre = PropArt.BalloonCentre(height);
+                    Assert.AreEqual(centre + PropArt.BalloonRadius * PropArt.BalloonStretch, max.Y, 0.02f);
+                    Assert.Greater(centre, previous);
+                    previous = centre;
+                }
+            }
+            Assert.AreEqual(PropArt.BalloonColourCount, colours.Count, "every colour is its own");
+            Assert.AreEqual(PropArt.BalloonColour(1).R, PropArt.BalloonColour(1 + PropArt.BalloonColourCount).R);
+        }
+
+        [Test]
+        public void Models_AreTheSameEveryTime()
+        {
+            ArtModel first = PropArt.Snowman(1);
+            ArtModel again = PropArt.Snowman(1);
+            Assert.AreEqual(first.TriangleCount, again.TriangleCount);
+            for (int p = 0; p < first.Parts.Count; p++)
+            {
+                for (int i = 0; i < first.Parts[p].Vertices.Count; i++)
+                {
+                    Vec3 a = first.Parts[p].Vertices[i], b = again.Parts[p].Vertices[i];
+                    Assert.IsTrue(a.X == b.X && a.Y == b.Y && a.Z == b.Z);
+                }
+            }
+
+            Assert.AreEqual(PropArt.Snowman(0).TriangleCount, PropArt.Snowman(PropArt.SnowmanLooks).TriangleCount, "looks wrap");
+        }
+
+        [Test]
+        public void BlockText_IsOneQuadPerRunOfLitCells()
+        {
+            var b = new ModelBuilder("Text");
+            b.Paint("Ink", new ArtColor(0f, 0f, 0f));
+            float width = PropArt.BlockText(b, "HI", 0.1f, 0f);
+            Assert.AreEqual(0.7f, width, 1e-5f);
+
+            // H: 101 101 111 101 101 = 9 runs; I: 111 010 010 010 111 = 5 runs; two triangles each
+            Assert.AreEqual((9 + 5) * 2, b.Build().TriangleCount);
+            Assert.AreEqual(0f, PropArt.TextWidth("", 0.1f));
+        }
+    }
+}
