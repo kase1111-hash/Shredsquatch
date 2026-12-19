@@ -31,11 +31,15 @@ namespace Shredsquatch.Wildlife
 
         private const string BaseColor = "_BaseColor";
         private const string Smoothness = "_Smoothness";
+        private const string EmissionColor = "_EmissionColor";
 
         private static readonly ArtColor SnowWhite = new ArtColor(0.95f, 0.97f, 1f);
         private const float SnowSmoothness = 0.3f;
 
-        /// <summary>A kind's body in one look: the shared mesh, its materials and which submesh is the coat.</summary>
+        /// <summary>
+        /// A kind's body in one look: the shared mesh, its materials, which submesh is the coat and
+        /// which (the bear's) is the scarf, which takes on the snow along with the coat.
+        /// </summary>
         private sealed class Look
         {
             public Mesh Mesh;
@@ -43,6 +47,10 @@ namespace Shredsquatch.Wildlife
             public int Coat = -1;
             public Color CoatColor;
             public float CoatSmoothness;
+            public int Scarf = -1;
+            public Color ScarfColor;
+            public Color ScarfGlow;
+            public float ScarfSmoothness;
         }
 
         private static Look[][] _looks;
@@ -265,9 +273,10 @@ namespace Shredsquatch.Wildlife
 
         /// <summary>
         /// How far the coat has taken on the snow: 0 its own colour, 1 the slope's (the fox lying
-        /// hidden). Its eyes and nose stay dark, and it keeps its shadow. In between, the coat's
-        /// colour and gloss blend toward the snow's; at 1 the coat is drawn with the snow's own
-        /// material, so nothing but its shape, eyes and nose tell it from the slope.
+        /// hidden, the bear fading away). Its eyes and nose stay dark, and it keeps its shadow. In
+        /// between, the coat's colour and gloss (and the bear's scarf, glow and all) blend toward
+        /// the snow's; at 1 they are drawn with the snow's own material, so nothing but its shape,
+        /// eyes and nose tell it from the slope.
         /// </summary>
         public void SetCamouflage(float amount)
         {
@@ -280,11 +289,14 @@ namespace Shredsquatch.Wildlife
             int coat = _look.Coat;
             if (_block == null) _block = new MaterialPropertyBlock();
 
+            int scarf = _look.Scarf;
+
             if (amount >= 0.999f)
             {
                 if (_hidden == null) _hidden = HiddenMaterials();
                 _block.Clear();
                 _skin.SetPropertyBlock(_block, coat);
+                if (scarf >= 0) _skin.SetPropertyBlock(_block, scarf);
                 if (!_swapped)
                 {
                     _skin.sharedMaterials = _hidden;
@@ -300,24 +312,42 @@ namespace Shredsquatch.Wildlife
             }
 
             _block.Clear();
-            if (amount > 0.001f)
+            if (amount <= 0.001f)
             {
-                Material snow = SnowMaterial();
-                Color snowColor = snow != null && snow.HasProperty(BaseColor)
-                    ? snow.GetColor(BaseColor)
-                    : new Color(SnowWhite.R, SnowWhite.G, SnowWhite.B);
-                float snowGloss = snow != null && snow.HasProperty(Smoothness) ? snow.GetFloat(Smoothness) : SnowSmoothness;
-                _block.SetColor(BaseColor, Color.Lerp(_look.CoatColor, snowColor, amount));
-                _block.SetFloat(Smoothness, Mathf.Lerp(_look.CoatSmoothness, snowGloss, amount));
+                _skin.SetPropertyBlock(_block, coat);
+                if (scarf >= 0) _skin.SetPropertyBlock(_block, scarf);
+                return;
             }
+
+            Material snow = SnowMaterial();
+            Color snowColor = snow != null && snow.HasProperty(BaseColor)
+                ? snow.GetColor(BaseColor)
+                : new Color(SnowWhite.R, SnowWhite.G, SnowWhite.B);
+            float snowGloss = snow != null && snow.HasProperty(Smoothness) ? snow.GetFloat(Smoothness) : SnowSmoothness;
+            _block.SetColor(BaseColor, Color.Lerp(_look.CoatColor, snowColor, amount));
+            _block.SetFloat(Smoothness, Mathf.Lerp(_look.CoatSmoothness, snowGloss, amount));
             _skin.SetPropertyBlock(_block, coat);
+
+            if (scarf >= 0)
+            {
+                // The same block, refilled: each submesh keeps the values it was given
+                _block.Clear();
+                _block.SetColor(BaseColor, Color.Lerp(_look.ScarfColor, snowColor, amount));
+                _block.SetFloat(Smoothness, Mathf.Lerp(_look.ScarfSmoothness, snowGloss, amount));
+                _block.SetColor(EmissionColor, Color.Lerp(_look.ScarfGlow, Color.black, amount));
+                _skin.SetPropertyBlock(_block, scarf);
+            }
         }
 
         private Material[] HiddenMaterials()
         {
             var materials = (Material[])_look.Materials.Clone();
             Material snow = SnowMaterial();
-            if (snow != null) materials[_look.Coat] = snow;
+            if (snow != null)
+            {
+                materials[_look.Coat] = snow;
+                if (_look.Scarf >= 0) materials[_look.Scarf] = snow;
+            }
             return materials;
         }
 
@@ -435,6 +465,14 @@ namespace Shredsquatch.Wildlife
                 ArtPart coat = skin.Surfaces[look.Coat];
                 look.CoatColor = new Color(coat.Color.R, coat.Color.G, coat.Color.B);
                 look.CoatSmoothness = coat.Smoothness;
+            }
+            look.Scarf = skin.SurfaceIndex(WildlifeArt.ScarfPart);
+            if (look.Scarf >= 0)
+            {
+                ArtPart scarf = skin.Surfaces[look.Scarf];
+                look.ScarfColor = new Color(scarf.Color.R, scarf.Color.G, scarf.Color.B);
+                look.ScarfGlow = new Color(scarf.Emission.R, scarf.Emission.G, scarf.Emission.B);
+                look.ScarfSmoothness = scarf.Smoothness;
             }
             _looks[k][variant] = look;
             return look;

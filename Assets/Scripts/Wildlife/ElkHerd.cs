@@ -248,6 +248,9 @@ namespace Shredsquatch.Wildlife
                 middle += spots[i];
             }
 
+            // Each placed herd's bull wears the antlers its own key picks, not its pooled root's
+            if (count >= 2) _herd[0].Body.SetVariant(key);
+
             transform.position = middle / count;
             _out = true;
             gameObject.SetActive(true);
