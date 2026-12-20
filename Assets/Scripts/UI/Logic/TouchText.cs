@@ -1,0 +1,56 @@
+namespace Shredsquatch.UI
+{
+    /// <summary>
+    /// Every line the game says to a player riding with the on-screen touch controls, in place of
+    /// the keys and gamepad names: the first-runs tutorial, the throwing toys' hints and the menus'
+    /// footers. The prompts fit the HUD's prompt panel (two lines of 28 px text, each line at most
+    /// 58 characters, under its 840 px); the footers are one line each of at most 72 characters,
+    /// which a tall screen wraps. TutorialPrompts, ToyHints and GameFlowUI pick these while
+    /// ControlScheme.Touch is on. Engine-free.
+    /// </summary>
+    public static class TouchText
+    {
+        // The first-runs tutorial (TutorialPrompts), step by step
+        public const string TutorialSteer = "Slide your left thumb to steer\nPush it up to tuck and go faster";
+        public const string TutorialJump = "Hold JUMP to charge it, let go to jump\nKickers and drops launch you on their own";
+        public const string TutorialAir = "In the air: slide left or right to spin, hold GRAB\nOff a ramp, push up or down to flip. Land it clean";
+        public const string TutorialTrees = "Trees and rocks: brush past slowly, or wipe out at speed\nPull the stick down to brake";
+
+        /// <summary>On the first box or rail: steering balances, in short nudges (held, it tips the rider off).</summary>
+        public const string TutorialBalance = "Sliding! Nudge the stick left and right\nto keep the BALANCE marker centred";
+
+        // The throwing toys' hints (ToyHints). There is no crosshair button on the screen, so the
+        // throw hint teaches throwing, aiming and the view only
+        public const string ToyThrow = "Tap THROW to throw - hold it and drag to aim";
+        public const string ToyView = "VIEW swaps to the chase view";
+        public const string ToyStun = "Hold THROW and drag to look back\nHit the Sasquatch with a throw to daze it";
+
+        /// <summary>THROW's label while a finger on it drags the view round to aim.</summary>
+        public const string AimLabel = "AIM";
+
+        // The menus' footers (GameFlowUI): the title's controls and toys, and how to work each page
+        public const string TitleControls = "Left thumb: steer, push up to tuck, down to brake    Hold JUMP to charge";
+        public const string TitleToyControls = "Drag to look    Tap THROW, or hold and drag to aim    VIEW: chase view";
+        public const string TitleNav = "Tap to choose      Tap < or > to change the mode";
+        public const string PauseNav = "Tap RESUME to ride on";
+        public const string ResultsNav = "Tap RIDE AGAIN or MENU";
+        public const string SettingsNav = "Tap the right of a row to step on, the left to step back";
+
+        /// <summary>The lines above, for checks that every one of them fits.</summary>
+        public static readonly string[] Prompts =
+        {
+            TutorialSteer, TutorialJump, TutorialAir, TutorialTrees, TutorialBalance, ToyThrow, ToyView, ToyStun
+        };
+
+        public static readonly string[] Footers =
+        {
+            TitleControls, TitleToyControls, TitleNav, PauseNav, ResultsNav, SettingsNav
+        };
+
+        /// <summary>A line as the keys and gamepad say it, or as touch does.</summary>
+        public static string Pick(bool touch, string keys, string touchLine)
+        {
+            return touch ? touchLine : keys;
+        }
+    }
+}

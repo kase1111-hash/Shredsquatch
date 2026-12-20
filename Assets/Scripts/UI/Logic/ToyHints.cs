@@ -6,6 +6,8 @@ namespace Shredsquatch.UI
     /// The one-time hints for the throwing toys and the bear chase, shown on the HUD's prompt
     /// panel (two lines of 28 px at most, each under the panel's 840 px). Every rider sees them
     /// once, new or not: the first-runs tutorial only reaches riders with fewer than three runs.
+    /// A rider on the on-screen touch controls is told about those instead (TouchText): the
+    /// caller says which, as this class knows nothing of the engine.
     /// </summary>
     public static class ToyHints
     {
@@ -34,13 +36,31 @@ namespace Shredsquatch.UI
         /// </summary>
         public static string ThrowHint(bool thrown, bool aimed, bool crosshairToggled, bool viewToggled)
         {
-            bool throwing = !(thrown && aimed);
-            bool looking = !(crosshairToggled && viewToggled);
+            return ThrowHint(thrown, aimed, crosshairToggled, viewToggled, false);
+        }
 
-            if (throwing && looking) return ThrowAndAim + "\n" + CrosshairAndView;
-            if (throwing) return ThrowAndAim;
-            if (looking) return CrosshairAndView;
+        /// <summary>
+        /// The throw hint in the words of the controls in use. The on-screen controls have no
+        /// crosshair button, so on touch the second line is about the view alone, and a rider who
+        /// has thrown, aimed and changed the view has nothing left to find.
+        /// </summary>
+        public static string ThrowHint(bool thrown, bool aimed, bool crosshairToggled, bool viewToggled, bool touch)
+        {
+            bool throwing = !(thrown && aimed);
+            bool looking = touch ? !viewToggled : !(crosshairToggled && viewToggled);
+            string throwLine = touch ? TouchText.ToyThrow : ThrowAndAim;
+            string lookLine = touch ? TouchText.ToyView : CrosshairAndView;
+
+            if (throwing && looking) return throwLine + "\n" + lookLine;
+            if (throwing) return throwLine;
+            if (looking) return lookLine;
             return null;
+        }
+
+        /// <summary>How to daze the Sasquatch, in the words of the controls in use.</summary>
+        public static string StunHint(bool touch)
+        {
+            return touch ? TouchText.ToyStun : Stun;
         }
 
         /// <summary>
