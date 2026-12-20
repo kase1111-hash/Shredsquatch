@@ -957,8 +957,10 @@ namespace Shredsquatch.UI
         /// Marks Esc presses as used while Esc does something here: riding, and on the pause,
         /// settings and results pages. A page that shows the game in a frame (the play page does)
         /// can take an unused Esc as the player leaving the game and move the focus away, which
-        /// pauses the run, so resuming with Esc would pause it again. On the title Esc does
-        /// nothing, so it is left to the page.
+        /// pauses the run, so resuming with Esc would pause it again. The results page keeps Esc
+        /// through its first moments too, when Esc does nothing yet, so that an Esc pressed as the
+        /// rider is caught cannot take the focus away. On the title Esc does nothing, so it is
+        /// left to the page.
         /// </summary>
         private void KeepEscapeWhileUsed(GameManager gm)
         {

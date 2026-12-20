@@ -181,12 +181,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   on with no mouse look and no cursor. `Cursor.lockState` cannot tell (Unity
   keeps it Locked so that a click locks the pointer again), so the game asks
   the browser through `IsPointerLocked` in `Assets/Plugins/WebGL/WebGLBridge.jslib`
-- On the web, the game marks the Esc presses it uses as handled (`KeepEscapeKey`
-  in the same file). A page that shows the game in a frame, as the play page
-  does, takes an unhandled Esc as the player leaving the game and moves the
-  focus away, so after Esc on the pause or settings page the game's keys
-  stopped working until a click. On the title screen, where Esc does nothing,
-  the key is still left to the page
+- On the web, the game marks Esc presses as handled while Esc does something
+  in it: during a run and on the pause, settings and results pages
+  (`KeepEscapeKey` in the same file). A page that shows the game in a frame, as
+  the play page does, takes an unhandled Esc as the player leaving the game
+  and moves the focus away, so after Esc on the pause or settings page the
+  game's keys stopped working until a click. On the title screen, where Esc
+  does nothing, the key is still left to the page. The repeats of a held Esc
+  never reach the game, so holding Esc to free the mouse cannot pause a run
+  and then resume it
 - Tracks in the snow (`SnowTrackSystem`, `BoardTracks`). The board cuts a
   groove; leaning 30° or more, a narrower, deeper carve with a berm of snow
   on the outside of the turn; braking, a wide, shallow skid; where the

@@ -30,13 +30,19 @@ mergeInto(LibraryManager.library, {
     // While keep is 1, Esc key presses are marked as used (preventDefault). A page that shows
     // the game in a frame, such as an artifact viewer, can take an Esc that nobody used as the
     // player leaving the game, and move the focus away from it.
+    // The repeats of a held Esc never reach the game. A browser keeps for itself the first Esc
+    // that frees a locked pointer, so the game would take the first repeat for a new press and
+    // resume the run it had just paused. The game's own key listeners are not capture listeners,
+    // so stopping the repeats here, in the capture phase, is early enough.
     $EscapeKeeper: { keep: false, listening: false },
     KeepEscapeKey__deps: ['$EscapeKeeper'],
     KeepEscapeKey: function(keep) {
         if (!EscapeKeeper.listening) {
             EscapeKeeper.listening = true;
             window.addEventListener('keydown', function(e) {
-                if (EscapeKeeper.keep && e.key === 'Escape') e.preventDefault();
+                if (e.key !== 'Escape') return;
+                if (EscapeKeeper.keep) e.preventDefault();
+                if (e.repeat) e.stopImmediatePropagation();
             }, true);
         }
         EscapeKeeper.keep = keep !== 0;

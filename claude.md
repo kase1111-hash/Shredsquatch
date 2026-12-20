@@ -109,7 +109,9 @@ anything that renders.
   asks the browser instead (`IsPointerLocked` in `Assets/Plugins/WebGL/WebGLBridge.jslib`)
   and pauses a run when the lock goes or the page loses focus. A page that shows the game in a
   frame can take an unhandled Esc as the player leaving and move the focus away, so `GameFlowUI`
-  marks the Esc presses it uses as handled (`KeepEscapeKey`, same file).
+  marks Esc presses as handled while Esc does something in the game (`KeepEscapeKey`, same
+  file). That listener also keeps a held Esc's repeats from the game: the browser keeps the first
+  Esc that frees the pointer, so the first repeat would resume the run it had just paused.
 
 ### Running Tests Without Unity
 ```bash
