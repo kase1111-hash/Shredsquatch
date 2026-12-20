@@ -7,8 +7,8 @@ namespace Shredsquatch.Rendering
 {
     /// <summary>
     /// Turns the mountain's day into light, fog and weather: applies SkyModel to the sun, the
-    /// ambient light, the fog and the sky colour as the rider descends, switches on the headlamp
-    /// at night, and keeps snow falling around the camera (a blizzard in Storm mode).
+    /// ambient light, the fog and the sky as the rider descends, switches on the headlamp at
+    /// night, and keeps snow falling around the camera (a blizzard in Storm mode).
     /// </summary>
     public class EnvironmentController : MonoBehaviour
     {
@@ -22,6 +22,8 @@ namespace Shredsquatch.Rendering
         [SerializeField] private bool _driveFog = true;
         [Tooltip("Fill the sky with the fog colour so the fogged slope fades into it without a seam.")]
         [SerializeField] private bool _solidSky = true;
+        [Tooltip("Draw the sky over that colour: a gradient, the sun or moon, stars and far ridges.")]
+        [SerializeField] private bool _backdrop = true;
         [SerializeField] private float _blendSpeed = 2.5f;
 
         [Header("Snowfall")]
@@ -31,15 +33,19 @@ namespace Shredsquatch.Rendering
         [SerializeField] private int _maxSnowflakes = 2400;
 
         // A spot light's reach falls with the square of the distance, and on the snow itself with
-        // the cube (it meets the slope at a shallower and shallower angle). With the lamp 1.7 m
-        // up, intensity 70 gives about 0.5 on the snow 6 m ahead and 0.1 at 10 m, and lights a
-        // tree 20 m away at about 0.2. Beyond that the headlamp's work is done by the fog: with
-        // it the rider sees 80 m at night instead of 40.
+        // the cube (it meets the slope at a shallower and shallower angle), so the snow nearest
+        // the rider takes far more of it than the snow ahead. The beam's bright core is kept
+        // narrow for that reason: the light thins out toward the cone's lower edge about as fast
+        // as the snow there comes closer. With the lamp 1.7 m up and the view level, intensity 70
+        // then peaks at about 0.6 (in linear light: bright, not burnt out) on the snow 4 to 5 m
+        // ahead, gives 0.1 where the beam's centre lands 10 m out, and lights a tree 20 m away
+        // at about 0.2. Beyond that the headlamp's work is done by the fog: with it the rider
+        // sees 80 m at night instead of 40.
         [Header("Headlamp (night, once unlocked)")]
         [SerializeField] private float _headlampIntensity = 70f;
         [SerializeField] private float _headlampRange = 80f;
         [SerializeField] private float _headlampAngle = 44f;
-        [SerializeField] private float _headlampInnerAngle = 20f;
+        [SerializeField] private float _headlampInnerAngle = 6f;
         [Tooltip("Degrees below the camera's forward. The slope falls away at 8.5 degrees, so less than that never meets it.")]
         [SerializeField] private float _headlampDip = 18f;
 
@@ -52,8 +58,10 @@ namespace Shredsquatch.Rendering
         private const float NightReflections = 0.1f;
 
         private Light _headlamp;
+        private SkyBackdrop _sky;
         private ParticleSystem _snow;
         private Material _snowMaterial;
+        private Texture2D _snowTexture;
         private Vector3 _lastCameraPosition;
         private bool _hasLastCameraPosition;
         private bool _refillSnow;
@@ -104,10 +112,12 @@ namespace Shredsquatch.Rendering
 
             BuildHeadlamp();
             if (_snowfall) BuildSnow();
+            if (_backdrop) _sky = SkyBackdrop.Create(_camera);
 
             if (GameManager.Instance != null)
             {
                 GameManager.Instance.OnRunStarted += HandleRunStarted;
+                GameManager.Instance.OnReturnedToMenu += HandleReturnedToMenu;
             }
 
             Apply(Target(out float storm), storm, 1f);
@@ -120,9 +130,12 @@ namespace Shredsquatch.Rendering
             if (GameManager.Instance != null)
             {
                 GameManager.Instance.OnRunStarted -= HandleRunStarted;
+                GameManager.Instance.OnReturnedToMenu -= HandleReturnedToMenu;
             }
 
             if (_snowMaterial != null) Destroy(_snowMaterial);
+            if (_snowTexture != null) Destroy(_snowTexture);
+            if (_sky != null) Destroy(_sky.gameObject);
         }
 
         private static Light FindSun()
@@ -149,6 +162,15 @@ namespace Shredsquatch.Rendering
             // Once the rider has been moved to the start: the air there is filled with snow at
             // once (emptying it left a second and a half without any), and the sky starts at dawn
             // instead of swinging back to it from wherever the last run ended
+            _refillSnow = true;
+            _snapSky = true;
+        }
+
+        private void HandleReturnedToMenu()
+        {
+            // The rider is put back at the start line under the title: snow in the air there
+            // and the dawn sky at once, as at a run start, but no phase banners
+            _hasLastCameraPosition = false;
             _refillSnow = true;
             _snapSky = true;
         }
@@ -203,6 +225,7 @@ namespace Shredsquatch.Rendering
                 _applied.LightIntensity = Mathf.Lerp(_applied.LightIntensity, target.LightIntensity, k);
                 _applied.Ambient = SkyColor.Lerp(_applied.Ambient, target.Ambient, k);
                 _applied.Horizon = SkyColor.Lerp(_applied.Horizon, target.Horizon, k);
+                _applied.Zenith = SkyColor.Lerp(_applied.Zenith, target.Zenith, k);
                 _applied.Visibility = Mathf.Lerp(_applied.Visibility, target.Visibility, k);
                 _applied.Night = Mathf.Lerp(_applied.Night, target.Night, k);
                 _appliedStorm = Mathf.Lerp(_appliedStorm, storm, k);
@@ -237,6 +260,13 @@ namespace Shredsquatch.Rendering
             if (_camera != null)
             {
                 _camera.backgroundColor = horizon;
+            }
+
+            if (_sky != null)
+            {
+                // The sky meets the land in the fog's own colour, storm and all
+                var fog = new SkyColor(horizon.r, horizon.g, horizon.b);
+                _sky.Show(SkyDome.Overcast(_applied, fog, _appliedStorm), 1f - _appliedStorm);
             }
 
             // The scene's default reflection is its daytime sky. Left at full strength the snow
@@ -342,19 +372,66 @@ namespace Shredsquatch.Rendering
 
             _snowMaterial = ProceduralRig.CreateMaterial(null, Color.white);
             ProceduralRig.SetEmission(_snowMaterial, new Color(0.55f, 0.58f, 0.62f));
+            MakeFlakesRound(_snowMaterial);
 
             snowRenderer.renderMode = ParticleSystemRenderMode.Billboard;
             snowRenderer.sharedMaterial = _snowMaterial;
 
-            // As fractions of the screen's height. The flakes are plain squares, so they are
-            // kept to dots: uncapped, one drifting past the lens fills a quarter of the view for
-            // a frame. The floor keeps distant ones from flickering in and out below a pixel.
-            snowRenderer.maxParticleSize = 0.006f;
-            snowRenderer.minParticleSize = 0.0012f;
+            // As fractions of the screen's height. Uncapped, a flake drifting past the lens fills
+            // a quarter of the view for a frame. The floor keeps distant ones from flickering in
+            // and out below a pixel.
+            snowRenderer.maxParticleSize = 0.008f;
+            snowRenderer.minParticleSize = 0.0016f;
             snowRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             snowRenderer.receiveShadows = false;
 
             _snow.Play();
+        }
+
+        /// <summary>
+        /// A billboard is a square. This gives the flake material a soft round dot to draw in it
+        /// and blends it over the scene. It is done with the lit shader's own blend settings
+        /// (plain material properties) rather than a keyword, so it needs no shader variant that
+        /// a build might have left out. Without those properties the flakes stay square.
+        /// </summary>
+        private void MakeFlakesRound(Material material)
+        {
+            if (!material.HasProperty("_BaseMap") || !material.HasProperty("_Surface") ||
+                !material.HasProperty("_SrcBlend") || !material.HasProperty("_DstBlend")) return;
+
+            const int size = 32;
+            _snowTexture = new Texture2D(size, size, TextureFormat.RGBA32, true)
+            {
+                name = "Snowflake",
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear
+            };
+
+            var pixels = new Color32[size * size];
+            float centre = (size - 1) * 0.5f;
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    // Solid to 60% of the radius, gone before the edge of the square
+                    float r = Mathf.Sqrt((x - centre) * (x - centre) + (y - centre) * (y - centre)) / (size * 0.5f);
+                    float t = Mathf.Clamp01((0.95f - r) / 0.35f);
+                    byte alpha = (byte)Mathf.RoundToInt(255f * t * t * (3f - 2f * t));
+                    pixels[y * size + x] = new Color32(255, 255, 255, alpha);
+                }
+            }
+            _snowTexture.SetPixels32(pixels);
+            _snowTexture.Apply(true, true);
+
+            material.SetTexture("_BaseMap", _snowTexture);
+            material.SetFloat("_Surface", 1f);
+            material.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            material.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            if (material.HasProperty("_SrcBlendAlpha")) material.SetFloat("_SrcBlendAlpha", (float)UnityEngine.Rendering.BlendMode.One);
+            if (material.HasProperty("_DstBlendAlpha")) material.SetFloat("_DstBlendAlpha", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            if (material.HasProperty("_ZWrite")) material.SetFloat("_ZWrite", 0f);
+            material.SetOverrideTag("RenderType", "Transparent");
+            material.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
         }
 
         private void UpdateSnow()

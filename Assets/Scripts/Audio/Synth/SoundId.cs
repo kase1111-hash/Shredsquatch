@@ -3,7 +3,8 @@ namespace Shredsquatch.Audio.Synth
     /// <summary>
     /// Every synthesized sound effect and ambience loop. Values are contiguous from zero so
     /// callers can iterate 0..SoundSynth.Count-1. The loops come last: SoundSynth.IsLoop and
-    /// SoundSynth.Count rely on WindLoop..StormLoop closing the list.
+    /// SoundSynth.Count rely on WindLoop..StormLoop closing the list, so new one-shots go before
+    /// the loops and a new loop goes before StormLoop. Nothing saves these numbers.
     /// </summary>
     public enum SoundId
     {
@@ -53,12 +54,71 @@ namespace Shredsquatch.Audio.Synth
         BoulderImpact,
         GustWarning,
 
+        // Rider voice: said through one mouth, at the outfit's pitch (RiderVoices)
+        CheerSmall,         // "yeah!"
+        CheerBig,           // "woo-HOO!"
+        FearGasp,           // a sharp in-breath when the Sasquatch closes in
+        FearYelp,           // "eep!"
+        Oof,                // a wipeout
+        FallScream,         // "aaah..." down a crevasse
+        Phew,               // the Sasquatch dazed right behind
+        SoldierHup,         // the toy soldier's small cheer, through a toy speaker
+        SoldierHooAh,       // ... and its big one
+        BunnySqueak,        // the bunny's squeaky toy
+        HikerYooHoo,        // the lost hiker's yodel
+        HeroHyah,           // the spiky merc's "hyah!"
+        NeonWhoo,           // the neon rider's rising "whooo!"
+
+        // Toys: throwing, shooting and what gets hit
+        SnowballThrow,
+        ToyGunPop,          // the toy soldier's pellet shot
+        SnowballHit,
+        PelletHit,
+        ScorePop,           // points popping up over a target
+        BalloonPop,
+        SnowmanTopple,
+        SignClang,          // metal warning sign
+        SignKnock,          // wooden trail sign
+        LightsOut,          // a Christmas tree's lights dying
+        AimIn,              // the crosshair comes up
+        ViewSwitch,         // the camera changes view
+
+        // Other riders on the slope: gibberish in a low and a high voice, per mood
+        NpcChatterLow,
+        NpcChatterHigh,
+        NpcCheerLow,
+        NpcCheerHigh,
+        NpcAngryLow,
+        NpcAngryHigh,
+        NpcScaredLow,
+        NpcScaredHigh,
+        NpcWhoosh,          // one of them carving past
+
+        // The dazed Sasquatch and the glacier
+        SasquatchDazed,
+        CrevasseCreak,      // the ice groaning near a crevasse
+        CrevasseFall,
+        CrevasseSquash,
+
+        // The animals, heard where they are (GameAudioDirector plays them from WildlifeSounds)
+        BirdFlush,          // a flock bursting out of a tree: wings and alarm chirps
+        ElkSnort,           // a herd's heads come up to watch the rider
+        ElkBugle,           // ... and now and then the bull calls
+        ElkHooves,          // the herd galloping off
+        BearHuff,           // the chased bear panting, and its huff as it gets away
+        BearGrowl,          // the bear grumbling as the rider tags it
+        BearRoar,           // the bear's startle: the chase is on
+        BearStumble,        // a throw trips it: a bonk, an "oof" and a thump
+        FoxYip,             // a fox sees the rider, or bolts
+        FoxHide,            // a fox curls up and vanishes into the snow
+
         // Loops (seamless)
         WindLoop,
         SnowLoop,
         GrindLoop,
         BreathLoop,
         RumbleLoop,
+        IceLoop,            // the board skittering on glacier ice
         StormLoop
     }
 

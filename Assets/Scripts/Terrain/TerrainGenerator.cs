@@ -1,10 +1,19 @@
 using UnityEngine;
 using System.Collections.Generic;
+using Shredsquatch.Art;
 using Shredsquatch.Core;
+using Shredsquatch.Procedural;
 
 namespace Shredsquatch.Terrain
 {
-    public class TerrainGenerator : MonoBehaviour, IRecoverable
+    /// <summary>
+    /// Builds the mountain chunk by chunk around the rider. The features that dress a chunk live
+    /// in partial files beside this one: TerrainGenerator.Props.cs (snowmen, signs, trees with
+    /// lights, balloons), TerrainGenerator.Runs.cs (ski runs, tree runs, cliff jumps) and
+    /// TerrainGenerator.Glacier.cs (ice and crevasses). None of them draws from the shared seeded
+    /// stream: each uses TerrainFeatures.Hash/U01 so the trees and rocks stay where they were.
+    /// </summary>
+    public partial class TerrainGenerator : MonoBehaviour, IRecoverable
     {
         [Header("Chunk Settings")]
         [SerializeField] private float _chunkSize = 256f;
@@ -40,6 +49,8 @@ namespace Shredsquatch.Terrain
         [SerializeField] private TerrainFeatureSettings _features = new TerrainFeatureSettings();
         [Tooltip("Also spawn the registry ramp prefabs. Off: they are broken (Medium blocks, Large gives no bonus, Cliff is a Rock crash wall) and park kickers replace them.")]
         [SerializeField] private bool _spawnLegacyRamps = false;
+        [Tooltip("Scatter drifts, grass, pebbles and twigs over the snow. They are only looked at, never hit.")]
+        [SerializeField] private bool _groundDetail = true;
 
         [Header("References")]
         [SerializeField] private Transform _player;
@@ -143,7 +154,9 @@ namespace Shredsquatch.Terrain
             if (GameManager.Instance?.CurrentState == GameState.Playing)
             {
                 UpdateChunks();
-                ProcessChunkQueue();
+
+                // A frame that built a chunk has paid enough; its edge trees wait for the next
+                if (!ProcessChunkQueue()) PlantEdgeTrees(EdgeTreesPerFrame);
             }
         }
 
@@ -218,10 +231,14 @@ namespace Shredsquatch.Terrain
             }
         }
 
-        private void ProcessChunkQueue()
+        /// <summary>
+        /// Build the next queued chunk the rider still needs. True when one was built this frame.
+        /// </summary>
+        private bool ProcessChunkQueue()
         {
-            // Generate 1-2 chunks per frame to avoid hitching
-            int chunksPerFrame = 2;
+            // One chunk a frame: a forest chunk plants a few dozen trees, and two at once shows
+            // as a hitch
+            int chunksPerFrame = 1;
 
             while (_chunksToGenerate.Count > 0 && chunksPerFrame > 0)
             {
@@ -237,6 +254,8 @@ namespace Shredsquatch.Terrain
                     chunksPerFrame--;
                 }
             }
+
+            return chunksPerFrame == 0;
         }
 
         private void GenerateChunk(Vector2Int coord)
@@ -279,10 +298,16 @@ namespace Shredsquatch.Terrain
 
             // Height curve is already applied in GenerateHeightMap (before the slope bias). The apron
             // gives border vertices the same normals as the neighbouring chunk's matching vertices.
-            chunk.GenerateMesh(heightMap, _heightMultiplier, null, apronMap);
+            // On the glacier the mesh also gets its ice and its crevasse holes.
+            GenerateChunkMesh(chunk, coord, heightMap, apronMap);
 
             // Spawn obstacles based on distance/zone
             SpawnObstacles(chunk, coord, heightMap);
+
+            // Last, while this chunk's park reservations are still in place
+            if (_groundDetail) AddGroundDetail(chunk, coord);
+            AddRunLining(chunk, coord);
+            AddGlacierDetail(chunk, coord);
 
             _chunks[coord] = chunk;
         }
@@ -369,6 +394,9 @@ namespace Shredsquatch.Terrain
             // Park features first, so the scattered obstacles below can keep clear of them
             SpawnParkFeatures(chunk, zone);
 
+            // Snowmen, signs, decorated trees and balloons: they reserve their spots the same way
+            SpawnChunkProps(chunk, coord, zone);
+
             // Tree density based on zone
             float treeDensity = GetTreeDensity(zone);
             SpawnTrees(chunk, heightMap, treeDensity, zone);
@@ -385,6 +413,31 @@ namespace Shredsquatch.Terrain
 
             // Rails (sparse, increase with zone)
             SpawnRails(chunk, heightMap, zone);
+
+            // Tree-run edges and cliff faces, after everything that draws from the seeded stream
+            SpawnRunFeatures(chunk, coord, zone);
+        }
+
+        /// <summary>
+        /// The small things on the snow (GroundScatter), as one object owned by the chunk. They
+        /// keep off park features and landings like everything else that is scattered.
+        /// </summary>
+        private void AddGroundDetail(TerrainChunk chunk, Vector2Int coord)
+        {
+            try
+            {
+                ArtModel model = GroundScatter.Build(_seed, coord.x, coord.y, _chunkSize,
+                    chunk.SampleHeight, (x, z) => IsScatterBlocked(chunk, x, z));
+
+                GroundDetail detail = GroundDetail.Build(model, _terrainMaterial, chunk.gameObject.layer);
+                if (detail != null) chunk.AdoptObject(detail.gameObject, Vector3.zero, Quaternion.identity);
+            }
+            catch (System.Exception ex)
+            {
+                // The slope is complete without it: say so once and stop trying
+                _groundDetail = false;
+                Debug.LogWarning("[TerrainGenerator] Ground detail switched off: " + ex.Message);
+            }
         }
 
         private void SpawnParkFeatures(TerrainChunk chunk, TerrainZone zone)
@@ -422,6 +475,22 @@ namespace Shredsquatch.Terrain
                 chunk.ChunkCoord.y * (double)_chunkSize + localZ);
         }
 
+        /// <summary>True where the ground scatter must not go: reserved ground, groomed runs and ice.</summary>
+        private bool IsScatterBlocked(TerrainChunk chunk, float localX, float localZ)
+        {
+            if (IsReserved(chunk, localX, localZ)) return true;
+
+            double wx = chunk.ChunkCoord.x * (double)_chunkSize + localX;
+            double wz = chunk.ChunkCoord.y * (double)_chunkSize + localZ;
+            return RunBlocksScatter(wx, wz) || GlacierBlocksScatter(wx, wz);
+        }
+
+        /// <summary>True where the scattered trees and rocks must not stand: runs and the glacier's ice.</summary>
+        private bool IsTreeCleared(double wx, double wz)
+        {
+            return RunClearsTrees(wx, wz) || GlacierClearsTrees(wx, wz);
+        }
+
         /// <summary>Park materials are tinted copies of the terrain material, created once.</summary>
         private ParkMaterials GetParkMaterials()
         {
@@ -455,12 +524,40 @@ namespace Shredsquatch.Terrain
             return _seededRandom.Next(min, maxExclusive);
         }
 
+        // How thickly the slope is planted where a zone's density is 1, per hectare (100 m x 100 m).
+        // Trees are thinned by the grove noise below to roughly half this over a whole chunk.
+        private const float TreesPerHectare = 24f;
+        private const float RocksPerHectare = 2.5f;
+
+        // Trees stand in groves with open glades between them. A grove is some 60 to 90 m across.
+        private const float GroveScale = 1f / 75f;
+        private const float GroveEdgeLow = 0.40f;       // below this: glade, only stragglers
+        private const float GroveEdgeHigh = 0.60f;      // above this: every tree stands
+        private const float GladeStragglers = 0.08f;    // share of trees that stand in a glade anyway
+
+        private float ChunkHectares => _chunkSize * _chunkSize / 10000f;
+
+        /// <summary>
+        /// Share (0-1) of the trees that stand at a world position. The noise is read in world
+        /// space so a grove runs on across chunk edges, and the seed only shifts it by a small
+        /// amount: Perlin noise loses its detail when it is sampled millions of units out.
+        /// </summary>
+        private float GroveCover(float worldX, float worldZ)
+        {
+            float shift = Mathf.Abs(_seed % 4096) * 0.731f;
+            float grove = Mathf.PerlinNoise(worldX * GroveScale + shift, worldZ * GroveScale + shift * 1.618f);
+            float t = Mathf.Clamp01((grove - GroveEdgeLow) / (GroveEdgeHigh - GroveEdgeLow));
+            return Mathf.Max(GladeStragglers, t * t * (3f - 2f * t));
+        }
+
         private void SpawnTrees(TerrainChunk chunk, float[,] heightMap, float density, TerrainZone zone)
         {
             if (_treePrefabs == null || _treePrefabs.Length == 0) return;
 
-            // Poisson disk sampling approximation
-            int treeCount = Mathf.RoundToInt(density * _chunkSize * _chunkSize * 0.0001f);
+            int treeCount = Mathf.RoundToInt(density * TreesPerHectare * ChunkHectares);
+            float half = _chunkSize / 2;
+            float originX = chunk.ChunkCoord.x * _chunkSize;
+            float originZ = chunk.ChunkCoord.y * _chunkSize;
 
             for (int i = 0; i < treeCount; i++)
             {
@@ -468,20 +565,19 @@ namespace Shredsquatch.Terrain
                 float z = SeededRandomRange(0f, _chunkSize);
 
                 // Sample height at this position
-                float height = chunk.SampleHeight(x - _chunkSize / 2, z - _chunkSize / 2);
+                float height = chunk.SampleHeight(x - half, z - half);
 
-                // Cluster trees using noise
-                float clusterNoise = Mathf.PerlinNoise(x * 0.05f + _seed, z * 0.05f + _seed);
-                if (clusterNoise < 0.4f) continue; // Skip for sparse areas
-
-                Vector3 localPos = new Vector3(x - _chunkSize / 2, height, z - _chunkSize / 2);
+                Vector3 localPos = new Vector3(x - half, height, z - half);
                 Quaternion rotation = Quaternion.Euler(0, SeededRandomRange(0, 360), 0);
                 float scale = SeededRandomRange(0.8f, 1.5f);
 
                 GameObject prefab = _treePrefabs[SeededRandomRange(0, _treePrefabs.Length)];
+                float stands = SeededRandomRange(0f, 1f);
 
                 // Skip only after the last draw so the seeded stream stays unchanged
+                if (stands > GroveCover(originX + localPos.x, originZ + localPos.z)) continue;
                 if (IsReserved(chunk, localPos.x, localPos.z)) continue;
+                if (IsTreeCleared(originX + (double)localPos.x, originZ + (double)localPos.z)) continue;
 
                 chunk.SpawnObject(prefab, localPos, rotation, Vector3.one * scale);
             }
@@ -491,7 +587,7 @@ namespace Shredsquatch.Terrain
         {
             if (_rockPrefabs == null || _rockPrefabs.Length == 0) return;
 
-            int rockCount = Mathf.RoundToInt(density * _chunkSize * _chunkSize * 0.00002f);
+            int rockCount = Mathf.RoundToInt(density * RocksPerHectare * ChunkHectares);
 
             for (int i = 0; i < rockCount; i++)
             {
@@ -510,6 +606,8 @@ namespace Shredsquatch.Terrain
 
                 GameObject prefab = _rockPrefabs[SeededRandomRange(0, _rockPrefabs.Length)];
                 if (IsReserved(chunk, localPos.x, localPos.z)) continue;
+                if (IsTreeCleared(chunk.ChunkCoord.x * (double)_chunkSize + localPos.x,
+                    chunk.ChunkCoord.y * (double)_chunkSize + localPos.z)) continue;
 
                 chunk.SpawnObject(prefab, localPos, rotation, Vector3.one * scale);
             }
@@ -584,6 +682,7 @@ namespace Shredsquatch.Terrain
                     if (IsReserved(chunk, localPos.x, localPos.z)) continue;
 
                     chunk.SpawnObject(_coinPrefab, localPos, Quaternion.identity, Vector3.one);
+                    ReserveCoin(chunk, localPos);
                 }
             }
         }
@@ -618,6 +717,7 @@ namespace Shredsquatch.Terrain
                 if (IsReserved(chunk, localPos.x, localPos.z)) continue;
 
                 chunk.SpawnObject(prefab, localPos, rotation, Vector3.one);
+                ReserveRail(localPos, rotation);
             }
         }
 
@@ -696,6 +796,41 @@ namespace Shredsquatch.Terrain
             _player = player;
         }
 
+        /// <summary>The seed every feature layout is hashed from (the daily seed when the inspector says 0).</summary>
+        public int Seed
+        {
+            get
+            {
+                EnsureInitialized();
+                return _seed;
+            }
+        }
+
+        /// <summary>The terrain feature switches (runs, cliffs, glacier and the rest) this mountain is built with.</summary>
+        public TerrainFeatureSettings Features => _features;
+
+        public float ChunkSize => _chunkSize;
+
+        /// <summary>The snow's own material, the one every chunk is drawn with (null before the generator has initialised).</summary>
+        public Material SnowMaterial => _terrainMaterial;
+
+        /// <summary>
+        /// Height of the ground at world (x, z), from the chunk that is loaded there. False where no
+        /// chunk is loaded yet (height is then 0).
+        /// </summary>
+        public bool TryGetGroundHeight(float worldX, float worldZ, out float height)
+        {
+            Vector2Int coord = GetChunkCoord(new Vector3(worldX, 0f, worldZ));
+            if (!_chunks.TryGetValue(coord, out TerrainChunk chunk) || chunk == null)
+            {
+                height = 0f;
+                return false;
+            }
+
+            height = chunk.SampleHeight(worldX - coord.x * _chunkSize, worldZ - coord.y * _chunkSize);
+            return true;
+        }
+
         /// <summary>
         /// Set prefab arrays from PrefabRegistry.
         /// </summary>
@@ -733,7 +868,41 @@ namespace Shredsquatch.Terrain
                 }
             }
 
+            // And every chunk's edge trees now, before the rider sets off among them
+            PlantEdgeTrees(int.MaxValue);
+
             Debug.Log($"[TerrainGenerator] Generated {_chunks.Count} initial chunks");
+        }
+
+        /// <summary>How many chunks are loaded right now.</summary>
+        public int LoadedChunkCount => _chunks.Count;
+
+        /// <summary>
+        /// Start the mountain again for a new run: every loaded chunk is thrown away and the
+        /// ones around the rider are built fresh, from the start of the seeded stream.
+        /// Without this a chunk that was still loaded kept what the last run did to it (its
+        /// collected coins stayed gone), and one that had been unloaded came back with its
+        /// trees somewhere else, because the stream had moved on.
+        /// </summary>
+        public void RebuildForNewRun()
+        {
+            if (_player == null) return;
+
+            EnsureInitialized();
+
+            _chunksToGenerate.Clear();
+            _queuedChunks.Clear();
+
+            var loaded = new List<Vector2Int>(_chunks.Keys);
+            for (int i = 0; i < loaded.Count; i++)
+            {
+                UnloadChunk(loaded[i]);
+            }
+            _chunks.Clear();
+
+            _seededRandom = new System.Random(_seed);
+
+            GenerateInitialChunks();
         }
 
         /// <summary>

@@ -17,6 +17,9 @@ namespace Shredsquatch.UI.Layout
         public const string TitleBoardRuns = "titleBoardRuns";
         public const string TitleBoardModes = "titleBoardModes";
         public const string TitleVersion = "titleVersion";
+        public const string TitleControls = "titleControls";
+        public const string TitleToyControls = "titleToyControls";
+        public const string TitleNavHint = "titleNavHint";
         public static readonly string[] TitleItems = { TitlePlay, TitleMode, TitleSettings, TitleQuit };
 
         // Pause
@@ -36,7 +39,20 @@ namespace Shredsquatch.UI.Layout
         public const string OverNews = "overNews";
         public const string OverAgain = "overAgain";
         public const string OverMenu = "overMenu";
+        public const string OverStatsPanel = "overStatsPanel";
+        public const string OverNewsPanel = "overNewsPanel";
         public static readonly string[] OverItems = { OverAgain, OverMenu };
+
+        /// <summary>
+        /// The results rows, top to bottom. GameFlowUI writes a value for each, and leaves out
+        /// the targets row (and its value) for a run that hit nothing.
+        /// </summary>
+        public static readonly string[] OverRows =
+        {
+            "Distance", "Trick score", "Tricks landed", "Best combo", "Targets hit",
+            "Top speed", "Coins", "Time", "Bonus", "Total score"
+        };
+        public const int OverTargetsRow = 4;
 
         // Settings
         public const string SetMaster = "setMaster";
@@ -44,8 +60,37 @@ namespace Shredsquatch.UI.Layout
         public const string SetSfx = "setSfx";
         public const string SetLook = "setLook";
         public const string SetHaptics = "setHaptics";
+        public const string SetRider = "setRider";
+        public const string SetColour = "setColour";
+        public const string SetSkin = "setSkin";
+        public const string SetTrail = "setTrail";
         public const string SetBack = "setBack";
-        public static readonly string[] SettingsItems = { SetMaster, SetMusic, SetSfx, SetLook, SetHaptics, SetBack };
+        public const string SetHint = "setHint";
+        public const string SetTitle = "setTitle";
+        public const string SetNavHint = "setNavHint";
+        public static readonly string[] SettingsItems =
+        {
+            SetMaster, SetMusic, SetSfx, SetLook, SetHaptics, SetRider, SetColour, SetSkin, SetTrail, SetBack
+        };
+
+        /// <summary>The swatch beside the colour's name: a chip of the plastic, its darker edge and a glint.</summary>
+        public const string SetColourChip = "setColourChip";
+        public const string SetColourFace = "setColourFace";
+        public const string SetColourShine = "setColourShine";
+        public const float ChipSize = 30f;
+
+        /// <summary>Between the colour chip and the name it sits beside.</summary>
+        public const float ChipGap = 12f;
+
+        /// <summary>From a settings row's right edge to its value text.</summary>
+        public const float ValueInset = 24f;
+
+        /// <summary>The rider preview beside the rows: a turntable picture, the outfit's name and what it throws.</summary>
+        public const string SetPreviewPanel = "setPreviewPanel";
+        public const string SetPreviewStage = "setPreviewStage";
+        public const string SetPreview = "setPreview";
+        public const string SetPreviewName = "setPreviewName";
+        public const string SetPreviewNote = "setPreviewNote";
 
         /// <summary>Suffix of the value text that sits at the right of a settings row.</summary>
         public const string ValueSuffix = "Value";
@@ -56,6 +101,23 @@ namespace Shredsquatch.UI.Layout
         private const float ItemHeight = 66f;
         private const float ItemPitch = 80f;
         private const int ItemFont = 34;
+
+        // Settings has more than twice the rows of the other pages, so they are tighter: on an
+        // ultrawide screen the canvas is only about 935 px tall, and ten rows, the title, the
+        // hint and the footer fit it with a few pixels to spare at this pitch
+        private const float SettingHeight = 56f;
+        private const float SettingPitch = 64f;
+        private const float SettingsCentreY = -19f;
+        private const float SettingsTitleInset = 60f;
+        private const float SettingsHintGap = 20f;
+        private const float ChoiceValueWidth = 420f;
+
+        // The rows and the rider preview side by side, the pair centred on the screen
+        private const float SettingsRowsWidth = 760f;
+        private const float SettingsRowsX = -190f;
+        private const float PreviewWidth = 340f;
+        private const float PreviewHeight = 520f;
+        private const float PreviewX = 400f;
 
         public static UiScreen BuildTitle()
         {
@@ -87,9 +149,12 @@ namespace Shredsquatch.UI.Layout
             s.Text(TitleBoardRuns, "titleBoardPanel", UiPlace.Stretch(22f, 14f, 22f, 60f), "", 26, UiColors.White, UiAlign.TopLeft, true);
             s.Text(TitleBoardModes, "titleBoardPanel", UiPlace.Stretch(22f, 14f, 22f, 60f), "", 26, UiColors.Dim, UiAlign.TopRight);
 
-            s.Text("titleControls", null, UiPlace.BottomStretch(40f, 92f, 36f),
+            // The footer: riding keys, then the throwing toys' keys, then how to work the menu
+            s.Text(TitleControls, null, UiPlace.BottomStretch(40f, 118f, 32f),
                 "A/D steer    W tuck    S brake    SPACE jump (hold to charge)    Q/E spin    1-4 grab    ESC or P pause", 24, UiColors.White, UiAlign.Center);
-            s.Text("titleNavHint", null, UiPlace.BottomStretch(40f, 48f, 30f),
+            s.Text(TitleToyControls, null, UiPlace.BottomStretch(40f, 84f, 30f),
+                "F/LMB throw    RMB aim    C crosshair    V view", 24, UiColors.Ice, UiAlign.Center);
+            s.Text(TitleNavHint, null, UiPlace.BottomStretch(40f, 48f, 30f),
                 "W/S or stick: choose      A/D: change      ENTER, SPACE or (A): select", 20, UiColors.Dim, UiAlign.Center);
             s.Text(TitleVersion, null, UiPlace.BottomRight(24f, 14f, 320f, 24f), "", 18, UiColors.Dim, UiAlign.Right);
 
@@ -124,17 +189,18 @@ namespace Shredsquatch.UI.Layout
             s.Text(OverTitle, null, UiPlace.TopStretch(40f, 70f, 150f), "SQUATCHED!", 128, UiColors.White, UiAlign.Center, true);
             s.Text(OverSubtitle, null, UiPlace.TopStretch(60f, 226f, 44f), "", 32, UiColors.Ice, UiAlign.Center);
 
-            // Left: the run's numbers, labels and values as two aligned columns
-            s.Panel("overStatsPanel", null, UiPlace.Center(-320f, -60f, 600f, 400f), UiColors.Panel);
-            s.Text("overStatsTitle", "overStatsPanel", UiPlace.TopStretch(28f, 16f, 36f), "THIS RUN", 26, UiColors.Ice, UiAlign.Left, true);
-            s.Text(OverLabels, "overStatsPanel", UiPlace.Stretch(28f, 20f, 28f, 64f),
-                "Distance\nTrick score\nTricks landed\nBest combo\nTop speed\nCoins\nTime\nTotal score", 30, UiColors.Dim, UiAlign.TopLeft);
-            s.Text(OverValues, "overStatsPanel", UiPlace.Stretch(28f, 20f, 28f, 64f), "", 30, UiColors.White, UiAlign.TopRight, true);
+            // Left: the run's numbers, labels and values as two aligned columns. Ten lines of
+            // 30 px text are about 345 px, which is what the panel has under its title.
+            s.Panel(OverStatsPanel, null, UiPlace.Center(-320f, -42f, 600f, 440f), UiColors.Panel);
+            s.Text("overStatsTitle", OverStatsPanel, UiPlace.TopStretch(28f, 16f, 36f), "THIS RUN", 26, UiColors.Ice, UiAlign.Left, true);
+            s.Text(OverLabels, OverStatsPanel, UiPlace.Stretch(28f, 20f, 28f, 64f),
+                string.Join("\n", OverRows), 30, UiColors.Dim, UiAlign.TopLeft);
+            s.Text(OverValues, OverStatsPanel, UiPlace.Stretch(28f, 20f, 28f, 64f), "", 30, UiColors.White, UiAlign.TopRight, true);
 
             // Right: what the run earned
-            s.Panel("overNewsPanel", null, UiPlace.Center(320f, -60f, 600f, 400f), UiColors.Panel);
-            s.Text(OverBadge, "overNewsPanel", UiPlace.TopStretch(28f, 16f, 44f), "", 34, UiColors.Gold, UiAlign.Left, true);
-            s.Text(OverNews, "overNewsPanel", UiPlace.Stretch(28f, 20f, 28f, 72f), "", 26, UiColors.White, UiAlign.TopLeft);
+            s.Panel(OverNewsPanel, null, UiPlace.Center(320f, -42f, 600f, 440f), UiColors.Panel);
+            s.Text(OverBadge, OverNewsPanel, UiPlace.TopStretch(28f, 16f, 44f), "", 34, UiColors.Gold, UiAlign.Left, true);
+            s.Text(OverNews, OverNewsPanel, UiPlace.Stretch(28f, 20f, 28f, 72f), "", 26, UiColors.White, UiAlign.TopLeft);
 
             s.Button(OverAgain, null, UiPlace.BottomCenter(-210f, 120f, 390f, ItemHeight), "RIDE AGAIN", ItemFont, UiColors.Button, UiColors.White);
             s.Button(OverMenu, null, UiPlace.BottomCenter(210f, 120f, 390f, ItemHeight), "MENU", ItemFont, UiColors.Button, UiColors.White);
@@ -149,28 +215,53 @@ namespace Shredsquatch.UI.Layout
             var s = new UiScreen("Settings");
 
             s.Panel("setDim", null, UiPlace.Stretch(), UiColors.ScreenDark);
-            s.Text("setTitle", null, UiPlace.TopCenter(0f, 110f, 1200f, 110f), "SETTINGS", 92, UiColors.White, UiAlign.Center, true);
+            s.Text(SetTitle, null, UiPlace.TopCenter(0f, SettingsTitleInset, 1200f, 104f), "SETTINGS", 88, UiColors.White, UiAlign.Center, true);
 
-            s.Group("setMenu", null, UiPlace.Center(0f, -70f, 760f, 5f * ItemPitch + ItemHeight));
+            float menuHeight = (SettingsItems.Length - 1) * SettingPitch + SettingHeight;
+            s.Group("setMenu", null, UiPlace.Center(SettingsRowsX, SettingsCentreY, SettingsRowsWidth, menuHeight));
             SettingRow(s, SetMaster, 0, "MASTER VOLUME", true);
             SettingRow(s, SetMusic, 1, "MUSIC", true);
             SettingRow(s, SetSfx, 2, "SOUND EFFECTS", true);
             SettingRow(s, SetLook, 3, "LOOK SENSITIVITY", true);
             SettingRow(s, SetHaptics, 4, "CONTROLLER RUMBLE", false);
-            s.Button(SetBack, "setMenu", UiPlace.TopStretch(0f, 5f * ItemPitch, ItemHeight), "BACK", ItemFont, UiColors.Button, UiColors.White);
 
-            s.Text("setNavHint", null, UiPlace.BottomStretch(40f, 60f, 30f),
+            // Choices: a name to step through rather than a level. The rider's outfit and its
+            // toy colour come first, then what the player has unlocked
+            SettingRow(s, SetRider, 5, "RIDER", false, ChoiceValueWidth);
+            SettingRow(s, SetColour, 6, "COLOUR", false, ChoiceValueWidth);
+            SettingRow(s, SetSkin, 7, "SASQUATCH", false, ChoiceValueWidth);
+            SettingRow(s, SetTrail, 8, "BOARD TRAIL", false, ChoiceValueWidth);
+            s.Button(SetBack, "setMenu", UiPlace.TopStretch(0f, 9f * SettingPitch, SettingHeight), "BACK", ItemFont, UiColors.Button, UiColors.White);
+
+            // The colour's swatch: GameFlowUI moves it to sit just left of the colour's name
+            s.Image(SetColourChip, SetColour, UiPlace.RightCenter(200f, 0f, ChipSize, ChipSize), ToySprites.Chip, UiColors.White);
+            s.Image(SetColourFace, SetColourChip, UiPlace.Stretch(3f, 3f, 3f, 3f), ToySprites.Chip, UiColors.White);
+            s.Image(SetColourShine, SetColourChip, UiPlace.Stretch(), ToySprites.ChipShine, UiColors.White);
+
+            // Beside the rows: the rider as they will look, turning on a little stage
+            s.Panel(SetPreviewPanel, null, UiPlace.Center(PreviewX, SettingsCentreY, PreviewWidth, PreviewHeight), UiColors.Panel);
+            s.Image(SetPreviewStage, SetPreviewPanel, UiPlace.Stretch(14f, 96f, 14f, 14f), ToySprites.Glow, UiColors.Glow);
+            s.Group(SetPreview, SetPreviewPanel, UiPlace.Stretch(14f, 96f, 14f, 14f));
+            s.Text(SetPreviewName, SetPreviewPanel, UiPlace.BottomStretch(14f, 46f, 40f), "", 30, UiColors.White, UiAlign.Center, true);
+            s.Text(SetPreviewNote, SetPreviewPanel, UiPlace.BottomStretch(14f, 14f, 30f), "", 20, UiColors.Ice, UiAlign.Center, true);
+
+            // Under the rows: what the row under the cursor is about (the outfit's blurb, how
+            // many skins or trails are unlocked and where the next one is)
+            s.Text(SetHint, null, UiPlace.Center(SettingsRowsX, SettingsCentreY - menuHeight * 0.5f - SettingsHintGap, 1100f, 32f),
+                "", 22, UiColors.Dim, UiAlign.Center);
+
+            s.Text(SetNavHint, null, UiPlace.BottomStretch(40f, 60f, 30f),
                 "W/S or stick: choose      A/D: change      ESC or (B): back", 20, UiColors.Dim, UiAlign.Center);
 
             return s;
         }
 
-        private static void SettingRow(UiScreen s, string id, int index, string label, bool hasBar)
+        private static void SettingRow(UiScreen s, string id, int index, string label, bool hasBar, float valueWidth = 160f)
         {
-            UiNode row = s.Button(id, "setMenu", UiPlace.TopStretch(0f, index * ItemPitch, ItemHeight), label, 28, UiColors.Button, UiColors.White);
+            UiNode row = s.Button(id, "setMenu", UiPlace.TopStretch(0f, index * SettingPitch, SettingHeight), label, 28, UiColors.Button, UiColors.White);
             row.Align = UiAlign.Left;
 
-            s.Text(id + ValueSuffix, id, UiPlace.RightCenter(24f, 0f, 160f, 40f), "", 28, UiColors.White, UiAlign.Right, true);
+            s.Text(id + ValueSuffix, id, UiPlace.RightCenter(ValueInset, 0f, valueWidth, 40f), "", 28, UiColors.White, UiAlign.Right, true);
             if (hasBar)
             {
                 s.Bar(id + BarSuffix, id, UiPlace.RightCenter(196f, 0f, 220f, 10f), UiColors.Track, UiColors.Ice);

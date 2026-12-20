@@ -38,6 +38,15 @@ namespace Shredsquatch.Core
         public event Action OnRunStarted;
 
         /// <summary>
+        /// The game is back at the title (from the results, the pause menu or an error recovery)
+        /// and no run is starting. Raised after the state change. Whatever a run start puts back
+        /// at the top of the mountain (the rider, the terrain around them, the camera, what the
+        /// last run left lying on the slope) listens to this as well, so the title is shown over
+        /// the start line instead of wherever the last run ended.
+        /// </summary>
+        public event Action OnReturnedToMenu;
+
+        /// <summary>
         /// A run's stats are final and saved (caught, ended from the pause menu, or restarted).
         /// Raised before OnGameOver; a restart raises this without ever entering GameOver.
         /// </summary>
@@ -48,6 +57,12 @@ namespace Shredsquatch.Core
 
         /// <summary>The run just passed the previous best distance (once per run).</summary>
         public event Action OnBestDistanceBeaten;
+
+        /// <summary>
+        /// Something on the slope paid points (ScoreTarget): raised after the points are added, so
+        /// the run's trick score already includes them. The points pop up from its Position.
+        /// </summary>
+        public event Action<TargetScore> OnTargetScored;
 
         // A first best of a few metres is not worth a fanfare
         private const float MinBestToCelebrateKm = 0.5f;
@@ -176,7 +191,9 @@ namespace Shredsquatch.Core
 
             LastEndReason = reason;
 
-            if (reason != RunEndReason.Caught && CurrentRun.Distance < MinRecordedDistanceKm)
+            // Only a run the player gave up on can be too short to count: being caught or
+            // falling into a crevasse always ends a real run
+            if (reason == RunEndReason.Quit && CurrentRun.Distance < MinRecordedDistanceKm)
             {
                 LastRunResult = new RunResult
                 {
@@ -219,6 +236,9 @@ namespace Shredsquatch.Core
 
             Time.timeScale = 1f;
             SetState(GameState.MainMenu);
+
+            // Not a run start: nothing here resets the stats, starts the clock or records again
+            SafeExecution.TryInvoke(OnReturnedToMenu, "OnReturnedToMenu");
         }
 
         private void SetState(GameState newState)
@@ -281,6 +301,34 @@ namespace Shredsquatch.Core
                 CurrentRun.TrickScore += points;
             else
                 CurrentRun.TrickScore = int.MaxValue;
+        }
+
+        /// <summary>
+        /// A target on the slope was hit (a snowman knocked down, a sign hit, a balloon popped, a
+        /// Christmas tree's lights put out, the Sasquatch stunned). Its points go into the trick
+        /// score, it is counted in the run's stats, and OnTargetScored lets the popups and sounds
+        /// react. Only while riding; each object should pay once, which the caller keeps track of.
+        /// Returns false (and does nothing) outside a run.
+        /// </summary>
+        public bool ScoreTarget(ScoreTargetKind kind, int points, Vector3 position, string label = null)
+        {
+            if (_currentState != GameState.Playing) return false;
+
+            AddBonusScore(points);
+            CurrentRun.RecordTarget(points);
+            SafeExecution.TryInvoke(OnTargetScored, new TargetScore(kind, points, position, label), "OnTargetScored");
+            return true;
+        }
+
+        /// <summary>
+        /// The rider wiped out (called by CrashHandler for every tumble): the run's stretch
+        /// without a wipeout starts over, which is what the no-crash streak is counted from.
+        /// </summary>
+        public void RecordWipeout()
+        {
+            if (_currentState != GameState.Playing) return;
+
+            CurrentRun.RecordWipeout();
         }
 
         public void UpdateMaxSpeed(float speed)
@@ -369,9 +417,10 @@ namespace Shredsquatch.Core
                 // Bank whatever the interrupted run achieved (this also saves)
                 SafeExecution.Try(() => RecordRun(RunEndReason.Quit), "RecoveryRecord");
 
-                // Return to menu
+                // Return to menu, and to the top of the mountain like any other way back to it
                 _currentState = GameState.MainMenu;
                 SafeExecution.TryInvoke(OnStateChanged, _currentState, "RecoveryStateChange");
+                SafeExecution.TryInvoke(OnReturnedToMenu, "RecoveryReturnToMenu");
             }
 
             // Reset run stats

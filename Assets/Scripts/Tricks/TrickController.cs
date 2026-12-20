@@ -102,6 +102,17 @@ namespace Shredsquatch.Tricks
             if (GameManager.Instance?.CurrentState != GameState.Playing)
                 return;
 
+            // Falling into a crevasse: no landing will come, so the jump is over and input can't spin the view
+            if (_physics != null && _physics.InCrevasse)
+            {
+                if (_isAirborne)
+                {
+                    _isAirborne = false;
+                    _currentTrick.Reset();
+                }
+                return;
+            }
+
             if (_isAirborne)
             {
                 ProcessSpinInput();
@@ -230,9 +241,11 @@ namespace Shredsquatch.Tricks
                     _trickRepeatCount.Clear();
                 }
 
-                // Apply combo multiplier, and the Golden Board's x2 while it lasts
+                // Apply combo multiplier, the Golden Board's x2 while it lasts, and the coin
+                // bonus's x2 once the run has earned it
                 float multiplier = GetComboMultiplier(_comboCount);
                 if (_powerups != null) multiplier *= _powerups.TrickMultiplier;
+                if (GameManager.Instance != null) multiplier *= GameManager.Instance.CurrentRun.CoinTrickMultiplier;
                 int finalPoints = Mathf.RoundToInt(totalPoints * multiplier);
 
                 // Report to game

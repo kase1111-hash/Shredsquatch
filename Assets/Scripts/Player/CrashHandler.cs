@@ -32,6 +32,9 @@ namespace Shredsquatch.Player
         public bool IsRecovering => _isRecovering;
         public bool IsInvincible => _isInvincible;
 
+        // Falling into a crevasse: nothing to hit and nothing to land on, only the end of the run
+        private bool InCrevasse => _physics != null && _physics.InCrevasse;
+
         // Events
         public event System.Action OnRagdollStart;
         public event System.Action OnRagdollEnd;
@@ -98,7 +101,7 @@ namespace Shredsquatch.Player
         /// </summary>
         public void HandleObstacleHit(GameObject obstacle, Vector3 contactPoint, float currentSpeed)
         {
-            if (_isInvincible || _isInRagdoll || _isRecovering) return;
+            if (_isInvincible || _isInRagdoll || _isRecovering || InCrevasse) return;
             if (obstacle == null || !IsObstacle(obstacle)) return;
 
             float speedKmh = currentSpeed * 3.6f;
@@ -128,7 +131,7 @@ namespace Shredsquatch.Player
         /// </summary>
         public bool Knockdown(Vector3 impactPoint, float impactSpeedKmh)
         {
-            if (_isInvincible || _isInRagdoll || _isRecovering || _physics == null) return false;
+            if (_isInvincible || _isInRagdoll || _isRecovering || _physics == null || InCrevasse) return false;
 
             // Same order as an obstacle hit: start the tumble, then stop the board
             StartCoroutine(RagdollSequence(Mathf.Max(impactSpeedKmh, Constants.Speed.CrashThreshold), impactPoint));
@@ -147,7 +150,7 @@ namespace Shredsquatch.Player
 
         public void HandleBadLanding(float angleOff)
         {
-            if (_isInvincible || _isInRagdoll || _isRecovering) return;
+            if (_isInvincible || _isInRagdoll || _isRecovering || InCrevasse) return;
 
             if (angleOff > Constants.Jump.LandingAngleMax)
             {
@@ -164,7 +167,7 @@ namespace Shredsquatch.Player
 
         private void HandleCrash()
         {
-            if (!_isInRagdoll && !_isInvincible)
+            if (!_isInRagdoll && !_isInvincible && !InCrevasse)
             {
                 StartCoroutine(RagdollSequence(_physics.CurrentSpeedKmh, transform.position));
             }
@@ -172,7 +175,7 @@ namespace Shredsquatch.Player
 
         private void HandleEdgeCatch()
         {
-            if (!_isInRagdoll && !_isInvincible)
+            if (!_isInRagdoll && !_isInvincible && !InCrevasse)
             {
                 // Half ragdoll time for edge catch
                 StartCoroutine(RagdollSequence(_physics.CurrentSpeedKmh * 0.5f, transform.position, true));
@@ -183,6 +186,10 @@ namespace Shredsquatch.Player
         {
             _isInRagdoll = true;
             if (_physics != null) _physics.MovementLocked = true;
+
+            // Every wipeout comes through here (obstacles, bad landings, edge catches, boulders),
+            // so this is where the run's no-crash streak is broken
+            GameManager.Instance?.RecordWipeout();
             OnRagdollStart?.Invoke();
 
             // Disable normal controls
@@ -231,6 +238,9 @@ namespace Shredsquatch.Player
 
             yield return new WaitForSeconds(ragdollTime);
 
+            // Tumbled into a crevasse meanwhile: nobody gets up down there (the run is ending)
+            if (InCrevasse) yield break;
+
             // End ragdoll
             SetRagdollActive(false);
             _isInRagdoll = false;
@@ -254,6 +264,10 @@ namespace Shredsquatch.Player
             yield return new WaitForSeconds(Constants.Crash.RecoveryTime);
 
             _isRecovering = false;
+
+            // Never hand the controls back halfway down a crevasse
+            if (InCrevasse) yield break;
+
             _physics.MovementLocked = false;
             _physics.SetSpeedAfterRecovery();
 

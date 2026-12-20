@@ -2,11 +2,14 @@ using System.Collections.Generic;
 using System.Text;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.UI;
 using Shredsquatch.Audio;
 using Shredsquatch.Audio.Synth;
 using Shredsquatch.Core;
 using Shredsquatch.Progression;
 using Shredsquatch.UI.Layout;
+using Shredsquatch.Wildlife;
+using RiderPreview = Shredsquatch.Player.RiderPreview;
 
 namespace Shredsquatch.UI
 {
@@ -14,6 +17,8 @@ namespace Shredsquatch.UI
     /// The screens around a run: title, pause, game over and settings. Built in code from
     /// MenuLayout on its own canvas and driven by the game state, so the scene needs no menu
     /// objects. Works with keyboard, gamepad and mouse, and owns the pause key while it exists.
+    /// The settings page shows the chosen rider turning beside its rows (RiderPreview renders
+    /// only while the page is open).
     /// </summary>
     [DefaultExecutionOrder(100)]   // after gameplay: a key that closes a menu is not also read as a jump
     public class GameFlowUI : MonoBehaviour
@@ -63,7 +68,19 @@ namespace Shredsquatch.UI
 
         private AchievementManager _achievements;
         private readonly List<string> _runAchievements = new List<string>();
+        private int _runBearsTagged;
         private readonly StringBuilder _builder = new StringBuilder(256);
+
+        // The results rows' labels, with and without the targets row
+        private string _overLabels;
+        private string _overLabelsNoTargets;
+
+        // The rider preview: its picture, the box it is fitted into, and the preview told to render
+        private RawImage _preview;
+        private RectTransform _previewBox;
+        private Texture _previewTexture;
+        private RiderPreview _previewSource;
+        private bool _previewFailed;
 
         /// <summary>The mode the title screen will start.</summary>
         public GameMode SelectedMode => _mode;
@@ -90,6 +107,7 @@ namespace Shredsquatch.UI
             {
                 gm.OnStateChanged += HandleStateChanged;
                 gm.OnRunStarted += HandleRunStarted;
+                gm.OnReturnedToMenu += HandleReturnedToMenu;
                 gm.MenuOwnsPause = true;
 
                 int saved = PlayerPrefs.GetInt(LastModeKey, 0);
@@ -100,6 +118,9 @@ namespace Shredsquatch.UI
 
                 HandleStateChanged(gm.CurrentState);
             }
+
+            // A bear tagged on the run is named on its results
+            WildlifeEvents.Happened += HandleWildlife;
         }
 
         private void OnDestroy()
@@ -113,10 +134,14 @@ namespace Shredsquatch.UI
             {
                 gm.OnStateChanged -= HandleStateChanged;
                 gm.OnRunStarted -= HandleRunStarted;
+                gm.OnReturnedToMenu -= HandleReturnedToMenu;
                 gm.MenuOwnsPause = false;
             }
 
+            WildlifeEvents.Happened -= HandleWildlife;
+
             SetAchievementManager(null);
+            SetPreviewActive(false);
             if (_canvas != null) Destroy(_canvas.gameObject);
         }
 
@@ -138,6 +163,17 @@ namespace Shredsquatch.UI
         private void HandleRunStarted()
         {
             _runAchievements.Clear();
+            _runBearsTagged = 0;
+        }
+
+        private void HandleReturnedToMenu()
+        {
+            _runBearsTagged = 0;
+        }
+
+        private void HandleWildlife(WildlifeNews news)
+        {
+            if (news.Moment == WildlifeMoment.BearTagged) _runBearsTagged++;
         }
 
         #region Building
@@ -153,6 +189,12 @@ namespace Shredsquatch.UI
             AddScreen(Page.Settings, MenuLayout.BuildSettings(), MenuLayout.SettingsItems);
 
             _views[Page.Title].SetText(MenuLayout.TitleVersion, "v" + Constants.Version.Number);
+            BuildPreview(_views[Page.Settings]);
+
+            _overLabels = string.Join("\n", MenuLayout.OverRows);
+            var rows = new List<string>(MenuLayout.OverRows);
+            rows.RemoveAt(MenuLayout.OverTargetsRow);
+            _overLabelsNoTargets = string.Join("\n", rows);
 
 #if UNITY_WEBGL && !UNITY_EDITOR
             // A browser tab has nothing to quit to
@@ -179,6 +221,30 @@ namespace Shredsquatch.UI
             }
 
             view.Root.gameObject.SetActive(false);
+        }
+
+        /// <summary>
+        /// The rider preview's picture: a RawImage centred in the preview box, sized to the
+        /// texture when one arrives. Off until then (with no texture it would be a white box).
+        /// </summary>
+        private void BuildPreview(UiView view)
+        {
+            _previewBox = view.Rect(MenuLayout.SetPreview);
+            if (_previewBox == null) return;
+
+            var go = new GameObject("Picture", typeof(RectTransform));
+            go.layer = _previewBox.gameObject.layer;
+            var rect = (RectTransform)go.transform;
+            rect.SetParent(_previewBox, false);
+            rect.anchorMin = new Vector2(0.5f, 0.5f);
+            rect.anchorMax = new Vector2(0.5f, 0.5f);
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.anchoredPosition = Vector2.zero;
+            rect.sizeDelta = _previewBox.rect.size;
+
+            _preview = go.AddComponent<RawImage>();
+            _preview.raycastTarget = false;
+            _preview.enabled = false;
         }
 
         #endregion
@@ -222,6 +288,8 @@ namespace Shredsquatch.UI
             _selected = 0;
             _repeatDirection = 0;
             _requireRelease = true;
+            _hintFlash = 0f;
+            SetPreviewActive(screen == Page.Settings);
             if (screen == Page.None) return;
 
             if (selectedItem != null) _selected = Mathf.Max(0, _items[screen].IndexOf(selectedItem));
@@ -260,6 +328,14 @@ namespace Shredsquatch.UI
             for (int i = 0; i < items.Count; i++)
             {
                 view.SetColor(items[i], UiFactory.ToColor(i == _selected ? UiColors.ButtonSelected : UiColors.Button));
+            }
+
+            // The line under the settings rows describes the row the cursor is on, and a flash of
+            // it was about the row the cursor was on before
+            if (_screen == Page.Settings)
+            {
+                _hintFlash = 0f;
+                RefreshSettingsHint();
             }
         }
 
@@ -385,23 +461,40 @@ namespace Shredsquatch.UI
             UiView view = _views[Page.GameOver];
             RunStats run = gm.CurrentRun;
             RunResult result = gm.LastRunResult ?? new RunResult();
-            bool caught = gm.LastEndReason == RunEndReason.Caught;
+            RunEndReason reason = gm.LastEndReason;
 
-            view.SetText(MenuLayout.OverTitle, caught ? "SQUATCHED!" : "RUN OVER");
-            view.SetText(MenuLayout.OverSubtitle, caught
-                ? "It caught you " + UiText.Km(run.Distance) + " down the mountain."
-                : "You called it at " + UiText.Km(run.Distance) + ".");
+            // Caught, squashed in a crevasse, or ended by the rider
+            view.SetText(MenuLayout.OverTitle, RunEndText.Title(reason));
+            view.SetTextColor(MenuLayout.OverTitle, UiFactory.ToColor(RunEndText.TitleColor(reason)));
+            view.SetText(MenuLayout.OverSubtitle, RunEndText.Subtitle(reason, UiText.Km(run.Distance)));
+
+            // The targets row only for a run that hit something
+            bool targets = run.TargetsHit > 0;
+            view.SetText(MenuLayout.OverLabels, targets ? _overLabels : _overLabelsNoTargets);
 
             _builder.Length = 0;
             _builder.Append(UiText.Km(run.Distance)).Append('\n');
             _builder.Append(UiText.Number(run.TrickScore)).Append('\n');
             _builder.Append(run.TrickCount).Append('\n');
             _builder.Append('x').Append(run.MaxCombo).Append('\n');
+            if (targets)
+            {
+                // Their points are already in the trick score; say what they came to
+                _builder.Append(run.TargetsHit).Append("  (+").Append(UiText.Number(run.TargetPoints)).Append(")\n");
+            }
             _builder.Append(UiText.Whole(run.MaxSpeed)).Append(" km/h\n");
-            _builder.Append(run.CoinsCollected).Append('\n');
+            _builder.Append(run.CoinsCollected);
+            if (run.CoinBonusActive)
+            {
+                // The coin bonus is already in the trick score it doubled; say that it applied
+                _builder.Append(" (").Append(UiText.Times(run.CoinTrickMultiplier)).Append(" tricks)");
+            }
+            _builder.Append('\n');
             _builder.Append(UiText.Clock(run.RunTime)).Append('\n');
+            AppendScoreBonuses(_builder, run);
+            _builder.Append('\n');
 
-            // Distance x (1 + tricks / 10,000): small numbers, so keep a decimal
+            // Distance x (1 + tricks / 10,000) x the bonuses: small numbers, so keep a decimal
             _builder.Append(UiText.Tenths(run.CalculateTotalScore()));
             view.SetText(MenuLayout.OverValues, _builder.ToString());
 
@@ -431,12 +524,17 @@ namespace Shredsquatch.UI
             int rank = FindRank(run.Distance);
             if (rank > 0) _builder.Append("Leaderboard rank #").Append(rank).Append('\n');
 
+            // The chase the rider won: "Tagged a bear!"
+            string bears = WildlifeText.BearsTagged(_runBearsTagged);
+            if (bears != null) _builder.Append(bears).Append('\n');
+
             for (int i = 0; i < result.Unlocks.Count; i++)
             {
                 _builder.Append("\nUnlocked: ").Append(result.Unlocks[i]);
             }
-            // The panel has room for a handful of lines; summarise the rest
-            const int shownAchievements = 4;
+            // The panel has room for a handful of lines (one fewer achievement when a bear line
+            // took one); summarise the rest
+            int shownAchievements = bears != null ? 3 : 4;
             for (int i = 0; i < _runAchievements.Count && i < shownAchievements; i++)
             {
                 _builder.Append("\nAchievement: ").Append(_runAchievements[i]);
@@ -451,6 +549,22 @@ namespace Shredsquatch.UI
                 _builder.Append("\nNext unlock at ").Append(UiText.Whole(next.DistanceKm)).Append(" km:\n").Append(next.Description);
             }
             view.SetText(MenuLayout.OverNews, _builder.ToString());
+        }
+
+        /// <summary>
+        /// The multipliers the total score was given: "x1.3 streak  x1.5 speed", or "none".
+        /// </summary>
+        private static void AppendScoreBonuses(StringBuilder builder, RunStats run)
+        {
+            float streak = run.StreakMultiplier;
+            float speed = run.SpeedMultiplier;
+            bool hasStreak = streak > 1f;
+            bool hasSpeed = speed > 1f;
+
+            if (hasStreak) builder.Append(UiText.Times(streak)).Append(" streak");
+            if (hasStreak && hasSpeed) builder.Append("  ");
+            if (hasSpeed) builder.Append(UiText.Times(speed)).Append(" speed");
+            if (!hasStreak && !hasSpeed) builder.Append("none");
         }
 
         /// <summary>Where this run's distance sits on the local board, or 0 when it is not on it.</summary>
@@ -480,12 +594,221 @@ namespace Shredsquatch.UI
             SetSlider(view, MenuLayout.SetLook, lookFill, UiText.Tenths(look) + "x");
 
             view.SetText(MenuLayout.SetHaptics + MenuLayout.ValueSuffix, GameSettings.Haptics ? "ON" : "OFF");
+
+            // What is worn, which is the saved choice only while that is unlocked
+            float best = BestDistance();
+            RiderSkinDefinition rider = CurrentRider(best);
+            view.SetText(MenuLayout.SetRider + MenuLayout.ValueSuffix,
+                ChoiceLabel(rider.Name, Cosmetics.UnlockedCount(Cosmetics.RiderSkins, best) > 1));
+            RefreshColour(view, rider);
+
+            SkinDefinition skin = Cosmetics.Skin(Cosmetics.Resolve(GameSettings.SasquatchSkin, best));
+            view.SetText(MenuLayout.SetSkin + MenuLayout.ValueSuffix,
+                ChoiceLabel(skin.Name, Cosmetics.UnlockedCount(Cosmetics.Skins, best) > 1));
+
+            TrailDefinition trail = Cosmetics.Trail(Cosmetics.Resolve(GameSettings.BoardTrail, best));
+            view.SetText(MenuLayout.SetTrail + MenuLayout.ValueSuffix,
+                ChoiceLabel(trail.Name, Cosmetics.UnlockedCount(Cosmetics.Trails, best) > 1));
+
+            RefreshSettingsHint();
+        }
+
+        /// <summary>
+        /// The colour row: the toy colour's name with a chip of the plastic beside it, for an
+        /// outfit made of it; dimmed, naming the outfits that are, for one that is not. The
+        /// preview's caption says what the outfit throws.
+        /// </summary>
+        private void RefreshColour(UiView view, RiderSkinDefinition rider)
+        {
+            ToyColorDefinition toy = CurrentToyColor();
+            bool coloured = rider.UsesToyColor;
+            string valueId = MenuLayout.SetColour + MenuLayout.ValueSuffix;
+
+            view.SetText(valueId, coloured
+                ? ChoiceLabel(toy.Name, Cosmetics.ToyColors.Length > 1)
+                : SettingsText.ColourOnly());
+            Color ink = UiFactory.ToColor(coloured ? UiColors.White : UiColors.Dim);
+            view.SetTextColor(MenuLayout.SetColour, ink);
+            view.SetTextColor(valueId, ink);
+
+            // The chip: the plastic's darker edge round its face, and a glint
+            view.SetColor(MenuLayout.SetColourChip, UiFactory.ToColor(toy.Shade));
+            view.SetColor(MenuLayout.SetColourFace, UiFactory.ToColor(toy.Plastic));
+            view.SetActive(MenuLayout.SetColourChip, coloured);
+            if (coloured) PlaceChip(view, valueId);
+
+            view.SetText(MenuLayout.SetPreviewName, rider.Name.ToUpperInvariant());
+            view.SetText(MenuLayout.SetPreviewNote, SettingsText.Throws(rider, toy));
+        }
+
+        /// <summary>Sit the colour chip just left of the colour's name, whatever its length.</summary>
+        private static void PlaceChip(UiView view, string valueId)
+        {
+            RectTransform chip = view.Rect(MenuLayout.SetColourChip);
+            Text value = view.Label(valueId);
+            if (chip == null || value == null) return;
+
+            float right = MenuLayout.ValueInset + value.preferredWidth + MenuLayout.ChipGap;
+            chip.anchoredPosition = new Vector2(-right, 0f);
+        }
+
+        private static RiderSkinDefinition CurrentRider(float best)
+        {
+            return Cosmetics.RiderSkin(Cosmetics.Resolve(GameSettings.RiderSkin, best));
+        }
+
+        private static ToyColorDefinition CurrentToyColor()
+        {
+            return Cosmetics.Toy(Cosmetics.Resolve(GameSettings.RiderColor));
+        }
+
+        /// <summary>A choice row's value: arrows either side only when there is something to step to.</summary>
+        private static string ChoiceLabel(string name, bool canChange)
+        {
+            return SettingsText.Choice(name, canChange);
+        }
+
+        private static float BestDistance()
+        {
+            GameManager gm = GameManager.Instance;
+            return gm != null ? gm.Progress.BestDistance : 0f;
+        }
+
+        /// <summary>
+        /// Under the settings rows: for the skin and trail rows, how many are unlocked and where
+        /// the next one is. Locked ones are skipped when stepping, so this is where they show.
+        /// </summary>
+        private void RefreshSettingsHint()
+        {
+            UiView view = _views[Page.Settings];
+            float best = BestDistance();
+
+            string hint = string.Empty;
+            switch (_screen == Page.Settings ? CurrentItem() : null)
+            {
+                case MenuLayout.SetRider:
+                    hint = CurrentRider(best).Blurb;
+                    break;
+                case MenuLayout.SetColour:
+                    hint = SettingsText.ColourHint(CurrentRider(best));
+                    break;
+                case MenuLayout.SetSkin:
+                    hint = UnlockHint("skins", Cosmetics.Skins, 0, best);
+                    break;
+                case MenuLayout.SetTrail:
+                    // "None" is not a trail to unlock
+                    hint = UnlockHint("trails", Cosmetics.Trails, 1, best);
+                    break;
+            }
+
+            view.SetText(MenuLayout.SetHint, hint);
+            view.SetTextColor(MenuLayout.SetHint, UiFactory.ToColor(_hintFlash > 0f ? UiColors.Warning : UiColors.Dim));
+        }
+
+        private static string UnlockHint(string plural, CosmeticDefinition[] items, int notCounted, float best)
+        {
+            int total = items.Length - notCounted;
+            int unlocked = Cosmetics.UnlockedCount(items, best) - notCounted;
+            float nextKm = Cosmetics.NextUnlockKm(items, best);
+
+            if (nextKm <= 0f) return "All " + total + " " + plural + " unlocked";
+
+            return unlocked + " of " + total + " " + plural + " unlocked. Next at " + UiText.Whole(nextKm)
+                + " km (your best: " + UiText.Km(best) + ")";
         }
 
         private static void SetSlider(UiView view, string id, float fill, string label)
         {
             view.SetFill(id + MenuLayout.BarSuffix, fill);
             view.SetText(id + MenuLayout.ValueSuffix, label);
+        }
+
+        #endregion
+
+        #region Rider preview
+
+        /// <summary>
+        /// Ask the rider preview to render while the settings page is up, and to stop when it
+        /// goes: it costs a camera render every frame. Safe to call every frame.
+        /// </summary>
+        private void SetPreviewActive(bool on)
+        {
+            RiderPreview source = on ? RiderPreview.Instance : null;
+            if (source != _previewSource)
+            {
+                // A preview that was replaced (or that the page is leaving) stops rendering
+                if (_previewSource != null) TellPreview(_previewSource, false);
+                if (source != null) TellPreview(source, true);
+                _previewSource = source;
+            }
+
+            if (source == null) ShowPreviewTexture(null);
+        }
+
+        private void UpdatePreview()
+        {
+            // The preview may be made (or remade) after the page opened
+            SetPreviewActive(true);
+            if (_previewSource == null || _previewFailed) return;
+
+            Texture texture;
+            try
+            {
+                texture = _previewSource.PreviewTexture;
+            }
+            catch (System.Exception ex)
+            {
+                NoteFailure(ref _previewFailed, "The rider preview", ex);
+                texture = null;
+            }
+            ShowPreviewTexture(texture);
+        }
+
+        private void ShowPreviewTexture(Texture texture)
+        {
+            if (_preview == null) return;
+
+            if (texture != _previewTexture)
+            {
+                _previewTexture = texture;
+                _preview.texture = texture;
+                FitPreview();
+            }
+
+            bool show = texture != null;
+            if (_preview.enabled != show) _preview.enabled = show;
+        }
+
+        /// <summary>The whole picture, as big as the box allows, centred: nothing of the rider is cut off.</summary>
+        private void FitPreview()
+        {
+            if (_previewTexture == null || _previewBox == null) return;
+
+            Vector2 box = _previewBox.rect.size;
+            float width = _previewTexture.width;
+            float height = _previewTexture.height;
+            if (width <= 0f || height <= 0f || box.x <= 0f || box.y <= 0f) return;
+
+            float scale = Mathf.Min(box.x / width, box.y / height);
+            _preview.rectTransform.sizeDelta = new Vector2(width * scale, height * scale);
+        }
+
+        /// <summary>
+        /// Start or stop the preview's render. The settings page works without its picture: if
+        /// the preview ever fails, it is noted once and the box stays empty.
+        /// </summary>
+        private void TellPreview(RiderPreview preview, bool visible)
+        {
+            if (_previewFailed && visible) return;
+
+            try
+            {
+                preview.SetVisible(visible);
+            }
+            catch (System.Exception ex)
+            {
+                NoteFailure(ref _previewFailed, "The rider preview", ex);
+            }
         }
 
         #endregion
@@ -512,8 +835,14 @@ namespace Shredsquatch.UI
             if (_hintFlash > 0f)
             {
                 _hintFlash -= dt;
-                if (_hintFlash <= 0f && _screen == Page.Title) RefreshMode();
+                if (_hintFlash <= 0f)
+                {
+                    if (_screen == Page.Title) RefreshMode();
+                    else if (_screen == Page.Settings) RefreshSettingsHint();
+                }
             }
+
+            if (_screen == Page.Settings) UpdatePreview();
 
             Keyboard keyboard = Keyboard.current;
             Gamepad gamepad = Gamepad.current;
@@ -761,7 +1090,8 @@ namespace Shredsquatch.UI
         }
 
         /// <summary>
-        /// Change the value of the row under the cursor: the mode on the title, a slider or toggle in settings.
+        /// Change the value of the row under the cursor: the mode on the title, a slider, toggle
+        /// or choice (rider, colour, skin, trail) in settings.
         /// </summary>
         private void Adjust(string id, int direction, bool wrap = false, bool repeat = false)
         {
@@ -817,7 +1147,86 @@ namespace Shredsquatch.UI
                     GameSettings.Haptics = !GameSettings.Haptics;
                     AfterSettingChanged();
                     break;
+
+                case MenuLayout.SetRider:
+                {
+                    // A choice, like the mode row: holding the key must not spin through it
+                    if (repeat) break;
+                    float best = BestDistance();
+                    RiderSkinType current = Cosmetics.Resolve(GameSettings.RiderSkin, best);
+                    RiderSkinType next = Cosmetics.Next(current, direction, best);
+                    if (next == current)
+                    {
+                        NothingElseUnlocked();
+                        break;
+                    }
+                    GameSettings.RiderSkin = next;
+                    AfterSettingChanged();
+                    break;
+                }
+                case MenuLayout.SetColour:
+                {
+                    if (repeat) break;
+
+                    // Only an outfit made of toy plastic has a colour to change; the hint says which
+                    if (!CurrentRider(BestDistance()).UsesToyColor)
+                    {
+                        NothingElseUnlocked();
+                        break;
+                    }
+                    ToyColor current = Cosmetics.Resolve(GameSettings.RiderColor);
+                    ToyColor next = Cosmetics.Next(current, direction);
+                    if (next == current)
+                    {
+                        NothingElseUnlocked();
+                        break;
+                    }
+                    GameSettings.RiderColor = next;
+                    AfterSettingChanged();
+                    break;
+                }
+                case MenuLayout.SetSkin:
+                {
+                    if (repeat) break;
+                    float best = BestDistance();
+                    SasquatchSkinType current = Cosmetics.Resolve(GameSettings.SasquatchSkin, best);
+                    SasquatchSkinType next = Cosmetics.Next(current, direction, best);
+                    if (next == current)
+                    {
+                        NothingElseUnlocked();
+                        break;
+                    }
+                    GameSettings.SasquatchSkin = next;
+                    AfterSettingChanged();
+                    break;
+                }
+                case MenuLayout.SetTrail:
+                {
+                    if (repeat) break;
+                    float best = BestDistance();
+                    BoardTrailType current = Cosmetics.Resolve(GameSettings.BoardTrail, best);
+                    BoardTrailType next = Cosmetics.Next(current, direction, best);
+                    if (next == current)
+                    {
+                        NothingElseUnlocked();
+                        break;
+                    }
+                    GameSettings.BoardTrail = next;
+                    AfterSettingChanged();
+                    break;
+                }
             }
+        }
+
+        /// <summary>
+        /// A choice row with nothing else to pick (one skin unlocked, or a colour for an outfit
+        /// that has none): point at the line that says why instead of silently doing nothing.
+        /// </summary>
+        private void NothingElseUnlocked()
+        {
+            PlayUi(SoundId.UiBack);
+            _hintFlash = 1.2f;
+            RefreshSettingsHint();
         }
 
         private static float Step(float value, float delta, float min, float max, bool wrap)
@@ -856,9 +1265,15 @@ namespace Shredsquatch.UI
             }
             catch (System.Exception ex)
             {
-                if (!_soundFailed) Debug.LogWarning("[GameFlowUI] A menu sound failed: " + ex.Message);
-                _soundFailed = true;
+                NoteFailure(ref _soundFailed, "A menu sound", ex);
             }
+        }
+
+        /// <summary>Something the menus can do without (a sound, the rider preview) failed: say so once.</summary>
+        private static void NoteFailure(ref bool failed, string what, System.Exception ex)
+        {
+            if (!failed) Debug.LogWarning("[GameFlowUI] " + what + " failed: " + ex.Message);
+            failed = true;
         }
 
         #endregion

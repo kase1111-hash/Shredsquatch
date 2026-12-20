@@ -31,7 +31,8 @@ namespace Shredsquatch.Rendering
         public SkyColor LightColor;
         public float LightIntensity;
         public SkyColor Ambient;
-        public SkyColor Horizon;        // fog colour, and the sky behind it
+        public SkyColor Horizon;        // fog colour, and the sky where it meets the land
+        public SkyColor Zenith;         // the sky overhead
         public float Visibility;        // metres at which fog hides half of what is there
         public float Night;             // 0 by day, 1 at night (headlamp, glow effects)
     }
@@ -76,8 +77,9 @@ namespace Shredsquatch.Rendering
             public float Intensity;
             public SkyColor Ambient;
             public SkyColor Horizon;
+            public SkyColor Zenith;
 
-            public Key(float km, float elevation, float azimuth, SkyColor light, float intensity, SkyColor ambient, SkyColor horizon)
+            public Key(float km, float elevation, float azimuth, SkyColor light, float intensity, SkyColor ambient, SkyColor horizon, SkyColor zenith)
             {
                 Km = km;
                 Elevation = elevation;
@@ -86,6 +88,7 @@ namespace Shredsquatch.Rendering
                 Intensity = intensity;
                 Ambient = ambient;
                 Horizon = horizon;
+                Zenith = zenith;
             }
         }
 
@@ -93,25 +96,27 @@ namespace Shredsquatch.Rendering
         // throws shadows over it, climbs, and sets ahead of the rider. It never starts behind
         // them: the slope faces downhill, and a low sun up the hill would not reach it at all.
         //
-        // Levels are set so the slope's sunlit side stays just inside full white (ambient plus
-        // sun times SlopeFacing, at most about 1.1 before the snow's own colour) and its shaded
-        // side stays clearly darker. Snow lit past white loses all its shape.
+        // Levels are worked out in linear light, which is what the project renders in (colours
+        // here are display values and are converted on the way in; see ToLinear). Sunlit snow
+        // on the mean slope lands just inside white at midday and takes the sun's colour at
+        // dawn and dusk; the shade is the ambient colour, kept bright and blue enough that a
+        // shadow on snow reads as a shadow and not as a hole. Snow lit past white loses its shape.
         private static readonly Key[] SunKeys =
         {
-            new Key(0.0f, 12f, 85f, new SkyColor(1.00f, 0.62f, 0.45f), 1.20f, new SkyColor(0.50f, 0.46f, 0.56f), new SkyColor(0.95f, 0.76f, 0.72f)),
-            new Key(2.0f, 26f, 90f, new SkyColor(1.00f, 0.84f, 0.68f), 1.00f, new SkyColor(0.52f, 0.54f, 0.62f), new SkyColor(0.90f, 0.86f, 0.88f)),
-            new Key(3.5f, 50f, 95f, new SkyColor(1.00f, 0.97f, 0.92f), 0.78f, new SkyColor(0.44f, 0.48f, 0.53f), new SkyColor(0.78f, 0.87f, 0.96f)),
-            new Key(5.5f, 50f, 110f, new SkyColor(1.00f, 0.97f, 0.92f), 0.78f, new SkyColor(0.44f, 0.48f, 0.53f), new SkyColor(0.78f, 0.87f, 0.96f)),
-            new Key(7.0f, 20f, 135f, new SkyColor(1.00f, 0.72f, 0.42f), 1.00f, new SkyColor(0.56f, 0.50f, 0.54f), new SkyColor(0.96f, 0.74f, 0.56f)),
-            new Key(9.4f, 5f, 155f, new SkyColor(1.00f, 0.45f, 0.30f), 0.50f, new SkyColor(0.40f, 0.34f, 0.46f), new SkyColor(0.72f, 0.42f, 0.44f)),
+            new Key(0.0f, 18f, 85f, new SkyColor(1.00f, 0.70f, 0.36f), 1.90f, new SkyColor(0.60f, 0.58f, 0.71f), new SkyColor(0.95f, 0.76f, 0.72f), new SkyColor(0.44f, 0.50f, 0.78f)),
+            new Key(2.0f, 30f, 90f, new SkyColor(1.00f, 0.86f, 0.62f), 1.15f, new SkyColor(0.63f, 0.65f, 0.77f), new SkyColor(0.90f, 0.86f, 0.88f), new SkyColor(0.40f, 0.60f, 0.90f)),
+            new Key(3.5f, 50f, 95f, new SkyColor(1.00f, 0.94f, 0.80f), 0.82f, new SkyColor(0.66f, 0.71f, 0.80f), new SkyColor(0.78f, 0.87f, 0.96f), new SkyColor(0.28f, 0.54f, 0.92f)),
+            new Key(5.5f, 50f, 110f, new SkyColor(1.00f, 0.94f, 0.80f), 0.82f, new SkyColor(0.66f, 0.71f, 0.80f), new SkyColor(0.78f, 0.87f, 0.96f), new SkyColor(0.28f, 0.54f, 0.92f)),
+            new Key(7.0f, 22f, 135f, new SkyColor(1.00f, 0.72f, 0.36f), 1.25f, new SkyColor(0.60f, 0.56f, 0.68f), new SkyColor(0.96f, 0.74f, 0.56f), new SkyColor(0.34f, 0.38f, 0.68f)),
+            new Key(9.2f, 6f, 155f, new SkyColor(1.00f, 0.42f, 0.22f), 0.90f, new SkyColor(0.40f, 0.36f, 0.52f), new SkyColor(0.72f, 0.42f, 0.44f), new SkyColor(0.16f, 0.16f, 0.38f)),
 
             // Sunset: the light fades to nothing just before the moon takes over at NightStartKm
-            new Key(NightStartKm, 3f, 160f, new SkyColor(0.80f, 0.40f, 0.40f), 0.02f, new SkyColor(0.22f, 0.22f, 0.34f), new SkyColor(0.20f, 0.14f, 0.24f))
+            new Key(NightStartKm, 3f, 160f, new SkyColor(0.80f, 0.40f, 0.40f), 0.02f, new SkyColor(0.24f, 0.25f, 0.40f), new SkyColor(0.20f, 0.14f, 0.24f), new SkyColor(0.06f, 0.07f, 0.18f))
         };
 
         private static readonly Key Moon = new Key(
-            NightStartKm + BlendKm, 40f, 150f, new SkyColor(0.60f, 0.70f, 1.00f), 0.24f,
-            new SkyColor(0.17f, 0.21f, 0.33f), new SkyColor(0.06f, 0.08f, 0.15f));
+            NightStartKm + BlendKm, 40f, 150f, new SkyColor(0.60f, 0.72f, 1.00f), 0.42f,
+            new SkyColor(0.20f, 0.24f, 0.40f), new SkyColor(0.06f, 0.08f, 0.15f), new SkyColor(0.015f, 0.025f, 0.07f));
 
         /// <summary>
         /// The sky at a distance down the mountain. headlamp widens what the rider can see at night.
@@ -138,7 +143,8 @@ namespace Shredsquatch.Rendering
                     LightColor = SkyColor.Lerp(sunset.Light, Moon.Light, t),
                     LightIntensity = sunset.Intensity + (Moon.Intensity - sunset.Intensity) * t,
                     Ambient = SkyColor.Lerp(sunset.Ambient, Moon.Ambient, t),
-                    Horizon = SkyColor.Lerp(sunset.Horizon, Moon.Horizon, t)
+                    Horizon = SkyColor.Lerp(sunset.Horizon, Moon.Horizon, t),
+                    Zenith = SkyColor.Lerp(sunset.Zenith, Moon.Zenith, t)
                 };
             }
 
@@ -164,7 +170,8 @@ namespace Shredsquatch.Rendering
                 LightColor = SkyColor.Lerp(a.Light, b.Light, t),
                 LightIntensity = a.Intensity + (b.Intensity - a.Intensity) * t,
                 Ambient = SkyColor.Lerp(a.Ambient, b.Ambient, t),
-                Horizon = SkyColor.Lerp(a.Horizon, b.Horizon, t)
+                Horizon = SkyColor.Lerp(a.Horizon, b.Horizon, t),
+                Zenith = SkyColor.Lerp(a.Zenith, b.Zenith, t)
             };
         }
 
@@ -183,6 +190,28 @@ namespace Shredsquatch.Rendering
             double facing = (Math.Sin(elevation) - SlopeGrade * Math.Cos(azimuth) * Math.Cos(elevation))
                 / Math.Sqrt(1.0 + SlopeGrade * SlopeGrade);
             return facing < 0.0 ? 0f : (float)facing;
+        }
+
+        /// <summary>
+        /// A display (sRGB) colour component as the amount of light it stands for. The project
+        /// renders in linear light, so this is what the lighting sums are done in.
+        /// </summary>
+        public static float ToLinear(float display)
+        {
+            if (display <= 0f) return 0f;
+            return display <= 0.04045f ? display / 12.92f : MathF.Pow((display + 0.055f) / 1.055f, 2.4f);
+        }
+
+        /// <summary>
+        /// The light falling on the mean slope in one colour channel, in linear light: the
+        /// ambient plus the sun or moon where it faces them. 1 is as much as a white surface
+        /// can show; the snow is a little under white, so slightly more than 1 still fits.
+        /// </summary>
+        public static float SlopeLight(SkyState sky, int channel)
+        {
+            float ambient = channel == 0 ? sky.Ambient.R : (channel == 1 ? sky.Ambient.G : sky.Ambient.B);
+            float light = channel == 0 ? sky.LightColor.R : (channel == 1 ? sky.LightColor.G : sky.LightColor.B);
+            return ToLinear(ambient) + sky.LightIntensity * SlopeFacing(sky.LightElevation, sky.LightAzimuth) * ToLinear(light);
         }
 
         /// <summary>

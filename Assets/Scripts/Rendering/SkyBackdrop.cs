@@ -1,0 +1,284 @@
+using UnityEngine;
+using UnityEngine.Rendering;
+using Shredsquatch.Art;
+
+namespace Shredsquatch.Rendering
+{
+    /// <summary>
+    /// Draws what SkyDome describes around the camera: the sky's gradient, the sun or moon,
+    /// stars and far ridgelines. EnvironmentController owns one and hands it the sky each frame.
+    ///
+    /// The layers are plain coloured meshes with no lighting and no fog, drawn after the solid
+    /// world and before anything see-through, in a fixed order. They never write depth, so the
+    /// mountain always covers them, and where there is no mountain they cover the camera's flat
+    /// background colour.
+    /// </summary>
+    public class SkyBackdrop : MonoBehaviour
+    {
+        // Unlit, takes vertex colours, blends by alpha, tests depth but does not write it.
+        // It ships with every build (it is on the always-included list).
+        private const string ShaderName = "Sprites/Default";
+
+        // Just past the last solid thing (2500) and well before ordinary transparents (3000)
+        private const int FirstQueue = 2501;
+
+        // Of the camera's far plane. The dome's flat facets sit a little inside its radius.
+        private const float RadiusFraction = 0.9f;
+
+        // A sky that has moved less than this (in colour, 0-1, or degrees / 100) is not redrawn
+        private const float RedrawStep = 0.0015f;
+
+        private Camera _camera;
+        private bool _linear;
+
+        private Mesh _domeMesh;
+        private Mesh _ridgeMesh;
+        private Mesh _starMesh;
+        private Mesh _discMesh;
+
+        private Material _domeMaterial;
+        private Material _ridgeMaterial;
+        private Material _starMaterial;
+        private Material _discMaterial;
+
+        private MeshRenderer _starRenderer;
+        private MeshRenderer _discRenderer;
+        private Transform _disc;
+
+        private SkyColor[] _domeModel;
+        private SkyColor[] _ridgeModel;
+        private Color[] _domeColors;
+        private Color[] _ridgeColors;
+
+        private SkyState _drawn;
+        private float _drawnClear;
+        private bool _hasDrawn;
+
+        /// <summary>
+        /// Builds the backdrop for a camera. Returns null (and the sky stays the flat background
+        /// colour) if the shader it needs is not in the build.
+        /// </summary>
+        public static SkyBackdrop Create(Camera camera)
+        {
+            if (camera == null) return null;
+
+            Shader shader = Shader.Find(ShaderName);
+            if (shader == null)
+            {
+                Debug.LogWarning("[SkyBackdrop] Shader '" + ShaderName + "' is not available; the sky stays a flat colour");
+                return null;
+            }
+
+            var go = new GameObject("Sky");
+            var backdrop = go.AddComponent<SkyBackdrop>();
+            backdrop.Build(camera, shader);
+            return backdrop;
+        }
+
+        private void Build(Camera camera, Shader shader)
+        {
+            _camera = camera;
+
+            // Mesh colours reach this shader as they are, and the project may render in linear
+            // light: the model's colours are display colours and are converted on the way in
+            _linear = QualitySettings.activeColorSpace == ColorSpace.Linear;
+
+            SkyMesh dome = SkyDome.BuildDome();
+            SkyMesh ridges = SkyDome.BuildRidges();
+            SkyMesh stars = SkyDome.BuildStars();
+            SkyMesh disc = SkyDome.BuildDisc();
+
+            _domeModel = new SkyColor[dome.Vertices.Length];
+            _ridgeModel = new SkyColor[ridges.Vertices.Length];
+            _domeColors = new Color[dome.Vertices.Length];
+            _ridgeColors = new Color[ridges.Vertices.Length];
+
+            _domeMesh = ToMesh("SkyDome", dome, true);
+            _ridgeMesh = ToMesh("SkyRidges", ridges, true);
+            _starMesh = ToMesh("SkyStars", stars, false);
+            _discMesh = ToMesh("SkyDisc", disc, false);
+
+            _domeMaterial = NewMaterial(shader, FirstQueue);
+            _starMaterial = NewMaterial(shader, FirstQueue + 1);
+            _discMaterial = NewMaterial(shader, FirstQueue + 2);
+            _ridgeMaterial = NewMaterial(shader, FirstQueue + 3);
+
+            AddLayer("Dome", _domeMesh, _domeMaterial);
+            _starRenderer = AddLayer("Stars", _starMesh, _starMaterial);
+            _discRenderer = AddLayer("Disc", _discMesh, _discMaterial);
+            AddLayer("Ridges", _ridgeMesh, _ridgeMaterial);
+
+            _disc = _discRenderer.transform;
+            _starRenderer.enabled = false;
+            _discRenderer.enabled = false;
+
+            Follow(camera);
+        }
+
+        private void OnEnable()
+        {
+            RenderPipelineManager.beginCameraRendering += HandleBeginCameraRendering;
+        }
+
+        private void OnDisable()
+        {
+            RenderPipelineManager.beginCameraRendering -= HandleBeginCameraRendering;
+        }
+
+        private void OnDestroy()
+        {
+            DestroyNow(_domeMesh);
+            DestroyNow(_ridgeMesh);
+            DestroyNow(_starMesh);
+            DestroyNow(_discMesh);
+            DestroyNow(_domeMaterial);
+            DestroyNow(_ridgeMaterial);
+            DestroyNow(_starMaterial);
+            DestroyNow(_discMaterial);
+        }
+
+        private static void DestroyNow(Object asset)
+        {
+            if (asset != null) Destroy(asset);
+        }
+
+        // The sky is centred on whatever is looking at it, at the moment it looks: the camera
+        // may still move after every LateUpdate has run
+        private void HandleBeginCameraRendering(ScriptableRenderContext context, Camera camera)
+        {
+            if (camera == _camera) Follow(camera);
+        }
+
+        private void LateUpdate()
+        {
+            if (_camera != null) Follow(_camera);
+        }
+
+        private void Follow(Camera camera)
+        {
+            Transform t = transform;
+            t.position = camera.transform.position;
+
+            float radius = Mathf.Max(10f, camera.farClipPlane * RadiusFraction);
+            if (!Mathf.Approximately(t.localScale.x, radius))
+            {
+                t.localScale = new Vector3(radius, radius, radius);
+            }
+        }
+
+        /// <summary>
+        /// Shows a sky. clear is 1 in fair weather and 0 in a storm (no glow, sun, stars or
+        /// ridges). The sky should already carry the weather's colours: see SkyDome.Overcast.
+        /// </summary>
+        public void Show(SkyState sky, float clear)
+        {
+            if (_domeMesh == null) return;
+            clear = Mathf.Clamp01(clear);
+
+            if (_hasDrawn && !Moved(sky, clear)) return;
+            _drawn = sky;
+            _drawnClear = clear;
+            _hasDrawn = true;
+
+            SkyDome.ColorDome(sky, clear, _domeModel);
+            Convert(_domeModel, _domeColors);
+            _domeMesh.SetColors(_domeColors);
+
+            SkyDome.ColorRidges(sky, clear, _ridgeModel);
+            Convert(_ridgeModel, _ridgeColors);
+            _ridgeMesh.SetColors(_ridgeColors);
+
+            // The stars and the disc are white meshes that fade at their edges; their colour
+            // and strength are the material's (which Unity converts by itself)
+            float stars = SkyDome.StarAlpha(sky, clear);
+            bool showStars = stars > 0.004f;
+            if (_starRenderer.enabled != showStars) _starRenderer.enabled = showStars;
+            if (showStars) _starMaterial.color = new Color(1f, 1f, 1f, stars);
+
+            float discAlpha = SkyDome.DiscAlpha(sky, clear);
+            bool showDisc = discAlpha > 0.004f;
+            if (_discRenderer.enabled != showDisc) _discRenderer.enabled = showDisc;
+            if (showDisc)
+            {
+                SkyColor face = SkyDome.DiscColor(sky);
+                _discMaterial.color = new Color(face.R, face.G, face.B, discAlpha);
+
+                Vec3 toward = SkyDome.TowardLight(sky);
+                float size = Mathf.Tan(SkyDome.DiscRadius(sky) * Mathf.Deg2Rad);
+                _disc.localRotation = Quaternion.LookRotation(new Vector3(toward.X, toward.Y, toward.Z), Vector3.up);
+                _disc.localScale = new Vector3(size, size, 1f);
+            }
+        }
+
+        private bool Moved(SkyState sky, float clear)
+        {
+            return Mathf.Abs(clear - _drawnClear) > RedrawStep
+                || Mathf.Abs(sky.LightElevation - _drawn.LightElevation) > RedrawStep * 100f
+                || Mathf.Abs(Mathf.DeltaAngle(sky.LightAzimuth, _drawn.LightAzimuth)) > RedrawStep * 100f
+                || Mathf.Abs(sky.LightIntensity - _drawn.LightIntensity) > RedrawStep
+                || Mathf.Abs(sky.Night - _drawn.Night) > RedrawStep
+                || Differs(sky.LightColor, _drawn.LightColor)
+                || Differs(sky.Horizon, _drawn.Horizon)
+                || Differs(sky.Zenith, _drawn.Zenith);
+        }
+
+        private static bool Differs(SkyColor a, SkyColor b)
+        {
+            // Night colours are small numbers and a small step in them shows, so the darker
+            // the colour the finer the step
+            float step = RedrawStep * Mathf.Clamp(Mathf.Max(a.R, Mathf.Max(a.G, a.B)) * 2f, 0.1f, 1f);
+            return Mathf.Abs(a.R - b.R) > step || Mathf.Abs(a.G - b.G) > step || Mathf.Abs(a.B - b.B) > step;
+        }
+
+        private void Convert(SkyColor[] from, Color[] to)
+        {
+            for (int i = 0; i < from.Length; i++)
+            {
+                var color = new Color(from[i].R, from[i].G, from[i].B, 1f);
+                to[i] = _linear ? color.linear : color;
+            }
+        }
+
+        private static Mesh ToMesh(string name, SkyMesh source, bool recolored)
+        {
+            var vertices = new Vector3[source.Vertices.Length];
+            var colors = new Color[source.Vertices.Length];
+            for (int i = 0; i < vertices.Length; i++)
+            {
+                Vec3 v = source.Vertices[i];
+                vertices[i] = new Vector3(v.X, v.Y, v.Z);
+                colors[i] = new Color(1f, 1f, 1f, source.Alpha != null ? source.Alpha[i] : 1f);
+            }
+
+            var mesh = new Mesh { name = name };
+            if (recolored) mesh.MarkDynamic();
+            mesh.SetVertices(vertices);
+            mesh.SetColors(colors);
+            mesh.SetTriangles(source.Triangles, 0);
+
+            // The camera is always inside the sky: it is never out of view
+            mesh.bounds = new Bounds(Vector3.zero, new Vector3(2.2f, 2.2f, 2.2f));
+            return mesh;
+        }
+
+        private static Material NewMaterial(Shader shader, int queue)
+        {
+            return new Material(shader) { name = "Sky", renderQueue = queue };
+        }
+
+        private MeshRenderer AddLayer(string name, Mesh mesh, Material material)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(transform, false);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+
+            var layer = go.AddComponent<MeshRenderer>();
+            layer.sharedMaterial = material;
+            layer.shadowCastingMode = ShadowCastingMode.Off;
+            layer.receiveShadows = false;
+            layer.lightProbeUsage = LightProbeUsage.Off;
+            layer.reflectionProbeUsage = ReflectionProbeUsage.Off;
+            return layer;
+        }
+    }
+}

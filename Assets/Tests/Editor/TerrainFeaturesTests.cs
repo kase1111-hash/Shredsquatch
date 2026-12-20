@@ -48,7 +48,7 @@ namespace Shredsquatch.Tests.Editor
         {
             var s = DefaultSettings();
             s.Enabled = false;
-            for (double z = 0; z < 8000; z += 37)
+            for (double z = 0; z < 12000; z += 37)
             {
                 for (double x = -1000; x < 1000; x += 41)
                 {
@@ -70,7 +70,7 @@ namespace Shredsquatch.Tests.Editor
             {
                 for (double x = -1200; x < 1200; x += 10)
                 {
-                    for (double z = 0; z < 8000; z += 10)
+                    for (double z = 0; z < 12000; z += 10)
                     {
                         double gx = (TerrainFeatures.HeightOffset(seed, s, x + 0.5, z) - TerrainFeatures.HeightOffset(seed, s, x - 0.5, z));
                         double gz = (TerrainFeatures.HeightOffset(seed, s, x, z + 0.5) - TerrainFeatures.HeightOffset(seed, s, x, z - 0.5));
@@ -96,8 +96,11 @@ namespace Shredsquatch.Tests.Editor
                     found++;
                     double cellX = TerrainFeatures.DropCellX;
                     double cellZ = TerrainFeatures.DropCellZ;
-                    Assert.GreaterOrEqual(d.LipX - 34, i * cellX + 8 - 1e-6);
-                    Assert.LessOrEqual(d.LipX + 34, (i + 1) * cellX - 8 + 1e-6);
+                    double half = d.Core + d.Shoulder;
+                    Assert.Greater(d.Core, 0.0);
+                    Assert.Greater(d.Shoulder, 0.0);
+                    Assert.GreaterOrEqual(d.LipX - half, i * cellX + 8 - 1e-6);
+                    Assert.LessOrEqual(d.LipX + half, (i + 1) * cellX - 8 + 1e-6);
                     Assert.GreaterOrEqual(d.LipZ - (d.RunUp + d.Table + 16), j * cellZ + 8 - 1e-6);
                     Assert.LessOrEqual(d.LipZ + d.Landing + 16, (j + 1) * cellZ - 8 + 1e-6);
                 }

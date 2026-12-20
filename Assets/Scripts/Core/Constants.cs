@@ -95,6 +95,15 @@ namespace Shredsquatch.Core
             public const int RailTransferMultiplier = 2;
             public const int RailSpinEntry = 500;
             public const int RailGrabBonus = 300;
+
+            // Run score multipliers (see RunStats)
+            public const float StreakBonusPerKm = 0.1f;        // per whole km without a wipeout
+            public const float StreakMultiplierMax = 2f;
+            public const float FastRunAverageKmh = 100f;       // average speed that earns the speed bonus
+            public const float FastRunMultiplier = 1.5f;
+            public const float FastRunMinDistanceKm = 1f;      // shorter runs have no meaningful average
+            public const int CoinBonusCoins = 10;              // coins in one run that start the coin bonus
+            public const float CoinBonusTrickMultiplier = 2f;  // on trick and grind points from then on
         }
 
         // Combo
@@ -177,6 +186,22 @@ namespace Shredsquatch.Core
             public const float HeadlampCone = 40f;
             public const float HeadlampPeripheral = 20f;
             public const float RearFog = 50f;
+        }
+
+        // The toy box: things on the slope that pay points when hit, and the Sasquatch stun.
+        // Each object pays once per run; the points count toward the trick score.
+        public static class Targets
+        {
+            public const int Balloon = 100;
+            public const int WarningSign = 150;
+            public const int InfoSign = 200;
+            public const int Snowman = 250;
+            public const int ChristmasTree = 300;   // its lights go out
+            public const int SasquatchStun = 500;   // only when the stun takes (not while immune)
+            public const int BearTag = 2000;        // riding into a bear in a chase: once per chase
+
+            public const float StunSeconds = 1.0f;          // "a slight stun": the Sasquatch staggers and stops
+            public const float StunImmunitySeconds = 3f;    // after a stun ends, hits only thud
         }
     }
 }

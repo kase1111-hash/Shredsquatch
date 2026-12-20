@@ -22,6 +22,10 @@ namespace Shredsquatch.Terrain
         private float[,] _heights;
         private float _vertexSpacing = 1f;
 
+        // The snow the chunk is drawn with, and how the renderer's materials are set up now
+        private Material _terrainMaterial;
+        private SurfaceLook _look;
+
         public bool IsActive => _isActive;
         public Bounds Bounds => _meshRenderer != null ? _meshRenderer.bounds : new Bounds(transform.position, Vector3.one * Size);
 
@@ -35,6 +39,8 @@ namespace Shredsquatch.Terrain
             if (_meshCollider == null) _meshCollider = GetComponent<MeshCollider>();
             if (_meshRenderer == null) _meshRenderer = GetComponent<MeshRenderer>();
 
+            _terrainMaterial = terrainMaterial;
+            _look = SurfaceLook.Snow;
             if (_meshRenderer != null && terrainMaterial != null)
             {
                 _meshRenderer.material = terrainMaterial;
@@ -59,10 +65,23 @@ namespace Shredsquatch.Terrain
         /// differences over it, so border vertices shade the same as the neighbouring chunk's;
         /// otherwise Unity recalculates them from this chunk's triangles only.
         /// </param>
-        public void GenerateMesh(float[,] heightMap, float heightMultiplier, AnimationCurve heightCurve, float[,] apronHeights = null)
+        /// <param name="glacier">
+        /// Optional plan from GlacierMesh.Plan, one entry per cell: on the glacier ice cells go to a
+        /// second submesh drawn with iceMaterial, and hole cells (crevasses) are left out of the
+        /// drawn mesh and the collider alike, so the rider falls through them. Without it the chunk
+        /// is built exactly as it always was.
+        /// </param>
+        public void GenerateMesh(float[,] heightMap, float heightMultiplier, AnimationCurve heightCurve, float[,] apronHeights = null,
+            GlacierCell[] glacier = null, Material iceMaterial = null)
         {
             int width = heightMap.GetLength(0);
             int height = heightMap.GetLength(1);
+
+            // A plan only fits the square grid it was made for
+            if (glacier != null && (width != height || glacier.Length != (width - 1) * (height - 1)))
+            {
+                glacier = null;
+            }
 
             // Scale factor to match chunk size (vertices to world units)
             _vertexSpacing = Size / (width - 1);
@@ -71,7 +90,7 @@ namespace Shredsquatch.Terrain
 
             Vector3[] vertices = new Vector3[width * height];
             Vector2[] uvs = new Vector2[width * height];
-            int[] triangles = new int[(width - 1) * (height - 1) * 6];
+            int[] triangles = glacier == null ? new int[(width - 1) * (height - 1) * 6] : null;
             _heights = new float[width, height];
 
             int vertexIndex = 0;
@@ -96,7 +115,7 @@ namespace Shredsquatch.Terrain
 
                     uvs[vertexIndex] = new Vector2(x / (float)(width - 1), y / (float)(height - 1));
 
-                    if (x < width - 1 && y < height - 1)
+                    if (triangles != null && x < width - 1 && y < height - 1)
                     {
                         // Rows advance toward +Z, so wind (v, v+width, v+width+1) to keep normals facing up
                         triangles[triangleIndex] = vertexIndex;
@@ -117,7 +136,34 @@ namespace Shredsquatch.Terrain
             _mesh.Clear();
             _mesh.vertices = vertices;
             _mesh.uv = uvs;
-            _mesh.triangles = triangles;
+
+            if (triangles != null)
+            {
+                _mesh.triangles = triangles;
+                UseMaterials(SurfaceLook.Snow, null);
+            }
+            else
+            {
+                // The glacier: snow and ice, holes in neither (one submesh per material drawn)
+                GlacierMesh.Triangles(glacier, width, out int[] snow, out int[] ice);
+                if (ice.Length == 0 || iceMaterial == null)
+                {
+                    _mesh.triangles = ice.Length == 0 ? snow : Join(snow, ice);
+                    UseMaterials(SurfaceLook.Snow, null);
+                }
+                else if (snow.Length == 0)
+                {
+                    _mesh.triangles = ice;
+                    UseMaterials(SurfaceLook.Ice, iceMaterial);
+                }
+                else
+                {
+                    _mesh.subMeshCount = 2;
+                    _mesh.SetTriangles(snow, 0, false);
+                    _mesh.SetTriangles(ice, 1, false);
+                    UseMaterials(SurfaceLook.SnowAndIce, iceMaterial);
+                }
+            }
 
             bool hasApron = apronHeights != null
                 && apronHeights.GetLength(0) == width + 2
@@ -137,6 +183,42 @@ namespace Shredsquatch.Terrain
             {
                 _meshCollider.sharedMesh = _mesh;
             }
+        }
+
+        private enum SurfaceLook
+        {
+            Snow,           // the terrain material alone, as Initialize leaves it
+            SnowAndIce,     // submesh 0 snow, submesh 1 ice
+            Ice             // bare ice from edge to edge: one submesh, drawn as ice
+        }
+
+        /// <summary>One material per submesh. Plain snow chunks are left as Initialize set them up.</summary>
+        private void UseMaterials(SurfaceLook look, Material iceMaterial)
+        {
+            if (_meshRenderer == null || look == _look) return;
+            _look = look;
+
+            Material snow = _terrainMaterial != null ? _terrainMaterial : _meshRenderer.sharedMaterial;
+            switch (look)
+            {
+                case SurfaceLook.SnowAndIce:
+                    _meshRenderer.sharedMaterials = new[] { snow, iceMaterial };
+                    break;
+                case SurfaceLook.Ice:
+                    _meshRenderer.sharedMaterials = new[] { iceMaterial };
+                    break;
+                default:
+                    _meshRenderer.sharedMaterials = new[] { snow };
+                    break;
+            }
+        }
+
+        private static int[] Join(int[] a, int[] b)
+        {
+            var joined = new int[a.Length + b.Length];
+            System.Array.Copy(a, joined, a.Length);
+            System.Array.Copy(b, 0, joined, a.Length, b.Length);
+            return joined;
         }
 
         private Vector3[] ComputeApronNormals(float[,] apron, int width, int height, float heightMultiplier, AnimationCurve heightCurve)
@@ -198,6 +280,30 @@ namespace Shredsquatch.Terrain
             float near = Mathf.Lerp(_heights[x0, z0], _heights[x1, z0], tx);
             float far = Mathf.Lerp(_heights[x0, z1], _heights[x1, z1], tx);
             return Mathf.Lerp(near, far, tz);
+        }
+
+        /// <summary>
+        /// Surface height (local Y) at a chunk-local XZ position on the flat triangles the chunk
+        /// is drawn with (TerrainSurface.PlanarHeight), clamped to the chunk like SampleHeight.
+        /// What lies flat on the snow uses this: the bilinear height cuts through the triangles.
+        /// Returns 0 before the mesh has been generated.
+        /// </summary>
+        public float SampleSurfaceHeight(float localX, float localZ)
+        {
+            if (_heights == null) return 0f;
+
+            int width = _heights.GetLength(0);
+            int height = _heights.GetLength(1);
+            if (width < 2 || height < 2) return _heights[0, 0];
+
+            float fx = Mathf.Clamp((localX + Size / 2f) / _vertexSpacing, 0f, width - 1);
+            float fz = Mathf.Clamp((localZ + Size / 2f) / _vertexSpacing, 0f, height - 1);
+
+            // The cell the point is in (the last row and column belong to the cell before them)
+            int x0 = Mathf.Min(Mathf.FloorToInt(fx), width - 2);
+            int z0 = Mathf.Min(Mathf.FloorToInt(fz), height - 2);
+            return TerrainSurface.PlanarHeight(_heights[x0, z0], _heights[x0 + 1, z0], _heights[x0, z0 + 1],
+                _heights[x0 + 1, z0 + 1], fx - x0, fz - z0);
         }
 
         public void SpawnObject(GameObject prefab, Vector3 localPosition, Quaternion rotation, Vector3 scale)

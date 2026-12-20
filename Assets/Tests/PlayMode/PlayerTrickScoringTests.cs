@@ -192,8 +192,9 @@ namespace Shredsquatch.Tests.PlayMode
 
             float initialDistance = GameManager.Instance.CurrentRun.Distance;
 
-            // Act - move player forward (positive Z)
-            _playerObj.transform.position += new Vector3(0, 0, 100f);
+            // Act - move player forward (positive Z). A CharacterController ignores a bare
+            // transform write, so the rider is moved the way the game moves it
+            _player.TeleportTo(_playerObj.transform.position + new Vector3(0, 0, 100f), _playerObj.transform.rotation);
             yield return new WaitForSeconds(0.1f); // Allow update to run
 
             // Assert

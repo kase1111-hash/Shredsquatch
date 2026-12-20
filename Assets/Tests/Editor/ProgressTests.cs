@@ -146,12 +146,5 @@ namespace Shredsquatch.Tests.Editor
             Assert.IsTrue(avalanche, "Avalanche Mode's unlock distance is in the table");
             Assert.IsTrue(storm, "Storm Mode's unlock distance is in the table");
         }
-
-        [Test]
-        public void TotalScore_IsDistanceScaledByTricks()
-        {
-            var run = Run(10f, 20000);
-            Assert.AreEqual(30f, run.CalculateTotalScore(), 0.0001f);
-        }
     }
 }

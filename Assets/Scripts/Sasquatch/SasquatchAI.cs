@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.AI;
 using Shredsquatch.Core;
+using Shredsquatch.Throwing;
 
 namespace Shredsquatch.Sasquatch
 {
@@ -14,6 +15,9 @@ namespace Shredsquatch.Sasquatch
 
         // Cached component references
         private Player.SnowboardPhysics _playerPhysics;
+        private Player.PlayerController _playerController;
+        private Player.CrevasseWatcher _playerCrevasse;     // added to the rider after the rest: looked up lazily
+        private float _nextCrevasseLookup;
 
         [Header("Chase Settings")]
         [SerializeField] private float _baseSpeed = 25f;          // m/s (90 km/h)
@@ -45,11 +49,30 @@ namespace Shredsquatch.Sasquatch
         // Ground following for the direct-movement fallback (no NavMesh on procedural terrain)
         private int _groundMask;
 
+        // A snowball or a pellet in the face dazes it for a moment (then it shrugs hits off for a while)
+        private readonly StunWindow _stun = new StunWindow(Constants.Targets.StunImmunitySeconds);
+        private Vector3 _velocity;
+
+        private const float StunSpeedKept = 0.2f;   // knocked off its stride at once...
+        private const float StunStopRate = 8f;      // ...and down to a standstill fast
+        private const float ChaseRate = 2f;         // how quickly it gets back up to speed
+        private const float TopOfHeadHeight = 3.5f; // just over its head, metres above its feet
+        private const float BreathFadeRate = 4f;    // volume per second: its breathing is gone a moment after the rider drops into a crevasse
+
         // Properties
         public bool IsActive => _isActive;
         public bool IsRepelled => _isRepelled;
         public float DistanceToPlayer => _currentDistance;
         public float CurrentSpeed => _currentSpeed * 3.6f; // km/h
+
+        /// <summary>How it is moving right now, m/s (zero unless it is on the hunt): throws lead it by this.</summary>
+        public Vector3 Velocity => _isActive ? _velocity : Vector3.zero;
+
+        /// <summary>A point just above its head, where the points for a stun pop up.</summary>
+        public Vector3 TopOfHead => transform.position + Vector3.up * TopOfHeadHeight;
+
+        /// <summary>How dazed it looks, 0 to 1: comes on fast with a stun, eases off as it comes round.</summary>
+        public float Daze => _stun.Daze;
 
         // Events
         public event System.Action OnSpawn;
@@ -65,6 +88,12 @@ namespace Shredsquatch.Sasquatch
             if (GetComponent<SasquatchAnimator>() == null)
             {
                 gameObject.AddComponent<SasquatchAnimator>();
+            }
+
+            // ...and wears the skin picked in Settings
+            if (GetComponent<SasquatchSkinManager>() == null)
+            {
+                gameObject.AddComponent<SasquatchSkinManager>();
             }
 
             // Wire audio sources for procedural Sasquatch
@@ -147,6 +176,7 @@ namespace Shredsquatch.Sasquatch
             CheckCatch();
             UpdateVisuals();
             UpdateRepellent();
+            _stun.Tick(Time.deltaTime);
         }
 
         private void CheckSpawnCondition(float distanceKm)
@@ -231,8 +261,8 @@ namespace Shredsquatch.Sasquatch
             }
 
             // If player crashed, speed up more
-            var playerController = _player.GetComponent<Player.PlayerController>();
-            if (playerController != null && playerController.IsInRagdoll())
+            if (_playerController == null) _playerController = _player.GetComponent<Player.PlayerController>();
+            if (_playerController != null && _playerController.IsInRagdoll())
             {
                 _rubberBandMultiplier = Constants.Sasquatch.BurstSpeedMod * 1.2f;
             }
@@ -250,24 +280,32 @@ namespace Shredsquatch.Sasquatch
                 targetSpeed *= Constants.Powerup.RepellentSlowdown;
             }
 
-            _currentSpeed = Mathf.Lerp(_currentSpeed, targetSpeed, Time.deltaTime * 2f);
+            // Dazed, it stops in its tracks
+            bool stunned = _stun.IsStunned;
+            if (stunned) targetSpeed = 0f;
+
+            _currentSpeed = Mathf.Lerp(_currentSpeed, targetSpeed, Time.deltaTime * (stunned ? StunStopRate : ChaseRate));
 
             // Move toward player
             if (_agent != null && _agent.isOnNavMesh)
             {
                 _agent.speed = _currentSpeed;
                 _agent.SetDestination(_player.position);
+                _velocity = _agent.velocity;
             }
             else
             {
                 // Fallback: direct movement along the ground toward the player
-                Vector3 toPlayer = _player.position - transform.position;
+                Vector3 from = transform.position;
+                Vector3 toPlayer = _player.position - from;
                 toPlayer.y = 0f;
                 Vector3 direction = toPlayer.sqrMagnitude > 0.0001f ? toPlayer.normalized : Vector3.forward;
-                Vector3 next = transform.position + direction * _currentSpeed * Time.deltaTime;
-                next.y = SampleGroundHeight(next, transform.position.y);
+                Vector3 next = from + direction * _currentSpeed * Time.deltaTime;
+                next.y = SampleGroundHeight(next, from.y);
                 transform.position = next;
                 LookAtPlayerHorizontally();
+
+                if (Time.deltaTime > 0f) _velocity = (next - from) / Time.deltaTime;
             }
 
             // Animation
@@ -279,10 +317,23 @@ namespace Shredsquatch.Sasquatch
 
         private void CheckCatch()
         {
+            // Dazed, it cannot grab anyone; and a rider dropping into a crevasse is beyond its reach
+            if (_stun.IsStunned || RiderIsFalling()) return;
+
             if (_currentDistance <= _catchDistance)
             {
                 CatchPlayer();
             }
+        }
+
+        private bool RiderIsFalling()
+        {
+            if (_playerCrevasse == null && _player != null && Time.time >= _nextCrevasseLookup)
+            {
+                _playerCrevasse = _player.GetComponent<Player.CrevasseWatcher>();
+                _nextCrevasseLookup = Time.time + 1f;
+            }
+            return _playerCrevasse != null && _playerCrevasse.IsFalling;
         }
 
         private void CatchPlayer()
@@ -333,10 +384,16 @@ namespace Shredsquatch.Sasquatch
                 emission.enabled = _currentSpeed > _baseSpeed * 0.5f;
             }
 
-            // Proximity audio: louder as distance decreases
+            // Proximity audio: louder as distance decreases. None of it reaches a rider who has
+            // dropped into a crevasse: the breathing fades out and stays out in the dark
             if (_proximityAudio != null)
             {
-                if (_currentDistance < _proximityMaxDistance)
+                if (RiderIsFalling())
+                {
+                    _proximityAudio.volume = Mathf.MoveTowards(_proximityAudio.volume, 0f, BreathFadeRate * Time.deltaTime);
+                    if (_proximityAudio.volume <= 0f && _proximityAudio.isPlaying) _proximityAudio.Pause();
+                }
+                else if (_currentDistance < _proximityMaxDistance)
                 {
                     float t = Mathf.InverseLerp(_proximityMaxDistance, 30f, _currentDistance);
                     _proximityAudio.volume = Mathf.Lerp(0.05f, _proximityFullVolume, t) * GameSettings.SfxVolume;
@@ -382,12 +439,37 @@ namespace Shredsquatch.Sasquatch
             }
         }
 
+        /// <summary>Raised once each time a hit dazes it (not while it is still dazed or briefly immune after).</summary>
+        public event System.Action OnStunned;
+
+        /// <summary>True while it is dazed by a hit and has stopped chasing.</summary>
+        public bool IsStunned => _stun.IsStunned;
+
+        /// <summary>
+        /// Daze it for a moment after a snowball or pellet hit. Returns true when the hit dazed it
+        /// (it is chasing and neither dazed already nor in the immunity window after a daze);
+        /// only then is the hit worth points.
+        /// </summary>
+        public bool Stun(float seconds)
+        {
+            // Only on the hunt: not before it spawns, not once it has caught the rider, not outside a run
+            if (!_isActive || !isActiveAndEnabled) return false;
+            if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameState.Playing) return false;
+            if (!_stun.TryStun(seconds)) return false;
+
+            _currentSpeed *= StunSpeedKept;
+            SafeExecution.TryInvoke(OnStunned, "SasquatchAI.OnStunned");
+            return true;
+        }
+
         private void Reset()
         {
             _hasSpawned = false;
             _isActive = false;
             _isRepelled = false;
             _currentSpeed = 0f;
+            _velocity = Vector3.zero;
+            _stun.Reset();
             _rubberBandMultiplier = 1f;
             _currentDistance = float.MaxValue;   // nowhere near, until it spawns again
             gameObject.SetActive(false);
@@ -396,7 +478,12 @@ namespace Shredsquatch.Sasquatch
         public void SetPlayerReference(Transform player)
         {
             _player = player;
-            _playerPhysics = null; // Clear cached reference so it gets re-fetched
+
+            // Clear cached references so they get re-fetched
+            _playerPhysics = null;
+            _playerController = null;
+            _playerCrevasse = null;
+            _nextCrevasseLookup = 0f;
         }
 
         /// <summary>

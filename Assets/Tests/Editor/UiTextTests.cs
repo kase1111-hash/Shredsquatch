@@ -114,6 +114,19 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(expected, UiText.Percent(value));
         }
 
+        [TestCase(1f, "x1")]
+        [TestCase(1.1f, "x1.1")]
+        [TestCase(1.3f, "x1.3")]
+        [TestCase(1.5f, "x1.5")]
+        [TestCase(2f, "x2")]
+        [TestCase(4f, "x4")]
+        [TestCase(1.25f, "x1.3")]
+        [TestCase(float.NaN, "x1")]
+        public void Times_WritesAMultiplierWithoutATrailingZero(float value, string expected)
+        {
+            Assert.AreEqual(expected, UiText.Times(value));
+        }
+
         [Test]
         public void Formatting_IgnoresTheMachinesRegion()
         {
@@ -129,6 +142,7 @@ namespace Shredsquatch.Tests.Editor
                 Assert.AreEqual("118", UiText.Whole(117.6f));
                 Assert.AreEqual("5:12", UiText.Clock(312f));
                 Assert.AreEqual("70%", UiText.Percent(0.7f));
+                Assert.AreEqual("x1.5", UiText.Times(1.5f));
             }
             finally
             {

@@ -35,12 +35,20 @@ namespace Shredsquatch.Core
 
         // Runtime references
         private GameObject _playerInstance;
+
+        // True from the start of a run until the world is next put back at the start line
+        private bool _mountainRidden;
+
         private GameObject _sasquatchInstance;
         private GameAudioDirector _audioDirector;
         private GameFlowUI _flowUI;
         private TutorialPrompts _tutorial;
         private AvalancheDirector _avalanche;
         private StormDirector _storm;
+        private Npc.NpcDirector _npcs;
+        private Props.PropDirector _props;
+        private Wildlife.WildlifeDirector _wildlife;
+        private Tracks.SnowTrackSystem _tracks;
 
         private void Awake()
         {
@@ -76,6 +84,7 @@ namespace Shredsquatch.Core
             if (GameManager.Instance != null)
             {
                 GameManager.Instance.OnRunStarted += HandleRunStarted;
+                GameManager.Instance.OnReturnedToMenu += HandleReturnedToMenu;
             }
 
             Debug.Log("[SceneInitializer] Scene initialization complete");
@@ -86,14 +95,29 @@ namespace Shredsquatch.Core
             if (GameManager.Instance != null)
             {
                 GameManager.Instance.OnRunStarted -= HandleRunStarted;
+                GameManager.Instance.OnReturnedToMenu -= HandleReturnedToMenu;
             }
+        }
+
+        private void HandleRunStarted()
+        {
+            ResetToStartLine();
+            _mountainRidden = true;
+        }
+
+        private void HandleReturnedToMenu()
+        {
+            ResetToStartLine();
+            _mountainRidden = false;
         }
 
         /// <summary>
         /// Every run (including restarts after a long descent) begins at the spawn point,
-        /// so make sure terrain exists there and the rider stands on it.
+        /// so make sure terrain exists there and the rider stands on it. Going back to the title
+        /// does the same, so the menu sits over the top of the mountain and not over the place
+        /// the last run ended.
         /// </summary>
-        private void HandleRunStarted()
+        private void ResetToStartLine()
         {
             if (_playerInstance == null) return;
 
@@ -105,7 +129,18 @@ namespace Shredsquatch.Core
 
             if (_terrainGenerator != null)
             {
-                _terrainGenerator.GenerateInitialChunks();
+                // A mountain that has been ridden is built again, so the coins that were
+                // collected and anything else the run changed are back. One that has not
+                // (the first run, or a run started from the title) is left as it is: building
+                // it twice would only add a pause when the run starts.
+                if (_mountainRidden)
+                {
+                    _terrainGenerator.RebuildForNewRun();
+                }
+                else
+                {
+                    _terrainGenerator.GenerateInitialChunks();
+                }
             }
 
             PlacePlayerOnTerrain();
@@ -197,6 +232,46 @@ namespace Shredsquatch.Core
             var modes = new GameObject("GameModes");
             _avalanche = modes.AddComponent<AvalancheDirector>();
             _storm = modes.AddComponent<StormDirector>();
+
+            // Points over hit targets and speech bubbles over shouting riders
+            if (WorldLabels.Instance == null)
+            {
+                new GameObject("WorldLabels").AddComponent<WorldLabels>();
+            }
+
+            // The other riders on the mountain
+            _npcs = Npc.NpcDirector.Instance;
+            if (_npcs == null)
+            {
+                _npcs = new GameObject("NpcRiders").AddComponent<Npc.NpcDirector>();
+            }
+
+            // Snowmen, signs, decorated trees and balloons near the rider
+            _props = Props.PropDirector.Instance;
+            if (_props == null)
+            {
+                _props = new GameObject("PropDirector").AddComponent<Props.PropDirector>();
+            }
+
+            // The animals: birds in the trees, elk herds, snow foxes and the bear to chase
+            _wildlife = Wildlife.WildlifeDirector.Instance;
+            if (_wildlife == null)
+            {
+                _wildlife = new GameObject("Wildlife").AddComponent<Wildlife.WildlifeDirector>();
+            }
+
+            // The marks boards, skis, feet and paws leave in the snow
+            _tracks = Tracks.SnowTrackSystem.Instance;
+            if (_tracks == null)
+            {
+                _tracks = new GameObject("SnowTracks").AddComponent<Tracks.SnowTrackSystem>();
+            }
+
+            // The settings page's picture of the chosen rider skin
+            if (Player.RiderPreview.Instance == null)
+            {
+                new GameObject("RiderPreview").AddComponent<Player.RiderPreview>();
+            }
         }
 
         private void ValidateReferences()
@@ -305,6 +380,25 @@ namespace Shredsquatch.Core
             // Stand the rider on the generated surface
             PlacePlayerOnTerrain();
 
+            // The unlockable board trail is built in code, like the rest of the rider
+            if (_playerInstance.GetComponent<Player.BoardTrail>() == null)
+            {
+                _playerInstance.AddComponent<Player.BoardTrail>();
+            }
+
+            // So are the throwing arm and the watch for crevasses
+            if (_playerInstance.GetComponent<Throwing.ProjectileThrower>() == null)
+            {
+                _playerInstance.AddComponent<Throwing.ProjectileThrower>();
+            }
+
+            var crevasses = _playerInstance.GetComponent<Player.CrevasseWatcher>();
+            if (crevasses == null)
+            {
+                crevasses = _playerInstance.AddComponent<Player.CrevasseWatcher>();
+            }
+            crevasses.SetTerrain(_terrainGenerator);
+
             // Wire GameFeedback to player components
             if (GameFeedback.Instance != null)
             {
@@ -369,6 +463,18 @@ namespace Shredsquatch.Core
                 _audioDirector.SetSasquatch(sasquatchAI);
             }
 
+            // The other riders flee it and shout about it
+            if (_npcs != null && sasquatchAI != null)
+            {
+                _npcs.SetSasquatch(sasquatchAI);
+            }
+
+            // The animals scatter from it, and a chased bear breaks off
+            if (_wildlife != null && sasquatchAI != null)
+            {
+                _wildlife.SetSasquatch(sasquatchAI);
+            }
+
             Debug.Log("[SceneInitializer] Sasquatch spawned");
         }
 
@@ -431,7 +537,15 @@ namespace Shredsquatch.Core
                 if (_tutorial != null) _tutorial.SetPlayer(_playerInstance);
                 if (_avalanche != null) _avalanche.SetPlayer(_playerInstance);
                 if (_storm != null) _storm.SetPlayer(_playerInstance);
+                if (_npcs != null) _npcs.SetPlayer(_playerInstance);
+                if (_props != null) _props.SetPlayer(_playerInstance);
+                if (_wildlife != null) _wildlife.SetPlayer(_playerInstance);
+                if (_tracks != null) _tracks.SetPlayer(_playerInstance);
             }
+
+            if (_npcs != null) _npcs.SetTerrain(_terrainGenerator);
+            if (_wildlife != null) _wildlife.SetTerrain(_terrainGenerator);
+            if (_tracks != null) _tracks.SetTerrain(_terrainGenerator);
 
             Debug.Log("[SceneInitializer] Managers wired");
         }

@@ -57,6 +57,13 @@ namespace Shredsquatch.UI.Layout
             return Math.Round(value, 1, MidpointRounding.AwayFromZero).ToString("0.0", Culture);
         }
 
+        /// <summary>"x1.5", "x2": a multiplier to one decimal, without a trailing ".0".</summary>
+        public static string Times(float multiplier)
+        {
+            if (float.IsNaN(multiplier)) multiplier = 1f;
+            return "x" + Math.Round(multiplier, 1, MidpointRounding.AwayFromZero).ToString("0.#", Culture);
+        }
+
         /// <summary>"5:12" from seconds.</summary>
         public static string Clock(float seconds)
         {

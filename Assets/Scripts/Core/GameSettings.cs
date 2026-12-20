@@ -15,6 +15,11 @@ namespace Shredsquatch.Core
         private const string SfxKey = "SFXVolume";
         private const string LookKey = "LookSensitivity";
         private const string HapticsKey = "Haptics";
+        private const string SkinKey = "SasquatchSkin";
+        private const string TrailKey = "BoardTrail";
+        private const string RiderSkinKey = "RiderSkin";
+        private const string RiderColorKey = "RiderColor";
+        private const string CameraViewKey = "CameraView";
 
         public const float MinLookSensitivity = 0.2f;
         public const float MaxLookSensitivity = 3f;
@@ -25,6 +30,11 @@ namespace Shredsquatch.Core
         private static float _sfxVolume = 1f;
         private static float _lookSensitivity = 1f;
         private static bool _haptics = true;
+        private static SasquatchSkinType _sasquatchSkin = SasquatchSkinType.Default;
+        private static BoardTrailType _boardTrail = BoardTrailType.None;
+        private static RiderSkinType _riderSkin = RiderSkinType.Classic;
+        private static ToyColor _riderColor = ToyColor.Green;
+        private static bool _thirdPerson;
 
         /// <summary>Raised after any setting changes.</summary>
         public static event Action Changed;
@@ -67,6 +77,85 @@ namespace Shredsquatch.Core
             }
         }
 
+        /// <summary>
+        /// The Sasquatch skin the player picked. It is the choice as saved: what is actually
+        /// worn is Cosmetics.Resolve of it, which falls back while the choice is locked.
+        /// </summary>
+        public static SasquatchSkinType SasquatchSkin
+        {
+            get { EnsureLoaded(); return _sasquatchSkin; }
+            set
+            {
+                EnsureLoaded();
+                if (_sasquatchSkin == value) return;
+                _sasquatchSkin = value;
+                PlayerPrefs.SetInt(SkinKey, (int)value);
+                Changed?.Invoke();
+            }
+        }
+
+        /// <summary>The board trail the player picked (as saved; see SasquatchSkin).</summary>
+        public static BoardTrailType BoardTrail
+        {
+            get { EnsureLoaded(); return _boardTrail; }
+            set
+            {
+                EnsureLoaded();
+                if (_boardTrail == value) return;
+                _boardTrail = value;
+                PlayerPrefs.SetInt(TrailKey, (int)value);
+                Changed?.Invoke();
+            }
+        }
+
+        /// <summary>
+        /// The rider's outfit as picked (as saved; what is worn is Cosmetics.Resolve of it, which
+        /// falls back to the classic outfit for a number that is no outfit).
+        /// </summary>
+        public static RiderSkinType RiderSkin
+        {
+            get { EnsureLoaded(); return _riderSkin; }
+            set
+            {
+                EnsureLoaded();
+                if (_riderSkin == value) return;
+                _riderSkin = value;
+                PlayerPrefs.SetInt(RiderSkinKey, (int)value);
+                Changed?.Invoke();
+            }
+        }
+
+        /// <summary>The toy soldier's plastic colour as picked (as saved; see RiderSkin).</summary>
+        public static ToyColor RiderColor
+        {
+            get { EnsureLoaded(); return _riderColor; }
+            set
+            {
+                EnsureLoaded();
+                if (_riderColor == value) return;
+                _riderColor = value;
+                PlayerPrefs.SetInt(RiderColorKey, (int)value);
+                Changed?.Invoke();
+            }
+        }
+
+        /// <summary>
+        /// Ride with the camera behind the rider instead of in their eyes. Toggled in a run
+        /// (the view key); remembered for the next one.
+        /// </summary>
+        public static bool ThirdPerson
+        {
+            get { EnsureLoaded(); return _thirdPerson; }
+            set
+            {
+                EnsureLoaded();
+                if (_thirdPerson == value) return;
+                _thirdPerson = value;
+                PlayerPrefs.SetInt(CameraViewKey, value ? 1 : 0);
+                Changed?.Invoke();
+            }
+        }
+
         /// <summary>Write pending changes to disk (call when leaving the settings screen).</summary>
         public static void Save()
         {
@@ -91,6 +180,11 @@ namespace Shredsquatch.Core
             _sfxVolume = Mathf.Clamp01(PlayerPrefs.GetFloat(SfxKey, 1f));
             _lookSensitivity = Mathf.Clamp(PlayerPrefs.GetFloat(LookKey, 1f), MinLookSensitivity, MaxLookSensitivity);
             _haptics = PlayerPrefs.GetInt(HapticsKey, 1) != 0;
+            _sasquatchSkin = (SasquatchSkinType)PlayerPrefs.GetInt(SkinKey, (int)SasquatchSkinType.Default);
+            _boardTrail = (BoardTrailType)PlayerPrefs.GetInt(TrailKey, (int)BoardTrailType.None);
+            _riderSkin = (RiderSkinType)PlayerPrefs.GetInt(RiderSkinKey, (int)RiderSkinType.Classic);
+            _riderColor = (ToyColor)PlayerPrefs.GetInt(RiderColorKey, (int)ToyColor.Green);
+            _thirdPerson = PlayerPrefs.GetInt(CameraViewKey, 0) != 0;
         }
     }
 }

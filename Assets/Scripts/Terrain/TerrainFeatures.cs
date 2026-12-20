@@ -14,13 +14,21 @@ namespace Shredsquatch.Terrain
         public bool Chutes = true;
         public bool Drops = true;
         public bool ParkLines = true;
+        public bool Cliffs = true;      // cliff jumps: bigger drops with rock faces (in drop cells that hold no drop)
+        public bool Runs = true;        // groomed runs and tree runs (RunLayout)
+        public bool Glacier = true;     // ice fields and crevasses late in the run (GlacierLayout)
         public float ChuteLaneChance = 0.55f;
         public float DropChanceForest = 0.35f;
         public float DropChanceExtreme = 0.5f;
+        public float CliffChanceForest = 0.25f;
+        public float CliffChanceExtreme = 0.35f;
         public float ParkLineChance = 0.7f;
     }
 
-    /// <summary>A cornice drop: run-up, flat table, knuckle at the lip, steep landing.</summary>
+    /// <summary>
+    /// A cornice drop: run-up, flat table, knuckle at the lip, steep landing. A cliff jump is the
+    /// same shape, bigger, with rock on its face (IsCliff).
+    /// </summary>
     public struct DropFeature
     {
         public double LipX;
@@ -29,6 +37,14 @@ namespace Shredsquatch.Terrain
         public double RunUp;
         public double Table;
         public double Landing;
+
+        /// <summary>Half width of the full-height part across the slope (DropCore for a drop).</summary>
+        public double Core;
+
+        /// <summary>Width of the rounded shoulder either side of the core (DropShoulder for a drop).</summary>
+        public double Shoulder;
+
+        public bool IsCliff;
     }
 
     /// <summary>
@@ -41,8 +57,10 @@ namespace Shredsquatch.Terrain
     ///  - Chutes: meandering halfpipe channels in some 288 m lanes, 4.5-6.5 m deep.
     ///  - Drops: cornice tables (2 km+) that end in a knuckle and a steep landing.
     /// Everything fades in between StartZ and FullZ, so the spawn area is untouched.
+    /// Cliff jumps (TerrainFeatures.Cliffs.cs) come out of TryGetDrop as drops with IsCliff set.
+    /// Above the glacier (GlacierLayout) chutes fill in and no drops or park lines are built.
     /// </summary>
-    public static class TerrainFeatures
+    public static partial class TerrainFeatures
     {
         // Fade-in from the spawn
         public const double StartZ = 320;
@@ -184,28 +202,40 @@ namespace Shredsquatch.Terrain
             return Fade(wz) * Smooth(0.35, 0.65, v0 + (v1 - v0) * Smooth(0, 1, t - k));
         }
 
+        /// <summary>ChutePresence, filled in above the glacier (use this one wherever settings are at hand).</summary>
+        public static double ChutePresence(int seed, TerrainFeatureSettings s, int lane, double wz)
+        {
+            return ChutePresence(seed, lane, wz) * GlacierLayout.ChuteFade(s, wz);
+        }
+
         public static double RollerWeight(int seed, double wx, double wz)
         {
             return Fade(wz) * Smooth(0.55, 0.72, ValueNoise(seed, wx / RollerNoiseScale + 0.37, wz / RollerNoiseScale + 0.61, SaltRoller));
         }
 
         /// <summary>
-        /// The drop owned by cell (i, j), if any. Its whole footprint (and mask) lies inside the cell.
+        /// The drop owned by cell (i, j), if any: a cornice drop, or else a cliff jump (IsCliff).
+        /// Its whole footprint (and mask) lies inside the cell.
         /// </summary>
         public static bool TryGetDrop(int seed, TerrainFeatureSettings s, int i, int j, out DropFeature d)
         {
             d = default;
             if (s == null || !s.Enabled || !s.Drops) return false;
 
+            // Nothing raised near the glacier: its ice fields keep the slope plain
+            if (GlacierLayout.BlocksFeatures(s, (j + 1) * DropCellZ + DropRunout)) return false;
+
             double cz = (j + 0.5) * DropCellZ;
             double p = cz < ForestStartZ ? 0 : (cz < ExtremeStartZ ? s.DropChanceForest : s.DropChanceExtreme);
-            if (p <= 0 || U01(seed, i, j, SaltDropOn) >= p) return false;
+            if (p <= 0 || U01(seed, i, j, SaltDropOn) >= p) return TryGetCliff(seed, s, i, j, out d);
 
             bool big = cz >= ExtremeStartZ;
             d.Height = big ? 7 : 5;
             d.RunUp = big ? 100 : 72;
             d.Table = 10;
             d.Landing = big ? 28 : 22;
+            d.Core = DropCore;
+            d.Shoulder = DropShoulder;
 
             d.LipX = i * DropCellX + DropCellX * 0.5 + (2 * U01(seed, i, j, SaltDropX) - 1) * 70;
 
@@ -244,7 +274,7 @@ namespace Shredsquatch.Terrain
                 if (TryGetChute(seed, s, lane, out double jitter, out double phase))
                 {
                     double d = Math.Abs(wx - ChuteCentre(lane, wz, jitter, phase));
-                    double presence = ChutePresence(seed, lane, wz);
+                    double presence = ChutePresence(seed, s, lane, wz);
                     if (presence > 0)
                     {
                         double depth = 4.5 + 1.5 * ForestBlend(wz) + 0.5 * ExtremeBlend(wz);
@@ -274,8 +304,8 @@ namespace Shredsquatch.Terrain
                     else along = 0;
 
                     double across;
-                    if (dx <= DropCore) across = 1;
-                    else if (dx < DropCore + DropShoulder) across = 0.5 * (1 + Math.Cos(Math.PI * (dx - DropCore) / DropShoulder));
+                    if (dx <= f.Core) across = 1;
+                    else if (dx < f.Core + f.Shoulder) across = 0.5 * (1 + Math.Cos(Math.PI * (dx - f.Core) / f.Shoulder));
                     else across = 0;
 
                     drop = f.Height * along * across;
@@ -299,7 +329,7 @@ namespace Shredsquatch.Terrain
 
         /// <summary>
         /// True where scattered obstacles (trees, rocks, coins, rails) must not spawn:
-        /// chute floors and drop run-ups/landings.
+        /// chute floors, drop and cliff run-ups/landings, and the ice around crevasses.
         /// </summary>
         public static bool IsReserved(int seed, TerrainFeatureSettings s, double wx, double wz)
         {
@@ -307,11 +337,13 @@ namespace Shredsquatch.Terrain
 
             int lane = LaneOf(wx);
             if (TryGetChute(seed, s, lane, out double jitter, out double phase)
-                && ChutePresence(seed, lane, wz) > 0.05
+                && ChutePresence(seed, s, lane, wz) > 0.05
                 && Math.Abs(wx - ChuteCentre(lane, wz, jitter, phase)) < ChuteHalfWidth + 4)
             {
                 return true;
             }
+
+            if (GlacierLayout.NearCrevasse(seed, s, wx, wz, GlacierLayout.KeepOut)) return true;
 
             // Drops auto-launch up to 45 degrees off-axis, so the cleared landing fans out at 45 degrees;
             // that reaches into the neighbouring cells across the slope, and the runout into the next row.
@@ -324,7 +356,7 @@ namespace Shredsquatch.Terrain
                     if (!TryGetDrop(seed, s, ii, jj, out DropFeature f)) continue;
                     double u = wz - f.LipZ;
                     double dx = Math.Abs(wx - f.LipX);
-                    double halfWidth = DropCore + DropShoulder + Math.Max(0, u);
+                    double halfWidth = f.Core + f.Shoulder + Math.Max(0, u);
                     if (dx < halfWidth && u >= -(f.RunUp + f.Table) && u <= f.Landing + DropRunout)
                     {
                         return true;
@@ -335,16 +367,21 @@ namespace Shredsquatch.Terrain
             return false;
         }
 
-        /// <summary>True where park lines must not go: rollers, chutes and drops (with margins).</summary>
+        /// <summary>
+        /// True where park lines must not go: rollers, chutes, drops and cliffs (with margins), and
+        /// from GlacierLayout.FeatureMargin above the glacier on.
+        /// </summary>
         public static bool BlocksPark(int seed, TerrainFeatureSettings s, double wx, double wz)
         {
             if (s == null || !s.Enabled) return false;
+
+            if (GlacierLayout.BlocksFeatures(s, wz)) return true;
 
             if (s.Rollers && RollerWeight(seed, wx, wz) > 0.05) return true;
 
             int lane = LaneOf(wx);
             if (TryGetChute(seed, s, lane, out double jitter, out double phase)
-                && ChutePresence(seed, lane, wz) > 0.05
+                && ChutePresence(seed, s, lane, wz) > 0.05
                 && Math.Abs(wx - ChuteCentre(lane, wz, jitter, phase)) < ChuteHalfWidth + 24)
             {
                 return true;
@@ -357,7 +394,7 @@ namespace Shredsquatch.Terrain
                 if (!TryGetDrop(seed, s, i, jj, out DropFeature f)) continue;
                 double u = wz - f.LipZ;
                 double dx = Math.Abs(wx - f.LipX);
-                if (dx < DropCore + DropShoulder + 8 && u > -(f.RunUp + f.Table + 16) && u < f.Landing + DropRunout)
+                if (dx < f.Core + f.Shoulder + 8 && u > -(f.RunUp + f.Table + 16) && u < f.Landing + DropRunout)
                 {
                     return true;
                 }

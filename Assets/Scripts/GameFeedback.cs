@@ -2,6 +2,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using Shredsquatch.Player;
 using Shredsquatch.Sasquatch;
+using Shredsquatch.Wildlife;
 
 namespace Shredsquatch.Core
 {
@@ -23,6 +24,7 @@ namespace Shredsquatch.Core
         [SerializeField] private float _crashRumbleDuration = 0.5f;
         [SerializeField] private float _nearMissRumbleDuration = 0.15f;
         [SerializeField] private float _trickLandRumbleDuration = 0.1f;
+        [SerializeField] private float _bearTagRumbleDuration = 0.25f;
 
         [Header("References")]
         [SerializeField] private FirstPersonCamera _camera;
@@ -40,6 +42,9 @@ namespace Shredsquatch.Core
         // True while the Sasquatch-is-close rumble is holding the motors on
         private bool _proximityRumble;
 
+        // Listening to the animals (a bear tag is felt in the hands)
+        private bool _hearingWildlife;
+
         // Near-miss tracking
         private float _lastNearMissTime;
         private const float NearMissCooldown = 0.5f;
@@ -52,6 +57,23 @@ namespace Shredsquatch.Core
                 return;
             }
             Instance = this;
+        }
+
+        private void OnEnable()
+        {
+            // A duplicate destroys itself in Awake and must not listen
+            if (Instance != this || _hearingWildlife) return;
+
+            WildlifeEvents.Happened += OnWildlife;
+            _hearingWildlife = true;
+        }
+
+        private void OnDisable()
+        {
+            if (!_hearingWildlife) return;
+
+            WildlifeEvents.Happened -= OnWildlife;
+            _hearingWildlife = false;
         }
 
         private void Start()
@@ -233,6 +255,12 @@ namespace Shredsquatch.Core
                 _proximityRumble = false;
                 if (_rumbleTimer <= 0f) StopRumble();
             }
+        }
+
+        private void OnWildlife(WildlifeNews news)
+        {
+            // Tagging the bear: a short, bright rumble, a little stronger than a target hit's
+            if (news.Moment == WildlifeMoment.BearTagged) TriggerRumble(0.4f, 0.6f, _bearTagRumbleDuration);
         }
 
         private void OnPlayerCaught()

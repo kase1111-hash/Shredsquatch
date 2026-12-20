@@ -128,17 +128,26 @@ namespace Shredsquatch.Tests.PlayMode
             _sasquatch.OnCatchPlayer += () => catchEventFired = true;
             yield return null;
 
-            // Act - Position sasquatch very close to player (within catch distance)
-            _sasquatchObj.SetActive(true);
-            _playerObj.transform.position = new Vector3(0, 0, 0);
-            _sasquatchObj.transform.position = new Vector3(0, 0, 1f); // Within 3m catch distance
+            // It only hunts once the run has gone far enough for it to appear. A CharacterController
+            // ignores a bare transform write, so the rider is moved with the controller switched off
+            var controller = _playerObj.GetComponent<CharacterController>();
+            controller.enabled = false;
+            _playerObj.transform.position += new Vector3(0, 0, (Constants.Sasquatch.SpawnDistance + 0.2f) * 1000f);
+            controller.enabled = true;
+            yield return null;
+            yield return null;
+
+            Assert.IsTrue(_sasquatch.IsActive, "The Sasquatch should have appeared past its spawn distance");
+
+            // Act - put it within catch distance of the rider
+            _sasquatchObj.transform.position = _playerObj.transform.position - Vector3.forward;
 
             // Wait for catch detection
             yield return new WaitForSeconds(0.2f);
 
-            // The catch event should fire and end the run
-            // Note: Actual behavior depends on Update running while sasquatch is active
-            Assert.IsTrue(catchEventFired || _gameManager.CurrentState == GameState.GameOver);
+            // Assert - the catch is announced and the run is over
+            Assert.IsTrue(catchEventFired, "OnCatchPlayer should fire");
+            Assert.AreEqual(GameState.GameOver, _gameManager.CurrentState);
         }
 
         [UnityTest]

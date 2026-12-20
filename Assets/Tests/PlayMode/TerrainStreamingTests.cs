@@ -228,6 +228,30 @@ namespace Shredsquatch.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator RebuildForNewRun_ReplacesEveryChunk_WithTheSameMountain()
+        {
+            _terrainGenerator.GenerateInitialChunks();
+            yield return null;
+
+            int before = _terrainGenerator.LoadedChunkCount;
+            Assert.Greater(before, 0, "the rider should have ground to start on");
+
+            TerrainChunk[] old = Object.FindObjectsOfType<TerrainChunk>();
+
+            _terrainGenerator.RebuildForNewRun();
+
+            // The old chunks are destroyed at the end of the frame
+            yield return null;
+
+            Assert.AreEqual(before, _terrainGenerator.LoadedChunkCount, "the same chunks are loaded again");
+            for (int i = 0; i < old.Length; i++)
+            {
+                Assert.IsTrue(old[i] == null, "a chunk from before the rebuild is still alive");
+            }
+            Assert.AreEqual(before, Object.FindObjectsOfType<TerrainChunk>().Length);
+        }
+
+        [UnityTest]
         public IEnumerator ObstacleSpawning_UsesSeededRandom()
         {
             // Verify that obstacle placement would be deterministic

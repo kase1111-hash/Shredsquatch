@@ -71,6 +71,7 @@ namespace Shredsquatch.Player
                 GameManager.Instance.SetPlayerReference(transform);
                 GameManager.Instance.OnStateChanged += HandleGameStateChanged;
                 GameManager.Instance.OnRunStarted += OnRunStarted;
+                GameManager.Instance.OnReturnedToMenu += OnReturnedToMenu;
             }
 
             // Register with error recovery system
@@ -94,6 +95,7 @@ namespace Shredsquatch.Player
             {
                 GameManager.Instance.OnStateChanged -= HandleGameStateChanged;
                 GameManager.Instance.OnRunStarted -= OnRunStarted;
+                GameManager.Instance.OnReturnedToMenu -= OnReturnedToMenu;
             }
 
             if (ErrorRecoveryManager.Instance != null)
@@ -118,6 +120,8 @@ namespace Shredsquatch.Player
 
         private void CheckFellThroughWorld()
         {
+            // Down a crevasse is meant to be under the slope (CrevasseWatcher ends the run)
+            if (_physics != null && _physics.InCrevasse) return;
             if (transform.position.y > _lastSafePosition.y - FallThroughDepth) return;
 
             // Put the rider back on the slope rather than letting them fall forever
@@ -163,11 +167,11 @@ namespace Shredsquatch.Player
 
         private void UpdateEffects()
         {
-            // Snow spray based on speed and ground contact
+            // Snow spray based on speed and ground contact; bare glacier ice throws none up
             if (_snowSpray != null)
             {
                 var emission = _snowSpray.emission;
-                if (_physics.IsGrounded && _physics.CurrentSpeedKmh > 20f)
+                if (_physics.IsGrounded && _physics.CurrentSpeedKmh > 20f && _physics.IceAmount < 0.5f)
                 {
                     emission.enabled = true;
                     emission.rateOverTime = Mathf.Lerp(10f, 100f, _physics.CurrentSpeedKmh / 120f);
@@ -216,6 +220,16 @@ namespace Shredsquatch.Player
         private void OnRunStarted()
         {
             _isActive = true;
+            ResetPlayer();
+        }
+
+        /// <summary>
+        /// Back at the title: stand at the start line again, the way a run start would put the
+        /// rider there, but stay inactive (the state change has already seen to that). The
+        /// teleport also ends a wipeout, a jump or a grind left over from the run.
+        /// </summary>
+        private void OnReturnedToMenu()
+        {
             ResetPlayer();
         }
 

@@ -12,12 +12,18 @@ namespace Shredsquatch.UI.Layout
         public const string Best = "best";
         public const string ModeLabel = "modeLabel";
         public const string Score = "score";
+        public const string ScoreLabel = "scoreLabel";
         public const string Coins = "coins";
         public const string Speed = "speed";
         public const string SpeedBar = "speedBar";
         public const string ChasePanel = "chasePanel";
+        public const string ChaseLabel = "chaseLabel";
         public const string ChaseDistance = "chaseDistance";
         public const string ChaseBar = "chaseBar";
+        public const string BearPanel = "bearPanel";
+        public const string BearLabel = "bearLabel";
+        public const string BearDistance = "bearDistance";
+        public const string BearBar = "bearBar";
         public const string Announce = "announce";
         public const string AnnounceSub = "announceSub";
         public const string TrickName = "trickName";
@@ -38,6 +44,30 @@ namespace Shredsquatch.UI.Layout
         public const string HazardRight = "hazardRight";
         public const string HazardRightMark = "hazardRightMark";
         public const string HazardRightLabel = "hazardRightLabel";
+        public const string Crosshair = "crosshair";
+        public const string CrosshairArc = "crosshairArc";
+        public const string CrosshairRing = "crosshairRing";
+        public const string CrosshairDot = "crosshairDot";
+        public const string CrosshairHit = "crosshairHit";
+
+        /// <summary>
+        /// The crosshair's box. It sits on the screen centre, and at 2560x1080 the combo popup's
+        /// bottom edge is only 19.7 px above that, so the box (and the hit marker's punch inside
+        /// it) stays under 38 px.
+        /// </summary>
+        public const float CrosshairSize = 36f;
+
+        /// <summary>The chase panel's caption, and what it says while the Sasquatch is dazed.</summary>
+        public const string ChaseName = "SASQUATCH";
+        public const string ChaseDazed = "SASQUATCH  DAZED";
+
+        /// <summary>
+        /// The bear meter's caption, what it says while a throw has the bear down, and what it says
+        /// for a moment after a chase ends without a tag.
+        /// </summary>
+        public const string BearName = "BEAR";
+        public const string BearStumbled = "BEAR  STUMBLED";
+        public const string BearGotAway = "BEAR  GOT AWAY";
 
         /// <summary>Hazard marks: arrows for "you are being pushed, or must go, this way".</summary>
         public const string MarkLeft = "<<<";
@@ -51,6 +81,9 @@ namespace Shredsquatch.UI.Layout
         public static readonly string[] PowerupBarIds = { "puGoldenBar", "puNitroBar", "puRepellentBar" };
         public static readonly string[] PowerupLabels = { "GOLDEN BOARD  x2", "NITRO TUCK", "YETI REPELLENT" };
         public static readonly uint[] PowerupColors = { UiColors.Gold, UiColors.Accent, UiColors.Safe };
+
+        /// <summary>The caption over the trick score; the HUD adds the multiplier in force ("TRICK SCORE x2").</summary>
+        public const string ScoreCaption = "TRICK SCORE";
 
         /// <summary>Fraction of the balance track at each end where the rider is about to fall.</summary>
         public const float BalanceDangerFraction = 0.14f;
@@ -71,14 +104,21 @@ namespace Shredsquatch.UI.Layout
             // Top right: style
             s.Panel("scorePanel", null, UiPlace.TopRight(24f, 20f, 340f, 112f), UiColors.Panel);
             s.Text(Coins, "scorePanel", UiPlace.TopLeft(18f, 10f, 150f, 26f), "0 COINS", 20, UiColors.Gold, UiAlign.Left, true);
-            s.Text("scoreLabel", "scorePanel", UiPlace.TopRight(18f, 10f, 170f, 26f), "TRICK SCORE", 20, UiColors.Dim, UiAlign.Right);
+            s.Text(ScoreLabel, "scorePanel", UiPlace.TopRight(18f, 10f, 170f, 26f), ScoreCaption, 20, UiColors.Dim, UiAlign.Right);
             s.Text(Score, "scorePanel", UiPlace.TopRight(18f, 40f, 304f, 60f), "0", 50, UiColors.White, UiAlign.Right, true);
 
             // Top centre: the chase (appears when the Sasquatch does)
             s.Panel(ChasePanel, null, UiPlace.TopCenter(0f, 20f, 560f, 70f), UiColors.Panel).Hide();
-            s.Text("chaseLabel", ChasePanel, UiPlace.TopLeft(18f, 8f, 300f, 30f), "SASQUATCH", 22, UiColors.White, UiAlign.Left, true);
+            s.Text(ChaseLabel, ChasePanel, UiPlace.TopLeft(18f, 8f, 300f, 30f), ChaseName, 22, UiColors.White, UiAlign.Left, true);
             s.Text(ChaseDistance, ChasePanel, UiPlace.TopRight(18f, 8f, 220f, 30f), "800 m", 22, UiColors.White, UiAlign.Right, true);
             s.Bar(ChaseBar, ChasePanel, UiPlace.BottomStretch(18f, 12f, 14f), UiColors.Track, UiColors.Safe);
+
+            // ...and under it, the bear the rider chases (appears with a chase): one slim row in
+            // the gap above the announcements, in honey, fuller the closer the rider gets
+            s.Panel(BearPanel, null, UiPlace.TopCenter(0f, 96f, 560f, 32f), UiColors.Panel).Hide();
+            s.Text(BearLabel, BearPanel, UiPlace.LeftCenter(14f, 0f, 170f, 24f), BearName, 18, LabelStyle.BearColor, UiAlign.Left, true);
+            s.Bar(BearBar, BearPanel, UiPlace.Stretch(190f, 11f, 104f, 11f), UiColors.Track, LabelStyle.BearColor);
+            s.Text(BearDistance, BearPanel, UiPlace.RightCenter(14f, 0f, 84f, 24f), "80 m", 18, UiColors.White, UiAlign.Right, true);
 
             // Left, under the distance: unlock toasts
             s.Panel(Toast, null, UiPlace.TopLeft(24f, 178f, 420f, 70f), UiColors.PanelStrong).Hide();
@@ -136,6 +176,15 @@ namespace Shredsquatch.UI.Layout
             s.Text(Speed, "speedPanel", UiPlace.BottomRight(96f, 24f, 190f, 86f), "0", 76, UiColors.White, UiAlign.Right, true);
             s.Text("speedUnit", "speedPanel", UiPlace.BottomRight(18f, 36f, 72f, 30f), "km/h", 24, UiColors.Dim, UiAlign.Left);
             s.Bar(SpeedBar, "speedPanel", UiPlace.BottomStretch(18f, 10f, 10f), UiColors.Track, UiColors.Ice);
+
+            // The screen centre, where throws go: a ring and dot in the ammunition's colour while
+            // the crosshair is on or aim is held, a reload arc round it while the next throw gets
+            // ready, and four ticks for a moment when a throw hits something. Drawn last, on top.
+            s.Group(Crosshair, null, UiPlace.Center(0f, 0f, CrosshairSize, CrosshairSize)).Hide();
+            s.Image(CrosshairArc, Crosshair, UiPlace.Stretch(), ToySprites.CrossArc, UiColors.White).Hide();
+            s.Image(CrosshairRing, Crosshair, UiPlace.Stretch(), ToySprites.CrossRing, UiColors.White);
+            s.Image(CrosshairDot, Crosshair, UiPlace.Center(0f, 0f, 8f, 8f), ToySprites.CrossDot, UiColors.White);
+            s.Image(CrosshairHit, Crosshair, UiPlace.Stretch(), ToySprites.CrossHit, UiColors.Gold).Hide();
 
             return s;
         }

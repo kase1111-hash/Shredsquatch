@@ -26,22 +26,33 @@
     <!-- Engine-free game code -->
     <Compile Include="$(Scripts)/Core/Constants.cs" />
     <Compile Include="$(Scripts)/Core/GameState.cs" />
+    <Compile Include="$(Scripts)/Core/Cosmetics.cs" />
     <Compile Include="$(Scripts)/Terrain/TerrainFeatures.cs" />
     <Compile Include="$(Scripts)/UI/Layout/*.cs" />
     <Compile Include="$(Scripts)/Rendering/SkyModel.cs" />
+    <Compile Include="$(Scripts)/Rendering/SkyDome.cs" />
     <Compile Include="$(Scripts)/Modes/AvalancheSim.cs" />
     <Compile Include="$(Scripts)/Modes/WindModel.cs" />
     <Compile Include="$(Scripts)/Audio/Synth/*.cs" />
+    <Compile Include="$(Scripts)/Art/*.cs" />
+    <!-- Every Logic folder holds engine-free rules (run and glacier layouts, prop plans, rider lines) -->
+    <Compile Include="$(Scripts)/**/Logic/*.cs" />
 
     <!-- Their tests (the Edit Mode tests that use no Unity types) -->
     <Compile Include="$(Tests)/TerrainFeaturesTests.cs" />
     <Compile Include="$(Tests)/UiLayoutTests.cs" />
     <Compile Include="$(Tests)/UiTextTests.cs" />
     <Compile Include="$(Tests)/SkyModelTests.cs" />
+    <Compile Include="$(Tests)/SkyDomeTests.cs" />
     <Compile Include="$(Tests)/GameModeSimTests.cs" />
     <Compile Include="$(Tests)/ProgressTests.cs" />
+    <Compile Include="$(Tests)/RunScoreTests.cs" />
+    <Compile Include="$(Tests)/CosmeticsTests.cs" />
     <Compile Include="$(Tests)/AudioSynthTests.cs" />
     <Compile Include="$(Tests)/PitchLadderTests.cs" />
+    <Compile Include="$(Tests)/ArtLibraryTests.cs" />
+    <Compile Include="$(Tests)/GroundScatterTests.cs" />
+    <Compile Include="$(Tests)/Logic/*.cs" />
   </ItemGroup>
 
   <ItemGroup>

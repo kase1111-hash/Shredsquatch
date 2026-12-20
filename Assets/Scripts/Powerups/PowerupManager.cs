@@ -57,6 +57,7 @@ namespace Shredsquatch.Powerups
             if (GameManager.Instance != null)
             {
                 GameManager.Instance.OnRunStarted += ClearAllPowerups;
+                GameManager.Instance.OnReturnedToMenu += ClearAllPowerups;
             }
         }
 
@@ -65,6 +66,7 @@ namespace Shredsquatch.Powerups
             if (GameManager.Instance != null)
             {
                 GameManager.Instance.OnRunStarted -= ClearAllPowerups;
+                GameManager.Instance.OnReturnedToMenu -= ClearAllPowerups;
             }
         }
 

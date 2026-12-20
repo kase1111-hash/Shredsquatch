@@ -1,14 +1,19 @@
 using UnityEngine;
 using Shredsquatch.Core;
 using Shredsquatch.Player;
+using Shredsquatch.Throwing;
 using Shredsquatch.Tricks;
+using Shredsquatch.Wildlife;
 
 namespace Shredsquatch.UI
 {
     /// <summary>
     /// How-to prompts for a rider's first few runs, shown on the HUD's prompt panel. Each one
     /// waits for its moment (and for the previous prompt to clear) and is skipped once the rider
-    /// has already done what it teaches.
+    /// has already done what it teaches. The throwing toys get two hints of their own that every
+    /// rider sees once, new or not: the keys, on the first run that gets going, and dazing the
+    /// Sasquatch, a few seconds after it first shows up. The bear chase gets one too: how to
+    /// catch a bear, a moment after one breaks into a run, and only while that chase is on.
     /// </summary>
     public class TutorialPrompts : MonoBehaviour
     {
@@ -27,9 +32,11 @@ namespace Shredsquatch.UI
             Done
         }
 
+        private GameManager _gameManager;
         private PlayerInput _input;
         private JumpController _jump;
         private RailGrindController _rails;
+        private FirstPersonCamera _camera;
 
         private bool _active;
         private Step _step;
@@ -41,22 +48,58 @@ namespace Shredsquatch.UI
         private bool _hasTricked;
         private bool _shownBalance;
 
+        // The throwing toys: what the rider has found by themselves this session, and which of
+        // the two hints they have seen (ever: kept in PlayerPrefs)
+        private bool _throwHintSeen;
+        private bool _stunHintSeen;
+        private bool _hasThrown;
+        private bool _hasAimed;
+        private bool _hasToggledCrosshair;
+        private bool _hasToggledView;
+        private bool _watchingToys;     // the first look each run is the baseline for the toggles
+        private bool _lastCrosshairOn;
+        private bool _lastThirdPerson;
+        private float _chaseSeenAt = -1f;
+
+        // The bear chase: whether its hint has been seen (ever), when the bear being chased broke
+        // into a run (below 0: no chase on), and whether the prompt last put up is the hint
+        private bool _bearHintSeen;
+        private float _bearSeenAt = -1f;
+        private bool _bearHintUp;
+
         private void Start()
         {
-            if (GameManager.Instance != null)
-            {
-                GameManager.Instance.OnRunStarted += HandleRunStarted;
-            }
+            _throwHintSeen = PlayerPrefs.GetInt(ToyHints.ThrowSeenKey, 0) != 0;
+            _stunHintSeen = PlayerPrefs.GetInt(ToyHints.StunSeenKey, 0) != 0;
+            _bearHintSeen = PlayerPrefs.GetInt(ToyHints.BearSeenKey, 0) != 0;
+            Subscribe();
+            WildlifeEvents.Happened += HandleWildlife;
         }
 
         private void OnDestroy()
         {
-            if (GameManager.Instance != null)
+            WildlifeEvents.Happened -= HandleWildlife;
+
+            if (_gameManager != null)
             {
-                GameManager.Instance.OnRunStarted -= HandleRunStarted;
+                _gameManager.OnRunStarted -= HandleRunStarted;
+                _gameManager.OnReturnedToMenu -= HandleReturnedToMenu;
+                _gameManager.OnTargetScored -= HandleTargetScored;
+                _gameManager = null;
             }
 
             SetPlayer(null);
+        }
+
+        private void Subscribe()
+        {
+            GameManager gm = GameManager.Instance;
+            if (gm == null || gm == _gameManager) return;
+
+            _gameManager = gm;
+            gm.OnRunStarted += HandleRunStarted;
+            gm.OnReturnedToMenu += HandleReturnedToMenu;
+            gm.OnTargetScored += HandleTargetScored;
         }
 
         public void SetPlayer(GameObject player)
@@ -67,6 +110,7 @@ namespace Shredsquatch.UI
             _input = player != null ? player.GetComponent<PlayerInput>() : null;
             _jump = player != null ? player.GetComponent<JumpController>() : null;
             _rails = player != null ? player.GetComponent<RailGrindController>() : null;
+            _camera = player != null ? player.GetComponentInChildren<FirstPersonCamera>(true) : null;
 
             if (_jump != null) _jump.OnJump += HandleJump;
             if (_rails != null) _rails.OnGrindStart += HandleGrindStart;
@@ -75,12 +119,27 @@ namespace Shredsquatch.UI
         private void HandleRunStarted()
         {
             GameManager gm = GameManager.Instance;
-            _active = gm != null && gm.Progress.TotalRuns < _runsWithPrompts;
+            ResetRun(gm != null && gm.Progress.TotalRuns < _runsWithPrompts);
+        }
+
+        private void HandleReturnedToMenu()
+        {
+            ResetRun(false);
+        }
+
+        private void ResetRun(bool active)
+        {
+            _active = active;
             _step = Step.Steer;
             _runTime = 0f;
             _quietUntil = 1.5f;
             _hasSteered = _hasTucked = _hasJumped = _hasTricked = false;
             _shownBalance = false;
+
+            _watchingToys = false;
+            _chaseSeenAt = -1f;
+            _bearSeenAt = -1f;
+            _bearHintUp = false;
         }
 
         private void HandleJump(float estimatedAirtime)
@@ -97,20 +156,92 @@ namespace Shredsquatch.UI
             Show("Sliding! Tap A / D (or the stick) to keep the BALANCE marker centred");
         }
 
+        private void HandleTargetScored(TargetScore score)
+        {
+            // Other targets also pay for being ridden into; only a throw dazes the Sasquatch, and
+            // a rider who has done it needs no hint about it
+            if (score.Kind != ScoreTargetKind.Sasquatch) return;
+            _hasThrown = true;
+            MarkSeen(ref _stunHintSeen, ToyHints.StunSeenKey);
+        }
+
+        /// <summary>
+        /// The bear chase: a bear breaking into a run starts the hint's clock and the chase's end
+        /// stops it, and a rider who has tagged one needs no hint about it.
+        /// </summary>
+        private void HandleWildlife(WildlifeNews news)
+        {
+            _bearSeenAt = ToyHints.BearAppearedAt(news.Moment, _bearSeenAt, _runTime);
+            if (!ToyHints.EndsBearChase(news.Moment)) return;
+
+            if (news.Moment == WildlifeMoment.BearTagged) MarkSeen(ref _bearHintSeen, ToyHints.BearSeenKey);
+            TakeDownBearHint();
+        }
+
+        /// <summary>A bear hint still up comes down with its chase; a prompt shown after it keeps its time.</summary>
+        private void TakeDownBearHint()
+        {
+            HUDController hud = HUDController.Instance;
+            if (_bearHintUp && hud != null && hud.IsPromptVisible) hud.ShowPrompt(null);
+            _bearHintUp = false;
+        }
+
+        /// <summary>Whether the game has a bear chase on (the status the HUD's bear meter reads).</summary>
+        private static bool IsBearChased()
+        {
+            WildlifeDirector wildlife = WildlifeDirector.Instance;
+            return wildlife != null && wildlife.Bear.Active;
+        }
+
         private void Update()
         {
-            GameManager gm = GameManager.Instance;
-            if (!_active || gm == null || gm.CurrentState != GameState.Playing) return;
+            // A GameManager made after this object is still heard
+            if (_gameManager == null) Subscribe();
+
+            GameManager gm = _gameManager;
+            if (gm == null || gm.CurrentState != GameState.Playing) return;
 
             HUDController hud = HUDController.Instance;
             if (hud == null) return;
 
             _runTime += Time.deltaTime;
             TrackInput();
+            TrackToys();
+            if (_chaseSeenAt < 0f && hud.IsChaseVisible) _chaseSeenAt = _runTime;
 
-            if (_step == Step.Done || _runTime < _quietUntil || hud.IsPromptVisible) return;
+            // A chase can also end with no news (a scripted bear put in the chased one's place):
+            // the bear hint's clock, and the hint, follow the game's own view of the chase too
+            if (_bearSeenAt >= 0f && !IsBearChased())
+            {
+                _bearSeenAt = -1f;
+                TakeDownBearHint();
+            }
 
+            if (_runTime < _quietUntil || hud.IsPromptVisible) return;
+
+            // The first-runs tutorial goes first; the toys' hints fill the gaps between its steps
             float distance = gm.CurrentRun.Distance;
+            if (_active && _step != Step.Done && TutorialStep(distance)) return;
+            if (BearHint()) return;
+            ToyHint(distance);
+        }
+
+        /// <summary>
+        /// The bear hint, once ever, a moment after a bear breaks into a run (once "BEAR!" has
+        /// cleared) while its chase is on: true when it took this moment.
+        /// </summary>
+        private bool BearHint()
+        {
+            if (!ToyHints.BearHintDue(_bearHintSeen, _bearSeenAt, _runTime)) return false;
+
+            MarkSeen(ref _bearHintSeen, ToyHints.BearSeenKey);
+            Show(ToyHints.Bear);
+            return true;
+        }
+
+        /// <summary>The next tutorial step when its moment has come: true when it took this moment.</summary>
+        private bool TutorialStep(float distance)
+        {
             switch (_step)
             {
                 case Step.Steer:
@@ -119,40 +250,68 @@ namespace Shredsquatch.UI
                         Show("A / D or left stick to steer\nHold W or right trigger to tuck and go faster");
                     }
                     _step = Step.Jump;
-                    break;
+                    return true;
 
                 case Step.Jump:
-                    if (distance < 0.12f) return;
+                    if (distance < 0.12f) return false;
                     if (!_hasJumped)
                     {
                         Show("SPACE or (A) to jump - hold it to charge a bigger one\nKickers and drops launch you on their own");
                     }
                     _step = Step.Tricks;
-                    break;
+                    return true;
 
                 case Step.Tricks:
-                    if (distance < 0.35f) return;
+                    if (distance < 0.35f) return false;
                     if (!_hasTricked)
                     {
                         Show("In the air: Q / E to spin, 1-4 to grab\nOff a ramp, W or S flips. Land it clean for a bonus");
                     }
                     _step = Step.Obstacles;
-                    break;
+                    return true;
 
                 case Step.Obstacles:
-                    if (distance < 0.9f) return;
+                    if (distance < 0.9f) return false;
                     Show("Trees and rocks: brush past slowly, or hit them fast and wipe out\nS brakes");
                     _step = Step.Boxes;
-                    break;
+                    return true;
 
                 case Step.Boxes:
-                    if (distance < 1.4f) return;
+                    if (distance < 1.4f) return false;
                     if (!_shownBalance)
                     {
                         Show("Ride straight onto a coloured box to slide it\nChain tricks within a second of landing to build a combo");
                     }
                     _step = Step.Done;
-                    break;
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// The throwing toys' hints, each once ever: the keys the rider has not found yet when the
+        /// run gets going, then dazing the Sasquatch once it has been on the chase bar a moment.
+        /// </summary>
+        private void ToyHint(float distance)
+        {
+            // Nothing to teach without something to throw
+            if (ProjectileThrower.Local == null) return;
+
+            if (!_throwHintSeen && distance >= ToyHints.ThrowHintKm)
+            {
+                MarkSeen(ref _throwHintSeen, ToyHints.ThrowSeenKey);
+                string hint = ToyHints.ThrowHint(_hasThrown, _hasAimed, _hasToggledCrosshair, _hasToggledView);
+                if (hint != null)
+                {
+                    Show(hint);
+                    return;
+                }
+            }
+
+            if (!_stunHintSeen && _chaseSeenAt >= 0f && _runTime >= _chaseSeenAt + ToyHints.StunHintDelay)
+            {
+                MarkSeen(ref _stunHintSeen, ToyHints.StunSeenKey);
+                Show(ToyHints.Stun);
             }
         }
 
@@ -165,6 +324,36 @@ namespace Shredsquatch.UI
             if (Mathf.Abs(_input.SpinInput) > 0.1f || _input.GrabInput != 0) _hasTricked = true;
         }
 
+        /// <summary>What the rider has found out about throwing by themselves: no hint needed for that.</summary>
+        private void TrackToys()
+        {
+            ProjectileThrower thrower = ProjectileThrower.Local;
+            if (thrower == null) return;
+
+            if (thrower.ReadyFraction < 0.999f) _hasThrown = true;
+            if (thrower.IsAiming) _hasAimed = true;
+
+            // A toggle is a change from what the run started with
+            bool crosshair = thrower.CrosshairOn;
+            bool thirdPerson = _camera != null && _camera.ThirdPerson;
+            if (_watchingToys)
+            {
+                if (crosshair != _lastCrosshairOn) _hasToggledCrosshair = true;
+                if (thirdPerson != _lastThirdPerson) _hasToggledView = true;
+            }
+            _watchingToys = true;
+            _lastCrosshairOn = crosshair;
+            _lastThirdPerson = thirdPerson;
+        }
+
+        /// <summary>Remember a hint for good (written to disk with the run's progress).</summary>
+        private static void MarkSeen(ref bool seen, string key)
+        {
+            if (seen) return;
+            seen = true;
+            PlayerPrefs.SetInt(key, 1);
+        }
+
         private void Show(string message)
         {
             HUDController hud = HUDController.Instance;
@@ -172,6 +361,7 @@ namespace Shredsquatch.UI
 
             hud.ShowPrompt(message, _promptSeconds);
             _quietUntil = _runTime + _promptSeconds + _gapSeconds;
+            _bearHintUp = message == ToyHints.Bear;
         }
     }
 }

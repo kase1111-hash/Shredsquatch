@@ -5,13 +5,15 @@ using Shredsquatch.Core;
 using Shredsquatch.Player;
 using Shredsquatch.Tricks;
 using Shredsquatch.Sasquatch;
+using Shredsquatch.Wildlife;
 
 namespace Shredsquatch.Progression
 {
     /// <summary>
-    /// Manages achievement tracking, unlocking, and persistence.
+    /// Manages achievement tracking, unlocking, and persistence. The animals' achievements hear
+    /// of them through the wildlife news alone (WildlifeAchievements has their rules).
     /// </summary>
-    public class AchievementManager : MonoBehaviour
+    public class AchievementManager : MonoBehaviour, IAchievementKeeper
     {
         public static AchievementManager Instance { get; private set; }
 
@@ -182,6 +184,34 @@ namespace Shredsquatch.Progression
                     "Get Me Off This Mountain!",
                     "A nod to the classics",
                     AchievementType.Hidden
+                ),
+
+                // Wildlife
+                [AchievementId.BearTag] = new Achievement(
+                    AchievementId.BearTag,
+                    "You're It!",
+                    "Ride down a running bear and tag it",
+                    AchievementType.Single
+                ),
+                [AchievementId.BearTracker] = new Achievement(
+                    AchievementId.BearTracker,
+                    "Bear Tracker",
+                    "Tag " + WildlifeAchievements.BearsForTracker + " bears",
+                    AchievementType.Cumulative,
+                    WildlifeAchievements.BearsForTracker
+                ),
+                [AchievementId.Birdwatcher] = new Achievement(
+                    AchievementId.Birdwatcher,
+                    "Birdwatcher",
+                    "Flush " + WildlifeAchievements.FlocksForBirdwatcher + " flocks of birds from the trees",
+                    AchievementType.Cumulative,
+                    WildlifeAchievements.FlocksForBirdwatcher
+                ),
+                [AchievementId.FoxSpotter] = new Achievement(
+                    AchievementId.FoxSpotter,
+                    "Sharp Eyes",
+                    "Find a snow fox hiding in the snow",
+                    AchievementType.Single
                 )
             };
         }
@@ -194,6 +224,9 @@ namespace Shredsquatch.Progression
                 GameManager.Instance.OnDistanceChanged += OnDistanceChanged;
                 GameManager.Instance.OnRunStarted += OnRunStarted;
             }
+
+            // The animals report what they do through one static event
+            WildlifeEvents.Happened += OnWildlife;
         }
 
         /// <summary>
@@ -262,6 +295,8 @@ namespace Shredsquatch.Progression
                 GameManager.Instance.OnDistanceChanged -= OnDistanceChanged;
                 GameManager.Instance.OnRunStarted -= OnRunStarted;
             }
+
+            WildlifeEvents.Happened -= OnWildlife;
 
             if (_trickController != null)
             {
@@ -346,6 +381,19 @@ namespace Shredsquatch.Progression
         {
             _saveData.TotalRailMeters += meters;
             UpdateProgress(AchievementId.RailRider, _saveData.TotalRailMeters);
+        }
+
+        /// <summary>
+        /// The animals: a bear tagged, a flock flushed, a hidden fox found. A tag is rare and
+        /// saved at once; flocks are saved with the run, like tricks.
+        /// </summary>
+        private void OnWildlife(WildlifeNews news)
+        {
+            if (_saveData == null) return;
+
+            bool counted = WildlifeAchievements.Count(news.Moment, news.WasHidden,
+                ref _saveData.TotalBearsTagged, ref _saveData.TotalFlocksFlushed, this);
+            if (counted && news.Moment == WildlifeMoment.BearTagged) SaveProgress();
         }
 
         private bool _wasInPulsingRed;
@@ -544,43 +592,6 @@ namespace Shredsquatch.Progression
     }
 
     /// <summary>
-    /// Achievement identifiers.
-    /// </summary>
-    public enum AchievementId
-    {
-        // Distance
-        FirstRun,
-        Distance5K,
-        Distance10K,
-        Distance20K,
-        Distance30K,
-
-        // Tricks
-        TrickNovice,
-        TrickMaster,
-        ComboKing,
-
-        // Rails
-        RailRider,
-
-        // Game Modes
-        NightOwl,
-        AvalancheSurvivor,
-        StormChaser,
-
-        // Skill
-        SpeedDemon,
-        CloseCall,
-
-        // Unlocks
-        OldFriend,
-        GoldenLegend,
-
-        // Easter Egg
-        GetMeOff
-    }
-
-    /// <summary>
     /// Achievement type.
     /// </summary>
     public enum AchievementType
@@ -641,6 +652,8 @@ namespace Shredsquatch.Progression
     {
         public List<int> UnlockedIdValues = new List<int>();
         public int TotalTricksLanded;
+        public int TotalBearsTagged;
+        public int TotalFlocksFlushed;
         public float TotalRailMeters;
 
         [NonSerialized]

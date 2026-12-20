@@ -73,11 +73,67 @@ namespace Shredsquatch.Tests.Editor
             new Spec(SoundId.BoulderImpact, 0.8f, 1.2f, 0.95f),
             new Spec(SoundId.GustWarning, 0.6f, 0.9f, 0.6f),
 
+            new Spec(SoundId.CheerSmall, 0.35f, 0.5f, 0.55f),
+            new Spec(SoundId.CheerBig, 0.7f, 0.9f, 0.65f),
+            new Spec(SoundId.FearGasp, 0.3f, 0.4f, 0.5f),
+            new Spec(SoundId.FearYelp, 0.28f, 0.4f, 0.6f),
+            new Spec(SoundId.Oof, 0.18f, 0.26f, 0.6f),
+            new Spec(SoundId.FallScream, 1.4f, 1.8f, 0.7f),
+            new Spec(SoundId.Phew, 0.4f, 0.55f, 0.45f),
+            new Spec(SoundId.SoldierHup, 0.16f, 0.24f, 0.55f),
+            new Spec(SoundId.SoldierHooAh, 0.55f, 0.7f, 0.65f),
+            new Spec(SoundId.BunnySqueak, 0.28f, 0.36f, 0.5f),
+            new Spec(SoundId.HikerYooHoo, 0.7f, 0.85f, 0.6f),
+            new Spec(SoundId.HeroHyah, 0.25f, 0.35f, 0.6f),
+            new Spec(SoundId.NeonWhoo, 0.5f, 0.7f, 0.6f),
+
+            new Spec(SoundId.SnowballThrow, 0.18f, 0.26f, 0.45f),
+            new Spec(SoundId.ToyGunPop, 0.1f, 0.16f, 0.5f),
+            new Spec(SoundId.SnowballHit, 0.25f, 0.35f, 0.6f),
+            new Spec(SoundId.PelletHit, 0.07f, 0.12f, 0.45f),
+            new Spec(SoundId.ScorePop, 0.12f, 0.2f, 0.5f),
+            new Spec(SoundId.BalloonPop, 0.25f, 0.4f, 0.8f),
+            new Spec(SoundId.SnowmanTopple, 0.9f, 1.2f, 0.75f),
+            new Spec(SoundId.SignClang, 0.6f, 0.9f, 0.65f),
+            new Spec(SoundId.SignKnock, 0.25f, 0.4f, 0.6f),
+            new Spec(SoundId.LightsOut, 0.6f, 0.9f, 0.55f),
+            new Spec(SoundId.AimIn, 0.06f, 0.12f, 0.35f),
+            new Spec(SoundId.ViewSwitch, 0.2f, 0.3f, 0.35f),
+
+            // Babble lengths follow the syllables the seed picks, so their ranges are wide
+            new Spec(SoundId.NpcChatterLow, 0.5f, 1f, 0.6f),
+            new Spec(SoundId.NpcChatterHigh, 0.5f, 1f, 0.6f),
+            new Spec(SoundId.NpcCheerLow, 0.5f, 1f, 0.6f),
+            new Spec(SoundId.NpcCheerHigh, 0.5f, 1f, 0.6f),
+            new Spec(SoundId.NpcAngryLow, 0.4f, 0.9f, 0.7f),
+            new Spec(SoundId.NpcAngryHigh, 0.4f, 0.9f, 0.7f),
+            new Spec(SoundId.NpcScaredLow, 0.4f, 0.9f, 0.6f),
+            new Spec(SoundId.NpcScaredHigh, 0.4f, 0.9f, 0.6f),
+            new Spec(SoundId.NpcWhoosh, 0.4f, 0.6f, 0.55f),
+
+            new Spec(SoundId.SasquatchDazed, 1.3f, 1.6f, 0.85f),
+            new Spec(SoundId.CrevasseCreak, 1f, 1.4f, 0.7f),
+            new Spec(SoundId.CrevasseFall, 1.8f, 2.2f, 0.8f),
+            new Spec(SoundId.CrevasseSquash, 0.8f, 1.1f, 0.95f),
+
+            // The animals: short, so they can play often out in the world
+            new Spec(SoundId.BirdFlush, 0.75f, 0.95f, 0.6f),
+            new Spec(SoundId.ElkSnort, 0.36f, 0.48f, 0.6f),
+            new Spec(SoundId.ElkBugle, 1.05f, 1.2f, 0.7f),
+            new Spec(SoundId.ElkHooves, 0.72f, 0.88f, 0.75f),
+            new Spec(SoundId.BearHuff, 0.4f, 0.5f, 0.6f),
+            new Spec(SoundId.BearGrowl, 0.75f, 0.95f, 0.75f),
+            new Spec(SoundId.BearRoar, 1f, 1.2f, 0.9f),
+            new Spec(SoundId.BearStumble, 0.75f, 0.95f, 0.75f),
+            new Spec(SoundId.FoxYip, 0.32f, 0.4f, 0.5f),
+            new Spec(SoundId.FoxHide, 0.32f, 0.4f, 0.4f),
+
             new Spec(SoundId.WindLoop, 4f, 4f, 0.5f),
             new Spec(SoundId.SnowLoop, 2f, 2f, 0.5f),
             new Spec(SoundId.GrindLoop, 2f, 2f, 0.6f),
             new Spec(SoundId.BreathLoop, 2.4f, 2.4f, 0.6f),
             new Spec(SoundId.RumbleLoop, 3f, 3f, 0.7f),
+            new Spec(SoundId.IceLoop, 2f, 2f, 0.5f),
             new Spec(SoundId.StormLoop, 6f, 6f, 0.6f)
         };
 
@@ -369,6 +425,42 @@ namespace Shredsquatch.Tests.Editor
             AssertNoFailures(failures);
         }
 
+        // The rider's lines and the other riders' babble
+        private static readonly SoundId[] Voices =
+        {
+            SoundId.CheerSmall, SoundId.CheerBig, SoundId.FearGasp, SoundId.FearYelp, SoundId.Oof,
+            SoundId.FallScream, SoundId.Phew, SoundId.SoldierHup, SoundId.SoldierHooAh, SoundId.BunnySqueak,
+            SoundId.HikerYooHoo, SoundId.HeroHyah, SoundId.NeonWhoo,
+            SoundId.NpcChatterLow, SoundId.NpcChatterHigh, SoundId.NpcCheerLow, SoundId.NpcCheerHigh,
+            SoundId.NpcAngryLow, SoundId.NpcAngryHigh, SoundId.NpcScaredLow, SoundId.NpcScaredHigh
+        };
+
+        [Test]
+        public void Voices_SpeakAtOneLevel()
+        {
+            // A voice's loudest 50 ms (RMS) sits in one band, so no outfit or mood is lost under the
+            // effects or shouts over them; peaks alone say little about a sustained vowel
+            const double quietestDb = -16.0;
+            const double loudestDb = -4.0;
+
+            var failures = new StringBuilder();
+            int window = (int)(SeamWindowSeconds * SoundSynth.SampleRate);
+            foreach (SoundId id in Voices)
+            {
+                float[] samples = Sound(id);
+                double level = double.MinValue;
+                for (int start = 0; start + window <= samples.Length; start += window / 4)
+                {
+                    level = Math.Max(level, RmsDb(samples, start, window));
+                }
+                if (level < quietestDb || level > loudestDb)
+                {
+                    failures.AppendLine(id + ": loudest 50 ms at " + level.ToString("0.0") + " dBFS");
+                }
+            }
+            AssertNoFailures(failures);
+        }
+
         [Test]
         public void Render_IsDeterministicAndAllocatesANewBuffer()
         {
@@ -396,7 +488,7 @@ namespace Shredsquatch.Tests.Editor
                 string problem = DescribeSeam(Sound(spec.Id), SoundSynth.SampleRate);
                 if (problem != null) failures.AppendLine(spec.Id + ": " + problem);
             }
-            Assert.AreEqual(6, loops);
+            Assert.AreEqual(7, loops);
             AssertNoFailures(failures);
         }
 
