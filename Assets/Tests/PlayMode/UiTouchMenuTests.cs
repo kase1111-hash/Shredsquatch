@@ -13,8 +13,9 @@ namespace Shredsquatch.Tests.PlayMode
     /// <summary>
     /// The menus with the on-screen touch controls: the pause button pauses a run being ridden
     /// and nothing else, a tap left of the middle of a stepping row's value (its bar, or the
-    /// words of "&lt;  NAME  &gt;") steps it back and a tap right of it steps it on, and the footers
-    /// name the controls in use.
+    /// words of "&lt;  NAME  &gt;") steps it back and a tap right of it steps it on, the footers
+    /// name the controls in use, and the rows that throw a run away (RESTART, END RUN) take a
+    /// second tap on touch, where a click acts at once.
     /// </summary>
     [TestFixture]
     public class UiTouchMenuTests
@@ -232,6 +233,91 @@ namespace Shredsquatch.Tests.PlayMode
             Assert.AreEqual(keysSettingsNav, settingsNav.text);
         }
 
+        [UnityTest]
+        public IEnumerator EndRun_OnTouch_TakesASecondTap()
+        {
+            _gameManager.StartRun(GameMode.Standard);
+            yield return null;
+            PauseTheRide();
+            ControlScheme.SetTouch(true);
+
+            // The first tap only asks for another, so a finger that slips off RESUME loses nothing
+            Tap(MenuLayout.PauseEnd, 0.5f);
+            Assert.AreEqual(GameState.Paused, _gameManager.CurrentState, "one tap ended the run");
+            Assert.AreEqual(TouchText.ConfirmEnd, RowLabel(MenuLayout.PauseEnd).text);
+
+            Tap(MenuLayout.PauseEnd, 0.5f);
+            Assert.AreEqual(GameState.GameOver, _gameManager.CurrentState, "the second tap ends the run");
+        }
+
+        [UnityTest]
+        public IEnumerator Restart_OnTouch_IsTakenBackByATapOnAnotherRow()
+        {
+            _gameManager.StartRun(GameMode.Standard);
+            yield return null;
+            PauseTheRide();
+            ControlScheme.SetTouch(true);
+
+            Tap(MenuLayout.PauseRestart, 0.5f);
+            Assert.AreEqual(GameState.Paused, _gameManager.CurrentState, "one tap restarted the run");
+            Assert.AreEqual(TouchText.ConfirmRestart, RowLabel(MenuLayout.PauseRestart).text);
+
+            Tap(MenuLayout.PauseResume, 0.5f);
+            Assert.AreEqual(GameState.Playing, _gameManager.CurrentState, "RESUME rides on");
+            Assert.AreEqual(1f, Time.timeScale);
+            Assert.AreEqual(PauseRowName(MenuLayout.PauseRestart), RowLabel(MenuLayout.PauseRestart).text,
+                "RESTART says its own name again");
+        }
+
+        [UnityTest]
+        public IEnumerator EndRun_WithTheMouse_EndsTheRunAtOnce()
+        {
+            _gameManager.StartRun(GameMode.Standard);
+            yield return null;
+            PauseTheRide();
+            Assert.IsFalse(ControlScheme.Touch, "the mouse and keys are in use");
+
+            Tap(MenuLayout.PauseEnd, 0.5f);
+            Assert.AreEqual(GameState.GameOver, _gameManager.CurrentState, "a click ends the run at once");
+        }
+
+        [UnityTest]
+        public IEnumerator ArmedRow_OnTouch_GoesBackAfterThreeSeconds()
+        {
+            _gameManager.StartRun(GameMode.Standard);
+            yield return null;
+            PauseTheRide();
+            ControlScheme.SetTouch(true);
+
+            Tap(MenuLayout.PauseEnd, 0.5f);
+            Assert.AreEqual(TouchText.ConfirmEnd, RowLabel(MenuLayout.PauseEnd).text);
+
+            // In real time: the pause page has the game's clock stopped
+            yield return new WaitForSecondsRealtime(3.2f);
+            Assert.AreEqual(PauseRowName(MenuLayout.PauseEnd), RowLabel(MenuLayout.PauseEnd).text, "END RUN says its own name again");
+            Assert.AreEqual(GameState.Paused, _gameManager.CurrentState);
+
+            // ...and the next tap is a first tap again: it asks, and does not end the run
+            Tap(MenuLayout.PauseEnd, 0.5f);
+            Assert.AreEqual(GameState.Paused, _gameManager.CurrentState, "a tap after the wait ended the run");
+            Assert.AreEqual(TouchText.ConfirmEnd, RowLabel(MenuLayout.PauseEnd).text);
+        }
+
+        /// <summary>The pause button pressed over the ride: the pause page comes up over the stopped run.</summary>
+        private void PauseTheRide()
+        {
+            Assert.AreEqual(GameState.Playing, _gameManager.CurrentState, "a run is under way");
+            ControlScheme.RequestPause();
+            Assert.AreEqual(GameState.Paused, _gameManager.CurrentState);
+            Assert.IsTrue(Node(MenuLayout.PauseEnd).gameObject.activeInHierarchy, "the pause page is up");
+        }
+
+        /// <summary>What a pause row says as laid out: "RESTART", "END RUN".</summary>
+        private static string PauseRowName(string id)
+        {
+            return MenuLayout.BuildPause().Find(id).Text;
+        }
+
         /// <summary>
         /// Taps a menu row this far across it from its left edge (or across one of its parts, such
         /// as its bar), as the EventSystem passes a tap on: a click on the row's UiClickable at
@@ -282,6 +368,16 @@ namespace Shredsquatch.Tests.PlayMode
         {
             Text text = Node(id).GetComponent<Text>();
             Assert.IsNotNull(text, id + " is a text");
+            return text;
+        }
+
+        /// <summary>The words on a menu row: the text UiFactory puts in a button's "Label" child.</summary>
+        private static Text RowLabel(string id)
+        {
+            Transform label = Node(id).Find("Label");
+            Assert.IsNotNull(label, id + " has a label");
+            Text text = label.GetComponent<Text>();
+            Assert.IsNotNull(text, id + "'s label is a text");
             return text;
         }
 

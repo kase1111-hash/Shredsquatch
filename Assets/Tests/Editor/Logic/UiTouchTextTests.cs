@@ -7,7 +7,8 @@ namespace Shredsquatch.Tests.Editor
     /// <summary>
     /// The words for a rider on the on-screen touch controls: every prompt fits the HUD's prompt
     /// panel and every footer one line, none of them names a key or a gamepad button, they call
-    /// the buttons what the buttons say, and the throwing toys' hints pick them while touch is on.
+    /// the buttons what the buttons say, the throwing toys' hints pick them while touch is on, and
+    /// a row that takes two taps says to tap it again in its own words.
     /// </summary>
     [TestFixture]
     public class UiTouchTextTests
@@ -124,6 +125,19 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void Confirms_SayToTapAgainAndWhatTheRowDoes()
+        {
+            // In the row's place and in its capitals: what the row says, after "TAP AGAIN TO"
+            Assert.AreEqual("TAP AGAIN TO " + MenuLayout.BuildPause().Find(MenuLayout.PauseRestart).Text, TouchText.ConfirmRestart);
+            Assert.AreEqual("TAP AGAIN TO " + MenuLayout.BuildPause().Find(MenuLayout.PauseEnd).Text, TouchText.ConfirmEnd);
+            Assert.AreEqual("TAP AGAIN TO " + MenuLayout.BuildTitle().Find(MenuLayout.TitleQuit).Text, TouchText.ConfirmQuit);
+            CollectionAssert.AreEqual(new[] { TouchText.ConfirmRestart, TouchText.ConfirmEnd, TouchText.ConfirmQuit }, TouchText.Confirms);
+
+            // ...and the pause page's footer says which rows take two taps
+            StringAssert.Contains("RESTART and END RUN take two taps", TouchText.PauseNav);
+        }
+
+        [Test]
         public void Pick_TakesTheTouchLineOnlyOnTouch()
         {
             Assert.AreEqual("keys", TouchText.Pick(false, "keys", "touch"));
@@ -144,9 +158,10 @@ namespace Shredsquatch.Tests.Editor
 
         private static string[] AllLines()
         {
-            var lines = new string[TouchText.Prompts.Length + TouchText.Footers.Length + 1];
+            var lines = new string[TouchText.Prompts.Length + TouchText.Footers.Length + TouchText.Confirms.Length + 1];
             TouchText.Prompts.CopyTo(lines, 0);
             TouchText.Footers.CopyTo(lines, TouchText.Prompts.Length);
+            TouchText.Confirms.CopyTo(lines, TouchText.Prompts.Length + TouchText.Footers.Length);
             lines[lines.Length - 1] = TouchText.AimLabel;
             return lines;
         }

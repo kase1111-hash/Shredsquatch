@@ -2,11 +2,12 @@ namespace Shredsquatch.UI
 {
     /// <summary>
     /// Every line the game says to a player riding with the on-screen touch controls, in place of
-    /// the keys and gamepad names: the first-runs tutorial, the throwing toys' hints and the menus'
-    /// footers. The prompts fit the HUD's prompt panel (two lines of 28 px text, each line at most
-    /// 58 characters, under its 840 px); the footers are one line each of at most 72 characters,
-    /// which a tall screen wraps. TutorialPrompts, ToyHints and GameFlowUI pick these while
-    /// ControlScheme.Touch is on. Engine-free.
+    /// the keys and gamepad names: the first-runs tutorial, the throwing toys' hints, the menus'
+    /// footers and what a row that takes two taps says after the first. The prompts fit the HUD's
+    /// prompt panel (two lines of 28 px text, each line at most 58 characters, under its 840 px);
+    /// the footers are one line each of at most 72 characters, which a tall screen wraps.
+    /// TutorialPrompts, ToyHints and GameFlowUI pick these while ControlScheme.Touch is on.
+    /// Engine-free.
     /// </summary>
     public static class TouchText
     {
@@ -32,9 +33,15 @@ namespace Shredsquatch.UI
         public const string TitleControls = "Left thumb: steer, push up to tuck, down to brake    Hold JUMP to charge";
         public const string TitleToyControls = "Drag to look    Tap THROW, or hold and drag to aim    VIEW: chase view";
         public const string TitleNav = "Tap to choose      Tap < or > to change the mode";
-        public const string PauseNav = "Tap RESUME to ride on";
+        public const string PauseNav = "Tap RESUME to ride on      RESTART and END RUN take two taps";
         public const string ResultsNav = "Tap RIDE AGAIN or MENU";
         public const string SettingsNav = "Tap < or > to change a setting, or a bar's left or right side";
+
+        // The rows that end something take two taps (GameFlowUI): the first arms the row and it
+        // says this in place of its name, the second, within a few seconds, does what it says
+        public const string ConfirmRestart = "TAP AGAIN TO RESTART";
+        public const string ConfirmEnd = "TAP AGAIN TO END RUN";
+        public const string ConfirmQuit = "TAP AGAIN TO QUIT";
 
         /// <summary>The lines above, for checks that every one of them fits.</summary>
         public static readonly string[] Prompts =
@@ -46,6 +53,9 @@ namespace Shredsquatch.UI
         {
             TitleControls, TitleToyControls, TitleNav, PauseNav, ResultsNav, SettingsNav
         };
+
+        /// <summary>What the rows that take two taps say after the first, for checks on them.</summary>
+        public static readonly string[] Confirms = { ConfirmRestart, ConfirmEnd, ConfirmQuit };
 
         /// <summary>A line as the keys and gamepad say it, or as touch does.</summary>
         public static string Pick(bool touch, string keys, string touchLine)

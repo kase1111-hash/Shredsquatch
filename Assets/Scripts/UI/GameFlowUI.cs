@@ -45,6 +45,9 @@ namespace Shredsquatch.UI
         private const int BoardEntries = 5;
         private const string LastModeKey = "LastMode";
 
+        // How long a row armed by a first tap waits for the second, in real time (see Arm)
+        private const float ConfirmSeconds = 3f;
+
         private static readonly GameMode[] Modes = { GameMode.Standard, GameMode.Avalanche, GameMode.Storm };
 
         private Canvas _canvas;
@@ -124,7 +127,7 @@ namespace Shredsquatch.UI
 
             // The on-screen pause button, and the footers' words for the controls in use
             ControlScheme.PauseRequested += HandlePauseRequested;
-            ControlScheme.Changed += RefreshControlHints;
+            ControlScheme.Changed += HandleSchemeChanged;
             RefreshControlHints();
         }
 
@@ -145,7 +148,7 @@ namespace Shredsquatch.UI
 
             WildlifeEvents.Happened -= HandleWildlife;
             ControlScheme.PauseRequested -= HandlePauseRequested;
-            ControlScheme.Changed -= RefreshControlHints;
+            ControlScheme.Changed -= HandleSchemeChanged;
 
             SetAchievementManager(null);
             SetPreviewActive(false);
@@ -333,6 +336,9 @@ namespace Shredsquatch.UI
         {
             // Leaving settings is the moment its changes are worth a disk write
             if (_screen == Page.Settings && screen != Page.Settings) GameSettings.Save();
+
+            // A row armed by a tap waits on its own page only
+            Disarm();
 
             foreach (KeyValuePair<Page, UiView> pair in _views)
             {
@@ -944,13 +950,88 @@ namespace Shredsquatch.UI
         }
 
         /// <summary>
+        /// The player changed controls: the footers follow, and a row a tap armed goes back to its
+        /// own words when the keys, mouse or gamepad take over (they act at once).
+        /// </summary>
+        private void HandleSchemeChanged()
+        {
+            if (!ControlScheme.Touch) Disarm();
+            RefreshControlHints();
+        }
+
+        // The row a first tap armed (RESTART, END RUN or QUIT), on which page, its own words to
+        // put back, and until when it waits for the second tap
+        private string _armed;
+        private Page _armedPage;
+        private string _armedText;
+        private float _armedUntil;
+
+        /// <summary>What a row that ends something says after its first tap, or null for a row that acts on one.</summary>
+        private static string ConfirmText(string id)
+        {
+            switch (id)
+            {
+                case MenuLayout.PauseRestart: return TouchText.ConfirmRestart;
+                case MenuLayout.PauseEnd: return TouchText.ConfirmEnd;
+                case MenuLayout.TitleQuit: return TouchText.ConfirmQuit;
+                default: return null;
+            }
+        }
+
+        private bool IsArmed(Page screen, string id)
+        {
+            return _armed == id && _armedPage == screen && Time.unscaledTime < _armedUntil;
+        }
+
+        /// <summary>
+        /// The first tap on RESTART, END RUN or QUIT: a finger that slips off RESUME must not
+        /// throw the run away, so the row only says to tap again ("TAP AGAIN TO END RUN"), and
+        /// waits ConfirmSeconds for it in real time (the pause page has the game's clock stopped).
+        /// A tap on another row, a key or gamepad press, a page change, the time running out or
+        /// the controls leaving touch take it back (Disarm).
+        /// </summary>
+        private void Arm(Page screen, string id, string confirm)
+        {
+            Disarm();
+
+            UiView view = _views[screen];
+            Text label = view.Label(id);
+            _armed = id;
+            _armedPage = screen;
+            _armedText = label != null ? label.text : null;
+            _armedUntil = Time.unscaledTime + ConfirmSeconds;
+            view.SetText(id, confirm);
+            PlayUi(SoundId.UiMove);
+        }
+
+        /// <summary>An armed row says its own words again and takes a first tap again. Safe to call any time.</summary>
+        private void Disarm()
+        {
+            if (_armed == null) return;
+
+            if (_armedText != null && _views.TryGetValue(_armedPage, out UiView view)) view.SetText(_armed, _armedText);
+            _armed = null;
+            _armedText = null;
+        }
+
+        /// <summary>
         /// A click or tap on a row. The rows that step through values (the title's mode and the
         /// settings) step back for a tap left of the middle of their value and on for one right
         /// of it, so a phone can step both ways (a tap on "&lt;" goes back, one on "&gt;" goes on);
-        /// any other row does what selecting it does.
+        /// any other row does what selecting it does. On touch, a row that ends something takes
+        /// a second tap (Arm).
         /// </summary>
         private void ActivateClicked(Page screen, string id)
         {
+            string confirm = ControlScheme.Touch ? ConfirmText(id) : null;
+            if (confirm != null && !IsArmed(screen, id))
+            {
+                Arm(screen, id, confirm);
+                return;
+            }
+
+            // The second tap on an armed row, or a tap on any other row, takes the arming back
+            Disarm();
             if (!StepsByTap(screen, id))
             {
                 Activate(id);
@@ -1040,6 +1121,9 @@ namespace Shredsquatch.UI
             float now = Time.unscaledTime;
             float dt = Time.unscaledDeltaTime;
 
+            // A row armed by a tap waits ConfirmSeconds for its second tap, and no longer
+            if (_armed != null && now >= _armedUntil) Disarm();
+
             if (_screen != Page.None)
             {
                 CanvasGroup group = _groups[_screen];
@@ -1091,6 +1175,7 @@ namespace Shredsquatch.UI
             bool back = pausePressed || (gamepad != null && gamepad.buttonEast.wasPressedThisFrame);
             if (back)
             {
+                Disarm();
                 Back();
                 return;
             }
@@ -1105,6 +1190,9 @@ namespace Shredsquatch.UI
                 || (gamepad != null && (gamepad.dpad.right.isPressed || gamepad.leftStick.right.isPressed));
             bool confirm = (keyboard != null && (keyboard.enterKey.wasPressedThisFrame || keyboard.spaceKey.wasPressedThisFrame))
                 || (gamepad != null && gamepad.buttonSouth.wasPressedThisFrame);
+
+            // The keys and gamepad act at once, so they take back a tap's arming of a row
+            if (up || down || leftHeld || rightHeld || confirm) Disarm();
 
             int horizontal = HorizontalStep(leftHeld, rightHeld, now);
             if (_screen == Page.GameOver)
