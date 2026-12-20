@@ -12,8 +12,9 @@ namespace Shredsquatch.Tests.PlayMode
 {
     /// <summary>
     /// The menus with the on-screen touch controls: the pause button pauses a run being ridden
-    /// and nothing else, a tap on the left of a row that steps through values steps it back and a
-    /// tap anywhere else steps it on, and the footers name the controls in use.
+    /// and nothing else, a tap left of the middle of a stepping row's value (its bar, or the
+    /// words of "&lt;  NAME  &gt;") steps it back and a tap right of it steps it on, and the footers
+    /// name the controls in use.
     /// </summary>
     [TestFixture]
     public class UiTouchMenuTests
@@ -25,10 +26,13 @@ namespace Shredsquatch.Tests.PlayMode
         private GameObject _eventSystemObj;
         private float _masterVolume;
 
+        private RiderSkinType _rider;
+
         [UnitySetUp]
         public IEnumerator SetUp()
         {
             _masterVolume = GameSettings.MasterVolume;
+            _rider = GameSettings.RiderSkin;
             ControlScheme.SetTouch(false);
 
             // The menus make an EventSystem when there is none; the test takes away only its own
@@ -51,6 +55,7 @@ namespace Shredsquatch.Tests.PlayMode
         {
             ControlScheme.SetTouch(false);
             GameSettings.MasterVolume = _masterVolume;
+            GameSettings.RiderSkin = _rider;
             Time.timeScale = 1f;
 
             if (_menusObj != null) Object.Destroy(_menusObj);
@@ -109,30 +114,59 @@ namespace Shredsquatch.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator SettingsRow_TapOnTheLeftStepsBack_ElsewhereStepsOn()
+        public IEnumerator LevelRow_TapLeftOfTheBarsMiddleStepsBack_RightOfItStepsOn()
         {
             Tap(MenuLayout.TitleSettings, 0.5f);
             yield return null;
             Assert.IsTrue(Node(MenuLayout.SetMaster).gameObject.activeInHierarchy, "the settings page is up");
 
+            string bar = MenuLayout.SetMaster + MenuLayout.BarSuffix;
             GameSettings.MasterVolume = 0.5f;
 
-            Tap(MenuLayout.SetMaster, 0.8f);
-            Assert.AreEqual(0.55f, GameSettings.MasterVolume, 1e-4f, "a tap on the right steps on");
+            Tap(MenuLayout.SetMaster, 0.75f, bar);
+            Assert.AreEqual(0.55f, GameSettings.MasterVolume, 1e-4f, "a tap on the bar's right half steps on");
 
-            Tap(MenuLayout.SetMaster, 0.2f);
-            Assert.AreEqual(0.5f, GameSettings.MasterVolume, 1e-4f, "a tap on the left steps back");
+            Tap(MenuLayout.SetMaster, 0.25f, bar);
+            Assert.AreEqual(0.5f, GameSettings.MasterVolume, 1e-4f, "a tap on the bar's left half steps back");
 
-            Tap(MenuLayout.SetMaster, 0.35f);
-            Assert.AreEqual(0.45f, GameSettings.MasterVolume, 1e-4f, "the left is the first 40 % of the row");
+            Tap(MenuLayout.SetMaster, 0.45f, bar);
+            Assert.AreEqual(0.45f, GameSettings.MasterVolume, 1e-4f, "just left of the middle is still back");
 
-            Tap(MenuLayout.SetMaster, 0.45f);
-            Assert.AreEqual(0.5f, GameSettings.MasterVolume, 1e-4f, "just past it steps on");
+            Tap(MenuLayout.SetMaster, 0.55f, bar);
+            Assert.AreEqual(0.5f, GameSettings.MasterVolume, 1e-4f, "just right of it is on");
+
+            Tap(MenuLayout.SetMaster, 0.05f);
+            Assert.AreEqual(0.45f, GameSettings.MasterVolume, 1e-4f, "the row's name, left of the bar, steps back");
+
+            Tap(MenuLayout.SetMaster, 0.97f);
+            Assert.AreEqual(0.5f, GameSettings.MasterVolume, 1e-4f, "the level's number, right of the bar, steps on");
 
             // Stepping back never wraps round from the bottom
             GameSettings.MasterVolume = 0f;
-            Tap(MenuLayout.SetMaster, 0.1f);
+            Tap(MenuLayout.SetMaster, 0.25f, bar);
             Assert.AreEqual(0f, GameSettings.MasterVolume, 1e-4f);
+        }
+
+        [UnityTest]
+        public IEnumerator ChoiceRow_TapOnTheBackArrowStepsBack_OnTheOtherStepsOn()
+        {
+            // Every outfit is open from the start, so the rider's row is a choice: "<  NAME  >",
+            // drawn at the right end of its row, so even its "<" is right of the row's middle
+            GameSettings.RiderSkin = RiderSkinType.ToySoldier;
+            Tap(MenuLayout.TitleSettings, 0.5f);
+            yield return null;
+            string value = MenuLayout.SetRider + MenuLayout.ValueSuffix;
+            StringAssert.StartsWith("<", Label(value).text, "the row shows its arrows");
+
+            TapWords(MenuLayout.SetRider, value, 0.04f);
+            Assert.AreEqual(RiderSkinType.Classic, GameSettings.RiderSkin, "a tap on < steps back");
+
+            TapWords(MenuLayout.SetRider, value, 0.96f);
+            Assert.AreEqual(RiderSkinType.ToySoldier, GameSettings.RiderSkin, "a tap on > steps on");
+
+            TapWords(MenuLayout.SetRider, value, 0.96f);
+            Assert.AreNotEqual(RiderSkinType.ToySoldier, GameSettings.RiderSkin, "and on again");
+            Assert.AreNotEqual(RiderSkinType.Classic, GameSettings.RiderSkin);
         }
 
         [UnityTest]
@@ -190,17 +224,39 @@ namespace Shredsquatch.Tests.PlayMode
         }
 
         /// <summary>
-        /// Taps a menu row this far across it from its left edge, as the EventSystem passes a tap
-        /// on: a click on the row's UiClickable at that point on the screen.
+        /// Taps a menu row this far across it from its left edge (or across one of its parts, such
+        /// as its bar), as the EventSystem passes a tap on: a click on the row's UiClickable at
+        /// that point on the screen.
         /// </summary>
-        private static void Tap(string id, float across)
+        private static void Tap(string id, float across, string partId = null)
         {
             var row = (RectTransform)Node(id);
+            var part = partId != null ? (RectTransform)Node(partId) : row;
             var corners = new Vector3[4];
-            row.GetWorldCorners(corners);
+            part.GetWorldCorners(corners);
             Vector3 point = (corners[0] + corners[2]) * 0.5f;
             point.x = Mathf.Lerp(corners[0].x, corners[2].x, across);
+            Click(row, point);
+        }
 
+        /// <summary>
+        /// Taps a row this far across the words of one of its right-aligned texts, as drawn: 0 is
+        /// the first letter's left edge, 1 the last letter's right edge.
+        /// </summary>
+        private static void TapWords(string id, string textId, float across)
+        {
+            var row = (RectTransform)Node(id);
+            Text text = Label(textId);
+            Assert.AreEqual(TextAnchor.MiddleRight, text.alignment, textId + " is drawn from the right");
+
+            Rect box = text.rectTransform.rect;
+            float width = Mathf.Min(text.preferredWidth, box.width);
+            float x = Mathf.Lerp(box.xMax - width, box.xMax, across);
+            Click(row, text.rectTransform.TransformPoint(new Vector3(x, box.center.y, 0f)));
+        }
+
+        private static void Click(RectTransform row, Vector3 point)
+        {
             Canvas canvas = row.GetComponentInParent<Canvas>().rootCanvas;
             Camera eventCamera = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
             var tap = new PointerEventData(EventSystem.current)
@@ -209,7 +265,7 @@ namespace Shredsquatch.Tests.PlayMode
             };
 
             UiClickable clickable = row.GetComponent<UiClickable>();
-            Assert.IsNotNull(clickable, id + " takes taps");
+            Assert.IsNotNull(clickable, row.name + " takes taps");
             clickable.OnPointerClick(tap);
         }
 

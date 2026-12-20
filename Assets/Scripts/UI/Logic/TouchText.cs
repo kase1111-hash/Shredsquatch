@@ -34,7 +34,7 @@ namespace Shredsquatch.UI
         public const string TitleNav = "Tap to choose      Tap < or > to change the mode";
         public const string PauseNav = "Tap RESUME to ride on";
         public const string ResultsNav = "Tap RIDE AGAIN or MENU";
-        public const string SettingsNav = "Tap the right of a row to step on, the left to step back";
+        public const string SettingsNav = "Tap < or > to change a setting, or a bar's left or right side";
 
         /// <summary>The lines above, for checks that every one of them fits.</summary>
         public static readonly string[] Prompts =

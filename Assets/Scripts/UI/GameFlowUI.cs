@@ -879,9 +879,6 @@ namespace Shredsquatch.UI
         private const string PauseNavHint = "pauseNavHint";
         private const string OverNavHint = "overNavHint";
 
-        /// <summary>A tap on this much of a stepping row from its left steps it back; elsewhere, on.</summary>
-        private const float StepBackFraction = 0.4f;
-
         // The footers' words for the keys and gamepad, as the layout has them, kept aside while
         // the touch words stand in
         private readonly Dictionary<string, string> _keyHints = new Dictionary<string, string>();
@@ -948,8 +945,9 @@ namespace Shredsquatch.UI
 
         /// <summary>
         /// A click or tap on a row. The rows that step through values (the title's mode and the
-        /// settings) step back for a tap on their left and on for one anywhere else, so a phone
-        /// can step both ways; any other row does what selecting it does.
+        /// settings) step back for a tap left of the middle of their value and on for one right
+        /// of it, so a phone can step both ways (a tap on "&lt;" goes back, one on "&gt;" goes on);
+        /// any other row does what selecting it does.
         /// </summary>
         private void ActivateClicked(Page screen, string id)
         {
@@ -969,7 +967,7 @@ namespace Shredsquatch.UI
             return screen == Page.Settings && id != MenuLayout.SetBack;
         }
 
-        /// <summary>-1 for a click on the left of the row, +1 anywhere else (and when it cannot tell).</summary>
+        /// <summary>-1 for a click left of the middle of the row's value, +1 anywhere else (and when it cannot tell).</summary>
         private int TapDirection(UiView view, string id)
         {
             RectTransform row = view.Rect(id);
@@ -985,9 +983,48 @@ namespace Shredsquatch.UI
                 return 1;
             }
 
-            Rect rect = row.rect;
-            if (rect.width <= 0f) return 1;
-            return (local.x - rect.xMin) / rect.width < StepBackFraction ? -1 : 1;
+            return local.x < ValueMiddle(view, id, row) ? -1 : 1;
+        }
+
+        /// <summary>
+        /// Where a stepping row splits into back and on, across the row in its own space: the
+        /// middle of its bar for a level (the volumes, the look speed), otherwise the middle of
+        /// its value's words as drawn. A choice's "&lt;  CLASSIC  &gt;" sits at the right end of its
+        /// row and the title's "&lt;  STANDARD  &gt;" fills its row, so either way a tap on "&lt;"
+        /// steps back and one on "&gt;" steps on.
+        /// </summary>
+        private static float ValueMiddle(UiView view, string id, RectTransform row)
+        {
+            RectTransform bar = view.Rect(id + MenuLayout.BarSuffix);
+            if (bar != null) return row.InverseTransformPoint(bar.TransformPoint(bar.rect.center)).x;
+
+            Text value = view.Label(id + MenuLayout.ValueSuffix);
+            if (value == null) value = view.Label(id);
+            if (value == null) return row.rect.center.x;
+
+            RectTransform box = value.rectTransform;
+            var middle = new Vector3(WordsMiddle(value), box.rect.center.y, 0f);
+            return row.InverseTransformPoint(box.TransformPoint(middle)).x;
+        }
+
+        /// <summary>The middle of a text's words as drawn across its box, in the text's own space.</summary>
+        private static float WordsMiddle(Text text)
+        {
+            Rect box = text.rectTransform.rect;
+            float width = Mathf.Min(text.preferredWidth, box.width);
+            switch (text.alignment)
+            {
+                case TextAnchor.UpperLeft:
+                case TextAnchor.MiddleLeft:
+                case TextAnchor.LowerLeft:
+                    return box.xMin + width * 0.5f;
+                case TextAnchor.UpperRight:
+                case TextAnchor.MiddleRight:
+                case TextAnchor.LowerRight:
+                    return box.xMax - width * 0.5f;
+                default:
+                    return box.center.x;
+            }
         }
 
         #endregion
