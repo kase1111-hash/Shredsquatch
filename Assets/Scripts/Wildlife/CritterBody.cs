@@ -98,12 +98,16 @@ namespace Shredsquatch.Wildlife
         /// <summary>Which look the body wears (a bull's antler set; 0 for the other kinds).</summary>
         public int Variant => _variant;
 
-        /// <summary>How the body is moving, metres a second in world space: set by its owner whenever it moves it.</summary>
+        /// <summary>
+        /// How the body goes on from where it is, metres a second in world space, for the aim to
+        /// lead it by: set by its owner whenever it moves it.
+        /// </summary>
         public Vector3 Velocity { get; set; }
 
         /// <summary>
         /// Whether the animal goes over the snow as a board does, for the aim to lead it so: set
-        /// by its owner (the bear sets it; an elk or a fox keeps its pace across the ground).
+        /// by its owner (the bear, while it runs or stumbles; tagged or leaving it keeps its pace
+        /// across the ground, as an elk or a fox does).
         /// </summary>
         public bool GoesLikeABoard { get; set; }
 

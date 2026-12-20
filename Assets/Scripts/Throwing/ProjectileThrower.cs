@@ -528,18 +528,20 @@ namespace Shredsquatch.Throwing
             bool pellets = UsesPellets;
             float speed = pellets ? ThrowTuning.PelletSpeed : ThrowTuning.SnowballSpeed;
             float gravity = pellets ? ThrowTuning.PelletGravity : ThrowTuning.SnowballGravity;
+            float radius = pellets ? ThrowTuning.PelletRadius : ThrowTuning.SnowballRadius;
 
             Vector3 carry = _physics != null ? _physics.Velocity * ThrowTuning.CarryShare : Vector3.zero;
             if (!IsFinite(carry)) carry = Vector3.zero;
             Vector3 lead = IsFinite(quarry.Velocity) ? quarry.Velocity : Vector3.zero;
 
             // Something running on the snow rises and dips with it while the throw is on its way
-            // (and the bear, going like a board, crosses the ground more slowly the steeper it is)
+            // (and the bear, going like a board, crosses the ground more slowly the steeper it is);
+            // over a brow, the throw goes as close over it as its size lets it
             if (lead.sqrMagnitude > 0.01f)
             {
                 Vector3 middle = IsFinite(quarry.Middle) ? quarry.Middle : target;
                 Vector3 followed = ToVector3(Ballistics.LeadOverSnow(ToFloat3(origin), ToFloat3(target), ToFloat3(middle),
-                    ToFloat3(lead), speed, gravity, ToFloat3(carry), _snowHeight, quarry.LikeABoard));
+                    ToFloat3(lead), speed, gravity, ToFloat3(carry), _snowHeight, quarry.LikeABoard, radius));
                 if (IsFinite(followed)) lead = followed;
             }
 
@@ -565,7 +567,7 @@ namespace Shredsquatch.Throwing
                 Position = origin,
                 Velocity = velocity,
                 Gravity = gravity,
-                Radius = pellets ? ThrowTuning.PelletRadius : ThrowTuning.SnowballRadius,
+                Radius = radius,
                 Age = 0f,
                 Lifetime = pellets ? ThrowTuning.PelletLifetime : ThrowTuning.SnowballLifetime,
                 Shooter = _root.position,

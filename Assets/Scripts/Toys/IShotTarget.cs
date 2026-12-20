@@ -70,7 +70,7 @@ namespace Shredsquatch.Toys
     /// </summary>
     public interface IMovingTarget
     {
-        /// <summary>How it is moving now, metres a second in world space.</summary>
+        /// <summary>How it goes on from where it is now, metres a second in world space.</summary>
         Vector3 Velocity { get; }
 
         /// <summary>

@@ -187,6 +187,7 @@ namespace Shredsquatch.Tests.PlayMode
 
             Assert.AreEqual(BearEnd.Tagged, bear.End, "the chase ends as a tag");
             Assert.IsFalse(bear.IsChasing, "and is over");
+            Assert.IsFalse(bear.Body.GoesLikeABoard, "tagged, it tumbles on at its pace across the ground, and a throw leads it so");
             Assert.IsFalse(_wildlife.Bear.Active, "the HUD lets it go");
             Assert.AreEqual(1, _bearPayouts, "paid exactly once");
             Assert.AreEqual(Constants.Targets.BearTag, _bearPoints, "the bear's points");
@@ -241,24 +242,25 @@ namespace Shredsquatch.Tests.PlayMode
 
             // Each frame: how much of its speed it made across the ground, against the share a
             // board's would on that snow going that way (Vector3.ProjectOnPlane(forward, normal)
-            // keeps of its forward, worked back from the way it went)
+            // keeps of its forward, worked back from the way it went). The step it took was laid
+            // onto the slope it left; the way its body says it goes on (for a throw to lead it by)
+            // is laid onto the slope under it now
             int frames = 0;
-            float shares = 0f, off = 0f;
+            float shares = 0f, off = 0f, offGoing = 0f;
             Vector3 from = bear.transform.position;
             yield return RunFor(3f, bear, 60f, () =>
             {
                 Vector3 to = bear.transform.position;
-                Vector3 velocity = bear.Body.Velocity;
-                var across = new Vector2(velocity.x, velocity.z);
-                if (bear.State == BearState.Running && bear.Speed > 5f && across.magnitude > 1f
-                    && (to - from).sqrMagnitude > 1e-4f && TryNormal(terrain, from.x, from.z, out Vector3 normal))
+                var across = new Vector2(to.x - from.x, to.z - from.z) / Time.deltaTime;
+                Vector3 going = bear.Body.Velocity;
+                var goingAcross = new Vector2(going.x, going.z);
+                if (bear.State == BearState.Running && bear.Speed > 5f && across.magnitude > 1f && goingAcross.magnitude > 1f
+                    && TryNormal(terrain, from.x, from.z, out Vector3 left) && TryNormal(terrain, to.x, to.z, out Vector3 under))
                 {
-                    Vector2 way = across.normalized;
-                    var tilt = new Vector2(normal.x, normal.z);
-                    Vector2 heading = way + tilt * (Vector2.Dot(way, tilt) / (normal.y * normal.y));
-                    float share = 1f / heading.magnitude;
+                    float share = BoardShare(across, left);
                     shares += share;
                     off += Mathf.Abs(across.magnitude / bear.Speed - share);
+                    offGoing += Mathf.Abs(goingAcross.magnitude / bear.Speed - BoardShare(goingAcross, under));
                     frames++;
                 }
                 from = to;
@@ -267,6 +269,18 @@ namespace Shredsquatch.Tests.PlayMode
             Assert.Greater(frames, 60, "it ran on the snow");
             Assert.Less(shares / frames, 0.995f, "the snow it ran on slopes");
             Assert.Less(off / frames, 0.002f, "and the slope takes its share of the bear's speed, as it does of a board's");
+            Assert.Less(offGoing / frames, 0.002f, "and its body says it goes on so from where it is, so a throw leads it so");
+            Assert.IsTrue(bear.Body.GoesLikeABoard, "running, it goes like a board");
+        }
+
+        // The share of a board's speed that the slope with this normal leaves it across the ground,
+        // going this way across it (BearPath.OnSnow worked back)
+        private static float BoardShare(Vector2 across, Vector3 normal)
+        {
+            Vector2 way = across.normalized;
+            var tilt = new Vector2(normal.x, normal.z);
+            Vector2 heading = way + tilt * (Vector2.Dot(way, tilt) / (normal.y * normal.y));
+            return 1f / heading.magnitude;
         }
 
         // Let the game run for seconds (as the director counts them). With a bear, the rider rides

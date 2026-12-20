@@ -50,12 +50,13 @@ namespace Shredsquatch.Throwing
         public const int SnowFollowPasses = 3;
 
         /// <summary>
-        /// How far above the snow LeadOverSnow keeps a throw on its way (a snowball's radius and a
-        /// little more), looked at every SnowClearanceStep of the way across the ground (at most
-        /// SnowClearanceMaxSteps times) up to a metre short of the target, which stands on the
-        /// snow there.
+        /// How far above the snow LeadOverSnow keeps a throw's middle on its way: its radius and
+        /// SnowClearanceMargin more (SnowClearance, for a snowball), looked at every
+        /// SnowClearanceStep of the way across the ground (at most SnowClearanceMaxSteps times) up
+        /// to a metre short of the target, which stands on the snow there.
         /// </summary>
-        public const float SnowClearance = 0.2f;
+        public const float SnowClearanceMargin = 0.08f;
+        public const float SnowClearance = ThrowTuning.SnowballRadius + SnowClearanceMargin;
         public const float SnowClearanceStep = 0.5f;
         public const int SnowClearanceMaxSteps = 160;
 
@@ -192,10 +193,11 @@ namespace Shredsquatch.Throwing
         /// Running at the brow of a steeper slope (a drop's knuckle, a break in the slope), it may
         /// be out of sight of the hand by the time the throw gets there, and the throw to where it
         /// will be would go into the snow on its way. It is then led back toward its line only as
-        /// far as it takes for the throw to clear the snow by SnowClearance: just over the brow,
-        /// which meets it if enough of it is still in sight and passes over it if not, rather than
-        /// burying the throw in the snow in front of the rider. (Where a throw along its line would
-        /// go into the snow too, it is led to where it will be all the same.)
+        /// far as it takes for the throw to clear the snow by SnowClearance (a snowball's; the
+        /// overload below takes the throw's radius): just over the brow, which meets it if it has
+        /// not dropped too far past the brow and passes over it if it has, rather than burying the
+        /// throw in the snow in front of the rider. (Where a throw along its line would go into the
+        /// snow too, it is led to where it will be all the same.)
         ///
         /// lead comes back as it is for a target that is not on the snow now (more than
         /// SnowFollowHeight above it or SnowFollowBelow under it), one standing still, one out of
@@ -225,9 +227,12 @@ namespace Shredsquatch.Throwing
         /// the slope halfway along the step lays that heading onto the snow. Left false, it keeps
         /// lead's way and pace across the ground. Going like a board, lead also comes back as it is
         /// where a slope leaves it almost no way across the ground (a wall).
+        ///
+        /// radius is the throw's (a snowball's unless given): over a brow, it is kept that and
+        /// SnowClearanceMargin above the snow, so a pellet goes as close over it as it can.
         /// </summary>
         public static Float3 LeadOverSnow(Float3 origin, Float3 target, Float3 middle, Float3 lead, float speed,
-            float gravity, Float3 carry, SnowHeight snow, bool likeABoard)
+            float gravity, Float3 carry, SnowHeight snow, bool likeABoard, float radius = ThrowTuning.SnowballRadius)
         {
             if (snow == null || !IsFinite(origin) || !IsFinite(target) || !IsFinite(middle) || !IsFinite(lead)
                 || !IsFinite(carry)) return lead;
@@ -260,25 +265,26 @@ namespace Shredsquatch.Throwing
             if (!FirstArrival(offset, followed - carry, speed, g, out float meet) || !(meet > 1e-3f)) return lead;
 
             // Over the brow of a steeper slope: back toward its line as far as clears the snow
-            if (ClearsTheSnow(origin, offset, followed, carry, speed, g, snow)) return followed;
-            if (!ClearsTheSnow(origin, offset, lead, carry, speed, g, snow)) return followed;
+            float clearance = (radius > 0f ? radius : 0f) + SnowClearanceMargin;
+            if (ClearsTheSnow(origin, offset, followed, carry, speed, g, snow, clearance)) return followed;
+            if (!ClearsTheSnow(origin, offset, lead, carry, speed, g, snow, clearance)) return followed;
 
             float stillUnder = 0f, clear = 1f;
             for (int i = 0; i < ClearanceHalvings; i++)
             {
                 float back = 0.5f * (stillUnder + clear);
-                if (ClearsTheSnow(origin, offset, followed + (lead - followed) * back, carry, speed, g, snow)) clear = back;
+                if (ClearsTheSnow(origin, offset, followed + (lead - followed) * back, carry, speed, g, snow, clearance)) clear = back;
                 else stillUnder = back;
             }
             return followed + (lead - followed) * clear;
         }
 
         // Whether the throw led by lead (from origin, at speed, with the hand's carry, at a target
-        // offset from it) stays SnowClearance above the snow, where there is snow to be found, every
+        // offset from it) stays clearance above the snow, where there is snow to be found, every
         // SnowClearanceStep of its way across the ground up to a metre short of the target: false
         // also where it cannot reach it
         private static bool ClearsTheSnow(Float3 origin, Float3 offset, Float3 lead, Float3 carry, float speed,
-            float gravity, SnowHeight snow)
+            float gravity, SnowHeight snow, float clearance)
         {
             Float3 drift = lead - carry;
             if (!FirstArrival(offset, drift, speed, gravity, out float time) || !(time > 1e-3f)) return false;
@@ -299,7 +305,7 @@ namespace Shredsquatch.Throwing
 
                 float y = origin.Y + launch.Y * t - 0.5f * gravity * t * t;
                 if (SnowAt(snow, origin.X + launch.X * t, origin.Z + launch.Z * t, out float height)
-                    && y < height + SnowClearance)
+                    && y < height + clearance)
                 {
                     return false;
                 }

@@ -174,9 +174,6 @@ namespace Shredsquatch.Wildlife
             _director = director;
             _size = CritterSize.Of(CritterKind.Bear);
             _body = CritterBody.Create(CritterKind.Bear, transform, director.Template(), director.SnowMaterial());
-
-            // It goes as a board does (BearPath.OnSnow), so a throw leads it so
-            if (_body != null) _body.GoesLikeABoard = true;
         }
 
         /// <summary>
@@ -228,6 +225,7 @@ namespace Shredsquatch.Wildlife
             if (_body != null)
             {
                 _body.Velocity = Vector3.zero;
+                _body.GoesLikeABoard = false;
                 _body.SetCamouflage(0f);
                 _body.SnapPose();
             }
@@ -240,7 +238,11 @@ namespace Shredsquatch.Wildlife
             _inUse = false;
             _chase.Vanish();
             _velocity = Vector3.zero;
-            if (_body != null) _body.Velocity = Vector3.zero;
+            if (_body != null)
+            {
+                _body.Velocity = Vector3.zero;
+                _body.GoesLikeABoard = false;
+            }
             gameObject.SetActive(false);
         }
 
@@ -648,9 +650,25 @@ namespace Shredsquatch.Wildlife
                     break;
             }
 
-            _body.Velocity = _velocity;
+            // How a throw leads it from here (IMovingTarget). Running or stumbling on the snow, it
+            // goes as a board goes: the way and pace its heading laid onto the slope under it now
+            // give it, which its next step takes (the step it has just taken was laid onto the
+            // slope it left). Tagged or leaving it keeps its pace across the ground, and in the air
+            // it goes as it is going
+            bool board = _chase.State == BearState.Running || _chase.State == BearState.Stumbling;
+            _body.GoesLikeABoard = board;
+            _body.Velocity = board && !_airborne ? Going() : _velocity;
             _body.Animate(dt, motion);
             Mark();
+        }
+
+        // On over the snow from here at its speed: its heading laid onto the slope under it now
+        private Vector3 Going()
+        {
+            BearPath.OnSnow(_yaw, _normal.x, _normal.y, _normal.z, out float acrossX, out float acrossZ);
+            float x = acrossX * _chase.Speed;
+            float z = acrossZ * _chase.Speed;
+            return new Vector3(x, SlopeRise(_normal, x, z), z);
         }
 
         // On its belly above SlideOn, galloping again below SlideOff

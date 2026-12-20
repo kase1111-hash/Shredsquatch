@@ -305,6 +305,23 @@ namespace Shredsquatch.Tests.Editor
             return run;
         }
 
+        /// <summary>
+        /// How the bear says it goes on from at (BearActor sets its body's velocity so, for the aim
+        /// to lead it by): its heading laid onto the slope under it there, at BearSpeed, rising or
+        /// falling with that slope. Across the ground this is its next frame's step in BearRun.
+        /// </summary>
+        private static Float3 Going(Func<float, float, float> snow, Float3 at, float heading)
+        {
+            const float slopeStep = 1.5f;
+            float nx = snow(at.X - slopeStep, at.Z) - snow(at.X + slopeStep, at.Z);
+            float ny = 2f * slopeStep;
+            float nz = snow(at.X, at.Z - slopeStep) - snow(at.X, at.Z + slopeStep);
+            BearPath.OnSnow(heading, nx, ny, nz, out float acrossX, out float acrossZ);
+            float x = acrossX * BearSpeed;
+            float z = acrossZ * BearSpeed;
+            return new Float3(x, -(nx * x + nz * z) / ny, z);
+        }
+
         /// <summary>What a throw at the running bear did.</summary>
         private struct Outcome
         {
@@ -391,7 +408,7 @@ namespace Shredsquatch.Tests.Editor
             float heading = 0f, bool back = false)
         {
             Float3[] run = BearRun(snow, 0f, at, heading);
-            Float3 lead = (run[1] - run[0]) * 60f;     // as the aim reads it: its last frame's move (CritterBody.Velocity)
+            Float3 lead = Going(snow, run[1], heading);     // as the aim reads it (CritterBody.Velocity)
             Float3 middle = run[1] + new Float3(0f, BearMiddle, 0f);
             Float3 target = middle;
             if (back)
@@ -511,8 +528,96 @@ namespace Shredsquatch.Tests.Editor
                 }
             }
 
-            Assert.GreaterOrEqual(hits, 5, "just over the brow, it still meets the bear where enough of it is in sight");
-            Assert.Less(hits * 2, throws, "though mostly the brow hides too much of it");
+            Assert.GreaterOrEqual(hits, 5, "just over the brow, it still meets the bear where it has not dropped too far past it");
+            Assert.Less(hits * 2, throws, "though mostly it has, and the throw passes just over it");
+        }
+
+        [Test]
+        public void BehindABankNoThrowGetsOver_ItIsLedToWhereItWillBeAllTheSame()
+        {
+            // The bear over 1.6 m rollers 30 m ahead of the rider, and between them a bank of snow
+            // 8 m high: neither the throw to where the bear will be nor the one along its line
+            // gets over it, so easing the lead back toward its line clears nothing, and it is led
+            // to where it will be as if the bank were not there
+            float rollerGrade = MathF.Tan(8.5f / Deg);
+            Func<float, float, float> whoops = (x, z) => -rollerGrade * z + 1.6f * MathF.Sin(2f * MathF.PI * z / 60f);
+            Float3[] run = BearRun(whoops, 0f, 5f, 0f);
+            Float3 going = Going(whoops, run[1], 0f);
+            Float3 bear = run[1] + new Float3(0f, BearMiddle, 0f);
+            float back = run[1].Z - 30f;
+            Float3 hand = new Float3(0.3f, whoops(0.3f, back) + 1.4f, back);
+            Float3 carry = new Float3(0f, 33f * (whoops(0f, back + 0.75f) - whoops(0f, back - 0.75f)) / 1.5f, 33f)
+                * ThrowTuning.CarryShare;
+            float speed = ThrowTuning.SnowballSpeed, gravity = ThrowTuning.SnowballGravity;
+
+            float bank = run[1].Z - 15f;
+            Func<float, float, float> banked = (x, z) => MathF.Abs(z - bank) < 1f ? whoops(x, z) + 8f : whoops(x, z);
+
+            // How high the throw led by lead is as it comes over the bank
+            float OverTheBank(Float3 lead)
+            {
+                Assert.IsTrue(Ballistics.SolveLaunch(hand, bear, lead, speed, gravity, carry, out Float3 v), "in reach");
+                float t = (bank - hand.Z) / v.Z;
+                return hand.Y + v.Y * t - 0.5f * gravity * t * t;
+            }
+
+            foreach (bool likeABoard in new[] { false, true })
+            {
+                string how = likeABoard ? ", like a board" : "";
+                Float3 open = Ballistics.LeadOverSnow(hand, bear, bear, going, speed, gravity, carry, Snow(whoops), likeABoard);
+                Assert.Greater((open - going).Length, 3f, "over the rollers it is led well off its line" + how);
+                Assert.Less(OverTheBank(open), banked(0f, bank), "the throw to where it will be goes into the bank" + how);
+                Assert.Less(OverTheBank(going), banked(0f, bank), "and so does the one along its line" + how);
+
+                AssertSame(open, Ballistics.LeadOverSnow(hand, bear, bear, going, speed, gravity, carry, Snow(banked), likeABoard),
+                    "behind the bank it is led to where it will be all the same" + how);
+            }
+        }
+
+        [Test]
+        public void APellet_GoesAsCloseOverTheSnowAsItsSizeLetsIt()
+        {
+            // A pellet at the bear over 1.6 m rollers from 22 m back, and between them a ridge of
+            // snow that the pellet led to where the bear will be passes 0.165 m over: further than
+            // a pellet's radius and SnowClearanceMargin, not as far as a snowball's would need. The
+            // pellet is led over it as if it were not there; a throw a snowball's size would be
+            // eased back toward the bear's line, and higher, to clear it
+            float rollerGrade = MathF.Tan(8.5f / Deg);
+            Func<float, float, float> whoops = (x, z) => -rollerGrade * z + 1.6f * MathF.Sin(2f * MathF.PI * z / 60f);
+            Float3[] run = BearRun(whoops, 0f, 0f, 0f);
+            Float3 going = Going(whoops, run[1], 0f);
+            Float3 bear = run[1] + new Float3(0f, BearMiddle, 0f);
+            float back = run[1].Z - 22f;
+            Float3 hand = new Float3(0.3f, whoops(0.3f, back) + 1.4f, back);
+            Float3 carry = new Float3(0f, 33f * (whoops(0f, back + 0.75f) - whoops(0f, back - 0.75f)) / 1.5f, 33f)
+                * ThrowTuning.CarryShare;
+            float speed = ThrowTuning.PelletSpeed, gravity = ThrowTuning.PelletGravity;
+            float ridge = run[1].Z - 11f;
+            Assert.Greater(ThrowTuning.PelletRadius + Ballistics.SnowClearanceMargin, 0.1f);
+            Assert.Less(ThrowTuning.PelletRadius + Ballistics.SnowClearanceMargin, 0.165f);
+            Assert.Greater(ThrowTuning.SnowballRadius + Ballistics.SnowClearanceMargin, 0.165f);
+
+            foreach (bool likeABoard in new[] { false, true })
+            {
+                string how = likeABoard ? ", like a board" : "";
+                Float3 open = Ballistics.LeadOverSnow(hand, bear, bear, going, speed, gravity, carry, Snow(whoops), likeABoard,
+                    ThrowTuning.PelletRadius);
+                Assert.Greater((open - going).Length, 1f, "over the rollers it is led off its line" + how);
+
+                Assert.IsTrue(Ballistics.SolveLaunch(hand, bear, open, speed, gravity, carry, out Float3 v), "in reach" + how);
+                float Arc(float z)
+                {
+                    float t = (z - hand.Z) / v.Z;
+                    return hand.Y + v.Y * t - 0.5f * gravity * t * t;
+                }
+                Func<float, float, float> ridged = (x, z) => MathF.Abs(z - ridge) < 0.3f ? Arc(z) - 0.165f : whoops(x, z);
+
+                AssertSame(open, Ballistics.LeadOverSnow(hand, bear, bear, going, speed, gravity, carry, Snow(ridged), likeABoard,
+                    ThrowTuning.PelletRadius), "a pellet goes just over the ridge" + how);
+                Float3 bigger = Ballistics.LeadOverSnow(hand, bear, bear, going, speed, gravity, carry, Snow(ridged), likeABoard,
+                    ThrowTuning.SnowballRadius);
+                Assert.Greater(bigger.Y, open.Y + 0.1f, "a throw a snowball's size is led higher to clear it" + how);
+            }
         }
 
         [Test]
@@ -609,7 +714,7 @@ namespace Shredsquatch.Tests.Editor
                 }
             }
 
-            Assert.Greater(seen * 3, throws, "most of the time the bear is in sight");
+            Assert.Greater(seen * 3, throws, "for over a third of the throws the bear is in sight");
             Assert.GreaterOrEqual(missedAtItsPace, 8, "led at the pace it crosses the ground now, some throws miss");
             Assert.Greater(missedAlongItsLine * 3, throws * 2, "led along the line it is on now, most of them miss");
         }
@@ -643,8 +748,8 @@ namespace Shredsquatch.Tests.Editor
         public void AtAnAngleAcrossTheSlope_TheThrowFollowsItsWay_AsTheSlopeTurnsIt()
         {
             // Running 20 and 35 degrees across the fall line, the slope turns its way across the
-            // ground toward the fall line, the more the steeper it is: where a 25-degree slope runs
-            // out at 4 degrees, and down the 7 m drop's landing
+            // ground away from the fall line, the more the steeper it is: where a 25-degree slope
+            // runs out at 4 degrees, and down the 7 m drop's landing
             float asItGoes = 0f, atItsPace = 0f;
             foreach (float degrees in new[] { 20f, 35f })
             {
@@ -745,6 +850,14 @@ namespace Shredsquatch.Tests.Editor
                 AssertSame(lead, Follow(origin, bear, lead, broken), "a broken height" + how);
                 AssertSame(lead, Follow(origin, bear, lead, null), "nothing to look with" + how);
 
+                // A broken height partway along its way, the snow sound either side of it
+                Ballistics.SnowHeight brokenAhead = (float x, float z, out float height) =>
+                {
+                    height = z > 9f && z < 13f ? float.NaN : snow(x, z);
+                    return true;
+                };
+                AssertSame(lead, Follow(origin, bear, lead, brokenAhead), "a broken height along its way" + how);
+
                 // Snow under it now but none where the throw will meet it
                 Ballistics.SnowHeight endsAhead = (float x, float z, out float height) =>
                 {
@@ -763,6 +876,12 @@ namespace Shredsquatch.Tests.Editor
                 Func<float, float, float> dip = (x, z) => z > 12f && z < 17f ? -grade * z - 30f : -grade * z;
                 AssertSame(lead, Follow(origin, bear, lead, Snow(dip)), "across a sharp dip" + how);
 
+                // A crease where the slope drops away from 4 to 60 degrees: whichever step of its
+                // way crosses it, the snow's grade breaks by more than SnowFollowBreak (a slope
+                // that still leaves a board a quarter of its speed across the ground)
+                Func<float, float, float> crease = GradeChange(4f, 60f);
+                AssertSame(lead, Follow(origin, bear, lead, Snow(crease)), "over a crease" + how);
+
                 // Out of reach (on snow it would follow down), or nonsense in
                 Float3 far = new Float3(0f, snow(0f, 400f) + 1f, 400f);
                 AssertSame(lead, Follow(origin, far, lead, found), "out of reach" + how);
@@ -776,7 +895,7 @@ namespace Shredsquatch.Tests.Editor
             float rollerGrade = MathF.Tan(8.5f / Deg);
             Func<float, float, float> whoops = (x, z) => -rollerGrade * z + 1.6f * MathF.Sin(2f * MathF.PI * z / 60f);
             Float3[] run = BearRun(whoops, 0f, 25f, 0f);
-            Float3 running = (run[1] - run[0]) * 60f;
+            Float3 running = Going(whoops, run[1], 0f);
             Float3 runner = run[1] + new Float3(0f, BearMiddle, 0f);
             float back = run[1].Z - 66f;
             Float3 hand = new Float3(0.3f, whoops(0.3f, back) + 1.4f, back);
@@ -788,6 +907,24 @@ namespace Shredsquatch.Tests.Editor
             {
                 AssertSame(running, Ballistics.LeadOverSnow(hand, runner, runner, running, ThrowTuning.SnowballSpeed,
                     ThrowTuning.SnowballGravity, riding, Snow(whoops), likeABoard), "at the edge of its reach" + (likeABoard ? ", like a board" : ""));
+            }
+
+            // A little nearer, the throw reaches it at each lead its way is found from, but not at
+            // the lead found in the end
+            foreach ((bool likeABoard, float at, float gap) in new[] { (false, 22f, 62f), (true, 21f, 56.7f) })
+            {
+                Float3[] nearer = BearRun(whoops, 0f, at, 0f);
+                Float3 going = Going(whoops, nearer[1], 0f);
+                Float3 middle = nearer[1] + new Float3(0f, BearMiddle, 0f);
+                float behind = nearer[1].Z - gap;
+                Float3 throwing = new Float3(0.3f, whoops(0.3f, behind) + 1.4f, behind);
+                Float3 carrying = new Float3(0f, 33f * (whoops(0f, behind + 0.75f) - whoops(0f, behind - 0.75f)) / 1.5f, 33f)
+                    * ThrowTuning.CarryShare;
+                string how = likeABoard ? ", like a board" : "";
+                Assert.IsTrue(Ballistics.SolveLaunch(throwing, middle, going, ThrowTuning.SnowballSpeed, ThrowTuning.SnowballGravity,
+                    carrying, out _), "in reach as it runs now" + how);
+                AssertSame(going, Ballistics.LeadOverSnow(throwing, middle, middle, going, ThrowTuning.SnowballSpeed,
+                    ThrowTuning.SnowballGravity, carrying, Snow(whoops), likeABoard), "out of reach once led" + how);
             }
 
             // Like a board, on a wall: a slope that leaves it almost no way across the ground
