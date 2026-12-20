@@ -104,11 +104,11 @@ The web build uses the Medium quality level (hard shadows to 50 m, 2x MSAA, no H
 **On the web:**
 - Saves (bests, unlocks, achievements and settings) stay in that browser's storage, for the address the game is served from
 - Sound starts after your first click. Chrome, Edge and Firefox also start it on a key press; Safari may wait for a click
-- Click the game during a run to steer with the mouse. Esc or P pauses. The browser keeps the Esc that frees the mouse for itself, so the game pauses when the mouse comes free
+- Click the game during a run to steer with the mouse. Esc or P pauses. Some browsers keep for themselves the Esc that frees the mouse or leaves fullscreen, so a run also pauses when the mouse comes free or the page leaves fullscreen
 - Switching to another tab or window pauses a run
 - The title screen has no QUIT button
 
-So far the web build has been run only by a script, in a headless browser that draws in software at about 11 frames a second. It loads, and the title screen, a run, a jump, the chase view and the pause menu work with nothing in the console. Esc, the browser freeing the mouse, the window losing focus and a tab switch each pause a run, and Esc or P resumes it. Its frame rate on real graphics hardware has not been measured.
+So far the web build has been run only by a script, in a headless browser that draws in software at about 11 frames a second. It loads, and the title screen, a run, a jump, the chase view and the pause menu work with nothing in the console. Esc, the browser freeing the mouse, leaving fullscreen, the window losing focus and a tab switch each pause a run, and Esc or P resumes it. Its frame rate on real graphics hardware has not been measured.
 
 ## Features
 

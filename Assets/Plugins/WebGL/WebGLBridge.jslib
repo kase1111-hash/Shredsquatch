@@ -27,21 +27,31 @@ mergeInto(LibraryManager.library, {
         return document.pointerLockElement ? 1 : 0;
     },
 
-    // While keep is 1, Esc key presses are marked as used (preventDefault). A page that shows
-    // the game in a frame, such as an artifact viewer, can take an Esc that nobody used as the
-    // player leaving the game, and move the focus away from it.
-    // The repeats of a held Esc never reach the game. A browser keeps for itself the first Esc
-    // that frees a locked pointer, so the game would take the first repeat for a new press and
-    // resume the run it had just paused. The game's own key listeners are not capture listeners,
-    // so stopping the repeats here, in the capture phase, is early enough.
+    // 1 while the page fills the screen through the Fullscreen API (the page's fullscreen
+    // button), 0 otherwise. Leaving it with Esc may also cost the game that Esc.
+    IsFullscreen: function() {
+        return (document.fullscreenElement || document.webkitFullscreenElement) ? 1 : 0;
+    },
+
+    // While keep is 1, Esc key presses are marked as used (preventDefault), and the repeats of a
+    // held Esc are stopped before any later listener sees them, the game's or the page's. A page
+    // that shows the game in a frame, such as an artifact viewer, can take an Esc that nobody used
+    // as the player leaving the game, and move the focus away from it.
+    // Chrome and Edge keep for themselves the first Esc that frees a locked pointer or leaves
+    // fullscreen, and pass its repeats on, so the game would take the first repeat for a new press
+    // and resume the run it had just paused. (Firefox keeps every Esc until the key comes up;
+    // Safari frees the pointer and passes the Esc on.) The engine's keydown listeners, on the
+    // window and on the canvas, are bubble listeners, so stopping a repeat here, in the capture
+    // phase on the window, comes before all of them. While keep is 0 (the title), Esc and its
+    // repeats are left to the page.
     $EscapeKeeper: { keep: false, listening: false },
     KeepEscapeKey__deps: ['$EscapeKeeper'],
     KeepEscapeKey: function(keep) {
         if (!EscapeKeeper.listening) {
             EscapeKeeper.listening = true;
             window.addEventListener('keydown', function(e) {
-                if (e.key !== 'Escape') return;
-                if (EscapeKeeper.keep) e.preventDefault();
+                if (e.key !== 'Escape' || !EscapeKeeper.keep) return;
+                e.preventDefault();
                 if (e.repeat) e.stopImmediatePropagation();
             }, true);
         }

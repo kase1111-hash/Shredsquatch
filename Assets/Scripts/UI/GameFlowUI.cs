@@ -851,11 +851,12 @@ namespace Shredsquatch.UI
             KeepEscapeWhileUsed(gm);
 
             // A key pressed in the frame the run pauses must not also work the pause menu
-            if (WatchPointerLock(gm)) return;
+            if (WatchBrowserLetGo(gm)) return;
 #endif
 
-            // The pause key works without any screen up. On the web a browser keeps for itself
-            // the Esc that frees a locked pointer, and WatchPointerLock pauses the run instead
+            // The pause key works without any screen up. On the web a browser can keep for itself
+            // the Esc that frees a locked pointer or leaves fullscreen (Chrome, Edge and Firefox
+            // do), and WatchBrowserLetGo pauses the run instead
             bool pausePressed = (keyboard != null && (keyboard.escapeKey.wasPressedThisFrame || keyboard.pKey.wasPressedThisFrame))
                 || (gamepad != null && gamepad.startButton.wasPressedThisFrame);
 
@@ -931,21 +932,29 @@ namespace Shredsquatch.UI
         [System.Runtime.InteropServices.DllImport("__Internal")]
         private static extern int IsPointerLocked();
 
+        // Whether the page fills the screen through the page's fullscreen button (same file)
+        [System.Runtime.InteropServices.DllImport("__Internal")]
+        private static extern int IsFullscreen();
+
         private bool _pointerWasLocked;
+        private bool _wasFullscreen;
 
         /// <summary>
-        /// Pauses the run when the browser frees the mouse in the middle of it, and says whether
-        /// it did. Esc frees a locked pointer and never reaches the game, so without this the
-        /// run would go on with no mouse look and no cursor.
+        /// Pauses the run when the browser frees the mouse or leaves fullscreen in the middle of
+        /// it, and says whether it did. The Esc that does either may never reach the game, so
+        /// without this the run would go on with no mouse look and no cursor, or with the player
+        /// suddenly out of fullscreen.
         /// </summary>
-        private bool WatchPointerLock(GameManager gm)
+        private bool WatchBrowserLetGo(GameManager gm)
         {
             bool riding = _screen == Page.None && gm.CurrentState == GameState.Playing;
             bool locked = riding && IsPointerLocked() != 0;
-            bool freed = riding && _pointerWasLocked && !locked;
+            bool fullscreen = riding && IsFullscreen() != 0;
+            bool letGo = riding && ((_pointerWasLocked && !locked) || (_wasFullscreen && !fullscreen));
             _pointerWasLocked = locked;
-            if (freed) PauseRun(gm);
-            return freed;
+            _wasFullscreen = fullscreen;
+            if (letGo) PauseRun(gm);
+            return letGo;
         }
 
         [System.Runtime.InteropServices.DllImport("__Internal")]

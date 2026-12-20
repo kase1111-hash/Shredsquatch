@@ -175,21 +175,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the game goes on, as in the Editor; a development build adds stack traces
   and function names), WebGL 2 only and 256 MB of memory growing up to
   2 GB. The README's Play in a browser section has the commands
-- On the web, a run pauses when the browser frees the mouse, and when the
-  page loses focus or its tab is switched. The browser keeps for itself the
-  Esc that frees a locked pointer, so the game never saw it and the run rode
-  on with no mouse look and no cursor. `Cursor.lockState` cannot tell (Unity
-  keeps it Locked so that a click locks the pointer again), so the game asks
-  the browser through `IsPointerLocked` in `Assets/Plugins/WebGL/WebGLBridge.jslib`
+- On the web, a run pauses when the browser frees the mouse or leaves
+  fullscreen, and when the page loses focus or its tab is switched. Chrome,
+  Edge and Firefox keep for themselves the Esc that frees a locked pointer or
+  leaves fullscreen, so the game never saw it and the run rode on with no
+  mouse look and no cursor, or carried on outside fullscreen. `Cursor.lockState`
+  cannot tell (Unity keeps it Locked so that a click locks the pointer again),
+  so the game asks the browser through `IsPointerLocked` and `IsFullscreen` in
+  `Assets/Plugins/WebGL/WebGLBridge.jslib`
 - On the web, the game marks Esc presses as handled while Esc does something
   in it: during a run and on the pause, settings and results pages
   (`KeepEscapeKey` in the same file). A page that shows the game in a frame, as
   the play page does, takes an unhandled Esc as the player leaving the game
   and moves the focus away, so after Esc on the pause or settings page the
   game's keys stopped working until a click. On the title screen, where Esc
-  does nothing, the key is still left to the page. The repeats of a held Esc
-  never reach the game, so holding Esc to free the mouse cannot pause a run
-  and then resume it
+  does nothing, the key and its repeats are still left to the page. Elsewhere
+  the repeats of a held Esc reach neither the game nor the page: Chrome and
+  Edge keep only the first Esc that frees the mouse or leaves fullscreen, so
+  the first repeat resumed the run that Esc had just paused
 - Tracks in the snow (`SnowTrackSystem`, `BoardTracks`). The board cuts a
   groove; leaning 30° or more, a narrower, deeper carve with a berm of snow
   on the outside of the turn; braking, a wide, shallow skid; where the

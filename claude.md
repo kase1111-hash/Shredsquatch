@@ -104,14 +104,16 @@ anything that renders.
   while the web defaults to Medium and Android and iOS to Low, so check all three.
 - A build re-saves the URP assets and `ProjectSettings.asset` in Unity's full format and
   writes Burst JSON files. Keep only the change you meant to make.
-- On the web a browser keeps for itself the Esc that frees a locked pointer, and
-  `Cursor.lockState` stays Locked afterwards (so that a click locks it again). `GameFlowUI`
-  asks the browser instead (`IsPointerLocked` in `Assets/Plugins/WebGL/WebGLBridge.jslib`)
-  and pauses a run when the lock goes or the page loses focus. A page that shows the game in a
-  frame can take an unhandled Esc as the player leaving and move the focus away, so `GameFlowUI`
-  marks Esc presses as handled while Esc does something in the game (`KeepEscapeKey`, same
-  file). That listener also keeps a held Esc's repeats from the game: the browser keeps the first
-  Esc that frees the pointer, so the first repeat would resume the run it had just paused.
+- On the web, Chrome, Edge and Firefox keep for themselves the Esc that frees a locked pointer
+  or leaves fullscreen, and `Cursor.lockState` stays Locked afterwards (so that a click locks it
+  again). `GameFlowUI` asks the browser instead (`IsPointerLocked` and `IsFullscreen` in
+  `Assets/Plugins/WebGL/WebGLBridge.jslib`) and pauses a run when the lock or fullscreen goes or
+  the page loses focus. A page that shows the game in a frame can take an unhandled Esc as the
+  player leaving and move the focus away, so `GameFlowUI` marks Esc presses as handled while Esc
+  does something in the game (`KeepEscapeKey`, same file). While it does, that listener also
+  stops a held Esc's repeats for every later listener: Chrome and Edge keep only the first Esc
+  that frees the pointer or leaves fullscreen, so the first repeat would resume the run it had
+  just paused.
 
 ### Running Tests Without Unity
 ```bash
