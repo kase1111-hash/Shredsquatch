@@ -12,6 +12,8 @@ namespace Shredsquatch.Player
     /// rides behind and above the rider instead, swinging round behind the line they ride, kept
     /// clear of the snow and the trees; look input orbits it, and aiming slides it over the right
     /// shoulder. Aiming narrows the view and steadies the look in both; throws kick it up a touch.
+    /// On the touch controls a finger drags the view round and both views ease back to straight
+    /// ahead once it lets go; a narrow (portrait) screen gets a wider view.
     /// </summary>
     // After RiderAnimator (order 0), which places the camera mount and the body for the frame
     [DefaultExecutionOrder(20)]
@@ -79,6 +81,10 @@ namespace Shredsquatch.Player
         private const float ShoulderRight = 0.7f;
         private const float ShoulderBack = 2.2f;
         private const float ShoulderUp = 0.3f;
+
+        // On the touch controls a look round is a drag and a lift, with no stick to bring the
+        // view back: both views drift back to straight ahead this long after the finger lets go
+        private const float TouchRecentreDelay = 0.5f;
 
         // Changing views glides rather than cuts
         private const float ViewBlendSeconds = 0.3f;
@@ -183,12 +189,12 @@ namespace Shredsquatch.Player
             }
             else
             {
-                Cursor.lockState = CursorLockMode.Locked;
-                Cursor.visible = false;
+                LockCursor(!ControlScheme.Touch);
             }
 
             if (_physics != null) _physics.OnMotionReset += HandleMotionReset;
             GameSettings.Changed += HandleSettingsChanged;
+            ControlScheme.Changed += HandleControlSchemeChanged;
 
             // The view the player chose last time, straight away (listeners hear about it now)
             SetThirdPerson(GameSettings.ThirdPerson);
@@ -206,6 +212,7 @@ namespace Shredsquatch.Player
 
             if (_physics != null) _physics.OnMotionReset -= HandleMotionReset;
             GameSettings.Changed -= HandleSettingsChanged;
+            ControlScheme.Changed -= HandleControlSchemeChanged;
         }
 
         private void Update()
@@ -257,7 +264,11 @@ namespace Shredsquatch.Player
 
             Vector2 mouse = _input.MouseLook;
             Vector2 stick = _input.StickLook;
-            bool looking = mouse.sqrMagnitude > 0.0001f || stick.sqrMagnitude > 0.0001f;
+            Vector2 touch = _input.TouchLook;
+
+            // A finger resting on the view still holds it where it is
+            bool looking = mouse.sqrMagnitude > 0.0001f || stick.sqrMagnitude > 0.0001f
+                || touch.sqrMagnitude > 0.0001f || _input.TouchLooking;
             _lookIdle = looking ? 0f : _lookIdle + Time.deltaTime;
 
             // Staring into a crevasse: the view is not the player's to turn
@@ -291,6 +302,15 @@ namespace Shredsquatch.Player
             _yRotation += _smoothedInput.x;
             _xRotation -= _smoothedInput.y;
 
+            // A finger turns the view by the degrees it was dragged, straight on: smoothing would
+            // leave the view trailing behind the finger, and a drag is already as steady as an
+            // aim needs, so aiming does not slow it either
+            if (touch.x != 0f || touch.y != 0f)
+            {
+                _yRotation += touch.x * GameSettings.LookSensitivity;
+                _xRotation -= touch.y * GameSettings.LookSensitivity;
+            }
+
             float lowest = ThirdPerson ? ChasePitchMin : -_maxLookUp;
             float highest = ThirdPerson ? ChasePitchMax : _maxLookDown;
             float inside = Mathf.Clamp(_xRotation, lowest, highest);
@@ -305,8 +325,11 @@ namespace Shredsquatch.Player
                 _xRotation = inside;
             }
 
-            // Left alone, the chase view drifts back round behind the rider
-            if (ThirdPerson && _lookIdle > ChaseRecentreDelay && !_aimZoom && !_settlePitch)
+            // Left alone, the chase view drifts back round behind the rider. On the touch controls
+            // either view drifts back to straight ahead, and sooner, once the finger lets go.
+            bool recentre = (ThirdPerson && _lookIdle > ChaseRecentreDelay)
+                || (ControlScheme.Touch && _lookIdle > TouchRecentreDelay);
+            if (recentre && !_aimZoom && !_settlePitch)
             {
                 float k = 1f - Mathf.Exp(-ChaseRecentreRate * Time.deltaTime);
                 _yRotation = Mathf.DeltaAngle(0f, _yRotation) * (1f - k);
@@ -359,8 +382,11 @@ namespace Shredsquatch.Player
         {
             if (_camera == null) return;
 
+            // On a narrow (portrait) screen the view widens so the slope ahead still fits across
+            // it; speed and aim widen by the same factor, so aiming still zooms in
             float aim = ProceduralAnimation.EaseOutCubic(_aimBlend);
-            _camera.fieldOfView = Mathf.Lerp(_speedFOV, ThrowTuning.AimFov, aim);
+            float fov = Mathf.Lerp(_speedFOV, ThrowTuning.AimFov, aim);
+            _camera.fieldOfView = ViewFov.Apply(fov, _camera.aspect, _baseFOV);
         }
 
         private void UpdateShake()
@@ -782,16 +808,29 @@ namespace Shredsquatch.Player
             switch (state)
             {
                 case GameState.Playing:
-                    Cursor.lockState = CursorLockMode.Locked;
-                    Cursor.visible = false;
+                    // On the touch controls fingers do the looking: a locked pointer would only
+                    // get in the way (and a phone browser may not allow one)
+                    LockCursor(!ControlScheme.Touch);
                     break;
                 case GameState.Paused:
                 case GameState.MainMenu:
                 case GameState.GameOver:
-                    Cursor.lockState = CursorLockMode.None;
-                    Cursor.visible = true;
+                    LockCursor(false);
                     break;
             }
+        }
+
+        private void HandleControlSchemeChanged()
+        {
+            // Picking up the keys mid-ride locks the cursor again; touching the screen frees it
+            if (GameManager.Instance != null) HandleStateChanged(GameManager.Instance.CurrentState);
+            else LockCursor(!ControlScheme.Touch);
+        }
+
+        private static void LockCursor(bool locked)
+        {
+            Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;
+            Cursor.visible = !locked;
         }
 
         public void ResetRotation()
