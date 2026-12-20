@@ -27,10 +27,13 @@ namespace Shredsquatch.Procedural
         /// <summary>
         /// Build the objects for a model in chunk space. snow is the terrain's own material: the
         /// drifts are the same snow, and it is also the template the other colours are copied
-        /// from. Big landmarks (cliff rock) pass a longer show distance. Returns null when the
-        /// model is empty.
+        /// from. Big landmarks (cliff rock) pass a longer show distance. Things too small to throw
+        /// a shadow that reads (under about 1.5 m) pass castShadows false: theirs only shimmer, and
+        /// each part would be drawn whole into every shadow cascade it touches. Returns null when
+        /// the model is empty.
         /// </summary>
-        public static GroundDetail Build(ArtModel model, Material snow, int layer, float showDistance = DefaultShowDistance)
+        public static GroundDetail Build(ArtModel model, Material snow, int layer, float showDistance = DefaultShowDistance,
+            bool castShadows = true)
         {
             if (model == null || model.TriangleCount == 0) return null;
 
@@ -57,6 +60,7 @@ namespace Shredsquatch.Procedural
                 renderer.sharedMaterial = part.Name == GroundScatter.SnowPart && snow != null
                     ? snow
                     : ArtMeshFactory.GetMaterial(part, snow);
+                if (!castShadows) renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 detail._renderers.Add(renderer);
 
                 if (first) detail._bounds = mesh.bounds;

@@ -17,12 +17,16 @@ namespace Shredsquatch.Terrain
         public bool Cliffs = true;      // cliff jumps: bigger drops with rock faces (in drop cells that hold no drop)
         public bool Runs = true;        // groomed runs and tree runs (RunLayout)
         public bool Glacier = true;     // ice fields and crevasses late in the run (GlacierLayout)
+        public bool Structures = true;  // snowed-in A-frame cabins (ridden as ramps) and ski lodges (StructureLayout)
+        public bool Relief = true;      // fall-line spurs, gullies and knolls where the rollers are not (Relief)
         public float ChuteLaneChance = 0.55f;
         public float DropChanceForest = 0.35f;
         public float DropChanceExtreme = 0.5f;
         public float CliffChanceForest = 0.25f;
         public float CliffChanceExtreme = 0.35f;
         public float ParkLineChance = 0.7f;
+        public float CabinChance = 0.75f;   // per cabin cell (StructureLayout)
+        public float LodgeChance = 0.85f;   // per lodge cell (StructureLayout)
     }
 
     /// <summary>
@@ -324,14 +328,27 @@ namespace Shredsquatch.Terrain
                 roll = amplitude * g * weight * (1 - chuteMask) * (1 - dropMask) * Math.Sin(2 * Math.PI * phaseZ / RollerWavelength);
             }
 
-            return roll + chute + drop;
+            double relief = s.Relief ? Relief(seed, s, wx, wz) : 0;
+            return roll + chute + drop + relief;
         }
 
         /// <summary>
         /// True where scattered obstacles (trees, rocks, coins, rails) must not spawn:
-        /// chute floors, drop and cliff run-ups/landings, and the ice around crevasses.
+        /// chute floors, drop and cliff run-ups/landings, the ice around crevasses, and the
+        /// cabins and lodges with their landings (StructureLayout).
         /// </summary>
         public static bool IsReserved(int seed, TerrainFeatureSettings s, double wx, double wz)
+        {
+            if (s == null || !s.Enabled) return false;
+            return IsReservedByTerrain(seed, s, wx, wz) || StructureLayout.IsReserved(seed, s, wx, wz);
+        }
+
+        /// <summary>
+        /// IsReserved for the terrain's own features only: chute floors, drop and cliff
+        /// run-ups/landings and the ice around crevasses. StructureLayout places the cabins and
+        /// lodges with this, never with IsReserved, which includes them.
+        /// </summary>
+        public static bool IsReservedByTerrain(int seed, TerrainFeatureSettings s, double wx, double wz)
         {
             if (s == null || !s.Enabled) return false;
 
@@ -368,10 +385,21 @@ namespace Shredsquatch.Terrain
         }
 
         /// <summary>
-        /// True where park lines must not go: rollers, chutes, drops and cliffs (with margins), and
-        /// from GlacierLayout.FeatureMargin above the glacier on.
+        /// True where park lines must not go: rollers, chutes, drops and cliffs (with margins),
+        /// from GlacierLayout.FeatureMargin above the glacier on, and the cabins and lodges
+        /// (StructureLayout).
         /// </summary>
         public static bool BlocksPark(int seed, TerrainFeatureSettings s, double wx, double wz)
+        {
+            if (s == null || !s.Enabled) return false;
+            return BlocksParkByTerrain(seed, s, wx, wz) || StructureLayout.BlocksPark(seed, s, wx, wz);
+        }
+
+        /// <summary>
+        /// BlocksPark for the terrain's own features only. StructureLayout places the cabins and
+        /// lodges with this, never with BlocksPark, which includes them.
+        /// </summary>
+        public static bool BlocksParkByTerrain(int seed, TerrainFeatureSettings s, double wx, double wz)
         {
             if (s == null || !s.Enabled) return false;
 

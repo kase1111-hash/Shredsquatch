@@ -283,7 +283,9 @@ namespace Shredsquatch.Terrain
                 chunk = chunkObj.AddComponent<TerrainChunk>();
             }
 
-            chunk.Initialize(coord, _chunkSize, _terrainMaterial);
+            // The ground's own copy of the snow material (TerrainGenerator.Tint.cs): never the
+            // _terrainMaterial itself, which the park pieces, drifts and props are made from
+            chunk.Initialize(coord, _chunkSize, ChunkGroundMaterial());
 
             // Position chunk
             Vector3 worldPos = GetChunkWorldPosition(coord);
@@ -299,13 +301,20 @@ namespace Shredsquatch.Terrain
             // Height curve is already applied in GenerateHeightMap (before the slope bias). The apron
             // gives border vertices the same normals as the neighbouring chunk's matching vertices.
             // On the glacier the mesh also gets its ice and its crevasse holes.
-            GenerateChunkMesh(chunk, coord, heightMap, apronMap);
+            // Ground colour per vertex (earth on steep ground, forest floor under the groves) as
+            // coordinates into the ground material's palette; null leaves the plain snow
+            Vector2[] tint = BuildGroundTint(coord, apronMap);
+            GenerateChunkMesh(chunk, coord, heightMap, apronMap, tint);
 
             // Spawn obstacles based on distance/zone
             SpawnObstacles(chunk, coord, heightMap);
 
-            // Last, while this chunk's park reservations are still in place
+            // Last, while this chunk's park reservations are still in place. The forest bands and
+            // the ground items (TerrainGenerator.Forest.cs, .GroundItems.cs) come before the run
+            // lining, whose finally clears the neighbouring chunks' prop squares.
             if (_groundDetail) AddGroundDetail(chunk, coord);
+            AddForest(chunk, coord);
+            AddGroundItems(chunk, coord);
             AddRunLining(chunk, coord);
             AddGlacierDetail(chunk, coord);
 
@@ -429,7 +438,9 @@ namespace Shredsquatch.Terrain
                 ArtModel model = GroundScatter.Build(_seed, coord.x, coord.y, _chunkSize,
                     chunk.SampleHeight, (x, z) => IsScatterBlocked(chunk, x, z));
 
-                GroundDetail detail = GroundDetail.Build(model, _terrainMaterial, chunk.gameObject.layer);
+                // Nothing in the scatter is tall enough for a shadow that reads: they only shimmer
+                GroundDetail detail = GroundDetail.Build(model, _terrainMaterial, chunk.gameObject.layer,
+                    GroundDetail.DefaultShowDistance, castShadows: false);
                 if (detail != null) chunk.AdoptObject(detail.gameObject, Vector3.zero, Quaternion.identity);
             }
             catch (System.Exception ex)
