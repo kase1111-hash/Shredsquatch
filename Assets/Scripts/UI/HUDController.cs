@@ -708,6 +708,23 @@ namespace Shredsquatch.UI
 
         public bool IsPromptVisible => _promptTimer > 0f;
 
+        /// <summary>
+        /// Change what the prompt that is up says, keeping the time it has left; an empty message
+        /// takes it down. With no prompt up nothing happens.
+        /// </summary>
+        public void RewordPrompt(string message)
+        {
+            if (_view == null || _promptTimer <= 0f) return;
+
+            if (string.IsNullOrEmpty(message))
+            {
+                ShowPrompt(null);
+                return;
+            }
+
+            _view.SetText(HudLayout.PromptText, message);
+        }
+
         private void UpdatePrompt(float dt)
         {
             if (_promptTimer <= 0f) return;
