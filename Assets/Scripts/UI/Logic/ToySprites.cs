@@ -64,8 +64,9 @@ namespace Shredsquatch.UI
     /// <summary>
     /// The UI's generated sprites, drawn from signed distances with a one-pixel soft edge: the
     /// crosshair's ring, dot, reload arc and hit ticks, the speech bubble and its tail, the edge
-    /// caption's arrow, the colour chip and its shine, and a soft glow. Engine-free, so the
-    /// shapes can be checked without Unity; UiFactory turns them into textures once.
+    /// caption's arrow, the colour chip and its shine, a soft glow, and the touch controls' ring
+    /// and disc. Engine-free, so the shapes can be checked without Unity; UiFactory turns them
+    /// into textures once.
     /// </summary>
     public static class ToySprites
     {
@@ -80,13 +81,16 @@ namespace Shredsquatch.UI
         public const string ChipShine = "chipShine";
         public const string Glow = "glow";
 
-        /// <summary>The on-screen touch controls: the stick's ring and the knob and buttons' disc.</summary>
+        /// <summary>
+        /// The on-screen touch controls: the stick's ring (also the charge round JUMP), and the
+        /// disc of the stick's knob and of each button.
+        /// </summary>
         public const string TouchRing = "touchRing";
         public const string TouchDisc = "touchDisc";
 
         public static readonly string[] All =
         {
-            CrossRing, CrossArc, CrossDot, CrossHit, Bubble, Tail, Arrow, Chip, ChipShine, Glow
+            CrossRing, CrossArc, CrossDot, CrossHit, Bubble, Tail, Arrow, Chip, ChipShine, Glow, TouchRing, TouchDisc
         };
 
         /// <summary>The crosshair sprites are drawn into this many pixels for the HUD's 36 px box.</summary>
@@ -98,6 +102,18 @@ namespace Shredsquatch.UI
         /// </summary>
         public const float BubbleRadius = 22f;
         public const int BubbleBorder = 24;
+
+        /// <summary>
+        /// The touch sprites' pixels: drawn from about 44 px (the small buttons on a phone) to a
+        /// few hundred (the stick on a big screen), so mipmapped from a middling size.
+        /// </summary>
+        public const int TouchPixels = 128;
+
+        /// <summary>
+        /// How solid the touch disc's face is against its edge: the face lets a little more of
+        /// the slope through, so a button reads as a disc with a rim and not a blot.
+        /// </summary>
+        public const float TouchFaceAlpha = 0.75f;
 
         private const float RimAlpha = 0.55f;
 
@@ -131,9 +147,13 @@ namespace Shredsquatch.UI
                 case Glow:
                     return SoftGlow(name, 64);
                 case TouchRing:
-                    return Ring(name, 128, 58f, 3f, 2f, RimAlpha);
+                    // The stick's ring, and the charge that fills round JUMP
+                    return Ring(name, TouchPixels, 58f, 3f, 2f, RimAlpha);
                 case TouchDisc:
-                    return Dot(name, 128, 60f, 2f, RimAlpha);
+                    // A button and the stick's knob. Its solid edge band is the ring's line (55 to
+                    // 61 px out) and its rim the ring's outer rim, so JUMP's charge ring, the ring
+                    // stretched over the button, fills exactly round the edge
+                    return Disc(name, TouchPixels, 61f, 6f, TouchFaceAlpha, 2f, RimAlpha);
                 default:
                     return null;
             }
@@ -183,6 +203,35 @@ namespace Shredsquatch.UI
                 for (int x = 0; x < size; x++)
                 {
                     Shade(image, x, y, Length(x + 0.5f - c, y + 0.5f - c) - radius, rimWidth, rimAlpha);
+                }
+            }
+            return image;
+        }
+
+        /// <summary>
+        /// A filled circle whose face is fainter than the band round its edge, with a dark rim
+        /// outside like the crosshair's, so a tinted button still shows on white snow.
+        /// </summary>
+        private static SpriteImage Disc(string name, int size, float radius, float edgeWidth, float faceAlpha,
+            float rimWidth, float rimAlpha)
+        {
+            var image = new SpriteImage(name, size, size, 0, true);
+            float c = size * 0.5f;
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float dist = Length(x + 0.5f - c, y + 0.5f - c);
+                    float core = Coverage(dist - radius);
+
+                    // The face's alpha in the middle, solid across the edge band, one pixel soft
+                    float band = Clamp01(dist - (radius - edgeWidth) + 0.5f);
+                    float face = core * (faceAlpha + (1f - faceAlpha) * band);
+                    float rim = Coverage(dist - radius - rimWidth) * rimAlpha;
+                    float alpha = face + rim * (1f - core);
+
+                    // White where the disc is, dark in its rim and in the clear pixels beside it
+                    image.Set(x, y, alpha > 0f ? face / alpha : 0f, alpha);
                 }
             }
             return image;
