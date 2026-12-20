@@ -41,6 +41,9 @@ namespace Shredsquatch.Progression
         BearTag,        // tag a running bear
         BearTracker,    // tag five, over any number of runs
         Birdwatcher,    // flush 25 flocks from the trees, over any number of runs
-        FoxSpotter      // find a fox hidden in the snow
+        FoxSpotter,     // find a fox hidden in the snow
+
+        // Characters
+        HostileTakeover // mug the business mogul
     }
 }

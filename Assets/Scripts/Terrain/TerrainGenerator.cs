@@ -162,8 +162,13 @@ namespace Shredsquatch.Terrain
             {
                 UpdateChunks();
 
-                // A frame that built a chunk has paid enough; its edge trees wait for the next
-                if (!ProcessChunkQueue()) PlantEdgeTrees(EdgeTreesPerFrame);
+                // A frame that built a chunk has paid enough; its edge trees and the course
+                // dressing's leftover work wait for the next
+                if (!ProcessChunkQueue())
+                {
+                    PlantEdgeTrees(EdgeTreesPerFrame);
+                    ContinueCourseDressing();
+                }
             }
         }
 
@@ -325,6 +330,7 @@ namespace Shredsquatch.Terrain
                 if (_groundDetail) AddGroundDetail(chunk, coord);
                 AddForest(chunk, coord);
                 AddGroundItems(chunk, coord);
+                AddCourseDressing(chunk, coord);
                 AddRunLining(chunk, coord);
                 AddGlacierDetail(chunk, coord);
             }
@@ -336,6 +342,21 @@ namespace Shredsquatch.Terrain
 
             _chunks[coord] = chunk;
         }
+
+        // Seams for the course sections' dressing, which TerrainGenerator.Course.cs implements. They
+        // are partial methods: while they have no bodies, they and their calls compile to nothing.
+
+        /// <summary>
+        /// The course sections' dressing of a chunk: the couloir's rock solids and the tree line's
+        /// trees. Runs after the ground items, while this chunk's reservations and coin spots are in place.
+        /// </summary>
+        partial void AddCourseDressing(TerrainChunk chunk, Vector2Int coord);
+
+        /// <summary>Spreads the dressing's leftover work (trunk capsules, rock colliders) over frames that built no chunk.</summary>
+        partial void ContinueCourseDressing();
+
+        /// <summary>Drops whatever the dressing still meant to do for a chunk that is going away (before it is cleared).</summary>
+        partial void ForgetCourseDressing(TerrainChunk chunk);
 
         /// <summary>
         /// Heights for the chunk's vertices plus a one-vertex apron ring from the neighbouring chunks:
@@ -778,6 +799,7 @@ namespace Shredsquatch.Terrain
         {
             if (_chunks.TryGetValue(coord, out TerrainChunk chunk))
             {
+                ForgetCourseDressing(chunk);
                 chunk.Clear();
                 Destroy(chunk.gameObject);
                 _chunks.Remove(coord);

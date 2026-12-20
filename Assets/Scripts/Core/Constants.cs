@@ -132,6 +132,12 @@ namespace Shredsquatch.Core
             public const float RepellentDuration = 15f;
             public const float RepellentSlowdown = 0.5f;
             public const float ComboMagnetRadius = 5f;
+
+            /// <summary>
+            /// Metres from the snow surface as drawn (moguls included) up to where coin lines and
+            /// trails are placed. The coin prefab adds its own 0.5, so a coin's centre stands 1.0 m up.
+            /// </summary>
+            public const float CoinLift = 0.5f;
         }
 
         // Rail grinding

@@ -116,6 +116,40 @@ namespace Shredsquatch.Player
         public event System.Action BeforeMove;     // after ground check + steering, before gravity and the move
         public event System.Action OnMotionReset;  // raised by ResetMotion (teleport, run start, recovery)
 
+        // The speed perks and the switch stance. Stubs for now: the signatures are final, and each
+        // summary gives the full behaviour
+
+        /// <summary>
+        /// Sets one source's multiplier on the board's top speed; GoldSkis also scales the cruising
+        /// speed. 1 is none. Clamped to 0.5-1.5, with NaN or infinity reading as 1. The sources
+        /// multiply with each other and with the steepness gain, capped together at 1.5 times the
+        /// base (180 km/h). A rise counts at once; a fall lowers the top speed by at most 10 km/h
+        /// per second. Kept through ResetMotion, crashes and relocation: only its caller changes it.
+        /// Cheap enough to call every frame. The stub changes nothing.
+        /// </summary>
+        public void SetSpeedScale(SpeedSource source, float scale) { }
+
+        /// <summary>
+        /// The top speed now, in km/h: the base 120, raised by the steepness and the speed scales
+        /// (SetSpeedScale), capped at 180. The stub returns the base.
+        /// </summary>
+        public float TopSpeedKmh => _maxSpeed;
+
+        /// <summary>
+        /// True after a landing with an odd number of half turns; another odd landing flips it
+        /// back. False at a run start and after ResetMotion. The stub is always false.
+        /// </summary>
+        public bool RidingSwitch { get; private set; }
+
+        /// <summary>
+        /// Raised with the new RidingSwitch whenever it changes: on a landing, right after
+        /// OnHeadingCorrected, with RidingSwitch already updated; on ResetMotion, before
+        /// OnMotionReset. A field-like event. The stub never raises it.
+        /// </summary>
+        #pragma warning disable CS0067 // never raised by the stub
+        public event System.Action<bool> OnSwitchChanged;
+        #pragma warning restore CS0067
+
         private float MaxSpeedMs => _maxSpeed * KmhToMs;
 
         private void Awake()

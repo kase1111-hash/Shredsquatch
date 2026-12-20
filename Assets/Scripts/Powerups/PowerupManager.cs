@@ -38,9 +38,24 @@ namespace Shredsquatch.Powerups
         public bool RepellentActive => _repellentActive;
         public float TrickMultiplier => _trickMultiplier;
 
+        /// <summary>
+        /// True while the run holds the gold skis: from the award (AwardGoldSkis) until a new run or
+        /// the menu clears them. The stub is always false.
+        /// </summary>
+        public bool HasGoldSkis => false;
+
         // Events
         public event System.Action<PowerupType> OnPowerupActivated;
         public event System.Action<PowerupType> OnPowerupExpired;
+
+        /// <summary>
+        /// Raised with true on the gold skis' award and with false when a new run or the menu clears
+        /// them, through SafeExecution. A field-like event with no explicit accessors: a test raises it
+        /// through its backing field. The stub never raises it.
+        /// </summary>
+        #pragma warning disable CS0067 // never raised by the stub
+        public event System.Action<bool> OnGoldSkis;
+        #pragma warning restore CS0067
 
         private void Awake()
         {
@@ -149,6 +164,14 @@ namespace Shredsquatch.Powerups
                 OnPowerupActivated?.Invoke(PowerupType.Repellent);
             }
         }
+
+        /// <summary>
+        /// Gives this run the gold skis, won by mugging the business mogul: the board's GoldSkis
+        /// speed scale of 1.08 (SnowboardPhysics.SetSpeedScale), the SoundId.GoldenBoardOn sound and
+        /// OnGoldSkis(true). True the first time in a run; false after, changing nothing. The stub
+        /// gives nothing and returns false.
+        /// </summary>
+        public bool AwardGoldSkis() { return false; }
 
         private void UpdateGoldenBoard()
         {

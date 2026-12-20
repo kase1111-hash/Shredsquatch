@@ -212,6 +212,14 @@ namespace Shredsquatch.Progression
                     "Sharp Eyes",
                     "Find a snow fox hiding in the snow",
                     AchievementType.Single
+                ),
+
+                // Characters
+                [AchievementId.HostileTakeover] = new Achievement(
+                    AchievementId.HostileTakeover,
+                    "Hostile Takeover",
+                    "Mug the business mogul",
+                    AchievementType.Single
                 )
             };
         }

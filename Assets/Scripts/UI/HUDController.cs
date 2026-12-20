@@ -610,8 +610,9 @@ namespace Shredsquatch.UI
         /// <summary>
         /// Announce for someone, if the slot may be theirs: the last line wins, but an animal's
         /// never covers the Sasquatch's while that is up (AnnounceRules). True when it showed.
+        /// Shown only if AnnounceRules.MayReplace(IsAnnouncing, the current line's source, source).
         /// </summary>
-        private bool AnnounceAs(AnnounceSource source, string title, string subtitle, float seconds, Color color)
+        public bool AnnounceAs(AnnounceSource source, string title, string subtitle, float seconds, Color color)
         {
             if (_view == null || !AnnounceRules.MayReplace(IsAnnouncing, _announceSource, source)) return false;
 

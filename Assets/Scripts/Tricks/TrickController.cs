@@ -54,6 +54,13 @@ namespace Shredsquatch.Tricks
                 ? _currentTrick.Grab
                 : GrabType.None;
 
+        /// <summary>
+        /// How fast the rider is being spun this frame, from -1 to 1 of full spin speed; 0 on the
+        /// ground. This stub passes the spin input (PlayerInput.SpinInput) through; the full version
+        /// also counts steer spins.
+        /// </summary>
+        public float SpinRate => _isAirborne && _input != null ? _input.SpinInput : 0f;
+
         private void Awake()
         {
             if (_input == null) _input = GetComponent<PlayerInput>();

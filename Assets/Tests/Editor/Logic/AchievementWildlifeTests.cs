@@ -77,7 +77,8 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(18, (int)AchievementId.BearTracker);
             Assert.AreEqual(19, (int)AchievementId.Birdwatcher);
             Assert.AreEqual(20, (int)AchievementId.FoxSpotter);
-            Assert.AreEqual(21, Enum.GetValues(typeof(AchievementId)).Length);
+            Assert.AreEqual(21, (int)AchievementId.HostileTakeover);
+            Assert.AreEqual(22, Enum.GetValues(typeof(AchievementId)).Length);
         }
 
         [Test]

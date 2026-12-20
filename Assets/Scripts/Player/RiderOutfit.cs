@@ -139,6 +139,12 @@ namespace Shredsquatch.Player
         }
 
         /// <summary>
+        /// Shows or hides the gold skis, worn crossed on the rider's back. Idempotent. The stub
+        /// shows nothing.
+        /// </summary>
+        public void ShowGoldSkis(bool show) { }
+
+        /// <summary>
         /// Where the rifle's muzzle is (or comes up to: a shot from the hip draws the rifle as it
         /// fires), in the world. False for an outfit with no rifle.
         /// </summary>

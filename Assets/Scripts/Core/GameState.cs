@@ -37,15 +37,16 @@ namespace Shredsquatch.Core
         Balloon,        // popped
         ChristmasTree,  // its lights go out
         Sasquatch,      // stunned by a snowball or a pellet
-        Bear            // caught up with and tagged in a chase
+        Bear,           // caught up with and tagged in a chase
+        Mogul           // the business mogul, mugged
     }
 
     public enum TimeOfDay
     {
-        Dawn,      // 0-3km
-        Midday,    // 3-6km
-        Dusk,      // 6-10km
-        Night      // 10km+
+        Dawn,      // 0-3 km of every 12 (DayCycle)
+        Midday,    // 3-6 km
+        Dusk,      // 6-10 km
+        Night      // 10-12 km, then a new dawn
     }
 
     [System.Serializable]
