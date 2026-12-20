@@ -99,7 +99,7 @@ Then open http://localhost:8000.
 - WebGL 2 only, which URP's linear colour needs
 - 256 MB of memory to start, growing as needed up to 2 GB
 
-The web build uses the Medium quality level. A release build is about 35 MB uncompressed, and about 13 MB with gzip.
+The web build uses the Medium quality level (hard shadows to 50 m, 2x MSAA, no HDR), where the Editor plays on High, so it looks a little plainer than Editor screenshots. A release build is about 35 MB, or 11 MB with gzip.
 
 **On the web:**
 - Saves (bests, unlocks, achievements and settings) stay in that browser's storage, for the address the game is served from
