@@ -80,6 +80,10 @@ namespace Shredsquatch.UI
         public const string ChipShine = "chipShine";
         public const string Glow = "glow";
 
+        /// <summary>The on-screen touch controls: the stick's ring and the knob and buttons' disc.</summary>
+        public const string TouchRing = "touchRing";
+        public const string TouchDisc = "touchDisc";
+
         public static readonly string[] All =
         {
             CrossRing, CrossArc, CrossDot, CrossHit, Bubble, Tail, Arrow, Chip, ChipShine, Glow
@@ -126,6 +130,10 @@ namespace Shredsquatch.UI
                     return Shine(name, 32);
                 case Glow:
                     return SoftGlow(name, 64);
+                case TouchRing:
+                    return Ring(name, 128, 58f, 3f, 2f, RimAlpha);
+                case TouchDisc:
+                    return Dot(name, 128, 60f, 2f, RimAlpha);
                 default:
                     return null;
             }

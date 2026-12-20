@@ -176,6 +176,9 @@ namespace Shredsquatch.UI
             if (news.Moment == WildlifeMoment.BearTagged) _runBearsTagged++;
         }
 
+        /// <summary>A menu page is up (title, pause, results or settings), over the game or not.</summary>
+        public bool IsMenuUp => _screen != Page.None;
+
         #region Building
 
         private void Build()

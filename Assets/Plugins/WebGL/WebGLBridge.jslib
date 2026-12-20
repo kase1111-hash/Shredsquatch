@@ -58,6 +58,37 @@ mergeInto(LibraryManager.library, {
         EscapeKeeper.keep = keep !== 0;
     },
 
+    // 1 when the browser's main pointer is a finger (a phone or a tablet): the game then starts
+    // with its touch controls and touch prompts. A laptop with a touch screen has a fine main
+    // pointer, so it starts with the keyboard and mouse and switches at its first touch.
+    IsTouchFirst: function() {
+        try {
+            return (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ? 1 : 0;
+        } catch (e) {
+            return 0;
+        }
+    },
+
+    // 1 once after the page was hidden (another tab or app, a locked phone), then 0 until it is
+    // hidden again. A hidden page stops drawing, so the game cannot see it while it happens, and
+    // a phone does not always blur the window first. The listeners start with the first call.
+    $PageHider: { hidden: false, listening: false },
+    TakePageHidden__deps: ['$PageHider'],
+    TakePageHidden: function() {
+        if (!PageHider.listening) {
+            PageHider.listening = true;
+            document.addEventListener('visibilitychange', function() {
+                if (document.hidden) PageHider.hidden = true;
+            });
+            window.addEventListener('pagehide', function() {
+                PageHider.hidden = true;
+            });
+        }
+        var was = PageHider.hidden;
+        PageHider.hidden = false;
+        return was ? 1 : 0;
+    },
+
     SetFullscreen: function(fullscreen) {
         var canvas = document.querySelector('canvas');
         if (fullscreen) {
