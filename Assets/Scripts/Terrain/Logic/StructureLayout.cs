@@ -14,7 +14,8 @@ namespace Shredsquatch.Terrain
     /// the settings and its cell, so every chunk agrees on it.
     /// Cabin: (X, Z) is the lip (the roof ridge) and Yaw the launch heading in degrees, turned
     /// from +Z (downhill) toward +X as Unity's Euler(0, Yaw, 0) turns +Z. The drift's entry is
-    /// the lip minus CabinZLip along that heading.
+    /// the lip minus CabinZLip along that heading (CabinEntry). A cabin belongs to the chunk that
+    /// holds its entry, so the samples that seat the drift's entry are always in that chunk.
     /// Lodge: (X, Z) is the centre of its footprint (deck edge to far eave, LodgeHalfAcross each
     /// way, by LodgeHalfAlong up and down the slope). Yaw turns the model's +Z, the side with the
     /// deck and the big gable, to face the run: -90 when Side is +1 (the lodge stands on the
@@ -58,6 +59,12 @@ namespace Shredsquatch.Terrain
         public const double CabinStartZ = 3000;         // no cabin row starts above this
         public const double CabinEndZ = 8800;           // every cabin's landing ends by here
 
+        // The cabin's solids (walls, plinth) stand under its downhill roof: from the lip to the
+        // downhill eave along the heading, within the roof's half width, below the roof plane.
+        // Nothing solid stands past the eave, above the drift or above the roof inside this width.
+        public const double CabinEave = 3.0;            // downhill eave past the lip
+        public const double CabinRoofHalfWidth = 4.4;   // the roof's half width (the deck's is 4.0)
+
         // Lodge footprint: LodgeNear to LodgeFar from the run centre, 2 LodgeHalfAlong down the slope
         public const double LodgeNear = 22.0;           // deck edge
         public const double LodgeFar = 44.8;            // far eave
@@ -66,6 +73,12 @@ namespace Shredsquatch.Terrain
         public const double LodgeCentreOffset = 33.4;   // footprint centre from the run centre
 
         public const int Variants = 3;
+
+        // ReliefKeep rises from 0 at a structure's reserved ground to 1 over these distances,
+        // measured in world axes whatever the structure's yaw: KeepAcross in x, KeepAlong in z
+        // (down the fall line, where a steeper ramp would push the slope's climb too far)
+        public const double KeepAcross = 48;
+        public const double KeepAlong = 96;
 
         // Salts 91-99 (claude.md, Deterministic Placement)
         public const int SaltCabinOn = 91, SaltCabinX = 92, SaltCabinZ = 93, SaltCabinYaw = 94,
@@ -90,8 +103,9 @@ namespace Shredsquatch.Terrain
         }
 
         /// <summary>
-        /// Every structure whose anchor (X, Z) lies in [minX, maxX) x [minZ, maxZ), added to output.
-        /// Half-open, so each structure belongs to exactly one chunk. Returns how many were added.
+        /// Every structure owned by [minX, maxX) x [minZ, maxZ), added to output: a lodge whose
+        /// (X, Z) lies in it, a cabin whose entry (CabinEntry) lies in it. Half-open, so each
+        /// structure belongs to exactly one chunk. Returns how many were added.
         /// </summary>
         public static int StructuresInRect(int seed, TerrainFeatureSettings s, double minX, double minZ, double maxX, double maxZ, List<Structure> output)
         {
@@ -104,13 +118,26 @@ namespace Shredsquatch.Terrain
         /// <summary>IsReserved with margins: park lines keep off.</summary>
         public static bool BlocksPark(int seed, TerrainFeatureSettings s, double x, double z) => false;
 
-        /// <summary>True inside the solid parts (lodge hall, deck and plinth; cabin walls): coins and power-ups dodge them.</summary>
+        /// <summary>
+        /// True inside the solid parts: a lodge's hall, deck and plinth; a cabin's walls and
+        /// plinth, the box from the lip to CabinEave by CabinRoofHalfWidth each side. Coins and
+        /// power-ups dodge them.
+        /// </summary>
         public static bool Blocks(int seed, TerrainFeatureSettings s, double x, double z) => false;
 
         /// <summary>
         /// How much terrain relief may stand at (x, z), 0 to 1: 0 on a structure's footprint and on
-        /// a cabin's run-up and landing, rising smoothly to 1 well outside them.
+        /// a cabin's run-up and landing, rising smoothly to 1 over KeepAcross in x and KeepAlong in
+        /// z outside them. Exactly 1 everywhere when !Enabled(s).
         /// </summary>
         public static double ReliefKeep(int seed, TerrainFeatureSettings s, double x, double z) => 1;
+
+        /// <summary>The drift's entry of a cabin: the lip moved CabinZLip back along the heading.</summary>
+        public static void CabinEntry(in Structure cabin, out double x, out double z)
+        {
+            double yaw = cabin.Yaw * System.Math.PI / 180.0;
+            x = cabin.X - CabinZLip * System.Math.Sin(yaw);
+            z = cabin.Z - CabinZLip * System.Math.Cos(yaw);
+        }
     }
 }
