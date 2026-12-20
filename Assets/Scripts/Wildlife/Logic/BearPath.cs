@@ -4,8 +4,9 @@ namespace Shredsquatch.Wildlife
 {
     /// <summary>
     /// Where a bear goes: where it is placed ahead of the rider, the line it runs (down the fall
-    /// line with a weave, drawn toward a groomed run, round the trees in its way), the way it
-    /// leaves once the chase is over, and when the snow drops away from under it. Headings are
+    /// line with a weave that dies away once the rider is close, drawn toward a groomed run,
+    /// round the trees in its way), how it moves over the slope (the way the board does), the way
+    /// it leaves once the chase is over, and when the snow drops away from under it. Headings are
     /// radians about +Y from +Z: 0 is straight downhill, + turns toward +X.
     /// </summary>
     public static class BearPath
@@ -42,6 +43,12 @@ namespace Shredsquatch.Wildlife
         /// <summary>The weave either side of its line (15 degrees), and how long one weave takes, seconds.</summary>
         public const float WeaveAmplitude = 0.26f;
         public const float WeavePeriod = 2.6f;
+
+        /// <summary>
+        /// The weave dies away over this many metres of gap as the rider closes to sprint range
+        /// (BearChase.CloseGap): a sprinting bear runs straight, so a led throw can land.
+        /// </summary>
+        public const float WeaveFade = 10f;
 
         /// <summary>The fastest its heading swings, radians a second.</summary>
         public const float TurnRate = 2.4f;
@@ -128,6 +135,39 @@ namespace Shredsquatch.Wildlife
         public static float Weave(float time, float phase)
         {
             return WeaveAmplitude * MathF.Sin((time / WeavePeriod + phase) * 2f * MathF.PI);
+        }
+
+        /// <summary>
+        /// How much of its weave it keeps with the rider gap metres up the slope: all of it from
+        /// CloseGap + WeaveFade out, none once the rider is within sprint range (or past it).
+        /// </summary>
+        public static float WeaveShare(float gap)
+        {
+            if (float.IsNaN(gap)) return 1f;
+            return Math.Clamp((gap - BearChase.CloseGap) / WeaveFade, 0f, 1f);
+        }
+
+        /// <summary>
+        /// How far it goes across the snow (dx, dz) for each metre of its speed, heading at heading
+        /// on snow whose normal is (nx, ny, nz): its heading laid onto the slope, the way the board
+        /// goes (SnowboardPhysics projects the board's heading onto the snow the same way). So the
+        /// slope takes the same share of its speed as of a rider's on the same heading, and at a
+        /// share of the rider's top speed it is always that much slower than a flawless tuck,
+        /// however steep the snow and however wide it angles.
+        /// </summary>
+        public static void OnSnow(float heading, float nx, float ny, float nz, out float dx, out float dz)
+        {
+            float fx = MathF.Sin(heading);
+            float fz = MathF.Cos(heading);
+            dx = fx;
+            dz = fz;
+
+            float length = MathF.Sqrt(nx * nx + ny * ny + nz * nz);
+            if (!(length > 1e-4f) || float.IsInfinity(length)) return;
+
+            float into = (fx * nx + fz * nz) / length;
+            dx = fx - into * nx / length;
+            dz = fz - into * nz / length;
         }
 
         /// <summary>

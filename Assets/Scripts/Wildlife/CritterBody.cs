@@ -101,6 +101,12 @@ namespace Shredsquatch.Wildlife
         /// <summary>How the body is moving, metres a second in world space: set by its owner whenever it moves it.</summary>
         public Vector3 Velocity { get; set; }
 
+        /// <summary>
+        /// Whether the animal goes over the snow as a board does, for the aim to lead it so: set
+        /// by its owner (the bear sets it; an elk or a fox keeps its pace across the ground).
+        /// </summary>
+        public bool GoesLikeABoard { get; set; }
+
         /// <summary>World point at the top of the head (antlers included): where a word over the animal goes.</summary>
         public Vector3 TopOfHead
         {

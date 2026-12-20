@@ -270,13 +270,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   fall line
 - Against the rider's 120 km/h tuck it runs at 80% (96 km/h) while more
   than 120 m ahead, 90% (108 km/h) from 120 m to 30 m and 96% (about
-  115 km/h) closer in, and at 90% while the rider is down. On a straight
-  line a flawless tuck catches it unaided, but only after 15 s or more; at
-  100 km/h it never does unaided and takes two to eight trips, and at
-  110 km/h one to four
-- It weaves 15° either side of its line, keeps to a groomed run within
-  45 m, steers round trees and rocks and flies off lips. Above 83 km/h, so
-  for most of a chase, it slides on its belly and leaves a slide in the
+  115 km/h) closer in, and at 90% while the rider is down. These are
+  speedometer speeds: it goes over the snow the way the board does
+  (`BearPath.OnSnow`), so the slope takes the same share of its speed as
+  of the rider's, and on any slope and at any angle it stays slower than a
+  flawless tuck on its line. On a straight line a flawless tuck catches it
+  unaided, but only after about 30 s from a startle at 85 m; at 100 km/h it
+  never does unaided and takes two to eight trips, and at 110 km/h one to
+  four
+- It weaves 15° either side of its line, less as the rider closes from
+  40 m to 30 m and not at all nearer in, so a throw that leads it lands
+  unless it swerves while the throw is on its way or drops too far past a
+  brow. It keeps to a groomed
+  run within 45 m, steers round trees and rocks and flies off lips. Above
+  83 km/h (its speed as the speedometer reads it, so on any slope), which
+  is most of a chase, it slides on its belly and leaves a slide in the
   snow; slower, it gallops and leaves prints
 - A throw that hits it after its first 2 s of running trips it for 0.6 s
   under circling stars: it drops to half its speed at once and slows
@@ -343,8 +351,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `SpawnHerd` and `Scatter`, `SpawnFox` and `Bolt`, `SpawnBear` and
   `Startle`. A scripted flock takes the place of the flock gone longest,
   else the one flying longest, else the one sitting longest
-- Engine-free rules for all of it, tested without Unity: 339 new test
-  cases, 925 in all
+- Engine-free rules for all of it, tested without Unity: 352 new test
+  cases, 938 in all
   - Tracks (56): `TrackProfile`, `TrackPalette`, `TrackPen` (with every
     segment's clearance over the rollers), `TrackFade`, `TrackRing`,
     `Footfall`, `TerrainSurface` for the snow as drawn and
@@ -354,17 +362,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     `BirdArt`
   - Elk (48): `ElkRules`, `ElkMind`, `ElkSchedule`
   - Foxes (34): `FoxRules`, `FoxBrain`, `FoxSchedule`
-  - The bear (46): `BearChase`, `BearPath`, `BearSchedule`
+  - The bear (50): `BearChase`, `BearPath`, `BearSchedule`
   - Shared (6): `WildlifeRules`
   - Sound (34): `WildlifeSounds`, `BearPanting`
   - HUD (21): `BearMeter`, `AnnounceRules`, `WildlifeText` and the bear
     hint (`ToyHints`)
   - Achievements (9): `WildlifeAchievements`
+  - Throws (9): `Ballistics.LeadOverSnow` against a bear run by its own
+    steps (`BearPath.OnSnow`): where a steep pitch runs out, at the brow
+    of a steeper one, over the rollers, down a drop's landing, angled
+    across the slope and aimed at its back; an elk led at its pace onto a
+    flat; even snow; and where it leaves the lead alone, the edge of reach
+    among them
 - Play Mode tests that riding lays a groove, that the line breaks in the
   air and on a teleport, that a crash leaves a sitzmark and that a new run
   and the title clear every mark (`SnowTrackTests`); that a startled bear
   runs down the slope, a throw trips it and riding into it tags it once for
-  its points (`BearChaseTests`); and for the bear's announcements and meter
+  its points, that it stops weaving with the rider close behind and that on
+  the real mountain the slope takes its share of its speed as of a board's
+  (`BearChaseTests`); and for the bear's announcements and meter
   and the Sasquatch's line winning (`UiBearHudTests`). An Edit Mode test in
   Unity checks that a fading bear takes on the snow in every part but its
   dark eyes, nose and claws, and keeps no property block at rest or fully
@@ -719,7 +735,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   loops (`WindLoop` to `StormLoop`) are renumbered, ten higher. Nothing
   saves these numbers
 - A throw leads a running animal (`IMovingTarget`) as it leads the
-  Sasquatch and the other riders
+  Sasquatch and the other riders, and whatever it leads on the snow, it
+  follows the snow under it (`Ballistics.LeadOverSnow`), going by the way
+  the middle of what the view met goes, so a throw at an animal's back is
+  led as the animal goes. Its rise or fall over the throw's flight is the
+  snow's, read from the terrain's heights every 2 m of the way. The
+  Sasquatch, a rider, an elk or a fox keeps its pace across the ground;
+  the bear (`IMovingTarget.GoesLikeABoard`) goes as a board does
+  (`BearPath.OnSnow`), so its lead crosses the ground more slowly where
+  the snow is steeper and, angled across the slope, swings further across
+  it. Led along the line it was on, a throw passed metres over or under
+  the bear over the rollers, so most throws there missed, and where the
+  slope broke over and down a drop's landing; led at a steady pace across
+  the ground, it still missed it by up to 3.5 m where a steep pitch ran
+  out. Now it meets it. Where a brow stands between the rider and where
+  the bear will be, the lead is eased back toward its line just far
+  enough for the throw to clear the snow by 0.2 m (when a throw along the
+  line would clear it): the throw goes just over the brow, meeting the
+  bear if enough of it is still in sight, rather than into the snow in
+  front of the rider. A lead that would put the throw out of reach is
+  left as it was
 - When the results name a tagged bear they list three of the run's
   achievements before "...and N more", not four
 - `SnowboardPhysics.GroundIsTerrain` (read-only) says whether the board is

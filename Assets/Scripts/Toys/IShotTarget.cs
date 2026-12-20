@@ -72,5 +72,13 @@ namespace Shredsquatch.Toys
     {
         /// <summary>How it is moving now, metres a second in world space.</summary>
         Vector3 Velocity { get; }
+
+        /// <summary>
+        /// True for something that goes over the snow as a board does (the bear): it keeps its
+        /// speed along the snow, so it crosses the ground more slowly on a steep pitch than on
+        /// the flat. False for one that keeps its pace across the ground whatever the slope.
+        /// The aim leads each as it goes (Ballistics.LeadOverSnow).
+        /// </summary>
+        bool GoesLikeABoard { get; }
     }
 }

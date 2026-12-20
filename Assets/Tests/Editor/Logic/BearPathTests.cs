@@ -6,8 +6,9 @@ namespace Shredsquatch.Tests.Editor
 {
     /// <summary>
     /// Where the bear goes: placed out of sight ahead on the rider's line, a weaving run down the
-    /// fall line that keeps to a groomed run when one is near and finds its way round trees, the
-    /// way it leaves, and when the snow drops away under it.
+    /// fall line (straight once the rider is close) that goes over the slope the way the board
+    /// does, keeps to a groomed run when one is near and finds its way round trees, the way it
+    /// leaves, and when the snow drops away under it.
     /// </summary>
     [TestFixture]
     public class BearPathTests
@@ -51,6 +52,126 @@ namespace Shredsquatch.Tests.Editor
             Assert.LessOrEqual(most, BearPath.WeaveAmplitude + 1e-5f);
             Assert.Greater(most, BearPath.WeaveAmplitude * 0.95f, "it does weave");
             Assert.AreEqual(15f * MathF.PI / 180f, BearPath.WeaveAmplitude, 0.005f);
+        }
+
+        [Test]
+        public void Weave_DiesAway_AsTheRiderClosesToSprintRange()
+        {
+            Assert.AreEqual(1f, BearPath.WeaveShare(BearChase.FarGap), "far off: the full weave");
+            Assert.AreEqual(1f, BearPath.WeaveShare(BearChase.CloseGap + BearPath.WeaveFade), 1e-5f);
+            Assert.AreEqual(0.5f, BearPath.WeaveShare(BearChase.CloseGap + BearPath.WeaveFade * 0.5f), 1e-4f, "fading");
+            Assert.AreEqual(0f, BearPath.WeaveShare(BearChase.CloseGap), "sprinting: it runs straight, so a led throw lands");
+            Assert.AreEqual(0f, BearPath.WeaveShare(4f));
+            Assert.AreEqual(0f, BearPath.WeaveShare(-10f), "the rider is past it");
+            Assert.AreEqual(1f, BearPath.WeaveShare(float.NaN));
+
+            for (float gap = -20f; gap < 200f; gap += 0.5f)
+            {
+                Assert.That(BearPath.WeaveShare(gap), Is.InRange(0f, 1f));
+                Assert.LessOrEqual(BearPath.WeaveShare(gap), BearPath.WeaveShare(gap + 0.5f) + 1e-6f, "less weave the closer the rider");
+            }
+        }
+
+        [Test]
+        public void OnTheSnow_ItGoesTheWayTheBoardDoes()
+        {
+            const float deg = MathF.PI / 180f;
+
+            BearPath.OnSnow(0.5f, 0f, 1f, 0f, out float dx, out float dz);
+            Assert.AreEqual(MathF.Sin(0.5f), dx, 1e-5f, "level snow: just its heading");
+            Assert.AreEqual(MathF.Cos(0.5f), dz, 1e-5f);
+
+            float slope = 20f * deg;
+            BearPath.OnSnow(0f, 0f, MathF.Cos(slope), MathF.Sin(slope), out dx, out dz);
+            Assert.AreEqual(0f, dx, 1e-5f, "straight down a 20 degree slope...");
+            Assert.AreEqual(MathF.Cos(slope) * MathF.Cos(slope), dz, 1e-5f, "...the slope takes its share, as it does of the board");
+
+            BearPath.OnSnow(0.6f, 0f, MathF.Cos(slope), MathF.Sin(slope), out dx, out dz);
+            Assert.AreEqual(MathF.Sin(0.6f), dx, 1e-5f, "angled: the slope takes nothing across it...");
+            Assert.AreEqual(MathF.Cos(0.6f) * MathF.Cos(slope) * MathF.Cos(slope), dz, 1e-5f, "...only down it");
+
+            BearPath.OnSnow(0.3f, 0.2f, 2.5f, 0.9f, out float longX, out float longZ);
+            float n = MathF.Sqrt(0.2f * 0.2f + 2.5f * 2.5f + 0.9f * 0.9f);
+            BearPath.OnSnow(0.3f, 0.2f / n, 2.5f / n, 0.9f / n, out float unitX, out float unitZ);
+            Assert.AreEqual(unitX, longX, 1e-5f, "a normal of any length reads the same");
+            Assert.AreEqual(unitZ, longZ, 1e-5f);
+
+            BearPath.OnSnow(0.3f, 0f, 0f, 0f, out dx, out dz);
+            Assert.AreEqual(MathF.Sin(0.3f), dx, 1e-5f, "no normal: as on level snow");
+            Assert.AreEqual(MathF.Cos(0.3f), dz, 1e-5f);
+        }
+
+        [Test]
+        public void Sprinting_ItIsAlwaysSlowerThanAFlawlessTuck_OnAnySlope_AtAnyAngle()
+        {
+            const float deg = MathF.PI / 180f;
+            float sprint = BearChase.SprintShare * BearChase.RiderTop;
+
+            for (float slope = 0f; slope <= 40f; slope += 4f)
+            {
+                for (float fall = -60f; fall <= 60f; fall += 15f)
+                {
+                    // Snow sloping slope degrees, its fall line swung fall degrees off +Z
+                    float nx = MathF.Sin(slope * deg) * MathF.Sin(fall * deg);
+                    float ny = MathF.Cos(slope * deg);
+                    float nz = MathF.Sin(slope * deg) * MathF.Cos(fall * deg);
+
+                    // The best a rider at top speed can make down the slope (+Z), whichever way the board points
+                    float best = 0f;
+                    for (float yaw = -1.5f; yaw <= 1.5f; yaw += 0.002f)
+                    {
+                        Board(yaw, nx, ny, nz, out _, out float boardZ);
+                        best = Math.Max(best, boardZ * BearChase.RiderTop);
+                    }
+
+                    for (float heading = -BearPath.MaxHeading; heading <= BearPath.MaxHeading; heading += 0.05f)
+                    {
+                        BearPath.OnSnow(heading, nx, ny, nz, out float dx, out float dz);
+                        string where = $"{slope} degree slope, fall line {fall} degrees off, heading {heading / deg:F0} degrees";
+
+                        Assert.Less(dz * sprint, best * (1f - 0.03f), "it never gains on a flawless tuck down the slope: " + where);
+
+                        // A board on its heading goes its way, faster by the share
+                        Board(heading, nx, ny, nz, out float boardX, out float boardZ);
+                        Assert.AreEqual(boardX * BearChase.SprintShare, dx * BearChase.SprintShare, 1e-4f, where);
+                        Assert.AreEqual(boardZ * BearChase.SprintShare, dz * BearChase.SprintShare, 1e-4f, where);
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public void AngledAcrossASteepSlope_ItNoLongerOutrunsTheRider()
+        {
+            // The case that let it get away: down the slope its speed was all progress down it, so
+            // on a 12 degree slope a flawless tuck (which loses some of its speed to the slope)
+            // could not gain on it, and angled 15 degrees across it went faster still. The tuck is
+            // the board's own (Board, not the bear's OnSnow), so this fails for the old way of
+            // moving it and for one that does not lay its heading onto the slope
+            const float deg = MathF.PI / 180f;
+            float slope = 12f * deg;
+            float nY = MathF.Cos(slope), nZ = MathF.Sin(slope);
+
+            Board(0f, 0f, nY, nZ, out _, out float tuckZ);
+            float rider = tuckZ * BearChase.RiderTop;
+
+            BearPath.OnSnow(15f * deg, 0f, nY, nZ, out float acrossX, out float acrossZ);
+            float bear = BearChase.SprintShare * BearChase.RiderTop;
+            Assert.Less(acrossZ * bear, rider - 1f, "a tuck straight down gains on it by over a metre a second");
+            Assert.Less(MathF.Sqrt(acrossX * acrossX + acrossZ * acrossZ) * bear, rider,
+                "and it goes slower across the snow than the tuck does");
+        }
+
+        // A board pointed at yaw on snow with normal n: its way across the snow per m/s of its
+        // speed (SnowboardPhysics: Vector3.ProjectOnPlane(forward * speed, groundNormal))
+        private static void Board(float yaw, float nx, float ny, float nz, out float x, out float z)
+        {
+            float fx = MathF.Sin(yaw), fz = MathF.Cos(yaw);
+            float length = MathF.Sqrt(nx * nx + ny * ny + nz * nz);
+            float ux = nx / length, uz = nz / length;
+            float into = fx * ux + fz * uz;
+            x = fx - into * ux;
+            z = fz - into * uz;
         }
 
         [Test]

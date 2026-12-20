@@ -7,6 +7,7 @@ using Shredsquatch.Npc;
 using Shredsquatch.Player;
 using Shredsquatch.Procedural;
 using Shredsquatch.Sasquatch;
+using Shredsquatch.Terrain;
 using Shredsquatch.Toys;
 
 namespace Shredsquatch.Throwing
@@ -18,8 +19,9 @@ namespace Shredsquatch.Throwing
     /// SasquatchAI.Stun.
     ///
     /// Each throw is solved to land where the middle of the screen points (the first thing along
-    /// the view within 160 m), leading the Sasquatch or another rider when that is what the view
-    /// is on, and keeps 40% of the rider's speed so a throw back up the slope still flies. Throws
+    /// the view within 160 m), leading the Sasquatch, another rider or a running animal when that
+    /// is what the view is on (along the snow's rises and dips under it: Ballistics.LeadOverSnow),
+    /// and keeps 40% of the rider's speed so a throw back up the slope still flies. Throws
     /// are moved by hand each frame and swept with a sphere cast; they live in a fixed pool, as do
     /// the puffs and ticks they leave where they land, so nothing is allocated while riding.
     /// </summary>
@@ -108,6 +110,9 @@ namespace Shredsquatch.Throwing
 
         private int _mask = ~0;
 
+        // The snow a led throw follows a running target over
+        private Ballistics.SnowHeight _snowHeight;
+
         // The rider's parts, found once and looked for again while any is missing
         private Transform _root;
         private PlayerInput _input;
@@ -156,6 +161,8 @@ namespace Shredsquatch.Throwing
             ExcludeLayer("Player", 9);
             ExcludeLayer("Ignore Raycast", 2);
             ExcludeLayer("UI", 5);
+
+            _snowHeight = SnowHeightAt;
 
             FindParts();
             ResolveAmmo();
@@ -338,19 +345,19 @@ namespace Shredsquatch.Throwing
         /// </summary>
         public bool ThrowAt(Vector3 point)
         {
-            return ThrowFrom(ThrowOrigin(), point, Vector3.zero, true);
+            return ThrowFrom(ThrowOrigin(), point, default, true);
         }
 
         private void Throw()
         {
             Vector3 origin = ThrowOrigin();
-            Vector3 target = FindAimPoint(AimRay(), origin, out Vector3 lead);
-            ThrowFrom(origin, target, lead, IsAiming);
+            Vector3 target = FindAimPoint(AimRay(), origin, out Quarry quarry);
+            ThrowFrom(origin, target, quarry, IsAiming);
         }
 
-        private bool ThrowFrom(Vector3 origin, Vector3 target, Vector3 lead, bool steady)
+        private bool ThrowFrom(Vector3 origin, Vector3 target, Quarry quarry, bool steady)
         {
-            if (!Launch(origin, target, lead, steady)) return false;
+            if (!Launch(origin, target, quarry, steady)) return false;
 
             if (_rider != null) _rider.PlayThrow();
 
@@ -387,11 +394,11 @@ namespace Shredsquatch.Throwing
 
         /// <summary>
         /// The first thing along the view within range, or the point at the end of the range.
-        /// lead is how that thing moves (the Sasquatch, a rider), so the throw can lead it.
+        /// quarry is how that thing moves (the Sasquatch, a rider, an animal), so the throw can lead it.
         /// </summary>
-        private Vector3 FindAimPoint(Ray ray, Vector3 origin, out Vector3 lead)
+        private Vector3 FindAimPoint(Ray ray, Vector3 origin, out Quarry quarry)
         {
-            lead = Vector3.zero;
+            quarry = default;
             SyncPhysics();
             Vector3 direction = ray.direction;
 
@@ -439,8 +446,32 @@ namespace Shredsquatch.Throwing
                 found = c;
             }
 
-            if (found != null) lead = LeadFor(found);
+            if (found != null) quarry = QuarryFor(found);
             return point;
+        }
+
+        /// <summary>How the thing a throw is aimed at moves, for the throw to lead it (default: it stands still).</summary>
+        private struct Quarry
+        {
+            /// <summary>How it is moving now, metres a second.</summary>
+            public Vector3 Velocity;
+
+            /// <summary>Its middle (the middle of what the view met), whose way over the snow the lead follows.</summary>
+            public Vector3 Middle;
+
+            /// <summary>It goes over the snow as a board does (IMovingTarget.GoesLikeABoard: the bear).</summary>
+            public bool LikeABoard;
+        }
+
+        private static Quarry QuarryFor(Collider found)
+        {
+            IMovingTarget moving = found.GetComponentInParent<IMovingTarget>();
+            return new Quarry
+            {
+                Velocity = LeadFor(found),
+                Middle = found.bounds.center,
+                LikeABoard = moving != null && moving.GoesLikeABoard
+            };
         }
 
         /// <summary>
@@ -488,7 +519,7 @@ namespace Shredsquatch.Throwing
             Physics.SyncTransforms();
         }
 
-        private bool Launch(Vector3 origin, Vector3 target, Vector3 lead, bool steady)
+        private bool Launch(Vector3 origin, Vector3 target, Quarry quarry, bool steady)
         {
             if (!isActiveAndEnabled || !IsFinite(origin) || !IsFinite(target)) return false;
             if (_lookDirty || _pool == null) EnsureViews();
@@ -500,7 +531,17 @@ namespace Shredsquatch.Throwing
 
             Vector3 carry = _physics != null ? _physics.Velocity * ThrowTuning.CarryShare : Vector3.zero;
             if (!IsFinite(carry)) carry = Vector3.zero;
-            if (!IsFinite(lead)) lead = Vector3.zero;
+            Vector3 lead = IsFinite(quarry.Velocity) ? quarry.Velocity : Vector3.zero;
+
+            // Something running on the snow rises and dips with it while the throw is on its way
+            // (and the bear, going like a board, crosses the ground more slowly the steeper it is)
+            if (lead.sqrMagnitude > 0.01f)
+            {
+                Vector3 middle = IsFinite(quarry.Middle) ? quarry.Middle : target;
+                Vector3 followed = ToVector3(Ballistics.LeadOverSnow(ToFloat3(origin), ToFloat3(target), ToFloat3(middle),
+                    ToFloat3(lead), speed, gravity, ToFloat3(carry), _snowHeight, quarry.LikeABoard));
+                if (IsFinite(followed)) lead = followed;
+            }
 
             Ballistics.SolveLaunch(ToFloat3(origin), ToFloat3(target), ToFloat3(lead), speed, gravity,
                 ToFloat3(carry), out Float3 solved);
@@ -536,6 +577,15 @@ namespace Shredsquatch.Throwing
             view.gameObject.SetActive(true);
             PoseShot(slot, 0f);
             return true;
+        }
+
+        // The snow at (x, z) as the terrain has it, the heights the animals run on: for a led throw
+        // to follow a running target over (none before the rider's terrain is found)
+        private bool SnowHeightAt(float x, float z, out float height)
+        {
+            height = 0f;
+            TerrainGenerator terrain = _crevasse != null ? _crevasse.Terrain : null;
+            return terrain != null && terrain.TryGetGroundHeight(x, z, out height);
         }
 
         /// <summary>Turn a throw a little off its line, up to degrees in any direction.</summary>

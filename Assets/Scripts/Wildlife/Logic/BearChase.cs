@@ -60,8 +60,9 @@ namespace Shredsquatch.Wildlife
     /// a good rider the last metres, just as only a crash lets the Sasquatch catch the rider.
     ///
     /// The bear's MonoBehaviour (BearActor) feeds Step what it sees every frame, moves the bear
-    /// by Speed (metres a second down the slope while it is chased) and tells the game what
-    /// happened; this class decides.
+    /// by Speed (in the board's terms while it is chased: it goes over the slope the way the
+    /// board does, BearPath.OnSnow, so the slope slows it as it slows the rider) and tells the
+    /// game what happened; this class decides.
     /// </summary>
     public sealed class BearChase
     {
@@ -159,7 +160,11 @@ namespace Shredsquatch.Wildlife
         /// <summary>How the chase ended (None while it waits or runs).</summary>
         public BearEnd End { get; private set; }
 
-        /// <summary>Metres a second: down the slope while it is chased, along its way once it leaves.</summary>
+        /// <summary>
+        /// Metres a second: in the board's terms while it is chased (the speed a rider's
+        /// speedometer would read on its heading; BearPath.OnSnow lays it onto the slope), across
+        /// the snow along its way once the chase is over.
+        /// </summary>
         public float Speed { get; private set; }
 
         /// <summary>Seconds since it startled.</summary>

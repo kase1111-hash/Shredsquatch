@@ -21,6 +21,57 @@ namespace Shredsquatch.Throwing
         // The steepest snow RidingVelocity follows: a normal at least this far up (about 78 degrees)
         private const float SteepestNormalY = 0.2f;
 
+        /// <summary>
+        /// LeadOverSnow follows the snow only for a point no more than this far above the snow
+        /// under it (the top of the tallest thing that runs on the snow, the Sasquatch) and no
+        /// more than SnowFollowBelow under it (the snow as drawn and as found differ a little).
+        /// </summary>
+        public const float SnowFollowHeight = 4f;
+        public const float SnowFollowBelow = 0.5f;
+
+        /// <summary>
+        /// LeadOverSnow looks at the snow every this many metres along a running target's way to
+        /// where the throw will meet it, at most SnowFollowMaxSteps times (further apart on a
+        /// longer way).
+        /// </summary>
+        public const float SnowFollowStep = 2f;
+        public const int SnowFollowMaxSteps = 64;
+
+        /// <summary>
+        /// The most the snow's grade (its rise per metre) may change from one SnowFollowStep to
+        /// the next along a target's way for LeadOverSnow to follow it there. The terrain's rollers
+        /// change it by under a tenth of that and a drop's knuckle and landing by under half, so on
+        /// the mountain the way is always followed; a sharper break would be a ledge, which a runner
+        /// leaves the snow at, so there it is led along its line instead.
+        /// </summary>
+        public const float SnowFollowBreak = 0.5f;
+
+        /// <summary>How many times LeadOverSnow solves the throw again for the lead it has found.</summary>
+        public const int SnowFollowPasses = 3;
+
+        /// <summary>
+        /// How far above the snow LeadOverSnow keeps a throw on its way (a snowball's radius and a
+        /// little more), looked at every SnowClearanceStep of the way across the ground (at most
+        /// SnowClearanceMaxSteps times) up to a metre short of the target, which stands on the
+        /// snow there.
+        /// </summary>
+        public const float SnowClearance = 0.2f;
+        public const float SnowClearanceStep = 0.5f;
+        public const int SnowClearanceMaxSteps = 160;
+
+        // How many times LeadOverSnow halves the way back toward a target's line to find the lead
+        // whose throw just clears the snow
+        private const int ClearanceHalvings = 12;
+
+        // Something that goes like a board finds the slope under it from the snow this far either
+        // side of it, as the wildlife does (WildlifeDirector.TryGetGround); where a slope leaves less
+        // than MinBoardShare of its speed across the ground, it is not followed
+        private const float BoardSlopeStep = 1.5f;
+        private const float MinBoardShare = 0.1f;
+
+        /// <summary>The height of the snow at (x, z); false where there is none to be found.</summary>
+        public delegate bool SnowHeight(float x, float z, out float height);
+
         /// <summary>How far a throw at this speed carries over level ground at best (at 45 degrees).</summary>
         public static float MaxRange(float speed, float gravity)
         {
@@ -124,6 +175,268 @@ namespace Shredsquatch.Throwing
                 y = -(normal.X * x + normal.Z * z) / up;
             }
             return new Float3(x, y, z);
+        }
+
+        /// <summary>
+        /// The lead for a target running on the snow (an animal, a rider, the Sasquatch). Over the
+        /// time a throw takes to reach it, such a target rises and dips with the snow rather than
+        /// going on along the line it is on now: over a roller, where the slope steepens or where
+        /// it runs out, it is metres off that line by the time the throw gets there, and a throw
+        /// led along the line passes over its back or in under it. So its way across the ground
+        /// stays lead's, and its rise or fall is the snow's, from under the target point now to
+        /// under where it will be when the throw gets there, keeping the point as high above the
+        /// snow as it is now. The throw is solved again for the lead found, SnowFollowPasses times
+        /// (it settles at once). This is for something that keeps its pace across the ground (a
+        /// rider, an elk, a fox); the overload below also leads one that goes like a board.
+        ///
+        /// Running at the brow of a steeper slope (a drop's knuckle, a break in the slope), it may
+        /// be out of sight of the hand by the time the throw gets there, and the throw to where it
+        /// will be would go into the snow on its way. It is then led back toward its line only as
+        /// far as it takes for the throw to clear the snow by SnowClearance: just over the brow,
+        /// which meets it if enough of it is still in sight and passes over it if not, rather than
+        /// burying the throw in the snow in front of the rider. (Where a throw along its line would
+        /// go into the snow too, it is led to where it will be all the same.)
+        ///
+        /// lead comes back as it is for a target that is not on the snow now (more than
+        /// SnowFollowHeight above it or SnowFollowBelow under it), one standing still, one out of
+        /// reach (now or once led), and where its way cannot be followed: no snow found along it,
+        /// or a break in the snow (SnowFollowBreak) where it would leave it.
+        /// </summary>
+        public static Float3 LeadOverSnow(Float3 origin, Float3 target, Float3 lead, float speed, float gravity,
+            Float3 carry, SnowHeight snow)
+        {
+            return LeadOverSnow(origin, target, target, lead, speed, gravity, carry, snow, false);
+        }
+
+        /// <summary>
+        /// LeadOverSnow for a target point on something whose middle is at middle: the way over
+        /// the snow that is followed is the middle's (the point lead was measured at), and the
+        /// target point goes along with it, so a throw at the back of an animal is led as the
+        /// animal goes rather than as a point a metre behind it would.
+        ///
+        /// likeABoard is for something that goes as a board does (the bear, which BearPath.OnSnow
+        /// lays onto the snow as a board is): it keeps its speed along the snow and its heading,
+        /// and the slope under it takes a share of that speed and turns its way across the ground,
+        /// the more the steeper it is. So it crosses the ground more slowly down a steep pitch than
+        /// on the flat, and at an angle across a slope its way bends where the slope changes. It is
+        /// followed so: its heading is the one the slope under the middle turns onto lead's way
+        /// across the ground, its speed along the snow is lead's pace over the share that slope
+        /// leaves it, and each SnowFollowStep of its way (or further apart, on a long way) goes as
+        /// the slope halfway along the step lays that heading onto the snow. Left false, it keeps
+        /// lead's way and pace across the ground. Going like a board, lead also comes back as it is
+        /// where a slope leaves it almost no way across the ground (a wall).
+        /// </summary>
+        public static Float3 LeadOverSnow(Float3 origin, Float3 target, Float3 middle, Float3 lead, float speed,
+            float gravity, Float3 carry, SnowHeight snow, bool likeABoard)
+        {
+            if (snow == null || !IsFinite(origin) || !IsFinite(target) || !IsFinite(middle) || !IsFinite(lead)
+                || !IsFinite(carry)) return lead;
+            if (!(lead.FlatLength > 0.1f)) return lead;
+            if (!SnowAt(snow, middle.X, middle.Z, out float here)) return lead;
+
+            float above = middle.Y - here;
+            if (above > SnowFollowHeight || above < -SnowFollowBelow) return lead;
+
+            float g = gravity > 0f ? gravity : 0f;
+            Float3 offset = target - origin;
+            Float3 followed = lead;
+            for (int pass = 0; pass < SnowFollowPasses; pass++)
+            {
+                if (!FirstArrival(offset, followed - carry, speed, g, out float time) || !(time > 1e-3f)) return lead;
+
+                if (likeABoard)
+                {
+                    if (!BoardAhead(middle, lead, time, here, snow, out float x, out float z, out float there)) return lead;
+                    followed = new Float3((x - middle.X) / time, (there - here) / time, (z - middle.Z) / time);
+                }
+                else
+                {
+                    if (!SnowAhead(middle, lead, time, here, snow, out float there)) return lead;
+                    followed = new Float3(lead.X, (there - here) / time, lead.Z);
+                }
+            }
+
+            // Still in reach, led as found
+            if (!FirstArrival(offset, followed - carry, speed, g, out float meet) || !(meet > 1e-3f)) return lead;
+
+            // Over the brow of a steeper slope: back toward its line as far as clears the snow
+            if (ClearsTheSnow(origin, offset, followed, carry, speed, g, snow)) return followed;
+            if (!ClearsTheSnow(origin, offset, lead, carry, speed, g, snow)) return followed;
+
+            float stillUnder = 0f, clear = 1f;
+            for (int i = 0; i < ClearanceHalvings; i++)
+            {
+                float back = 0.5f * (stillUnder + clear);
+                if (ClearsTheSnow(origin, offset, followed + (lead - followed) * back, carry, speed, g, snow)) clear = back;
+                else stillUnder = back;
+            }
+            return followed + (lead - followed) * clear;
+        }
+
+        // Whether the throw led by lead (from origin, at speed, with the hand's carry, at a target
+        // offset from it) stays SnowClearance above the snow, where there is snow to be found, every
+        // SnowClearanceStep of its way across the ground up to a metre short of the target: false
+        // also where it cannot reach it
+        private static bool ClearsTheSnow(Float3 origin, Float3 offset, Float3 lead, Float3 carry, float speed,
+            float gravity, SnowHeight snow)
+        {
+            Float3 drift = lead - carry;
+            if (!FirstArrival(offset, drift, speed, gravity, out float time) || !(time > 1e-3f)) return false;
+
+            float inverse = 1f / time;
+            Float3 launch = new Float3(
+                (offset.X + drift.X * time) * inverse,
+                (offset.Y + drift.Y * time + 0.5f * gravity * time * time) * inverse,
+                (offset.Z + drift.Z * time) * inverse) + carry;
+
+            int steps = (int)MathF.Ceiling(launch.FlatLength * time / SnowClearanceStep);
+            if (steps > SnowClearanceMaxSteps) steps = SnowClearanceMaxSteps;
+            float shortOf = 1f / MathF.Max(launch.Length, 1e-3f);   // the time its last metre takes
+            for (int i = 1; i < steps; i++)
+            {
+                float t = time * i / steps;
+                if (time - t < shortOf) break;
+
+                float y = origin.Y + launch.Y * t - 0.5f * gravity * t * t;
+                if (SnowAt(snow, origin.X + launch.X * t, origin.Z + launch.Z * t, out float height)
+                    && y < height + SnowClearance)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        // The snow under where something running across the ground at lead from start will be
+        // after time, looked at every SnowFollowStep of the way there: false where some of it is
+        // not found, or where its grade breaks from one step to the next by more than SnowFollowBreak
+        private static bool SnowAhead(Float3 start, Float3 lead, float time, float here, SnowHeight snow, out float there)
+        {
+            there = here;
+            float distance = lead.FlatLength * time;
+            int steps = (int)MathF.Ceiling(distance / SnowFollowStep);
+            if (steps < 1) steps = 1;
+            if (steps > SnowFollowMaxSteps) steps = SnowFollowMaxSteps;
+
+            float length = distance / steps;
+            float stepX = lead.X * time / steps;
+            float stepZ = lead.Z * time / steps;
+            float grade = 0f;
+            for (int i = 1; i <= steps; i++)
+            {
+                if (!SnowAt(snow, start.X + stepX * i, start.Z + stepZ * i, out float height)) return false;
+
+                float next = (height - there) / length;
+                if (i > 1 && MathF.Abs(next - grade) > SnowFollowBreak) return false;
+                grade = next;
+                there = height;
+            }
+
+            return true;
+        }
+
+        // Where something going like a board from start will be after time, (x, z), and the snow
+        // there. It holds its heading, the one the slope at start turns onto lead's way across the
+        // ground (BearPath.OnSnow the other way round); its speed along the snow is lead's pace over
+        // the share of it that slope leaves across the ground; and each step goes as BearPath.OnSnow
+        // lays the heading onto the slope halfway along the step, taking as long as that speed and
+        // that share make it. False where some of the snow is not found, a slope leaves it almost no
+        // way across the ground, or the grade breaks from one step to the next by more than
+        // SnowFollowBreak
+        private static bool BoardAhead(Float3 start, Float3 lead, float time, float here, SnowHeight snow,
+            out float x, out float z, out float there)
+        {
+            x = start.X;
+            z = start.Z;
+            there = here;
+
+            float pace = lead.FlatLength;
+            float wayX = lead.X / pace;
+            float wayZ = lead.Z / pace;
+            if (!SlopeAt(snow, start.X, start.Z, out float nx, out float ny, out float nz)) return false;
+
+            // The slope takes the heading's part into it off it (BearPath.OnSnow), which shortens
+            // the way only along the fall line: put back what it took there. The share of the speed
+            // that crosses the ground is then 1 / size
+            float fall = (wayX * nx + wayZ * nz) / (ny * ny);
+            float headingX = wayX + fall * nx;
+            float headingZ = wayZ + fall * nz;
+            float size = MathF.Sqrt(headingX * headingX + headingZ * headingZ);
+            if (!(size * MinBoardShare <= 1f)) return false;
+            headingX /= size;
+            headingZ /= size;
+
+            // As fast along the snow as it goes; it covers no more ground than that in the time
+            float speed = pace * size;
+            float length = MathF.Max(SnowFollowStep, speed * time / SnowFollowMaxSteps);
+            float grade = 0f;
+            float elapsed = 0f;
+            for (int i = 0; i <= SnowFollowMaxSteps; i++)
+            {
+                // The slope halfway along the step (reached the way the last one went) lays the
+                // heading onto the snow for all of it
+                if (!SlopeAt(snow, x + wayX * length * 0.5f, z + wayZ * length * 0.5f, out nx, out _, out nz)) return false;
+                float into = headingX * nx + headingZ * nz;
+                float acrossX = headingX - into * nx;
+                float acrossZ = headingZ - into * nz;
+                float share = MathF.Sqrt(acrossX * acrossX + acrossZ * acrossZ);
+                if (!(share >= MinBoardShare)) return false;
+                wayX = acrossX / share;
+                wayZ = acrossZ / share;
+
+                float stepX = wayX * length;
+                float stepZ = wayZ * length;
+                if (!SnowAt(snow, x + stepX, z + stepZ, out float height)) return false;
+
+                float next = (height - there) / length;
+                if (i > 0 && MathF.Abs(next - grade) > SnowFollowBreak) return false;
+
+                float takes = length / (speed * share);
+                if (elapsed + takes >= time)
+                {
+                    float part = (time - elapsed) / takes;
+                    x += stepX * part;
+                    z += stepZ * part;
+                    return SnowAt(snow, x, z, out there);
+                }
+
+                grade = next;
+                there = height;
+                x += stepX;
+                z += stepZ;
+                elapsed += takes;
+            }
+
+            return false;
+        }
+
+        // The snow's unit normal at (x, z), from the snow BoardSlopeStep either side of it as the
+        // wildlife finds it: false where some of that snow is not found
+        private static bool SlopeAt(SnowHeight snow, float x, float z, out float nx, out float ny, out float nz)
+        {
+            nx = 0f;
+            ny = 1f;
+            nz = 0f;
+            if (!SnowAt(snow, x + BoardSlopeStep, z, out float east) || !SnowAt(snow, x - BoardSlopeStep, z, out float west)
+                || !SnowAt(snow, x, z + BoardSlopeStep, out float south) || !SnowAt(snow, x, z - BoardSlopeStep, out float north))
+            {
+                return false;
+            }
+
+            nx = west - east;
+            ny = 2f * BoardSlopeStep;
+            nz = north - south;
+            float size = MathF.Sqrt(nx * nx + ny * ny + nz * nz);
+            nx /= size;
+            ny /= size;
+            nz /= size;
+            return true;
+        }
+
+        private static bool SnowAt(SnowHeight snow, float x, float z, out float height)
+        {
+            return snow(x, z, out height) && !float.IsNaN(height) && !float.IsInfinity(height);
         }
 
         /// <summary>Move a throw on by dt seconds under gravity.</summary>

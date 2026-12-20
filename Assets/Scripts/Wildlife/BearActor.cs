@@ -110,7 +110,11 @@ namespace Shredsquatch.Wildlife
         /// <summary>Metres from the rider to it across the snow (planar): what the HUD shows.</summary>
         public float Distance => _planar;
 
-        /// <summary>Its speed, metres a second: down the slope while it is chased, along its way once it leaves.</summary>
+        /// <summary>
+        /// Its speed, metres a second. While it is chased this is in the board's terms (what the
+        /// rider's speedometer would read on the same heading: the slope takes a share of it, as
+        /// it does of the rider's); once the chase is over, across the snow along its way.
+        /// </summary>
         public float Speed => _inUse ? _chase.Speed : 0f;
 
         /// <summary>How it is moving, metres a second in world space.</summary>
@@ -170,6 +174,9 @@ namespace Shredsquatch.Wildlife
             _director = director;
             _size = CritterSize.Of(CritterKind.Bear);
             _body = CritterBody.Create(CritterKind.Bear, transform, director.Template(), director.SnowMaterial());
+
+            // It goes as a board does (BearPath.OnSnow), so a throw leads it so
+            if (_body != null) _body.GoesLikeABoard = true;
         }
 
         /// <summary>
@@ -374,9 +381,13 @@ namespace Shredsquatch.Wildlife
                     // A stumbling bear holds its line
                     if (_chase.State == BearState.Running) Steer(dt);
 
-                    // Its speed is down the slope: angling across does not make it any easier to catch
-                    float down = _chase.Speed * dt;
-                    Travel(from, down * Mathf.Tan(BearPath.ClampHeading(_yaw)), down, dt);
+                    // It goes the way the board goes, its heading laid onto the slope, so the slope
+                    // takes the same share of its speed as of the rider's: at a share of the rider's
+                    // top speed it stays that much slower than a flawless tuck, however steep the
+                    // snow and whichever way it angles
+                    BearPath.OnSnow(_yaw, _normal.x, _normal.y, _normal.z, out float acrossX, out float acrossZ);
+                    float run = _chase.Speed * dt;
+                    Travel(from, acrossX * run, acrossZ * run, dt);
                     break;
 
                 case BearState.Tagged:
@@ -402,7 +413,8 @@ namespace Shredsquatch.Wildlife
             _turnRate = BearPath.WrapPi(_yaw - yaw) / dt;
         }
 
-        // Down the fall line with a weave, drawn toward a groomed run, round whatever is in the way
+        // Down the fall line with a weave (straight once the rider is close), drawn toward a
+        // groomed run, round whatever is in the way
         private void Steer(float dt)
         {
             if (_airborne) return;
@@ -414,7 +426,7 @@ namespace Shredsquatch.Wildlife
                 _runPull = RunPull();
             }
 
-            float line = _runPull + BearPath.Weave(_chase.RunTime, _weavePhase);
+            float line = _runPull + BearPath.WeaveShare(_gap) * BearPath.Weave(_chase.RunTime, _weavePhase);
             LookAhead(BearPath.ClampHeading(line + _avoid), dt);
             _yaw = BearPath.TurnToward(_yaw, BearPath.ClampHeading(line + _avoid), dt);
         }
@@ -581,8 +593,11 @@ namespace Shredsquatch.Wildlife
         {
             if (_body == null) return;
 
+            // Its legs keep pace with the ground it covers; whether it is on its belly goes by its
+            // speed as the rider's speedometer would read it, which the slope does not take a share
+            // of, so a steep landing does not stand it up
             float speed = Mathf.Max(0f, _velocity.x * Mathf.Sin(_yaw) + _velocity.z * Mathf.Cos(_yaw));
-            Slide(speed, dt);
+            Slide(_chase.Speed, dt);
 
             var motion = new CritterMotion
             {

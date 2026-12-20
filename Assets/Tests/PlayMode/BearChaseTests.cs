@@ -3,6 +3,7 @@ using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
 using Shredsquatch.Core;
+using Shredsquatch.Terrain;
 using Shredsquatch.Toys;
 using Shredsquatch.Wildlife;
 
@@ -11,7 +12,8 @@ namespace Shredsquatch.Tests.PlayMode
     /// <summary>
     /// The bear chase in a code-built world: a game in a Standard run, a bare rider object the
     /// test moves by hand, and the wildlife director with natural spawning off, so the only bear
-    /// is the scripted one. No terrain (the bear runs on level), no camera (nothing is in sight).
+    /// is the scripted one. No terrain (the bear runs on level) unless a test makes the mountain,
+    /// no camera (nothing is in sight).
     /// </summary>
     [TestFixture]
     public class BearChaseTests
@@ -21,9 +23,11 @@ namespace Shredsquatch.Tests.PlayMode
         private GameObject _gameObj;
         private GameObject _rider;
         private GameObject _wildlifeObj;
+        private GameObject _terrainObj;
         private GameManager _game;
         private WildlifeDirector _wildlife;
         private float _savedTimeScale;
+        private float _savedCaptureDeltaTime;
 
         private int _bearPayouts;
         private int _bearPoints;
@@ -37,6 +41,7 @@ namespace Shredsquatch.Tests.PlayMode
         public IEnumerator SetUp()
         {
             _savedTimeScale = Time.timeScale;
+            _savedCaptureDeltaTime = Time.captureDeltaTime;
             Time.timeScale = 1f;
 
             _gameObj = new GameObject("GameManager");
@@ -74,10 +79,12 @@ namespace Shredsquatch.Tests.PlayMode
             if (_game != null) _game.OnTargetScored -= CountPayout;
 
             if (_wildlifeObj != null) Object.Destroy(_wildlifeObj);
+            if (_terrainObj != null) Object.Destroy(_terrainObj);
             if (_rider != null) Object.Destroy(_rider);
             if (_gameObj != null) Object.Destroy(_gameObj);
 
             Time.timeScale = _savedTimeScale;
+            Time.captureDeltaTime = _savedCaptureDeltaTime;
             yield return null;
         }
 
@@ -189,9 +196,83 @@ namespace Shredsquatch.Tests.PlayMode
             Assert.AreEqual(0, _gotAway, "it did not get away");
         }
 
+        [UnityTest]
+        public IEnumerator CloseBehindIt_ItStopsWeaving()
+        {
+            BearActor bear = _wildlife.Bears.SpawnBear(new Vector3(0f, 0f, StartGap), 0f);
+            yield return null;
+            bear.Startle();
+
+            // Well back, it weaves from side to side down the slope...
+            float wide = 0f;
+            yield return RunFor(BearChase.StartleSeconds + 1.5f * BearPath.WeavePeriod, bear, 60f,
+                () => wide = Mathf.Max(wide, Mathf.Abs(bear.Body.Velocity.x)));
+            Assert.AreEqual(BearState.Running, bear.State, "running");
+            Assert.Greater(wide, 3f, "60 m back, it weaves");
+
+            // ...and with the rider in sprint range it runs straight (nothing else here turns it:
+            // no groomed runs, no trees), so a throw that leads it goes where it will be
+            yield return RunFor(0.5f, bear, 20f);
+            float straight = 0f;
+            yield return RunFor(1.5f * BearPath.WeavePeriod, bear, 20f,
+                () => straight = Mathf.Max(straight, Mathf.Abs(bear.Body.Velocity.x)));
+            Assert.AreEqual(BearState.Running, bear.State, "still running");
+            Assert.Less(straight, 0.05f, "20 m back, it runs straight down the slope");
+        }
+
+        [UnityTest]
+        public IEnumerator OnTheMountain_TheSlopeSlowsItAsItSlowsABoard()
+        {
+            // The real mountain under the chase (its features off: no rollers, drops or runs), and
+            // frames of a fixed length, so each step is long enough to measure
+            _terrainObj = new GameObject("TerrainGenerator");
+            var terrain = _terrainObj.AddComponent<TerrainGenerator>();
+            terrain.Features.Enabled = false;
+            terrain.SetPlayerReference(_rider.transform);
+            terrain.GenerateInitialChunks();
+            _wildlife.SetTerrain(terrain);
+            Time.captureDeltaTime = 1f / 60f;
+
+            BearActor bear = _wildlife.Bears.SpawnBear(new Vector3(0f, 0f, StartGap), 0f);
+            yield return null;
+            bear.Startle();
+            yield return RunFor(BearChase.StartleSeconds + 0.2f, bear, 60f);
+            Assert.AreEqual(BearState.Running, bear.State, "the chase is on");
+
+            // Each frame: how much of its speed it made across the ground, against the share a
+            // board's would on that snow going that way (Vector3.ProjectOnPlane(forward, normal)
+            // keeps of its forward, worked back from the way it went)
+            int frames = 0;
+            float shares = 0f, off = 0f;
+            Vector3 from = bear.transform.position;
+            yield return RunFor(3f, bear, 60f, () =>
+            {
+                Vector3 to = bear.transform.position;
+                Vector3 velocity = bear.Body.Velocity;
+                var across = new Vector2(velocity.x, velocity.z);
+                if (bear.State == BearState.Running && bear.Speed > 5f && across.magnitude > 1f
+                    && (to - from).sqrMagnitude > 1e-4f && TryNormal(terrain, from.x, from.z, out Vector3 normal))
+                {
+                    Vector2 way = across.normalized;
+                    var tilt = new Vector2(normal.x, normal.z);
+                    Vector2 heading = way + tilt * (Vector2.Dot(way, tilt) / (normal.y * normal.y));
+                    float share = 1f / heading.magnitude;
+                    shares += share;
+                    off += Mathf.Abs(across.magnitude / bear.Speed - share);
+                    frames++;
+                }
+                from = to;
+            });
+
+            Assert.Greater(frames, 60, "it ran on the snow");
+            Assert.Less(shares / frames, 0.995f, "the snow it ran on slopes");
+            Assert.Less(off / frames, 0.002f, "and the slope takes its share of the bear's speed, as it does of a board's");
+        }
+
         // Let the game run for seconds (as the director counts them). With a bear, the rider rides
-        // along gap metres up the slope behind it (on its tail when gap is small).
-        private IEnumerator RunFor(float seconds, BearActor bear, float gap)
+        // along gap metres up the slope behind it (on its tail when gap is small). look, if given,
+        // is called after every frame.
+        private IEnumerator RunFor(float seconds, BearActor bear, float gap, System.Action look = null)
         {
             float elapsed = 0f;
             while (elapsed < seconds)
@@ -203,7 +284,25 @@ namespace Shredsquatch.Tests.PlayMode
                 }
                 yield return null;
                 elapsed += Mathf.Min(Time.deltaTime, 0.1f);
+                look?.Invoke();
             }
+        }
+
+        // The snow's normal as the director finds it for the bear (TryGetGround: 1.5 m either way)
+        private static bool TryNormal(TerrainGenerator terrain, float x, float z, out Vector3 normal)
+        {
+            const float step = 1.5f;
+            normal = Vector3.up;
+            if (!terrain.TryGetGroundHeight(x + step, z, out float east)
+                || !terrain.TryGetGroundHeight(x - step, z, out float west)
+                || !terrain.TryGetGroundHeight(x, z + step, out float south)
+                || !terrain.TryGetGroundHeight(x, z - step, out float north))
+            {
+                return false;
+            }
+
+            normal = new Vector3(west - east, 2f * step, north - south).normalized;
+            return true;
         }
 
         private ShotInfo SnowballAt(BearActor bear)
