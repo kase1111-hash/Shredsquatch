@@ -30,12 +30,16 @@ namespace Shredsquatch.Player
         public bool Falling;        // dropping into a crevasse
         public bool Aiming;         // holding aim: the throwing arm (or the toy rifle) comes up
         public bool Rifle;          // aims and shoots a two-handed toy rifle instead of throwing
-        public Vector3 AimDirection;    // where the rider looks, rig space; zero = straight ahead
+        public Vector3 AimDirection;    // where the rider looks (rig space, or view space with LookFromView); zero = straight ahead
+        public bool LookFromView;   // AimDirection is relative to the first-person view, which glides after a heading snap
+        public bool Switch;         // riding switch (SnowboardPhysics.RidingSwitch): right foot forward, the stance mirrored
     }
 
     /// <summary>
     /// A full-body rider pose. RigPosition/RigRotation place the body relative to the player root
-    /// (the feet); every other point is in rig space: origin at the hips, +Z forward, +X right.
+    /// (the feet); every other point is in rig space: origin at the hips, +Z forward (the line of
+    /// travel), +X right. The rider stands side-on: regular, the left foot forward and the chest
+    /// turned towards the toe edge (+X); riding switch, the mirror image.
     /// </summary>
     public struct RiderPose
     {
@@ -44,6 +48,7 @@ namespace Shredsquatch.Player
 
         public Vector3 CameraPosition;
         public Quaternion CameraRotation;   // look offset; FirstPersonCamera's mouse look goes on top
+        public float ViewYaw;               // degrees the first-person view still trails a heading snap (gliding back to 0)
 
         public Vector3 BoardPosition;
         public Quaternion BoardRotation;
@@ -65,15 +70,21 @@ namespace Shredsquatch.Player
         public Quaternion HeadRotation;     // where the head faces
         public Quaternion WeaponRotation;   // the toy rifle in the right hand: +Z along the aim
         public float AimWeight;             // 0 = arms riding as usual, 1 = fully in the aiming pose
+
+        public Quaternion FootLeft;         // the boots in their bindings: +Z heel to toe, +Y up off the board
+        public Quaternion FootRight;
+        public Vector3 KneeHintLeft;        // which way each knee bends, rig space
+        public Vector3 KneeHintRight;
+        public Vector3 ReleasePoint;        // where a throw lets go of the ball this frame, rig space
     }
 
     /// <summary>
-    /// Turns gameplay state into a full-body rider pose over time: soft-knee stance, carving,
-    /// tuck, braking skid, jump charge and ollie pop, landing compression, grabs, spins, flips,
-    /// boardslides, wipeouts, getting back up and dropping into a crevasse. On top of that the
-    /// head turns to where the rider looks, and aiming, throwing and the toy rifle's recoil move
-    /// the arms. Pure math with no scene access, so it can be unit tested; RiderAnimator applies
-    /// the result to the rig's transforms.
+    /// Turns gameplay state into a full-body rider pose over time: a side-on soft-knee stance
+    /// (regular, or mirrored riding switch), carving, tuck, braking skid, jump charge and ollie
+    /// pop, landing compression, grabs, spins, flips, boardslides, wipeouts, getting back up and
+    /// dropping into a crevasse. On top of that the head turns to where the rider looks, and
+    /// aiming, throwing and the toy rifle's recoil move the arms. Pure math with no scene access,
+    /// so it can be unit tested; RiderAnimator applies the result to the rig's transforms.
     /// </summary>
     public class RiderPoseSolver
     {
@@ -91,17 +102,57 @@ namespace Shredsquatch.Player
         public const float UpperArmLength = RiderProportions.UpperArmLength;
         public const float ForearmLength = RiderProportions.ForearmLength;          // elbow to the middle of the glove
 
-        // Which way the elbows and knees bend: upper-body space for the elbows, hip space for the knees
+        // Which way the elbows bend, upper-body space
         public static readonly Vector3 ElbowHintLeft = new Vector3(-0.9f, -0.7f, -0.5f);
         public static readonly Vector3 ElbowHintRight = new Vector3(0.9f, -0.7f, -0.5f);
-        public static readonly Vector3 KneeHintLeft = new Vector3(-0.3f, 0f, 1f);
-        public static readonly Vector3 KneeHintRight = new Vector3(0.3f, 0f, 1f);
+
+        // The bindings: each ankle sits this far from the board's middle line towards the heel
+        // edge, so the boot (its middle RiderBodyArt.BootCentre towards the toes) is centred on
+        // the board; each foot is turned this many degrees from straight across towards its end
+        public const float BindingHeelward = 0.035f;
+        public const float BindingAngle = 12f;
+
+        // The side-on stance, regular (left foot forward): degrees the chest and hips face round
+        // from the line of travel towards the toe edge, and how much of the board's own turn (a
+        // skid, a rail, a grab's tweak) each follows. Riding switch is the mirror image.
+        private const float ChestStanceYaw = 60f;
+        private const float HipsStanceYaw = 80f;
+        private const float ChestBoardFollow = 0.75f;
+        private const float HipsBoardFollow = 0.9f;
+        private const float StanceYawRate = 10f;
+        private const float BoardYawRate = 12f;
+        private const float StanceWeightRate = 6f;      // a forward tumble squares the body up
+        private const float KneeHintRate = 12f;
+        private const float HunchHipShift = 0.25f;      // the hips go back as the chest bends over the toes
+        private const float BrakeYaw = 32f;             // the skid, across the fall line (TrackProfile.SkidDegrees)
+        private const float BrakeEdge = 12f;            // on the heel edge
+        private const float GrindYaw = 80f;             // across the rail
+        private const float SteerHandLift = 0.08f;
+
+        // Knees bend over the toes and a little towards the nose, the rear knee more: hip space,
+        // regular (lead is the left leg). Riding switch both are mirrored onto the other leg.
+        private static readonly Vector3 KneeHintLead = new Vector3(-0.2f, 0.1f, 1f);
+        private static readonly Vector3 KneeHintRear = new Vector3(-0.35f, 0.1f, 1f);
+
+        // The hands, upper-body space, regular: the lead (left) hand out over the nose, the rear
+        // hand back over the tail. Riding switch they are mirrored onto the other hands.
+        private static readonly Vector3 RideLead = new Vector3(-0.45f, 0.24f, 0.25f);
+        private static readonly Vector3 RideRear = new Vector3(0.415f, 0.2f, -0.05f);
+        private static readonly Vector3 TuckLead = new Vector3(-0.2f, 0.1f, 0.4f);
+        private static readonly Vector3 TuckRear = new Vector3(0.12f, 0.05f, 0.36f);
+        private static readonly Vector3 ChargeLead = new Vector3(-0.22f, 0.06f, 0.36f);
+        private static readonly Vector3 ChargeRear = new Vector3(0.16f, 0.04f, 0.32f);
+        private static readonly Vector3 BrakeLead = new Vector3(-0.4f, 0.32f, 0.36f);
+        private static readonly Vector3 BrakeRear = new Vector3(0.3f, 0.3f, 0.34f);
+        private static readonly Vector3 AirLead = new Vector3(-0.46f, 0.42f, 0.34f);
+        private static readonly Vector3 AirRear = new Vector3(0.44f, 0.4f, 0.2f);
+        private static readonly Vector3 GrabFreeHand = new Vector3(0.6f, 0.58f, 0.05f);   // right side, mirrored for the left
 
         // Throwing and aiming happen in aim space: the chest, turned (relative to the torso) to
         // face where the rider looks. Right hand unless noted.
         private static readonly Vector3 AimChest = new Vector3(0f, ShoulderHeight, 0f);
         private static readonly Vector3 ThrowHold = new Vector3(0.2f, 0.07f, 0.45f);       // ready: the glove low in the right of the view
-        private static readonly Vector3 ThrowRelease = new Vector3(0.16f, 0.3f, 0.52f);    // let go ahead at eye height
+        private static readonly Vector3 ThrowRelease = new Vector3(0.18f, 0.26f, 0.46f);   // let go ahead at eye height, in the arm's reach
         private static readonly Vector3 ThrowFollow = new Vector3(0.02f, -0.16f, 0.42f);   // follow through low across the body
         private static readonly Vector3 RifleGrip = new Vector3(0.17f, 0.02f, 0.32f);      // low in the right of the view
         private static readonly Vector3 RifleFore = new Vector3(0.17f, -0.005f, 0.55f);    // left hand under the handguard
@@ -117,6 +168,14 @@ namespace Shredsquatch.Player
         private const float MaxAimTwist = 50f;
         private const float MaxArmYaw = 110f;           // the arm's reach either side of the chest
         private const float AimHandRate = 30f;          // hands move quicker while aiming
+        private const float SwingTwistShare = 0.75f;    // a quick throw turns the shoulders further, and fast
+        private const float SwingTwistRate = 20f;
+        private const float TwistRate = 8f;
+        private const float HeadYawLimit = 80f;         // the neck's reach either side of the chest
+        private const float HeadTurnSpeed = 720f;       // degrees a second: keeps up with the shoulders, but a look
+                                                        // swung round behind turns the head over a moment
+        private const float LookRate = 12f;
+        private const float ViewSwingRate = 9f;         // the first-person view glides out of a heading snap
 
         // Deepest knee bend: how far folded legs pull hips and board together
         public const float MaxFold = 0.48f;
@@ -155,8 +214,15 @@ namespace Shredsquatch.Player
         private float _deckRaise;
         private float _nod;
         private float _chatter;
-        private Vector3 _boardEuler;           // pitch (+ = nose down), yaw, roll (+ = right edge up)
+        private Vector3 _boardEuler;           // x: + = the leading end down; z: + = the rig's right edge up; y unused
         private Vector3 _boardOffset;
+        private bool _switch;
+        private float _stanceWeight;            // 1 side-on, 0 squared up (a forward tumble)
+        private float _boardYaw;                // degrees from the line of travel: 180 riding switch
+        private float _chestYaw;                // degrees the chest faces round from the line of travel
+        private float _hipsYaw;
+        private Vector3 _kneeHintLeft;          // hip space
+        private Vector3 _kneeHintRight;
         private Vector3 _handLeft;              // upper-body space
         private Vector3 _handRight;
         private Vector3 _handLeftTarget;
@@ -166,8 +232,12 @@ namespace Shredsquatch.Player
 
         // Aim, throw and shot layer
         private float _aimWeight;
-        private float _lookYaw;                 // where the rider looks, degrees from the hips' forward
+        private float _lookYaw;                 // where the rider looks, degrees from the rig's forward (from the view's with _lookFromView)
         private float _lookPitch;               // + = down
+        private bool _lookFromView;
+        private float _headYaw;                 // the head's turn from the chest, degrees
+        private float _headLook;                // the look from the chest last frame, so a look behind stays on its side
+        private float _aimLook;                 // the same for the shoulders' aim turn
         private float _headWeight;              // the head follows the look except in a wipeout
         private float _throwTime;               // into the current throw, < 0 when not throwing
         private float _shotTime;                // into the current recoil, < 0 when none
@@ -178,7 +248,7 @@ namespace Shredsquatch.Player
         // Impulses
         private DampedSpring _compression;
         private float _ollie;
-        private float _yawOffset;
+        private float _viewYawOffset;           // the first-person view still trailing a heading snap
         private float _flipAngle;
         private float _time;
         private float _lastLean;
@@ -212,8 +282,19 @@ namespace Shredsquatch.Player
         /// <summary>
         /// Snap to the standing pose and drop any impulse in progress (new run, respawn).
         /// </summary>
-        public void Reset()
+        /// <param name="ridingSwitch">Stand in the mirrored stance, right foot forward
+        /// (SnowboardPhysics.RidingSwitch). A run starts regular.</param>
+        public void Reset(bool ridingSwitch = false)
         {
+            _switch = ridingSwitch;
+            float stance = StanceSign;
+            _stanceWeight = 1f;
+            _boardYaw = ridingSwitch ? 180f : 0f;
+            _chestYaw = stance * ChestStanceYaw;
+            _hipsYaw = stance * HipsStanceYaw;
+            _kneeHintLeft = ridingSwitch ? Mirror(KneeHintRear) : KneeHintLead;
+            _kneeHintRight = ridingSwitch ? Mirror(KneeHintLead) : KneeHintRear;
+
             _legBend = 0.05f;
             _groundBlend = 1f;
             _hunch = 6f;
@@ -227,13 +308,16 @@ namespace Shredsquatch.Player
             _chatter = 0f;
             _boardEuler = Vector3.zero;
             _boardOffset = Vector3.zero;
-            _handLeft = _handLeftTarget = new Vector3(-0.32f, 0.06f, 0.22f);
-            _handRight = _handRightTarget = new Vector3(0.32f, 0.06f, 0.22f);
+            Stance(RideLead, RideRear, out _handLeft, out _handRight);
+            _handLeftTarget = _handLeft;
+            _handRightTarget = _handRight;
             _grabbing = false;
 
             _aimWeight = 0f;
             _lookYaw = 0f;
             _lookPitch = 0f;
+            _lookFromView = false;
+            _headYaw = _headLook = _aimLook = -stance * ChestStanceYaw;   // looking down the line of travel
             _headWeight = 1f;
             _throwTime = -1f;
             _shotTime = -1f;
@@ -242,7 +326,7 @@ namespace Shredsquatch.Player
 
             _compression.Reset();
             _ollie = 0f;
-            _yawOffset = 0f;
+            _viewYawOffset = 0f;
             _flipAngle = 0f;
             _lastLean = 0f;
             _edgeCatchPending = false;
@@ -271,12 +355,23 @@ namespace Shredsquatch.Player
 
         /// <summary>
         /// SnowboardPhysics snapped the heading, e.g. turning a landed 180 into riding switch.
-        /// Large snaps swing the body round over a moment instead of teleporting the view.
+        /// After a large snap the board, hips, chest and a chase-view look keep their place in
+        /// the world (they turn back by the snap in rig space, then settle into the stance), and
+        /// the first-person view glides round to the new line of travel instead of teleporting.
+        /// Smaller snaps are steering clamps and are ignored.
         /// </summary>
         public void CorrectHeading(float deltaDegrees)
         {
             if (Mathf.Abs(deltaDegrees) < HeadingSmoothThreshold) return;
-            _yawOffset = Mathf.DeltaAngle(0f, _yawOffset - deltaDegrees);
+            float turn = Mathf.DeltaAngle(0f, deltaDegrees);
+            _viewYawOffset = Mathf.DeltaAngle(0f, _viewYawOffset - turn);
+            KeepViewInFront();
+            _boardYaw = Mathf.DeltaAngle(0f, _boardYaw - turn);
+            _chestYaw = Mathf.DeltaAngle(0f, _chestYaw - turn);
+            _hipsYaw = Mathf.DeltaAngle(0f, _hipsYaw - turn);
+            if (!_lookFromView) _lookYaw = Mathf.DeltaAngle(0f, _lookYaw - turn);
+            _boardOffset = Quaternion.Euler(0f, -turn, 0f) * _boardOffset;
+            _bodyRoll *= Mathf.Cos(turn * Mathf.Deg2Rad);
         }
 
         /// <summary>The board's edge caught: the wipeout that follows slams the rider sideways.</summary>
@@ -306,10 +401,14 @@ namespace Shredsquatch.Player
         /// <summary>True during the throwing arm's swing.</summary>
         public bool IsSwinging => _throwTime >= 0f;
 
+        /// <summary>True while the solver draws the mirrored stance (right foot forward).</summary>
+        public bool RidingSwitch => _switch;
+
         public RiderPose Step(in RiderPoseInput input, float deltaTime)
         {
             float dt = Mathf.Clamp(deltaTime, 0f, MaxDeltaTime);
             _time += dt;
+            if (input.Switch != _switch) FlipStance();
             UpdateActions(input, dt);
 
             UpdateWipeout(input, dt);
@@ -326,6 +425,16 @@ namespace Shredsquatch.Player
         // are. A wipeout or a fall drops all of it.
         private void UpdateActions(in RiderPoseInput input, float dt)
         {
+            // Where the rider looks: from the rig's forward, or, in first person, from the view's,
+            // which glides out of a heading snap. Changing between the two keeps the look where it was.
+            float lookInRig = LookYawInRig();
+            _viewYawOffset = ProceduralAnimation.Damp(_viewYawOffset, 0f, ViewSwingRate, dt);
+            if (input.LookFromView != _lookFromView)
+            {
+                _lookFromView = input.LookFromView;
+                _lookYaw = _lookFromView ? Mathf.DeltaAngle(0f, lookInRig - _viewYawOffset) : lookInRig;
+            }
+
             bool busy = input.Crashed || input.Recovering || input.Falling;
             if (busy)
             {
@@ -346,17 +455,11 @@ namespace Shredsquatch.Player
             }
             _sinceShot = Mathf.Min(_sinceShot + dt, RifleHoldTime + 1f);
 
-            // Where the rider looks, relative to the hips. Looking round past straight behind keeps
-            // turning the same way until the look is well round the other side.
             Vector3 look = input.AimDirection.sqrMagnitude > 0.000001f ? input.AimDirection.normalized : Vector3.forward;
             float yaw = Mathf.Atan2(look.x, look.z) * Mathf.Rad2Deg;
             float pitch = Mathf.Clamp(-Mathf.Asin(Mathf.Clamp(look.y, -1f, 1f)) * Mathf.Rad2Deg, -70f, 70f);
-            if (Mathf.Abs(yaw) > 150f && Mathf.Abs(_lookYaw) > 90f && yaw * _lookYaw < 0f)
-            {
-                yaw = Mathf.Sign(_lookYaw) * 180f;
-            }
-            _lookYaw = ProceduralAnimation.Damp(_lookYaw, yaw, 12f, dt);
-            _lookPitch = ProceduralAnimation.Damp(_lookPitch, pitch, 12f, dt);
+            _lookYaw = DampAngle(_lookYaw, yaw, LookRate, dt);
+            _lookPitch = ProceduralAnimation.Damp(_lookPitch, pitch, LookRate, dt);
 
             // The rifle stays up a moment after each shot, aimed or not
             _rifle = input.Rifle;
@@ -424,13 +527,15 @@ namespace Shredsquatch.Player
         {
             bool airborne = !input.Grounded && !input.Grinding;
             float speedRatio = Mathf.Clamp01(input.SpeedKmh / 120f);
+            float stance = StanceSign;
 
             float legBend;
             float hunch;
             float twist = 0f;
             float bodyRoll = 0f;
             float nod = 0f;
-            Vector3 boardEuler = Vector3.zero;
+            float stanceYaw = 0f;                   // the board's turn away from its stance, degrees (+ = nose round to the right)
+            Vector3 boardEuler = Vector3.zero;      // x: the leading end down; z: the rig's right edge up
             Vector3 boardOffset = Vector3.zero;
             Vector3 handLeft;
             Vector3 handRight;
@@ -466,11 +571,13 @@ namespace Shredsquatch.Player
             }
             else if (input.Grinding)
             {
-                // Boardslide: hips turned with the board across the rail or box, shoulders still
-                // facing down the hill, arms out in front against the wobble
+                // Boardslide: the board across the rail or box with the toes down the hill, the
+                // hips turned most of the way with it and the shoulders square to the line of
+                // travel, arms out in front against the wobble
                 legBend = 0.3f;
                 hunch = 6f;
-                boardEuler = new Vector3(0f, 80f, -input.Balance * 18f);
+                stanceYaw = -stance * GrindYaw;
+                boardEuler.z = -input.Balance * 18f;
                 handLeft = new Vector3(-0.4f, 0.48f + 0.14f * input.Balance, 0.5f);
                 handRight = new Vector3(0.4f, 0.48f - 0.14f * input.Balance, 0.5f);
 
@@ -484,11 +591,10 @@ namespace Shredsquatch.Player
             }
             else if (airborne)
             {
-                // Soft knees, arms out for balance (they come into view at the bottom corners)
+                // Soft knees, arms out for balance over the nose and the tail
                 legBend = 0.3f;
                 hunch = 8f;
-                handLeft = new Vector3(-0.42f, 0.45f, 0.45f);
-                handRight = new Vector3(0.42f, 0.45f, 0.45f);
+                Stance(AirLead, AirRear, out handLeft, out handRight);
 
                 float spin = Mathf.Clamp(input.Spin, -1f, 1f);
                 if (Mathf.Abs(spin) > 0.1f)
@@ -530,9 +636,10 @@ namespace Shredsquatch.Player
                 bodyRoll = input.Lean * 0.25f;
                 boardEuler.z = -input.Lean * 0.8f;
 
-                float steer = Mathf.Clamp(input.Steer, -1f, 1f);
-                handLeft = new Vector3(-0.32f, 0.06f + 0.1f * steer, 0.22f);    // outside arm rises
-                handRight = new Vector3(0.32f, 0.06f - 0.1f * steer, 0.22f);
+                // Lead hand out over the nose, rear hand back over the tail; the arm on the
+                // outside of the turn rises
+                var lift = new Vector3(0f, SteerHandLift * Mathf.Clamp(input.Steer, -1f, 1f) * stance, 0f);
+                Stance(RideLead + lift, RideRear - lift, out handLeft, out handRight);
 
                 if (input.Charging)
                 {
@@ -540,25 +647,23 @@ namespace Shredsquatch.Player
                     float charge = Mathf.Clamp01(input.Charge);
                     legBend = Mathf.Lerp(0.3f, 0.8f, charge);
                     hunch = 12f + 10f * charge;
-                    handLeft = new Vector3(-0.24f, 0.02f, 0.34f);
-                    handRight = new Vector3(0.24f, 0.02f, 0.34f);
+                    Stance(ChargeLead, ChargeRear, out handLeft, out handRight);
                 }
                 else if (input.Tucking)
                 {
                     legBend = 0.5f;
                     hunch = 28f;
-                    handLeft = new Vector3(-0.12f, 0.08f, 0.4f);
-                    handRight = new Vector3(0.12f, 0.08f, 0.4f);
+                    Stance(TuckLead, TuckRear, out handLeft, out handRight);
                 }
                 else if (input.Braking)
                 {
-                    // Skid: board turned across the fall line, leading edge lifted, weight back
+                    // Heelside skid: the board turned across the fall line with the toes down the
+                    // hill, dug in on the heel edge, weight back
                     legBend = 0.32f;
                     hunch = -8f;
-                    boardEuler.y = 32f;
-                    boardEuler.z -= 12f;
-                    handLeft = new Vector3(-0.36f, 0.3f, 0.36f);
-                    handRight = new Vector3(0.36f, 0.3f, 0.36f);
+                    stanceYaw = -stance * BrakeYaw;
+                    boardEuler.z += stance * BrakeEdge;
+                    Stance(BrakeLead, BrakeRear, out handLeft, out handRight);
                 }
             }
 
@@ -577,33 +682,53 @@ namespace Shredsquatch.Player
             _grabbing = (airborne || input.Grinding) && !input.Crashed && !input.Falling && input.Grab != GrabType.None;
             if (_grabbing)
             {
-                _grabStyle = GetGrabStyle(input.Grab);
+                _grabStyle = GetGrabStyle(input.Grab, _switch);
 
                 // In the air the knees come up to the chest; on a rail the board stays down, so squat
                 legBend = Mathf.Max(legBend, airborne ? 0.95f : 0.6f);
                 hunch = Mathf.Max(hunch, _grabStyle.Hunch);
-                boardEuler += _grabStyle.BoardTweak;
+                boardEuler.x += _grabStyle.BoardTweak.x;
+                boardEuler.z += _grabStyle.BoardTweak.z;
+                stanceYaw += _grabStyle.BoardTweak.y;
                 if (airborne) boardOffset += _grabStyle.BoardOffset;
                 // On a rail, keep half an eye on the rail ahead
                 nod = airborne ? _grabStyle.Nod : _grabStyle.Nod * 0.5f;
 
-                if (_grabStyle.RightHand) handLeft = Mirror(_grabStyle.FreeHand);
-                else handRight = _grabStyle.FreeHand;
+                if (_grabStyle.RightHand) handLeft = Mirror(GrabFreeHand);
+                else handRight = GrabFreeHand;
             }
 
-            // Aiming or throwing turns the shoulders part of the way towards the target
+            // Side-on: the chest and hips face round towards the toe edge and follow part of the
+            // board's own turn. A forward tumble squares the body up so it goes head over heels.
+            _stanceWeight = ProceduralAnimation.Damp(_stanceWeight, input.Crashed && _crashSide == 0f ? 0f : 1f, StanceWeightRate, dt);
+            float chestTarget = stance * ChestStanceYaw * _stanceWeight + ChestBoardFollow * stanceYaw;
+            float hipsTarget = stance * HipsStanceYaw * _stanceWeight + HipsBoardFollow * stanceYaw;
+
+            // Aiming or throwing turns the shoulders part of the way from the stance towards the
+            // look; a throw turns them further, and quickly
+            float fromChest = KeepSide(Mathf.DeltaAngle(chestTarget, LookYawInRig()), _aimLook);
+            _aimLook = fromChest;
             float aimTurn = Mathf.Max(_aimWeight, IsSwinging ? 1f : 0f);
-            if (aimTurn > 0f) twist += Mathf.Clamp(_lookYaw * AimTwistShare, -MaxAimTwist, MaxAimTwist) * aimTurn;
+            if (aimTurn > 0f)
+            {
+                float share = IsSwinging ? SwingTwistShare : AimTwistShare;
+                twist += Mathf.Clamp(fromChest * share, -MaxAimTwist, MaxAimTwist) * aimTurn;
+            }
 
             _legBend = ProceduralAnimation.Damp(_legBend, legBend, 12f, dt);
             float groundTarget = input.Grounded || input.Grinding ? 1f : 0f;
             _groundBlend = ProceduralAnimation.Damp(_groundBlend, groundTarget, groundTarget > _groundBlend ? 30f : 8f, dt);
             _hunch = ProceduralAnimation.Damp(_hunch, hunch, 9f, dt);
-            _twist = ProceduralAnimation.Damp(_twist, twist, 8f, dt);
+            _twist = ProceduralAnimation.Damp(_twist, twist, IsSwinging ? SwingTwistRate : TwistRate, dt);
             _bodyRoll = ProceduralAnimation.Damp(_bodyRoll, bodyRoll, 8f, dt);
             _nod = ProceduralAnimation.Damp(_nod, nod, 10f, dt);
             _boardEuler = ProceduralAnimation.Damp(_boardEuler, boardEuler, 12f, dt);
             _boardOffset = ProceduralAnimation.Damp(_boardOffset, boardOffset, 12f, dt);
+            _boardYaw = DampAngle(_boardYaw, stanceYaw + (_switch ? 180f : 0f), BoardYawRate, dt);
+            _chestYaw = DampAngle(_chestYaw, chestTarget, StanceYawRate, dt);
+            _hipsYaw = DampAngle(_hipsYaw, hipsTarget, StanceYawRate, dt);
+            _kneeHintLeft = ProceduralAnimation.Damp(_kneeHintLeft, _switch ? Mirror(KneeHintRear) : KneeHintLead, KneeHintRate, dt);
+            _kneeHintRight = ProceduralAnimation.Damp(_kneeHintRight, _switch ? Mirror(KneeHintLead) : KneeHintRear, KneeHintRate, dt);
             // Rails are triggers passed through at snow level, so the board climbs onto them;
             // a box's deck is already under the feet
             bool onRail = input.Grinding && !input.OnBox;
@@ -617,7 +742,6 @@ namespace Shredsquatch.Player
 
             _compression.Step(0f, 180f, 18f, dt);
             _ollie = ProceduralAnimation.Damp(_ollie, 0f, 7f, dt);
-            _yawOffset = ProceduralAnimation.Damp(_yawOffset, 0f, 9f, dt);
 
             if (input.Flipping && !input.Crashed)
             {
@@ -634,6 +758,7 @@ namespace Shredsquatch.Player
         private RiderPose BuildPose(float dt)
         {
             var pose = new RiderPose();
+            float stance = StanceSign;
 
             // Bent legs lower the hips on the ground and lift the board in the air; landing
             // compression always comes out of the hips so the board stays on the snow
@@ -643,13 +768,14 @@ namespace Shredsquatch.Player
             float fold = legFold + compression;
 
             pose.RigPosition = new Vector3(0f, HipHeight - hipDrop + _grindLift - _crashDrop, 0f);
-            pose.RigRotation = Quaternion.Euler(0f, _yawOffset, 0f)
-                               * Quaternion.Euler(_flipAngle + _crashPitch, 0f, _crashRoll + _balanceRoll);
+            pose.RigRotation = Quaternion.Euler(_flipAngle + _crashPitch, 0f, _crashRoll + _balanceRoll);
 
-            // Board, with a little edge chatter at speed while it's on the snow
+            // Board, with a little edge chatter at speed while it's on the snow. Its nose points
+            // down the line of travel regular and back up it riding switch; the pitch is kept for
+            // the leading end and the roll for the rig's right edge, so switch flips both signs.
             float chatter = _chatter * (Mathf.Sin(_time * 41f) * 0.6f + Mathf.Sin(_time * 23f + 1.7f) * 0.4f);
             pose.BoardPosition = new Vector3(0f, _boardHeight - HipHeight + fold, 0f) + _boardOffset;
-            pose.BoardRotation = Quaternion.Euler(_boardEuler.x - 24f * _ollie, _boardEuler.y, _boardEuler.z + chatter);
+            pose.BoardRotation = Quaternion.Euler(stance * (_boardEuler.x - 24f * _ollie), _boardYaw, stance * _boardEuler.z + chatter);
 
             // A box deck is solid: when a grab tweak or the balance lean tips the board, rest its
             // lowest edge on the deck (a nose or tail press) rather than burying that end. Rise at
@@ -671,16 +797,26 @@ namespace Shredsquatch.Player
             _deckRaise = Mathf.Max(deckRaise, ProceduralAnimation.Damp(_deckRaise, deckRaise, 12f, dt));
             pose.RigPosition.y += _deckRaise;
 
-            // Upper body pivots at the hips and leans into carves
-            Vector3 pelvis = new Vector3(_bodyRoll * BodyShiftPerDegree, 0f, 0f);
-            Quaternion upper = Quaternion.Euler(_hunch, _twist, -_bodyRoll);
+            // Upper body: side-on, bent from the hips over the toe edge, and leaning into carves.
+            // The hips go back over the heels as the chest bends forward.
+            Quaternion chestTurn = Quaternion.Euler(0f, _chestYaw, 0f);
+            Quaternion upper = Quaternion.Euler(0f, 0f, -_bodyRoll)
+                               * Quaternion.Euler(0f, _chestYaw + _twist, 0f)
+                               * Quaternion.Euler(_hunch, 0f, 0f);
+            Vector3 pelvis = new Vector3(_bodyRoll * BodyShiftPerDegree, 0f, 0f)
+                             - chestTurn * new Vector3(0f, 0f, HunchHipShift * Mathf.Sin(_hunch * Mathf.Deg2Rad));
             pose.Pelvis = pelvis;
             pose.Neck = pelvis + upper * new Vector3(0f, NeckHeight, 0f);
             pose.Head = pelvis + upper * new Vector3(0f, _eyeOffset - 0.02f, 0.02f);
 
-            Quaternion cameraLean = Quaternion.Euler(_hunch * CameraHunchFollow, 0f, -_bodyRoll * CameraHunchFollow);
+            // The eyes follow part of the hunch (over the toes) and of the lean. The view looks
+            // down the line of travel, trailing a heading snap until it has glided round.
+            Quaternion cameraLean = Quaternion.Euler(0f, 0f, -_bodyRoll * CameraHunchFollow)
+                                    * chestTurn * Quaternion.Euler(_hunch * CameraHunchFollow, 0f, 0f) * Quaternion.Inverse(chestTurn);
             pose.CameraPosition = pelvis + cameraLean * new Vector3(0f, _eyeOffset, 0.04f);
-            pose.CameraRotation = Quaternion.Euler(_nod + compression * LandingNodPerMetre, 0f, 0f);
+            pose.CameraRotation = Quaternion.Euler(0f, _viewYawOffset, 0f)
+                                  * Quaternion.Euler(_nod + compression * LandingNodPerMetre, 0f, 0f);
+            pose.ViewYaw = _viewYawOffset;
 
             // On the ground, keep the head out of the snow while tumbling or rolling a botched
             // flip upright (upside down, the eyes are well below the hips)
@@ -690,18 +826,24 @@ namespace Shredsquatch.Player
                 pose.RigPosition.y += (MinHeadClearance - headHeight) * _groundBlend;
             }
 
-            // Legs: hips turn with the board, feet stay planted on it (regular stance, left foot forward)
-            Quaternion hips = Quaternion.Euler(0f, _boardEuler.y * 0.9f, 0f);
+            // Legs: the hips turn most of the way round with the stance and the feet stay in their
+            // bindings, the left at the board's nose end (in front regular, behind riding switch)
+            Quaternion hips = Quaternion.Euler(0f, _hipsYaw, 0f);
             pose.Hips = hips;
             pose.UpperBody = upper;
-            pose.HipLeft = hips * new Vector3(-HipHalfWidth, -0.03f, 0f);
-            pose.HipRight = hips * new Vector3(HipHalfWidth, -0.03f, 0f);
-            Vector3 ankleLeft = pose.BoardPosition + pose.BoardRotation * new Vector3(0f, AnkleHeight, StanceHalfLength);
-            Vector3 ankleRight = pose.BoardPosition + pose.BoardRotation * new Vector3(0f, AnkleHeight, -StanceHalfLength);
+            pose.HipLeft = pelvis + hips * new Vector3(-HipHalfWidth, -0.03f, 0f);
+            pose.HipRight = pelvis + hips * new Vector3(HipHalfWidth, -0.03f, 0f);
+            Vector3 ankleLeft = pose.BoardPosition + pose.BoardRotation * new Vector3(-BindingHeelward, AnkleHeight, StanceHalfLength);
+            Vector3 ankleRight = pose.BoardPosition + pose.BoardRotation * new Vector3(-BindingHeelward, AnkleHeight, -StanceHalfLength);
+            pose.KneeHintLeft = hips * _kneeHintLeft;
+            pose.KneeHintRight = hips * _kneeHintRight;
             pose.KneeLeft = ProceduralAnimation.SolveTwoBone(pose.HipLeft, ankleLeft, ThighLength, ShinLength,
-                hips * KneeHintLeft, out pose.AnkleLeft);
+                pose.KneeHintLeft, out pose.AnkleLeft);
             pose.KneeRight = ProceduralAnimation.SolveTwoBone(pose.HipRight, ankleRight, ThighLength, ShinLength,
-                hips * KneeHintRight, out pose.AnkleRight);
+                pose.KneeHintRight, out pose.AnkleRight);
+            // Each boot across the board, toes to the toe edge, turned a little towards its own end
+            pose.FootLeft = pose.BoardRotation * Quaternion.Euler(0f, 90f - BindingAngle, 0f);
+            pose.FootRight = pose.BoardRotation * Quaternion.Euler(0f, 90f + BindingAngle, 0f);
 
             // Arms: a grabbing hand reaches for its spot on the board
             Vector3 handLeftTarget = _handLeftTarget;
@@ -716,16 +858,20 @@ namespace Shredsquatch.Player
             }
 
             // Where the rider looks, seen from the torso: the head turns to it (within a neck's
-            // reach) and so does the throwing arm
-            Vector3 look = Quaternion.Inverse(upper) * (Quaternion.Euler(_lookPitch, _lookYaw, 0f) * Vector3.forward);
-            float lookYaw = Mathf.Atan2(look.x, look.z) * Mathf.Rad2Deg;
+            // reach) and so does the throwing arm. Side-on, looking down the line of travel is
+            // already well round from the chest; a look round behind stays on its side.
+            Vector3 look = Quaternion.Inverse(upper) * (Quaternion.Euler(_lookPitch, LookYawInRig(), 0f) * Vector3.forward);
+            float lookYaw = KeepSide(Mathf.Atan2(look.x, look.z) * Mathf.Rad2Deg, _headLook);
+            _headLook = lookYaw;
             float lookPitch = -Mathf.Asin(Mathf.Clamp(look.y, -1f, 1f)) * Mathf.Rad2Deg;
             // Riding, the head only half follows a look up or down (the chase camera looks down
             // at the rider); taking aim, it follows all the way
             float headPitch = lookPitch * Mathf.Lerp(0.5f, 1f, _aimWeight);
-            Quaternion headLook = Quaternion.Euler(Mathf.Clamp(headPitch, -40f, 45f), Mathf.Clamp(lookYaw, -75f, 75f), 0f);
+            _headYaw = Mathf.MoveTowards(_headYaw, Mathf.Clamp(lookYaw, -HeadYawLimit, HeadYawLimit), HeadTurnSpeed * dt);
+            Quaternion headLook = Quaternion.Euler(Mathf.Clamp(headPitch, -40f, 45f), _headYaw, 0f);
             pose.HeadRotation = upper * Quaternion.Slerp(Quaternion.identity, headLook, _headWeight);
             Quaternion armAim = Quaternion.Euler(Mathf.Clamp(lookPitch, -60f, 55f), Mathf.Clamp(lookYaw, -MaxArmYaw, MaxArmYaw), 0f);
+            pose.ReleasePoint = pelvis + upper * (AimChest + armAim * ThrowRelease);
 
             // Aiming holds the right hand up ready to throw (or both hands on the toy rifle), over
             // whatever the arms were doing; a grab with that hand lets go
@@ -804,30 +950,103 @@ namespace Shredsquatch.Player
             return new Vector3(-local.x, local.y, local.z);
         }
 
+        // +1 regular, -1 riding switch
+        private float StanceSign => _switch ? -1f : 1f;
+
+        // The stance's lead and rear hand (or knee) targets, given for regular, onto the left and
+        // right hands: riding switch the lead is the right, and the whole stance is mirrored
+        private void Stance(Vector3 lead, Vector3 rear, out Vector3 left, out Vector3 right)
+        {
+            if (_switch)
+            {
+                left = Mirror(rear);
+                right = Mirror(lead);
+            }
+            else
+            {
+                left = lead;
+                right = rear;
+            }
+        }
+
+        // The rider now rides the other way round. The board keeps its place: its tilt is kept
+        // for the new leading end and the rig's right edge, which both swap over.
+        private void FlipStance()
+        {
+            _switch = !_switch;
+            _boardEuler = new Vector3(-_boardEuler.x, 0f, -_boardEuler.z);
+            KeepViewInFront();
+        }
+
+        // A first-person view gliding round after a snap sweeps across the rider's front (the
+        // toe-edge side), never behind the back, so the head can follow it without whipping
+        // from one shoulder to the other
+        private void KeepViewInFront()
+        {
+            float stance = StanceSign;
+            if (_viewYawOffset * stance < -120f) _viewYawOffset += 360f * stance;
+        }
+
+        // Where the rider looks, degrees from the rig's forward
+        private float LookYawInRig()
+        {
+            return _lookFromView ? Mathf.DeltaAngle(0f, _viewYawOffset + _lookYaw) : _lookYaw;
+        }
+
+        // Damp an angle the short way round, staying within -180..180
+        private static float DampAngle(float current, float target, float rate, float dt)
+        {
+            return Mathf.DeltaAngle(0f, current + ProceduralAnimation.Damp(0f, Mathf.DeltaAngle(current, target), rate, dt));
+        }
+
+        // A look round past straight behind keeps turning the same way until it is well round
+        // the other side, so the head and shoulders never whip across
+        private static float KeepSide(float yaw, float last)
+        {
+            if (Mathf.Abs(yaw) > 150f && Mathf.Abs(last) > 90f && yaw * last < 0f) return Mathf.Sign(last) * 180f;
+            return yaw;
+        }
+
         private struct GrabStyle
         {
-            public bool RightHand;      // the left hand is the front hand in a regular stance
+            public bool RightHand;      // the grabbing hand
             public Vector3 GrabPoint;   // board space, metres
-            public Vector3 BoardTweak;  // pitch, yaw, roll in degrees
+            public Vector3 BoardTweak;  // degrees: x the leading end down, y the board's turn (+ = nose to the right), z the rig's right edge up
             public Vector3 BoardOffset; // rig space, metres
-            public Vector3 FreeHand;    // upper-body space target for the free hand, right side (mirrored for the left)
             public float Hunch;
             public float Nod;           // look down at the grab
         }
 
-        private static GrabStyle GetGrabStyle(GrabType grab)
+        /// <summary>
+        /// A grab as held in the current stance. The table is regular (left foot forward, so the
+        /// left is the lead hand); riding switch the other hand grabs, the grab point moves to
+        /// the other end of the board and the board's tweak and lift are mirrored.
+        /// </summary>
+        private static GrabStyle GetGrabStyle(GrabType grab, bool ridingSwitch)
+        {
+            GrabStyle style = RegularGrabStyle(grab);
+            if (ridingSwitch)
+            {
+                style.RightHand = !style.RightHand;
+                style.GrabPoint.z = -style.GrabPoint.z;
+                style.BoardTweak = new Vector3(style.BoardTweak.x, -style.BoardTweak.y, -style.BoardTweak.z);
+                style.BoardOffset = Mirror(style.BoardOffset);
+            }
+            return style;
+        }
+
+        private static GrabStyle RegularGrabStyle(GrabType grab)
         {
             switch (grab)
             {
                 case GrabType.Nose:
-                    // Front hand on the nose, poked up into view
+                    // Lead hand on the nose, the nose pulled up to it
                     return new GrabStyle
                     {
                         RightHand = false,
                         GrabPoint = new Vector3(0f, 0.03f, 0.68f),
                         BoardTweak = new Vector3(-26f, 0f, 0f),
-                        BoardOffset = new Vector3(0f, 0.04f, 0.12f),
-                        FreeHand = new Vector3(0.45f, 0.62f, 0.3f),
+                        BoardOffset = new Vector3(0.03f, 0.06f, 0.06f),
                         Hunch = 34f,
                         Nod = 26f
                     };
@@ -836,24 +1055,22 @@ namespace Shredsquatch.Player
                     return new GrabStyle
                     {
                         RightHand = true,
-                        GrabPoint = new Vector3(0.15f, 0f, 0.12f),
+                        GrabPoint = new Vector3(0.15f, 0f, 0f),
                         BoardTweak = new Vector3(0f, -8f, 18f),
-                        BoardOffset = new Vector3(0.03f, 0.09f, 0.16f),
-                        FreeHand = new Vector3(0.45f, 0.62f, 0.3f),
+                        BoardOffset = new Vector3(0.04f, 0.12f, -0.02f),
                         Hunch = 38f,
-                        Nod = 50f
+                        Nod = 40f
                     };
                 case GrabType.Melon:
-                    // Front hand on the heel edge between the bindings
+                    // Lead hand behind the front leg onto the heel edge
                     return new GrabStyle
                     {
                         RightHand = false,
-                        GrabPoint = new Vector3(-0.15f, 0f, 0.12f),
+                        GrabPoint = new Vector3(-0.15f, 0f, 0.08f),
                         BoardTweak = new Vector3(0f, 8f, -18f),
-                        BoardOffset = new Vector3(-0.03f, 0.09f, 0.16f),
-                        FreeHand = new Vector3(0.45f, 0.62f, 0.3f),
+                        BoardOffset = new Vector3(0f, 0.12f, 0.12f),
                         Hunch = 38f,
-                        Nod = 50f
+                        Nod = 40f
                     };
                 case GrabType.Stalefish:
                     // Rear hand behind the back leg onto the heel edge, tail kicked up and round
@@ -863,7 +1080,6 @@ namespace Shredsquatch.Player
                         GrabPoint = new Vector3(-0.13f, 0f, -0.28f),
                         BoardTweak = new Vector3(25f, -30f, -10f),
                         BoardOffset = new Vector3(0.05f, 0.22f, -0.02f),
-                        FreeHand = new Vector3(0.45f, 0.62f, 0.3f),
                         Hunch = 15f,
                         Nod = 15f
                     };

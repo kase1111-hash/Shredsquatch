@@ -8,8 +8,8 @@ namespace Shredsquatch.Tests.Editor
 {
     /// <summary>
     /// The rider's outfits: one for every saved skin, every gear model sound and named, every
-    /// outfit within its triangle budget, colours a material can show, and the toy soldier all in
-    /// the plastic picked for it.
+    /// outfit within its triangle budget, colours a material can show, matte finishes, gear proud
+    /// of the smooth body, and the toy soldier all in the plastic picked for it.
     /// </summary>
     [TestFixture]
     public class RiderGearTests
@@ -176,7 +176,7 @@ namespace Shredsquatch.Tests.Editor
                 int triangles = 0;
                 foreach (RiderGear gear in outfit.Gear) triangles += gear.Build().TriangleCount;
                 Assert.LessOrEqual(triangles, RiderGearArt.TriangleBudget, outfit.Look + " has " + triangles + " triangles");
-                if (outfit.Look != RiderLook.Classic) Assert.Greater(triangles, 300, outfit.Look + " is more than a recolour");
+                Assert.Greater(triangles, 300, outfit.Look + " is more than a recolour");
             }
         }
 
@@ -228,13 +228,13 @@ namespace Shredsquatch.Tests.Editor
                 }
                 torsos.Add(torso);
 
-                // Each new look changes the silhouette at the head
-                if (look != RiderLook.Classic) Assert.AreEqual(1, GearOn(outfit, RiderSocket.Head).Count, look + " head");
+                // Every look changes the silhouette at the head
+                Assert.AreEqual(1, GearOn(outfit, RiderSocket.Head).Count, look + " head");
             }
         }
 
         [Test]
-        public void Classic_KeepsTheOriginalLook()
+        public void Classic_IsTheOrangeJacketRiderInAHelmetAndGoggles()
         {
             RiderOutfitArt classic = RiderGearArt.Outfit(RiderLook.Classic, Green, GreenShade);
             var jacket = new ArtColor(0.95f, 0.4f, 0.1f);
@@ -243,25 +243,50 @@ namespace Shredsquatch.Tests.Editor
             Assert.IsTrue(Same(jacket, classic.Surface(RiderSlot.Torso).Color));
             Assert.IsTrue(Same(jacket, classic.Surface(RiderSlot.UpperArm).Color));
             Assert.IsTrue(Same(jacket, classic.Surface(RiderSlot.Forearm).Color));
-            Assert.IsTrue(Same(new ArtColor(0.92f, 0.92f, 0.96f), classic.Surface(RiderSlot.Head).Color));
+            Assert.IsTrue(Same(new ArtColor(0.94f, 0.75f, 0.6f), classic.Surface(RiderSlot.Head).Color), "a face under the helmet");
             Assert.IsTrue(Same(new ArtColor(0.08f, 0.08f, 0.1f), classic.Surface(RiderSlot.Hand).Color));
             Assert.IsTrue(Same(pants, classic.Surface(RiderSlot.Thigh).Color));
             Assert.IsTrue(Same(pants, classic.Surface(RiderSlot.Shin).Color));
             Assert.IsTrue(Same(new ArtColor(0.2f, 0.16f, 0.12f), classic.Surface(RiderSlot.Foot).Color));
             Assert.IsTrue(Same(new ArtColor(0.1f, 0.1f, 0.15f), classic.Surface(RiderSlot.Board).Color));
 
+            var smoothness = new Dictionary<RiderSlot, float>
+            {
+                { RiderSlot.Torso, 0.25f }, { RiderSlot.Head, 0.25f }, { RiderSlot.UpperArm, 0.25f },
+                { RiderSlot.Forearm, 0.25f }, { RiderSlot.Hand, 0.25f }, { RiderSlot.Thigh, 0.2f },
+                { RiderSlot.Shin, 0.2f }, { RiderSlot.Foot, 0.3f }, { RiderSlot.Board, 0.5f }
+            };
             foreach (RiderSlot slot in Enum.GetValues(typeof(RiderSlot)))
             {
-                Assert.AreEqual(0.8f, classic.Surface(slot).Smoothness, 1e-5f, slot.ToString());
-                Assert.AreEqual(0.2f, classic.Surface(slot).Metallic, 1e-5f, slot.ToString());
+                Assert.AreEqual(smoothness[slot], classic.Surface(slot).Smoothness, 1e-5f, slot.ToString());
+                Assert.AreEqual(0f, classic.Surface(slot).Metallic, slot.ToString());
                 Assert.IsTrue(classic.Surface(slot).Emission.IsBlack, slot.ToString());
                 Assert.AreEqual(1f, classic.Girth(slot), slot.ToString());
             }
 
             Assert.IsFalse(classic.ModelledBoots);
             Assert.IsFalse(classic.CoveredBoard);
-            Assert.AreEqual(1, classic.Gear.Count, "only the snowball it throws");
-            Assert.AreEqual(RiderGearShow.Snowball, classic.Gear[0].Show);
+
+            // The helmet and goggles, the jacket's collar, hem and zip, its cuffs, and the snowball
+            var expected = new (string Key, RiderSocket Socket, RiderGearShow Show)[]
+            {
+                ("Rider/Classic/Head", RiderSocket.Head, RiderGearShow.Always),
+                ("Rider/Classic/Jacket", RiderSocket.Torso, RiderGearShow.Always),
+                ("Rider/Classic/Cuff", RiderSocket.ForearmLeft, RiderGearShow.Always),
+                ("Rider/Classic/Cuff", RiderSocket.ForearmRight, RiderGearShow.Always),
+                ("Rider/Snowball", RiderSocket.HandRight, RiderGearShow.Snowball),
+            };
+            Assert.AreEqual(expected.Length, classic.Gear.Count);
+            for (int i = 0; i < expected.Length; i++)
+            {
+                Assert.AreEqual(expected[i].Key, classic.Gear[i].Key, "gear " + i);
+                Assert.AreEqual(expected[i].Socket, classic.Gear[i].Socket, "gear " + i);
+                Assert.AreEqual(expected[i].Show, classic.Gear[i].Show, "gear " + i);
+            }
+
+            var parts = new HashSet<string>();
+            foreach (ArtPart part in classic.Gear[0].Build().Parts) parts.Add(part.Name);
+            Assert.IsTrue(parts.SetEquals(new[] { "Helmet", "Frame", "Lens", "Strap", "Skin" }), string.Join(", ", parts));
         }
 
         [Test]
@@ -279,7 +304,7 @@ namespace Shredsquatch.Tests.Editor
                 {
                     RiderSurface surface = soldier.Surface(slot);
                     Assert.IsTrue(Same(plastic, surface.Color), name + " " + slot);
-                    Assert.AreEqual(0.55f, surface.Smoothness, 0.05f, name + " " + slot + " is toy plastic");
+                    Assert.AreEqual(0.35f, surface.Smoothness, 0.05f, name + " " + slot + " is matte toy plastic");
                     Assert.AreEqual(0f, surface.Metallic, name + " " + slot);
                     Assert.IsTrue(surface.Emission.IsBlack, name + " " + slot);
                 }
@@ -386,49 +411,32 @@ namespace Shredsquatch.Tests.Editor
         }
 
         /// <summary>
-        /// How far a point (in a socket's space) is outside the primitive the socket's body piece
-        /// is: the head's sphere, or a capsule stretched along +Y from the joint as
-        /// ProceduralRig.PlaceCapsule makes it. Negative inside. False for sockets with no piece.
+        /// How far a point (in a socket's space) is outside the smooth body piece the socket
+        /// carries (RiderBodyArt): the head's sphere, or the torso's or a limb's loft at the
+        /// outfit's girth. Negative inside. False for sockets with no piece of their own.
         /// </summary>
         private static bool OutsideBody(RiderOutfitArt outfit, RiderSocket socket, out RiderSlot slot, out Func<Vec3, float> outside)
         {
-            float length, thickness;
+            slot = RiderBodyArt.SlotOf(socket);
             switch (socket)
             {
                 case RiderSocket.Head:
-                    slot = RiderSlot.Head;
-                    outside = p => p.Length - RiderProportions.HeadRadius;
-                    return true;
-                case RiderSocket.Torso: slot = RiderSlot.Torso; length = RiderProportions.NeckHeight; thickness = RiderProportions.TorsoThickness; break;
+                case RiderSocket.Torso:
                 case RiderSocket.UpperArmLeft:
-                case RiderSocket.UpperArmRight: slot = RiderSlot.UpperArm; length = RiderProportions.UpperArmLength; thickness = RiderProportions.UpperArmThickness; break;
+                case RiderSocket.UpperArmRight:
                 case RiderSocket.ForearmLeft:
-                case RiderSocket.ForearmRight: slot = RiderSlot.Forearm; length = RiderProportions.ForearmLength; thickness = RiderProportions.ForearmThickness; break;
+                case RiderSocket.ForearmRight:
                 case RiderSocket.ThighLeft:
-                case RiderSocket.ThighRight: slot = RiderSlot.Thigh; length = RiderProportions.ThighLength; thickness = RiderProportions.ThighThickness; break;
+                case RiderSocket.ThighRight:
                 case RiderSocket.ShinLeft:
-                case RiderSocket.ShinRight: slot = RiderSlot.Shin; length = RiderProportions.ShinLength; thickness = RiderProportions.ShinThickness; break;
+                case RiderSocket.ShinRight:
+                    float girth = outfit.Girth(slot);
+                    outside = p => RiderBodyArt.Outside(socket, p, girth);
+                    return true;
                 default:
-                    slot = RiderSlot.Board;
                     outside = null;
                     return false;
             }
-
-            // Unity's capsule (radius 0.5, 2 tall) scaled by (w, s, w): a barrel s tall, ends
-            // that are half-ellipsoids s / 2 deep
-            float width = thickness * outfit.Girth(slot);
-            float radius = width * 0.5f;
-            float half = (length + width * 0.5f) * 0.25f;
-            float centre = length * 0.5f;
-            outside = p =>
-            {
-                float r = MathF.Sqrt(p.X * p.X + p.Z * p.Z);
-                float along = Math.Abs(p.Y - centre) - half;
-                if (along <= 0f) return r - radius;
-                float q = MathF.Sqrt((r / radius) * (r / radius) + (along / half) * (along / half));
-                return (q - 1f) * Math.Min(radius, half);
-            };
-            return true;
         }
 
         /// <summary>Which way is straight out of the body at a point near it.</summary>
@@ -488,6 +496,47 @@ namespace Shredsquatch.Tests.Editor
                 }
             }
             Assert.IsEmpty(sunk, string.Join("\n", sunk));
+        }
+
+        [Test]
+        public void EveryOutfit_IsMatteExceptLensesHelmetsMetalAndTheBoard()
+        {
+            // Cloth, skin and plastic catch no hard highlights; a lens, a hard shell, metal and a
+            // waxed board may shine a little
+            var shiny = new HashSet<string> { "Metal", "Blade", "Edge", "Eyes", "Lens", "Frame", "Shades", "Helmet" };
+            foreach (RiderOutfitArt outfit in AllOutfits())
+            {
+                float matte = outfit.Look == RiderLook.ToySoldier ? 0.35f : 0.3f;
+                foreach (RiderSlot slot in Enum.GetValues(typeof(RiderSlot)))
+                {
+                    RiderSurface surface = outfit.Surface(slot);
+                    string where = outfit.Look + " " + slot;
+                    if (slot == RiderSlot.Board)
+                    {
+                        Assert.LessOrEqual(surface.Smoothness, 0.5f, where);
+                        Assert.LessOrEqual(surface.Metallic, 0.4f, where);
+                        continue;
+                    }
+                    Assert.LessOrEqual(surface.Smoothness, matte, where);
+                    Assert.AreEqual(0f, surface.Metallic, where);
+                }
+
+                foreach (RiderGear gear in outfit.Gear)
+                {
+                    foreach (ArtPart part in gear.Build().Parts)
+                    {
+                        string where = outfit.Look + " " + gear.Key + "/" + part.Name;
+                        if (shiny.Contains(part.Name)) continue;
+                        if (gear.Socket == RiderSocket.Board)
+                        {
+                            Assert.LessOrEqual(part.Smoothness, 0.5f, where);
+                            continue;
+                        }
+                        Assert.LessOrEqual(part.Smoothness, matte, where);
+                        Assert.AreEqual(0f, part.Metallic, where);
+                    }
+                }
+            }
         }
 
         [Test]

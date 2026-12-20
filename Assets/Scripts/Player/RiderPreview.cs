@@ -48,12 +48,13 @@ namespace Shredsquatch.Player
         private static readonly Vector3 CameraTarget = new Vector3(0f, 0.97f, 0f);
         private const float FieldOfView = 30f;
 
-        // The key shines from up here, front and to the side, at the middle of the figure. Facing
-        // the camera, plastic under the key and the fill shows about its own colour.
-        private static readonly Vector3 KeyLightPosition = new Vector3(1.4f, 2.4f, 2.1f);
+        // The key shines from up here, front and to the side the figure's chest is turned to
+        // (screen right: world -X), at the middle of the figure. Facing the camera, plastic under
+        // the key and the fill shows about its own colour.
+        private static readonly Vector3 KeyLightPosition = new Vector3(-1.4f, 2.4f, 2.1f);
         private static readonly Color KeyLightColor = new Color(1f, 0.97f, 0.93f);
         private const float KeyLightIntensity = 1.1f;
-        private static readonly Vector3 RimLightPosition = new Vector3(-1.7f, 1.9f, -1.6f);
+        private static readonly Vector3 RimLightPosition = new Vector3(1.7f, 1.9f, -1.6f);
         private static readonly Color RimLightColor = new Color(0.68f, 0.8f, 1f);
         private const float RimLightIntensity = 5f;
         private const float LightRange = 6f;
@@ -64,7 +65,9 @@ namespace Shredsquatch.Player
         private const float StageReflections = 0.6f;
 
         private const float TurnDegreesPerSecond = 24f;
-        private const float StartAngle = 28f;        // a three-quarter view to begin with
+        // Side-on, a three-quarter view of the rider's front to begin with: the chest turned 30
+        // degrees from the camera, the board seen at its full length, the nose to screen right
+        private const float StartAngle = -90f;
         private const float CarveRate = 0.9f;        // radians per second of the side-to-side sway
 
         // One showcase every few seconds: ride, raise the arm, throw (or fire a burst), lower it
@@ -161,7 +164,7 @@ namespace Shredsquatch.Player
 
             if (visible)
             {
-                // Every opening starts the show from the top, riding, in a three-quarter view
+                // Every opening starts the show from the top, riding regular, in a three-quarter view
                 _time = 0f;
                 _sinceThrow = SnowballRegrowSeconds;
                 _solver.Reset();
@@ -226,7 +229,7 @@ namespace Shredsquatch.Player
 
             _solver = new RiderPoseSolver();
             _body = new RiderBody(_rig, _board, material);
-            _outfit = new RiderOutfit(_body, template, null, false);
+            _outfit = new RiderOutfit(_body, template, false);
 
             var cameraObject = new GameObject("PreviewCamera");
             cameraObject.layer = _stage.gameObject.layer;

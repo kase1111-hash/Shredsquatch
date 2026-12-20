@@ -8,10 +8,10 @@ namespace Shredsquatch.Player
 {
     /// <summary>
     /// The unlockable trail behind the board: Fire, Rainbow or Lightning, picked in Settings
-    /// (Cosmetics defines them). A glowing ribbon is laid from the board's tail while the board is
-    /// on the snow during a run (not in the air, on a rail or box, or tumbling in a wipeout), and
-    /// tapers away behind it. Built in code; SceneInitializer adds this to the rider, so nothing
-    /// is wired in the prefab.
+    /// (Cosmetics defines them). A glowing ribbon is laid from the board's trailing end (the tail,
+    /// or the nose riding switch) while the board is on the snow during a run (not in the air, on
+    /// a rail or box, or tumbling in a wipeout), and tapers away behind it. Built in code;
+    /// SceneInitializer adds this to the rider, so nothing is wired in the prefab.
     /// </summary>
     [DefaultExecutionOrder(50)]   // after RiderAnimator has posed the board for the frame
     public class BoardTrail : MonoBehaviour
@@ -239,6 +239,16 @@ namespace Shredsquatch.Player
             }
         }
 
+        /// <summary>
+        /// Of the board's two ends, the one behind the other along forward (the way the rider
+        /// travels): back while the board points ahead, front once it points back (riding switch).
+        /// Back when the board lies square across forward.
+        /// </summary>
+        public static Vector3 TailEnd(Vector3 back, Vector3 front, Vector3 forward)
+        {
+            return Vector3.Dot(front - back, forward) >= 0f ? back : front;
+        }
+
         private bool IsOnSnow()
         {
             if (_physics == null || !_physics.IsGrounded || _physics.CurrentSpeedKmh < MinSpeedKmh) return false;
@@ -256,8 +266,9 @@ namespace Shredsquatch.Player
             // board turns up here
             if (_board == null && _clearPending) _board = FindBoard();
 
+            // The end that trails: the board's tail riding regular, its nose riding switch
             Vector3 tail = _board != null
-                ? _board.TransformPoint(0f, 0f, -TailOffset)
+                ? TailEnd(_board.TransformPoint(0f, 0f, -TailOffset), _board.TransformPoint(0f, 0f, TailOffset), transform.forward)
                 : transform.position;
             tail += Vector3.up * LiftAboveBoard;
 

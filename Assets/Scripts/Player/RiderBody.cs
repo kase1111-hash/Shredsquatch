@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 using Shredsquatch.Art;
@@ -6,11 +7,12 @@ using Shredsquatch.Procedural;
 namespace Shredsquatch.Player
 {
     /// <summary>
-    /// The rider's body: primitive torso, head, limbs, gloves and boot blocks under the rig, and a
-    /// unit-scale socket for every place gear is worn (see RiderSocket), all placed from a
-    /// RiderPose. There are no bones, and the capsules are stretched unevenly, so gear always hangs
-    /// off a socket. Shared by the rider (RiderAnimator) and the settings-page stand-in
-    /// (RiderPreview); RiderOutfit dresses it.
+    /// The rider's body: a smooth torso, head, upper arms, forearms, mittens, thighs, shins and
+    /// boots (RiderBodyArt) under the rig, and a unit-scale socket for every place gear is worn
+    /// (see RiderSocket), all placed from a RiderPose. Every piece is modelled at the rider's
+    /// real size in its socket's space, so each simply sits on its socket; there are no bones.
+    /// Shared by the rider (RiderAnimator) and the settings-page stand-in (RiderPreview);
+    /// RiderOutfit dresses it.
     /// </summary>
     public sealed class RiderBody
     {
@@ -27,6 +29,16 @@ namespace Shredsquatch.Player
         private readonly Transform[] _sockets = new Transform[RiderGearArt.SocketCount];
         private readonly float[] _girth = new float[RiderGearArt.SlotCount];
 
+        // One mesh per piece, shared by both sides and by every body (the rider and the preview)
+        private static readonly Mesh[] _meshes = new Mesh[(int)RiderBodyPiece.Foot + 1];
+
+        // With domain reload off in the editor, statics outlive the objects they point at
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics()
+        {
+            for (int i = 0; i < _meshes.Length; i++) _meshes[i] = null;
+        }
+
         /// <param name="rig">Parent of the body: origin at the hips, +Z forward (pose rig space).</param>
         /// <param name="board">The board block, already under the rig and posed with it.</param>
         /// <param name="material">What the body wears until an outfit is put on.</param>
@@ -39,26 +51,22 @@ namespace Shredsquatch.Player
 
             // The camera sits inside the head and just above the chest, so these two start out
             // casting only their shadows (RiderOutfit shows them in the chase view)
-            _torso = ProceduralRig.CreatePart("Torso", PrimitiveType.Capsule, rig, material, false);
-            _head = ProceduralRig.CreatePart("Head", PrimitiveType.Sphere, rig, material, false);
-            _head.localScale = Vector3.one * (RiderProportions.HeadRadius * 2f);
+            _torso = Part("Torso", RiderBodyPiece.Torso, rig, material, false);
+            _head = Part("Head", RiderBodyPiece.Head, rig, material, false);
 
-            _upperArmLeft = ProceduralRig.CreatePart("UpperArm_L", PrimitiveType.Capsule, rig, material);
-            _forearmLeft = ProceduralRig.CreatePart("Forearm_L", PrimitiveType.Capsule, rig, material);
-            _gloveLeft = ProceduralRig.CreatePart("Glove_L", PrimitiveType.Sphere, rig, material);
-            _upperArmRight = ProceduralRig.CreatePart("UpperArm_R", PrimitiveType.Capsule, rig, material);
-            _forearmRight = ProceduralRig.CreatePart("Forearm_R", PrimitiveType.Capsule, rig, material);
-            _gloveRight = ProceduralRig.CreatePart("Glove_R", PrimitiveType.Sphere, rig, material);
+            _upperArmLeft = Part("UpperArm_L", RiderBodyPiece.UpperArm, rig, material);
+            _forearmLeft = Part("Forearm_L", RiderBodyPiece.Forearm, rig, material);
+            _gloveLeft = Part("Glove_L", RiderBodyPiece.Hand, rig, material);
+            _upperArmRight = Part("UpperArm_R", RiderBodyPiece.UpperArm, rig, material);
+            _forearmRight = Part("Forearm_R", RiderBodyPiece.Forearm, rig, material);
+            _gloveRight = Part("Glove_R", RiderBodyPiece.Hand, rig, material);
 
-            _thighLeft = ProceduralRig.CreatePart("Thigh_L", PrimitiveType.Capsule, rig, material);
-            _shinLeft = ProceduralRig.CreatePart("Shin_L", PrimitiveType.Capsule, rig, material);
-            _bootLeft = ProceduralRig.CreatePart("Boot_L", PrimitiveType.Cube, rig, material);
-            _thighRight = ProceduralRig.CreatePart("Thigh_R", PrimitiveType.Capsule, rig, material);
-            _shinRight = ProceduralRig.CreatePart("Shin_R", PrimitiveType.Capsule, rig, material);
-            _bootRight = ProceduralRig.CreatePart("Boot_R", PrimitiveType.Cube, rig, material);
-            _bootLeft.localScale = _bootRight.localScale = new Vector3(
-                RiderProportions.BootWidth, RiderProportions.BootHeight, RiderProportions.BootLength);
-            SetGirth(RiderSlot.Hand, 1f);
+            _thighLeft = Part("Thigh_L", RiderBodyPiece.Thigh, rig, material);
+            _shinLeft = Part("Shin_L", RiderBodyPiece.Shin, rig, material);
+            _bootLeft = Part("Boot_L", RiderBodyPiece.Foot, rig, material);
+            _thighRight = Part("Thigh_R", RiderBodyPiece.Thigh, rig, material);
+            _shinRight = Part("Shin_R", RiderBodyPiece.Shin, rig, material);
+            _bootRight = Part("Boot_R", RiderBodyPiece.Foot, rig, material);
 
             for (int i = 0; i < _sockets.Length; i++)
             {
@@ -71,7 +79,7 @@ namespace Shredsquatch.Player
             FitBoardSocket();
         }
 
-        /// <summary>The right glove: where snowballs leave the hand.</summary>
+        /// <summary>The right mitten: where snowballs leave the hand when there is no pose to go by.</summary>
         public Transform GloveRight => _gloveRight;
 
         public Transform Socket(RiderSocket socket)
@@ -79,33 +87,11 @@ namespace Shredsquatch.Player
             return _sockets[(int)socket];
         }
 
-        /// <summary>Put every piece and socket where the pose says (all in rig space).</summary>
+        /// <summary>Put every socket where the pose says (all in rig space), and every piece on its socket.</summary>
         public void Place(in RiderPose pose)
         {
-            ProceduralRig.PlaceCapsule(_torso, pose.Pelvis, pose.Neck, RiderProportions.TorsoThickness * _girth[(int)RiderSlot.Torso]);
-            _head.localPosition = pose.Head;
-            _head.localRotation = pose.HeadRotation;
-
-            float upperArm = RiderProportions.UpperArmThickness * _girth[(int)RiderSlot.UpperArm];
-            float forearm = RiderProportions.ForearmThickness * _girth[(int)RiderSlot.Forearm];
-            ProceduralRig.PlaceCapsule(_upperArmLeft, pose.ShoulderLeft, pose.ElbowLeft, upperArm);
-            ProceduralRig.PlaceCapsule(_forearmLeft, pose.ElbowLeft, pose.HandLeft, forearm);
-            _gloveLeft.localPosition = pose.HandLeft;
-            ProceduralRig.PlaceCapsule(_upperArmRight, pose.ShoulderRight, pose.ElbowRight, upperArm);
-            ProceduralRig.PlaceCapsule(_forearmRight, pose.ElbowRight, pose.HandRight, forearm);
-            _gloveRight.localPosition = pose.HandRight;
-
-            float thigh = RiderProportions.ThighThickness * _girth[(int)RiderSlot.Thigh];
-            float shin = RiderProportions.ShinThickness * _girth[(int)RiderSlot.Shin];
-            ProceduralRig.PlaceCapsule(_thighLeft, pose.HipLeft, pose.KneeLeft, thigh);
-            ProceduralRig.PlaceCapsule(_shinLeft, pose.KneeLeft, pose.AnkleLeft, shin);
-            PlaceBoot(_bootLeft, pose.AnkleLeft, pose.BoardRotation);
-            ProceduralRig.PlaceCapsule(_thighRight, pose.HipRight, pose.KneeRight, thigh);
-            ProceduralRig.PlaceCapsule(_shinRight, pose.KneeRight, pose.AnkleRight, shin);
-            PlaceBoot(_bootRight, pose.AnkleRight, pose.BoardRotation);
-
-            // Sockets. Limb frames come from the bend hints, which stay put relative to the body,
-            // so gear keeps its facing however the limb swings.
+            // Limb frames come from the bend hints, which stay put relative to the body, so gear
+            // keeps its facing however the limb swings
             SetSocket(RiderSocket.Head, pose.Head, pose.HeadRotation);
             SetSocket(RiderSocket.Torso, pose.Pelvis, pose.UpperBody);
 
@@ -120,16 +106,29 @@ namespace Shredsquatch.Player
             SetSocket(RiderSocket.HandLeft, pose.HandLeft, forearmLeftFrame);
             SetSocket(RiderSocket.HandRight, pose.HandRight, forearmRightFrame);
 
-            Vector3 kneeLeft = pose.Hips * RiderPoseSolver.KneeHintLeft;
-            Vector3 kneeRight = pose.Hips * RiderPoseSolver.KneeHintRight;
-            SetSocket(RiderSocket.ThighLeft, pose.HipLeft, LimbFrame(pose.HipLeft, pose.KneeLeft, kneeLeft));
-            SetSocket(RiderSocket.ThighRight, pose.HipRight, LimbFrame(pose.HipRight, pose.KneeRight, kneeRight));
-            SetSocket(RiderSocket.ShinLeft, pose.KneeLeft, LimbFrame(pose.KneeLeft, pose.AnkleLeft, kneeLeft));
-            SetSocket(RiderSocket.ShinRight, pose.KneeRight, LimbFrame(pose.KneeRight, pose.AnkleRight, kneeRight));
-            SetSocket(RiderSocket.FootLeft, pose.AnkleLeft, pose.BoardRotation);
-            SetSocket(RiderSocket.FootRight, pose.AnkleRight, pose.BoardRotation);
+            SetSocket(RiderSocket.ThighLeft, pose.HipLeft, LimbFrame(pose.HipLeft, pose.KneeLeft, pose.KneeHintLeft));
+            SetSocket(RiderSocket.ThighRight, pose.HipRight, LimbFrame(pose.HipRight, pose.KneeRight, pose.KneeHintRight));
+            SetSocket(RiderSocket.ShinLeft, pose.KneeLeft, LimbFrame(pose.KneeLeft, pose.AnkleLeft, pose.KneeHintLeft));
+            SetSocket(RiderSocket.ShinRight, pose.KneeRight, LimbFrame(pose.KneeRight, pose.AnkleRight, pose.KneeHintRight));
+            SetSocket(RiderSocket.FootLeft, pose.AnkleLeft, pose.FootLeft);
+            SetSocket(RiderSocket.FootRight, pose.AnkleRight, pose.FootRight);
 
             SetSocket(RiderSocket.Weapon, pose.HandRight, pose.WeaponRotation);
+
+            OnSocket(_torso, RiderSocket.Torso);
+            OnSocket(_head, RiderSocket.Head);
+            OnSocket(_upperArmLeft, RiderSocket.UpperArmLeft);
+            OnSocket(_forearmLeft, RiderSocket.ForearmLeft);
+            OnSocket(_gloveLeft, RiderSocket.HandLeft);
+            OnSocket(_upperArmRight, RiderSocket.UpperArmRight);
+            OnSocket(_forearmRight, RiderSocket.ForearmRight);
+            OnSocket(_gloveRight, RiderSocket.HandRight);
+            OnSocket(_thighLeft, RiderSocket.ThighLeft);
+            OnSocket(_shinLeft, RiderSocket.ShinLeft);
+            OnSocket(_bootLeft, RiderSocket.FootLeft);
+            OnSocket(_thighRight, RiderSocket.ThighRight);
+            OnSocket(_shinRight, RiderSocket.ShinRight);
+            OnSocket(_bootRight, RiderSocket.FootRight);
         }
 
         /// <summary>Colour one slot (both pieces of a pair). The material is shared: never edit it.</summary>
@@ -151,17 +150,28 @@ namespace Shredsquatch.Player
             }
         }
 
-        /// <summary>How much thicker a slot's limbs are than the plain body (1 = unchanged).</summary>
+        /// <summary>
+        /// How much thicker a slot's pieces are than the plain body (1 = unchanged): the torso and
+        /// limbs thicken across but keep their length, the mittens grow all over, and the head and
+        /// boots keep their size.
+        /// </summary>
         public void SetGirth(RiderSlot slot, float girth)
         {
-            _girth[(int)slot] = Mathf.Clamp(girth, 0.5f, 2f);
-            if (slot == RiderSlot.Hand)
+            float g = Mathf.Clamp(girth, 0.5f, 2f);
+            _girth[(int)slot] = g;
+            var across = new Vector3(g, 1f, g);
+            switch (slot)
             {
-                _gloveLeft.localScale = _gloveRight.localScale = Vector3.one * (RiderProportions.GloveSize * _girth[(int)slot]);
+                case RiderSlot.Torso: _torso.localScale = across; break;
+                case RiderSlot.UpperArm: _upperArmLeft.localScale = _upperArmRight.localScale = across; break;
+                case RiderSlot.Forearm: _forearmLeft.localScale = _forearmRight.localScale = across; break;
+                case RiderSlot.Hand: _gloveLeft.localScale = _gloveRight.localScale = Vector3.one * g; break;
+                case RiderSlot.Thigh: _thighLeft.localScale = _thighRight.localScale = across; break;
+                case RiderSlot.Shin: _shinLeft.localScale = _shinRight.localScale = across; break;
             }
         }
 
-        /// <summary>Show or hide the boot blocks (hidden when the outfit models its own boots).</summary>
+        /// <summary>Show or hide the boots (hidden when the outfit models its own).</summary>
         public void SetBootsVisible(bool visible)
         {
             SetVisible(_bootLeft, visible);
@@ -184,11 +194,51 @@ namespace Shredsquatch.Player
             SetShadows(_head, mode);
         }
 
+        private static Transform Part(string name, RiderBodyPiece piece, Transform rig, Material material, bool visibleToCamera = true)
+        {
+            return ProceduralRig.CreatePart(name, PieceMesh(piece), rig, material, visibleToCamera);
+        }
+
+        // A piece's shared mesh, built on first use (smooth shaded)
+        private static Mesh PieceMesh(RiderBodyPiece piece)
+        {
+            Mesh mesh = _meshes[(int)piece];
+            if (mesh != null) return mesh;
+
+            BodyMesh body = RiderBodyArt.Build(piece);
+            var vertices = new List<Vector3>(body.Vertices.Count);
+            var normals = new List<Vector3>(body.Normals.Count);
+            for (int i = 0; i < body.Vertices.Count; i++)
+            {
+                Vec3 v = body.Vertices[i];
+                Vec3 n = body.Normals[i];
+                vertices.Add(new Vector3(v.X, v.Y, v.Z));
+                normals.Add(new Vector3(n.X, n.Y, n.Z));
+            }
+
+            mesh = new Mesh { name = "RiderBody_" + piece };
+            mesh.SetVertices(vertices);
+            mesh.SetNormals(normals);
+            mesh.SetTriangles(body.Triangles, 0);
+            mesh.RecalculateBounds();
+            mesh.UploadMeshData(true);
+            _meshes[(int)piece] = mesh;
+            return mesh;
+        }
+
         private void SetSocket(RiderSocket socket, Vector3 position, Quaternion rotation)
         {
             Transform t = _sockets[(int)socket];
             t.localPosition = position;
             t.localRotation = rotation;
+        }
+
+        // A piece sits exactly on its socket (both are children of the rig)
+        private void OnSocket(Transform part, RiderSocket socket)
+        {
+            Transform t = _sockets[(int)socket];
+            part.localPosition = t.localPosition;
+            part.localRotation = t.localRotation;
         }
 
         // The board socket is the board's centre in metres, stretched to the board's real size so
@@ -225,13 +275,6 @@ namespace Shredsquatch.Player
                 if (side.sqrMagnitude < 0.000001f) side = Vector3.Cross(axis, Vector3.forward);
             }
             return Quaternion.LookRotation(side, axis);
-        }
-
-        private static void PlaceBoot(Transform boot, Vector3 ankle, Quaternion boardRotation)
-        {
-            // Strapped flat to the board, sole on its top surface, toes a little ahead of the ankle
-            boot.localRotation = boardRotation;
-            boot.localPosition = ankle + boardRotation * new Vector3(0f, -0.04f, 0.03f);
         }
 
         private static void Wear(Transform part, Material material)
