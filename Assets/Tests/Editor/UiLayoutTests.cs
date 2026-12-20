@@ -309,7 +309,8 @@ namespace Shredsquatch.Tests.Editor
                 HudLayout.ChargeBar, HudLayout.Toast, HudLayout.ToastTitle, HudLayout.ToastText, HudLayout.Prompt,
                 HudLayout.PromptText, HudLayout.HazardLeft, HudLayout.HazardLeftMark, HudLayout.HazardLeftLabel,
                 HudLayout.HazardRight, HudLayout.HazardRightMark, HudLayout.HazardRightLabel, HudLayout.Crosshair,
-                HudLayout.CrosshairArc, HudLayout.CrosshairRing, HudLayout.CrosshairDot, HudLayout.CrosshairHit
+                HudLayout.CrosshairArc, HudLayout.CrosshairRing, HudLayout.CrosshairDot, HudLayout.CrosshairHit,
+                HudLayout.GoldSkis
             };
 
             foreach (string id in ids)
@@ -322,6 +323,15 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(HudLayout.ScoreCaption, hud.Find(HudLayout.ScoreLabel).Text);
             Assert.AreEqual(HudLayout.ChaseName, hud.Find(HudLayout.ChaseLabel).Text);
             Assert.AreEqual(HudLayout.BearName, hud.Find(HudLayout.BearLabel).Text);
+
+            // The gold skis' tag waits hidden in the speed panel until the run has them
+            UiNode goldSkis = hud.Find(HudLayout.GoldSkis);
+            Assert.AreEqual(UiKind.Text, goldSkis.Kind);
+            Assert.AreEqual(HudLayout.GoldSkisCaption, goldSkis.Text);
+            Assert.AreEqual("speedPanel", goldSkis.Parent);
+            Assert.IsTrue(goldSkis.Hidden, "the tag waits for the gold skis");
+            Assert.IsTrue(goldSkis.Bold);
+            Assert.AreEqual(UiColors.Gold, goldSkis.Color);
 
             // The bear meter is the chase meter's pattern: a caption, a distance and a bar in a
             // panel that waits hidden until a chase starts

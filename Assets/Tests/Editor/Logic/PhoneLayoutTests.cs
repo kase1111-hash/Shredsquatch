@@ -276,6 +276,10 @@ namespace Shredsquatch.Tests.Editor
             AssertSameNodes(HudLayout.Build(UiFormat.Wide), HudLayout.Build(UiFormat.Tall), "upright");
             AssertSameNodes(TouchLayout.Build(UiFormat.Wide), TouchLayout.Build(UiFormat.Tall), "upright");
 
+            // The HUD has a version for a phone in each format too, re-placed the same way
+            AssertSameNodes(HudLayout.Build(UiFormat.Wide), HudLayout.Build(UiFormat.Wide, true), "sideways on a phone");
+            AssertSameNodes(HudLayout.Build(UiFormat.Wide), HudLayout.Build(UiFormat.Tall, true), "upright on a phone");
+
             // Each menu page has four versions, any of which can be re-placed as any other: the
             // page turned, or laid out for a phone (or no longer for one, when a window on a
             // tablet is made bigger)
@@ -296,6 +300,10 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(Placement(MenuLayout.BuildPause()), Placement(wideMenus[1]));
             Assert.AreEqual(Placement(MenuLayout.BuildGameOver()), Placement(wideMenus[2]));
             Assert.AreEqual(Placement(MenuLayout.BuildSettings()), Placement(wideMenus[3]));
+
+            // ...and the HUD's format builders are its versions for anything but a phone
+            Assert.AreEqual(Placement(HudLayout.Build(UiFormat.Wide)), Placement(HudLayout.Build(UiFormat.Wide, false)));
+            Assert.AreEqual(Placement(HudLayout.Build(UiFormat.Tall)), Placement(HudLayout.Build(UiFormat.Tall, false)));
         }
 
         /// <summary>
@@ -343,8 +351,11 @@ namespace Shredsquatch.Tests.Editor
         {
             foreach (Case c in AllCases())
             {
-                UiScreen hud = HudLayout.Build(c.Format);
-                AssertOnTheCanvas(hud, hud.Name, c);
+                foreach (bool phone in Versions)
+                {
+                    UiScreen hud = HudLayout.Build(c.Format, phone);
+                    AssertOnTheCanvas(hud, Named(hud, phone), c);
+                }
                 UiScreen touch = TouchLayout.Build(c.Format);
                 AssertOnTheCanvas(touch, touch.Name, c);
 
@@ -386,27 +397,30 @@ namespace Shredsquatch.Tests.Editor
         public void Hud_TopLevelElementsNeverOverlap()
         {
             // Everything at once: every popup, meter, toast and warning showing, and the crosshair.
-            // Landscape is promised from 16:10 out, as on the desktop (UiLayoutTests); narrower,
-            // the toast's corner reaches the announcement's second line. Landscape phones are all
-            // wider than 16:10.
+            // The standard landscape HUD is promised from 16:10 out, as on the desktop
+            // (UiLayoutTests); narrower, the toast's corner reaches the announcement's second line.
+            // The phone's versions hold at every shape of their format, as the phone menus do.
             foreach (Case c in AllCases())
             {
-                if (c.Format == UiFormat.Wide && c.W / c.H < 1.59f) continue;
-
-                UiScreen hud = HudLayout.Build(c.Format);
-                var topLevel = new List<UiNode>();
-                foreach (UiNode node in hud.Nodes)
+                foreach (bool phone in Versions)
                 {
-                    if (node.Parent == null && node.Id != HudLayout.Vignette) topLevel.Add(node);
-                }
+                    if (!phone && c.Format == UiFormat.Wide && c.W / c.H < 1.59f) continue;
 
-                Dictionary<string, UiRect> rects = Solve(hud, c);
-                for (int i = 0; i < topLevel.Count; i++)
-                {
-                    for (int j = i + 1; j < topLevel.Count; j++)
+                    UiScreen hud = HudLayout.Build(c.Format, phone);
+                    var topLevel = new List<UiNode>();
+                    foreach (UiNode node in hud.Nodes)
                     {
-                        Assert.IsFalse(rects[topLevel[i].Id].Overlaps(rects[topLevel[j].Id]),
-                            $"{topLevel[i].Id} overlaps {topLevel[j].Id} at {c}");
+                        if (node.Parent == null && node.Id != HudLayout.Vignette) topLevel.Add(node);
+                    }
+
+                    Dictionary<string, UiRect> rects = Solve(hud, c);
+                    for (int i = 0; i < topLevel.Count; i++)
+                    {
+                        for (int j = i + 1; j < topLevel.Count; j++)
+                        {
+                            Assert.IsFalse(rects[topLevel[i].Id].Overlaps(rects[topLevel[j].Id]),
+                                $"{Named(hud, phone)}: {topLevel[i].Id} overlaps {topLevel[j].Id} at {c}");
+                        }
                     }
                 }
             }
@@ -415,8 +429,23 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void Hud_KeepsTheSightlineClear_Upright()
         {
-            UiScreen hud = HudLayout.Build(UiFormat.Tall);
-            foreach (Case c in Upright())
+            foreach (bool phone in Versions)
+            {
+                AssertSightlineClear(HudLayout.Build(UiFormat.Tall, phone), phone, Upright());
+            }
+        }
+
+        [Test]
+        public void PhoneHud_KeepsTheSightlineClear_Sideways()
+        {
+            // The desktop's landscape HUD is checked at 1920x1080 (UiLayoutTests); a phone's,
+            // whose texts are bigger, at every landscape shape down to the shortest, 935 tall
+            AssertSightlineClear(HudLayout.Build(UiFormat.Wide, true), true, AllCases().FindAll(c => c.Format == UiFormat.Wide));
+        }
+
+        private static void AssertSightlineClear(UiScreen hud, bool phone, List<Case> cases)
+        {
+            foreach (Case c in cases)
             {
                 Dictionary<string, UiRect> rects = Solve(hud, c);
                 UiRect sightline = Sightline(c);
@@ -424,7 +453,7 @@ namespace Shredsquatch.Tests.Editor
                 {
                     if (node.Id == HudLayout.Vignette) continue;
                     if (node.Id == HudLayout.Crosshair || node.Parent == HudLayout.Crosshair) continue;
-                    Assert.IsFalse(rects[node.Id].Overlaps(sightline), $"{node.Id} covers the sightline at {c}");
+                    Assert.IsFalse(rects[node.Id].Overlaps(sightline), $"{Named(hud, phone)}/{node.Id} covers the sightline at {c}");
                 }
             }
         }
@@ -433,22 +462,25 @@ namespace Shredsquatch.Tests.Editor
         public void Hud_LeavesTheBottomToTheThumbs_Upright()
         {
             // What is always on screen stays out of the lower 45 %, where the stick and the buttons are
-            UiScreen hud = HudLayout.Build(UiFormat.Tall);
-            var shown = new List<string>();
-            foreach (UiNode node in hud.Nodes)
+            foreach (bool phone in Versions)
             {
-                if (AlwaysShown(hud, node)) shown.Add(node.Id);
-            }
-            CollectionAssert.Contains(shown, "distancePanel");
-            CollectionAssert.Contains(shown, "speedPanel");
-            CollectionAssert.Contains(shown, "scorePanel");
-
-            foreach (Case c in Upright())
-            {
-                Dictionary<string, UiRect> rects = Solve(hud, c);
-                foreach (string id in shown)
+                UiScreen hud = HudLayout.Build(UiFormat.Tall, phone);
+                var shown = new List<string>();
+                foreach (UiNode node in hud.Nodes)
                 {
-                    Assert.GreaterOrEqual(rects[id].Y, 0.45f * c.H, $"{id} at {c}");
+                    if (AlwaysShown(hud, node)) shown.Add(node.Id);
+                }
+                CollectionAssert.Contains(shown, "distancePanel");
+                CollectionAssert.Contains(shown, "speedPanel");
+                CollectionAssert.Contains(shown, "scorePanel");
+
+                foreach (Case c in Upright())
+                {
+                    Dictionary<string, UiRect> rects = Solve(hud, c);
+                    foreach (string id in shown)
+                    {
+                        Assert.GreaterOrEqual(rects[id].Y, 0.45f * c.H, $"{Named(hud, phone)}/{id} at {c}");
+                    }
                 }
             }
         }
@@ -456,23 +488,38 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void Hud_PromptHoldsTwoLinesOfTheTutorial()
         {
-            // The tutorial's lines are written for two lines of 28 px in 840 across
+            // The tutorial's lines are written for two lines of 28 px in 840 across, which every
+            // version holds on the narrowest canvas of its format (5:4 sideways, 900 wide upright)
+            const float area = UiLayoutSolver.ReferenceWidth * UiLayoutSolver.ReferenceHeight;
             foreach (UiFormat format in new[] { UiFormat.Wide, UiFormat.Tall })
             {
-                UiScreen hud = HudLayout.Build(format);
-                Dictionary<string, UiRect> rects = UiLayoutSolver.Solve(hud, UiLayoutSolver.TallMinWidth, 2000f);
-                UiNode text = hud.Find(HudLayout.PromptText);
-                Assert.GreaterOrEqual(rects[HudLayout.Prompt].W, 880f, format.ToString());
-                Assert.GreaterOrEqual(rects[HudLayout.PromptText].W, 840f, format.ToString());
-                Assert.GreaterOrEqual(text.FontSize, 28, format.ToString());
-                Assert.GreaterOrEqual(rects[HudLayout.PromptText].H, 2f * LineHeight * text.FontSize, format.ToString());
+                float w = format == UiFormat.Wide ? area / 1288f : UiLayoutSolver.TallMinWidth;
+                float h = format == UiFormat.Wide ? 1288f : 2000f;
+                foreach (bool phone in Versions)
+                {
+                    UiScreen hud = HudLayout.Build(format, phone);
+                    string at = Named(hud, phone) + " " + format;
+                    Dictionary<string, UiRect> rects = UiLayoutSolver.Solve(hud, w, h);
+                    UiNode text = hud.Find(HudLayout.PromptText);
+                    Assert.GreaterOrEqual(rects[HudLayout.Prompt].W, 880f, at);
+                    Assert.GreaterOrEqual(rects[HudLayout.PromptText].W, 840f, at);
+                    Assert.GreaterOrEqual(text.FontSize, 28, at);
+                    Assert.GreaterOrEqual(rects[HudLayout.PromptText].H, 2f * LineHeight * text.FontSize, at);
+                }
             }
         }
 
         [Test]
         public void Hud_MetersFitTheirWords_Upright()
         {
-            UiScreen hud = HudLayout.Build(UiFormat.Tall);
+            foreach (bool phone in Versions)
+            {
+                AssertMetersFit(HudLayout.Build(UiFormat.Tall, phone));
+            }
+        }
+
+        private static void AssertMetersFit(UiScreen hud)
+        {
             foreach (Case c in Upright())
             {
                 Dictionary<string, UiRect> rects = Solve(hud, c);
@@ -631,7 +678,11 @@ namespace Shredsquatch.Tests.Editor
                     foreach (UiNode node in menu.Nodes) Assert.IsFalse(node.Wrap, $"{Named(menu, phone)}/{node.Id}");
                 }
             }
-            foreach (UiNode node in HudLayout.Build(UiFormat.Wide).Nodes) Assert.IsFalse(node.Wrap, node.Id);
+            // (the gold skis' tag aside: its two short words stack in the speed panel's corner)
+            foreach (UiNode node in HudLayout.Build(UiFormat.Wide).Nodes)
+            {
+                if (node.Id != HudLayout.GoldSkis) Assert.IsFalse(node.Wrap, node.Id);
+            }
         }
 
         [Test]
@@ -1067,6 +1118,260 @@ namespace Shredsquatch.Tests.Editor
 
         #endregion
 
+        #region The HUD on a phone
+
+        [Test]
+        public void PhoneHud_TextIsTenPixelsOrMore()
+        {
+            // Every text of the phone's HUD, and every touch button's label, at every listed phone
+            foreach (Case c in ScreenCases())
+            {
+                if (!c.Phone) continue;
+                foreach (UiScreen screen in new[] { HudLayout.Build(c.Format, true), TouchLayout.Build(c.Format) })
+                {
+                    foreach (UiNode node in screen.Nodes)
+                    {
+                        if (node.Kind != UiKind.Text) continue;
+                        float px = node.FontSize * c.Scale;
+                        Assert.GreaterOrEqual(px, TextPx, $"{screen.Name}/{node.Id} draws at {px:0.00} px at {c}");
+                    }
+                }
+            }
+        }
+
+        // The widest thing each one-line text of the phone's HUD shows, and how wide it draws, in
+        // ems of its size. Measured from the web build's own font (the one regular face in the web
+        // player's built-in resources), drawn at the sizes the phone versions use at each listed
+        // phone's scale, each glyph's advance rounded to whole pixels, and bold widened by a 24th
+        // of the size a glyph, as the font engine's synthetic bold does (the build has no bold
+        // face): the widest of those. Plain ems run up to 6 % short at 10 px; the 0.62 rule
+        // (BoldWidth) up to 16 % on capitals. A string or a size that changes is measured again.
+        private static readonly Dictionary<string, (string Text, float Em)> PhoneWidest = new Dictionary<string, (string, float)>
+        {
+            { HudLayout.Distance, ("999.99 km", 5.070f) },
+            { HudLayout.Best, ("BEST 999.99 km", 7.742f) },
+            { HudLayout.ModeLabel, ("AVALANCHE MODE", 10.116f) },
+            { HudLayout.Coins, ("9999 COINS", 6.287f) },
+            { HudLayout.ScoreLabel, (HudLayout.ScoreCaption + " x4", 8.397f) },
+            { HudLayout.Score, ("12,345,678", 5.600f) },
+            { HudLayout.Speed, ("188", 1.844f) },
+            { "speedUnit", ("km/h", 2.226f) },
+            { HudLayout.ChaseLabel, (HudLayout.ChaseDazed, 11.131f) },
+            { HudLayout.ChaseDistance, ("9999 m", 3.750f) },
+            { HudLayout.BearLabel, (HudLayout.BearStumbled, 9.573f) },
+            { HudLayout.BearDistance, (BearMeter.MaxMetres + " m", 3.750f) },
+            { HudLayout.Announce, ("RECOVERING...", 8.301f) },
+            { HudLayout.AnnounceSub, (HudLayout.CoinBonusLine(Constants.Score.CoinBonusCoins), 23.000f) },
+            { HudLayout.TrickName, ("1080 Double Frontflip Nose Grab", 16.454f) },
+            { HudLayout.TrickPoints, ("+1,234,567", 5.700f) },
+            { HudLayout.Combo, ("x99 COMBO", 6.172f) },
+            { HudLayout.HazardLeftLabel, ("GUST COMING", 7.723f) },
+            { HudLayout.HazardRightLabel, ("GUST COMING", 7.723f) },
+            { "balanceLabel", ("BALANCE", 5.094f) },
+            { "chargeLabel", ("JUMP", 2.966f) },
+            { "puGoldenLabel", (HudLayout.PowerupLabels[0], 10.567f) },
+            { "puNitroLabel", (HudLayout.PowerupLabels[1], 6.710f) },
+            { "puRepellentLabel", (HudLayout.PowerupLabels[2], 9.183f) },
+            { "puGoldenTime", ("15.0s", 2.600f) },
+            { "puNitroTime", ("15.0s", 2.600f) },
+            { "puRepellentTime", ("15.0s", 2.600f) }
+        };
+
+        // ...and the texts that wrap on a phone, as two lines that hold them: when the first fits,
+        // the wrap puts at least those words on the first line, so the rest fits on the second.
+        // The toast's name is the longest achievement's (AchievementManager, not in reach here)
+        private static readonly Dictionary<string, (string Text, float Em)[]> PhoneLines = new Dictionary<string, (string, float)[]>
+        {
+            { HudLayout.ToastTitle, new[] { ("ACHIEVEMENT", 7.889f), ("UNLOCKED", 6.092f) } },
+            { HudLayout.ToastText, new[] { ("Get Me Off This", 7.925f), ("Mountain!", 4.975f) } }
+        };
+
+        // The touch tutorial's and hints' widest line (TouchText.Prompts), the same way
+        private const string WidestTouchPrompt = "Trees and rocks: brush past slowly, or wipe out at speed";
+        private const float WidestTouchPromptEm = 26.000f;
+
+        [Test]
+        public void PhoneHud_HoldsItsLongestTexts()
+        {
+            // The tables measured what the game shows: the touch tutorial's line, the coin bonus
+            // line, and the longest achievement's name as the menus know it (the toast's rows)
+            CollectionAssert.Contains(TouchText.Prompts, WidestTouchPrompt + "\nPull the stick down to brake");
+            Assert.AreEqual("10 coins: double trick points for the rest of the run", HudLayout.CoinBonusLine(Constants.Score.CoinBonusCoins));
+            (string Text, float Em)[] achievement = PhoneLines[HudLayout.ToastText];
+            Assert.AreEqual(LongestAchievementName, achievement[0].Text + " " + achievement[1].Text);
+
+            foreach (UiFormat format in new[] { UiFormat.Wide, UiFormat.Tall })
+            {
+                UiScreen hud = HudLayout.Build(format, true);
+                foreach (Case c in AllCases().FindAll(k => k.Format == format))
+                {
+                    Dictionary<string, UiRect> rects = Solve(hud, c);
+
+                    // On one line wherever it is, in the box the words wrap in
+                    UiNode prompt = hud.Find(HudLayout.PromptText);
+                    Assert.LessOrEqual(WidestTouchPromptEm * prompt.FontSize, rects[HudLayout.PromptText].W, $"{format} phone prompt at {c}");
+                    Assert.IsTrue(prompt.Wrap, $"{format} phone prompt");
+
+                    foreach (KeyValuePair<string, (string Text, float Em)> widest in PhoneWidest)
+                    {
+                        UiNode node = hud.Find(widest.Key);
+                        string at = $"{format} phone/{node.Id} at {c}";
+                        Assert.IsFalse(node.Wrap, at);
+                        Assert.LessOrEqual(widest.Value.Em * node.FontSize, rects[node.Id].W, $"\"{widest.Value.Text}\" in {at}");
+                        Assert.GreaterOrEqual(rects[node.Id].H, LineHeight * node.FontSize - 0.01f, at);
+                    }
+                    foreach (KeyValuePair<string, (string Text, float Em)[]> lines in PhoneLines)
+                    {
+                        UiNode node = hud.Find(lines.Key);
+                        string at = $"{format} phone/{node.Id} at {c}";
+                        Assert.IsTrue(node.Wrap, at);
+                        foreach ((string text, float em) in lines.Value)
+                        {
+                            Assert.LessOrEqual(em * node.FontSize, rects[node.Id].W, $"\"{text}\" in {at}");
+                        }
+                        Assert.GreaterOrEqual(rects[node.Id].H, lines.Value.Length * LineHeight * node.FontSize - 0.01f, at);
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public void PhoneHud_MetersFitTheirWords_Sideways()
+        {
+            // As UiLayoutTests checks the desktop's: the bear's slim row under the chase meter,
+            // over the announcement, centred alike, caption, bar and distance side by side
+            UiScreen hud = HudLayout.Build(UiFormat.Wide, true);
+            foreach (Case c in AllCases().FindAll(k => k.Format == UiFormat.Wide))
+            {
+                Dictionary<string, UiRect> rects = Solve(hud, c);
+                UiRect bear = rects[HudLayout.BearPanel];
+                UiRect chase = rects[HudLayout.ChasePanel];
+                Assert.LessOrEqual(bear.Top, chase.Y, $"bear under the chase at {c}");
+                Assert.GreaterOrEqual(bear.Y, rects[HudLayout.Announce].Top, $"bear over the announcement at {c}");
+                Assert.AreEqual(chase.X, bear.X, 0.01f, c.Name);
+                Assert.AreEqual(chase.W, bear.W, 0.01f, c.Name);
+                Assert.LessOrEqual(rects[HudLayout.BearLabel].Right, rects[HudLayout.BearBar].X, c.Name);
+                Assert.LessOrEqual(rects[HudLayout.BearBar].Right, rects[HudLayout.BearDistance].X, c.Name);
+                Assert.LessOrEqual(rects[HudLayout.ChaseLabel].Right, rects[HudLayout.ChaseDistance].X, c.Name);
+                Assert.Less(rects[HudLayout.ChaseBar].Top, rects[HudLayout.ChaseLabel].Y + 0.01f, c.Name);
+            }
+        }
+
+        [Test]
+        public void Hud_GoldSkisTagFitsTheSpeedPanel_InEveryVersion()
+        {
+            foreach (UiFormat format in new[] { UiFormat.Wide, UiFormat.Tall })
+            {
+                foreach (bool phone in Versions)
+                {
+                    UiScreen hud = HudLayout.Build(format, phone);
+                    UiNode tag = hud.Find(HudLayout.GoldSkis);
+                    string name = $"{Named(hud, phone)} {format}";
+                    Assert.AreEqual(HudLayout.GoldSkisCaption, tag.Text, name);
+                    Assert.AreEqual("speedPanel", tag.Parent, name);
+                    Assert.IsTrue(tag.Hidden, name + ": shown only while the run has the gold skis");
+
+                    // Sideways the two words stack in a corner; upright they share a line under the bar
+                    Assert.AreEqual(format == UiFormat.Wide, tag.Wrap, name);
+                    int lines = tag.Wrap ? 2 : 1;
+
+                    foreach (Case c in AllCases().FindAll(k => k.Format == format))
+                    {
+                        Dictionary<string, UiRect> rects = Solve(hud, c);
+                        UiRect box = rects[HudLayout.GoldSkis];
+                        string at = $"{name} at {c}";
+                        Assert.IsTrue(box.Inside(rects["speedPanel"], 0.5f), at);
+                        Assert.GreaterOrEqual(box.H, lines * LineHeight * tag.FontSize - 0.01f, at);
+                        float widest = tag.Wrap ? GoldWordEm * tag.FontSize : GoldSkisEm * tag.FontSize;
+                        Assert.LessOrEqual(widest, box.W, at);
+
+                        // Clear of the speed, its unit and its bar
+                        foreach (string id in new[] { HudLayout.Speed, "speedUnit", HudLayout.SpeedBar })
+                        {
+                            Assert.IsFalse(box.Overlaps(rects[id]), $"{at}: the tag covers {id}");
+                        }
+                    }
+                    if (phone)
+                    {
+                        foreach (Case c in ScreenCases())
+                        {
+                            if (c.Phone && c.Format == format) Assert.GreaterOrEqual(tag.FontSize * c.Scale, TextPx, $"{name} at {c}");
+                        }
+                    }
+                }
+            }
+        }
+
+        // "GOLD SKIS" as the phone's widest draws it, and its wider word (PhoneWidest's measure)
+        private const float GoldSkisEm = 5.879f;
+        private const float GoldWordEm = 3.067f;
+
+        #endregion
+
+        #region World labels on a phone
+
+        [Test]
+        public void PhoneWorldLabels_NearWordsAreTenPixelsOrMore()
+        {
+            // A bubble over a speaker close by (no distance shrink), an edge caption, and a popup
+            // at its full size, at every listed phone
+            foreach (Case c in ScreenCases())
+            {
+                if (!c.Phone) continue;
+                float bubble = WorldLabelLayout.BubbleFont * WorldLabelLayout.BubbleScale(true) * c.Scale;
+                float caption = WorldLabelLayout.BubbleFont * WorldLabelLayout.CaptionScaleFor(true) * c.Scale;
+                float word = WorldLabelLayout.PopupWordFont * WorldLabelLayout.PopupScale(true) * c.Scale;
+                Assert.GreaterOrEqual(bubble, TextPx, $"a bubble's words at {c}");
+                Assert.GreaterOrEqual(caption, TextPx, $"an edge caption's words at {c}");
+                Assert.GreaterOrEqual(word, TextPx, $"a popup's word at {c}");
+            }
+
+            // Anywhere else the labels keep their sizes
+            Assert.AreEqual(1f, WorldLabelLayout.BubbleScale(false));
+            Assert.AreEqual(WorldLabelLayout.CaptionScale, WorldLabelLayout.CaptionScaleFor(false));
+            Assert.AreEqual(1f, WorldLabelLayout.PopupScale(false));
+        }
+
+        [Test]
+        public void PhoneWorldLabels_EdgeCaptionsStayClearOfThePhoneHud()
+        {
+            // As UiLayoutTests checks the desktop: a full stack of the biggest captions up each edge
+            float line = WorldLabelLayout.BubbleFont * LineHeight;
+            WorldLabelLayout.BubbleSize(WorldLabelLayout.BubbleMaxTextWidth, 2f * line, out float boxWidth, out float boxHeight);
+            float w = boxWidth * WorldLabelLayout.CaptionScaleFor(true);
+            float h = boxHeight * WorldLabelLayout.CaptionScaleFor(true);
+
+            foreach (Case c in ScreenCases())
+            {
+                if (!c.Phone) continue;
+                UiScreen hud = HudLayout.Build(c.Format, true);
+                Dictionary<string, UiRect> rects = Solve(hud, c);
+                var canvas = new UiRect(0f, 0f, c.W, c.H);
+                foreach (EdgeSide side in new[] { EdgeSide.Left, EdgeSide.Right })
+                {
+                    float bottom = LabelPlacement.CaptionBottom;
+                    for (int k = 0; k < WorldLabelLayout.BubbleCount; k++)
+                    {
+                        LabelPlacement.Caption(side, bottom, w, h, c.W, out float centreX, out float centreY);
+                        float left = side == EdgeSide.Left ? LabelPlacement.CaptionInset : centreX - w * 0.5f;
+                        float right = side == EdgeSide.Left ? centreX + w * 0.5f : c.W - LabelPlacement.CaptionInset;
+                        var caption = new UiRect(left, centreY - h * 0.5f, right - left, h);
+                        string at = $"{side} caption {k} at {c}";
+
+                        Assert.IsTrue(caption.Inside(canvas), at + " leaves the screen");
+                        foreach (UiNode node in hud.Nodes)
+                        {
+                            if (node.Parent != null || node.Id == HudLayout.Vignette) continue;
+                            Assert.IsFalse(caption.Overlaps(rects[node.Id]), at + " covers " + node.Id);
+                        }
+                        bottom += h + LabelPlacement.CaptionGap;
+                    }
+                }
+            }
+        }
+
+        #endregion
+
         #region Touch controls
 
         [Test]
@@ -1173,29 +1478,33 @@ namespace Shredsquatch.Tests.Editor
         {
             foreach (Case c in AllCases())
             {
-                UiScreen hud = HudLayout.Build(c.Format);
-                Dictionary<string, UiRect> hudRects = Solve(hud, c);
-                Dictionary<string, UiRect> rects = Solve(TouchLayout.Build(c.Format), c);
-                UiRect sightline = Sightline(c);
-                string[] buttons = TouchLayout.Buttons;
+                foreach (bool phone in Versions) AssertButtonsClear(c, HudLayout.Build(c.Format, phone), phone);
+            }
+        }
 
-                for (int i = 0; i < buttons.Length; i++)
+        private static void AssertButtonsClear(Case c, UiScreen hud, bool phone)
+        {
+            Dictionary<string, UiRect> hudRects = Solve(hud, c);
+            Dictionary<string, UiRect> rects = Solve(TouchLayout.Build(c.Format), c);
+            UiRect sightline = Sightline(c);
+            string[] buttons = TouchLayout.Buttons;
+
+            for (int i = 0; i < buttons.Length; i++)
+            {
+                UiRect button = rects[buttons[i]];
+                for (int j = i + 1; j < buttons.Length; j++)
                 {
-                    UiRect button = rects[buttons[i]];
-                    for (int j = i + 1; j < buttons.Length; j++)
-                    {
-                        Assert.IsFalse(button.Overlaps(rects[buttons[j]]), $"{buttons[i]} overlaps {buttons[j]} at {c}");
-                    }
-                    Assert.IsFalse(button.Overlaps(rects[TouchLayout.StickZone]), $"{buttons[i]} is in the stick's zone at {c}");
-                    Assert.IsFalse(button.Overlaps(sightline), $"{buttons[i]} covers the sightline at {c}");
+                    Assert.IsFalse(button.Overlaps(rects[buttons[j]]), $"{buttons[i]} overlaps {buttons[j]} at {c}");
+                }
+                Assert.IsFalse(button.Overlaps(rects[TouchLayout.StickZone]), $"{buttons[i]} is in the stick's zone at {c}");
+                Assert.IsFalse(button.Overlaps(sightline), $"{buttons[i]} covers the sightline at {c}");
 
-                    // Not on the HUD: neither its panels nor anything that pops up (the danger tint
-                    // round the edges aside)
-                    foreach (UiNode node in hud.Nodes)
-                    {
-                        if (node.Parent != null || node.Id == HudLayout.Vignette) continue;
-                        Assert.IsFalse(button.Overlaps(hudRects[node.Id]), $"{buttons[i]} covers {node.Id} at {c}");
-                    }
+                // Not on the HUD: neither its panels nor anything that pops up (the danger tint
+                // round the edges aside)
+                foreach (UiNode node in hud.Nodes)
+                {
+                    if (node.Parent != null || node.Id == HudLayout.Vignette) continue;
+                    Assert.IsFalse(button.Overlaps(hudRects[node.Id]), $"{buttons[i]} covers {Named(hud, phone)}/{node.Id} at {c}");
                 }
             }
         }
@@ -1205,33 +1514,37 @@ namespace Shredsquatch.Tests.Editor
         {
             foreach (Case c in AllCases())
             {
-                UiScreen hud = HudLayout.Build(c.Format);
-                Dictionary<string, UiRect> hudRects = Solve(hud, c);
-                Dictionary<string, UiRect> rects = Solve(TouchLayout.Build(c.Format), c);
-                UiRect zone = rects[TouchLayout.StickZone];
-                UiRect home = rects[TouchLayout.StickHome];
+                foreach (bool phone in Versions) AssertStickClear(c, HudLayout.Build(c.Format, phone), phone);
+            }
+        }
 
-                // A base fits anywhere in it, from the bottom-left corner up, off the sightline
-                Assert.GreaterOrEqual(zone.W, TouchLayout.StickBaseSize, c.Name);
-                Assert.GreaterOrEqual(zone.H, TouchLayout.StickBaseSize, c.Name);
-                Assert.AreEqual(0f, zone.X, 0.01f, c.Name);
-                Assert.AreEqual(0f, zone.Y, 0.01f, c.Name);
-                Assert.IsFalse(zone.Overlaps(Sightline(c)), c.Name);
-                Assert.IsTrue(home.Inside(zone), $"the ring is in the zone at {c}");
+        private static void AssertStickClear(Case c, UiScreen hud, bool phone)
+        {
+            Dictionary<string, UiRect> hudRects = Solve(hud, c);
+            Dictionary<string, UiRect> rects = Solve(TouchLayout.Build(c.Format), c);
+            UiRect zone = rects[TouchLayout.StickZone];
+            UiRect home = rects[TouchLayout.StickHome];
 
-                foreach (UiNode node in hud.Nodes)
+            // A base fits anywhere in it, from the bottom-left corner up, off the sightline
+            Assert.GreaterOrEqual(zone.W, TouchLayout.StickBaseSize, c.Name);
+            Assert.GreaterOrEqual(zone.H, TouchLayout.StickBaseSize, c.Name);
+            Assert.AreEqual(0f, zone.X, 0.01f, c.Name);
+            Assert.AreEqual(0f, zone.Y, 0.01f, c.Name);
+            Assert.IsFalse(zone.Overlaps(Sightline(c)), c.Name);
+            Assert.IsTrue(home.Inside(zone), $"the ring is in the zone at {c}");
+
+            foreach (UiNode node in hud.Nodes)
+            {
+                if (node.Parent != null || node.Id == HudLayout.Vignette) continue;
+
+                // The zone keeps clear of what is always on screen; the ring, drawn even with no
+                // thumb on it, keeps clear of all of it upright. (In landscape on a canvas under
+                // about 964 tall the left hazard warning, while it shows, comes down over the
+                // ring's top; the ring is faint and the warning drawn over it.)
+                if (AlwaysShown(hud, node)) Assert.IsFalse(zone.Overlaps(hudRects[node.Id]), $"zone vs {Named(hud, phone)}/{node.Id} at {c}");
+                if (c.Format == UiFormat.Tall || AlwaysShown(hud, node))
                 {
-                    if (node.Parent != null || node.Id == HudLayout.Vignette) continue;
-
-                    // The zone keeps clear of what is always on screen; the ring, drawn even with no
-                    // thumb on it, keeps clear of all of it upright. (In landscape on a canvas under
-                    // about 964 tall the left hazard warning, while it shows, comes down over the
-                    // ring's top; the ring is faint and the warning drawn over it.)
-                    if (AlwaysShown(hud, node)) Assert.IsFalse(zone.Overlaps(hudRects[node.Id]), $"zone vs {node.Id} at {c}");
-                    if (c.Format == UiFormat.Tall || AlwaysShown(hud, node))
-                    {
-                        Assert.IsFalse(home.Overlaps(hudRects[node.Id]), $"ring vs {node.Id} at {c}");
-                    }
+                    Assert.IsFalse(home.Overlaps(hudRects[node.Id]), $"ring vs {Named(hud, phone)}/{node.Id} at {c}");
                 }
             }
         }
@@ -1241,28 +1554,32 @@ namespace Shredsquatch.Tests.Editor
         {
             foreach (Case c in AllCases())
             {
-                UiScreen hud = HudLayout.Build(c.Format);
-                Dictionary<string, UiRect> hudRects = Solve(hud, c);
-                Dictionary<string, UiRect> rects = Solve(TouchLayout.Build(c.Format), c);
+                foreach (bool phone in Versions) AssertUnderTheThumbs(c, HudLayout.Build(c.Format, phone), phone);
+            }
+        }
 
-                // JUMP low in the right-hand corner, the stick's zone on the left and low
-                UiRect jump = rects[TouchLayout.Jump];
-                Assert.GreaterOrEqual(jump.X + jump.W * 0.5f, 0.7f * c.W, $"JUMP across at {c}");
-                Assert.LessOrEqual(jump.Y + jump.H * 0.5f, 0.4f * c.H, $"JUMP up at {c}");
-                UiRect zone = rects[TouchLayout.StickZone];
-                Assert.Less(zone.X + zone.W * 0.5f, 0.5f * c.W, $"zone across at {c}");
-                Assert.Less(zone.Y + zone.H * 0.5f, 0.5f * c.H, $"zone up at {c}");
+        private static void AssertUnderTheThumbs(Case c, UiScreen hud, bool phone)
+        {
+            Dictionary<string, UiRect> hudRects = Solve(hud, c);
+            Dictionary<string, UiRect> rects = Solve(TouchLayout.Build(c.Format), c);
 
-                // VIEW and PAUSE at the top right, under the score panel
-                UiRect score = hudRects["scorePanel"];
-                foreach (string id in new[] { TouchLayout.View, TouchLayout.Pause })
-                {
-                    UiRect button = rects[id];
-                    Assert.LessOrEqual(button.Top, score.Y, $"{id} under the score at {c}");
-                    Assert.GreaterOrEqual(button.X, score.X, $"{id} at {c}");
-                    Assert.LessOrEqual(button.Right, score.Right, $"{id} at {c}");
-                    Assert.GreaterOrEqual(button.Y, c.H * 0.5f + HudLayout.SightlineAbove, $"{id} at {c}");
-                }
+            // JUMP low in the right-hand corner, the stick's zone on the left and low
+            UiRect jump = rects[TouchLayout.Jump];
+            Assert.GreaterOrEqual(jump.X + jump.W * 0.5f, 0.7f * c.W, $"JUMP across at {c}");
+            Assert.LessOrEqual(jump.Y + jump.H * 0.5f, 0.4f * c.H, $"JUMP up at {c}");
+            UiRect zone = rects[TouchLayout.StickZone];
+            Assert.Less(zone.X + zone.W * 0.5f, 0.5f * c.W, $"zone across at {c}");
+            Assert.Less(zone.Y + zone.H * 0.5f, 0.5f * c.H, $"zone up at {c}");
+
+            // VIEW and PAUSE at the top right, under the score panel
+            UiRect score = hudRects["scorePanel"];
+            foreach (string id in new[] { TouchLayout.View, TouchLayout.Pause })
+            {
+                UiRect button = rects[id];
+                Assert.LessOrEqual(button.Top, score.Y, $"{id} under the {Named(hud, phone)} score at {c}");
+                Assert.GreaterOrEqual(button.X, score.X, $"{id} at {c}");
+                Assert.LessOrEqual(button.Right, score.Right, $"{id} at {c}");
+                Assert.GreaterOrEqual(button.Y, c.H * 0.5f + HudLayout.SightlineAbove, $"{id} at {c}");
             }
         }
 

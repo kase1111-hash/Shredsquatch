@@ -39,6 +39,16 @@ namespace Shredsquatch.Tests.Editor
             };
         }
 
+        /// <summary>The layouts with a version for a phone beside the standard one.</summary>
+        private static Func<UiFormat, bool, UiScreen>[] Versioned()
+        {
+            return new Func<UiFormat, bool, UiScreen>[]
+            {
+                HudLayout.Build, MenuLayout.BuildTitle, MenuLayout.BuildPause,
+                MenuLayout.BuildGameOver, MenuLayout.BuildSettings
+            };
+        }
+
         [Test]
         public void Relayout_PlacesAViewWhereAFreshBuildWouldBe()
         {
@@ -57,22 +67,53 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void Relayout_MovesAViewBetweenItsPhoneAndStandardVersions()
+        {
+            // A phone turned, or a window on a tablet made phone-sized and back: every version can
+            // be re-placed as any other, wraps included (the phone HUD's prompt and toast wrap)
+            var path = new (UiFormat Format, bool Phone)[]
+            {
+                (UiFormat.Wide, true), (UiFormat.Tall, true), (UiFormat.Tall, false), (UiFormat.Wide, false)
+            };
+            foreach (Func<UiFormat, bool, UiScreen> layout in Versioned())
+            {
+                UiView view = UiFactory.Build(layout(UiFormat.Wide, false), _root.transform);
+                foreach ((UiFormat format, bool phone) in path)
+                {
+                    UiScreen screen = layout(format, phone);
+                    UiFactory.Relayout(view, screen);
+                    AssertPlacedAlike(view, UiFactory.Build(layout(format, phone), _root.transform), screen);
+                }
+            }
+        }
+
+        [Test]
         public void Relayout_KeepsWhatTheGameSet()
         {
             UiView view = UiFactory.Build(HudLayout.Build(UiFormat.Wide), _root.transform);
             view.SetText(HudLayout.Distance, "4.20 km");
             view.SetActive(HudLayout.Toast, true);
             view.SetActive(HudLayout.Distance, false);
+            view.SetActive(HudLayout.GoldSkis, true);
             view.SetTextColor(HudLayout.Score, Color.red);
             view.Rect(HudLayout.TrickName).localScale = new Vector3(1.2f, 1.2f, 1f);
 
+            // Turned upright, then laid out for a phone held sideways
             UiFactory.Relayout(view, HudLayout.Build(UiFormat.Tall));
+            AssertKeptWhatTheGameSet(view);
 
+            UiFactory.Relayout(view, HudLayout.Build(UiFormat.Wide, true));
+            AssertKeptWhatTheGameSet(view);
+        }
+
+        private static void AssertKeptWhatTheGameSet(UiView view)
+        {
             Assert.AreEqual("4.20 km", TextProperty(view, HudLayout.Distance, "text"));
             Assert.IsTrue(view.IsActive(HudLayout.Toast), "a toast showing stays up");
             Assert.IsFalse(view.IsActive(HudLayout.Distance), "a text hidden stays hidden");
             Assert.AreEqual(Color.red, TextProperty(view, HudLayout.Score, "color"));
             Assert.AreEqual(new Vector3(1.2f, 1.2f, 1f), view.Rect(HudLayout.TrickName).localScale, "a popup's punch is its own");
+            Assert.IsTrue(view.IsActive(HudLayout.GoldSkis), "the gold skis' tag stays up");
         }
 
         [Test]

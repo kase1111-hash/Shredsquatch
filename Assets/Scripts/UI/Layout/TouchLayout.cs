@@ -108,11 +108,17 @@ namespace Shredsquatch.UI.Layout
             }
 
             // The view and pause buttons under the score panel (its bottom is 132 from the top)
-            Button(s, View, ViewLabel, "VIEW", UiPlace.TopRight(24f + SmallSize + Gap, 148f, SmallSize, SmallSize), 26);
+            Button(s, View, ViewLabel, "VIEW", UiPlace.TopRight(24f + SmallSize + Gap, 148f, SmallSize, SmallSize), ViewFont);
             Button(s, Pause, PauseLabel, "II", UiPlace.TopRight(24f, 148f, SmallSize, SmallSize), 38);
 
             return s;
         }
+
+        /// <summary>
+        /// VIEW's label: 31 units is 10.3 CSS px on the smallest phones (a third of a px a unit),
+        /// and "VIEW" in bold, 2.56 ems, is 79 units across the 136 of its disc.
+        /// </summary>
+        public const int ViewFont = 31;
 
         private static void Button(UiScreen s, string id, string labelId, string label, UiPlace place, int fontSize)
         {

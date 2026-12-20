@@ -346,8 +346,12 @@ namespace Shredsquatch.UI
                 float scale = CanvasScale();
                 Rect canvas = _canvasRect.rect;
 
-                UpdatePopups(view, dt, scale);
-                UpdateBubbles(view, dt, scale, canvas.width, canvas.height);
+                // Drawn bigger on a phone, following the HUD's choice of version, so the words
+                // are sized for the HUD on screen (this runs after HUDController's Update)
+                bool phone = HUDController.Instance != null && HUDController.Instance.IsPhoneLayout;
+
+                UpdatePopups(view, dt, scale, phone);
+                UpdateBubbles(view, dt, scale, canvas.width, canvas.height, phone);
             }
             catch (System.Exception ex)
             {
@@ -459,7 +463,7 @@ namespace Shredsquatch.UI
             if (popup.WordDepth != null) popup.WordDepth.effectColor = depth;
         }
 
-        private void UpdatePopups(Camera view, float dt, float scale)
+        private void UpdatePopups(Camera view, float dt, float scale, bool phone)
         {
             for (int i = 0; i < _popups.Length; i++)
             {
@@ -492,7 +496,7 @@ namespace Shredsquatch.UI
                 }
 
                 popup.Root.anchoredPosition = new Vector2(point.x / scale, point.y / scale);
-                float size = PopupMotion.Punch(popup.PunchAge) * PopupMotion.DistanceScale(point.z);
+                float size = PopupMotion.Punch(popup.PunchAge) * PopupMotion.DistanceScale(point.z) * WorldLabelLayout.PopupScale(phone);
                 popup.Root.localScale = new Vector3(size, size, 1f);
                 popup.Group.alpha = PopupMotion.Alpha(popup.Age, popup.Lifetime);
             }
@@ -599,7 +603,7 @@ namespace Shredsquatch.UI
             return -1;
         }
 
-        private void UpdateBubbles(Camera view, float dt, float scale, float width, float height)
+        private void UpdateBubbles(Camera view, float dt, float scale, float width, float height, bool phone)
         {
             int count = _bubbles.Length;
 
@@ -638,7 +642,7 @@ namespace Shredsquatch.UI
                     && LabelPlacement.OnScreen(bubble.AnchorX, bubble.AnchorY, point.z, width, height))
                 {
                     SetMode(bubble, false);
-                    bubble.Scale = BubbleMotion.DistanceScale(point.z);
+                    bubble.Scale = BubbleMotion.DistanceScale(point.z) * WorldLabelLayout.BubbleScale(phone);
                     float w = bubble.Width * bubble.Scale;
                     float h = bubble.BoxHeight * bubble.Scale;
                     LabelPlacement.Above(bubble.AnchorX, bubble.AnchorY, w, h, WorldLabelLayout.TailMaxLength * bubble.Scale,
@@ -652,7 +656,7 @@ namespace Shredsquatch.UI
                     // Out of view: which side of the camera they are on picks the edge
                     Vector3 local = view.transform.InverseTransformPoint(head);
                     bubble.Side = LabelPlacement.Side(local.x, bubble.Side);
-                    bubble.Scale = WorldLabelLayout.CaptionScale;
+                    bubble.Scale = WorldLabelLayout.CaptionScaleFor(phone);
                     SetMode(bubble, true);
                 }
             }
