@@ -121,6 +121,11 @@ namespace Shredsquatch.UI
 
             // A bear tagged on the run is named on its results
             WildlifeEvents.Happened += HandleWildlife;
+
+            // The on-screen pause button, and the footers' words for the controls in use
+            ControlScheme.PauseRequested += HandlePauseRequested;
+            ControlScheme.Changed += RefreshControlHints;
+            RefreshControlHints();
         }
 
         private void OnDestroy()
@@ -139,6 +144,8 @@ namespace Shredsquatch.UI
             }
 
             WildlifeEvents.Happened -= HandleWildlife;
+            ControlScheme.PauseRequested -= HandlePauseRequested;
+            ControlScheme.Changed -= RefreshControlHints;
 
             SetAchievementManager(null);
             SetPreviewActive(false);
@@ -317,6 +324,7 @@ namespace Shredsquatch.UI
                     break;
             }
 
+            RefreshControlHints();
             RefreshSelection();
         }
 
@@ -816,6 +824,125 @@ namespace Shredsquatch.UI
 
         #endregion
 
+        #region Touch and the web page
+
+        // The pause and results pages' footers have no constants in MenuLayout
+        private const string PauseNavHint = "pauseNavHint";
+        private const string OverNavHint = "overNavHint";
+
+        /// <summary>A tap on this much of a stepping row from its left steps it back; elsewhere, on.</summary>
+        private const float StepBackFraction = 0.4f;
+
+        // The footers' words for the keys and gamepad, as the layout has them, kept aside while
+        // the touch words stand in
+        private readonly Dictionary<string, string> _keyHints = new Dictionary<string, string>();
+
+        /// <summary>
+        /// The on-screen pause button: pauses the run being ridden, as the pause key does, and does
+        /// nothing while a page is up (on the pause page, RESUME is the way back).
+        /// </summary>
+        private void HandlePauseRequested()
+        {
+            GameManager gm = GameManager.Instance;
+            if (gm == null || _screen != Page.None || gm.CurrentState != GameState.Playing) return;
+            PauseRun(gm);
+        }
+
+        /// <summary>
+        /// Pauses the run if the page was hidden since the last frame (another tab or app, a
+        /// locked phone), and says whether it did. A phone does not always blur the window first,
+        /// and a hidden page stops drawing, so this is the first moment the game can know. Outside
+        /// a web build it never fires.
+        /// </summary>
+        private bool WatchPageHidden(GameManager gm)
+        {
+            if (!WebPage.TakeHidden()) return false;
+            if (_screen != Page.None || gm.CurrentState != GameState.Playing) return false;
+
+            PauseRun(gm);
+            return true;
+        }
+
+        /// <summary>
+        /// The footers name the controls in use: the keys, mouse and gamepad as the layout words
+        /// them, or the on-screen touch controls. Every page is set, shown or not, and a text that
+        /// is already right is left alone.
+        /// </summary>
+        private void RefreshControlHints()
+        {
+            bool touch = ControlScheme.Touch;
+            SetControlHint(Page.Title, MenuLayout.TitleControls, TouchText.TitleControls, touch);
+            SetControlHint(Page.Title, MenuLayout.TitleToyControls, TouchText.TitleToyControls, touch);
+            SetControlHint(Page.Title, MenuLayout.TitleNavHint, TouchText.TitleNav, touch);
+            SetControlHint(Page.Pause, PauseNavHint, TouchText.PauseNav, touch);
+            SetControlHint(Page.GameOver, OverNavHint, TouchText.ResultsNav, touch);
+            SetControlHint(Page.Settings, MenuLayout.SetNavHint, TouchText.SettingsNav, touch);
+        }
+
+        private void SetControlHint(Page page, string id, string touchText, bool touch)
+        {
+            if (!_views.TryGetValue(page, out UiView view)) return;
+            Text label = view.Label(id);
+            if (label == null) return;
+
+            if (touch)
+            {
+                if (label.text == touchText) return;
+                _keyHints[id] = label.text;
+                label.text = touchText;
+            }
+            else if (label.text == touchText && _keyHints.TryGetValue(id, out string keys))
+            {
+                label.text = keys;
+            }
+        }
+
+        /// <summary>
+        /// A click or tap on a row. The rows that step through values (the title's mode and the
+        /// settings) step back for a tap on their left and on for one anywhere else, so a phone
+        /// can step both ways; any other row does what selecting it does.
+        /// </summary>
+        private void ActivateClicked(Page screen, string id)
+        {
+            if (!StepsByTap(screen, id))
+            {
+                Activate(id);
+                return;
+            }
+
+            // Stepping on, a slider at its top wraps round to the bottom, as selecting the row does
+            Adjust(id, TapDirection(_views[screen], id), true);
+        }
+
+        private static bool StepsByTap(Page screen, string id)
+        {
+            if (screen == Page.Title) return id == MenuLayout.TitleMode;
+            return screen == Page.Settings && id != MenuLayout.SetBack;
+        }
+
+        /// <summary>-1 for a click on the left of the row, +1 anywhere else (and when it cannot tell).</summary>
+        private int TapDirection(UiView view, string id)
+        {
+            RectTransform row = view.Rect(id);
+            UiClickable clickable = view.Clickable(id);
+            if (row == null || clickable == null) return 1;
+
+            // An overlay canvas is in screen pixels already and takes no camera
+            Camera eventCamera = _canvas != null && _canvas.renderMode != RenderMode.ScreenSpaceOverlay
+                ? _canvas.worldCamera
+                : null;
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(row, clickable.ClickPosition, eventCamera, out Vector2 local))
+            {
+                return 1;
+            }
+
+            Rect rect = row.rect;
+            if (rect.width <= 0f) return 1;
+            return (local.x - rect.xMin) / rect.width < StepBackFraction ? -1 : 1;
+        }
+
+        #endregion
+
         #region Input
 
         private void Update()
@@ -849,6 +976,9 @@ namespace Shredsquatch.UI
 
             Keyboard keyboard = Keyboard.current;
             Gamepad gamepad = Gamepad.current;
+
+            // Asked every frame, menus or not, so a hide is never saved up for a later run
+            if (WatchPageHidden(gm)) return;
 
 #if UNITY_WEBGL && !UNITY_EDITOR
             KeepEscapeWhileUsed(gm);
@@ -946,12 +1076,18 @@ namespace Shredsquatch.UI
         /// Pauses the run when the browser frees the mouse or leaves fullscreen in the middle of
         /// it, and says whether it did. The Esc that does either may never reach the game, so
         /// without this the run would go on with no mouse look and no cursor, or with the player
-        /// suddenly out of fullscreen.
+        /// suddenly out of fullscreen. The touch controls never lock the pointer, so on touch only
+        /// fullscreen is watched.
         /// </summary>
         private bool WatchBrowserLetGo(GameManager gm)
         {
             bool riding = _screen == Page.None && gm.CurrentState == GameState.Playing;
-            bool locked = riding && IsPointerLocked() != 0;
+
+            // The camera frees the pointer when the player switches to touch mid-run: that is not
+            // the browser letting go, so the lock is forgotten, never missed
+            bool touch = ControlScheme.Touch;
+            if (touch) _pointerWasLocked = false;
+            bool locked = riding && !touch && IsPointerLocked() != 0;
             bool fullscreen = riding && IsFullscreen() != 0;
             bool letGo = riding && ((_pointerWasLocked && !locked) || (_wasFullscreen && !fullscreen));
             _pointerWasLocked = locked;
@@ -1066,7 +1202,7 @@ namespace Shredsquatch.UI
 
             _selected = index;
             RefreshSelection();
-            Activate(id);
+            ActivateClicked(screen, id);
         }
 
         private void Back()
