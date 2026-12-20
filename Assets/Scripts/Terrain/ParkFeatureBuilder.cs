@@ -16,7 +16,8 @@ namespace Shredsquatch.Terrain
         KickerLarge,
         FunBox,
         FlatBox,
-        DownBox
+        DownBox,
+        LogRamp         // a kicker with logs laid up its deck (LogRampArt); kicker tables index it as 6
     }
 
     /// <summary>Materials for park features. Any of them may be null (the renderer keeps its default).</summary>
@@ -65,15 +66,21 @@ namespace Shredsquatch.Terrain
         /// <summary>Extra launch height on a cliff's lip: its landing and runout leave room for it.</summary>
         public const float CliffExtraLaunchHeight = 2.5f;
 
-        // Kickers (index = (int)ParkPiece): the root is level and the deck rises at a fixed angle
-        private static readonly float[] KickerWidth = { 4f, 5f, 6f };
-        private static readonly float[] KickerAngle = { 16f, 20f, 24f };
-        private static readonly float[] KickerSlopeLength = { 4.5f, 6.5f, 8.5f };
+        // Kickers (index = (int)ParkPiece): the root is level and the deck rises at a fixed angle.
+        // Entries 3-5 hold the boxes' places and are never read; the log ramp is entry 6. These
+        // stay the first tables: Footprint and BodyHalfWidth below are built from them.
+        private static readonly float[] KickerWidth = { 4f, 5f, 6f, 0f, 0f, 0f, LogRampArt.Width };
+        private static readonly float[] KickerAngle = { 16f, 20f, 24f, 0f, 0f, 0f, LogRampArt.DeckAngle };
+        private static readonly float[] KickerSlopeLength = { 4.5f, 6.5f, 8.5f, 0f, 0f, 0f, LogRampArt.SlopeLength };
         private static readonly JumpController.RampType[] KickerRamp =
         {
             JumpController.RampType.SmallBump,
             JumpController.RampType.MediumRamp,
-            JumpController.RampType.LargeKicker
+            JumpController.RampType.LargeKicker,
+            JumpController.RampType.None,
+            JumpController.RampType.None,
+            JumpController.RampType.None,
+            JumpController.RampType.LogRamp
         };
         private const float KickerEntryY = -0.10f;    // entry edge buried 0.10 m
         private const float KickerSideSlope = 30f;
@@ -116,21 +123,21 @@ namespace Shredsquatch.Terrain
         // Gap: footprint end to the next entry. BodyHalfWidth includes the kicker flare.
         private static readonly float[] Footprint =
         {
-            KickerDeckLength(0), KickerDeckLength(1), KickerDeckLength(2), 18f, 16.5f, 18f
+            KickerDeckLength(0), KickerDeckLength(1), KickerDeckLength(2), 18f, 16.5f, 18f, KickerDeckLength(6)
         };
-        private static readonly float[] After = { 72f, 88f, 110f, 14f, 14f, 14f };
-        private static readonly float[] Gap = { 46f, 58f, 74f, 22f, 22f, 22f };
+        private static readonly float[] After = { 72f, 88f, 110f, 14f, 14f, 14f, LogRampArt.After };
+        private static readonly float[] Gap = { 46f, 58f, 74f, 22f, 22f, 22f, LogRampArt.Gap };
         private static readonly float[] BodyHalfWidth =
         {
-            KickerBodyHalfWidth(0), KickerBodyHalfWidth(1), KickerBodyHalfWidth(2), 4.5f, 4.5f, 4.5f
+            KickerBodyHalfWidth(0), KickerBodyHalfWidth(1), KickerBodyHalfWidth(2), 4.5f, 4.5f, 4.5f, KickerBodyHalfWidth(6)
         };
 
-        // Piece weights per zone tier (Tutorial, Forest, Extreme), index = (int)ParkPiece
+        // Piece weights per zone tier (Tutorial, Forest, Extreme), index = (int)ParkPiece; each row sums to 1
         private static readonly float[][] PieceWeights =
         {
-            new[] { 0.5f, 0f, 0f, 0.5f, 0f, 0f },
-            new[] { 0.2f, 0.3f, 0f, 0.2f, 0.15f, 0.15f },
-            new[] { 0f, 0.25f, 0.3f, 0f, 0.2f, 0.25f }
+            new[] { 0.5f, 0f, 0f, 0.5f, 0f, 0f, 0f },
+            new[] { 0.2f, 0.25f, 0f, 0.2f, 0.1f, 0.1f, 0.15f },
+            new[] { 0f, 0.2f, 0.3f, 0f, 0.15f, 0.2f, 0.15f }
         };
 
         // Park line layout in chunk-local metres (tuned for 256 m chunks)
@@ -151,7 +158,7 @@ namespace Shredsquatch.Terrain
         private const string HazardPoleKey = "Cliff/HazardPole";
 
         private static Mesh _cubeMesh;
-        private static readonly Mesh[] _kickerMeshes = new Mesh[3];
+        private static readonly Mesh[] _kickerMeshes = new Mesh[7];     // by KickerIndex: 0-2 and the log ramp's 6
         private static readonly List<Vector2> _acceptedLines = new List<Vector2>();
         private static readonly List<ParkReservation> _scratchReservations = new List<ParkReservation>();
 
@@ -218,12 +225,34 @@ namespace Shredsquatch.Terrain
 
         public static bool IsKicker(ParkPiece piece)
         {
-            return piece <= ParkPiece.KickerLarge;
+            return piece <= ParkPiece.KickerLarge || piece == ParkPiece.LogRamp;
         }
 
+        // The log ramp has its own entry; anything else reads the three kickers' as it always did
         private static int KickerIndex(ParkPiece piece)
         {
-            return Mathf.Clamp((int)piece, 0, 2);
+            return piece == ParkPiece.LogRamp ? (int)ParkPiece.LogRamp : Mathf.Clamp((int)piece, 0, 2);
+        }
+
+        /// <summary>
+        /// How often a park line picks the piece in a zone tier (0 Tutorial, 1 Forest, 2 Extreme).
+        /// Each tier's weights sum to 1.
+        /// </summary>
+        public static float PieceWeight(int zoneTier, ParkPiece piece)
+        {
+            float[] weights = PieceWeights[Mathf.Clamp(zoneTier, 0, PieceWeights.Length - 1)];
+            int index = (int)piece;
+            return index >= 0 && index < weights.Length ? weights[index] : 0f;
+        }
+
+        /// <summary>A piece's spacing along a park line: its length, the room kept past it, the gap to the next piece and its half width.</summary>
+        public static void GetPieceSpacing(ParkPiece piece, out float footprint, out float after, out float gap, out float bodyHalfWidth)
+        {
+            int index = Mathf.Clamp((int)piece, 0, Footprint.Length - 1);
+            footprint = Footprint[index];
+            after = After[index];
+            gap = Gap[index];
+            bodyHalfWidth = BodyHalfWidth[index];
         }
 
         private static int BoxIndex(ParkPiece piece)
@@ -293,6 +322,15 @@ namespace Shredsquatch.Terrain
             var bodyCollider = body.AddComponent<MeshCollider>();
             bodyCollider.convex = true;
             bodyCollider.sharedMesh = mesh;
+
+            // The log ramp's deck is the same snow with its logs laid on it: drawn only (no
+            // colliders, never tagged Rail), and too flat on the deck to need shadows
+            if (p == ParkPiece.LogRamp)
+            {
+                Material template = kickerMat != null ? kickerMat : (mats != null ? mats.Marker : null);
+                Transform logs = ArtMeshFactory.AttachModel(LogRampArt.Key, LogRampArt.Build, root.transform, template);
+                DrawAsProp(logs, false);
+            }
 
             // Marker stripe on the last 0.3 m of the deck
             AddVisualCube(root.transform, "LipStripe",
@@ -369,7 +407,26 @@ namespace Shredsquatch.Terrain
             return root;
         }
 
-        private static GameObject AddVisualCube(Transform parent, string name, Vector3 pos, Quaternion rot, Vector3 scale, Material mat)
+        /// <summary>
+        /// Draw a model attached by ArtMeshFactory like any prop: on the default layer whatever
+        /// its parent's, casting shadows or not.
+        /// </summary>
+        internal static void DrawAsProp(Transform art, bool castShadows)
+        {
+            if (art == null) return;
+            art.gameObject.layer = 0;
+            for (int i = 0; i < art.childCount; i++)
+            {
+                Transform part = art.GetChild(i);
+                part.gameObject.layer = 0;
+                if (castShadows) continue;
+
+                MeshRenderer renderer = part.GetComponent<MeshRenderer>();
+                if (renderer != null) renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+        }
+
+        internal static GameObject AddVisualCube(Transform parent, string name, Vector3 pos, Quaternion rot, Vector3 scale, Material mat)
         {
             var go = new GameObject(name);
             go.layer = 0;
@@ -410,7 +467,7 @@ namespace Shredsquatch.Terrain
             return go;
         }
 
-        private static void ConfigureZone(GameObject go, JumpController.RampType ramp, bool autoLaunch, float maxEntryAngle, Vector3 center, Vector3 size)
+        internal static void ConfigureZone(GameObject go, JumpController.RampType ramp, bool autoLaunch, float maxEntryAngle, Vector3 center, Vector3 size)
         {
             go.layer = TriggerLayer;
 
@@ -466,6 +523,11 @@ namespace Shredsquatch.Terrain
             };
 
             if (s.Drops) SpawnDropZones(in ctx);
+
+            // Cabins and lodges; a failure there logs once and switches them off (StructureBuilder),
+            // and the halfpipes and park lines below are built all the same
+            if (StructureLayout.Enabled(s)) StructureBuilder.SpawnChunkStructures(chunk, seed, s, mats);
+
             if (s.Chutes) SpawnHalfpipeZones(in ctx);
             if (s.ParkLines && chunk.ChunkCoord.y >= 1) SpawnParkLines(in ctx, Mathf.Clamp(zoneTier, 0, 2));
         }
@@ -564,6 +626,53 @@ namespace Shredsquatch.Terrain
             }
 
             return height;
+        }
+
+        /// <summary>
+        /// The snow's height at a chunk-local point for seating a cabin or a lodge, good to
+        /// centimetres ten metres or more past the chunk's edges, where their eaves and corners can
+        /// reach. Inside the chunk it is SampleHeight. Outside, only the terrain's smooth base is
+        /// carried on along its slope at the edge (SampleHeight less the world-pure
+        /// TerrainFeatures.HeightOffset there), and the exact HeightOffset at the point itself is
+        /// added back: rollers and chutes past the edge are where the neighbour will build them,
+        /// where GroundHeight's straight line is off by decimetres nine metres out.
+        /// </summary>
+        public static float StructureGroundHeight(TerrainChunk chunk, int seed, TerrainFeatureSettings s, float localX, float localZ)
+        {
+            if (chunk == null) return 0f;
+
+            float half = chunk.Size * 0.5f;
+            float x = Mathf.Clamp(localX, -half, half);
+            float z = Mathf.Clamp(localZ, -half, half);
+            if (x == localX && z == localZ) return chunk.SampleHeight(localX, localZ);
+
+            // The base's slope over a few metres in from the edge (the base is smooth there; a
+            // longer step also evens out the mesh's facets)
+            const float Step = 8f;
+            double originX = chunk.ChunkCoord.x * (double)chunk.Size;
+            double originZ = chunk.ChunkCoord.y * (double)chunk.Size;
+            double edge = BaseHeight(chunk, seed, s, originX, originZ, x, z);
+            double height = edge;
+
+            if (localX != x)
+            {
+                float outward = localX > x ? 1f : -1f;
+                height += (edge - BaseHeight(chunk, seed, s, originX, originZ, x - outward * Step, z)) / Step * Math.Abs(localX - x);
+            }
+
+            if (localZ != z)
+            {
+                float outward = localZ > z ? 1f : -1f;
+                height += (edge - BaseHeight(chunk, seed, s, originX, originZ, x, z - outward * Step)) / Step * Math.Abs(localZ - z);
+            }
+
+            return (float)(height + TerrainFeatures.HeightOffset(seed, s, originX + localX, originZ + localZ));
+        }
+
+        // The chunk's height at a local point inside it, less the terrain features there
+        private static double BaseHeight(TerrainChunk chunk, int seed, TerrainFeatureSettings s, double originX, double originZ, float x, float z)
+        {
+            return chunk.SampleHeight(x, z) - TerrainFeatures.HeightOffset(seed, s, originX + x, originZ + z);
         }
 
         /// <summary>Button-only HalfpipeLip zones along both upper walls of well-formed chute stretches.</summary>

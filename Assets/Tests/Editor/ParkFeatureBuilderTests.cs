@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using NUnit.Framework;
 using UnityEngine;
+using Shredsquatch.Art;
 using Shredsquatch.Player;
 using Shredsquatch.Terrain;
 using Shredsquatch.Tricks;
@@ -38,7 +39,7 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void KickerMesh_FacesPointOutward()
         {
-            ParkPiece[] kickers = { ParkPiece.KickerSmall, ParkPiece.KickerMedium, ParkPiece.KickerLarge };
+            ParkPiece[] kickers = { ParkPiece.KickerSmall, ParkPiece.KickerMedium, ParkPiece.KickerLarge, ParkPiece.LogRamp };
             foreach (ParkPiece piece in kickers)
             {
                 Mesh mesh = ParkFeatureBuilder.GetKickerMesh(piece);
@@ -160,6 +161,55 @@ namespace Shredsquatch.Tests.Editor
             Assert.IsFalse(reservation.Contains(4.5f, 5f));
             Assert.IsFalse(reservation.Contains(0f, -1f));
             Assert.IsFalse(reservation.Contains(0f, 11f));
+        }
+
+        [Test]
+        public void LogRamp_IsAKickerOfItsOwnSize()
+        {
+            Assert.IsTrue(ParkFeatureBuilder.IsKicker(ParkPiece.LogRamp));
+            Assert.IsFalse(ParkFeatureBuilder.IsKicker(ParkPiece.DownBox));
+
+            ParkFeatureBuilder.GetKickerDims(ParkPiece.LogRamp, out float width, out float zLip, out float yLip, out float yBottom, out float flare);
+            Assert.AreEqual(LogRampArt.Width, width);
+            Assert.AreEqual(LogRampArt.ZLip, zLip, 1e-3f);
+            Assert.AreEqual(LogRampArt.YLip, yLip, 1e-3f);
+            Assert.AreEqual(LogRampArt.YBottom, yBottom, 1e-3f);
+            Assert.AreEqual(LogRampArt.Flare, flare, 1e-3f);
+
+            ParkFeatureBuilder.GetPieceSpacing(ParkPiece.LogRamp, out float footprint, out float after, out float gap, out float bodyHalfWidth);
+            Assert.AreEqual(zLip, footprint, 1e-4f);
+            Assert.AreEqual(LogRampArt.After, after);
+            Assert.AreEqual(LogRampArt.Gap, gap);
+            Assert.AreEqual(LogRampArt.BodyHalfWidth, bodyHalfWidth, 1e-3f);
+
+            // The three kickers keep their sizes
+            ParkFeatureBuilder.GetKickerDims(ParkPiece.KickerLarge, out width, out zLip, out _, out _, out _);
+            Assert.AreEqual(6f, width);
+            Assert.AreEqual(8.5f * Mathf.Cos(24f * Mathf.Deg2Rad), zLip, 1e-4f);
+            ParkFeatureBuilder.GetPieceSpacing(ParkPiece.KickerMedium, out footprint, out after, out gap, out _);
+            Assert.AreEqual(6.5f * Mathf.Cos(20f * Mathf.Deg2Rad), footprint, 1e-4f);
+            Assert.AreEqual(88f, after);
+            Assert.AreEqual(58f, gap);
+        }
+
+        [Test]
+        public void PieceWeights_SumToOneInEveryTier()
+        {
+            for (int tier = 0; tier < 3; tier++)
+            {
+                float sum = 0f;
+                foreach (ParkPiece piece in System.Enum.GetValues(typeof(ParkPiece)))
+                {
+                    float weight = ParkFeatureBuilder.PieceWeight(tier, piece);
+                    Assert.GreaterOrEqual(weight, 0f, piece + " in tier " + tier);
+                    sum += weight;
+                }
+                Assert.AreEqual(1f, sum, 1e-5f, "tier " + tier);
+            }
+
+            Assert.AreEqual(0f, ParkFeatureBuilder.PieceWeight(0, ParkPiece.LogRamp), "no log ramps on the tutorial slopes");
+            Assert.AreEqual(0.15f, ParkFeatureBuilder.PieceWeight(1, ParkPiece.LogRamp), 1e-6f);
+            Assert.AreEqual(0.15f, ParkFeatureBuilder.PieceWeight(2, ParkPiece.LogRamp), 1e-6f);
         }
     }
 }
