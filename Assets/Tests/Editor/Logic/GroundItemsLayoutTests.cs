@@ -11,8 +11,9 @@ namespace Shredsquatch.Tests.Editor
     /// The ground items (GroundItemsLayout): rock outcrops out on the open mountain, stumps and
     /// logs on the groomed runs' margins and split-rail fences along the open runs. Each is
     /// planned by one chunk, keeps off the runs, reserved ground, the ice, blocked ground and the
-    /// start lane over its whole footprint, they come about as often as the vegetation brief
-    /// asks, and a chunk of them stays cheap to draw.
+    /// start lane over its whole footprint, the outcrops keep out of the forest's thickets and
+    /// off its trees, they come about as often as the vegetation brief asks, and a chunk of them
+    /// stays cheap to draw.
     /// </summary>
     [TestFixture]
     public class GroundItemsLayoutTests
@@ -311,6 +312,82 @@ namespace Shredsquatch.Tests.Editor
                 }
             }
             Assert.Greater(outcrops, 2000);
+        }
+
+        [Test]
+        public void Outcrops_RollOnTheForestsCells()
+        {
+            // An outcrop's cell is a thicket's cell, so it can tell whether the forest plants one
+            // there; and a cell whose centre is deep enough in a grove for a thicket holds none
+            Assert.AreEqual(ForestLayout.ThicketCell, GroundItemsLayout.OutcropCell);
+            Assert.LessOrEqual(GroundItemsLayout.GroveSkip, ForestLayout.ThicketCover);
+        }
+
+        [Test]
+        public void Outcrops_KeepOutOfThicketCells_AndOffTheForestsTrees()
+        {
+            // Both layouts as the generator plans them, with one grove cover. A thicket is judged
+            // by the groves at its own centre, so it can stand in a cell whose centre is in the
+            // open: no outcrop there all the same, and no tree of the forest (band, thicket or
+            // sapling) on an outcrop's footprint or within a trunk's radius of it
+            const double Cell = GroundItemsLayout.OutcropCell;
+            var s = DefaultSettings();
+            int outcrops = 0, near = 0, openThicketCells = 0;
+            var trees = new List<ForestLayout.Tree>();
+            foreach (int seed in Seeds)
+            {
+                Func<double, double, double> cover = (x, z) => GroveStandIn.Cover(seed, x, z);
+                for (int cx = ChunkMinX; cx <= ChunkMaxX; cx++)
+                {
+                    for (int cz = ChunkMinZ; cz <= ChunkMaxZ; cz++)
+                    {
+                        // The chunk's forest, and a metre past its edges for a trunk just over one
+                        double minX = (cx - 0.5) * ChunkSize, minZ = (cz - 0.5) * ChunkSize;
+                        trees.Clear();
+                        ForestLayout.Plan(seed, s, minX - 1, minZ - 1, minX + ChunkSize + 1, minZ + ChunkSize + 1, cover, null, trees);
+
+                        // The chunk's 4 x 4 cells that hold a thicket though their centre is in the
+                        // open: those the cell's centre alone would not keep an outcrop out of
+                        int i0 = (int)Math.Floor(minX / Cell), j0 = (int)Math.Floor(minZ / Cell);
+                        for (int i = i0; i < i0 + 4; i++)
+                        {
+                            for (int j = j0; j < j0 + 4; j++)
+                            {
+                                ForestLayout.ThicketCentre(seed, i, j, out double tx, out double tz);
+                                bool open = cover((i + 0.5) * Cell, (j + 0.5) * Cell) < GroundItemsLayout.GroveSkip;
+                                if (open && ForestLayout.HasThicket(seed, i, j, tx, tz, cover)) openThicketCells++;
+                            }
+                        }
+
+                        foreach (GroundItemsLayout.Item item in PlanChunk(seed, s, cx, cz))
+                        {
+                            if (item.Kind != GroundItemsLayout.ItemKind.Outcrop) continue;
+                            outcrops++;
+                            string at = $"seed {seed} outcrop at ({item.X:F2}, {item.Z:F2})";
+
+                            int cellX = (int)Math.Floor(item.X / Cell), cellZ = (int)Math.Floor(item.Z / Cell);
+                            ForestLayout.ThicketCentre(seed, cellX, cellZ, out double thicketX, out double thicketZ);
+                            Assert.IsFalse(ForestLayout.HasThicket(seed, cellX, cellZ, thicketX, thicketZ, cover),
+                                at + $" shares cell ({cellX}, {cellZ}) with a thicket centred at ({thicketX:F2}, {thicketZ:F2})");
+
+                            foreach (ForestLayout.Tree tree in trees)
+                            {
+                                // How far out of the footprint the trunk stands, along it and across it
+                                double dx = tree.X - item.X, dz = tree.Z - item.Z;
+                                double along = Math.Abs(dx * item.DirX + dz * item.DirZ) - item.HalfLength;
+                                double across = Math.Abs(dx * item.DirZ - dz * item.DirX) - item.HalfWidth;
+                                double trunk = ForestArt.TrunkRadius * tree.Scale;
+                                Assert.IsFalse(along < trunk && across < trunk,
+                                    at + $": a {tree.Species} at ({tree.X:F2}, {tree.Z:F2}) stands on it");
+                                if (along < 10 && across < 10) near++;
+                            }
+                        }
+                    }
+                }
+            }
+            Assert.Greater(outcrops, 2000);
+            Assert.Greater(openThicketCells, 300, "no thicket in a cell whose centre is in the open");
+            Assert.Greater(near, 100, "no forest near enough to the outcrops to test");
         }
 
         [Test]

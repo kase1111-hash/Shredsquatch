@@ -43,7 +43,13 @@ namespace Shredsquatch.Terrain
         public const double CrestConvexity = 0.25;
         public const double CrestReach = 10;
 
-        /// <summary>No outcrop in a cell whose centre is this deep in a grove (the forest's thickets stand there).</summary>
+        /// <summary>
+        /// No outcrop in a cell whose centre is this deep in a grove, nor in a cell that holds one
+        /// of the forest's thickets (ForestLayout.HasThicket, on these same 64 m cells and with
+        /// the same grove cover), so the two never share a cell. A thicket asks for ThicketCover
+        /// at its own centre, up to 19.2 m off the cell's in x and in z, so one can stand where
+        /// the cell's centre is in the open.
+        /// </summary>
         public const double GroveSkip = 0.6;
 
         /// <summary>
@@ -51,7 +57,10 @@ namespace Shredsquatch.Terrain
         /// to 6, 0.5 to 9 km, with the vegetation brief's stand-in for the grove noise). The
         /// chances above hold over all cells, as the brief measured them (2.0 / 2.9 / 5.0
         /// outcrops per chunk): the groves hold none, so a cell in the open rolls against them
-        /// with its roll scaled by this, and holds an outcrop that much more often.
+        /// with its roll scaled by this, and holds an outcrop that much more often. The cells in
+        /// the open that hold a thicket hold none either (6% of them, which leaves 50% of all
+        /// cells), and this does not make up for them: that takes about 6% off the outcrops,
+        /// which come to 1.8 / 2.7 / 4.2 per chunk measured the same way (with Relief off).
         /// </summary>
         public const double GladeShare = 0.53;
 
@@ -203,7 +212,8 @@ namespace Shredsquatch.Terrain
         /// Adds the ground items that belong to chunk (chunkX, chunkZ) to output (world positions,
         /// not cleared first) and returns how many: its outcrops (at most MaxOutcropsPerChunk,
         /// the likeliest first), then its stumps and logs, then its fence posts. cover gives the
-        /// grove cover (0-1) at a world point; blocked (optional) says where nothing may stand.
+        /// grove cover (0-1) at a world point, the one the forest is planned with (so no outcrop
+        /// shares a cell with a thicket); blocked (optional) says where nothing may stand.
         /// </summary>
         public static int Plan(int seed, TerrainFeatureSettings s, int chunkX, int chunkZ, float chunkSize,
             Func<double, double, double> cover, Func<double, double, bool> blocked, List<Item> output)
@@ -265,7 +275,8 @@ namespace Shredsquatch.Terrain
         /// The outcrops of the 64 m cells the chunk holds. A cell rolls once (scaled by
         /// GladeShare): under its zone's chance it holds an outcrop anywhere; under that plus
         /// CrestBonus only on a crest. It tries OutcropSpots spots and takes the first that is
-        /// clear over the outcrop's whole footprint. Cells deep in a grove hold none.
+        /// clear over the outcrop's whole footprint. A cell whose centre is deep in a grove
+        /// holds none, and nor does a cell that holds one of the forest's thickets.
         /// </summary>
         private static void PlanOutcrops(int seed, TerrainFeatureSettings s, in Area area,
             Func<double, double, double> cover, Func<double, double, bool> blocked, List<Item> output)
@@ -286,6 +297,11 @@ namespace Shredsquatch.Terrain
                     double chance = OutcropChance(cellZ);
                     if (roll >= chance + CrestBonus) continue;
                     if (cover != null && cover(cellX, cellZ) >= GroveSkip) continue;
+
+                    // The forest judges a thicket by the groves at its own centre, up to 19.2 m off
+                    // the cell's in x and in z, so a cell whose centre is in the open can hold one
+                    ForestLayout.ThicketCentre(seed, i, j, out double thicketX, out double thicketZ);
+                    if (ForestLayout.HasThicket(seed, i, j, thicketX, thicketZ, cover)) continue;
 
                     uint look = TerrainFeatures.Hash(seed, i, j, SaltOutcropLook);
                     int variant = (int)(look % OutcropArt.Variants);

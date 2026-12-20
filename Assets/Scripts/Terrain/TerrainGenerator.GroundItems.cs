@@ -28,6 +28,8 @@ namespace Shredsquatch.Terrain
             {
                 double originX = coord.x * (double)_chunkSize;
                 double originZ = coord.y * (double)_chunkSize;
+
+                // The grove cover AddForest plans with, so no outcrop stands in a thicket's cell
                 GroundItemsLayout.ChunkModels items = GroundItemsLayout.Build(_seed, _features, coord.x, coord.y, _chunkSize,
                     (x, z) => ItemsSnowHeight(chunk, (float)(x - originX), (float)(z - originZ)),
                     (x, z) => GroveCover((float)x, (float)z),
