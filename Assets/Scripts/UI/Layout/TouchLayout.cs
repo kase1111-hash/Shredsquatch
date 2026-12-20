@@ -43,27 +43,73 @@ namespace Shredsquatch.UI.Layout
         private const uint ControlColor = 0x10161ECCu;
         private const uint LabelColor = 0xFFFFFFFFu;
 
+        // The buttons' sizes. A phone's canvas can be drawn at a third of its units (a 360 px
+        // wide portrait screen shows a 1080-unit canvas), and there these are about 90, 65 and
+        // 45 CSS px across: JUMP the right thumb's main target, GRAB and THROW an easy press
+        // beside it, VIEW and PAUSE still more than the 44 px a fingertip needs.
+        private const float JumpSize = 270f;
+        private const float ActionSize = 196f;
+        private const float SmallSize = 136f;
+
+        // Between two controls, and between a control and the HUD or the sightline
+        private const float Gap = 16f;
+
+        // From the canvas's top to the bottom of the HUD's top-left corner (the mode line)
+        private const float TopLeftHud = 168f;
+
+        // JUMP's insets from the bottom-right corner. Landscape keeps it above the speed panel
+        // (whose top is 138 up); portrait has the corner to itself.
+        private const float WideJumpRight = 20f;
+        private const float WideJumpBottom = 154f;
+        private const float TallJumpRight = 24f;
+        private const float TallJumpBottom = 40f;
+
         public static UiScreen Build(UiFormat format)
         {
             var s = new UiScreen("Touch");
             bool tall = format == UiFormat.Tall;
 
-            // The stick's zone: the left of the screen under the top panels (landscape), or
-            // the lower left (portrait)
-            s.Group(StickZone, null, tall ? Area(0.5f, 0.45f, 0f) : Area(0.45f, 1f, 170f));
-            s.Image(StickHome, null, tall ? UiPlace.BottomLeft(90f, 260f, StickBaseSize, StickBaseSize)
-                : UiPlace.BottomLeft(160f, 190f, StickBaseSize, StickBaseSize), ToySprites.TouchRing, ControlColor);
-            s.Image(StickBase, null, UiPlace.BottomLeft(160f, 190f, StickBaseSize, StickBaseSize), ToySprites.TouchRing, ControlColor).Hide();
-            s.Image(StickKnob, null, UiPlace.BottomLeft(245f, 275f, StickKnobSize, StickKnobSize), ToySprites.TouchDisc, ControlColor).Hide();
+            // The stick's zone and where its ring waits. Landscape: the left half, short of the
+            // sightline and of the distance panel and mode line above. Portrait: the bottom half,
+            // under the sightline and short of the buttons at the right. The ring sits in from the
+            // corner, where a resting left thumb finds it (in landscape just above the powerups,
+            // whose stack reaches 170 up).
+            s.Group(StickZone, null, tall
+                ? Zone(1f, 0.5f, TallJumpRight + JumpSize + Gap + ActionSize + Gap, HudLayout.SightlineBelow + Gap)
+                : Zone(0.5f, 1f, HudLayout.SightlineHalfWidth + Gap, TopLeftHud + Gap));
+            UiPlace home = tall ? UiPlace.BottomLeft(48f, 40f, StickBaseSize, StickBaseSize)
+                : UiPlace.BottomLeft(150f, 172f, StickBaseSize, StickBaseSize);
+            s.Image(StickHome, null, home, ToySprites.TouchRing, ControlColor);
 
-            // The buttons: JUMP under the right thumb, GRAB and THROW beside it, the view and
-            // pause buttons under the score panel
-            Button(s, Jump, JumpLabel, "JUMP", tall ? UiPlace.BottomRight(80f, 280f, 240f, 240f) : UiPlace.BottomRight(120f, 190f, 240f, 240f), 40);
+            // The overlay moves these to the finger: kept on the bottom-left corner, so their
+            // position is the finger's in canvas units less half their size
+            s.Image(StickBase, null, home, ToySprites.TouchRing, ControlColor).Hide();
+            float knobInset = (StickBaseSize - StickKnobSize) * 0.5f;
+            s.Image(StickKnob, null, UiPlace.BottomLeft(home.X + knobInset, home.Y + knobInset, StickKnobSize, StickKnobSize),
+                ToySprites.TouchDisc, ControlColor).Hide();
+
+            // JUMP under the right thumb, GRAB and THROW beside it. Landscape: GRAB and THROW
+            // stacked to the left of JUMP, from a gap above its foot. Portrait: GRAB to the left
+            // and THROW above, an L round JUMP that the thumb reaches from the corner.
+            float right = tall ? TallJumpRight : WideJumpRight;
+            float bottom = tall ? TallJumpBottom : WideJumpBottom;
+            Button(s, Jump, JumpLabel, "JUMP", UiPlace.BottomRight(right, bottom, JumpSize, JumpSize), 44);
             s.Image(JumpCharge, Jump, UiPlace.Stretch(), ToySprites.TouchRing, UiColors.Accent).Hide();
-            Button(s, Grab, GrabLabel, "GRAB", tall ? UiPlace.BottomRight(340f, 200f, 170f, 170f) : UiPlace.BottomRight(400f, 170f, 170f, 170f), 30);
-            Button(s, Throw, ThrowLabel, "THROW", tall ? UiPlace.BottomRight(110f, 560f, 170f, 170f) : UiPlace.BottomRight(380f, 400f, 170f, 170f), 28);
-            Button(s, View, ViewLabel, "VIEW", UiPlace.TopRight(150f, 150f, 110f, 110f), 22);
-            Button(s, Pause, PauseLabel, "II", UiPlace.TopRight(24f, 150f, 110f, 110f), 32);
+            if (tall)
+            {
+                Button(s, Grab, GrabLabel, "GRAB", UiPlace.BottomRight(right + JumpSize + Gap, bottom, ActionSize, ActionSize), 34);
+                Button(s, Throw, ThrowLabel, "THROW", UiPlace.BottomRight(right, bottom + JumpSize + Gap, ActionSize, ActionSize), 32);
+            }
+            else
+            {
+                float grab = bottom + Gap;
+                Button(s, Grab, GrabLabel, "GRAB", UiPlace.BottomRight(right + JumpSize + Gap, grab, ActionSize, ActionSize), 34);
+                Button(s, Throw, ThrowLabel, "THROW", UiPlace.BottomRight(right + JumpSize + Gap, grab + ActionSize + Gap, ActionSize, ActionSize), 32);
+            }
+
+            // The view and pause buttons under the score panel (its bottom is 132 from the top)
+            Button(s, View, ViewLabel, "VIEW", UiPlace.TopRight(24f + SmallSize + Gap, 148f, SmallSize, SmallSize), 26);
+            Button(s, Pause, PauseLabel, "II", UiPlace.TopRight(24f, 148f, SmallSize, SmallSize), 38);
 
             return s;
         }
@@ -75,15 +121,15 @@ namespace Shredsquatch.UI.Layout
         }
 
         /// <summary>
-        /// A zone standing on the bottom-left corner: fractions of the canvas across and up,
-        /// less an inset from the top.
+        /// A zone standing on the bottom-left corner: fractions of the canvas across and up, less
+        /// insets from its right and top edges.
         /// </summary>
-        private static UiPlace Area(float maxX, float maxY, float insetTop)
+        private static UiPlace Zone(float maxX, float maxY, float insetRight, float insetTop)
         {
             return new UiPlace
             {
                 AnchorMinX = 0f, AnchorMinY = 0f, AnchorMaxX = maxX, AnchorMaxY = maxY,
-                PivotX = 0f, PivotY = 0f, X = 0f, Y = 0f, W = 0f, H = -insetTop
+                PivotX = 0f, PivotY = 0f, X = 0f, Y = 0f, W = -insetRight, H = -insetTop
             };
         }
     }

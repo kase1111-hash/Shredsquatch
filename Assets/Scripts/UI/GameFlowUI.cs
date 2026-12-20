@@ -193,10 +193,12 @@ namespace Shredsquatch.UI
             UiFactory.EnsureEventSystem();
             _canvas = UiFactory.CreateCanvas("Menu Canvas", SortingOrder);
 
-            AddScreen(Page.Title, MenuLayout.BuildTitle(), MenuLayout.TitleItems);
-            AddScreen(Page.Pause, MenuLayout.BuildPause(), MenuLayout.PauseItems);
-            AddScreen(Page.GameOver, MenuLayout.BuildGameOver(), MenuLayout.OverItems);
-            AddScreen(Page.Settings, MenuLayout.BuildSettings(), MenuLayout.SettingsItems);
+            // Laid out for the screen's shape now; LateUpdate follows it if it changes
+            _format = UiFormats.ForScreen(Screen.width, Screen.height);
+            AddScreen(Page.Title, MenuLayout.BuildTitle(_format), MenuLayout.TitleItems);
+            AddScreen(Page.Pause, MenuLayout.BuildPause(_format), MenuLayout.PauseItems);
+            AddScreen(Page.GameOver, MenuLayout.BuildGameOver(_format), MenuLayout.OverItems);
+            AddScreen(Page.Settings, MenuLayout.BuildSettings(_format), MenuLayout.SettingsItems);
 
             _views[Page.Title].SetText(MenuLayout.TitleVersion, "v" + Constants.Version.Number);
             BuildPreview(_views[Page.Settings]);
@@ -255,6 +257,53 @@ namespace Shredsquatch.UI
             _preview = go.AddComponent<RawImage>();
             _preview.raycastTarget = false;
             _preview.enabled = false;
+        }
+
+        #endregion
+
+        #region Screen shape
+
+        // The shape the pages are laid out for (UiFormat.Tall for a phone held upright)
+        private UiFormat _format;
+
+        /// <summary>
+        /// Follows the screen's shape: when it crosses UiFormats.TallBelowAspect (a phone turned,
+        /// a window dragged narrow) every page is re-placed where it stands, open or not, and then
+        /// what this class places over the layouts itself: the colour chip beside its name, and
+        /// the rider picture in a box that has changed shape. Kept apart from the input handling
+        /// in Update.
+        /// </summary>
+        private void LateUpdate()
+        {
+            // A window with no size (minimised) has no shape to follow
+            if (_canvas == null || Screen.width <= 0 || Screen.height <= 0) return;
+
+            UiFormat format = UiFormats.ForScreen(Screen.width, Screen.height);
+            if (format == _format) return;
+
+            _format = format;
+            foreach (KeyValuePair<Page, UiView> page in _views)
+            {
+                UiFactory.Relayout(page.Value, PageLayout(page.Key, format));
+            }
+
+            if (_views.TryGetValue(Page.Settings, out UiView settings) && settings.IsActive(MenuLayout.SetColourChip))
+            {
+                PlaceChip(settings, MenuLayout.SetColour + MenuLayout.ValueSuffix);
+            }
+            FitPreview();
+        }
+
+        private static UiScreen PageLayout(Page page, UiFormat format)
+        {
+            switch (page)
+            {
+                case Page.Title: return MenuLayout.BuildTitle(format);
+                case Page.Pause: return MenuLayout.BuildPause(format);
+                case Page.GameOver: return MenuLayout.BuildGameOver(format);
+                case Page.Settings: return MenuLayout.BuildSettings(format);
+                default: return null;
+            }
         }
 
         #endregion

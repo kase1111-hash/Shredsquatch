@@ -7,8 +7,10 @@ using Shredsquatch.UI.Layout;
 namespace Shredsquatch.Tests.Editor
 {
     /// <summary>
-    /// The HUD and menu layouts are plain data solved the way Unity's RectTransform and
-    /// CanvasScaler solve them, so they can be checked for clipping and overlap without a scene.
+    /// The HUD and menu layouts are plain data solved the way Unity's RectTransform solves them,
+    /// on the canvas size UiCanvasFit scales the game's canvases to, so they can be checked for
+    /// clipping and overlap without a scene. These are the landscape layouts at desktop sizes;
+    /// PhoneLayoutTests covers phones, tablets and the upright layouts.
     /// </summary>
     [TestFixture]
     public class UiLayoutTests
@@ -62,6 +64,86 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(expected, scale, 0.0001f);
             Assert.AreEqual(1024f / expected, w, 0.01f);
             Assert.AreEqual(768f / expected, h, 0.01f);
+        }
+
+        [Test]
+        public void CanvasSize_LeavesDesktopScreensAsTheyWere()
+        {
+            // The floors are for phones: every desktop shape gets the canvas it always had, the
+            // reference area matched half to the width and half to the height
+            foreach (float[] size in ScreenSizes)
+            {
+                UiLayoutSolver.CanvasSize(size[0], size[1], out float w, out float h, out float scale);
+                float matched = (float)System.Math.Sqrt((size[0] / 1920.0) * (size[1] / 1080.0));
+                string at = $" at {size[0]}x{size[1]}";
+
+                Assert.AreEqual(matched, scale, 0.00001f, "scale" + at);
+                Assert.AreEqual(size[0] / matched, w, 0.01f, "width" + at);
+                Assert.AreEqual(size[1] / matched, h, 0.01f, "height" + at);
+                Assert.AreEqual(1920f * 1080f, w * h, 2f, "area" + at);
+                Assert.AreEqual(UiFormat.Wide, UiFormats.ForScreen(size[0], size[1]), at);
+            }
+
+            // ...the ultrawide one only just above the landscape floor
+            UiLayoutSolver.CanvasSize(2560f, 1080f, out _, out float ultrawideHeight, out _);
+            Assert.Greater(ultrawideHeight, UiLayoutSolver.WideMinHeight);
+            Assert.Less(ultrawideHeight, UiLayoutSolver.WideMinHeight + 1f);
+        }
+
+        [Test]
+        public void CanvasSize_KeepsAWideScreensCanvasTallEnough()
+        {
+            // 844x340 is wider than 2.37:1: matching would give a canvas about 914 tall, so the
+            // scale drops until it is 935, and the canvas widens instead
+            UiLayoutSolver.CanvasSize(844f, 340f, out float w, out float h, out float scale);
+            Assert.AreEqual(UiLayoutSolver.WideMinHeight, h, 0.01f);
+            Assert.AreEqual(340f / UiLayoutSolver.WideMinHeight, scale, 0.00001f);
+            Assert.AreEqual(844f / scale, w, 0.01f);
+            Assert.Less(scale, (float)System.Math.Sqrt((844.0 / 1920.0) * (340.0 / 1080.0)));
+
+            // A landscape phone short of that ratio is matched as usual
+            UiLayoutSolver.CanvasSize(844f, 390f, out w, out h, out scale);
+            Assert.AreEqual((float)System.Math.Sqrt((844.0 / 1920.0) * (390.0 / 1080.0)), scale, 0.00001f);
+            Assert.Greater(h, UiLayoutSolver.WideMinHeight);
+
+            // Exactly 5:4 is still landscape, and needs no floor
+            Assert.AreEqual(UiFormat.Wide, UiFormats.For(1250f, 1000f));
+            UiLayoutSolver.CanvasSize(1250f, 1000f, out w, out h, out _);
+            Assert.AreEqual(1920f * 1080f, w * h, 2f);
+        }
+
+        [Test]
+        public void CanvasSize_KeepsAnUprightScreensCanvasWideEnough()
+        {
+            // An upright phone is matched as usual while its canvas is at least 900 wide...
+            UiLayoutSolver.CanvasSize(390f, 844f, out float w, out float h, out float scale);
+            Assert.AreEqual((float)System.Math.Sqrt((390.0 / 1920.0) * (844.0 / 1080.0)), scale, 0.00001f);
+            Assert.Greater(w, UiLayoutSolver.TallMinWidth);
+            Assert.AreEqual(UiFormat.Tall, UiFormats.For(w, h));
+
+            // ...and one narrower than about 1:2.56 gets a 900-wide canvas, taller instead
+            UiLayoutSolver.CanvasSize(300f, 900f, out w, out h, out scale);
+            Assert.AreEqual(UiLayoutSolver.TallMinWidth, w, 0.01f);
+            Assert.AreEqual(300f / UiLayoutSolver.TallMinWidth, scale, 0.00001f);
+            Assert.AreEqual(2700f, h, 0.01f);
+
+            // A square screen is upright: the menus' single column suits it better
+            UiLayoutSolver.CanvasSize(1000f, 1000f, out w, out h, out _);
+            Assert.AreEqual(UiFormat.Tall, UiFormats.For(w, h));
+            Assert.AreEqual(1440f, w, 0.01f);
+        }
+
+        [Test]
+        public void CanvasSize_GivesTheReferenceCanvasToAScreenWithNoSize()
+        {
+            // A minimised window, or a page still laying out, must not make an infinite canvas
+            foreach (float[] size in new[] { new[] { 0f, 0f }, new[] { 800f, 0f }, new[] { -5f, 600f }, new[] { float.NaN, 600f } })
+            {
+                UiLayoutSolver.CanvasSize(size[0], size[1], out float w, out float h, out float scale);
+                Assert.AreEqual(UiLayoutSolver.ReferenceWidth, w, $"{size[0]}x{size[1]}");
+                Assert.AreEqual(UiLayoutSolver.ReferenceHeight, h, $"{size[0]}x{size[1]}");
+                Assert.AreEqual(1f, scale, $"{size[0]}x{size[1]}");
+            }
         }
 
         [Test]

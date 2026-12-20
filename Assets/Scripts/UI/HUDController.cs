@@ -72,9 +72,10 @@ namespace Shredsquatch.UI
         private static readonly Color GotAwayColor = UiFactory.ToColor(UiColors.Dim);
         private static readonly Color RewardColor = UiFactory.ToColor(UiColors.Gold);
 
-        // Runtime HUD
+        // Runtime HUD, and the screen shape it is laid out for
         private Canvas _canvas;
         private UiView _view;
+        private UiFormat _format;
 
         // Player parts, found from _player
         private JumpController _jump;
@@ -227,7 +228,8 @@ namespace Shredsquatch.UI
             try
             {
                 _canvas = UiFactory.CreateCanvas("HUD Canvas", SortingOrder);
-                _view = UiFactory.Build(HudLayout.Build(), _canvas.transform, font);
+                _format = UiFormats.ForScreen(Screen.width, Screen.height);
+                _view = UiFactory.Build(HudLayout.Build(_format), _canvas.transform, font);
 
                 // Nothing on the HUD is clickable; don't let it swallow menu clicks
                 var raycaster = _canvas.GetComponent<GraphicRaycaster>();
@@ -255,6 +257,25 @@ namespace Shredsquatch.UI
             }
         }
 
+        /// <summary>
+        /// Re-place the HUD when the screen changes shape across UiFormats.TallBelowAspect (a
+        /// phone turned, a window dragged narrow). Checked in every state, so a HUD hidden under
+        /// a menu is right when it shows again. The balance marker is put back on its track by
+        /// UpdateMeters each frame, and the popups' punch is only their scale, which a relayout
+        /// leaves alone.
+        /// </summary>
+        private void WatchFormat()
+        {
+            // A window with no size (minimised) has no shape to follow
+            if (_view == null || _view.Root == null || Screen.width <= 0 || Screen.height <= 0) return;
+
+            UiFormat format = UiFormats.ForScreen(Screen.width, Screen.height);
+            if (format == _format) return;
+
+            _format = format;
+            UiFactory.Relayout(_view, HudLayout.Build(format));
+        }
+
         private static void HideSceneText(Text text, ref Font font)
         {
             if (text == null) return;
@@ -264,6 +285,8 @@ namespace Shredsquatch.UI
 
         private void Update()
         {
+            WatchFormat();
+
             GameManager gm = GameManager.Instance;
             if (gm == null || gm.CurrentState != GameState.Playing) return;
 

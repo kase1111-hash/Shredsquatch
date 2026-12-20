@@ -52,10 +52,48 @@ namespace Shredsquatch.UI.Layout
         public bool Hidden;                 // starts inactive
         public bool Shadow = true;          // Text: drop shadow
         public bool Outline;                // Text: dark outline, for text drawn straight over the snow
+        public bool Wrap;                   // Text: breaks onto more lines at the box's width rather than running past it
 
         public UiNode Hide()
         {
             Hidden = true;
+            return this;
+        }
+
+        public UiNode Wrapped()
+        {
+            Wrap = true;
+            return this;
+        }
+
+        public UiNode Sized(int fontSize)
+        {
+            FontSize = fontSize;
+            return this;
+        }
+
+        public UiNode Aligned(UiAlign align)
+        {
+            Align = align;
+            return this;
+        }
+
+        /// <summary>
+        /// Put the node somewhere else: the layouts for a portrait screen start from the landscape
+        /// ones and move what has to move, which keeps every id, parent and kind the same.
+        /// </summary>
+        public UiNode MoveTo(UiPlace place)
+        {
+            AnchorMinX = place.AnchorMinX;
+            AnchorMinY = place.AnchorMinY;
+            AnchorMaxX = place.AnchorMaxX;
+            AnchorMaxY = place.AnchorMaxY;
+            PivotX = place.PivotX;
+            PivotY = place.PivotY;
+            X = place.X;
+            Y = place.Y;
+            W = place.W;
+            H = place.H;
             return this;
         }
 
@@ -273,11 +311,23 @@ namespace Shredsquatch.UI.Layout
             }
             return null;
         }
+
+        /// <summary>
+        /// Re-place a node this screen already has (UiNode.MoveTo). Only a mistake in a layout
+        /// names one it lacks, so that throws rather than handing back null.
+        /// </summary>
+        public UiNode Move(string id, UiPlace place)
+        {
+            UiNode node = Find(id);
+            if (node == null) throw new ArgumentException($"Screen {Name} has no node '{id}'", nameof(id));
+            return node.MoveTo(place);
+        }
     }
 
     /// <summary>
-    /// Solves node rectangles the way Unity's RectTransform and CanvasScaler (Scale With Screen
-    /// Size) do, so a layout can be checked for overlaps and clipping at any aspect ratio.
+    /// Solves node rectangles the way Unity's RectTransform does, on the canvas size the game's
+    /// canvases are scaled to (UiCanvasFit applies CanvasSize's scale), so a layout can be
+    /// checked for overlaps and clipping at any aspect ratio.
     /// </summary>
     public static class UiLayoutSolver
     {
@@ -286,13 +336,50 @@ namespace Shredsquatch.UI.Layout
         public const float MatchWidthOrHeight = 0.5f;
 
         /// <summary>
-        /// The canvas size in reference pixels for a screen of the given pixel size.
+        /// The least a landscape (UiFormat.Wide) canvas is tall. Matching width and height half
+        /// and half keeps the canvas's area, so a phone wider than about 2.37:1 would get a
+        /// canvas too short for the HUD: its top and bottom rows are proven clear of each other
+        /// down to 935, the 2560x1080 canvas. Past that the scale shrinks and the canvas widens.
+        /// </summary>
+        public const float WideMinHeight = 935f;
+
+        /// <summary>
+        /// The least a portrait (UiFormat.Tall) canvas is wide: room for a menu row, and for the
+        /// HUD's corner panels side by side. A screen narrower than about 1:2.56 gets a taller
+        /// canvas instead of a thinner one.
+        /// </summary>
+        public const float TallMinWidth = 900f;
+
+        /// <summary>
+        /// The canvas size in reference pixels for a screen of the given pixel size, and the
+        /// scale (screen pixels per reference pixel) that gives it. The canvas always has the
+        /// screen's shape, so the format follows from the screen alone.
         /// </summary>
         public static void CanvasSize(float screenWidth, float screenHeight, out float width, out float height, out float scale)
         {
+            // A window that has no size yet (minimised, or a page still laying out) gets the
+            // reference canvas rather than an infinite or NaN one
+            if (!(screenWidth > 0f) || !(screenHeight > 0f))
+            {
+                width = ReferenceWidth;
+                height = ReferenceHeight;
+                scale = 1f;
+                return;
+            }
+
             double logWidth = Math.Log(screenWidth / ReferenceWidth, 2);
             double logHeight = Math.Log(screenHeight / ReferenceHeight, 2);
             scale = (float)Math.Pow(2, logWidth + (logHeight - logWidth) * MatchWidthOrHeight);
+
+            if (UiFormats.For(screenWidth, screenHeight) == UiFormat.Tall)
+            {
+                if (screenWidth / scale < TallMinWidth) scale = screenWidth / TallMinWidth;
+            }
+            else if (screenHeight / scale < WideMinHeight)
+            {
+                scale = screenHeight / WideMinHeight;
+            }
+
             width = screenWidth / scale;
             height = screenHeight / scale;
         }
