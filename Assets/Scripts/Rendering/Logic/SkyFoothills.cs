@@ -93,14 +93,14 @@ namespace Shredsquatch.Rendering
         public const float ParallaxDistance = 2000f;
 
         /// <summary>
-        /// The axis the hills turn about for parallax: the slope's own up (its normal), so they
+        /// The axis the hills turn about for parallax: the built slope's own up (its normal), so they
         /// turn in the plane of the slope's horizon and stay seated on it at any angle (within
         /// 0.06 degrees). Turned about the world's up instead, hills built for the side or the
         /// back of the slope, where its horizon is level or raised, would come round to the
         /// front, where it falls away, and stand that much higher than built: almost 4 degrees
         /// with the rider a kilometre across, 12 at a quarter turn.
         /// </summary>
-        public static readonly Vec3 ParallaxAxis = new Vec3(0f, 1f, SkyModel.SlopeGrade).Normalized();
+        public static readonly Vec3 ParallaxAxis = new Vec3(0f, 1f, SkyModel.StartGrade).Normalized();
 
         private const float Deg = MathF.PI / 180f;
 

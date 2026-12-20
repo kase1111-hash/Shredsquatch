@@ -4,6 +4,7 @@ using Shredsquatch.Core;
 using Shredsquatch.Player;
 using Shredsquatch.Powerups;
 using Shredsquatch.Progression;
+using Shredsquatch.Rendering;
 using Shredsquatch.Sasquatch;
 using Shredsquatch.Tricks;
 
@@ -56,6 +57,11 @@ namespace Shredsquatch.Audio
         private float _heartbeatTimer;
         private bool _chaseMusic;
         private bool _wasRepelled;
+
+        // The music follows the time of day the run has reached, so being put back up the slope
+        // never switches it back; and the last track asked for, which sets the next fade's pace
+        private readonly DayProgress _day = new DayProgress();
+        private MusicTrack? _musicAsked;
 
         // The rider's voice. A trick's name and points arrive just before its combo count
         private readonly RiderMood _mood = new RiderMood();
@@ -323,7 +329,7 @@ namespace Shredsquatch.Audio
                 audio.SilenceLoops();
             }
 
-            UpdateMusic(audio, state);
+            UpdateMusic(audio, gm, state);
             _lastState = state;
 
             _rumble = Mathf.MoveTowards(_rumble, 0f, dt * 1.5f);
@@ -461,16 +467,19 @@ namespace Shredsquatch.Audio
             _wasRepelled = repelled;
         }
 
-        private void UpdateMusic(AudioManager audio, GameState state)
+        private void UpdateMusic(AudioManager audio, GameManager gm, GameState state)
         {
             switch (state)
             {
                 case GameState.MainMenu:
-                    audio.PlayMusic(MusicTrack.Menu);
+                    AskForMusic(audio, MusicTrack.Menu);
                     audio.SetMusicDuck(1f);
                     break;
                 case GameState.Playing:
-                    audio.PlayMusic(_chaseMusic ? MusicTrack.Chase : MusicTrack.Ride);
+                    // The day's track for the time of day reached (Morning, Ride, Evening, Night),
+                    // the chase over all of them
+                    _day.Reach(gm.CurrentRun.Distance);
+                    AskForMusic(audio, MusicChoice.ForRide(_day.Phase, _chaseMusic));
                     audio.SetMusicDuck(_squashed ? 0f : (_falling ? FallMusicDuck : 1f));
                     break;
                 case GameState.Paused:
@@ -478,9 +487,21 @@ namespace Shredsquatch.Audio
                     break;
                 case GameState.GameOver:
                     // Silence makes the results land; the menu theme returns with the menu
-                    if (_lastState != GameState.GameOver) audio.StopMusic();
+                    if (_lastState != GameState.GameOver)
+                    {
+                        audio.StopMusic();
+                        _musicAsked = null;
+                    }
                     break;
             }
+        }
+
+        // A time-of-day change fades slowly, as the light does; any other change at the usual
+        // pace (MusicChoice.FadeFor). AudioManager ignores a track already asked for
+        private void AskForMusic(AudioManager audio, MusicTrack track)
+        {
+            audio.PlayMusic(track, MusicChoice.FadeFor(_musicAsked, track));
+            _musicAsked = track;
         }
 
         #region The rider's voice
@@ -564,6 +585,8 @@ namespace Shredsquatch.Audio
             _targetStreak = 0;
             _lastTargetTime = -10f;
             _chaseMusic = false;
+            _day.Reset();
+            _musicAsked = null;
             _heartbeatTimer = 0f;
             _footstepTimer = 0f;
             _growlTimer = Random.Range(3f, 6f);

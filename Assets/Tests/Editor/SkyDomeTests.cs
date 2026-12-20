@@ -2,20 +2,32 @@ using System;
 using NUnit.Framework;
 using Shredsquatch.Art;
 using Shredsquatch.Rendering;
+using Shredsquatch.Terrain;
 
 namespace Shredsquatch.Tests.Editor
 {
     /// <summary>
     /// SkyDome is shapes and colours as plain data, so what is drawn behind the mountain can be
     /// checked without a scene: the sky meets the fogged snow in the fog's colour, the sun is
-    /// where its light comes from, and the ridges and stars are the same every time.
+    /// where its light comes from, and the ridges and stars are the same every time. The day
+    /// repeats every 12 km, so the sweeps run over three days, and the backdrop, built for the
+    /// bunny slope, is pitched to lie on whatever slope the rider is on.
     /// </summary>
     [TestFixture]
     public class SkyDomeTests
     {
-        private const float MaxKm = 14f;
+        private const float MaxKm = 3f * DayCycle.DayKm;
 
-        private static readonly float[] SampleKm = { 0f, 1f, 2.5f, 4.5f, 6.5f, 8f, 9.5f, 10f, 10.2f, 12f };
+        // The first day, its night, the moonset, the sunrise, and the second day
+        private static readonly float[] SampleKm = { 0f, 1f, 2.5f, 4.5f, 6.5f, 8f, 9.5f, 10f, 10.2f, 11f, 11.5f, 12f, 12.2f, 13f, 22f, 24.5f };
+
+        // Grades the backdrop is pitched for: a gentle stretch, the main slope, and the couloir's floor
+        private static readonly float[] Grades = { 0.19f, SkyModel.MainGrade, 0.30f };
+
+        private static float Azimuth(Vec3 direction)
+        {
+            return MathF.Atan2(direction.X, direction.Z) * 180f / MathF.PI;
+        }
 
         private static float Elevation(Vec3 direction)
         {
@@ -71,7 +83,7 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void Horizon_FollowsTheFallOfTheSlope()
         {
-            float fall = MathF.Atan(SkyModel.SlopeGrade) * 180f / MathF.PI;
+            float fall = MathF.Atan(SkyModel.StartGrade) * 180f / MathF.PI;
 
             Assert.AreEqual(-fall, SkyDome.HorizonTilt(0f), 0.01f, "downhill the snow meets the sky below eye level");
             Assert.AreEqual(fall, SkyDome.HorizonTilt(180f), 0.01f, "uphill, above it");
@@ -80,6 +92,74 @@ namespace Shredsquatch.Tests.Editor
 
             Assert.AreEqual(-fall, Elevation(SkyDome.Direction(0f, 0f)), 0.01f);
             Assert.AreEqual(fall, Elevation(SkyDome.Direction(0f, 180f)), 0.01f);
+
+            // The backdrop is built for the bunny slope; any other grade has its own horizon
+            for (float azimuth = 0f; azimuth < 360f; azimuth += 15f)
+            {
+                Assert.AreEqual(SkyDome.HorizonTilt(azimuth), SkyDome.HorizonTilt(azimuth, SkyModel.StartGrade), 0f);
+            }
+            float mainFall = MathF.Atan(SkyModel.MainGrade) * 180f / MathF.PI;
+            Assert.AreEqual(-mainFall, SkyDome.HorizonTilt(0f, SkyModel.MainGrade), 0.01f);
+            Assert.AreEqual(mainFall, SkyDome.HorizonTilt(180f, SkyModel.MainGrade), 0.01f);
+        }
+
+        [Test]
+        public void TheBackdrop_PitchedForAGrade_MeetsThatSlope()
+        {
+            Assert.AreEqual(0f, SkyDome.TiltFor(SkyModel.StartGrade), 0f, "built for the bunny slope");
+            Assert.AreEqual(4.42f, SkyDome.TiltFor(SkyModel.MainGrade), 0.01f);
+            Assert.Greater(SkyDome.TiltFor(0.30f), SkyDome.TiltFor(SkyModel.MainGrade));
+
+            // Pitching forward takes the downhill side down and the uphill side up
+            Assert.Less(SkyDome.Pitch(new Vec3(0f, 0f, 1f), 5f).Y, 0f);
+            Assert.Greater(SkyDome.Pitch(new Vec3(0f, 0f, -1f), 5f).Y, 0f);
+            Assert.AreEqual(1f, SkyDome.Pitch(new Vec3(1f, 0f, 0f), 5f).X, 0f, "left and right stay put");
+
+            // The built horizon, pitched, is that slope's horizon all the way round: no gap
+            // between the backdrop and the edge of the snow in any direction
+            foreach (float grade in Grades)
+            {
+                float tilt = SkyDome.TiltFor(grade);
+                for (float azimuth = 0f; azimuth < 360f; azimuth += 5f)
+                {
+                    Vec3 pitched = SkyDome.Pitch(SkyDome.Direction(0f, azimuth), tilt);
+                    Assert.AreEqual(1f, pitched.Length, 1e-4f);
+                    Assert.AreEqual(SkyDome.HorizonTilt(Azimuth(pitched), grade), Elevation(pitched), 0.01f, $"grade {grade}, azimuth {azimuth}");
+                }
+            }
+        }
+
+        [Test]
+        public void TheBackdrop_FollowsTheCourse_WithoutJumps()
+        {
+            // Not pitched on the bunny slope, pitched for the main grade once on it, and never
+            // more than a fraction of a degree further in 10 m, in the couloir's drop-in included
+            Assert.AreEqual(0f, SkyDome.TiltFor(SkyDome.GradeAhead(0.0)), 1e-3f);
+            Assert.AreEqual(SkyModel.MainGrade, SkyDome.GradeAhead(3000.0), 1e-4f);
+
+            float previous = SkyDome.TiltFor(SkyDome.GradeAhead(-100.0));
+            for (int i = -9; i <= 3000; i++)
+            {
+                double z = i * 10.0;
+                float tilt = SkyDome.TiltFor(SkyDome.GradeAhead(z));
+                Assert.That(tilt, Is.InRange(-0.001f, 12f), $"at z {z}");
+                Assert.Less(Math.Abs(tilt - previous), 0.25f, $"at z {z}");
+                previous = tilt;
+            }
+        }
+
+        [Test]
+        public void TheGradeAhead_IsTheCoursesMeanFall()
+        {
+            Assert.AreEqual(SkyModel.StartGrade, SkyDome.GradeAhead(0.0, 10.0), 1e-4f, "the bunny slope");
+            Assert.AreEqual(SkyModel.MainGrade, SkyDome.GradeAhead(3000.0, 10.0), 1e-4f, "the main slope");
+            Assert.AreEqual((float)CourseMap.Grade(10300.0), SkyDome.GradeAhead(10300.0, 0.0), 1e-6f, "no reach: the grade where it is");
+            Assert.AreEqual(SkyDome.GradeAhead(5000.0, SkyDome.GradeReach), SkyDome.GradeAhead(5000.0), 0f);
+
+            // Across the end of the bunny slope the mean lies between the two grades
+            float across = SkyDome.GradeAhead(400.0, 400.0);
+            Assert.Greater(across, SkyModel.StartGrade);
+            Assert.Less(across, SkyModel.MainGrade);
         }
 
         [Test]
@@ -121,8 +201,8 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void TheSun_IsWhereItsLightComesFrom()
         {
-            float norm = MathF.Sqrt(1f + SkyModel.SlopeGrade * SkyModel.SlopeGrade);
-            var slopeNormal = new Vec3(0f, 1f / norm, SkyModel.SlopeGrade / norm);
+            float norm = MathF.Sqrt(1f + SkyModel.MainGrade * SkyModel.MainGrade);
+            var slopeNormal = new Vec3(0f, 1f / norm, SkyModel.MainGrade / norm);
 
             for (float km = 0f; km <= MaxKm; km += 0.25f)
             {
@@ -149,6 +229,13 @@ namespace Shredsquatch.Tests.Editor
             float azimuth = MathF.Atan2(toward.X, toward.Z) * 180f / MathF.PI;
             float aboveHorizon = Elevation(toward) - SkyDome.HorizonTilt(azimuth);
             Assert.Greater(aboveHorizon, SkyDome.RidgeCrest(0, azimuth), "the last of the sun stands over the ridges");
+
+            // On a steeper slope the ridges ahead are pitched down with the horizon, the sun stays put
+            foreach (float grade in Grades)
+            {
+                Vec3 crest = SkyDome.Pitch(SkyDome.Direction(SkyDome.RidgeCrest(0, azimuth), azimuth), SkyDome.TiltFor(grade));
+                Assert.Greater(Elevation(toward), Elevation(crest), $"grade {grade}");
+            }
         }
 
         #endregion
@@ -267,7 +354,7 @@ namespace Shredsquatch.Tests.Editor
             }
 
             Assert.AreEqual(0f, SkyDome.DiscAlpha(storm, 0f));
-            Assert.AreEqual(0f, SkyDome.StarAlpha(SkyDome.Overcast(SkyModel.Evaluate(12f, true), fog, 1f), 0f));
+            Assert.AreEqual(0f, SkyDome.StarAlpha(SkyDome.Overcast(SkyModel.Evaluate(11f, true), fog, 1f), 0f));
 
             // Fair weather keeps the sky overhead and takes the fog's colour at the horizon
             SkyState fair = SkyDome.Overcast(sky, sky.Horizon, 0f);
@@ -280,18 +367,24 @@ namespace Shredsquatch.Tests.Editor
         {
             Assert.AreEqual(1f, SkyDome.DiscAlpha(SkyModel.Evaluate(0f, true), 1f), 1e-4f, "dawn");
             Assert.AreEqual(1f, SkyDome.DiscAlpha(SkyModel.Evaluate(4.5f, true), 1f), 1e-4f, "midday");
-            Assert.AreEqual(1f, SkyDome.DiscAlpha(SkyModel.Evaluate(12f, true), 1f), 1e-4f, "night");
+            Assert.AreEqual(1f, SkyDome.DiscAlpha(SkyModel.Evaluate(11f, true), 1f), 1e-4f, "night");
+            Assert.AreEqual(1f, SkyDome.DiscAlpha(SkyModel.Evaluate(DayCycle.DayKm + 0.2f, true), 1f), 1e-4f, "the next sunrise");
 
-            // Where the light jumps from the setting sun to the moon there is nothing to see jump
-            Assert.AreEqual(0f, SkyDome.DiscAlpha(SkyModel.Evaluate(SkyModel.NightStartKm - 0.001f, true), 1f), 1e-4f);
-            Assert.AreEqual(0f, SkyDome.DiscAlpha(SkyModel.Evaluate(SkyModel.NightStartKm, true), 1f), 1e-4f);
+            // Where the light swings from the setting sun to the moon, and from the moon to the
+            // rising sun, there is nothing to see swing
+            foreach (float km in new[] { SkyModel.NightStartKm - 0.001f, SkyModel.NightStartKm, SkyModel.NightStartKm + 0.04f, 11.45f, 11.5f })
+            {
+                Assert.AreEqual(0f, SkyDome.DiscAlpha(SkyModel.Evaluate(km, true), 1f), 1e-4f, $"at {km} km");
+            }
 
-            Assert.Greater(SkyDome.DiscRadius(SkyModel.Evaluate(4.5f, true)), SkyDome.DiscRadius(SkyModel.Evaluate(12f, true)));
+            Assert.Greater(SkyDome.DiscRadius(SkyModel.Evaluate(4.5f, true)), SkyDome.DiscRadius(SkyModel.Evaluate(11f, true)));
 
             SkyColor sun = SkyDome.DiscColor(SkyModel.Evaluate(8.5f, true));
-            SkyColor moon = SkyDome.DiscColor(SkyModel.Evaluate(12f, true));
+            SkyColor moon = SkyDome.DiscColor(SkyModel.Evaluate(11f, true));
+            SkyColor rising = SkyDome.DiscColor(SkyModel.Evaluate(DayCycle.DayKm + 0.2f, true));
             Assert.Greater(sun.R, sun.B, "a setting sun is warm");
             Assert.Greater(moon.B, moon.R, "the moon is cold");
+            Assert.Greater(rising.R, rising.B, "a rising sun is warm");
         }
 
         [Test]
@@ -304,6 +397,13 @@ namespace Shredsquatch.Tests.Editor
 
             Assert.AreEqual(1f, SkyDome.StarAlpha(SkyModel.Evaluate(11f, true), 1f), 1e-5f);
             Assert.AreEqual(0f, SkyDome.StarAlpha(SkyModel.Evaluate(11f, true), 0f), 1e-5f, "not through a storm");
+
+            // ...and go in again with the next dawn
+            for (float km = DayCycle.DayKm + SkyModel.BlendKm; km <= DayCycle.DayKm + SkyModel.NightStartKm - SkyModel.BlendKm; km += 0.5f)
+            {
+                Assert.AreEqual(0f, SkyDome.StarAlpha(SkyModel.Evaluate(km, true), 1f), 1e-5f, $"at {km} km");
+            }
+            Assert.AreEqual(1f, SkyDome.StarAlpha(SkyModel.Evaluate(23f, true), 1f), 1e-5f);
         }
 
         #endregion
@@ -460,6 +560,36 @@ namespace Shredsquatch.Tests.Editor
             // A short buffer is filled as far as it goes, not overrun
             var few = new SkyColor[10];
             Assert.DoesNotThrow(() => SkyDome.ColorDome(sky, 1f, few));
+            Assert.DoesNotThrow(() => SkyDome.ColorDome(sky, 1f, few, 4f));
+        }
+
+        [Test]
+        public void DomeColours_Pitched_KeepTheGlowRoundTheSun()
+        {
+            // The dome is pitched but the sun is not: each vertex's glow is worked out where the
+            // vertex then points, so the warm patch stays round the disc
+            SkyState sky = SkyModel.Evaluate(8.5f, true);
+            var flat = new SkyColor[SkyDome.BuildDome().Vertices.Length];
+            var colors = new SkyColor[flat.Length];
+            SkyDome.ColorDome(sky, 1f, flat);
+            SkyDome.ColorDome(sky, 1f, colors, 0f);
+            for (int i = 0; i < flat.Length; i++) AssertSame(flat[i], colors[i], 0f, $"vertex {i} unpitched");
+
+            int columns = SkyDome.Segments + 1;
+            foreach (float grade in Grades)
+            {
+                float tilt = SkyDome.TiltFor(grade);
+                SkyDome.ColorDome(sky, 1f, colors, tilt);
+                for (int r = 0; r < SkyDome.Rings.Length; r++)
+                {
+                    for (int s = 0; s < columns; s += 5)
+                    {
+                        float ring = SkyDome.Rings[r];
+                        Vec3 pitched = SkyDome.Pitch(SkyDome.Direction(ring, SkyDome.DomeAzimuth(s)), tilt);
+                        AssertSame(SkyDome.DomeColor(sky, ring, pitched, 1f), colors[r * columns + s], 1e-6f, $"grade {grade}, ring {r}, segment {s}");
+                    }
+                }
+            }
         }
 
         [Test]
@@ -486,6 +616,13 @@ namespace Shredsquatch.Tests.Editor
 
                     float azimuth = s * 360f / SkyDome.RidgeSegments;
                     Assert.Less(foot, SkyDome.HorizonTilt(azimuth), "a ridge's foot is below the slope's horizon");
+
+                    // ...and stays below it on any slope the backdrop is pitched for
+                    foreach (float grade in Grades)
+                    {
+                        Vec3 pitched = SkyDome.Pitch(ridges.Vertices[layer * perLayer + s].Normalized(), SkyDome.TiltFor(grade));
+                        Assert.Less(Elevation(pitched), SkyDome.HorizonTilt(Azimuth(pitched), grade), $"grade {grade}, layer {layer}, segment {s}");
+                    }
                 }
             }
 

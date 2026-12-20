@@ -13,6 +13,11 @@ namespace Shredsquatch.Rendering
     /// world and before anything see-through, in a fixed order. They never write depth, so the
     /// mountain always covers them, and where there is no mountain they cover the camera's flat
     /// background colour. The foothills come last, so they cover the far ridges' lower slopes.
+    ///
+    /// The meshes are built for the bunny slope (SkyModel.StartGrade), where every run starts.
+    /// On a steeper slope the dome, the ridges and the foothills are pitched forward together
+    /// (SkyDome.TiltFor), so their horizon lies on that slope's. The stars and the sun or moon
+    /// belong to the sky, not to the slope, and are never pitched.
     /// </summary>
     public class SkyBackdrop : MonoBehaviour
     {
@@ -28,6 +33,9 @@ namespace Shredsquatch.Rendering
 
         // A sky that has moved less than this (in colour, 0-1, or degrees / 100) is not redrawn
         private const float RedrawStep = 0.0015f;
+
+        // A pitch that has moved less than this (degrees) does not redraw the dome's glow
+        private const float TiltRedrawStep = 0.15f;
 
         private Camera _camera;
         private bool _linear;
@@ -48,6 +56,14 @@ namespace Shredsquatch.Rendering
         private MeshRenderer _discRenderer;
         private Transform _disc;
         private Transform _hills;
+        private Transform _dome;
+        private Transform _ridges;
+
+        // The pitch for the slope ahead, in degrees and as a rotation, and the pitch the dome's
+        // colours were last worked out for. Identity until a sky is shown.
+        private float _tilt;
+        private Quaternion _pitch = Quaternion.identity;
+        private float _drawnTilt;
 
         private SkyColor[] _domeModel;
         private SkyColor[] _ridgeModel;
@@ -114,10 +130,10 @@ namespace Shredsquatch.Rendering
             _ridgeMaterial = NewMaterial(shader, FirstQueue + 3);
             _hillMaterial = NewMaterial(shader, FirstQueue + 4);
 
-            AddLayer("Dome", _domeMesh, _domeMaterial);
+            _dome = AddLayer("Dome", _domeMesh, _domeMaterial).transform;
             _starRenderer = AddLayer("Stars", _starMesh, _starMaterial);
             _discRenderer = AddLayer("Disc", _discMesh, _discMaterial);
-            AddLayer("Ridges", _ridgeMesh, _ridgeMaterial);
+            _ridges = AddLayer("Ridges", _ridgeMesh, _ridgeMaterial).transform;
 
             // After the ridges, so the nearer hills cover the far ones' lower slopes, and after
             // the disc, so a low sun goes down behind them
@@ -183,30 +199,53 @@ namespace Shredsquatch.Rendering
             }
 
             // The foothills are nearer than the far ridges: as the rider crosses the mountain
-            // they turn a little about the slope's up, so the hills ahead slide against the ridges
+            // they turn a little about the built slope's up, so the hills ahead slide against the
+            // ridges. Then they are pitched with the dome and the ridges for the slope ahead.
             if (_hills != null)
             {
                 Vec3 axis = SkyFoothills.ParallaxAxis;
                 float turn = SkyFoothills.ParallaxDegrees(camera.transform.position.x);
-                _hills.localRotation = Quaternion.AngleAxis(turn, new Vector3(axis.X, axis.Y, axis.Z));
+                _hills.localRotation = _pitch * Quaternion.AngleAxis(turn, new Vector3(axis.X, axis.Y, axis.Z));
             }
+        }
+
+        /// <summary>
+        /// Shows a sky over the bunny slope, as the title screen does: the other Show with
+        /// SkyModel.StartGrade.
+        /// </summary>
+        public void Show(SkyState sky, float clear)
+        {
+            Show(sky, clear, SkyModel.StartGrade);
         }
 
         /// <summary>
         /// Shows a sky. clear is 1 in fair weather and 0 in a storm (no glow, sun, stars or
         /// ridges). The sky should already carry the weather's colours: see SkyDome.Overcast.
+        /// grade is the slope the horizon should lie on, in metres down per metre forward (for
+        /// the course, SkyDome.GradeAhead). The caller eases it: the backdrop turns at once.
         /// </summary>
-        public void Show(SkyState sky, float clear)
+        public void Show(SkyState sky, float clear, float grade)
         {
             if (_domeMesh == null) return;
             clear = Mathf.Clamp01(clear);
 
+            float tilt = SkyDome.TiltFor(grade);
+            if (float.IsNaN(tilt) || float.IsInfinity(tilt)) tilt = 0f;
+            if (tilt != _tilt)
+            {
+                _tilt = tilt;
+                _pitch = Quaternion.Euler(tilt, 0f, 0f);
+                _dome.localRotation = _pitch;
+                _ridges.localRotation = _pitch;
+            }
+
             if (_hasDrawn && !Moved(sky, clear)) return;
             _drawn = sky;
             _drawnClear = clear;
+            _drawnTilt = _tilt;
             _hasDrawn = true;
 
-            SkyDome.ColorDome(sky, clear, _domeModel);
+            SkyDome.ColorDome(sky, clear, _domeModel, _tilt);
             Convert(_domeModel, _domeColors);
             _domeMesh.SetColors(_domeColors);
 
@@ -245,6 +284,7 @@ namespace Shredsquatch.Rendering
             // The foothills are lit like the land, by the sky's ambient light as well as the sun,
             // so a change in the ambient alone redraws them too
             return Mathf.Abs(clear - _drawnClear) > RedrawStep
+                || Mathf.Abs(_tilt - _drawnTilt) > TiltRedrawStep
                 || Mathf.Abs(sky.LightElevation - _drawn.LightElevation) > RedrawStep * 100f
                 || Mathf.Abs(Mathf.DeltaAngle(sky.LightAzimuth, _drawn.LightAzimuth)) > RedrawStep * 100f
                 || Mathf.Abs(sky.LightIntensity - _drawn.LightIntensity) > RedrawStep

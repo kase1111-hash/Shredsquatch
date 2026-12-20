@@ -1,4 +1,5 @@
 using System;
+using Shredsquatch.Terrain;
 
 namespace Shredsquatch.Rendering
 {
@@ -40,15 +41,24 @@ namespace Shredsquatch.Rendering
     }
 
     /// <summary>
-    /// The day the mountain lives through as the rider descends: dawn at the top, midday from 3 km,
-    /// dusk from 6 km, night from 10 km. Pure functions of distance, so the curves can be tested
-    /// and tuned without a scene. EnvironmentController applies the result.
+    /// The day the mountain lives through as the rider descends (DayCycle): dawn at the top,
+    /// midday from 3 km, dusk from 6 km, night from 10 km, and a new dawn every 12 km, the moon
+    /// going down and the sun coming up again across the turn of the day. Pure functions of
+    /// distance, so the curves can be tested and tuned without a scene. EnvironmentController
+    /// applies the result.
     /// </summary>
     public static class SkyModel
     {
-        public const float MiddayStartKm = 3f;
-        public const float DuskStartKm = 6f;
-        public const float NightStartKm = 10f;
+        public const float MiddayStartKm = DayCycle.MiddayStartKm;
+        public const float DuskStartKm = DayCycle.DuskStartKm;
+        public const float NightStartKm = DayCycle.NightStartKm;
+
+        /// <summary>
+        /// Where the sky starts to repeat: half a kilometre before the first nightfall. From here
+        /// on each DayCycle.DayKm of descent shows the same sky, so the first day is the only one
+        /// that starts with the start line's dawn; the others start with a sunrise.
+        /// </summary>
+        public const float RepeatFromKm = NightStartKm - BlendKm;
 
         /// <summary>Half the width of the blend between two phases' visibility, in km.</summary>
         public const float BlendKm = 0.5f;
@@ -62,10 +72,17 @@ namespace Shredsquatch.Rendering
         public const float StormVisibility = 50f;
 
         /// <summary>
-        /// The mountain's mean fall, metres down per metre forward (TerrainGenerator's slope bias).
-        /// The light is placed against it: see SlopeFacing.
+        /// The bunny slope's fall, metres down per metre forward (CourseMap's grade for the first
+        /// 600 m). Every run starts on it and the title screen looks down it, so the sky's
+        /// backdrop is built for it (SkyDome, SkyFoothills) and tilted from it to the grade ahead.
         /// </summary>
-        public const float SlopeGrade = 0.15f;
+        public const float StartGrade = (float)CourseMap.BunnyGrade;
+
+        /// <summary>
+        /// The main slope's fall past the bunny slope (CourseMap's grade from 1500 m), where most
+        /// of every run is ridden. The light is placed against it: see SlopeFacing.
+        /// </summary>
+        public const float MainGrade = (float)CourseMap.MainGrade;
 
         // exp(-(d * k)^2) = 0.5 at d = visibility
         private const float HalfFogFactor = 0.8326f;
@@ -105,7 +122,7 @@ namespace Shredsquatch.Rendering
         //
         // Levels are worked out in linear light, which is what the project renders in (colours
         // here are display values and are converted on the way in; see ToLinear). Sunlit snow
-        // on the mean slope lands just inside white at midday and takes the sun's colour at
+        // on the main slope lands just inside white at midday and takes the sun's colour at
         // dawn and dusk; snow lit past white loses its shape. Between, through the morning and
         // the afternoon, the sun is only a little warm, so the snow reads as a warm white and not
         // as sand or peach. By day the sunlit slope gets at
@@ -141,9 +158,9 @@ namespace Shredsquatch.Rendering
             new Key(5.5f, 40f, 110f, new SkyColor(1.00f, 0.93f, 0.70f), 1.10f, new SkyColor(0.54f, 0.64f, 0.84f), new SkyColor(0.70f, 0.82f, 0.95f), new SkyColor(0.20f, 0.46f, 0.88f),
                 new SkyColor(0.65f, 0.73f, 0.84f), new SkyColor(0.73f, 0.75f, 0.78f)),
             // ...and the afternoon hands over to dusk the same way
-            new Key(6.25f, 31f, 122.5f, new SkyColor(1.00f, 0.88f, 0.64f), 1.48f, new SkyColor(0.48f, 0.55f, 0.77f), new SkyColor(0.82f, 0.76f, 0.88f), new SkyColor(0.23f, 0.38f, 0.76f),
+            new Key(6.25f, 31f, 122.5f, new SkyColor(1.00f, 0.88f, 0.64f), 1.45f, new SkyColor(0.48f, 0.55f, 0.77f), new SkyColor(0.82f, 0.76f, 0.88f), new SkyColor(0.23f, 0.38f, 0.76f),
                 new SkyColor(0.65f, 0.65f, 0.72f), new SkyColor(0.74f, 0.68f, 0.68f)),
-            new Key(7.0f, 22f, 135f, new SkyColor(1.00f, 0.72f, 0.30f), 1.85f, new SkyColor(0.42f, 0.46f, 0.70f), new SkyColor(0.94f, 0.66f, 0.48f), new SkyColor(0.26f, 0.30f, 0.64f),
+            new Key(7.0f, 22f, 135f, new SkyColor(1.00f, 0.72f, 0.30f), 1.80f, new SkyColor(0.42f, 0.46f, 0.70f), new SkyColor(0.94f, 0.66f, 0.48f), new SkyColor(0.26f, 0.30f, 0.64f),
                 new SkyColor(0.65f, 0.57f, 0.59f), new SkyColor(0.75f, 0.60f, 0.58f)),
             new Key(9.2f, 6f, 155f, new SkyColor(1.00f, 0.42f, 0.22f), 0.95f, new SkyColor(0.30f, 0.30f, 0.52f), new SkyColor(0.76f, 0.42f, 0.40f), new SkyColor(0.14f, 0.14f, 0.38f),
                 new SkyColor(0.49f, 0.37f, 0.44f), new SkyColor(0.43f, 0.27f, 0.42f)),
@@ -153,56 +170,100 @@ namespace Shredsquatch.Rendering
                 new SkyColor(0.22f, 0.20f, 0.28f), new SkyColor(0.18f, 0.19f, 0.31f))
         };
 
+        // The night and the turn of the day, from the first sunset (NightStartKm) to a kilometre
+        // into the next day, where the day's own keys take over again (the second of SunKeys,
+        // a day later). The light can only swing round while it is too dim to see it move: just
+        // after sunset, to where the moon will show, and between the moonset and first light, to
+        // where the sun will come up, ahead and to the left like the moon. Every other change is
+        // slow enough that 10 m of riding moves nothing by more than SkyModelTests allows.
+        private static readonly Key Sunset = SunKeys[SunKeys.Length - 1];
+
         private static readonly Key Moon = new Key(
-            NightStartKm + BlendKm, 40f, 150f, new SkyColor(0.60f, 0.72f, 1.00f), 0.42f,
+            NightStartKm + 0.58f, 40f, 150f, new SkyColor(0.60f, 0.72f, 1.00f), 0.42f,
             new SkyColor(0.20f, 0.24f, 0.40f), new SkyColor(0.06f, 0.08f, 0.15f), new SkyColor(0.015f, 0.025f, 0.07f),
             new SkyColor(0.14f, 0.16f, 0.24f), new SkyColor(0.18f, 0.22f, 0.36f));
+
+        private static readonly Key[] NightKeys =
+        {
+            Sunset,
+
+            // In the dark the light swings round to the moon, keeping the sunset's colours
+            new Key(NightStartKm + 0.08f, Moon.Elevation, Moon.Azimuth, Sunset.Light, 0.03f, Sunset.Ambient, Sunset.Horizon, Sunset.Zenith,
+                Sunset.Equator, Sunset.Ground),
+
+            // The moon shows, and holds
+            Moon,
+            At(Moon, NightStartKm + 1.0f),
+
+            // It goes down ahead of the rider and fades: the darkest of the night
+            new Key(NightStartKm + 1.4f, 5f, 150f, new SkyColor(0.70f, 0.66f, 0.80f), 0.04f, new SkyColor(0.17f, 0.20f, 0.36f), new SkyColor(0.07f, 0.07f, 0.15f), new SkyColor(0.014f, 0.022f, 0.065f),
+                new SkyColor(0.12f, 0.13f, 0.21f), new SkyColor(0.15f, 0.18f, 0.31f)),
+
+            // First light: a dim glow low ahead and to the left, the haze turning violet
+            new Key(NightStartKm + 1.55f, 2f, 140f, new SkyColor(0.78f, 0.60f, 0.68f), 0.045f, new SkyColor(0.18f, 0.21f, 0.37f), new SkyColor(0.16f, 0.12f, 0.22f), new SkyColor(0.025f, 0.035f, 0.11f),
+                new SkyColor(0.14f, 0.14f, 0.22f), new SkyColor(0.16f, 0.18f, 0.31f)),
+
+            // Sunrise: a red sun climbing out of a rose haze
+            new Key(DayCycle.DayKm + 0.2f, 8f, 128f, new SkyColor(1.00f, 0.55f, 0.30f), 0.85f, new SkyColor(0.34f, 0.38f, 0.58f), new SkyColor(0.90f, 0.58f, 0.52f), new SkyColor(0.18f, 0.24f, 0.56f),
+                new SkyColor(0.58f, 0.48f, 0.53f), new SkyColor(0.56f, 0.42f, 0.44f)),
+
+            // ...and into the morning, a day after the first
+            At(SunKeys[1], DayCycle.DayKm + SunKeys[1].Km)
+        };
+
+        /// <summary>Where the night keys hand back to the day's: the morning key, a day on.</summary>
+        private static readonly float NightKeysEndKm = NightKeys[NightKeys.Length - 1].Km;
+
+        private static Key At(Key key, float km)
+        {
+            key.Km = km;
+            return key;
+        }
 
         /// <summary>
         /// The sky at a distance down the mountain. headlamp widens what the rider can see at night.
         /// </summary>
         public static SkyState Evaluate(float distanceKm, bool headlamp)
         {
-            if (float.IsNaN(distanceKm) || distanceKm < 0f) distanceKm = 0f;
+            float km = Timeline(distanceKm);
 
             SkyState state;
-            if (distanceKm < NightStartKm)
-            {
-                state = Blend(distanceKm);
-            }
-            else
-            {
-                // The sun's last key and the moon share no direction: the light is all but out at
-                // the switch, so only its colour and strength blend
-                Key sunset = SunKeys[SunKeys.Length - 1];
-                float t = Smooth((distanceKm - NightStartKm) / BlendKm);
-                state = new SkyState
-                {
-                    LightElevation = Moon.Elevation,
-                    LightAzimuth = Moon.Azimuth,
-                    LightColor = SkyColor.Lerp(sunset.Light, Moon.Light, t),
-                    LightIntensity = sunset.Intensity + (Moon.Intensity - sunset.Intensity) * t,
-                    Ambient = SkyColor.Lerp(sunset.Ambient, Moon.Ambient, t),
-                    Equator = SkyColor.Lerp(sunset.Equator, Moon.Equator, t),
-                    Ground = SkyColor.Lerp(sunset.Ground, Moon.Ground, t),
-                    Horizon = SkyColor.Lerp(sunset.Horizon, Moon.Horizon, t),
-                    Zenith = SkyColor.Lerp(sunset.Zenith, Moon.Zenith, t)
-                };
-            }
+            if (km < NightStartKm) state = Blend(SunKeys, km);
+            else if (km < NightKeysEndKm) state = Blend(NightKeys, km);
+            else state = Blend(SunKeys, km - DayCycle.DayKm);
 
-            state.Visibility = VisibilityAt(distanceKm, headlamp);
-            state.Night = Smooth((distanceKm - (NightStartKm - BlendKm)) / (2f * BlendKm));
+            state.Visibility = VisibilityOnTimeline(km, headlamp);
+            state.Night = NightOnTimeline(km);
             return state;
         }
 
-        private static SkyState Blend(float km)
+        /// <summary>
+        /// Where a distance falls on the sky's own timeline: the distance itself up to
+        /// RepeatFromKm, then round and round the same day from there. A distance that is not a
+        /// number, negative or infinite counts as the start line.
+        /// </summary>
+        public static float Timeline(float distanceKm)
         {
-            int last = SunKeys.Length - 1;
-            int i = 0;
-            while (i < last - 1 && km >= SunKeys[i + 1].Km) i++;
+            if (!(distanceKm > 0f) || float.IsInfinity(distanceKm)) return 0f;
+            if (distanceKm < RepeatFromKm) return distanceKm;
+            return RepeatFromKm + (distanceKm - RepeatFromKm) % DayCycle.DayKm;
+        }
 
-            Key a = SunKeys[i];
-            Key b = SunKeys[i + 1];
+        // 0 by day, 1 at night: in over the kilometre around nightfall, out over the one
+        // around the new dawn
+        private static float NightOnTimeline(float km)
+        {
+            return Edge(km, NightStartKm) - Edge(km, DayCycle.DayKm);
+        }
+
+        private static SkyState Blend(Key[] keys, float km)
+        {
+            int last = keys.Length - 1;
+            int i = 0;
+            while (i < last - 1 && km >= keys[i + 1].Km) i++;
+
+            Key a = keys[i];
+            Key b = keys[i + 1];
             float t = Smooth((km - a.Km) / (b.Km - a.Km));
 
             return new SkyState
@@ -220,19 +281,25 @@ namespace Shredsquatch.Rendering
         }
 
         /// <summary>
-        /// How squarely a light meets the mountain's mean slope: 0 when it skims along the snow
+        /// How squarely a light meets the main slope (MainGrade): 0 when it skims along the snow
         /// or comes from behind the hill, 1 when it falls straight onto it. This is the factor
         /// the slope's direct light is multiplied by.
         /// </summary>
         public static float SlopeFacing(float elevationDegrees, float azimuthDegrees)
+        {
+            return SlopeFacing(elevationDegrees, azimuthDegrees, MainGrade);
+        }
+
+        /// <summary>The same for a slope of any grade (metres down per metre forward).</summary>
+        public static float SlopeFacing(float elevationDegrees, float azimuthDegrees, float grade)
         {
             double elevation = elevationDegrees * Math.PI / 180.0;
             double azimuth = azimuthDegrees * Math.PI / 180.0;
 
             // The slope's normal is (0, 1, grade) normalised; the light travels along
             // (sin a cos e, -sin e, cos a cos e)
-            double facing = (Math.Sin(elevation) - SlopeGrade * Math.Cos(azimuth) * Math.Cos(elevation))
-                / Math.Sqrt(1.0 + SlopeGrade * SlopeGrade);
+            double facing = (Math.Sin(elevation) - grade * Math.Cos(azimuth) * Math.Cos(elevation))
+                / Math.Sqrt(1.0 + grade * grade);
             return facing < 0.0 ? 0f : (float)facing;
         }
 
@@ -247,15 +314,21 @@ namespace Shredsquatch.Rendering
         }
 
         /// <summary>
-        /// The light falling on the mean slope in one colour channel, in linear light: the
+        /// The light falling on the main slope in one colour channel, in linear light: the
         /// ambient plus the sun or moon where it faces them. 1 is as much as a white surface
         /// can show; the snow is a little under white, so slightly more than 1 still fits.
         /// </summary>
         public static float SlopeLight(SkyState sky, int channel)
         {
+            return SlopeLight(sky, channel, MainGrade);
+        }
+
+        /// <summary>The same on a slope of any grade.</summary>
+        public static float SlopeLight(SkyState sky, int channel, float grade)
+        {
             float ambient = channel == 0 ? sky.Ambient.R : (channel == 1 ? sky.Ambient.G : sky.Ambient.B);
             float light = channel == 0 ? sky.LightColor.R : (channel == 1 ? sky.LightColor.G : sky.LightColor.B);
-            return ToLinear(ambient) + sky.LightIntensity * SlopeFacing(sky.LightElevation, sky.LightAzimuth) * ToLinear(light);
+            return ToLinear(ambient) + sky.LightIntensity * SlopeFacing(sky.LightElevation, sky.LightAzimuth, grade) * ToLinear(light);
         }
 
         /// <summary>
@@ -263,12 +336,23 @@ namespace Shredsquatch.Rendering
         /// </summary>
         public static float VisibilityAt(float distanceKm, bool headlamp)
         {
+            return VisibilityOnTimeline(Timeline(distanceKm), headlamp);
+        }
+
+        private static float VisibilityOnTimeline(float km, bool headlamp)
+        {
             float night = headlamp ? NightVisibility : NightVisibilityNoLamp;
+            float day = DayCycle.DayKm;
 
             float v = DawnVisibility;
-            v += (MiddayVisibility - DawnVisibility) * Edge(distanceKm, MiddayStartKm);
-            v += (DuskVisibility - MiddayVisibility) * Edge(distanceKm, DuskStartKm);
-            v += (night - DuskVisibility) * Edge(distanceKm, NightStartKm);
+            v += (MiddayVisibility - DawnVisibility) * Edge(km, MiddayStartKm);
+            v += (DuskVisibility - MiddayVisibility) * Edge(km, DuskStartKm);
+            v += (night - DuskVisibility) * Edge(km, NightStartKm);
+
+            // The next day, as far as the timeline reaches before it repeats
+            v += (DawnVisibility - night) * Edge(km, day);
+            v += (MiddayVisibility - DawnVisibility) * Edge(km, day + MiddayStartKm);
+            v += (DuskVisibility - MiddayVisibility) * Edge(km, day + DuskStartKm);
             return v;
         }
 

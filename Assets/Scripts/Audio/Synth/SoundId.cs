@@ -122,11 +122,18 @@ namespace Shredsquatch.Audio.Synth
         StormLoop
     }
 
-    /// <summary>The three music loops. All are in A minor so they can be crossfaded.</summary>
+    /// <summary>
+    /// The music loops. All are in A minor so they can be crossfaded. The day rides to Morning
+    /// (dawn), Ride (midday), Evening (dusk) and Night; Chase is for the Sasquatch. Appended
+    /// only: AudioManager keeps one source per value, in this order. Nothing saves these numbers.
+    /// </summary>
     public enum MusicTrack
     {
         Menu,
         Ride,
-        Chase
+        Chase,
+        Morning,
+        Evening,
+        Night
     }
 }

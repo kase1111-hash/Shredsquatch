@@ -8,7 +8,9 @@ namespace Shredsquatch.Rendering
     /// <summary>
     /// Turns the mountain's day into light, fog and weather: applies SkyModel to the sun, the
     /// ambient light, the fog and the sky as the rider descends, switches on the headlamp at
-    /// night, and keeps snow falling around the camera (a blizzard in Storm mode).
+    /// night, and keeps snow falling around the camera (a blizzard in Storm mode). The day
+    /// repeats every 12 km (DayCycle); each part of it is announced once, the first time the
+    /// rider gets there in a run. The sky's backdrop and the headlamp follow the slope's grade.
     /// </summary>
     public class EnvironmentController : MonoBehaviour
     {
@@ -44,13 +46,14 @@ namespace Shredsquatch.Rendering
         // then peaks at about 0.6 (in linear light: bright, not burnt out) on the snow 4 to 5 m
         // ahead, gives 0.1 where the beam's centre lands 10 m out, and lights a tree 20 m away
         // at about 0.2. Beyond that the headlamp's work is done by the fog: with it the rider
-        // sees 80 m at night instead of 40.
+        // sees 80 m at night instead of 40. On steeper snow the lamp dips further by the extra
+        // fall (AimHeadlamp), so the centre lands 9 to 10 m out on any grade the course has.
         [Header("Headlamp (night, once unlocked)")]
         [SerializeField] private float _headlampIntensity = 70f;
         [SerializeField] private float _headlampRange = 80f;
         [SerializeField] private float _headlampAngle = 44f;
         [SerializeField] private float _headlampInnerAngle = 6f;
-        [Tooltip("Degrees below the camera's forward. The slope falls away at 8.5 degrees, so less than that never meets it.")]
+        [Tooltip("Degrees below level on the bunny slope, which falls away at 8.5 degrees (less than that never meets it). On steeper snow the lamp dips further by the extra fall.")]
         [SerializeField] private float _headlampDip = 18f;
 
         private const float SnowBoxSize = 32f;          // Storm visibility is 50 m; flakes further out are specks
@@ -60,6 +63,7 @@ namespace Shredsquatch.Rendering
         private const float SnowLifetime = 4f;
         private const float DayReflections = 0.6f;      // the scene's reflections are its daytime sky
         private const float NightReflections = 0.1f;
+        private const float HeadlampReach = 10f;        // metres: the headlamp is aimed for the snow this far ahead
 
         private Light _headlamp;
         private SkyBackdrop _sky;
@@ -75,8 +79,23 @@ namespace Shredsquatch.Rendering
         private SkyState _applied;
         private bool _hasApplied;
         private float _appliedStorm;
-        private TimeOfDay _lastPhase = TimeOfDay.Dawn;
         private bool _announcePhases;
+
+        // The slope the sky's backdrop lies on and the slope the headlamp is aimed at (metres
+        // down per metre forward), eased like the sky
+        private float _appliedGrade = SkyModel.StartGrade;
+        private float _appliedLampGrade = SkyModel.StartGrade;
+
+        // What the headlamp hangs from, the turn that came with it (FirstPersonCamera moves the
+        // camera's lights onto its own holder), and the dip it was last given
+        private Transform _headlampParent;
+        private Quaternion _headlampRest = Quaternion.identity;
+        private float _headlampAppliedDip;
+
+        // The furthest the rider has got into the day this run, and the phase banner waiting
+        // for the HUD's banner slot
+        private readonly DayProgress _day = new DayProgress();
+        private readonly PhaseBanners _banners = new PhaseBanners();
 
         /// <summary>Sideways wind on the snowfall in m/s (+X = blowing right). Set by Storm mode.</summary>
         public float WindX { get; set; }
@@ -121,6 +140,7 @@ namespace Shredsquatch.Rendering
                 GameManager.Instance.OnReturnedToMenu += HandleReturnedToMenu;
             }
 
+            FollowTheSlope(1f);
             Apply(Target(out float storm), storm, 1f);
         }
 
@@ -155,8 +175,10 @@ namespace Shredsquatch.Rendering
 
         private void HandleRunStarted()
         {
-            // A new run starts at dawn; no "MIDDAY" banner for the rewind
-            _lastPhase = TimeOfDay.Dawn;
+            // A new run starts at dawn of the first day; no "MIDDAY" banner for the rewind, and
+            // none left waiting from the last run
+            _day.Reset();
+            _banners.Clear();
             _announcePhases = true;
             _hasLastCameraPosition = false;
 
@@ -171,6 +193,8 @@ namespace Shredsquatch.Rendering
         {
             // The rider is put back at the start line under the title: snow in the air there
             // and the dawn sky at once, as at a run start, but no phase banners
+            _day.Reset();
+            _banners.Clear();
             _hasLastCameraPosition = false;
             _refillSnow = true;
             _snapSky = true;
@@ -183,6 +207,7 @@ namespace Shredsquatch.Rendering
             // Unscaled: the sky keeps settling behind the pause and title screens
             float k = _snapSky ? 1f : 1f - Mathf.Exp(-_blendSpeed * Time.unscaledDeltaTime);
             _snapSky = false;
+            FollowTheSlope(k);
             Apply(target, storm, k);
 
             UpdateSnow();
@@ -208,6 +233,54 @@ namespace Shredsquatch.Rendering
             }
 
             return state;
+        }
+
+        /// <summary>
+        /// Eases the slope the sky's backdrop lies on toward the course's mean grade over the
+        /// next 400 m (SkyDome.GradeAhead; the bunny slope under the title), and the slope the
+        /// headlamp is aimed at toward the mean grade over the next HeadlampReach metres. k is
+        /// the sky's easing: 1 snaps.
+        /// </summary>
+        private void FollowTheSlope(float k)
+        {
+            float sky = SkyModel.StartGrade;
+            float lamp = SkyModel.StartGrade;
+
+            GameManager gm = GameManager.Instance;
+            if (gm != null && gm.CurrentState != GameState.MainMenu && _camera != null)
+            {
+                double z = _camera.transform.position.z;
+                sky = SkyDome.GradeAhead(z);
+                lamp = SkyDome.GradeAhead(z, HeadlampReach);
+            }
+
+            _appliedGrade = Mathf.Lerp(_appliedGrade, sky, k);
+            _appliedLampGrade = Mathf.Lerp(_appliedLampGrade, lamp, k);
+            AimHeadlamp();
+        }
+
+        /// <summary>
+        /// Dips the headlamp _headlampDip below level, and further by however much more the
+        /// snow ahead falls than the bunny slope (SkyDome.TiltFor), so the beam's centre lands
+        /// 9 to 10 m ahead on any grade. The views it hangs from are level.
+        /// </summary>
+        private void AimHeadlamp()
+        {
+            if (_headlamp == null) return;
+            Transform lamp = _headlamp.transform;
+
+            // Moved onto another parent (FirstPersonCamera adopts the camera's lights, turning
+            // them by the holder's rest): keep that turn, under the dip
+            if (lamp.parent != _headlampParent)
+            {
+                _headlampParent = lamp.parent;
+                _headlampRest = lamp.localRotation * Quaternion.Inverse(Quaternion.Euler(_headlampAppliedDip, 0f, 0f));
+            }
+
+            float dip = _headlampDip + SkyDome.TiltFor(_appliedLampGrade);
+            if (Mathf.Abs(dip - _headlampAppliedDip) < 0.01f) return;
+            _headlampAppliedDip = dip;
+            lamp.localRotation = _headlampRest * Quaternion.Euler(dip, 0f, 0f);
         }
 
         private void Apply(SkyState target, float storm, float k)
@@ -273,7 +346,7 @@ namespace Shredsquatch.Rendering
             {
                 // The sky meets the land in the fog's own colour, storm and all
                 var fog = new SkyColor(horizon.r, horizon.g, horizon.b);
-                _sky.Show(SkyDome.Overcast(_applied, fog, _appliedStorm), 1f - _appliedStorm);
+                _sky.Show(SkyDome.Overcast(_applied, fog, _appliedStorm), 1f - _appliedStorm, _appliedGrade);
             }
 
             // The scene's default reflection is its daytime sky. Left at full strength the snow
@@ -374,8 +447,12 @@ namespace Shredsquatch.Rendering
 
             // Dipped past the fall of the slope so the beam lands on the snow ahead. The cone's
             // lower edge then reaches the ground about 3 m out, which keeps the patch at the
-            // rider's feet (where an inverse-square light would be blinding) out of it.
+            // rider's feet (where an inverse-square light would be blinding) out of it. Steeper
+            // snow dips it further (AimHeadlamp).
             go.transform.localRotation = Quaternion.Euler(_headlampDip, 0f, 0f);
+            _headlampParent = go.transform.parent;
+            _headlampRest = Quaternion.identity;
+            _headlampAppliedDip = _headlampDip;
 
             _headlamp = go.AddComponent<Light>();
             _headlamp.type = LightType.Spot;
@@ -549,29 +626,26 @@ namespace Shredsquatch.Rendering
 
         #endregion
 
+        /// <summary>
+        /// A banner for each part of the day the first time the rider gets there in a run:
+        /// only the furthest point counts, so being put back over a phase and riding on through
+        /// it again announces nothing. A banner waits for one already up (a section's name, a
+        /// warning) to finish, and is dropped if that takes longer than PhaseBanners.MaxWaitSeconds.
+        /// </summary>
         private void AnnouncePhaseChanges()
         {
             GameManager gm = GameManager.Instance;
             if (gm == null || gm.CurrentState != GameState.Playing) return;
 
-            TimeOfDay phase = gm.GetTimeOfDay();
-            if (phase == _lastPhase) return;
-            _lastPhase = phase;
-
-            if (!_announcePhases || HUDController.Instance == null) return;
-
-            switch (phase)
+            if (_day.Reach(gm.CurrentRun.Distance) && _announcePhases)
             {
-                case TimeOfDay.Midday:
-                    HUDController.Instance.Announce("MIDDAY", "The fog lifts. Make it count.", 2.5f);
-                    break;
-                case TimeOfDay.Dusk:
-                    HUDController.Instance.Announce("DUSK", "The light is going, and so is your view.", 2.5f);
-                    break;
-                case TimeOfDay.Night:
-                    HUDController.Instance.Announce("NIGHT",
-                        gm.Progress.NightModeUnlocked ? "Headlamp on." : "No headlamp yet. Finish this run and it's yours.", 3f);
-                    break;
+                _banners.Queue(PhaseBanners.For(_day.Phase, _day.Day, gm.Progress.NightModeUnlocked), Time.time);
+            }
+
+            HUDController hud = HUDController.Instance;
+            if (hud != null && _banners.TryTake(hud.IsAnnouncing, Time.time, out PhaseBanner banner))
+            {
+                hud.Announce(banner.Title, banner.Subtitle, banner.Seconds);
             }
         }
     }

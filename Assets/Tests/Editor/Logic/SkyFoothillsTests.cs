@@ -16,7 +16,7 @@ namespace Shredsquatch.Tests.Editor
     {
         private const int Columns = SkyFoothills.Segments + 1;
 
-        private static readonly float[] SampleKm = { 0f, 1f, 2.5f, 4.5f, 6.5f, 8f, 9.5f, 10f, 10.2f, 12f };
+        private static readonly float[] SampleKm = { 0f, 1f, 2.5f, 4.5f, 6.5f, 8f, 9.5f, 10f, 10.2f, 11f, 11.5f, 12f, 12.2f, 13f, 22f, 24.5f };
 
         #region Helpers
 
@@ -176,6 +176,31 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void Foothills_StayUnderTheMoonAndTheRisingSun()
+        {
+            // The moon from its rising to its setting, and the next sun from first light to well up.
+            // Both are ahead of the rider, so the bunny slope, where the backdrop is not pitched
+            // down ahead, is the hardest case
+            SkyMesh hills = SkyFoothills.Build();
+            float highest = float.MinValue;
+            foreach (Vec3 v in hills.Vertices) highest = Math.Max(highest, AboveHorizon(v));
+
+            int seen = 0;
+            for (int k = 0; k <= 150; k++)
+            {
+                float km = SkyModel.NightStartKm + k * 0.02f;
+                SkyState sky = SkyModel.Evaluate(km, true);
+                if (SkyDome.DiscAlpha(sky, 1f) <= 0f) continue;
+
+                seen++;
+                float lowerEdge = AboveHorizon(SkyDome.TowardLight(sky)) - SkyDome.DiscRadius(sky);
+                Assert.Greater(lowerEdge, highest + 1f, $"at {km} km the whole disc stands clear over the hills");
+            }
+
+            Assert.Greater(seen, 100, "the moon or the sun is up for most of the night and the sunrise");
+        }
+
+        [Test]
         public void TheTreeLine_IsASawTooth_AndLowHillsAreWoodedToTheTop()
         {
             SkyState noon = SkyModel.Evaluate(4.5f, true);
@@ -266,9 +291,9 @@ namespace Shredsquatch.Tests.Editor
             var colors = new SkyColor[SkyFoothills.Rows * Columns];
             int line = SkyFoothills.HazeRow * Columns;
 
-            for (int k = 0; k <= 28; k++)
+            for (int k = 0; k <= 72; k++)
             {
-                // Every half kilometre from dawn at the top to well into the night
+                // Every half kilometre from dawn at the top through three days and nights
                 float km = k * 0.5f;
                 SkyState fair = SkyModel.Evaluate(km, true);
 
@@ -317,16 +342,20 @@ namespace Shredsquatch.Tests.Editor
         {
             // Row 2, the forest standing clear of the haze (row 1 is all haze by design), in
             // every column, however it is shaded
-            for (int k = 0; k <= 160; k++)
+            for (int k = 0; k <= 400; k++)
             {
+                // The first day, and the second from its morning key on (before that the sun is
+                // only just up and the hills are still in the night's colours)
                 float km = k * 0.05f;
+                float day = DayCycle.DayKmAt(km);
+                if (day > 8.001f || (km >= DayCycle.DayKm && day < 0.999f)) continue;
                 SkyState sky = SkyModel.Evaluate(km, true);
 
                 for (int c = 0; c < SkyFoothills.Segments; c++)
                 {
                     SkyColor forest = SkyFoothills.FoothillColor(sky, SkyFoothills.ForestRow, c, 1f);
                     float hue = Hue(forest);
-                    if (k <= 150)
+                    if (day <= 7.501f)
                     {
                         Assert.That(hue, Is.InRange(60f, 170f), $"column {c} at {km} km: green, not teal or brown");
                         Assert.GreaterOrEqual(Saturation(forest), 0.20f, $"column {c} at {km} km: green, not grey");
@@ -342,7 +371,7 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void Foothills_AreDarkAtNight()
         {
-            foreach (float km in new[] { 11f, 12f, 14f })
+            foreach (float km in new[] { 10.6f, 11f, 11.4f, 11.55f, 22.6f, 23f, 23.4f })
             {
                 SkyState sky = SkyModel.Evaluate(km, true);
                 for (int c = 0; c < SkyFoothills.Segments; c++)
@@ -396,7 +425,7 @@ namespace Shredsquatch.Tests.Editor
         {
             var colors = new SkyColor[SkyFoothills.Build().Vertices.Length];
 
-            foreach (float km in new[] { 0f, 4.5f, 8.5f, 12f })
+            foreach (float km in new[] { 0f, 4.5f, 8.5f, 11f, 12.2f })
             {
                 foreach (float clear in new[] { 1f, 0.4f })
                 {
@@ -426,7 +455,7 @@ namespace Shredsquatch.Tests.Editor
         {
             var colors = new SkyColor[SkyFoothills.Rows * Columns];
 
-            for (int k = 0; k <= 56; k++)
+            for (int k = 0; k <= 144; k++)
             {
                 float km = k * 0.25f;
                 SkyState sky = SkyModel.Evaluate(km, true);
@@ -467,7 +496,7 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(1f, axis.Length, 1e-5f);
             Assert.AreEqual(0f, axis.X, 0f);
             Assert.Greater(axis.Y, 0.98f);
-            Assert.AreEqual(SkyModel.SlopeGrade, axis.Z / axis.Y, 1e-5f);
+            Assert.AreEqual(SkyModel.StartGrade, axis.Z / axis.Y, 1e-5f);
 
             SkyMesh hills = SkyFoothills.Build();
             Vec3 straightAhead = hills.Vertices[SkyFoothills.HazeRow * Columns];

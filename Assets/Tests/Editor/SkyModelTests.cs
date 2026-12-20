@@ -5,20 +5,22 @@ using Shredsquatch.Rendering;
 namespace Shredsquatch.Tests.Editor
 {
     /// <summary>
-    /// SkyModel is pure math over distance, so the day/night curves run without a scene.
+    /// SkyModel is pure math over distance, so the day/night curves run without a scene. The
+    /// day repeats every 12 km (DayCycle), so the sweeps run over three days, and the light on
+    /// the snow is checked on the bunny slope's grade and on the main slope's.
     /// </summary>
     [TestFixture]
     public class SkyModelTests
     {
         private const float Step = 0.01f;   // km
-        private const float MaxKm = 14f;
+        private const float MaxKm = 3f * DayCycle.DayKm;
+
+        // The bunny slope, where every run starts, and the main slope, where most of it is ridden
+        private static readonly float[] Grades = { SkyModel.StartGrade, SkyModel.MainGrade };
 
         // Full daylight: from the start line to where the dusk sun is getting low (the last
         // of the dusk, past this, is meant to be going dim and flat)
         private const float DaylightKm = 7.5f;
-
-        // The late-dusk key: past it the sun sets and the haze darkens into the night's
-        private const float LateDuskKm = 9.2f;
 
         [Test]
         public void Visibility_MatchesEachPhase()
@@ -27,19 +29,32 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(SkyModel.DawnVisibility, SkyModel.VisibilityAt(1.5f, true), 0.01f);
             Assert.AreEqual(SkyModel.MiddayVisibility, SkyModel.VisibilityAt(4.5f, true), 0.01f);
             Assert.AreEqual(SkyModel.DuskVisibility, SkyModel.VisibilityAt(8f, true), 0.01f);
-            Assert.AreEqual(SkyModel.NightVisibility, SkyModel.VisibilityAt(12f, true), 0.01f);
-            Assert.AreEqual(SkyModel.NightVisibilityNoLamp, SkyModel.VisibilityAt(12f, false), 0.01f);
+            Assert.AreEqual(SkyModel.NightVisibility, SkyModel.VisibilityAt(11f, true), 0.01f);
+            Assert.AreEqual(SkyModel.NightVisibilityNoLamp, SkyModel.VisibilityAt(11f, false), 0.01f);
+
+            // ...and every day after the first, the same again
+            Assert.AreEqual(SkyModel.DawnVisibility, SkyModel.VisibilityAt(13.5f, true), 0.01f);
+            Assert.AreEqual(SkyModel.MiddayVisibility, SkyModel.VisibilityAt(16.5f, true), 0.01f);
+            Assert.AreEqual(SkyModel.DuskVisibility, SkyModel.VisibilityAt(20f, true), 0.01f);
+            Assert.AreEqual(SkyModel.NightVisibility, SkyModel.VisibilityAt(23f, true), 0.01f);
+            Assert.AreEqual(SkyModel.NightVisibilityNoLamp, SkyModel.VisibilityAt(23f, false), 0.01f);
+            Assert.AreEqual(SkyModel.DawnVisibility, SkyModel.VisibilityAt(25.5f, false), 0.01f);
         }
 
         [Test]
         public void Headlamp_OnlyMattersAtNight()
         {
-            for (float km = 0f; km <= SkyModel.NightStartKm - SkyModel.BlendKm; km += 0.25f)
+            for (float km = 0f; km <= MaxKm; km += 0.25f)
             {
+                // The headlamp is lit from half a kilometre before nightfall to half a kilometre
+                // after the next dawn
+                float day = DayCycle.DayKmAt(km);
+                if (km >= SkyModel.NightStartKm - SkyModel.BlendKm && (day >= SkyModel.NightStartKm - SkyModel.BlendKm || day <= SkyModel.BlendKm)) continue;
                 Assert.AreEqual(SkyModel.VisibilityAt(km, true), SkyModel.VisibilityAt(km, false), 0.001f, $"at {km} km");
             }
 
             Assert.Greater(SkyModel.VisibilityAt(11f, true), SkyModel.VisibilityAt(11f, false));
+            Assert.Greater(SkyModel.VisibilityAt(23f, true), SkyModel.VisibilityAt(23f, false));
         }
 
         [Test]
@@ -59,12 +74,14 @@ namespace Shredsquatch.Tests.Editor
                 AssertColorNear(previous.Horizon, state.Horizon, 0.02f, "horizon " + at);
                 AssertColorNear(previous.LightColor, state.LightColor, 0.02f, "light colour " + at);
 
-                // The light may only swing while it is too dim to see it move (sun handing over to the moon)
+                // The light may only swing round while it is too dim to see it move (the sun
+                // handing over to the moon, and the moon to the sun), and never jumps even then
                 float swing = Math.Abs(state.LightElevation - previous.LightElevation) + Math.Abs(state.LightAzimuth - previous.LightAzimuth);
                 if (swing > 1.5f)
                 {
                     Assert.Less(state.LightIntensity, 0.05f, "light direction jumps while lit " + at);
                 }
+                Assert.Less(swing, 10f, "light direction jumps " + at);
 
                 previous = state;
             }
@@ -117,19 +134,32 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
-        public void SlopeFacing_IsTheLightingFactorForTheMeanSlope()
+        public void SlopeFacing_IsTheLightingFactorForTheSlope()
         {
-            // Straight down onto level ground would be 1; the slope tilts away by its grade
-            Assert.AreEqual(1.0 / Math.Sqrt(1.0 + SkyModel.SlopeGrade * SkyModel.SlopeGrade), SkyModel.SlopeFacing(90f, 0f), 0.0001);
+            foreach (float grade in Grades)
+            {
+                // Straight down onto level ground would be 1; the slope tilts away by its grade
+                Assert.AreEqual(1.0 / Math.Sqrt(1.0 + grade * grade), SkyModel.SlopeFacing(90f, 0f, grade), 0.0001, $"grade {grade}");
 
-            // A sun up the hill (its light travelling downhill) at the slope's own angle skims it
-            float slopeAngle = (float)(Math.Atan(SkyModel.SlopeGrade) * 180.0 / Math.PI);
-            Assert.AreEqual(0f, SkyModel.SlopeFacing(slopeAngle, 0f), 0.0001f);
-            Assert.AreEqual(0f, SkyModel.SlopeFacing(2f, 0f), "lower than that it is behind the hill");
+                // A sun up the hill (its light travelling downhill) at the slope's own angle skims it
+                float slopeAngle = (float)(Math.Atan(grade) * 180.0 / Math.PI);
+                Assert.AreEqual(0f, SkyModel.SlopeFacing(slopeAngle, 0f, grade), 0.0001f, $"grade {grade}");
+                Assert.AreEqual(0f, SkyModel.SlopeFacing(2f, 0f, grade), $"grade {grade}: lower than that it is behind the hill");
 
-            // The same low sun ahead of the rider lights the slope, and from the side it is in between
-            Assert.Greater(SkyModel.SlopeFacing(slopeAngle, 180f), SkyModel.SlopeFacing(slopeAngle, 90f));
-            Assert.Greater(SkyModel.SlopeFacing(slopeAngle, 90f), 0.1f);
+                // The same low sun ahead of the rider lights the slope, and from the side it is in between
+                Assert.Greater(SkyModel.SlopeFacing(slopeAngle, 180f, grade), SkyModel.SlopeFacing(slopeAngle, 90f, grade));
+                Assert.Greater(SkyModel.SlopeFacing(slopeAngle, 90f, grade), 0.1f);
+            }
+
+            // The course's grades: the bunny slope the backdrop is built for, and the main slope
+            // the keys are tuned against (a change to either is a retune of the light)
+            Assert.AreEqual(0.15f, SkyModel.StartGrade, 1e-6f);
+            Assert.AreEqual(0.23f, SkyModel.MainGrade, 1e-6f);
+
+            // Without a grade it is the main slope's
+            Assert.AreEqual(SkyModel.SlopeFacing(31f, 122.5f, SkyModel.MainGrade), SkyModel.SlopeFacing(31f, 122.5f), 0f);
+            SkyState noon = SkyModel.Evaluate(4.5f, true);
+            Assert.AreEqual(SkyModel.SlopeLight(noon, 1, SkyModel.MainGrade), SkyModel.SlopeLight(noon, 1), 0f);
         }
 
         [Test]
@@ -137,19 +167,28 @@ namespace Shredsquatch.Tests.Editor
         {
             // From the start line to sunset the sun has to light the snow the rider is on. (The
             // first dawn key once pointed exactly along the slope: no direct light for a kilometre.)
-            for (float km = 0f; km <= 9.4f; km += Step)
+            // Every later day too, from half a kilometre after its dawn, once the sun is well up
+            foreach (float grade in Grades)
             {
-                SkyState state = SkyModel.Evaluate(km, true);
-                float facing = SkyModel.SlopeFacing(state.LightElevation, state.LightAzimuth);
-                Assert.GreaterOrEqual(facing, 0.15f, $"at {km:F2} km");
+                for (int i = 0; i <= (int)Math.Round(MaxKm * 100f); i++)
+                {
+                    float km = i / 100f;
+                    float day = DayCycle.DayKmAt(km);
+                    bool firstDay = km < DayCycle.DayKm;
+                    if (day > 9.4f || (!firstDay && day < 0.5f)) continue;
 
-                // ...and strongly enough that the shaded side of a bump reads as shade, until the
-                // last of the dusk, when the light is meant to be going. In linear light, the
-                // sunlit slope is at least a quarter brighter than its shade.
-                if (km > 8f) continue;
-                float lit = SkyModel.SlopeLight(state, 1);
-                float shade = SkyModel.ToLinear(state.Ambient.G);
-                Assert.GreaterOrEqual(lit, 1.25f * shade, $"relief at {km:F2} km");
+                    SkyState state = SkyModel.Evaluate(km, true);
+                    float facing = SkyModel.SlopeFacing(state.LightElevation, state.LightAzimuth, grade);
+                    Assert.GreaterOrEqual(facing, 0.15f, $"at {km:F2} km, grade {grade}");
+
+                    // ...and strongly enough that the shaded side of a bump reads as shade, until the
+                    // last of the dusk, when the light is meant to be going. In linear light, the
+                    // sunlit slope is at least a quarter brighter than its shade.
+                    if (day > 8f) continue;
+                    float lit = SkyModel.SlopeLight(state, 1, grade);
+                    float shade = SkyModel.ToLinear(state.Ambient.G);
+                    Assert.GreaterOrEqual(lit, 1.25f * shade, $"relief at {km:F2} km, grade {grade}");
+                }
             }
         }
 
@@ -159,32 +198,42 @@ namespace Shredsquatch.Tests.Editor
             // Ambient plus direct light on near-white snow, in linear light: past about 1.1 it
             // clips to flat white (there is no tonemapper on the web tier) and the slope loses
             // all its shape
-            for (float km = 0f; km <= MaxKm; km += Step)
+            foreach (float grade in Grades)
             {
-                SkyState state = SkyModel.Evaluate(km, true);
-                string at = $"at {km:F2} km";
+                for (float km = 0f; km <= MaxKm; km += Step)
+                {
+                    SkyState state = SkyModel.Evaluate(km, true);
+                    string at = $"at {km:F2} km, grade {grade}";
 
-                Assert.LessOrEqual(SkyModel.SlopeLight(state, 0), 1.1f, "red " + at);
-                Assert.LessOrEqual(SkyModel.SlopeLight(state, 1), 1.1f, "green " + at);
-                Assert.LessOrEqual(SkyModel.SlopeLight(state, 2), 1.1f, "blue " + at);
+                    Assert.LessOrEqual(SkyModel.SlopeLight(state, 0, grade), 1.1f, "red " + at);
+                    Assert.LessOrEqual(SkyModel.SlopeLight(state, 1, grade), 1.1f, "green " + at);
+                    Assert.LessOrEqual(SkyModel.SlopeLight(state, 2, grade), 1.1f, "blue " + at);
+                }
             }
         }
 
         [Test]
         public void MiddaySnow_IsWhiteAndItsShadeIsBlue()
         {
-            SkyState midday = SkyModel.Evaluate(4.5f, true);
-
-            // Sunlit snow uses nearly the whole range, evenly: white, not grey and not tinted
-            for (int channel = 0; channel < 3; channel++)
+            foreach (float grade in Grades)
             {
-                Assert.Greater(SkyModel.SlopeLight(midday, channel), 0.92f, "channel " + channel);
-            }
-            Assert.Less(Math.Abs(SkyModel.SlopeLight(midday, 0) - SkyModel.SlopeLight(midday, 2)), 0.08f);
+                foreach (float km in new[] { 4.5f, 4.5f + DayCycle.DayKm })
+                {
+                    SkyState midday = SkyModel.Evaluate(km, true);
+                    string at = $"at {km} km, grade {grade}";
 
-            // The shade is clearly darker, and bluer than it is red
-            Assert.Less(SkyModel.ToLinear(midday.Ambient.G), 0.55f * SkyModel.SlopeLight(midday, 1));
-            Assert.Greater(midday.Ambient.B, midday.Ambient.R + 0.08f);
+                    // Sunlit snow uses nearly the whole range, evenly: white, not grey and not tinted
+                    for (int channel = 0; channel < 3; channel++)
+                    {
+                        Assert.Greater(SkyModel.SlopeLight(midday, channel, grade), 0.92f, "channel " + channel + " " + at);
+                    }
+                    Assert.Less(Math.Abs(SkyModel.SlopeLight(midday, 0, grade) - SkyModel.SlopeLight(midday, 2, grade)), 0.08f, at);
+
+                    // The shade is clearly darker, and bluer than it is red
+                    Assert.Less(SkyModel.ToLinear(midday.Ambient.G), 0.55f * SkyModel.SlopeLight(midday, 1, grade), at);
+                    Assert.Greater(midday.Ambient.B, midday.Ambient.R + 0.08f, at);
+                }
+            }
         }
 
         [Test]
@@ -193,14 +242,21 @@ namespace Shredsquatch.Tests.Editor
             // All day a bump turned to the sun stands clear of one turned away: the sunlit slope
             // gets at least two and a half times the light of its shade (green, in linear
             // light). At about twice, where the keys once were, the whole slope reads as one
-            // pastel and the sunlit and the shaded snow barely part.
-            for (int i = 0; i <= (int)Math.Round(DaylightKm * 100f); i++)
+            // pastel and the sunlit and the shaded snow barely part. Every later day the same,
+            // from its morning key on (before that the sun is only just up)
+            foreach (float grade in Grades)
             {
-                float km = i / 100f;
-                SkyState state = SkyModel.Evaluate(km, true);
-                float lit = SkyModel.SlopeLight(state, 1);
-                float shade = SkyModel.ToLinear(state.Ambient.G);
-                Assert.GreaterOrEqual(lit, 2.5f * shade, $"at {km:F2} km");
+                for (int i = 0; i <= (int)Math.Round(MaxKm * 100f); i++)
+                {
+                    float km = i / 100f;
+                    float day = DayCycle.DayKmAt(km);
+                    if (day > DaylightKm || (km >= DayCycle.DayKm && day < 1f)) continue;
+
+                    SkyState state = SkyModel.Evaluate(km, true);
+                    float lit = SkyModel.SlopeLight(state, 1, grade);
+                    float shade = SkyModel.ToLinear(state.Ambient.G);
+                    Assert.GreaterOrEqual(lit, 2.5f * shade, $"at {km:F2} km, grade {grade}");
+                }
             }
         }
 
@@ -209,9 +265,12 @@ namespace Shredsquatch.Tests.Editor
         {
             // The shade takes the sky's blue, set against the warm sun. A lavender shade under an
             // orange sun adds up to one pink over the whole frame at dawn and dusk.
-            for (int i = 0; i <= (int)Math.Round(DaylightKm * 100f); i++)
+            // Every later day from its dawn, the sun coming up included
+            for (int i = 0; i <= (int)Math.Round(MaxKm * 100f); i++)
             {
                 float km = i / 100f;
+                if (DayCycle.DayKmAt(km) > DaylightKm) continue;
+
                 SkyColor shade = SkyModel.Evaluate(km, true).Ambient;
                 Assert.GreaterOrEqual(shade.B, shade.R + 0.2f, $"at {km:F2} km");
             }
@@ -222,8 +281,9 @@ namespace Shredsquatch.Tests.Editor
         {
             // The fog lays the horizon's colour over everything past a hundred metres or so, so a
             // grey horizon greys out the whole frame. Blended straight from blue to orange it
-            // would pass through grey; from the start line to late dusk it keeps a colour.
-            for (int i = 0; i <= (int)Math.Round(LateDuskKm * 100f); i++)
+            // would pass through grey; from the start line to late dusk it keeps a colour, and
+            // through the night and the sunrise as well.
+            for (int i = 0; i <= (int)Math.Round(MaxKm * 100f); i++)
             {
                 float km = i / 100f;
                 SkyColor haze = SkyModel.Evaluate(km, true).Horizon;
@@ -232,6 +292,65 @@ namespace Shredsquatch.Tests.Editor
                 Assert.Greater(max, 0f, $"at {km:F2} km");
                 Assert.GreaterOrEqual((max - min) / max, 0.08f, $"at {km:F2} km");
             }
+        }
+
+        [Test]
+        public void TheDay_RepeatsFromTheFirstNightfall()
+        {
+            // Every 12 km the same sky: the day, the night and the sunrise between, for ever
+            for (int i = 0; i <= 1200; i++)
+            {
+                float km = SkyModel.RepeatFromKm + i / 100f;
+                SkyState a = SkyModel.Evaluate(km, true);
+                foreach (float later in new[] { km + DayCycle.DayKm, km + 10f * DayCycle.DayKm })
+                {
+                    SkyState b = SkyModel.Evaluate(later, true);
+                    string at = $"at {km:F2} and {later:F2} km";
+                    Assert.AreEqual(a.LightIntensity, b.LightIntensity, 1e-3f, at);
+                    Assert.AreEqual(a.LightElevation, b.LightElevation, 0.05f, at);
+                    Assert.AreEqual(a.LightAzimuth, b.LightAzimuth, 0.05f, at);
+                    Assert.AreEqual(a.Visibility, b.Visibility, 0.05f, at);
+                    Assert.AreEqual(a.Night, b.Night, 1e-3f, at);
+                    AssertColorNear(a.Horizon, b.Horizon, 1e-3f, at);
+                    AssertColorNear(a.Zenith, b.Zenith, 1e-3f, at);
+                }
+            }
+
+            // The first day alone starts with the start line's dawn; the others start with a
+            // sunrise and are the first day again from its morning key on
+            for (float km = 1f; km <= SkyModel.RepeatFromKm; km += 0.25f)
+            {
+                Assert.AreEqual(SkyModel.Evaluate(km, true).LightIntensity, SkyModel.Evaluate(km + DayCycle.DayKm, true).LightIntensity, 1e-4f, $"at {km} km");
+            }
+            Assert.Greater(SkyModel.Evaluate(0f, true).LightIntensity, 2f, "the first dawn is the start line's, sun well up");
+            Assert.Less(SkyModel.Evaluate(DayCycle.DayKm, true).LightIntensity, 1f, "a later dawn has the sun just coming up");
+        }
+
+        [Test]
+        public void TheMoonGoesDown_AndTheSunComesUpAhead()
+        {
+            // The moon at its height
+            SkyState moon = SkyModel.Evaluate(11f, true);
+            Assert.AreEqual(40f, moon.LightElevation, 0.01f);
+            Assert.Greater(moon.LightColor.B, moon.LightColor.R, "moonlight is cold");
+
+            // Between the moonset and first light there is no light to speak of
+            for (float km = 11.4f; km <= 11.55f; km += 0.01f)
+            {
+                Assert.Less(SkyModel.Evaluate(km, true).LightIntensity, 0.05f, $"at {km:F2} km");
+            }
+
+            // The sun comes up low, warm and ahead of the rider, where they are looking...
+            SkyState sunrise = SkyModel.Evaluate(DayCycle.DayKm + 0.2f, true);
+            Assert.Less(sunrise.LightElevation, 10f);
+            Assert.Greater(sunrise.LightIntensity, 0.6f);
+            Assert.Greater(sunrise.LightColor.R, sunrise.LightColor.B + 0.5f, "a rising sun is red");
+            Assert.Greater(sunrise.LightAzimuth, 90f, "its light comes back up the hill toward the rider");
+
+            // ...and the night is over half a kilometre after the dawn
+            Assert.AreEqual(0.5f, SkyModel.Evaluate(DayCycle.DayKm, true).Night, 1e-3f);
+            Assert.AreEqual(0f, SkyModel.Evaluate(DayCycle.DayKm + SkyModel.BlendKm, true).Night, 1e-4f);
+            Assert.AreEqual(1f, SkyModel.Evaluate(DayCycle.DayKm - SkyModel.BlendKm, true).Night, 1e-4f);
         }
 
         [Test]
@@ -247,14 +366,17 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void Night_IsDarkAndDayIsNot()
         {
-            SkyState midday = SkyModel.Evaluate(4.5f, true);
-            SkyState night = SkyModel.Evaluate(12f, true);
+            foreach (float km in new[] { 11f, 11f + DayCycle.DayKm })
+            {
+                SkyState midday = SkyModel.Evaluate(km - 6.5f, true);
+                SkyState night = SkyModel.Evaluate(km, true);
 
-            Assert.AreEqual(0f, midday.Night, 0.0001f);
-            Assert.AreEqual(1f, night.Night, 0.0001f);
-            Assert.Greater(SkyModel.SlopeLight(midday, 1), 3f * SkyModel.SlopeLight(night, 1), "the slope gets several times the light by day");
-            Assert.Greater(Brightness(midday.Ambient), 2f * Brightness(night.Ambient));
-            Assert.Greater(Brightness(midday.Horizon), 4f * Brightness(night.Horizon));
+                Assert.AreEqual(0f, midday.Night, 0.0001f);
+                Assert.AreEqual(1f, night.Night, 0.0001f);
+                Assert.Greater(SkyModel.SlopeLight(midday, 1), 3f * SkyModel.SlopeLight(night, 1), "the slope gets several times the light by day");
+                Assert.Greater(Brightness(midday.Ambient), 2f * Brightness(night.Ambient));
+                Assert.Greater(Brightness(midday.Horizon), 4f * Brightness(night.Horizon));
+            }
         }
 
         [Test]
@@ -263,12 +385,18 @@ namespace Shredsquatch.Tests.Editor
             SkyState atStart = SkyModel.Evaluate(0f, true);
             SkyState negative = SkyModel.Evaluate(-5f, true);
             SkyState nan = SkyModel.Evaluate(float.NaN, true);
+            SkyState infinite = SkyModel.Evaluate(float.PositiveInfinity, true);
             SkyState far = SkyModel.Evaluate(5000f, true);
 
             Assert.AreEqual(atStart.Visibility, negative.Visibility);
             Assert.AreEqual(atStart.LightIntensity, nan.LightIntensity);
-            Assert.AreEqual(SkyModel.NightVisibility, far.Visibility, 0.01f);
-            Assert.AreEqual(1f, far.Night, 0.0001f);
+            Assert.AreEqual(atStart.LightIntensity, infinite.LightIntensity);
+
+            // 5000 km is 8 km into its day: dusk, as at 8 km
+            SkyState eight = SkyModel.Evaluate(8f, true);
+            Assert.AreEqual(eight.LightIntensity, far.LightIntensity, 1e-4f);
+            Assert.AreEqual(SkyModel.DuskVisibility, far.Visibility, 0.01f);
+            Assert.AreEqual(0f, far.Night, 0.0001f);
         }
 
         [Test]

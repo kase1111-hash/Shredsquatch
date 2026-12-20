@@ -349,13 +349,13 @@ namespace Shredsquatch.Core
             SafeExecution.TryInvoke(OnCoinCollected, CurrentRun.CoinsCollected, "OnCoinCollected");
         }
 
+        /// <summary>
+        /// The time of day where the rider is now. The day repeats every 12 km (DayCycle): dawn
+        /// for the first 3 km of each, midday to 6, dusk to 10 and night to 12.
+        /// </summary>
         public TimeOfDay GetTimeOfDay()
         {
-            float dist = CurrentRun.Distance;
-            if (dist < 3f) return TimeOfDay.Dawn;
-            if (dist < 6f) return TimeOfDay.Midday;
-            if (dist < 10f) return TimeOfDay.Dusk;
-            return TimeOfDay.Night;
+            return Shredsquatch.Rendering.DayCycle.PhaseAt(CurrentRun.Distance);
         }
 
         public float GetVisibilityRange()

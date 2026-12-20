@@ -30,6 +30,7 @@ namespace Shredsquatch.Audio
 
         [Header("Mix")]
         [SerializeField] private float _musicLevel = 0.55f;      // music sits under the effects
+        [Tooltip("Seconds a change of music takes unless the caller says otherwise (a time-of-day change takes MusicChoice.DayFadeSeconds).")]
         [SerializeField] private float _musicCrossfadeTime = 1.5f;
         [SerializeField] private float _loopFadeSpeed = 6f;      // per second, toward the target volume
 
@@ -39,7 +40,8 @@ namespace Shredsquatch.Audio
         [Tooltip("The same on the menus, where a few slower frames go unnoticed and the run's sounds are still to come.")]
         [SerializeField] private float _menuGenerationBudgetMs = 12f;
 
-        private const int MusicTrackCount = 3;
+        // One source and one clip per MusicTrack
+        private static readonly int MusicTrackCount = System.Enum.GetValues(typeof(MusicTrack)).Length;
         private const int LoopCount = 6;
         private const float SilentVolume = 0.001f;
 
@@ -69,10 +71,6 @@ namespace Shredsquatch.Audio
         {
             SoundId.WindLoop, SoundId.SnowLoop, SoundId.GrindLoop, SoundId.RumbleLoop, SoundId.StormLoop, SoundId.IceLoop
         };
-
-        // The menu theme has no drums, so at the same level it sounds as loud as the riding
-        // track; it should sit under it
-        private static readonly float[] TrackGain = { 0.85f, 1f, 1f };
 
         // What to synthesize first: the menu has to click and sing before anything else matters
         private static readonly SoundId[] FirstSounds =
@@ -106,6 +104,7 @@ namespace Shredsquatch.Audio
 
         private int _musicTarget = -1;  // index into MusicTrack, or -1 for silence
         private int _musicCurrent = -1; // the track actually playing: the target, once it has been synthesized
+        private float _musicFadeTime = MusicChoice.FadeSeconds;   // seconds the change to the target takes
         private float _musicDuck = 1f;
         private float _musicDuckTarget = 1f;
 
@@ -220,8 +219,9 @@ namespace Shredsquatch.Audio
 
             yield return GenerateMusic(MusicTrack.Menu, watch);
 
-            // Then what a run needs but cannot make on demand: the beds and the riding track.
-            // (A one-shot that is asked for early is simply rendered on the spot.)
+            // Then what a run needs but cannot make on demand: the beds, the dawn's track (every
+            // run starts at dawn) and the riding track, there from 3 km. (A one-shot that is
+            // asked for early is simply rendered on the spot.)
             for (int i = 0; i < LoopSounds.Length; i++)
             {
                 EnsureClip(LoopSounds[i]);
@@ -229,6 +229,7 @@ namespace Shredsquatch.Audio
                 watch.Restart();
             }
 
+            yield return GenerateMusic(MusicTrack.Morning, watch);
             yield return GenerateMusic(MusicTrack.Ride, watch);
 
             for (int i = 0; i < SoundSynth.Count; i++)
@@ -248,6 +249,13 @@ namespace Shredsquatch.Audio
             watch.Restart();
 
             yield return GenerateMusic(MusicTrack.Chase, watch);
+
+            // Last the dusk's and the night's tracks, 6 and 10 km into a run at the soonest (and
+            // any other track not made yet), in MusicTrack order
+            for (int i = 0; i < MusicTrackCount; i++)
+            {
+                if (_musicClips[i] == null) yield return GenerateMusic((MusicTrack)i, watch);
+            }
 
             IsFullyGenerated = true;
         }
@@ -538,16 +546,34 @@ namespace Shredsquatch.Audio
             }
         }
 
-        /// <summary>Crossfade to a music track.</summary>
+        /// <summary>Crossfade to a music track at the usual pace (_musicCrossfadeTime, 1.5 s).</summary>
         public void PlayMusic(MusicTrack track)
         {
-            _musicTarget = (int)track;
+            PlayMusic(track, _musicCrossfadeTime);
         }
 
-        /// <summary>Fade the music out.</summary>
+        /// <summary>
+        /// Crossfade to a music track over fadeSeconds (0 cuts straight to it). Asking for the
+        /// track already asked for changes nothing, not even the pace of a fade under way, so it
+        /// can be called every frame. Until the track has been synthesized whatever is playing
+        /// carries on.
+        /// </summary>
+        public void PlayMusic(MusicTrack track, float fadeSeconds)
+        {
+            int index = (int)track;
+            if (index < 0 || index >= MusicTrackCount || index == _musicTarget) return;
+
+            _musicTarget = index;
+            _musicFadeTime = Mathf.Max(0f, fadeSeconds);
+        }
+
+        /// <summary>Fade the music out at the usual pace.</summary>
         public void StopMusic()
         {
+            if (_musicTarget < 0) return;
+
             _musicTarget = -1;
+            _musicFadeTime = _musicCrossfadeTime;
         }
 
         /// <summary>Scale the music (1 = normal), e.g. to duck it under the pause menu.</summary>
@@ -598,7 +624,7 @@ namespace Shredsquatch.Audio
 
         private void UpdateMusic(float dt)
         {
-            float fadeStep = _musicCrossfadeTime > 0f ? dt / _musicCrossfadeTime : 1f;
+            float fadeStep = _musicFadeTime > 0f ? dt / _musicFadeTime : 1f;
             _musicDuck = Mathf.MoveTowards(_musicDuck, _musicDuckTarget, dt * 2f);
             float level = _musicLevel * GameSettings.MusicVolume * _musicDuck;
 
@@ -626,7 +652,7 @@ namespace Shredsquatch.Audio
 
                 if (weight > SilentVolume)
                 {
-                    source.volume = weight * level * TrackGain[i];
+                    source.volume = weight * level * MusicChoice.Gain((MusicTrack)i);
                     if (!source.isPlaying) source.Play();
                 }
                 else if (source.isPlaying)
