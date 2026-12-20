@@ -166,6 +166,63 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- On-screen touch controls, so the web build plays on a phone or tablet
+  held sideways or upright (`TouchControls`, `TouchPad`, `TouchOverlay`,
+  `TouchLayout`). A left-thumb stick that starts where the thumb lands
+  steers, tucks when pushed up and brakes when pulled down, and in the air
+  spins and flips. JUMP charges while held and jumps when let go, GRAB
+  holds a grab and takes the next one on each press, THROW throws on a tap
+  or aims while held and dragged, VIEW swaps the view and II pauses. A drag
+  anywhere else looks round, and the view eases back half a second after
+  the finger lifts. The rules are engine-free and tested: the stick's curve
+  (nothing in its first 12 %, full lock from 62 %), tuck and brake past
+  45 % (let go inside 35 %), take-off guards that keep a stick pushed for a
+  carve or a tuck from spinning or flipping the rider off a kicker, a tap
+  between two frames, one finger per control, and every held control
+  dropped with no release or throw when the controls go off. The overlay
+  has a canvas of its own that never takes a tap; the buttons are drawn
+  faintly, light up while held, and JUMP fills a ring as it charges
+- Touch mode (`ControlScheme`). It is on from the start where a finger is
+  the browser's main pointer (`WebPage.TouchFirst`) and whenever a finger
+  touches the game, and off on a key, a gamepad, or a mouse click more than
+  a second after the last touch. In touch mode the mouse does nothing
+  during a run and the camera never locks the cursor, so the game needs
+  neither pointer lock nor fullscreen. The tutorial, the throwing hints and
+  the menus' footers name the touch controls (`TouchText`)
+- Upright screens. The HUD and the menus have upright layouts with the same
+  nodes as the sideways ones (`UiFormat`; a canvas narrower than 5:4 is
+  upright), and switch in place when a phone turns (`UiFactory.Relayout`).
+  Upright, the HUD keeps the sightline and the bottom of the screen clear,
+  the menus stack into one column, and the view widens to keep at least
+  50° across (`ViewFov`, at most 105° tall)
+- Menus by tap. II pauses a ride and nothing else; a tap on a mode's or a
+  setting's < or > (or on a bar's left or right side) steps it back or
+  on, and a bar stops at either end rather than wrapping round, as a mouse
+  click now does too; and a page hidden by switching apps or tabs pauses a
+  run (`WebPage.TakeHidden`)
+- Menus laid out for phones. Where a finger is the browser's main pointer
+  and the screen is phone-sized (`UiFormats.IsPhone`: the canvas is drawn
+  at under half the 1920x1080 reference), the title, pause, settings and
+  results pages take phone versions (`MenuLayout.BuildTitle(format, phone)`
+  and the like). Their rows are at least 40 CSS px tall even on a 360x640
+  phone, about a fingertip, and no text on them is under 10 px. The screen
+  is measured in CSS px, the page's own pixels (`WebPage.PixelRatio`), so a
+  phone gets these pages whether its page draws at a ratio of 1, as the
+  play page does, or at the phone's own 2 or 3, as Unity's default page
+  does. Sideways,
+  the settings sit in two columns of five and the results in two panels
+  side by side; upright, the rows take a share of the tall screen. Tablets
+  and desktops keep the standard pages, touch or not, and a page switches
+  in place when a phone turns
+- On touch, RESTART, END RUN and QUIT take a second tap. The first only
+  turns the row into TAP AGAIN TO RESTART (or END RUN, or QUIT) for 3
+  seconds of real time, so a finger that slips off RESUME loses nothing.
+  A tap on another row, a key or a gamepad, a page change or the controls
+  leaving touch takes it back. A click still acts at once
+- A how-to prompt that is up when the rider switches between the keys and
+  the touch controls is reworded for the new controls for the time it has
+  left; one touch has no words for (the crosshair line) comes down
+  (`HUDController.RewordPrompt`)
 - Snowed-in A-frame cabins, ridden as ramps (`StructureLayout`,
   `StructureBuilder`, `CabinArt`). The uphill half of each cabin lies
   buried in a wind-packed drift 8 m wide that rises at 22° for 10 m to a
@@ -946,6 +1003,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Every code-built canvas is scaled by `UiCanvasFit` instead of
+  CanvasScaler's Scale With Screen Size: the same match of half the width
+  and half the height, but never shorter than 935 units sideways or
+  narrower than 900 upright, so a phone's short screen still fits every
+  layout. 16:9, 16:10, 4:3 and 21:9 windows look as before; a wider one
+  draws the UI a little smaller instead of clipping it, and a window
+  narrower than 5:4 shows the upright layouts
 - The day's light is retuned (`SkyModel`). The sun is brighter and the
   light from the sky lower and bluer, so from the start to 7.5 km the
   sunlit slope gets at least 2.5 times the light of its shade (green, in

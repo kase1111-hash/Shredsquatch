@@ -71,7 +71,7 @@ Along the way you can throw snowballs: snowmen, signs, balloons and decorated Ch
 - Abandoned chairlifts (the tower and chair models exist, but nothing places them on the slope; the cable grind and night lighting are design only)
 - Recorded audio: the WAV files under `Assets/Audio` are silent placeholders and are not used
 
-**Run in Unity, not yet played by hand:** the project opens and compiles in Unity 2023.2.20f1, its Edit Mode (1121) and Play Mode (87) suites pass in the Editor, and a scripted Play Mode run from the title screen to the results screen finishes with nothing in the console. Screenshots of that run were taken with software rendering on a machine with no graphics card, so they show what the game draws but not how fast. A second scripted run, staged to show each animal and the tracks by day and at dusk, also finished with nothing in the console, its screenshots taken the same way. A third threw an aimed snowball at a running bear from a rider at 120 km/h some 13-15m behind it, at 13 points from 3.6km to 8.3km down: 10 hit and tripped it; one missed as the bear swerved round a tree, and two passed just over a bear that had dropped out of sight past a brow. The cabins, lodges, log ramps, forest, ground items, ground colour, relief, foothills and new light were checked with Edit Mode and Play Mode tests in Unity, and with screenshots taken in Unity with software rendering at the web build's quality level, at fixed spots from dawn to night. Nobody has ridden it with a keyboard or controller yet: feel and 3D sound are untested, the frame rate on real graphics hardware has not been measured, and how the forest rides at speed is the first thing to judge. Nobody has ridden the cabins, lodges or log ramps by hand. The owner reports that the web build runs fine on their phone, but there are no touch controls yet, so on a phone the game shows but cannot be steered. Apart from that, the web build has been run only by a script, in a headless browser with software rendering (see [Play in a browser](#play-in-a-browser)). The tracks at night, the animals' calls and how hard the bear is to catch have been checked only by numbers and tests, not by eye, ear or hand.
+**Run in Unity, not yet played by hand:** the project opens and compiles in Unity 2023.2.20f1, its Edit Mode (1208) and Play Mode (118) suites pass in the Editor, and a scripted Play Mode run from the title screen to the results screen finishes with nothing in the console. Screenshots of that run were taken with software rendering on a machine with no graphics card, so they show what the game draws but not how fast. A second scripted run, staged to show each animal and the tracks by day and at dusk, also finished with nothing in the console, its screenshots taken the same way. A third threw an aimed snowball at a running bear from a rider at 120 km/h some 13-15m behind it, at 13 points from 3.6km to 8.3km down: 10 hit and tripped it; one missed as the bear swerved round a tree, and two passed just over a bear that had dropped out of sight past a brow. The cabins, lodges, log ramps, forest, ground items, ground colour, relief, foothills and new light were checked with Edit Mode and Play Mode tests in Unity, and with screenshots taken in Unity with software rendering at the web build's quality level, at fixed spots from dawn to night. Nobody has ridden it with a keyboard or controller yet: feel and 3D sound are untested, the frame rate on real graphics hardware has not been measured, and how the forest rides at speed is the first thing to judge. Nobody has ridden the cabins, lodges or log ramps by hand. The owner reports that the web build runs fine on their phone. It now has on-screen touch controls, tried only by a script in a headless browser set up as a phone, upright and sideways: nobody has ridden with them on a real phone, so how they feel under a thumb is untested. Apart from that, the web build has been run only by a script, in a headless browser with software rendering (see [Play in a browser](#play-in-a-browser)). The tracks at night, the animals' calls and how hard the bear is to catch have been checked only by numbers and tests, not by eye, ear or hand.
 
 ### Homages to SkiFree
 
@@ -82,7 +82,7 @@ Along the way you can throw snowballs: snowmen, signs, balloons and decorated Ch
 
 ## Play in a browser
 
-The game builds for WebGL 2 and runs in a current desktop Chrome, Edge, Firefox or Safari, with a keyboard and mouse or a gamepad.
+The game builds for WebGL 2 and runs in a current Chrome, Edge, Firefox or Safari: on a computer with a keyboard and mouse or a gamepad, or on a phone or tablet with the on-screen [touch controls](#touch-phone-or-tablet).
 
 **Build it.** You need Unity 2023.2.20f1 with WebGL Build Support. In the Editor, **Shredsquatch > Build for Web** writes the game to `Builds/WebGL`. From a terminal (`Unity` is the Editor binary):
 
@@ -110,13 +110,15 @@ The web build uses the Medium quality level (hard shadows to 50 m, 2x MSAA, no H
 
 **On the web:**
 - Saves (bests, unlocks, achievements and settings) stay in that browser's storage, for the address the game is served from
-- Sound starts after your first click. Chrome, Edge and Firefox also start it on a key press; Safari may wait for a click
+- Sound starts after your first click or tap. Chrome, Edge and Firefox also start it on a key press; Safari may wait for a click or tap
 - Click the game during a run to steer with the mouse. Esc or P pauses. Some browsers keep for themselves the Esc that frees the mouse or leaves fullscreen, so a run also pauses when the mouse comes free or the page leaves fullscreen
-- Switching to another tab or window pauses a run
+- Switching to another tab, window or app pauses a run
 - The title screen has no QUIT button
-- There are no touch controls yet, so on a phone the game shows but cannot be steered
+- On a phone or tablet the touch controls show during a run. They are on from the start where a finger is the browser's main pointer, and on any computer once a finger touches the game; a key, a gamepad, or a mouse click more than a second after the last touch turns them off again. While they are on, the game never captures the mouse pointer, so it needs neither pointer lock nor fullscreen
+- The game plays sideways or upright. Upright, the HUD and the menus stack into one column and the view widens so the slope ahead stays in sight. II at the top right pauses
+- On a phone the menus take bigger rows, each at least about a fingertip tall, and on touch RESTART and END RUN ask for a second tap within 3 seconds (the row reads TAP AGAIN TO RESTART or TAP AGAIN TO END RUN), so a slip of the finger never throws a run away
 
-The owner reports that the web build runs fine on their phone. Apart from that, it has been run only by a script, in a headless browser that draws in software at about 11 frames a second. It loads, and the title screen, a run, a jump, the chase view and the pause menu work with nothing in the console. Esc, the browser freeing the mouse, leaving fullscreen, the window losing focus and a tab switch each pause a run, and Esc or P resumes it. Its frame rate on real graphics hardware has not been measured.
+The owner reports that the web build runs fine on their phone. Apart from that, it has been run only by a script, in a headless browser that draws in software at about 11 frames a second. It loads, and the title screen, a run, a jump, the chase view and the pause menu work with nothing in the console. Esc, the browser freeing the mouse, leaving fullscreen, the window losing focus and a tab switch each pause a run, and Esc or P resumes it. Its frame rate on real graphics hardware has not been measured. The touch controls were tried the same way, in a headless browser set up as a phone with fake fingers, 844x390 sideways and then turned to 390x844 mid-run: a tap started a run, the stick steered both ways, JUMP charged and jumped, a second finger jumped while the first steered, a drag looked round, II paused and RESUME went on, and upright END RUN asked for a second tap and then ended the run, the results and the title showed in their phone layouts, and the settings changed by tap (two taps on the right of a full volume bar left it full, and one on its left took it down a step). Turned back sideways, the settings showed in their two columns. Nothing appeared in the console. No tap on the game reached the page as a mouse click.
 
 ## Features
 
@@ -196,17 +198,37 @@ The owner reports that the web build runs fine on their phone. Apart from that, 
 
 The title screen lists the throwing keys under the riding keys (F/LMB throw, RMB aim, C crosshair, V view). The first run that reaches 0.2km also shows them as a hint, leaving out any line whose keys you have already used, and 4 seconds after the Sasquatch appears on the chase meter a second hint says to look back and hit it with a throw (skipped if you already have). The first time a bear runs from you, a third hint follows its announcement while the chase is on: ride into it, and a throw makes it stumble (skipped if you have already tagged one). Each hint is shown once, ever, to new and old players alike.
 
+### Touch (phone or tablet)
+
+| Action | Touch |
+|--------|-------|
+| Steer Left/Right | Left thumb: put it down in the lower left and slide it. The stick starts where the thumb lands |
+| Accelerate (Tuck) | Push the stick up |
+| Brake/Slow | Pull the stick down |
+| Jump | Hold JUMP (bottom right) to charge, let go to jump |
+| Look Around | Drag anywhere away from the controls. The view eases back to straight ahead half a second after you lift your finger |
+| Spin Left/Right | Stick left/right (in air) |
+| Flip (at ramp) | Stick up/down (in air) |
+| Grab Tricks | Hold GRAB. Each press takes the next grab in turn: Nose, Indy, Melon, Stale |
+| Throw | Tap THROW (the Toy Soldier keeps firing while it is held) |
+| Aim | Hold THROW and drag; a snowball flies when you let go |
+| Crosshair On/Off | No button: C on a keyboard |
+| First Person / Chase View | VIEW (top right) |
+| Pause/Menu | II (top right) |
+
+The stick is about the left third of the screen held sideways, and the bottom half upright, left of the buttons. Held sideways, a finger that lands between the stick's third and the middle of the screen looks round instead. The buttons are drawn faintly so the slope shows through, and light up while held; JUMP fills a ring as it charges and THROW reads AIM while it aims. While the touch controls are on, the title screen, the first runs' hints and the menus' footers name them instead of the keys.
+
 ### Menus
 
-| Action | Keyboard | Gamepad |
-|--------|----------|---------|
-| Move the cursor | W/S or Up/Down | D-Pad or Left Stick |
-| Change a value (mode, volume, sensitivity, rider, colour, skin, trail) | A/D or Left/Right (hold to repeat a volume or the sensitivity) | D-Pad or Left Stick |
-| Select | Enter or Space | A / Cross |
-| Back, or resume from pause | Esc or P | B / Circle, Start |
-| Ride again / menu (results screen) | R / M | A / B |
+| Action | Keyboard | Gamepad | Touch |
+|--------|----------|---------|-------|
+| Move the cursor | W/S or Up/Down | D-Pad or Left Stick | - |
+| Change a value (mode, volume, sensitivity, rider, colour, skin, trail) | A/D or Left/Right (hold to repeat a volume or the sensitivity) | D-Pad or Left Stick | Tap the row's < or >, or a bar's left or right side |
+| Select | Enter or Space | A / Cross | Tap it |
+| Back, or resume from pause | Esc or P | B / Circle, Start | Tap BACK or RESUME |
+| Ride again / menu (results screen) | R / M | A / B | Tap RIDE AGAIN or MENU |
 
-The mouse works everywhere: hover to move the cursor, click to select.
+The mouse works everywhere: hover to move the cursor, click to select, and on a row that changes a value click its < or > (or a bar's left or right side). A tap is a click, but on touch RESTART, END RUN and QUIT take a second tap within 3 seconds.
 
 **Trick Inputs:** In air, combine spins (Q/E or Mouse X) + grabs for multipliers (e.g., 540 Indy = x5).
 
@@ -984,9 +1006,9 @@ Shredsquatch uses a modular architecture with assembly definitions for clean dep
 ```
 Assets/
 ├── Scripts/
-│   ├── Core/              # GameManager, GameState, GameSettings, Constants, Cosmetics, TargetScore, error handling
+│   ├── Core/              # GameManager, GameState, GameSettings, Constants, Cosmetics, TargetScore, ControlScheme (touch or not), WebPage (the browser page), error handling
 │   ├── Player/            # PlayerController, physics, input, camera and chase view, crash handling, rider body and outfits, CrevasseWatcher
-│   │   └── Logic/         # Engine-free board grip on glacier ice (IceGrip), the crevasse warning (CrevasseAhead), the dark down a crevasse (CrevasseDark) and the chase view's tilt (ChaseSlope)
+│   │   └── Logic/         # Engine-free board grip on glacier ice (IceGrip), the crevasse warning (CrevasseAhead), the dark down a crevasse (CrevasseDark), the chase view's tilt (ChaseSlope), the wider view on an upright screen (ViewFov) and what the touch controls ask of the rider (TouchCommands)
 │   ├── Tricks/            # TrickController, TrickData, RailGrindController, GrindSurface
 │   ├── Terrain/           # TerrainGenerator (with its Runs, Props, Glacier, Surface, Forest, GroundItems and Tint parts), TerrainChunk, TerrainFeatures, ParkFeatureBuilder, StructureBuilder, NoiseGenerator
 │   │   └── Logic/         # Engine-free runs (RunLayout), cliffs (TerrainFeatures.Cliffs), relief (TerrainFeatures.Relief), glacier (GlacierLayout, GlacierMesh), cabins and lodges (StructureLayout), the forest (ForestLayout) and the scattered trees' mix (TreeMix), ground items (GroundItemsLayout), the ground's tint (GroundTint), the snow as it is drawn (TerrainSurface) and the neighbouring chunks' prop squares (NeighbourPropSquares)
@@ -1004,9 +1026,9 @@ Assets/
 │   │   └── Logic/         # Engine-free schedules, rules and minds (ElkSchedule, ElkMind, FoxSchedule, FoxBrain, BirdRules, BirdFlight, BirdPerch), the bear's chase and path (BearSchedule, BearChase, BearPath), the four-legged rig and its poses (CritterRig, CritterPose)
 │   ├── Powerups/          # PowerupBase, individual powerups, spawner
 │   ├── Modes/             # Avalanche (AvalancheSim + AvalancheDirector), Storm (WindModel + StormDirector)
-│   ├── UI/                # HUDController, GameFlowUI (menus), TutorialPrompts, UiFactory, WorldLabels
-│   │   ├── Layout/        # Engine-free screen layouts (HudLayout, MenuLayout, WorldLabelLayout) and their solver
-│   │   └── Logic/         # Engine-free popup and bubble motion, placement, slots and style; run-end, settings, hint and wildlife wording; the bear meter (BearMeter) and the announcement rule (AnnounceRules); sprites
+│   ├── UI/                # HUDController, GameFlowUI (menus), TutorialPrompts, UiFactory, UiCanvasFit, WorldLabels, TouchControls, TouchOverlay
+│   │   ├── Layout/        # Engine-free screen layouts (HudLayout, MenuLayout, WorldLabelLayout, TouchLayout), sideways and upright (UiFormat), and their solver
+│   │   └── Logic/         # Engine-free popup and bubble motion, placement, slots and style; run-end, settings, hint and wildlife wording; the bear meter (BearMeter) and the announcement rule (AnnounceRules); the touch controls' rules (TouchPad) and wording (TouchText); sprites
 │   ├── Audio/             # AudioManager, GameAudioDirector (with its Wildlife part), ToyAudio
 │   │   ├── Synth/         # Engine-free synthesis of every sound and music track
 │   │   └── Logic/         # Engine-free voices (RiderVoices, RiderMood, NpcVoices), toy sounds (ToyCue, ToySounds) and the animals' calls (WildlifeSounds, BearPanting)
@@ -1184,7 +1206,10 @@ Clips are generated a few milliseconds per frame behind the title screen: the me
 - `UiFactory` turns a layout into uGUI objects on a runtime canvas, so the scene needs no UI wiring; `UiLayoutSolver` solves the same data without Unity, which is how the layouts are tested for clipping and overlap at several aspect ratios
 - `HUDController` drives the in-run HUD, including the crosshair and its hit marker, the hazard warnings and the bear meter (`BearMeter`; `AnnounceRules` keeps an animal's announcement from covering the Sasquatch's); `GameFlowUI` shows the title, pause, results and settings pages from the game state and owns the pause key; `TutorialPrompts` shows the how-to prompts of a rider's first few runs and the one-time throwing, Sasquatch and bear hints (`ToyHints`)
 - `WorldLabels` puts words in the world on its own canvas just under the HUD: 8 pooled points popups and 3 pooled speech bubbles (`WorldLabelLayout`), each placed every frame by projecting its point through the camera. How they move, where bubbles go on the screen, which slot a new one takes and their colours are engine-free (`LabelMotion`, `LabelPlacement`, `LabelSlots`, `LabelStyle`)
-- The crosshair, bubble, arrow and colour-chip sprites are drawn as plain pixels in code (`ToySprites`) and turned into textures at runtime
+- The crosshair, bubble, arrow and colour-chip sprites and the touch controls' rings and discs are drawn as plain pixels in code (`ToySprites`) and turned into textures at runtime
+- The HUD, the menus and the touch controls each come in two formats (`UiFormat`): Wide for a screen held sideways or a desktop window, and Tall for one held upright (narrower than 1.25 times its height). The HUD's and the menus' Tall layouts start from the Wide one and move its nodes, so both have the same ids, and they switch format in place when a phone turns (`UiFactory.Relayout`). The touch controls are built afresh in the new format (`TouchOverlay`)
+- `UiCanvasFit` keeps every code-built canvas at the scale its layouts are solved for (`UiLayoutSolver.CanvasSize`): the 1920x1080 reference matched half to the screen's width and half to its height, as before, but never shorter than 935 units sideways or narrower than 900 units upright, so a phone's short or narrow screen still fits every layout
+- `TouchControls` reads the fingers through the Input System's EnhancedTouch (or Unity's legacy touches where that has none), turns touch mode on and off (`ControlScheme`), and hands what the fingers ask (`TouchCommands`) to `PlayerInput` every frame; the rules (the stick's curve, the tuck and brake thresholds, take-off guards for spins and flips, the jump, grab, throw and aim buttons, look drags and which finger owns which control) are engine-free (`TouchPad`). `TouchOverlay` draws the controls on a canvas of its own that never takes a tap
 
 **AudioManager, GameAudioDirector and ToyAudio (`Audio/`)**
 - `AudioManager` synthesizes the clips a few milliseconds per frame, plays one-shots, mixes the looping beds and crossfades the music. It also has eight voices for sounds placed in the world (another cuts off the oldest), four that sounds at a pitch take turns on (so a new pitch never bends one still sounding), the rider's mouth (one line at a time) and one long scripted sound at a time (the crevasse fall, then the squash)
@@ -1201,7 +1226,7 @@ Clips are generated a few milliseconds per frame behind the title screen: the me
 
 **SceneInitializer (`SceneInitializer.cs`)**
 - Wires the scene at boot and creates everything that is built in code: audio, HUD, menus, progression managers, environment and game modes
-- Also creates the world labels, the other riders' director, the props' director, the wildlife director, the snow track system and the settings page's rider preview, adds the throwing arm and the crevasse watch to the rider, and hands the other riders and the animals the rider, the Sasquatch and the terrain (and the track system the rider and the terrain)
+- Also creates the world labels, the other riders' director, the props' director, the wildlife director, the snow track system, the settings page's rider preview and the touch controls, adds the throwing arm and the crevasse watch to the rider, and hands the other riders and the animals the rider, the Sasquatch and the terrain (and the track system the rider and the terrain)
 
 ### Engine & Dependencies
 
@@ -1250,6 +1275,7 @@ Uses Unity's new Input System with `ShredsquatchControls.inputactions`:
 - Menu control scheme
 - Supports keyboard/mouse, Xbox, PlayStation, and generic gamepads
 - Configurable bindings
+- On-screen touch controls for phones and tablets (`TouchControls`), built in code like the HUD and read through the Input System's EnhancedTouch
 
 ### Save System
 
@@ -1260,7 +1286,7 @@ Uses Unity's new Input System with `ShredsquatchControls.inputactions`:
 
 ### Testing
 
-- **In Unity:** Window → Testing → Test Runner runs the Edit Mode suite (1121 tests in 94 files) and the Play Mode suite (87 tests in 15 files) under `Assets/Tests`. From a shell, with `Unity` standing for the Editor binary:
+- **In Unity:** Window → Testing → Test Runner runs the Edit Mode suite (1208 tests in 99 files) and the Play Mode suite (118 tests in 19 files) under `Assets/Tests`. From a shell, with `Unity` standing for the Editor binary:
 
 ```bash
 Unity -batchmode -projectPath . -runTests -testPlatform EditMode -testResults editmode.xml
@@ -1270,15 +1296,17 @@ Unity -batchmode -projectPath . -runTests -testPlatform EditMode -testResults ed
 Unity -batchmode -projectPath . -runTests -testPlatform PlayMode -testResults playmode.xml
 ```
 
-- **Without Unity:** the gameplay rules that do not touch the engine are kept in engine-free classes, and their Edit Mode tests (1071 of the 1121) also run on plain .NET:
+- **Without Unity:** the gameplay rules that do not touch the engine are kept in engine-free classes, and their Edit Mode tests (1155 of the 1208) also run on plain .NET:
 
 ```bash
 dotnet test Tools/LogicTests
 ```
 
-That covers the UI layouts (every screen stays on the canvas and nothing overlaps at 16:9, 16:10, 21:9 and 4:3), the day/night curve, the sky dome, the models (sound triangles facing outward, sizes that match their colliders, pickups inside their triggers), the ground cover, Avalanche and Storm Mode's rules, progression and unlocks, the run score, which skins, trails, outfits and toy colours can be picked, the terrain feature math and the sound synthesis. Every `Logic` folder under `Assets/Scripts`, and every test in `Assets/Tests/Editor/Logic`, is picked up by folder, which adds the throwing (ballistics, the throwing rhythm, the Sasquatch's stun window, the snowball, pellet and star models), what targets pay and how a run counts them, the rider's outfits, where the props stand and their models, the other riders (characters, lines, joining, steering, poses and models), the runs and their lining, the cliffs and their rock, the glacier (layout, chunk meshes with their holes, crevasse walls, the grip on ice, the crevasse warning and the dark down a crevasse), the chase view's tilt, the popups and speech bubbles (motion, placement, pools and colours), the generated sprites, the hint, results and settings wording, the voices and the toy sounds. With the tracks and the animals it also covers the marks in the snow (when a line lays its next section and how far each segment sits above the snow over the rollers, the shape of each kind of mark, the fade, the ring of segments, footfalls, the height of the snow as drawn and whether it is drawn as ice), the animals (when and where each kind appears, the birds' perches and flight, the elk herd's mind, the fox's brain, the bear's chase, path and schedule, the four-legged rig, its poses and the animals' models), the animals' calls and the bear's breathing, the bear meter, the announcement rule, the wildlife wording and the animals' achievements. Among the bear's tests, whole chases ridden at a steady speed check that a flawless tuck tags it unaided, that a run averaging 100 km/h never does, and that throws make the difference. CI runs it on pushes and pull requests to the main branches.
+That covers the UI layouts (every screen stays on the canvas at 16:9, 16:10, 21:9 and 4:3, and at phone and tablet sizes held sideways and upright; the menus never overlap, and neither do the HUD's parts except on a sideways screen narrower than 16:10, such as 4:3 or most tablets, where a toast can reach an announcement; the HUD keeps the sightline clear at 1920x1080 and upright, and upright it keeps what is always on screen out of the bottom, where the thumbs are; upright the menus stack into one column; on a phone the menus' rows are a fingertip tall and their longest texts fit; and the touch controls stay big enough for a thumb and clear of the HUD), the day/night curve, the sky dome, the models (sound triangles facing outward, sizes that match their colliders, pickups inside their triggers), the ground cover, Avalanche and Storm Mode's rules, progression and unlocks, the run score, which skins, trails, outfits and toy colours can be picked, the terrain feature math and the sound synthesis. Every `Logic` folder under `Assets/Scripts`, and every test in `Assets/Tests/Editor/Logic`, is picked up by folder, which adds the throwing (ballistics, the throwing rhythm, the Sasquatch's stun window, the snowball, pellet and star models), what targets pay and how a run counts them, the rider's outfits, where the props stand and their models, the other riders (characters, lines, joining, steering, poses and models), the runs and their lining, the cliffs and their rock, the glacier (layout, chunk meshes with their holes, crevasse walls, the grip on ice, the crevasse warning and the dark down a crevasse), the chase view's tilt, the popups and speech bubbles (motion, placement, pools and colours), the generated sprites, the hint, results and settings wording, the voices and the toy sounds. The touch controls' rules are there too: the stick's curve and thresholds, the take-off guards, each button's press, hold and release (a tap between two frames included), throwing and aiming, look drags, which finger owns which control and what happens to fingers when the controls go off, with the wider view upright (`ViewFov`) and the touch wording's fit. With the tracks and the animals it also covers the marks in the snow (when a line lays its next section and how far each segment sits above the snow over the rollers, the shape of each kind of mark, the fade, the ring of segments, footfalls, the height of the snow as drawn and whether it is drawn as ice), the animals (when and where each kind appears, the birds' perches and flight, the elk herd's mind, the fox's brain, the bear's chase, path and schedule, the four-legged rig, its poses and the animals' models), the animals' calls and the bear's breathing, the bear meter, the announcement rule, the wildlife wording and the animals' achievements. Among the bear's tests, whole chases ridden at a steady speed check that a flawless tuck tags it unaided, that a run averaging 100 km/h never does, and that throws make the difference. CI runs it on pushes and pull requests to the main branches.
 
 The Play Mode suite also throws a snowball at a target in the real physics scene and checks that it gets there, that the target hears of it exactly once, that the landing is reported once as a hit and that a target moved by its transform, as the riders and the Sasquatch are, is met where it is. It rides the board down a generated mountain (with its features turned off) and checks that the groove lies on the snow as drawn (never under it and no more than 3 cm above), breaks in the air and starts again on landing, breaks on a teleport without losing what it laid, that a crash leaves a sitzmark and that a run start and the title clear every mark. It startles a bear and checks that it runs down the slope, that a throw trips it and that riding into it pays 2,000 points exactly once, and that the HUD announces the bear and its tag, shows GOT AWAY on the meter, starts each run with no meter, never lets a bear's line cover the Sasquatch's and shows no bear news while the game is paused.
+
+With touch, it rides with fingers on the Input System's test touchscreen: a thumb on the stick steers the rider, JUMP presses, holds and releases, a touch turns touch mode on and a key turns it off, a mouse click in touch mode neither throws nor aims, and one well after the last touch turns touch mode off. The pause button pauses a ride and does nothing on a menu; a tap left of the middle of a setting's bar or a choice's words steps it back and one right of it steps it on; and the menus' footers follow the controls in use. The overlay takes no taps, waits at home and then sits under the thumb, lights held buttons, reads AIM while THROW aims, fills JUMP's ring as it charges, shows nothing while hidden and lays itself out afresh when the screen turns. An Edit Mode test checks that `UiFactory.Relayout` puts a built view where a fresh build would be.
 
 The world's tests cover where the cabins and lodges stand (the same for a seed from one thread or many, and clear of the terrain's features, the runs, the start lane and each other), the cabin, lodge and log-ramp models, the forest bands and thickets and their triangle budget, the scattered trees' mix, the outcrops, stumps, logs and fences, the ground's tint and relief, the foothills, the new sky colours (a sky-blue shade and a sunlit slope at least 2.5 times as bright as its shade to 7.5km, and a haze that never goes grey) and the ambient probe's numbers; in Unity they also build cabins, lodges and log ramps and check their colliders, check that Unity reads the probe as `AmbientGradient` writes it, and check that the rider preview is filled from every side and gives the world its ambient light back.
 

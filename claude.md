@@ -14,9 +14,11 @@ A 3D first-person snowboarding infinite runner game built in Unity - a spiritual
 ```
 Assets/
 ├── Scripts/           # C# source code
-│   ├── Core/          # GameManager, state, settings, constants, error handling
+│   ├── Core/          # GameManager, state, settings, constants, error handling; ControlScheme (touch
+│   │                  # mode), WebPage (what the browser page knows)
 │   ├── Player/        # PlayerController, physics, input, camera, rider body and outfits, CrevasseWatcher
-│   │   └── Logic/     # Engine-free ice grip, crevasse warning and fall to black, chase-view slope
+│   │   └── Logic/     # Engine-free ice grip, crevasse warning and fall to black, chase-view slope,
+│   │                  # the wider view upright (ViewFov), what touch asks of the rider (TouchCommands)
 │   ├── Tricks/        # TrickController, RailGrindController
 │   ├── Terrain/       # TerrainGenerator (+ .Props, .Runs, .Glacier, .Surface, .Tint, .Forest, .GroundItems
 │   │                  # partials), StructureBuilder (cabins and lodges), procedural generation
@@ -39,10 +41,13 @@ Assets/
 │   │   └── Logic/     # Engine-free pen, mark shapes, palette, fade, segment ring, footfalls
 │   ├── Wildlife/      # WildlifeDirector and its species (birds, elk, foxes, the bear), CritterBody
 │   │   └── Logic/     # Engine-free animal rules and schedules, rigs and poses, the bear chase
-│   ├── UI/            # HUDController, GameFlowUI (menus), UiFactory, WorldLabels
-│   │   ├── Layout/    # Engine-free screen layouts and their solver
+│   ├── UI/            # HUDController, GameFlowUI (menus), UiFactory, UiCanvasFit, WorldLabels,
+│   │                  # TouchControls and TouchOverlay (the on-screen touch controls)
+│   │   ├── Layout/    # Engine-free screen layouts, sideways and upright (UiFormat), the touch
+│   │                  # controls' (TouchLayout), and their solver
 │   │   └── Logic/     # Engine-free world-label rules; toy hints, settings and results wording;
-│   │                  # the bear meter and the animals' wording
+│   │                  # the bear meter and the animals' wording; the touch controls' rules
+│   │                  # (TouchPad) and wording (TouchText)
 │   ├── Audio/         # AudioManager, GameAudioDirector (+ .Wildlife partial), ToyAudio
 │   │   ├── Logic/     # Engine-free toy cues, rider and NPC voices, RiderMood, the animals' calls
 │   │   └── Synth/     # Engine-free synthesis of every sound
@@ -253,8 +258,13 @@ Tricks), which per-feature assemblies cannot express.
 | `RailGrindController` | Rail and park-box grinding with balance mechanics |
 | `ErrorRecoveryManager` | Safe execution wrappers |
 | `HUDController` | The in-run HUD, built at runtime from `HudLayout`, with the bear meter (`BearMeter`) under the Sasquatch's chase meter. Each announcement records who it is for (`AnnounceSource`), so an animal's line never covers the Sasquatch's (`AnnounceRules`) |
-| `GameFlowUI` | Title, pause, results and settings pages; owns the pause key |
-| `UiFactory` / `UiLayoutSolver` | Build uGUI from layout data / solve the same data without Unity |
+| `GameFlowUI` | Title, pause, results and settings pages; owns the pause key, and pauses a ride for the touch pause button (`ControlScheme.PauseRequested`) and when the page is hidden (`WebPage.TakeHidden`). A tap on a stepping row steps back left of the middle of its value (a level's bar, a choice's words as drawn) and on right of it. On touch, RESTART, END RUN and QUIT take a second tap (`Arm`/`Disarm`: 3 s of real time; another row, a key, a page change or leaving touch takes it back). Takes the phone pages (`MenuLayout.BuildTitle(format, phone)` and the like) where `UiFormats.IsPhone` (a finger is the main pointer and the canvas, measured in CSS px with `WebPage.PixelRatio`, is drawn at under half the reference), re-laid out in place when that or the format changes |
+| `UiFactory` / `UiLayoutSolver` | Build uGUI from layout data / solve the same data without Unity. `UiFactory.Relayout` re-places a built view for another format (a phone turned) |
+| `UiFormat` / `UiCanvasFit` | Wide (sideways, desktop) or Tall (a canvas narrower than 5:4) layouts; the HUD's and the menus' Tall ones are the Wide build with nodes moved (`UiScreen.Move`), so the ids match, and `TouchLayout` places each node for the format in one build / keeps each `UiFactory.CreateCanvas` canvas at the scale `UiLayoutSolver.CanvasSize` solves (half width, half height, never shorter than 935 units sideways or narrower than 900 upright); the scaler stays at Constant Pixel Size |
+| `ControlScheme` / `WebPage` | Whether the touch controls are in use (`Touch`, `Changed`) and the touch pause button's request / what the browser page knows: a finger is its main pointer (`TouchFirst`), it was hidden (`TakeHidden`), how many drawing pixels make a CSS px (`PixelRatio`), from `WebGLBridge.jslib`; false (a ratio of 1) off the web |
+| `TouchControls` / `TouchPad` | Reads fingers (EnhancedTouch, or the legacy touches), switches touch mode (on at start where `WebPage.TouchFirst`, or on a finger; off on a key, a gamepad, or a mouse click more than 1 s after the last touch), and hands `TouchCommands` to `PlayerInput` each frame (order -110, before `PlayerInput`'s -100) / the engine-free rules: stick, buttons, look and aim drags, take-off guards, one finger per control, everything dropped without a release when the controls go off |
+| `TouchOverlay` | Draws the touch controls from `TouchLayout` on a canvas of its own (sorting order 12) with no raycaster, so it never takes a tap; lays itself out afresh when the format changes |
+| `ViewFov` | Widens the camera's field of view on an upright screen to keep at least 50° across (at most 105° tall); aiming still zooms |
 | `WorldLabels` | Points popups over hit targets and speech bubbles over riders who shout; pooled, shown only while riding |
 | `AudioManager` | Synthesizes clips over several frames, one-shots, loop mix, music crossfade |
 | `GameAudioDirector` | Turns gameplay events into sound and picks the music |
@@ -308,8 +318,8 @@ ground items, the ground's tint and relief, and the sky's foothills and ambient 
 - `Npc/Logic` - `NpcArchetypes`, `NpcLines`, `NpcLineGate`, `NpcSpawnRules`, `NpcSteering`, `NpcPose`, `NpcRig`
 - `Throwing/Logic` - `Ballistics` (with its own `Float3`), `ThrowTrigger`, `StunWindow`, `ThrowTuning`
 - `Audio/Logic` - `ToyCue`, `ToySounds`, `RiderVoices`, `NpcVoices`, `RiderMood`, `WildlifeSounds` (the animals' calls), `BearPanting` (the chased bear's breathing)
-- `Player/Logic` - `IceGrip`, `CrevasseAhead`, `CrevasseDark`, `ChaseSlope`
-- `UI/Logic` - world-label placement, motion, slots and style; toy sprites; hint, settings and results wording; the bear meter (`BearMeter`), which announcement may replace another (`AnnounceRules`) and the animals' words (`WildlifeText`)
+- `Player/Logic` - `IceGrip`, `CrevasseAhead`, `CrevasseDark`, `ChaseSlope`, `ViewFov`, `TouchCommands`
+- `UI/Logic` - world-label placement, motion, slots and style; toy sprites; hint, settings and results wording; the touch controls (`TouchPad`, `TouchPadView`, `TouchText`); the bear meter (`BearMeter`), which announcement may replace another (`AnnounceRules`) and the animals' words (`WildlifeText`)
 - `Tracks/Logic` - `TrackPen` (where a moving mark lays its segments), `TrackProfile` (each mark's cross-section, width, strength and life, as a `TrackLook`), `TrackPalette`, `TrackFade`, `TrackRing`, `TrackKind`, `Footfall`
 - `Wildlife/Logic` - `WildlifeRules` (where animals may be, and their salts), `WildlifeMoment`, `BearStatus`; the bodies (`CritterKind`, `CritterSize`, `CritterMotion`, `CritterRig`, `CritterPose`, `CritterSkin`); the birds (`BirdRules`, `BirdPerch`, `BirdCrowns`, `BirdFlight`, `BirdRig`, `BirdTreeRing`, `BirdState`); the elk (`ElkRules`, `ElkMind`, `ElkSchedule`, `ElkState`); the foxes (`FoxRules`, `FoxBrain`, `FoxSchedule`, `FoxState`); the bear (`BearChase`, `BearSchedule`, `BearPath`, `BearState`)
 - `Progression/Logic` - `AchievementId` (saved by number: new ones go at the end), `WildlifeAchievements` (with `IAchievementKeeper`)
@@ -364,7 +374,7 @@ A chunk must come out the same however often it is rebuilt, and neighbouring chu
 ### Code-Built Systems
 The HUD, the menus, audio, the environment, the game modes, the world labels, the NPC
 riders, the prop director, the wildlife director ("Wildlife"), the snow tracks
-("SnowTracks") and the rider preview are created by `SceneInitializer.EnsureSystems` and
+("SnowTracks"), the rider preview and the touch controls are created by `SceneInitializer.EnsureSystems` and
 build their own objects; `ProjectileThrower` and `CrevasseWatcher` are added to the player
 in `WirePlayerInstance`, and `BoardTracks` by `SnowTrackSystem.SetPlayer`. Nothing for them
 is wired in `GameScene.unity`. One MonoBehaviour per file, named after the class (several in
@@ -422,6 +432,11 @@ actions (Throw, Aim, Crosshair, View, SpinMouse, LookStick); if it is ever assig
 - Gamepad: left stick steers and flips, right stick looks, right/left trigger tuck/brake,
   south button jumps, bumpers spin, d-pad grabs, Start pauses; west button throws, hold north
   to aim, right stick press toggles the crosshair, Select toggles the chase view
+- Touch (`TouchControls`): a left-thumb stick where the thumb lands (steer; up tucks, down
+  brakes; spins and flips in the air), JUMP, GRAB (each press the next grab), THROW (a tap
+  throws; held and dragged it aims), VIEW, II pause, and a drag anywhere else looks. While
+  `ControlScheme.Touch` is on, `PlayerInput` ignores the mouse and the camera never locks
+  the cursor; keys and gamepads still work, and the first key or button turns touch off
 
 ## Performance Guidelines
 
@@ -481,8 +496,17 @@ actions (Throw, Aim, Crosshair, View, SpinMouse, LookStick); if it is ever assig
 1. Declare the node in `HudLayout` / `MenuLayout` (ids are constants there; menu rows
    also go in the page's item list)
 2. Drive it from `HUDController` / `GameFlowUI` through the `UiView` setters
-3. Run `dotnet test Tools/LogicTests`: `UiLayoutTests` fails if it leaves the canvas or
-   overlaps another top-level HUD element at any tested aspect ratio
+3. Place it for upright screens too if it needs another spot there: the Tall build
+   (`HudLayout.Build(UiFormat)`, `MenuLayout.BuildTitle(UiFormat)` and the like) moves
+   the Wide nodes with `UiScreen.Move`, never adds or renames one. A menu row or text
+   also needs a spot in the pages' phone versions (`MenuLayout.BuildTitle(format, true)`
+   and the like), which move the same nodes again and resize them for a finger
+4. Run `dotnet test Tools/LogicTests`: `UiLayoutTests` fails if it leaves the canvas at
+   any tested aspect ratio, or overlaps another top-level HUD element at 16:10 or wider,
+   and `PhoneLayoutTests` does the same at phone and tablet sizes, sideways and upright.
+   It also checks that upright the HUD keeps the sightline clear and keeps what is always
+   on screen out of the lower 45 %, where the thumbs are, and that the phone menus' rows
+   are a fingertip tall and their longest texts fit
 
 ### Adding a Sound
 1. Add the id to `SoundId` (one-shots before the loops, a new loop just before `StormLoop`)
