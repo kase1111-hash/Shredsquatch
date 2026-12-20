@@ -166,6 +166,190 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Snowed-in A-frame cabins, ridden as ramps (`StructureLayout`,
+  `StructureBuilder`, `CabinArt`). The uphill half of each cabin lies
+  buried in a wind-packed drift 8 m wide that rises at 22° for 10 m to a
+  lip on the roof's ridge. Ridden at 6 m/s or more and within 30° of its
+  line, the lip pops the rider as a kicker's does, with 3 m of launch
+  height on top of the base jump and 15 km/h more speed
+  (`RampType.CabinAFrame`); otherwise the rider goes over the ridge and
+  slides off down the roof. The downhill half shows below the lip: a 60°
+  roof of snow down to an eave at floor level, two timber half-gables
+  with a warm window each, a stovepipe, a woodpile and a stone plinth, in
+  three variants. The walls and plinth are solid and tagged `Rock`, so
+  riding into them is a crash
+- Cabins stand from about 3.1 km, in a column of 384 m cells down each
+  chute lane (one every 288 m across the slope). Three cells in four try
+  up to four spots for one, its lip within 100 m of the lane's centre and
+  its line up to 8° off the fall line, where the drift keeps off the
+  chutes, drops, cliffs and runs and its 102 m landing keeps off the
+  chute floors, drops, cliffs and tree runs. Cabins stand at least 120 m
+  apart, lip to lip, none in another's landing, and every landing ends
+  by 8.8 km
+- Ski lodges beside the groomed runs (`StructureLayout`,
+  `StructureBuilder`, `LodgeArt`): a log hall 12 m by 18 m under a 35°
+  metal roof with snow on it, a deck with a railing on the gable that
+  faces the run, warm windows, shutters and an 11 m stone chimney. The
+  three variants have a green roof with red shutters, a red roof with
+  green shutters or a brown roof with red shutters. A lodge's hall, deck,
+  roof and chimney are solid and tagged `Rock`, so riding into one is a
+  crash; nothing on a lodge is ridden
+- Each 768 m of a run's track rolls for a lodge (85%), which stands beside
+  an open, fenced or lit stretch on either side, its deck 22 m from the
+  run's centre line (6 m outside the run's edge). The floor sits just
+  above the highest snow under it, on a stone plinth that reaches below
+  the lowest. Lodges stand at least 140 m apart; no cabin or cabin
+  landing comes within 10 m of one, and no park line within 12 m
+- Cabins and lodges are placed from the seed and world position alone, so
+  every chunk agrees on them and a rebuilt chunk gets the same ones
+  (`TerrainFeatureSettings.Structures`, on by default). The scattered
+  trees and rocks, ground cover, edge trees, props, rails, terrain-placed
+  coins, animals, the forest and the ground items keep off their ground
+  (`TerrainFeatures.IsReserved` includes it). If one cannot be built, a
+  warning is logged once and the cabins and lodges stay off for the
+  session; the chunk's halfpipes and park lines are still built
+
+- A log ramp in the park lines (`ParkPiece.LogRamp`, `LogRampArt`): a snow
+  kicker 4.5 m wide with an 18° deck and a 1.6 m lip, five trunks laid up
+  the deck and a cross log under the lip. It launches with 2 m of launch
+  height on top of the base jump and 5 km/h (`RampType.LogRamp`). The
+  logs have no colliders and are only looked at; nothing grinds on them.
+  It is 15% of the pieces in the park lines from 2 km, taken from the
+  medium kickers, flat boxes and down boxes, 5% each; the tutorial lines
+  have none
+- A park kicker, the log ramp among them, is built only if its landing
+  area and a margin round it stay clear of every cabin's and lodge's
+  solid parts
+
+- Forest down both sides of the groomed runs (`ForestLayout`,
+  `ForestArt`): three staggered rows of trees along every open, fenced
+  and lit run, the trunks 22-37 m from its centre line, so a run reads as
+  a lane cut through the forest. Each row has a station every 5.5-8 m.
+  Outside the glades (22% of a row's 48 m blocks), 80% of stations hold a
+  tree on the tutorial slope, 85% in the forest and 70% below 5 km. Of
+  the front row's trees, 22% are saplings
+- The bands are pine, spruce and fir with a few bare broadleaf trees, the
+  spruce rising toward the tree line: 40% pine, 22% spruce and 30% fir to
+  2 km, 42%, 32% and 18% to 5 km, and 34%, 50% and 10% beyond, the rest
+  broadleaf. Saplings are young firs under 4 m
+- Thickets of 6-12 trees within 10 m of a centre stand in 64 m cells
+  where the groves are thick, in 25% of those cells on the tutorial
+  slope, 45% in the forest and 35% below 5 km, and in 60% in the first
+  600 m, so the view from the start has green in it. None stands within
+  22 m of a groomed run's centre line. A thicket is 45% spruce, 30% pine
+  and 25% fir, and 35% of its trees past 7 m from its centre are saplings
+- A chunk draws its bands and thickets as two merged models within 320 m
+  of the camera: the needles of trees of 4 m or more, which cast shadows,
+  and the trunks, branches, saplings and snow, which cast none. A chunk
+  keeps within 12,500 triangles, leaving out the back rows first. Every
+  tree of 4 m or more has a trunk collider tagged `Rock`, so riding into
+  one is a crash; birds do not perch in these trees and avalanche
+  boulders do not flatten them. The trees keep off the runs and the
+  strips cleared beside them, the ice, the start lane, the park lines
+  (the snow 6 m either side of a line, from its first piece through the
+  gaps to the end of its last piece's run-out), cabins, lodges, coins
+  and props
+- The scattered trees follow a mix by zone (`TreeMix`): conifers, birches
+  and dead snags 70%, 20% and 10% on the tutorial slope, 75%, 15% and 10%
+  in the forest and 70%, 8% and 22% below 5 km, where the snags read
+  brown against the snow. They were an even pick over every tree prefab.
+  A kind with no prefab hands its share to the others. The kind takes the
+  one seeded draw that used to pick the prefab, so every tree stands
+  where it stood
+
+- Rock outcrops, stumps, logs and split-rail fences (`GroundItemsLayout`,
+  `OutcropArt`, `MarginWoodArt`, `RailFenceArt`), so the slopes are not
+  all white. An outcrop is two or three warm grey boulders with caps of
+  snow on a skirt of bare earth, with clumps of dry grass round its foot,
+  in eight variants, its largest boulder 1.6-2.6 m in radius. A 64 m cell
+  holds one at a chance of 12% on the tutorial slope, 25% in the forest
+  and 45% below 5 km, and more often on a crest. None stands in a cell
+  deep in a grove or in one that holds a thicket, within 41 m of a
+  groomed run's centre line or within 12 m of a tree run's edge, and a
+  chunk has at most eight
+- Down both sides of every groomed run, a station every 22-40 m holds a
+  group of one to three stumps (60% of stations) or a half-sunk log
+  (25%), in six variants each, with brown bark, a pale cut face and snow
+  on top. They lie 18.5-21 m from the centre line, between the strip
+  cleared of trees and the forest
+- Split-rail fences along both edges of the open runs, 17.6 m from the
+  centre line: a post every 3 m and two rails, 0.48 m and 0.90 m above the
+  snow, in stretches of 30-90 m with gaps of 30-100 m
+- The boulders, stumps and logs are solid and tagged `Rock`, so riding
+  into one is a crash; the fences, earth and grass have no collider. A
+  chunk draws them as two merged models: the boulders, which cast shadows
+  and show from 400 m, and the rest, with no shadows, from 240 m. Like the
+  forest, they keep off the park lines' snow
+
+- The ground has colour (`GroundTint`, `TerrainGenerator.Tint.cs`) with no
+  new shader and no extra draw call. Every chunk vertex carries
+  coordinates into an 8 by 4 palette in its UV0, which URP Lit samples as
+  the `_BaseMap` of the chunks' own copy of the snow material. The park
+  pieces, drifts, props and animals keep the plain material, and the
+  palette's plain texel is exactly the snow's colour. If the tint cannot
+  be built, a warning is logged once and the ground is plain snow
+- Earth and scree show through on steep ground from a total slope of
+  0.30 and are bare by 0.55, as on chute walls and drop and cliff
+  landings, and a little shows on sharp crests. There is less on the
+  tutorial slope, more below 5 km and none on groomed snow or ice.
+  Hollows and troughs are blue-white, the groomed runs are packed snow,
+  and the forest bands and thickets have a forest floor, with brown
+  needle litter at a thicket's heart
+- Relief, a third style of terrain (`TerrainFeatures.Relief`): spurs and
+  gullies down the fall line, 5 m high and 176 m apart across the slope,
+  wandering 24 m either way over 1,400 m, with knolls of 2 m on top. It
+  starts at 512 m and is full by 900 m, only where the rollers are not,
+  and keeps off the chutes, runs, drops, cliffs, cabins and lodges
+  (`StructureLayout.ReliefKeep`), the spawn and the glacier. The runs
+  keep their snow level, so they run in a cut or on a shelf with banks of
+  up to about 5 m. It is added to the height last, so with it off
+  (`TerrainFeatureSettings.Relief`, on by default) the slope is exactly
+  what it was
+
+- Wooded foothills round the horizon (`SkyFoothills`, drawn by
+  `SkyBackdrop`): a ring of low hills between the rider and the far
+  ridges, their skyline 1.3-3.7° above the slope's horizon, dark with
+  conifers up to a saw-toothed tree line at 2.4°, with bare rock and snow
+  on the crests that rise above it. They are lit like the land, by the
+  sky and 35% of the sun, and hazed by distance, so they keep green in
+  view after the fog has taken the snow: green by day, olive at dusk,
+  dark at night, and gone in a storm with the far ridges. They rise out
+  of the horizon's haze colour, so their foot meets the fogged far
+  terrain with no edge
+- They turn about the slope's normal as the rider crosses the mountain,
+  about 8° for each 288 m, so they slide against the far ridges and stay
+  on the slope's horizon. They are one mesh of 1,734 vertices and 2,880
+  triangles, built once, recoloured as the sky changes and drawn in one
+  call
+
+- Engine-free rules for the world, tested without Unity
+  (1071 engine-free tests in all): where the cabins and
+  lodges stand and what they keep off (`StructureLayout`), the cabin,
+  lodge and log ramp models and their solids (`CabinArt`, `LodgeArt`,
+  `LogRampArt`), the forest (`ForestLayout`, `ForestArt`), the scattered
+  tree mix (`TreeMix`), the ground items (`GroundItemsLayout`,
+  `OutcropArt`, `MarginWoodArt`, `RailFenceArt`), the ground tint
+  (`GroundTint`), the relief (`TerrainFeatures.Relief`), the foothills
+  (`SkyFoothills`), the ambient probe (`AmbientGradient`) and the day's
+  light (`SkyModel`: the sunlit slope at least 2.5 times its shade, the
+  shade sky blue and the haze never grey)
+- Edit Mode tests in Unity that a cabin is a drift to ride and boxes to
+  crash into, a lodge only boxes and a log ramp a kicker with logs drawn
+  on its deck, that their plinths reach the snow over a dip and on a
+  cross fall, and that a cabin whose eave lies in the next chunk is
+  seated from the height carried past the edge (`StructureBuilderTests`);
+  that the log ramp is a kicker of its own size, each tier's piece
+  weights sum to one, kickers land clear of cabins and lodges, and the
+  forest and ground items keep off the park lines' snow
+  (`ParkFeatureBuilderTests`); and that Unity reads
+  the probe as `AmbientGradient` writes it, giving each direction its
+  colour (`EnvironmentAmbientTests`). Play Mode tests that the rider
+  preview is lit from every side under the run's probe and under a
+  trilight ambient, and gives the world its light back
+  (`RiderPreviewLightingTests`). No one has yet ridden the cabins, lodges
+  or log ramps by hand; they were checked by these tests and by
+  screenshots taken in Unity with software rendering
+
 - A web build. **Shredsquatch > Build for Web** in the Editor, or
   `-executeMethod Shredsquatch.Editor.WebBuild.BuildFromCommandLine` from a
   terminal (`-buildPath`, `-development`), writes a WebGL 2 build to
@@ -387,7 +571,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `Startle`. A scripted flock takes the place of the flock gone longest,
   else the one flying longest, else the one sitting longest
 - Engine-free rules for all of it, tested without Unity: 354 new test
-  cases, 940 in all
+  cases
   - Tracks (56): `TrackProfile`, `TrackPalette`, `TrackPen` (with every
     segment's clearance over the rollers), `TrackFade`, `TrackRing`,
     `Footfall`, `TerrainSurface` for the snow as drawn and
@@ -762,6 +946,50 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The day's light is retuned (`SkyModel`). The sun is brighter and the
+  light from the sky lower and bluer, so from the start to 7.5 km the
+  sunlit slope gets at least 2.5 times the light of its shade (green, in
+  linear light), where it got about twice, and the shade is a clear sky
+  blue, its blue at least 0.2 over its red. The sun stands at
+  24° at dawn (was 18°) and 40° at midday (was 50°). Keys at 1 km and
+  6.25 km take dawn to the morning and the afternoon to dusk through a
+  lilac haze, so the haze never passes through grey; its saturation stays
+  at 0.08 or more to 9.2 km
+- From 1 km to 6.25 km, through the morning and the afternoon, the sun is
+  only a little warm, so sunlit snow reads as a warm white. It is gold at
+  dawn and dusk
+- The ambient light's three colours go straight into Unity's ambient
+  probe (`AmbientGradient`, `EnvironmentController`), so the shade takes
+  the sky's blue. From above comes the sky's colour, the snow's shade;
+  from the side a duller mix of sky and haze, for tree sides, trunks and
+  the rider; and from below the sunlit snow's bounce (`SkyState.Equator`,
+  `SkyState.Ground`). Unity's own trilight mode blurs its three colours
+  into one another (in 2023.2 a face looking straight up gets 0.54 of the
+  sky colour and 0.46 of the side colour), so under it the shade came out
+  lighter and greyer than the sky, by up to 0.11 at dawn. With
+  `EnvironmentController._trilightAmbient` off (it is on by default) the
+  sky's colour lights every side alike, as before. The rider preview in
+  Settings lights its rider with a flat probe of its own and gives the
+  world its probe back (`RiderPreview`)
+- The forest floor's darker, cooler snow lies only in the forest bands
+  beside the groomed runs and under the thickets. Among the groves'
+  scattered trees, which stand tens of metres apart, the snow is only a
+  little greyer than open snow, so the open fields stay white. The forest
+  floor is never green, since under a warm sun a green-grey snow reads as
+  a field of grass
+- The art kit's pines wear yellow greens in place of blue-greens, and
+  carry snow on the top half of each tier only, where it covered the top
+  70% (`ArtLibrary`, `ArtLibrary.PineSnowLine`), so every tier shows green
+  below its snow; the birds' perches follow the snow (`BirdPerch`). Dead
+  trees are a weathered brown in place of grey. The ground cover's grass
+  is a drier straw and its twigs a red-brown, and its tufts are bigger,
+  six to ten blades up to 85 cm (`GroundScatter`)
+- `SkyState` gains `Equator` and `Ground`; `TerrainFeatureSettings` gains
+  `Structures`, `Relief`, `CabinChance` and `LodgeChance`; `ParkPiece`
+  gains `LogRamp` at its end. `TerrainFeatures.IsReserved` and
+  `BlocksPark` include the cabins and lodges, and `IsReservedByTerrain`
+  and `BlocksParkByTerrain` give the terrain's own features alone
+
 - 21 achievements, up from 17, one of them hidden as before: the four for
   the animals come after `GetMeOff` (ids 17-20), so no saved id changes.
   `AchievementId` moved, unchanged apart from them, to
@@ -822,15 +1050,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and the ground around each rail. Both are skipped after the seeded draws,
   so everything else stays put
 - Powerups and coin lines move up to 24 m sideways to stay 6 m clear of a
-  crevasse; a powerup or coin that still cannot is left out
-  (`PowerupSpawner`)
+  crevasse, out of a cabin's or lodge's solid parts
+  (`StructureLayout.Blocks`) and 1.5 m clear of any tree or rock; a
+  powerup or coin that still cannot is left out (`PowerupSpawner`)
 - Mouse look and the right stick are separate input actions, so a fast flick
   of the mouse is never read as a stick. While aiming the mouse only aims
   and no longer spins the rider in the air
 - The headlamp hangs from the rider's head instead of the camera, so it stays
   with the rider in the chase view
 - `GroundDetail.Build` takes how far away the detail is drawn (240 m by
-  default); a cliff's rock is drawn out to 400 m
+  default) and whether it casts shadows; a cliff's rock is drawn out to
+  400 m, and the ground cover casts no shadows
 - The Settings rows are tighter again, to fit the RIDER and COLOUR rows, and
   stand to the left of the rider preview
 - `AudioManager` plays sounds at a point in the world, eight at a time (a
@@ -842,8 +1072,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   fraction of what the zone names promise (about one tree per two hectares
   in the "dense forest"); they are now set per hectare
   (`TerrainGenerator.TreesPerHectare`, `RocksPerHectare`) and come out at
-  about 3 trees per hectare on the tutorial slope, 10 in the forest and 5
-  below 5 km, with up to 2 rocks per hectare. Trees stand in groves with
+  about 3 scattered trees per hectare on the tutorial slope, 10 in the
+  forest and 5 below 5 km, with up to 2 rocks per hectare; the forest
+  bands and thickets are in addition to these. Trees stand in groves with
   glades between them, from noise read in world space so a grove runs across
   chunk edges. Obstacle layouts for a given seed have changed
 - Terrain streaming builds one chunk a frame instead of two, now that a

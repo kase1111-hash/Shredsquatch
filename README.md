@@ -25,6 +25,9 @@ Along the way you can throw snowballs: snowmen, signs, balloons and decorated Ch
 - 14 trick types (6 spins, 4 grabs, 4 flips) with combo multipliers and repetition penalties
 - Procedural infinite terrain with seeded generation and chunk streaming
 - Terrain features: rollers, halfpipe chutes, cornice drops, cliff jumps, and park lines of kickers and boxes
+- Cabin drifts from about 3.1km to 8.3km: snowed-in A-frame cabins whose uphill roof is buried in a wind-packed drift, ridden as a ramp that launches you off the ridge
+- Ski lodges beside the groomed runs from about 0.9km: log halls with a deck facing the run, solid, so riding into one crashes you
+- Log ramps in the park lines from 2km: a kicker with five logs laid up its snow deck
 - Sasquatch chase AI with rubber-band distance tracking
 - Rail grinding with 7 rail types, 3 park boxes and balance mechanics
 - A complete game flow: title screen (mode select, your records, local top runs), pause menu, results screen (new bests, unlocks, achievements, leaderboard rank) and settings (volumes, look sensitivity, rumble, rider outfit and toy colour with a turning picture of the rider, Sasquatch skin, board trail), usable with keyboard, gamepad or mouse
@@ -33,7 +36,12 @@ Along the way you can throw snowballs: snowmen, signs, balloons and decorated Ch
 - Sound: every effect, loop and music track is synthesized at runtime and wired to gameplay (see [Audio](#audio))
 - Day/night cycle by distance driving the sun, ambient light and fog, a headlamp at night once unlocked, and snowfall
 - A sky: a gradient from the haze at the horizon up to a deeper colour overhead, a sun and moon you can see, stars at night and three layers of far ridges with the summit behind you
+- Wooded foothills in front of the far ridges, rising out of the haze: green by day, olive at dusk and dark at night
+- A light that changes through the day: a peach dawn that turns lilac, a clear blue day under a warm white sun, an amber dusk, and ambient light in three colours (the sky's blue from above, a duller mix of sky and haze from the side, the snow's bounce from below) written straight into Unity's ambient probe
 - Low-poly models built in code for the trees, rocks, logs, pickups, rails and chairlifts, and drifts, grass tufts, pebbles and twigs scattered on the snow
+- Forest bands of three rows of trees down both sides of every groomed run, with glades and saplings, and thickets of 6-12 trees in the thick groves: pines, spruces, firs and a few bare broadleaf trees
+- Ground items: warm grey rock outcrops on skirts of earth and dry grass out on the open mountain, stumps and half-sunk logs on the groomed runs' margins, and split-rail fences along the open runs
+- A tinted ground with more shape to it: earth on steep ground and sharp crests, blue-white hollows, packed snow on the runs and a darker forest floor under the trees, and from about 0.5km spurs, gullies and knolls where there are no rollers
 - A Sasquatch with a face (scowling brow, muzzle, fangs), a crest and beard, a shoulder mane and claws
 - Avalanche Mode (waves of boulders from behind) and Storm Mode (blizzard visibility and wind gusts)
 - 21 achievements and local leaderboards, recorded for every finished run
@@ -60,11 +68,10 @@ Along the way you can throw snowballs: snowmen, signs, balloons and decorated Ch
 - Moon phases and the aurora (night has stars, a moon, a moonlit slope and the headlamp)
 - Fog that varies with the terrain (forest, chutes, ridges)
 - Dynamic LOD for terrain chunks
-- Cabin A-frame and log ramps (the ramp types exist, but nothing places them in the world)
 - Abandoned chairlifts (the tower and chair models exist, but nothing places them on the slope; the cable grind and night lighting are design only)
 - Recorded audio: the WAV files under `Assets/Audio` are silent placeholders and are not used
 
-**Run in Unity, not yet played by hand:** the project opens and compiles in Unity 2023.2.20f1, its Edit Mode (976) and Play Mode (85) suites pass in the Editor, and a scripted Play Mode run from the title screen to the results screen finishes with nothing in the console. Screenshots of that run were taken with software rendering on a machine with no graphics card, so they show what the game draws but not how fast. A second scripted run, staged to show each animal and the tracks by day and at dusk, also finished with nothing in the console, its screenshots taken the same way. A third threw an aimed snowball at a running bear from a rider at 120 km/h some 13-15m behind it, at 13 points from 3.6km to 8.3km down: 10 hit and tripped it; one missed as the bear swerved round a tree, and two passed just over a bear that had dropped out of sight past a brow. Nobody has ridden it with a keyboard or controller yet: feel, 3D sound and frame rate on real graphics hardware are untested, and how the forest rides at speed is the first thing to judge. The web build has only been run by a script, in a headless browser with software rendering (see [Play in a browser](#play-in-a-browser)). The tracks at night, the animals' calls and how hard the bear is to catch have been checked only by numbers and tests, not by eye, ear or hand.
+**Run in Unity, not yet played by hand:** the project opens and compiles in Unity 2023.2.20f1, its Edit Mode (1121) and Play Mode (87) suites pass in the Editor, and a scripted Play Mode run from the title screen to the results screen finishes with nothing in the console. Screenshots of that run were taken with software rendering on a machine with no graphics card, so they show what the game draws but not how fast. A second scripted run, staged to show each animal and the tracks by day and at dusk, also finished with nothing in the console, its screenshots taken the same way. A third threw an aimed snowball at a running bear from a rider at 120 km/h some 13-15m behind it, at 13 points from 3.6km to 8.3km down: 10 hit and tripped it; one missed as the bear swerved round a tree, and two passed just over a bear that had dropped out of sight past a brow. The cabins, lodges, log ramps, forest, ground items, ground colour, relief, foothills and new light were checked with Edit Mode and Play Mode tests in Unity, and with screenshots taken in Unity with software rendering at the web build's quality level, at fixed spots from dawn to night. Nobody has ridden it with a keyboard or controller yet: feel and 3D sound are untested, the frame rate on real graphics hardware has not been measured, and how the forest rides at speed is the first thing to judge. Nobody has ridden the cabins, lodges or log ramps by hand. The owner reports that the web build runs fine on their phone, but there are no touch controls yet, so on a phone the game shows but cannot be steered. Apart from that, the web build has been run only by a script, in a headless browser with software rendering (see [Play in a browser](#play-in-a-browser)). The tracks at night, the animals' calls and how hard the bear is to catch have been checked only by numbers and tests, not by eye, ear or hand.
 
 ### Homages to SkiFree
 
@@ -107,12 +114,13 @@ The web build uses the Medium quality level (hard shadows to 50 m, 2x MSAA, no H
 - Click the game during a run to steer with the mouse. Esc or P pauses. Some browsers keep for themselves the Esc that frees the mouse or leaves fullscreen, so a run also pauses when the mouse comes free or the page leaves fullscreen
 - Switching to another tab or window pauses a run
 - The title screen has no QUIT button
+- There are no touch controls yet, so on a phone the game shows but cannot be steered
 
-So far the web build has been run only by a script, in a headless browser that draws in software at about 11 frames a second. It loads, and the title screen, a run, a jump, the chase view and the pause menu work with nothing in the console. Esc, the browser freeing the mouse, leaving fullscreen, the window losing focus and a tab switch each pause a run, and Esc or P resumes it. Its frame rate on real graphics hardware has not been measured.
+The owner reports that the web build runs fine on their phone. Apart from that, it has been run only by a script, in a headless browser that draws in software at about 11 frames a second. It loads, and the title screen, a run, a jump, the chase view and the pause menu work with nothing in the console. Esc, the browser freeing the mouse, leaving fullscreen, the window losing focus and a tab switch each pause a run, and Esc or P resumes it. Its frame rate on real graphics hardware has not been measured.
 
 ## Features
 
-- **Procedural Infinite World:** Seamless 256 m terrain chunks (load 512 m, unload 768 m) with rollers, halfpipe chutes, cornice drops and park lines—zero loading screens.
+- **Procedural Infinite World:** Seamless 256 m terrain chunks (load 512 m, unload 768 m) with rollers, halfpipe chutes, cornice drops, park lines, forests, cabins and lodges—zero loading screens.
 - **3D First-Person Physics:** Arcade-style snowboarding with momentum, carve turns, powder drag, and crash recovery.
 - **Dynamic Chase System:** Sasquatch rubber-bands to keep 200-800m behind at top speeds. Faster if you slow/crash; lags if you're flawless.
 - **Trick System:** 14 base tricks (6 spins, 4 grabs, 4 flips) with 50+ combinations, multipliers, and a dedicated score/counter.
@@ -239,7 +247,7 @@ The mouse works everywhere: hover to move the cursor, click to select.
   - 3.0s+: Full combo potential (multiple spins + grab)
 - **Landing:** Must be within 30° of slope angle for clean land. Steeper = stumble. Perpendicular = crash.
 
-**Auto-Launch:** Park kickers and cornice drops pop you at the lip without a button press, as high as an uncharged jump off that ramp type. Hold jump through the lip to add your charge (up to +50%). The pop needs at least 6 m/s (about 22 km/h) and a heading within 30° of the kicker (45° for drops); slower or more sideways riders roll off the lip. Chute walls never auto-launch: press jump on the upper wall for the Half-pipe Lip bonus.
+**Auto-Launch:** Park kickers (log ramps included), cabin drifts and cornice drops pop you at the lip without a button press, as high as an uncharged jump off that ramp type. Hold jump through the lip to add your charge (up to +50%). The pop needs at least 6 m/s (about 22 km/h) and a heading within 30° of the kicker or drift (45° for drops); slower or more sideways riders roll off the lip, and off a cabin's ridge they slide down its roof. Chute walls never auto-launch: press jump on the upper wall for the Half-pipe Lip bonus.
 
 **Ramp Types:**
 
@@ -249,23 +257,27 @@ The mouse works everywhere: hover to move the cursor, click to select.
 | Medium Ramp | +2m | +10 km/h | Medium park kicker (2km+) | Packed snow kickers |
 | Large Kicker | +4m | +20 km/h | Large park kicker (5km+) | Biggest air of the park kickers |
 | Half-pipe Lip | +3m | Maintains speed | Chute walls, press jump | Found in chutes |
-| Cabin A-Frame | +3m | +15 km/h | Planned, not yet in the world | Abandoned cabin roofs, grindable peak |
+| Cabin A-Frame | +3m | +15 km/h | Cabin drifts (about 3.1-8.3km) | A wind-packed drift up a snowed-in cabin's roof, launching off the ridge |
 | Cliff Jump | +6.5m | +25 km/h | Cornice drops and cliffs (2km+) | Auto-launches off the knuckle; a cliff's lip adds 2.5m more |
-| Log Ramp | +2m | +5 km/h | Planned, not yet in the world | Fallen trees angled upward |
+| Log Ramp | +2m | +5 km/h | Log ramp in the park lines (2km+) | A snow kicker with five logs laid up its deck |
 
 **Park Kickers:**
 - Snow wedges with flared 30° sides, so the only wall is the back face below the lip
 - Small: 4m wide, 16° deck, lip about 1.8m above the snow
 - Medium: 5m wide, 20° deck, lip about 3m above the snow
 - Large: 6m wide, 24° deck, lip about 4.5m above the snow
-- An orange stripe marks each lip; the landing zone beyond (long enough for a fully charged launch at top tuck speed, fanning out to cover 30° off-axis takeoffs) is kept clear of trees, rocks, rails and terrain-placed coins
+- Log ramp: 4.5m wide, 18° deck, lip about 2.4m above the snow. Five logs lie side by side up the deck, 0.9m apart, with a cross log under the lip. The logs are drawn only, so you ride the snow deck beneath them, and they are not a rail. Log ramps make up 15% of the pieces in the park lines from 2km, and launch as a Log Ramp (+2m, +5 km/h)
+- An orange stripe marks each lip; the landing zone beyond (long enough for a fully charged launch at top tuck speed, fanning out to cover 30° off-axis takeoffs) is kept clear of trees, rocks, rails and terrain-placed coins. A kicker or log ramp is built only where its landing, plus a margin, stays clear of every cabin's and lodge's solid parts
 - Kickers pop you even if you hopped just before the ramp: as long as the deck carries you up to the lip, it launches you
 
-**Cabin A-Frames (planned):**
-- Spawn in 3km+ zone near ruins
-- Approach from downhill side to launch off roof peak
-- Can grind the roof ridge (see Rails section)
-- Miss the roof = crash through window (full ragdoll)
+**Cabin A-Frames:**
+- Snowed-in A-frame cabins stand out on the open mountain between the runs, from about 3.1km to 8.3km. That stretch of slope is divided into 288x384m cells centred on the chute lanes, and a cell holds a cabin 75% of the time, provided one of up to four spots it tries (the ridge within 100m of the lane's centre, turned up to 8° off the fall line) keeps the drift clear of the chutes, drops, cliffs, glacier and runs, and a strip 37m wide down the middle of its landing clear of the chutes, drops, cliffs and tree runs. No cabin or its landing comes within 10m of a lodge, and two cabins stand at least 120m apart
+- The uphill half of the cabin is buried in a wind-packed drift: 8m wide, a 22° deck 10m long, with flared 30° sides. Its lip is the roof's ridge, about 5m above the snow, marked with an orange stripe as on a kicker
+- Ride up the drift and it auto-launches at the ridge as a Cabin A-Frame (+3m, +15 km/h) when you cross it at 6 m/s or more, heading within 30° of the drift; hold jump through the lip to add your charge. Too slow or too sideways and you go over the ridge onto the downhill roof, a 60° slope of snow that you slide off
+- The drift and the roof are ridden. The walls and the stone plinth under the downhill half are solid and tagged as rock, so riding into the downhill half crashes you like any rock
+- The landing, 102m long and fanning out from 14m wide at the lip to about 136m, is kept clear of trees, rocks, rails, props and terrain-placed coins, and so are the drift and the cabin. A groomed run can cross a landing, and the run's lining stops there
+- Below the ridge you see the downhill half: a snow roof falling 5.2m to an eave at floor level, two timber half-gables with dark battens and a warm glowing window in each, a steel stovepipe, a woodpile on one side or both, and a stone plinth reaching down to the snow
+- The ridge cannot be ground, because nothing builds a cabin ridge rail
 
 **Cornice Drops:**
 - Snow tables shaped into the slope from 2km: a 72m run-up (100m from 5km), a 10m table, a knuckle at the lip, then a steep landing
@@ -286,7 +298,7 @@ Grindable surfaces appear throughout the mountain. Approach and jump onto rails 
 | Fence Rail | 5-10m | 200 | 2km+ | Wooden fence posts, weathered |
 | Log Pile | 3-6m | 250 | 2km+ | Stacked lumber, unstable |
 | Metal Barrier | 10-20m | 300 | 4km+ | Highway guardrails, rusted |
-| Cabin Ridge | 6-12m | 350 | 3km+ | A-frame roof peaks |
+| Cabin Ridge | 6-12m | 350 | Not placed | The type and its score exist, but nothing builds one: a cabin's ridge is the lip of its drift |
 | Pipe Rail | 8-15m | 400 | 5km+ | Industrial pipes, smooth |
 | Chairlift Cable | 50-80m | 200-400 | 5km+ | See Chairlift section |
 
@@ -368,6 +380,9 @@ Park lines carry three box types. They have solid decks you ride on top of, rath
 | Bad landing (>30° off) | Stumble, -30 km/h |
 | Cornice drop or cliff | No crash: auto-launches at the lip (Cliff Jump); too slow or too sideways and you roll down the landing |
 | Rock beside a cliff's lip | Solid, so it crashes you like any rock |
+| Cabin drift or roof | No crash: the drift auto-launches at the ridge (Cabin A-Frame); too slow or too sideways and you slide down the roof |
+| Cabin walls or plinth, a ski lodge | Solid, so they crash you like any rock |
+| Forest tree of 4m or more, stump, log or outcrop boulder | Solid, so it crashes you like any rock. Saplings, fences and the outcrops' earth and grass are not solid |
 | Snowman, sign or balloons | No crash: they react and pay their points (see [Throwing & Targets](#throwing--targets)) |
 | Christmas tree | Its trunk is solid, so it crashes you like any tree |
 | Another rider | Never a crash: they give way, and have no solid body to hit |
@@ -384,23 +399,25 @@ Park lines carry three box types. They have solid decks you ride on top of, rath
 
 ### Day/Night Cycle
 
-The mountain lives through a day as you descend. `SkyModel` turns the distance into a sun (or moon) direction, light colour and strength, ambient light, sky colour and a visibility range, blending smoothly from one phase to the next over the half kilometre either side of each boundary:
+The mountain lives through a day as you descend. `SkyModel` turns the distance into a sun (or moon) direction, light colour and strength, ambient light from above, from the side and from below, haze and sky colours and a visibility range, blending smoothly from one phase to the next over the half kilometre either side of each boundary:
 
 | Distance | Time of Day | Visibility | Notes |
 |----------|-------------|------------|-------|
-| 0-3km | Dawn | 150m | Low warm sun square across the run, long shadows, pink haze |
-| 3-6km | Midday | 200m (max) | High sun, clearest view |
-| 6-10km | Dusk | 120m | Low golden sun ahead of you, then red, then gone |
+| 0-3km | Dawn | 150m | Low warm sun square across the run, long shadows; a peach haze that turns lilac by 1km and clear blue by 2km |
+| 3-6km | Midday | 200m (max) | Sun 40° up in a warm white light, blue haze, clearest view |
+| 6-10km | Dusk | 120m | A lilac haze, then an amber one with a low golden sun ahead of you over blue-violet shade, then red, then gone |
 | 10km+ | Night | 80m with the headlamp, 40m without | Dim blue moonlight |
 
 A banner announces each new phase. Every run starts again at dawn.
 
 **What is implemented:**
-- The sun moves and changes colour with distance, so shadows swing round and lengthen through the day; it fades out completely at sunset before the moon takes over. It is kept where it actually lights the slope you are on (never low behind the hill), and at a level where sunlit snow stays just inside white and keeps its shape
-- Ambient light and the sky follow the same curve. The sky is a dome around the camera (`SkyDome`, drawn by `SkyBackdrop`): the fog colour in a band just above the slope's horizon, so the slope still fades into it without a seam, rising to a deeper colour overhead, with a glow around the sun or moon
+- The sun moves and changes colour with distance, so shadows swing round and lengthen through the day; it fades out completely at sunset before the moon takes over. It is kept where it actually lights the slope you are on (never low behind the hill), and at a level where sunlit snow stays just inside white and keeps its shape. Through the morning and the afternoon it is only a little warm, so the snow reads as a warm white. From the start line to 7.5km the sunlit slope gets at least 2.5 times the light of its shade, so a bump turned to the sun stands clear of one turned away
+- The ambient light, which is all the light the shade gets, follows the same curve in three colours. From above comes the sky's colour, which keeps the snow's shade a clear sky blue to 7.5km (its blue at least 0.2 over its red) against the warm sun. From the side comes a duller mix of the sky's colour and the haze's, which lights tree sides, trunks and the rider without washing them blue. From below comes the bounce off the snow. `EnvironmentController` writes the three straight into Unity's ambient probe every frame (`AmbientGradient`), so a face turned up gets exactly the sky's colour, one turned sideways the side's and one turned down the bounce, with a smooth curve between them
+- The sky follows the same curve. It is a dome around the camera (`SkyDome`, drawn by `SkyBackdrop`): the fog colour in a band just above the slope's horizon, so the slope still fades into it without a seam, rising to a deeper colour overhead, with a glow around the sun or moon. The haze never passes through grey: dawn hands over to the morning, and the afternoon to dusk, through a lilac haze
 - The sun and the moon are discs in the sky, in the direction the light actually comes from, each with a soft halo; the sun sinks behind the ridges ahead at dusk
 - Three layers of far ridges ring the horizon, each paler than the one in front, with the summit you came from behind you
-- In Storm Mode the sun, moon, stars and ridges fade out and the whole sky closes to the fog colour
+- In front of the ridges a ring of wooded foothills rises out of the haze. Their foot is the haze colour itself, so they meet the fogged far snow with no edge. Dark conifer green, each column of the ring a little lighter or darker, runs up to a saw-tooth tree line 2.4° above the slope's horizon, and the higher crests, up to about 3.6°, go on in bare rock and snow. They are lit like the land, by the sky and about a third of the sun's light, so they keep their green by day, turn olive at dusk and go dark at night. As you ride across the mountain they turn against the far ridges as if they stood 2km away, about 8° over the first 288m to either side
+- In Storm Mode the sun, moon, stars, ridges and foothills fade out and the whole sky closes to the fog colour
 - Snow falls around you all the time; the flakes stay where they fell, so riding through them reads as speed
 
 **Night:**
@@ -414,7 +431,7 @@ A banner announces each new phase. Every run starts again at dawn.
 Fog is what limits how far you can see, so you react rather than plan.
 
 - "Visibility" is the distance at which fog hides half of what is there; at twice that distance almost nothing is left. The scene uses exponential-squared fog and only its density and colour are driven (`SkyModel.FogDensity`)
-- The fog colour is the sky colour for the time of day
+- The fog colour is the sky's haze at the horizon for the time of day. The sky dome shows the same colour just above the slope's horizon and the foothills at their foot, so the fogged far snow meets both without an edge
 - Storm Mode caps visibility at 50m whatever the time of day
 - Not implemented yet: fog that changes with the terrain (forest, chutes, ridges), rolling fog banks, and limited rear visibility
 
@@ -422,13 +439,15 @@ Fog is what limits how far you can see, so you react rather than plan.
 
 **Infinite Heightmap:** 256x256m chunks: a noise base on a steady 0.15 grade (0.15m drop per metre, about 8.5°). Terrain features are added on top as pure world-space height terms (`TerrainFeatures`), so chunk seams line up exactly. They fade in from 320m, leaving the spawn area untouched:
 - **Rollers:** 60m-wavelength whoops across the fall line (±1m, up to ±1.6m from 5km), on about a third of the slope
+- **Relief:** From 512m, at full strength by 900m: spurs and gullies down the fall line, up to 5m high or deep and 176m apart, wandering up to 24m either way, with knolls of up to 2m up or down on top. It stands only where the rollers do not, and keeps off the chutes, runs, drops, cliffs, cabins and lodges, coming back in over 30-96m beside each. Above the glacier it fades out over 300m and is gone from 100m above the first ice. A run keeps its snow level, so it lies in a cut or on a shelf with banks of up to about 5m
 - **Chutes:** Meandering halfpipe channels in lanes every 288m (55% of lanes, along about half their length), 32m wide and 4.5-6.5m deep, with walls no steeper than 34°
 - **Drops:** Cornice tables from 2km (see Cornice Drops above)
 - **Cliffs:** Bigger drops with rock on their faces, from 2km, in cells that hold no cornice drop (see Runs, Tree Runs & Cliffs below)
 - **Runs:** Groomed runs and tree runs down lines every 288m on the boundaries between the chute lanes, where no chute can reach (see Runs, Tree Runs & Cliffs below)
 - **Glacier:** Ice fields and crevasses from 9km; no drops, cliffs, park lines or runs from 200m above the first ice, and the chutes fill in before it (see The Glacier below)
+- **Cabins and lodges:** Snowed-in A-frame cabins on the chute lanes from about 3.1km to 8.3km (see Cabin A-Frames above) and log lodges beside the groomed runs (see Ski Lodges below), placed from the seed (`StructureLayout`). Nothing is scattered on a cabin's drift or landing or round a lodge, and the relief keeps off them
 
-**Park Lines:** Kickers and boxes laid down the fall line (`ParkFeatureBuilder`), planned per chunk and deterministic for a given seed and chunk coordinate. Every chunk below the spawn row has 1/2/3 line slots (Tutorial/Forest/Extreme), each filled 70% of the time; the first line straight ahead of the spawn (a small kicker, then a fun box, from about 0.2km) always appears where the terrain allows. Lines steer clear of rollers, chutes and drops. Trees, rocks, rails and terrain-placed coin trails are kept out of chutes, drops and park landing zones (the rider-following coin lines from `PowerupSpawner` can still cross them).
+**Park Lines:** Kickers, log ramps and boxes laid down the fall line (`ParkFeatureBuilder`), planned per chunk and deterministic for a given seed and chunk coordinate. Every chunk below the spawn row has 1/2/3 line slots (Tutorial/Forest/Extreme), each filled 70% of the time; the first line straight ahead of the spawn (a small kicker, then a fun box, from about 0.2km) always appears where the terrain allows. Lines steer clear of rollers, chutes, drops, a cabin's drift and landing, and the ground within 12m of a lodge. Trees, rocks, rails and terrain-placed coin trails are kept out of chutes, drops and park landing zones (the rider-following coin lines from `PowerupSpawner` can still cross them).
 
 **Variety Over Distance:**
 - 0-2km: Tutorial slopes, sparse trees (about 3 per hectare)
@@ -436,7 +455,22 @@ Fog is what limits how far you can see, so you react rather than plan.
 - 5km+: Extreme terrain (about 5 trees and up to 2 rocks per hectare), powder fields, abandoned chairlifts
 - 9km+: Glacier ice fields split by crevasses, with snow between them; no trees or rocks stand on the ice
 
-Trees stand in groves some 60-90m across, with open glades between them to ride through.
+Trees stand in groves some 60-90m across, with open glades between them to ride through. These scattered trees are mostly evergreens: 70% evergreens, 20% birches and 10% dead trees to 2km, 75%, 15% and 10% to 5km, and 70%, 8% and 22% beyond, where dead snags in a weathered brown grow commoner toward the tree line. The forest bands and thickets below come in addition to them.
+
+**Forest:** Bands and thickets of trees placed from the seed (`ForestLayout`) and drawn as a few merged meshes per chunk (`ForestArt`):
+- **Bands:** Three staggered rows of trees down both sides of every open, fenced and lit run, the trunks 22-37m from the run's centre and the crowns out to about 40m, so a groomed run reads as a lane cut through the forest. Each row has a spot every 5.5-8m, and 80% of the spots hold a tree to 2km, 85% to 5km and 70% beyond, except that 22% of each side's 48m blocks are left as glades, and 22% of the front row are saplings. Before anything is cleared that comes to about 55 trees per 100m of run to 2km, 59 to 5km and 49 beyond
+- **Mix:** Pines, spruces, firs and a few bare broadleaf trees: 40%, 22%, 30% and 8% of the band trees to 2km, 42%, 32%, 18% and 8% to 5km, and 34%, 50%, 10% and 6% beyond, the dark spruces growing commoner toward the tree line. Before they are scaled (0.85-1.3 times), spruces stand 10-11.5m tall, pines 7.8-9m, firs 6.7-7.8m and the broadleaf trees 5.4-7m; saplings are young firs under 4m
+- **Thickets:** Tight clumps of 6-12 trees within 10m of a centre, 45% spruce, 30% pine and 25% fir, with saplings on the rim. They stand in 64m cells where the groves are thick: a quarter of such cells to 2km (60% in the first 600m, so the opening view has trees in it), 45% to 5km and 35% beyond, and never within 22m of a groomed run's centre
+- No band or thicket tree stands on a run or its cleared strip, on the ice, on the start lane, on reserved ground (chutes, drops, cliffs, park features, rails, cabins and lodges), on a park line's snow (6m either side of the line, from its first piece through the gaps between pieces to the end of the last one's run-out), on a coin's spot or on a prop's. Trees of 4m or more have a trunk to crash into; saplings have none. The trunks are tagged as rock, so the Sasquatch and avalanche boulders do not knock them down as they do the scattered trees, and birds do not perch in them
+- Pines and firs wear yellow greens and spruces a darker green, each tier of boughs closed underneath, with snow only where it shows past the tier above. The art kit's pines among the scattered trees wear the same yellow greens, with snow on the upper half of each tier
+
+**Ground items:** Rock, wood and fences placed from the seed (`GroundItemsLayout`), so the slopes are not all white:
+- **Rock outcrops:** Two or three warm grey boulders squashed into the snow, each with a cap of snow, on a skirt of bare earth with clumps of dry grass; the lead boulder is 1.6-2.6m in radius. One may stand in each 64m square of the open mountain: 12% of squares to 2km, 25% to 5km and 45% beyond, more often on a crest, none deep in a grove or in the same square as a thicket, and no more than 8 to a chunk. Each stays inside its square, at least 41m from a groomed run's centre and 12m from a tree run's edge. The boulders are solid, cast shadows and are drawn out to 400m
+- **Stumps and logs:** On the margins of every groomed run, between its cleared strip and the forest bands (18.5-21m from its centre), there is a spot every 22-40m down each side. 60% of the spots hold one to three stumps 1.6m apart, 25% a half-sunk log lying within 20° of the run's line, and the rest nothing. Stumps and logs are solid
+- **Split-rail fences:** Along both edges of every open run, 17.6m from its centre (1.6m outside the edge): a post every 3m, 1.1m tall, carrying split rails at 0.48m and 0.9m, in stretches of 30-90m with gaps of 30-100m. They break where the ground is reserved, and they have no colliders, so you ride through them
+- Wood and fences cast no shadows and are drawn out to 240m. Every item keeps off reserved ground (cabins and lodges included), the runs, the ice, the start lane, the park features and the park lines' snow, the rails, the coins and the props
+
+**Ground colour:** Every chunk's snow is tinted through an 8x4 palette (`GroundTint`), with no new shader and no extra draw call. Earth and scree start to show where the ground is steeper than 0.30 (about 17°) and lie bare from 0.55 (about 29°), which takes in the chute walls and the drop and cliff landings, and a little earth shows on sharp crests where the wind strips the snow. Earth shows less in the Tutorial zone and more in the Extreme one, and none on groomed snow or ice. Hollows and troughs are a cool blue-white, and the groomed runs are packed snow of the same cool tone, fading out at their edges. The forest bands stand on a forest floor of darker, cooler snow (never green), and under a thicket that floor shows brown needle litter at its heart. Among the groves' scattered trees the snow is only a little greyer than open snow. Park pieces, drifts and props keep the plain snow material
 
 **Seeding:** The scene sets seed 42, so every run is on the same mountain. With the seed at 0 the generator takes one from the date (a new mountain each day), and the Editor's Randomize Seed button picks a random one. The game itself has no seed choice.
 
@@ -580,7 +614,7 @@ Ski runs follow lines down the mountain every 288m, on the boundaries between th
 
 | Run | Trail sign | Width | Lining |
 |-----|------------|-------|--------|
-| Open | CRUISER | 32m | A few bamboo marker poles with orange tops down both edges, 40-90m apart |
+| Open | CRUISER | 32m | A few bamboo marker poles with orange tops down both edges, 40-90m apart, and split-rail fences 1.6m outside both edges in stretches of 30-90m with gaps of 30-100m |
 | Fenced | GROOMED | 32m | Orange slope fencing on bamboo poles, in stretches of 40-120m with gaps between, along one edge or both |
 | Lit | NIGHT RUN | 32m | Strings of glowing bulbs sagging between green posts, in stretches of 48-128m with gaps between, along one edge or both; most stretches are red, green, blue and warm white, the rest all warm white |
 | Tree run | TREE RUN | 10m | A narrow corridor that winds more, lined on both sides by a row of trees every 6-9m |
@@ -598,8 +632,17 @@ A stretch takes the chances of the band its middle falls in, so the first lit ru
 - **Trail signs:** A white board on two timber posts with the difficulty symbol over the run's word, at the top of every run: on both edges of a groomed run, on one side of a tree run. Difficulty goes by distance: green circle to 2km, blue square to 5km, black diamond to 7.5km, then double black diamond. Tree runs are black diamond at least.
 - **Lining:** Stands a metre outside the run's edge and cannot be hit: it is there to read the run by, at night too. The top of each edge is left open for the trail sign.
 - **Clear ground:** Scattered trees and rocks keep 2m back from a groomed run's edges and 1.5m from a tree run's. Above a tree run's entry and below its exit the cleared ground flares out by up to 8m a side, so you can find the way in and nothing stands in the way out.
+- **Forest bands:** Open, fenced and lit runs pass through forest. Three staggered rows of trees stand down both sides, 22-37m from the run's centre (6-21m outside its edges), broken by glades, with saplings among the front row (see Forest under Procedural Terrain Generation). On the margin between the cleared strip and the first row, 18.5-21m from the centre, lie stumps and half-sunk logs, and these are solid. Tree runs have no band; their own rows of edge trees line them.
 - **Tree runs:** Each starts and ends 32m inside its stretch. The rows that line it are real trees, evergreens with a few birches, the first pair standing at the entry like a gate: ride into one and you crash, and the Sasquatch smashes through them. No edge tree stands within 3m of a coin, by a rail or on a prop's spot.
 - Runs keep off the glacier: none comes within 200m of its first ice.
+
+**Ski Lodges:**
+- Log lodges stand beside the groomed runs from about 0.9km. Each run line is divided into 768m cells of two stretches, and a cell holds a lodge 85% of the time, provided one of its stretches is an open, fenced or lit run with room for one 96-344m below that stretch's top, on either side of the run. A lodge's ground, with a margin, keeps clear of the chutes, drops and cliffs and of every run's cleared strip, and two lodges stand at least 140m apart
+- The deck's edge is 22m from the run's centre (6m outside its edge) and the far eave 44.8m out, so a lodge takes up 22.8m across the slope by 13.6m down it
+- A log hall 18m long and 12m wide, with walls 4.8m high and dark chinking between the logs every 0.6m, stands under a 35° metal roof with its ridge 9m above the floor. Snow lies on the upper part of the roof and the metal shows at the eaves. A stone chimney 1.6m square rises to 11m through the far gable
+- The gable facing the run has a deck 4m deep and 12.8m wide with a 1m railing round its three open sides, a door with two windows either side and a triangular window high in the gable. Each side wall has four more windows with shutters, and all the windows glow warm. The roof is green with a red door and shutters, red with green ones, or brown with red ones
+- The floor sits 0.15m above the highest snow under the lodge, and a stone plinth reaches down to 0.5m below the lowest
+- The whole lodge is solid and tagged as rock, the deck and railing included, so riding into one crashes you. Trees, rocks, rails, props and terrain-placed coins keep off it and 6m round it, except on the run's side, where the clear ground stops at the deck's edge so the run's lining and trail signs keep their places. Park lines keep 12m from it, and cabins and their landings 10m
 
 **Cliff Jumps:**
 - From 2km, a 224x320m cell that holds no cornice drop has a 25% chance of a cliff (35% from about 5km), kept at least 96m across the slope from any chute
@@ -852,6 +895,7 @@ The streak and speed multipliers apply to the total at the end of the run; the r
 - **Nitro Tuck:** +50 km/h instant boost (5s duration).
 - **Repellent Cloud:** Sasquatch slows 50% (15s duration). Does not stack.
 - **Coins:** 50 trick pts each. During active combo, coins within 5m are magnetically pulled toward you. The 10th coin of a run doubles trick and grind points for the rest of it (see [Scoring System](#scoring-system)).
+- **Placement:** The powerups and the coin lines laid ahead of the rider (`PowerupSpawner`) are never placed over a crevasse or within 6m of one, inside the solid parts of a cabin or lodge, or within 1.5m of a tree or rock. A blocked powerup, or a whole coin line, steps sideways by 8m, 16m or 24m to either side to clear it. A powerup that still cannot clear is left out, and so is any coin of a line that is still blocked.
 
 ## Game Modes
 
@@ -944,8 +988,8 @@ Assets/
 │   ├── Player/            # PlayerController, physics, input, camera and chase view, crash handling, rider body and outfits, CrevasseWatcher
 │   │   └── Logic/         # Engine-free board grip on glacier ice (IceGrip), the crevasse warning (CrevasseAhead), the dark down a crevasse (CrevasseDark) and the chase view's tilt (ChaseSlope)
 │   ├── Tricks/            # TrickController, TrickData, RailGrindController, GrindSurface
-│   ├── Terrain/           # TerrainGenerator (with its Runs, Props, Glacier and Surface parts), TerrainChunk, TerrainFeatures, ParkFeatureBuilder, NoiseGenerator
-│   │   └── Logic/         # Engine-free runs (RunLayout), cliffs (TerrainFeatures.Cliffs), glacier (GlacierLayout, GlacierMesh), the snow as it is drawn (TerrainSurface) and the neighbouring chunks' prop squares (NeighbourPropSquares)
+│   ├── Terrain/           # TerrainGenerator (with its Runs, Props, Glacier, Surface, Forest, GroundItems and Tint parts), TerrainChunk, TerrainFeatures, ParkFeatureBuilder, StructureBuilder, NoiseGenerator
+│   │   └── Logic/         # Engine-free runs (RunLayout), cliffs (TerrainFeatures.Cliffs), relief (TerrainFeatures.Relief), glacier (GlacierLayout, GlacierMesh), cabins and lodges (StructureLayout), the forest (ForestLayout) and the scattered trees' mix (TreeMix), ground items (GroundItemsLayout), the ground's tint (GroundTint), the snow as it is drawn (TerrainSurface) and the neighbouring chunks' prop squares (NeighbourPropSquares)
 │   ├── Sasquatch/         # SasquatchAI, SasquatchAnimator, SasquatchSkinManager
 │   ├── Toys/              # What throwing, the targets, the other riders and the animals share: IShotTarget, IMovingTarget, ShotInfo, ToyEvents
 │   ├── Throwing/          # ProjectileThrower
@@ -969,9 +1013,10 @@ Assets/
 │   ├── Progression/       # AchievementManager, LeaderboardManager
 │   │   └── Logic/         # Engine-free achievement ids (AchievementId) and the animals' achievements (WildlifeAchievements)
 │   ├── Configuration/     # PrefabRegistry, audio/visual configs
-│   ├── Art/               # Engine-free low-poly models: ModelBuilder, ArtLibrary, SasquatchArt, GroundScatter, RiderGearArt, NpcArt, PropArt, ProjectileArt, CliffArt, CrevasseArt, RunLiningArt, WildlifeArt, BirdArt
+│   ├── Art/               # Engine-free low-poly models: ModelBuilder, ArtLibrary, SasquatchArt, GroundScatter, RiderGearArt, NpcArt, PropArt, ProjectileArt, CliffArt, CrevasseArt, RunLiningArt, WildlifeArt, BirdArt, ForestArt, OutcropArt, MarginWoodArt, RailFenceArt, CabinArt, LodgeArt, LogRampArt
 │   ├── Procedural/        # ArtMeshFactory, ModelArt, GroundDetail, SkinnedBodyBuilder, ProceduralAssetFactory, mesh generation
 │   ├── Rendering/         # EnvironmentController, SkyModel, SkyDome, SkyBackdrop, ShaderManager
+│   │   └── Logic/         # Engine-free ambient probe (AmbientGradient) and foothills (SkyFoothills)
 │   └── Editor/            # Editor tools, validators, scene wiring
 ├── Shaders/               # 9 custom URP shaders
 ├── Prefabs/               # Prefabs with simple collision shapes; `ModelArt` swaps in their code-built model at runtime
@@ -1053,7 +1098,7 @@ Clips are generated a few milliseconds per frame behind the title screen: the me
 - `RiderBody` is the rider's body (torso, head, limbs, gloves and boots) with a socket for every place gear is worn; `RiderOutfit` dresses it in the outfit picked in Settings from the `RiderGearArt` models, and switches what shows: while the camera is at the rider's head (`FirstPersonCamera.CameraAtHead`: first person, or the chase view pulled in that close) the head, the torso and everything worn on them only cast shadows, the toy rifle moves between the back and the hands, and a snowball shows while one is held up
 - `RiderAnimator` builds the body around the board and camera, follows the outfit setting live, and poses it every frame from physics, jump, trick, rail, crash, crevasse and throwing state via `RiderPoseSolver` (`Player/RiderPose.cs`). If an outfit cannot be built, the rider wears the classic one for the rest of the session and throws snowballs
 - Flips and wipeouts rotate the first-person view with the body; grabs tip the view down to the hand on the board
-- `RiderPreview` renders a small turntable of the chosen rider to a texture for the settings page, lit by its own lights alone so it looks the same at any hour and on every quality level, and renders nothing unless the page asks for it
+- `RiderPreview` renders a small turntable of the chosen rider to a texture for the settings page, lit by its own lights alone so it looks the same at any hour and on every quality level, and renders nothing unless the page asks for it. While it draws, the stage's even fill stands in for the world's ambient light, whether that is the run's probe, one flat colour or a scene's trilight, and the world gets its own back afterwards
 
 **FirstPersonCamera (`Player/FirstPersonCamera.cs`)**
 - The first-person view in the rider's eyes, and the chase view behind and above the rider: it follows the line ridden rather than the way the board points, tilts with that line's slope (`ChaseSlope`), is pulled in by trees, rocks, ramps and the slope, and orbits with the look
@@ -1064,7 +1109,7 @@ Clips are generated a few milliseconds per frame behind the title screen: the me
 - `ModelBuilder` assembles flat-shaded low-poly models from tubes, cones, boxes and balls as plain data (`ArtModel`: named parts, each one colour and finish); `ArtLibrary` holds the models, several variants of each kind
 - `ArtMeshFactory` turns a model into shared meshes and URP Lit materials; `ModelArt` sits on a prefab, hides its placeholder shapes and shows the model in their place. The colliders, tags and layers on the prefab are untouched, so gameplay is the same
 - If a model cannot be built the prefab keeps its placeholder shapes and one warning is logged
-- The same kit builds the rider's outfits (`RiderGearArt`), the other riders (`NpcArt`, one model per bone), the animals (`WildlifeArt` and `BirdArt`, one model per bone), the props (`PropArt`), the snowball, the pellet, the puffs and the dazed stars (`ProjectileArt`), and, one model per chunk, the cliff rock (`CliffArt`), the crevasse walls and wands (`CrevasseArt`) and the run lining (`RunLiningArt`)
+- The same kit builds the rider's outfits (`RiderGearArt`), the other riders (`NpcArt`, one model per bone), the animals (`WildlifeArt` and `BirdArt`, one model per bone), the props (`PropArt`), the snowball, the pellet, the puffs and the dazed stars (`ProjectileArt`), and, one model per chunk, the cliff rock (`CliffArt`), the crevasse walls and wands (`CrevasseArt`) and the run lining (`RunLiningArt`). The forest (`ForestArt`) and the ground items (`OutcropArt`, `MarginWoodArt`, `RailFenceArt`) are merged into two models per chunk each, and the cabins (`CabinArt`), the lodges (`LodgeArt`) and the log ramps' logs (`LogRampArt`) share their models, one for each variant
 
 **SasquatchAnimator (`Sasquatch/SasquatchAnimator.cs`)**
 - Replaces the placeholder capsule with an animated body, then dresses it with the `SasquatchArt` models (head, mane, claws) parented to the bones
@@ -1085,12 +1130,14 @@ Clips are generated a few milliseconds per frame behind the title screen: the me
 
 **TerrainGenerator (`Terrain/TerrainGenerator.cs`)**
 - Infinite procedural terrain with chunking system
-- Perlin noise-based height generation plus world-space terrain features (`TerrainFeatures`, with the cliffs in `TerrainFeatures.Cliffs`)
-- Park lines of kickers and boxes built in code per chunk (`ParkFeatureBuilder`), which also places the launch zones and lip poles of the cornice drops and cliffs
+- Perlin noise-based height generation plus world-space terrain features (`TerrainFeatures`, with the cliffs in `TerrainFeatures.Cliffs` and the relief in `TerrainFeatures.Relief`)
+- Park lines of kickers, log ramps and boxes built in code per chunk (`ParkFeatureBuilder`), which also places the launch zones and lip poles of the cornice drops and cliffs
+- `StructureBuilder` builds the cabins and lodges that `StructureLayout` places, each in the chunk that owns it; `ParkFeatureBuilder` calls it after the drops and before the halfpipes and park lines. A cabin's drift and downhill roof are ridden (Ground layer, untagged), with an auto-launch zone at the ridge. A cabin's walls and plinth, and a lodge's hall, roof, deck, chimney and plinth, are boxes tagged Rock on the Obstacles layer. If it throws, the cabins and lodges switch off with one warning and the chunk's halfpipes and park lines are still built
 - Ground cover per chunk (`GroundScatter` picks the places, `GroundDetail` shows them): snow drifts, grass tufts, pebbles and twigs, kept off the park lines, chute floors, drop landings, groomed runs, the ice and the ground around each rail and prop, and drawn only within 240 m of the camera
 - `TerrainGenerator.Surface` gives the height of the snow exactly as its triangles are drawn (`TryGetSurfaceHeight`, `TerrainSurface`), for the tracks that lie on it: the smooth height from `TryGetGroundHeight` cuts through those triangles by a few centimetres between grid points
 - Three partial files dress each chunk further: `TerrainGenerator.Runs` the trees lining the tree runs (planted up to 16 a frame after the chunk is built), the cliff rock with a collider tagged Rock for each solid piece, and the run lining (where the runs go is `RunLayout`); `TerrainGenerator.Props` the props (`PropLayout`); `TerrainGenerator.Glacier` the ice and the crevasse holes, cut from the drawn mesh and the collider alike (`GlacierLayout`, `GlacierMesh`), and the crevasse walls and wands
-- These parts place everything from hashes of the seed and the world position, never from the shared seeded stream, so a chunk comes out the same however often it is rebuilt. The exception is what keeps off the coins and rails, which do come from that stream: the edge trees keep off the chunk's coins and rails, and the run lining off its rails, so these can differ where a rebuilt chunk's coins and rails do. If one of them throws, it switches itself off with one warning and the slope carries on without it
+- Three more do the forest and the ground. `TerrainGenerator.Forest` builds the forest bands and thickets (`ForestLayout`) as two merged objects per chunk (`ForestArt`; only the canopy casts shadows) and one object holding an upright capsule, tagged Rock on the Obstacles layer, for every tree of 4 m or more; it also gives each scattered tree its kind by the zone's mix (`TreeMix`). `TerrainGenerator.GroundItems` builds the outcrops, stumps, logs and fences (`GroundItemsLayout`) as two merged objects, the boulders with shadows to 400 m and the rest without to 240 m, with box colliders tagged Rock for the boulders, stumps and logs. `TerrainGenerator.Tint` gives the ground its own copy of the snow material, with `GroundTint`'s 8x4 palette as its base map, and each chunk its palette coordinates in UV0, so the park pieces, drifts and props, which are made from the plain material, do not take on the palette
+- These parts place everything from hashes of the seed and the world position, never from the shared seeded stream, so a chunk comes out the same however often it is rebuilt. The exception is what keeps off the coins and rails, which do come from that stream: the edge trees, the forest bands and thickets and the ground items keep off the chunk's coins and rails, and the run lining off its rails, so these can differ where a rebuilt chunk's coins and rails do. If one of them throws, it switches itself off with one warning and the slope carries on without it (without the tint, the ground is plain snow)
 - 512 m load distance, 768 m unload distance (circular, with hysteresis)
 
 **ProjectileThrower (`Throwing/ProjectileThrower.cs`)**
@@ -1146,7 +1193,8 @@ Clips are generated a few milliseconds per frame behind the title screen: the me
 
 **EnvironmentController and SkyModel (`Rendering/`)**
 - `SkyModel` is the day/night curve as pure functions of distance; `EnvironmentController` applies it to the sun, ambient light, fog and sky, runs the headlamp and the snowfall, and applies Storm Mode's visibility
-- `SkyDome` is the sky's geometry and colours as pure functions of the sky state (dome gradient, sun and moon disc, stars, ridges), measured from the slope's tilted horizon; `SkyBackdrop` draws it around the camera after the opaque geometry, unlit and behind everything
+- The ambient light is three colours, from above, from the side and from below. `AmbientGradient` turns them into the nine numbers per colour channel of Unity's ambient probe, and `EnvironmentController` writes the probe every frame (`AmbientMode.Custom`), so nothing is baked and each direction gets exactly its colour. With its `_trilightAmbient` setting off, the sky's colour alone lights every side (flat ambient)
+- `SkyDome` is the sky's geometry and colours as pure functions of the sky state (dome gradient, sun and moon disc, stars, ridges), measured from the slope's tilted horizon; `SkyBackdrop` draws it around the camera after the opaque geometry, unlit and behind everything. After the ridges it draws the ring of foothills (`SkyFoothills`), recoloured whenever the sky's light changes and turned about the slope's up as the rider crosses the mountain
 
 **AvalancheDirector and StormDirector (`Modes/`)**
 - Each mode's rules live in an engine-free core (`AvalancheSim`, `WindModel`) that is deterministic for a seed; the directors give the boulders bodies, push the rider, and drive the warnings and sound
@@ -1176,6 +1224,11 @@ Clips are generated a few milliseconds per frame behind the title screen: the me
 
 - Chunk-based terrain streaming (load 512 m around the rider, unload beyond 768 m)
 - Shader property caching via PropertyToID
+- A chunk's forest is two merged meshes with at most six parts and 12,500 triangles between them; a chunk that would go over leaves out the back rows of its bands and the rims of its thickets first. It is drawn within 320 m of the camera, and only the needles of trees of 4 m or more cast shadows
+- A chunk's ground items are two merged meshes with at most 8 parts and 5,000 triangles between them, filled with the fences first, then the stumps and logs, then the outcrops. The boulders are drawn within 400 m and cast shadows; the rest is drawn within 240 m and casts none
+- Each vertex of the ground carries its place in an 8x4 palette in UV0, which a copy of the snow material reads as its base map, so the ground's colour needs no new shader and no extra draw call
+- The foothills are one mesh of 1,734 vertices and 2,880 triangles, drawn in one draw call, and their colours are rewritten only when the sky changes
+- Where the cabins and lodges stand is worked out once per cell for a seed and its settings and kept, with the structures that can reach each chunk-sized square, so asking whether a point is reserved or blocked costs a few comparisons once its square is known
 - The web build runs at the browser's frame rate (usually the display's refresh rate)
 - `PerformanceMonitor` (a frame-rate counter and debug overlay) and `WebGLCompatibility` (browser checks and a 60 fps cap) are written, but nothing creates them at runtime
 
@@ -1207,7 +1260,7 @@ Uses Unity's new Input System with `ShredsquatchControls.inputactions`:
 
 ### Testing
 
-- **In Unity:** Window → Testing → Test Runner runs the Edit Mode suite (976 tests in 81 files) and the Play Mode suite (85 tests in 15 files) under `Assets/Tests`. From a shell, with `Unity` standing for the Editor binary:
+- **In Unity:** Window → Testing → Test Runner runs the Edit Mode suite (1121 tests in 94 files) and the Play Mode suite (87 tests in 15 files) under `Assets/Tests`. From a shell, with `Unity` standing for the Editor binary:
 
 ```bash
 Unity -batchmode -projectPath . -runTests -testPlatform EditMode -testResults editmode.xml
@@ -1217,7 +1270,7 @@ Unity -batchmode -projectPath . -runTests -testPlatform EditMode -testResults ed
 Unity -batchmode -projectPath . -runTests -testPlatform PlayMode -testResults playmode.xml
 ```
 
-- **Without Unity:** the gameplay rules that do not touch the engine are kept in engine-free classes, and their Edit Mode tests (940 of the 976) also run on plain .NET:
+- **Without Unity:** the gameplay rules that do not touch the engine are kept in engine-free classes, and their Edit Mode tests (1071 of the 1121) also run on plain .NET:
 
 ```bash
 dotnet test Tools/LogicTests
@@ -1226,6 +1279,8 @@ dotnet test Tools/LogicTests
 That covers the UI layouts (every screen stays on the canvas and nothing overlaps at 16:9, 16:10, 21:9 and 4:3), the day/night curve, the sky dome, the models (sound triangles facing outward, sizes that match their colliders, pickups inside their triggers), the ground cover, Avalanche and Storm Mode's rules, progression and unlocks, the run score, which skins, trails, outfits and toy colours can be picked, the terrain feature math and the sound synthesis. Every `Logic` folder under `Assets/Scripts`, and every test in `Assets/Tests/Editor/Logic`, is picked up by folder, which adds the throwing (ballistics, the throwing rhythm, the Sasquatch's stun window, the snowball, pellet and star models), what targets pay and how a run counts them, the rider's outfits, where the props stand and their models, the other riders (characters, lines, joining, steering, poses and models), the runs and their lining, the cliffs and their rock, the glacier (layout, chunk meshes with their holes, crevasse walls, the grip on ice, the crevasse warning and the dark down a crevasse), the chase view's tilt, the popups and speech bubbles (motion, placement, pools and colours), the generated sprites, the hint, results and settings wording, the voices and the toy sounds. With the tracks and the animals it also covers the marks in the snow (when a line lays its next section and how far each segment sits above the snow over the rollers, the shape of each kind of mark, the fade, the ring of segments, footfalls, the height of the snow as drawn and whether it is drawn as ice), the animals (when and where each kind appears, the birds' perches and flight, the elk herd's mind, the fox's brain, the bear's chase, path and schedule, the four-legged rig, its poses and the animals' models), the animals' calls and the bear's breathing, the bear meter, the announcement rule, the wildlife wording and the animals' achievements. Among the bear's tests, whole chases ridden at a steady speed check that a flawless tuck tags it unaided, that a run averaging 100 km/h never does, and that throws make the difference. CI runs it on pushes and pull requests to the main branches.
 
 The Play Mode suite also throws a snowball at a target in the real physics scene and checks that it gets there, that the target hears of it exactly once, that the landing is reported once as a hit and that a target moved by its transform, as the riders and the Sasquatch are, is met where it is. It rides the board down a generated mountain (with its features turned off) and checks that the groove lies on the snow as drawn (never under it and no more than 3 cm above), breaks in the air and starts again on landing, breaks on a teleport without losing what it laid, that a crash leaves a sitzmark and that a run start and the title clear every mark. It startles a bear and checks that it runs down the slope, that a throw trips it and that riding into it pays 2,000 points exactly once, and that the HUD announces the bear and its tag, shows GOT AWAY on the meter, starts each run with no meter, never lets a bear's line cover the Sasquatch's and shows no bear news while the game is paused.
+
+The world's tests cover where the cabins and lodges stand (the same for a seed from one thread or many, and clear of the terrain's features, the runs, the start lane and each other), the cabin, lodge and log-ramp models, the forest bands and thickets and their triangle budget, the scattered trees' mix, the outcrops, stumps, logs and fences, the ground's tint and relief, the foothills, the new sky colours (a sky-blue shade and a sunlit slope at least 2.5 times as bright as its shade to 7.5km, and a haze that never goes grey) and the ambient probe's numbers; in Unity they also build cabins, lodges and log ramps and check their colliders, check that Unity reads the probe as `AmbientGradient` writes it, and check that the rider preview is filled from every side and gives the world its ambient light back.
 
 ---
 

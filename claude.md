@@ -18,9 +18,13 @@ Assets/
 │   ├── Player/        # PlayerController, physics, input, camera, rider body and outfits, CrevasseWatcher
 │   │   └── Logic/     # Engine-free ice grip, crevasse warning and fall to black, chase-view slope
 │   ├── Tricks/        # TrickController, RailGrindController
-│   ├── Terrain/       # TerrainGenerator (+ .Props, .Runs, .Glacier, .Surface partials), procedural generation
+│   ├── Terrain/       # TerrainGenerator (+ .Props, .Runs, .Glacier, .Surface, .Tint, .Forest, .GroundItems
+│   │                  # partials), StructureBuilder (cabins and lodges), procedural generation
 │   │   └── Logic/     # Engine-free ski runs, cliffs, glacier layout and mesh, neighbours' prop squares,
-│   │                  # the height of the snow as the chunks draw it
+│   │                  # the height of the snow as the chunks draw it, cabins and lodges (StructureLayout),
+│   │                  # forest bands and thickets (ForestLayout), the scattered trees' kinds (TreeMix),
+│   │                  # ground items (GroundItemsLayout), the ground's tint (GroundTint),
+│   │                  # relief (TerrainFeatures.Relief.cs)
 │   ├── Sasquatch/     # SasquatchAI, chase mechanics
 │   ├── Powerups/      # Collectibles, power-ups, spawning
 │   ├── Modes/         # Avalanche and Storm: engine-free cores + directors
@@ -47,9 +51,11 @@ Assets/
 │   ├── Configuration/ # PrefabRegistry, configs
 │   ├── Art/           # Engine-free low-poly models (ModelBuilder, ArtLibrary, SasquatchArt, GroundScatter,
 │   │                  # RiderGearArt, PropArt, NpcArt, ProjectileArt, RunLiningArt, CliffArt, CrevasseArt,
-│   │                  # WildlifeArt, BirdArt)
+│   │                  # WildlifeArt, BirdArt, CabinArt, LodgeArt, LogRampArt, ForestArt, OutcropArt,
+│   │                  # MarginWoodArt, RailFenceArt)
 │   ├── Procedural/    # ArtMeshFactory, ModelArt, GroundDetail, ProceduralAssetFactory, mesh generation
 │   ├── Rendering/     # EnvironmentController, SkyModel, SkyDome, SkyBackdrop, ShaderManager
+│   │   └── Logic/     # Engine-free foothills (SkyFoothills) and ambient probe (AmbientGradient)
 │   └── Editor/        # Editor tools, validators
 ├── Shaders/           # 9 custom URP shaders and their ShredsquatchCommon.hlsl
 ├── Prefabs/           # Game object prefabs
@@ -128,7 +134,7 @@ added to it by hand.
 Key test files:
 - `UiLayoutTests.cs` (Edit Mode, engine-free) - HUD, menu and world-label layouts: on-canvas, no overlap, ids the controllers use
 - `UiTextTests.cs` (Edit Mode, engine-free) - How numbers are written on screen: rounding, region-independence
-- `SkyModelTests.cs` (Edit Mode, engine-free) - Day/night curve: phase visibility, continuity, fog density, the sun actually lighting the slope without clipping it
+- `SkyModelTests.cs` (Edit Mode, engine-free) - Day/night curve: phase visibility, continuity, fog density, the sun actually lighting the slope without clipping it, sunlit snow with at least 2.5 times the light of its shade all day, a shade that stays sky-blue (blue at least 0.2 over red), a haze that never goes grey, the ambient from the side and from below changing smoothly
 - `SkyDomeTests.cs` (Edit Mode, engine-free) - The sky: fog colour at the horizon, the disc where the light comes from, stars only at night, ridges standing clear of the haze, a storm closing it all
 - `ArtLibraryTests.cs` (Edit Mode, engine-free) - Every model and variant: sound triangles facing outward, sizes that match the prefab's collider, grind lines kept, pickups inside their triggers, the pinned `ArtKind` order
 - `GroundScatterTests.cs` (Edit Mode, engine-free) - Ground cover: the same chunk is the same every time, everything sits on the snow, reserved ground is left bare, triangle budget per chunk
@@ -146,7 +152,7 @@ Key test files:
 - `ShotPaidTests.cs` - A landed shot reports whether the target it hit paid, whatever else paid in the same frame
 - `ChaseViewTests.cs` - The chase boom pulls in before a solid trunk on Default but not for a trigger or the rider; the head and torso hide exactly while the camera is at the head, through each glide
 - `HudHazardTests.cs` - A crevasse warning keeps its side of the HUD against a gust called after it, takes the side from a gust, and gives it up once it lapses
-- `RiderPreviewLightingTests.cs` - At night the settings turntable is lit by its own stage, and around its draw the world's lighting is exactly as it was
+- `RiderPreviewLightingTests.cs` - At night the settings turntable is lit by its own stage, and around its draw the world's lighting is exactly as it was; under a trilight ambient or the runs' ambient probe the preview is filled from every side, and the world gets its three colours or its probe back
 - `SasquatchBreathTests.cs` - The Sasquatch's breathing fades out once the rider drops into a crevasse
 - `SasquatchChaseTests.cs` - Chase AI behavior
 - `PlayerTrickScoringTests.cs` - Trick and combo system
@@ -154,10 +160,12 @@ Key test files:
 - `BearChaseTests.cs` - A startled bear runs down the slope and the HUD's status follows it; a throw trips it once (a hit, no points); riding into it tags it once, for 2000
 - `UiBearHudTests.cs` - "BEAR!" and "BEAR TAGGED!" come from the news, "GOT AWAY" shows on the meter before it goes, a new run starts with no meter, a bear's line never covers the Sasquatch's, nothing shows while paused
 - `TerrainFeaturesTests.cs` (Edit Mode, engine-free) - Terrain feature math: spawn area, determinism, slopes, drop/chute footprints stay inside their cell/lane
-- `ParkFeatureBuilderTests.cs` (Edit Mode) - Kicker/box builders, grind surface math, reservations
+- `ParkFeatureBuilderTests.cs` (Edit Mode) - Kicker/box builders, grind surface math, reservations, the log ramp built to its own size, piece weights summing to 1 in every tier, kickers landing clear of cabins and lodges, the forest and ground items keeping off the snow a park line is ridden along
+- `StructureBuilderTests.cs` (Edit Mode) - A cabin is a drift to ride and boxes to crash into, a lodge only boxes to crash into, a log ramp a kicker with logs drawn on its deck; a lodge's plinth reaches the snow on a cross-fall and a cabin's over a dip under its eave, and a cabin whose eave reaches into the next chunk is seated from the height carried over the rollers
+- `EnvironmentAmbientTests.cs` (Edit Mode) - The ambient probe gives each direction its colour, Unity's own `Evaluate` reads it as `AmbientGradient` does, and the flat probe is one colour from every side
 - `ToyEventsTests.cs` (Edit Mode) - Every listener hears a landed shot even when one before it throws, one that unsubscribed hears no more, and raising `ShotLandedAt` and `Shouted` makes no garbage
 - `CritterCamouflageTests.cs` (Edit Mode) - A bear built in code takes on the snow in every part but its dark eyes, nose and claws (half-way, then swapped to the snow's material), and its renderer keeps no property block at rest or fully hidden
-- `Logic/` (Edit Mode, engine-free) - The toy-box rules, by area: outfits (`RiderGearTests`, `VoiceOutfitTests`), throwing and target points (`Throw*Tests`, `TargetScoringTests`), props and the neighbouring chunks' prop squares (`Prop*Tests`, `NeighbourPropSquaresTests`), NPC riders (`Npc*Tests`), runs, cliffs and the glacier (`Run*Tests`, `Cliff*Tests`, `Glacier*Tests`, `Crevasse*Tests`), the chase view's slope (`ChaseSlopeTests`), voices (`Voice*Tests`), toy sounds (`AudioToyCueTests`), world labels, toy sprites and wording (`UiLabel*Tests`, `UiToy*Tests`), the marks in the snow, the snow as drawn and every segment's clearance over the rollers (`Track*Tests`, `TrackChordTests`, `FootfallTests`, `TerrainSurfaceTests`), the animals' bodies, rules and schedules (`Critter*Tests`, `WildlifeArtTests`, `WildlifeRulesTests`, `Bird*Tests`, `Elk*Tests`, `Fox*Tests`, `Bear*Tests`), their sounds (`AudioWildlifeTests`), the bear meter and the animals' wording (`UiBearMeterTests`, `UiWildlifeWordingTests`) and their achievements (`AchievementWildlifeTests`)
+- `Logic/` (Edit Mode, engine-free) - The toy-box rules, by area: outfits (`RiderGearTests`, `VoiceOutfitTests`), throwing and target points (`Throw*Tests`, `TargetScoringTests`), props and the neighbouring chunks' prop squares (`Prop*Tests`, `NeighbourPropSquaresTests`), NPC riders (`Npc*Tests`), runs, cliffs and the glacier (`Run*Tests`, `Cliff*Tests`, `Glacier*Tests`, `Crevasse*Tests`), the cabins, lodges and log ramp (`StructureLayoutTests`, `StructureArtTests`), the forest bands, thickets and scattered trees' kinds (`ForestLayoutTests`, `ForestArtTests`, `TreeMixTests`), the ground items (`GroundItemsLayoutTests`, `GroundItemsArtTests`), the ground's tint and relief (`GroundTintTests`, `ReliefTests`), the foothills (`SkyFoothillsTests`), the ambient probe (`AmbientGradientTests`), the chase view's slope (`ChaseSlopeTests`), voices (`Voice*Tests`), toy sounds (`AudioToyCueTests`), world labels, toy sprites and wording (`UiLabel*Tests`, `UiToy*Tests`), the marks in the snow, the snow as drawn and every segment's clearance over the rollers (`Track*Tests`, `TrackChordTests`, `FootfallTests`, `TerrainSurfaceTests`), the animals' bodies, rules and schedules (`Critter*Tests`, `WildlifeArtTests`, `WildlifeRulesTests`, `Bird*Tests`, `Elk*Tests`, `Fox*Tests`, `Bear*Tests`), their sounds (`AudioWildlifeTests`), the bear meter and the animals' wording (`UiBearMeterTests`, `UiWildlifeWordingTests`) and their achievements (`AchievementWildlifeTests`)
 
 ### Validation
 - Run `Tools → Shredsquatch → Project Setup Validator` in Unity
@@ -204,7 +212,7 @@ Tricks), which per-feature assemblies cannot express.
 | `RiderPoseSolver` | Pure pose math for every movement and trick (`RiderPose.cs`) |
 | `RiderBody` / `RiderOutfit` | Plain classes: the rider's primitive body with a socket for each piece of gear / dresses it in a `RiderGearArt` outfit; shared by `RiderAnimator` and `RiderPreview` |
 | `RiderGearArt` | Engine-free outfits, one per `RiderLook` (the same names and order as `RiderSkinType`): body colours and gear models |
-| `RiderPreview` | The settings page's turntable of the chosen outfit, rendered to a texture only while the page shows it; its stage is lit by its own lamps alone at any hour, with a key light that every quality level draws |
+| `RiderPreview` | The settings page's turntable of the chosen outfit, rendered to a texture only while the page shows it; its stage is lit by its own lamps alone at any hour, with a key light that every quality level draws. For its draw it swaps the runs' ambient probe for a flat one of its own (`EnvironmentController.FlatProbe`) and then puts the world's back |
 | `FirstPersonCamera` | The rider's view: from their eyes, or the chase view behind them (the view key; kept in `GameSettings.ThirdPerson`); aiming narrows it, and in the chase view moves it over the right shoulder. The chase view leans with the slope of the line ridden (`ChaseSlope`), and its boom keeps out of the snow, trees, rocks and ramps |
 | `ProjectileThrower` / `ThrowTuning` | The rider's throwing arm (snowballs, or pellets in the toy soldier's colour that keep firing while held): aim (leading the Sasquatch, an NPC rider or a running animal when the view is on one, over the snow ahead: `Ballistics.LeadOverSnow`, which over a brow keeps the throw its own radius and `SnowClearanceMargin` above the snow), crosshair, a fixed pool of throws swept with sphere casts / its numbers |
 | `IShotTarget` / `IMovingTarget` / `ShotInfo` / `ToyEvents` | The toy-box contracts in `Toys/`: what a thing that reacts to hits implements, what a moving one adds so the aim leads it (its `Velocity`, how it goes on from where it is, and `GoesLikeABoard` for one the slope slows as it slows a board: the running bear), what a hit carries, and the static `Shouted` and `ShotLandedAt` events |
@@ -218,10 +226,17 @@ Tricks), which per-feature assemblies cannot express.
 | `SasquatchSkinManager` | Recolours the Sasquatch's fur and eyes to the skin chosen in Settings |
 | `BoardTrail` | The chosen trail: a glowing ribbon behind the board while it is on the snow (added to the rider by `SceneInitializer`); the groove the board cuts in the snow is `BoardTracks` |
 | `TerrainGenerator` | Infinite procedural terrain with chunk streaming |
-| `TerrainFeatures` | Pure world-space terrain shape terms (rollers, chutes, drops, cliffs: 10 m from 2 km, 13 m from about 5 km) |
-| `ParkFeatureBuilder` | Runtime kickers, boxes and ramp zones |
+| `TerrainFeatures` | Pure world-space terrain shape terms (rollers, chutes, drops, cliffs: 10 m from 2 km, 13 m from about 5 km; relief). `IsReserved` and `BlocksPark` take in the cabins and lodges (`StructureLayout`), and `HeightOffset` adds the relief last, with none on their ground (`StructureLayout.ReliefKeep`) |
+| `TerrainFeatures.Relief` | The third terrain style, on the half of the slope the rollers leave: fall-line spurs and gullies (up to 5 m high, 176 m apart, wandering up to 24 m either way over 1400 m) and 2 m knolls, from 512 m down and at full strength by 900 m. Kept off the runs, chutes, drops, cliffs, cabins and lodges, the spawn and the glacier (`ReliefRoom`); a run keeps its snow level and ends up in a cut or on a shelf. With `TerrainFeatureSettings.Relief` off every other height is exactly what it was |
+| `ParkFeatureBuilder` | Runtime kickers, boxes and ramp zones. The log ramp (`ParkPiece.LogRamp`) is a kicker 4.5 m wide at 18° with logs drawn up its deck (`RampType.LogRamp`: +2 m, +5 km/h). Each chunk's cabins and lodges are built here (`StructureBuilder`), after its drop zones and before its halfpipes and park lines |
+| `StructureLayout` / `StructureBuilder` | Where the snowed-in A-frame cabins and the ski lodges stand, a pure function of seed, settings and position, safe from any thread / builds a chunk's (`CabinRamp_<i>_<j>`, `Lodge_<track>_<cell>`). A cabin's uphill half is buried in a drift that is a 22° kicker 8 m wide with its lip on the roof's ridge (`RampType.CabinAFrame`: +3 m, +15 km/h); a rider too slow to launch slides off the roof. Each cell, a chute lane's 288 m column by a 384 m row, rolls for one with a chance of 0.75 (`CabinChance`) and tries up to 4 spots for it, in rows from 3000 m down with every landing ended by 8800 m; no two cabins stand closer than 120 m, lip to lip. A lodge stands beside an open, fenced or lit groomed run, its deck 22 m from the centre line and facing the run. Each 768 m of a run rolls for one with a chance of 0.85 (`LodgeChance`), and no two lodges stand closer than 140 m. No cabin's body or landing comes within 10 m of a lodge. The drift and the roof are on `Ground`; the cabin's walls and plinth and the lodge's boxes and plinth are crash solids (`Rock`, on `Obstacles`). `IsReserved` holds a cabin's body and 102 m landing fan and a lodge's footprint with 6 m round it on all but the run's side, `BlocksPark` the same for a cabin and 12 m round a lodge, `Blocks` their solid parts alone, and `MeetsSolid` whether a convex polygon comes within a margin of those solid parts (a park kicker is built only if its whole landing stays `CabinLandingMargin`, 3 m, off them) |
+| `CabinArt` / `LodgeArt` / `LogRampArt` | Engine-free models, 3 variants of each building: the A-frame's downhill half (60° roof down to an eave at floor level, a warm window in each half-gable, stovepipe, woodpile, a stone plinth that `StructureBuilder` scales down to the snow) / a 12 m by 18 m log hall with a 35° roof, a deck and railing facing the run, a stone chimney and a plinth / the log ramp's logs. The windows glow in a material no other model shares |
 | `RunLayout` / `TerrainGenerator.Runs` | Ski runs as pure functions of world position: 32 m groomed runs (open, fenced or lit) and 10 m tree runs, in 384 m segments / the tree-run edge trees (planted after their chunk is built, by `PlantEdgeTrees`), the run lining and the cliffs' rock (solid above the lip, tagged `Rock`) |
 | `GlacierLayout` / `GlacierMesh` / `CrevasseWatcher` | The glacier from 9000 m: ice fields, and crevasses on a 4 m grid / which cells of a chunk's mesh are snow, ice or a hole / the crevasse warning (it holds its side of the HUD over a gust's or a boulder's), then the fall that ends the run: the view darkens, keeps some light for the squash and goes black (`CrevasseDark`; `RunEndReason.Crevasse`; the results say "SQUASHED!", from `RunEndText`) |
+| `ForestLayout` / `ForestArt` / `TerrainGenerator.Forest` | The forest, a pure function of seed and position: bands of three staggered rows down both sides of every open, fenced and lit run segment, trunks 22-37 m from its centre line, a station every 5.5-8 m with glades in 48 m blocks, saplings in front and the zone's mix of pine, spruce, fir and bare broadleaf; and thickets of 6-12 trees in 64 m cells where the groves' cover is 0.6 or more (more of them in the first 600 m), none within 22 m of a groomed run's centre. Trees keep off the runs and the strips cleared beside them, the ice, the start lane, reserved ground (park features, props, the cabins and lodges) and coins / each species built once per variant and copied into a chunk's parts / a chunk's forest as three objects: the canopy (needles of the trees 4 m or taller; casts shadows) and the understorey (bark, saplings, snow; no shadows), both shown to 320 m, and `ForestTrunks`, a capsule collider for each tree 4 m or taller (tagged `Rock`, on `Obstacles`) |
+| `TreeMix` | The scattered trees' kind by zone (conifer, birch, dead: 0.70/0.20/0.10 in Tutorial, 0.75/0.15/0.10 in Forest, 0.70/0.08/0.22 in Extreme), from the one `_seededRandom` draw that used to pick the prefab; which prefab of that kind comes from a hash |
+| `GroundItemsLayout` / `OutcropArt` / `MarginWoodArt` / `RailFenceArt` / `TerrainGenerator.GroundItems` | What lies on the ground, a pure function of seed and position: rock outcrops with earth skirts and grass, at most one in each 64 m cell (chance 0.12, 0.25 or 0.45 by zone, 0.35 more on a crest, none deep in a grove) and never in a cell with a thicket, at least 41 m from a groomed run's centre and 12 m from a tree run's edge; stumps (groups of 1-3) and logs 18.5-21 m from a groomed run's centre, a station every 22-40 m; split-rail fences 17.6 m out along open runs, in stretches of 30-90 m with gaps of 30-100 m / their models / a chunk's items as two objects, the outcrops' boulders (cast shadows, shown to 400 m) and the rest (no shadows, 240 m), with box colliders for the boulders, stumps and logs (tagged `Rock`, on `Obstacles`); the fences, skirts and grass have none |
+| `GroundTint` / `TerrainGenerator.Tint` | The ground's colour with no new shader and no extra draw call: each chunk vertex carries UV0 coordinates into an 8 × 4 palette. Across is how much earth shows (from a total slope of 0.30, bare by 0.55, a little on sharp crests, more in the Extreme zone and less in Tutorial, none on groomed snow or ice); down is the snow's tone (packed on the groomed runs and blue-white in hollows, open snow, the forest's edge, and the forest floor in the bands and under the thickets, darker and cooler with brown needle litter at a thicket's heart). Neighbouring chunks agree exactly on their shared edge / the chunks draw with `SnowGround`, a copy of the terrain material with the palette (`SnowGroundPalette`) as its `_BaseMap` |
 | `PropDirector` / `PropLayout` | Wakes props near the rider, hides them far off and flies their hit bits / where snowmen, signs, balloons and Christmas trees stand (pure function of seed and position) |
 | `PropBehaviour` / `PropFactory` | What every prop shares (an `IShotTarget` that pays once, only during a run) / builds a prop's model, colliders and behaviour from its `PropPlan` |
 | `SnowmanProp` / `SignProp` / `BalloonProp` / `ChristmasTreeProp` | The props and their points (`Constants.Targets`), added to the trick score: a snowman topples ("TIMBER!", 250), a warning sign clangs ("CLANG!", 150), a trail or info sign knocks ("BONK!", 200) and a balloon pops ("POP!", 100) when shot or ridden into; a shot puts a Christmas tree's lights out ("LIGHTS OUT!", 300) |
@@ -246,8 +261,10 @@ Tricks), which per-feature assemblies cannot express.
 | `SoundSynth` / `MusicRenderer` | Engine-free synthesis of every effect, loop and music track |
 | `ToyAudio` / `ToyCue` / `ToySounds` | Plays the toy-box sounds by what happened (`Play`, `PlayAt`, `Shout`; does nothing without an `AudioManager`) / the cues / each cue's clip, level, pitch spread and reach |
 | `RiderVoices` / `RiderMood` / `NpcVoices` | Each outfit's voice (clips and pitch; the toy colour tunes the soldier's) / when the rider speaks (gasp, yelp, cheer, oof, phew, the crevasse scream), one line at a time by priority, fed by `GameAudioDirector` / the NPC babble: 8 voices, then the numbers wrap |
-| `EnvironmentController` / `SkyModel` | Day/night light, fog, headlamp and snowfall / the curves behind them |
-| `SkyDome` / `SkyBackdrop` | The sky's shapes and colours (gradient, sun and moon, stars, ridges) / the camera-following meshes that draw them |
+| `EnvironmentController` / `SkyModel` | Day/night light, fog, headlamp, snowfall and the ambient light / the curves behind them, the ambient's three colours among them (`Ambient` from above, `Equator` from the side, `Ground` from below). Every frame the ambient is written as a probe from those colours (`RenderSettings.ambientMode` Custom, `GradientProbe`), so each direction gets exactly its colour; with `_trilightAmbient` off the sky's colour lights every side alike (Flat). `FlatProbe` gives a probe of one colour |
+| `SkyDome` / `SkyBackdrop` | The sky's shapes and colours (gradient, sun and moon, stars, ridges) / the camera-following meshes that draw them, the foothills (`SkyFoothills`) last, at render queue 2505 |
+| `SkyFoothills` | A ring of wooded foothills in front of the far ridges: 288 columns of six points, from 5° below the slope's horizon to crests 1.3-3.7° above it, conifers up to a saw-tooth tree line at 2.4° and bare rock and snow on the higher crests. They rise out of the horizon's haze colour, so their foot meets the fogged far terrain with no edge; above the foot they are lit like the land (the ambient and 35% of the sun) and hazed by distance, and a storm hides them in the fog's colour. `SkyBackdrop` turns them about the slope's normal as the rider crosses the mountain, as if they stood 2 km away (`ParallaxDegrees`: about 8° for one 288 m chute lane) |
+| `AmbientGradient` | The nine numbers per colour channel of an ambient probe that is exactly one colour from above, another from every level direction and a third from below, with a smooth curve between. Unity's own trilight mode blurs its three colours (measured in 2023.2, a face looking straight up gets 0.543 of the sky's colour and 0.458 of the equator's) |
 | `AvalancheDirector` / `AvalancheSim` | Avalanche Mode's boulders / their rules |
 | `StormDirector` / `WindModel` | Storm Mode's gusts / their rules |
 | `ShaderManager` | Runtime shader property management (not in the scene yet) |
@@ -281,10 +298,12 @@ MonoBehaviour applying them. That is what makes them testable outside Unity; kee
 way when extending them.
 
 The toy-box rules (throwing, props, NPC riders, voices, runs, cliffs and the glacier), the
-marks in the snow, the animals and their achievements sit in a `Logic/` folder beside the
-code that applies them, in the same namespace; the outfits are in `Cosmetics.cs` and
-`Art/RiderGearArt.cs`:
-- `Terrain/Logic` - `RunLayout`, the cliffs (`TerrainFeatures.Cliffs.cs`), `GlacierLayout`, `GlacierMesh`, `NeighbourPropSquares`, `TerrainSurface` (the height of the snow as the chunks draw it)
+marks in the snow, the animals and their achievements, the cabins and lodges, the forest, the
+ground items, the ground's tint and relief, and the sky's foothills and ambient probe sit in a
+`Logic/` folder beside the code that applies them, in the same namespace; the outfits are in
+`Cosmetics.cs` and `Art/RiderGearArt.cs`:
+- `Terrain/Logic` - `RunLayout`, the cliffs (`TerrainFeatures.Cliffs.cs`), `GlacierLayout`, `GlacierMesh`, `NeighbourPropSquares`, `TerrainSurface` (the height of the snow as the chunks draw it), `StructureLayout` (the cabins and lodges), `ForestLayout` (the forest bands and thickets), `TreeMix` (the scattered trees' kinds), `GroundItemsLayout` (outcrops, stumps and logs, fences), `GroundTint` (the ground's palette coordinates), the relief (`TerrainFeatures.Relief.cs`)
+- `Rendering/Logic` - `SkyFoothills` (the foothills' shape and colours), `AmbientGradient` (the ambient probe from three colours)
 - `Props/Logic` - `PropLayout`, `PropMotion`
 - `Npc/Logic` - `NpcArchetypes`, `NpcLines`, `NpcLineGate`, `NpcSpawnRules`, `NpcSteering`, `NpcPose`, `NpcRig`
 - `Throwing/Logic` - `Ballistics` (with its own `Float3`), `ThrowTrigger`, `StunWindow`, `ThrowTuning`
@@ -302,26 +321,45 @@ there may use the engine.
 A chunk must come out the same however often it is rebuilt, and neighbouring chunks must agree:
 - Place things from `TerrainFeatures.Hash` / `U01(seed, a, b, salt)` of the seed and a world
   cell, with salts of their own, named as constants. Taken: chute lanes 21-24, drops 31-33,
-  cliffs 41-49, runs 51-59, glacier 61-69, props 71-79, NPC riders 81-89, wildlife 101-119
-  (`WildlifeRules`: elk 101-105, foxes 106-110, birds 111-113, the bear 114-117, with 118 and
-  119 spare; `WildlifeRulesTests` keeps them unique and inside the block), and 0xB0 and
-  0x5A17-0x5A1C
+  cliffs 41-49, runs 51-59, glacier 61-69, props 71-79, NPC riders 81-89, the cabins and lodges
+  91-99 (`StructureLayout`, all nine), wildlife 101-119 (`WildlifeRules`: elk 101-105, foxes
+  106-110, birds 111-113, the bear 114-117, with 118 and 119 spare; `WildlifeRulesTests` keeps
+  them unique and inside the block), the scattered trees' prefabs 121 (`TreeMix`) and the forest
+  122-129 (`ForestLayout`), the ground items 131-138 with 139 spare (`GroundItemsLayout`), the
+  rollers 0xB0, the relief 0xB1-0xB3 and 0x5A17-0x5A1C. `StructureLayoutTests`,
+  `ForestLayoutTests`, `GroundItemsLayoutTests` and `ReliefTests` keep theirs unique and inside
+  their blocks
 - Never draw from `_seededRandom` in new code: the trees, rocks, ramps, coins and rails share
-  that one stream, so one more draw moves everything drawn after it
-- A thing belongs to the chunk (or cell) its position is in, so neighbours never both build it
-- `SpawnObstacles` places park features, then props (`SpawnChunkProps`), then trees, rocks,
-  ramps, coins and rails, and `SpawnRunFeatures` last; ground detail, run lining and glacier
-  detail follow while the chunk's reservations are still in place. `SpawnRunFeatures` settles
-  where the tree-run edge trees stand, and `PlantEdgeTrees` plants them later: 16 in each frame
-  that builds no chunk, or all at once in `GenerateInitialChunks`
+  that one stream, so one more draw moves everything drawn after it. `SpawnTrees` still makes
+  the same six draws per tree; the one that picked the prefab now picks the tree's kind (`TreeMix`),
+  and the prefab of that kind comes from a hash
+- A thing belongs to the chunk (or cell) its position is in, so neighbours never both build it.
+  A cabin belongs to the chunk that holds its drift's entry, a lodge to the one that holds its
+  footprint's centre
+- `SpawnObstacles` places park features (the cabins and lodges among them, after the drop
+  zones), then props (`SpawnChunkProps`), then trees, rocks, ramps, coins and rails, and
+  `SpawnRunFeatures` last; ground detail, the forest bands and thickets, the ground items, run
+  lining and glacier detail follow while the chunk's reservations and coins are still in place.
+  `SpawnRunFeatures` settles where the tree-run edge trees stand, and `PlantEdgeTrees` plants
+  them later: 16 in each frame that builds no chunk, or all at once in `GenerateInitialChunks`
+- The cabins and lodges reserve their ground through `TerrainFeatures.IsReserved` and
+  `BlocksPark` themselves, which every chunk asks, so whatever keeps off reserved ground
+  keeps off the neighbouring chunks' buildings as well as its own. `StructureLayout` tests
+  the ground with `IsReservedByTerrain` and `BlocksParkByTerrain`, since the public calls ask
+  the structures and would recurse from inside it
 - Props reserve their ground: each adds a chunk-local `ParkReservation` square of side
   2 × `PropLayout.ReserveRadius` to `_reservations`, so the trees, rocks, coins and rails keep
   off it; props in turn keep off the park features' reservations (`PropBlocked`)
+- Each park line also notes the snow it is ridden along, 6 m either side of its axis from its
+  first piece's entry through the gaps to its last piece's run-out, in a list of its own
+  (`_parkLines`, read through `OnParkLine`). Only the forest and the ground items keep off it
+  (`ForestBlocked`, `ItemsBlocked`): in `_reservations` it would turn later lines' pieces away
+  and move the props, trees, rocks, coins and rails
 - Each rail reserves its ground too (`ReserveRail`), and no edge tree stands within 3 m of a
   coin (`ReserveCoin`). Coins and rails come from `_seededRandom`, so what keeps off them can
-  differ where a rebuilt chunk's coins and rails do. The edge trees and the run lining reach
-  over the chunk's edges, so they also keep off the neighbouring chunks' prop squares
-  (`NeighbourPropSquares`)
+  differ where a rebuilt chunk's coins and rails do. The edge trees, the run lining, the forest
+  and the ground items reach over the chunk's edges, so they also keep off the neighbouring
+  chunks' prop squares (`NeighbourPropSquares`)
 
 ### Code-Built Systems
 The HUD, the menus, audio, the environment, the game modes, the world labels, the NPC
@@ -331,9 +369,10 @@ build their own objects; `ProjectileThrower` and `CrevasseWatcher` are added to 
 in `WirePlayerInstance`, and `BoardTracks` by `SnowTrackSystem.SetPlayer`. Nothing for them
 is wired in `GameScene.unity`. One MonoBehaviour per file, named after the class (several in
 one file can break player builds); a large one is split into `partial` files
-(`TerrainGenerator.Props.cs`, `.Runs.cs`, `.Glacier.cs`, `.Surface.cs`;
-`GameAudioDirector.Wildlife.cs`), and helpers that need no Unity callbacks are plain classes
-(`RiderBody`, `RiderOutfit`, the wildlife species).
+(`TerrainGenerator.Props.cs`, `.Runs.cs`, `.Glacier.cs`, `.Surface.cs`, `.Tint.cs`,
+`.Forest.cs`, `.GroundItems.cs`; `GameAudioDirector.Wildlife.cs`), and helpers that need no
+Unity callbacks are plain or static classes (`RiderBody`, `RiderOutfit`, the wildlife species,
+`StructureBuilder`).
 
 ### Error Handling
 - `ErrorRecoveryManager` counts every logged error and resets the run after 5 in 10 s,
@@ -342,10 +381,14 @@ one file can break player builds); a large one is split into `partial` files
 - Implement `IRecoverable` interface for components that can recover from errors
 - Try-catch patterns in critical systems
 - Optional systems (props, run lining, cliff rock, crevasse walls, NPC riders, throws, the
-  marks in the snow, each animal species) catch their own failure, log one
-  `Debug.LogWarning` (warnings are not counted) and switch themselves off with a latch such
-  as `_propsFailed`; the run goes on without them. An outfit that fails to build falls back
-  to the classic one, which throws snowballs (`RiderAnimator.OutfitFailed`)
+  marks in the snow, each animal species, the forest bands and thickets, the ground items,
+  the cabins and lodges) catch their own failure, log one `Debug.LogWarning` (warnings are
+  not counted) and switch themselves off with a latch such as `_propsFailed`; the run goes on
+  without them. Without `StructureBuilder` a chunk still gets its halfpipes and park lines.
+  The ground's tint does the same for its material and for the chunks' palette coordinates
+  (`_tintMaterialFailed`, `_tintFailed`), and the chunks then draw plain snow. An outfit that
+  fails to build falls back to the classic one, which throws snowballs
+  (`RiderAnimator.OutfitFailed`)
 
 ## Key Configuration
 
@@ -361,7 +404,11 @@ The toy-box systems keep their numbers beside their rules: `ThrowTuning`, `NpcSp
 `PropLayout`, `RunLayout`, `GlacierLayout`, `RiderMood`. So do the marks in the snow
 (`TrackProfile`, `TrackPen`, `TrackFade`) and the animals (`WildlifeRules`, `BirdRules`,
 `ElkRules`, `ElkSchedule`, `FoxRules`, `BearChase`, `BearPath`, `BearSchedule`); the bear's
-tag pays `Constants.Targets.BearTag`.
+tag pays `Constants.Targets.BearTag`. The world's dressing keeps its numbers in
+`StructureLayout`, `ForestLayout`, `TreeMix`, `GroundItemsLayout`, `GroundTint`,
+`TerrainFeatures.Relief.cs` and `SkyFoothills`. `TerrainFeatureSettings` turns the cabins and
+lodges (`Structures`) and the relief (`Relief`) on and off, and holds the cabins' and lodges'
+chances (`CabinChance` 0.75, `LodgeChance` 0.85).
 
 ### Input
 `PlayerInput` builds its actions in code (`CreateDefaultInputActions`). The asset
@@ -385,9 +432,23 @@ actions (Throw, Aim, Crosshair, View, SpinMouse, LookStick); if it is ever assig
 - Target 60 FPS for WebGL builds
 - Terrain chunks: load 512 m, unload 768 m, one chunk built per frame
 - Planting is set per hectare in `TerrainGenerator` (`TreesPerHectare`, `RocksPerHectare`,
-  scaled by the zone's density). Each tree is its own object with a collider: the forest
-  zone holds about 770 trees in the loaded area and the Editor reports about 1,300 draw
-  calls a frame there. Raise the numbers with that in mind
+  scaled by the zone's density). Each scattered tree is its own object with a collider: the
+  forest zone held about 770 of them in the loaded area and the Editor reported about 1,300
+  draw calls a frame there, measured before the forest bands, ground items and buildings were
+  added. Raise the numbers with that in mind
+- The forest bands and thickets cost a chunk at most 6 meshes, 3 of them casting shadows, and
+  12,500 triangles (`ForestArt.MaxTriangles`; past that the trees `ForestLayout` keeps last, a
+  band's back row first, are left out), drawn to 320 m, plus one object holding a capsule for
+  each trunk 4 m or taller. The ground items cost a chunk at most 8 meshes and 5,000 triangles
+  between their two objects (`GroundItemsLayout.MaxParts`, `MaxTriangles`; the fences go in
+  first, then the stumps and logs, then the outcrops) and at most 8 outcrops; the outcrops'
+  boulders cast shadows and show to 400 m, the rest casts none and shows to 240 m, and box
+  colliders that turn the same way share one object
+- A cabin is at most 8 draw calls and under 3,000 triangles, a lodge at most 10 and under
+  6,000, a log ramp at most 5 and under 2,500 (`StructureArtTests`). The ground's tint adds no
+  draw call and no shader (`GroundTint`). The foothills are one mesh of 1,734 vertices and
+  2,880 triangles, built once and recoloured with the dome and ridges only when the sky has
+  changed enough to show
 - Allocate nothing per frame while riding: throws and their splats, prop bits, NPC riders,
   world labels and the animals come from fixed pools, and physics queries that return several
   hits use the `NonAlloc` calls with buffers made once
@@ -400,8 +461,8 @@ actions (Throw, Aim, Crosshair, View, SpinMouse, LookStick); if it is ever assig
   object per chunk; cliff rock is one object per chunk too, with a box collider (tagged
   `Rock`, on `Obstacles`) for each solid piece
 - Glow comes from emissive parts (run bulbs, Christmas tree lights, crevasse wand tips, the
-  bear's scarf), not `Light` components; the code adds only the headlamp and the settings
-  preview's two lamps
+  bear's scarf, the cabins' and lodges' windows), not `Light` components; the code adds only
+  the headlamp and the settings preview's two lamps
 - Props animate from 250 m of the rider until they are 270 m away, and are hidden past 430 m
   until they are back within 400 m (`PropDirector`); each NPC rider is one skinned renderer
   (`NpcBodyCache`), and so is each animal and each bird flock (`CritterBody`, `BirdFlock`).
@@ -452,6 +513,22 @@ Keep the solvers free of scene access so they stay unit-testable.
 2. Register in `PrefabRegistry.cs`
 3. Add spawn logic in `TerrainGenerator.SpawnObstacles`
 
+The rider crashes into a collider only if its object, or that object's parent, is tagged
+`Tree` or `Rock` (`CrashHandler.IsObstacle`); nothing further up is looked at. Above 50 km/h
+(`Constants.Speed.CrashThreshold`) that is a full crash, and slower it is a graze: a spray of
+powder and 20 km/h off, at most once in 0.75 s. Solids built in code are tagged `Rock` on the
+`Obstacles` layer (10): the cliff rock, the forest's trunks (`ForestTrunks`; the scattered
+prefab trees keep `Tree`), the ground items' boulders, stumps and logs, the cabins' walls and
+plinths, and the lodges' boxes and plinths. Give a new one the same. The Sasquatch knocks over
+or destroys what is tagged `Tree` when it runs into it, and Avalanche Mode's boulders destroy
+it, so a shared object such as a chunk's trunks would go all at once; bird flocks perch only
+in the art kit's trees tagged `Tree` (`BirdSpecies`).
+
+`PowerupSpawner` keeps coins and powerups 1.5 m from any collider tagged `Tree` or `Rock` on
+`Default` or `Obstacles`, and out of the cabins' and lodges' solid parts
+(`StructureLayout.Blocks`). It steps a coin line or a powerup up to 24 m sideways to clear
+them and leaves out what is still blocked.
+
 ### Adding or Changing a Model
 Models are code, not assets. `ArtLibrary.Build(kind, variant)` returns an `ArtModel` made
 with `ModelBuilder`; a prefab shows one through its `ModelArt` component.
@@ -467,14 +544,28 @@ with `ModelBuilder`; a prefab shows one through its `ModelArt` component.
 ### Adding a Park Feature
 1. Terrain shapes go in `TerrainFeatures.HeightOffset`: world XZ only (no chunk
    indices or RNG state), exactly zero outside a footprint that stays inside
-   its cell or lane, and faces under 40°
+   its cell or lane, and faces under 40°. `HeightOffset` adds the relief on top, so
+   give the new shape its own fade in `ReliefRoom`, as the chutes (40 m), runs (30 m
+   beside, 64 m past the ends) and drops and cliffs (48 m across, 64 m along) have
 2. Rideable solids go on layer `Ground` with root rotation pitch/yaw only and
    unit scale; parent them with `TerrainChunk.AdoptObject`, not `SpawnObject`
 3. Launch volumes are trigger BoxColliders on `Ignore Raycast` with a `RampZone`
 4. Grindable boxes get a `GrindSurface` and a `RailType` value appended at the
    END of the enum
-5. Never tag them Tree or Rock
+5. Never tag them Tree or Rock. A model drawn on a rideable piece, such as the log
+   ramp's logs, has no colliders and is never tagged `Rail`
 6. Add no `_seededRandom` draws; use `TerrainFeatures.Hash`
+7. Keep off the cabins and lodges: test the piece's body and landing against
+   `TerrainFeatures.BlocksPark`, which holds a cabin's body and landing fan and a lodge's
+   footprint with 12 m round it, as `FootprintClear` does at three points across six
+   stations from 8 m above the entry to the end of the landing. A kicker, the log ramp
+   included, is only built where its landing area plus a margin stays clear of every
+   cabin's and lodge's solid parts
+8. A new `ParkPiece` goes at the end, with its entry in each per-piece table
+   (`KickerWidth`, `KickerAngle`, `KickerSlopeLength` and `KickerRamp`, which keep places
+   for the boxes, then `Footprint`, `After`, `Gap`, `BodyHalfWidth`; keep the kicker tables
+   first, as `Footprint` and `BodyHalfWidth` are built from them; a new kicker also needs a case in `IsKicker` and `KickerIndex` and a slot in `_kickerMeshes`, and a new box a case in `BoxIndex` and an entry in `BoxProfiles`) and a weight in each tier of `PieceWeights`.
+   Each tier's weights sum to 1 (`ParkFeatureBuilderTests`)
 
 ### Adding a Shootable Target
 1. Implement `IShotTarget` (`Toys/IShotTarget.cs`) on the object with the collider or on a
