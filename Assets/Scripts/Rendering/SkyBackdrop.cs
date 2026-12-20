@@ -6,12 +6,13 @@ namespace Shredsquatch.Rendering
 {
     /// <summary>
     /// Draws what SkyDome describes around the camera: the sky's gradient, the sun or moon,
-    /// stars and far ridgelines. EnvironmentController owns one and hands it the sky each frame.
+    /// stars and far ridgelines, and in front of the ridges the wooded foothills of
+    /// SkyFoothills. EnvironmentController owns one and hands it the sky each frame.
     ///
     /// The layers are plain coloured meshes with no lighting and no fog, drawn after the solid
     /// world and before anything see-through, in a fixed order. They never write depth, so the
     /// mountain always covers them, and where there is no mountain they cover the camera's flat
-    /// background colour.
+    /// background colour. The foothills come last, so they cover the far ridges' lower slopes.
     /// </summary>
     public class SkyBackdrop : MonoBehaviour
     {
@@ -33,22 +34,27 @@ namespace Shredsquatch.Rendering
 
         private Mesh _domeMesh;
         private Mesh _ridgeMesh;
+        private Mesh _hillMesh;
         private Mesh _starMesh;
         private Mesh _discMesh;
 
         private Material _domeMaterial;
         private Material _ridgeMaterial;
+        private Material _hillMaterial;
         private Material _starMaterial;
         private Material _discMaterial;
 
         private MeshRenderer _starRenderer;
         private MeshRenderer _discRenderer;
         private Transform _disc;
+        private Transform _hills;
 
         private SkyColor[] _domeModel;
         private SkyColor[] _ridgeModel;
+        private SkyColor[] _hillModel;
         private Color[] _domeColors;
         private Color[] _ridgeColors;
+        private Color[] _hillColors;
 
         private SkyState _drawn;
         private float _drawnClear;
@@ -85,16 +91,20 @@ namespace Shredsquatch.Rendering
 
             SkyMesh dome = SkyDome.BuildDome();
             SkyMesh ridges = SkyDome.BuildRidges();
+            SkyMesh hills = SkyFoothills.Build();
             SkyMesh stars = SkyDome.BuildStars();
             SkyMesh disc = SkyDome.BuildDisc();
 
             _domeModel = new SkyColor[dome.Vertices.Length];
             _ridgeModel = new SkyColor[ridges.Vertices.Length];
+            _hillModel = new SkyColor[hills.Vertices.Length];
             _domeColors = new Color[dome.Vertices.Length];
             _ridgeColors = new Color[ridges.Vertices.Length];
+            _hillColors = new Color[hills.Vertices.Length];
 
             _domeMesh = ToMesh("SkyDome", dome, true);
             _ridgeMesh = ToMesh("SkyRidges", ridges, true);
+            _hillMesh = ToMesh("SkyFoothills", hills, true);
             _starMesh = ToMesh("SkyStars", stars, false);
             _discMesh = ToMesh("SkyDisc", disc, false);
 
@@ -102,11 +112,16 @@ namespace Shredsquatch.Rendering
             _starMaterial = NewMaterial(shader, FirstQueue + 1);
             _discMaterial = NewMaterial(shader, FirstQueue + 2);
             _ridgeMaterial = NewMaterial(shader, FirstQueue + 3);
+            _hillMaterial = NewMaterial(shader, FirstQueue + 4);
 
             AddLayer("Dome", _domeMesh, _domeMaterial);
             _starRenderer = AddLayer("Stars", _starMesh, _starMaterial);
             _discRenderer = AddLayer("Disc", _discMesh, _discMaterial);
             AddLayer("Ridges", _ridgeMesh, _ridgeMaterial);
+
+            // After the ridges, so the nearer hills cover the far ones' lower slopes, and after
+            // the disc, so a low sun goes down behind them
+            _hills = AddLayer("Foothills", _hillMesh, _hillMaterial).transform;
 
             _disc = _discRenderer.transform;
             _starRenderer.enabled = false;
@@ -129,10 +144,12 @@ namespace Shredsquatch.Rendering
         {
             DestroyNow(_domeMesh);
             DestroyNow(_ridgeMesh);
+            DestroyNow(_hillMesh);
             DestroyNow(_starMesh);
             DestroyNow(_discMesh);
             DestroyNow(_domeMaterial);
             DestroyNow(_ridgeMaterial);
+            DestroyNow(_hillMaterial);
             DestroyNow(_starMaterial);
             DestroyNow(_discMaterial);
         }
@@ -164,6 +181,15 @@ namespace Shredsquatch.Rendering
             {
                 t.localScale = new Vector3(radius, radius, radius);
             }
+
+            // The foothills are nearer than the far ridges: as the rider crosses the mountain
+            // they turn a little about the slope's up, so the hills ahead slide against the ridges
+            if (_hills != null)
+            {
+                Vec3 axis = SkyFoothills.ParallaxAxis;
+                float turn = SkyFoothills.ParallaxDegrees(camera.transform.position.x);
+                _hills.localRotation = Quaternion.AngleAxis(turn, new Vector3(axis.X, axis.Y, axis.Z));
+            }
         }
 
         /// <summary>
@@ -187,6 +213,10 @@ namespace Shredsquatch.Rendering
             SkyDome.ColorRidges(sky, clear, _ridgeModel);
             Convert(_ridgeModel, _ridgeColors);
             _ridgeMesh.SetColors(_ridgeColors);
+
+            SkyFoothills.ColorFoothills(sky, clear, _hillModel);
+            Convert(_hillModel, _hillColors);
+            _hillMesh.SetColors(_hillColors);
 
             // The stars and the disc are white meshes that fade at their edges; their colour
             // and strength are the material's (which Unity converts by itself)
@@ -212,12 +242,15 @@ namespace Shredsquatch.Rendering
 
         private bool Moved(SkyState sky, float clear)
         {
+            // The foothills are lit like the land, by the sky's ambient light as well as the sun,
+            // so a change in the ambient alone redraws them too
             return Mathf.Abs(clear - _drawnClear) > RedrawStep
                 || Mathf.Abs(sky.LightElevation - _drawn.LightElevation) > RedrawStep * 100f
                 || Mathf.Abs(Mathf.DeltaAngle(sky.LightAzimuth, _drawn.LightAzimuth)) > RedrawStep * 100f
                 || Mathf.Abs(sky.LightIntensity - _drawn.LightIntensity) > RedrawStep
                 || Mathf.Abs(sky.Night - _drawn.Night) > RedrawStep
                 || Differs(sky.LightColor, _drawn.LightColor)
+                || Differs(sky.Ambient, _drawn.Ambient)
                 || Differs(sky.Horizon, _drawn.Horizon)
                 || Differs(sky.Zenith, _drawn.Zenith);
         }
