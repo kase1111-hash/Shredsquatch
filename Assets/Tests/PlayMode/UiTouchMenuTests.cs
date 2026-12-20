@@ -141,10 +141,15 @@ namespace Shredsquatch.Tests.PlayMode
             Tap(MenuLayout.SetMaster, 0.97f);
             Assert.AreEqual(0.5f, GameSettings.MasterVolume, 1e-4f, "the level's number, right of the bar, steps on");
 
-            // Stepping back never wraps round from the bottom
+            // Neither end wraps round: a tap on the right of a full bar leaves it full, and one on
+            // the left of an empty bar leaves it empty
+            GameSettings.MasterVolume = 1f;
+            Tap(MenuLayout.SetMaster, 0.75f, bar);
+            Assert.AreEqual(1f, GameSettings.MasterVolume, 1e-4f, "no wrap from the top");
+
             GameSettings.MasterVolume = 0f;
             Tap(MenuLayout.SetMaster, 0.25f, bar);
-            Assert.AreEqual(0f, GameSettings.MasterVolume, 1e-4f);
+            Assert.AreEqual(0f, GameSettings.MasterVolume, 1e-4f, "no wrap from the bottom");
         }
 
         [UnityTest]

@@ -957,8 +957,9 @@ namespace Shredsquatch.UI
                 return;
             }
 
-            // Stepping on, a slider at its top wraps round to the bottom, as selecting the row does
-            Adjust(id, TapDirection(_views[screen], id), true);
+            // A tap steps a level either way, so neither end wraps round: a tap on the right of a
+            // full bar leaves it full (confirming the row with a key, which only steps on, wraps)
+            Adjust(id, TapDirection(_views[screen], id));
         }
 
         private static bool StepsByTap(Page screen, string id)
