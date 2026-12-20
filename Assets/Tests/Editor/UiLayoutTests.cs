@@ -9,7 +9,8 @@ namespace Shredsquatch.Tests.Editor
     /// <summary>
     /// The HUD and menu layouts are plain data solved the way Unity's RectTransform solves them,
     /// on the canvas size UiCanvasFit scales the game's canvases to, so they can be checked for
-    /// clipping and overlap without a scene. These are the landscape layouts at desktop sizes;
+    /// clipping and overlap without a scene. These are the landscape layouts at desktop sizes
+    /// (and, in the settings and results checks, their versions for a phone held sideways);
     /// PhoneLayoutTests covers phones, tablets and the upright layouts.
     /// </summary>
     [TestFixture]
@@ -460,20 +461,40 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void Settings_HintSitsBetweenTheRowsAndTheFooter()
         {
-            UiScreen settings = MenuLayout.BuildSettings();
-            foreach (float[] size in ScreenSizes)
+            foreach (bool phone in Versions)
             {
-                Dictionary<string, UiRect> rects = Solve(settings, size, out _);
-                UiRect hint = rects[MenuLayout.SetHint];
+                UiScreen settings = Settings(phone);
+                string version = phone ? " (phone)" : "";
+                foreach (float[] size in ScreenSizes)
+                {
+                    Dictionary<string, UiRect> rects = Solve(settings, size, out _);
+                    UiRect hint = rects[MenuLayout.SetHint];
+                    string at = $" at {size[0]}x{size[1]}{version}";
 
-                // Below the last row, above the key hints, and tall enough for its one line
-                Assert.LessOrEqual(hint.Top, rects[MenuLayout.SetBack].Y, $"hint vs BACK at {size[0]}x{size[1]}");
-                Assert.GreaterOrEqual(hint.Y, rects["setNavHint"].Top, $"hint vs footer at {size[0]}x{size[1]}");
-                Assert.GreaterOrEqual(hint.H, settings.Find(MenuLayout.SetHint).FontSize * 1.15f);
+                    // Below the last row (sideways on a phone the rows are two columns, with
+                    // CONTROLLER RUMBLE at the foot of the left one), above the key hints, and tall
+                    // enough for its one line
+                    Assert.LessOrEqual(hint.Top, rects[MenuLayout.SetBack].Y, "hint vs BACK" + at);
+                    Assert.LessOrEqual(hint.Top, rects[MenuLayout.SetHaptics].Y, "hint vs RUMBLE" + at);
+                    Assert.GreaterOrEqual(hint.Y, rects["setNavHint"].Top, "hint vs footer" + at);
+                    Assert.GreaterOrEqual(hint.H, settings.Find(MenuLayout.SetHint).FontSize * 1.15f);
 
-                // The title stays above the first row
-                Assert.GreaterOrEqual(rects["setTitle"].Y, rects[MenuLayout.SetMaster].Top, $"title vs rows at {size[0]}x{size[1]}");
+                    // The title stays above the first row
+                    Assert.GreaterOrEqual(rects["setTitle"].Y, rects[MenuLayout.SetMaster].Top, "title vs rows" + at);
+                    Assert.GreaterOrEqual(rects["setTitle"].Y, rects[MenuLayout.SetRider].Top, "title vs rows" + at);
+                }
             }
+        }
+
+        // The landscape pages come in two versions: the desktop's, and a phone's held sideways
+        // (UiFormats.IsPhone). The settings checks here cover both; PhoneLayoutTests checks the
+        // phone versions' every other way
+        private static readonly bool[] Versions = { false, true };
+
+        /// <summary>The landscape settings page, or its phone version, whose rows make two columns beside the rider.</summary>
+        private static UiScreen Settings(bool phone)
+        {
+            return phone ? MenuLayout.BuildSettings(UiFormat.Wide, true) : MenuLayout.BuildSettings();
         }
 
         [Test]
@@ -510,11 +531,15 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual("Targets hit", MenuLayout.OverRows[MenuLayout.OverTargetsRow]);
 
             // ...and ten lines of that size have to fit the panel they are in (a line of Unity's
-            // built-in font is 1.15 x its size)
-            UiNode labels = over.Find(MenuLayout.OverLabels);
-            UiRect labelBox = UiLayoutSolver.Solve(over, 1920f, 1080f)[MenuLayout.OverLabels];
-            Assert.LessOrEqual(labelLines * labels.FontSize * 1.15f, labelBox.H, "results rows overflow their panel");
-            Assert.AreEqual(labels.FontSize, over.Find(MenuLayout.OverValues).FontSize);
+            // built-in font is 1.15 x its size), on a phone held sideways too
+            foreach (bool phone in Versions)
+            {
+                UiScreen results = phone ? MenuLayout.BuildGameOver(UiFormat.Wide, true) : over;
+                UiNode labels = results.Find(MenuLayout.OverLabels);
+                UiRect labelBox = UiLayoutSolver.Solve(results, 1920f, 1080f)[MenuLayout.OverLabels];
+                Assert.LessOrEqual(labelLines * labels.FontSize * 1.15f, labelBox.H, "results rows overflow their panel" + (phone ? " (phone)" : ""));
+                Assert.AreEqual(labels.FontSize, results.Find(MenuLayout.OverValues).FontSize);
+            }
 
             UiScreen settings = MenuLayout.BuildSettings();
             foreach (string id in new[] { MenuLayout.SetMaster, MenuLayout.SetMusic, MenuLayout.SetSfx, MenuLayout.SetLook })
@@ -526,7 +551,6 @@ namespace Shredsquatch.Tests.Editor
 
             // The rider, colour, skin and trail rows show a name, which needs more room than a
             // number, and the line under the rows says what is unlocked
-            Dictionary<string, UiRect> settingRects = UiLayoutSolver.Solve(settings, 1920f, 1080f);
             var choices = new Dictionary<string, CosmeticDefinition[]>
             {
                 { MenuLayout.SetRider, Cosmetics.RiderSkins },
@@ -534,28 +558,34 @@ namespace Shredsquatch.Tests.Editor
                 { MenuLayout.SetSkin, Cosmetics.Skins },
                 { MenuLayout.SetTrail, Cosmetics.Trails }
             };
-            foreach (KeyValuePair<string, CosmeticDefinition[]> choice in choices)
+            foreach (bool phone in Versions)
             {
-                string id = choice.Key;
-                string valueId = id + MenuLayout.ValueSuffix;
-                Assert.AreEqual(UiKind.Text, settings.Find(valueId).Kind, id);
-                Assert.AreEqual(id, settings.Find(valueId).Parent, id);
-                Assert.IsNull(settings.Find(id + MenuLayout.BarSuffix), id + " is a choice, not a level");
+                UiScreen page = Settings(phone);
+                string version = phone ? " (phone)" : "";
+                Dictionary<string, UiRect> settingRects = UiLayoutSolver.Solve(page, 1920f, 1080f);
+                foreach (KeyValuePair<string, CosmeticDefinition[]> choice in choices)
+                {
+                    string id = choice.Key;
+                    string valueId = id + MenuLayout.ValueSuffix;
+                    Assert.AreEqual(UiKind.Text, page.Find(valueId).Kind, id);
+                    Assert.AreEqual(id, page.Find(valueId).Parent, id);
+                    Assert.IsNull(page.Find(id + MenuLayout.BarSuffix), id + " is a choice, not a level");
 
-                // The longest name between its arrows ("<  TOY SOLDIER  >"), and the row's label
-                // to the left of it, at about 0.62 of the font size per bold capital
-                UiNode value = settings.Find(valueId);
-                float widest = BoldWidth(WidestChoice(choice.Value), value.FontSize);
-                Assert.GreaterOrEqual(settingRects[valueId].W, widest, id);
+                    // The longest name between its arrows ("<  TOY SOLDIER  >"), and the row's label
+                    // to the left of it, at about 0.62 of the font size per bold capital
+                    UiNode value = page.Find(valueId);
+                    float widest = BoldWidth(WidestChoice(choice.Value), value.FontSize);
+                    Assert.GreaterOrEqual(settingRects[valueId].W, widest, id + version);
 
-                UiNode row = settings.Find(id);
-                float labelRight = settingRects[id].X + RowLabelPadding + BoldWidth(row.Text, row.FontSize);
-                Assert.Less(labelRight + 16f, settingRects[valueId].Right - widest, id + ": its label runs into its value");
+                    UiNode row = page.Find(id);
+                    float labelRight = settingRects[id].X + RowLabelPadding + BoldWidth(row.Text, row.FontSize);
+                    Assert.Less(labelRight + 16f, settingRects[valueId].Right - widest, id + ": its label runs into its value" + version);
+                }
+
+                // An outfit that is not made of toy plastic shows which one is, in the colour's place
+                Assert.GreaterOrEqual(settingRects[MenuLayout.SetColour + MenuLayout.ValueSuffix].W,
+                    BoldWidth(ColourOnlyValue(), page.Find(MenuLayout.SetColour + MenuLayout.ValueSuffix).FontSize), "colour only" + version);
             }
-
-            // An outfit that is not made of toy plastic shows which one is, in the colour's place
-            Assert.GreaterOrEqual(settingRects[MenuLayout.SetColour + MenuLayout.ValueSuffix].W,
-                BoldWidth(ColourOnlyValue(), settings.Find(MenuLayout.SetColour + MenuLayout.ValueSuffix).FontSize));
             Assert.AreEqual(UiKind.Text, settings.Find(MenuLayout.SetHint).Kind);
             Assert.AreEqual(string.Empty, settings.Find(MenuLayout.SetHint).Text);
         }
@@ -614,40 +644,44 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void Settings_RiderPreviewSitsBesideTheRows()
         {
-            UiScreen settings = MenuLayout.BuildSettings();
-            foreach (float[] size in ScreenSizes)
+            foreach (bool phone in Versions)
             {
-                Dictionary<string, UiRect> rects = Solve(settings, size, out _);
-                UiRect panel = rects[MenuLayout.SetPreviewPanel];
-                string at = $" at {size[0]}x{size[1]}";
-
-                Assert.IsFalse(panel.Overlaps(rects["setMenu"]), "preview vs rows" + at);
-                Assert.IsFalse(panel.Overlaps(rects[MenuLayout.SetTitle]), "preview vs title" + at);
-                Assert.IsFalse(panel.Overlaps(rects[MenuLayout.SetHint]), "preview vs hint" + at);
-                Assert.IsFalse(panel.Overlaps(rects[MenuLayout.SetNavHint]), "preview vs footer" + at);
-
-                // The picture over its caption: the outfit's name, then what it throws
-                UiRect picture = rects[MenuLayout.SetPreview];
-                Assert.IsTrue(picture.Inside(panel), "picture in its panel" + at);
-                Assert.IsFalse(picture.Overlaps(rects[MenuLayout.SetPreviewName]), "picture vs name" + at);
-                Assert.IsFalse(rects[MenuLayout.SetPreviewName].Overlaps(rects[MenuLayout.SetPreviewNote]), "name vs note" + at);
-            }
-
-            // The rider picture is 3:4; the box keeps close to that, so fitting it wastes little room
-            Dictionary<string, UiRect> reference = UiLayoutSolver.Solve(settings, 1920f, 1080f);
-            UiRect box = reference[MenuLayout.SetPreview];
-            Assert.AreEqual(0.75f, box.W / box.H, 0.05f);
-
-            // The caption fits the longest outfit name and the longest line about what it throws
-            UiNode name = settings.Find(MenuLayout.SetPreviewName);
-            UiNode note = settings.Find(MenuLayout.SetPreviewNote);
-            foreach (RiderSkinDefinition rider in Cosmetics.RiderSkins)
-            {
-                Assert.LessOrEqual(BoldWidth(rider.Name.ToUpperInvariant(), name.FontSize), reference[MenuLayout.SetPreviewName].W, rider.Name);
-                foreach (ToyColorDefinition toy in Cosmetics.ToyColors)
+                UiScreen settings = Settings(phone);
+                string version = phone ? " (phone)" : "";
+                foreach (float[] size in ScreenSizes)
                 {
-                    string line = SettingsText.Throws(rider, toy);
-                    Assert.LessOrEqual(BoldWidth(line, note.FontSize), reference[MenuLayout.SetPreviewNote].W, line);
+                    Dictionary<string, UiRect> rects = Solve(settings, size, out _);
+                    UiRect panel = rects[MenuLayout.SetPreviewPanel];
+                    string at = $" at {size[0]}x{size[1]}{version}";
+
+                    Assert.IsFalse(panel.Overlaps(rects["setMenu"]), "preview vs rows" + at);
+                    Assert.IsFalse(panel.Overlaps(rects[MenuLayout.SetTitle]), "preview vs title" + at);
+                    Assert.IsFalse(panel.Overlaps(rects[MenuLayout.SetHint]), "preview vs hint" + at);
+                    Assert.IsFalse(panel.Overlaps(rects[MenuLayout.SetNavHint]), "preview vs footer" + at);
+
+                    // The picture over its caption: the outfit's name, then what it throws
+                    UiRect picture = rects[MenuLayout.SetPreview];
+                    Assert.IsTrue(picture.Inside(panel), "picture in its panel" + at);
+                    Assert.IsFalse(picture.Overlaps(rects[MenuLayout.SetPreviewName]), "picture vs name" + at);
+                    Assert.IsFalse(rects[MenuLayout.SetPreviewName].Overlaps(rects[MenuLayout.SetPreviewNote]), "name vs note" + at);
+                }
+
+                // The rider picture is 3:4; the box keeps close to that, so fitting it wastes little room
+                Dictionary<string, UiRect> reference = UiLayoutSolver.Solve(settings, 1920f, 1080f);
+                UiRect box = reference[MenuLayout.SetPreview];
+                Assert.AreEqual(0.75f, box.W / box.H, 0.05f, "picture" + version);
+
+                // The caption fits the longest outfit name and the longest line about what it throws
+                UiNode name = settings.Find(MenuLayout.SetPreviewName);
+                UiNode note = settings.Find(MenuLayout.SetPreviewNote);
+                foreach (RiderSkinDefinition rider in Cosmetics.RiderSkins)
+                {
+                    Assert.LessOrEqual(BoldWidth(rider.Name.ToUpperInvariant(), name.FontSize), reference[MenuLayout.SetPreviewName].W, rider.Name + version);
+                    foreach (ToyColorDefinition toy in Cosmetics.ToyColors)
+                    {
+                        string line = SettingsText.Throws(rider, toy);
+                        Assert.LessOrEqual(BoldWidth(line, note.FontSize), reference[MenuLayout.SetPreviewNote].W, line + version);
+                    }
                 }
             }
         }
@@ -655,25 +689,29 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void Settings_ColourChipFitsBetweenTheLabelAndTheName()
         {
-            UiScreen settings = MenuLayout.BuildSettings();
-            UiNode chip = settings.Find(MenuLayout.SetColourChip);
-            Assert.AreEqual(MenuLayout.SetColour, chip.Parent);
-            Assert.AreEqual(UiKind.Image, chip.Kind);
-            Assert.AreEqual(MenuLayout.ChipSize, chip.W);
-            Assert.AreEqual(MenuLayout.ChipSize, chip.H);
-            Assert.AreEqual(MenuLayout.SetColourChip, settings.Find(MenuLayout.SetColourFace).Parent);
-            Assert.AreEqual(MenuLayout.SetColourChip, settings.Find(MenuLayout.SetColourShine).Parent);
+            foreach (bool phone in Versions)
+            {
+                UiScreen settings = Settings(phone);
+                string version = phone ? " (phone)" : "";
+                UiNode chip = settings.Find(MenuLayout.SetColourChip);
+                Assert.AreEqual(MenuLayout.SetColour, chip.Parent);
+                Assert.AreEqual(UiKind.Image, chip.Kind);
+                Assert.AreEqual(MenuLayout.ChipSize, chip.W);
+                Assert.AreEqual(MenuLayout.ChipSize, chip.H);
+                Assert.AreEqual(MenuLayout.SetColourChip, settings.Find(MenuLayout.SetColourFace).Parent);
+                Assert.AreEqual(MenuLayout.SetColourChip, settings.Find(MenuLayout.SetColourShine).Parent);
 
-            // GameFlowUI puts the chip just left of the colour's name; with the longest name it
-            // must still clear the row's own label
-            UiNode row = settings.Find(MenuLayout.SetColour);
-            UiNode value = settings.Find(MenuLayout.SetColour + MenuLayout.ValueSuffix);
-            UiRect rowRect = UiLayoutSolver.Solve(settings, 1920f, 1080f)[MenuLayout.SetColour];
-            float chipLeft = rowRect.Right - MenuLayout.ValueInset - BoldWidth(WidestChoice(Cosmetics.ToyColors), value.FontSize)
-                - MenuLayout.ChipGap - MenuLayout.ChipSize;
-            float labelRight = rowRect.X + RowLabelPadding + BoldWidth(row.Text, row.FontSize);
-            Assert.Less(labelRight + 16f, chipLeft, "the chip runs into the COLOUR label");
-            Assert.LessOrEqual(MenuLayout.ChipSize, rowRect.H);
+                // GameFlowUI puts the chip just left of the colour's name; with the longest name it
+                // must still clear the row's own label
+                UiNode row = settings.Find(MenuLayout.SetColour);
+                UiNode value = settings.Find(MenuLayout.SetColour + MenuLayout.ValueSuffix);
+                UiRect rowRect = UiLayoutSolver.Solve(settings, 1920f, 1080f)[MenuLayout.SetColour];
+                float chipLeft = rowRect.Right - MenuLayout.ValueInset - BoldWidth(WidestChoice(Cosmetics.ToyColors), value.FontSize)
+                    - MenuLayout.ChipGap - MenuLayout.ChipSize;
+                float labelRight = rowRect.X + RowLabelPadding + BoldWidth(row.Text, row.FontSize);
+                Assert.Less(labelRight + 16f, chipLeft, "the chip runs into the COLOUR label" + version);
+                Assert.LessOrEqual(MenuLayout.ChipSize, rowRect.H, version);
+            }
         }
 
         [Test]

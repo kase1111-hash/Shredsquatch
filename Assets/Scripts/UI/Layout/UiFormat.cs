@@ -29,5 +29,23 @@ namespace Shredsquatch.UI.Layout
             UiLayoutSolver.CanvasSize(screenWidth, screenHeight, out float width, out float height, out _);
             return For(width, height);
         }
+
+        /// <summary>
+        /// A screen drawn smaller than this many pixels per canvas unit, with a finger as its main
+        /// pointer, is a phone. The phones are about 0.33 to 0.44; a 1024x768 tablet is 0.62.
+        /// </summary>
+        public const float PhoneBelowScale = 0.5f;
+
+        /// <summary>
+        /// Whether the menus should take their phone layouts: the browser's main pointer is a
+        /// finger (coarsePointer) and the screen is small enough that the desktop rows would be
+        /// thinner than a fingertip. Tablets and desktops keep the standard layouts, touch or not.
+        /// </summary>
+        public static bool IsPhone(float screenWidth, float screenHeight, bool coarsePointer)
+        {
+            if (!coarsePointer) return false;
+            UiLayoutSolver.CanvasSize(screenWidth, screenHeight, out _, out _, out float scale);
+            return scale < PhoneBelowScale;
+        }
     }
 }

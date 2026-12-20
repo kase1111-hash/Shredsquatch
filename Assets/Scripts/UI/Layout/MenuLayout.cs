@@ -7,6 +7,12 @@ namespace Shredsquatch.UI.Layout
     /// Each page also comes upright (UiFormat.Tall, canvases 900 to 1610 wide): the same nodes
     /// in one column, so a page that is up when the phone turns is re-placed where it stands
     /// (UiFactory.Relayout). Footer lines wrap to two lines there, as the narrow canvas needs.
+    ///
+    /// And each format has a version for a phone (UiFormats.IsPhone), where a canvas unit is a
+    /// third of a CSS pixel or so: the same nodes again, moved and resized so that every row is
+    /// a fingertip (40 px) tall, rows stacked one over another are 4 px apart and no text is
+    /// under 10 px on the smallest phone listed for that way up. Four versions in all: Wide,
+    /// Tall, Wide phone and Tall phone.
     /// </summary>
     public static class MenuLayout
     {
@@ -118,6 +124,12 @@ namespace Shredsquatch.UI.Layout
         private const float ChoiceValueWidth = 420f;
         private static float SettingsMenuHeight => (SettingsItems.Length - 1) * SettingPitch + SettingHeight;
 
+        // The settings rows by kind: the levels (a number, and a bar but for the rumble, which is
+        // on or off) and the choices (a name to step through)
+        private static readonly string[] LevelRows = { SetMaster, SetMusic, SetSfx, SetLook, SetHaptics };
+        private static readonly string[] BarRows = { SetMaster, SetMusic, SetSfx, SetLook };
+        private static readonly string[] ChoiceRows = { SetRider, SetColour, SetSkin, SetTrail };
+
         // The rows and the rider preview side by side, the pair centred on the screen
         private const float SettingsRowsWidth = 760f;
         private const float SettingsRowsX = -190f;
@@ -131,6 +143,34 @@ namespace Shredsquatch.UI.Layout
         private const float TallFooter24 = 58f;
         private const float TallFooter20 = 48f;
 
+        // A phone held sideways: the smallest listed (667x375) draws a canvas unit at 0.347 CSS
+        // px, so a row of 116 units is 40 px tall, the 12 between rows 4 px and a text of 30 a
+        // little over 10 px. The canvas is from 935 to 1288 units tall.
+        private const float WidePhoneRow = 116f;
+        private const float WidePhonePitch = 128f;
+        private const int WidePhoneRowFont = 40;
+        private const int WidePhoneText = 30;
+        private const int WidePhoneSettingFont = 32;
+        private const float WidePhoneMenuHeight = 3f * WidePhonePitch + WidePhoneRow;
+
+        // Settings sideways on a phone: two columns of five rows
+        private const float WidePhoneSettingsHeight = 4f * WidePhonePitch + WidePhoneRow;
+
+        // A phone held upright: the smallest listed (360x640) draws a unit at a third of a CSS
+        // px, so a row of 124 is 41 px, the 13 between rows 4.3 px and a text of 31 10.3 px (a
+        // third of 30 would be 10 exactly, right on the line). The canvas is from about 1290 to
+        // 2700 units tall, so the title's and the settings' rows take a share of it (Band).
+        private const float TallPhoneRow = 124f;
+        private const float TallPhoneGap = 13f;
+        private const float TallPhonePitch = TallPhoneRow + TallPhoneGap;
+        private const int TallPhoneRowFont = 48;
+        private const int TallPhoneText = 31;
+        private const int TallPhoneSettingFont = 32;
+        private const float TallPhoneMenuHeight = 3f * TallPhonePitch + TallPhoneRow;
+
+        // BACK a size over the settings above it, as on a desktop (34 to their 28)
+        private const int TallPhoneBackFont = 40;
+
         /// <summary>The landscape title page (UiFormat.Wide).</summary>
         public static UiScreen BuildTitle()
         {
@@ -139,8 +179,22 @@ namespace Shredsquatch.UI.Layout
 
         public static UiScreen BuildTitle(UiFormat format)
         {
+            return BuildTitle(format, false);
+        }
+
+        /// <summary>The page for a screen of this shape, in its phone version when phone is true.</summary>
+        public static UiScreen BuildTitle(UiFormat format, bool phone)
+        {
             UiScreen s = WideTitle();
-            if (format == UiFormat.Tall) PlaceTallTitle(s);
+            if (format == UiFormat.Tall)
+            {
+                PlaceTallTitle(s);
+                if (phone) PlaceTallPhoneTitle(s);
+            }
+            else if (phone)
+            {
+                PlaceWidePhoneTitle(s);
+            }
             return s;
         }
 
@@ -206,6 +260,86 @@ namespace Shredsquatch.UI.Layout
             s.Move(TitleNavHint, UiPlace.BottomStretch(TallSide, 48f, TallFooter20)).Wrapped();
         }
 
+        /// <summary>
+        /// A phone held sideways: a smaller logo, a menu of fingertip rows with its mode line
+        /// under it, the records and the top runs either side of it, the footer at the bottom.
+        /// </summary>
+        private static void PlaceWidePhoneTitle(UiScreen s)
+        {
+            s.Move("titleLogo", UiPlace.TopStretch(40f, 10f, 92f)).Sized(80);
+            s.Move("titleTagline", UiPlace.TopCenter(0f, 102f, 1200f, 38f)).Sized(WidePhoneText);
+            s.Move(TitleNextUnlock, UiPlace.TopStretch(60f, 140f, 38f)).Sized(WidePhoneText);
+
+            // The menu and its mode line as one block, centred between the lines above (178 units
+            // from the top) and the footer (144 from the bottom). The rows are wider than on a
+            // desktop: "<  AVALANCHE  (LOCKED)  >" in 40 px capitals is about 620 across
+            s.Move("titleMenu", UiPlace.Center(0f, 7f, 640f, WidePhoneMenuHeight));
+            PhoneRows(s, TitleItems, WidePhonePitch, WidePhoneRow, WidePhoneRowFont);
+            s.Move(TitleModeHint, UiPlace.Center(0f, -272f, 1500f, 38f)).Sized(WidePhoneText);
+
+            // The records and the top runs level with the menu, at the sides: on the narrowest
+            // landscape canvas (1610 wide) 33 units clear of it either side
+            s.Move("titleRecordsPanel", UiPlace.LeftCenter(32f, 7f, 420f, 330f));
+            s.Move("titleBoardPanel", UiPlace.RightCenter(32f, 7f, 420f, 330f));
+            PhoneRecordTexts(s, 22f, WidePhoneText);
+
+            // Closer to the sides than on a desktop, so the riding keys' line (102 characters)
+            // stays on one line on that narrowest canvas
+            s.Move(TitleControls, UiPlace.BottomStretch(24f, 108f, 36f)).Sized(WidePhoneText);
+            s.Move(TitleToyControls, UiPlace.BottomStretch(24f, 70f, 36f)).Sized(WidePhoneText);
+            s.Move(TitleNavHint, UiPlace.BottomStretch(24f, 32f, 36f)).Sized(WidePhoneText);
+            s.Move(TitleVersion, UiPlace.BottomRight(24f, 6f, 320f, 24f));
+        }
+
+        /// <summary>
+        /// A phone held upright: the logo, the tagline and the next unlock at the top, the footer
+        /// at the bottom, and between them the menu, its mode line, and the records and the top
+        /// runs side by side. The canvas is anything from about 1290 to 2700 units tall, so the
+        /// middle is placed by shares of its height (Band): the menu from 46 % of the height (and
+        /// 80 units) up to 75 % (and 100), a quarter of it for each row; the mode line just under
+        /// it; the records hung from 28 % (and 224). On the smallest phone (1786 tall) the rows
+        /// are 121 units, 40.8 px; on a taller canvas they grow and so do the spaces between.
+        /// </summary>
+        private static void PlaceTallPhoneTitle(UiScreen s)
+        {
+            s.Move("titleLogo", UiPlace.TopStretch(TallSide, 16f, 84f)).Sized(72);
+            s.Move("titleTagline", UiPlace.TopStretch(TallSide, 100f, 38f)).Sized(TallPhoneText);
+            s.Move(TitleNextUnlock, UiPlace.TopStretch(TallSide, 140f, 72f)).Sized(TallPhoneText);
+
+            s.Move("titleMenu", Band(0f, 820f, 0.46f, 80f, 0.75f, 100f));
+            for (int i = 0; i < TitleItems.Length; i++)
+            {
+                s.Move(TitleItems[i], ShareRow(i, TitleItems.Length)).Sized(TallPhoneRowFont);
+            }
+            s.Move(TitleModeHint, Band(0f, 820f, 0.46f, 0f, 0.46f, 72f)).Sized(TallPhoneText);
+
+            // A little wider than the desktop's panels, for the numbers at the larger size
+            s.Move("titleRecordsPanel", Band(-219f, 426f, 0.28f, -100f, 0.28f, 224f));
+            s.Move("titleBoardPanel", Band(219f, 426f, 0.28f, -100f, 0.28f, 224f));
+            PhoneRecordTexts(s, 18f, TallPhoneText);
+
+            s.Move(TitleControls, UiPlace.BottomStretch(TallSide, 184f, 72f)).Sized(TallPhoneText);
+            s.Move(TitleToyControls, UiPlace.BottomStretch(TallSide, 108f, 72f)).Sized(TallPhoneText);
+            s.Move(TitleNavHint, UiPlace.BottomStretch(TallSide, 32f, 72f)).Sized(TallPhoneText);
+            s.Move(TitleVersion, UiPlace.BottomRight(24f, 4f, 320f, 24f));
+        }
+
+        /// <summary>
+        /// The records' and the top runs' texts at a phone's size: each panel's title over its
+        /// seven lines (labels and values in two columns), inset this far from the panel's sides.
+        /// </summary>
+        private static void PhoneRecordTexts(UiScreen s, float inset, int fontSize)
+        {
+            foreach (string title in new[] { "titleRecordsTitle", "titleBoardTitle" })
+            {
+                s.Move(title, UiPlace.TopStretch(inset, 14f, 36f)).Sized(fontSize);
+            }
+            foreach (string lines in new[] { "titleRecordLabels", TitleRecordValues, TitleBoardRuns, TitleBoardModes })
+            {
+                s.Move(lines, UiPlace.Stretch(inset, 14f, inset, 58f)).Sized(fontSize);
+            }
+        }
+
         /// <summary>The landscape pause page (UiFormat.Wide).</summary>
         public static UiScreen BuildPause()
         {
@@ -214,8 +348,22 @@ namespace Shredsquatch.UI.Layout
 
         public static UiScreen BuildPause(UiFormat format)
         {
+            return BuildPause(format, false);
+        }
+
+        /// <summary>The page for a screen of this shape, in its phone version when phone is true.</summary>
+        public static UiScreen BuildPause(UiFormat format, bool phone)
+        {
             UiScreen s = WidePause();
-            if (format == UiFormat.Tall) PlaceTallPause(s);
+            if (format == UiFormat.Tall)
+            {
+                PlaceTallPause(s);
+                if (phone) PlaceTallPhonePause(s);
+            }
+            else if (phone)
+            {
+                PlaceWidePhonePause(s);
+            }
             return s;
         }
 
@@ -248,6 +396,44 @@ namespace Shredsquatch.UI.Layout
             s.Move("pauseNavHint", UiPlace.BottomStretch(TallSide, 48f, TallFooter20)).Wrapped();
         }
 
+        /// <summary>
+        /// A phone held sideways: the title and the run so far higher up and smaller, the menu's
+        /// fingertip rows centred between them and the footer.
+        /// </summary>
+        private static void PlaceWidePhonePause(UiScreen s)
+        {
+            s.Move("pauseTitle", UiPlace.TopCenter(0f, 30f, 1200f, 100f)).Sized(84);
+            s.Move(PauseStats, UiPlace.TopStretch(60f, 136f, 38f)).Sized(WidePhoneText);
+
+            // Midway between the run so far (174 units from the top) and the footer (68 from the bottom)
+            s.Move("pauseMenu", UiPlace.Center(0f, -53f, 640f, WidePhoneMenuHeight));
+            PhoneRows(s, PauseItems, WidePhonePitch, WidePhoneRow, WidePhoneRowFont);
+
+            s.Move("pauseNavHint", UiPlace.BottomStretch(40f, 30f, 38f)).Sized(WidePhoneText);
+        }
+
+        /// <summary>
+        /// A phone held upright: as upright on a desktop, the title over the run so far over the
+        /// menu as one block about the middle, with rows that take the canvas's width.
+        /// </summary>
+        private static void PlaceTallPhonePause(UiScreen s)
+        {
+            s.Move("pauseTitle", UiPlace.Center(0f, 380f, 820f, 120f));
+            s.Move(PauseStats, UiPlace.Center(0f, 268f, 820f, 72f)).Sized(TallPhoneText);
+            s.Move("pauseMenu", UiPlace.Center(0f, -60f, 820f, TallPhoneMenuHeight));
+            PhoneRows(s, PauseItems, TallPhonePitch, TallPhoneRow, TallPhoneRowFont);
+            s.Move("pauseNavHint", UiPlace.BottomStretch(TallSide, 40f, 72f)).Sized(TallPhoneText);
+        }
+
+        /// <summary>A menu's rows down its group from the top, at a phone's pitch, height and font size.</summary>
+        private static void PhoneRows(UiScreen s, string[] items, float pitch, float height, int fontSize)
+        {
+            for (int i = 0; i < items.Length; i++)
+            {
+                s.Move(items[i], UiPlace.TopStretch(0f, i * pitch, height)).Sized(fontSize);
+            }
+        }
+
         /// <summary>The landscape results page (UiFormat.Wide).</summary>
         public static UiScreen BuildGameOver()
         {
@@ -256,8 +442,22 @@ namespace Shredsquatch.UI.Layout
 
         public static UiScreen BuildGameOver(UiFormat format)
         {
+            return BuildGameOver(format, false);
+        }
+
+        /// <summary>The page for a screen of this shape, in its phone version when phone is true.</summary>
+        public static UiScreen BuildGameOver(UiFormat format, bool phone)
+        {
             UiScreen s = WideGameOver();
-            if (format == UiFormat.Tall) PlaceTallGameOver(s);
+            if (format == UiFormat.Tall)
+            {
+                PlaceTallGameOver(s);
+                if (phone) PlaceTallPhoneGameOver(s);
+            }
+            else if (phone)
+            {
+                PlaceWidePhoneGameOver(s);
+            }
             return s;
         }
 
@@ -310,6 +510,53 @@ namespace Shredsquatch.UI.Layout
             s.Move("overNavHint", UiPlace.BottomStretch(TallSide, 48f, TallFooter20)).Wrapped();
         }
 
+        /// <summary>
+        /// A phone held sideways: the title higher and smaller, the two panels centred between the
+        /// subtitle and the buttons, and the buttons a fingertip tall over the footer. Ten lines
+        /// of 30 units fill 345 of the 406 the numbers have, and what the run earned has room for
+        /// eleven, as on a desktop.
+        /// </summary>
+        private static void PlaceWidePhoneGameOver(UiScreen s)
+        {
+            s.Move(OverTitle, UiPlace.TopStretch(40f, 12f, 100f)).Sized(84);
+            s.Move(OverSubtitle, UiPlace.TopStretch(60f, 114f, 38f)).Sized(WidePhoneText);
+
+            s.Move(OverStatsPanel, UiPlace.Center(-320f, 20f, 600f, 480f));
+            s.Move("overStatsTitle", UiPlace.TopStretch(28f, 14f, 36f)).Sized(WidePhoneText);
+            s.Move(OverLabels, UiPlace.Stretch(28f, 16f, 28f, 58f)).Sized(WidePhoneText);
+            s.Move(OverValues, UiPlace.Stretch(28f, 16f, 28f, 58f)).Sized(WidePhoneText);
+            s.Move(OverNewsPanel, UiPlace.Center(320f, 20f, 600f, 480f));
+            s.Move(OverNews, UiPlace.Stretch(28f, 16f, 28f, 64f)).Sized(WidePhoneText);
+
+            s.Move(OverAgain, UiPlace.BottomCenter(-210f, 76f, 390f, WidePhoneRow)).Sized(WidePhoneRowFont);
+            s.Move(OverMenu, UiPlace.BottomCenter(210f, 76f, 390f, WidePhoneRow)).Sized(WidePhoneRowFont);
+            s.Move("overNavHint", UiPlace.BottomStretch(40f, 22f, 38f)).Sized(WidePhoneText);
+        }
+
+        /// <summary>
+        /// A phone held upright: as upright on a desktop, the title over the run's numbers over
+        /// what it earned, and the two buttons over the footer, under the thumbs. The block is
+        /// centred between the canvas's top and the buttons, which is 112 units over the middle
+        /// whatever the height: on the squarest upright canvas (1290 tall) it fills that space to
+        /// within 7 units of either end. Each panel holds ten lines of 31 units.
+        /// </summary>
+        private static void PlaceTallPhoneGameOver(UiScreen s)
+        {
+            s.Move(OverTitle, UiPlace.Center(0f, 596f, 820f, 84f)).Sized(72);
+            s.Move(OverSubtitle, UiPlace.Center(0f, 516f, 820f, 72f)).Sized(TallPhoneText);
+
+            s.Move(OverStatsPanel, UiPlace.Center(0f, 253f, 640f, 434f));
+            s.Move("overStatsTitle", UiPlace.TopStretch(28f, 16f, 36f)).Sized(TallPhoneText);
+            s.Move(OverLabels, UiPlace.Stretch(28f, 16f, 28f, 60f)).Sized(TallPhoneText);
+            s.Move(OverValues, UiPlace.Stretch(28f, 16f, 28f, 60f)).Sized(TallPhoneText);
+            s.Move(OverNewsPanel, UiPlace.Center(0f, -193f, 640f, 442f));
+            s.Move(OverNews, UiPlace.Stretch(28f, 16f, 28f, 68f)).Sized(TallPhoneText);
+
+            s.Move(OverAgain, UiPlace.BottomCenter(-212f, 100f, 400f, TallPhoneRow)).Sized(TallPhoneRowFont);
+            s.Move(OverMenu, UiPlace.BottomCenter(212f, 100f, 400f, TallPhoneRow)).Sized(TallPhoneRowFont);
+            s.Move("overNavHint", UiPlace.BottomStretch(TallSide, 20f, 72f)).Sized(TallPhoneText);
+        }
+
         /// <summary>The landscape settings page (UiFormat.Wide).</summary>
         public static UiScreen BuildSettings()
         {
@@ -318,8 +565,22 @@ namespace Shredsquatch.UI.Layout
 
         public static UiScreen BuildSettings(UiFormat format)
         {
+            return BuildSettings(format, false);
+        }
+
+        /// <summary>The page for a screen of this shape, in its phone version when phone is true.</summary>
+        public static UiScreen BuildSettings(UiFormat format, bool phone)
+        {
             UiScreen s = WideSettings();
-            if (format == UiFormat.Tall) PlaceTallSettings(s);
+            if (format == UiFormat.Tall)
+            {
+                PlaceTallSettings(s);
+                if (phone) PlaceTallPhoneSettings(s);
+            }
+            else if (phone)
+            {
+                PlaceWidePhoneSettings(s);
+            }
             return s;
         }
 
@@ -386,6 +647,119 @@ namespace Shredsquatch.UI.Layout
             s.Move("setMenu", UiPlace.Center(0f, -131f, 852f, SettingsMenuHeight));
             s.Move(SetHint, UiPlace.Center(0f, -485f, 820f, 52f)).Wrapped();
             s.Move(SetNavHint, UiPlace.BottomStretch(TallSide, 40f, TallFooter20)).Wrapped();
+        }
+
+        /// <summary>
+        /// A phone held sideways: ten rows a fingertip tall do not fit one column, so they make two
+        /// beside the rider, the five levels at the left and the four choices and BACK at the
+        /// right. A level's bar runs along the bottom of its row, under its name and number, so a
+        /// tap left of the row's middle turns it down and one right of it turns it up.
+        /// </summary>
+        private static void PlaceWidePhoneSettings(UiScreen s)
+        {
+            s.Move(SetTitle, UiPlace.TopCenter(0f, 12f, 1200f, 72f)).Sized(60);
+
+            // The rows (two columns, 1144 across) and the rider (386) side by side, 28 apart, the
+            // pair centred across: on the narrowest landscape canvas (1610) 26 units from either
+            // side. The rows and the hint under them are centred between the title and the footer
+            s.Move("setMenu", UiPlace.Center(-207f, 12f, 1144f, WidePhoneSettingsHeight));
+            for (int i = 0; i < LevelRows.Length; i++)
+            {
+                s.Move(LevelRows[i], UiPlace.TopLeft(0f, i * WidePhonePitch, 500f, WidePhoneRow)).Sized(WidePhoneSettingFont);
+                s.Move(LevelRows[i] + ValueSuffix, UiPlace.RightCenter(ValueInset, 0f, 120f, 44f)).Sized(WidePhoneSettingFont);
+            }
+            foreach (string id in BarRows)
+            {
+                s.Move(id + BarSuffix, UiPlace.BottomStretch(ValueInset, 12f, 12f));
+            }
+            for (int i = 0; i < ChoiceRows.Length; i++)
+            {
+                s.Move(ChoiceRows[i], UiPlace.TopRight(0f, i * WidePhonePitch, 620f, WidePhoneRow)).Sized(WidePhoneSettingFont);
+                s.Move(ChoiceRows[i] + ValueSuffix, UiPlace.RightCenter(ValueInset, 0f, ChoiceValueWidth, 44f)).Sized(WidePhoneSettingFont);
+            }
+            s.Move(SetBack, UiPlace.TopRight(0f, ChoiceRows.Length * WidePhonePitch, 620f, WidePhoneRow)).Sized(WidePhoneRowFont);
+
+            // The rider as tall as the rows, its 3:4 picture over its caption
+            s.Move(SetPreviewPanel, UiPlace.Center(586f, 12f, 386f, WidePhoneSettingsHeight));
+            s.Move(SetPreviewStage, UiPlace.TopCenter(0f, 14f, 354f, 472f));
+            s.Move(SetPreview, UiPlace.TopCenter(0f, 14f, 354f, 472f));
+            s.Move(SetPreviewName, UiPlace.BottomStretch(14f, 66f, 44f)).Sized(WidePhoneSettingFont);
+            s.Move(SetPreviewNote, UiPlace.BottomStretch(14f, 18f, 40f)).Sized(WidePhoneText);
+
+            s.Move(SetHint, UiPlace.Center(-207f, -331f, 1144f, 38f)).Sized(WidePhoneText);
+            s.Move(SetNavHint, UiPlace.BottomStretch(40f, 22f, 38f)).Sized(WidePhoneText);
+        }
+
+        /// <summary>
+        /// A phone held upright: the title and the rider at the top, the hint and the footer at
+        /// the bottom, and the ten rows sharing all the height between them (Band), a tenth each:
+        /// on the smallest phone (1786 tall) 120 units a row, 40.2 px. A level's bar sits between
+        /// its name and its number, as upright on a desktop.
+        /// </summary>
+        private static void PlaceTallPhoneSettings(UiScreen s)
+        {
+            s.Move(SetTitle, UiPlace.TopCenter(0f, 10f, 820f, 54f)).Sized(46);
+
+            s.Move(SetPreviewPanel, UiPlace.TopCenter(0f, 72f, 852f, 208f));
+            s.Move(SetPreviewStage, UiPlace.LeftCenter(14f, 0f, 135f, 180f));
+            s.Move(SetPreview, UiPlace.LeftCenter(14f, 0f, 135f, 180f));
+            s.Move(SetPreviewName, UiPlace.LeftCenter(166f, 24f, 660f, 40f)).Sized(TallPhoneSettingFont);
+            s.Move(SetPreviewNote, UiPlace.LeftCenter(166f, -22f, 660f, 38f)).Sized(TallPhoneText);
+
+            // From 290 units under the top (the rider's panel ends at 280) to 170 over the bottom
+            // (the hint's top is at 160)
+            s.Move("setMenu", Band(0f, 852f, 0f, 170f, 1f, -290f));
+            for (int i = 0; i < SettingsItems.Length; i++)
+            {
+                int fontSize = SettingsItems[i] == SetBack ? TallPhoneBackFont : TallPhoneSettingFont;
+                s.Move(SettingsItems[i], ShareRow(i, SettingsItems.Length)).Sized(fontSize);
+            }
+            foreach (string id in LevelRows)
+            {
+                s.Move(id + ValueSuffix, UiPlace.RightCenter(ValueInset, 0f, 160f, 44f)).Sized(TallPhoneSettingFont);
+            }
+            foreach (string id in BarRows)
+            {
+                s.Move(id + BarSuffix, UiPlace.RightCenter(196f, 0f, 220f, 14f));
+            }
+            foreach (string id in ChoiceRows)
+            {
+                s.Move(id + ValueSuffix, UiPlace.RightCenter(ValueInset, 0f, ChoiceValueWidth, 44f)).Sized(TallPhoneSettingFont);
+            }
+
+            s.Move(SetHint, UiPlace.BottomStretch(TallSide, 88f, 72f)).Sized(TallPhoneText);
+            s.Move(SetNavHint, UiPlace.BottomStretch(TallSide, 10f, 72f)).Sized(TallPhoneText);
+        }
+
+        /// <summary>
+        /// A box x units right of its parent's middle and this wide, whose bottom edge sits at
+        /// bottomShare of the parent's height plus bottom units and whose top edge sits at
+        /// topShare of it plus top (Y up). A part placed this way moves, and grows, with the
+        /// height of the canvas, which upright on a phone is anything from about 1290 to 2700.
+        /// </summary>
+        private static UiPlace Band(float x, float width, float bottomShare, float bottom, float topShare, float top)
+        {
+            return new UiPlace
+            {
+                AnchorMinX = 0.5f, AnchorMinY = bottomShare, AnchorMaxX = 0.5f, AnchorMaxY = topShare,
+                PivotX = 0.5f, PivotY = 0.5f,
+                X = x, Y = (bottom + top) * 0.5f, W = width, H = top - bottom
+            };
+        }
+
+        /// <summary>
+        /// Row index of count, from the top, in a group whose height follows the canvas's (Band):
+        /// an equal share of the group each, the full width, TallPhoneGap apart.
+        /// </summary>
+        private static UiPlace ShareRow(int index, int count)
+        {
+            return new UiPlace
+            {
+                AnchorMinX = 0f, AnchorMinY = (count - 1 - index) / (float)count,
+                AnchorMaxX = 1f, AnchorMaxY = (count - index) / (float)count,
+                PivotX = 0.5f, PivotY = 0.5f,
+                X = 0f, Y = 0f, W = 0f, H = -TallPhoneGap
+            };
         }
 
         private static void SettingRow(UiScreen s, string id, int index, string label, bool hasBar, float valueWidth = 160f)

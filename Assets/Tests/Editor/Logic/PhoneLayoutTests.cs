@@ -126,6 +126,25 @@ namespace Shredsquatch.Tests.Editor
             };
         }
 
+        /// <summary>The four pages in their versions for a phone (UiFormats.IsPhone), or in the standard ones.</summary>
+        private static UiScreen[] Menus(UiFormat format, bool phone)
+        {
+            return new[]
+            {
+                MenuLayout.BuildTitle(format, phone), MenuLayout.BuildPause(format, phone),
+                MenuLayout.BuildGameOver(format, phone), MenuLayout.BuildSettings(format, phone)
+            };
+        }
+
+        // Each format's pages come in two versions: the standard one and the phone's
+        private static readonly bool[] Versions = { false, true };
+
+        /// <summary>A page's name in a message: "Pause", or "Pause (phone)" for its phone version.</summary>
+        private static string Named(UiScreen menu, bool phone)
+        {
+            return phone ? menu.Name + " (phone)" : menu.Name;
+        }
+
         private static string[] MenuItems(UiScreen menu)
         {
             switch (menu.Name)
@@ -181,6 +200,25 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void IsPhone_OnlyForAPhoneSizedScreenWithAFingerToPointWith()
+        {
+            // The listed phones held either way, when the browser says the pointer is a finger...
+            foreach (float[] size in PhonesLandscape) AssertPhone(size, true);
+            foreach (float[] size in PhonesUpright) AssertPhone(size, true);
+
+            // ...but a tablet or a desktop keeps the standard pages, even one with a touch screen
+            foreach (float[] size in Tablets) AssertPhone(size, false);
+            foreach (float[] size in Desktops) AssertPhone(size, false);
+        }
+
+        private static void AssertPhone(float[] size, bool phone)
+        {
+            string at = $"{size[0]}x{size[1]}";
+            Assert.AreEqual(phone, UiFormats.IsPhone(size[0], size[1], true), at + " with a finger");
+            Assert.IsFalse(UiFormats.IsPhone(size[0], size[1], false), at + " with a mouse");
+        }
+
+        [Test]
         public void Canvases_StayInsideTheRangeTheLayoutsAreMadeFor()
         {
             foreach (Case c in ScreenCases())
@@ -204,38 +242,21 @@ namespace Shredsquatch.Tests.Editor
         {
             // A built view is re-placed when the screen turns (UiFactory.Relayout), which only works
             // if both versions have the same nodes, in the same order, under the same parents
-            var pairs = new List<UiScreen[]>
-            {
-                new[] { HudLayout.Build(UiFormat.Wide), HudLayout.Build(UiFormat.Tall) },
-                new[] { TouchLayout.Build(UiFormat.Wide), TouchLayout.Build(UiFormat.Tall) }
-            };
+            AssertSameNodes(HudLayout.Build(UiFormat.Wide), HudLayout.Build(UiFormat.Tall), "upright");
+            AssertSameNodes(TouchLayout.Build(UiFormat.Wide), TouchLayout.Build(UiFormat.Tall), "upright");
+
+            // Each menu page has four versions, any of which can be re-placed as any other: the
+            // page turned, or laid out for a phone (or no longer for one, when a window on a
+            // tablet is made bigger)
             UiScreen[] wideMenus = Menus(UiFormat.Wide);
             UiScreen[] tallMenus = Menus(UiFormat.Tall);
-            for (int i = 0; i < wideMenus.Length; i++) pairs.Add(new[] { wideMenus[i], tallMenus[i] });
-
-            foreach (UiScreen[] pair in pairs)
+            UiScreen[] widePhoneMenus = Menus(UiFormat.Wide, true);
+            UiScreen[] tallPhoneMenus = Menus(UiFormat.Tall, true);
+            for (int i = 0; i < wideMenus.Length; i++)
             {
-                UiScreen wide = pair[0];
-                UiScreen tall = pair[1];
-                Assert.AreEqual(wide.Name, tall.Name);
-                Assert.AreEqual(wide.Nodes.Count, tall.Nodes.Count, wide.Name);
-                for (int i = 0; i < wide.Nodes.Count; i++)
-                {
-                    UiNode a = wide.Nodes[i];
-                    UiNode b = tall.Nodes[i];
-                    string at = $"{wide.Name}/{a.Id}";
-                    Assert.AreEqual(a.Id, b.Id, at);
-                    Assert.AreEqual(a.Parent, b.Parent, at);
-                    Assert.AreEqual(a.Kind, b.Kind, at);
-                    Assert.AreEqual(a.Text, b.Text, at);
-                    Assert.AreEqual(a.Color, b.Color, at);
-                    Assert.AreEqual(a.FillColor, b.FillColor, at);
-                    Assert.AreEqual(a.Sprite, b.Sprite, at);
-                    Assert.AreEqual(a.Hidden, b.Hidden, at);
-                    Assert.AreEqual(a.Bold, b.Bold, at);
-                    Assert.AreEqual(a.Outline, b.Outline, at);
-                    Assert.AreEqual(a.Shadow, b.Shadow, at);
-                }
+                AssertSameNodes(wideMenus[i], tallMenus[i], "upright");
+                AssertSameNodes(wideMenus[i], widePhoneMenus[i], "sideways on a phone");
+                AssertSameNodes(wideMenus[i], tallPhoneMenus[i], "upright on a phone");
             }
 
             // ...and the parameterless builders are the landscape ones the desktop always had
@@ -244,6 +265,45 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(Placement(MenuLayout.BuildPause()), Placement(wideMenus[1]));
             Assert.AreEqual(Placement(MenuLayout.BuildGameOver()), Placement(wideMenus[2]));
             Assert.AreEqual(Placement(MenuLayout.BuildSettings()), Placement(wideMenus[3]));
+
+            // ...and a format's builder is its version for anything but a phone, node for node
+            foreach (UiFormat format in new[] { UiFormat.Wide, UiFormat.Tall })
+            {
+                UiScreen[] standard = Menus(format);
+                UiScreen[] notPhone = Menus(format, false);
+                for (int i = 0; i < standard.Length; i++)
+                {
+                    AssertSameNodes(standard[i], notPhone[i], format + ", not a phone");
+                    Assert.AreEqual(Placement(standard[i]), Placement(notPhone[i]), $"{standard[i].Name} {format}");
+                }
+            }
+        }
+
+        /// <summary>
+        /// Two versions of a screen have the same nodes, in the same order, under the same
+        /// parents, of the same kinds and looks: only where they sit and how big they are differ.
+        /// </summary>
+        private static void AssertSameNodes(UiScreen first, UiScreen other, string version)
+        {
+            Assert.AreEqual(first.Name, other.Name, version);
+            Assert.AreEqual(first.Nodes.Count, other.Nodes.Count, $"{first.Name} {version}");
+            for (int i = 0; i < first.Nodes.Count; i++)
+            {
+                UiNode a = first.Nodes[i];
+                UiNode b = other.Nodes[i];
+                string at = $"{first.Name}/{a.Id} {version}";
+                Assert.AreEqual(a.Id, b.Id, at);
+                Assert.AreEqual(a.Parent, b.Parent, at);
+                Assert.AreEqual(a.Kind, b.Kind, at);
+                Assert.AreEqual(a.Text, b.Text, at);
+                Assert.AreEqual(a.Color, b.Color, at);
+                Assert.AreEqual(a.FillColor, b.FillColor, at);
+                Assert.AreEqual(a.Sprite, b.Sprite, at);
+                Assert.AreEqual(a.Hidden, b.Hidden, at);
+                Assert.AreEqual(a.Bold, b.Bold, at);
+                Assert.AreEqual(a.Outline, b.Outline, at);
+                Assert.AreEqual(a.Shadow, b.Shadow, at);
+            }
         }
 
         private static string Placement(UiScreen screen)
@@ -264,28 +324,38 @@ namespace Shredsquatch.Tests.Editor
         {
             foreach (Case c in AllCases())
             {
-                var screens = new List<UiScreen> { HudLayout.Build(c.Format), TouchLayout.Build(c.Format) };
-                screens.AddRange(Menus(c.Format));
-                foreach (UiScreen screen in screens)
+                UiScreen hud = HudLayout.Build(c.Format);
+                AssertOnTheCanvas(hud, hud.Name, c);
+                UiScreen touch = TouchLayout.Build(c.Format);
+                AssertOnTheCanvas(touch, touch.Name, c);
+
+                // The menus' phone versions too, at every shape: a phone can be any shape (a
+                // folding one is near square), even where its rows cannot be a fingertip tall
+                foreach (bool phone in Versions)
                 {
-                    Dictionary<string, UiRect> rects = Solve(screen, c);
-                    var canvas = new UiRect(0f, 0f, c.W, c.H);
-                    foreach (UiNode node in screen.Nodes)
-                    {
-                        UiRect rect = rects[node.Id];
-                        string at = $"{screen.Name}/{node.Id} at {c}";
-                        Assert.Greater(rect.W, 0f, at);
-                        Assert.Greater(rect.H, 0f, at);
-
-                        // The balance marker is taller than its track on purpose
-                        if (node.Id == HudLayout.BalanceMarker) continue;
-                        Assert.IsTrue(rect.Inside(canvas, 0.5f), $"{at} leaves the canvas: x {rect.X:0}..{rect.Right:0}, y {rect.Y:0}..{rect.Top:0}");
-
-                        // Groups are only layout boxes; what they hold may be laid out relative to them
-                        if (node.Parent == null || screen.Find(node.Parent).Kind == UiKind.Group) continue;
-                        Assert.IsTrue(rect.Inside(rects[node.Parent], 0.5f), $"{at} sticks out of {node.Parent}");
-                    }
+                    foreach (UiScreen menu in Menus(c.Format, phone)) AssertOnTheCanvas(menu, Named(menu, phone), c);
                 }
+            }
+        }
+
+        private static void AssertOnTheCanvas(UiScreen screen, string name, Case c)
+        {
+            Dictionary<string, UiRect> rects = Solve(screen, c);
+            var canvas = new UiRect(0f, 0f, c.W, c.H);
+            foreach (UiNode node in screen.Nodes)
+            {
+                UiRect rect = rects[node.Id];
+                string at = $"{name}/{node.Id} at {c}";
+                Assert.Greater(rect.W, 0f, at);
+                Assert.Greater(rect.H, 0f, at);
+
+                // The balance marker is taller than its track on purpose
+                if (node.Id == HudLayout.BalanceMarker) continue;
+                Assert.IsTrue(rect.Inside(canvas, 0.5f), $"{at} leaves the canvas: x {rect.X:0}..{rect.Right:0}, y {rect.Y:0}..{rect.Top:0}");
+
+                // Groups are only layout boxes; what they hold may be laid out relative to them
+                if (node.Parent == null || screen.Find(node.Parent).Kind == UiKind.Group) continue;
+                Assert.IsTrue(rect.Inside(rects[node.Parent], 0.5f), $"{at} sticks out of {node.Parent}");
             }
         }
 
@@ -426,16 +496,20 @@ namespace Shredsquatch.Tests.Editor
         {
             foreach (Case c in AllCases())
             {
-                foreach (UiScreen menu in Menus(c.Format))
+                foreach (bool phone in Versions)
                 {
-                    string[] items = MenuItems(menu);
-                    Dictionary<string, UiRect> rects = Solve(menu, c);
-                    for (int i = 0; i < items.Length; i++)
+                    foreach (UiScreen menu in Menus(c.Format, phone))
                     {
-                        Assert.AreEqual(UiKind.Button, menu.Find(items[i]).Kind, $"{menu.Name}/{items[i]}");
-                        for (int j = i + 1; j < items.Length; j++)
+                        string page = Named(menu, phone);
+                        string[] items = MenuItems(menu);
+                        Dictionary<string, UiRect> rects = Solve(menu, c);
+                        for (int i = 0; i < items.Length; i++)
                         {
-                            Assert.IsFalse(rects[items[i]].Overlaps(rects[items[j]]), $"{menu.Name}: {items[i]} overlaps {items[j]} at {c}");
+                            Assert.AreEqual(UiKind.Button, menu.Find(items[i]).Kind, $"{page}/{items[i]}");
+                            for (int j = i + 1; j < items.Length; j++)
+                            {
+                                Assert.IsFalse(rects[items[i]].Overlaps(rects[items[j]]), $"{page}: {items[i]} overlaps {items[j]} at {c}");
+                            }
                         }
                     }
                 }
@@ -449,27 +523,31 @@ namespace Shredsquatch.Tests.Editor
             // screen (the dimming behind them aside), and no text on a button
             foreach (Case c in AllCases())
             {
-                foreach (UiScreen menu in Menus(c.Format))
+                foreach (bool phone in Versions)
                 {
-                    Dictionary<string, UiRect> rects = Solve(menu, c);
-                    var parts = new List<UiNode>();
-                    foreach (UiNode node in menu.Nodes)
+                    foreach (UiScreen menu in Menus(c.Format, phone))
                     {
-                        if (node.Parent == null && !IsDim(node, rects, c)) parts.Add(node);
-                    }
-
-                    for (int i = 0; i < parts.Count; i++)
-                    {
-                        for (int j = i + 1; j < parts.Count; j++)
+                        string page = Named(menu, phone);
+                        Dictionary<string, UiRect> rects = Solve(menu, c);
+                        var parts = new List<UiNode>();
+                        foreach (UiNode node in menu.Nodes)
                         {
-                            Assert.IsFalse(rects[parts[i].Id].Overlaps(rects[parts[j].Id]),
-                                $"{menu.Name}: {parts[i].Id} overlaps {parts[j].Id} at {c}");
+                            if (node.Parent == null && !IsDim(node, rects, c)) parts.Add(node);
                         }
 
-                        if (parts[i].Kind != UiKind.Text) continue;
-                        foreach (string item in MenuItems(menu))
+                        for (int i = 0; i < parts.Count; i++)
                         {
-                            Assert.IsFalse(rects[parts[i].Id].Overlaps(rects[item]), $"{menu.Name}: {parts[i].Id} sits on {item} at {c}");
+                            for (int j = i + 1; j < parts.Count; j++)
+                            {
+                                Assert.IsFalse(rects[parts[i].Id].Overlaps(rects[parts[j].Id]),
+                                    $"{page}: {parts[i].Id} overlaps {parts[j].Id} at {c}");
+                            }
+
+                            if (parts[i].Kind != UiKind.Text) continue;
+                            foreach (string item in MenuItems(menu))
+                            {
+                                Assert.IsFalse(rects[parts[i].Id].Overlaps(rects[item]), $"{page}: {parts[i].Id} sits on {item} at {c}");
+                            }
                         }
                     }
                 }
@@ -503,29 +581,36 @@ namespace Shredsquatch.Tests.Editor
 
             foreach (Case c in Upright())
             {
-                foreach (UiScreen menu in Menus(UiFormat.Tall))
+                foreach (bool phone in Versions)
                 {
-                    Dictionary<string, UiRect> rects = Solve(menu, c);
-                    foreach (string id in wrapping[menu.Name])
+                    foreach (UiScreen menu in Menus(UiFormat.Tall, phone))
                     {
-                        UiNode node = menu.Find(id);
-                        Assert.IsTrue(node.Wrap, $"{menu.Name}/{id} wraps");
-                        Assert.GreaterOrEqual(rects[id].H, 2f * LineHeight * node.FontSize, $"{menu.Name}/{id} holds two lines at {c}");
-
-                        // What it says now fits those two lines (a mixed-case line of the built-in
-                        // font runs about half its size per character)
-                        if (!string.IsNullOrEmpty(node.Text))
+                        string page = Named(menu, phone);
+                        Dictionary<string, UiRect> rects = Solve(menu, c);
+                        foreach (string id in wrapping[menu.Name])
                         {
-                            Assert.LessOrEqual(node.Text.Length * node.FontSize * 0.5f, 2f * rects[id].W, $"{menu.Name}/{id} at {c}");
+                            UiNode node = menu.Find(id);
+                            Assert.IsTrue(node.Wrap, $"{page}/{id} wraps");
+                            Assert.GreaterOrEqual(rects[id].H, 2f * LineHeight * node.FontSize, $"{page}/{id} holds two lines at {c}");
+
+                            // What it says now fits those two lines (a mixed-case line of the built-in
+                            // font runs about half its size per character)
+                            if (!string.IsNullOrEmpty(node.Text))
+                            {
+                                Assert.LessOrEqual(node.Text.Length * node.FontSize * 0.5f, 2f * rects[id].W, $"{page}/{id} at {c}");
+                            }
                         }
                     }
                 }
             }
 
-            // Landscape keeps every line on one line, as it always was
-            foreach (UiScreen menu in Menus(UiFormat.Wide))
+            // Landscape keeps every line on one line, as it always was, on a phone too
+            foreach (bool phone in Versions)
             {
-                foreach (UiNode node in menu.Nodes) Assert.IsFalse(node.Wrap, $"{menu.Name}/{node.Id}");
+                foreach (UiScreen menu in Menus(UiFormat.Wide, phone))
+                {
+                    foreach (UiNode node in menu.Nodes) Assert.IsFalse(node.Wrap, $"{Named(menu, phone)}/{node.Id}");
+                }
             }
             foreach (UiNode node in HudLayout.Build(UiFormat.Wide).Nodes) Assert.IsFalse(node.Wrap, node.Id);
         }
@@ -534,95 +619,408 @@ namespace Shredsquatch.Tests.Editor
         public void Menus_StackIntoOneColumn_Upright()
         {
             UiScreen[] wide = Menus(UiFormat.Wide);
-            UiScreen[] tall = Menus(UiFormat.Tall);
-            Assert.Less(tall[0].Find("titleLogo").FontSize, wide[0].Find("titleLogo").FontSize, "a smaller logo");
-
-            foreach (Case c in Upright())
+            foreach (bool phone in Versions)
             {
-                // Title: the records and the top runs side by side under the menu and its mode line
-                Dictionary<string, UiRect> title = Solve(tall[0], c);
-                foreach (string panel in new[] { "titleRecordsPanel", "titleBoardPanel" })
+                UiScreen[] tall = Menus(UiFormat.Tall, phone);
+                string version = phone ? " (phone)" : "";
+                Assert.Less(tall[0].Find("titleLogo").FontSize, wide[0].Find("titleLogo").FontSize, "a smaller logo" + version);
+
+                foreach (Case c in Upright())
                 {
-                    Assert.LessOrEqual(title[panel].Top, title[MenuLayout.TitleModeHint].Y, $"{panel} at {c}");
-                    Assert.LessOrEqual(title[MenuLayout.TitleModeHint].Top, title["titleMenu"].Y, $"mode line at {c}");
+                    string at = c.Name + version;
+
+                    // Title: the records and the top runs side by side under the menu and its mode line
+                    Dictionary<string, UiRect> title = Solve(tall[0], c);
+                    foreach (string panel in new[] { "titleRecordsPanel", "titleBoardPanel" })
+                    {
+                        Assert.LessOrEqual(title[panel].Top, title[MenuLayout.TitleModeHint].Y, $"{panel} at {at}");
+                        Assert.LessOrEqual(title[MenuLayout.TitleModeHint].Top, title["titleMenu"].Y, $"mode line at {at}");
+                    }
+                    Assert.LessOrEqual(title["titleRecordsPanel"].Right, title["titleBoardPanel"].X, at);
+
+                    // Pause: the title over the run so far over the menu
+                    Dictionary<string, UiRect> pause = Solve(tall[1], c);
+                    Assert.GreaterOrEqual(pause["pauseTitle"].Y, pause[MenuLayout.PauseStats].Top, at);
+                    Assert.GreaterOrEqual(pause[MenuLayout.PauseStats].Y, pause["pauseMenu"].Top, at);
+
+                    // Results: the run's numbers over what it earned, the buttons under both
+                    Dictionary<string, UiRect> over = Solve(tall[2], c);
+                    Assert.GreaterOrEqual(over[MenuLayout.OverStatsPanel].Y, over[MenuLayout.OverNewsPanel].Top, at);
+                    Assert.GreaterOrEqual(over[MenuLayout.OverSubtitle].Y, over[MenuLayout.OverStatsPanel].Top, at);
+                    foreach (string button in MenuLayout.OverItems)
+                    {
+                        Assert.LessOrEqual(over[button].Top, over[MenuLayout.OverNewsPanel].Y, $"{button} at {at}");
+                    }
+
+                    // Settings: the rider over rows that take the narrow canvas's width, the hint under them
+                    Dictionary<string, UiRect> settings = Solve(tall[3], c);
+                    Assert.GreaterOrEqual(settings[MenuLayout.SetPreviewPanel].Y, settings["setMenu"].Top, at);
+                    Assert.GreaterOrEqual(settings[MenuLayout.SetTitle].Y, settings[MenuLayout.SetPreviewPanel].Top, at);
+                    Assert.GreaterOrEqual(settings["setMenu"].W, UiLayoutSolver.TallMinWidth - 2f * 24f, at);
+                    Assert.LessOrEqual(settings[MenuLayout.SetHint].Top, settings[MenuLayout.SetBack].Y, at);
+                    Assert.GreaterOrEqual(settings[MenuLayout.SetHint].Y, settings[MenuLayout.SetNavHint].Top, at);
                 }
-                Assert.LessOrEqual(title["titleRecordsPanel"].Right, title["titleBoardPanel"].X, c.Name);
-
-                // Pause: the title over the run so far over the menu
-                Dictionary<string, UiRect> pause = Solve(tall[1], c);
-                Assert.GreaterOrEqual(pause["pauseTitle"].Y, pause[MenuLayout.PauseStats].Top, c.Name);
-                Assert.GreaterOrEqual(pause[MenuLayout.PauseStats].Y, pause["pauseMenu"].Top, c.Name);
-
-                // Results: the run's numbers over what it earned, the buttons under both
-                Dictionary<string, UiRect> over = Solve(tall[2], c);
-                Assert.GreaterOrEqual(over[MenuLayout.OverStatsPanel].Y, over[MenuLayout.OverNewsPanel].Top, c.Name);
-                Assert.GreaterOrEqual(over[MenuLayout.OverSubtitle].Y, over[MenuLayout.OverStatsPanel].Top, c.Name);
-                foreach (string button in MenuLayout.OverItems)
-                {
-                    Assert.LessOrEqual(over[button].Top, over[MenuLayout.OverNewsPanel].Y, $"{button} at {c}");
-                }
-
-                // Settings: the rider over rows that take the narrow canvas's width, the hint under them
-                Dictionary<string, UiRect> settings = Solve(tall[3], c);
-                Assert.GreaterOrEqual(settings[MenuLayout.SetPreviewPanel].Y, settings["setMenu"].Top, c.Name);
-                Assert.GreaterOrEqual(settings[MenuLayout.SetTitle].Y, settings[MenuLayout.SetPreviewPanel].Top, c.Name);
-                Assert.GreaterOrEqual(settings["setMenu"].W, UiLayoutSolver.TallMinWidth - 2f * 24f, c.Name);
-                Assert.LessOrEqual(settings[MenuLayout.SetHint].Top, settings[MenuLayout.SetBack].Y, c.Name);
-                Assert.GreaterOrEqual(settings[MenuLayout.SetHint].Y, settings[MenuLayout.SetNavHint].Top, c.Name);
             }
         }
 
         [Test]
         public void Settings_RiderAndChoicesFit_Upright()
         {
-            UiScreen settings = MenuLayout.BuildSettings(UiFormat.Tall);
-            foreach (Case c in Upright())
+            foreach (bool phone in Versions)
             {
-                Dictionary<string, UiRect> rects = Solve(settings, c);
-                UiRect picture = rects[MenuLayout.SetPreview];
-                Assert.IsTrue(picture.Inside(rects[MenuLayout.SetPreviewPanel]), c.Name);
-                Assert.IsFalse(picture.Overlaps(rects[MenuLayout.SetPreviewName]), c.Name);
-                Assert.IsFalse(picture.Overlaps(rects[MenuLayout.SetPreviewNote]), c.Name);
-                Assert.IsFalse(rects[MenuLayout.SetPreviewName].Overlaps(rects[MenuLayout.SetPreviewNote]), c.Name);
-            }
-
-            // The rider picture is 3:4, and so is its box
-            Dictionary<string, UiRect> r = UiLayoutSolver.Solve(settings, UiLayoutSolver.TallMinWidth, 2000f);
-            Assert.AreEqual(0.75f, r[MenuLayout.SetPreview].W / r[MenuLayout.SetPreview].H, 0.05f);
-
-            // The caption holds the longest outfit name and the longest line about what it throws
-            UiNode name = settings.Find(MenuLayout.SetPreviewName);
-            UiNode note = settings.Find(MenuLayout.SetPreviewNote);
-            foreach (RiderSkinDefinition rider in Cosmetics.RiderSkins)
-            {
-                Assert.LessOrEqual(BoldWidth(rider.Name.ToUpperInvariant(), name.FontSize), r[MenuLayout.SetPreviewName].W, rider.Name);
-                foreach (ToyColorDefinition toy in Cosmetics.ToyColors)
+                UiScreen settings = MenuLayout.BuildSettings(UiFormat.Tall, phone);
+                string version = phone ? " (phone)" : "";
+                foreach (Case c in Upright())
                 {
-                    string line = SettingsText.Throws(rider, toy);
-                    Assert.LessOrEqual(BoldWidth(line, note.FontSize), r[MenuLayout.SetPreviewNote].W, line);
+                    string at = c.Name + version;
+                    Dictionary<string, UiRect> rects = Solve(settings, c);
+                    UiRect picture = rects[MenuLayout.SetPreview];
+                    Assert.IsTrue(picture.Inside(rects[MenuLayout.SetPreviewPanel]), at);
+                    Assert.IsFalse(picture.Overlaps(rects[MenuLayout.SetPreviewName]), at);
+                    Assert.IsFalse(picture.Overlaps(rects[MenuLayout.SetPreviewNote]), at);
+                    Assert.IsFalse(rects[MenuLayout.SetPreviewName].Overlaps(rects[MenuLayout.SetPreviewNote]), at);
+                }
+
+                // The rider picture is 3:4, and so is its box
+                Dictionary<string, UiRect> r = UiLayoutSolver.Solve(settings, UiLayoutSolver.TallMinWidth, 2000f);
+                Assert.AreEqual(0.75f, r[MenuLayout.SetPreview].W / r[MenuLayout.SetPreview].H, 0.05f, version);
+
+                // The caption holds the longest outfit name and the longest line about what it throws
+                UiNode name = settings.Find(MenuLayout.SetPreviewName);
+                UiNode note = settings.Find(MenuLayout.SetPreviewNote);
+                foreach (RiderSkinDefinition rider in Cosmetics.RiderSkins)
+                {
+                    Assert.LessOrEqual(BoldWidth(rider.Name.ToUpperInvariant(), name.FontSize), r[MenuLayout.SetPreviewName].W, rider.Name + version);
+                    foreach (ToyColorDefinition toy in Cosmetics.ToyColors)
+                    {
+                        string line = SettingsText.Throws(rider, toy);
+                        Assert.LessOrEqual(BoldWidth(line, note.FontSize), r[MenuLayout.SetPreviewNote].W, line + version);
+                    }
+                }
+
+                // A choice's longest value clears its row's label, and so does the colour chip beside it
+                var choices = new Dictionary<string, CosmeticDefinition[]>
+                {
+                    { MenuLayout.SetRider, Cosmetics.RiderSkins },
+                    { MenuLayout.SetColour, Cosmetics.ToyColors },
+                    { MenuLayout.SetSkin, Cosmetics.Skins },
+                    { MenuLayout.SetTrail, Cosmetics.Trails }
+                };
+                foreach (KeyValuePair<string, CosmeticDefinition[]> choice in choices)
+                {
+                    UiNode row = settings.Find(choice.Key);
+                    UiNode value = settings.Find(choice.Key + MenuLayout.ValueSuffix);
+                    float widest = BoldWidth(WidestChoice(choice.Value), value.FontSize);
+                    Assert.GreaterOrEqual(r[value.Id].W, widest, choice.Key + version);
+
+                    float labelRight = r[choice.Key].X + RowLabelPadding + BoldWidth(row.Text, row.FontSize);
+                    float valueLeft = r[value.Id].Right - widest;
+                    if (choice.Key == MenuLayout.SetColour) valueLeft -= MenuLayout.ChipGap + MenuLayout.ChipSize;
+                    Assert.Less(labelRight + 16f, valueLeft, choice.Key + ": its label runs into its value" + version);
                 }
             }
+        }
 
-            // A choice's longest value clears its row's label, and so does the colour chip beside it
-            var choices = new Dictionary<string, CosmeticDefinition[]>
-            {
-                { MenuLayout.SetRider, Cosmetics.RiderSkins },
-                { MenuLayout.SetColour, Cosmetics.ToyColors },
-                { MenuLayout.SetSkin, Cosmetics.Skins },
-                { MenuLayout.SetTrail, Cosmetics.Trails }
-            };
-            foreach (KeyValuePair<string, CosmeticDefinition[]> choice in choices)
-            {
-                UiNode row = settings.Find(choice.Key);
-                UiNode value = settings.Find(choice.Key + MenuLayout.ValueSuffix);
-                float widest = BoldWidth(WidestChoice(choice.Value), value.FontSize);
-                Assert.GreaterOrEqual(r[value.Id].W, widest, choice.Key);
+        #endregion
 
-                float labelRight = r[choice.Key].X + RowLabelPadding + BoldWidth(row.Text, row.FontSize);
-                float valueLeft = r[value.Id].Right - widest;
-                if (choice.Key == MenuLayout.SetColour) valueLeft -= MenuLayout.ChipGap + MenuLayout.ChipSize;
-                Assert.Less(labelRight + 16f, valueLeft, choice.Key + ": its label runs into its value");
+        #region Menus on a phone
+
+        // A menu row on a phone, in CSS px: a fingertip tall, and this far from any other row, so
+        // a finger that slips off one lands between them; and the smallest text to read in play
+        private const float RowPx = 40f;
+        private const float RowGapPx = 4f;
+        private const float TextPx = 10f;
+
+        [Test]
+        public void PhoneMenus_RowsAreAFingertipTallAndApart()
+        {
+            // At each listed phone, in its CSS px, against every other row of the page, whether
+            // stacked over it or beside it
+            foreach (Case c in ScreenCases())
+            {
+                if (!c.Phone) continue;
+                foreach (UiScreen menu in Menus(c.Format, true))
+                {
+                    string[] items = MenuItems(menu);
+                    Dictionary<string, UiRect> rects = Solve(menu, c);
+                    for (int i = 0; i < items.Length; i++)
+                    {
+                        UiRect row = rects[items[i]];
+                        float tall = row.H * c.Scale;
+                        Assert.GreaterOrEqual(tall, RowPx, $"{menu.Name}/{items[i]} is {tall:0.0} px tall at {c}");
+                        for (int j = i + 1; j < items.Length; j++)
+                        {
+                            float apart = Apart(row, rects[items[j]]) * c.Scale;
+                            Assert.GreaterOrEqual(apart, RowGapPx, $"{menu.Name}: {items[i]} and {items[j]} are {apart:0.0} px apart at {c}");
+                        }
+                    }
+                }
             }
+        }
+
+        /// <summary>How far apart two boxes are, across or up and down, whichever way they part (less than 0 if they overlap).</summary>
+        private static float Apart(UiRect a, UiRect b)
+        {
+            float across = System.Math.Max(b.X - a.Right, a.X - b.Right);
+            float upDown = System.Math.Max(b.Y - a.Top, a.Y - b.Top);
+            return System.Math.Max(across, upDown);
+        }
+
+        [Test]
+        public void PhoneMenus_TextIsTenPixelsOrMore()
+        {
+            foreach (Case c in ScreenCases())
+            {
+                if (!c.Phone) continue;
+                foreach (UiScreen menu in Menus(c.Format, true))
+                {
+                    foreach (UiNode node in menu.Nodes)
+                    {
+                        if (node.Kind != UiKind.Text && node.Kind != UiKind.Button) continue;
+
+                        // The version line is small on purpose: it is there for a bug report, not for play
+                        if (node.Id == MenuLayout.TitleVersion) continue;
+                        float px = node.FontSize * c.Scale;
+                        Assert.GreaterOrEqual(px, TextPx, $"{menu.Name}/{node.Id} draws at {px:0.0} px at {c}");
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public void PhoneMenus_HoldTheirLongestTexts()
+        {
+            // The bigger text still fits at every shape of canvas: the panels' lines, the footers
+            // in the keys' words and in a finger's, and the longest of what GameFlowUI writes into
+            // the lines that change, on one line sideways and on two upright
+            foreach (Case c in AllCases())
+            {
+                UiScreen[] menus = Menus(c.Format, true);
+
+                // Title: the records and the top runs (five of them, under the panel's title) in
+                // their seven lines; the next unlock and the line about the mode
+                UiScreen title = menus[0];
+                Dictionary<string, UiRect> t = Solve(title, c);
+                foreach (string id in new[] { "titleRecordLabels", MenuLayout.TitleRecordValues, MenuLayout.TitleBoardRuns, MenuLayout.TitleBoardModes })
+                {
+                    AssertHoldsLines(title, t, id, 7, c);
+                }
+                foreach (DistanceUnlock unlock in PlayerProgress.Unlocks)
+                {
+                    // As GameFlowUI.RefreshTitle words it
+                    string line = "NEXT UNLOCK: " + unlock.Description + " at " + UiText.Whole(unlock.DistanceKm) + " km";
+                    AssertFits(title, t, MenuLayout.TitleNextUnlock, line, c);
+                }
+                AssertFits(title, t, MenuLayout.TitleModeHint, ModeLine, c);
+
+                // Pause: the run so far, with long numbers and the longest mode's name
+                UiScreen pause = menus[1];
+                AssertFits(pause, Solve(pause, c), MenuLayout.PauseStats, LongestRunSoFar(), c);
+
+                // Results: the ten lines of numbers, as many of what the run earned, and the
+                // longest way to say how it ended
+                UiScreen over = menus[2];
+                Dictionary<string, UiRect> o = Solve(over, c);
+                foreach (string id in new[] { MenuLayout.OverLabels, MenuLayout.OverValues, MenuLayout.OverNews })
+                {
+                    AssertHoldsLines(over, o, id, MenuLayout.OverRows.Length, c);
+                }
+                foreach (RunEndReason reason in System.Enum.GetValues(typeof(RunEndReason)))
+                {
+                    AssertFits(over, o, MenuLayout.OverSubtitle, RunEndText.Subtitle(reason, UiText.Km(999.99f)), c);
+                }
+
+                // Settings: whatever the line under the rows says
+                UiScreen settings = menus[3];
+                Dictionary<string, UiRect> s = Solve(settings, c);
+                foreach (string hint in SettingsHints()) AssertFits(settings, s, MenuLayout.SetHint, hint, c);
+
+                // Every page's footer, in the keys' words it is built with and in a finger's
+                foreach (UiScreen menu in menus)
+                {
+                    Dictionary<string, UiRect> rects = Solve(menu, c);
+                    foreach (KeyValuePair<string, string> footer in TouchFooters)
+                    {
+                        UiNode node = menu.Find(footer.Key);
+                        if (node == null) continue;
+                        AssertFits(menu, rects, footer.Key, node.Text, c);
+                        AssertFits(menu, rects, footer.Key, footer.Value, c);
+                    }
+                }
+            }
+        }
+
+        // The footers and what each says on touch (GameFlowUI.RefreshControlHints)
+        private static readonly Dictionary<string, string> TouchFooters = new Dictionary<string, string>
+        {
+            { MenuLayout.TitleControls, TouchText.TitleControls },
+            { MenuLayout.TitleToyControls, TouchText.TitleToyControls },
+            { MenuLayout.TitleNavHint, TouchText.TitleNav },
+            { "pauseNavHint", TouchText.PauseNav },
+            { "overNavHint", TouchText.ResultsNav },
+            { MenuLayout.SetNavHint, TouchText.SettingsNav }
+        };
+
+        // The line under the mode is GameFlowUI's (ModeDescription), 77 characters at the longest
+        // (Avalanche's): room for 80
+        private static readonly string ModeLine = new string('a', 80);
+
+        /// <summary>The run so far as GameFlowUI.RefreshPause writes it, with long numbers and the longest mode's name.</summary>
+        private static string LongestRunSoFar()
+        {
+            string mode = string.Empty;
+            foreach (string name in System.Enum.GetNames(typeof(GameMode)))
+            {
+                if (name.Length > mode.Length) mode = name;
+            }
+            return UiText.Km(999.99f) + "      " + UiText.Number(9999999) + " trick score      " + mode;
+        }
+
+        /// <summary>What the line under the settings rows can say (GameFlowUI.RefreshSettingsHint).</summary>
+        private static List<string> SettingsHints()
+        {
+            var hints = new List<string>();
+            foreach (RiderSkinDefinition rider in Cosmetics.RiderSkins)
+            {
+                hints.Add(rider.Blurb);
+                hints.Add(SettingsText.ColourHint(rider));
+            }
+            hints.Add(SettingsText.ColourHint(null));
+
+            // How many skins or trails are open and where the next one is, as GameFlowUI.UnlockHint
+            // words it, with longer numbers than any there is
+            foreach (string plural in new[] { "skins", "trails" })
+            {
+                hints.Add("9 of 10 " + plural + " unlocked. Next at 100 km (your best: " + UiText.Km(999.99f) + ")");
+            }
+            return hints;
+        }
+
+        /// <summary>A text's box holds this many lines of its size.</summary>
+        private static void AssertHoldsLines(UiScreen menu, Dictionary<string, UiRect> rects, string id, int lines, Case c)
+        {
+            UiNode node = menu.Find(id);
+            Assert.GreaterOrEqual(rects[id].H, lines * LineHeight * node.FontSize, $"{menu.Name}/{id} holds {lines} lines at {c}");
+        }
+
+        /// <summary>
+        /// A line of mixed-case words fits its box: on one line sideways, or on two upright, where
+        /// it wraps. A mixed-case line of the built-in font runs about half its size a character.
+        /// </summary>
+        private static void AssertFits(UiScreen menu, Dictionary<string, UiRect> rects, string id, string text, Case c)
+        {
+            UiNode node = menu.Find(id);
+            UiRect box = rects[id];
+            int lines = c.Format == UiFormat.Tall ? 2 : 1;
+            string at = $"{menu.Name}/{id} at {c}: \"{text}\"";
+            Assert.AreEqual(lines == 2, node.Wrap, at + " wraps upright, and only upright");
+            Assert.LessOrEqual(text.Length * node.FontSize * 0.5f, lines * box.W, at);
+            Assert.GreaterOrEqual(box.H, lines * LineHeight * node.FontSize, at);
+        }
+
+        [Test]
+        public void PhoneMenus_SettingsLevelsFitTheirRows()
+        {
+            // A level's name and its number ("100%" at the widest: the look speed reads "1.5x" and
+            // the rumble "OFF") apart in its row, and its bar clear of both
+            foreach (UiFormat format in new[] { UiFormat.Wide, UiFormat.Tall })
+            {
+                UiScreen settings = MenuLayout.BuildSettings(format, true);
+                Dictionary<string, UiRect> r = format == UiFormat.Wide
+                    ? UiLayoutSolver.Solve(settings, 1920f, 1080f)
+                    : UiLayoutSolver.Solve(settings, UiLayoutSolver.TallMinWidth, 2000f);
+                foreach (string id in new[] { MenuLayout.SetMaster, MenuLayout.SetMusic, MenuLayout.SetSfx, MenuLayout.SetLook, MenuLayout.SetHaptics })
+                {
+                    string at = $"{id} {format} (phone)";
+                    UiNode row = settings.Find(id);
+                    UiNode value = settings.Find(id + MenuLayout.ValueSuffix);
+                    UiRect rowRect = r[id];
+                    float widest = BoldWidth("100%", value.FontSize);
+                    Assert.GreaterOrEqual(r[value.Id].W, widest, at);
+
+                    float labelRight = rowRect.X + RowLabelPadding + BoldWidth(row.Text, row.FontSize);
+                    float valueLeft = r[value.Id].Right - widest;
+                    Assert.Less(labelRight + 16f, valueLeft, at + ": its name runs into its number");
+
+                    // The rumble is on or off: no bar
+                    UiNode barNode = settings.Find(id + MenuLayout.BarSuffix);
+                    if (barNode == null) continue;
+                    UiRect bar = r[barNode.Id];
+                    if (format == UiFormat.Wide)
+                    {
+                        // Sideways the column is too narrow for the bar between them, so it runs
+                        // under both, the row's width less the insets: its middle, where a tap
+                        // turns from down to up, is the row's
+                        Assert.AreEqual(rowRect.W - 2f * MenuLayout.ValueInset, bar.W, 0.01f, at);
+                        Assert.AreEqual(rowRect.X + rowRect.W * 0.5f, bar.X + bar.W * 0.5f, 0.01f, at);
+                        Assert.LessOrEqual(bar.Top, r[value.Id].Y, at + ": the bar is under the number");
+                        float nameBottom = rowRect.Y + rowRect.H * 0.5f - LineHeight * row.FontSize * 0.5f;
+                        Assert.LessOrEqual(bar.Top, nameBottom, at + ": the bar is under the name");
+                    }
+                    else
+                    {
+                        // Upright, between them, as on a desktop
+                        Assert.Less(labelRight, bar.X, at + ": the name runs into the bar");
+                        Assert.LessOrEqual(bar.Right, valueLeft, at + ": the bar runs into the number");
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public void Menus_RowLabelsFitTheirRows()
+        {
+            // In every version, a centred row holds the longest words it can show in bold
+            // capitals: a locked mode's name, and on touch the second-tap prompts, which are longer
+            // than RESTART, END RUN and QUIT. (The settings rows' names and values are checked above.)
+            foreach (Case c in AllCases())
+            {
+                foreach (bool phone in Versions)
+                {
+                    foreach (UiScreen menu in Menus(c.Format, phone))
+                    {
+                        Dictionary<string, UiRect> rects = Solve(menu, c);
+                        foreach (string id in MenuItems(menu))
+                        {
+                            UiNode row = menu.Find(id);
+                            if (row.Align != UiAlign.Center) continue;
+
+                            string at = $"{Named(menu, phone)}/{id} at {c}";
+                            Assert.GreaterOrEqual(rects[id].H, LineHeight * row.FontSize, at);
+                            foreach (string label in RowLabels(id, row.Text))
+                            {
+                                Assert.LessOrEqual(BoldWidth(label, row.FontSize), rects[id].W, $"{at}: \"{label}\"");
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        /// <summary>The words a row can show: its own, and what GameFlowUI puts there instead.</summary>
+        private static List<string> RowLabels(string id, string text)
+        {
+            var labels = new List<string> { text };
+            switch (id)
+            {
+                case MenuLayout.TitleMode:
+                    // As GameFlowUI.RefreshMode writes it for a mode still locked
+                    foreach (GameMode mode in System.Enum.GetValues(typeof(GameMode)))
+                    {
+                        labels.Add("<  " + mode.ToString().ToUpperInvariant() + "  (LOCKED)  >");
+                    }
+                    break;
+                case MenuLayout.TitleQuit:
+                    labels.Add(TouchText.ConfirmQuit);
+                    break;
+                case MenuLayout.PauseRestart:
+                    labels.Add(TouchText.ConfirmRestart);
+                    break;
+                case MenuLayout.PauseEnd:
+                    labels.Add(TouchText.ConfirmEnd);
+                    break;
+            }
+            return labels;
         }
 
         #endregion
