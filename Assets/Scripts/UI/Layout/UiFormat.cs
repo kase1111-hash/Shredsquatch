@@ -40,11 +40,23 @@ namespace Shredsquatch.UI.Layout
         /// Whether the menus should take their phone layouts: the browser's main pointer is a
         /// finger (coarsePointer) and the screen is small enough that the desktop rows would be
         /// thinner than a fingertip. Tablets and desktops keep the standard layouts, touch or not.
+        /// The size is in CSS px, a page's own pixels, which is what a fingertip is measured in.
         /// </summary>
         public static bool IsPhone(float screenWidth, float screenHeight, bool coarsePointer)
         {
+            return IsPhone(screenWidth, screenHeight, 1f, coarsePointer);
+        }
+
+        /// <summary>
+        /// IsPhone for a screen measured in drawing pixels (Screen.width) on a page that draws
+        /// pixelRatio of them to a CSS px: 1 for the play page, 2 or 3 on a phone whose page
+        /// draws at the phone's own ratio, as Unity's default page does (WebPage.PixelRatio).
+        /// </summary>
+        public static bool IsPhone(float screenWidth, float screenHeight, float pixelRatio, bool coarsePointer)
+        {
             if (!coarsePointer) return false;
-            UiLayoutSolver.CanvasSize(screenWidth, screenHeight, out _, out _, out float scale);
+            if (!(pixelRatio > 0f)) pixelRatio = 1f;
+            UiLayoutSolver.CanvasSize(screenWidth / pixelRatio, screenHeight / pixelRatio, out _, out _, out float scale);
             return scale < PhoneBelowScale;
         }
     }

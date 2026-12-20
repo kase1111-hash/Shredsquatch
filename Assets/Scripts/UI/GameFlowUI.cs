@@ -282,6 +282,12 @@ namespace Shredsquatch.UI
         // outside a web build, so the Editor, the desktop and the tests have the standard pages
         private bool _coarsePointer;
 
+        // The page's drawing pixels to a CSS px (WebPage.PixelRatio), asked again only when the
+        // screen's size changes, since asking makes the browser work out its layout
+        private float _pixelRatio = 1f;
+        private int _ratioWidth;
+        private int _ratioHeight;
+
         /// <summary>
         /// Follows the screen's shape and size: when it crosses UiFormats.TallBelowAspect (a phone
         /// turned, a window dragged narrow), or the phone choice changes (a browser window on a
@@ -296,7 +302,13 @@ namespace Shredsquatch.UI
             if (_canvas == null || Screen.width <= 0 || Screen.height <= 0) return;
 
             UiFormat format = UiFormats.ForScreen(Screen.width, Screen.height);
-            bool phone = UiFormats.IsPhone(Screen.width, Screen.height, _coarsePointer);
+            if (_coarsePointer && (Screen.width != _ratioWidth || Screen.height != _ratioHeight))
+            {
+                _ratioWidth = Screen.width;
+                _ratioHeight = Screen.height;
+                _pixelRatio = WebPage.PixelRatio;
+            }
+            bool phone = UiFormats.IsPhone(Screen.width, Screen.height, _pixelRatio, _coarsePointer);
             if (format == _format && phone == _phone) return;
 
             _format = format;

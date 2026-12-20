@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 using Shredsquatch.Core;
 using Shredsquatch.UI;
@@ -209,6 +210,36 @@ namespace Shredsquatch.Tests.Editor
             // ...but a tablet or a desktop keeps the standard pages, even one with a touch screen
             foreach (float[] size in Tablets) AssertPhone(size, false);
             foreach (float[] size in Desktops) AssertPhone(size, false);
+        }
+
+        [Test]
+        public void IsPhone_MeasuresTheScreenInCssPixels()
+        {
+            // A page that draws at the phone's own ratio (Unity's default page) has two or three
+            // drawing pixels to a CSS px, so the same phone is a far bigger screen in pixels
+            foreach (float ratio in new[] { 2f, 3f })
+            {
+                foreach (float[] size in PhonesLandscape.Concat(PhonesUpright))
+                {
+                    string at = $"{size[0]}x{size[1]} CSS px at a ratio of {ratio}";
+                    Assert.IsTrue(UiFormats.IsPhone(size[0] * ratio, size[1] * ratio, ratio, true), at);
+                    Assert.IsFalse(UiFormats.IsPhone(size[0] * ratio, size[1] * ratio, ratio, false), at + " with a mouse");
+                }
+                foreach (float[] size in Tablets)
+                {
+                    Assert.IsFalse(UiFormats.IsPhone(size[0] * ratio, size[1] * ratio, ratio, true),
+                        $"{size[0]}x{size[1]} CSS px at a ratio of {ratio}");
+                }
+            }
+
+            // A 390x844 phone drawn at a ratio of 3 is 1170x2532 pixels: a tablet's size, were
+            // its ratio not known
+            Assert.IsFalse(UiFormats.IsPhone(1170f, 2532f, true));
+            Assert.IsTrue(UiFormats.IsPhone(1170f, 2532f, 3f, true));
+
+            // A ratio the page could not give counts as 1
+            Assert.AreEqual(UiFormats.IsPhone(390f, 844f, true), UiFormats.IsPhone(390f, 844f, 0f, true));
+            Assert.AreEqual(UiFormats.IsPhone(390f, 844f, true), UiFormats.IsPhone(390f, 844f, float.NaN, true));
         }
 
         private static void AssertPhone(float[] size, bool phone)

@@ -69,6 +69,22 @@ mergeInto(LibraryManager.library, {
         }
     },
 
+    // How many of the canvas's drawing pixels make one CSS px: 1 on a page that draws at a
+    // devicePixelRatio of 1 (the play page), 2 or 3 on a phone whose page draws at the phone's
+    // own ratio (Unity's default page). The game measures sizes for a fingertip in CSS px.
+    CanvasPixelRatio: function() {
+        try {
+            var canvas = Module['canvas'];
+            if (canvas) {
+                var width = canvas.getBoundingClientRect().width;
+                if (width > 0 && canvas.width > 0) return canvas.width / width;
+            }
+            return window.devicePixelRatio || 1;
+        } catch (e) {
+            return 1;
+        }
+    },
+
     // 1 once after the page was hidden (another tab or app, a locked phone), then 0 until it is
     // hidden again. A hidden page stops drawing, so the game cannot see it while it happens, and
     // a phone does not always blur the window first. The listeners start with the first call.
