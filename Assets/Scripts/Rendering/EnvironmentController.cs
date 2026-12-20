@@ -26,6 +26,10 @@ namespace Shredsquatch.Rendering
         [SerializeField] private bool _backdrop = true;
         [SerializeField] private float _blendSpeed = 2.5f;
 
+        [Header("Ambient light")]
+        [Tooltip("Three ambient colours: the sky's from above, a duller mix of sky and haze from the side, and the snow's bounce from below. Off: the sky's colour alone, from every side.")]
+        [SerializeField] private bool _trilightAmbient = true;
+
         [Header("Snowfall")]
         [SerializeField] private bool _snowfall = true;
         [SerializeField] private float _snowRate = 160f;
@@ -101,9 +105,6 @@ namespace Shredsquatch.Rendering
                 // for that mode, so only colour and density are driven here
                 RenderSettings.fog = true;
             }
-
-            // Flat ambient follows RenderSettings.ambientLight at runtime without any baking
-            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
 
             if (_solidSky && _camera != null)
             {
@@ -224,6 +225,8 @@ namespace Shredsquatch.Rendering
                 _applied.LightColor = SkyColor.Lerp(_applied.LightColor, target.LightColor, k);
                 _applied.LightIntensity = Mathf.Lerp(_applied.LightIntensity, target.LightIntensity, k);
                 _applied.Ambient = SkyColor.Lerp(_applied.Ambient, target.Ambient, k);
+                _applied.Equator = SkyColor.Lerp(_applied.Equator, target.Equator, k);
+                _applied.Ground = SkyColor.Lerp(_applied.Ground, target.Ground, k);
                 _applied.Horizon = SkyColor.Lerp(_applied.Horizon, target.Horizon, k);
                 _applied.Zenith = SkyColor.Lerp(_applied.Zenith, target.Zenith, k);
                 _applied.Visibility = Mathf.Lerp(_applied.Visibility, target.Visibility, k);
@@ -234,9 +237,13 @@ namespace Shredsquatch.Rendering
             // A storm greys everything out and takes the edge off the sun
             Color horizon = ToColor(_applied.Horizon);
             Color ambient = ToColor(_applied.Ambient);
+            Color equator = ToColor(_applied.Equator);
+            Color ground = ToColor(_applied.Ground);
             float grey = horizon.grayscale * 0.92f;
             horizon = Color.Lerp(horizon, new Color(grey, grey, grey * 1.03f), 0.75f * _appliedStorm);
             ambient = Color.Lerp(ambient, ambient * 0.85f, _appliedStorm);
+            equator = Color.Lerp(equator, equator * 0.85f, _appliedStorm);
+            ground = Color.Lerp(ground, ground * 0.85f, _appliedStorm);
 
             if (_sun != null)
             {
@@ -245,7 +252,7 @@ namespace Shredsquatch.Rendering
                 _sun.intensity = _applied.LightIntensity * Mathf.Lerp(1f, 0.55f, _appliedStorm);
             }
 
-            RenderSettings.ambientLight = ambient;
+            ApplyAmbient(ambient, equator, ground);
 
             if (_driveFog)
             {
@@ -281,6 +288,35 @@ namespace Shredsquatch.Rendering
                 bool on = unlocked && _applied.Night > 0.05f;
                 if (_headlamp.enabled != on) _headlamp.enabled = on;
                 if (on) _headlamp.intensity = _headlampIntensity * _applied.Night;
+            }
+        }
+
+        /// <summary>
+        /// The ambient light, all the light the shade gets. As a trilight it comes in three
+        /// colours: the sky's from above (the snow's shade), a duller mix of sky and haze from
+        /// the side (tree sides, trunks, the rider), so an upright face is not washed the sky's
+        /// blue, and the warm bounce off the snow from below. Unity turns the three into the
+        /// ambient probe at runtime, without any baking, as it does a flat colour, so they follow
+        /// the sky every frame. With _trilightAmbient off the sky's colour lights every side
+        /// alike (flat ambient). The mode is checked every frame, so the switch also works while
+        /// the game runs.
+        /// </summary>
+        private void ApplyAmbient(Color sky, Color equator, Color ground)
+        {
+            UnityEngine.Rendering.AmbientMode mode = _trilightAmbient
+                ? UnityEngine.Rendering.AmbientMode.Trilight
+                : UnityEngine.Rendering.AmbientMode.Flat;
+            if (RenderSettings.ambientMode != mode) RenderSettings.ambientMode = mode;
+
+            if (_trilightAmbient)
+            {
+                RenderSettings.ambientSkyColor = sky;
+                RenderSettings.ambientEquatorColor = equator;
+                RenderSettings.ambientGroundColor = ground;
+            }
+            else
+            {
+                RenderSettings.ambientLight = sky;
             }
         }
 

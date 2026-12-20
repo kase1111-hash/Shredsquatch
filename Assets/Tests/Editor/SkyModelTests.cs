@@ -13,6 +13,13 @@ namespace Shredsquatch.Tests.Editor
         private const float Step = 0.01f;   // km
         private const float MaxKm = 14f;
 
+        // Full daylight: from the start line to where the dusk sun is getting low (the last
+        // of the dusk, past this, is meant to be going dim and flat)
+        private const float DaylightKm = 7.5f;
+
+        // The late-dusk key: past it the sun sets and the haze darkens into the night's
+        private const float LateDuskKm = 9.2f;
+
         [Test]
         public void Visibility_MatchesEachPhase()
         {
@@ -86,6 +93,30 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void TheAmbientFromTheSideAndFromBelow_ChangesSmoothlyAndStaysInRange()
+        {
+            // The trilight ambient's other two colours (upright faces, undersides) are held to
+            // what the sky light is held to: 10 m of riding moves them a little, never past 0-1
+            SkyState previous = SkyModel.Evaluate(0f, true);
+            AssertColorInRange(previous.Equator, "equator at 0 km");
+            AssertColorInRange(previous.Ground, "ground at 0 km");
+
+            for (int i = 1; i <= (int)Math.Round(MaxKm * 100f); i++)
+            {
+                float km = i / 100f;
+                SkyState state = SkyModel.Evaluate(km, true);
+                string at = $"at {km:F2} km";
+
+                AssertColorNear(previous.Equator, state.Equator, 0.02f, "equator " + at);
+                AssertColorNear(previous.Ground, state.Ground, 0.02f, "ground " + at);
+                AssertColorInRange(state.Equator, "equator " + at);
+                AssertColorInRange(state.Ground, "ground " + at);
+
+                previous = state;
+            }
+        }
+
+        [Test]
         public void SlopeFacing_IsTheLightingFactorForTheMeanSlope()
         {
             // Straight down onto level ground would be 1; the slope tilts away by its grade
@@ -154,6 +185,53 @@ namespace Shredsquatch.Tests.Editor
             // The shade is clearly darker, and bluer than it is red
             Assert.Less(SkyModel.ToLinear(midday.Ambient.G), 0.55f * SkyModel.SlopeLight(midday, 1));
             Assert.Greater(midday.Ambient.B, midday.Ambient.R + 0.08f);
+        }
+
+        [Test]
+        public void Daylight_HasRelief()
+        {
+            // All day a bump turned to the sun stands clear of one turned away: the sunlit slope
+            // gets at least two and a half times the light of its shade (green, in linear
+            // light). At about twice, where the keys once were, the whole slope reads as one
+            // pastel and the sunlit and the shaded snow barely part.
+            for (int i = 0; i <= (int)Math.Round(DaylightKm * 100f); i++)
+            {
+                float km = i / 100f;
+                SkyState state = SkyModel.Evaluate(km, true);
+                float lit = SkyModel.SlopeLight(state, 1);
+                float shade = SkyModel.ToLinear(state.Ambient.G);
+                Assert.GreaterOrEqual(lit, 2.5f * shade, $"at {km:F2} km");
+            }
+        }
+
+        [Test]
+        public void Shade_IsSkyBlueAllDay()
+        {
+            // The shade takes the sky's blue, set against the warm sun. A lavender shade under an
+            // orange sun adds up to one pink over the whole frame at dawn and dusk.
+            for (int i = 0; i <= (int)Math.Round(DaylightKm * 100f); i++)
+            {
+                float km = i / 100f;
+                SkyColor shade = SkyModel.Evaluate(km, true).Ambient;
+                Assert.GreaterOrEqual(shade.B, shade.R + 0.2f, $"at {km:F2} km");
+            }
+        }
+
+        [Test]
+        public void TheHaze_NeverGoesGrey()
+        {
+            // The fog lays the horizon's colour over everything past a hundred metres or so, so a
+            // grey horizon greys out the whole frame. Blended straight from blue to orange it
+            // would pass through grey; from the start line to late dusk it keeps a colour.
+            for (int i = 0; i <= (int)Math.Round(LateDuskKm * 100f); i++)
+            {
+                float km = i / 100f;
+                SkyColor haze = SkyModel.Evaluate(km, true).Horizon;
+                float max = Math.Max(haze.R, Math.Max(haze.G, haze.B));
+                float min = Math.Min(haze.R, Math.Min(haze.G, haze.B));
+                Assert.Greater(max, 0f, $"at {km:F2} km");
+                Assert.GreaterOrEqual((max - min) / max, 0.08f, $"at {km:F2} km");
+            }
         }
 
         [Test]

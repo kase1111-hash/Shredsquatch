@@ -97,8 +97,14 @@ namespace Shredsquatch.Player
         private readonly List<Light> _dimmed = new List<Light>();
         private bool _hooked;
         private bool _stageLit;
-        private bool _ambientSwapped;
+
+        // The world's ambient light, set aside while the stage's fill stands in for it: one flat
+        // colour, or the three of a trilight (from above, from the side, from below)
+        private bool _flatSwapped;
+        private bool _trilightSwapped;
         private Color _worldAmbient;
+        private Color _worldEquator;
+        private Color _worldGround;
         private float _worldReflections;
 
         private bool _visible;
@@ -335,9 +341,23 @@ namespace Shredsquatch.Player
             }
             if (_key != null) _key.enabled = true;
 
-            // The game keeps a flat ambient light; any other kind is the scene's own and stays
-            _ambientSwapped = RenderSettings.ambientMode == AmbientMode.Flat;
-            if (_ambientSwapped)
+            // The game keeps a trilight or a flat ambient light; any other kind is the scene's
+            // own and stays. A trilight keeps its mode and takes the stage's fill in all three of
+            // its colours (from above, the side and below), so the figure is filled evenly, as by
+            // the flat fill, and not with the run's dusk or night.
+            AmbientMode mode = RenderSettings.ambientMode;
+            _trilightSwapped = mode == AmbientMode.Trilight;
+            _flatSwapped = mode == AmbientMode.Flat;
+            if (_trilightSwapped)
+            {
+                _worldAmbient = RenderSettings.ambientSkyColor;
+                _worldEquator = RenderSettings.ambientEquatorColor;
+                _worldGround = RenderSettings.ambientGroundColor;
+                RenderSettings.ambientSkyColor = StageAmbient;
+                RenderSettings.ambientEquatorColor = StageAmbient;
+                RenderSettings.ambientGroundColor = StageAmbient;
+            }
+            else if (_flatSwapped)
             {
                 _worldAmbient = RenderSettings.ambientLight;
                 RenderSettings.ambientLight = StageAmbient;
@@ -359,8 +379,18 @@ namespace Shredsquatch.Player
             }
             _dimmed.Clear();
 
-            if (_ambientSwapped) RenderSettings.ambientLight = _worldAmbient;
-            _ambientSwapped = false;
+            if (_trilightSwapped)
+            {
+                RenderSettings.ambientSkyColor = _worldAmbient;
+                RenderSettings.ambientEquatorColor = _worldEquator;
+                RenderSettings.ambientGroundColor = _worldGround;
+            }
+            else if (_flatSwapped)
+            {
+                RenderSettings.ambientLight = _worldAmbient;
+            }
+            _trilightSwapped = false;
+            _flatSwapped = false;
             RenderSettings.reflectionIntensity = _worldReflections;
         }
 

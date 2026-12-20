@@ -30,7 +30,9 @@ namespace Shredsquatch.Rendering
         public float LightAzimuth;      // degrees; 0 = the light travels straight downhill (+Z)
         public SkyColor LightColor;
         public float LightIntensity;
-        public SkyColor Ambient;
+        public SkyColor Ambient;        // the sky's light from above: what lights the snow's shade
+        public SkyColor Equator;        // the ambient light from the side: tree sides, trunks, the rider
+        public SkyColor Ground;         // the ambient light from below: the bounce off the snow
         public SkyColor Horizon;        // fog colour, and the sky where it meets the land
         public SkyColor Zenith;         // the sky overhead
         public float Visibility;        // metres at which fog hides half of what is there
@@ -78,8 +80,11 @@ namespace Shredsquatch.Rendering
             public SkyColor Ambient;
             public SkyColor Horizon;
             public SkyColor Zenith;
+            public SkyColor Equator;
+            public SkyColor Ground;
 
-            public Key(float km, float elevation, float azimuth, SkyColor light, float intensity, SkyColor ambient, SkyColor horizon, SkyColor zenith)
+            public Key(float km, float elevation, float azimuth, SkyColor light, float intensity, SkyColor ambient, SkyColor horizon, SkyColor zenith,
+                SkyColor equator, SkyColor ground)
             {
                 Km = km;
                 Elevation = elevation;
@@ -89,6 +94,8 @@ namespace Shredsquatch.Rendering
                 Ambient = ambient;
                 Horizon = horizon;
                 Zenith = zenith;
+                Equator = equator;
+                Ground = ground;
             }
         }
 
@@ -99,24 +106,54 @@ namespace Shredsquatch.Rendering
         // Levels are worked out in linear light, which is what the project renders in (colours
         // here are display values and are converted on the way in; see ToLinear). Sunlit snow
         // on the mean slope lands just inside white at midday and takes the sun's colour at
-        // dawn and dusk; the shade is the ambient colour, kept bright and blue enough that a
-        // shadow on snow reads as a shadow and not as a hole. Snow lit past white loses its shape.
+        // dawn and dusk; snow lit past white loses its shape. By day the sunlit slope gets at
+        // least 2.5 times the light of its shade (green, in linear light), so a bump turned to
+        // the sun stands clear of one turned away. The shade is the ambient colour, a clear sky
+        // blue (blue at least 0.2 over red) set against the warm sun: a lavender shade under an
+        // orange sun adds up to one pink over the whole frame. The haze never goes grey either:
+        // blended straight from blue to orange it would pass through grey, so dawn hands over
+        // to the morning, and the afternoon to dusk, through a lilac haze (the keys at 1 and
+        // 6.25 km; their other values are the midpoints of their neighbours).
+        //
+        // The ambient light is three colours, one per direction (EnvironmentController lights
+        // the world with them as a trilight ambient), on each key's second line. Ambient is
+        // the light from above, the snow's shade. Equator, from the side, lights tree sides,
+        // trunks and the rider: the mean of Ambient and the haze, moved a third of the way to
+        // a grey as bright, so an upright face is not washed sky blue. Ground, from below, is
+        // the bounce off the sunlit snow, 0.8 of its colour; at sunset and under the moon it is
+        // set by hand, a little darker than the light from above, so the night stays dark.
+        // Midday's two keys share one set, and the lilac keys take the midpoints of their
+        // neighbours for these too.
         private static readonly Key[] SunKeys =
         {
-            new Key(0.0f, 18f, 85f, new SkyColor(1.00f, 0.70f, 0.36f), 1.90f, new SkyColor(0.60f, 0.58f, 0.71f), new SkyColor(0.95f, 0.76f, 0.72f), new SkyColor(0.44f, 0.50f, 0.78f)),
-            new Key(2.0f, 30f, 90f, new SkyColor(1.00f, 0.86f, 0.62f), 1.15f, new SkyColor(0.63f, 0.65f, 0.77f), new SkyColor(0.90f, 0.86f, 0.88f), new SkyColor(0.40f, 0.60f, 0.90f)),
-            new Key(3.5f, 50f, 95f, new SkyColor(1.00f, 0.94f, 0.80f), 0.82f, new SkyColor(0.66f, 0.71f, 0.80f), new SkyColor(0.78f, 0.87f, 0.96f), new SkyColor(0.28f, 0.54f, 0.92f)),
-            new Key(5.5f, 50f, 110f, new SkyColor(1.00f, 0.94f, 0.80f), 0.82f, new SkyColor(0.66f, 0.71f, 0.80f), new SkyColor(0.78f, 0.87f, 0.96f), new SkyColor(0.28f, 0.54f, 0.92f)),
-            new Key(7.0f, 22f, 135f, new SkyColor(1.00f, 0.72f, 0.36f), 1.25f, new SkyColor(0.60f, 0.56f, 0.68f), new SkyColor(0.96f, 0.74f, 0.56f), new SkyColor(0.34f, 0.38f, 0.68f)),
-            new Key(9.2f, 6f, 155f, new SkyColor(1.00f, 0.42f, 0.22f), 0.90f, new SkyColor(0.40f, 0.36f, 0.52f), new SkyColor(0.72f, 0.42f, 0.44f), new SkyColor(0.16f, 0.16f, 0.38f)),
+            new Key(0.0f, 24f, 85f, new SkyColor(1.00f, 0.74f, 0.32f), 2.15f, new SkyColor(0.43f, 0.49f, 0.69f), new SkyColor(0.93f, 0.70f, 0.60f), new SkyColor(0.32f, 0.42f, 0.78f),
+                new SkyColor(0.66f, 0.60f, 0.64f), new SkyColor(0.74f, 0.62f, 0.58f)),
+            // Dawn hands over to the morning through a lilac haze, not through grey
+            new Key(1.0f, 29f, 88f, new SkyColor(1.00f, 0.80f, 0.43f), 1.83f, new SkyColor(0.47f, 0.54f, 0.74f), new SkyColor(0.86f, 0.74f, 0.84f), new SkyColor(0.31f, 0.47f, 0.83f),
+                new SkyColor(0.66f, 0.66f, 0.73f), new SkyColor(0.75f, 0.67f, 0.65f)),
+            new Key(2.0f, 34f, 90f, new SkyColor(1.00f, 0.86f, 0.54f), 1.50f, new SkyColor(0.50f, 0.58f, 0.79f), new SkyColor(0.78f, 0.84f, 0.93f), new SkyColor(0.30f, 0.52f, 0.88f),
+                new SkyColor(0.66f, 0.71f, 0.81f), new SkyColor(0.76f, 0.72f, 0.71f)),
+            new Key(3.5f, 40f, 95f, new SkyColor(1.00f, 0.93f, 0.70f), 1.10f, new SkyColor(0.54f, 0.64f, 0.84f), new SkyColor(0.70f, 0.82f, 0.95f), new SkyColor(0.20f, 0.46f, 0.88f),
+                new SkyColor(0.65f, 0.73f, 0.84f), new SkyColor(0.73f, 0.75f, 0.78f)),
+            new Key(5.5f, 40f, 110f, new SkyColor(1.00f, 0.93f, 0.70f), 1.10f, new SkyColor(0.54f, 0.64f, 0.84f), new SkyColor(0.70f, 0.82f, 0.95f), new SkyColor(0.20f, 0.46f, 0.88f),
+                new SkyColor(0.65f, 0.73f, 0.84f), new SkyColor(0.73f, 0.75f, 0.78f)),
+            // ...and the afternoon hands over to dusk the same way
+            new Key(6.25f, 31f, 122.5f, new SkyColor(1.00f, 0.83f, 0.50f), 1.48f, new SkyColor(0.48f, 0.55f, 0.77f), new SkyColor(0.82f, 0.76f, 0.88f), new SkyColor(0.23f, 0.38f, 0.76f),
+                new SkyColor(0.65f, 0.65f, 0.72f), new SkyColor(0.74f, 0.68f, 0.68f)),
+            new Key(7.0f, 22f, 135f, new SkyColor(1.00f, 0.72f, 0.30f), 1.85f, new SkyColor(0.42f, 0.46f, 0.70f), new SkyColor(0.94f, 0.66f, 0.48f), new SkyColor(0.26f, 0.30f, 0.64f),
+                new SkyColor(0.65f, 0.57f, 0.59f), new SkyColor(0.75f, 0.60f, 0.58f)),
+            new Key(9.2f, 6f, 155f, new SkyColor(1.00f, 0.42f, 0.22f), 0.95f, new SkyColor(0.30f, 0.30f, 0.52f), new SkyColor(0.76f, 0.42f, 0.40f), new SkyColor(0.14f, 0.14f, 0.38f),
+                new SkyColor(0.49f, 0.37f, 0.44f), new SkyColor(0.43f, 0.27f, 0.42f)),
 
             // Sunset: the light fades to nothing just before the moon takes over at NightStartKm
-            new Key(NightStartKm, 3f, 160f, new SkyColor(0.80f, 0.40f, 0.40f), 0.02f, new SkyColor(0.24f, 0.25f, 0.40f), new SkyColor(0.20f, 0.14f, 0.24f), new SkyColor(0.06f, 0.07f, 0.18f))
+            new Key(NightStartKm, 3f, 160f, new SkyColor(0.80f, 0.40f, 0.40f), 0.02f, new SkyColor(0.24f, 0.25f, 0.40f), new SkyColor(0.20f, 0.14f, 0.24f), new SkyColor(0.06f, 0.07f, 0.18f),
+                new SkyColor(0.22f, 0.20f, 0.28f), new SkyColor(0.18f, 0.19f, 0.31f))
         };
 
         private static readonly Key Moon = new Key(
             NightStartKm + BlendKm, 40f, 150f, new SkyColor(0.60f, 0.72f, 1.00f), 0.42f,
-            new SkyColor(0.20f, 0.24f, 0.40f), new SkyColor(0.06f, 0.08f, 0.15f), new SkyColor(0.015f, 0.025f, 0.07f));
+            new SkyColor(0.20f, 0.24f, 0.40f), new SkyColor(0.06f, 0.08f, 0.15f), new SkyColor(0.015f, 0.025f, 0.07f),
+            new SkyColor(0.14f, 0.16f, 0.24f), new SkyColor(0.18f, 0.22f, 0.36f));
 
         /// <summary>
         /// The sky at a distance down the mountain. headlamp widens what the rider can see at night.
@@ -143,6 +180,8 @@ namespace Shredsquatch.Rendering
                     LightColor = SkyColor.Lerp(sunset.Light, Moon.Light, t),
                     LightIntensity = sunset.Intensity + (Moon.Intensity - sunset.Intensity) * t,
                     Ambient = SkyColor.Lerp(sunset.Ambient, Moon.Ambient, t),
+                    Equator = SkyColor.Lerp(sunset.Equator, Moon.Equator, t),
+                    Ground = SkyColor.Lerp(sunset.Ground, Moon.Ground, t),
                     Horizon = SkyColor.Lerp(sunset.Horizon, Moon.Horizon, t),
                     Zenith = SkyColor.Lerp(sunset.Zenith, Moon.Zenith, t)
                 };
@@ -170,6 +209,8 @@ namespace Shredsquatch.Rendering
                 LightColor = SkyColor.Lerp(a.Light, b.Light, t),
                 LightIntensity = a.Intensity + (b.Intensity - a.Intensity) * t,
                 Ambient = SkyColor.Lerp(a.Ambient, b.Ambient, t),
+                Equator = SkyColor.Lerp(a.Equator, b.Equator, t),
+                Ground = SkyColor.Lerp(a.Ground, b.Ground, t),
                 Horizon = SkyColor.Lerp(a.Horizon, b.Horizon, t),
                 Zenith = SkyColor.Lerp(a.Zenith, b.Zenith, t)
             };
