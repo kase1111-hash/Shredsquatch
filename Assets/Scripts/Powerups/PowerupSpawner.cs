@@ -30,12 +30,24 @@ namespace Shredsquatch.Powerups
         // Seeded random for deterministic powerup spawning (leaderboard fairness)
         private System.Random _seededRandom;
 
-        // The glacier's crevasses: no pickup over one or close enough to lure the rider in
+        // The glacier's crevasses and the cabins and lodges: no pickup over a crevasse or close
+        // enough to lure the rider in, none inside a building
         private TerrainGenerator _terrain;
         private bool _terrainSought;
 
-        // Sideways steps (metres) tried, in order, to move a pickup clear of a crevasse
-        private static readonly float[] CrevasseDodges = { 0f, 8f, -8f, 16f, -16f, 24f, -24f };
+        // Sideways steps (metres) tried, in order, to move a pickup clear of a crevasse, a
+        // building's walls or a tree or rock
+        private static readonly float[] Dodges = { 0f, 8f, -8f, 16f, -16f, 24f, -24f };
+
+        // No pickup within this of anything a crash comes from (a tree or a rock), looked for
+        // in a ball this far above the snow: a coin there would lead the rider into it
+        private const float SolidClearance = 1.5f;
+        private const float SolidProbeHeight = 1f;
+
+        // Where the trees' and rocks' colliders are: Default (0) for the procedural factory's,
+        // Obstacles (10) for the prefabs', the cliffs' and the buildings' solids
+        private const int SolidMask = (1 << 0) | (1 << 10);
+        private readonly Collider[] _solidHits = new Collider[16];
 
         private void Start()
         {
@@ -147,8 +159,9 @@ namespace Shredsquatch.Powerups
             spawnPos.z += SeededRandomRange(100f, 200f);
             spawnPos.x += SeededRandomRange(-30f, 30f);
 
-            // Never over or beside a crevasse: step sideways clear of it, or leave this one out
-            if (!TryDodgeCrevasses(ref spawnPos.x, spawnPos.z)) return;
+            // Never over or beside a crevasse, in a building or in a tree or rock: step sideways
+            // clear of it, or leave this one out
+            if (!TryDodge(ref spawnPos.x, spawnPos.z)) return;
             spawnPos.y = GroundHeightAt(spawnPos) + _spawnHeight;
 
             GameObject powerup = Instantiate(prefab, spawnPos, Quaternion.identity);
@@ -165,8 +178,8 @@ namespace Shredsquatch.Powerups
             // Slight curve to the line
             float curveAmount = SeededRandomRange(-0.5f, 0.5f);
 
-            // On the glacier the whole line steps sideways clear of the crevasses; any coin
-            // still too close to one is left out
+            // The whole line steps sideways clear of the crevasses, the buildings and the trees
+            // and rocks; any coin still blocked is left out
             float dodge = CoinLineDodge(baseX, curveAmount, zPosition);
 
             for (int i = 0; i < _coinsPerLine; i++)
@@ -174,7 +187,7 @@ namespace Shredsquatch.Powerups
                 float t = _coinsPerLine > 1 ? i / (float)(_coinsPerLine - 1) : 0f;
                 float x = baseX + dodge + Mathf.Sin(t * Mathf.PI) * curveAmount * 20f;
                 float z = zPosition + t * _coinLineLength;
-                if (NearCrevasse(x, z)) continue;
+                if (Blocked(x, z)) continue;
 
                 Vector3 spawnPos = new Vector3(x, 0f, z);
                 spawnPos.y = GroundHeightAt(spawnPos) + _spawnHeight;
@@ -185,45 +198,51 @@ namespace Shredsquatch.Powerups
         }
 
         /// <summary>
-        /// The first sideways step (CrevasseDodges) that keeps a coin line clear of every
-        /// crevasse; 0 off the glacier, or when none does.
+        /// The first sideways step (Dodges) that keeps every coin of a line clear (Blocked);
+        /// 0 when none does.
         /// </summary>
         private float CoinLineDodge(float baseX, float curveAmount, float zPosition)
         {
-            if (!MayNearCrevasse(zPosition, zPosition + _coinLineLength)) return 0f;
-
-            for (int d = 0; d < CrevasseDodges.Length; d++)
+            for (int d = 0; d < Dodges.Length; d++)
             {
                 bool clear = true;
                 for (int i = 0; i < _coinsPerLine && clear; i++)
                 {
                     float t = _coinsPerLine > 1 ? i / (float)(_coinsPerLine - 1) : 0f;
-                    float x = baseX + CrevasseDodges[d] + Mathf.Sin(t * Mathf.PI) * curveAmount * 20f;
-                    clear = !NearCrevasse(x, zPosition + t * _coinLineLength);
+                    float x = baseX + Dodges[d] + Mathf.Sin(t * Mathf.PI) * curveAmount * 20f;
+                    clear = !Blocked(x, zPosition + t * _coinLineLength);
                 }
-                if (clear) return CrevasseDodges[d];
+                if (clear) return Dodges[d];
             }
             return 0f;
         }
 
         /// <summary>
-        /// Move x sideways by the first step (CrevasseDodges) that puts (x, z) clear of the
-        /// crevasses. False when none does.
+        /// Move x sideways by the first step (Dodges) that puts (x, z) clear (Blocked). False
+        /// when none does.
         /// </summary>
-        private bool TryDodgeCrevasses(ref float x, float z)
+        private bool TryDodge(ref float x, float z)
         {
-            if (!MayNearCrevasse(z, z)) return true;
-
-            for (int d = 0; d < CrevasseDodges.Length; d++)
+            for (int d = 0; d < Dodges.Length; d++)
             {
-                float candidate = x + CrevasseDodges[d];
-                if (!NearCrevasse(candidate, z))
+                float candidate = x + Dodges[d];
+                if (!Blocked(candidate, z))
                 {
                     x = candidate;
                     return true;
                 }
             }
             return false;
+        }
+
+        /// <summary>
+        /// True where no pickup may go: over a crevasse or within GlacierLayout.KeepOut of one,
+        /// inside a cabin's or a lodge's solid parts (StructureLayout.Blocks), or within
+        /// SolidClearance of a tree or a rock.
+        /// </summary>
+        private bool Blocked(float x, float z)
+        {
+            return NearCrevasse(x, z) || InBuilding(x, z) || NearSolid(x, z);
         }
 
         /// <summary>False for stretches of slope no crevasse can come near (all of it above the glacier).</summary>
@@ -240,6 +259,43 @@ namespace Shredsquatch.Powerups
             TerrainGenerator terrain = FindTerrain();
             if (terrain == null) return false;
             return GlacierLayout.NearCrevasse(terrain.Seed, terrain.Features, x, z, GlacierLayout.KeepOut);
+        }
+
+        /// <summary>True inside a cabin's walls or a lodge's footprint.</summary>
+        private bool InBuilding(float x, float z)
+        {
+            TerrainGenerator terrain = FindTerrain();
+            if (terrain == null) return false;
+            return StructureLayout.Blocks(terrain.Seed, terrain.Features, x, z);
+        }
+
+        /// <summary>
+        /// True when a collider tagged Tree or Rock (on it or on its parent, as CrashHandler tells
+        /// an obstacle) is within SolidClearance of the point SolidProbeHeight above the snow.
+        /// Triggers (coins, targets) are passed over.
+        /// </summary>
+        private bool NearSolid(float x, float z)
+        {
+            if (_player == null) return false;
+
+            Vector3 probe = new Vector3(x, 0f, z);
+            probe.y = GroundHeightAt(probe) + SolidProbeHeight;
+            int count = Physics.OverlapSphereNonAlloc(probe, SolidClearance, _solidHits, SolidMask, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                Collider hit = _solidHits[i];
+                if (hit != null && IsSolid(hit.transform)) return true;
+            }
+            return false;
+        }
+
+        private static bool IsSolid(Transform t)
+        {
+            if (t.CompareTag("Tree") || t.CompareTag("Rock")) return true;
+
+            // Colliders are sometimes on a child of the tagged prefab root
+            Transform parent = t.parent;
+            return parent != null && (parent.CompareTag("Tree") || parent.CompareTag("Rock"));
         }
 
         /// <summary>The rider's terrain (as their CrevasseWatcher knows it), looked for once.</summary>
