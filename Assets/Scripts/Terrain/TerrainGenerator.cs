@@ -139,6 +139,8 @@ namespace Shredsquatch.Terrain
                 DestroyMaterial(_parkMaterials.Marker);
                 _parkMaterials = null;
             }
+
+            TintRelease();
         }
 
         private static void DestroyMaterial(Material material)

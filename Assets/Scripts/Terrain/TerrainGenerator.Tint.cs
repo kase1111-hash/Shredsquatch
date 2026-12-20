@@ -98,8 +98,7 @@ namespace Shredsquatch.Terrain
         }
 
         /// <summary>
-        /// Destroys the ground's material and palette. TerrainGenerator.OnDestroy should call it,
-        /// as it destroys the park materials.
+        /// Destroys the ground's material and palette. OnDestroy calls it, after the park materials.
         /// </summary>
         private void TintRelease()
         {

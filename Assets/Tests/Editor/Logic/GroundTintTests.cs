@@ -448,6 +448,23 @@ namespace Shredsquatch.Tests.Editor
 
         #endregion
 
+        [Test]
+        public void ForestBands_AreTheOnesThatArePlanted()
+        {
+            // The tinted forest floor beside a groomed run and ForestLayout's band trees are one
+            // band: the same distances from the run's centre and the same share of stations kept
+            Assert.AreEqual(ForestLayout.BandNear, GroundTint.BandNear, "near edge");
+            Assert.AreEqual(ForestLayout.BandFar, GroundTint.BandFar, "far edge");
+
+            double stations = 100 / ((ForestLayout.StationMin + ForestLayout.StationMax) * 0.5);
+            double everyStation = 2 * ForestLayout.BandRows * stations * (1 - ForestLayout.GladeShare);
+            double[] kept = { GroundTint.BandTutorial, GroundTint.BandForest, GroundTint.BandExtreme };
+            for (int zone = 0; zone < kept.Length; zone++)
+            {
+                Assert.AreEqual(ForestLayout.BandTreesPer100m(zone) / everyStation, kept[zone], 1e-12, $"zone {zone}");
+            }
+        }
+
         // The chunk's apron height map as TerrainGenerator.GenerateHeightMap makes it (without the
         // base noise): heights in units of HeightMultiplier, vertex (x, y) at [x + 1, y + 1], world
         // positions from global vertex indices

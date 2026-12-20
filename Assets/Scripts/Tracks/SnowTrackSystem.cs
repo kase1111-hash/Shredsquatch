@@ -32,7 +32,7 @@ namespace Shredsquatch.Tracks
         /// <summary>How far above the drawn snow the marks lie (metres).</summary>
         public const float SurfaceLift = TrackProfile.SurfaceLift;
 
-        /// <summary>Drawn after the sky (2501-2504) and before the falling snow (3000).</summary>
+        /// <summary>Drawn after the sky (2501-2505) and before the falling snow (3000).</summary>
         public const int RenderQueue = 2990;
 
         private const int MaxStrokes = 32;
