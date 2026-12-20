@@ -221,6 +221,13 @@ namespace Shredsquatch.Core
                 _flowUI = new GameObject("GameFlowUI").AddComponent<GameFlowUI>();
             }
 
+            // The on-screen touch controls: out of sight until a finger touches the screen (or the
+            // browser says it is a phone or a tablet)
+            if (TouchControls.Instance == null)
+            {
+                new GameObject("TouchControls").AddComponent<TouchControls>();
+            }
+
             _tutorial = new GameObject("TutorialPrompts").AddComponent<TutorialPrompts>();
 
             if (EnvironmentController.Instance == null)
