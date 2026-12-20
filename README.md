@@ -54,7 +54,7 @@ Along the way you can throw snowballs: snowmen, signs, balloons and decorated Ch
 - Wildlife from 0.5km down to the glacier: flocks of birds that burst from the trees, elk herds that watch you and scatter, snow foxes that lie down and blend into the snow, and in Standard runs a bear that runs from you and pays 2,000 points when you ride into it (a throw makes it stumble). Each animal is a low-poly model built and animated in code (elk, foxes and the bear share one four-legged rig), with synthesized calls of its own
 
 **What doesn't work yet:**
-- The 9 custom URP shaders (snow sparkle, fur, glows, trails, aurora) are written, but no object uses them: everything renders with URP Lit
+- The 9 custom URP shaders (snow sparkle, snow tracks, fur, glows, trails, aurora) are written, but no object uses them: the world renders with URP Lit, and builds leave them out
 - Platform leaderboard integration (Steam/itch.io — currently local-only)
 - Object pooling (terrain uses Instantiate/Destroy — planned optimization)
 - Moon phases and the aurora (night has stars, a moon, a moonlit slope and the headlamp)
@@ -64,7 +64,7 @@ Along the way you can throw snowballs: snowmen, signs, balloons and decorated Ch
 - Abandoned chairlifts (the tower and chair models exist, but nothing places them on the slope; the cable grind and night lighting are design only)
 - Recorded audio: the WAV files under `Assets/Audio` are silent placeholders and are not used
 
-**Run in Unity, not yet played by hand:** the project opens and compiles in Unity 2023.2.20f1, its Edit Mode (976) and Play Mode (85) suites pass in the Editor, and a scripted Play Mode run from the title screen to the results screen finishes with nothing in the console. Screenshots of that run were taken with software rendering on a machine with no graphics card, so they show what the game draws but not how fast. A second scripted run, staged to show each animal and the tracks by day and at dusk, also finished with nothing in the console, its screenshots taken the same way. A third threw an aimed snowball at a running bear from a rider at 120 km/h some 13-15m behind it, at 13 points from 3.6km to 8.3km down: 10 hit and tripped it; one missed as the bear swerved round a tree, and two passed just over a bear that had dropped out of sight past a brow. Nobody has ridden it with a keyboard or controller yet: feel, 3D sound, frame rate on real graphics hardware and the WebGL build are untested, and how the forest rides at speed is the first thing to judge. The tracks at night, the animals' calls and how hard the bear is to catch have been checked only by numbers and tests, not by eye, ear or hand.
+**Run in Unity, not yet played by hand:** the project opens and compiles in Unity 2023.2.20f1, its Edit Mode (976) and Play Mode (85) suites pass in the Editor, and a scripted Play Mode run from the title screen to the results screen finishes with nothing in the console. Screenshots of that run were taken with software rendering on a machine with no graphics card, so they show what the game draws but not how fast. A second scripted run, staged to show each animal and the tracks by day and at dusk, also finished with nothing in the console, its screenshots taken the same way. A third threw an aimed snowball at a running bear from a rider at 120 km/h some 13-15m behind it, at 13 points from 3.6km to 8.3km down: 10 hit and tripped it; one missed as the bear swerved round a tree, and two passed just over a bear that had dropped out of sight past a brow. Nobody has ridden it with a keyboard or controller yet: feel, 3D sound and frame rate on real graphics hardware are untested, and how the forest rides at speed is the first thing to judge. The web build has only been run by a script, in a headless browser with software rendering (see [Play in a browser](#play-in-a-browser)). The tracks at night, the animals' calls and how hard the bear is to catch have been checked only by numbers and tests, not by eye, ear or hand.
 
 ### Homages to SkiFree
 
@@ -72,6 +72,42 @@ Along the way you can throw snowballs: snowmen, signs, balloons and decorated Ch
 - Classic obstacles (trees, rocks) with modern flair
 - "Get me off this mountain!" achievement unlock
 - A Classic Yeti skin for the Sasquatch (unlocked by a 5km run, picked in Settings)
+
+## Play in a browser
+
+The game builds for WebGL 2 and runs in a current desktop Chrome, Edge, Firefox or Safari, with a keyboard and mouse or a gamepad.
+
+**Build it.** You need Unity 2023.2.20f1 with WebGL Build Support. In the Editor, **Shredsquatch > Build for Web** writes the game to `Builds/WebGL`. From a terminal (`Unity` is the Editor binary):
+
+```bash
+Unity -batchmode -quit -projectPath . -buildTarget WebGL -executeMethod Shredsquatch.Editor.WebBuild.BuildFromCommandLine -buildPath Builds/WebGL
+```
+
+Add `-development` for a build that names its functions and logs every exception with its stack trace. It is about twice the size.
+
+**Serve it.** The files are not compressed, so any static web server can host the folder. A browser won't start the game from a file opened straight from the disk.
+
+```bash
+python3 -m http.server 8000 --directory Builds/WebGL
+```
+
+Then open http://localhost:8000.
+
+`WebBuild` (`Assets/Scripts/Editor/WebBuild.cs`) sets the web player settings on every build, so a build never depends on what the Player Settings window last held:
+- Uncompressed files and single-threaded WebAssembly, so the server needs no special headers
+- IL2CPP with exceptions on: an error is logged and the game goes on, as in the Editor
+- WebGL 2 only, which URP's linear colour needs
+- 256 MB of memory to start, growing as needed up to 2 GB
+
+The web build uses the Medium quality level. A release build is about 35 MB uncompressed, and about 13 MB with gzip.
+
+**On the web:**
+- Saves (bests, unlocks, achievements and settings) stay in that browser's storage, for the address the game is served from
+- Sound starts after your first click or key press
+- Click the game during a run to steer with the mouse. Esc gives the mouse back (the browser keeps that first press), and a second Esc pauses; P pauses straight away
+- The title screen has no QUIT button
+
+So far the web build has been run only by a script, in a headless browser that draws in software at about 11 frames a second. It loads, and the title screen, a run, a jump, the chase view and the pause menu work with nothing in the console. Its frame rate on real graphics hardware has not been measured.
 
 ## Features
 
@@ -401,7 +437,7 @@ Fog is what limits how far you can see, so you react rather than plan.
 
 Trees stand in groves some 60-90m across, with open glades between them to ride through.
 
-**Seeding:** Daily global seed for leaderboards + player-custom seeds.
+**Seeding:** The scene sets seed 42, so every run is on the same mountain. With the seed at 0 the generator takes one from the date (a new mountain each day), and the Editor's Randomize Seed button picks a random one. The game itself has no seed choice.
 
 ### Abandoned Chairlifts
 
@@ -940,7 +976,7 @@ Assets/
 ├── Prefabs/               # Prefabs with simple collision shapes; `ModelArt` swaps in their code-built model at runtime
 ├── Scenes/                # GameScene.unity
 ├── Audio/                 # Music/ and SFX/ placeholder WAVs (silent, unused)
-├── Materials/             # 20+ materials
+├── Materials/             # 16 materials
 ├── Input/                 # Input action mappings
 └── Settings/              # Project configuration
 ```
@@ -1139,14 +1175,14 @@ Clips are generated a few milliseconds per frame behind the title screen: the me
 
 - Chunk-based terrain streaming (load 512 m around the rider, unload beyond 768 m)
 - Shader property caching via PropertyToID
-- 60 FPS target for WebGL
-- Performance monitoring with quality scaling (PerformanceMonitor.cs)
+- The web build runs at the browser's frame rate (usually the display's refresh rate)
+- `PerformanceMonitor` (a frame-rate counter and debug overlay) and `WebGLCompatibility` (browser checks and a 60 fps cap) are written, but nothing creates them at runtime
 
 ### Export Targets
 
 | Platform | Status |
 |----------|--------|
-| WebGL | Primary target, 60fps, HTML5/WebGL 2.0 |
+| WebGL | Primary target: builds and runs in a browser with WebGL 2 (see [Play in a browser](#play-in-a-browser)) |
 | Windows | Standalone build supported |
 | macOS | Planned |
 | Linux | Planned |

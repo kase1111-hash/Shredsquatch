@@ -70,7 +70,10 @@ Tools/
 3. Press Play
 
 ### Building
-- **WebGL**: Build Settings → Switch to WebGL → Build
+- **WebGL**: Shredsquatch → Build for Web, or from a shell
+  `Unity -batchmode -quit -projectPath . -buildTarget WebGL -executeMethod Shredsquatch.Editor.WebBuild.BuildFromCommandLine`
+  (`-buildPath`, `-development`). `WebBuild` sets the web player settings itself; serve
+  `Builds/WebGL` with any static server (README: Play in a browser)
 - **Standalone**: Build Settings → PC, Mac & Linux Standalone → Build
 
 ### Running Tests
@@ -96,6 +99,11 @@ anything that renders.
   custom layers, and then `LayerMask.NameToLayer("Ground")` is -1 everywhere.
 - Every file and folder under `Assets/` needs its `.meta` committed with it, a new `Logic/`
   folder included; CI lists any that are missing.
+- Every URP asset needs `m_Textures` (blue noise and Bayer matrix). URP reads them every
+  frame; the Editor fills in missing ones but a build does not. The Editor plays on High,
+  while the web defaults to Medium and Android and iOS to Low, so check all three.
+- A build re-saves the URP assets and `ProjectSettings.asset` in Unity's full format and
+  writes Burst JSON files. Keep only the change you meant to make.
 
 ### Running Tests Without Unity
 ```bash

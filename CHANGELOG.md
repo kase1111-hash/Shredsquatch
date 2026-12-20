@@ -156,9 +156,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   menu; crash, trick and jump state survived a restart; the Sasquatch,
   powerup timers and magnetised coins kept running after a run ended
 - The Sasquatch reported a distance of 0 on the frame it first appeared
+- On a platform whose default quality level is Low or Medium (the web,
+  Android and iOS) the game stopped on its first frame. The Low and Medium
+  URP assets did not name the two dithering textures URP reads every frame,
+  so URP threw a NullReferenceException each frame, which in a web build
+  ends the page. They now point at URP's own blue noise and Bayer matrix
+  textures, as the High asset already did. The Editor uses High, which is
+  why it never showed
 
 ### Added
 
+- A web build. **Shredsquatch > Build for Web** in the Editor, or
+  `-executeMethod Shredsquatch.Editor.WebBuild.BuildFromCommandLine` from a
+  terminal (`-buildPath`, `-development`), writes a WebGL 2 build to
+  `Builds/WebGL`. `WebBuild` sets the web player settings each time:
+  uncompressed files any static server can host, single-threaded
+  WebAssembly, IL2CPP with full exception support (an error is logged and
+  the game goes on, as in the Editor; a development build adds stack traces
+  and function names), WebGL 2 only and 256 MB of memory growing up to
+  2 GB. The README's Play in a browser section has the commands
 - Tracks in the snow (`SnowTrackSystem`, `BoardTracks`). The board cuts a
   groove; leaning 30° or more, a narrower, deeper carve with a berm of snow
   on the outside of the turn; braking, a wide, shallow skid; where the
