@@ -4,6 +4,7 @@ using UnityEngine.Rendering;
 using Shredsquatch.Art;
 using Shredsquatch.Core;
 using Shredsquatch.Procedural;
+using Shredsquatch.Rendering;
 
 namespace Shredsquatch.Player
 {
@@ -98,10 +99,13 @@ namespace Shredsquatch.Player
         private bool _hooked;
         private bool _stageLit;
 
-        // The world's ambient light, set aside while the stage's fill stands in for it: one flat
-        // colour, or the three of a trilight (from above, from the side, from below)
+        // The world's ambient light, set aside while the stage's fill stands in for it: the probe
+        // the run writes from three colours, one flat colour, or the three of a trilight (from
+        // above, from the side, from below)
+        private bool _probeSwapped;
         private bool _flatSwapped;
         private bool _trilightSwapped;
+        private SphericalHarmonicsL2 _worldProbe;
         private Color _worldAmbient;
         private Color _worldEquator;
         private Color _worldGround;
@@ -341,14 +345,21 @@ namespace Shredsquatch.Player
             }
             if (_key != null) _key.enabled = true;
 
-            // The game keeps a trilight or a flat ambient light; any other kind is the scene's
-            // own and stays. A trilight keeps its mode and takes the stage's fill in all three of
-            // its colours (from above, the side and below), so the figure is filled evenly, as by
-            // the flat fill, and not with the run's dusk or night.
+            // The game keeps its ambient light as a probe written from three colours
+            // (EnvironmentController) or as one flat colour, and a scene may be set to a trilight;
+            // any other kind is the scene's own and stays. The probe and the trilight keep their
+            // mode and take the stage's fill from every side (above, the side and below), so the
+            // figure is filled evenly, as by the flat fill, and not with the run's dusk or night.
             AmbientMode mode = RenderSettings.ambientMode;
+            _probeSwapped = mode == AmbientMode.Custom;
             _trilightSwapped = mode == AmbientMode.Trilight;
             _flatSwapped = mode == AmbientMode.Flat;
-            if (_trilightSwapped)
+            if (_probeSwapped)
+            {
+                _worldProbe = RenderSettings.ambientProbe;
+                RenderSettings.ambientProbe = EnvironmentController.FlatProbe(StageAmbient);
+            }
+            else if (_trilightSwapped)
             {
                 _worldAmbient = RenderSettings.ambientSkyColor;
                 _worldEquator = RenderSettings.ambientEquatorColor;
@@ -379,7 +390,11 @@ namespace Shredsquatch.Player
             }
             _dimmed.Clear();
 
-            if (_trilightSwapped)
+            if (_probeSwapped)
+            {
+                RenderSettings.ambientProbe = _worldProbe;
+            }
+            else if (_trilightSwapped)
             {
                 RenderSettings.ambientSkyColor = _worldAmbient;
                 RenderSettings.ambientEquatorColor = _worldEquator;
@@ -389,6 +404,7 @@ namespace Shredsquatch.Player
             {
                 RenderSettings.ambientLight = _worldAmbient;
             }
+            _probeSwapped = false;
             _trilightSwapped = false;
             _flatSwapped = false;
             RenderSettings.reflectionIntensity = _worldReflections;

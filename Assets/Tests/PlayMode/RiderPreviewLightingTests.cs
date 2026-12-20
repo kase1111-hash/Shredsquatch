@@ -4,6 +4,7 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.TestTools;
 using Shredsquatch.Player;
+using Shredsquatch.Rendering;
 
 namespace Shredsquatch.Tests.PlayMode
 {
@@ -12,8 +13,9 @@ namespace Shredsquatch.Tests.PlayMode
     /// while its camera draws, the world's sun (here the moon) is off, the stage's key, a
     /// directional light every quality level draws, is on, and the run's ambient light and
     /// reflections are set aside. Around that draw the world's lighting is exactly as it was.
-    /// The run's ambient is a trilight (three colours) or, switched back, one flat colour:
-    /// both are covered.
+    /// The run's ambient is a probe written from three colours (EnvironmentController) or,
+    /// switched back, one flat colour, and a scene may be set to a trilight: all three are
+    /// covered.
     /// </summary>
     [TestFixture]
     public class RiderPreviewLightingTests
@@ -39,6 +41,7 @@ namespace Shredsquatch.Tests.PlayMode
         private Color _savedSky;
         private Color _savedEquator;
         private Color _savedGround;
+        private SphericalHarmonicsL2 _savedProbe;
         private float _savedReflections;
 
         // What the world looked like while the preview's camera drew
@@ -50,6 +53,7 @@ namespace Shredsquatch.Tests.PlayMode
         private Color _skyInPreview;
         private Color _equatorInPreview;
         private Color _groundInPreview;
+        private SphericalHarmonicsL2 _probeInPreview;
         private float _reflectionsInPreview;
 
         [UnitySetUp]
@@ -60,6 +64,7 @@ namespace Shredsquatch.Tests.PlayMode
             _savedSky = RenderSettings.ambientSkyColor;
             _savedEquator = RenderSettings.ambientEquatorColor;
             _savedGround = RenderSettings.ambientGroundColor;
+            _savedProbe = RenderSettings.ambientProbe;
             _savedReflections = RenderSettings.reflectionIntensity;
 
             RenderSettings.ambientMode = AmbientMode.Flat;
@@ -93,6 +98,7 @@ namespace Shredsquatch.Tests.PlayMode
             RenderSettings.ambientSkyColor = _savedSky;
             RenderSettings.ambientEquatorColor = _savedEquator;
             RenderSettings.ambientGroundColor = _savedGround;
+            RenderSettings.ambientProbe = _savedProbe;
             RenderSettings.reflectionIntensity = _savedReflections;
         }
 
@@ -109,6 +115,7 @@ namespace Shredsquatch.Tests.PlayMode
             _skyInPreview = RenderSettings.ambientSkyColor;
             _equatorInPreview = RenderSettings.ambientEquatorColor;
             _groundInPreview = RenderSettings.ambientGroundColor;
+            _probeInPreview = RenderSettings.ambientProbe;
             _reflectionsInPreview = RenderSettings.reflectionIntensity;
         }
 
@@ -117,6 +124,24 @@ namespace Shredsquatch.Tests.PlayMode
             Assert.AreEqual(expected.r, actual.r, 1e-4f, what + " (red)");
             Assert.AreEqual(expected.g, actual.g, 1e-4f, what + " (green)");
             Assert.AreEqual(expected.b, actual.b, 1e-4f, what + " (blue)");
+        }
+
+        private static Color Sample(SphericalHarmonicsL2 probe, Vector3 direction)
+        {
+            var results = new Color[1];
+            probe.Evaluate(new[] { direction }, results);
+            return results[0];
+        }
+
+        private static void AssertSameProbe(SphericalHarmonicsL2 expected, SphericalHarmonicsL2 actual, string what)
+        {
+            for (int channel = 0; channel < 3; channel++)
+            {
+                for (int i = 0; i < 9; i++)
+                {
+                    Assert.AreEqual(expected[channel, i], actual[channel, i], 1e-6f, $"{what}: channel {channel}, coefficient {i}");
+                }
+            }
         }
 
         /// <summary>Opens the settings page's preview and finds its camera and key light.</summary>
@@ -208,6 +233,49 @@ namespace Shredsquatch.Tests.PlayMode
             AssertSameColor(NightAmbient, RenderSettings.ambientSkyColor, "the night's light from above");
             AssertSameColor(NightEquator, RenderSettings.ambientEquatorColor, "the night's light from the side");
             AssertSameColor(NightGround, RenderSettings.ambientGroundColor, "the night's light from below");
+        }
+
+        [UnityTest]
+        public IEnumerator UnderTheRunsProbe_ThePreviewIsFilledFromEverySide_AndTheWorldGetsItsProbeBack()
+        {
+            // The game's own ambient: a probe written from three colours, from above, from the
+            // side and from below
+            RenderSettings.ambientMode = AmbientMode.Custom;
+            SphericalHarmonicsL2 night = EnvironmentController.GradientProbe(NightAmbient, NightEquator, NightGround);
+            RenderSettings.ambientProbe = night;
+            Assert.Less(Sample(night, Vector3.up).grayscale, 0.1f, "the night is dark from above");
+
+            OpenPreview();
+
+            RenderPipelineManager.beginCameraRendering += Watch;
+            for (int i = 0; i < 10 && _previewDraws == 0; i++) yield return null;
+            if (_previewDraws == 0) Assert.Ignore("Nothing is drawn here (no graphics device or render pipeline), so there is no preview draw to look at");
+
+            Assert.IsFalse(_moonOnInPreview, "the moon was off while the preview drew");
+            Assert.IsFalse(_keyOffInPreview, "the stage's key was on");
+            Assert.AreEqual(AmbientMode.Custom, _modeInPreview, "the ambient keeps its mode");
+            Color above = Sample(_probeInPreview, Vector3.up);
+            Assert.Greater(above.grayscale, 0.15f, "a daylight fill from above, not the night's dark blue");
+            AssertSameColor(above, Sample(_probeInPreview, Vector3.right), "the same fill from the side");
+            AssertSameColor(above, Sample(_probeInPreview, Vector3.down), "and from below");
+            Assert.Greater(_reflectionsInPreview, NightReflections, "and the daytime reflections");
+
+            // Between its draws the world has its own probe back, exactly
+            Assert.IsTrue(_moon.enabled, "the moon is back on");
+            Assert.IsFalse(_key.enabled, "the stage's key is off again");
+            Assert.AreEqual(AmbientMode.Custom, RenderSettings.ambientMode, "still the probe");
+            AssertSameProbe(night, RenderSettings.ambientProbe, "the night's probe");
+            Assert.AreEqual(NightReflections, RenderSettings.reflectionIntensity, 1e-5f, "the night's reflections");
+
+            // Closed, the preview draws no more and leaves the world's lighting alone
+            _preview.SetVisible(false);
+            int draws = _previewDraws;
+            yield return null;
+            yield return null;
+            Assert.AreEqual(draws, _previewDraws, "no preview draws once the page is closed");
+            Assert.IsTrue(_moon.enabled);
+            Assert.IsFalse(_key.enabled);
+            AssertSameProbe(night, RenderSettings.ambientProbe, "the night's probe");
         }
     }
 }

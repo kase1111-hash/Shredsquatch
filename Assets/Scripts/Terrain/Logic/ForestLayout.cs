@@ -331,26 +331,49 @@ namespace Shredsquatch.Terrain
             return added;
         }
 
+        /// <summary>
+        /// Where the thicket of cell (i, j) would stand (the cells are ThicketCell square, cell i
+        /// running from i ThicketCell to (i + 1) ThicketCell): its centre, anywhere in the middle
+        /// 60 % of the cell, so its trees, and anything drawn up to 0.2 ThicketCell round it (the
+        /// ground tint's thicket floor), stay inside the cell. Whether it is there is HasThicket.
+        /// </summary>
+        public static void ThicketCentre(int seed, int i, int j, out double cx, out double cz)
+        {
+            uint centre = TerrainFeatures.Hash(seed, i, j * ThicketSlots + ThicketSlots - 1, SaltThicketTree);
+            cx = (i + 0.2 + 0.6 * ((centre & 0xFFFF) / 65536.0)) * ThicketCell;
+            cz = (j + 0.2 + 0.6 * ((centre >> 16) / 65536.0)) * ThicketCell;
+        }
+
+        /// <summary>
+        /// True if cell (i, j) holds a thicket, centred at (cx, cz) as ThicketCentre gives it: the
+        /// zone's chance came up and the groves are thick there (groveCover is
+        /// TerrainGenerator.GroveCover). Some of its trees may still be kept off by the runs, the
+        /// ice, the start lane or the caller's blocked ground.
+        /// </summary>
+        public static bool HasThicket(int seed, int i, int j, double cx, double cz, Func<double, double, double> groveCover)
+        {
+            if (groveCover == null) return false;
+
+            uint on = TerrainFeatures.Hash(seed, i, j, SaltThicket);
+            double chance = cz < OpeningZ ? OpeningChance : ThicketChance[ZoneOf(cz)];
+            if ((on >> 8) * (1.0 / 16777216.0) >= chance) return false;
+
+            double cover = groveCover(cx, cz);
+            return cover >= ThicketCover;
+        }
+
         // The thicket of cell (i, j), if it has one: the trees of it inside the rectangle
         private static int AddThicket(int seed, TerrainFeatureSettings s, int i, int j, double minX, double minZ,
             double maxX, double maxZ, Func<double, double, double> groveCover, Func<double, double, bool> blocked, List<Tree> output)
         {
-            // The centre anywhere in the middle 60 % of the cell
-            uint centre = TerrainFeatures.Hash(seed, i, j * ThicketSlots + ThicketSlots - 1, SaltThicketTree);
-            double cx = (i + 0.2 + 0.6 * ((centre & 0xFFFF) / 65536.0)) * ThicketCell;
-            double cz = (j + 0.2 + 0.6 * ((centre >> 16) / 65536.0)) * ThicketCell;
+            ThicketCentre(seed, i, j, out double cx, out double cz);
             if (cx + ThicketRadius < minX || cx - ThicketRadius >= maxX || cz + ThicketRadius < minZ || cz - ThicketRadius >= maxZ)
             {
                 return 0;
             }
+            if (!HasThicket(seed, i, j, cx, cz, groveCover)) return 0;
 
             uint on = TerrainFeatures.Hash(seed, i, j, SaltThicket);
-            double chance = cz < OpeningZ ? OpeningChance : ThicketChance[ZoneOf(cz)];
-            if ((on >> 8) * (1.0 / 16777216.0) >= chance) return 0;
-
-            double cover = groveCover(cx, cz);
-            if (!(cover >= ThicketCover)) return 0;
-
             int count = ThicketMin + (int)((on & 0xFF) % (uint)(ThicketMax - ThicketMin + 1));
             int added = 0;
             for (int k = 0; k < count; k++)

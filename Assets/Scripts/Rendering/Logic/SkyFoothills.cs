@@ -61,13 +61,12 @@ namespace Shredsquatch.Rendering
         /// </summary>
         public static readonly SkyColor ForestAlbedo = new SkyColor(0.13f, 0.30f, 0.11f);
 
-        /// <summary>How much lighter or darker a column's trees are at most, as a fraction of every channel alike.</summary>
-        public const float ShadeSpread = 0.15f;
-
-        /// <summary>Clearings and scree: the ground of about one column in six, from the haze line to the forest top.</summary>
-        public static readonly SkyColor BareAlbedo = new SkyColor(0.42f, 0.31f, 0.20f);
-
-        public const float BareShare = 1f / 6f;
+        /// <summary>
+        /// How much lighter or darker a column's trees are at most, as a fraction of every channel
+        /// alike: enough to mottle the forest, not so much that the columns read as stripes. (A
+        /// brown clearing in one column in six, tried before, showed as red and orange streaks.)
+        /// </summary>
+        public const float ShadeSpread = 0.08f;
 
         public static readonly SkyColor RockAlbedo = new SkyColor(0.50f, 0.42f, 0.34f);
         public static readonly SkyColor SnowAlbedo = new SkyColor(0.95f, 0.97f, 1.00f);
@@ -206,17 +205,11 @@ namespace Shredsquatch.Rendering
             return 1f + ShadeSpread * (2f * Unit(Wrap(column), ShadeStream) - 1f);
         }
 
-        /// <summary>A column that shows bare ground (a clearing or scree) below the tree line, by a fixed hash.</summary>
-        public static bool IsBare(int column)
-        {
-            return Unit(Wrap(column), BareStream) < BareShare;
-        }
-
         /// <summary>
         /// A row's colour in a column. The foot is the haze itself, so the hills come out of the
         /// fogged snow without an edge. Above it the ground is lit by the sky and a share of the
         /// sun, then hazed by its distance; a column that is wooded to the top keeps the colour
-        /// of its forest top (or of its clearing) up to its crest. clear is 1 in fair weather and
+        /// of its forest top up to its crest. clear is 1 in fair weather and
         /// 0 in a storm, which hides the hills in the fog's colour.
         /// </summary>
         public static SkyColor FoothillColor(SkyState sky, int row, int column, float clear)
@@ -250,7 +243,7 @@ namespace Shredsquatch.Rendering
         // the colours it reads would read them as zero
         private struct Look
         {
-            public SkyColor Cover;    // the forest, shaded, or bare ground: the haze line to the forest top
+            public SkyColor Cover;    // the forest, shaded: the haze line to the forest top
             public bool Wooded;       // wooded to the top: the rock line, snow line and crest keep that cover
         }
 
@@ -268,9 +261,7 @@ namespace Shredsquatch.Rendering
                         float shade = Shade(c);
                         looks[c] = new Look
                         {
-                            Cover = IsBare(c)
-                                ? BareAlbedo
-                                : new SkyColor(ForestAlbedo.R * shade, ForestAlbedo.G * shade, ForestAlbedo.B * shade),
+                            Cover = new SkyColor(ForestAlbedo.R * shade, ForestAlbedo.G * shade, ForestAlbedo.B * shade),
                             Wooded = IsWoodedToTheTop(c)
                         };
                     }
@@ -319,9 +310,8 @@ namespace Shredsquatch.Rendering
                 sky.Ambient.B + sky.LightColor.B * sun);
         }
 
-        // The two things a column's hash decides, drawn from it independently
+        // What a column's hash decides: its shade
         private const uint ShadeStream = 1u;
-        private const uint BareStream = 2u;
 
         /// <summary>A fixed hash of a column, 0 (inclusive) to 1 (exclusive).</summary>
         private static float Unit(int column, uint stream)

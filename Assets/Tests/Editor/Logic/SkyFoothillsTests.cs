@@ -277,7 +277,7 @@ namespace Shredsquatch.Tests.Editor
         public void Foothills_AreGreenByDay()
         {
             // Row 2, the forest standing clear of the haze (row 1 is mostly haze by design), in
-            // every column of trees however it is shaded
+            // every column, however it is shaded
             for (int k = 0; k <= 160; k++)
             {
                 float km = k * 0.05f;
@@ -285,8 +285,6 @@ namespace Shredsquatch.Tests.Editor
 
                 for (int c = 0; c < SkyFoothills.Segments; c++)
                 {
-                    if (SkyFoothills.IsBare(c)) continue;
-
                     SkyColor forest = SkyFoothills.FoothillColor(sky, SkyFoothills.ForestRow, c, 1f);
                     float hue = Hue(forest);
                     if (k <= 150)
@@ -317,29 +315,7 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
-        public void BareSlopes_AreWarmByDay()
-        {
-            int bare = 0;
-            for (int k = 0; k <= 92; k++)
-            {
-                float km = k * 0.1f;
-                SkyState sky = SkyModel.Evaluate(km, true);
-
-                for (int c = 0; c < SkyFoothills.Segments; c++)
-                {
-                    if (!SkyFoothills.IsBare(c)) continue;
-                    if (k == 0) bare++;
-
-                    SkyColor ground = SkyFoothills.FoothillColor(sky, SkyFoothills.ForestRow, c, 1f);
-                    Assert.Greater(ground.R - ground.B, 0.03f, $"column {c} at {km} km: brown, not grey");
-                }
-            }
-
-            Assert.Greater(bare, 0);
-        }
-
-        [Test]
-        public void Foothills_AreMostlyForest_WithSomeBareSlopes()
+        public void Foothills_AreForest_MottledButNotStriped()
         {
             // Under a plain white light and a black haze a row shows its own colour, only dimmed
             // by its haze, so the forest's colour can be read off it directly
@@ -351,21 +327,11 @@ namespace Shredsquatch.Tests.Editor
                 Horizon = new SkyColor(0f, 0f, 0f)
             };
 
-            int bare = 0;
             float lightest = 0f, darkest = 2f, clearOfHaze = -1f;
 
             for (int c = 0; c < SkyFoothills.Segments; c++)
             {
                 SkyColor ground = SkyFoothills.FoothillColor(white, SkyFoothills.ForestRow, c, 1f);
-                if (SkyFoothills.IsBare(c))
-                {
-                    bare++;
-                    float k = ground.G / SkyFoothills.BareAlbedo.G;
-                    Assert.AreEqual(SkyFoothills.BareAlbedo.R * k, ground.R, 1e-5f, $"column {c}: bare brown");
-                    Assert.AreEqual(SkyFoothills.BareAlbedo.B * k, ground.B, 1e-5f, $"column {c}: bare brown");
-                    continue;
-                }
-
                 float shade = SkyFoothills.Shade(c);
                 Assert.That(shade, Is.InRange(1f - SkyFoothills.ShadeSpread, 1f + SkyFoothills.ShadeSpread), $"column {c}");
                 lightest = Math.Max(lightest, shade);
@@ -382,9 +348,8 @@ namespace Shredsquatch.Tests.Editor
                 Assert.AreEqual(clearOfHaze, haze, 1e-5f, $"column {c}");
             }
 
-            float share = bare / (float)SkyFoothills.Segments;
-            Assert.That(share, Is.InRange(0.12f, 0.22f), "about one column in six is a clearing or scree");
-            Assert.Greater(lightest - darkest, 0.2f, "the forest is mottled, not one flat green");
+            Assert.Greater(lightest - darkest, 0.1f, "the forest is mottled, not one flat green");
+            Assert.LessOrEqual(SkyFoothills.ShadeSpread, 0.1f, "...and not striped: neighbouring columns differ by a fifth at most");
         }
 
         [Test]

@@ -13,10 +13,13 @@ namespace Shredsquatch.Terrain
     /// U is exposure, how much earth and rock show through: snow at 0, earth and scree at 1. V is
     /// the snow's tone: packed or lying in a hollow (row 0, cool), open snow (row 1, whose first
     /// texel is exactly the snow material's colour), the forest's edge (row 2) and the forest
-    /// floor (row 3, darker and greener). So earth shows on steep ground (chute walls, drop and
-    /// cliff landings) and a little on sharp crests, hollows and troughs are blue-white, the
-    /// groomed runs are packed, and the snow under the groves and in the forest bands beside the
-    /// runs is the forest floor's.
+    /// floor (row 3: darker, cooler snow in the trees' shade, and brown needle litter and earth
+    /// where it thins). So earth shows on steep ground (chute walls, drop and cliff landings) and
+    /// a little on sharp crests, hollows and troughs are blue-white, the groomed runs are packed,
+    /// the snow in the forest bands beside the runs and under the thickets is the forest
+    /// floor's, with litter showing through it at a thicket's heart, and the snow among the
+    /// groves' scattered trees is a little greyer than the open snow, no more: they stand tens
+    /// of metres apart, and a forest floor laid under all of them turned whole fields grey-green.
     ///
     /// Every input comes from world positions and the chunk's apron height map, so two chunks
     /// agree exactly along the edge they share. Colours are display (sRGB) values, and the
@@ -60,6 +63,19 @@ namespace Shredsquatch.Terrain
         public const double TreesForest = 1.0;
         public const double TreesExtreme = 0.6;
 
+        // The groves' scattered trees take the tone only this far toward the forest floor (at a
+        // full grove in the Forest zone, about two thirds of the way to the forest's edge)
+        public const double GroveShare = 0.35;
+
+        // A thicket's floor (ForestLayout's thickets): the forest floor's tone to ThicketFloorFull
+        // from its centre, fading out by ThicketFloorEdge, past its rim of saplings but inside its
+        // cell (ForestLayout.ThicketCentre); and needle litter through the snow, an exposure of
+        // ThicketLitter at the centre, gone by ThicketLitterEdge
+        public const double ThicketFloorFull = 6;
+        public const double ThicketFloorEdge = 12.5;
+        public const double ThicketLitter = 0.25;
+        public const double ThicketLitterEdge = 8;
+
         // The forest bands stand from BandNear to BandFar of the centre of every groomed run (the
         // same as ForestLayout.BandNear and BandFar); this is the share of their stations that
         // keep a tree in each zone
@@ -93,10 +109,11 @@ namespace Shredsquatch.Terrain
             { 0.85f, 0.90f, 0.99f,   0.80f, 0.85f, 0.93f,   0.62f, 0.62f, 0.64f,   0.44f, 0.45f, 0.48f },
             // Row 1, open snow: the snow material itself, thin wind-crusted snow, snow and earth, earth and scree
             { 0.95f, 0.97f, 1.00f,   0.91f, 0.89f, 0.86f,   0.68f, 0.58f, 0.46f,   0.45f, 0.37f, 0.29f },
-            // Row 2, the forest's edge
-            { 0.88f, 0.91f, 0.89f,   0.79f, 0.77f, 0.71f,   0.54f, 0.46f, 0.34f,   0.35f, 0.29f, 0.21f },
-            // Row 3, the forest floor: darker, greener snow, then needle litter
-            { 0.80f, 0.85f, 0.81f,   0.68f, 0.68f, 0.60f,   0.44f, 0.39f, 0.27f,   0.29f, 0.26f, 0.17f }
+            // Row 2, the forest's edge: snow a little in the trees' shade, then litter and earth
+            { 0.88f, 0.90f, 0.94f,   0.80f, 0.77f, 0.73f,   0.55f, 0.45f, 0.35f,   0.36f, 0.28f, 0.20f },
+            // Row 3, the forest floor: darker, cool snow in the shade (never green: under a warm
+            // sun a green-grey snow reads as a field of grass), then brown needle litter and earth
+            { 0.80f, 0.83f, 0.88f,   0.66f, 0.60f, 0.53f,   0.45f, 0.36f, 0.26f,   0.30f, 0.23f, 0.16f }
         };
 
         /// <summary>The display colour of palette texel (column, row).</summary>
@@ -144,7 +161,16 @@ namespace Shredsquatch.Terrain
         /// </summary>
         public static double Exposure(double slope, double laplacian, double z, double groomed, double ice)
         {
-            return ExposureWith(slope, laplacian, ZoneRock(z), groomed, ice);
+            return ExposureWith(slope, laplacian, ZoneRock(z), groomed, ice, 0);
+        }
+
+        /// <summary>
+        /// As Exposure, with needle litter (an exposure, from ThicketFloor) showing through the snow
+        /// too: whichever shows more, and neither on groomed snow or ice.
+        /// </summary>
+        public static double Exposure(double slope, double laplacian, double z, double groomed, double ice, double litter)
+        {
+            return ExposureWith(slope, laplacian, ZoneRock(z), groomed, ice, litter);
         }
 
         /// <summary>
@@ -184,6 +210,35 @@ namespace Shredsquatch.Terrain
                 * (1 - TerrainFeatures.Smooth(BandFar, BandFar + BandFall, distance));
         }
 
+        /// <summary>
+        /// How much of world (x, z) is a thicket's floor, 0 to 1, and how much needle litter shows
+        /// through the snow there (an exposure, 0 to ThicketLitter). grove is the groves' cover
+        /// (TerrainGenerator.GroveCover), which decides with the zone's chance whether a cell has a
+        /// thicket at all (ForestLayout.HasThicket). Only the cell (x, z) lies in can reach it: a
+        /// floor never leaves its thicket's cell. None on the start lane, which keeps its trees off.
+        /// Where the trees are cleared (runs, ice) is the caller's to check, as for the groves.
+        /// </summary>
+        public static double ThicketFloor(int seed, double x, double z, Func<double, double, double> grove, out double litter)
+        {
+            litter = 0;
+            if (grove == null || !ForestLayout.KeepsStartLane(x, z, 0)) return 0;
+
+            int i = (int)Math.Floor(x / ForestLayout.ThicketCell);
+            int j = (int)Math.Floor(z / ForestLayout.ThicketCell);
+            ForestLayout.ThicketCentre(seed, i, j, out double cx, out double cz);
+            if (!ForestLayout.HasThicket(seed, i, j, cx, cz, grove)) return 0;
+
+            double dx = x - cx, dz = z - cz;
+            return ThicketProfile(Math.Sqrt(dx * dx + dz * dz), out litter);
+        }
+
+        /// <summary>A thicket's floor this far (m) from its centre, 0 to 1, and its needle litter (an exposure).</summary>
+        public static double ThicketProfile(double distance, out double litter)
+        {
+            litter = ThicketLitter * (1 - TerrainFeatures.Smooth(0, ThicketLitterEdge, distance));
+            return 1 - TerrainFeatures.Smooth(ThicketFloorFull, ThicketFloorEdge, distance);
+        }
+
         /// <summary>How much of a groomed run's packed snow lies this far from its centre, 0 to 1.</summary>
         public static double GroomedProfile(double distance)
         {
@@ -210,7 +265,8 @@ namespace Shredsquatch.Terrain
         /// TerrainGenerator.GenerateHeightMap uses, from global vertex indices, so neighbouring
         /// chunks agree bit for bit on the edge they share. grove gives the share of trees that
         /// stand at a world position (TerrainGenerator.GroveCover). Run lookups are made once per
-        /// row and track; the grove is read once per vertex, and not at all where trees are cleared.
+        /// row and track, and thicket lookups once per row and cell; the grove is read once per
+        /// vertex, and not at all where trees are cleared.
         /// Throws on a null or misfit apron or uv; the caller then draws the plain snow (FillPlain).
         /// </summary>
         public static void Build(int seed, TerrainFeatureSettings s, int coordX, int coordZ, double chunkSize,
@@ -240,6 +296,11 @@ namespace Shredsquatch.Terrain
             int firstTrack = RunLayout.TrackOf(baseX * spacing - half);
             int lastTrack = RunLayout.TrackOf((baseX + span) * spacing - half);
             var tracks = new TrackRow[lastTrack - firstTrack + 1];
+
+            // The thicket cell last looked up, and what it holds (ThicketFloor, cached)
+            int cellI = int.MinValue, cellJ = int.MinValue;
+            bool cellThicket = false;
+            double thicketX = 0, thicketZ = 0;
 
             int i = 0;
             for (int y = 0; y < height; y++)
@@ -275,13 +336,34 @@ namespace Shredsquatch.Terrain
                     double slope = Math.Sqrt(gx * gx + gz * gz);
                     double laplacian = (left + right + back + front - 4 * here) * curveScale;
 
-                    // The groves' floor wherever trees may stand (TerrainGenerator.IsTreeCleared: not on
-                    // or beside a run, nor where there is any ice), and the bands' beside the groomed runs
-                    double forest = iced || run.ClearsTrees(wx) ? 0 : density * Clamp01(grove(wx, wz));
+                    // Wherever trees may stand (TerrainGenerator.IsTreeCleared: not on or beside a run,
+                    // nor where there is any ice) the groves' share of the forest floor and the
+                    // thickets' floor and litter (ThicketFloor); and the bands' floor beside the
+                    // groomed runs
+                    double forest = 0, litter = 0;
+                    if (!iced && !run.ClearsTrees(wx))
+                    {
+                        forest = GroveShare * density * Clamp01(grove(wx, wz));
+
+                        int ci = (int)Math.Floor(wx / ForestLayout.ThicketCell);
+                        int cj = (int)Math.Floor(wz / ForestLayout.ThicketCell);
+                        if (ci != cellI || cj != cellJ)
+                        {
+                            cellI = ci;
+                            cellJ = cj;
+                            ForestLayout.ThicketCentre(seed, ci, cj, out thicketX, out thicketZ);
+                            cellThicket = ForestLayout.HasThicket(seed, ci, cj, thicketX, thicketZ, grove);
+                        }
+                        if (cellThicket && ForestLayout.KeepsStartLane(wx, wz, 0))
+                        {
+                            double dx = wx - thicketX, dz = wz - thicketZ;
+                            forest = Math.Max(forest, ThicketProfile(Math.Sqrt(dx * dx + dz * dz), out litter));
+                        }
+                    }
                     forest = Math.Max(forest, bandCover * run.BandAt(wx));
 
                     double groomed = run.GroomedAt(wx);
-                    uv[2 * i] = U(ExposureWith(slope, laplacian, rock, groomed, ice));
+                    uv[2 * i] = U(ExposureWith(slope, laplacian, rock, groomed, ice, litter));
                     uv[2 * i + 1] = V(Tone(forest, laplacian, groomed));
                 }
             }
@@ -302,11 +384,11 @@ namespace Shredsquatch.Terrain
             }
         }
 
-        private static double ExposureWith(double slope, double laplacian, double rock, double groomed, double ice)
+        private static double ExposureWith(double slope, double laplacian, double rock, double groomed, double ice, double litter)
         {
             double crest = TerrainFeatures.Smooth(CurveFrom, CurveTo, -laplacian);
             double bare = Math.Max(TerrainFeatures.Smooth(SteepFrom, SteepTo, slope), CrestExposure * crest);
-            return Clamp01(bare * rock) * (1 - Clamp01(groomed)) * (1 - Clamp01(ice));
+            return Math.Max(Clamp01(bare * rock), Clamp01(litter)) * (1 - Clamp01(groomed)) * (1 - Clamp01(ice));
         }
 
         private static double ZoneBlend(double z, double tutorial, double forest, double extreme)

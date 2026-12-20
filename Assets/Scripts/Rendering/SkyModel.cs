@@ -106,17 +106,20 @@ namespace Shredsquatch.Rendering
         // Levels are worked out in linear light, which is what the project renders in (colours
         // here are display values and are converted on the way in; see ToLinear). Sunlit snow
         // on the mean slope lands just inside white at midday and takes the sun's colour at
-        // dawn and dusk; snow lit past white loses its shape. By day the sunlit slope gets at
+        // dawn and dusk; snow lit past white loses its shape. Between, through the morning and
+        // the afternoon, the sun is only a little warm, so the snow reads as a warm white and not
+        // as sand or peach. By day the sunlit slope gets at
         // least 2.5 times the light of its shade (green, in linear light), so a bump turned to
         // the sun stands clear of one turned away. The shade is the ambient colour, a clear sky
         // blue (blue at least 0.2 over red) set against the warm sun: a lavender shade under an
         // orange sun adds up to one pink over the whole frame. The haze never goes grey either:
         // blended straight from blue to orange it would pass through grey, so dawn hands over
         // to the morning, and the afternoon to dusk, through a lilac haze (the keys at 1 and
-        // 6.25 km; their other values are the midpoints of their neighbours).
+        // 6.25 km; their other values are the midpoints of their neighbours, but for the sun's
+        // colour, which is whiter than that).
         //
-        // The ambient light is three colours, one per direction (EnvironmentController lights
-        // the world with them as a trilight ambient), on each key's second line. Ambient is
+        // The ambient light is three colours, one per direction (EnvironmentController writes
+        // them into the ambient probe, AmbientGradient), on each key's second line. Ambient is
         // the light from above, the snow's shade. Equator, from the side, lights tree sides,
         // trunks and the rider: the mean of Ambient and the haze, moved a third of the way to
         // a grey as bright, so an upright face is not washed sky blue. Ground, from below, is
@@ -129,16 +132,16 @@ namespace Shredsquatch.Rendering
             new Key(0.0f, 24f, 85f, new SkyColor(1.00f, 0.74f, 0.32f), 2.15f, new SkyColor(0.43f, 0.49f, 0.69f), new SkyColor(0.93f, 0.70f, 0.60f), new SkyColor(0.32f, 0.42f, 0.78f),
                 new SkyColor(0.66f, 0.60f, 0.64f), new SkyColor(0.74f, 0.62f, 0.58f)),
             // Dawn hands over to the morning through a lilac haze, not through grey
-            new Key(1.0f, 29f, 88f, new SkyColor(1.00f, 0.80f, 0.43f), 1.83f, new SkyColor(0.47f, 0.54f, 0.74f), new SkyColor(0.86f, 0.74f, 0.84f), new SkyColor(0.31f, 0.47f, 0.83f),
+            new Key(1.0f, 29f, 88f, new SkyColor(1.00f, 0.86f, 0.60f), 1.83f, new SkyColor(0.47f, 0.54f, 0.74f), new SkyColor(0.86f, 0.74f, 0.84f), new SkyColor(0.31f, 0.47f, 0.83f),
                 new SkyColor(0.66f, 0.66f, 0.73f), new SkyColor(0.75f, 0.67f, 0.65f)),
-            new Key(2.0f, 34f, 90f, new SkyColor(1.00f, 0.86f, 0.54f), 1.50f, new SkyColor(0.50f, 0.58f, 0.79f), new SkyColor(0.78f, 0.84f, 0.93f), new SkyColor(0.30f, 0.52f, 0.88f),
+            new Key(2.0f, 34f, 90f, new SkyColor(1.00f, 0.90f, 0.68f), 1.50f, new SkyColor(0.50f, 0.58f, 0.79f), new SkyColor(0.78f, 0.84f, 0.93f), new SkyColor(0.30f, 0.52f, 0.88f),
                 new SkyColor(0.66f, 0.71f, 0.81f), new SkyColor(0.76f, 0.72f, 0.71f)),
             new Key(3.5f, 40f, 95f, new SkyColor(1.00f, 0.93f, 0.70f), 1.10f, new SkyColor(0.54f, 0.64f, 0.84f), new SkyColor(0.70f, 0.82f, 0.95f), new SkyColor(0.20f, 0.46f, 0.88f),
                 new SkyColor(0.65f, 0.73f, 0.84f), new SkyColor(0.73f, 0.75f, 0.78f)),
             new Key(5.5f, 40f, 110f, new SkyColor(1.00f, 0.93f, 0.70f), 1.10f, new SkyColor(0.54f, 0.64f, 0.84f), new SkyColor(0.70f, 0.82f, 0.95f), new SkyColor(0.20f, 0.46f, 0.88f),
                 new SkyColor(0.65f, 0.73f, 0.84f), new SkyColor(0.73f, 0.75f, 0.78f)),
             // ...and the afternoon hands over to dusk the same way
-            new Key(6.25f, 31f, 122.5f, new SkyColor(1.00f, 0.83f, 0.50f), 1.48f, new SkyColor(0.48f, 0.55f, 0.77f), new SkyColor(0.82f, 0.76f, 0.88f), new SkyColor(0.23f, 0.38f, 0.76f),
+            new Key(6.25f, 31f, 122.5f, new SkyColor(1.00f, 0.88f, 0.64f), 1.48f, new SkyColor(0.48f, 0.55f, 0.77f), new SkyColor(0.82f, 0.76f, 0.88f), new SkyColor(0.23f, 0.38f, 0.76f),
                 new SkyColor(0.65f, 0.65f, 0.72f), new SkyColor(0.74f, 0.68f, 0.68f)),
             new Key(7.0f, 22f, 135f, new SkyColor(1.00f, 0.72f, 0.30f), 1.85f, new SkyColor(0.42f, 0.46f, 0.70f), new SkyColor(0.94f, 0.66f, 0.48f), new SkyColor(0.26f, 0.30f, 0.64f),
                 new SkyColor(0.65f, 0.57f, 0.59f), new SkyColor(0.75f, 0.60f, 0.58f)),

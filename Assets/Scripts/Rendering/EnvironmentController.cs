@@ -27,7 +27,7 @@ namespace Shredsquatch.Rendering
         [SerializeField] private float _blendSpeed = 2.5f;
 
         [Header("Ambient light")]
-        [Tooltip("Three ambient colours: the sky's from above, a duller mix of sky and haze from the side, and the snow's bounce from below. Off: the sky's colour alone, from every side.")]
+        [Tooltip("Three ambient colours, written straight into the ambient probe: the sky's from above, a duller mix of sky and haze from the side, and the snow's bounce from below. Off: the sky's colour alone, from every side.")]
         [SerializeField] private bool _trilightAmbient = true;
 
         [Header("Snowfall")]
@@ -292,19 +292,22 @@ namespace Shredsquatch.Rendering
         }
 
         /// <summary>
-        /// The ambient light, all the light the shade gets. As a trilight it comes in three
-        /// colours: the sky's from above (the snow's shade), a duller mix of sky and haze from
-        /// the side (tree sides, trunks, the rider), so an upright face is not washed the sky's
-        /// blue, and the warm bounce off the snow from below. Unity turns the three into the
-        /// ambient probe at runtime, without any baking, as it does a flat colour, so they follow
-        /// the sky every frame. With _trilightAmbient off the sky's colour lights every side
-        /// alike (flat ambient). The mode is checked every frame, so the switch also works while
-        /// the game runs.
+        /// The ambient light, all the light the shade gets. It comes in three colours: the sky's
+        /// from above (the snow's shade), a duller mix of sky and haze from the side (tree sides,
+        /// trunks, the rider), so an upright face is not washed the sky's blue, and the warm
+        /// bounce off the snow from below. They are written straight into the ambient probe
+        /// (AmbientMode.Custom; AmbientGradient), so each direction gets exactly its colour:
+        /// Unity's own trilight mode blurs the sky's colour into the side's, and the snow's shade
+        /// came out greyer than the sky. A probe set from a script is used as it is, without any
+        /// baking, so it follows the sky every frame. The three colours are kept in RenderSettings
+        /// as well, for anything that reads them. With _trilightAmbient off the sky's colour
+        /// lights every side alike (flat ambient). The mode is checked every frame, so the switch
+        /// also works while the game runs.
         /// </summary>
         private void ApplyAmbient(Color sky, Color equator, Color ground)
         {
             UnityEngine.Rendering.AmbientMode mode = _trilightAmbient
-                ? UnityEngine.Rendering.AmbientMode.Trilight
+                ? UnityEngine.Rendering.AmbientMode.Custom
                 : UnityEngine.Rendering.AmbientMode.Flat;
             if (RenderSettings.ambientMode != mode) RenderSettings.ambientMode = mode;
 
@@ -313,11 +316,47 @@ namespace Shredsquatch.Rendering
                 RenderSettings.ambientSkyColor = sky;
                 RenderSettings.ambientEquatorColor = equator;
                 RenderSettings.ambientGroundColor = ground;
+                RenderSettings.ambientProbe = GradientProbe(sky, equator, ground);
             }
             else
             {
                 RenderSettings.ambientLight = sky;
             }
+        }
+
+        // One channel of the probe at a time (main thread only)
+        private static readonly float[] ProbeChannel = new float[AmbientGradient.Coefficients];
+
+        /// <summary>
+        /// The ambient probe for three colours (display values, as RenderSettings takes them):
+        /// exactly sky's from above, equator's from every level direction and ground's from below,
+        /// with a smooth curve between (AmbientGradient).
+        /// </summary>
+        public static UnityEngine.Rendering.SphericalHarmonicsL2 GradientProbe(Color sky, Color equator, Color ground)
+        {
+            Color up = ProbeColor(sky), side = ProbeColor(equator), down = ProbeColor(ground);
+            var probe = new UnityEngine.Rendering.SphericalHarmonicsL2();
+            for (int channel = 0; channel < 3; channel++)
+            {
+                AmbientGradient.Channel(up[channel], side[channel], down[channel], ProbeChannel);
+                for (int i = 0; i < AmbientGradient.Coefficients; i++) probe[channel, i] = ProbeChannel[i];
+            }
+            return probe;
+        }
+
+        /// <summary>The ambient probe for one colour from every side (a display value, as RenderSettings takes it).</summary>
+        public static UnityEngine.Rendering.SphericalHarmonicsL2 FlatProbe(Color color)
+        {
+            var probe = new UnityEngine.Rendering.SphericalHarmonicsL2();
+            probe.AddAmbientLight(ProbeColor(color));
+            return probe;
+        }
+
+        // The probe holds light as the project renders it: linear in a linear-space project, as
+        // Unity converts the ambient colours it is given
+        private static Color ProbeColor(Color display)
+        {
+            return QualitySettings.activeColorSpace == ColorSpace.Linear ? display.linear : display;
         }
 
         private static Color ToColor(SkyColor c)

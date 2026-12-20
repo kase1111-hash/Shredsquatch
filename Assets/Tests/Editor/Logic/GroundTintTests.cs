@@ -106,20 +106,34 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
-        public void ForestFloor_IsDarkerAndGreener()
+        public void ForestFloor_IsDarkerAndCool_NeverGreen()
         {
+            // Snow in the trees' shade: darker than the open snow and cool, blue over green over
+            // red. A green-grey snow under the warm morning sun reads as a field of grass
             GroundTint.Texel(0, GroundTint.FloorRow, out float r, out float g, out float b);
             GroundTint.Texel(0, GroundTint.OpenRow, out float openR, out float openG, out float openB);
             Assert.Less(Luminance(r, g, b), Luminance(openR, openG, openB) - 0.10);
+            Assert.Greater(b, g);
             Assert.Greater(g, r);
-            Assert.Greater(g, b);
 
-            // The forest's edge lies between the two
+            // The forest's edge lies between the two, as cool
             GroundTint.Texel(0, GroundTint.EdgeRow, out float edgeR, out float edgeG, out float edgeB);
             Assert.Less(Luminance(edgeR, edgeG, edgeB), Luminance(openR, openG, openB));
             Assert.Greater(Luminance(edgeR, edgeG, edgeB), Luminance(r, g, b));
+            Assert.Greater(edgeB, edgeG);
             Assert.Greater(edgeG, edgeR);
-            Assert.Greater(edgeG, edgeB);
+
+            // Where the snow thins under the trees, needle litter and earth: brown, red over green
+            // over blue, from the first exposed column on
+            foreach (int row in new[] { GroundTint.EdgeRow, GroundTint.FloorRow })
+            {
+                for (int column = 2; column < GroundTint.Columns; column++)
+                {
+                    GroundTint.Texel(column, row, out float lr, out float lg, out float lb);
+                    Assert.Greater(lr, lg, $"row {row}, column {column}");
+                    Assert.Greater(lg, lb, $"row {row}, column {column}");
+                }
+            }
 
             // A full forest takes the tone to the floor's row, half of one to the edge's
             Assert.AreEqual(3.5f / 4, GroundTint.V(GroundTint.Tone(1, 0, 0)), 1e-6f);
@@ -298,7 +312,7 @@ namespace Shredsquatch.Tests.Editor
             const int seed = 42;
             var chunks = new[] { (0, 0), (1, 3), (0, 8), (-1, 12), (2, 16), (-1, 20), (1, 20), (-2, 30), (0, 35) };
             var uv = new float[2 * Resolution * Resolution];
-            int groomed = 0, banded = 0, treeRun = 0, iced = 0, bare = 0, forested = 0, hollow = 0;
+            int groomed = 0, banded = 0, treeRun = 0, iced = 0, bare = 0, forested = 0, hollow = 0, thicketFloor = 0, littered = 0;
 
             foreach ((int cx, int cz) in chunks)
             {
@@ -327,10 +341,15 @@ namespace Shredsquatch.Tests.Editor
                         double ice = GlacierLayout.IceAmount(seed, s, wz);
                         bool cleared = RunLayout.ClearsTrees(seed, s, wx, wz) || ice > 0;
                         double band = GroundTint.ForestBand(seed, s, wx, wz);
-                        double forest = cleared ? 0 : GroundTint.ForestDensity(wz) * Grove(wx, wz);
-                        forest = Math.Max(forest, GroundTint.BandCover(wz) * band);
+                        double grove = 0, floor = 0, litter = 0;
+                        if (!cleared)
+                        {
+                            grove = GroundTint.GroveShare * GroundTint.ForestDensity(wz) * Grove(wx, wz);
+                            floor = GroundTint.ThicketFloor(seed, wx, wz, Grove, out litter);
+                        }
+                        double forest = Math.Max(Math.Max(grove, floor), GroundTint.BandCover(wz) * band);
                         double packed = GroundTint.Groomed(seed, s, wx, wz);
-                        double e = GroundTint.Exposure(slope, laplacian, wz, packed, ice);
+                        double e = GroundTint.Exposure(slope, laplacian, wz, packed, ice, litter);
                         double t = GroundTint.Tone(forest, laplacian, packed);
 
                         Assert.AreEqual(GroundTint.U(e), uv[2 * i], 1e-6f, $"U of chunk ({cx}, {cz}) vertex ({x}, {y})");
@@ -341,7 +360,9 @@ namespace Shredsquatch.Tests.Editor
                         if (cleared && RunLayout.KindOf(seed, s, RunLayout.TrackOf(wx), RunLayout.SegmentOf(wz)) == RunKind.TreeRun) treeRun++;
                         if (ice > 0) iced++;
                         if (e > 0.5) bare++;
-                        if (forest > 0.5 && band <= 0) forested++;
+                        if (grove > 0.25 && band <= 0 && floor <= 0) forested++;
+                        if (floor > 0.5) thicketFloor++;
+                        if (litter > 0.1 && e > 0.1) littered++;
                         if (laplacian > GroundTint.CurveTo) hollow++;
                     }
                 }
@@ -353,7 +374,9 @@ namespace Shredsquatch.Tests.Editor
             Assert.Greater(treeRun, 100, "tree runs");
             Assert.Greater(iced, 500, "ice");
             Assert.Greater(bare, 20, "bare earth");
-            Assert.Greater(forested, 500, "grove floor");
+            Assert.Greater(forested, 500, "the groves' greyer snow");
+            Assert.Greater(thicketFloor, 40, "thicket floors");
+            Assert.Greater(littered, 5, "needle litter under the thickets");
             Assert.Greater(hollow, 20, "hollows");
         }
 
@@ -463,6 +486,66 @@ namespace Shredsquatch.Tests.Editor
             {
                 Assert.AreEqual(ForestLayout.BandTreesPer100m(zone) / everyStation, kept[zone], 1e-12, $"zone {zone}");
             }
+        }
+
+        [Test]
+        public void Thickets_StandOnTheirFloor_AndItStaysInTheirCell()
+        {
+            // The floor reaches past the thicket's trees but never out of its cell, so Build need
+            // only look up the cell a vertex lies in
+            Assert.Less(GroundTint.ThicketFloorFull, ForestLayout.ThicketRadius);
+            Assert.Greater(GroundTint.ThicketFloorEdge, ForestLayout.ThicketRadius);
+            Assert.LessOrEqual(GroundTint.ThicketFloorEdge, 0.2 * ForestLayout.ThicketCell);
+            Assert.LessOrEqual(GroundTint.ThicketLitterEdge, GroundTint.ThicketFloorEdge);
+
+            // The profile: whole at the heart, gone past the edge, smooth between
+            Assert.AreEqual(1.0, GroundTint.ThicketProfile(0, out double heart), 1e-12);
+            Assert.AreEqual(GroundTint.ThicketLitter, heart, 1e-12);
+            Assert.AreEqual(0.0, GroundTint.ThicketProfile(GroundTint.ThicketFloorEdge, out double rim), 1e-12);
+            Assert.AreEqual(0.0, rim, 1e-12);
+            double floorBound = 1.5 / (GroundTint.ThicketFloorEdge - GroundTint.ThicketFloorFull);
+            double litterBound = 1.5 * GroundTint.ThicketLitter / GroundTint.ThicketLitterEdge;
+            for (double d = 0; d < 20; d += 0.05)
+            {
+                double f0 = GroundTint.ThicketProfile(d, out double l0);
+                double f1 = GroundTint.ThicketProfile(d + 0.05, out double l1);
+                Assert.LessOrEqual(f1, f0, $"floor at {d} m");
+                Assert.LessOrEqual(l1, l0, $"litter at {d} m");
+                Within(f0, f1, floorBound * 0.05, "floor by distance");
+                Within(l0, l1, litterBound * 0.05, "litter by distance");
+            }
+
+            // Every thicket tree ForestLayout plants stands on its thicket's floor
+            var s = new TerrainFeatureSettings();
+            var trees = new System.Collections.Generic.List<ForestLayout.Tree>();
+            int checkedTrees = 0;
+            foreach (int seed in Seeds)
+            {
+                trees.Clear();
+                ForestLayout.Thickets(seed, s, -600, 400, 600, 6000, Grove, null, trees);
+                foreach (ForestLayout.Tree tree in trees)
+                {
+                    double floor = GroundTint.ThicketFloor(seed, tree.X, tree.Z, Grove, out _);
+                    Assert.Greater(floor, 0.3, $"seed {seed}: the thicket tree at ({tree.X:F1}, {tree.Z:F1})");
+                    checkedTrees++;
+                }
+            }
+            Assert.Greater(checkedTrees, 100);
+
+            // ...and no floor lies where there is no thicket: in a cell without one, nothing
+            int empty = 0;
+            for (int i = -10; i < 10; i++)
+            {
+                for (int j = 8; j < 90; j++)
+                {
+                    ForestLayout.ThicketCentre(42, i, j, out double cx, out double cz);
+                    if (ForestLayout.HasThicket(42, i, j, cx, cz, Grove)) continue;
+                    empty++;
+                    Assert.AreEqual(0.0, GroundTint.ThicketFloor(42, cx, cz, Grove, out double none), $"cell ({i}, {j})");
+                    Assert.AreEqual(0.0, none);
+                }
+            }
+            Assert.Greater(empty, 100);
         }
 
         // The chunk's apron height map as TerrainGenerator.GenerateHeightMap makes it (without the
