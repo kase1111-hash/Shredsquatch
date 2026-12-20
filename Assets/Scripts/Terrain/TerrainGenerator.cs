@@ -68,6 +68,11 @@ namespace Shredsquatch.Terrain
         private readonly List<ParkReservation> _reservations = new List<ParkReservation>();
         private ParkMaterials _parkMaterials;
 
+        // The snow the chunk's park lines are ridden along, gaps between pieces and run-outs
+        // included (chunk-local). Only the forest and the ground items keep off it (OnParkLine):
+        // everything else reads _reservations alone, so it stays where it was.
+        private readonly List<ParkReservation> _parkLines = new List<ParkReservation>();
+
         // TODO: Implement object pooling for terrain obstacles (trees, rocks, ramps, coins, rails) — currently uses Instantiate/Destroy
         private Transform _chunkContainer;
         private bool _initialized;
@@ -405,6 +410,7 @@ namespace Shredsquatch.Terrain
         private void SpawnObstacles(TerrainChunk chunk, Vector2Int coord, float[,] heightMap)
         {
             _reservations.Clear();
+            _parkLines.Clear();
 
             float distance = coord.y * _chunkSize / 1000f; // Approximate km
 
@@ -470,7 +476,7 @@ namespace Shredsquatch.Terrain
             // ErrorRecoveryManager into AttemptRecovery, which rebuilds every chunk.
             try
             {
-                ParkFeatureBuilder.SpawnChunkFeatures(chunk, _seed, _features, (int)zone, GetParkMaterials(), _reservations);
+                ParkFeatureBuilder.SpawnChunkFeatures(chunk, _seed, _features, (int)zone, GetParkMaterials(), _reservations, _parkLines);
             }
             catch (System.Exception e)
             {
@@ -495,6 +501,20 @@ namespace Shredsquatch.Terrain
                 _features,
                 chunk.ChunkCoord.x * (double)_chunkSize + localX,
                 chunk.ChunkCoord.y * (double)_chunkSize + localZ);
+        }
+
+        /// <summary>
+        /// True on the snow one of this chunk's park lines is ridden along (chunk-local): between
+        /// its pieces, where their reservations leave gaps, and past its last. The forest and the
+        /// ground items keep off it.
+        /// </summary>
+        private bool OnParkLine(float localX, float localZ)
+        {
+            for (int i = 0; i < _parkLines.Count; i++)
+            {
+                if (_parkLines[i].Contains(localX, localZ)) return true;
+            }
+            return false;
         }
 
         /// <summary>True where the ground scatter must not go: reserved ground, groomed runs and ice.</summary>

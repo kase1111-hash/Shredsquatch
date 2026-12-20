@@ -40,7 +40,8 @@ namespace Shredsquatch.Terrain
         /// merged objects (the canopy casts shadows; trunks, saplings and snow do not) and one
         /// object holding a capsule for the trunk of every tree of 4 m or more, tagged Rock on the
         /// Obstacles layer, so riding into one crashes. The trees keep off reserved ground, the
-        /// coins and the neighbouring chunks' props, so this runs while those are in place.
+        /// park lines, the coins and the neighbouring chunks' props, so this runs while those are
+        /// in place.
         /// </summary>
         private void AddForest(TerrainChunk chunk, Vector2Int coord)
         {
@@ -88,10 +89,13 @@ namespace Shredsquatch.Terrain
             }
         }
 
-        /// <summary>True where no forest tree may stand (chunk-local): reserved ground, the coins and the neighbours' props.</summary>
+        /// <summary>
+        /// True where no forest tree may stand (chunk-local): reserved ground, the snow the park
+        /// lines are ridden along, the coins and the neighbours' props.
+        /// </summary>
         private bool ForestBlocked(TerrainChunk chunk, float localX, float localZ)
         {
-            return IsReserved(chunk, localX, localZ) || NearCoin(chunk, localX, localZ)
+            return IsReserved(chunk, localX, localZ) || OnParkLine(localX, localZ) || NearCoin(chunk, localX, localZ)
                 || NeighbourPropReserved(chunk, localX, localZ);
         }
 

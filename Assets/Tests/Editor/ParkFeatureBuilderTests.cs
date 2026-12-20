@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
 using Shredsquatch.Art;
@@ -10,8 +11,9 @@ namespace Shredsquatch.Tests.Editor
 {
     /// <summary>
     /// Park pieces are built entirely in code, so their meshes, colliders and layers can be
-    /// checked in EditMode without a scene or prefabs, and so can the park lines planned on a
-    /// chunk built in code.
+    /// checked in EditMode without a scene or prefabs, and so can park lines laid on chunks
+    /// built in code: kickers land clear of cabins and lodges, and the snow a line is ridden
+    /// along, gaps and run-out included, stays clear of the forest and the ground items.
     /// </summary>
     [TestFixture]
     public class ParkFeatureBuilderTests
@@ -20,6 +22,22 @@ namespace Shredsquatch.Tests.Editor
         private const int IgnoreRaycastLayer = 2;
         private const float ChunkSize = 256f;
         private const int ChunkResolution = 65;
+
+        // How far either side of a line's axis its snow must be clear: half the widest deck (a 6 m kicker)
+        private const float DeckHalfWidth = 3f;
+
+        // Chunks whose park lines cross the forest bands and the runs' margins, with only the park
+        // lines and the runs switched on. Without the lines' snow, band trees would stand down a
+        // long gap between two boxes and past the last (seed 2, chunk 8, 24), past a last box's
+        // own 14 m (seed 2026), and with thicket trees and stumps between pieces (seed 3; seed 2,
+        // chunk -6, 30).
+        private static readonly (int Seed, Vector2Int Coord)[] LineChunks =
+        {
+            (2, new Vector2Int(8, 24)),
+            (2026, new Vector2Int(3, 16)),
+            (3, new Vector2Int(1, 10)),
+            (2, new Vector2Int(-6, 30))
+        };
 
         private readonly List<GameObject> _created = new List<GameObject>();
         private readonly List<Object> _meshes = new List<Object>();
@@ -325,6 +343,349 @@ namespace Shredsquatch.Tests.Editor
                 kickers += built;
             }
             Assert.Greater(kickers, 0, "kickers built");
+        }
+
+        [Test]
+        public void ParkLines_NoteTheirSnow_WithoutMovingAPiece()
+        {
+            TerrainFeatureSettings settings = LinesAndRuns();
+            foreach ((int seed, Vector2Int coord) in LineChunks)
+            {
+                string where = "seed " + seed + ", chunk " + coord;
+
+                // Built without a list for the lines, and with one: the pieces and their
+                // reservations come out the same
+                TerrainChunk before = MakeSlope(coord);
+                var beforeReservations = new List<ParkReservation>();
+                ParkFeatureBuilder.SpawnChunkFeatures(before, seed, settings, Tier(coord), null, beforeReservations);
+
+                TerrainChunk chunk = MakeSlope(coord);
+                var reservations = new List<ParkReservation>();
+                var ridden = new List<ParkReservation>();
+                ParkFeatureBuilder.SpawnChunkFeatures(chunk, seed, settings, Tier(coord), null, reservations, ridden);
+
+                Assert.AreEqual(before.transform.childCount, chunk.transform.childCount, where);
+                for (int i = 0; i < chunk.transform.childCount; i++)
+                {
+                    Transform a = before.transform.GetChild(i);
+                    Transform b = chunk.transform.GetChild(i);
+                    Assert.AreEqual(a.name, b.name, where);
+                    Assert.AreEqual(a.localPosition, b.localPosition, where + ": " + b.name);
+                    Assert.AreEqual(a.localRotation, b.localRotation, where + ": " + b.name);
+                }
+
+                Assert.AreEqual(beforeReservations.Count, reservations.Count, where);
+                for (int i = 0; i < reservations.Count; i++)
+                {
+                    Assert.AreEqual(beforeReservations[i], reservations[i], where + ": reservation " + i);
+                }
+
+                // One stretch for each line, over all its snow; the pieces' own reservations
+                // leave some of that open
+                List<BuiltLine> lines = BuiltLines(chunk);
+                Assert.Greater(lines.Count, 0, where);
+                Assert.AreEqual(lines.Count, ridden.Count, where);
+
+                int open = 0;
+                foreach (BuiltLine line in lines)
+                {
+                    for (float along = 0.05f; along < line.Length - 0.05f; along += 0.5f)
+                    {
+                        for (int k = -2; k <= 2; k++)
+                        {
+                            Vector2 p = line.Origin + line.Dir * along + line.Right * (k * DeckHalfWidth * 0.5f);
+                            if (!Covers(ridden, p)) Assert.Fail(where + ": " + along.ToString("F1") + " m down a line, " + p);
+                            if (!Covers(reservations, p)) open++;
+                        }
+                    }
+                }
+                Assert.Greater(open, 0, where + ": the pieces' reservations alone cover the lines");
+            }
+        }
+
+        [Test]
+        public void ForestAndGroundItems_KeepOffTheParkLines()
+        {
+            const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
+            System.Type type = typeof(TerrainGenerator);
+            MethodInfo spawnPark = type.GetMethod("SpawnParkFeatures", Private);
+            MethodInfo forestBlocked = type.GetMethod("ForestBlocked", Private);
+            MethodInfo itemsBlocked = type.GetMethod("ItemsBlocked", Private);
+            System.Type zoneType = type.GetNestedType("TerrainZone", BindingFlags.NonPublic);
+            Assert.IsNotNull(spawnPark);
+            Assert.IsNotNull(forestBlocked);
+            Assert.IsNotNull(itemsBlocked);
+            Assert.IsNotNull(zoneType);
+
+            TerrainFeatureSettings settings = LinesAndRuns();
+            int treesBetween = 0, treesPast = 0, itemsOn = 0;
+            foreach ((int seed, Vector2Int coord) in LineChunks)
+            {
+                string where = "seed " + seed + ", chunk " + coord;
+                TerrainChunk chunk = MakeSlope(coord);
+
+                // The generator lays the chunk's park lines out into its own lists, as it does
+                // before the forest and the ground items go in
+                TerrainGenerator generator = Track(new GameObject("TestGenerator")).AddComponent<TerrainGenerator>();
+                type.GetField("_seed", Private).SetValue(generator, seed);
+                type.GetField("_features", Private).SetValue(generator, settings);
+                spawnPark.Invoke(generator, new object[] { chunk, System.Enum.ToObject(zoneType, Tier(coord)) });
+
+                var parkLines = (List<ParkReservation>)type.GetField("_parkLines", Private).GetValue(generator);
+                var treeTest = (System.Func<TerrainChunk, float, float, bool>)System.Delegate.CreateDelegate(
+                    typeof(System.Func<TerrainChunk, float, float, bool>), generator, forestBlocked);
+                var itemTest = (System.Func<TerrainChunk, float, float, bool>)System.Delegate.CreateDelegate(
+                    typeof(System.Func<TerrainChunk, float, float, bool>), generator, itemsBlocked);
+
+                double originX = coord.x * (double)ChunkSize;
+                double originZ = coord.y * (double)ChunkSize;
+                System.Func<double, double, bool> treeBlocked = (x, z) => treeTest(chunk, (float)(x - originX), (float)(z - originZ));
+                System.Func<double, double, bool> itemBlocked = (x, z) => itemTest(chunk, (float)(x - originX), (float)(z - originZ));
+
+                List<BuiltLine> lines = BuiltLines(chunk);
+                Assert.Greater(lines.Count, 0, where);
+                Assert.AreEqual(lines.Count, parkLines.Count, where);
+
+                // Nothing stands on a line from its first entry to the end of its last piece's
+                // run-out: not between the pieces, where their reservations leave gaps, nor past them
+                foreach (ForestLayout.Tree tree in PlanForest(seed, settings, coord, treeBlocked))
+                {
+                    foreach (BuiltLine line in lines)
+                    {
+                        Vector2 p = new Vector2((float)(tree.X - originX), (float)(tree.Z - originZ));
+                        if (OnRiddenSnow(line, p)) Assert.Fail(where + ": a " + tree.Species + " stands on a park line at " + p);
+                    }
+                }
+
+                foreach (GroundItemsLayout.Item item in PlanItems(seed, settings, coord, itemBlocked))
+                {
+                    foreach (BuiltLine line in lines)
+                    {
+                        if (ItemOnLine(item, line, originX, originZ))
+                        {
+                            Assert.Fail(where + ": a " + item.Kind + " stands on a park line at ("
+                                + (item.X - originX).ToString("F1") + ", " + (item.Z - originZ).ToString("F1") + ")");
+                        }
+                    }
+                }
+
+                // Without the lines' snow, trees and items stand on these lines: the chunks test something
+                var kept = new List<ParkReservation>(parkLines);
+                parkLines.Clear();
+                foreach (ForestLayout.Tree tree in PlanForest(seed, settings, coord, treeBlocked))
+                {
+                    foreach (BuiltLine line in lines)
+                    {
+                        Vector2 p = new Vector2((float)(tree.X - originX), (float)(tree.Z - originZ));
+                        if (!OnRiddenSnow(line, p)) continue;
+                        if (Vector2.Dot(p - line.Origin, line.Dir) > line.LastEnd) treesPast++;
+                        else treesBetween++;
+                    }
+                }
+                foreach (GroundItemsLayout.Item item in PlanItems(seed, settings, coord, itemBlocked))
+                {
+                    foreach (BuiltLine line in lines)
+                    {
+                        if (ItemOnLine(item, line, originX, originZ)) itemsOn++;
+                    }
+                }
+                parkLines.AddRange(kept);
+            }
+
+            Assert.Greater(treesBetween, 0, "trees between the pieces without the lines' snow");
+            Assert.Greater(treesPast, 0, "trees past the last pieces without the lines' snow");
+            Assert.Greater(itemsOn, 0, "ground items on the lines without the lines' snow");
+        }
+
+        /// <summary>A park line as its pieces stand on a chunk (chunk-local).</summary>
+        private sealed class BuiltLine
+        {
+            public Vector2 Origin;      // its first piece's entry
+            public Vector2 Dir;         // down the line
+            public float LastEnd;       // where its last piece ends, along the line from Origin
+            public float Length;        // the end of that piece's run-out: its gap to where a next entry could come
+            public Vector2 Right => new Vector2(Dir.y, -Dir.x);
+        }
+
+        // The stand-in for the generator's grove noise the forest tests use: groves that come and
+        // go over a hundred metres or so, from 0 to 1
+        private static double Groves(double x, double z)
+        {
+            return 0.5 + 0.5 * System.Math.Sin(x / 83.0 + 0.4) * System.Math.Cos(z / 67.0 - 1.1);
+        }
+
+        // The park lines and the runs, and nothing else that shapes the slope or takes ground
+        private static TerrainFeatureSettings LinesAndRuns()
+        {
+            return new TerrainFeatureSettings
+            {
+                Rollers = false,
+                Chutes = false,
+                Drops = false,
+                Cliffs = false,
+                Glacier = false,
+                Structures = false,
+                Relief = false
+            };
+        }
+
+        // The zone tier TerrainGenerator gives a chunk this far down the mountain
+        private static int Tier(Vector2Int coord)
+        {
+            float km = coord.y * ChunkSize / 1000f;
+            return km < 2f ? 0 : (km < 5f ? 1 : 2);
+        }
+
+        // A chunk of plain slope falling 0.15 m per metre toward +Z, on which every piece whose
+        // footprint is clear builds
+        private TerrainChunk MakeSlope(Vector2Int coord)
+        {
+            GameObject go = Track(new GameObject("TestChunk"));
+            MeshFilter filter = go.AddComponent<MeshFilter>();
+            TerrainChunk chunk = go.AddComponent<TerrainChunk>();
+            chunk.Initialize(coord, ChunkSize, null);
+
+            float spacing = ChunkSize / (ChunkResolution - 1);
+            var heights = new float[ChunkResolution, ChunkResolution];
+            for (int y = 0; y < ChunkResolution; y++)
+            {
+                for (int x = 0; x < ChunkResolution; x++)
+                {
+                    heights[x, y] = -0.15f * (y * spacing - ChunkSize * 0.5f);
+                }
+            }
+
+            chunk.GenerateMesh(heights, 1f, null);
+            _meshes.Add(filter.sharedMesh);
+            return chunk;
+        }
+
+        /// <summary>
+        /// The chunk's park lines, read from its pieces: each piece's root stands on its entry,
+        /// turned down its line, and is named after the piece. Pieces on one line share its
+        /// direction and axis; lines start and end 40 m apart.
+        /// </summary>
+        private static List<BuiltLine> BuiltLines(TerrainChunk chunk)
+        {
+            var lines = new List<BuiltLine>();
+            var firsts = new List<float>();
+            var lasts = new List<float>();
+            var lastPieces = new List<ParkPiece>();
+            foreach (Transform child in chunk.transform)
+            {
+                string kind = PieceKind(child.name, "ParkKicker_") ?? PieceKind(child.name, "ParkBox_");
+                if (kind == null) continue;
+
+                var piece = (ParkPiece)System.Enum.Parse(typeof(ParkPiece), kind);
+                var entry = new Vector2(child.localPosition.x, child.localPosition.z);
+                Vector3 forward = child.localRotation * Vector3.forward;
+                Vector2 dir = new Vector2(forward.x, forward.z).normalized;
+
+                int index = -1;
+                for (int i = 0; i < lines.Count && index < 0; i++)
+                {
+                    Vector2 offset = entry - lines[i].Origin;
+                    if (Vector2.Dot(dir, lines[i].Dir) > 0.9999f && Mathf.Abs(offset.x * dir.y - offset.y * dir.x) < 0.05f) index = i;
+                }
+                if (index < 0)
+                {
+                    lines.Add(new BuiltLine { Origin = entry, Dir = dir });
+                    firsts.Add(0f);
+                    lasts.Add(0f);
+                    lastPieces.Add(piece);
+                    index = lines.Count - 1;
+                }
+
+                // Along the line from the piece that came first
+                float along = Vector2.Dot(entry - lines[index].Origin, lines[index].Dir);
+                if (along < firsts[index]) firsts[index] = along;
+                if (along >= lasts[index])
+                {
+                    lasts[index] = along;
+                    lastPieces[index] = piece;
+                }
+            }
+
+            for (int i = 0; i < lines.Count; i++)
+            {
+                ParkFeatureBuilder.GetPieceSpacing(lastPieces[i], out float footprint, out _, out float gap, out _);
+                BuiltLine line = lines[i];
+                line.Origin += line.Dir * firsts[i];
+                line.LastEnd = lasts[i] - firsts[i] + footprint;
+                line.Length = line.LastEnd + gap;
+            }
+            return lines;
+        }
+
+        // What follows a piece root's prefix (the piece), or null for a name without it
+        private static string PieceKind(string name, string prefix)
+        {
+            return name.StartsWith(prefix, System.StringComparison.Ordinal) ? name.Substring(prefix.Length) : null;
+        }
+
+        private static bool Covers(List<ParkReservation> reservations, Vector2 p)
+        {
+            for (int i = 0; i < reservations.Count; i++)
+            {
+                if (reservations[i].Contains(p.x, p.y)) return true;
+            }
+            return false;
+        }
+
+        // On the snow a line is ridden along: from its first entry to the end of its last
+        // piece's run-out, and within a deck's half width of its axis
+        private static bool OnRiddenSnow(BuiltLine line, Vector2 p)
+        {
+            Vector2 offset = p - line.Origin;
+            float along = Vector2.Dot(offset, line.Dir);
+            return along >= 0f && along <= line.Length && Mathf.Abs(Vector2.Dot(offset, line.Right)) <= DeckHalfWidth;
+        }
+
+        // Any of an item's footprint (its middle, corners and the middles of its sides), or of
+        // the rails a fence post carries to the next, on a line's snow
+        private static bool ItemOnLine(GroundItemsLayout.Item item, BuiltLine line, double originX, double originZ)
+        {
+            for (int k = 0; k < 9; k++)
+            {
+                double along = item.HalfLength * (k % 3 - 1);
+                double across = item.HalfWidth * (k / 3 - 1);
+                double x = item.X + item.DirX * along + item.DirZ * across;
+                double z = item.Z + item.DirZ * along - item.DirX * across;
+                if (OnRiddenSnow(line, new Vector2((float)(x - originX), (float)(z - originZ)))) return true;
+            }
+
+            if (item.Kind == GroundItemsLayout.ItemKind.Post && item.Spans)
+            {
+                for (int i = 1; i < 8; i++)
+                {
+                    double t = i / 8.0;
+                    double x = item.X + (item.NextX - item.X) * t;
+                    double z = item.Z + (item.NextZ - item.Z) * t;
+                    if (OnRiddenSnow(line, new Vector2((float)(x - originX), (float)(z - originZ)))) return true;
+                }
+            }
+            return false;
+        }
+
+        // The forest's trees in the chunk, planned as TerrainGenerator.AddForest plans them
+        private static List<ForestLayout.Tree> PlanForest(int seed, TerrainFeatureSettings s, Vector2Int coord,
+            System.Func<double, double, bool> blocked)
+        {
+            double originX = coord.x * (double)ChunkSize;
+            double originZ = coord.y * (double)ChunkSize;
+            double half = ChunkSize * 0.5;
+            var trees = new List<ForestLayout.Tree>();
+            ForestLayout.Plan(seed, s, originX - half, originZ - half, originX + half, originZ + half, Groves, blocked, trees);
+            return trees;
+        }
+
+        // The chunk's ground items, planned as TerrainGenerator.AddGroundItems plans them
+        private static List<GroundItemsLayout.Item> PlanItems(int seed, TerrainFeatureSettings s, Vector2Int coord,
+            System.Func<double, double, bool> blocked)
+        {
+            var items = new List<GroundItemsLayout.Item>();
+            GroundItemsLayout.Plan(seed, s, coord.x, coord.y, ChunkSize, Groves, blocked, items);
+            return items;
         }
     }
 }

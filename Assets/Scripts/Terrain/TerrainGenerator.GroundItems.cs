@@ -17,8 +17,8 @@ namespace Shredsquatch.Terrain
         /// which cast shadows and show from 400 m, and the rest, too low for a shadow that
         /// reads, from 240 m. The boulders, stumps and logs get box colliders tagged Rock on the
         /// Obstacles layer like the mountain's other rocks; the fences, skirts and grass have
-        /// none. The items keep off the chunk's park reservations, its coins and the
-        /// neighbours' props, so this runs while those are in place.
+        /// none. The items keep off the chunk's park reservations and park lines, its coins and
+        /// the neighbours' props, so this runs while those are in place.
         /// </summary>
         private void AddGroundItems(TerrainChunk chunk, Vector2Int coord)
         {
@@ -92,9 +92,10 @@ namespace Shredsquatch.Terrain
         }
 
         /// <summary>
-        /// True where no ground item may stand (chunk-local point): the chunk's park features,
-        /// props and rails, its coins and the neighbouring chunks' props. GroundItemsLayout
-        /// itself keeps off the terrain's reserved ground, the runs and the ice.
+        /// True where no ground item may stand (chunk-local point): the chunk's park features and
+        /// the snow its park lines are ridden along, its props and rails, its coins and the
+        /// neighbouring chunks' props. GroundItemsLayout itself keeps off the terrain's reserved
+        /// ground, the runs and the ice.
         /// </summary>
         private bool ItemsBlocked(TerrainChunk chunk, float localX, float localZ)
         {
@@ -103,7 +104,7 @@ namespace Shredsquatch.Terrain
                 if (_reservations[i].Contains(localX, localZ)) return true;
             }
 
-            return NearCoin(chunk, localX, localZ) || NeighbourPropReserved(chunk, localX, localZ);
+            return OnParkLine(localX, localZ) || NearCoin(chunk, localX, localZ) || NeighbourPropReserved(chunk, localX, localZ);
         }
 
         /// <summary>

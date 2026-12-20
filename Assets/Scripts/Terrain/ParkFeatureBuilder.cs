@@ -32,7 +32,8 @@ namespace Shredsquatch.Terrain
 
     /// <summary>
     /// A chunk-local XZ trapezoid starting at Origin and running Length along Dir (unit length),
-    /// widening linearly from HalfWidthStart to HalfWidthEnd. Covers a park feature's body or landing.
+    /// widening linearly from HalfWidthStart to HalfWidthEnd. Covers a park feature's body or
+    /// landing, or the snow a park line is ridden along.
     /// </summary>
     public struct ParkReservation
     {
@@ -154,6 +155,10 @@ namespace Shredsquatch.Terrain
         private const float GapJitter = 8f;
         private const float ChunkEdgeMargin = 4f;
 
+        // The snow a line is ridden along, either side of its axis: as wide as a box's own ground,
+        // so it holds the widest deck (a 6 m kicker) with 3 m to spare
+        private const float RiddenHalfWidth = 6f;
+
         // Shared, reused across chunks
         private const string HazardPoleKey = "Cliff/HazardPole";
 
@@ -171,6 +176,7 @@ namespace Shredsquatch.Terrain
             public TerrainFeatureSettings Settings;
             public ParkMaterials Materials;
             public List<ParkReservation> Reservations;
+            public List<ParkReservation> Lines;     // may be null
             public float Size;
             public double CentreX;     // world position of the chunk origin (its centre)
             public double CentreZ;
@@ -492,10 +498,13 @@ namespace Shredsquatch.Terrain
         /// <summary>
         /// Build the chunk's drop and halfpipe zones and plan its park lines. Call after the chunk
         /// mesh exists (heights come from SampleHeight). Each park feature adds its chunk-local
-        /// footprint to reservations so scattered obstacles can stay clear of it.
+        /// footprint to reservations so scattered obstacles can stay clear of it. Each line with a
+        /// piece also adds the snow it is ridden along to lines (when given): from its first
+        /// piece's entry, through the gaps between pieces, to its last piece's run-out. Nothing
+        /// here reads lines back, so the pieces stand where they would without it.
         /// </summary>
         public static void SpawnChunkFeatures(TerrainChunk chunk, int seed, TerrainFeatureSettings s, int zoneTier,
-            ParkMaterials mats, List<ParkReservation> reservations)
+            ParkMaterials mats, List<ParkReservation> reservations, List<ParkReservation> lines = null)
         {
             if (chunk == null || s == null || !s.Enabled) return;
             if (reservations == null)
@@ -514,6 +523,7 @@ namespace Shredsquatch.Terrain
                 Settings = s,
                 Materials = mats,
                 Reservations = reservations,
+                Lines = lines,
                 Size = chunk.Size,
                 CentreX = centreX,
                 CentreZ = centreZ,
@@ -763,13 +773,21 @@ namespace Shredsquatch.Terrain
             return false;
         }
 
-        /// <summary>Place pieces along one line, each clear of other lines and of terrain features.</summary>
+        /// <summary>
+        /// Place pieces along one line, each clear of other lines and of terrain features, then
+        /// note the snow the line is ridden along (AddRiddenSnow).
+        /// </summary>
         private static void WalkLine(in ChunkContext ctx, System.Random rng, int zoneTier, bool forced,
             Vector2 start, Vector2 dir, Vector2 right, float yaw, float length)
         {
             int lineStart = ctx.Reservations.Count;
             float distance = forced ? OnboardingFirstEntry : (float)(6.0 + 10.0 * rng.NextDouble());
             int forcedIndex = 0;
+
+            // Along the line: the first piece's entry, and the end of the last piece's run-out
+            bool anyBuilt = false;
+            float riddenFrom = 0f;
+            float riddenTo = 0f;
 
             for (int guard = 0; guard < LinePieceGuard; guard++)
             {
@@ -795,9 +813,45 @@ namespace Shredsquatch.Terrain
                         ? TryBuildKicker(in ctx, piece, entry, dir, right, yaw)
                         : TryBuildBox(in ctx, piece, entry, dir, right, yaw));
 
-                if (built) distance += foot + Gap[(int)piece] + (float)(GapJitter * rng.NextDouble());
-                else distance += RetryStep;
+                if (built)
+                {
+                    if (!anyBuilt) riddenFrom = distance;
+                    anyBuilt = true;
+
+                    // Past the last piece, clear snow as far as the next entry would have come at the soonest
+                    riddenTo = distance + foot + Gap[(int)piece];
+                    distance += foot + Gap[(int)piece] + (float)(GapJitter * rng.NextDouble());
+                }
+                else
+                {
+                    distance += RetryStep;
+                }
             }
+
+            if (anyBuilt) AddRiddenSnow(in ctx, start + dir * riddenFrom, dir, riddenTo - riddenFrom);
+        }
+
+        /// <summary>
+        /// The snow a line is ridden along, from its first piece's entry to the end of its last
+        /// piece's run-out, RiddenHalfWidth either side of its axis. The pieces' reservations leave
+        /// holes in it: up to 8 m after a box, 12 m more for each piece that could not be built,
+        /// and a last box's run-out past the 14 m its own reservation takes. It goes in a list of
+        /// its own, which only the forest and the ground items read: among the reservations it
+        /// would turn later lines' pieces away (FootprintClear) and move the props, scattered
+        /// trees, rocks, coins and rails, which keep off the reservations.
+        /// </summary>
+        private static void AddRiddenSnow(in ChunkContext ctx, Vector2 from, Vector2 dir, float length)
+        {
+            if (ctx.Lines == null) return;
+
+            ctx.Lines.Add(new ParkReservation
+            {
+                Origin = from,
+                Dir = dir,
+                Length = length,
+                HalfWidthStart = RiddenHalfWidth,
+                HalfWidthEnd = RiddenHalfWidth
+            });
         }
 
         private static ParkPiece Pick(int zoneTier, double u)
