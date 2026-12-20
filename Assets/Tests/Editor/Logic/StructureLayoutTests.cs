@@ -893,6 +893,39 @@ namespace Shredsquatch.Tests.Editor
             }
         }
 
+        [Test]
+        public void MeetsSolid_ReadsEverySquareALongStripCrosses()
+        {
+            // A strip 2 m wide from 600 m up the slope, or across it, to a lodge's middle. The
+            // memo lists the lodge only in squares its keep reaches, all over 400 m from where the
+            // strip starts, so the strip finds it only if every square it crosses is read. The
+            // strip stopped short of the lodge must meet nothing, so that what it meets is the lodge.
+            const double reach = 600, shortOf = 20;
+            double hx = StructureLayout.LodgeHalfAcross, hz = StructureLayout.LodgeHalfAlong;
+            foreach (int seed in Seeds)
+            {
+                int down = 0, across = 0;
+                foreach (Structure l in Mountain(seed).Where(s => s.Kind == StructureKind.Lodge && s.Z - reach > 600))
+                {
+                    if (!StructureLayout.MeetsSolid(seed, Settings, Box(l.X - 1, l.Z - reach, l.X + 1, l.Z - hz - shortOf), 0))
+                    {
+                        Assert.IsTrue(StructureLayout.MeetsSolid(seed, Settings, Box(l.X - 1, l.Z - reach, l.X + 1, l.Z), 0), $"{Key(l)} from up the slope");
+                        down++;
+                    }
+
+                    foreach (int side in new[] { -1, 1 })
+                    {
+                        double start = l.X + side * reach, stop = l.X + side * (hx + shortOf);
+                        if (StructureLayout.MeetsSolid(seed, Settings, Box(Math.Min(start, stop), l.Z - 1, Math.Max(start, stop), l.Z + 1), 0)) continue;
+                        Assert.IsTrue(StructureLayout.MeetsSolid(seed, Settings, Box(Math.Min(start, l.X), l.Z - 1, Math.Max(start, l.X), l.Z + 1), 0), $"{Key(l)} from side {side}");
+                        across++;
+                    }
+                }
+                Assert.Greater(down, 4, $"seed {seed}: strips down the slope");
+                Assert.Greater(across, 4, $"seed {seed}: strips across it");
+            }
+        }
+
         // The kickers the review found landing on a lodge (default settings): seed 42's chunk
         // (4, 17) and seed 1's chunk (4, 28), each its chunk's first park line. Entry and heading
         // are the line's; width, deck and landing length are the kicker's (ParkFeatureBuilder).

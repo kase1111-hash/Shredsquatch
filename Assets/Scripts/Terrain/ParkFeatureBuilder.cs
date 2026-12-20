@@ -872,8 +872,9 @@ namespace Shredsquatch.Terrain
         /// <summary>
         /// The piece's body (and, for kickers, its landing) stays inside the chunk, off rollers,
         /// chutes and drops, and out of earlier lines' reservations. Pieces of the same line may
-        /// sit in each other's landing fan. A kicker's whole landing keeps clear of cabins and
-        /// lodges.
+        /// sit in each other's landing fan. A kicker's whole landing keeps CabinLandingMargin off
+        /// the solid parts of cabins and lodges (it may still cross a cabin's drift, which is
+        /// snow to ride).
         /// </summary>
         private static bool FootprintClear(in ChunkContext ctx, int lineStart, ParkPiece piece, Vector2 entry, Vector2 dir, Vector2 right)
         {

@@ -26,6 +26,10 @@ namespace Shredsquatch.Tests.Editor
         // How far either side of a line's axis its snow must be clear: half the widest deck (a 6 m kicker)
         private const float DeckHalfWidth = 3f;
 
+        // How far either side of the axis no tree's middle stands: the lines' snow reaches 6 m
+        // either side, and a tree is planted only where its middle is off it
+        private const float TreeClear = 5f;
+
         // Chunks whose park lines cross the forest bands and the runs' margins, with only the park
         // lines and the runs switched on. Without the lines' snow, band trees would stand down a
         // long gap between two boxes and past the last (seed 2, chunk 8, 24), past a last box's
@@ -447,13 +451,14 @@ namespace Shredsquatch.Tests.Editor
                 Assert.AreEqual(lines.Count, parkLines.Count, where);
 
                 // Nothing stands on a line from its first entry to the end of its last piece's
-                // run-out: not between the pieces, where their reservations leave gaps, nor past them
+                // run-out, no tree's middle within TreeClear of its axis and no item within a deck's
+                // half width: not between the pieces, where their reservations leave gaps, nor past them
                 foreach (ForestLayout.Tree tree in PlanForest(seed, settings, coord, treeBlocked))
                 {
                     foreach (BuiltLine line in lines)
                     {
                         Vector2 p = new Vector2((float)(tree.X - originX), (float)(tree.Z - originZ));
-                        if (OnRiddenSnow(line, p)) Assert.Fail(where + ": a " + tree.Species + " stands on a park line at " + p);
+                        if (OnRiddenSnow(line, p, TreeClear)) Assert.Fail(where + ": a " + tree.Species + " stands on a park line at " + p);
                     }
                 }
 
@@ -633,12 +638,12 @@ namespace Shredsquatch.Tests.Editor
         }
 
         // On the snow a line is ridden along: from its first entry to the end of its last
-        // piece's run-out, and within a deck's half width of its axis
-        private static bool OnRiddenSnow(BuiltLine line, Vector2 p)
+        // piece's run-out, and within halfWidth (a deck's half width unless given) of its axis
+        private static bool OnRiddenSnow(BuiltLine line, Vector2 p, float halfWidth = DeckHalfWidth)
         {
             Vector2 offset = p - line.Origin;
             float along = Vector2.Dot(offset, line.Dir);
-            return along >= 0f && along <= line.Length && Mathf.Abs(Vector2.Dot(offset, line.Right)) <= DeckHalfWidth;
+            return along >= 0f && along <= line.Length && Mathf.Abs(Vector2.Dot(offset, line.Right)) <= halfWidth;
         }
 
         // Any of an item's footprint (its middle, corners and the middles of its sides), or of
