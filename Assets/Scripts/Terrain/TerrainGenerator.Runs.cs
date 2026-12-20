@@ -55,7 +55,8 @@ namespace Shredsquatch.Terrain
 
         private readonly Queue<PendingEdgeTree> _pendingEdgeTrees = new Queue<PendingEdgeTree>();
 
-        // The coins SpawnCoins has put on the chunk being built (chunk-local), for its edge trees
+        // The coins SpawnCoins has put on the chunk being built (chunk-local), so the edge trees,
+        // forest bands and ground items keep off them. Cleared at the end of GenerateChunk.
         private readonly List<Vector2> _coinSpots = new List<Vector2>();
         private TerrainChunk _coinSpotsChunk;
 
@@ -79,19 +80,22 @@ namespace Shredsquatch.Terrain
         /// </summary>
         private void SpawnRunFeatures(TerrainChunk chunk, Vector2Int coord, TerrainZone zone)
         {
-            try
-            {
-                if (chunk == null || _features == null || !_features.Enabled) return;
+            // The coin spots stay in place for the forest bands and ground items that come after
+            // this; GenerateChunk clears them once the chunk is built (ClearCoinSpots)
+            if (chunk == null || _features == null || !_features.Enabled) return;
 
-                SpawnTreeRunEdges(chunk, coord);
-                AddCliffFaces(chunk, coord);
-            }
-            finally
-            {
-                // The coins' spots were only for this chunk's edge trees
-                _coinSpots.Clear();
-                _coinSpotsChunk = null;
-            }
+            SpawnTreeRunEdges(chunk, coord);
+            AddCliffFaces(chunk, coord);
+        }
+
+        /// <summary>
+        /// Forgets the coins SpawnCoins put on the chunk just built. NearCoin is valid from
+        /// SpawnCoins until GenerateChunk calls this at the end of the chunk's build.
+        /// </summary>
+        private void ClearCoinSpots()
+        {
+            _coinSpots.Clear();
+            _coinSpotsChunk = null;
         }
 
         /// <summary>

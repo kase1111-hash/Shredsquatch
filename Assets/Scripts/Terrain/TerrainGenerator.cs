@@ -306,17 +306,26 @@ namespace Shredsquatch.Terrain
             Vector2[] tint = BuildGroundTint(coord, apronMap);
             GenerateChunkMesh(chunk, coord, heightMap, apronMap, tint);
 
-            // Spawn obstacles based on distance/zone
-            SpawnObstacles(chunk, coord, heightMap);
+            try
+            {
+                // Spawn obstacles based on distance/zone
+                SpawnObstacles(chunk, coord, heightMap);
 
-            // Last, while this chunk's park reservations are still in place. The forest bands and
-            // the ground items (TerrainGenerator.Forest.cs, .GroundItems.cs) come before the run
-            // lining, whose finally clears the neighbouring chunks' prop squares.
-            if (_groundDetail) AddGroundDetail(chunk, coord);
-            AddForest(chunk, coord);
-            AddGroundItems(chunk, coord);
-            AddRunLining(chunk, coord);
-            AddGlacierDetail(chunk, coord);
+                // Last, while this chunk's park reservations and coin spots are still in place. The
+                // forest bands and the ground items (TerrainGenerator.Forest.cs, .GroundItems.cs)
+                // come before the run lining, whose finally clears the neighbouring chunks' prop
+                // squares.
+                if (_groundDetail) AddGroundDetail(chunk, coord);
+                AddForest(chunk, coord);
+                AddGroundItems(chunk, coord);
+                AddRunLining(chunk, coord);
+                AddGlacierDetail(chunk, coord);
+            }
+            finally
+            {
+                // The coin spots were only for this chunk's planting
+                ClearCoinSpots();
+            }
 
             _chunks[coord] = chunk;
         }
