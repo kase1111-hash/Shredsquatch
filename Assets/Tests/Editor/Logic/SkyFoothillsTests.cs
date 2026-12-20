@@ -258,6 +258,10 @@ namespace Shredsquatch.Tests.Editor
             // a hard line. Checked on the colours the mesh is drawn with, for the sky and clear that
             // EnvironmentController hands the backdrop: a storm turns the horizon to the fog's
             // colour and takes clear down with it
+            // The line must not sit under the slope's horizon either, or the far edge (0.1-0.9
+            // degrees under it) would stand on colours already part forest
+            Assert.That(SkyFoothills.HazeLine, Is.GreaterThanOrEqualTo(0f), "the haze line sits under the slope's horizon");
+
             var fog = new SkyColor(0.6f, 0.6f, 0.62f);
             var colors = new SkyColor[SkyFoothills.Rows * Columns];
             int line = SkyFoothills.HazeRow * Columns;
