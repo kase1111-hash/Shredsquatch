@@ -143,11 +143,11 @@ namespace Shredsquatch.UI.Layout
         private const float TallFooter24 = 58f;
         private const float TallFooter20 = 48f;
 
-        // A phone held sideways: the smallest listed (667x375) draws a canvas unit at 0.347 CSS
-        // px, so a row of 116 units is 40 px tall, the 12 between rows 4 px and a text of 30 a
-        // little over 10 px. The canvas is from 935 to 1288 units tall.
-        private const float WidePhoneRow = 116f;
-        private const float WidePhonePitch = 128f;
+        // A phone held sideways: the smallest listed (640x360, a 360x640 phone turned) draws a
+        // canvas unit at a third of a CSS px, so a row of 120 units is 40 px tall, the 12 between
+        // rows 4 px and a text of 30 10 px. The canvas is from 935 to 1288 units tall.
+        private const float WidePhoneRow = 120f;
+        private const float WidePhonePitch = 132f;
         private const int WidePhoneRowFont = 40;
         private const int WidePhoneText = 30;
         private const int WidePhoneSettingFont = 32;
@@ -170,6 +170,14 @@ namespace Shredsquatch.UI.Layout
 
         // BACK a size over the settings above it, as on a desktop (34 to their 28)
         private const int TallPhoneBackFont = 40;
+
+        // The results page's two panels on a phone: wide enough that the longest line of news
+        // ("Unlocked: " and the longest unlock, 43 characters) fits on its one line at 30 or 31
+        // with the room the tests allow a character (half its size)
+        private const float PhoneOverPadding = 24f;
+        private const float WidePhoneOverPanel = 700f;
+        private const float WidePhoneOverX = 360f;
+        private const float TallPhoneOverPanel = 740f;
 
         /// <summary>The landscape title page (UiFormat.Wide).</summary>
         public static UiScreen BuildTitle()
@@ -514,19 +522,20 @@ namespace Shredsquatch.UI.Layout
         /// A phone held sideways: the title higher and smaller, the two panels centred between the
         /// subtitle and the buttons, and the buttons a fingertip tall over the footer. Ten lines
         /// of 30 units fill 345 of the 406 the numbers have, and what the run earned has room for
-        /// eleven, as on a desktop.
+        /// eleven, as on a desktop. The panels are wider than a desktop's so that the longest line
+        /// of news ("Unlocked: Classic Yeti and Abominable skins", which never wraps) fits at 30.
         /// </summary>
         private static void PlaceWidePhoneGameOver(UiScreen s)
         {
             s.Move(OverTitle, UiPlace.TopStretch(40f, 12f, 100f)).Sized(84);
             s.Move(OverSubtitle, UiPlace.TopStretch(60f, 114f, 38f)).Sized(WidePhoneText);
 
-            s.Move(OverStatsPanel, UiPlace.Center(-320f, 20f, 600f, 480f));
-            s.Move("overStatsTitle", UiPlace.TopStretch(28f, 14f, 36f)).Sized(WidePhoneText);
-            s.Move(OverLabels, UiPlace.Stretch(28f, 16f, 28f, 58f)).Sized(WidePhoneText);
-            s.Move(OverValues, UiPlace.Stretch(28f, 16f, 28f, 58f)).Sized(WidePhoneText);
-            s.Move(OverNewsPanel, UiPlace.Center(320f, 20f, 600f, 480f));
-            s.Move(OverNews, UiPlace.Stretch(28f, 16f, 28f, 64f)).Sized(WidePhoneText);
+            s.Move(OverStatsPanel, UiPlace.Center(-WidePhoneOverX, 20f, WidePhoneOverPanel, 480f));
+            s.Move("overStatsTitle", UiPlace.TopStretch(PhoneOverPadding, 14f, 36f)).Sized(WidePhoneText);
+            s.Move(OverLabels, UiPlace.Stretch(PhoneOverPadding, 16f, PhoneOverPadding, 58f)).Sized(WidePhoneText);
+            s.Move(OverValues, UiPlace.Stretch(PhoneOverPadding, 16f, PhoneOverPadding, 58f)).Sized(WidePhoneText);
+            s.Move(OverNewsPanel, UiPlace.Center(WidePhoneOverX, 20f, WidePhoneOverPanel, 480f));
+            s.Move(OverNews, UiPlace.Stretch(PhoneOverPadding, 16f, PhoneOverPadding, 64f)).Sized(WidePhoneText);
 
             s.Move(OverAgain, UiPlace.BottomCenter(-210f, 76f, 390f, WidePhoneRow)).Sized(WidePhoneRowFont);
             s.Move(OverMenu, UiPlace.BottomCenter(210f, 76f, 390f, WidePhoneRow)).Sized(WidePhoneRowFont);
@@ -538,19 +547,20 @@ namespace Shredsquatch.UI.Layout
         /// what it earned, and the two buttons over the footer, under the thumbs. The block is
         /// centred between the canvas's top and the buttons, which is 112 units over the middle
         /// whatever the height: on the squarest upright canvas (1290 tall) it fills that space to
-        /// within 7 units of either end. Each panel holds ten lines of 31 units.
+        /// within 7 units of either end. Each panel holds ten lines of 31 units, and is wide enough
+        /// for the longest line of news, which never wraps.
         /// </summary>
         private static void PlaceTallPhoneGameOver(UiScreen s)
         {
             s.Move(OverTitle, UiPlace.Center(0f, 596f, 820f, 84f)).Sized(72);
             s.Move(OverSubtitle, UiPlace.Center(0f, 516f, 820f, 72f)).Sized(TallPhoneText);
 
-            s.Move(OverStatsPanel, UiPlace.Center(0f, 253f, 640f, 434f));
-            s.Move("overStatsTitle", UiPlace.TopStretch(28f, 16f, 36f)).Sized(TallPhoneText);
-            s.Move(OverLabels, UiPlace.Stretch(28f, 16f, 28f, 60f)).Sized(TallPhoneText);
-            s.Move(OverValues, UiPlace.Stretch(28f, 16f, 28f, 60f)).Sized(TallPhoneText);
-            s.Move(OverNewsPanel, UiPlace.Center(0f, -193f, 640f, 442f));
-            s.Move(OverNews, UiPlace.Stretch(28f, 16f, 28f, 68f)).Sized(TallPhoneText);
+            s.Move(OverStatsPanel, UiPlace.Center(0f, 253f, TallPhoneOverPanel, 434f));
+            s.Move("overStatsTitle", UiPlace.TopStretch(PhoneOverPadding, 16f, 36f)).Sized(TallPhoneText);
+            s.Move(OverLabels, UiPlace.Stretch(PhoneOverPadding, 16f, PhoneOverPadding, 60f)).Sized(TallPhoneText);
+            s.Move(OverValues, UiPlace.Stretch(PhoneOverPadding, 16f, PhoneOverPadding, 60f)).Sized(TallPhoneText);
+            s.Move(OverNewsPanel, UiPlace.Center(0f, -193f, TallPhoneOverPanel, 442f));
+            s.Move(OverNews, UiPlace.Stretch(PhoneOverPadding, 16f, PhoneOverPadding, 68f)).Sized(TallPhoneText);
 
             s.Move(OverAgain, UiPlace.BottomCenter(-212f, 100f, 400f, TallPhoneRow)).Sized(TallPhoneRowFont);
             s.Move(OverMenu, UiPlace.BottomCenter(212f, 100f, 400f, TallPhoneRow)).Sized(TallPhoneRowFont);
@@ -686,7 +696,7 @@ namespace Shredsquatch.UI.Layout
             s.Move(SetPreviewName, UiPlace.BottomStretch(14f, 66f, 44f)).Sized(WidePhoneSettingFont);
             s.Move(SetPreviewNote, UiPlace.BottomStretch(14f, 18f, 40f)).Sized(WidePhoneText);
 
-            s.Move(SetHint, UiPlace.Center(-207f, -331f, 1144f, 38f)).Sized(WidePhoneText);
+            s.Move(SetHint, UiPlace.Center(-207f, -341f, 1144f, 38f)).Sized(WidePhoneText);
             s.Move(SetNavHint, UiPlace.BottomStretch(40f, 22f, 38f)).Sized(WidePhoneText);
         }
 

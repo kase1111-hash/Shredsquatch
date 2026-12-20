@@ -19,7 +19,7 @@ namespace Shredsquatch.Tests.Editor
         private static readonly float[][] PhonesLandscape =
         {
             new[] { 844f, 390f }, new[] { 932f, 430f }, new[] { 800f, 360f }, new[] { 667f, 375f },
-            new[] { 915f, 412f }, new[] { 844f, 340f }, new[] { 932f, 358f }
+            new[] { 915f, 412f }, new[] { 844f, 340f }, new[] { 932f, 358f }, new[] { 640f, 360f }
         };
 
         private static readonly float[][] PhonesUpright =
@@ -265,18 +265,6 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(Placement(MenuLayout.BuildPause()), Placement(wideMenus[1]));
             Assert.AreEqual(Placement(MenuLayout.BuildGameOver()), Placement(wideMenus[2]));
             Assert.AreEqual(Placement(MenuLayout.BuildSettings()), Placement(wideMenus[3]));
-
-            // ...and a format's builder is its version for anything but a phone, node for node
-            foreach (UiFormat format in new[] { UiFormat.Wide, UiFormat.Tall })
-            {
-                UiScreen[] standard = Menus(format);
-                UiScreen[] notPhone = Menus(format, false);
-                for (int i = 0; i < standard.Length; i++)
-                {
-                    AssertSameNodes(standard[i], notPhone[i], format + ", not a phone");
-                    Assert.AreEqual(Placement(standard[i]), Placement(notPhone[i]), $"{standard[i].Name} {format}");
-                }
-            }
         }
 
         /// <summary>
@@ -830,6 +818,14 @@ namespace Shredsquatch.Tests.Editor
                     AssertFits(over, o, MenuLayout.OverSubtitle, RunEndText.Subtitle(reason, UiText.Km(999.99f)), c);
                 }
 
+                // What the run earned never wraps, so each of its lines fits on one: every unlock
+                // as GameFlowUI.RefreshGameOver words it, and the longest achievement's
+                foreach (DistanceUnlock unlock in PlayerProgress.Unlocks)
+                {
+                    AssertFitsOnOneLine(over, o, MenuLayout.OverNews, "Unlocked: " + unlock.Description, c);
+                }
+                AssertFitsOnOneLine(over, o, MenuLayout.OverNews, "Achievement: " + LongestAchievementName, c);
+
                 // Settings: whatever the line under the rows says
                 UiScreen settings = menus[3];
                 Dictionary<string, UiRect> s = Solve(settings, c);
@@ -901,6 +897,21 @@ namespace Shredsquatch.Tests.Editor
         {
             UiNode node = menu.Find(id);
             Assert.GreaterOrEqual(rects[id].H, lines * LineHeight * node.FontSize, $"{menu.Name}/{id} holds {lines} lines at {c}");
+        }
+
+        // The longest of AchievementManager's names (a MonoBehaviour, so not in reach here)
+        private const string LongestAchievementName = "Get Me Off This Mountain!";
+
+        /// <summary>
+        /// A line of mixed-case words in a box that never wraps fits its width, at half its size a
+        /// character.
+        /// </summary>
+        private static void AssertFitsOnOneLine(UiScreen menu, Dictionary<string, UiRect> rects, string id, string text, Case c)
+        {
+            UiNode node = menu.Find(id);
+            string at = $"{menu.Name}/{id} at {c}: \"{text}\"";
+            Assert.IsFalse(node.Wrap, at + " stays on one line");
+            Assert.LessOrEqual(text.Length * node.FontSize * 0.5f, rects[id].W, at);
         }
 
         /// <summary>

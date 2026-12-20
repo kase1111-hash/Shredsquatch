@@ -14,8 +14,8 @@ namespace Shredsquatch.Tests.PlayMode
     /// The menus with the on-screen touch controls: the pause button pauses a run being ridden
     /// and nothing else, a tap left of the middle of a stepping row's value (its bar, or the
     /// words of "&lt;  NAME  &gt;") steps it back and a tap right of it steps it on, the footers
-    /// name the controls in use, and the rows that throw a run away (RESTART, END RUN) take a
-    /// second tap on touch, where a click acts at once.
+    /// name the controls in use, and the rows that throw a run away or leave (RESTART, END RUN,
+    /// QUIT) take a second tap on touch, where a click acts at once.
     /// </summary>
     [TestFixture]
     public class UiTouchMenuTests
@@ -300,6 +300,78 @@ namespace Shredsquatch.Tests.PlayMode
             // ...and the next tap is a first tap again: it asks, and does not end the run
             Tap(MenuLayout.PauseEnd, 0.5f);
             Assert.AreEqual(GameState.Paused, _gameManager.CurrentState, "a tap after the wait ended the run");
+            Assert.AreEqual(TouchText.ConfirmEnd, RowLabel(MenuLayout.PauseEnd).text);
+        }
+
+        [UnityTest]
+        public IEnumerator ArmedRow_OnTouch_IsTakenBackByArmingAnother()
+        {
+            _gameManager.StartRun(GameMode.Standard);
+            yield return null;
+            PauseTheRide();
+            ControlScheme.SetTouch(true);
+
+            Tap(MenuLayout.PauseEnd, 0.5f);
+            Assert.AreEqual(TouchText.ConfirmEnd, RowLabel(MenuLayout.PauseEnd).text);
+
+            // RESTART arms in its place and the pause page stays up, so nothing but the taking
+            // back puts END RUN's own words back
+            Tap(MenuLayout.PauseRestart, 0.5f);
+            Assert.AreEqual(GameState.Paused, _gameManager.CurrentState, "one tap restarted the run");
+            Assert.AreEqual(TouchText.ConfirmRestart, RowLabel(MenuLayout.PauseRestart).text);
+            Assert.AreEqual(PauseRowName(MenuLayout.PauseEnd), RowLabel(MenuLayout.PauseEnd).text,
+                "END RUN says its own name again");
+
+            // ...and END RUN takes a first tap again: it asks, and does not end the run
+            Tap(MenuLayout.PauseEnd, 0.5f);
+            Assert.AreEqual(GameState.Paused, _gameManager.CurrentState, "a tap on a row taken back ended the run");
+            Assert.AreEqual(TouchText.ConfirmEnd, RowLabel(MenuLayout.PauseEnd).text);
+            Assert.AreEqual(PauseRowName(MenuLayout.PauseRestart), RowLabel(MenuLayout.PauseRestart).text,
+                "RESTART says its own name again");
+        }
+
+        [UnityTest]
+        public IEnumerator Quit_OnTouch_IsTakenBackByATapOnTheModeRow()
+        {
+            // QUIT is on the title everywhere but in a browser tab
+            ControlScheme.SetTouch(true);
+            string quit = MenuLayout.BuildTitle().Find(MenuLayout.TitleQuit).Text;
+            GameMode start = _menus.SelectedMode;
+
+            Tap(MenuLayout.TitleQuit, 0.5f);
+            Assert.AreEqual(TouchText.ConfirmQuit, RowLabel(MenuLayout.TitleQuit).text, "one tap only asks");
+
+            // The mode row steps and the title stays up, so only the taking back puts QUIT's
+            // words back. (No second tap on QUIT here: in the Editor it would stop play mode.)
+            Tap(MenuLayout.TitleMode, 0.8f);
+            Assert.AreNotEqual(start, _menus.SelectedMode, "the mode stepped on");
+            Assert.AreEqual(GameState.MainMenu, _gameManager.CurrentState);
+            Assert.IsTrue(Node(MenuLayout.TitleQuit).gameObject.activeInHierarchy, "the title is still up");
+            Assert.AreEqual(quit, RowLabel(MenuLayout.TitleQuit).text, "QUIT says its own name again");
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator ArmedRow_IsTakenBack_WhenTheControlsLeaveTouch()
+        {
+            _gameManager.StartRun(GameMode.Standard);
+            yield return null;
+            PauseTheRide();
+            ControlScheme.SetTouch(true);
+
+            Tap(MenuLayout.PauseEnd, 0.5f);
+            Assert.AreEqual(TouchText.ConfirmEnd, RowLabel(MenuLayout.PauseEnd).text);
+
+            // The keys or a pad take over: they act at once, so the row asks no more
+            ControlScheme.SetTouch(false);
+            Assert.AreEqual(PauseRowName(MenuLayout.PauseEnd), RowLabel(MenuLayout.PauseEnd).text,
+                "END RUN says its own name again");
+            Assert.AreEqual(GameState.Paused, _gameManager.CurrentState);
+
+            // Back on touch, the next tap is a first tap: it asks, and does not end the run
+            ControlScheme.SetTouch(true);
+            Tap(MenuLayout.PauseEnd, 0.5f);
+            Assert.AreEqual(GameState.Paused, _gameManager.CurrentState, "a tap after the change of controls ended the run");
             Assert.AreEqual(TouchText.ConfirmEnd, RowLabel(MenuLayout.PauseEnd).text);
         }
 
