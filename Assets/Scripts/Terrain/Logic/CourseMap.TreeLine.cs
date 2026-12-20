@@ -19,6 +19,7 @@ namespace Shredsquatch.Terrain
     /// <summary>The kind of lane at a point of the tree line. Append only.</summary>
     public enum TreeLineLaneKind
     {
+        /// <summary>Not in the tree line (what TryGetLane leaves when it returns false).</summary>
         None = 0,
         /// <summary>A corridor between leaning edge rows, backed by dense forest.</summary>
         Tunnel = 1,
@@ -44,6 +45,7 @@ namespace Shredsquatch.Terrain
         /// <summary>Which way the top leans: +1 toward +x, -1 toward -x, 0 upright. Edge trees lean over their corridor.</summary>
         public int LeanSide;
 
+        /// <summary>What the tree is for: edge, backing, filler or glade.</summary>
         public TreeLineRole Role;
 
         /// <summary>0-7: which of the art's models to use.</summary>
@@ -59,7 +61,10 @@ namespace Shredsquatch.Terrain
     /// <summary>The lane plan at one point of the tree line.</summary>
     public struct TreeLineLane
     {
+        /// <summary>Tunnel, glade or clearing at the point asked about.</summary>
         public TreeLineLaneKind Kind;
+
+        /// <summary>The high-country cycle whose tree line the point is in.</summary>
         public int Cycle;
 
         /// <summary>The lane's module across the slope (any integer) and its segment down it (0-6).</summary>

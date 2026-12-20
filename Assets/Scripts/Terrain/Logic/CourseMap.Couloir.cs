@@ -8,6 +8,7 @@ namespace Shredsquatch.Terrain
     /// </summary>
     public struct CouloirGully
     {
+        /// <summary>The high-country cycle whose couloir the gully is in.</summary>
         public int Cycle;
 
         /// <summary>The gully's number across the slope (any integer; neighbours differ by 1).</summary>
@@ -34,6 +35,7 @@ namespace Shredsquatch.Terrain
         /// <summary>True when the point asked about is on the floor (no wall under it).</summary>
         public bool OnFloor;
 
+        /// <summary>Half the floor's width (m), 15-20.</summary>
         public double FloorHalfWidth => 0.5 * (FloorRightX - FloorLeftX);
     }
 

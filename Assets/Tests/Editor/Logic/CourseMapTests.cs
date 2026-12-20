@@ -869,32 +869,32 @@ namespace Shredsquatch.Tests.Editor
                 Assert.IsFalse(others.Contains(salt), $"salt {salt} is another layout's");
             }
         }
-    }
 
-    // Sorts trees by position for set comparisons
-    internal readonly struct CourseMapTreeKey : IComparable<CourseMapTreeKey>, IEquatable<CourseMapTreeKey>
-    {
-        private readonly double _x;
-        private readonly double _z;
-
-        public CourseMapTreeKey(TreeLineTree t)
+        // Sorts trees by position for set comparisons
+        private readonly struct CourseMapTreeKey : IComparable<CourseMapTreeKey>, IEquatable<CourseMapTreeKey>
         {
-            _x = t.X;
-            _z = t.Z;
+            private readonly double _x;
+            private readonly double _z;
+
+            public CourseMapTreeKey(TreeLineTree t)
+            {
+                _x = t.X;
+                _z = t.Z;
+            }
+
+            public int CompareTo(CourseMapTreeKey other)
+            {
+                int c = _x.CompareTo(other._x);
+                return c != 0 ? c : _z.CompareTo(other._z);
+            }
+
+            public bool Equals(CourseMapTreeKey other) => _x.Equals(other._x) && _z.Equals(other._z);
+
+            public override bool Equals(object obj) => obj is CourseMapTreeKey other && Equals(other);
+
+            public override int GetHashCode() => _x.GetHashCode() * 31 + _z.GetHashCode();
+
+            public override string ToString() => $"({_x}, {_z})";
         }
-
-        public int CompareTo(CourseMapTreeKey other)
-        {
-            int c = _x.CompareTo(other._x);
-            return c != 0 ? c : _z.CompareTo(other._z);
-        }
-
-        public bool Equals(CourseMapTreeKey other) => _x.Equals(other._x) && _z.Equals(other._z);
-
-        public override bool Equals(object obj) => obj is CourseMapTreeKey other && Equals(other);
-
-        public override int GetHashCode() => _x.GetHashCode() * 31 + _z.GetHashCode();
-
-        public override string ToString() => $"({_x}, {_z})";
     }
 }

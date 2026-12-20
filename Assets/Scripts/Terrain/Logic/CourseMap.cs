@@ -20,6 +20,7 @@ namespace Shredsquatch.Terrain
     /// <summary>One stretch of one section: which section, which cycle, and where it begins and ends (world z, metres).</summary>
     public struct CourseSpan
     {
+        /// <summary>Which section this stretch is.</summary>
         public CourseSection Section;
 
         /// <summary>The high-country cycle it belongs to (0 for the first), or -1 for the mountain.</summary>
@@ -31,8 +32,10 @@ namespace Shredsquatch.Terrain
         /// <summary>World z where the next section begins.</summary>
         public double End;
 
+        /// <summary>End - Start in metres (double.PositiveInfinity for the mountain).</summary>
         public double Length => End - Start;
 
+        /// <summary>True when z is in [Start, End).</summary>
         public bool Contains(double z) => z >= Start && z < End;
     }
 
@@ -72,9 +75,16 @@ namespace Shredsquatch.Terrain
         /// <summary>Where the first cycle (its glacier) begins (m).</summary>
         public const double HighCountryZ = 9000;
 
+        /// <summary>The glacier section's length (m): one of GlacierLayout's bands.</summary>
         public const double GlacierLength = 1280;
+
+        /// <summary>The couloir section's length (m).</summary>
         public const double CouloirLength = 1200;
+
+        /// <summary>The tree line section's length (m).</summary>
         public const double TreeLineLength = 1400;
+
+        /// <summary>The mogul field's length (m).</summary>
         public const double MogulsLength = 1200;
 
         /// <summary>One cycle: glacier, couloir, tree line and moguls (5080 m).</summary>
