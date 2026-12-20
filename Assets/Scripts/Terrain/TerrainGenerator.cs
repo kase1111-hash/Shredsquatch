@@ -570,10 +570,16 @@ namespace Shredsquatch.Terrain
             return Mathf.Max(GladeStragglers, t * t * (3f - 2f * t));
         }
 
+        /// <summary>
+        /// The trees scattered over the chunk's groves. Which kind each one is (evergreen, birch or
+        /// dead) follows the zone's mix (TreeMix) from the one draw that used to pick a prefab, so
+        /// the seeded stream moves on exactly as it always has: as many draws, in the same order.
+        /// </summary>
         private void SpawnTrees(TerrainChunk chunk, float[,] heightMap, float density, TerrainZone zone)
         {
             if (_treePrefabs == null || _treePrefabs.Length == 0) return;
 
+            ForestSortTreePrefabs();
             int treeCount = Mathf.RoundToInt(density * TreesPerHectare * ChunkHectares);
             float half = _chunkSize / 2;
             float originX = chunk.ChunkCoord.x * _chunkSize;
@@ -591,13 +597,18 @@ namespace Shredsquatch.Terrain
                 Quaternion rotation = Quaternion.Euler(0, SeededRandomRange(0, 360), 0);
                 float scale = SeededRandomRange(0.8f, 1.5f);
 
-                GameObject prefab = _treePrefabs[SeededRandomRange(0, _treePrefabs.Length)];
+                // One draw for the kind of tree, where a draw once picked the prefab (both take one
+                // sample of the stream); which of the kind's prefabs comes from a hash instead
+                float mix = SeededRandomRange(0f, 1f);
                 float stands = SeededRandomRange(0f, 1f);
 
                 // Skip only after the last draw so the seeded stream stays unchanged
                 if (stands > GroveCover(originX + localPos.x, originZ + localPos.z)) continue;
                 if (IsReserved(chunk, localPos.x, localPos.z)) continue;
                 if (IsTreeCleared(originX + (double)localPos.x, originZ + (double)localPos.z)) continue;
+
+                GameObject prefab = ForestPickTree(mix, (int)zone, chunk.ChunkCoord, i);
+                if (prefab == null) continue;
 
                 chunk.SpawnObject(prefab, localPos, rotation, Vector3.one * scale);
             }
@@ -859,6 +870,11 @@ namespace Shredsquatch.Terrain
             if (registry == null) return;
 
             _treePrefabs = registry.GetAllTrees();
+
+            // The registry keeps evergreens, birches and dead trees apart, so the tree mix takes
+            // its kinds from there rather than from the prefabs' names
+            ForestSetTreeKinds(registry.PineTrees, registry.BirchTrees, registry.DeadTrees);
+
             _rockPrefabs = registry.GetAllRocks();
             _rampPrefabs = registry.GetAllRamps();
             _railPrefabs = registry.GetAllRails();

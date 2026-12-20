@@ -42,7 +42,7 @@ namespace Shredsquatch.Art
         private static readonly ArtColor CutWood = new ArtColor(0.78f, 0.62f, 0.42f);
         private static readonly ArtColor BirchBark = new ArtColor(0.90f, 0.88f, 0.83f);
         private static readonly ArtColor BirchMark = new ArtColor(0.17f, 0.15f, 0.14f);
-        private static readonly ArtColor DeadWood = new ArtColor(0.40f, 0.35f, 0.31f);
+        private static readonly ArtColor DeadWood = new ArtColor(0.42f, 0.31f, 0.22f);    // weathered, still brown
         private static readonly ArtColor Steel = new ArtColor(0.42f, 0.46f, 0.52f);
         private static readonly ArtColor DarkSteel = new ArtColor(0.20f, 0.23f, 0.27f);
         private static readonly ArtColor Marker = new ArtColor(1.00f, 0.48f, 0.10f);     // park-marker orange
@@ -50,12 +50,20 @@ namespace Shredsquatch.Art
         private static readonly ArtColor Gold = new ArtColor(1.00f, 0.80f, 0.20f);
         private static readonly ArtColor GoldDeep = new ArtColor(0.95f, 0.62f, 0.10f);
 
+        // The needles' greens: yellow greens (hue 100 to 140 degrees), light enough to still read
+        // as green from the run
         private static readonly ArtColor[] PineGreens =
         {
-            new ArtColor(0.10f, 0.33f, 0.24f),
-            new ArtColor(0.13f, 0.38f, 0.23f),
-            new ArtColor(0.08f, 0.28f, 0.27f)
+            new ArtColor(0.20f, 0.42f, 0.18f),
+            new ArtColor(0.26f, 0.46f, 0.17f),
+            new ArtColor(0.15f, 0.37f, 0.21f)
         };
+
+        /// <summary>
+        /// Snow lies on each of a pine's tiers from this fraction of the tier's height to its top,
+        /// so the lower half of every tier shows green. The birds' perches (BirdPerch) sit on it.
+        /// </summary>
+        public const float PineSnowLine = 0.5f;
 
         private static readonly ArtColor[] RockGreys =
         {
@@ -178,7 +186,7 @@ namespace Shredsquatch.Art
                 b.Paint("underside", underside).Cone(radius, 0.12f, -tierHeight * 0.12f, sides, false, false);
 
                 // Snow lies on the upper part of each tier, leaving a green fringe below it
-                float from = 0.3f;
+                float from = PineSnowLine;
                 float snowBase = (radius + (topRadius - radius) * from) * 1.07f + 0.03f;
                 float snowTop = last ? 0f : topRadius * 1.07f + 0.03f;
                 b.Paint("snow", Snow)
