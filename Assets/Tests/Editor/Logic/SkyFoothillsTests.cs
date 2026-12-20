@@ -250,6 +250,41 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void TheHazeLine_IsTheHorizonsColour_DayNightAndStorm()
+        {
+            // The land's far edge sits a little under the slope's horizon, fogged nearly to the
+            // horizon's colour. The hills come out of the haze there, so they must start in that
+            // very colour: any forest in it draws the edge, and the chunks loading in along it, as
+            // a hard line. Checked on the colours the mesh is drawn with, for the sky and clear that
+            // EnvironmentController hands the backdrop: a storm turns the horizon to the fog's
+            // colour and takes clear down with it
+            var fog = new SkyColor(0.6f, 0.6f, 0.62f);
+            var colors = new SkyColor[SkyFoothills.Rows * Columns];
+            int line = SkyFoothills.HazeRow * Columns;
+
+            for (int k = 0; k <= 28; k++)
+            {
+                // Every half kilometre from dawn at the top to well into the night
+                float km = k * 0.5f;
+                SkyState fair = SkyModel.Evaluate(km, true);
+
+                foreach (float storm in new[] { 0f, 0.5f, 1f })
+                {
+                    SkyState sky = SkyDome.Overcast(fair, SkyColor.Lerp(fair.Horizon, fog, storm), storm);
+                    float clear = 1f - storm;
+                    SkyFoothills.ColorFoothills(sky, clear, colors);
+
+                    for (int s = 0; s < Columns; s++)
+                    {
+                        string where = $"column {s} at {km} km, storm {storm}";
+                        AssertSame(sky.Horizon, colors[line + s], 1e-6f, where);
+                        AssertSame(sky.Horizon, SkyFoothills.FoothillColor(sky, SkyFoothills.HazeRow, s, clear), 1e-6f, where);
+                    }
+                }
+            }
+        }
+
+        [Test]
         public void AStorm_HidesTheFoothills()
         {
             var fog = new SkyColor(0.6f, 0.6f, 0.62f);
@@ -276,7 +311,7 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void Foothills_AreGreenByDay()
         {
-            // Row 2, the forest standing clear of the haze (row 1 is mostly haze by design), in
+            // Row 2, the forest standing clear of the haze (row 1 is all haze by design), in
             // every column, however it is shaded
             for (int k = 0; k <= 160; k++)
             {

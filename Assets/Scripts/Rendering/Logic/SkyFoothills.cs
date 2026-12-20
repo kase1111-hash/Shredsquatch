@@ -77,9 +77,12 @@ namespace Shredsquatch.Rendering
         /// </summary>
         public const float SunShare = 0.35f;
 
-        // How much haze lies over each row: the haze line is mostly haze, the forest stands
-        // clear of it, and the bare tops are a little farther off
-        private const float LineHaze = 0.60f;
+        // How much haze lies over each row. The haze line is all haze: the land's far edge sits
+        // a little under the slope's horizon, fogged nearly to the horizon's colour, so the hills
+        // must rise out of that very colour. Any forest showing there draws the edge, and the
+        // chunks loading in along it, as a hard line. The forest stands clear of the haze, and
+        // the bare tops are a little farther off
+        private const float LineHaze = 1.00f;
         private const float ForestHaze = 0.25f;
         private const float TopHaze = 0.35f;
 
@@ -206,11 +209,11 @@ namespace Shredsquatch.Rendering
         }
 
         /// <summary>
-        /// A row's colour in a column. The foot is the haze itself, so the hills come out of the
-        /// fogged snow without an edge. Above it the ground is lit by the sky and a share of the
-        /// sun, then hazed by its distance; a column that is wooded to the top keeps the colour
-        /// of its forest top up to its crest. clear is 1 in fair weather and
-        /// 0 in a storm, which hides the hills in the fog's colour.
+        /// A row's colour in a column. The foot and the haze line are the haze itself, so the
+        /// hills come out of the fogged snow without an edge. Above them the ground is lit by
+        /// the sky and a share of the sun, then hazed by its distance; a column that is wooded
+        /// to the top keeps the colour of its forest top up to its crest. clear is 1 in fair
+        /// weather and 0 in a storm, which hides the hills in the fog's colour.
         /// </summary>
         public static SkyColor FoothillColor(SkyState sky, int row, int column, float clear)
         {
