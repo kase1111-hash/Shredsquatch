@@ -102,12 +102,16 @@ namespace Shredsquatch.Tests.PlayMode
         [UnityTest]
         public IEnumerator PauseButton_IsLetGoWithTheMenus()
         {
+            // A ride under way with no page over it, so menus still listening would pause it
+            _gameManager.StartRun(GameMode.Standard);
+            yield return null;
+            Assert.IsFalse(_menus.IsMenuUp, "no page over the ride");
+
             Object.Destroy(_menusObj);
             _menusObj = null;
             yield return null;
 
-            // Nothing is listening now, so a ride goes on
-            _gameManager.StartRun(GameMode.Standard);
+            // Nothing is listening now, so the ride goes on
             ControlScheme.RequestPause();
             Assert.AreEqual(GameState.Playing, _gameManager.CurrentState);
             Assert.AreEqual(1f, Time.timeScale);
