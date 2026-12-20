@@ -21,6 +21,27 @@ mergeInto(LibraryManager.library, {
         return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
     },
 
+    // 1 while the browser holds the pointer locked, 0 once it lets go (Esc, another window,
+    // a tab switch). Cursor.lockState stays Locked then, so that a click can lock it again.
+    IsPointerLocked: function() {
+        return document.pointerLockElement ? 1 : 0;
+    },
+
+    // While keep is 1, Esc key presses are marked as used (preventDefault). A page that shows
+    // the game in a frame, such as an artifact viewer, can take an Esc that nobody used as the
+    // player leaving the game, and move the focus away from it.
+    $EscapeKeeper: { keep: false, listening: false },
+    KeepEscapeKey__deps: ['$EscapeKeeper'],
+    KeepEscapeKey: function(keep) {
+        if (!EscapeKeeper.listening) {
+            EscapeKeeper.listening = true;
+            window.addEventListener('keydown', function(e) {
+                if (EscapeKeeper.keep && e.key === 'Escape') e.preventDefault();
+            }, true);
+        }
+        EscapeKeeper.keep = keep !== 0;
+    },
+
     SetFullscreen: function(fullscreen) {
         var canvas = document.querySelector('canvas');
         if (fullscreen) {

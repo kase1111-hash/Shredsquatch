@@ -847,19 +847,21 @@ namespace Shredsquatch.UI
             Keyboard keyboard = Keyboard.current;
             Gamepad gamepad = Gamepad.current;
 
-            // The pause key works without any screen up
-            // P as well as Esc: while the pointer is locked a browser keeps the first Esc for
-            // itself (it releases the pointer), so on the web Esc alone takes two presses
+#if UNITY_WEBGL && !UNITY_EDITOR
+            KeepEscapeWhileUsed(gm);
+
+            // A key pressed in the frame the run pauses must not also work the pause menu
+            if (WatchPointerLock(gm)) return;
+#endif
+
+            // The pause key works without any screen up. On the web a browser keeps for itself
+            // the Esc that frees a locked pointer, and WatchPointerLock pauses the run instead
             bool pausePressed = (keyboard != null && (keyboard.escapeKey.wasPressedThisFrame || keyboard.pKey.wasPressedThisFrame))
                 || (gamepad != null && gamepad.startButton.wasPressedThisFrame);
 
             if (_screen == Page.None)
             {
-                if (pausePressed && gm.CurrentState == GameState.Playing)
-                {
-                    gm.PauseGame();
-                    PlayUi(SoundId.UiPause);
-                }
+                if (pausePressed && gm.CurrentState == GameState.Playing) PauseRun(gm);
                 return;
             }
 
@@ -915,6 +917,70 @@ namespace Shredsquatch.UI
 
             if (confirm) Activate(CurrentItem());
         }
+
+        private void PauseRun(GameManager gm)
+        {
+            gm.PauseGame();
+            PlayUi(SoundId.UiPause);
+        }
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+        // Whether the browser really holds the pointer (Assets/Plugins/WebGL/WebGLBridge.jslib).
+        // Cursor.lockState cannot say: Unity keeps it Locked after the browser lets go, so that
+        // the next click on the game locks the pointer again.
+        [System.Runtime.InteropServices.DllImport("__Internal")]
+        private static extern int IsPointerLocked();
+
+        private bool _pointerWasLocked;
+
+        /// <summary>
+        /// Pauses the run when the browser frees the mouse in the middle of it, and says whether
+        /// it did. Esc frees a locked pointer and never reaches the game, so without this the
+        /// run would go on with no mouse look and no cursor.
+        /// </summary>
+        private bool WatchPointerLock(GameManager gm)
+        {
+            bool riding = _screen == Page.None && gm.CurrentState == GameState.Playing;
+            bool locked = riding && IsPointerLocked() != 0;
+            bool freed = riding && _pointerWasLocked && !locked;
+            _pointerWasLocked = locked;
+            if (freed) PauseRun(gm);
+            return freed;
+        }
+
+        [System.Runtime.InteropServices.DllImport("__Internal")]
+        private static extern void KeepEscapeKey(int keep);
+
+        private int _escapeKept = -1;
+
+        /// <summary>
+        /// Marks Esc presses as used while Esc does something here: riding, and on the pause,
+        /// settings and results pages. A page that shows the game in a frame (the play page does)
+        /// can take an unused Esc as the player leaving the game and move the focus away, which
+        /// pauses the run, so resuming with Esc would pause it again. On the title Esc does
+        /// nothing, so it is left to the page.
+        /// </summary>
+        private void KeepEscapeWhileUsed(GameManager gm)
+        {
+            bool used = _screen == Page.None ? gm.CurrentState == GameState.Playing : _screen != Page.Title;
+            int keep = used ? 1 : 0;
+            if (keep == _escapeKept) return;
+            _escapeKept = keep;
+            KeepEscapeKey(keep);
+        }
+
+        /// <summary>
+        /// Clicking away from the game or switching tabs pauses a run. The game keeps running
+        /// in the background, so the rider would otherwise ride on with no one steering.
+        /// </summary>
+        private void OnApplicationFocus(bool hasFocus)
+        {
+            if (hasFocus || Instance != this) return;
+
+            GameManager gm = GameManager.Instance;
+            if (gm != null && _screen == Page.None && gm.CurrentState == GameState.Playing) PauseRun(gm);
+        }
+#endif
 
         /// <summary>
         /// -1, 0 or +1: one step when left/right is first pressed, then repeating while held.

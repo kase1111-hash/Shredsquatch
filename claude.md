@@ -104,6 +104,12 @@ anything that renders.
   while the web defaults to Medium and Android and iOS to Low, so check all three.
 - A build re-saves the URP assets and `ProjectSettings.asset` in Unity's full format and
   writes Burst JSON files. Keep only the change you meant to make.
+- On the web a browser keeps for itself the Esc that frees a locked pointer, and
+  `Cursor.lockState` stays Locked afterwards (so that a click locks it again). `GameFlowUI`
+  asks the browser instead (`IsPointerLocked` in `Assets/Plugins/WebGL/WebGLBridge.jslib`)
+  and pauses a run when the lock goes or the page loses focus. A page that shows the game in a
+  frame can take an unhandled Esc as the player leaving and move the focus away, so `GameFlowUI`
+  marks the Esc presses it uses as handled (`KeepEscapeKey`, same file).
 
 ### Running Tests Without Unity
 ```bash
