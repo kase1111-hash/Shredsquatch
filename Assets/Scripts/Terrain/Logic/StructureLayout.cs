@@ -339,6 +339,60 @@ namespace Shredsquatch.Terrain
         }
 
         /// <summary>
+        /// True when the convex polygon meets the solid parts of Blocks grown by margin on every
+        /// side: a lodge's footprint, a cabin's box from the lip to CabinEave. The polygon is world
+        /// corners (x0, z0, x1, z1, ...) in order, either way round. Park kickers test their whole
+        /// landing fan with it, as a lodge can sit between the rows that BlocksPark samples.
+        /// </summary>
+        public static bool MeetsSolid(int seed, TerrainFeatureSettings s, double[] polygon, double margin)
+        {
+            if (!Enabled(s) || polygon == null || polygon.Length < 6 || polygon.Length % 2 != 0) return false;
+            margin = margin > 0 ? margin : 0;
+
+            // A solid grown by margin on every side reaches up to margin times root 2 past its own
+            // bounds (a turned cabin's corners), so the polygon's bounds are grown by that: every
+            // solid that can meet the polygon then has a point inside them
+            Bounds(polygon, out double minX, out double minZ, out double maxX, out double maxZ);
+            double reach = margin * Math.Sqrt(2);
+            minX -= reach;
+            minZ -= reach;
+            maxX += reach;
+            maxZ += reach;
+
+            // Nothing reaches uphill of FirstReachZ, and odd input (NaN, infinities, beyond Far)
+            // meets nothing, as in SitesAt
+            if (!(maxZ >= FirstReachZ) || !(maxZ < Far) || !(minZ > -Far) || !(maxX < Far) || !(minX > -Far)) return false;
+
+            // Overlap wants the corners counter-clockwise
+            if (TwiceArea(polygon) < 0) polygon = Reversed(polygon);
+
+            // Every square those bounds reach: a square lists each structure whose ground reaches
+            // it, and the solids lie inside that ground
+            int ax0 = (int)Math.Floor((minX + AreaOffset) / AreaSize);
+            int ax1 = (int)Math.Floor((maxX + AreaOffset) / AreaSize);
+            int az0 = (int)Math.Floor((Math.Max(minZ, FirstReachZ) + AreaOffset) / AreaSize);
+            int az1 = (int)Math.Floor((maxZ + AreaOffset) / AreaSize);
+            Fingerprint key = Fingerprint.Of(seed, s);
+            for (int az = az0; az <= az1; az++)
+            {
+                for (int ax = ax0; ax <= ax1; ax++)
+                {
+                    Site[] sites;
+                    lock (Gate)
+                    {
+                        sites = AreaAt(MemoFor(key), seed, s, ax, az).Sites;
+                    }
+
+                    for (int k = 0; k < sites.Length; k++)
+                    {
+                        if (sites[k].SolidMeets(polygon, minX, minZ, maxX, maxZ, margin)) return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        /// <summary>
         /// How much terrain relief may stand at (x, z), 0 to 1: 0 on a structure's footprint and on
         /// a cabin's run-up and landing, rising smoothly to 1 over KeepAcross in x and KeepAlong in
         /// z outside them. Exactly 1 everywhere when !Enabled(s).
@@ -734,6 +788,33 @@ namespace Shredsquatch.Terrain
             }
         }
 
+        // Twice the polygon's signed area, positive when its corners run counter-clockwise; taken
+        // from its first corner, so world coordinates lose no precision
+        private static double TwiceArea(double[] polygon)
+        {
+            double x0 = polygon[0];
+            double z0 = polygon[1];
+            double sum = 0;
+            for (int k = 2; k + 3 < polygon.Length; k += 2)
+            {
+                sum += (polygon[k] - x0) * (polygon[k + 3] - z0) - (polygon[k + 2] - x0) * (polygon[k + 1] - z0);
+            }
+            return sum;
+        }
+
+        // The same corners in the opposite order
+        private static double[] Reversed(double[] polygon)
+        {
+            int n = polygon.Length / 2;
+            var reversed = new double[polygon.Length];
+            for (int k = 0; k < n; k++)
+            {
+                reversed[2 * k] = polygon[2 * (n - 1 - k)];
+                reversed[2 * k + 1] = polygon[2 * (n - 1 - k) + 1];
+            }
+            return reversed;
+        }
+
         // True when two convex polygons share any point (touching counts): neither has an edge
         // with the whole of the other strictly outside it
         private static bool Overlap(double[] a, double[] b)
@@ -812,16 +893,22 @@ namespace Shredsquatch.Terrain
             int az = (int)Math.Floor((z + AreaOffset) / AreaSize);
             lock (Gate)
             {
-                Memo memo = MemoFor(key);
-                long id = Pack(ax, az);
-                if (!memo.Areas.TryGetValue(id, out area))
-                {
-                    area = BuildArea(memo, seed, s, ax, az);
-                    Remember(memo.Areas, id, area);
-                }
+                area = AreaAt(MemoFor(key), seed, s, ax, az);
                 _lastArea = area;
                 return area.Sites;
             }
+        }
+
+        // Square (ax, az), built the first time it is asked for. Call with Gate held.
+        private static Area AreaAt(Memo memo, int seed, TerrainFeatureSettings s, int ax, int az)
+        {
+            long id = Pack(ax, az);
+            if (!memo.Areas.TryGetValue(id, out Area area))
+            {
+                area = BuildArea(memo, seed, s, ax, az);
+                Remember(memo.Areas, id, area);
+            }
+            return area;
         }
 
         private static Area BuildArea(Memo memo, int seed, TerrainFeatureSettings s, int ax, int az)
@@ -1197,6 +1284,26 @@ namespace Shredsquatch.Terrain
 
                 Local(x, z, out double a, out double t);
                 return t >= 0 && t <= CabinEave && Math.Abs(a) <= CabinRoofHalfWidth;
+            }
+
+            // IsSolid's shape grown by margin on every side meets a convex, counter-clockwise
+            // polygon. The bounds are the polygon's, grown by as far as the grown shape can reach
+            // past the solid's own bounds (MeetsSolid).
+            public bool SolidMeets(double[] polygon, double minX, double minZ, double maxX, double maxZ, double margin)
+            {
+                if (SolidMaxX < minX || SolidMinX > maxX || SolidMaxZ < minZ || SolidMinZ > maxZ) return false;
+
+                double[] grown;
+                if (Value.Kind == StructureKind.Lodge)
+                {
+                    grown = Rect(SolidMinX - margin, SolidMinZ - margin, SolidMaxX + margin, SolidMaxZ + margin);
+                }
+                else
+                {
+                    double half = CabinRoofHalfWidth + margin;
+                    grown = LocalQuad(-half, half, -margin, -half, half, CabinEave + margin);
+                }
+                return Overlap(grown, polygon);
             }
 
             // The nearest reserved ground in ReliefKeep's scaled axes (sx = x / KeepAcross, sz = z / KeepAlong)

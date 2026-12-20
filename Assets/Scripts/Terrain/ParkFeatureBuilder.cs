@@ -161,6 +161,7 @@ namespace Shredsquatch.Terrain
         private static readonly Mesh[] _kickerMeshes = new Mesh[7];     // by KickerIndex: 0-2 and the log ramp's 6
         private static readonly List<Vector2> _acceptedLines = new List<Vector2>();
         private static readonly List<ParkReservation> _scratchReservations = new List<ParkReservation>();
+        private static readonly double[] _landingCorners = new double[8];   // a kicker's landing, world x, z
 
         /// <summary>Everything one SpawnChunkFeatures call works with.</summary>
         private struct ChunkContext
@@ -817,7 +818,8 @@ namespace Shredsquatch.Terrain
         /// <summary>
         /// The piece's body (and, for kickers, its landing) stays inside the chunk, off rollers,
         /// chutes and drops, and out of earlier lines' reservations. Pieces of the same line may
-        /// sit in each other's landing fan.
+        /// sit in each other's landing fan. A kicker's whole landing keeps clear of cabins and
+        /// lodges.
         /// </summary>
         private static bool FootprintClear(in ChunkContext ctx, int lineStart, ParkPiece piece, Vector2 entry, Vector2 dir, Vector2 right)
         {
@@ -868,7 +870,50 @@ namespace Shredsquatch.Terrain
                 }
             }
 
+            // Those rows sit up to 55 m apart past the lip, and a lodge keeps park lines off only
+            // 37.6 m down the slope, so one can stand between them; riders also land anywhere in
+            // the fan. So the whole landing, as TryBuildKicker reserves it, keeps
+            // CabinLandingMargin off every cabin's and lodge's solid parts.
+            if (IsKicker(piece))
+            {
+                Vector2 lip = entry + dir * foot;
+                ParkReservation landing = KickerLanding(piece, lip, dir);
+                Vector2 far = lip + dir * landing.Length;
+                SetLandingCorner(in ctx, 0, lip - right * landing.HalfWidthStart);
+                SetLandingCorner(in ctx, 1, lip + right * landing.HalfWidthStart);
+                SetLandingCorner(in ctx, 2, far + right * landing.HalfWidthEnd);
+                SetLandingCorner(in ctx, 3, far - right * landing.HalfWidthEnd);
+                if (StructureLayout.MeetsSolid(ctx.Seed, ctx.Settings, _landingCorners, StructureLayout.CabinLandingMargin)) return false;
+            }
+
             return true;
+        }
+
+        // Corner k of _landingCorners, in world metres, from a chunk-local point
+        private static void SetLandingCorner(in ChunkContext ctx, int k, Vector2 local)
+        {
+            _landingCorners[2 * k] = ctx.CentreX + local.x;
+            _landingCorners[2 * k + 1] = ctx.CentreZ + local.y;
+        }
+
+        /// <summary>
+        /// The landing a kicker keeps clear past its lip: After long, 3 m wider than the deck
+        /// either side at the lip and widening by 0.6 m a metre (31 degrees, past the 30 a rider
+        /// launches off the axis). TryBuildKicker reserves it; FootprintClear tests it first.
+        /// </summary>
+        private static ParkReservation KickerLanding(ParkPiece piece, Vector2 lip, Vector2 dir)
+        {
+            GetKickerDims(piece, out float width, out _, out _, out _, out _);
+            float halfWidth = width * 0.5f;
+            float after = After[(int)piece];
+            return new ParkReservation
+            {
+                Origin = lip,
+                Dir = dir,
+                Length = after,
+                HalfWidthStart = halfWidth + 3f,
+                HalfWidthEnd = halfWidth + 3f + 0.6f * after
+            };
         }
 
         private static bool TryBuildKicker(in ChunkContext ctx, ParkPiece piece, Vector2 entry, Vector2 dir, Vector2 right, float yaw)
@@ -913,14 +958,7 @@ namespace Shredsquatch.Terrain
                 HalfWidthStart = BodyHalfWidth[index] + 2f,
                 HalfWidthEnd = BodyHalfWidth[index] + 2f
             });
-            ctx.Reservations.Add(new ParkReservation
-            {
-                Origin = lip,
-                Dir = dir,
-                Length = After[index],
-                HalfWidthStart = halfWidth + 3f,
-                HalfWidthEnd = halfWidth + 3f + 0.6f * After[index]
-            });
+            ctx.Reservations.Add(KickerLanding(piece, lip, dir));
             return true;
         }
 

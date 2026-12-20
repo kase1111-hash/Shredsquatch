@@ -129,6 +129,52 @@ namespace Shredsquatch.Tests.Editor
                 l.X + StructureLayout.LodgeHalfAcross + grow, l.Z + StructureLayout.LodgeHalfAlong + grow, step);
         }
 
+        // A kicker's landing fan, counter-clockwise: from its lip down the heading (yaw turned from
+        // +Z toward +X), nearHalf either side at the lip and farHalf at its end
+        private static double[] Fan(double lipX, double lipZ, double yaw, double nearHalf, double farHalf, double length)
+        {
+            double radians = yaw * Math.PI / 180.0;
+            double sin = Math.Sin(radians), cos = Math.Cos(radians);
+            double endX = lipX + sin * length, endZ = lipZ + cos * length;
+            return new[]
+            {
+                lipX - cos * nearHalf, lipZ + sin * nearHalf,
+                lipX + cos * nearHalf, lipZ - sin * nearHalf,
+                endX + cos * farHalf, endZ - sin * farHalf,
+                endX - cos * farHalf, endZ + sin * farHalf
+            };
+        }
+
+        // A box in world axes, counter-clockwise
+        private static double[] Box(double minX, double minZ, double maxX, double maxZ)
+        {
+            return new[] { minX, minZ, maxX, minZ, maxX, maxZ, minX, maxZ };
+        }
+
+        // A box in a cabin's frame, a0..a1 across by t0..t1 along its heading from the lip, counter-clockwise
+        private static double[] CabinBox(in Structure c, double a0, double a1, double t0, double t1)
+        {
+            var box = new double[8];
+            World(c, a0, t0, out box[0], out box[1]);
+            World(c, a1, t0, out box[2], out box[3]);
+            World(c, a1, t1, out box[4], out box[5]);
+            World(c, a0, t1, out box[6], out box[7]);
+            return box;
+        }
+
+        // The same corners the other way round
+        private static double[] Clockwise(double[] polygon)
+        {
+            int n = polygon.Length / 2;
+            var reversed = new double[polygon.Length];
+            for (int k = 0; k < n; k++)
+            {
+                reversed[2 * k] = polygon[2 * (n - 1 - k)];
+                reversed[2 * k + 1] = polygon[2 * (n - 1 - k) + 1];
+            }
+            return reversed;
+        }
+
         // The run's centre line beside a lodge
         private static double RunCentre(int seed, Structure lodge, double z)
         {
@@ -718,6 +764,198 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void MeetsSolid_IsBlocksGrownByTheMargin()
+        {
+            const double m = StructureLayout.CabinLandingMargin;
+            double r = StructureLayout.CabinRoofHalfWidth, eave = StructureLayout.CabinEave;
+            double hx = StructureLayout.LodgeHalfAcross, hz = StructureLayout.LodgeHalfAlong;
+            var point = new double[6];
+            foreach (int seed in Seeds)
+            {
+                int cabins = 0, lodges = 0, solids = 0;
+                foreach (Structure st in Mountain(seed))
+                {
+                    if (!Alone(seed, st, 100)) continue;
+                    if (st.Kind == StructureKind.Cabin) cabins++;
+                    else lodges++;
+
+                    // A point as a polygon, every 0.5 m over the solid and 4 m round it, a quarter
+                    // step off its edges: with no margin it meets exactly where Blocks is true, and
+                    // with one exactly inside the solid grown by it on every side
+                    double across = st.Kind == StructureKind.Lodge ? hx : r;
+                    for (double u = -(across + 4) + 0.25; u < across + 4; u += 0.5)
+                    {
+                        double v0 = st.Kind == StructureKind.Lodge ? -(hz + 4) : -4;
+                        double v1 = st.Kind == StructureKind.Lodge ? hz + 4 : eave + 4;
+                        for (double v = v0 + 0.25; v < v1; v += 0.5)
+                        {
+                            double x = st.X + u, z = st.Z + v;
+                            bool grown = Math.Abs(u) <= hx + m && Math.Abs(v) <= hz + m;
+                            if (st.Kind == StructureKind.Cabin)
+                            {
+                                World(st, u, v, out x, out z);
+                                grown = Math.Abs(u) <= r + m && v >= -m && v <= eave + m;
+                            }
+                            point[0] = point[2] = point[4] = x;
+                            point[1] = point[3] = point[5] = z;
+
+                            bool solid = StructureLayout.Blocks(seed, Settings, x, z);
+                            if (solid) solids++;
+                            if (StructureLayout.MeetsSolid(seed, Settings, point, 0) != solid) Assert.Fail($"{Key(st)} at ({u}, {v}): Blocks is {solid}");
+                            if (StructureLayout.MeetsSolid(seed, Settings, point, m) != grown) Assert.Fail($"{Key(st)} at ({u}, {v}): grown solid is {grown}");
+                        }
+                    }
+                }
+                Assert.Greater(cabins, 4, $"seed {seed}: cabins checked");
+                Assert.Greater(lodges, 4, $"seed {seed}: lodges checked");
+                Assert.Greater(solids, 0, $"seed {seed}: points on a solid");
+            }
+        }
+
+        [Test]
+        public void MeetsSolid_FindsALodgeInALanding_NotOnePassingBeside()
+        {
+            const double m = StructureLayout.CabinLandingMargin;
+            const double near = 5.5, far = 58.3, after = 88;   // a medium kicker's landing
+            foreach (int seed in Seeds)
+            {
+                int lodges = 0;
+                foreach (Structure l in Mountain(seed).Where(s => s.Kind == StructureKind.Lodge))
+                {
+                    if (!Alone(seed, l, 260)) continue;
+                    lodges++;
+                    double x0 = l.X - StructureLayout.LodgeHalfAcross, x1 = l.X + StructureLayout.LodgeHalfAcross;
+                    double z0 = l.Z - StructureLayout.LodgeHalfAlong, z1 = l.Z + StructureLayout.LodgeHalfAlong;
+
+                    // Landings from above it, straight down the slope and turned 20 degrees toward it
+                    Assert.IsTrue(StructureLayout.MeetsSolid(seed, Settings, Fan(l.X, l.Z - 30, 0, near, far, after), 0), Key(l));
+                    Assert.IsTrue(StructureLayout.MeetsSolid(seed, Settings, Fan(l.X - 20, l.Z - 40, 20, near, far, after), 0), Key(l));
+
+                    // A landing ending above it: met only once its end comes within the margin
+                    Assert.IsTrue(StructureLayout.MeetsSolid(seed, Settings, Fan(l.X, z0 - m + 0.2 - after, 0, near, far, after), m), Key(l));
+                    Assert.IsFalse(StructureLayout.MeetsSolid(seed, Settings, Fan(l.X, z0 - m - 0.2 - after, 0, near, far, after), m), Key(l));
+                    Assert.IsTrue(StructureLayout.MeetsSolid(seed, Settings, Fan(l.X, z0 + 0.2 - after, 0, near, far, after), 0), Key(l));
+                    Assert.IsFalse(StructureLayout.MeetsSolid(seed, Settings, Fan(l.X, z0 - 0.2 - after, 0, near, far, after), 0), Key(l));
+
+                    foreach (int side in new[] { -1, 1 })
+                    {
+                        // A landing passing beside it, its widening edge clear of the grown
+                        // footprint's downhill corner on that side by 0.2 m across the slope, or not
+                        double lipZ = l.Z - 40;
+                        double cornerX = side > 0 ? x0 - m : x1 + m;
+                        double edgeX = cornerX - side * (near + 0.6 * (z1 + m - lipZ));
+                        Assert.IsFalse(StructureLayout.MeetsSolid(seed, Settings, Fan(edgeX - side * 0.2, lipZ, 0, near, far, after), m), $"{Key(l)} side {side}");
+                        Assert.IsTrue(StructureLayout.MeetsSolid(seed, Settings, Fan(edgeX + side * 0.2, lipZ, 0, near, far, after), m), $"{Key(l)} side {side}");
+
+                        // A strip down the slope beside it, 0.2 m outside the margin or inside it
+                        double sideX = side > 0 ? x1 : x0;
+                        double outer = sideX + side * 30;
+                        double clear = sideX + side * (m + 0.2), close = sideX + side * (m - 0.2);
+                        Assert.IsFalse(StructureLayout.MeetsSolid(seed, Settings, Box(Math.Min(clear, outer), l.Z - 60, Math.Max(clear, outer), l.Z + 60), m), $"{Key(l)} side {side}");
+                        Assert.IsTrue(StructureLayout.MeetsSolid(seed, Settings, Box(Math.Min(close, outer), l.Z - 60, Math.Max(close, outer), l.Z + 60), m), $"{Key(l)} side {side}");
+                    }
+                }
+                Assert.Greater(lodges, 4, $"seed {seed}: lodges checked");
+            }
+        }
+
+        [Test]
+        public void MeetsSolid_FindsACabinsWalls_NotItsDriftOrLanding()
+        {
+            const double m = StructureLayout.CabinLandingMargin;
+            double r = StructureLayout.CabinRoofHalfWidth, eave = StructureLayout.CabinEave;
+            foreach (int seed in Seeds)
+            {
+                int cabins = 0;
+                foreach (Structure c in Mountain(seed).Where(s => s.Kind == StructureKind.Cabin))
+                {
+                    if (!Alone(seed, c, 260)) continue;
+                    cabins++;
+
+                    // The box under the downhill roof, from the lip to the eave, and the margin round it
+                    Assert.IsTrue(StructureLayout.MeetsSolid(seed, Settings, CabinBox(c, -1, 1, 1, 2), 0), Key(c));
+                    Assert.IsTrue(StructureLayout.MeetsSolid(seed, Settings, CabinBox(c, -1, 1, eave + m - 0.2, eave + 20), m), Key(c));
+                    Assert.IsFalse(StructureLayout.MeetsSolid(seed, Settings, CabinBox(c, -1, 1, eave + m + 0.2, eave + 20), m), Key(c));
+                    Assert.IsTrue(StructureLayout.MeetsSolid(seed, Settings, CabinBox(c, -1, 1, -20, -m + 0.2), m), Key(c));
+                    Assert.IsFalse(StructureLayout.MeetsSolid(seed, Settings, CabinBox(c, -1, 1, -20, -m - 0.2), m), Key(c));
+                    foreach (int side in new[] { -1, 1 })
+                    {
+                        double inner = side * (r + m - 0.2), clear = side * (r + m + 0.2), outer = side * (r + 20);
+                        Assert.IsTrue(StructureLayout.MeetsSolid(seed, Settings, CabinBox(c, Math.Min(inner, outer), Math.Max(inner, outer), 0.5, 2.5), m), $"{Key(c)} side {side}");
+                        Assert.IsFalse(StructureLayout.MeetsSolid(seed, Settings, CabinBox(c, Math.Min(clear, outer), Math.Max(clear, outer), 0.5, 2.5), m), $"{Key(c)} side {side}");
+                    }
+
+                    // The drift and the landing past the eave are its ground, not its solid
+                    Assert.IsFalse(StructureLayout.MeetsSolid(seed, Settings, CabinBox(c, -BodyHalf, BodyHalf, BodyTop, -0.2), 0), Key(c));
+                    Assert.IsFalse(StructureLayout.MeetsSolid(seed, Settings, CabinBox(c, -30, 30, eave + 0.2, StructureLayout.CabinAfter), 0), Key(c));
+                }
+                Assert.Greater(cabins, 4, $"seed {seed}: cabins checked");
+            }
+        }
+
+        // The kickers the review found landing on a lodge (default settings): seed 42's chunk
+        // (4, 17) and seed 1's chunk (4, 28), each its chunk's first park line. Entry and heading
+        // are the line's; width, deck and landing length are the kicker's (ParkFeatureBuilder).
+        [TestCase(42, 1036.9846458435059, 4298.427654266357, -1.2600217, 5.0, 6.5, 20.0, 88.0, 1036.451651289954, 4327.274021148682)]
+        [TestCase(1, 1047.7141780853271, 7107.515430450439, -4.1919913, 6.0, 8.5, 24.0, 110.0, 1035.7489445673095, 7150.012370109558)]
+        public void MeetsSolid_FindsTheLodgeInAKickerLanding(int seed, double entryX, double entryZ, double yaw,
+            double width, double slopeLength, double deckAngle, double after, double lodgeX, double lodgeZ)
+        {
+            var found = new List<Structure>();
+            StructureLayout.StructuresInRect(seed, Settings, lodgeX - 1, lodgeZ - 1, lodgeX + 1, lodgeZ + 1, found);
+            Assert.AreEqual(1, found.Count, "the lodge");
+            Assert.AreEqual(StructureKind.Lodge, found[0].Kind);
+            Assert.AreEqual(lodgeX, found[0].X, 1e-6);
+            Assert.AreEqual(lodgeZ, found[0].Z, 1e-6);
+
+            // The landing as the kicker reserves it: from the lip, the deck's length past the entry,
+            // After long, 3 m past the deck's edges at the lip and widening 0.6 m a metre
+            double radians = yaw * Math.PI / 180.0;
+            double zLip = slopeLength * Math.Cos(deckAngle * Math.PI / 180.0);
+            double lipX = entryX + Math.Sin(radians) * zLip, lipZ = entryZ + Math.Cos(radians) * zLip;
+            double nearHalf = width / 2 + 3;
+            double[] landing = Fan(lipX, lipZ, yaw, nearHalf, nearHalf + 0.6 * after, after);
+            Assert.IsTrue(StructureLayout.MeetsSolid(seed, Settings, landing, StructureLayout.CabinLandingMargin), "the landing with its margin");
+            Assert.IsTrue(StructureLayout.MeetsSolid(seed, Settings, landing, 0), "the landing");
+            Assert.IsTrue(StructureLayout.MeetsSolid(seed, Settings, Fan(lipX, lipZ, yaw, width / 2, width / 2, after), 0), "straight off the deck");
+        }
+
+        [Test]
+        public void MeetsSolid_TakesEitherWinding_AnyReach_AndOnlyPolygons()
+        {
+            foreach (int seed in Seeds)
+            {
+                Structure l = Mountain(seed).First(s => s.Kind == StructureKind.Lodge && Alone(seed, s, 260));
+                double x1 = l.X + StructureLayout.LodgeHalfAcross;
+                double[] over = Box(l.X - 1, l.Z - 1, l.X + 1, l.Z + 1);
+                double[] beside = Box(x1 + 3.2, l.Z - 30, x1 + 40, l.Z + 30);
+                double[] landing = Fan(l.X, l.Z - 30, 0, 5.5, 58.3, 88);
+
+                foreach (double[] polygon in new[] { over, landing })
+                {
+                    Assert.IsTrue(StructureLayout.MeetsSolid(seed, Settings, polygon, 3), Key(l));
+                    Assert.IsTrue(StructureLayout.MeetsSolid(seed, Settings, Clockwise(polygon), 3), Key(l) + " clockwise");
+                }
+                Assert.IsFalse(StructureLayout.MeetsSolid(seed, Settings, beside, 3), Key(l));
+                Assert.IsFalse(StructureLayout.MeetsSolid(seed, Settings, Clockwise(beside), 3), Key(l) + " clockwise");
+
+                // Strips reaching 600 m in from either side, over three squares of the memo
+                Assert.IsTrue(StructureLayout.MeetsSolid(seed, Settings, Box(l.X - 600, l.Z - 1, l.X, l.Z + 1), 0), Key(l));
+                Assert.IsTrue(StructureLayout.MeetsSolid(seed, Settings, Box(l.X, l.Z - 1, l.X + 600, l.Z + 1), 0), Key(l));
+
+                // A triangle is a polygon; two corners, or a corner and a half, are not
+                Assert.IsTrue(StructureLayout.MeetsSolid(seed, Settings, new[] { l.X - 1, l.Z - 1, l.X + 1, l.Z - 1, l.X, l.Z + 1 }, 0), Key(l));
+                Assert.IsFalse(StructureLayout.MeetsSolid(seed, Settings, new[] { l.X - 1, l.Z, l.X + 1, l.Z }, 0), Key(l));
+                Assert.IsFalse(StructureLayout.MeetsSolid(seed, Settings, new[] { l.X - 1, l.Z - 1, l.X + 1, l.Z - 1, l.X }, 0), Key(l));
+
+                // No structures, nothing to meet
+                Assert.IsFalse(StructureLayout.MeetsSolid(seed, new TerrainFeatureSettings { Structures = false }, over, 3));
+                Assert.IsFalse(StructureLayout.MeetsSolid(seed, new TerrainFeatureSettings { Enabled = false }, over, 3));
+                Assert.IsFalse(StructureLayout.MeetsSolid(seed, null, over, 3));
+            }
+        }
+
+        [Test]
         public void ReliefKeep_IsZeroOnReservedGround_AndRisesToOne()
         {
             foreach (int seed in Seeds)
@@ -791,7 +1029,11 @@ namespace Shredsquatch.Tests.Editor
                 Assert.AreEqual(1.0, StructureLayout.ReliefKeep(42, Settings, 0, v));
                 Assert.DoesNotThrow(() => StructureLayout.StructuresInRect(42, Settings, v, 0, 256, 256, new List<Structure>()));
                 Assert.DoesNotThrow(() => StructureLayout.StructuresInRect(42, Settings, 0, 0, 256, v, new List<Structure>()));
+                Assert.IsFalse(StructureLayout.MeetsSolid(42, Settings, new[] { v, 5000, 10, 5000, 10, 5010 }, 3));
+                Assert.IsFalse(StructureLayout.MeetsSolid(42, Settings, new[] { 0, 5000, 10, v, 10, 5010 }, 3));
+                Assert.DoesNotThrow(() => StructureLayout.MeetsSolid(42, Settings, new double[] { 0, 5000, 10, 5000, 10, 5010 }, v));
             }
+            Assert.IsFalse(StructureLayout.MeetsSolid(42, Settings, null, 3));
             Assert.AreEqual(0, StructureLayout.StructuresInRect(42, Settings, double.NaN, 3000, 256, 3256, new List<Structure>()));
             Assert.AreEqual(0, StructureLayout.StructuresInRect(42, Settings, 0, 3000, 256, 3256, null));
         }
