@@ -146,20 +146,20 @@ namespace Shredsquatch.Modes
 
                     case BoulderOutcome.NearMiss:
                         Shake(1.5f);
-                        Score("Close Call", _closeCallPoints);
+                        Score("Close Call", _closeCallPoints, ScoreSource.RockCloseCall);
                         break;
 
                     case BoulderOutcome.Hopped:
-                        Score("Boulder Hop", _hopPoints);
+                        Score("Boulder Hop", _hopPoints, ScoreSource.BoulderHop);
                         break;
                 }
             }
         }
 
-        private void Score(string bonusName, int points)
+        private void Score(string bonusName, int points, ScoreSource source)
         {
             // A bonus, not a trick: it must not raise "tricks landed" on the results screen
-            GameManager.Instance?.AddBonusScore(points);
+            GameManager.Instance?.AddBonusScore(points, source);
             if (HUDController.Instance != null) HUDController.Instance.ShowBonus(bonusName, points);
             Play(SoundId.TrickSmall);
         }

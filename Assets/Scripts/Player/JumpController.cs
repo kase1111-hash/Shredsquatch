@@ -343,7 +343,7 @@ namespace Shredsquatch.Player
 
             if (grade == TakeoffGrade.Perfect)
             {
-                GameManager.Instance?.AddBonusScore(TakeoffRules.PerfectPopPoints);
+                GameManager.Instance?.AddBonusScore(TakeoffRules.PerfectPopPoints, ScoreSource.PerfectPop);
                 OnPerfectPop?.Invoke(TakeoffRules.PerfectPopPoints);
             }
         }

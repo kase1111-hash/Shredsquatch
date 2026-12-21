@@ -612,7 +612,7 @@ namespace Shredsquatch.Tricks
                 OnGrindDistanceComplete?.Invoke(_grindDistance);
 
                 // Add to game score
-                GameManager.Instance?.AddTrickScore(_grindScore, 1);
+                GameManager.Instance?.AddTrickScore(_grindScore, 1, ScoreSource.Grind);
             }
             else
             {

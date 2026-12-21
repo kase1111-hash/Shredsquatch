@@ -561,7 +561,7 @@ namespace Shredsquatch.Slalom
                 {
                     SlalomResult result = _judge.Result;
                     int bonus = result.CleanBonus + result.TimeBonus;
-                    if (_gameManager != null && bonus > 0) _gameManager.AddBonusScore(bonus);
+                    if (_gameManager != null && bonus > 0) _gameManager.AddBonusScore(bonus, ScoreSource.SlalomBonus);
                     SlalomEvents.Raise(new SlalomNews(SlalomMoment.Finished, index, SlalomCourse.Gates, SlalomCourse.Gates, _judge.Streak,
                         result.Total, (float)result.Seconds, result.Clean));
                     break;

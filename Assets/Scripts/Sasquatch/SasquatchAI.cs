@@ -325,7 +325,8 @@ namespace Shredsquatch.Sasquatch
         private void Despawn(ChaseMoment why)
         {
             int points = _cycle.LastPoints;
-            if (GameManager.Instance != null && points > 0) GameManager.Instance.AddBonusScore(points);
+            if (GameManager.Instance != null && points > 0) 
+                GameManager.Instance.AddBonusScore(points, why == ChaseMoment.GaveUp ? ScoreSource.GiveUp : ScoreSource.Escape);
             ChaseEvents.Raise(new ChaseNews(why, _cycle.Generation, points, _gap, _cycle.Escapes, _cycle.GiveUps));
 
             _isActive = false;

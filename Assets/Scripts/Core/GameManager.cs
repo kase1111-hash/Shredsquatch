@@ -251,7 +251,7 @@ namespace Shredsquatch.Core
         {
             if (_player == null) return;
 
-            CurrentRun.RunTime += Time.deltaTime;
+            CurrentRun.RunSeconds += Time.deltaTime;
 
             // Calculate distance in kilometers using Z-axis (downhill direction)
             // This accurately tracks how far down the mountain the player has traveled
@@ -273,14 +273,9 @@ namespace Shredsquatch.Core
             }
         }
 
-        public void AddTrickScore(int points, int comboLength)
+        public void AddTrickScore(int points, int comboLength, ScoreSource source = ScoreSource.Trick)
         {
-            // Clamp to prevent integer overflow in long sessions
-            if (CurrentRun.TrickScore <= int.MaxValue - points)
-                CurrentRun.TrickScore += points;
-            else
-                CurrentRun.TrickScore = int.MaxValue;
-
+            CurrentRun.AddPoints(source, points);
             CurrentRun.TrickCount++;
 
             if (comboLength > CurrentRun.MaxCombo)
@@ -293,14 +288,9 @@ namespace Shredsquatch.Core
         /// Points for something that is not a trick (a close call, hopping a boulder): they count
         /// toward the trick score without counting as a trick landed.
         /// </summary>
-        public void AddBonusScore(int points)
+        public void AddBonusScore(int points, ScoreSource source = ScoreSource.Other)
         {
-            if (points <= 0) return;
-
-            if (CurrentRun.TrickScore <= int.MaxValue - points)
-                CurrentRun.TrickScore += points;
-            else
-                CurrentRun.TrickScore = int.MaxValue;
+            CurrentRun.AddPoints(source, points);
         }
 
         /// <summary>
@@ -314,7 +304,7 @@ namespace Shredsquatch.Core
         {
             if (_currentState != GameState.Playing) return false;
 
-            AddBonusScore(points);
+            AddBonusScore(points, RunStats.SourceOf(kind));
             CurrentRun.RecordTarget(points);
             SafeExecution.TryInvoke(OnTargetScored, new TargetScore(kind, points, position, label), "OnTargetScored");
             return true;
@@ -342,9 +332,7 @@ namespace Shredsquatch.Core
         public void CollectCoin()
         {
             CurrentRun.CoinsCollected++;
-            // Clamp to prevent integer overflow
-            if (CurrentRun.TrickScore <= int.MaxValue - Constants.Score.CoinValue)
-                CurrentRun.TrickScore += Constants.Score.CoinValue;
+            CurrentRun.AddPoints(ScoreSource.Coin, Constants.Score.CoinValue);
 
             SafeExecution.TryInvoke(OnCoinCollected, CurrentRun.CoinsCollected, "OnCoinCollected");
         }

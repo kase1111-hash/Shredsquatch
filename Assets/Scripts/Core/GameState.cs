@@ -42,6 +42,39 @@ namespace Shredsquatch.Core
         SlalomGate      // a slalom gate ridden through
     }
 
+    /// <summary>
+    /// Where a run's points came from. RunStats keeps a count and a total for each, and together
+    /// the totals are the trick score. Add new sources at the end.
+    /// </summary>
+    public enum ScoreSource
+    {
+        Other,            // anything without a source of its own
+        Trick,            // tricks landed
+        Grind,            // rails, cables, benches and ledges
+        Coin,             // coins picked up
+        PerfectPop,       // a jump timed on the lip
+        SlalomBonus,      // a clean or a fast slalom course
+        Escape,           // left the Sasquatch behind
+        GiveUp,           // wore the Sasquatch out
+        ChairHop,         // over a chairlift's chair
+        CabinHop,         // over a gondola's cabin
+        CarHop,           // over a car in town
+        PlowHop,          // over a snow plow
+        TrafficCloseCall, // a car passed very close
+        RockCloseCall,    // a boulder passed very close
+        BoulderHop,       // over a rolling boulder
+        Sweat,            // every 10 km
+        Snowman,          // from here on, one for each ScoreTargetKind, in its order
+        WarningSign,
+        InfoSign,
+        Balloon,
+        ChristmasTree,
+        SasquatchStun,
+        Bear,
+        Mogul,
+        SlalomGate
+    }
+
     public enum TimeOfDay
     {
         Dawn,      // 0-3 km of every 12 (DayCycle)
@@ -59,12 +92,25 @@ namespace Shredsquatch.Core
         public float MaxSpeed;
         public int MaxCombo;
         public int CoinsCollected;
-        public float RunTime;
+        public double RunSeconds;        // the clock: a float loses whole seconds over an hour of frames
         public int Wipeouts;
         public float CleanSince;         // km: where the stretch being ridden without a wipeout began
         public float BestCleanStretch;   // km: the longest stretch a wipeout has ended so far
         public int TargetsHit;           // snowmen, signs, balloons, tree lights and stuns that paid points
         public int TargetPoints;         // what they paid (already inside TrickScore)
+
+        // Points and how often they came, by ScoreSource
+        private readonly int[] _points = new int[SourceCount];
+        private readonly int[] _times = new int[SourceCount];
+
+        private static readonly int SourceCount = System.Enum.GetValues(typeof(ScoreSource)).Length;
+
+        /// <summary>The run's clock in seconds, as a float.</summary>
+        public float RunTime
+        {
+            get => (float)RunSeconds;
+            set => RunSeconds = value;
+        }
 
         public void Reset()
         {
@@ -74,13 +120,38 @@ namespace Shredsquatch.Core
             MaxSpeed = 0f;
             MaxCombo = 0;
             CoinsCollected = 0;
-            RunTime = 0f;
+            RunSeconds = 0.0;
             Wipeouts = 0;
             CleanSince = 0f;
             BestCleanStretch = 0f;
             TargetsHit = 0;
             TargetPoints = 0;
+            System.Array.Clear(_points, 0, _points.Length);
+            System.Array.Clear(_times, 0, _times.Length);
         }
+
+        /// <summary>
+        /// Points of any kind go into the trick score here, and are remembered under their source.
+        /// The score stops at int.MaxValue instead of wrapping.
+        /// </summary>
+        public void AddPoints(ScoreSource source, int points)
+        {
+            if (points <= 0) return;
+
+            int added = TrickScore <= int.MaxValue - points ? points : int.MaxValue - TrickScore;
+            TrickScore += added;
+            _points[(int)source] += added;
+            _times[(int)source]++;
+        }
+
+        /// <summary>The points one source has paid in this run.</summary>
+        public int PointsFrom(ScoreSource source) => _points[(int)source];
+
+        /// <summary>How many times one source has paid in this run.</summary>
+        public int TimesFrom(ScoreSource source) => _times[(int)source];
+
+        /// <summary>The source a target's points are kept under.</summary>
+        public static ScoreSource SourceOf(ScoreTargetKind kind) => ScoreSource.Snowman + (int)kind;
 
         /// <summary>
         /// A target paid points: count it. The points themselves go into TrickScore through

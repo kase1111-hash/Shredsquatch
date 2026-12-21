@@ -952,7 +952,7 @@ namespace Shredsquatch.Lifts
                 {
                     runtime.PaidAt[k] = now;
                     int points = gondola ? CabinHopPoints : ChairHopPoints;
-                    if (_gameManager != null) _gameManager.AddBonusScore(points);
+                    if (_gameManager != null) _gameManager.AddBonusScore(points, gondola ? ScoreSource.CabinHop : ScoreSource.ChairHop);
                     LiftEvents.Raise(new LiftNews(gondola ? LiftMoment.CabinHop : LiftMoment.ChairHop, points, point.x, point.y, point.z));
                 }
                 else if (feet >= grip - (gondola ? CabinDepth : ChairDepth))

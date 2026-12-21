@@ -249,7 +249,7 @@ namespace Shredsquatch.Modes
                     case VehicleOutcome.Hopped:
                     {
                         int points = plow ? PlowHopPoints : CarHopPoints;
-                        GameManager.Instance?.AddBonusScore(points);
+                        GameManager.Instance?.AddBonusScore(points, plow ? ScoreSource.PlowHop : ScoreSource.CarHop);
                         TrafficEvents.Raise(new TrafficNews(plow ? TrafficMoment.PlowHop : TrafficMoment.CarHop, points, e.X, y, e.Z, plow));
                         break;
                     }
@@ -257,7 +257,7 @@ namespace Shredsquatch.Modes
                     case VehicleOutcome.CloseCall:
                         if (Time.time < _nextCloseCall) break;
                         _nextCloseCall = Time.time + CloseCallCooldown;
-                        GameManager.Instance?.AddBonusScore(CloseCallPoints);
+                        GameManager.Instance?.AddBonusScore(CloseCallPoints, ScoreSource.TrafficCloseCall);
                         TrafficEvents.Raise(new TrafficNews(TrafficMoment.CloseCall, CloseCallPoints, e.X, y, e.Z, plow));
                         break;
 
