@@ -402,8 +402,10 @@ namespace Shredsquatch.UI
         /// deepCarving is SnowboardPhysics.DeepCarving: while a deep carve is on, the stick's rim
         /// hold (TouchCommands.CarvePressed) stays spent until the stick comes back inside
         /// CarveRelease, so steering out to the far rim ends the carve rather than starting another.
+        /// offSnow is true while the board is off open snow (any air, even a short pop, or a grind):
+        /// the rim hold starts over there and fires only after CarveHold of riding on the snow.
         /// </summary>
-        public TouchCommands Step(float dt, bool deepCarving = false)
+        public TouchCommands Step(float dt, bool deepCarving = false, bool offSnow = false)
         {
             float vx = 0f, vy = 0f;
             if (_stick != null) StickPush(out vx, out vy);
@@ -433,7 +435,7 @@ namespace Shredsquatch.UI
                 _brake = _brake ? vy <= -BrakeOff : vy < -BrakeOn;
             }
 
-            int carve = StepCarve(vx, dt, deepCarving);
+            int carve = StepCarve(vx, dt, deepCarving, offSnow);
 
             bool aiming = _throw != null && _throw.Aiming;
             bool pelletsHeld = _throw != null && _throw.Pellets;
@@ -481,13 +483,21 @@ namespace Shredsquatch.UI
         /// carve is on, the hold starts over, and a thumb out past CarveRelease must come back in
         /// before it counts again.
         /// </summary>
-        private int StepCarve(float vx, float dt, bool deepCarving)
+        private int StepCarve(float vx, float dt, bool deepCarving, bool offSnow)
         {
             float push = Math.Abs(vx);
             if (_stick == null)
             {
                 _carveHeld = 0f;
                 _carveSpent = false;
+                return 0;
+            }
+
+            // Off the snow a carve could not start: the hold starts over but is not spent, so a
+            // thumb kept at the rim through a mogul pop carves once the board is back down
+            if (offSnow && !_airborne && !deepCarving)
+            {
+                _carveHeld = 0f;
                 return 0;
             }
 

@@ -316,7 +316,7 @@ namespace Shredsquatch.UI.Layout
             // the announcement's line and title, then the bear and chase meters on top
             s.Move(Combo, Column(96f, 420f, 38f)).Sized(30);
             s.Move(TrickPoints, Column(136f, 420f, 42f)).Sized(34);
-            s.Move(TrickName, Column(180f, 700f, 50f)).Sized(40);
+            s.Move(TrickName, Column(180f, 700f, 50f)).Sized(32);   // "Double Frontside Rodeo 1080 Nose Grab" on one line
             s.Move(AnnounceSub, Column(236f, 640f, 32f)).Sized(24);
             s.Move(Announce, Column(270f, 560f, 70f)).Sized(56);
 
@@ -393,7 +393,7 @@ namespace Shredsquatch.UI.Layout
             // at 1610 wide
             s.Move(Announce, UiPlace.TopCenter(0f, 140f, 700f, 66f)).Sized(56);
             s.Move(AnnounceSub, UiPlace.TopCenter(0f, 208f, 704f, 36f)).Sized(30);
-            s.Move(TrickName, UiPlace.TopCenter(0f, 246f, 704f, 48f)).Sized(40);
+            s.Move(TrickName, UiPlace.TopCenter(0f, 246f, 704f, 48f)).Sized(32);
             s.Move(TrickPoints, UiPlace.TopCenter(0f, 296f, 600f, 36f)).Sized(31);
             s.Move(Combo, UiPlace.TopCenter(0f, 334f, 600f, 36f)).Sized(31);
 
@@ -494,7 +494,7 @@ namespace Shredsquatch.UI.Layout
             // The column, closed up and a size down, 2 apart, the chase panel one line and a bar
             s.Move(Combo, Column(92f, 420f, 36f)).Sized(31);
             s.Move(TrickPoints, Column(130f, 420f, 36f)).Sized(31);
-            s.Move(TrickName, Column(168f, 640f, 42f)).Sized(36);
+            s.Move(TrickName, Column(168f, 640f, 42f)).Sized(30);
             s.Move(AnnounceSub, Column(212f, 730f, 36f)).Sized(30);
             s.Move(Announce, Column(250f, 560f, 54f)).Sized(46);
 

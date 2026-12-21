@@ -341,8 +341,9 @@ namespace Shredsquatch.UI
             // Holding jump to charge is not finding out about tucking: any other source is
             if ((_input.TuckSources & ~TuckSource.Jump) != TuckSource.None) _hasTucked = true;
 
-            // A steer spin, a flip or a rodeo (TrickController), a grab, or a mouse or touch spin
-            bool spinning = _tricks != null && Mathf.Abs(_tricks.SpinRate) > 0.1f;
+            // A steer spin, a flip or a rodeo (TrickController), a grab, or a mouse or touch spin.
+            // A short pop only steers at the carve rate, so its SpinRate is not a spin
+            bool spinning = _tricks != null && _tricks.FullSpinAir && Mathf.Abs(_tricks.SpinRate) > 0.1f;
             bool flipping = _tricks != null && (_tricks.IsFlipping || _tricks.IsRodeo);
             if (spinning || flipping || _input.GrabInput != 0 || Mathf.Abs(_input.SpinInput) > 0.1f) _hasTricked = true;
         }

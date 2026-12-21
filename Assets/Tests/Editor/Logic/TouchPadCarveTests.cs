@@ -133,5 +133,26 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(0, HoldFor(pad, 0.3f, out _), "a new hold starts from nothing");
             Assert.AreEqual(1, HoldFor(pad, 0.2f, out _));
         }
+
+        [Test]
+        public void OffTheSnow_TheHoldStartsOver_AndCarvesOnceBackDown()
+        {
+            TouchPad pad = Pad();
+            pad.FingerDown(1, StickX, StickY);
+            Push(pad, 1, 1f, 0f);
+            float held = 0f;
+            while (held < TouchPad.CarveHold - 2f * Dt)
+            {
+                Assert.AreEqual(0, pad.Step(Dt).CarvePressed);
+                held += Dt;
+            }
+
+            // A short pop (or a grind): nothing fires, and the hold is not spent
+            for (int i = 0; i < 12; i++) Assert.AreEqual(0, pad.Step(Dt, false, true).CarvePressed, "no carve off the snow");
+
+            // Back on the snow it takes a whole CarveHold again, then carves
+            Assert.AreEqual(1, HoldFor(pad, 1f, out float took));
+            Assert.That(took, Is.InRange(TouchPad.CarveHold - 1e-4f, TouchPad.CarveHold + Dt + 1e-4f));
+        }
     }
 }

@@ -73,7 +73,12 @@ namespace Shredsquatch.Audio
 
         // Down a crevasse: the beds cut and the music sinks; at the bottom, silence
         private bool _falling;
-        private int _lastHardLandFrame = -1;   // a sketchy grade does not double the landing's own thump
+        // One thump a touchdown: JumpController's OnLand and TrickController's grade (OnLanded) come
+        // in the same frame in either order, so the touchdown's sound is played in LateUpdate
+        private bool _landPending;
+        private float _landPendingAir;
+        private bool _landPendingClean;
+        private int _sketchyFrame = -1;
         private bool _squashed;
 
         private AchievementManager _achievements;
@@ -690,19 +695,12 @@ namespace Shredsquatch.Audio
         private void HandleLand(float airTime, bool wasClean)
         {
             if (airTime < MinLandingAirtime) return;
-
-            if (airTime >= HardLandingAirtime || !wasClean)
-            {
-                _lastHardLandFrame = Time.frameCount;
-                Play(SoundId.LandHard, Mathf.Lerp(0.7f, 1f, Mathf.InverseLerp(HardLandingAirtime, 3f, airTime)));
-            }
-            else
-            {
-                Play(SoundId.LandSoft, Mathf.Lerp(0.5f, 1f, Mathf.InverseLerp(MinLandingAirtime, HardLandingAirtime, airTime)));
-            }
+            _landPending = true;
+            _landPendingAir = airTime;
+            _landPendingClean = wasClean;
         }
 
-        /// <summary>How the landing was judged: a stomp slaps down, a sketchy landing lands hard (once a frame).</summary>
+        /// <summary>How the landing was judged: a stomp slaps down, a sketchy landing makes the touchdown's thump a hard one.</summary>
         private void HandleLanded(LandingResult result)
         {
             switch (result.Grade)
@@ -711,13 +709,35 @@ namespace Shredsquatch.Audio
                     Play(SoundId.Stomp);
                     break;
                 case LandingGrade.Sketchy:
-                    if (_lastHardLandFrame != Time.frameCount)
-                    {
-                        _lastHardLandFrame = Time.frameCount;
-                        Play(SoundId.LandHard, 0.8f);
-                    }
+                    _sketchyFrame = Time.frameCount;
                     break;
             }
+        }
+
+        /// <summary>Plays this frame's touchdown once: hard after a long air or a sketchy grade, soft otherwise.</summary>
+        private void LateUpdate()
+        {
+            bool sketchy = _sketchyFrame == Time.frameCount;
+            if (_landPending)
+            {
+                float airTime = _landPendingAir;
+                if (sketchy || airTime >= HardLandingAirtime || !_landPendingClean)
+                {
+                    Play(SoundId.LandHard, sketchy && airTime < HardLandingAirtime
+                        ? 0.8f
+                        : Mathf.Lerp(0.7f, 1f, Mathf.InverseLerp(HardLandingAirtime, 3f, airTime)));
+                }
+                else
+                {
+                    Play(SoundId.LandSoft, Mathf.Lerp(0.5f, 1f, Mathf.InverseLerp(MinLandingAirtime, HardLandingAirtime, airTime)));
+                }
+            }
+            else if (sketchy)
+            {
+                Play(SoundId.LandHard, 0.8f);
+            }
+            _landPending = false;
+            _sketchyFrame = -1;
         }
 
         private void HandlePerfectPop(int points) => Play(SoundId.PerfectPop);

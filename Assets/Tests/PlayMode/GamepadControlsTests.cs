@@ -144,8 +144,12 @@ namespace Shredsquatch.Tests.PlayMode
             Assert.AreEqual(-1, _input.BumperHeld, "with both held, the one pressed last");
             Assert.IsTrue(_input.EdgeLeftHeld && _input.EdgeRightHeld, "each side is read on its own");
 
-            Release(_pad.leftShoulder, queueEventOnly: true);
+            // One release a frame: a queued event copies the pad's current state, so two queued in
+            // one frame would put the first button back down
             Release(_pad.rightShoulder, queueEventOnly: true);
+            yield return null;
+            Assert.AreEqual(-1, _input.BumperHeld, "the left is still held");
+            Release(_pad.leftShoulder, queueEventOnly: true);
             yield return null;
             Assert.AreEqual(0, _input.BumperHeld);
         }

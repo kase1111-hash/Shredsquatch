@@ -1165,7 +1165,7 @@ namespace Shredsquatch.Tests.Editor
             { HudLayout.BearDistance, (BearMeter.MaxMetres + " m", 3.750f) },
             { HudLayout.Announce, ("SLALOM CLEAN!", 8.660f) },
             { HudLayout.AnnounceSub, (HudLayout.CoinBonusLine(Constants.Score.CoinBonusCoins), 23.000f) },
-            { HudLayout.TrickName, ("1080 Double Frontflip Nose Grab", 16.454f) },
+            { HudLayout.TrickName, ("Double Frontside Rodeo 1080 Nose Grab", 21.0f) },   // 20.57 scaled from the old measure by the bold Arial metrics, plus a margin
             { HudLayout.TrickPoints, ("+1,234,567  STOMPED!", 11.914f) },
             { HudLayout.Combo, ("x99 COMBO", 6.172f) },
             { HudLayout.HazardLeftLabel, ("GUST COMING", 7.723f) },

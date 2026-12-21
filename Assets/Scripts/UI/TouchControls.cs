@@ -165,7 +165,10 @@ namespace Shredsquatch.UI
             FeedPad();
             // While a deep carve is on, the stick out at the far rim is steering out of it
             bool deepCarving = _physics != null && _physics.DeepCarving;
-            TouchCommands commands = _pad.Step(Time.unscaledDeltaTime, deepCarving);
+            // Off open snow (a short pop, a grind) a carve could not start, so the rim hold waits
+            bool offSnow = (_physics != null && (!_physics.IsGrounded || _physics.CurrentGrindSurface != null))
+                || (_grind != null && _grind.IsGrinding);
+            TouchCommands commands = _pad.Step(Time.unscaledDeltaTime, deepCarving, offSnow);
             Active = active;
 
             if (active)

@@ -991,17 +991,19 @@ namespace Shredsquatch.UI
                 }
                 _shownChargeMode = mode;
             }
-            if (charging)
+            // In a takeoff zone the bar is the zone, even while jump is held to charge (the usual
+            // way in: hold on the run-up, let go in the band), and it turns gold in the PERFECT window
+            if (zone)
+            {
+                float share = Mathf.Clamp01(_jump.TakeoffZoneShare);
+                _view.SetFill(HudLayout.ChargeBar, share);
+                _view.SetFillColor(HudLayout.ChargeBar, _jump.InPerfectWindow || share >= PerfectShare ? RewardColor : AccentColor);
+            }
+            else if (charging)
             {
                 float charge = _jump.ChargeProgress;
                 _view.SetFill(HudLayout.ChargeBar, charge);
                 _view.SetFillColor(HudLayout.ChargeBar, charge >= 1f ? RewardColor : AccentColor);
-            }
-            else if (zone)
-            {
-                float share = Mathf.Clamp01(_jump.TakeoffZoneShare);
-                _view.SetFill(HudLayout.ChargeBar, share);
-                _view.SetFillColor(HudLayout.ChargeBar, share >= PerfectShare ? RewardColor : AccentColor);
             }
 
             // Grind balance: the marker moves the way the stick is pushed, so the player steers it
