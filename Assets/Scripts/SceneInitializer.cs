@@ -51,6 +51,9 @@ namespace Shredsquatch.Core
         private Props.PropDirector _props;
         private Wildlife.WildlifeDirector _wildlife;
         private Tracks.SnowTrackSystem _tracks;
+        private Modes.TownTraffic _townTraffic;
+        private Lifts.LiftDirector _lifts;
+        private Slalom.SlalomDirector _slalom;
 
         private void Awake()
         {
@@ -243,6 +246,7 @@ namespace Shredsquatch.Core
             _storm = modes.AddComponent<StormDirector>();
             _rockfall = modes.AddComponent<CouloirRockfall>();
             _courseAnnouncer = modes.AddComponent<CourseAnnouncer>();      // the course's section banners, in every mode
+            _townTraffic = modes.AddComponent<TownTraffic>();              // Hollypine's cars and plows, in every mode
 
             // Points over hit targets and speech bubbles over shouting riders
             if (WorldLabels.Instance == null)
@@ -276,6 +280,20 @@ namespace Shredsquatch.Core
             if (_tracks == null)
             {
                 _tracks = new GameObject("SnowTracks").AddComponent<Tracks.SnowTrackSystem>();
+            }
+
+            // The ski lifts: towers, cables, chairs and gondola cabins near the rider
+            _lifts = Lifts.LiftDirector.Instance;
+            if (_lifts == null)
+            {
+                _lifts = new GameObject("LiftDirector").AddComponent<Lifts.LiftDirector>();
+            }
+
+            // The slalom courses: flags, arches and the gate judge
+            _slalom = Slalom.SlalomDirector.Instance;
+            if (_slalom == null)
+            {
+                _slalom = new GameObject("SlalomDirector").AddComponent<Slalom.SlalomDirector>();
             }
 
             // The settings page's picture of the chosen rider skin
@@ -554,11 +572,17 @@ namespace Shredsquatch.Core
                 if (_props != null) _props.SetPlayer(_playerInstance);
                 if (_wildlife != null) _wildlife.SetPlayer(_playerInstance);
                 if (_tracks != null) _tracks.SetPlayer(_playerInstance);
+                if (_townTraffic != null) _townTraffic.SetPlayer(_playerInstance);
+                if (_lifts != null) _lifts.SetPlayer(_playerInstance);
+                if (_slalom != null) _slalom.SetPlayer(_playerInstance);
             }
 
             if (_npcs != null) _npcs.SetTerrain(_terrainGenerator);
             if (_wildlife != null) _wildlife.SetTerrain(_terrainGenerator);
             if (_tracks != null) _tracks.SetTerrain(_terrainGenerator);
+            if (_townTraffic != null) _townTraffic.SetTerrain(_terrainGenerator);
+            if (_lifts != null) _lifts.SetTerrain(_terrainGenerator);
+            if (_slalom != null) _slalom.SetTerrain(_terrainGenerator);
 
             Debug.Log("[SceneInitializer] Managers wired");
         }

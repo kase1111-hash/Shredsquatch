@@ -157,6 +157,7 @@ namespace Shredsquatch.Terrain
                 DestroyMaterial(_parkMaterials.FlatBox);
                 DestroyMaterial(_parkMaterials.DownBox);
                 DestroyMaterial(_parkMaterials.Marker);
+                DestroyMaterial(_parkMaterials.Takeoff);
                 _parkMaterials = null;
             }
 
@@ -183,6 +184,7 @@ namespace Shredsquatch.Terrain
                 {
                     PlantEdgeTrees(EdgeTreesPerFrame);
                     ContinueCourseDressing();
+                    Ws0_ContinueTown();
                 }
             }
         }
@@ -348,6 +350,11 @@ namespace Shredsquatch.Terrain
                 AddCourseDressing(chunk, coord);
                 AddRunLining(chunk, coord);
                 AddGlacierDetail(chunk, coord);
+
+                // The town, the lift lines and the slalom courses, each behind its own guard
+                Ws0_AddTown(chunk, coord);
+                Ws0_AddLifts(chunk, coord);
+                Ws0_AddSlalom(chunk, coord);
             }
             finally
             {
@@ -372,6 +379,91 @@ namespace Shredsquatch.Terrain
 
         /// <summary>Drops whatever the dressing still meant to do for a chunk that is going away (before it is cleared).</summary>
         partial void ForgetCourseDressing(TerrainChunk chunk);
+
+        // Seams for the town (TerrainGenerator.Town.cs, workstream G) and for the lift lines and
+        // slalom courses (workstream H, TerrainGenerator.Lifts.cs / .Slalom.cs if it uses them).
+        // Each is called through a guard: the first exception is logged once and that seam is not
+        // called again this session, so a fault there never stops the terrain streaming.
+
+        /// <summary>The town's dressing of a chunk: streets, shops, parked cars, benches, ledges, coins. Runs after the glacier detail.</summary>
+        partial void Town_AddDressing(TerrainChunk chunk, Vector2Int coord);
+
+        /// <summary>Spreads the town dressing's leftover work over frames that built no chunk.</summary>
+        partial void Town_ContinueDressing();
+
+        /// <summary>Drops whatever the town dressing still meant to do for a chunk that is going away (before it is cleared).</summary>
+        partial void Town_ForgetDressing(TerrainChunk chunk);
+
+        /// <summary>The lift lines' part of a chunk, if any (LiftDirector builds the lines themselves).</summary>
+        partial void Lifts_AddChunk(TerrainChunk chunk, Vector2Int coord);
+
+        /// <summary>Drops the lift lines' part of a chunk that is going away (before it is cleared).</summary>
+        partial void Lifts_ForgetChunk(TerrainChunk chunk);
+
+        /// <summary>The slalom courses' part of a chunk, if any (SlalomDirector builds the courses themselves).</summary>
+        partial void Slalom_AddChunk(TerrainChunk chunk, Vector2Int coord);
+
+        /// <summary>Drops the slalom courses' part of a chunk that is going away (before it is cleared).</summary>
+        partial void Slalom_ForgetChunk(TerrainChunk chunk);
+
+        private bool _ws0TownFailed;
+        private bool _ws0LiftsFailed;
+        private bool _ws0SlalomFailed;
+
+        private void Ws0_AddTown(TerrainChunk chunk, Vector2Int coord)
+        {
+            if (_ws0TownFailed) return;
+            try { Town_AddDressing(chunk, coord); }
+            catch (System.Exception e) { Ws0_SeamFailed(ref _ws0TownFailed, "town", e); }
+        }
+
+        private void Ws0_ContinueTown()
+        {
+            if (_ws0TownFailed) return;
+            try { Town_ContinueDressing(); }
+            catch (System.Exception e) { Ws0_SeamFailed(ref _ws0TownFailed, "town", e); }
+        }
+
+        private void Ws0_ForgetTown(TerrainChunk chunk)
+        {
+            if (_ws0TownFailed) return;
+            try { Town_ForgetDressing(chunk); }
+            catch (System.Exception e) { Ws0_SeamFailed(ref _ws0TownFailed, "town", e); }
+        }
+
+        private void Ws0_AddLifts(TerrainChunk chunk, Vector2Int coord)
+        {
+            if (_ws0LiftsFailed) return;
+            try { Lifts_AddChunk(chunk, coord); }
+            catch (System.Exception e) { Ws0_SeamFailed(ref _ws0LiftsFailed, "lifts", e); }
+        }
+
+        private void Ws0_ForgetLifts(TerrainChunk chunk)
+        {
+            if (_ws0LiftsFailed) return;
+            try { Lifts_ForgetChunk(chunk); }
+            catch (System.Exception e) { Ws0_SeamFailed(ref _ws0LiftsFailed, "lifts", e); }
+        }
+
+        private void Ws0_AddSlalom(TerrainChunk chunk, Vector2Int coord)
+        {
+            if (_ws0SlalomFailed) return;
+            try { Slalom_AddChunk(chunk, coord); }
+            catch (System.Exception e) { Ws0_SeamFailed(ref _ws0SlalomFailed, "slalom", e); }
+        }
+
+        private void Ws0_ForgetSlalom(TerrainChunk chunk)
+        {
+            if (_ws0SlalomFailed) return;
+            try { Slalom_ForgetChunk(chunk); }
+            catch (System.Exception e) { Ws0_SeamFailed(ref _ws0SlalomFailed, "slalom", e); }
+        }
+
+        private static void Ws0_SeamFailed(ref bool failed, string seam, System.Exception e)
+        {
+            failed = true;
+            Debug.LogWarning($"[TerrainGenerator] The {seam} seam failed and is off for this session: {e}");
+        }
 
         /// <summary>
         /// Heights for the chunk's vertices plus a one-vertex apron ring from the neighbouring chunks:
@@ -620,19 +712,23 @@ namespace Shredsquatch.Terrain
             return RunClearsTrees(wx, wz) || GlacierClearsTrees(wx, wz) || SectionClearsScatter(wz);
         }
 
-        // The couloir, the tree line and the mogul field are dressed by the course (no scattered trees, rocks, ramps or rails)
+        // The town, the couloir, the tree line and the mogul field are dressed by the course (no scattered trees, rocks, ramps or rails)
         private static bool SectionClearsScatter(double worldZ)
         {
             CourseSection section = CourseMap.SectionAt(worldZ);
-            return section == CourseSection.Couloir || section == CourseSection.TreeLine || section == CourseSection.Moguls;
+            return section == CourseSection.Town || section == CourseSection.Couloir
+                || section == CourseSection.TreeLine || section == CourseSection.Moguls;
         }
 
-        // The seeded coin lines would cross the couloir's walls and the tree line's trunks: those sections have their own trails
+        // The seeded coin lines would cross the town's streets, the couloir's walls and the tree line's trunks: those sections have their own trails
         private static bool SectionKeepsCoinsOff(double worldZ)
         {
             CourseSection section = CourseMap.SectionAt(worldZ);
-            return section == CourseSection.Couloir || section == CourseSection.TreeLine;
+            return section == CourseSection.Town || section == CourseSection.Couloir || section == CourseSection.TreeLine;
         }
+
+        /// <summary>The park materials (tinted copies of the terrain material), created on first use; for the town, lifts and kickers built outside this class.</summary>
+        public ParkMaterials ParkMaterials => GetParkMaterials();
 
         /// <summary>Park materials are tinted copies of the terrain material, created once.</summary>
         private ParkMaterials GetParkMaterials()
@@ -884,6 +980,9 @@ namespace Shredsquatch.Terrain
             if (_chunks.TryGetValue(coord, out TerrainChunk chunk))
             {
                 ForgetCourseDressing(chunk);
+                Ws0_ForgetTown(chunk);
+                Ws0_ForgetLifts(chunk);
+                Ws0_ForgetSlalom(chunk);
                 chunk.Clear();
                 Destroy(chunk.gameObject);
                 _chunks.Remove(coord);

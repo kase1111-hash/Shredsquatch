@@ -376,9 +376,13 @@ namespace Shredsquatch.UI
         /// <summary>
         /// Everything the fingers asked for since the last Step, for PlayerInput this frame. Also
         /// updates View and PauseTapped. dt is the frame's length in seconds (no rule here is
-        /// timed yet: presses and lifts are counted, not held for).
+        /// timed yet: presses and lifts are counted, not held for). deepCarving is
+        /// SnowboardPhysics.DeepCarving: while a deep carve is on, the stick's rim hold
+        /// (TouchCommands.CarvePressed) stays spent until the stick comes back inside its release
+        /// line, so steering out to the far rim ends the carve rather than starting another
+        /// (not read yet).
         /// </summary>
-        public TouchCommands Step(float dt)
+        public TouchCommands Step(float dt, bool deepCarving = false)
         {
             float vx = 0f, vy = 0f;
             if (_stick != null) StickPush(out vx, out vy);

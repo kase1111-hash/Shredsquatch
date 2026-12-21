@@ -471,11 +471,13 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void NoForest_InTheCourseSections()
         {
-            Assert.IsFalse(ForestLayout.InCourseSection(9500), "the glacier");
-            Assert.IsTrue(ForestLayout.InCourseSection(10300), "the couloir");
-            Assert.IsTrue(ForestLayout.InCourseSection(12000), "the tree line");
-            Assert.IsTrue(ForestLayout.InCourseSection(13000), "the moguls");
-            Assert.IsFalse(ForestLayout.InCourseSection(14100), "the next cycle's glacier");
+            Assert.IsTrue(ForestLayout.InCourseSection(9500), "the town");
+            Assert.IsFalse(ForestLayout.InCourseSection(10700), "the glacier");
+            Assert.IsTrue(ForestLayout.InCourseSection(11500), "the couloir");
+            Assert.IsTrue(ForestLayout.InCourseSection(13200), "the tree line");
+            Assert.IsTrue(ForestLayout.InCourseSection(14200), "the moguls");
+            Assert.IsTrue(ForestLayout.InCourseSection(15300), "the next cycle's town");
+            Assert.IsFalse(ForestLayout.InCourseSection(16500), "the next cycle's glacier");
             Assert.IsFalse(ForestLayout.InCourseSection(5000), "the mountain");
 
             // Thick groves everywhere, from the extreme slopes down through the first cycle: not a

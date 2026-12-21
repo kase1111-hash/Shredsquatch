@@ -43,6 +43,32 @@ namespace Shredsquatch.Player
         public event System.Action OnRecoveryComplete;
         public event System.Action OnGraze;   // brushed an obstacle below crash speed
 
+        // The new wipeout (workstream F). Until F lands these read the old state and the new
+        // events are never raised.
+
+        /// <summary>Down or getting up: IsInRagdoll || IsRecovering.</summary>
+        public bool IsDown => _isInRagdoll || _isRecovering;
+
+        /// <summary>
+        /// True when a hit would put the rider down: not down, not getting up, not invincible, not in
+        /// a crevasse. Traffic, plows, lift chairs and rockfall check this before playing a hit.
+        /// </summary>
+        public bool Vulnerable => !_isInRagdoll && !_isRecovering && !_isInvincible && !InCrevasse;
+
+        /// <summary>Where the wipeout is. Stub: Tumble while down, GetUp while recovering, else None.</summary>
+        public WipeoutPhase Phase => _isInRagdoll ? WipeoutPhase.Tumble : (_isRecovering ? WipeoutPhase.GetUp : WipeoutPhase.None);
+
+        /// <summary>0-1 through the current phase; 0 when not down. Stub: 0.</summary>
+        public float PhaseProgress => 0f;
+
+#pragma warning disable CS0067 // raised once the new wipeout is in (workstream F)
+        /// <summary>The body came to rest: where it lies (world), and the slide's direction (world, flat). Not raised yet.</summary>
+        public event System.Action<Vector3, Vector3> OnSlideStopped;
+
+        /// <summary>The get-up starts (the same moment as OnRagdollEnd). Not raised yet.</summary>
+        public event System.Action OnGetUpStart;
+#pragma warning restore CS0067
+
         private void Awake()
         {
             if (_physics == null) _physics = GetComponent<SnowboardPhysics>();
@@ -140,6 +166,26 @@ namespace Shredsquatch.Player
             StartCoroutine(RagdollSequence(Mathf.Max(impactSpeedKmh, Constants.Speed.CrashThreshold), impactPoint));
             _physics.TriggerCrash(impactPoint, _physics.CurrentSpeed);
             return true;
+        }
+
+        /// <summary>
+        /// Knock the rider down, thrown along push (world, any length; y ignored). impactSpeedKmh
+        /// is floored at 50. False (and nothing happens) when not Vulnerable. Stub: the two-argument
+        /// Knockdown, push unused.
+        /// </summary>
+        public bool Knockdown(Vector3 impactPoint, float impactSpeedKmh, Vector3 push)
+        {
+            return Knockdown(impactPoint, impactSpeedKmh);
+        }
+
+        /// <summary>
+        /// A landing too far off: the rider tumbles by the larger error (tilt + forward, yaw +
+        /// clockwise from above). travel: the way the rider was moving on touchdown (world). False
+        /// when not Vulnerable: score it as sketchy then. Stub: does nothing and returns false.
+        /// </summary>
+        public bool LandingCrash(Vector3 travel, float yawErrorDeg, float tiltErrorDeg)
+        {
+            return false;
         }
 
         private static bool IsObstacle(GameObject obj)

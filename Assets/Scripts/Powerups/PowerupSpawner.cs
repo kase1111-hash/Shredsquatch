@@ -270,12 +270,13 @@ namespace Shredsquatch.Powerups
             return GlacierLayout.NearCrevasse(terrain.Seed, terrain.Features, x, z, GlacierLayout.KeepOut);
         }
 
-        /// <summary>True inside a cabin's walls or a lodge's footprint.</summary>
+        /// <summary>True inside a cabin's walls, a lodge's footprint, or the town's shops, parked cars, lanes and terraces.</summary>
         private bool InBuilding(float x, float z)
         {
             TerrainGenerator terrain = FindTerrain();
             if (terrain == null) return false;
-            return StructureLayout.Blocks(terrain.Seed, terrain.Features, x, z);
+            return StructureLayout.Blocks(terrain.Seed, terrain.Features, x, z)
+                || TownLayout.Blocks(terrain.Seed, terrain.Features, x, z);
         }
 
         /// <summary>

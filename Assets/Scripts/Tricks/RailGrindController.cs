@@ -5,20 +5,6 @@ using Shredsquatch.Powerups;
 
 namespace Shredsquatch.Tricks
 {
-    public enum RailType
-    {
-        FallenPine,     // 150 pts/sec
-        FenceRail,      // 200 pts/sec
-        LogPile,        // 250 pts/sec
-        MetalBarrier,   // 300 pts/sec
-        CabinRidge,     // 350 pts/sec
-        PipeRail,       // 400 pts/sec
-        ChairliftCable, // 200-400 pts/sec
-        FunBox,         // 400 pts/sec (park box, ridden on top)
-        FlatBox,        // 450 pts/sec
-        DownBox         // 500 pts/sec
-    }
-
     public class RailGrindController : MonoBehaviour
     {
         [Header("References")]
@@ -75,6 +61,38 @@ namespace Shredsquatch.Tricks
         public event System.Action<float> OnGrindDistanceComplete; // meters
         public event System.Action<string> OnGrindStart;         // rail name
         public event System.Action OnGrindFail;
+
+        // Grind lines (workstream D). Until D lands these are stubs: no line is ever ridden.
+
+        /// <summary>The box or grind line being ridden on top of; null otherwise (tag-rail grinds included). Stub: null.</summary>
+        public GrindSurface CurrentSurface => null;
+
+        /// <summary>Riding a grind line (GrindSurface.IsLine): IsBoxGrinding is also true, so the pose is the box pose. Stub: false.</summary>
+        public bool IsLineGrinding => false;
+
+        /// <summary>Riding a high grind line (a lift cable). Stub: false.</summary>
+        public bool IsHighGrinding => false;
+
+        /// <summary>The grind line last ridden (kept after it ends, for the lifts' hop and knock checks); null when none. Stub: null.</summary>
+        public GrindSurface LastLine => null;
+
+        /// <summary>Seconds since the rider left LastLine (0 while on it; +Infinity when there is none). Stub: +Infinity.</summary>
+        public float SinceLeftLine => float.PositiveInfinity;
+
+#pragma warning disable CS0067 // raised once grind lines are in (workstream D)
+        /// <summary>A grind line ended without paying (balance fail, KnockOff, crash, reset): the deck closes and the rider drops to the snow. Not raised yet.</summary>
+        public event System.Action<GrindSurface> OnLineDropped;
+#pragma warning restore CS0067
+
+        /// <summary>
+        /// Knock the rider off the grind line they are on (a lift chair, a car): the grind fails
+        /// (OnGrindFail, no points), the deck closes and the rider drops to the snow. False, doing
+        /// nothing, when not on a line. Stub: false.
+        /// </summary>
+        public bool KnockOff()
+        {
+            return false;
+        }
 
         private void Awake()
         {
@@ -513,6 +531,9 @@ namespace Shredsquatch.Tricks
                 RailType.FunBox => "Fun Box",
                 RailType.FlatBox => "Flat Box",
                 RailType.DownBox => "Down Box",
+                RailType.Bench => "Bench",
+                RailType.Ledge => "Ledge",
+                RailType.Cable => "Lift Cable",
                 _ => "Rail"
             };
         }

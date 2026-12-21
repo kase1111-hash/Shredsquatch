@@ -51,10 +51,39 @@ namespace Shredsquatch.Player
         public bool IsCharging => _isCharging && _input.JumpHeld && _physics.IsGrounded;
         public float ChargeProgress => IsCharging ? Mathf.Clamp01(_chargeTime / Constants.Jump.ChargeTimeMax) : 0f;
 
+        // The kicker takeoff (TakeoffRules, workstream D). Until D lands these are stubs: no zone
+        // is ever entered, no pop is armed, and the events are never raised.
+
+        /// <summary>On the snow (or within GroundedGrace) in a kicker's takeoff zone: the lip TakeoffRules.Window s or less away, gates passing. The HUD's "JUMP!". Stub: false.</summary>
+        public bool InTakeoffZone => false;
+
+        /// <summary>InTakeoffZone and the lip TakeoffRules.PerfectWindow s or less away. Stub: false.</summary>
+        public bool InPerfectWindow => false;
+
+        /// <summary>Seconds to the lip of the takeoff zone the rider is in; +Infinity when in none or past its lip. Stub: +Infinity.</summary>
+        public float TakeoffTimeToLip => float.PositiveInfinity;
+
+        /// <summary>How far through the takeoff zone: 0 at its entry, 1 at the lip (from TakeoffTimeToLip / TakeoffRules.Window); -1 when not in a zone. The HUD's takeoff cue. Stub: -1.</summary>
+        public float TakeoffZoneShare => -1f;
+
+        /// <summary>A jump was released in the zone and will pop at the lip. Stub: false.</summary>
+        public bool TakeoffArmed => false;
+
+        /// <summary>How the last launch was timed on a kicker; None for every other launch. Set before OnTakeoff and OnJump, so an OnJump handler can read it. Stub: None.</summary>
+        public TakeoffGrade LastTakeoff { get; private set; }
+
         // Events
         public event System.Action<float> OnJump;           // airtime potential
         public event System.Action<float, bool> OnLand;    // airtime, wasClean
         public event System.Action OnChargeStart;
+
+#pragma warning disable CS0067 // raised once the kicker takeoff is in (workstream D)
+        /// <summary>A kicker takeoff fired (Early, Zone or Perfect); raised inside Launch just before OnJump. Not raised yet.</summary>
+        public event System.Action<TakeoffGrade> OnTakeoff;
+
+        /// <summary>A PERFECT POP: raised after OnJump with the points (TakeoffRules.PerfectPopPoints, 250), once they are added with GameManager.AddBonusScore. Not raised yet.</summary>
+        public event System.Action<int> OnPerfectPop;
+#pragma warning restore CS0067
 
         private void Awake()
         {
@@ -95,7 +124,8 @@ namespace Shredsquatch.Player
             HalfpipeLip,    // +3m
             CabinAFrame,    // +3m
             CliffJump,      // +5-8m
-            LogRamp         // +2m
+            LogRamp,        // +2m
+            CarDrift = 8    // a parked car's snowbank in the town: +1.5m, +5 km/h (GetRampBonus/GetRampSpeedBoost, workstream D)
         }
 
         private void Update()

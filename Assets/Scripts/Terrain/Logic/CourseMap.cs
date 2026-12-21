@@ -14,7 +14,9 @@ namespace Shredsquatch.Terrain
         /// <summary>Tall forest in lanes: tunnels and tight glades.</summary>
         TreeLine = 3,
         /// <summary>A mogul field across the whole width.</summary>
-        Moguls = 4
+        Moguls = 4,
+        /// <summary>The ski town: streets down the fall line, shops, parked cars and traffic. First in every cycle.</summary>
+        Town = 5
     }
 
     /// <summary>One stretch of one section: which section, which cycle, and where it begins and ends (world z, metres).</summary>
@@ -72,8 +74,11 @@ namespace Shredsquatch.Terrain
 
         // ---- The high country ----------------------------------------------------------------
 
-        /// <summary>Where the first cycle (its glacier) begins (m).</summary>
+        /// <summary>Where the first cycle (its town) begins (m).</summary>
         public const double HighCountryZ = 9000;
+
+        /// <summary>The town section's length (m): the first section of every cycle.</summary>
+        public const double TownLength = 1200;
 
         /// <summary>The glacier section's length (m): one of GlacierLayout's bands.</summary>
         public const double GlacierLength = 1280;
@@ -87,14 +92,15 @@ namespace Shredsquatch.Terrain
         /// <summary>The mogul field's length (m).</summary>
         public const double MogulsLength = 1200;
 
-        /// <summary>One cycle: glacier, couloir, tree line and moguls (5080 m).</summary>
-        public const double CycleLength = GlacierLength + CouloirLength + TreeLineLength + MogulsLength;
+        /// <summary>One cycle: town, glacier, couloir, tree line and moguls (6280 m).</summary>
+        public const double CycleLength = TownLength + GlacierLength + CouloirLength + TreeLineLength + MogulsLength;
 
         /// <summary>Where each section begins within its cycle (m from the cycle's start).</summary>
-        public const double GlacierOffset = 0;
-        public const double CouloirOffset = GlacierOffset + GlacierLength;      // 1280
-        public const double TreeLineOffset = CouloirOffset + CouloirLength;     // 2480
-        public const double MogulsOffset = TreeLineOffset + TreeLineLength;     // 3880
+        public const double TownOffset = 0;
+        public const double GlacierOffset = TownOffset + TownLength;            // 1200
+        public const double CouloirOffset = GlacierOffset + GlacierLength;      // 2480
+        public const double TreeLineOffset = CouloirOffset + CouloirLength;     // 3680
+        public const double MogulsOffset = TreeLineOffset + TreeLineLength;     // 5080
 
         // ---- Section grades and the ramps between them ------------------------------------------
 
@@ -107,6 +113,9 @@ namespace Shredsquatch.Terrain
         /// <summary>The mogul field: a touch gentler than the main grade, so the bumps' uphill faces climb.</summary>
         public const double MogulsGrade = 0.20;
 
+        /// <summary>The town's streets: as gentle as the moguls (about 11.3 degrees), so traffic and terraces sit easy.</summary>
+        public const double TownGrade = 0.20;
+
         /// <summary>
         /// Each section's presence rises from 0 to 1 over its entry ramp and falls back over its exit
         /// ramp (smoothstep, metres, inside the section). The glacier has none: its ice fades on its own.
@@ -117,12 +126,20 @@ namespace Shredsquatch.Terrain
         public const double TreeLineExit = 100;
         public const double MogulsEntry = 80;
         public const double MogulsExit = 80;
+        public const double TownEntry = 150;
+        public const double TownExit = 100;
 
         /// <summary>Extra height the couloir's floor drops over its entry ramp, as the walls rise round it (m).</summary>
         public const double CouloirDropIn = 12;
 
         /// <summary>Extra height the floor drops over the exit ramp, where the gully drops into the tree line (m).</summary>
         public const double CouloirDropOut = 8;
+
+        /// <summary>The town's name: the course banner's title.</summary>
+        public const string TownName = "HOLLYPINE";
+
+        /// <summary>The words on the row of signs at the top of every town.</summary>
+        public const string TownWelcome = "WELCOME TO HOLLYPINE";
 
         // Drop(z) beyond MainGradeZ is MainGrade * z - MainOffset (84 m)
         private const double MainOffset = (MainGrade - BunnyGrade) * (BunnyEndZ + MainGradeZ) * 0.5;
@@ -229,6 +246,7 @@ namespace Shredsquatch.Terrain
             double v = u - OffsetOf(section);
             switch (section)
             {
+                case CourseSection.Town: return PresenceOf(v, TownLength, TownEntry, TownExit);
                 case CourseSection.Glacier: return v >= 0 && v < GlacierLength ? 1 : 0;
                 case CourseSection.Couloir: return PresenceOf(v, CouloirLength, CouloirEntry, CouloirExit);
                 case CourseSection.TreeLine: return PresenceOf(v, TreeLineLength, TreeLineEntry, TreeLineExit);
@@ -242,6 +260,7 @@ namespace Shredsquatch.Terrain
         {
             switch (section)
             {
+                case CourseSection.Town: return TownName;
                 case CourseSection.Glacier: return "GLACIER";
                 case CourseSection.Couloir: return "THE COULOIR";
                 case CourseSection.TreeLine: return "TREE LINE";
@@ -255,6 +274,7 @@ namespace Shredsquatch.Terrain
         {
             switch (section)
             {
+                case CourseSection.Town: return TownLength;
                 case CourseSection.Glacier: return GlacierLength;
                 case CourseSection.Couloir: return CouloirLength;
                 case CourseSection.TreeLine: return TreeLineLength;
@@ -267,6 +287,7 @@ namespace Shredsquatch.Terrain
         {
             switch (section)
             {
+                case CourseSection.Town: return TownOffset;
                 case CourseSection.Glacier: return GlacierOffset;
                 case CourseSection.Couloir: return CouloirOffset;
                 case CourseSection.TreeLine: return TreeLineOffset;
@@ -277,6 +298,7 @@ namespace Shredsquatch.Terrain
 
         private static CourseSection SectionInCycle(double u)
         {
+            if (u < GlacierOffset) return CourseSection.Town;
             if (u < CouloirOffset) return CourseSection.Glacier;
             if (u < TreeLineOffset) return CourseSection.Couloir;
             if (u < MogulsOffset) return CourseSection.TreeLine;
@@ -297,6 +319,7 @@ namespace Shredsquatch.Terrain
 
             double u = z - CycleStart(CycleOf(z));
             double v;
+            if (u < GlacierOffset) return MainGrade + (TownGrade - MainGrade) * PresenceOf(u - TownOffset, TownLength, TownEntry, TownExit);
             if (u < CouloirOffset) return MainGrade;
             if (u < TreeLineOffset)
             {
@@ -350,9 +373,13 @@ namespace Shredsquatch.Terrain
         // The sections' drop beyond the main grade from a cycle's start to u metres into it
         private static double ExtraInCycle(double u)
         {
-            double v = u - CouloirOffset;
+            double v = u - TownOffset;
             if (v <= 0) return 0;
-            double extra = (CouloirGrade - MainGrade) * PresenceArea(v, CouloirLength, CouloirEntry, CouloirExit)
+            double extra = (TownGrade - MainGrade) * PresenceArea(v, TownLength, TownEntry, TownExit);
+
+            v = u - CouloirOffset;
+            if (v <= 0) return extra;
+            extra += (CouloirGrade - MainGrade) * PresenceArea(v, CouloirLength, CouloirEntry, CouloirExit)
                 + CouloirDropIn * Smooth01(v / CouloirEntry)
                 + CouloirDropOut * Smooth01((v - (CouloirLength - CouloirExit)) / CouloirExit);
 
@@ -390,12 +417,17 @@ namespace Shredsquatch.Terrain
         /// </summary>
         public static double RollerRoom(double z)
         {
-            if (z < HighCountryZ + CouloirOffset - RollerFade) return 1;
+            if (z < HighCountryZ - RollerFade) return 1;
+
+            // The first town's fade begins on the mountain, before the first cycle
+            if (z < HighCountryZ) return 1 - Covered(z - HighCountryZ, TownOffset, TownOffset + TownLength);
+
             int cycle = CycleOf(z);
             double u = z - CycleStart(cycle);
 
-            // This cycle's couloir and moguls, and the last cycle's moguls, which end where this cycle begins
-            double covered = Math.Max(Covered(u, CouloirOffset, TreeLineOffset), Covered(u, MogulsOffset, CycleLength));
+            // This cycle's town, couloir and moguls, and the last cycle's moguls, which end where this cycle's town begins
+            double covered = Math.Max(Covered(u, TownOffset, TownOffset + TownLength),
+                Math.Max(Covered(u, CouloirOffset, TreeLineOffset), Covered(u, MogulsOffset, CycleLength)));
             if (cycle > 0) covered = Math.Max(covered, Covered(u, MogulsOffset - CycleLength, 0));
             return 1 - covered;
         }

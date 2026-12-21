@@ -44,6 +44,10 @@ namespace Shredsquatch.Progression
         FoxSpotter,     // find a fox hidden in the snow
 
         // Characters
-        HostileTakeover // mug the business mogul
+        HostileTakeover, // mug the business mogul
+
+        // The chase and the slopes
+        EscapeArtist,   // get 1000 m clear of the Sasquatch
+        SlalomAce       // ride a slalom course without missing a gate
     }
 }

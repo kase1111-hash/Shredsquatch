@@ -11,8 +11,24 @@ namespace Shredsquatch.Player
     public class RampZone : MonoBehaviour
     {
         public JumpController.RampType Ramp = JumpController.RampType.SmallBump;
-        public bool AutoLaunch = true;
+
+        /// <summary>Throws the rider at the lip with no press (drops and cliffs only). Kickers leave it false. ParkFeatureBuilder.ConfigureZone always sets it.</summary>
+        public bool AutoLaunch = false;
+
+        /// <summary>
+        /// A kicker's timed takeoff (TakeoffRules): a jump released within TakeoffRules.Window seconds of the lip
+        /// pops at the lip with the full bonus; earlier on the deck it pops at once with half. Never with AutoLaunch.
+        /// </summary>
+        public bool Takeoff = false;
+
         public float LipLocalZ = 0f;
+
+        /// <summary>Zone-local z of the deck's entry edge (where the ramp surface leaves the snow).</summary>
+        public float DeckStartLocalZ = 0f;
+
+        /// <summary>Half the deck's width (m). A takeoff only counts within DeckHalfWidth + 0.25 of the axis; 0 = no check.</summary>
+        public float DeckHalfWidth = 0f;
+
         public float MaxEntryAngle = Constants.Launch.KickerMaxEntryAngle;
         public float MinSpeed = Constants.Launch.DefaultMinSpeed;
 

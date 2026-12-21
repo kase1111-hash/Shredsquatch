@@ -69,6 +69,37 @@ namespace Shredsquatch.Player
         public bool FlipForwardHeld { get; private set; }
         public bool FlipBackwardHeld { get; private set; }
 
+        /// <summary>
+        /// Every source making the rider tuck this frame (ControlRules.Tuck): W or the left stick
+        /// forward, X held, jump held (Space, A, touch JUMP), the touch stick up. Not read from the
+        /// devices yet: None.
+        /// </summary>
+        public TuckSource TuckSources { get; private set; }
+
+        /// <summary>
+        /// The flip axis, -1 (back) to 1 (forward), raw: the stronger of the left stick Y and W/S, or
+        /// +1/-1 while the touch stick flips (TouchCommands.FlipForward/FlipBackward). No threshold
+        /// and no take-off guard; TrickController applies both (FlipRules). Not read yet: 0.
+        /// </summary>
+        public float FlipAxis { get; private set; }
+
+        /// <summary>Q or LB held. Each side is read on its own, so both can be true. False on the touch controls (no rodeo on touch). Not read yet: false.</summary>
+        public bool EdgeLeftHeld { get; private set; }
+
+        /// <summary>E or RB held. As EdgeLeftHeld. Not read yet: false.</summary>
+        public bool EdgeRightHeld { get; private set; }
+
+        /// <summary>The bumper held, -1 left, 1 right, 0 none; with both held, the one pressed last (ControlRules.BumperHeld). Not read yet: 0.</summary>
+        public int BumperHeld { get; private set; }
+
+        /// <summary>
+        /// -1 or 1 on the frame a bumper (Q/LB, E/RB) went down, or the touch stick's rim hold fired
+        /// (TouchCommands.CarvePressed); 0 otherwise, or with both bumpers down in one frame. On the
+        /// snow, SnowboardPhysics latches a deep carve on it; in the air nothing reads it. One frame
+        /// only. Not read yet: 0.
+        /// </summary>
+        public int BumperPressed { get; private set; }
+
         // Camera
         /// <summary>
         /// This frame's mouse movement, scaled to about a tenth of a pixel per unit: add it to the view as
@@ -94,6 +125,20 @@ namespace Shredsquatch.Player
 
         /// <summary>Throw is held down (toy pellets keep firing).</summary>
         public bool ThrowHeld { get; private set; }
+
+        /// <summary>How far RT is pulled this frame, 0-1 (raw, for a HUD meter if wanted). Not read yet: 0.</summary>
+        public float ThrowPull { get; private set; }
+
+        /// <summary>True when this frame's ThrowPressed came from RT alone (not a key, the mouse or touch). ProjectileThrower ignores it for pellets, which RT fires by holding. Not read yet: false.</summary>
+        public bool ThrowFromTrigger { get; private set; }
+
+        /// <summary>
+        /// How hard this frame's throw goes, 0-1 (ThrowTuning.SpeedShare turns it into a speed): 1 for
+        /// a key, the mouse or touch; the pull's strength when RT let a throw go (TriggerPull); while
+        /// RT alone holds pellets, TriggerPull.Strength of the current pull; 1 otherwise. Not read
+        /// yet: 1.
+        /// </summary>
+        public float ThrowStrength { get; private set; } = 1f;
 
         /// <summary>Aim (right mouse, gamepad Y/Triangle) is held down.</summary>
         public bool AimHeld { get; private set; }

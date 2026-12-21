@@ -107,18 +107,20 @@ namespace Shredsquatch.Tests.PlayMode
         [UnityTest]
         public IEnumerator AnyAir_SpinsAndPaysTheTierItMet_AndLandsSwitch()
         {
-            // Off the end of the upper deck the board drops 5 m onto the lower one: no jump, no lip, no snow
-            Deck("UpperDeck", -10f, 10f, -40f, 20f, 5f);
+            // Off the end of the upper deck the board drops 8 m onto the lower one: no jump, no lip, no snow.
+            // About 0.89 s of air: the steer (D) turns the rider at the carve rate until the air has
+            // lasted SpinRules.SteerAirGrace, then spins at full speed, about 170 degrees in all.
+            Deck("UpperDeck", -10f, 10f, -40f, 20f, 8f);
             Deck("LowerDeck", -10f, 10f, 20f, 120f, 0f);
-            Rider(new Vector3(0f, 5.05f, 0f));
+            Rider(new Vector3(0f, 8.05f, 0f));
             yield return SetOff();
             _physics.ApplyBoost(15f);
 
             yield return Until(() => _physics.InTrickAir, 3f);
             Assert.IsTrue(_physics.InTrickAir, "rolling off the deck should be trick air once it has lasted the grace");
-            Press(_keyboard[Key.E], queueEventOnly: true);
+            Press(_keyboard.dKey, queueEventOnly: true);
             yield return Until(() => _physics.IsGrounded, 2f);
-            Release(_keyboard[Key.E], queueEventOnly: true);
+            Release(_keyboard.dKey, queueEventOnly: true);
             Assert.IsTrue(_physics.IsGrounded, "the board should come down on the lower deck");
             yield return Frames(3);
 
@@ -126,7 +128,7 @@ namespace Shredsquatch.Tests.PlayMode
             Assert.That(_landFeet.z, Is.InRange(20f, 120f), "the board lands on the lower deck");
             Assert.LessOrEqual(_landFeet.y, 0.4f, "down when the board meets the deck, not a metre over it");
             Assert.AreEqual(1, _tricksPaid, "the drop pays once");
-            Assert.AreEqual("180", _trickName, "about 200 degrees with about 0.68 s of air is a 180");
+            Assert.AreEqual("180", _trickName, "about 170 degrees with about 0.89 s of air is a 180");
             Assert.Greater(_trickPoints, 0);
             Assert.AreEqual(0, _jumps, "no jump and no lip: no OnJump, so no BasicJump either");
             Assert.IsTrue(_physics.RidingSwitch, "a half turn lands switch");
@@ -355,17 +357,19 @@ namespace Shredsquatch.Tests.PlayMode
             Rider(new Vector3(0f, 0.05f, 0f));
             yield return SetOff();
 
-            // About 0.77 s of air; 0.6 s of E turns the rider about 200 degrees, a 180 had they landed it
+            // About 0.77 s of air; 0.6 s of D (pressed once the air has begun, so it is not held from
+            // the take-off) turns the rider about 200 degrees, a 180 had they landed it
             _physics.ApplyJumpForce(8f);
-            Press(_keyboard[Key.E], queueEventOnly: true);
-            yield return Frames(36);
+            yield return Until(() => _tricks.IsAirborne, 1f);
+            Press(_keyboard.dKey, queueEventOnly: true);
+            yield return Frames(35);
             Assert.IsTrue(_tricks.IsAirborne, "still in the air");
-            Assert.AreEqual(1f, _tricks.SpinRate, 1e-4f, "E spins the rider");
+            Assert.AreEqual(1f, _tricks.SpinRate, 1e-4f, "D spins the rider in a launched air");
 
             Assert.IsTrue(_crash.Knockdown(_rider.transform.position - _rider.transform.forward, 60f), "the knockdown should take in the air");
             yield return null;
             Assert.IsFalse(_tricks.IsAirborne, "a wipeout ends the air at once");
-            Release(_keyboard[Key.E], queueEventOnly: true);
+            Release(_keyboard.dKey, queueEventOnly: true);
 
             yield return Until(() => _physics.IsGrounded, 2f);
             Assert.IsTrue(_physics.IsGrounded, "the rider comes down on the deck");

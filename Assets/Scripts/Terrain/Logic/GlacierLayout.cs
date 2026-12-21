@@ -109,7 +109,7 @@ namespace Shredsquatch.Terrain
         /// <summary>Where band b's ice field begins: the start of cycle b's glacier section.</summary>
         public static double FieldStart(int band)
         {
-            return CourseMap.CycleStart(band);
+            return CourseMap.CycleStart(band) + CourseMap.GlacierOffset;
         }
 
         /// <summary>Where band b's ice field ends and the snow before the next band begins.</summary>

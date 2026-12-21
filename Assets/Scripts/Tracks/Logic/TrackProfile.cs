@@ -25,6 +25,9 @@ namespace Shredsquatch.Tracks
         /// <summary>Seconds until it has faded away.</summary>
         public float Life;
 
+        /// <summary>0..1: how far into a deep carve (CarveRules); cuts deeper with a bigger berm thrown further out. Not drawn yet (workstream C).</summary>
+        public float Deep;
+
         public TrackLook(TrackKind kind, float width, float strength, float berm, float life)
         {
             Kind = kind;
@@ -32,6 +35,7 @@ namespace Shredsquatch.Tracks
             Strength = strength;
             Berm = berm;
             Life = life;
+            Deep = 0f;
         }
     }
 

@@ -235,6 +235,101 @@ namespace Shredsquatch.Player
         /// </summary>
         public event System.Action<bool> OnSwitchChanged;
 
+        // The deep carve and the wipeout slide (workstream C). Until C lands these are stubs: no
+        // carve is ever latched, nothing slides, and the events are never raised.
+
+        /// <summary>The deep carve's share of the board, 0..1, after the ice's (0 on bare ice). Rises over 0.15 s from a press, falls over 0.35 s after an exit. Tracks, spray and the carve sound read it. Stub: 0.</summary>
+        public float CarveDepth { get; private set; }
+
+        /// <summary>+1 deep-carving on the right edge, -1 left, 0 none (includes the run-out). Stub: 0.</summary>
+        public int DeepCarveSide { get; private set; }
+
+        /// <summary>True while a deep carve is latched (not during the run-out). TouchControls passes it to TouchPad.Step. Stub: false.</summary>
+        public bool DeepCarving { get; private set; }
+
+        /// <summary>The stick to pose the rider by on the snow, -1..1: SteerInput, unless the deep carve's side x CarveDepth is larger in size, then that. Stub: SteerInput.</summary>
+        public float CarveSteer => _input != null ? _input.SteerInput : 0f;
+
+        /// <summary>The pull's stored turn, signed degrees (0..+-20): a hard ordinary carve held one way a while keeps pulling. Stub: 0.</summary>
+        public float CarvePull { get; private set; }
+
+        /// <summary>Why the last deep carve let go. Stub: None.</summary>
+        public CarveEnd LastCarveEnd { get; private set; }
+
+#pragma warning disable CS0067 // raised once the deep carve is in (workstream C)
+        /// <summary>A deep carve was latched, or switched edge: side +1 right, -1 left. Not raised yet.</summary>
+        public event System.Action<int> OnDeepCarveStart;
+
+        /// <summary>A deep carve let go, or began its run-out. Not raised yet.</summary>
+        public event System.Action<CarveEnd> OnDeepCarveEnd;
+#pragma warning restore CS0067
+
+        /// <summary>The ground's normal under the board (Vector3.up in the air or after a reset).</summary>
+        public Vector3 GroundNormal => _isGrounded ? _groundNormal : Vector3.up;
+
+        /// <summary>The board's speed (km/h) on the last grounded frame before the latest crash, for the tumble and slide it starts. Stub: 0.</summary>
+        public float LastSpeedKmh { get; private set; }
+
+        /// <summary>True while a wipeout slide moves the body. Stub: false.</summary>
+        public bool WipeoutSliding { get; private set; }
+
+        /// <summary>Multiplies the board's speed by factor (clamped 0..1; NaN reads 1). For a sketchy landing (LandingJudge.SketchySpeedFactor, 0.85). Stub: does nothing.</summary>
+        public void ApplyLandingSlow(float factor)
+        {
+        }
+
+        /// <summary>
+        /// As TriggerCrash(impactPoint, impactSpeed), but the body slides on along slideDirection
+        /// (flattened) at slideSpeed m/s while MovementLocked, until SetWipeoutSlide or
+        /// StopWipeoutSlide change it; in the air it is carried ballistically under normal gravity.
+        /// A zero direction or a speed of 0.05 m/s or less stops dead, as the 2-argument form always
+        /// does. Raises OnCrash. Stub: stops dead (the 2-argument form).
+        /// </summary>
+        public void TriggerCrash(Vector3 impactPoint, float impactSpeed, Vector3 slideDirection, float slideSpeed)
+        {
+            TriggerCrash(impactPoint, impactSpeed);
+        }
+
+        /// <summary>
+        /// While MovementLocked: the body slides along direction (flattened) at speedMs this frame,
+        /// on the snow and, as a ballistic carry under normal gravity, in the air (a knock-off from a
+        /// chair or a cable). CrashHandler calls it every frame of the tumble. A zero direction or a
+        /// speed of 0.05 m/s or less stops it. Ignored when not locked. Stub: does nothing.
+        /// </summary>
+        public void SetWipeoutSlide(Vector3 direction, float speedMs)
+        {
+        }
+
+        /// <summary>Stops the wipeout slide: speed 0. Stub: does nothing.</summary>
+        public void StopWipeoutSlide()
+        {
+        }
+
+        /// <summary>Back on the board at kmh (the 0-argument form is Constants.Speed.WipeoutRecovery, 30). Clears the slide and the carve. Stub: sets the speed only.</summary>
+        public void SetSpeedAfterRecovery(float kmh)
+        {
+            _currentSpeed = kmh * KmhToMs;
+        }
+
+        /// <summary>
+        /// As SetSpeedAfterRecovery(kmh), facing headingDeg (0 straight down the mountain, clamped to
+        /// the heading limit +-80); the travel follows. Stub: sets the speed only.
+        /// </summary>
+        public void SetSpeedAfterRecovery(float kmh, float headingDeg)
+        {
+            SetSpeedAfterRecovery(kmh);
+        }
+
+        /// <summary>
+        /// As SetSpeedAfterRecovery(kmh, headingDeg) with the heading of a world direction (flattened;
+        /// a zero direction keeps the board's heading). CrashHandler restarts at
+        /// Constants.Speed.CrashRestart this way. Stub: sets the speed only.
+        /// </summary>
+        public void SetSpeedAfterRecovery(float kmh, Vector3 heading)
+        {
+            SetSpeedAfterRecovery(kmh);
+        }
+
         private float MaxSpeedMs => _maxSpeed * KmhToMs;
 
         private void Awake()

@@ -125,9 +125,9 @@ namespace Shredsquatch.Art
                 case ArtKind.Nitro: return Nitro();
                 case ArtKind.GoldenBoard: return GoldenBoard();
                 case ArtKind.Repellent: return Repellent();
-                case ArtKind.FenceRail: return FenceRail();
-                case ArtKind.PipeRail: return PipeRail();
-                case ArtKind.MetalRail: return MetalRail();
+                case ArtKind.FenceRail: return RailArt.Build(RailKind.Fence, 0f);
+                case ArtKind.PipeRail: return RailArt.Build(RailKind.Pipe, 0f);
+                case ArtKind.MetalRail: return RailArt.Build(RailKind.Metal, 0f);
                 case ArtKind.ChairliftTower: return ChairliftTower();
                 case ArtKind.ChairliftChair: return ChairliftChair();
                 case ArtKind.SasquatchHead: return SasquatchArt.Head();
@@ -482,98 +482,64 @@ namespace Shredsquatch.Art
 
         #region Rails and lifts
 
-        // A length of ranch fence, 6 m along Z with its top rail at 0.8 m (the grind line)
-        private static ArtModel FenceRail()
-        {
-            var b = new ModelBuilder("FenceRail");
-            ArtColor wood = new ArtColor(0.46f, 0.32f, 0.20f);
-
-            b.Paint("rail", wood).Tube(new Vec3(0f, 0.8f, -3f), new Vec3(0f, 0.8f, 3f), 0.06f, 0.055f, 6);
-            b.Push().Translate(0f, 0.42f, 0f).Box(0.045f, 0.10f, 5.6f).Pop();
-
-            for (int i = -1; i <= 1; i++)
-            {
-                float z = i * 2.5f;
-                b.Paint("post", BarkDark).Push().Translate(0f, 0.38f, z).Box(0.14f, 0.76f, 0.14f).Pop();
-                if (i != 0) b.Paint("snow", Snow).Push().Translate(0.11f, 0.2f, z).Scale(1f, 0.5f, 1f).Ball(0.16f, 0, 0.12f, 70 + i).Pop();
-            }
-            return b.Build();
-        }
-
-        // A fat steel pipe on two legs: 10 m long at 0.6 m, with marker-orange ends
-        private static ArtModel PipeRail()
-        {
-            var b = new ModelBuilder("PipeRail");
-
-            b.Paint("pipe", Steel, 0.55f, 0.4f).Tube(new Vec3(0f, 0.6f, -4.6f), new Vec3(0f, 0.6f, 4.6f), 0.15f, 0.15f, 10, false, false);
-            b.Paint("marker", Marker, Marker.Scaled(0.15f), 0.4f)
-                .Tube(new Vec3(0f, 0.6f, -5f), new Vec3(0f, 0.6f, -4.6f), 0.152f, 0.152f, 10, true, false)
-                .Tube(new Vec3(0f, 0.6f, 4.6f), new Vec3(0f, 0.6f, 5f), 0.152f, 0.152f, 10, false, true);
-
-            for (int side = -1; side <= 1; side += 2)
-            {
-                float z = side * 4f;
-                b.Paint("leg", DarkSteel, 0.4f, 0.3f);
-                b.Push().Translate(0f, 0.24f, z).Box(0.14f, 0.48f, 0.14f).Pop();
-                b.Push().Translate(0f, 0.02f, z).Box(0.6f, 0.04f, 0.3f).Pop();
-            }
-            return b.Build();
-        }
-
-        // A flat steel bar on three legs: 8 m long at 0.5 m
-        private static ArtModel MetalRail()
-        {
-            var b = new ModelBuilder("MetalRail");
-
-            b.Paint("bar", Steel, 0.6f, 0.5f).Push().Translate(0f, 0.5f, 0f).Box(0.1f, 0.06f, 7.4f).Pop();
-            b.Paint("marker", Marker, Marker.Scaled(0.15f), 0.4f);
-            b.Push().Translate(0f, 0.5f, -3.85f).Box(0.104f, 0.064f, 0.3f).Pop();
-            b.Push().Translate(0f, 0.5f, 3.85f).Box(0.104f, 0.064f, 0.3f).Pop();
-
-            for (int i = -1; i <= 1; i++)
-            {
-                float z = i * 3.4f;
-                b.Paint("leg", DarkSteel, 0.4f, 0.3f);
-                b.Tube(new Vec3(-0.16f, 0f, z), new Vec3(0f, 0.47f, z), 0.03f, 0.03f, 5);
-                b.Tube(new Vec3(0.16f, 0f, z), new Vec3(0f, 0.47f, z), 0.03f, 0.03f, 5);
-            }
-            return b.Build();
-        }
-
         // A lift tower: a 10 m tapered mast on a concrete footing, a cross-arm and its wheels
         private static ArtModel ChairliftTower()
         {
             var b = new ModelBuilder("ChairliftTower");
+            AddChairliftTower(b, 9.84f, 2.5f, 0.3f, 0.19f, 5.6f);
+            return b.Build();
+        }
+
+        /// <summary>
+        /// A lift tower into b, standing on y 0: a tapered mast (mastBase to mastTop radius) on a
+        /// concrete footing, rungs up one side, a cross-arm armLength wide and the wheels that carry
+        /// the two cables at x = +-halfGauge, their tops at y = seat (the cable's height on the
+        /// tower). The mast and its rungs stretch with seat; the footing, arm, wheels and snow cap
+        /// keep their sizes. ChairliftTower is (9.84, 2.5, 0.3, 0.19, 5.6); LiftArt.AddTower builds
+        /// the lifts' towers with it.
+        /// </summary>
+        internal static void AddChairliftTower(ModelBuilder b, float seat, float halfGauge, float mastBase, float mastTop, float armLength)
+        {
             ArtColor paint = new ArtColor(0.24f, 0.33f, 0.36f);
+            float top = seat + 0.16f;       // the mast's top and the arm's centre
 
             b.Paint("footing", Concrete).TaperedBox(1.3f, 1.3f, 0.5f, 1f, 1f);
-            b.Paint("mast", paint, 0.4f, 0.3f).Tube(new Vec3(0f, 0.5f, 0f), new Vec3(0f, 10f, 0f), 0.3f, 0.19f, 8, false, true);
+            b.Paint("mast", paint, 0.4f, 0.3f).Tube(new Vec3(0f, 0.5f, 0f), new Vec3(0f, top, 0f), mastBase, mastTop, 8, false, true);
             b.Paint("marker", Marker, Marker.Scaled(0.15f), 0.4f)
-                .Tube(new Vec3(0f, 1.2f, 0f), new Vec3(0f, 1.8f, 0f), 0.292f, 0.285f, 8, false, false);
+                .Tube(new Vec3(0f, 1.2f, 0f), new Vec3(0f, 1.8f, 0f), MarkerRadius(1.2f, top, mastBase, mastTop),
+                    MarkerRadius(1.8f, top, mastBase, mastTop), 8, false, false);
 
-            // Rungs up one side
+            // Rungs up one side, every 0.6 m from 2.4 m to a metre under the arm
             b.Paint("steel", DarkSteel, 0.4f, 0.3f);
-            for (int i = 0; i < 12; i++)
+            int rungs = Math.Max(0, (int)MathF.Floor((top - 1f - 2.4f) / 0.6f + 1e-3f) + 1);
+            for (int i = 0; i < rungs; i++)
             {
                 float y = 2.4f + i * 0.6f;
                 b.Push().Translate(0f, y, -0.3f).Box(0.4f, 0.04f, 0.04f).Pop();
             }
 
-            b.Paint("mast", paint).Push().Translate(0f, 10f, 0f).Box(5.6f, 0.26f, 0.3f).Pop();
-            b.Paint("snow", Snow).Push().Translate(0f, 10.17f, 0f).Box(5.5f, 0.08f, 0.34f).Pop();
+            b.Paint("mast", paint).Push().Translate(0f, top, 0f).Box(armLength, 0.26f, 0.3f).Pop();
+            b.Paint("snow", Snow).Push().Translate(0f, top + 0.17f, 0f).Box(armLength - 0.1f, 0.08f, 0.34f).Pop();
 
             for (int side = -1; side <= 1; side += 2)
             {
-                float x = side * 2.5f;
+                float x = side * halfGauge;
                 b.Paint("steel", DarkSteel, 0.4f, 0.3f);
-                b.Push().Translate(x, 9.72f, 0f).Box(0.12f, 0.3f, 1.5f).Pop();
+                b.Push().Translate(x, seat - 0.12f, 0f).Box(0.12f, 0.3f, 1.5f).Pop();
                 b.Paint("wheel", Steel, 0.6f, 0.5f);
                 for (int w = -1; w <= 1; w++)
                 {
-                    b.Tube(new Vec3(x - 0.05f, 9.6f, w * 0.55f), new Vec3(x + 0.05f, 9.6f, w * 0.55f), 0.24f, 0.24f, 10);
+                    b.Tube(new Vec3(x - 0.05f, seat - 0.24f, w * 0.55f), new Vec3(x + 0.05f, seat - 0.24f, w * 0.55f), 0.24f, 0.24f, 10);
                 }
             }
-            return b.Build();
+        }
+
+        // The marker band's radius at height y: the mast's (tapering evenly from mastBase at 0.5 m
+        // to mastTop at its top), rounded up to the millimetre so the band sits just proud of it
+        private static float MarkerRadius(float y, float top, float mastBase, float mastTop)
+        {
+            float mast = mastBase + (mastTop - mastBase) * (y - 0.5f) / (top - 0.5f);
+            return MathF.Ceiling(mast * 1000f) / 1000f;
         }
 
         // A two-seat chair hanging from its grip, with snow on the slats

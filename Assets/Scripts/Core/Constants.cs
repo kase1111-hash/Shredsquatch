@@ -19,6 +19,7 @@ namespace Shredsquatch.Core
             public const float CarveBoost = 5f;        // Per sustained turn
             public const float PowderDrag = 0.8f;      // 20% reduction
             public const float WipeoutRecovery = 30f;
+            public const float CrashRestart = 35f;     // Back on the board after a crash's get-up (CrashHandler); relocations and respawns keep WipeoutRecovery
             public const float CrashThreshold = 50f;   // Speed for full ragdoll
         }
 

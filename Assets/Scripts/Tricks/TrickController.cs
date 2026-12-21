@@ -47,6 +47,18 @@ namespace Shredsquatch.Tricks
         public event System.Action<int> OnComboEnded;               // total points
         public event System.Action<GrabType> OnGrabStarted;         // the grab that will score this jump
 
+#pragma warning disable CS0067 // raised once the landing judge is in (workstream B)
+        /// <summary>
+        /// Raised once per landing of an air this controller tracked (a jump, a lip, a free air), at
+        /// the touchdown (JumpController.OnLand), or when a grind takes a jump or free air (then
+        /// Judged false, Clean). Order in one landing: OnLanded, then OnTrickCompleted (if Points &gt;
+        /// 0), then OnComboUpdated (only for a link). For a crash: OnComboEnded (if a combo was on),
+        /// then OnLanded (Crash, Points 0), then the wipeout's own events. Not raised for an air that
+        /// ended unpaid. Not raised yet.
+        /// </summary>
+        public event System.Action<LandingResult> OnLanded;
+#pragma warning restore CS0067
+
         // Properties
         public int ComboCount => _comboCount;
         public bool IsPerformingTrick => _currentTrick.Type != TrickType.None || _currentTrick.Grab != GrabType.None;
@@ -77,6 +89,23 @@ namespace Shredsquatch.Tricks
         /// RiderAnimator in place of SpinInput.
         /// </summary>
         public float SpinRate { get; private set; }
+
+        /// <summary>The last landing's grade; Clean before any and after a motion reset. Not judged yet: Clean.</summary>
+        public LandingGrade LastGrade { get; private set; }
+
+        /// <summary>
+        /// Degrees of rig roll for the sway after a sketchy landing (or a refused landing crash):
+        /// LandingJudge.SwayRoll(t, side), |value| &lt;= 12, 0 after 0.8 s and at rest. World-side
+        /// sign (+ to the rider's right as they face). RiderAnimator feeds it to RiderPoseInput.SwayRoll.
+        /// Not judged yet: 0.
+        /// </summary>
+        public float SwayRoll { get; private set; }
+
+        /// <summary>Seconds of the stomp's speed boost left (LandingJudge.StompSeconds at a stomp, counting down; 0 when none). Not judged yet: 0.</summary>
+        public float StompBoostRemaining { get; private set; }
+
+        /// <summary>In the air, with a rodeo (a bumper flip) started this air. Not yet: false.</summary>
+        public bool IsRodeo { get; private set; }
 
         private void Awake()
         {

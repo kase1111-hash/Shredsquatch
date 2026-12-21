@@ -220,6 +220,20 @@ namespace Shredsquatch.Progression
                     "Hostile Takeover",
                     "Mug the business mogul",
                     AchievementType.Single
+                ),
+
+                // The chase and the slopes
+                [AchievementId.EscapeArtist] = new Achievement(
+                    AchievementId.EscapeArtist,
+                    "Escape Artist",
+                    "Escape the Sasquatch: get 1000 m clear",
+                    AchievementType.Single
+                ),
+                [AchievementId.SlalomAce] = new Achievement(
+                    AchievementId.SlalomAce,
+                    "Slalom Ace",
+                    "Ride a slalom course clean: all 10 gates",
+                    AchievementType.Single
                 )
             };
         }

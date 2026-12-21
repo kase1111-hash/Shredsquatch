@@ -26,7 +26,7 @@ namespace Shredsquatch.UI
         /// </summary>
         public static int Key(CourseSection section, int cycle)
         {
-            return cycle * 8 + (int)section;
+            return cycle * 8 + (section == CourseSection.Town ? 0 : (int)section);
         }
 
         /// <summary>
@@ -40,7 +40,7 @@ namespace Shredsquatch.UI
             CourseSpan span = CourseMap.SpanAt(z);
             section = span.Section;
             key = -1;
-            if (section != CourseSection.Couloir && section != CourseSection.TreeLine && section != CourseSection.Moguls) return false;
+            if (section != CourseSection.Town && section != CourseSection.Couloir && section != CourseSection.TreeLine && section != CourseSection.Moguls) return false;
 
             key = Key(section, span.Cycle);
             return key > lastShownKey
@@ -53,6 +53,7 @@ namespace Shredsquatch.UI
         {
             switch (section)
             {
+                case CourseSection.Town: return "Mind the traffic.";
                 case CourseSection.Couloir: return "Pick a gully and hold it.";
                 case CourseSection.TreeLine: return "Stay in the lanes.";
                 case CourseSection.Moguls: return "Soak up the bumps.";

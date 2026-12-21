@@ -19,7 +19,7 @@ namespace Shredsquatch.Tests.Editor
 
         private static TerrainFeatureSettings DefaultSettings() => new TerrainFeatureSettings();
 
-        private static int FirstGlacierRow => (int)Math.Floor(GlacierLayout.StartZ / ChunkSize);
+        private static int FirstGlacierRow => (int)Math.Floor(GlacierLayout.FieldStart(0) / ChunkSize);
 
         /// <summary>The chunk's triangle list exactly as TerrainChunk has always built it.</summary>
         private static int[] LegacyTriangles(int width)

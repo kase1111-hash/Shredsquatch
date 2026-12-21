@@ -11,6 +11,12 @@ namespace Shredsquatch.Player
         GoldSkis = 0,
 
         /// <summary>The Nitro powerup, while it lasts: it scales the top speed only.</summary>
-        Nitro = 1
+        Nitro = 1,
+
+        /// <summary>
+        /// A stomped trick's landing, for LandingJudge.StompSeconds (TrickController sets and clears
+        /// it): it scales the top speed only.
+        /// </summary>
+        Stomp = 2
     }
 }

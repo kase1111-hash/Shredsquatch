@@ -33,6 +33,7 @@ namespace Shredsquatch.Player
         public Vector3 AimDirection;    // where the rider looks (rig space, or view space with LookFromView); zero = straight ahead
         public bool LookFromView;   // AimDirection is relative to the first-person view, which glides after a heading snap
         public bool Switch;         // riding switch (SnowboardPhysics.RidingSwitch): right foot forward, the stance mirrored
+        public float SwayRoll;      // degrees of landing sway (TrickController.SwayRoll), signed; 0 = none. Not read yet
     }
 
     /// <summary>

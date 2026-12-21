@@ -83,6 +83,7 @@ namespace Shredsquatch.Props
         public const double GlacierWarningLater = 40;
 
         // The rows of signs before the course's sections (SectionRowZ), spaced as the GLACIER rows
+        public const double TownSignBefore = 60;       // HOLLYPINE row: this far above the town's first street
         public const double CouloirWarning = 150;      // THE COULOIR row: this far above the couloir (never on the ice)
         public const double TreeLineSignBefore = 30;   // TREE LINE row: on the couloir's last, lowest walls
         public const double MogulsSignAfter = 10;      // MOGULS row: where the first bumps are 4 % high
@@ -216,7 +217,7 @@ namespace Shredsquatch.Props
         private static bool NoScatter(double z)
         {
             CourseSection section = CourseMap.SectionAt(z);
-            return section == CourseSection.Couloir || section == CourseSection.TreeLine;
+            return section == CourseSection.Town || section == CourseSection.Couloir || section == CourseSection.TreeLine;
         }
 
         private static void PlanCell(int seed, TerrainFeatureSettings s, int cx, int cz,
@@ -617,24 +618,21 @@ namespace Shredsquatch.Props
         }
 
         /// <summary>
-        /// The z of band b's row of GLACIER warnings: GlacierWarning above the first field's ice;
-        /// for the later fields GlacierWarningLater above it, in the exit ramp of the cycle before's
-        /// moguls (always on snow: that cycle's own field ended a couloir and a tree line earlier).
+        /// The z of band b's row of GLACIER warnings: GlacierWarningLater above its ice, in the snow
+        /// at the foot of the town before it, past the end of its streets.
         /// </summary>
         public static double GlacierRowZ(int seed, int band)
         {
-            double start = GlacierLayout.FieldStart(band);
-            if (band <= 0) return start - GlacierWarning;
-            return Math.Max(start - GlacierWarningLater, GlacierLayout.FieldEnd(seed, band - 1) + 16);
+            return GlacierLayout.FieldStart(band) - GlacierWarningLater;
         }
 
         // The sections that get a row of signs before them, in the order a run meets them
-        private static readonly CourseSection[] SignedSections = { CourseSection.Couloir, CourseSection.TreeLine, CourseSection.Moguls };
+        private static readonly CourseSection[] SignedSections = { CourseSection.Town, CourseSection.Couloir, CourseSection.TreeLine, CourseSection.Moguls };
 
         // A row of signs across the slope before each of the course's sections, spaced and jittered
-        // as the GLACIER rows: THE COULOIR on the glacier's snow tail, TREE LINE on the couloir's
-        // last, lowest walls and MOGULS where the first bumps rise. A sign keeps off the higher
-        // walls and away from the tree line's trunks.
+        // as the GLACIER rows: HOLLYPINE above the town, THE COULOIR on the glacier's snow tail,
+        // TREE LINE on the couloir's last, lowest walls and MOGULS where the first bumps rise. A
+        // sign keeps off the higher walls and away from the tree line's trunks.
         private static void AddSectionSigns(int seed, TerrainFeatureSettings s, double minX, double minZ, double maxX, double maxZ,
             List<PropPlan> signs)
         {
@@ -676,11 +674,13 @@ namespace Shredsquatch.Props
             }
         }
 
-        /// <summary>World z of the row of signs before a section of a cycle (Couloir, TreeLine or Moguls).</summary>
+        /// <summary>World z of the row of signs before a section of a cycle (Town, Couloir, TreeLine or Moguls).</summary>
         public static double SectionRowZ(int seed, CourseSection section, int cycle)
         {
             switch (section)
             {
+                case CourseSection.Town:
+                    return CourseMap.SectionStart(section, cycle) - TownSignBefore;
                 case CourseSection.Couloir:
                     return Math.Max(CourseMap.SectionStart(section, cycle) - CouloirWarning, GlacierLayout.FieldEnd(seed, cycle) + 16);
                 case CourseSection.TreeLine:

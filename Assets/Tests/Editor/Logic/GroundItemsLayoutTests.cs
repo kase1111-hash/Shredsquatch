@@ -840,7 +840,7 @@ namespace Shredsquatch.Tests.Editor
                 var seen = new HashSet<string>();
                 for (int cx = -4; cx <= 4; cx++)
                 {
-                    for (int cz = 40; cz <= 44; cz++)
+                    for (int cz = 45; cz <= 49; cz++)
                     {
                         double minX = (cx - 0.5) * ChunkSize, maxX = (cx + 0.5) * ChunkSize;
                         double minZ = (cz - 0.5) * ChunkSize, maxZ = (cz + 0.5) * ChunkSize;

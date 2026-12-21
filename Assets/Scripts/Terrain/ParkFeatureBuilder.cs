@@ -28,6 +28,9 @@ namespace Shredsquatch.Terrain
         public Material FlatBox;
         public Material DownBox;
         public Material Marker;
+
+        /// <summary>The lime takeoff band (ParkFeatureBuilder.AddTakeoffZone): a copy of Marker, made on first use when null (workstream D). The town draws its car ramps' bands in it.</summary>
+        public Material Takeoff;
     }
 
     /// <summary>
@@ -53,6 +56,39 @@ namespace Shredsquatch.Terrain
             float lateral = Mathf.Abs(px * Dir.y - pz * Dir.x);
             return lateral <= Mathf.Lerp(HalfWidthStart, HalfWidthEnd, Length > 0f ? along / Length : 0f);
         }
+    }
+
+    /// <summary>
+    /// A kicker-like deck's takeoff, in its feature root's frame (the root level; any yaw), for
+    /// ParkFeatureBuilder.AddTakeoffZone. A float marked "0 = default" takes the default when 0.
+    /// </summary>
+    public struct TakeoffSpec
+    {
+        public JumpController.RampType Ramp;
+        /// <summary>Root-local centre of the lip, on the deck's top.</summary>
+        public Vector3 Lip;
+        /// <summary>Root-local yaw (degrees) the deck faces (0 = +Z).</summary>
+        public float Yaw;
+        /// <summary>Degrees the deck rises above level.</summary>
+        public float DeckAngle;
+        /// <summary>Metres along the deck's surface, entry edge to lip.</summary>
+        public float DeckLength;
+        /// <summary>The deck's width (m).</summary>
+        public float Width;
+        /// <summary>0 = Constants.Launch.KickerMaxEntryAngle.</summary>
+        public float MaxEntryAngle;
+        /// <summary>0 = Constants.Launch.DefaultMinSpeed (m/s).</summary>
+        public float MinSpeed;
+        /// <summary>Metres of launch height on top of the ramp type's bonus.</summary>
+        public float ExtraLaunchHeight;
+        /// <summary>0 = TakeoffRules.BandLength(DeckLength).</summary>
+        public float BandLength;
+        /// <summary>0 = TakeoffRules.RunUp (8 m).</summary>
+        public float RunUp;
+        /// <summary>True: no lip stripe (the caller draws its own lip mark).</summary>
+        public bool NoStripe;
+        /// <summary>True: no lime band (the caller draws it into its own merged mesh, in ParkMaterials.Takeoff's colour).</summary>
+        public bool NoBand;
     }
 
     /// <summary>
@@ -490,6 +526,35 @@ namespace Shredsquatch.Terrain
             box.isTrigger = true;
             box.center = center;
             box.size = size;
+        }
+
+        #endregion
+
+        #region Takeoffs
+
+        /// <summary>
+        /// The takeoff of a kicker-like deck under root: the lip stripe (0.3 m, Marker) unless
+        /// NoStripe, the lime band uphill of it (no collider, no shadow) unless NoBand, and the
+        /// LaunchZone trigger (Ignore Raycast, RampZone with Takeoff true and AutoLaunch false)
+        /// covering the run-up, the deck and TakeoffRules.PastLip beyond the lip. Returns the zone.
+        /// Stub until workstream D lands: builds nothing and returns null.
+        /// </summary>
+        public static RampZone AddTakeoffZone(Transform root, in TakeoffSpec spec, ParkMaterials mats)
+        {
+            return null;
+        }
+
+        /// <summary>
+        /// A kicker seated on the snow ground gives (heights by local XZ), by the same seating and
+        /// rejection rules as the chunk's own kickers: the entry edge at entry, running along dir
+        /// (unit), turned yaw degrees. On success root is the kicker, unparented, at the seated
+        /// entry, with its RampZone and takeoff zone. False (root null) when the snow rejects it.
+        /// Stub until workstream D lands: false.
+        /// </summary>
+        public static bool TryPlaceKicker(ParkPiece piece, Vector2 entry, Vector2 dir, float yaw, Func<Vector2, float> ground, ParkMaterials mats, out GameObject root)
+        {
+            root = null;
+            return false;
         }
 
         #endregion
