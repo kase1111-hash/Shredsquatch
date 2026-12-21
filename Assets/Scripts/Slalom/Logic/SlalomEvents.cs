@@ -20,6 +20,7 @@ namespace Shredsquatch.Slalom
     /// <summary>One moment of slalom news.</summary>
     public readonly struct SlalomNews
     {
+        /// <summary>What happened.</summary>
         public readonly SlalomMoment Moment;
 
         /// <summary>Which course nearby it is about (the director's index for it), so a listener can tell two courses apart.</summary>
@@ -43,6 +44,7 @@ namespace Shredsquatch.Slalom
         /// <summary>No gate missed so far (at Finished: the course was ridden clean, every gate).</summary>
         public readonly bool Clean;
 
+        /// <summary>News of one moment.</summary>
         public SlalomNews(SlalomMoment moment, int courseIndex, int gate, int gates, int streak, int points, float seconds, bool clean)
         {
             Moment = moment;

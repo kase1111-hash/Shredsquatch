@@ -95,32 +95,50 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
-        public void ALiftTower_AtTheOldSeat_IsTheOldTower()
+        public void TheSharedTowerPiece_AtTheOldSeat_IsTheOldTower()
         {
+            // AddChairliftTower is internal to the game assembly (LiftArt builds the lifts' towers
+            // with it), so the test reaches it by reflection; that also pins its signature.
+            var add = typeof(ArtLibrary).GetMethod("AddChairliftTower",
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static, null,
+                new[] { typeof(ModelBuilder), typeof(float), typeof(float), typeof(float), typeof(float), typeof(float) }, null);
+            Assert.IsNotNull(add, "ArtLibrary.AddChairliftTower(ModelBuilder, seat, halfGauge, mastBase, mastTop, armLength)");
             var b = new ModelBuilder("Tower");
-            LiftArt.AddTower(b, 9.84f, 2.5f, false);
+            add.Invoke(null, new object[] { b, 9.84f, 2.5f, 0.3f, 0.19f, 5.6f });
             ArtModel tower = b.Build();
             ArtModel old = ArtLibrary.Build(ArtKind.ChairliftTower, 0);
             Assert.AreEqual(old.TriangleCount, tower.TriangleCount);
             Assert.IsTrue(tower.Bounds(out Vec3 min, out Vec3 max));
             Assert.IsTrue(old.Bounds(out Vec3 oldMin, out Vec3 oldMax));
             Assert.AreEqual(oldMax.Y, max.Y, 1e-5f);
+            Assert.AreEqual(oldMin.Y, min.Y, 1e-5f);
             Assert.AreEqual(oldMin.X, min.X, 1e-5f);
             Assert.AreEqual(oldMax.X, max.X, 1e-5f);
+            Assert.AreEqual(oldMin.Z, min.Z, 1e-5f);
+            Assert.AreEqual(oldMax.Z, max.Z, 1e-5f);
         }
 
         [Test]
-        public void TheTown_LiftsAndSlalom_KeepNothingOff_UntilTheyAreBuilt()
+        public void TheTown_LiftsAndSlalom_AreOnByDefault_AndTheTownStartsEachCycle()
         {
             var s = new TerrainFeatureSettings();
             Assert.IsTrue(s.Lifts, "lifts are on by default");
             Assert.IsTrue(s.Slalom, "slalom courses are on by default");
             double town = CourseMap.SectionStart(CourseSection.Town, 0) + 600;
             Assert.AreEqual(CourseSection.Town, CourseMap.SectionAt(town));
-            Assert.IsFalse(TownLayout.IsReserved(42, s, 0, town));
-            Assert.IsFalse(LiftLayout.IsReserved(42, s, 0, town));
-            Assert.IsFalse(SlalomLayout.IsReserved(42, s, 0, town));
-            Assert.IsTrue(TownLayout.IsOpenGround(42, 0, town));
+            for (double z = town - 600; z < town + 600; z += 37.5)
+            {
+                for (double x = -120; x <= 120; x += 7.5)
+                {
+                    bool own = TownLayout.IsReserved(42, s, x, z) || LiftLayout.IsReserved(42, s, x, z)
+                        || SlalomLayout.IsReserved(42, s, x, z);
+                    if (own)
+                    {
+                        Assert.IsTrue(TerrainFeatures.IsReserved(42, s, x, z),
+                            "TerrainFeatures.IsReserved ORs in the town's, lifts' and slalom's keep-offs at " + x + ", " + z);
+                    }
+                }
+            }
             Assert.AreEqual(9000.0, TownLayout.TownStart(0));
             Assert.AreEqual(9000.0 + 6280.0, TownLayout.TownStart(1));
         }

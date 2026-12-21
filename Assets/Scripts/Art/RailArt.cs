@@ -5,8 +5,11 @@ namespace Shredsquatch.Art
     /// <summary>The three rails scattered on the slopes, by their prefabs' names (RailArt.KindOf).</summary>
     public enum RailKind
     {
+        /// <summary>Wooden ranch-fence rail.</summary>
         Fence,
+        /// <summary>Flat steel bar on A-legs.</summary>
         Metal,
+        /// <summary>Fat steel pipe.</summary>
         Pipe
     }
 
@@ -17,10 +20,15 @@ namespace Shredsquatch.Art
     /// </summary>
     public struct RailSpec
     {
+        /// <summary>Line length (m).</summary>
         public float Length;
+        /// <summary>Line height over the snow at its uphill end (m).</summary>
         public float Top;
+        /// <summary>Ride-on ramp length (m).</summary>
         public float EntryRamp;
+        /// <summary>Metres between supports.</summary>
         public float PostSpacing;
+        /// <summary>The rail type it grinds as.</summary>
         public RailType Type;
     }
 

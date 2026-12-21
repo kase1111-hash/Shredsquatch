@@ -14,6 +14,7 @@ namespace Shredsquatch.Sasquatch
     /// <summary>A turn in the chase, raised through ChaseEvents.</summary>
     public enum ChaseMoment
     {
+        /// <summary>None.</summary>
         None = 0,
         /// <summary>The rider got 1000 m clear: the Sasquatch is gone and the escape is paid.</summary>
         Escaped = 1,

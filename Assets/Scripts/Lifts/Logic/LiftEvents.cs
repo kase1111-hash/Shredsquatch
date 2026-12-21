@@ -16,6 +16,7 @@ namespace Shredsquatch.Lifts
     /// <summary>One moment of lift news. Engine-free: the position is three floats.</summary>
     public readonly struct LiftNews
     {
+        /// <summary>What happened.</summary>
         public readonly LiftMoment Moment;
 
         /// <summary>ChairHop and CabinHop: the points already added; else 0.</summary>
@@ -24,6 +25,7 @@ namespace Shredsquatch.Lifts
         /// <summary>Where it happened (world m): the chair's or cabin's grip.</summary>
         public readonly float X, Y, Z;
 
+        /// <summary>News of one moment.</summary>
         public LiftNews(LiftMoment moment, int points, float x, float y, float z)
         {
             Moment = moment;

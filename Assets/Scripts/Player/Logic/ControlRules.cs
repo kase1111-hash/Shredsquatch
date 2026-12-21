@@ -6,6 +6,7 @@ namespace Shredsquatch.Player
     [Flags]
     public enum TuckSource
     {
+        /// <summary>None.</summary>
         None = 0,
         /// <summary>W, or the left stick forward (ControlRules.StickHold).</summary>
         Forward = 1,

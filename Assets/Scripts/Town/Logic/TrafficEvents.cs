@@ -26,6 +26,7 @@ namespace Shredsquatch.Town
     /// <summary>One moment of traffic news. Engine-free: the position is three floats.</summary>
     public readonly struct TrafficNews
     {
+        /// <summary>What happened.</summary>
         public readonly TrafficMoment Moment;
 
         /// <summary>CarHop, PlowHop and CloseCall: the points already added (GameManager.AddBonusScore); else 0.</summary>
@@ -37,6 +38,7 @@ namespace Shredsquatch.Town
         /// <summary>The vehicle was a snow plow (a deeper horn, the scrape); false for a car or van and for TownEntered/TownLeft.</summary>
         public readonly bool IsPlow;
 
+        /// <summary>News of one moment.</summary>
         public TrafficNews(TrafficMoment moment, int points, float x, float y, float z, bool isPlow = false)
         {
             Moment = moment;

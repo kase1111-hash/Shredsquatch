@@ -6,6 +6,7 @@ namespace Shredsquatch.Terrain
     /// <summary>A grind line to build (GrindLineBuilder.Build): benches, ledges, scattered rails and lift cable segments.</summary>
     public struct GrindLineSpec
     {
+        /// <summary>The rail type the line grinds as (GrindLineRules' pay and cap).</summary>
         public RailType Kind;
         /// <summary>
         /// Parent-local points in riding order (downhill), straight in plan, at least 2; for

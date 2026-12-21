@@ -64,6 +64,7 @@ namespace Shredsquatch.Terrain
     /// </summary>
     public struct TakeoffSpec
     {
+        /// <summary>The ramp type whose launch bonus the takeoff pays.</summary>
         public JumpController.RampType Ramp;
         /// <summary>Root-local centre of the lip, on the deck's top.</summary>
         public Vector3 Lip;

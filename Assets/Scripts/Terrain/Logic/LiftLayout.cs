@@ -3,7 +3,9 @@ namespace Shredsquatch.Terrain
     /// <summary>The two kinds of lift line: open chairs beside the runs, and a gondola's cabins climbing from a town.</summary>
     public enum LiftKind
     {
+        /// <summary>Open chairs beside a groomed run.</summary>
         Chairlift = 0,
+        /// <summary>Cabins climbing from a town.</summary>
         Gondola = 1
     }
 

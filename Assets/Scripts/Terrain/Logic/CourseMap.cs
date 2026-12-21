@@ -48,8 +48,8 @@ namespace Shredsquatch.Terrain
     ///
     /// The run starts on the mountain. The bunny slope is the first BunnyEndZ metres at BunnyGrade;
     /// the grade then eases up to MainGrade by MainGradeZ. From HighCountryZ the course repeats a
-    /// cycle of four sections for ever: Glacier, Couloir, TreeLine and Moguls, CycleLength metres in
-    /// all. Each section is full width (the world is endless in x) and sets its own grade.
+    /// cycle of five sections for ever: Town, Glacier, Couloir, TreeLine and Moguls, CycleLength
+    /// metres in all. Each section is full width (the world is endless in x) and sets its own grade.
     ///
     /// Drop(z) is the exact integral of Grade(z): the height the base slope has lost by z. The terrain
     /// subtracts it from the base noise in place of a constant grade. SectionHeight adds the couloir's
@@ -155,7 +155,7 @@ namespace Shredsquatch.Terrain
             return z < HighCountryZ ? -1 : (int)Math.Floor((z - HighCountryZ) / CycleLength);
         }
 
-        /// <summary>World z where a cycle (its glacier) begins.</summary>
+        /// <summary>World z where a cycle (its town) begins.</summary>
         public static double CycleStart(int cycle)
         {
             return HighCountryZ + cycle * CycleLength;
@@ -396,8 +396,8 @@ namespace Shredsquatch.Terrain
 
         /// <summary>
         /// The high country's own shapes in metres, for TerrainFeatures.HeightOffset to add: the
-        /// couloir's walls (0 on the gully floors) and the mogul field. 0 on the mountain, the glacier
-        /// and the tree line. Called for every vertex: about 0.1 microseconds in the couloir and the moguls,
+        /// couloir's walls (0 on the gully floors) and the mogul field. 0 on the mountain, the town,
+        /// the glacier and the tree line. Called for every vertex: about 0.1 microseconds in the couloir and the moguls,
         /// a few nanoseconds elsewhere.
         /// </summary>
         public static double SectionHeight(int seed, double x, double z)
@@ -411,9 +411,10 @@ namespace Shredsquatch.Terrain
         }
 
         /// <summary>
-        /// How much room the rollers have at z: 1 on the mountain, the glacier and the tree line, 0
-        /// through the couloir and the mogul field (they bring their own shapes), easing over RollerFade
-        /// metres outside each, so no roller rides on a growing wall or a mogul.
+        /// How much room the rollers have at z: 1 on the mountain (fading to 0 over the last RollerFade
+        /// metres before the first town), the glacier and the tree line; 0 through the town, the
+        /// couloir and the mogul field (they bring their own shapes), easing over RollerFade metres
+        /// outside each, so no roller rides on a street, a growing wall or a mogul.
         /// </summary>
         public static double RollerRoom(double z)
         {

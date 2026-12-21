@@ -3,9 +3,13 @@ namespace Shredsquatch.Player
     /// <summary>Where a wipeout is: tumbling, lying still in the snow, getting up, or not down at all (CrashHandler.Phase).</summary>
     public enum WipeoutPhase
     {
+        /// <summary>Not down.</summary>
         None = 0,
+        /// <summary>Thrown and rolling.</summary>
         Tumble = 1,
+        /// <summary>Lying still in the snow.</summary>
         Settle = 2,
+        /// <summary>Getting back on the board.</summary>
         GetUp = 3
     }
 

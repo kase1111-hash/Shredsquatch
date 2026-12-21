@@ -3,6 +3,7 @@ namespace Shredsquatch.Player
     /// <summary>Why a deep carve let go (SnowboardPhysics.LastCarveEnd, OnDeepCarveEnd).</summary>
     public enum CarveEnd
     {
+        /// <summary>No deep carve has ended yet.</summary>
         None = 0,
         /// <summary>The stick pushed hard the other way for long enough: the effort it takes to come out.</summary>
         CounterSteer = 1,

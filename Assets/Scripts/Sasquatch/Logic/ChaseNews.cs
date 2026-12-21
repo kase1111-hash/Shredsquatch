@@ -21,6 +21,7 @@ namespace Shredsquatch.Sasquatch
         /// <summary>The run's give-ups after this moment.</summary>
         public readonly int GiveUps;
 
+        /// <summary>News of one moment.</summary>
         public ChaseNews(ChaseMoment moment, int generation, int points, float gap, int escapes, int giveUps)
         {
             Moment = moment;
