@@ -77,6 +77,9 @@ namespace Shredsquatch.Tests.PlayMode
         public override void Setup()
         {
             base.Setup();
+
+            InputClock.PastPlayModeEntry(this);     // or a press can vanish (InputClock)
+
             _keyboard = InputSystem.AddDevice<Keyboard>();
             _mouse = InputSystem.AddDevice<Mouse>();
             ControlScheme.SetTouch(false);

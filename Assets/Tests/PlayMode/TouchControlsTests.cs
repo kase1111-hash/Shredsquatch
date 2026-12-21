@@ -32,6 +32,7 @@ namespace Shredsquatch.Tests.PlayMode
         public override void Setup()
         {
             base.Setup();
+            InputClock.PastPlayModeEntry(this);     // or a press can vanish (InputClock)
             EnhancedTouchSupport.Enable();
 
             _keyboard = InputSystem.AddDevice<Keyboard>();
