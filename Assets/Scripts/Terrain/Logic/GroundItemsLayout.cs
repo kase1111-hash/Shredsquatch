@@ -428,6 +428,7 @@ namespace Shredsquatch.Terrain
         private static void PlanCouloir(int seed, TerrainFeatureSettings s, in Area area,
             Func<double, double, bool> blocked, List<Item> output)
         {
+            if (!s.Sections) return;
             if (!ReachesCouloir(area)) return;
 
             // Every station whose boulders can reach into the chunk

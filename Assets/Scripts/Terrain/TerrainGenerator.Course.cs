@@ -66,7 +66,7 @@ namespace Shredsquatch.Terrain
         /// </summary>
         partial void AddCourseDressing(TerrainChunk chunk, Vector2Int coord)
         {
-            if (_courseFailed || chunk == null || _features == null || !_features.Enabled) return;
+            if (_courseFailed || chunk == null || _features == null || !_features.Enabled || !_features.Sections) return;
 
             try
             {

@@ -144,6 +144,12 @@ namespace Shredsquatch.Terrain
                 Destroy(_chunkContainer.gameObject);
             }
 
+            foreach (Mesh mesh in _courseRockMeshes.Values)
+            {
+                if (mesh != null) Destroy(mesh);
+            }
+            _courseRockMeshes.Clear();
+
             if (_parkMaterials != null)
             {
                 DestroyMaterial(_parkMaterials.Kicker);
