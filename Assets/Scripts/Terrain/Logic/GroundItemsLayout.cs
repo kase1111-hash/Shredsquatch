@@ -10,10 +10,13 @@ namespace Shredsquatch.Terrain
     /// with earth skirts out on the open mountain (more on crests and in the Extreme zone),
     /// stumps and half-sunk logs on the margins of the groomed runs (between the run's tree
     /// clearing and the forest bands' first row), and split-rail fences along the open runs.
-    /// Brown wood and warm grey rock, so the slopes are not all white.
+    /// Brown wood and warm grey rock, so the slopes are not all white. In the course's couloir the
+    /// outcrops give way to fallen boulders on the gully floors, clear of each gully's centre line;
+    /// the tree line and the mogul field hold none of either.
     ///
     /// Placement is a pure function of the seed and world position (TerrainFeatures.Hash with
-    /// salts 131-139, never the generator's seeded stream). An outcrop belongs to the chunk its
+    /// salts 131-139, and 160-163 for the couloir's boulders, never the generator's seeded
+    /// stream). An outcrop or a couloir boulder belongs to the chunk its
     /// anchor is in (its whole footprint stays inside its 64 m cell), a stump group or a log to
     /// the chunk its station's anchor is in, and a fence span to the chunk its first post is in,
     /// so neighbouring chunks never both build one. Every item keeps off reserved ground
@@ -116,6 +119,21 @@ namespace Shredsquatch.Terrain
         public const float RockShowDistance = 400f;
         public const float GroundShowDistance = 240f;
 
+        /// <summary>
+        /// Couloir boulders: a station every CouloirStation metres down the couloir (lined up
+        /// across it), where each gully rolls once for each side of its centre line.
+        /// </summary>
+        public const double CouloirStation = 48;
+
+        /// <summary>The chance a station holds a boulder on one side of a gully's centre line.</summary>
+        public const double CouloirBoulderChance = 0.55;
+
+        /// <summary>A couloir boulder's whole footprint keeps this far from its gully's centre line (m): the line down the middle is always clear.</summary>
+        public const double CouloirCentreClear = 4;
+
+        /// <summary>At most this many couloir boulders on one chunk: 12 x 414 = 4968 triangles, inside MaxTriangles.</summary>
+        public const int MaxCouloirItemsPerChunk = 12;
+
         // Salts (TerrainFeatures.Hash/U01): 131-139 are the ground items'
         public const int SaltOutcropOn = 131;
         public const int SaltOutcropSpot = 132;
@@ -126,7 +144,13 @@ namespace Shredsquatch.Terrain
         public const int SaltFenceStretch = 137;
         public const int SaltFenceGap = 138;
 
-        /// <summary>Every salt above, for the registry test.</summary>
+        // 160-163 are the couloir boulders' (the course's block)
+        public const int SaltCouloirOn = 160;
+        public const int SaltCouloirAlong = 161;
+        public const int SaltCouloirAcross = 162;
+        public const int SaltCouloirLook = 163;
+
+        /// <summary>Every salt above but the couloir boulders', for the registry test.</summary>
         public static int[] Salts()
         {
             return new[]
@@ -134,6 +158,12 @@ namespace Shredsquatch.Terrain
                 SaltOutcropOn, SaltOutcropSpot, SaltOutcropLook, SaltWoodStation, SaltWoodKind, SaltWoodLook,
                 SaltFenceStretch, SaltFenceGap
             };
+        }
+
+        /// <summary>The couloir boulders' salts, for the registry test.</summary>
+        public static int[] CouloirSalts()
+        {
+            return new[] { SaltCouloirOn, SaltCouloirAlong, SaltCouloirAcross, SaltCouloirLook };
         }
 
         #endregion
@@ -156,6 +186,18 @@ namespace Shredsquatch.Terrain
 
         // Wood keeps this far inside its band, so rounding never puts a corner outside it
         private const double BandMargin = 0.02;
+
+        // A couloir station's boulders stand up to half this either side of it down the slope (m),
+        // only where the couloir is this fully there, and the gullies at a station are found by
+        // looking this far apart across the slope (less than a gully is wide) and this far past the
+        // chunk's edges (more than a gully's floor reaches from its middle)
+        private const double CouloirAlong = 24;
+        private const double CouloirPresence = 0.9;
+        private const double CouloirProbeStep = 70;
+        private const double CouloirProbeReach = 80;
+
+        // Every this far down the chunk (and its last metre) is looked at for the couloir
+        private const double CouloirLook = 32;
 
         // How fast a run's centre line can wander across (m per m down the slope)
         private const double MeanderSlope = 2 * Math.PI * RunLayout.Meander / RunLayout.MeanderWavelength;
@@ -211,7 +253,8 @@ namespace Shredsquatch.Terrain
         /// <summary>
         /// Adds the ground items that belong to chunk (chunkX, chunkZ) to output (world positions,
         /// not cleared first) and returns how many: its outcrops (at most MaxOutcropsPerChunk,
-        /// the likeliest first), then its stumps and logs, then its fence posts. cover gives the
+        /// the likeliest first), its couloir boulders (at most MaxCouloirItemsPerChunk), then its
+        /// stumps and logs, then its fence posts. cover gives the
         /// grove cover (0-1) at a world point, the one the forest is planned with (so no outcrop
         /// shares a cell with a thicket); blocked (optional) says where nothing may stand.
         /// </summary>
@@ -223,6 +266,7 @@ namespace Shredsquatch.Terrain
             int before = output.Count;
             var area = new Area(chunkX, chunkZ, chunkSize);
             PlanOutcrops(seed, s, area, cover, blocked, output);
+            PlanCouloir(seed, s, area, blocked, output);
 
             if (RunLayout.Enabled(s))
             {
@@ -340,13 +384,24 @@ namespace Shredsquatch.Terrain
 
         /// <summary>
         /// True where an outcrop of this reach may stand at (x, z): past the spawn and off the
-        /// start lane, off the ice, clear of the runs, and off reserved and blocked ground over
-        /// its whole footprint.
+        /// start lane, off the ice, out of the course's sections (which dress themselves), clear
+        /// of the runs, and off reserved and blocked ground over its whole footprint.
         /// </summary>
         private static bool OutcropClear(int seed, TerrainFeatureSettings s, double x, double z, double reach,
             Func<double, double, bool> blocked)
         {
             if (!ClearOfStart(x, z, reach) || OnIce(seed, s, z, reach)) return false;
+            if (ForestLayout.InCourseSection(z - reach) || ForestLayout.InCourseSection(z + reach)) return false;
+            return FootprintClear(seed, s, x, z, reach, blocked);
+        }
+
+        /// <summary>
+        /// True when a rock of this reach at (x, z) is clear of the runs and off reserved and
+        /// blocked ground over its whole footprint.
+        /// </summary>
+        private static bool FootprintClear(int seed, TerrainFeatureSettings s, double x, double z, double reach,
+            Func<double, double, bool> blocked)
+        {
             if (!ClearOfRuns(seed, s, x - reach, x + reach, z - reach, z + reach)) return false;
 
             // Reserved ground and the caller's (props, coins, rails) come in pieces a few metres
@@ -359,6 +414,99 @@ namespace Shredsquatch.Terrain
                 if (blocked != null && blocked(px, pz)) return false;
             }
             return true;
+        }
+
+        /// <summary>
+        /// The couloir's fallen rock: boulders (OutcropArt's, as solid as an outcrop) on the gully
+        /// floors, between the clear lane down each gully's middle and the foot of its walls. A
+        /// station every CouloirStation metres down the couloir, where it is fully there, rolls
+        /// once for each side of each gully's centre line; a boulder stands up to CouloirAlong / 2
+        /// either side of its station, its whole footprint at least CouloirCentreClear off the
+        /// centre line and on the floor. It belongs to the chunk it stands in, so neighbouring
+        /// chunks never both build it.
+        /// </summary>
+        private static void PlanCouloir(int seed, TerrainFeatureSettings s, in Area area,
+            Func<double, double, bool> blocked, List<Item> output)
+        {
+            if (!ReachesCouloir(area)) return;
+
+            // Every station whose boulders can reach into the chunk
+            int k0 = (int)Math.Ceiling((area.MinZ - 0.5 * CouloirAlong - 0.5 * CouloirStation) / CouloirStation);
+            int k1 = (int)Math.Floor((area.MaxZ + 0.5 * CouloirAlong - 0.5 * CouloirStation) / CouloirStation);
+            var gullies = new List<int>();
+            int planned = 0;
+            for (int k = k0; k <= k1 && planned < MaxCouloirItemsPerChunk; k++)
+            {
+                double station = k * CouloirStation + 0.5 * CouloirStation;
+                if (CourseMap.Presence(CourseSection.Couloir, station) < CouloirPresence) continue;
+
+                // The gullies crossing the chunk at the station, each once
+                gullies.Clear();
+                for (double probe = area.MinX - CouloirProbeReach; probe <= area.MaxX + CouloirProbeReach; probe += CouloirProbeStep)
+                {
+                    if (!CourseMap.TryGetGully(seed, probe, station, out CouloirGully g) || gullies.Contains(g.Index)) continue;
+                    gullies.Add(g.Index);
+
+                    for (int side = -1; side <= 1 && planned < MaxCouloirItemsPerChunk; side += 2)
+                    {
+                        if (CouloirBoulder(seed, s, area, g, k, side, blocked, out Item item))
+                        {
+                            output.Add(item);
+                            planned++;
+                        }
+                    }
+                }
+            }
+        }
+
+        // One side of one gully at one station: the boulder it holds, if it holds one the chunk owns
+        private static bool CouloirBoulder(int seed, TerrainFeatureSettings s, in Area area, in CouloirGully g, int k, int side,
+            Func<double, double, bool> blocked, out Item item)
+        {
+            item = default;
+            int a = g.Index * 2 + (side > 0 ? 1 : 0);
+            int b = k + g.Cycle * 128;
+            if (TerrainFeatures.U01(seed, a, b, SaltCouloirOn) >= CouloirBoulderChance) return false;
+
+            uint look = TerrainFeatures.Hash(seed, a, b, SaltCouloirLook);
+            int variant = (int)(look >> 30);        // OutcropArt's first four: the floor's boulders
+            double reach = OutcropArt.Get(variant).Reach;
+
+            // Where the gully's floor is at the boulder's own z
+            double z = k * CouloirStation + 0.5 * CouloirStation + (TerrainFeatures.U01(seed, a, b, SaltCouloirAlong) - 0.5) * CouloirAlong;
+            double centre = CourseMap.GullyCentreX(seed, g.Cycle, g.Index, z);
+            if (!CourseMap.TryGetGully(seed, centre, z, out CouloirGully here) || here.Index != g.Index || here.Cycle != g.Cycle) return false;
+
+            double inner = here.CentreX + side * (CouloirCentreClear + reach);
+            double outer = (side < 0 ? here.FloorLeftX : here.FloorRightX) - side * reach;
+            if (side * (outer - inner) <= 0) return false;
+
+            double x = inner + (outer - inner) * TerrainFeatures.U01(seed, a, b, SaltCouloirAcross);
+            if (!area.Owns(x, z) || !FootprintClear(seed, s, x, z, reach, blocked)) return false;
+
+            item = new Item
+            {
+                Kind = ItemKind.Outcrop,
+                X = x,
+                Z = z,
+                Variant = variant,
+                Yaw = 360.0 * ((look >> 8) & 0xFFFF) / 65536.0,
+                DirZ = 1,
+                HalfLength = reach,
+                HalfWidth = reach,
+                Priority = 0
+            };
+            return true;
+        }
+
+        // True when any of the chunk is the couloir
+        private static bool ReachesCouloir(in Area area)
+        {
+            for (double z = area.MinZ; z < area.MaxZ; z += CouloirLook)
+            {
+                if (CourseMap.SectionAt(z) == CourseSection.Couloir) return true;
+            }
+            return CourseMap.SectionAt(area.MaxZ - 1e-6) == CourseSection.Couloir;
         }
 
         /// <summary>

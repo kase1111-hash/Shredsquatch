@@ -467,5 +467,38 @@ namespace Shredsquatch.Tests.Editor
             }
             Assert.Greater(ends, 20);
         }
+
+        [Test]
+        public void NoForest_InTheCourseSections()
+        {
+            Assert.IsFalse(ForestLayout.InCourseSection(9500), "the glacier");
+            Assert.IsTrue(ForestLayout.InCourseSection(10300), "the couloir");
+            Assert.IsTrue(ForestLayout.InCourseSection(12000), "the tree line");
+            Assert.IsTrue(ForestLayout.InCourseSection(13000), "the moguls");
+            Assert.IsFalse(ForestLayout.InCourseSection(14100), "the next cycle's glacier");
+            Assert.IsFalse(ForestLayout.InCourseSection(5000), "the mountain");
+
+            // Thick groves everywhere, from the extreme slopes down through the first cycle: not a
+            // crown reaches into the couloir, the tree line or the moguls
+            var s = DefaultSettings();
+            int above = 0;
+            foreach (int seed in Seeds)
+            {
+                for (int cz = 31; cz <= 55; cz++)
+                {
+                    for (int cx = -4; cx <= 4; cx++)
+                    {
+                        foreach (ForestLayout.Tree tree in ChunkTrees(seed, s, cx, cz, (x, z) => 1.0, null))
+                        {
+                            double r = ForestLayout.Reach(tree.Species) * tree.Scale;
+                            Assert.IsFalse(ForestLayout.InCourseSection(tree.Z - r) || ForestLayout.InCourseSection(tree.Z + r),
+                                $"seed {seed}: {Where(tree)}");
+                            if (tree.Z < CourseMap.SectionStart(CourseSection.Couloir, 0)) above++;
+                        }
+                    }
+                }
+            }
+            Assert.Greater(above, 1000, "the forest still stands above the high country");
+        }
     }
 }

@@ -18,9 +18,10 @@ namespace Shredsquatch.Terrain
     /// groomed run's centre.
     ///
     /// Every tree keeps off the runs and the strips cleared beside them, the glacier's ice, the
-    /// start lane and whatever the caller's blocked test says (park features, structures, coins,
-    /// props). A tree belongs to the chunk its trunk stands in, half-open [min, max), so
-    /// neighbouring chunks never both build it.
+    /// start lane, the course's sections (InCourseSection), which dress themselves, and whatever
+    /// the caller's blocked test says (park features, structures, coins, props). A tree belongs
+    /// to the chunk its trunk stands in, half-open [min, max), so neighbouring chunks never both
+    /// build it.
     /// </summary>
     public static class ForestLayout
     {
@@ -422,9 +423,10 @@ namespace Shredsquatch.Terrain
         }
 
         /// <summary>
-        /// True where a tree may stand: off the start lane (its whole crown), off the ice, at
-        /// least runClear from any groomed run's centre, off every run and the strip cleared
-        /// beside it, and off the caller's blocked ground (its trunk and a metre round it).
+        /// True where a tree may stand: off the start lane (its whole crown), out of the course's
+        /// sections (its whole crown), off the ice, at least runClear from any groomed run's
+        /// centre, off every run and the strip cleared beside it, and off the caller's blocked
+        /// ground (its trunk and a metre round it).
         /// </summary>
         private static bool Stands(int seed, TerrainFeatureSettings s, in Tree tree, double runClear,
             Func<double, double, bool> blocked)
@@ -432,6 +434,7 @@ namespace Shredsquatch.Terrain
             double x = tree.X, z = tree.Z;
             double r = Reach(tree.Species) * tree.Scale;
             if (!KeepsStartLane(x, z, r)) return false;
+            if (InCourseSection(z - r) || InCourseSection(z + r)) return false;
             if (GlacierLayout.IceAmount(seed, s, z - r) > 0 || GlacierLayout.IceAmount(seed, s, z) > 0
                 || GlacierLayout.IceAmount(seed, s, z + r) > 0)
             {
@@ -447,6 +450,16 @@ namespace Shredsquatch.Terrain
                 if (blocked(px, pz)) return false;
             }
             return true;
+        }
+
+        /// <summary>
+        /// True in the course's couloir, tree line and mogul field, which the course dresses itself:
+        /// no band, thicket or outcrop stands there.
+        /// </summary>
+        public static bool InCourseSection(double z)
+        {
+            CourseSection section = CourseMap.SectionAt(z);
+            return section == CourseSection.Couloir || section == CourseSection.TreeLine || section == CourseSection.Moguls;
         }
 
         /// <summary>

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using NUnit.Framework;
 using Shredsquatch.Art;
 using Shredsquatch.Props;
@@ -767,6 +768,146 @@ namespace Shredsquatch.Tests.Editor
                 Assert.IsTrue(seen.Add(salt), $"salt {salt} twice");
                 Assert.That(salt, Is.InRange(131, 139), $"salt {salt} outside the ground items' block");
             }
+        }
+
+        [Test]
+        public void CouloirSalts_AreTheCoursesOwn()
+        {
+            int[] salts = GroundItemsLayout.CouloirSalts();
+            Assert.AreEqual(4, salts.Length);
+            var seen = new HashSet<int>();
+            foreach (int salt in salts)
+            {
+                Assert.IsTrue(seen.Add(salt), $"salt {salt} twice");
+                Assert.That(salt, Is.InRange(160, 163), $"salt {salt} outside the couloir boulders' block");
+                Assert.AreEqual(-1, Array.IndexOf(GroundItemsLayout.Salts(), salt), $"salt {salt} is the ground items' too");
+            }
+
+            // Nothing else in the game claims the block
+            foreach (Type type in typeof(GroundItemsLayout).Assembly.GetTypes())
+            {
+                if (type == typeof(GroundItemsLayout)) continue;
+                foreach (FieldInfo f in type.GetFields(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static))
+                {
+                    if (!f.IsLiteral || f.FieldType != typeof(int) || !f.Name.StartsWith("Salt", StringComparison.Ordinal)) continue;
+                    int v = (int)f.GetRawConstantValue();
+                    Assert.IsFalse(v >= 160 && v <= 163, $"{type.Name}.{f.Name} = {v} is in the couloir boulders' block");
+                }
+            }
+        }
+
+        [Test]
+        public void NoItems_InTheTreeLineOrTheMoguls_OnlyBouldersInTheCouloir()
+        {
+            var s = DefaultSettings();
+            int couloir = 0;
+            foreach (int seed in new[] { 1, 42 })
+            {
+                for (int cx = -4; cx <= 4; cx++)
+                {
+                    for (int cz = 40; cz <= 54; cz++)
+                    {
+                        foreach (GroundItemsLayout.Item item in PlanChunk(seed, s, cx, cz))
+                        {
+                            string at = $"seed {seed} {item.Kind} at ({item.X:F2}, {item.Z:F2})";
+                            foreach ((double x, double z) in Footprint(item))
+                            {
+                                CourseSection section = CourseMap.SectionAt(z);
+                                Assert.AreNotEqual(CourseSection.TreeLine, section, at);
+                                Assert.AreNotEqual(CourseSection.Moguls, section, at);
+                            }
+
+                            if (CourseMap.SectionAt(item.Z) != CourseSection.Couloir) continue;
+                            Assert.AreEqual(GroundItemsLayout.ItemKind.Outcrop, item.Kind, at);
+                            Assert.IsTrue(CourseMap.TryGetGully(seed, item.X, item.Z, out CouloirGully g) && g.OnFloor, at + " off the gully floors");
+                            couloir++;
+                        }
+                    }
+                }
+            }
+            Assert.Greater(couloir, 200);
+        }
+
+        [Test]
+        public void CouloirBoulders_KeepTheCentreLineClear()
+        {
+            var s = DefaultSettings();
+            int boulders = 0, longLines = 0, longLinesWithOne = 0, most = 0;
+            foreach (int seed in Seeds)
+            {
+                var seen = new HashSet<string>();
+                for (int cx = -4; cx <= 4; cx++)
+                {
+                    for (int cz = 40; cz <= 44; cz++)
+                    {
+                        double minX = (cx - 0.5) * ChunkSize, maxX = (cx + 0.5) * ChunkSize;
+                        double minZ = (cz - 0.5) * ChunkSize, maxZ = (cz + 0.5) * ChunkSize;
+                        List<GroundItemsLayout.Item> items = PlanChunk(seed, s, cx, cz);
+                        List<GroundItemsLayout.Item> again = PlanChunk(seed, s, cx, cz);
+                        Assert.AreEqual(items.Count, again.Count);
+
+                        int inChunk = 0;
+                        for (int i = 0; i < items.Count; i++)
+                        {
+                            GroundItemsLayout.Item item = items[i];
+                            string at = $"seed {seed} chunk ({cx}, {cz}): boulder at ({item.X:F2}, {item.Z:F2})";
+                            Assert.AreEqual(item.X, again[i].X, at + " moved between two plans");
+                            Assert.AreEqual(item.Z, again[i].Z, at);
+                            Assert.AreEqual(item.Variant, again[i].Variant, at);
+                            if (CourseMap.SectionAt(item.Z) != CourseSection.Couloir) continue;
+
+                            inChunk++;
+                            Assert.IsTrue(seen.Add($"{item.X:R} {item.Z:R}"), at + " is planned twice");
+                            Assert.IsTrue(item.X >= minX && item.X < maxX && item.Z >= minZ && item.Z < maxZ, at + " outside its chunk");
+                            Assert.That(item.Variant, Is.InRange(0, 3), at);
+
+                            double reach = OutcropArt.Get(item.Variant).Reach;
+                            Assert.AreEqual(reach, item.HalfLength, 1e-9, at);
+                            Assert.IsTrue(CourseMap.TryGetGully(seed, item.X, item.Z, out CouloirGully g), at);
+                            double off = Math.Abs(item.X - g.CentreX);
+                            Assert.GreaterOrEqual(off, GroundItemsLayout.CouloirCentreClear + reach - 1e-9, at + " on the clear line");
+                            Assert.LessOrEqual(off + reach, g.FloorHalfWidth + 1e-9, at + " up the wall");
+                            foreach ((double x, double z) in Footprint(item))
+                            {
+                                Assert.IsFalse(TerrainFeatures.IsReserved(seed, s, x, z), at + $" on reserved ground at ({x:F2}, {z:F2})");
+                            }
+                            boulders++;
+                        }
+                        Assert.LessOrEqual(inChunk, GroundItemsLayout.MaxCouloirItemsPerChunk, $"seed {seed} chunk ({cx}, {cz})");
+                        most = Math.Max(most, inChunk);
+
+                        // Chunks a good length of gully runs down, where the couloir is fully there, mostly hold one
+                        if (CentreLine(seed, minX, minZ, maxX, maxZ) >= 200)
+                        {
+                            longLines++;
+                            if (inChunk > 0) longLinesWithOne++;
+                        }
+                    }
+                }
+            }
+            Assert.Greater(boulders, 300);
+            Assert.Greater(longLines, 30);
+            Assert.GreaterOrEqual(longLinesWithOne, 0.8 * longLines, $"{longLinesWithOne} of {longLines} chunks");
+            Assert.Greater(most, 6);
+        }
+
+        // Metres of gully centre line inside the rectangle where the couloir is fully there
+        private static double CentreLine(int seed, double minX, double minZ, double maxX, double maxZ)
+        {
+            double metres = 0;
+            for (double z = minZ + 0.5; z < maxZ; z += 1)
+            {
+                if (CourseMap.SectionAt(z) != CourseSection.Couloir || CourseMap.Presence(CourseSection.Couloir, z) < 0.9) continue;
+                int cycle = CourseMap.CycleOf(z);
+                int first = (int)Math.Floor((minX - 300) / CourseMap.GullyPitch);
+                int last = (int)Math.Ceiling((maxX + 300) / CourseMap.GullyPitch);
+                for (int index = first; index <= last; index++)
+                {
+                    double x = CourseMap.GullyCentreX(seed, cycle, index, z);
+                    if (x >= minX && x < maxX) metres += 1;
+                }
+            }
+            return metres;
         }
 
         [Test]
