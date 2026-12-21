@@ -1,3 +1,6 @@
+using System;
+using Shredsquatch.Core;
+
 namespace Shredsquatch.Player
 {
     /// <summary>Where a wipeout is: tumbling, lying still in the snow, getting up, or not down at all (CrashHandler.Phase).</summary>
@@ -24,5 +27,440 @@ namespace Shredsquatch.Player
         Landing = 2,
         /// <summary>An edge caught on the snow.</summary>
         EdgeCatch = 3
+    }
+
+    /// <summary>
+    /// How the body turns in a tumble. Side 0: head over heels about the rig's right axis, Turn degrees
+    /// (+ forward, - backward); every pitch tumble ends face down, head downhill (Turn is 80 more or 280
+    /// less than a whole number of turns). Side +1/-1: rolled about the rig's forward axis onto its
+    /// right/left side, |Turn| degrees (90, or 450 with a roll first). Seconds: the tumble's length.
+    /// </summary>
+    public struct TumblePlan
+    {
+        public int Side;
+        public float Turn;
+        public float Seconds;
+
+        /// <summary>Whole bounces off the snow the body makes (at least 1): one per whole turn, rounded.</summary>
+        public int Bounces => Math.Max(1, (int)Math.Round(Math.Abs(Turn) / 360.0));
+    }
+
+    /// <summary>What happened in one WipeoutTimeline.Step. Several can happen in one long step.</summary>
+    [Flags]
+    public enum WipeoutStep
+    {
+        None = 0,
+        SlideStopped = 1,   // the tumble ended: the body lies still where the slide stopped
+        GetUpStarted = 2,   // the settle ended: getting up (IsRecovering from here)
+        ControlsBack = 4,   // the get-up ended: riding again, invincible
+        InvincibleOver = 8
+    }
+
+    /// <summary>
+    /// Decision F's wipeout, engine-free: a sliding tumble of TumbleSeconds by the impact speed, a
+    /// SettleSeconds beat lying still, an automatic GetUpSeconds get-up, then riding again at RestartKmh
+    /// and invincible for InvincibleSeconds with the body flashing. The body slides down the slope during
+    /// the tumble from a start speed set by the cause, slowing to a stop as the tumble ends.
+    /// </summary>
+    public static class WipeoutRules
+    {
+        // The timeline (seconds)
+        public const float TumbleMinSeconds = 0.9f;     // at or under TumbleMinKmh
+        public const float TumbleMaxSeconds = 1.4f;     // at or over TumbleMaxKmh
+        public const float TumbleMinKmh = 50f;
+        public const float TumbleMaxKmh = 120f;
+        public const float SettleSeconds = 0.2f;
+        public const float GetUpSeconds = 0.7f;
+        public const float InvincibleSeconds = 1.5f;
+        public const float RestartKmh = Constants.Speed.CrashRestart;      // 35 km/h along the fall line (relocations and respawns stay at WipeoutRecovery, 30)
+
+        // A tumble that reaches AirHoldShare of its length off the snow waits there for the snow, at most AirHoldMaxSeconds
+        public const float AirHoldShare = 0.9f;
+        public const float AirHoldMaxSeconds = 3f;
+
+        // The slide (m/s along the ground). Speed share at tumble progress u: (1 - u)^SlidePower
+        public const float SlidePower = 1.5f;
+        public const float MaxSlideSpeed = 18f;             // never faster (also caps the steering)
+        public const float LandingCarry = 0.6f;             // landing: this share of the landing speed...
+        public const float LandingMaxSpeed = 18f;           // ...up to this
+        public const float ObstacleCarry = 0.25f;           // stopped dead: a small bounce aside...
+        public const float ObstacleMaxSpeed = 6f;
+        public const float ObstacleAside = 1.2f;            // ...mostly away from what was hit
+        public const float KnockCarry = 0.3f;               // knocked down: this share of the rider's own speed...
+        public const float KnockPushShare = 0.45f;          // ...plus this share of the impact speed along the push
+        public const float KnockMaxSpeed = 14f;
+        public const float KnockMinSpeed = 5f;              // a knockdown always throws the body at least this fast (aside, if the push was uphill)
+        public const float EdgeCarry = 0.5f;
+        public const float EdgeMaxSpeed = 12f;
+
+        // The tumble's shape
+        public const float SecondRollKmh = 95f;             // a second somersault from this speed
+        public const float SideRollKmh = 60f;               // a side slam rolls over once first from this speed
+        public const float PronePitch = 80f;                // degrees forward: lying face down, chest a little up
+        public const float SideLie = 90f;                   // degrees rolled: lying on the side
+        public const float BounceHeight = 0.3f;             // metres the body bounces off the snow per roll, fading
+
+        // The get-up's stages, as shares of GetUpSeconds
+        public const float KneesEnd = 0.35f;                // push (or roll) onto the knees
+        public const float PushEnd = 0.6f;                  // push up off the hands into a crouch
+        public const float StandEnd = 0.85f;                // stand and turn side-on
+                                                            // 0.85-1: strap in, a small hop of the board under the feet
+
+        // The flash while invincible: hidden for FlashHiddenShare of each FlashPeriod
+        public const float FlashPeriod = 0.125f;
+        public const float FlashHiddenShare = 0.4f;
+
+        /// <summary>Seconds of tumble for an impact at kmh: 0.9 s up to 50 km/h, rising evenly to 1.4 s at 120 km/h.</summary>
+        public static float TumbleSeconds(float kmh)
+        {
+            if (!(kmh > TumbleMinKmh)) return TumbleMinSeconds;   // NaN reads as slow
+            float t = Math.Min(1f, (kmh - TumbleMinKmh) / (TumbleMaxKmh - TumbleMinKmh));
+            return TumbleMinSeconds + (TumbleMaxSeconds - TumbleMinSeconds) * t;
+        }
+
+        /// <summary>Seconds down (IsInRagdoll): the tumble and the settle.</summary>
+        public static float DownSeconds(float kmh) => TumbleSeconds(kmh) + SettleSeconds;
+
+        /// <summary>Seconds from the impact until the controls come back.</summary>
+        public static float LockedSeconds(float kmh) => DownSeconds(kmh) + GetUpSeconds;
+
+        /// <summary>The slide's speed share at tumble progress u (1 at the impact, 0 at the end).</summary>
+        public static float SlideShare(float u)
+        {
+            u = Clamp01(u);
+            return (float)Math.Pow(1.0 - u, SlidePower);
+        }
+
+        /// <summary>The share of the slide's length covered by tumble progress u (0 to 1, rising).</summary>
+        public static float SlideCovered(float u)
+        {
+            u = Clamp01(u);
+            return 1f - (float)Math.Pow(1.0 - u, SlidePower + 1f);
+        }
+
+        /// <summary>Metres a slide starting at v0 m/s covers over a tumble of seconds.</summary>
+        public static float SlideLength(float v0, float seconds) => v0 * seconds / (SlidePower + 1f);
+
+        /// <summary>
+        /// The slide's start velocity over the ground (m/s, x across, z downhill), never uphill (z >= 0)
+        /// and never faster than the cause's cap. travel: the way the rider was going (unit or zero),
+        /// riderKmh their speed; push: the way the hit throws them (any length; zero for none);
+        /// impactKmh: how hard it hit.
+        /// Obstacle: a small bounce, mostly away from what was hit (push = away from the contact).
+        /// Knockdown: some of the rider's own speed plus a share of the impact along the push.
+        /// Landing: on down the way of travel at most of the landing speed. Edge catch: half the speed on.
+        /// </summary>
+        public static void SlideStart(WipeoutCause cause, float travelX, float travelZ, float riderKmh,
+            float pushX, float pushZ, float impactKmh, out float vx, out float vz)
+        {
+            float rider = Math.Max(0f, Finite(riderKmh)) / 3.6f;
+            float impact = Math.Max(0f, Finite(impactKmh)) / 3.6f;
+            Normalise(ref travelX, ref travelZ);
+            Normalise(ref pushX, ref pushZ);
+            float cap;
+            switch (cause)
+            {
+                case WipeoutCause.Knockdown:
+                    vx = travelX * rider * KnockCarry + pushX * impact * KnockPushShare;
+                    vz = travelZ * rider * KnockCarry + pushZ * impact * KnockPushShare;
+                    cap = KnockMaxSpeed;
+                    break;
+                case WipeoutCause.Landing:
+                    vx = travelX * rider * LandingCarry;
+                    vz = travelZ * rider * LandingCarry;
+                    cap = LandingMaxSpeed;
+                    break;
+                case WipeoutCause.EdgeCatch:
+                    vx = travelX * rider * EdgeCarry;
+                    vz = travelZ * rider * EdgeCarry;
+                    cap = EdgeMaxSpeed;
+                    break;
+                default:
+                {
+                    // Bounced off: the travel turned aside, away from the contact (push's part across the travel)
+                    float along = pushX * travelX + pushZ * travelZ;
+                    float asideX = pushX - along * travelX, asideZ = pushZ - along * travelZ;
+                    Normalise(ref asideX, ref asideZ);
+                    float dx = travelX + ObstacleAside * asideX, dz = travelZ + ObstacleAside * asideZ;
+                    Normalise(ref dx, ref dz);
+                    float s = rider * ObstacleCarry;
+                    vx = dx * s;
+                    vz = dz * s;
+                    cap = ObstacleMaxSpeed;
+                    break;
+                }
+            }
+
+            if (vz < 0f) vz = 0f;   // never uphill: a hit from below throws the body aside, not back up
+            float speed = (float)Math.Sqrt(vx * vx + vz * vz);
+            if (cause == WipeoutCause.Knockdown && speed < KnockMinSpeed)
+            {
+                // Hit head-on (or by something slow): thrown aside, to the push's side (the right when straight on)
+                float side = vx > 1e-4f ? 1f : vx < -1e-4f ? -1f : (pushX < -1e-4f ? -1f : 1f);
+                vx = side * (float)Math.Sqrt(Math.Max(0f, KnockMinSpeed * KnockMinSpeed - vz * vz));
+                speed = KnockMinSpeed;
+            }
+            cap = Math.Min(cap, MaxSlideSpeed);
+            if (speed > cap)
+            {
+                vx *= cap / speed;
+                vz *= cap / speed;
+            }
+        }
+
+        /// <summary>
+        /// The tumble for a wipeout. side: -1/+1 to roll onto that side (the rig's left/right), 0 to go
+        /// head over heels; pitchSign: +1 forward, -1 backward (pitch tumbles only). kmh sets the length and
+        /// how many turns.
+        /// </summary>
+        public static TumblePlan PlanTumble(float kmh, int side, int pitchSign)
+        {
+            var plan = new TumblePlan { Seconds = TumbleSeconds(kmh) };
+            bool fast = Finite(kmh) >= SecondRollKmh;
+            if (side != 0)
+            {
+                plan.Side = side > 0 ? 1 : -1;
+                float turn = Finite(kmh) >= SideRollKmh ? SideLie + 360f : SideLie;
+                plan.Turn = plan.Side * turn;
+            }
+            else if (pitchSign < 0)
+            {
+                // Over backwards and on round onto the front: -280 is the face-down 80 the other way
+                plan.Turn = (PronePitch - 360f) - (fast ? 360f : 0f);
+            }
+            else
+            {
+                plan.Turn = PronePitch + 360f + (fast ? 360f : 0f);
+            }
+            return plan;
+        }
+
+        /// <summary>
+        /// The tumble for a landing crash: the larger error picks it. tiltErrorDeg (+ pitched forward) off
+        /// upright tumbles head over heels that way; yawErrorDeg (+ nose turned clockwise from above) slams
+        /// the rider onto that side (+ the right).
+        /// </summary>
+        public static TumblePlan PlanLanding(float kmh, float yawErrorDeg, float tiltErrorDeg)
+        {
+            float yaw = Finite(yawErrorDeg), tilt = Finite(tiltErrorDeg);
+            if (Math.Abs(tilt) >= Math.Abs(yaw)) return PlanTumble(kmh, 0, tilt < 0f ? -1 : 1);
+            return PlanTumble(kmh, yaw < 0f ? -1 : 1, 1);
+        }
+
+        /// <summary>
+        /// The tumble for a knockdown, from the push seen from the rider (pushRight across the rider to
+        /// their right, pushAhead along their facing): mostly across rolls the body that way; from behind
+        /// goes head over heels forward; from in front goes over backwards.
+        /// </summary>
+        public static TumblePlan PlanKnockdown(float kmh, float pushRight, float pushAhead)
+        {
+            float r = Finite(pushRight), a = Finite(pushAhead);
+            if (Math.Abs(r) > Math.Abs(a)) return PlanTumble(kmh, r < 0f ? -1 : 1, 1);
+            return PlanTumble(kmh, 0, a < 0f ? -1 : 1);
+        }
+
+        /// <summary>The share of the tumble's turn made by progress u: quick at first, slowing as the slide does.</summary>
+        public static float TurnShare(float u)
+        {
+            u = Clamp01(u);
+            return 1f - (1f - u) * (1f - u);
+        }
+
+        /// <summary>Metres the body is off the snow at tumble progress u: a bounce per roll, fading out.</summary>
+        public static float Bounce(float u, int bounces)
+        {
+            u = Clamp01(u);
+            return BounceHeight * (float)Math.Abs(Math.Sin(Math.PI * Math.Max(1, bounces) * u)) * (1f - u);
+        }
+
+        /// <summary>Get-up stage weights at get-up progress u (each 0 to 1, rising through its stage).</summary>
+        public static float Knees(float u) => Ease(Stage(u, 0f, KneesEnd));
+        public static float Push(float u) => Ease(Stage(u, KneesEnd, PushEnd));
+        public static float Stand(float u) => Ease(Stage(u, PushEnd, StandEnd));
+
+        /// <summary>The strap-in hop: 0 until StandEnd, up and back to 0 at the end.</summary>
+        public static float Strap(float u)
+        {
+            float s = Stage(u, StandEnd, 1f);
+            return (float)Math.Sin(Math.PI * s);
+        }
+
+        /// <summary>True while the body is hidden in the invincibility flash, seconds after the controls came back.</summary>
+        public static bool FlashHidden(float sinceControlsBack)
+        {
+            if (!(sinceControlsBack >= 0f) || sinceControlsBack >= InvincibleSeconds) return false;
+            float phase = sinceControlsBack % FlashPeriod;
+            return phase >= FlashPeriod * (1f - FlashHiddenShare);
+        }
+
+        // Share of the way from a to b (0..1)
+        private static float Stage(float u, float a, float b) => Clamp01((Finite(u) - a) / (b - a));
+
+        // Ease in and out (cubic)
+        private static float Ease(float t) => t < 0.5f ? 4f * t * t * t : 1f - (float)Math.Pow(-2f * t + 2f, 3) / 2f;
+
+        private static float Clamp01(float v) => v > 0f ? (v < 1f ? v : 1f) : 0f;   // NaN reads as 0
+        private static float Finite(float v) => float.IsNaN(v) || float.IsInfinity(v) ? 0f : v;
+
+        private static void Normalise(ref float x, ref float z)
+        {
+            x = Finite(x);
+            z = Finite(z);
+            float l = (float)Math.Sqrt(x * x + z * z);
+            if (l < 1e-4f)
+            {
+                x = 0f;
+                z = 0f;
+                return;
+            }
+            x /= l;
+            z /= l;
+        }
+    }
+
+    /// <summary>
+    /// One wipeout's clock (engine-free; CrashHandler steps it every frame): Tumble, Settle, GetUp,
+    /// then None with the invincibility running. Off the snow the tumble waits at
+    /// WipeoutRules.AirHoldShare of its length for the touchdown (at most AirHoldMaxSeconds).
+    /// A step of 0 seconds (paused) changes nothing.
+    /// </summary>
+    public sealed class WipeoutTimeline
+    {
+        public WipeoutPhase Phase { get; private set; }
+
+        /// <summary>The current wipeout's tumble (kept after it ends, until the next Begin or Clear).</summary>
+        public TumblePlan Tumble { get; private set; }
+
+        /// <summary>Seconds into the current phase (the tumble's clock holds while it waits in the air).</summary>
+        public float PhaseTime { get; private set; }
+
+        /// <summary>Seconds since the controls came back, while invincible; -1 otherwise.</summary>
+        public float SinceControlsBack { get; private set; } = -1f;
+
+        private float _airHeld;
+
+        public bool Down => Phase == WipeoutPhase.Tumble || Phase == WipeoutPhase.Settle;
+        public bool GettingUp => Phase == WipeoutPhase.GetUp;
+        public bool Invincible => SinceControlsBack >= 0f;
+
+        /// <summary>0 to 1 through the current phase; 0 when riding.</summary>
+        public float Progress
+        {
+            get
+            {
+                switch (Phase)
+                {
+                    case WipeoutPhase.Tumble: return Clamp01(PhaseTime / Tumble.Seconds);
+                    case WipeoutPhase.Settle: return Clamp01(PhaseTime / WipeoutRules.SettleSeconds);
+                    case WipeoutPhase.GetUp: return Clamp01(PhaseTime / WipeoutRules.GetUpSeconds);
+                    default: return 0f;
+                }
+            }
+        }
+
+        /// <summary>Start a wipeout with this tumble (ends any invincibility).</summary>
+        public void Begin(TumblePlan tumble)
+        {
+            if (!(tumble.Seconds > 0f)) tumble.Seconds = WipeoutRules.TumbleMinSeconds;
+            Tumble = tumble;
+            Phase = WipeoutPhase.Tumble;
+            PhaseTime = 0f;
+            _airHeld = 0f;
+            SinceControlsBack = -1f;
+        }
+
+        /// <summary>Back to riding at once, no invincibility (a teleport, a run start).</summary>
+        public void Clear()
+        {
+            Phase = WipeoutPhase.None;
+            PhaseTime = 0f;
+            _airHeld = 0f;
+            SinceControlsBack = -1f;
+        }
+
+        /// <summary>Advance by dt seconds; grounded: the body is on the snow. Returns what happened.</summary>
+        public WipeoutStep Step(float dt, bool grounded)
+        {
+            var happened = WipeoutStep.None;
+            if (!(dt > 0f)) return happened;
+
+            if (Invincible)
+            {
+                SinceControlsBack += dt;
+                if (SinceControlsBack >= WipeoutRules.InvincibleSeconds)
+                {
+                    SinceControlsBack = -1f;
+                    happened |= WipeoutStep.InvincibleOver;
+                }
+            }
+
+            float left = dt;
+            while (left > 0f && Phase != WipeoutPhase.None)
+            {
+                switch (Phase)
+                {
+                    case WipeoutPhase.Tumble:
+                    {
+                        float hold = Tumble.Seconds * WipeoutRules.AirHoldShare;
+                        if (!grounded && _airHeld < WipeoutRules.AirHoldMaxSeconds && PhaseTime + left > hold)
+                        {
+                            // Off the snow: run up to the hold point, then wait there for the touchdown
+                            float run = Math.Max(0f, hold - PhaseTime);
+                            PhaseTime = Math.Max(PhaseTime, hold);
+                            _airHeld += left - run;
+                            left = 0f;
+                            break;
+                        }
+                        float need = Tumble.Seconds - PhaseTime;
+                        if (left < need)
+                        {
+                            PhaseTime += left;
+                            left = 0f;
+                            break;
+                        }
+                        left -= need;
+                        Phase = WipeoutPhase.Settle;
+                        PhaseTime = 0f;
+                        happened |= WipeoutStep.SlideStopped;
+                        break;
+                    }
+                    case WipeoutPhase.Settle:
+                    {
+                        float need = WipeoutRules.SettleSeconds - PhaseTime;
+                        if (left < need)
+                        {
+                            PhaseTime += left;
+                            left = 0f;
+                            break;
+                        }
+                        left -= need;
+                        Phase = WipeoutPhase.GetUp;
+                        PhaseTime = 0f;
+                        happened |= WipeoutStep.GetUpStarted;
+                        break;
+                    }
+                    case WipeoutPhase.GetUp:
+                    {
+                        float need = WipeoutRules.GetUpSeconds - PhaseTime;
+                        if (left < need)
+                        {
+                            PhaseTime += left;
+                            left = 0f;
+                            break;
+                        }
+                        left -= need;
+                        Phase = WipeoutPhase.None;
+                        PhaseTime = 0f;
+                        SinceControlsBack = left;   // the rest of the step already counts
+                        happened |= WipeoutStep.ControlsBack;
+                        left = 0f;
+                        break;
+                    }
+                }
+            }
+            return happened;
+        }
+
+        private static float Clamp01(float v) => v > 0f ? (v < 1f ? v : 1f) : 0f;
     }
 }

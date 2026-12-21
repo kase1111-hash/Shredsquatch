@@ -67,5 +67,69 @@ namespace Shredsquatch.Tests.Editor
             Assert.That(RiderRelocation.Stuck(2.0f, 0.5f), Is.False, "half a metre moved is sliding along it, not stuck");
             Assert.That(RiderRelocation.Reach, Is.EqualTo(1.5f), "the body's radius and a metre of room");
         }
+    
+
+        [Test]
+        public void CanSteer_RefusesUphillAndTooFar()
+        {
+            Assert.That(RiderRelocation.CanSteer(3f, 0f, 3f), Is.True, "its own end");
+            Assert.That(RiderRelocation.CanSteer(3f, 4f, 9f), Is.True, "9.8 m: within 3 + 8");
+            Assert.That(RiderRelocation.CanSteer(3f, 0f, 11.5f), Is.False, "past 3 + 8");
+            Assert.That(RiderRelocation.CanSteer(3f, 2f, -0.4f), Is.True, "level, a hair up");
+            Assert.That(RiderRelocation.CanSteer(3f, 2f, -0.6f), Is.False, "uphill");
+            Assert.That(RiderRelocation.CanSteer(-5f, 0f, 8f), Is.True, "no slide still steers 8 m");
+            Assert.That(RiderRelocation.CanSteer(-5f, 0f, 8.1f), Is.False);
+            Assert.That(RiderRelocation.CanSteer(3f, float.NaN, 1f), Is.False);
+            Assert.That(RiderRelocation.CanSteer(float.NaN, 0f, 1f), Is.True, "an unknown length reads as none");
+        }
+
+        [Test]
+        public void SlideVelocity_TracksTheCurve_AndIsCapped()
+        {
+            // A 0.9 s tumble steered 16 m aside and down: the body reaches the end, never above the cap
+            const float Dt = 1f / 60f;
+            const float Seconds = 0.9f;
+            float toX = -6f, toZ = 14.83f;   // 16 m away
+            float x = 0f, z = 0f, t = 0f;
+            float fastest = 0f;
+            while (t < Seconds - 1e-4f)
+            {
+                float next = Math.Min(1f, (t + Dt) / Seconds);
+                RiderRelocation.SlideVelocity(0f, 0f, toX, toZ, WipeoutRules.SlideCovered(next), x, z, Dt,
+                    out float vx, out float vz);
+                float speed = MathF.Sqrt(vx * vx + vz * vz);
+                fastest = Math.Max(fastest, speed);
+                Assert.That(vz, Is.GreaterThanOrEqualTo(0f), "never uphill");
+                x += vx * Dt;
+                z += vz * Dt;
+                t += Dt;
+            }
+            Assert.That(fastest, Is.LessThanOrEqualTo(WipeoutRules.MaxSlideSpeed + 1e-3f));
+            Assert.That(MathF.Sqrt((x - toX) * (x - toX) + (z - toZ) * (z - toZ)), Is.LessThan(0.05f), "reached the end");
+
+            // A short slide follows the shaped curve exactly
+            float covered = WipeoutRules.SlideCovered(0.5f);
+            RiderRelocation.SlideVelocity(0f, 0f, 0f, 2f, covered, 0f, 0f, 0.1f, out float sx, out float sz);
+            Assert.That(sx, Is.EqualTo(0f).Within(1e-5f));
+            Assert.That(sz, Is.EqualTo(2f * covered / 0.1f).Within(1e-4f));
+
+            // A body knocked off the curve is pulled back to it
+            RiderRelocation.SlideVelocity(0f, 0f, 0f, 2f, covered, 0.5f, 0f, 0.1f, out float bx, out float _);
+            Assert.That(bx, Is.LessThan(0f));
+        }
+
+        [Test]
+        public void SlideVelocity_ZeroStep_IsZero()
+        {
+            RiderRelocation.SlideVelocity(0f, 0f, 5f, 5f, 0.5f, 0f, 0f, 0f, out float vx, out float vz);
+            Assert.That(vx, Is.EqualTo(0f));
+            Assert.That(vz, Is.EqualTo(0f));
+            RiderRelocation.SlideVelocity(0f, 0f, 5f, 5f, 0.5f, 0f, 0f, float.NaN, out vx, out vz);
+            Assert.That(vx, Is.EqualTo(0f));
+            Assert.That(vz, Is.EqualTo(0f));
+            RiderRelocation.SlideVelocity(0f, 0f, 5f, 5f, 0.5f, float.NaN, 0f, 0.1f, out vx, out vz);
+            Assert.That(vx, Is.EqualTo(0f), "a NaN position gives no push");
+            Assert.That(vz, Is.EqualTo(0f));
+        }
     }
 }

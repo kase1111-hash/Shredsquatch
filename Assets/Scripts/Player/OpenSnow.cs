@@ -8,7 +8,8 @@ namespace Shredsquatch.Player
     /// Open snow for a rider to stand on (decision 6): the mountain's own snow (a terrain chunk under
     /// the ground mask) no steeper than about 35 degrees, not in a building or by a crevasse, no
     /// solid within RiderRelocation.Reach of the point a metre over it, on a gully's floor in the
-    /// couloir and clear of the trunks in the tree line.
+    /// couloir, clear of the trunks in the tree line and, in town, on open ground (a sidewalk, a back
+    /// lane, an empty parking slot: never a traffic lane, TownLayout.IsOpenGround).
     /// </summary>
     public static class OpenSnow
     {
@@ -36,6 +37,9 @@ namespace Shredsquatch.Player
             {
                 int seed = terrain.Seed;
                 if (StructureLayout.Blocks(seed, terrain.Features, snow.x, snow.z)) return false;
+
+                // In town: never in a traffic lane, a shop or a parked car's slot (sidewalks and back lanes are fine)
+                if (!TownLayout.IsOpenGround(seed, snow.x, snow.z)) return false;
 
                 // As PowerupSpawner.MayNearCrevasse: no crevasse comes near anything above the glacier
                 if (snow.z >= GlacierLayout.StartZ + GlacierLayout.CrevasseInset - GlacierLayout.KeepOut
@@ -70,7 +74,8 @@ namespace Shredsquatch.Player
         /// <summary>
         /// The nearest open snow to from, downhill or beside it (RiderRelocation.Spot order): in the
         /// couloir round the nearest floor x (CourseMap.NearestFloorX, margin 3), in the tree line round
-        /// the nearest clear line (CourseMap.NearestClearX). feet is where the rider's feet go (the rest
+        /// the nearest clear line (CourseMap.NearestClearX), in town round the nearest safe x
+    /// (TownLayout.NearestSafeX: a sidewalk). feet is where the rider's feet go (the rest
         /// gap plus RiderRelocation.Lift over the snow). False when none of the 50 spots will do.
         /// </summary>
         public static bool TryFind(SnowboardPhysics physics, Vector3 from, Transform rider, Collider[] buffer,
@@ -84,6 +89,7 @@ namespace Shredsquatch.Player
                 CourseSection section = CourseMap.SectionAt(from.z);
                 if (section == CourseSection.Couloir) centreX = CourseMap.NearestFloorX(terrain.Seed, from.x, from.z, RiderRelocation.GullyMargin);
                 else if (section == CourseSection.TreeLine) centreX = CourseMap.NearestClearX(terrain.Seed, from.x, from.z);
+                else if (section == CourseSection.Town) centreX = TownLayout.NearestSafeX(terrain.Seed, from.x, from.z);
             }
 
             int groundMask = physics.GroundMask;

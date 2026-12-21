@@ -93,6 +93,16 @@ namespace Shredsquatch.Player
         // Changing views glides rather than cuts
         private const float ViewBlendSeconds = 0.3f;
 
+        // The crash camera (first person only): while the rider tumbles and lies in the snow the view
+        // steps out behind and above the body, which never turns with it, and glides back into the
+        // eyes as they get up. The player's chosen view does not change.
+        private const float CrashBlendIn = 0.25f;
+        private const float CrashBlendOut = 0.55f;
+        private const float CrashBack = 5.5f;
+        private const float CrashUp = 2.4f;
+        private const float CrashPitch = 18f;
+        private const float CrashLookUp = 0.4f;
+
         // Closer than this to the eyes the rider's own head and torso would fill the picture
         private const float HeadClearance = 0.5f;
 
@@ -100,6 +110,8 @@ namespace Shredsquatch.Player
         private Transform _cameraTransform;
         private bool _cameraIsChild;     // the camera hangs under the holder (the chase view needs it apart)
         private SnowboardPhysics _physics;
+        private CrashHandler _crash;
+        private bool _crashCam;
         private Transform _root;
         private float _xRotation;
         private float _yRotation;
@@ -139,6 +151,7 @@ namespace Shredsquatch.Player
 
         // View switch glide
         private float _viewBlend = 1f;
+        private float _viewBlendSeconds = ViewBlendSeconds;
         private Vector3 _blendFromPosition;
         private Quaternion _blendFromRotation = Quaternion.identity;
 
@@ -156,6 +169,7 @@ namespace Shredsquatch.Player
             // Wire references if not Inspector-assigned (procedural player). RiderAnimator
             // re-parents the holder under its rig, so look up the player through the ancestors.
             _physics = GetComponentInParent<SnowboardPhysics>();
+            _crash = GetComponentInParent<CrashHandler>();
             if (_cameraHolder == null) _cameraHolder = transform;
             if (_input == null) _input = GetComponentInParent<PlayerInput>();
 
@@ -240,8 +254,10 @@ namespace Shredsquatch.Player
             UpdateAimAndKick(dt);
             AdoptCameraLights();
 
+            UpdateCrashCamera();
+
             // A camera on the holder itself (the fallback rider) can only see through the eyes
-            if (ThirdPerson && _cameraIsChild) ApplyChaseView(dt);
+            if ((ThirdPerson || _crashCam) && _cameraIsChild) ApplyChaseView(dt, _crashCam);
             else ApplyCameraTransform();
 
             ApplyViewBlend();
@@ -434,7 +450,7 @@ namespace Shredsquatch.Player
         /// the way they are going (not the way the board points: spins and flips do not whirl it
         /// round), pulled in by anything between it and the rider, and held above the snow.
         /// </summary>
-        private void ApplyChaseView(float dt)
+        private void ApplyChaseView(float dt, bool crash)
         {
             // The head (and the headlamp now on it) looks the way the rider rides
             if (_cameraHolder != null) _cameraHolder.localRotation = Quaternion.identity;
@@ -448,6 +464,13 @@ namespace Shredsquatch.Player
             _hasLastRootPosition = true;
 
             TrackHeading(dt);
+
+            if (crash)
+            {
+                ApplyCrashView(rootPosition, dt);
+                _chaseSnap = false;
+                return;
+            }
 
             float aim = ProceduralAnimation.EaseInOutCubic(_aimBlend);
             float pitch = Mathf.Clamp(_xRotation, ChasePitchMin, OverrideMaxPitch);
@@ -481,6 +504,50 @@ namespace Shredsquatch.Player
                 _cameraTransform.SetPositionAndRotation(position, rotation);
             }
             _chaseSnap = false;
+        }
+
+        /// <summary>
+        /// First person while the rider is down: behind and above the body on a fixed boom along the
+        /// slide (no look input, no turning with the tumble), looking at the body.
+        /// </summary>
+        private void ApplyCrashView(Vector3 rootPosition, float dt)
+        {
+            float pitch = Mathf.Min(CrashPitch + _chaseSlope * ChaseSlopeFollow, OverrideMaxPitch);
+            Quaternion frame = Quaternion.Euler(pitch, _chaseYaw, 0f);
+            Vector3 anchor = rootPosition + Vector3.up * ChaseAnchorHeight;
+            Vector3 desired = rootPosition + Vector3.up * ChasePivotHeight + frame * new Vector3(0f, CrashUp, -CrashBack);
+            Vector3 position = KeepClear(anchor, desired, dt);
+
+            Quaternion rotation = LookAt(rootPosition + Vector3.up * CrashLookUp - position, frame);
+            Vector2 shake = ShakeOffset();
+            rotation *= Quaternion.Euler(shake.x, shake.y, 0f);
+
+            if (IsFinite(position))
+            {
+                _cameraTransform.SetPositionAndRotation(position, rotation);
+            }
+        }
+
+        /// <summary>
+        /// In first person, step out into the crash camera as the rider goes down and glide back
+        /// into the eyes as they start to get up.
+        /// </summary>
+        private void UpdateCrashCamera()
+        {
+            bool want = !ThirdPerson && _cameraIsChild && _crash != null && _crash.IsInRagdoll;
+            if (want && !_crashCam)
+            {
+                BeginViewBlend(CrashBlendIn);
+                _crashCam = true;
+                _chaseSnap = true;
+                _boomLength = -1f;
+                _hasLastRootPosition = false;
+            }
+            else if (!want && _crashCam)
+            {
+                BeginViewBlend(CrashBlendOut);
+                _crashCam = false;
+            }
         }
 
         /// <summary>Follow the line the rider is riding: their direction of travel, and the slope's pitch while on the snow.</summary>
@@ -598,14 +665,18 @@ namespace Shredsquatch.Player
             // Teleported (a new run, a respawn after a fall): cut straight to the new spot
             _chaseSnap = true;
             _viewBlend = 1f;
+            _crashCam = false;
         }
 
         #endregion
 
         #region View switching
 
-        private void BeginViewBlend()
+        private void BeginViewBlend() => BeginViewBlend(ViewBlendSeconds);
+
+        private void BeginViewBlend(float seconds)
         {
+            _viewBlendSeconds = seconds > 0f ? seconds : ViewBlendSeconds;
             bool riding = GameManager.Instance == null || GameManager.Instance.CurrentState == GameState.Playing;
             if (!_cameraIsChild || !riding)
             {
@@ -629,11 +700,11 @@ namespace Shredsquatch.Player
         {
             if (_viewBlend >= 1f || !_cameraIsChild) return;
 
-            _viewBlend = Mathf.Min(1f, _viewBlend + Time.deltaTime / ViewBlendSeconds);
+            _viewBlend = Mathf.Min(1f, _viewBlend + Time.deltaTime / _viewBlendSeconds);
 
             Vector3 targetPosition;
             Quaternion targetRotation;
-            if (ThirdPerson)
+            if (ThirdPerson || _crashCam)
             {
                 targetPosition = _cameraTransform.position;
                 targetRotation = _cameraTransform.rotation;
@@ -648,7 +719,7 @@ namespace Shredsquatch.Player
 
             if (_viewBlend >= 1f)
             {
-                if (!ThirdPerson)
+                if (!ThirdPerson && !_crashCam)
                 {
                     _cameraTransform.localPosition = _cameraRestPosition;
                     _cameraTransform.localRotation = _cameraRestRotation;
@@ -671,8 +742,9 @@ namespace Shredsquatch.Player
         {
             if (_cameraTransform == null || _cameraHolder == null) return;
 
+            // The crash camera always shows the whole body, even at the start of its glide out
             Vector3 offset = _cameraTransform.position - _cameraHolder.position;
-            bool atHead = offset.sqrMagnitude < HeadClearance * HeadClearance;
+            bool atHead = !_crashCam && offset.sqrMagnitude < HeadClearance * HeadClearance;
             if (atHead == CameraAtHead) return;
 
             CameraAtHead = atHead;
@@ -882,6 +954,7 @@ namespace Shredsquatch.Player
             _boomLength = -1f;
             _hasLastRootPosition = false;
             _viewBlend = 1f;
+            _crashCam = false;
         }
     }
 }
