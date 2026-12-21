@@ -9,6 +9,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A car or plow drawing level with the rider between two frames now counts as
+  a close call; about one pass in two hundred was missed
+- Hop, hop, hop no longer builds a combo. Any landing that scored used to
+  extend the chain, plain jumps included. A link now needs a spin, a grab, a
+  flip or a rodeo, a plain jump pays at x1 and leaves the combo alone, and
+  the same trick twice in a row adds no link (`ComboRules`)
+- Jump pressed in the air and held through the landing now charges: a charge
+  starts whenever the board is on the snow with jump held and nothing charging
+- The Sasquatch could get stuck or fall off the loaded snow and never come
+  back. One that stops making ground is put back on its feet behind the
+  rider, and one left a kilometre behind counts as escaped (`StuckWatch`,
+  `ChaseCycle`)
+- A lift whose top station lay above the loaded snow was never built when
+  the rider reached it part way down. It now starts at the first tower in
+  reach
+- Far from the origin, shop windows had corners cut off by the wall behind.
+  They stand further off the wall, and the camera's near plane moved out from
+  0.10 m to 0.14 m, which steadies the depth of everything far down the course
+
 - The project now opens, compiles and runs in Unity 2023.2.20f1. Opening it
   for the first time turned up, in order:
   - `Assets/csc.rsp` had comments in it. Unity passes every word of that file
@@ -192,6 +211,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   clock past that window (`InputClock`)
 
 ### Added
+
+- **Hollypine**, a ski town that opens every course cycle from 9 km. Its
+  streets run down the slope between painted shops with lit windows, wreaths
+  and string lights. Snow banks against the parked cars are ramps, bench rows
+  and the retaining walls of the shops' gardens are grindable, and cars, vans
+  and snow plows drive both lanes: dodge them, or jump one for CAR HOP (750)
+  or PLOW HOP (1,500). A near miss is a CLOSE CALL (250)
+- **Ski lifts**: chairlifts beside the groomed runs and a gondola above each
+  town, with moving chairs and cabins, lamps and beacons. The cables can be
+  ground from tower to tower, and hopping a chair or a cabin on the way pays
+  250 or 300
+- **Slalom courses** on the groomed runs: ten flag gates with points for each,
+  a growing streak, a time bonus and 1,500 for a clean course
+- **Rodeo flips** on the bumpers (Q/E) in the air, and front and back flips in
+  any air at any time. Every whole turn counts: double, triple and on
+- **Judged landings**: STOMPED! pays x1.25 and 750 and gives a short speed
+  boost, a clean landing pays in full, SKETCHY pays x0.6, slows you and sways
+  you, and landing mid-rotation is a wipeout (`LandingJudge`)
+- **Takeoff zones**: a glowing lime band before each kicker's lip is where to
+  jump. Letting go in the last 0.12 s is a PERFECT POP
+- **Deep carve** on the bumpers (Q/E): the edge bites and holds a 12 m arc on
+  its own until you steer against it for a moment. A hard turn held for about
+  a second also pulls a little further round as you ease off. Hard edges
+  throw snow (`CarveSpray`)
+- Escaping the Sasquatch pays 3,000 (a kilometre clear), and outlasting it for
+  ten minutes pays 2,000. A faster one arrives one to two minutes later
+- Achievements: Escape Artist and Slalom Ace (24 in all)
+- Sounds for the stomp, the perfect pop, the slalom gates, the escape, car
+  horns, the plow's scrape and the town's bells
 
 - The course (`CourseMap`). A run starts on the bunny slope, the first
   600 m at a 0.15 grade (about 8.5°), and the grade eases up to the main
@@ -1136,6 +1184,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `Assets/InputSystem` input actions asset
 
 ### Changed
+
+- Controls. In the air the left stick (A/D) spins and the bumpers (Q/E) do
+  rodeos; on the snow the bumpers carve. The right trigger throws, and how far
+  it is pulled sets how hard. Tuck is the stick forward (W), X, or holding
+  jump
+- Kickers, log ramps and cabin roofs no longer launch you by themselves: jump
+  in the band. Cornice drops and cliffs still do
+- Rails are 12-20 m long and half as thick again, lie along the slope with a
+  packed-snow ramp up to them, and pay by the metre
+- The Sasquatch starts 600 m behind, runs at 92 km/h at 5 km and gains about
+  1 km/h for every kilometre, and closes harder on a long lead
+- Crashes are a sliding, tumbling wipeout with loose limbs, seen from behind,
+  and an automatic get-up. The controls are back in about 2 seconds instead
+  of 3.5-5.5, at 35 km/h
+- The course cycle is 6,280 m with the town at its head, so the first glacier
+  is at 10.2 km, the first couloir at 11.48 km, the first tree line at
+  12.68 km and the first moguls at 14.08 km
 
 - The mountain falls at the course's grade instead of a steady 0.15
   (`CourseMap.Drop`): 0.15 on the bunny slope, 0.23 from 1.5 km and
