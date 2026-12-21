@@ -66,6 +66,9 @@ namespace Shredsquatch.Player
                 // Lip launches run inside the physics step, after the ground check and before the move
                 _physics.BeforeMove += CheckAutoLaunch;
                 _physics.OnMotionReset += HandleMotionReset;
+
+                // A rider put down elsewhere (PlayerController.RelocateTo): no ramp, charge or air carries over
+                _physics.OnRelocated += HandleMotionReset;
             }
         }
 
@@ -75,6 +78,7 @@ namespace Shredsquatch.Player
             {
                 _physics.BeforeMove -= CheckAutoLaunch;
                 _physics.OnMotionReset -= HandleMotionReset;
+                _physics.OnRelocated -= HandleMotionReset;
             }
         }
 
@@ -454,7 +458,7 @@ namespace Shredsquatch.Player
         }
 
         /// <summary>
-        /// Teleport, run start or recovery: forget ramps, charge and airtime from before.
+        /// Teleport, run start, recovery or a relocation: forget ramps, charge and airtime from before.
         /// </summary>
         private void HandleMotionReset()
         {

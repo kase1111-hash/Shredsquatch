@@ -31,6 +31,10 @@ namespace Shredsquatch.Player
         private InputAction _crosshairAction;
         private InputAction _viewAction;
 
+        // Whether the rider is in the air for tricks, for the mouse's spin (MouseSpinning)
+        private Shredsquatch.Tricks.TrickController _tricks;
+        private SnowboardPhysics _physics;
+
         // Movement
         public float SteerInput { get; private set; }      // -1 to 1
         public bool IsTucking { get; private set; }
@@ -42,7 +46,22 @@ namespace Shredsquatch.Player
         public bool JumpReleased { get; private set; }
 
         // Tricks
-        public float SpinInput { get; private set; }       // -1 to 1
+        /// <summary>
+        /// Spin, -1 to 1: Q/E and the bumpers, and only while MouseSpinning mouse X as a rate per second
+        /// (MouseSpin.Rate), whichever is pushed harder.
+        /// </summary>
+        public float SpinInput { get; private set; }
+
+        /// <summary>
+        /// True while mouse X spins the rider (in the air for tricks, not aiming, not on the touch controls,
+        /// MouseSpin.Spins). While true MouseLook.x is 0: the mouse turns the rider, not the view. Mouse Y
+        /// still looks.
+        /// </summary>
+        public bool MouseSpinning { get; private set; }
+
+        // In the air for tricks, as last frame left it (this reads input before the trick controller runs)
+        private bool AirborneForTricks => _tricks != null ? _tricks.IsAirborne : (_physics != null && _physics.InTrickAir);
+
         public int GrabInput { get; private set; }         // 0=none, 1-4 for grabs
         public bool FlipForward { get; private set; }
         public bool FlipBackward { get; private set; }
@@ -51,7 +70,10 @@ namespace Shredsquatch.Player
         public bool FlipBackwardHeld { get; private set; }
 
         // Camera
-        /// <summary>This frame's mouse movement, scaled to about a tenth of a pixel per unit: add it to the view as it is.</summary>
+        /// <summary>
+        /// This frame's mouse movement, scaled to about a tenth of a pixel per unit: add it to the view as
+        /// it is. Its x is 0 while MouseSpinning (mouse X then spins the rider).
+        /// </summary>
         public Vector2 MouseLook { get; private set; }
 
         /// <summary>How far the right stick is pushed (each axis -1 to 1): a turning rate, to be scaled by time.</summary>
@@ -100,6 +122,15 @@ namespace Shredsquatch.Player
         private void Awake()
         {
             SetupInputActions();
+            _tricks = GetComponent<Shredsquatch.Tricks.TrickController>();
+            _physics = GetComponent<SnowboardPhysics>();
+        }
+
+        private void Start()
+        {
+            // A rider put together in code may add these after this one woke
+            if (_tricks == null) _tricks = GetComponent<Shredsquatch.Tricks.TrickController>();
+            if (_physics == null) _physics = GetComponent<SnowboardPhysics>();
         }
 
         private void SetupInputActions()
@@ -148,11 +179,14 @@ namespace Shredsquatch.Player
 
         private void CreateDefaultInputActions()
         {
-            // Steer: A/D, Left Stick X
+            // Steer: A/D, the arrow keys, Left Stick X
             _steerAction = new InputAction("Steer", InputActionType.Value);
             _steerAction.AddCompositeBinding("1DAxis")
                 .With("Negative", "<Keyboard>/a")
                 .With("Positive", "<Keyboard>/d");
+            _steerAction.AddCompositeBinding("1DAxis")
+                .With("Negative", "<Keyboard>/leftArrow")
+                .With("Positive", "<Keyboard>/rightArrow");
             _steerAction.AddBinding("<Gamepad>/leftStick/x");
 
             // Tuck: W, Right Trigger
@@ -170,7 +204,8 @@ namespace Shredsquatch.Player
             _jumpAction.AddBinding("<Keyboard>/space");
             _jumpAction.AddBinding("<Gamepad>/buttonSouth");
 
-            // Spin: Q/E, Bumpers; Mouse X as its own action so aiming can leave it out
+            // Spin: Q/E, Bumpers; Mouse X as its own action so aiming can leave it out. The mouse's
+            // binding is raw: the pixels it moved this frame, made a rate per second by MouseSpin.Rate
             _spinAction = new InputAction("Spin", InputActionType.Value);
             _spinAction.AddCompositeBinding("1DAxis")
                 .With("Negative", "<Keyboard>/q")
@@ -179,9 +214,7 @@ namespace Shredsquatch.Player
                 .With("Negative", "<Gamepad>/leftShoulder")
                 .With("Positive", "<Gamepad>/rightShoulder");
             _spinMouseAction = new InputAction("SpinMouse", InputActionType.Value);
-            _spinMouseAction.AddBinding("<Mouse>/delta/x")
-                .WithProcessor("scale(factor=0.05)")
-                .WithProcessor("clamp(min=-1,max=1)");
+            _spinMouseAction.AddBinding("<Mouse>/delta/x");
 
             // Grab: 1-4 keys, D-Pad (encoded as Vector2)
             _grabAction = new InputAction("Grab", InputActionType.Value, binding: "<Gamepad>/dpad");
@@ -456,23 +489,25 @@ namespace Shredsquatch.Player
 
         /// <summary>
         /// Spin from the keys and bumpers, or from the mouse when it is pushed harder (as one action
-        /// with both bindings would). While aiming the mouse only aims: sweeping the crosshair
-        /// across the sky in the air must not spin the rider (and the aim) round with it. On the
-        /// touch controls the mouse does not spin at all (taps can arrive as mouse movement too).
+        /// with both bindings would). The mouse spins only in the air (MouseSpinning), as a rate per
+        /// second (MouseSpin.Rate), and on the ground it only looks, so moving it is never "used Q/E".
+        /// While aiming the mouse only aims: sweeping the crosshair across the sky in the air must
+        /// not spin the rider (and the aim) round with it. On the touch controls the mouse does not
+        /// spin at all (taps can arrive as mouse movement too).
         /// </summary>
         private void ReadSpin()
         {
             float spin = _spinAction?.ReadValue<float>() ?? 0f;
-            bool leaveOutMouse = AimHeld || ControlScheme.Touch;
+            MouseSpinning = MouseSpin.Spins(AirborneForTricks, AimHeld, ControlScheme.Touch);
 
             if (_spinMouseAction != null)
             {
-                float mouse = leaveOutMouse ? 0f : _spinMouseAction.ReadValue<float>();
+                float mouse = MouseSpinning ? MouseSpin.Rate(_spinMouseAction.ReadValue<float>(), Time.deltaTime) : 0f;
                 if (Mathf.Abs(mouse) > Mathf.Abs(spin)) spin = mouse;
             }
-            else if (leaveOutMouse && IsFromMouse(_spinAction))
+            else if (!MouseSpinning && IsFromMouse(_spinAction))
             {
-                // An asset with the mouse bound on Spin itself: drop it while aiming or touching
+                // An asset with the mouse bound on Spin itself: it spins only in the air
                 spin = 0f;
             }
 
@@ -510,6 +545,9 @@ namespace Shredsquatch.Player
 
             // On the touch controls only a finger turns the view, never the mouse (TouchLook)
             Vector2 mouse = ControlScheme.Touch ? Vector2.zero : look;
+
+            // While mouse X spins the rider it does not also turn the view (ReadTrickInput ran first)
+            if (MouseSpinning) mouse.x = 0f;
 
             if (_lookStickAction != null)
             {

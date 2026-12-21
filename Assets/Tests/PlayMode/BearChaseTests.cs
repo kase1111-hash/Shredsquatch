@@ -3,6 +3,7 @@ using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
 using Shredsquatch.Core;
+using Shredsquatch.Player;
 using Shredsquatch.Terrain;
 using Shredsquatch.Toys;
 using Shredsquatch.Wildlife;
@@ -242,7 +243,8 @@ namespace Shredsquatch.Tests.PlayMode
 
             // Each frame: how much of its speed it made across the ground, against the share a
             // board's would on that snow going that way (Vector3.ProjectOnPlane(forward, normal)
-            // keeps of its forward, worked back from the way it went). The step it took was laid
+            // keeps of its forward, worked back from the way it went, times the raise the
+            // steepness along that way gives a board's top speed). The step it took was laid
             // onto the slope it left; the way its body says it goes on (for a throw to lead it by)
             // is laid onto the slope under it now
             int frames = 0;
@@ -274,13 +276,16 @@ namespace Shredsquatch.Tests.PlayMode
         }
 
         // The share of a board's speed that the slope with this normal leaves it across the ground,
-        // going this way across it (BearPath.OnSnow worked back)
+        // going this way across it, raised as the steepness along that way raises a board's top
+        // speed (BoardSpeed.TopScale; BearPath.OnSnow worked back)
         private static float BoardShare(Vector2 across, Vector3 normal)
         {
             Vector2 way = across.normalized;
             var tilt = new Vector2(normal.x, normal.z);
             Vector2 heading = way + tilt * (Vector2.Dot(way, tilt) / (normal.y * normal.y));
-            return 1f / heading.magnitude;
+            Vector2 h = heading.normalized;
+            float raised = BoardSpeed.TopScale(BoardSpeed.GradeAlong(h.x, h.y, normal.x, normal.y, normal.z));
+            return raised / heading.magnitude;
         }
 
         // Let the game run for seconds (as the director counts them). With a bear, the rider rides

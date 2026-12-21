@@ -277,7 +277,7 @@ namespace Shredsquatch.UI
                     if (distance < 0.35f) return false;
                     if (!_hasTricked)
                     {
-                        Show("In the air: Q / E to spin, 1-4 to grab\nOff a ramp, W or S flips. Land it clean for a bonus",
+                        Show("In the air: steer or Q / E to spin, 1-4 to grab\nOff a ramp, W or S flips. Land it clean for a bonus",
                             TouchText.TutorialAir);
                     }
                     _step = Step.Obstacles;

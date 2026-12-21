@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Serialization;
 using System.Collections.Generic;
 using Shredsquatch.Core;
 using Shredsquatch.Player;
@@ -15,7 +16,11 @@ namespace Shredsquatch.Powerups
         [SerializeField] private GameObject _coinPrefab;
 
         [Header("Spawn Settings")]
-        [SerializeField] private float _spawnHeight = 1.5f;
+        [Tooltip("Power-ups' height over the snow (m)")]
+        [FormerlySerializedAs("_spawnHeight")]
+        [SerializeField] private float _powerupHeight = 1.5f;
+        [Tooltip("Coins' height over the snow (m); the coin prefab lifts its centre 0.5 m more")]
+        [SerializeField] private float _coinHeight = Constants.Powerup.CoinLift;
         [SerializeField] private float _coinLineLength = 50f;
         [SerializeField] private int _coinsPerLine = 10;
 
@@ -48,6 +53,12 @@ namespace Shredsquatch.Powerups
         // Obstacles (10) for the prefabs', the cliffs' and the buildings' solids
         private const int SolidMask = (1 << 0) | (1 << 10);
         private readonly Collider[] _solidHits = new Collider[16];
+
+        /// <summary>Coins' height over the drawn snow (m): 0.5, so a coin's centre is 1.0 m up (decision 2).</summary>
+        public float CoinHeight => _coinHeight;
+
+        /// <summary>Power-ups' height over the drawn snow (m): 1.5 as before.</summary>
+        public float PowerupHeight => _powerupHeight;
 
         private void Start()
         {
@@ -162,7 +173,7 @@ namespace Shredsquatch.Powerups
             // Never over or beside a crevasse, in a building or in a tree or rock: step sideways
             // clear of it, or leave this one out
             if (!TryDodge(ref spawnPos.x, spawnPos.z)) return;
-            spawnPos.y = GroundHeightAt(spawnPos) + _spawnHeight;
+            if (!OnSurface(spawnPos.x, spawnPos.z, _powerupHeight, out spawnPos)) return;
 
             GameObject powerup = Instantiate(prefab, spawnPos, Quaternion.identity);
             _spawnedPowerups.Add(powerup);
@@ -188,9 +199,7 @@ namespace Shredsquatch.Powerups
                 float x = baseX + dodge + Mathf.Sin(t * Mathf.PI) * curveAmount * 20f;
                 float z = zPosition + t * _coinLineLength;
                 if (Blocked(x, z)) continue;
-
-                Vector3 spawnPos = new Vector3(x, 0f, z);
-                spawnPos.y = GroundHeightAt(spawnPos) + _spawnHeight;
+                if (!OnSurface(x, z, _coinHeight, out Vector3 spawnPos)) continue;
 
                 GameObject coin = Instantiate(_coinPrefab, spawnPos, Quaternion.identity);
                 _spawnedPowerups.Add(coin);
@@ -312,13 +321,31 @@ namespace Shredsquatch.Powerups
         }
 
         /// <summary>
+        /// (x, z) lift metres over the snow as drawn and collided with, moguls included: the Ground layer's
+        /// colliders, triggers passed over. False where nothing is there (the chunk not built yet).
+        /// </summary>
+        public bool OnSurface(float x, float z, float lift, out Vector3 at)
+        {
+            at = new Vector3(x, 0f, z);
+
+            // The generated mountain spans hundreds of metres vertically, so cast from far above
+            float fromY = _player != null ? _player.position.y : 0f;
+            Vector3 origin = new Vector3(x, fromY + 300f, z);
+            if (!Physics.Raycast(origin, Vector3.down, out RaycastHit hit, 900f, GroundMask, QueryTriggerInteraction.Ignore))
+                return false;
+
+            at = hit.point + Vector3.up * lift;
+            return true;
+        }
+
+        /// <summary>
         /// Terrain height at an XZ position. The generated mountain spans hundreds of
         /// metres vertically, so cast from far above. Falls back to the player's height.
         /// </summary>
         private float GroundHeightAt(Vector3 position)
         {
             Vector3 origin = new Vector3(position.x, _player.position.y + 300f, position.z);
-            if (Physics.Raycast(origin, Vector3.down, out RaycastHit hit, 900f, GroundMask))
+            if (Physics.Raycast(origin, Vector3.down, out RaycastHit hit, 900f, GroundMask, QueryTriggerInteraction.Ignore))
             {
                 return hit.point.y;
             }

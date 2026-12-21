@@ -1,5 +1,7 @@
+using System.Collections.Generic;
 using UnityEngine;
 using Shredsquatch.Core;
+using Shredsquatch.Terrain;
 using Shredsquatch.Tricks;
 
 namespace Shredsquatch.Player
@@ -37,6 +39,16 @@ namespace Shredsquatch.Player
         // Further below the last grounded spot than any jump can drop: the rider fell through the world
         private const float FallThroughDepth = 150f;
 
+        // Decision 6: the last open snow ridden over, and the watchdog for a rider held up by something that is not snow
+        private Vector3 _lastOpenSnow;
+        private bool _hasOpenSnow;
+        private float _openSnowTimer;
+        private float _heldUpTime;
+        private Vector3 _heldUpFrom;
+        private readonly Collider[] _overlap = new Collider[16];
+        private readonly List<TreeLineTree> _trees = new List<TreeLineTree>();
+        private CharacterController _controller;
+
         // Where a run begins. Defaults to the scene placement; SceneInitializer moves it
         // onto the generated terrain surface.
         private Vector3 _spawnPosition;
@@ -58,6 +70,8 @@ namespace Shredsquatch.Player
             // Every rider is animated, including ones built in code or saved before the animator existed
             if (_riderAnimator == null) _riderAnimator = GetComponent<RiderAnimator>();
             if (_riderAnimator == null) _riderAnimator = gameObject.AddComponent<RiderAnimator>();
+
+            _controller = GetComponent<CharacterController>();
 
             _spawnPosition = transform.position;
             _spawnRotation = transform.rotation;
@@ -116,6 +130,8 @@ namespace Shredsquatch.Player
             UpdateEffects();
             UpdateSafePosition();
             CheckFellThroughWorld();
+            UpdateOpenSnow();
+            CheckHeldUp();
         }
 
         private void CheckFellThroughWorld()
@@ -250,6 +266,8 @@ namespace Shredsquatch.Player
             // The previous run's safe spot is far down the mountain; don't carry it over
             _lastSafePosition = _spawnPosition;
             _lastSafeRotation = _spawnRotation;
+            _hasOpenSnow = false;
+            _heldUpTime = 0f;
 
             // Start standing, even if the last run ended mid-wipeout
             if (_riderAnimator != null)
@@ -287,6 +305,110 @@ namespace Shredsquatch.Player
             {
                 _physics.ResetMotion();
             }
+        }
+
+        /// <summary>
+        /// Put the rider's feet at feet, facing yaw degrees (0: straight down the mountain), without a motion
+        /// reset: no OnMotionReset, so a wipeout's get-up carries on (CrashHandler's coroutines keep running).
+        /// The physics forgets the ground, the air and the motion and settles onto the snow below
+        /// (SnowboardPhysics.NotifyRelocated). Also the new last safe position.
+        /// </summary>
+        public void RelocateTo(Vector3 feet, float yaw)
+        {
+            bool was = _controller != null && _controller.enabled;
+            if (was) _controller.enabled = false;
+            transform.SetPositionAndRotation(feet, Quaternion.Euler(0f, yaw, 0f));
+            if (was) _controller.enabled = true;
+            if (_physics != null) _physics.NotifyRelocated();
+            _lastSafePosition = feet;
+            _lastSafeRotation = transform.rotation;
+        }
+
+        /// <summary>
+        /// As a wipeout ends, before the rider gets up (CrashHandler), and from the watchdog: if they are not
+        /// on the mountain's own snow, a solid is within RiderRelocation.Reach, or they are on a couloir wall,
+        /// move them to the nearest open snow downhill or beside them (OpenSnow.TryFind: the gully floor in
+        /// the couloir, a clear line in the tree line), facing straight downhill. Failing that, to the last
+        /// open snow ridden over, then the last safe position. True when the rider was moved.
+        /// </summary>
+        public bool StandOnOpenSnow()
+        {
+            if (_physics == null || _physics.InCrevasse) return false;
+            Vector3 at = transform.position;
+            TerrainGenerator terrain = _physics.Terrain;
+
+            if (_physics.IsGrounded && _physics.GroundIsTerrain && OpenSnow.IsOpen(terrain, at, transform, _overlap, _trees, false))
+                return false;
+
+            float radius = _controller != null ? _controller.radius : RiderRelocation.BodyRadius;
+            float skin = _controller != null ? _controller.skinWidth : 0.08f;
+            if (OpenSnow.TryFind(_physics, at, transform, _overlap, _trees, radius, skin, out Vector3 feet))
+            {
+                RelocateTo(feet, 0f);
+                return true;
+            }
+            if (_hasOpenSnow)
+            {
+                RelocateTo(_lastOpenSnow, 0f);
+                return true;
+            }
+            if ((_lastSafePosition - at).sqrMagnitude > 0.25f)
+            {
+                RelocateTo(_lastSafePosition, 0f);
+                return true;
+            }
+            Debug.LogWarning("[PlayerController] No open snow near the rider; getting up where they are");
+            return false;
+        }
+
+        /// <summary>Every RiderRelocation.SafeEvery seconds of riding on open snow, remember where (StandOnOpenSnow's fallback).</summary>
+        private void UpdateOpenSnow()
+        {
+            _openSnowTimer -= Time.deltaTime;
+            if (_openSnowTimer > 0f) return;
+            _openSnowTimer = RiderRelocation.SafeEvery;
+
+            if (_physics == null || !_physics.IsGrounded || !_physics.GroundIsTerrain || _physics.InCrevasse) return;
+            if (_physics.CurrentSpeedKmh < RiderRelocation.SafeMinKmh || _physics.CurrentGrindSurface != null) return;
+            if (_crashHandler != null && (_crashHandler.IsInRagdoll || _crashHandler.IsRecovering)) return;
+            if (_railController != null && _railController.IsGrinding) return;
+
+            Vector3 at = transform.position;
+            if (!OpenSnow.IsOpen(_physics.Terrain, at, transform, _overlap, _trees, false)) return;
+            _lastOpenSnow = at;
+            _hasOpenSnow = true;
+        }
+
+        /// <summary>
+        /// Decision 6's watchdog: held up by something that is not snow (the ground ray misses but the
+        /// controller stands on something) and moving less than RiderRelocation.HeldUpMove across the ground
+        /// for RiderRelocation.HeldUpSeconds: slide them off onto open snow at recovery speed.
+        /// </summary>
+        private void CheckHeldUp()
+        {
+            bool held = _physics != null && !_physics.InCrevasse && !_physics.MovementLocked
+                && !_physics.IsGrounded && _physics.Supported
+                && (_crashHandler == null || (!_crashHandler.IsInRagdoll && !_crashHandler.IsRecovering))
+                && (_railController == null || !_railController.IsGrinding);
+            if (!held)
+            {
+                _heldUpTime = 0f;
+                return;
+            }
+
+            Vector3 at = transform.position;
+            if (_heldUpTime <= 0f) _heldUpFrom = at;
+            _heldUpTime += Time.deltaTime;
+            float moved = new Vector2(at.x - _heldUpFrom.x, at.z - _heldUpFrom.z).magnitude;
+            if (moved >= RiderRelocation.HeldUpMove)
+            {
+                _heldUpTime = 0f;   // sliding along it: start counting again from here
+                return;
+            }
+            if (!RiderRelocation.Stuck(_heldUpTime, moved)) return;
+
+            _heldUpTime = 0f;
+            if (StandOnOpenSnow()) _physics.SetSpeedAfterRecovery();
         }
 
         // Public getters for other systems

@@ -18,6 +18,8 @@ namespace Shredsquatch.Player
         [Header("Effects")]
         [SerializeField] private ParticleSystem _powderSprayPrefab;
 
+        private PlayerController _player;   // puts the rider on open snow before they get up
+
         // State
         private bool _isInRagdoll;
         private bool _isRecovering;
@@ -44,6 +46,7 @@ namespace Shredsquatch.Player
         private void Awake()
         {
             if (_physics == null) _physics = GetComponent<SnowboardPhysics>();
+            _player = GetComponent<PlayerController>();
         }
 
         private void Start()
@@ -240,6 +243,10 @@ namespace Shredsquatch.Player
 
             // Tumbled into a crevasse meanwhile: nobody gets up down there (the run is ending)
             if (InCrevasse) yield break;
+
+            // Get up on open snow, never on a rock, a trunk, a roof or a couloir wall (decision 6). The move
+            // is not a motion reset, so this coroutine carries on into the recovery
+            if (_player != null) _player.StandOnOpenSnow();
 
             // End ragdoll
             SetRagdollActive(false);

@@ -1595,7 +1595,8 @@ MonoBehaviour:
   _nitroPrefab: {fileID: 1000000000000000, guid: 656f581a05fccf919829dc65d65e5079, type: 3}
   _repellentPrefab: {fileID: 1000000000000000, guid: 3a61bf47a13780230d8c5027aa0a4e23, type: 3}
   _coinPrefab: {fileID: 1000000000000000, guid: dd882f46e60f57423a30915de3e25c18, type: 3}
-  _spawnHeight: 1.5
+  _powerupHeight: 1.5
+  _coinHeight: 0.5
   _coinLineLength: 50
   _coinsPerLine: 10
   _player: {fileID: 400000020}

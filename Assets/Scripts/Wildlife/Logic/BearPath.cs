@@ -1,4 +1,5 @@
 using System;
+using Shredsquatch.Player;
 
 namespace Shredsquatch.Wildlife
 {
@@ -151,9 +152,10 @@ namespace Shredsquatch.Wildlife
         /// How far it goes across the snow (dx, dz) for each metre of its speed, heading at heading
         /// on snow whose normal is (nx, ny, nz): its heading laid onto the slope, the way the board
         /// goes (SnowboardPhysics projects the board's heading onto the snow the same way). So the
-        /// slope takes the same share of its speed as of a rider's on the same heading, and at a
-        /// share of the rider's top speed it is always that much slower than a flawless tuck,
-        /// however steep the snow and however wide it angles.
+        /// slope takes the same share of its speed as of a rider's on the same heading, and steeper
+        /// snow along its heading raises its pace as it raises a board's top speed
+        /// (BoardSpeed.TopScale), so at a share of the rider's top speed it stays that much slower
+        /// than a flawless tuck on any slope, however steep the snow and however wide it angles.
         /// </summary>
         public static void OnSnow(float heading, float nx, float ny, float nz, out float dx, out float dz)
         {
@@ -166,8 +168,10 @@ namespace Shredsquatch.Wildlife
             if (!(length > 1e-4f) || float.IsInfinity(length)) return;
 
             float into = (fx * nx + fz * nz) / length;
-            dx = fx - into * nx / length;
-            dz = fz - into * nz / length;
+            // Steeper snow along its heading raises a board's top speed (BoardSpeed.TopScale): the bear's pace with it
+            float k = BoardSpeed.TopScale(BoardSpeed.GradeAlong(fx, fz, nx, ny, nz));
+            dx = (fx - into * nx / length) * k;
+            dz = (fz - into * nz / length) * k;
         }
 
         /// <summary>

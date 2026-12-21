@@ -62,13 +62,18 @@ namespace Shredsquatch.Wildlife
     /// The bear's MonoBehaviour (BearActor) feeds Step what it sees every frame, moves the bear
     /// by Speed (in the board's terms while it is chased: it goes over the slope the way the
     /// board does, BearPath.OnSnow, so the slope slows it as it slows the rider) and tells the
-    /// game what happened; this class decides.
+    /// game what happened; this class decides. A board's top speed rises on steeper snow
+    /// (BoardSpeed.TopScale), and OnSnow raises the bear's pace alike.
     /// </summary>
     public sealed class BearChase
     {
         // How fast it runs: shares of the rider's top speed, by the gap the rider leaves it
 
-        /// <summary>The rider's top speed in a tuck, m/s (nitro aside): every speed band is a share of it.</summary>
+        /// <summary>
+        /// The rider's top speed in a tuck, m/s, on snow no steeper than the bunny slope's 0.15 grade:
+        /// every speed band is a share of it. Steeper snow raises both alike (BoardSpeed.TopScale); the
+        /// gold skis and Nitro raise the rider's alone.
+        /// </summary>
         public const float RiderTop = Constants.Speed.TuckMax / 3.6f;
 
         /// <summary>Beyond FarGap it dawdles; within CloseGap it sprints; in between it runs.</summary>

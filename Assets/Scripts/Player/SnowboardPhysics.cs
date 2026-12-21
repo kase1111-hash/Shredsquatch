@@ -55,9 +55,45 @@ namespace Shredsquatch.Player
         private bool _fallStopped;
         private bool _controllerOffForFall;
 
+        // Air and landing (decision 3): a launch, a popped crest, how long off the snow, and whether the
+        // controller stood on something at the end of its last move
+        private bool _launched;               // ApplyJumpForce until touchdown
+        private bool _poppedFlight;           // a crest threw the board off: falls at CrestPop.PopGravity
+        private bool _settleOnBand = true;    // after a reset or a relocation the band grounds the rider at once
+        private bool _supported;              // CollisionFlags.Below from the last Move
+        private bool _leftSnowThisFrame;      // rolled or popped off this frame (not launched)
+
+        // Top speed (decision 13) and the speed perks (decision 12)
+        private float _gradeSmoothed;         // grade along the way of travel, smoothed (BoardSpeed.Smooth)
+        private float _heldTop;               // m/s, BoardSpeed.HoldTop of the target
+        private readonly float[] _speedScales = NewScales();
+        private bool _swinging;               // a slow climb turning back toward the fall line
+
+        private static float[] NewScales()
+        {
+            var scales = new float[System.Enum.GetValues(typeof(SpeedSource)).Length];
+            for (int i = 0; i < scales.Length; i++) scales[i] = 1f;
+            return scales;
+        }
+
+        private float Radius => _controller != null ? _controller.radius : 0.5f;
+        private float Skin => _controller != null ? _controller.skinWidth : 0.08f;
+        private float CruiseScale => _speedScales[(int)SpeedSource.GoldSkis];
+        private float ScaleProduct()
+        {
+            float p = 1f;
+            for (int i = 0; i < _speedScales.Length; i++) p *= _speedScales[i];
+            return p;
+        }
+
         // Public properties
         public float CurrentSpeed => _currentSpeed;
         public float CurrentSpeedKmh => _currentSpeed * 3.6f;
+        /// <summary>
+        /// On the snow. Riding, the ground band (the ray's reach) keeps the board down over every dip;
+        /// from the air it is true only on touchdown (CrestPop.Touchdown); at speed a crest may set it
+        /// false (a pop).
+        /// </summary>
         public bool IsGrounded => _isGrounded;
         public bool IsInPowder => _isInPowder;
         public float LeanAngle => _currentLeanAngle;
@@ -109,46 +145,92 @@ namespace Shredsquatch.Player
         /// </summary>
         public bool InCrevasse { get; private set; }
 
+        /// <summary>Seconds since the board left the snow (0 while on it). A launch starts it again at 0.</summary>
+        public float AirTime { get; private set; }
+
+        /// <summary>True from ApplyJumpForce (a jump, a lip, a rail's ollie) until the board is back on the snow.</summary>
+        public bool Launched => _launched;
+
+        /// <summary>
+        /// In the air for tricks: off the snow after any launch, or once off it for SpinRules.AirGrace
+        /// (0.12 s), so rolling off a lip that would not launch, a drop, a cliff, a roller or a mogul's
+        /// crest counts. Never in a crevasse or a wipeout.
+        /// </summary>
+        public bool InTrickAir => !_isGrounded && !InCrevasse && !MovementLocked && (_launched || AirTime >= SpinRules.AirGrace);
+
+        /// <summary>
+        /// The controller stood on something at the end of its last move (its Below flag), snow or
+        /// not. With IsGrounded false, the rider is held up by something that is not snow.
+        /// </summary>
+        public bool Supported => _supported;
+
+        /// <summary>
+        /// What the ground ray counts as snow (0 sets Everything, as Awake does). Set by tests, and
+        /// read by the open-snow search (OpenSnow).
+        /// </summary>
+        public LayerMask GroundMask { get => _groundMask; set => _groundMask = value.value == 0 ? (LayerMask)~0 : value; }
+
+        /// <summary>The terrain the rider is on (SetTerrain's, or found once).</summary>
+        public TerrainGenerator Terrain => FindTerrain();
+
         // Events
         public event System.Action OnCrash;
         public event System.Action OnEdgeCatch;
         public event System.Action<float> OnHeadingCorrected;   // degrees the heading was snapped by
         public event System.Action BeforeMove;     // after ground check + steering, before gravity and the move
         public event System.Action OnMotionReset;  // raised by ResetMotion (teleport, run start, recovery)
+        public event System.Action OnRelocated;    // NotifyRelocated: put down elsewhere without a motion reset
 
-        // The speed perks and the switch stance. Stubs for now: the signatures are final, and each
-        // summary gives the full behaviour
+        // The speed perks and the switch stance
 
         /// <summary>
-        /// Sets one source's multiplier on the board's top speed; GoldSkis also scales the cruising
-        /// speed. 1 is none. Clamped to 0.5-1.5, with NaN or infinity reading as 1. The sources
-        /// multiply with each other and with the steepness gain, capped together at 1.5 times the
-        /// base (180 km/h). A rise counts at once; a fall lowers the top speed by at most 10 km/h
-        /// per second. Kept through ResetMotion, crashes and relocation: only its caller changes it.
-        /// Cheap enough to call every frame. The stub changes nothing.
+        /// Sets one source's multiplier on the board's top speed. GoldSkis also scales the cruising
+        /// speed an untucked board settles to; Nitro scales the top only. 1 is none. Clamped to
+        /// 0.5-1.5, with NaN or infinity reading as 1. The sources multiply with each other and with
+        /// the steepness gain, and together they are capped at BoardSpeed.MaxScale (1.5) times the
+        /// base top speed (180 km/h). A rise takes effect at once; a fall lowers the top speed by at
+        /// most BoardSpeed.TopFallKmh (10 km/h) per second, so a board above the new top slows
+        /// smoothly. Kept through ResetMotion, crashes, recovery and relocation: only its caller
+        /// changes it (PowerupManager clears both at a run start and at the menu). Cheap enough to
+        /// call every frame.
         /// </summary>
-        public void SetSpeedScale(SpeedSource source, float scale) { }
+        public void SetSpeedScale(SpeedSource source, float scale)
+        {
+            int i = (int)source;
+            if (i < 0 || i >= _speedScales.Length) return;
+            _speedScales[i] = BoardSpeed.ClampSource(scale);
+            float target = BoardSpeed.Top(MaxSpeedMs, _gradeSmoothed, ScaleProduct());
+            if (target > _heldTop) _heldTop = target;   // a rise counts this very frame (a kick from ApplyBoost holds)
+        }
+
+        /// <summary>The scale last set for that source (1 if never set).</summary>
+        public float GetSpeedScale(SpeedSource source)
+        {
+            int i = (int)source;
+            return i >= 0 && i < _speedScales.Length ? _speedScales[i] : 1f;
+        }
 
         /// <summary>
-        /// The top speed now, in km/h: the base 120, raised by the steepness and the speed scales
-        /// (SetSpeedScale), capped at 180. The stub returns the base.
+        /// The top speed now, in km/h: the base (120) raised by the steepness ridden over, then by the
+        /// speed scales (SetSpeedScale), capped at 180. The steepness term is BoardSpeed.TopScale of
+        /// the grade along the way of travel, smoothed over about a second. It falls by at most
+        /// 10 km/h per second. On ice the board may run up to IceGrip.TopSpeedOnIce times this.
         /// </summary>
-        public float TopSpeedKmh => _maxSpeed;
+        public float TopSpeedKmh => _heldTop * 3.6f;
 
         /// <summary>
-        /// True after a landing with an odd number of half turns; another odd landing flips it
-        /// back. False at a run start and after ResetMotion. The stub is always false.
+        /// True while the rider rides switch (the other foot forward, drawn mirrored). A landing that
+        /// faced uphill, which takes an odd number of half turns, toggles it. A run, a teleport and
+        /// ResetMotion start regular; crashes and relocations keep it.
         /// </summary>
         public bool RidingSwitch { get; private set; }
 
         /// <summary>
-        /// Raised with the new RidingSwitch whenever it changes: on a landing, right after
+        /// Raised with the new RidingSwitch each time it changes: on a landing, right after
         /// OnHeadingCorrected, with RidingSwitch already updated; on ResetMotion, before
-        /// OnMotionReset. A field-like event. The stub never raises it.
+        /// OnMotionReset.
         /// </summary>
-        #pragma warning disable CS0067 // never raised by the stub
         public event System.Action<bool> OnSwitchChanged;
-        #pragma warning restore CS0067
 
         private float MaxSpeedMs => _maxSpeed * KmhToMs;
 
@@ -159,6 +241,7 @@ namespace Shredsquatch.Player
 
             // Default ground mask to Everything if not configured
             if (_groundMask == 0) _groundMask = ~0;
+            _heldTop = MaxSpeedMs;
         }
 
         private void Update()
@@ -176,11 +259,13 @@ namespace Shredsquatch.Player
             CheckGround();
             UpdateGrip();
             KeepHeadingDownhill();
+            UpdateTopSpeed();
 
             if (!MovementLocked)
             {
                 HandleMovement();
                 HandleCarving();
+                SwingToFallLine();
             }
 
             // Grounded state is fresh here, so ramp lips can launch the rider before this frame's move
@@ -193,35 +278,55 @@ namespace Shredsquatch.Player
             GameManager.Instance?.UpdateMaxSpeed(CurrentSpeedKmh);
         }
 
+        /// <summary>
+        /// Riding, the ground band (the ray's reach) keeps the board on the snow over every dip. In the
+        /// air the board is down only when it meets the snow (CrestPop.Touchdown), not a metre over it;
+        /// and at speed a crest whose far side falls away faster than the board can follow throws it
+        /// off (ShouldPop).
+        /// </summary>
         private void CheckGround()
         {
+            bool wasGrounded = _isGrounded;
+            _leftSnowThisFrame = false;
+
             // While still rising from a jump, don't re-ground: the ray would catch the
             // slope we just left and cancel the jump on the very next frame.
             if (_isJumping)
             {
                 if (_velocity.y > 0f)
                 {
-                    _isGrounded = false;
-                    _groundNormal = Vector3.up;
-                    ClearGroundSurface();
+                    LeaveGround();
+                    AirTime += Time.deltaTime;
                     return;
                 }
                 _isJumping = false;
             }
 
             // Trigger volumes (ramp zones, rails, coins) must never act as an invisible floor
-            RaycastHit hit;
-            _isGrounded = Physics.Raycast(
-                transform.position + Vector3.up * 0.1f,
-                Vector3.down,
-                out hit,
-                _groundCheckDistance + 0.1f,
-                _groundMask,
-                QueryTriggerInteraction.Ignore
-            );
+            bool hitSnow = Physics.Raycast(transform.position + Vector3.up * 0.1f, Vector3.down, out RaycastHit hit,
+                _groundCheckDistance + 0.1f, _groundMask, QueryTriggerInteraction.Ignore);
 
-            if (_isGrounded)
+            bool grounded = false;
+            if (hitSnow)
             {
+                if (wasGrounded || _settleOnBand)
+                {
+                    // Riding (or just put down): the band keeps the board on the snow over every dip
+                    grounded = true;
+                }
+                else
+                {
+                    // In the air: down only when the board meets the snow, not a metre over it
+                    float gap = hit.distance - 0.1f;
+                    float reach = CrestPop.TouchdownReach(Radius, Skin, hit.normal.y);
+                    grounded = CrestPop.Touchdown(_supported, gap, reach, Vector3.Dot(_velocity, hit.normal));
+                }
+            }
+            _settleOnBand = false;
+
+            if (grounded)
+            {
+                _isGrounded = true;
                 _groundNormal = hit.normal;
 
                 // Check for powder (could be a tag or layer)
@@ -234,14 +339,67 @@ namespace Shredsquatch.Player
                     _groundSurface = hit.collider.GetComponentInParent<GrindSurface>();
                     _groundIsTerrain = hit.collider.GetComponent<TerrainChunk>() != null;
                 }
+
+                // A crest whose far side falls away faster than the board can follow throws it off
+                if (wasGrounded && ShouldPop(hit))
+                {
+                    _poppedFlight = true;
+                    LeaveGround();
+                }
             }
             else
             {
-                _groundNormal = Vector3.up;
-                ClearGroundSurface();
+                LeaveGround();
+            }
+
+            if (_isGrounded)
+            {
+                AirTime = 0f;
+                _launched = false;
+                _poppedFlight = false;
+            }
+            else
+            {
+                AirTime += Time.deltaTime;
             }
 
             UpdateBoxLock();
+        }
+
+        /// <summary>Off the snow. Rolled or popped off (not launched): the press into the snow is given back once in ApplyGravity.</summary>
+        private void LeaveGround()
+        {
+            if (_isGrounded && !_isJumping) _leftSnowThisFrame = true;
+            _isGrounded = false;
+            _groundNormal = Vector3.up;
+            ClearGroundSurface();
+        }
+
+        /// <summary>
+        /// CrestPop's rule, from last frame's motion: fast, on the mountain's own snow, not on a box or in a
+        /// wipeout; the face now under the board turns down from its motion (near test); and the snow
+        /// CrestPop.Reach ahead lies more than CrestPop.FarLift under the path a popped board would fly
+        /// (one more ray, only when the near test passes). No snow found ahead: no pop.
+        /// </summary>
+        private bool ShouldPop(RaycastHit hit)
+        {
+            if (!_groundIsTerrain || (_boxLocked && _lockedSurface != null) || MovementLocked) return false;
+            if (!CrestPop.Fast(CurrentSpeedKmh)) return false;
+
+            float vh = Mathf.Sqrt(_velocity.x * _velocity.x + _velocity.z * _velocity.z);
+            if (vh < 0.5f) return false;
+            float px = _velocity.x / vh, pz = _velocity.z / vh;
+            float motionSlope = (_velocity.y + _groundStickSpeed) / vh;   // the press into the snow is not motion
+            float faceSlope = -BoardSpeed.GradeAlong(px, pz, hit.normal.x, hit.normal.y, hit.normal.z);
+            if (!CrestPop.Crossed(motionSlope, faceSlope)) return false;
+
+            float rise = CrestPop.PathRise(motionSlope, vh, _gravity);
+            float snowHere = hit.point.y;
+            Vector3 ahead = transform.position + new Vector3(px, 0f, pz) * CrestPop.Reach;
+            ahead.y = Mathf.Max(snowHere, snowHere + rise) + CrestPop.ProbeUp;
+            if (!Physics.Raycast(ahead, Vector3.down, out RaycastHit far, CrestPop.ProbeUp + CrestPop.ProbeDown,
+                _groundMask, QueryTriggerInteraction.Ignore)) return false;
+            return CrestPop.Lifts(snowHere, rise, far.point.y);
         }
 
         private void ClearGroundSurface()
@@ -328,8 +486,8 @@ namespace Shredsquatch.Player
         /// The mountain only descends toward +Z, and grounded velocity follows the rider's facing.
         /// Landing a 180 (spins rotate the rider in the air) would otherwise send them back uphill
         /// at full speed straight into the Sasquatch, and steering could turn them around too.
-        /// Landing facing uphill means riding away switch, so turn the stance around, then keep
-        /// the heading within the downhill arc.
+        /// Landing facing uphill means riding away switch, so turn the stance around (toggling
+        /// RidingSwitch), then keep the heading within the downhill arc.
         /// </summary>
         private void KeepHeadingDownhill()
         {
@@ -339,12 +497,17 @@ namespace Shredsquatch.Player
             float yaw = Mathf.DeltaAngle(0f, euler.y);
             float heading = yaw;
 
+            bool turnedRound = false;
             if (Mathf.Abs(heading) > 90f)
             {
                 heading = Mathf.DeltaAngle(0f, heading + 180f);
+                turnedRound = true;
             }
 
             heading = Mathf.Clamp(heading, -_maxHeadingAngle, _maxHeadingAngle);
+
+            // Landed facing uphill (an odd number of half turns): now riding the other way round
+            if (turnedRound) RidingSwitch = !RidingSwitch;
 
             if (!Mathf.Approximately(heading, yaw))
             {
@@ -352,6 +515,25 @@ namespace Shredsquatch.Player
                 transform.eulerAngles = euler;
                 OnHeadingCorrected?.Invoke(Mathf.DeltaAngle(yaw, heading));
             }
+
+            if (turnedRound) OnSwitchChanged?.Invoke(RidingSwitch);
+        }
+
+        /// <summary>
+        /// The top speed for this frame: the grade along the way of travel on the mountain's own snow,
+        /// smoothed (it holds its value in the air, on boxes and decks), the speed scales, and the hold
+        /// (rises at once, falls at most BoardSpeed.TopFallKmh per second).
+        /// </summary>
+        private void UpdateTopSpeed()
+        {
+            float dt = Time.deltaTime;
+            if (_isGrounded && _groundIsTerrain)
+            {
+                Vector3 way = _grip < 1f ? _travel : transform.forward;
+                float grade = BoardSpeed.GradeAlong(way.x, way.z, _groundNormal.x, _groundNormal.y, _groundNormal.z);
+                _gradeSmoothed = BoardSpeed.Smooth(_gradeSmoothed, grade, dt);
+            }
+            _heldTop = BoardSpeed.HoldTop(_heldTop, BoardSpeed.Top(MaxSpeedMs, _gradeSmoothed, ScaleProduct()), dt);
         }
 
         private void HandleMovement()
@@ -360,12 +542,24 @@ namespace Shredsquatch.Player
 
             // The slope's pull (steeper is faster), tuck, brake, powder drag, the top speed and the
             // drift back to cruising speed when not tucked. On ice the edges hold less: the slope
-            // pulls harder, the brakes are weak and the board runs a little faster (IceGrip; on
-            // snow, grip 1, this is the same arithmetic as ever).
-            float slopeAngle = Vector3.Angle(_groundNormal, Vector3.up);
-            _currentSpeed = IceGrip.StepSpeed(_currentSpeed, slopeAngle, _slopeAcceleration,
+            // pulls harder, the brakes are weak and the board runs a little faster (IceGrip, which
+            // BoardSpeed.Step calls as it is). On the mountain's snow the pull follows the grade
+            // along the board, signed: angled across a slope it pulls less, and a climbing face slows
+            // the board (BoardSpeed). Boxes, decks and the start box pull as they always have (the
+            // deck's whole angle).
+            float slopeAngle;
+            if (_groundIsTerrain)
+            {
+                Vector3 way = _grip < 1f ? _travel : transform.forward;
+                slopeAngle = BoardSpeed.SlopeAngle(BoardSpeed.GradeAlong(way.x, way.z, _groundNormal.x, _groundNormal.y, _groundNormal.z));
+            }
+            else
+            {
+                slopeAngle = Vector3.Angle(_groundNormal, Vector3.up);
+            }
+            _currentSpeed = BoardSpeed.Step(_currentSpeed, slopeAngle, _slopeAcceleration,
                 _input.IsTucking, _tuckSpeedBonus, _input.IsBraking, _brakeStrength, _isInPowder,
-                MaxSpeedMs, Time.deltaTime, _grip);
+                _heldTop, CruiseScale, Time.deltaTime, _grip);
         }
 
         private void HandleCarving()
@@ -421,6 +615,26 @@ namespace Shredsquatch.Player
             }
         }
 
+        /// <summary>
+        /// A slow board climbing a face for a while (a couloir wall) turns back down it, as a board on its
+        /// edge slides round (BoardSpeed.Swinging/SwingSpeed). Only on the mountain's own snow, off boxes.
+        /// </summary>
+        private void SwingToFallLine()
+        {
+            if (!_isGrounded || !_groundIsTerrain || (_boxLocked && _lockedSurface != null))
+            {
+                _swinging = false;
+                return;
+            }
+            float yaw = Mathf.DeltaAngle(0f, transform.eulerAngles.y);
+            float fallYaw = Mathf.Atan2(_groundNormal.x, _groundNormal.z) * Mathf.Rad2Deg;
+            float kmh = CurrentSpeedKmh;
+            _swinging = BoardSpeed.Swinging(_swinging, _gradeSmoothed, kmh, yaw, fallYaw, _maxHeadingAngle);
+            if (!_swinging) return;
+            float newYaw = Mathf.MoveTowardsAngle(yaw, fallYaw, BoardSpeed.SwingSpeed(kmh) * Time.deltaTime);
+            transform.Rotate(0f, Mathf.DeltaAngle(yaw, newYaw), 0f, Space.World);
+        }
+
         private void ApplyGravity()
         {
             if (_isGrounded)
@@ -450,8 +664,15 @@ namespace Shredsquatch.Player
             }
             else
             {
-                // Apply gravity when airborne
-                _velocity.y -= _gravity * Time.deltaTime;
+                // Rolled or popped off the snow: the press into it is given back once (a launch sets its own rise)
+                if (_leftSnowThisFrame) _velocity.y += _groundStickSpeed;
+
+                // A crest's pop falls at CrestPop.PopGravity times gravity: moguls give hops, not flights
+                float gravity = _poppedFlight ? _gravity * CrestPop.PopGravity : _gravity;
+                _velocity.y -= gravity * Time.deltaTime;
+
+                // Held up by something that is not snow (the ray misses, the controller stands on it): no fall builds up
+                if (_supported && _velocity.y < -_groundStickSpeed) _velocity.y = -_groundStickSpeed;
             }
 
             TrackTravel();
@@ -510,6 +731,10 @@ namespace Shredsquatch.Player
 
             _isGrounded = false;
             _isJumping = false;
+            _launched = false;
+            _poppedFlight = false;
+            AirTime = 0f;
+            _swinging = false;
             _isInPowder = false;
             _groundNormal = Vector3.up;
             ClearGroundSurface();
@@ -562,11 +787,12 @@ namespace Shredsquatch.Player
             Vector3 motion = (_velocity + ExternalVelocity) * Time.deltaTime;
             if (_controller != null && _controller.enabled)
             {
-                _controller.Move(motion);
+                _supported = (_controller.Move(motion) & CollisionFlags.Below) != 0;
             }
             else
             {
                 transform.position += motion;
+                _supported = false;
             }
         }
 
@@ -574,6 +800,10 @@ namespace Shredsquatch.Player
         {
             _isGrounded = false;
             _isJumping = true;
+            _launched = true;
+            _poppedFlight = false;
+            AirTime = 0f;
+            _leftSnowThisFrame = false;
 
             // Leave at full heading speed (transform.forward is always horizontal): the slope-projected
             // grounded velocity lost cos^2 of the deck angle. Off ice the board leaves the way it
@@ -585,9 +815,14 @@ namespace Shredsquatch.Player
             ClearGroundSurface();
         }
 
+        /// <summary>
+        /// Adds speedBoost (m/s) to the board's speed, never past BoardSpeed.MaxScale times the base top
+        /// (180 km/h): at or above every scaled top, so a boost is never clipped below a top the rider
+        /// may hold. Above the held top a boost eases back down at the stepping's rate.
+        /// </summary>
         public void ApplyBoost(float speedBoost)
         {
-            _currentSpeed = Mathf.Clamp(_currentSpeed + speedBoost, 0f, MaxSpeedMs * 1.5f);
+            _currentSpeed = Mathf.Clamp(_currentSpeed + speedBoost, 0f, MaxSpeedMs * BoardSpeed.MaxScale);
         }
 
         public void TriggerCrash(Vector3 impactPoint, float impactSpeed)
@@ -595,6 +830,8 @@ namespace Shredsquatch.Player
             _currentSpeed = 0;
             _velocity = Vector3.zero;
             _isJumping = false;
+            _launched = false;
+            _poppedFlight = false;
             OnCrash?.Invoke();
         }
 
@@ -611,7 +848,9 @@ namespace Shredsquatch.Player
         }
 
         /// <summary>
-        /// Zero all motion state (used when the rider is teleported, e.g. at run start).
+        /// Zero all motion state (used when the rider is teleported, e.g. at run start). The rider
+        /// starts regular again. The speed scales and their caller are untouched: only the caller
+        /// (PowerupManager) changes them.
         /// </summary>
         public void ResetMotion()
         {
@@ -637,7 +876,58 @@ namespace Shredsquatch.Player
             // A terrain that was missing is looked for again
             if (_terrain == null) _terrainSought = false;
 
+            _launched = false;
+            _poppedFlight = false;
+            AirTime = 0f;
+            _settleOnBand = true;
+            _supported = false;
+            _leftSnowThisFrame = false;
+            _swinging = false;
+            _gradeSmoothed = 0f;
+            _heldTop = BoardSpeed.Top(MaxSpeedMs, 0f, ScaleProduct());   // the scales themselves are kept: only their caller changes them
+
+            // A run (or a teleport) starts regular
+            if (RidingSwitch)
+            {
+                RidingSwitch = false;
+                OnSwitchChanged?.Invoke(false);
+            }
+
             OnMotionReset?.Invoke();
+        }
+
+        /// <summary>
+        /// The rider was put down elsewhere (PlayerController.RelocateTo). The physics forgets the
+        /// ground, the air and the motion (speed 0) and settles onto the snow below on the next check.
+        /// Unlike ResetMotion it keeps MovementLocked (a wipeout carries on), the switch, the speed
+        /// scales, the held top and the crevasse state, and it raises OnRelocated, never OnMotionReset
+        /// (whose listeners end wipeouts).
+        /// </summary>
+        public void NotifyRelocated()
+        {
+            _velocity = Vector3.zero;
+            _currentSpeed = 0f;
+            _currentLeanAngle = 0f;
+            _carveBoostAccumulator = 0f;
+            _isJumping = false;
+            _isGrounded = false;
+            _isInPowder = false;
+            _groundNormal = Vector3.up;
+            ClearGroundSurface();
+            IceAmount = 0f;
+            _grip = 1f;
+            Vector3 forward = transform.forward;
+            SetTravel(forward.x, forward.z);
+
+            _launched = false;
+            _poppedFlight = false;
+            AirTime = 0f;
+            _settleOnBand = true;
+            _supported = false;
+            _leftSnowThisFrame = false;
+            _swinging = false;
+
+            OnRelocated?.Invoke();
         }
     }
 }
