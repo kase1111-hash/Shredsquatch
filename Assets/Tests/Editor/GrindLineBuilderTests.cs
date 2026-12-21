@@ -122,7 +122,8 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(3, line.LocalPoints.Length);
             Assert.AreEqual(0f, line.LocalPoints[1].x, 1e-4f);
             Assert.AreEqual(5f, line.LocalPoints[1].z, 0.02f);
-            Assert.AreEqual(0.5f, line.LocalPoints[1].y - line.LocalPoints[0].y, 1e-4f);
+            // The heights are kept: the middle point is 0.5 m below the first (the line runs downhill)
+            Assert.AreEqual(-0.5f, line.LocalPoints[1].y - line.LocalPoints[0].y, 1e-4f);
         }
 
         [Test]

@@ -39,6 +39,13 @@ namespace Shredsquatch.Terrain
 
         public const int SaltCourseOn = 210, SaltFirstSide = 211, SaltLook = 212;
 
+        /// <summary>SlalomDirector's scan window from the rider: across, behind (uphill) and ahead (downhill, +z).</summary>
+        public const double ScanSide = 300, ScanBehind = 100, ScanAhead = 600;
+        /// <summary>The judge is armed for a course when the rider is this near above its start line and this near its centre.</summary>
+        public const double ArmAbove = 80, ArmSide = 40;
+        /// <summary>ScanDistance counts metres across this many times over, so the rider's own run wins over a run 288 m to the side.</summary>
+        public const double ScanLateralWeight = 3;
+
         private const int MemoLimit = 20000;
 
         private static readonly object Gate = new object();
@@ -130,6 +137,76 @@ namespace Shredsquatch.Terrain
             if (!TryGetCourse(seed, s, RunLayout.TrackOf(wx), RunLayout.SegmentOf(wz), out SlalomCourse c)) return false;
             if (wz < c.StartZ - BlockMargin || wz > c.FinishZ + BlockMargin) return false;
             return Math.Abs(wx - c.CentreX(wz)) <= BlockHalfWidth;
+        }
+
+        /// <summary>How near a course's start is for showing it: ScanLateralWeight times the metres across plus the metres along.</summary>
+        public static double ScanDistance(double riderX, double riderZ, SlalomCourse course)
+        {
+            return ScanLateralWeight * Math.Abs(riderX - course.CentreX(course.StartZ)) + Math.Abs(riderZ - course.StartZ);
+        }
+
+        /// <summary>
+        /// One step of choosing which found courses the director's few pole sets show. shown holds
+        /// each set's course (null = free); locked marks sets that may not be taken (the course being
+        /// ridden). Picks the nearest found course no set shows (ScanDistance) and returns the set
+        /// for it: the first free set, else the unlocked set whose course is farthest when the pick is
+        /// nearer than that course; -1 (best null) when nothing should change. A course taken back is
+        /// never nearer than the one put in its place, so repeated steps settle.
+        /// </summary>
+        public static int NextShown(double riderX, double riderZ, List<SlalomCourse> found, SlalomCourse[] shown, bool[] locked,
+            out SlalomCourse best)
+        {
+            best = null;
+            if (found == null || shown == null) return -1;
+
+            double bestDistance = double.MaxValue;
+            for (int f = 0; f < found.Count; f++)
+            {
+                SlalomCourse course = found[f];
+                if (course == null || IndexOf(shown, course) >= 0) continue;
+                double distance = ScanDistance(riderX, riderZ, course);
+                if (distance < bestDistance)
+                {
+                    best = course;
+                    bestDistance = distance;
+                }
+            }
+            if (best == null) return -1;
+
+            for (int i = 0; i < shown.Length; i++)
+            {
+                if (shown[i] == null) return i;
+            }
+
+            int farthest = -1;
+            double farthestDistance = double.MinValue;
+            for (int i = 0; i < shown.Length; i++)
+            {
+                if (locked != null && i < locked.Length && locked[i]) continue;
+                double distance = ScanDistance(riderX, riderZ, shown[i]);
+                if (distance > farthestDistance)
+                {
+                    farthest = i;
+                    farthestDistance = distance;
+                }
+            }
+            if (farthest < 0 || !(bestDistance < farthestDistance))
+            {
+                best = null;
+                return -1;
+            }
+            return farthest;
+        }
+
+        // The set showing the course (the same track and segment), or -1
+        private static int IndexOf(SlalomCourse[] shown, SlalomCourse course)
+        {
+            for (int i = 0; i < shown.Length; i++)
+            {
+                SlalomCourse s = shown[i];
+                if (s != null && s.Track == course.Track && s.Segment == course.Segment) return i;
+            }
+            return -1;
         }
 
         // Within half (plus the run's wander) of the track's base line: no course reaches further

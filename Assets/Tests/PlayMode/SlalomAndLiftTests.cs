@@ -186,7 +186,12 @@ namespace Shredsquatch.Tests.PlayMode
         {
             LiftLine line = AChairlift();
             yield return BuildLine(line);
-            float z = QuietZ(line, 6f);
+
+            // Onto the last span, near enough the cable's end to ride off it well inside the time a
+            // grind without steering keeps its balance: a failed line pays nothing, riding off pays
+            float z = QuietEndZ(line, 6f);
+            int fails = 0;
+            _rails.OnGrindFail += () => fails++;
             yield return DropOntoTheUpCable(line, z);
 
             yield return Until(() => _rails.IsGrinding, 0.5f);
@@ -195,6 +200,8 @@ namespace Shredsquatch.Tests.PlayMode
 
             int score = _manager.CurrentRun.TrickScore;
             yield return Until(() => !_rails.IsGrinding, 2f);
+            Assert.IsFalse(_rails.IsGrinding, "rode off the cable's end");
+            Assert.AreEqual(0, fails, "rode off, not fell off");
             Assert.Greater(_manager.CurrentRun.TrickScore, score, "the cable pays");
             Assert.AreEqual(0, _lifts.FindAll(n => n.Moment == LiftMoment.KnockOff).Count, "no chair met");
         }
@@ -306,14 +313,18 @@ namespace Shredsquatch.Tests.PlayMode
             return path;
         }
 
-        // A z on span 1 with no chair within gap metres on the up cable for the next 3 s (riding down at 15 m/s)
-        private float QuietZ(LiftLine line, float gap)
+        // A z on the last span, 10-20 m before the up cable's grind line ends, with no chair within
+        // gap metres on the up cable until the rider (riding down at 15 m/s) is past that end
+        private float QuietEndZ(LiftLine line, float gap)
         {
             LiftPath path = Seated(line);
-            for (double z = line.SupportZ[1] + 5; z < line.SupportZ[2]; z += 2)
+            double end = line.SupportZ[line.SupportZ.Count - 1] - LiftPath.BottomGap;
+            double from = System.Math.Max(line.SupportZ[line.SupportZ.Count - 2] + 2, end - 20);
+            for (double z = end - 10; z >= from; z -= 1)
             {
                 bool quiet = true;
-                for (double t = 0; t <= 3 && quiet; t += 0.05)
+                double until = (end - z) / 15 + 0.5;
+                for (double t = 0; t <= until && quiet; t += 0.05)
                 {
                     double rider = z + 15 * t;
                     for (int k = 0; k < path.CarrierCount && quiet; k++)
@@ -327,7 +338,7 @@ namespace Shredsquatch.Tests.PlayMode
                 }
                 if (quiet) return (float)z;
             }
-            Assert.Inconclusive("no quiet stretch on span 1 now");
+            Assert.Inconclusive("no quiet stretch before the cable's end now");
             return 0f;
         }
 
@@ -346,16 +357,21 @@ namespace Shredsquatch.Tests.PlayMode
             return 0f;
         }
 
+        // Seconds until the next chair coming up the up cable meets the rider, at the rider's own
+        // speed; the chairs already behind the rider (climbing away from them) never meet them
         private float SecondsToTheNextChair(LiftLine line)
         {
             LiftPath path = Seated(line);
             float z = _rider.transform.position.z;
+            float speed = Mathf.Max(1f, _physics.CurrentSpeed);
+            double clock = _director.CarrierClock;
             for (float t = 0f; t < 4f; t += Frame)
             {
                 for (int k = 0; k < path.CarrierCount; k++)
                 {
-                    if (path.CarrierAt(path.CarrierS(k, _director.CarrierClock + t), out double cz, out bool up) && up
-                        && cz <= z + 15f * t)
+                    if (!path.CarrierAt(path.CarrierS(k, clock), out double ahead, out bool wasUp) || !wasUp || ahead <= z) continue;
+                    if (path.CarrierAt(path.CarrierS(k, clock + t), out double cz, out bool up) && up
+                        && cz <= z + speed * t)
                     {
                         return t;
                     }

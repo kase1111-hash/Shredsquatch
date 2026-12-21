@@ -49,15 +49,25 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(salts.Count, salts.Distinct().Count(), "every town salt is its own");
             foreach (int salt in salts) Assert.That(salt, Is.InRange(180, 189), "the town's salts are 180-189");
 
-            // Nothing else in the game rolls the town's dice
+            // Nothing else in the game rolls the town's dice. The town's other types (TownTraffic's cars,
+            // named Town*) take theirs from the rest of the block, 190-199, each its own.
+            var townSalts = new HashSet<int>(salts);
             foreach (Type type in typeof(TownLayout).Assembly.GetTypes())
             {
                 if (type == typeof(TownLayout)) continue;
+                bool town = type.Name.StartsWith("Town", StringComparison.Ordinal);
                 foreach (FieldInfo f in type.GetFields(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static))
                 {
                     if (!f.IsLiteral || f.FieldType != typeof(int) || !f.Name.StartsWith("Salt", StringComparison.Ordinal)) continue;
                     int value = (int)f.GetRawConstantValue();
-                    Assert.That(value < 180 || value > 199, type.FullName + "." + f.Name + " = " + value + " is in the town's block");
+                    string name = type.FullName + "." + f.Name + " = " + value;
+                    if (town)
+                    {
+                        Assert.That(value, Is.InRange(190, 199), name + " is outside the town's block");
+                        Assert.IsTrue(townSalts.Add(value), name + " is another town salt's");
+                        continue;
+                    }
+                    Assert.That(value < 180 || value > 199, name + " is in the town's block");
                 }
             }
         }

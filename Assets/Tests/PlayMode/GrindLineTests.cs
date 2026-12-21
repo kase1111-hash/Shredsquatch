@@ -104,7 +104,9 @@ namespace Shredsquatch.Tests.PlayMode
             while (_grind.IsLineGrinding)
             {
                 Vector3 feet = _rider.transform.position;
-                if (feet.z > LineZ + Ramp)
+                // Along the top run; past its end the grind's exit grace lets the rider carry on
+                // falling at the line's pitch, below the end's height, before the grind closes
+                if (feet.z > LineZ + Ramp && feet.z <= LineZ + Ramp + Length)
                 {
                     Assert.AreEqual(_line.LineHeightAt(feet), feet.y, 0.15f, "on top of the line at z " + feet.z.ToString("F1"));
                 }
@@ -185,7 +187,13 @@ namespace Shredsquatch.Tests.PlayMode
             float until = Time.time + 1.5f;
             while (_lands == landsBefore && Time.time < until)
             {
-                if (!_physics.IsGrounded) Assert.AreSame(_line, gate.Dropped, "the line stays dropped while the rider falls");
+                // Dropped until the feet are clear below the line (GrindLineRules.DropOver); the deck
+                // stays shut all the way down to the snow
+                float below = _line.LineHeightAt(_rider.transform.position) - _rider.transform.position.y;
+                if (!_physics.IsGrounded && below <= GrindLineRules.DropClearBelow)
+                {
+                    Assert.AreSame(_line, gate.Dropped, "the line stays dropped while the rider falls clear of it");
+                }
                 foreach (BoxCollider deck in _line.DeckColliders) Assert.IsFalse(deck.enabled, "closed under a dropped rider");
                 yield return null;
             }

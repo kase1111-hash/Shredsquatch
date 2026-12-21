@@ -26,12 +26,12 @@ namespace Shredsquatch.Slalom
 
         // The window courses are shown in, from the rider (ahead is downhill, +z)
         private const float ScanInterval = 0.5f;
-        private const float ScanSide = 300f, ScanBehind = 100f, ScanAhead = 600f;
+        private const float ScanSide = (float)SlalomLayout.ScanSide, ScanBehind = (float)SlalomLayout.ScanBehind, ScanAhead = (float)SlalomLayout.ScanAhead;
         private const int Sets = 2;
         private const int PolesPerSet = 2 * SlalomCourse.Gates;
 
         // The judge is armed for a course when the rider is this near above its start line, this near its centre
-        private const float ArmAbove = 80f, ArmSide = 40f;
+        private const float ArmAbove = (float)SlalomLayout.ArmAbove, ArmSide = (float)SlalomLayout.ArmSide;
 
         // A pole is brushed within this of the rider (across), the rider's feet under its top
         private const float BrushReach = 0.7f;
@@ -65,6 +65,8 @@ namespace Shredsquatch.Slalom
 
         private readonly CourseSet[] _sets = new CourseSet[Sets];
         private readonly List<SlalomCourse> _found = new List<SlalomCourse>();
+        private readonly SlalomCourse[] _shown = new SlalomCourse[Sets];
+        private readonly bool[] _locked = new bool[Sets];
         private readonly List<SlalomEvent> _events = new List<SlalomEvent>();
         private readonly SlalomJudge _judge = new SlalomJudge();
         private CourseSet _judged;
@@ -336,38 +338,25 @@ namespace Shredsquatch.Slalom
                 if (!kept) Release(set);
             }
 
-            // Show the nearest of the rest
-            while (true)
+            // Show the nearest of the rest, taking a set back from a farther course when a nearer one
+            // has none (never from the course being ridden): the courses of the runs beside the
+            // rider's must not keep its own run's course from showing
+            for (int step = 0; step < 4 * Sets + _found.Count; step++)
             {
-                SlalomCourse best = null;
-                float bestDistance = float.MaxValue;
-                for (int f = 0; f < _found.Count; f++)
+                for (int i = 0; i < _sets.Length; i++)
                 {
-                    SlalomCourse course = _found[f];
-                    if (SetOf(course) != null) continue;
-                    float distance = Mathf.Abs(rider.x - (float)course.CentreX(course.StartZ)) + Mathf.Abs(rider.z - (float)course.StartZ);
-                    if (distance < bestDistance)
-                    {
-                        best = course;
-                        bestDistance = distance;
-                    }
+                    CourseSet set = _sets[i];
+                    _shown[i] = set != null ? set.Course : null;
+                    _locked[i] = set != null && set == _judged && _judge.State == SlalomState.Running;
                 }
-                if (best == null) return;
 
-                CourseSet free = FreeSet();
-                if (free == null) return;
-                Assign(free, best);
-            }
-        }
+                int index = SlalomLayout.NextShown(rider.x, rider.z, _found, _shown, _locked, out SlalomCourse best);
+                if (index < 0) return;
 
-        private CourseSet FreeSet()
-        {
-            for (int i = 0; i < _sets.Length; i++)
-            {
-                if (_sets[i] == null) _sets[i] = CreateSet(i);
-                if (_sets[i].Course == null) return _sets[i];
+                if (_sets[index] == null) _sets[index] = CreateSet(index);
+                else if (_sets[index].Course != null) Release(_sets[index]);
+                Assign(_sets[index], best);
             }
-            return null;
         }
 
         private CourseSet CreateSet(int index)

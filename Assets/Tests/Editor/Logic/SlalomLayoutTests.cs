@@ -199,5 +199,100 @@ namespace Shredsquatch.Tests.Editor
                 Assert.AreEqual(c.GateX(5), again.GateX(5));
             }
         }
+
+        [Test]
+        public void TheScan_ShowsTheRidersOwnCourse_BeforeItsStartLine()
+        {
+            // SlalomDirector's scan, step by step: a rider down the middle of a run at 25 m/s, a scan
+            // every 0.5 s, two pole sets; the courses on the runs either side must never keep the
+            // rider's own course from a set somewhere in the window it is armed in
+            int checkedCourses = 0;
+            var missing = new List<string>();
+            var found = new List<SlalomCourse>();
+            var shown = new SlalomCourse[2];
+            var locked = new bool[2];
+            foreach (int seed in new[] { 42, 7, 1234, 99, 5 })
+            {
+                for (int t = -15; t <= 15; t++)
+                {
+                    Array.Clear(shown, 0, shown.Length);
+                    var hadSet = new Dictionary<int, bool>();
+                    double x = RunLayout.BaseX(t);
+                    for (double z = 0; z < 9000; z += 12.5)
+                    {
+                        found.Clear();
+                        SlalomLayout.CoursesInRect(seed, Settings, x - SlalomLayout.ScanSide, z - SlalomLayout.ScanBehind,
+                            x + SlalomLayout.ScanSide, z + SlalomLayout.ScanAhead, found);
+
+                        // The course being ridden is never taken; the rest leave with the window
+                        for (int i = 0; i < shown.Length; i++)
+                        {
+                            SlalomCourse c = shown[i];
+                            locked[i] = c != null && c.Track == t && z >= c.StartZ && z <= c.FinishZ;
+                            if (c != null && !locked[i] && !found.Exists(f => f.Track == c.Track && f.Segment == c.Segment)) shown[i] = null;
+                        }
+                        for (int step = 0; step < 32; step++)
+                        {
+                            int index = SlalomLayout.NextShown(x, z, found, shown, locked, out SlalomCourse best);
+                            if (index < 0) break;
+                            Assert.IsNotNull(best);
+                            shown[index] = best;
+                            Assert.Less(step, 31, "the scan settles");
+                        }
+
+                        foreach (SlalomCourse c in found)
+                        {
+                            double above = c.StartZ - z;
+                            if (c.Track != t || above <= 0 || above > SlalomLayout.ArmAbove) continue;
+                            bool has = Array.Exists(shown, s => s != null && s.Track == c.Track && s.Segment == c.Segment);
+                            hadSet[c.Segment] = (hadSet.TryGetValue(c.Segment, out bool had) && had) || has;
+                        }
+                    }
+                    foreach (KeyValuePair<int, bool> kv in hadSet)
+                    {
+                        checkedCourses++;
+                        if (!kv.Value) missing.Add($"seed {seed} track {t} segment {kv.Key}");
+                    }
+                }
+            }
+            Assert.Greater(checkedCourses, 100);
+            Assert.IsEmpty(missing, "own courses with no pole set before the start line");
+        }
+
+        [Test]
+        public void TheScan_PrefersTheRidersRun_AndNeverTakesALockedSet()
+        {
+            List<SlalomCourse> courses = Courses(42);
+            SlalomCourse own = courses[0];
+            SlalomCourse beside = courses.First(c => c.Track != own.Track);
+            SlalomCourse other = courses.First(c => c != own && c != beside);
+            double x = own.CentreX(own.StartZ), z = own.StartZ - 50;
+
+            // Across counts three times over
+            Assert.AreEqual(3 * Math.Abs(x - beside.CentreX(beside.StartZ)) + Math.Abs(z - beside.StartZ),
+                SlalomLayout.ScanDistance(x, z, beside), 1e-9);
+
+            var found = new List<SlalomCourse> { own, beside, other };
+            var shown = new SlalomCourse[] { beside, other };
+            var locked = new bool[2];
+            int index = SlalomLayout.NextShown(x, z, found, shown, locked, out SlalomCourse best);
+            Assert.AreSame(own, best, "the rider's own course is the nearest");
+            int farthest = SlalomLayout.ScanDistance(x, z, beside) >= SlalomLayout.ScanDistance(x, z, other) ? 0 : 1;
+            Assert.AreEqual(farthest, index, "taken from the farthest course");
+
+            // Both sets locked (being ridden): nothing changes
+            locked[0] = locked[1] = true;
+            Assert.AreEqual(-1, SlalomLayout.NextShown(x, z, found, shown, locked, out best));
+            Assert.IsNull(best);
+
+            // A free set is used first; nothing left to show changes nothing
+            shown = new SlalomCourse[] { own, null };
+            locked[0] = locked[1] = false;
+            Assert.AreEqual(1, SlalomLayout.NextShown(x, z, found, shown, locked, out _));
+            shown = new SlalomCourse[] { own, beside };
+            found = new List<SlalomCourse> { own, beside };
+            Assert.AreEqual(-1, SlalomLayout.NextShown(x, z, found, shown, locked, out best));
+            Assert.IsNull(best);
+        }
     }
 }
