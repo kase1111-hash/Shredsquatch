@@ -124,6 +124,9 @@ namespace Shredsquatch.Throwing
         /// from the moving rider, added on top (it cannot help it); targetVelocity is how the target
         /// moves while the throw is on its way (zero for something standing still). False when the
         /// target is out of reach: the throw then goes at 45 degrees towards it, as far as it can.
+        /// Scripted throws (ProjectileThrower.ThrowAt) and quick throws onto their mark use this; an
+        /// aimed throw uses SolveAimed, which goes along the aim line rather than at 45 degrees when
+        /// it cannot reach.
         /// </summary>
         public static bool SolveLaunch(Float3 origin, Float3 target, Float3 targetVelocity, float speed, float gravity,
             Float3 carry, out Float3 velocity)
@@ -150,6 +153,32 @@ namespace Shredsquatch.Throwing
             SolveAngle(distance, offset.Y, speed, g, out float angle);
             Float3 heading = distance > 1e-4f ? new Float3(offset.X / distance, 0f, offset.Z / distance) : Float3.Zero;
             velocity = heading * (speed * MathF.Cos(angle)) + new Float3(0f, speed * MathF.Sin(angle), 0f) + carry;
+            return false;
+        }
+
+        /// <summary>
+        /// A throw launched straight along direction at full strength (speed m/s), keeping carry on
+        /// top: the aimed throw into empty sky, which goes where the middle of the screen points and
+        /// falls away under gravity from there. Only carry when direction has no length or speed
+        /// none (nothing to throw along).
+        /// </summary>
+        public static Float3 LaunchAlong(Float3 direction, float speed, Float3 carry)
+        {
+            float length = direction.Length;
+            if (!(length > 1e-5f) || float.IsInfinity(length) || !(speed > 0f) || float.IsInfinity(speed)) return carry;
+            return direction * (speed / length) + carry;
+        }
+
+        /// <summary>
+        /// An aimed throw at a point the view met: the lowest arc onto it (SolveLaunch, leading
+        /// targetVelocity) when it is in reach; when it is not, straight along the line to it
+        /// (LaunchAlong), not the 45 degree lob. False when it was out of reach.
+        /// </summary>
+        public static bool SolveAimed(Float3 origin, Float3 target, Float3 targetVelocity, float speed, float gravity,
+            Float3 carry, out Float3 velocity)
+        {
+            if (SolveLaunch(origin, target, targetVelocity, speed, gravity, carry, out velocity)) return true;
+            velocity = LaunchAlong(target - origin, speed, carry);
             return false;
         }
 
@@ -347,7 +376,9 @@ namespace Shredsquatch.Throwing
         // ground (BearPath.OnSnow the other way round); its speed along the snow is lead's pace over
         // the share of it that slope leaves across the ground; and each step goes as BearPath.OnSnow
         // lays the heading onto the slope halfway along the step, taking as long as that speed and
-        // that share make it. False where some of the snow is not found, a slope leaves it almost no
+        // that share make it. Where OnSnow also paces it by the slope (a board goes faster on steeper
+        // snow), each step's pace follows OnSnow's there against its pace at start, which lead
+        // already holds. False where some of the snow is not found, a slope leaves it almost no
         // way across the ground, or the grade breaks from one step to the next by more than
         // SnowFollowBreak
         private static bool BoardAhead(Float3 start, Float3 lead, float time, float here, SnowHeight snow,
@@ -372,6 +403,8 @@ namespace Shredsquatch.Throwing
             if (!(size * MinBoardShare <= 1f)) return false;
             headingX /= size;
             headingZ /= size;
+            float heading = MathF.Atan2(headingX, headingZ);
+            float paceAtStart = PaceOnSnow(heading, headingX, headingZ, nx, ny, nz);
 
             // As fast along the snow as it goes; it covers no more ground than that in the time
             float speed = pace * size;
@@ -382,7 +415,7 @@ namespace Shredsquatch.Throwing
             {
                 // The slope halfway along the step (reached the way the last one went) lays the
                 // heading onto the snow for all of it
-                if (!SlopeAt(snow, x + wayX * length * 0.5f, z + wayZ * length * 0.5f, out nx, out _, out nz)) return false;
+                if (!SlopeAt(snow, x + wayX * length * 0.5f, z + wayZ * length * 0.5f, out nx, out ny, out nz)) return false;
                 float into = headingX * nx + headingZ * nz;
                 float acrossX = headingX - into * nx;
                 float acrossZ = headingZ - into * nz;
@@ -398,7 +431,7 @@ namespace Shredsquatch.Throwing
                 float next = (height - there) / length;
                 if (i > 0 && MathF.Abs(next - grade) > SnowFollowBreak) return false;
 
-                float takes = length / (speed * share);
+                float takes = length / (speed * share * PaceOnSnow(heading, headingX, headingZ, nx, ny, nz) / paceAtStart);
                 if (elapsed + takes >= time)
                 {
                     float part = (time - elapsed) / takes;
@@ -415,6 +448,20 @@ namespace Shredsquatch.Throwing
             }
 
             return false;
+        }
+
+        // How much faster than its bare share of the slope BearPath.OnSnow moves something heading
+        // (unit headingX, headingZ; heading the same as an angle) on snow with this unit normal: 1 when
+        // OnSnow only lays the heading onto the slope, more when it also raises the pace on steep snow
+        private static float PaceOnSnow(float heading, float headingX, float headingZ, float nx, float ny, float nz)
+        {
+            float into = headingX * nx + headingZ * nz;
+            float acrossX = headingX - into * nx;
+            float acrossZ = headingZ - into * nz;
+            float share = MathF.Sqrt(acrossX * acrossX + acrossZ * acrossZ);
+            Shredsquatch.Wildlife.BearPath.OnSnow(heading, nx, ny, nz, out float dx, out float dz);
+            float moved = MathF.Sqrt(dx * dx + dz * dz);
+            return share > 1e-6f && moved > 1e-6f ? moved / share : 1f;
         }
 
         // The snow's unit normal at (x, z), from the snow BoardSlopeStep either side of it as the

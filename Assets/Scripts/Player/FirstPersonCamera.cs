@@ -13,7 +13,9 @@ namespace Shredsquatch.Player
     /// clear of the snow and the trees; look input orbits it, and aiming slides it over the right
     /// shoulder. Aiming narrows the view and steadies the look in both; throws kick it up a touch.
     /// On the touch controls a finger drags the view round and both views ease back to straight
-    /// ahead once it lets go; a narrow (portrait) screen gets a wider view.
+    /// ahead once it lets go. Left alone for a second and a half, the first-person look eases back
+    /// to straight ahead too, so a look round never stays turned. A narrow (portrait) screen gets
+    /// a wider view.
     /// </summary>
     // After RiderAnimator (order 0), which places the camera mount and the body for the frame
     [DefaultExecutionOrder(20)]
@@ -85,6 +87,8 @@ namespace Shredsquatch.Player
         // On the touch controls a look round is a drag and a lift, with no stick to bring the
         // view back: both views drift back to straight ahead this long after the finger lets go
         private const float TouchRecentreDelay = 0.5f;
+
+        private const float FirstPersonRecentreDelay = 1.5f;   // seconds of no look input before the first-person look drifts back to straight ahead
 
         // Changing views glides rather than cuts
         private const float ViewBlendSeconds = 0.3f;
@@ -325,11 +329,11 @@ namespace Shredsquatch.Player
                 _xRotation = inside;
             }
 
-            // Left alone, the chase view drifts back round behind the rider. On the touch controls
-            // either view drifts back to straight ahead, and sooner, once the finger lets go.
-            bool recentre = (ThirdPerson && _lookIdle > ChaseRecentreDelay)
-                || (ControlScheme.Touch && _lookIdle > TouchRecentreDelay);
-            if (recentre && !_aimZoom && !_settlePitch)
+            // Left alone, the look drifts back to straight ahead (in the chase view, round behind
+            // the rider): sooner on the touch controls, once the finger lets go
+            float delay = ControlScheme.Touch ? TouchRecentreDelay
+                : ThirdPerson ? ChaseRecentreDelay : FirstPersonRecentreDelay;
+            if (_lookIdle > delay && !_aimZoom && !_settlePitch)
             {
                 float k = 1f - Mathf.Exp(-ChaseRecentreRate * Time.deltaTime);
                 _yRotation = Mathf.DeltaAngle(0f, _yRotation) * (1f - k);
@@ -367,8 +371,7 @@ namespace Shredsquatch.Player
             // Speed-based FOV
             if (_physics != null)
             {
-                float speedRatio = _physics.CurrentSpeedKmh / 120f;
-                _targetFOV = Mathf.Lerp(_baseFOV, _maxFOV, speedRatio * _fovSpeedInfluence);
+                _targetFOV = SpeedFov.Target(_baseFOV, _maxFOV, _fovSpeedInfluence, _physics.CurrentSpeedKmh);
 
                 // Lean-based camera tilt
                 float targetTilt = -_physics.LeanAngle * (_tiltAmount / 45f);
@@ -736,6 +739,32 @@ namespace Shredsquatch.Player
                 Transform t = _camera != null ? _camera.transform : transform;
                 return new Ray(t.position, t.forward);
             }
+        }
+
+        /// <summary>
+        /// How far the player has turned the look from straight ahead, degrees to the right (-180 to
+        /// 180). Only look input moves it (the mouse, the right stick, a finger on the view): spins,
+        /// flips and wipeouts turn the rider and the view with it, not this. It eases back to 0 when
+        /// the look is left alone (first person 1.5 s, chase view 1.2 s, touch 0.5 s). A quick throw
+        /// follows the look instead of the rider's travel from 60 degrees.
+        /// </summary>
+        public float LookYaw => Mathf.DeltaAngle(0f, _yRotation);
+
+        /// <summary>
+        /// Turn the player's own look to yawDegrees right of straight ahead and pitchDegrees down
+        /// (negative looks up, kept inside this view's range), as look input would, and start the
+        /// wait before it eases back again. For scripted views and tests.
+        /// </summary>
+        public void SetLook(float yawDegrees, float pitchDegrees)
+        {
+            if (float.IsNaN(yawDegrees) || float.IsNaN(pitchDegrees)) return;
+            _yRotation = Mathf.DeltaAngle(0f, yawDegrees);
+            _xRotation = ThirdPerson ? Mathf.Clamp(pitchDegrees, ChasePitchMin, ChasePitchMax)
+                : Mathf.Clamp(pitchDegrees, -_maxLookUp, _maxLookDown);
+            _smoothedInput = Vector2.zero;
+            _inputVelocity = Vector2.zero;
+            _settlePitch = false;
+            _lookIdle = 0f;
         }
 
         /// <summary>Switch between first person and the chase view.</summary>
