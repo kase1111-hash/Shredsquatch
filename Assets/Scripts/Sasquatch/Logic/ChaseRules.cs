@@ -51,6 +51,14 @@ namespace Shredsquatch.Sasquatch
         /// </summary>
         public const float FarPace = 32.25f;
 
+        /// <summary>
+        /// m/s: a later Sasquatch's far pace (FarPace, or its own Base if higher, times GenerationScale
+        /// for each one before it) is never more than this. It sits under a gold-ski tuck on every
+        /// grade of the course (33.0 m/s at 0.30, 34.6 at 0.20), so gold skis, or stomps with Nitro,
+        /// can still pull clear of any generation.
+        /// </summary>
+        public const float FarPaceCap = 32.9f;
+
         /// <summary>While the rider is down (tumbling, settling or getting up) the band is at least this.</summary>
         public const float DownBand = 1.6f;
 
@@ -120,18 +128,32 @@ namespace Shredsquatch.Sasquatch
         }
 
         /// <summary>
-        /// The pace it heads for (m/s): Base times Band, held to FarPace (or Base, if higher) past
-        /// MatchGap while the rider is up, times BoardSpeed.ChasePace of the grade under it; never
-        /// more than MaxPace and never below 0 (NaN gives 0).
+        /// The pace it heads for (m/s), times BoardSpeed.ChasePace of the grade under it; never more
+        /// than MaxPace and never below 0 (NaN gives 0). With the rider down: Base times Band. With the
+        /// rider up: Base held to BaseCap, times Band, so a later, faster Sasquatch still lets a
+        /// flawless tuck hold the red line on every grade; past MatchGap that is held to FarPace (or
+        /// Base, if higher) times GenerationScale for each earlier Sasquatch, at most FarPaceCap, so a
+        /// later one closes faster from far back while gold skis can still get away.
         /// </summary>
         public static float Pace(float km, int generation, float gap, bool riderDown, float grade)
         {
             float b = Base(km, generation);
-            float run = b * Band(gap, riderDown);
-            if (!riderDown && gap > MatchGap)
+            float run;
+            if (riderDown)
             {
-                float most = FarPace > b ? FarPace : b;
-                if (run > most) run = most;
+                run = b * Band(gap, true);
+            }
+            else
+            {
+                float near = b < BaseCap ? b : BaseCap;
+                run = near * Band(gap, false);
+                if (gap > MatchGap)
+                {
+                    float most = generation > 0 ? FarPace * MathF.Pow(GenerationScale, generation) : FarPace;
+                    if (b > most) most = b;
+                    if (most > FarPaceCap) most = FarPaceCap;
+                    if (run > most) run = most;
+                }
             }
             float p = run * BoardSpeed.ChasePace(grade);
             if (!(p > 0f)) return 0f;

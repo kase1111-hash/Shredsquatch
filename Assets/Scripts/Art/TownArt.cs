@@ -14,8 +14,8 @@ namespace Shredsquatch.Art
     /// stripes and lime takeoff bands, the benches, the garden sets, the string lights and the
     /// snowmen, which do not). One renderer per part, so a chunk costs about two dozen draws. Items
     /// are drawn in priority tiers while the triangles stay under the budget: tier 0 always (the
-    /// street and everything solid or ridden), then tier 1 in order (garden sets, string lights,
-    /// bandstands, snowmen, back-lane lamps, shop signs) until the budget is spent. The Light look
+    /// street and everything solid or ridden), then tier 1 in order (garden sets, string lights and
+    /// their garlands, bandstands, snowmen, back-lane lamps, shop signs) until the budget is spent. The Light look
     /// (Low quality and phones, which draw no shadows) is lighter shapes on a smaller budget with
     /// fewer colours, all in "TownSolids" ("TownFlat" is empty), about 15 draws a chunk. Every
     /// colour is the town's own, so the glow parts' shared materials can be dimmed by day
@@ -882,6 +882,22 @@ namespace Shredsquatch.Art
                     Flat.Push().Translate(x, 6.25f - sag, front).Box(0.16f, 0.16f, 0.16f).Pop();
                 }
                 Flat.Pop();
+
+                // An evergreen garland swagged along the eaves just above the bulbs, in the same swags
+                FaceStreet(Solids, shop, floor);
+                P(Solids, "Evergreen");
+                for (int i = 0; i + 1 < n; i++)
+                {
+                    float x0 = -len * 0.5f + (i + 0.5f) * len / n, x1 = -len * 0.5f + (i + 1.5f) * len / n;
+                    float y0 = 6.45f - 0.25f * (float)Math.Sin(Math.PI * ((i % 6) + 0.5) / 6.0);
+                    float y1 = 6.45f - 0.25f * (float)Math.Sin(Math.PI * (((i + 1) % 6) + 0.5) / 6.0);
+                    float run = x1 - x0, drop = y1 - y0;
+                    float span = (float)Math.Sqrt(run * run + drop * drop);
+                    float tilt = (float)(Math.Atan2(drop, run) * 180.0 / Math.PI);
+                    Solids.Push().Translate((x0 + x1) * 0.5f, (y0 + y1) * 0.5f, front - 0.05f).RotateZ(tilt)
+                        .Box(span + 0.06f, 0.2f, 0.2f).Pop();
+                }
+                Solids.Pop();
             }
 
             private void Sign(in TownItem shop)

@@ -233,10 +233,20 @@ namespace Shredsquatch.Tests.PlayMode
             Assert.IsTrue(crash.Knockdown(down - _rider.transform.forward, 60f), "the knockdown should take");
             Assert.AreEqual(0, _tracks.CountOf(TrackKind.Slide), "no sitzmark until the slide stops");
 
+            // While the body slides it smears the snow (body-slide segments, also TrackKind.Slide), so
+            // the count is read every frame until the slide stops; the stamp then adds its two
+            // segments, plus at most the smear's one pending section that the stamp's lift lays
             float until = Time.time + 2f;
-            while (crash.IsInRagdoll && Time.time < until) yield return null;
+            int beforeStop = 0;
+            while (crash.IsInRagdoll && Time.time < until)
+            {
+                if (stops == 0) beforeStop = _tracks.CountOf(TrackKind.Slide);
+                yield return null;
+            }
             Assert.AreEqual(1, stops, "the slide should stop once");
-            Assert.AreEqual(2, _tracks.CountOf(TrackKind.Slide), "a crash on the snow should leave one sitzmark (two segments)");
+            Assert.Greater(beforeStop, 0, "the sliding body should smear the snow");
+            int added = _tracks.CountOf(TrackKind.Slide) - beforeStop;
+            Assert.That(added, Is.InRange(2, 3), "a crash on the snow should leave one sitzmark (two segments) where the slide stops");
 
             yield return HoldStill();
 

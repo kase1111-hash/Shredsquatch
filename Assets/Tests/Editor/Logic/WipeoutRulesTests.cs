@@ -267,6 +267,31 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void Obstacle_BouncesAway_NeverOnIntoWhatWasHit()
+        {
+            // A trunk dead ahead on the fall line at 70 km/h: thrown aside (to the right), at the bounce's speed
+            WipeoutRules.SlideStart(WipeoutCause.Obstacle, 0f, 1f, 70f, 0f, -1f, 70f, out float vx, out float vz);
+            Assert.That(vz, Is.LessThanOrEqualTo(0f), "head on: not on along the travel, into the trunk");
+            Assert.That(vx, Is.GreaterThan(0f), "straight on: to the right");
+            Assert.That(MathF.Sqrt(vx * vx + vz * vz), Is.EqualTo(70f / 3.6f * WipeoutRules.ObstacleCarry).Within(1e-3f));
+
+            // Hit 30 degrees off the nose, riding straight across to 60 degrees down either way: away from the contact
+            for (int a = -60; a <= 60; a += 30)
+            {
+                float ta = a * MathF.PI / 180f;
+                float tx = MathF.Cos(ta), tz = MathF.Sin(ta) * 0.5f + 0.5f;   // across the slope, a little down
+                float l = MathF.Sqrt(tx * tx + tz * tz);
+                tx /= l;
+                tz /= l;
+                // The contact 30 degrees to the right of the nose: the push points back and to the left
+                float c = MathF.Cos(MathF.PI * 150f / 180f), s = MathF.Sin(MathF.PI * 150f / 180f);
+                float px = tx * c + tz * s, pz = -tx * s + tz * c;
+                WipeoutRules.SlideStart(WipeoutCause.Obstacle, tx, tz, 70f, px, pz, 70f, out vx, out vz);
+                Assert.That(vx * px + vz * pz, Is.GreaterThan(0f), "travel " + a + ": away from what was hit");
+            }
+        }
+
+        [Test]
         public void Knockdown_HeadOn_IsThrownAsideAtLeast5()
         {
             // Standing still, hit by something coming straight up the slope

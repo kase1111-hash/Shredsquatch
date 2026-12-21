@@ -11,7 +11,8 @@ namespace Shredsquatch.Terrain
     /// <summary>
     /// Builds the cabins and ski lodges that StructureLayout places, in the chunk that owns each.
     /// A cabin is ridden as a ramp: a snow drift up its buried uphill roof to a lip on the ridge,
-    /// with an auto-launch zone there, a roof the rider slides off if too slow to launch, and
+    /// with a kicker's takeoff zone there (the lime band: jump in it to pop; it never launches on
+    /// its own), a roof the rider slides off if they ride over without jumping, and
     /// walls and a plinth that are solid only where the drift, the roof and the landing leave
     /// room. A lodge is a landmark and a solid. Rideable parts go on the Ground layer untagged;
     /// crash solids are boxes tagged Rock on the Obstacles layer. The layout has already kept the

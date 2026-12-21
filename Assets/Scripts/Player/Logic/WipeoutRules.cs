@@ -86,6 +86,7 @@ namespace Shredsquatch.Player
         public const float ObstacleCarry = 0.25f;           // stopped dead: a small bounce aside...
         public const float ObstacleMaxSpeed = 6f;
         public const float ObstacleAside = 1.2f;            // ...mostly away from what was hit
+        public const float ObstacleSideShare = 0.5f;        // a bounce left slower than this share by the never-uphill rule goes aside instead
         public const float KnockCarry = 0.3f;               // knocked down: this share of the rider's own speed...
         public const float KnockPushShare = 0.45f;          // ...plus this share of the impact speed along the push
         public const float KnockMaxSpeed = 14f;
@@ -146,7 +147,8 @@ namespace Shredsquatch.Player
         /// and never faster than the cause's cap. travel: the way the rider was going (unit or zero),
         /// riderKmh their speed; push: the way the hit throws them (any length; zero for none);
         /// impactKmh: how hard it hit.
-        /// Obstacle: a small bounce, mostly away from what was hit (push = away from the contact).
+        /// Obstacle: a small bounce, mostly away from what was hit (push = away from the contact): the
+        /// travel reflected off the contact and turned aside; a head-on hit on the fall line goes aside.
         /// Knockdown: some of the rider's own speed plus a share of the impact along the push.
         /// Landing: on down the way of travel at most of the landing speed. Edge catch: half the speed on.
         /// </summary>
@@ -158,6 +160,7 @@ namespace Shredsquatch.Player
             Normalise(ref travelX, ref travelZ);
             Normalise(ref pushX, ref pushZ);
             float cap;
+            float bounce = 0f;   // the obstacle bounce's speed; 0 for the other causes
             switch (cause)
             {
                 case WipeoutCause.Knockdown:
@@ -177,15 +180,19 @@ namespace Shredsquatch.Player
                     break;
                 default:
                 {
-                    // Bounced off: the travel turned aside, away from the contact (push's part across the travel)
+                    // Bounced off: the travel reflected off the contact (its part into what was hit
+                    // turned back), then turned aside, away from the contact (push's part across the travel)
+                    float into = travelX * pushX + travelZ * pushZ;
+                    float back = into < 0f ? -2f * into : 0f;
                     float along = pushX * travelX + pushZ * travelZ;
                     float asideX = pushX - along * travelX, asideZ = pushZ - along * travelZ;
                     Normalise(ref asideX, ref asideZ);
-                    float dx = travelX + ObstacleAside * asideX, dz = travelZ + ObstacleAside * asideZ;
+                    float dx = travelX + back * pushX + ObstacleAside * asideX;
+                    float dz = travelZ + back * pushZ + ObstacleAside * asideZ;
                     Normalise(ref dx, ref dz);
-                    float s = rider * ObstacleCarry;
-                    vx = dx * s;
-                    vz = dz * s;
+                    bounce = rider * ObstacleCarry;
+                    vx = dx * bounce;
+                    vz = dz * bounce;
                     cap = ObstacleMaxSpeed;
                     break;
                 }
@@ -193,6 +200,16 @@ namespace Shredsquatch.Player
 
             if (vz < 0f) vz = 0f;   // never uphill: a hit from below throws the body aside, not back up
             float speed = (float)Math.Sqrt(vx * vx + vz * vz);
+            if (bounce > 0f && speed < ObstacleSideShare * bounce)
+            {
+                // Thrown back up the slope (a head-on hit on the fall line): that bounce is gone, so the
+                // body is thrown aside at the bounce's speed, to the push's side (the right when
+                // straight on), never on into what it hit
+                float side = pushX > 1e-4f ? 1f : pushX < -1e-4f ? -1f : (vx < -1e-4f ? -1f : 1f);
+                vx = side * bounce;
+                vz = 0f;
+                speed = bounce;
+            }
             if (cause == WipeoutCause.Knockdown && speed < KnockMinSpeed)
             {
                 // Hit head-on (or by something slow): thrown aside, to the push's side (the right when straight on)

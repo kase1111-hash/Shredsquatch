@@ -40,7 +40,7 @@ namespace Shredsquatch.Tests.Editor
             double tumble = WipeoutRules.TumbleSeconds(kmh);
             double downFor = WipeoutRules.DownSeconds(kmh);
             double lockedFor = WipeoutRules.LockedSeconds(kmh);
-            // Thrown off something dead ahead: the slide's start speed down the fall line
+            // Thrown off something dead ahead: the slide's start speed down the fall line (none: a head-on bounce goes aside)
             WipeoutRules.SlideStart(WipeoutCause.Obstacle, 0f, 1f, kmh, 0f, -1f, kmh, out float _, out float slide);
 
             double time = 0.0, smallest = gap0;

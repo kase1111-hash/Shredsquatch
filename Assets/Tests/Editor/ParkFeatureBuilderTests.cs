@@ -583,7 +583,8 @@ namespace Shredsquatch.Tests.Editor
             return 0.5 + 0.5 * System.Math.Sin(x / 83.0 + 0.4) * System.Math.Cos(z / 67.0 - 1.1);
         }
 
-        // The park lines and the runs, and nothing else that shapes the slope or takes ground
+        // The park lines and the runs, and nothing else that shapes the slope or takes ground (the
+        // chairlifts and slalom courses take ground beside the runs, where these chunks' forest is)
         private static TerrainFeatureSettings LinesAndRuns()
         {
             return new TerrainFeatureSettings
@@ -594,7 +595,9 @@ namespace Shredsquatch.Tests.Editor
                 Cliffs = false,
                 Glacier = false,
                 Structures = false,
-                Relief = false
+                Relief = false,
+                Lifts = false,
+                Slalom = false
             };
         }
 

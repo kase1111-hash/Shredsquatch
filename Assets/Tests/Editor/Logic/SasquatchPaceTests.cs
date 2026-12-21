@@ -2,6 +2,7 @@ using System;
 using NUnit.Framework;
 using Shredsquatch.Core;
 using Shredsquatch.Player;
+using Shredsquatch.Powerups;
 using Shredsquatch.Sasquatch;
 
 namespace Shredsquatch.Tests.Editor
@@ -112,8 +113,10 @@ namespace Shredsquatch.Tests.Editor
             float g = 0.2f;
             float scale = BoardSpeed.ChasePace(g);
             Assert.AreEqual(ChaseRules.FarPace * scale, ChaseRules.Pace(20f, 0, 700f, false, g), 1e-3f);
-            Assert.AreEqual(ChaseRules.Base(30f, 3) * scale, ChaseRules.Pace(30f, 3, 700f, false, g), 1e-3f,
-                "a later, faster one runs at least at its own pace");
+            Assert.AreEqual(ChaseRules.FarPaceCap * scale, ChaseRules.Pace(30f, 3, 700f, false, g), 1e-3f,
+                "a later, faster one closes faster from far back, up to the far cap");
+            Assert.Greater(ChaseRules.Pace(30f, 1, 700f, false, g), ChaseRules.Pace(30f, 0, 700f, false, g),
+                "the next one closes faster from far back");
             Assert.AreEqual(Math.Min(ChaseRules.MaxPace, ChaseRules.Base(20f, 0) * ChaseRules.DownBand * scale),
                 ChaseRules.Pace(20f, 0, 700f, true, g), 1e-3f);
             Assert.AreEqual(ChaseRules.Base(20f, 0) * ChaseRules.NearBand * scale, ChaseRules.Pace(20f, 0, 100f, false, g), 1e-3f);
@@ -128,6 +131,30 @@ namespace Shredsquatch.Tests.Editor
             {
                 float rider = BoardSpeed.Top(120f * KmhToMs, g, 1f) / (1f + g * g);
                 Assert.LessOrEqual(ChaseRules.Base(100f, 0) * BoardSpeed.ChasePace(g), rider + 1e-3f, "grade " + g);
+            }
+        }
+
+        [Test]
+        public void EveryGeneration_LetsAFlawlessTuckHoldTheRedLine_AndGoldSkisGetAway()
+        {
+            // However many Sasquatches came before, the one at the red zone's edge never out-runs a
+            // flawless tuck, and far back it never out-runs a gold-ski tuck, on every grade
+            for (int gen = 0; gen <= 6; gen++)
+            {
+                for (float km = 5f; km <= 100f; km += 2.5f)
+                {
+                    for (float g = 0.15f; g <= 0.3001f; g += 0.01f)
+                    {
+                        float flawless = TuckSpeed(g);
+                        float gold = BoardSpeed.Top(120f * KmhToMs, g, SpeedPerks.GoldSkisScale) / (1f + g * g);
+                        string at = "generation " + gen + ", " + km + " km, grade " + g;
+                        Assert.LessOrEqual(ChaseRules.Pace(km, gen, ChaseRules.RedZone, false, g), flawless + 1e-3f, at);
+                        foreach (float gap in new[] { 700f, 900f, 999f })
+                        {
+                            Assert.Less(ChaseRules.Pace(km, gen, gap, false, g), gold, at + ", " + gap + " m");
+                        }
+                    }
+                }
             }
         }
 

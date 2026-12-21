@@ -1,6 +1,5 @@
 using System.Collections;
 using System.Collections.Generic;
-using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -125,15 +124,20 @@ namespace Shredsquatch.Tests.PlayMode
             MoveRider(1100f);
             yield return null;
 
-            FieldInfo ragdoll = typeof(CrashHandler).GetField("_isInRagdoll", BindingFlags.Instance | BindingFlags.NonPublic);
-            Assert.IsNotNull(ragdoll, "CrashHandler._isInRagdoll was renamed: update this test");
+            // Put down through the wipeout itself (no ground here, so the tumble waits out its air hold)
             CrashHandler crash = _playerObj.GetComponent<CrashHandler>();
-
-            ragdoll.SetValue(crash, true);
+            Assert.IsTrue(crash.Knockdown(_playerObj.transform.position + Vector3.forward, 60f), "the knockdown should take");
+            Assert.IsTrue(crash.IsDown);
             _sasquatch.TickGone(ChaseRules.RespawnMaxSeconds + 10f);
             Assert.IsTrue(_sasquatch.IsGone, "never while the rider is down");
 
-            ragdoll.SetValue(crash, false);
+            float waited = 0f;
+            while (crash.IsDown && waited < 10f)
+            {
+                waited += Time.deltaTime;
+                yield return null;
+            }
+            Assert.IsFalse(crash.IsDown, "the rider gets back up");
             _sasquatch.TickGone(0.1f);
             Assert.IsTrue(_sasquatch.IsActive);
         }

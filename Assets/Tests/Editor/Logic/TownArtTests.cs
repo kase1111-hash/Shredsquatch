@@ -123,6 +123,22 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void Shops_WearAGarland_AlongTheirEaves()
+        {
+            // A shop on its own: its string-light pass swags an evergreen garland, a box between each
+            // pair of bulbs, on the existing Evergreen part (no new material)
+            TownItem shop = ChunkItems(42, 0, 37).First(i => i.Kind == TownItemKind.Shop);
+            var items = new List<TownItem> { shop };
+            foreach (bool light in new[] { false, true })
+            {
+                ArtModel solids = TownArt.Build(42, items, 0, 37 * Chunk, Ground(37 * Chunk), light, true, out _);
+                int bulbs = (int)(shop.Length / (light ? 1.4 : 0.8));
+                int evergreen = solids.Parts.Where(p => p.Name == "Evergreen").Sum(p => p.TriangleCount);
+                Assert.GreaterOrEqual(evergreen, 12 * (bulbs - 1), (light ? "Light" : "Medium") + ": a garland box between each pair of bulbs");
+            }
+        }
+
+        [Test]
         public void Parts_AreTheFixedSet()
         {
             int most = 0, mostLight = 0;

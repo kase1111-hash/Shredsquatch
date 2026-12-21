@@ -903,10 +903,19 @@ namespace Shredsquatch.Player
 
                 if (_slideActive)
                 {
-                    // A wipeout slide: the body goes where CrashHandler says, at its speed
-                    desired = _slideDir * _currentSpeed;
+                    // A wipeout slide: the body goes where CrashHandler says, at its speed over the
+                    // ground. CrashHandler plans the slide in flat metres, so the flat part is kept
+                    // whole and only tipped onto the slope; projecting it onto the slope would cut it
+                    // by cos^2 of the grade, and CrashHandler's tracking would then lurch to catch up.
+                    float upright = Mathf.Max(_groundNormal.y, 0.1f);
+                    float sx = _slideDir.x * _currentSpeed, sz = _slideDir.z * _currentSpeed;
+                    _velocity = new Vector3(sx, -(sx * _groundNormal.x + sz * _groundNormal.z) / upright, sz);
+                    _velocity.y -= _groundStickSpeed;
+                    TrackTravel();
+                    return;
                 }
-                else if (_boxLocked && _lockedSurface != null)
+
+                if (_boxLocked && _lockedSurface != null)
                 {
                     // Slide along the box axis and steer back toward its centre line
                     float lateral = _lockedSurface.LateralOffset(transform.position);

@@ -145,7 +145,12 @@ namespace Shredsquatch.Tests.Editor
             ParkFeatureBuilder.AddTakeoffZone(second, Spec(), mats);
             Assert.AreSame(made, mats.Takeoff);
             Assert.AreSame(made, second.Find("TakeoffBand").GetComponent<MeshRenderer>().sharedMaterial);
-            Assert.AreEqual(ParkFeatureBuilder.TakeoffColor, made.color);
+            // Per channel: the material's colour comes back through the shader's property, not bit for bit
+            Color want = ParkFeatureBuilder.TakeoffColor, got = made.color;
+            Assert.AreEqual(want.r, got.r, 1e-3f, "red");
+            Assert.AreEqual(want.g, got.g, 1e-3f, "green");
+            Assert.AreEqual(want.b, got.b, 1e-3f, "blue");
+            Assert.AreEqual(want.a, got.a, 1e-3f, "alpha");
         }
 
         [Test]
