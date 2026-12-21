@@ -5,6 +5,7 @@ using Shredsquatch.Core;
 using Shredsquatch.Player;
 using Shredsquatch.Tricks;
 using Shredsquatch.Sasquatch;
+using Shredsquatch.Slalom;
 using Shredsquatch.Wildlife;
 
 namespace Shredsquatch.Progression
@@ -250,6 +251,8 @@ namespace Shredsquatch.Progression
 
             // The animals report what they do through one static event
             WildlifeEvents.Happened += OnWildlife;
+            ChaseEvents.Happened += OnChase;
+            SlalomEvents.OnNews += OnSlalom;
         }
 
         /// <summary>
@@ -321,6 +324,8 @@ namespace Shredsquatch.Progression
             }
 
             WildlifeEvents.Happened -= OnWildlife;
+            ChaseEvents.Happened -= OnChase;
+            SlalomEvents.OnNews -= OnSlalom;
 
             if (_trickController != null)
             {
@@ -426,6 +431,31 @@ namespace Shredsquatch.Progression
             if (_saveData == null) return;
 
             MogulAchievements.OnTargetScored(score.Kind, this);
+        }
+
+        /// <summary>
+        /// The chase: getting 1000 m clear unlocks Escape Artist (TryUnlock saves it at once). A
+        /// Sasquatch that is lost, or a new one that comes on 450 m behind, is not a close call
+        /// escaped, so the close call starts over.
+        /// </summary>
+        private void OnChase(ChaseNews news)
+        {
+            if (news.Moment == ChaseMoment.Escaped || news.Moment == ChaseMoment.GaveUp
+                || news.Moment == ChaseMoment.Respawned)
+            {
+                _wasInPulsingRed = false;
+            }
+            if (_saveData == null) return;
+
+            ChaseAchievements.OnChase(news.Moment, this);
+        }
+
+        /// <summary>A slalom ridden clean, every gate, unlocks Slalom Ace.</summary>
+        private void OnSlalom(SlalomNews news)
+        {
+            if (_saveData == null) return;
+
+            ChaseAchievements.OnSlalom(news.Moment, news.Clean, this);
         }
 
         private bool _wasInPulsingRed;

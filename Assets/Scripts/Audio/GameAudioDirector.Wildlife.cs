@@ -31,7 +31,9 @@ namespace Shredsquatch.Audio
         private void OnEnable()
         {
             // A duplicate director destroys itself in Awake and must not listen
-            if (Instance != this || _hearingWildlife) return;
+            if (Instance != this) return;
+            HearTown();
+            if (_hearingWildlife) return;
 
             WildlifeEvents.Happened += HandleWildlife;
             _hearingWildlife = true;
@@ -39,6 +41,7 @@ namespace Shredsquatch.Audio
 
         private void OnDisable()
         {
+            StopHearingTown();
             if (!_hearingWildlife) return;
 
             WildlifeEvents.Happened -= HandleWildlife;

@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.AI;
 using Shredsquatch.Core;
+using Shredsquatch.Terrain;
 using Shredsquatch.Throwing;
 
 namespace Shredsquatch.Sasquatch
@@ -14,8 +15,8 @@ namespace Shredsquatch.Sasquatch
         [SerializeField] private AudioSource _roarAudio;
 
         // Cached component references
-        private Player.SnowboardPhysics _playerPhysics;
         private Player.PlayerController _playerController;
+        private Player.CrashHandler _playerCrash;
         private Player.CrevasseWatcher _playerCrevasse;     // added to the rider after the rest: looked up lazily
         private float _nextCrevasseLookup;
 
@@ -42,9 +43,15 @@ namespace Shredsquatch.Sasquatch
         private bool _isRepelled;
         private float _repelTimer;
 
-        // Rubber-band state
-        private float _rubberBandMultiplier = 1f;
-        private float _smoothedPlayerSpeed;
+        // The chase's cycle (first Sasquatch, escape or give-up, a pause, a faster one) and the
+        // watch that puts it back on the snow when it is stuck or off the ground
+        private ChaseCycle _cycle = new ChaseCycle(1);
+        private readonly StuckWatch _stuck = new StuckWatch();
+        private SasquatchClock _clock;
+        private TerrainGenerator _terrain;
+        private float _gap;          // course gap: the rider's z minus its z
+        private float _targetPace;   // m/s it heads for this frame (ChaseRules.Pace)
+        private int _seed = 1;
 
         // Ground following for the direct-movement fallback (no NavMesh on procedural terrain)
         private int _groundMask;
@@ -74,6 +81,30 @@ namespace Shredsquatch.Sasquatch
         /// <summary>How dazed it looks, 0 to 1: comes on fast with a stun, eases off as it comes round.</summary>
         public float Daze => _stun.Daze;
 
+        /// <summary>
+        /// Course gap (m): the rider's z minus its z, positive while it is behind. Updated each
+        /// hunting frame; the gap it had when it went (escaped or gave up) while gone; 0 before the first.
+        /// </summary>
+        public float ChaseGap => _gap;
+
+        /// <summary>0 for the run's first Sasquatch, +1 for each after an escape or a give-up.</summary>
+        public int Generation => _cycle.Generation;
+
+        /// <summary>Waiting for the first, hunting, or gone between one and the next.</summary>
+        public ChasePhase Phase => _cycle.Phase;
+
+        /// <summary>Sasquatches the rider got 1000 m clear of this run.</summary>
+        public int Escapes => _cycle.Escapes;
+
+        /// <summary>Sasquatches that gave up on the rider this run.</summary>
+        public int GiveUps => _cycle.GiveUps;
+
+        /// <summary>True between an escape or give-up and the next spawn (the object is switched off).</summary>
+        public bool IsGone => _cycle.Phase == ChasePhase.Gone;
+
+        /// <summary>The pace (m/s) it is heading for this frame (ChaseRules.Pace; 0 while gone).</summary>
+        public float ChasePace => IsGone ? 0f : _targetPace;
+
         // Events
         public event System.Action OnSpawn;
         public event System.Action OnCatchPlayer;
@@ -83,6 +114,16 @@ namespace Shredsquatch.Sasquatch
         {
             _groundMask = LayerMask.GetMask("Ground");
             if (_groundMask == 0) _groundMask = ~0;
+
+            // The clock that counts the gone spell lives beside it, since this object is switched
+            // off while it is gone
+            if (_clock == null)
+            {
+                var clock = new GameObject("SasquatchClock");
+                clock.transform.SetParent(transform.parent, false);
+                _clock = clock.AddComponent<SasquatchClock>();
+                _clock.Owner = this;
+            }
 
             // The run, roar and lunge are procedural; make sure every Sasquatch has them
             if (GetComponent<SasquatchAnimator>() == null)
@@ -128,6 +169,9 @@ namespace Shredsquatch.Sasquatch
 
         private void OnDestroy()
         {
+            if (_clock != null) Destroy(_clock.gameObject);
+            _clock = null;
+
             if (GameManager.Instance != null)
             {
                 GameManager.Instance.OnDistanceChanged -= CheckSpawnCondition;
@@ -170,10 +214,17 @@ namespace Shredsquatch.Sasquatch
             // drives the rumble and the camera shake), under the pause menu
             if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameState.Playing) return;
 
+            float dt = Time.deltaTime;
             UpdateDistance();
-            UpdateRubberBand();
+            if (_player != null) _gap = _player.position.z - transform.position.z;
+            UpdatePace();
+            float startZ = transform.position.z;
             UpdateMovement();
             CheckCatch();
+
+            // A catch comes first: a catch at the escape frame ends the run, and pays nothing
+            if (_isActive) UpdateCycle(dt);
+            if (_isActive) UpdateStuck(dt, transform.position.z - startZ);
             UpdateVisuals();
             UpdateRepellent();
             _stun.Tick(Time.deltaTime);
@@ -183,30 +234,45 @@ namespace Shredsquatch.Sasquatch
         {
             if (_hasSpawned) return;
 
-            if (distanceKm >= Constants.Sasquatch.SpawnDistance)
+            if (distanceKm >= ChaseRules.SpawnKm)
             {
-                Spawn();
+                if (_player == null) return;
+                _cycle.Begin();
+                _hasSpawned = true;
+                SpawnAt(ChaseRules.FirstGap, ChaseMoment.Spawned);
             }
         }
 
-        private void Spawn()
+        /// <summary>
+        /// Bring it on gap metres up the course from the rider, already running at its pace: the
+        /// run's first (Spawned) or the next one after an escape or a give-up (Respawned).
+        /// </summary>
+        private void SpawnAt(float gap, ChaseMoment why)
         {
             if (_player == null) return;
 
-            _hasSpawned = true;
             _isActive = true;
             gameObject.SetActive(true);
+            FindTerrain();
 
-            // Spawn uphill from player (negative Z direction, since the player travels +Z downhill).
-            // Using the world Z-axis instead of _player.forward prevents the Sasquatch from
-            // spawning beside or in front of the player when they are mid-carve.
-            Vector3 spawnPos = _player.position - Vector3.forward * 800f;
-            spawnPos.y = SampleGroundHeight(spawnPos, _player.position.y);
-            transform.position = spawnPos;
+            // Straight up the course (negative Z, since the rider travels +Z downhill), not behind
+            // the rider's facing, so it never appears beside or ahead of a rider mid-carve
+            Vector3 rider = _player.position;
+            float z = rider.z - gap;
+            transform.position = new Vector3(rider.x, GroundY(rider.x, z, rider.y), z);
             LookAtPlayerHorizontally();
 
+            _gap = gap;
+            _isRepelled = false;
+            _repelTimer = 0f;
+            _stun.Reset();
+            _stuck.Restart();
+            _velocity = Vector3.zero;
+            _currentSpeed = ChaseRules.Pace(RunKm(), _cycle.Generation, gap, false, GradeHere());
+            _targetPace = _currentSpeed;
+
             // Known before anyone is told it has appeared: listeners read the distance at once
-            _currentDistance = Vector3.Distance(transform.position, _player.position);
+            _currentDistance = Vector3.Distance(transform.position, rider);
 
             // Dramatic entrance
             PlayRoar();
@@ -217,8 +283,23 @@ namespace Shredsquatch.Sasquatch
             }
 
             OnSpawn?.Invoke();
+            ChaseEvents.Raise(new ChaseNews(why, _cycle.Generation, 0, gap, _cycle.Escapes, _cycle.GiveUps));
+        }
 
-            Debug.Log("Sasquatch has spawned!");
+        /// <summary>
+        /// Count the gone spell on (SasquatchClock calls it every frame while the Sasquatch is
+        /// switched off). Does nothing unless gone and the game is Playing. A respawn happens inside it.
+        /// </summary>
+        public void TickGone(float dt)
+        {
+            if (_cycle.Phase != ChasePhase.Gone || _player == null) return;
+            GameManager gm = GameManager.Instance;
+            if (gm == null || gm.CurrentState != GameState.Playing) return;
+
+            if (_cycle.Tick(dt, 0f, RiderDown()) == ChaseMoment.Respawned)
+            {
+                SpawnAt(_cycle.StartGap, ChaseMoment.Respawned);
+            }
         }
 
         private void UpdateDistance()
@@ -229,53 +310,94 @@ namespace Shredsquatch.Sasquatch
             OnDistanceChanged?.Invoke(_currentDistance);
         }
 
-        private void UpdateRubberBand()
+        private void UpdatePace()
+        {
+            _targetPace = ChaseRules.Pace(RunKm(), _cycle.Generation, _gap, RiderDown(), GradeHere());
+        }
+
+        private void UpdateCycle(float dt)
+        {
+            ChaseMoment moment = _cycle.Tick(dt, _gap, RiderDown());
+            if (moment == ChaseMoment.Escaped || moment == ChaseMoment.GaveUp) Despawn(moment);
+        }
+
+        /// <summary>It escaped from view or gave up: pay the rider, tell the game, and switch it off until the next.</summary>
+        private void Despawn(ChaseMoment why)
+        {
+            int points = _cycle.LastPoints;
+            if (GameManager.Instance != null && points > 0) GameManager.Instance.AddBonusScore(points);
+            ChaseEvents.Raise(new ChaseNews(why, _cycle.Generation, points, _gap, _cycle.Escapes, _cycle.GiveUps));
+
+            _isActive = false;
+            _velocity = Vector3.zero;
+            _currentSpeed = 0f;
+            _currentDistance = float.MaxValue;   // nowhere near while it is gone
+            if (_proximityAudio != null)
+            {
+                _proximityAudio.volume = 0f;
+                if (_proximityAudio.isPlaying) _proximityAudio.Pause();
+            }
+            gameObject.SetActive(false);
+        }
+
+        /// <summary>Put it back on the snow behind the rider when it has stuck fast or left the ground.</summary>
+        private void UpdateStuck(float dt, float movedZ)
         {
             if (_player == null) return;
+            Vector3 p = transform.position;
+            float pace = _stun.IsStunned ? 0f : _targetPace * (_isRepelled ? Constants.Powerup.RepellentSlowdown : 1f);
+            if (!_stuck.Tick(dt, p.x, p.y, p.z, GroundY(p.x, p.z, p.y), movedZ, pace)) return;
 
-            // Cache player physics component if needed
-            if (_playerPhysics == null)
-            {
-                _playerPhysics = _player.GetComponent<Player.SnowboardPhysics>();
-            }
+            float gap = StuckWatch.PutBackGap(_gap);
+            Vector3 rider = _player.position;
+            float z = rider.z - gap;
+            transform.position = new Vector3(rider.x, GroundY(rider.x, z, rider.y), z);
+            LookAtPlayerHorizontally();
+            _gap = gap;
+            _currentSpeed = _targetPace;
+            _currentDistance = Vector3.Distance(transform.position, rider);
+        }
 
-            // Get player speed from SnowboardPhysics (smoothed to avoid jitter)
-            float playerSpeed = _playerPhysics != null ? _playerPhysics.CurrentSpeed : 0f;
-            _smoothedPlayerSpeed = Mathf.Lerp(_smoothedPlayerSpeed, playerSpeed, Time.deltaTime * 2f);
-
-            // Rubber-band based on distance
-            if (_currentDistance > Constants.Sasquatch.FarThreshold)
-            {
-                // Player is far ahead - speed up
-                _rubberBandMultiplier = Constants.Sasquatch.BurstSpeedMod;
-            }
-            else if (_currentDistance < Constants.Sasquatch.CloseThreshold)
-            {
-                // Player is close - slow down slightly
-                _rubberBandMultiplier = Constants.Sasquatch.TiredSpeedMod;
-            }
-            else
-            {
-                // In target range - match player roughly
-                _rubberBandMultiplier = 1f;
-            }
-
-            // If player crashed, speed up more
+        /// <summary>The rider is tumbling, settling or getting up.</summary>
+        private bool RiderDown()
+        {
+            if (_player == null) return false;
             if (_playerController == null) _playerController = _player.GetComponent<Player.PlayerController>();
-            if (_playerController != null && _playerController.IsInRagdoll())
-            {
-                _rubberBandMultiplier = Constants.Sasquatch.BurstSpeedMod * 1.2f;
-            }
+            if (_playerCrash == null) _playerCrash = _player.GetComponent<Player.CrashHandler>();
+            bool ragdoll = _playerController != null ? _playerController.IsInRagdoll() : _playerCrash != null && _playerCrash.IsInRagdoll;
+            return ragdoll || (_playerCrash != null && _playerCrash.IsRecovering);
+        }
+
+        private static float RunKm()
+        {
+            return GameManager.Instance != null ? GameManager.Instance.CurrentRun.Distance : ChaseRules.SpawnKm;
+        }
+
+        private float GradeHere()
+        {
+            return (float)CourseMap.Grade(transform.position.z);
+        }
+
+        private void FindTerrain()
+        {
+            if (_terrain == null) _terrain = FindAnyObjectByType<TerrainGenerator>();
+        }
+
+        /// <summary>The snow's height at (x, z): the terrain's own (loaded or modelled), else a raycast for scenes without one.</summary>
+        private float GroundY(float x, float z, float fallback)
+        {
+            if (_terrain != null) return _terrain.GroundHeightAt(x, z);
+            return SampleGroundHeight(new Vector3(x, fallback, z), fallback);
         }
 
         private void UpdateMovement()
         {
             if (_player == null) return;
 
-            // Calculate speed. Its pace follows the steepness as a board's top speed does (decision 13):
-            // a wipeout costs about what it does on the bunny grade
-            float targetSpeed = _baseSpeed * _rubberBandMultiplier
-                * Shredsquatch.Player.BoardSpeed.ChasePace((float)Shredsquatch.Terrain.CourseMap.Grade(transform.position.z));
+            // Its pace follows the steepness as a board's top speed does (decision 13), the gap
+            // (it closes from far back and eases off close in) and the distance ridden
+            // ChaseRules.Pace already follows the steepness and the gap
+            float targetSpeed = _targetPace;
 
             if (_isRepelled)
             {
@@ -303,7 +425,7 @@ namespace Shredsquatch.Sasquatch
                 toPlayer.y = 0f;
                 Vector3 direction = toPlayer.sqrMagnitude > 0.0001f ? toPlayer.normalized : Vector3.forward;
                 Vector3 next = from + direction * _currentSpeed * Time.deltaTime;
-                next.y = SampleGroundHeight(next, from.y);
+                next.y = GroundY(next.x, next.z, from.y);
                 transform.position = next;
                 LookAtPlayerHorizontally();
 
@@ -313,7 +435,7 @@ namespace Shredsquatch.Sasquatch
             // Animation
             if (_animator != null)
             {
-                _animator.SetFloat("Speed", _currentSpeed / _baseSpeed);
+                _animator.SetFloat("Speed", _currentSpeed / ChaseRules.BaseAtSpawn);
             }
         }
 
@@ -472,7 +594,15 @@ namespace Shredsquatch.Sasquatch
             _currentSpeed = 0f;
             _velocity = Vector3.zero;
             _stun.Reset();
-            _rubberBandMultiplier = 1f;
+            _stuck.Restart();
+            _gap = 0f;
+            _targetPace = 0f;
+            _repelTimer = 0f;
+
+            // A run's chase cycle follows the course's seed, so the same seed gives the same respawns
+            FindTerrain();
+            _seed = _terrain != null ? _terrain.Seed : 1;
+            _cycle = new ChaseCycle(_seed);
             _currentDistance = float.MaxValue;   // nowhere near, until it spawns again
             gameObject.SetActive(false);
         }
@@ -482,8 +612,8 @@ namespace Shredsquatch.Sasquatch
             _player = player;
 
             // Clear cached references so they get re-fetched
-            _playerPhysics = null;
             _playerController = null;
+            _playerCrash = null;
             _playerCrevasse = null;
             _nextCrevasseLookup = 0f;
         }

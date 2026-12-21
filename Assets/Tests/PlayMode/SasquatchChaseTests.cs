@@ -160,11 +160,13 @@ namespace Shredsquatch.Tests.PlayMode
             _gameManager.StartRun(GameMode.Standard);
             yield return null;
 
-            // Verify constants are set correctly for rubber-banding
-            Assert.Greater(Constants.Sasquatch.BurstSpeedMod, 1f,
-                "Burst speed modifier should be > 1 for catch-up");
-            Assert.Less(Constants.Sasquatch.TiredSpeedMod, 1f,
-                "Tired speed modifier should be < 1 when close");
+            // The rubber band that drives the chase (ChaseRules): faster far back, easing off close in
+            Assert.Greater(ChaseRules.FarBand, 1f,
+                "The far band should be > 1 for catch-up");
+            Assert.Less(ChaseRules.NearBand, 1f,
+                "The near band should be < 1 when close");
+            Assert.Greater(ChaseRules.Band(800f, false), ChaseRules.Band(300f, false));
+            Assert.Greater(ChaseRules.Band(300f, false), ChaseRules.Band(100f, false));
         }
 
         [UnityTest]
@@ -205,14 +207,12 @@ namespace Shredsquatch.Tests.PlayMode
         [UnityTest]
         public IEnumerator Sasquatch_SpawnPosition_IsBehindPlayer()
         {
-            // Verify spawn logic places sasquatch behind the player
-            // The spawn position should be 800m behind the player
-
-            float expectedSpawnDistance = 800f;
+            // Verify spawn logic places sasquatch behind the player, out of the red zone
+            // (ChaseRules.FirstGap up the course)
 
             // This is a constants/design verification test
-            Assert.IsTrue(expectedSpawnDistance > Constants.Sasquatch.TargetDistance,
-                "Sasquatch should spawn behind its target chase distance");
+            Assert.IsTrue(ChaseRules.FirstGap > ChaseRules.RedZone,
+                "Sasquatch should spawn behind the red zone");
             yield return null;
         }
 
@@ -222,17 +222,18 @@ namespace Shredsquatch.Tests.PlayMode
             // Verify the chase distance thresholds make sense
             yield return null;
 
-            // Far threshold should be greater than target distance
-            Assert.Greater(Constants.Sasquatch.FarThreshold, Constants.Sasquatch.TargetDistance,
-                "Far threshold should exceed target distance");
-
-            // Close threshold should be less than target distance
-            Assert.Less(Constants.Sasquatch.CloseThreshold, Constants.Sasquatch.TargetDistance,
-                "Close threshold should be under target distance");
+            // The band's gaps run near, match, far start, far end and escape, in that order
+            Assert.Less(ChaseRules.NearGap, ChaseRules.MatchGap,
+                "The near gap should be under the match gap");
+            Assert.Less(ChaseRules.MatchGap, ChaseRules.FarStart,
+                "The match gap should be under the far start");
+            Assert.Less(ChaseRules.FarStart, ChaseRules.FarEnd);
+            Assert.Less(ChaseRules.FarEnd, ChaseRules.EscapeGap,
+                "It loses the scent beyond the far band");
 
             // Close should be greater than 0
-            Assert.Greater(Constants.Sasquatch.CloseThreshold, 0,
-                "Close threshold should be positive");
+            Assert.Greater(ChaseRules.NearGap, 0f,
+                "The near gap should be positive");
         }
     }
 }

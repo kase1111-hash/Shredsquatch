@@ -537,15 +537,18 @@ namespace Shredsquatch.Tests.Editor
             }
 
             Dictionary<string, UiRect> r = UiLayoutSolver.Solve(hud, UiLayoutSolver.TallMinWidth, 2000f);
-            foreach (string caption in new[] { HudLayout.BearName, HudLayout.BearStumbled, HudLayout.BearGotAway })
+            // The bear row's captions, and the slalom's in its place
+            foreach (string caption in new[] { HudLayout.BearName, HudLayout.BearStumbled, HudLayout.BearGotAway,
+                SlalomMeter.Missed(10, 10), SlalomMeter.Gate(10, 10) })
             {
                 Assert.LessOrEqual(BoldWidth(caption, hud.Find(HudLayout.BearLabel).FontSize), r[HudLayout.BearLabel].W, caption);
             }
-            foreach (string caption in new[] { HudLayout.ChaseName, HudLayout.ChaseDazed })
+            foreach (string caption in new[] { HudLayout.ChaseName, HudLayout.ChaseDazed, HudLayout.ChaseLost })
             {
                 Assert.LessOrEqual(BoldWidth(caption, hud.Find(HudLayout.ChaseLabel).FontSize), r[HudLayout.ChaseLabel].W, caption);
             }
             Assert.LessOrEqual(BoldWidth(BearMeter.MaxMetres + " m", hud.Find(HudLayout.BearDistance).FontSize), r[HudLayout.BearDistance].W);
+            Assert.LessOrEqual(BoldWidth(SlalomMeter.Time(SlalomMeter.MaxTenths), hud.Find(HudLayout.BearDistance).FontSize), r[HudLayout.BearDistance].W);
             Assert.LessOrEqual(BoldWidth("9999 m", hud.Find(HudLayout.ChaseDistance).FontSize), r[HudLayout.ChaseDistance].W);
             foreach (string id in new[] { HudLayout.BearLabel, HudLayout.BearDistance, HudLayout.ChaseLabel, HudLayout.ChaseDistance })
             {
@@ -1160,15 +1163,15 @@ namespace Shredsquatch.Tests.Editor
             { HudLayout.ChaseDistance, ("9999 m", 3.750f) },
             { HudLayout.BearLabel, (HudLayout.BearStumbled, 9.573f) },
             { HudLayout.BearDistance, (BearMeter.MaxMetres + " m", 3.750f) },
-            { HudLayout.Announce, ("RECOVERING...", 8.301f) },
+            { HudLayout.Announce, ("SLALOM CLEAN!", 8.660f) },
             { HudLayout.AnnounceSub, (HudLayout.CoinBonusLine(Constants.Score.CoinBonusCoins), 23.000f) },
             { HudLayout.TrickName, ("1080 Double Frontflip Nose Grab", 16.454f) },
-            { HudLayout.TrickPoints, ("+1,234,567", 5.700f) },
+            { HudLayout.TrickPoints, ("+1,234,567  STOMPED!", 11.914f) },
             { HudLayout.Combo, ("x99 COMBO", 6.172f) },
             { HudLayout.HazardLeftLabel, ("GUST COMING", 7.723f) },
             { HudLayout.HazardRightLabel, ("GUST COMING", 7.723f) },
             { "balanceLabel", ("BALANCE", 5.094f) },
-            { "chargeLabel", ("JUMP", 2.966f) },
+            { HudLayout.ChargeLabel, (HudLayout.TakeoffCue, 3.310f) },
             { "puGoldenLabel", (HudLayout.PowerupLabels[0], 10.567f) },
             { "puNitroLabel", (HudLayout.PowerupLabels[1], 6.710f) },
             { "puRepellentLabel", (HudLayout.PowerupLabels[2], 9.183f) },

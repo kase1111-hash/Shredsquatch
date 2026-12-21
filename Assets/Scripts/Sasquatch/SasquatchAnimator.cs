@@ -24,7 +24,7 @@ namespace Shredsquatch.Sasquatch
         [SerializeField] private Color _eyeColor = new Color(1f, 0.15f, 0.05f);
         [SerializeField] private float _eyeGlow = 3f;
 
-        private const float MaxMeasuredSpeed = 40f;   // m/s; ignores teleports
+        private const float MaxMeasuredSpeed = 60f;   // m/s; ignores teleports
         private const float TorsoWidth = 1.0f;
         private const float TorsoDepth = 0.75f;
         private static readonly Vector3 HeadSize = new Vector3(0.62f, 0.6f, 0.66f);

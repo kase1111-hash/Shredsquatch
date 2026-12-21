@@ -232,10 +232,12 @@ namespace Shredsquatch.Audio
             yield return GenerateMusic(MusicTrack.Morning, watch);
             yield return GenerateMusic(MusicTrack.Ride, watch);
 
+            // Every one-shot but the town's, which wait for the rider to reach the town
+            // (PrepareTownClips), so a phone that never gets there never pays for them
             for (int i = 0; i < SoundSynth.Count; i++)
             {
                 var id = (SoundId)i;
-                if (SoundSynth.IsLoop(id)) continue;
+                if (SoundSynth.IsLoop(id) || TownSounds.IsTownClip(id)) continue;
                 EnsureClip(id);
                 if (OverBudget(watch))
                 {
@@ -282,6 +284,35 @@ namespace Shredsquatch.Audio
             _musicClips[(int)track] = CreateClip("Music_" + track, renderer.Samples, MusicRenderer.SampleRate);
             yield return null;
             watch.Restart();
+        }
+
+        /// <summary>
+        /// Render the town's clips (the horns, the plows' scrape, the bells) a few milliseconds at a
+        /// time, if they are not made yet: called as the rider first rides into a town. One asked
+        /// for before then is simply rendered on the spot.
+        /// </summary>
+        public void PrepareTownClips()
+        {
+            if (_preparingTown || !isActiveAndEnabled) return;
+            if (_clips[(int)SoundId.CarHorn] != null && _clips[(int)SoundId.PlowScrape] != null
+                && _clips[(int)SoundId.TownBells] != null) return;
+
+            _preparingTown = true;
+            StartCoroutine(GenerateTownClips());
+        }
+
+        private bool _preparingTown;
+
+        private IEnumerator GenerateTownClips()
+        {
+            for (int i = 0; i < SoundSynth.Count; i++)
+            {
+                var id = (SoundId)i;
+                if (!TownSounds.IsTownClip(id) || _clips[i] != null) continue;
+                EnsureClip(id);
+                yield return null;
+            }
+            _preparingTown = false;
         }
 
         /// <summary>The clip for a sound, synthesizing it now if the background pass hasn't reached it.</summary>

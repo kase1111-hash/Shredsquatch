@@ -112,6 +112,16 @@ namespace Shredsquatch.Audio.Synth
         FoxYip,             // a fox sees the rider, or bolts
         FoxHide,            // a fox curls up and vanishes into the snow
 
+        // This batch: the chase lost, landings, takeoffs, slalom and the town
+        EscapeRoar,         // the Sasquatch's howl, far off and fading: it has lost the trail
+        Stomp,              // a stomped landing: a deep board slap and a bright snap
+        PerfectPop,         // a perfect pop off a lip: a crisp rising whoop
+        GatePass,           // a slalom gate: a flag's flap and a bell tick (pitched by the ladder)
+        GateMiss,           // a missed gate: a low two-note buzz
+        CarHorn,            // a car's two-tone toot, heard where it is
+        PlowScrape,         // a plow's blade grinding the road, heard where it is
+        TownBells,          // sleigh and church bells drifting over the town
+
         // Loops (seamless)
         WindLoop,
         SnowLoop,

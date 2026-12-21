@@ -73,6 +73,16 @@ namespace Shredsquatch.UI.Layout
         public const string ChaseName = "SASQUATCH";
         public const string ChaseDazed = "SASQUATCH  DAZED";
 
+        /// <summary>What the chase panel says for a moment after the Sasquatch escaped or gave up, its bar draining.</summary>
+        public const string ChaseLost = "SASQUATCH  LOST";
+
+        /// <summary>The charge meter's caption while a jump charges, and what it says in a kicker's takeoff zone.</summary>
+        public const string ChargeCaption = "JUMP";
+        public const string TakeoffCue = "JUMP!";
+
+        /// <summary>The charge meter's caption node.</summary>
+        public const string ChargeLabel = "chargeLabel";
+
         /// <summary>
         /// The bear meter's caption, what it says while a throw has the bear down, and what it says
         /// for a moment after a chase ends without a tag.
@@ -226,7 +236,7 @@ namespace Shredsquatch.UI.Layout
             s.Panel(BalanceMarker, "balanceTrack", UiPlace.Center(0f, 0f, 12f, 30f), UiColors.Gold);
 
             s.Panel(Charge, null, UiPlace.BottomCenter(0f, 206f, 500f, 44f), UiColors.Panel).Hide();
-            s.Text("chargeLabel", Charge, UiPlace.LeftCenter(20f, 0f, 70f, 24f), "JUMP", 18, UiColors.Dim, UiAlign.Left, true);
+            s.Text(ChargeLabel, Charge, UiPlace.LeftCenter(20f, 0f, 70f, 24f), ChargeCaption, 18, UiColors.Dim, UiAlign.Left, true);
             s.Bar(ChargeBar, Charge, UiPlace.Stretch(96f, 15f, 20f, 15f), UiColors.Track, UiColors.Accent);
 
             // Bottom centre: how-to prompts
@@ -412,8 +422,8 @@ namespace Shredsquatch.UI.Layout
             s.Move(Balance, UiPlace.BottomCenter(0f, PhoneWideMetersTop - 74f, 500f, 74f));
             s.Move("balanceLabel", UiPlace.TopStretch(0f, 4f, 36f)).Sized(31);
             s.Move(Charge, UiPlace.BottomCenter(0f, 166f, 500f, 44f));
-            s.Move("chargeLabel", UiPlace.LeftCenter(20f, 0f, 96f, 36f)).Sized(31);
-            s.Move(ChargeBar, UiPlace.Stretch(124f, 15f, 20f, 15f));
+            s.Move(ChargeLabel, UiPlace.LeftCenter(20f, 0f, 108f, 36f)).Sized(31);
+            s.Move(ChargeBar, UiPlace.Stretch(136f, 15f, 20f, 15f));
             s.Move(Prompt, UiPlace.BottomStretch(364f, 64f, 96f));
             s.Move(PromptText, UiPlace.Stretch(20f, 8f, 20f, 8f)).Sized(30).Wrapped();
 
@@ -501,8 +511,8 @@ namespace Shredsquatch.UI.Layout
             // Under the sightline: the prompt's words (wrapping rather than running off the
             // narrowest canvas), the charge and the balance
             s.Move(PromptText, UiPlace.Stretch(20f, 8f, 20f, 8f)).Sized(30).Wrapped();
-            s.Move("chargeLabel", UiPlace.LeftCenter(20f, 0f, 96f, 36f)).Sized(31);
-            s.Move(ChargeBar, UiPlace.Stretch(124f, 15f, 20f, 15f));
+            s.Move(ChargeLabel, UiPlace.LeftCenter(20f, 0f, 108f, 36f)).Sized(31);
+            s.Move(ChargeBar, UiPlace.Stretch(136f, 15f, 20f, 15f));
             s.Move(Balance, Column(-PhoneTallMetersDrop, 420f, 74f));
             s.Move("balanceLabel", UiPlace.TopStretch(0f, 4f, 36f)).Sized(31);
         }

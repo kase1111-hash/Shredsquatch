@@ -1,0 +1,156 @@
+using UnityEngine;
+using Shredsquatch.Audio.Synth;
+using Shredsquatch.Lifts;
+using Shredsquatch.Sasquatch;
+using Shredsquatch.Slalom;
+using Shredsquatch.Terrain;
+using Shredsquatch.Town;
+
+namespace Shredsquatch.Audio
+{
+    // The chase's, the slalom's, the town's and the lifts' news, heard through their events (the
+    // raisers never call the audio themselves): the Sasquatch's fading howl as it loses the
+    // trail, a missed gate's buzz and the finish, the horns and the plows' scrape from where they
+    // are, the hops and close calls, and the bells over the town's streets. The town's clips are
+    // rendered when the rider first gets there.
+    public partial class GameAudioDirector
+    {
+        private const float HornVolume = 0.9f;
+        private const float HornMinDistance = 8f;
+        private const float HornMaxDistance = 120f;
+        private const float PlowHornPitch = 0.8f;      // a plow's horn is deeper
+        private const float ScrapeVolume = 0.8f;
+        private const float ScrapeMinDistance = 10f;
+        private const float ScrapeMaxDistance = 140f;
+        private const float ScrapeRepeatGap = 1.2f;
+
+        private bool _hearingTown;
+        private float _bellTimer = TownSounds.FirstBell;
+        private int _bells;
+        private int _bellSeed = 1;
+        private bool _townClipsAsked;
+
+        private void HearTown()
+        {
+            if (_hearingTown) return;
+            ChaseEvents.Happened += HandleChaseNews;
+            SlalomEvents.OnNews += HandleSlalomNews;
+            TrafficEvents.OnNews += HandleTrafficNews;
+            LiftEvents.OnNews += HandleLiftNews;
+            _hearingTown = true;
+        }
+
+        private void StopHearingTown()
+        {
+            if (!_hearingTown) return;
+            ChaseEvents.Happened -= HandleChaseNews;
+            SlalomEvents.OnNews -= HandleSlalomNews;
+            TrafficEvents.OnNews -= HandleTrafficNews;
+            LiftEvents.OnNews -= HandleLiftNews;
+            _hearingTown = false;
+        }
+
+        private void HandleChaseNews(ChaseNews news)
+        {
+            if (!IsRiding() || _falling) return;
+
+            // It is far behind: heard at the listener, not from where it stands. Its roar on a
+            // spawn comes from OnSpawn (HandleSasquatchSpawn)
+            if (news.Moment == ChaseMoment.Escaped || news.Moment == ChaseMoment.GaveUp) Play(SoundId.EscapeRoar, 0.8f);
+        }
+
+        private void HandleSlalomNews(SlalomNews news)
+        {
+            if (!IsRiding() || _falling) return;
+
+            // A passed gate rings through HandleTargetScored, up the ladder
+            switch (news.Moment)
+            {
+                case SlalomMoment.GateMissed:
+                    Play(SoundId.GateMiss);
+                    break;
+                case SlalomMoment.Finished:
+                    Play(news.Clean ? SoundId.TrickBig : SoundId.TrickSmall);
+                    break;
+            }
+        }
+
+        private void HandleTrafficNews(TrafficNews news)
+        {
+            if (news.Moment == TrafficMoment.TownEntered) PrepareTownClips();
+            if (!IsRiding() || _falling) return;
+
+            AudioManager audio = AudioManager.Instance;
+            switch (news.Moment)
+            {
+                case TrafficMoment.Horn:
+                    if (audio != null)
+                    {
+                        float pitch = (news.IsPlow ? PlowHornPitch : 1f) * Random.Range(0.95f, 1.05f);
+                        audio.PlayAt(SoundId.CarHorn, new Vector3(news.X, news.Y, news.Z), HornVolume, pitch,
+                            HornMinDistance, HornMaxDistance);
+                    }
+                    break;
+                case TrafficMoment.PlowScrape:
+                    if (audio != null)
+                    {
+                        audio.PlayAt(SoundId.PlowScrape, new Vector3(news.X, news.Y, news.Z), ScrapeVolume, 1f,
+                            ScrapeMinDistance, ScrapeMaxDistance, ScrapeRepeatGap);
+                    }
+                    break;
+                case TrafficMoment.CarHop:
+                case TrafficMoment.PlowHop:
+                    Play(SoundId.TrickSmall);
+                    break;
+                case TrafficMoment.CloseCall:
+                    Play(SoundId.NearMiss);
+                    break;
+            }
+        }
+
+        private void HandleLiftNews(LiftNews news)
+        {
+            if (!IsRiding() || _falling) return;
+
+            // A knock off the cable plays the crash's own sounds
+            if (news.Moment == LiftMoment.ChairHop || news.Moment == LiftMoment.CabinHop) Play(SoundId.TrickSmall);
+        }
+
+        /// <summary>Every frame of a run: in the town, its clips are made (once) and its bells ring now and then.</summary>
+        private void UpdateTown(float dt)
+        {
+            if (_physics == null || _falling) return;
+
+            float z = _physics.transform.position.z;
+            if (CourseMap.SectionAt(z) != CourseSection.Town)
+            {
+                _bellTimer = TownSounds.FirstBell;
+                return;
+            }
+
+            PrepareTownClips();
+            _bellTimer -= dt;
+            if (_bellTimer > 0f) return;
+
+            Play(SoundId.TownBells, TownSounds.BellVolume);
+            _bellTimer = TownSounds.NextBellGap(_bellSeed, _bells);
+            _bells = _bells < int.MaxValue ? _bells + 1 : 0;
+        }
+
+        private void PrepareTownClips()
+        {
+            if (_townClipsAsked || AudioManager.Instance == null) return;
+            _townClipsAsked = true;
+            AudioManager.Instance.PrepareTownClips();
+        }
+
+        // A run's bells start afresh, in the course's own order
+        private void ResetTown()
+        {
+            _bellTimer = TownSounds.FirstBell;
+            _bells = 0;
+            TerrainGenerator terrain = FindAnyObjectByType<TerrainGenerator>();
+            _bellSeed = terrain != null ? terrain.Seed : 1;
+        }
+    }
+}
