@@ -1,0 +1,327 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using NUnit.Framework;
+using Shredsquatch.Modes;
+using Shredsquatch.Terrain;
+
+namespace Shredsquatch.Tests.Editor
+{
+    /// <summary>
+    /// Hollypine's traffic (TrafficSim): cars, vans and plows in their lanes on the streets near the
+    /// rider, and how they meet the rider: a hit when the rider is low while their footprints
+    /// overlap, a hop when the rider stays above the roof, a close call when one passes close, a
+    /// horn before a car arrives, and the warning that comes well before a hit.
+    /// </summary>
+    [TestFixture]
+    public class TrafficSimTests
+    {
+        private static readonly int[] Seeds = { 1, 42, 2026 };
+        private const double Town0 = 9000;
+        private const float Dt = 1f / 60f;
+
+        private static AvalancheRider Rider(double x, double z, float speed, float altitude = 0f, bool vulnerable = true)
+        {
+            return new AvalancheRider { X = (float)x, Z = (float)z, Speed = speed, Altitude = altitude, Vulnerable = vulnerable };
+        }
+
+        private struct Tally
+        {
+            public int Hits, Calls, Horns, Hops, MaxActive, Warned;
+            public double Minutes, Lead;
+        }
+
+        // A rider straight down a line dx off street 1's centre, never jumping or steering, over
+        // the whole first town, for each seed (the design probe's run)
+        private static Tally Ride(double dx, float speed, float fog)
+        {
+            var t = new Tally();
+            foreach (int seed in Seeds)
+            {
+                var sim = new TrafficSim(seed * 7 + 3, seed) { Fog = fog };
+                double x = TownLayout.StreetCentreX(seed, 0, 1) + dx;
+                double z = Town0;
+                var warnedAt = new Dictionary<int, double>();
+                double time = 0;
+                while (z < Town0 + 1140)
+                {
+                    AvalancheRider r = Rider(x, z, speed);
+                    sim.Step(Dt, r);
+                    int id = sim.Warning(r, out _, out _);
+                    if (id > 0 && !warnedAt.ContainsKey(id)) warnedAt[id] = time;
+                    foreach (VehicleEvent e in sim.Events)
+                    {
+                        if (e.Outcome == VehicleOutcome.Hit)
+                        {
+                            t.Hits++;
+                            if (warnedAt.TryGetValue(e.Id, out double w))
+                            {
+                                t.Warned++;
+                                t.Lead += time - w;
+                            }
+                        }
+                        if (e.Outcome == VehicleOutcome.CloseCall) t.Calls++;
+                        if (e.Outcome == VehicleOutcome.Horn) t.Horns++;
+                        if (e.Outcome == VehicleOutcome.Hopped) t.Hops++;
+                    }
+                    t.MaxActive = Math.Max(t.MaxActive, sim.Vehicles.Count);
+                    z += speed * Dt;
+                    time += Dt;
+                }
+                t.Minutes += time / 60;
+            }
+            return t;
+        }
+
+        private static string Ids(TrafficSim sim) => string.Join(";", sim.Vehicles.Select(v => v.Id + ":" + v.Kind + ":" + v.X.ToString("F3") + "," + v.Z.ToString("F3")));
+
+        [Test]
+        public void Deterministic_ForASeed()
+        {
+            var a = new TrafficSim(17, 42) { Fog = 120 };
+            var b = new TrafficSim(17, 42) { Fog = 120 };
+            double x = TownLayout.StreetCentreX(42, 0, 0) + 9;
+            for (int i = 0; i < 1800; i++)
+            {
+                AvalancheRider r = Rider(x, Town0 + i * 0.3, 18f);
+                a.Step(Dt, r);
+                b.Step(Dt, r);
+                Assert.AreEqual(Ids(a), Ids(b));
+            }
+            Assert.Greater(a.Vehicles.Count, 0);
+
+            a.Reset();
+            Assert.AreEqual(0, a.Vehicles.Count);
+        }
+
+        [Test]
+        public void NoTraffic_OutsideTheTown_OrOffTheLiveStreets()
+        {
+            var sim = new TrafficSim(3, 42) { Fog = 120 };
+            for (int i = 0; i < 1200; i++) sim.Step(Dt, Rider(0, 6000 + i * 0.3, 18f));
+            Assert.AreEqual(0, sim.Vehicles.Count, "none on the mountain");
+            for (int i = 0; i < 1200; i++) sim.Step(Dt, Rider(0, 11000 + i * 0.3, 18f));
+            Assert.AreEqual(0, sim.Vehicles.Count, "none on the glacier");
+
+            sim.Reset();
+            double rx = TownLayout.StreetCentreX(42, 0, 2) + 48;
+            for (int i = 0; i < 3000; i++)
+            {
+                sim.Step(Dt, Rider(rx, Town0 + 200 + i * 0.25, 15f));
+                foreach (TownVehicle v in sim.Vehicles)
+                {
+                    double cx = TownLayout.StreetCentreX(42, 0, v.Street);
+                    Assert.LessOrEqual(Math.Abs(cx - rx), TrafficSim.LiveReach + 1e-3, "only the streets near the rider");
+                }
+            }
+        }
+
+        [Test]
+        public void Vehicles_StayInTheirLanes_AndPlowsGoDownhill()
+        {
+            int plows = 0;
+            foreach (int seed in Seeds)
+            {
+                var sim = new TrafficSim(seed, seed) { Fog = 200 };
+                double x = TownLayout.StreetCentreX(seed, 0, 0) + 48;    // two live streets
+                for (int i = 0; i < 4000; i++)
+                {
+                    sim.Step(Dt, Rider(x, Town0 + i * 0.28, 16.8f));
+                    var perStreet = new Dictionary<int, int>();
+                    foreach (TownVehicle v in sim.Vehicles)
+                    {
+                        Assert.AreEqual(TownLayout.LaneCentreX(seed, v.Cycle, v.Street, v.Lane), v.X, 1e-3);
+                        Assert.AreEqual(Math.Sign(v.VZ), v.Lane, "downhill lane +x, uphill lane -x");
+                        if (v.Kind != VehicleKind.Plow) continue;
+                        plows++;
+                        Assert.Greater(v.VZ, 0f, "plows push downhill");
+                        perStreet.TryGetValue(v.Street, out int n);
+                        perStreet[v.Street] = n + 1;
+                    }
+                    Assert.IsTrue(perStreet.Values.All(n => n <= 1), "at most one plow a street");
+                }
+            }
+            Assert.Greater(plows, 0, "plows come");
+        }
+
+        [Test]
+        public void MaxActive_IsKept()
+        {
+            foreach (float fog in new[] { 80f, 200f })
+            {
+                Tally t = Ride(48, 22f, fog);
+                Assert.LessOrEqual(t.MaxActive, TrafficSim.MaxActive);
+                Assert.Greater(t.MaxActive, 2);
+            }
+        }
+
+        [Test]
+        public void HeadOn_Grounded_IsAHit_Once()
+        {
+            var sim = new TrafficSim(1, 42);
+            double lane = TownLayout.LaneCentreX(42, 0, 0, -1);
+            sim.Launch(0, 0, -1, VehicleKind.Car, (float)(Town0 + 330), 10f);
+            int hits = 0;
+            for (int i = 0; i < 150; i++)
+            {
+                sim.Step(Dt, Rider(lane, Town0 + 300 + i * 18f * Dt, 18f));
+                hits += sim.Events.Count(e => e.Outcome == VehicleOutcome.Hit);
+                foreach (VehicleEvent e in sim.Events.Where(e => e.Outcome == VehicleOutcome.Hit)) Assert.AreEqual(28f, e.ClosingSpeed, 0.01f);
+            }
+            Assert.AreEqual(1, hits);
+        }
+
+        [Test]
+        public void AboveTheRoof_ThroughTheOverlap_IsAHop()
+        {
+            var sim = new TrafficSim(1, 42);
+            double lane = TownLayout.LaneCentreX(42, 0, 0, -1);
+            sim.Launch(0, 0, -1, VehicleKind.Car, (float)(Town0 + 330), 10f);
+            var outcomes = new List<VehicleOutcome>();
+            for (int i = 0; i < 150; i++)
+            {
+                sim.Step(Dt, Rider(lane, Town0 + 300 + i * 18f * Dt, 18f, altitude: 1.6f));
+                outcomes.AddRange(sim.Events.Select(e => e.Outcome));
+            }
+            CollectionAssert.AreEquivalent(new[] { VehicleOutcome.Horn, VehicleOutcome.Hopped }, outcomes);
+
+            // A plow needs a bigger jump: 1.6 m is not over its 2.6 m cab
+            sim.Reset();
+            sim.Launch(0, 0, 1, VehicleKind.Plow, (float)(Town0 + 330), 6f);
+            double down = TownLayout.LaneCentreX(42, 0, 0, 1);
+            outcomes.Clear();
+            for (int i = 0; i < 300; i++)
+            {
+                sim.Step(Dt, Rider(down, Town0 + 300 + i * 18f * Dt, 18f, altitude: 1.6f));
+                outcomes.AddRange(sim.Events.Select(e => e.Outcome));
+            }
+            CollectionAssert.AreEqual(new[] { VehicleOutcome.Hit }, outcomes);
+        }
+
+        [Test]
+        public void DippingMidOverlap_IsAHit()
+        {
+            var sim = new TrafficSim(1, 42);
+            double lane = TownLayout.LaneCentreX(42, 0, 0, 1);
+            sim.Launch(0, 0, 1, VehicleKind.Plow, (float)(Town0 + 320), 6f);
+            var outcomes = new List<VehicleOutcome>();
+            float z = (float)(Town0 + 300);
+            for (int i = 0; i < 400; i++)
+            {
+                // High over the plow's tail, then down onto it
+                float gap = (float)(sim.Vehicles.Count > 0 ? sim.Vehicles[0].Z - z : 100);
+                float altitude = gap > 0f ? 3.5f : 0.5f;
+                sim.Step(Dt, Rider(lane, z, 12f, altitude));
+                outcomes.AddRange(sim.Events.Select(e => e.Outcome));
+                z += 12f * Dt;
+            }
+            CollectionAssert.AreEqual(new[] { VehicleOutcome.Hit }, outcomes, "nobody passes through a body");
+        }
+
+        [Test]
+        public void Passing1mOff_IsACloseCall_3mOffIsNothing()
+        {
+            foreach (double off in new[] { 1.0, 3.0 })
+            {
+                var sim = new TrafficSim(1, 42);
+                double lane = TownLayout.LaneCentreX(42, 0, 0, -1);
+                sim.Launch(0, 0, -1, VehicleKind.Car, (float)(Town0 + 330), 10f);
+                double x = lane - (TrafficSim.CarHalfWidth + TrafficSim.RiderRadius + off);
+                var outcomes = new List<VehicleOutcome>();
+                for (int i = 0; i < 150; i++)
+                {
+                    sim.Step(Dt, Rider(x, Town0 + 300 + i * 18f * Dt, 18f));
+                    outcomes.AddRange(sim.Events.Select(e => e.Outcome));
+                }
+                if (off < TrafficSim.CloseCallMargin) CollectionAssert.AreEqual(new[] { VehicleOutcome.CloseCall }, outcomes);
+                else CollectionAssert.IsEmpty(outcomes);
+            }
+        }
+
+        [Test]
+        public void NotVulnerable_IsNeverHit()
+        {
+            var sim = new TrafficSim(1, 42);
+            double lane = TownLayout.LaneCentreX(42, 0, 0, -1);
+            sim.Launch(0, 0, -1, VehicleKind.Van, (float)(Town0 + 330), 10f);
+            for (int i = 0; i < 300; i++)
+            {
+                sim.Step(Dt, Rider(lane, Town0 + 300 + i * 18f * Dt, 18f, vulnerable: false));
+                Assert.IsFalse(sim.Events.Any(e => e.Outcome == VehicleOutcome.Hit || e.Outcome == VehicleOutcome.CloseCall));
+            }
+        }
+
+        [Test]
+        public void Horn_ComesBeforeContact_ForCarsNotPlows()
+        {
+            var sim = new TrafficSim(1, 42);
+            double lane = TownLayout.LaneCentreX(42, 0, 0, -1);
+            sim.Launch(0, 0, -1, VehicleKind.Car, (float)(Town0 + 360), 10f);
+            int horn = -1, hit = -1;
+            for (int i = 0; i < 400; i++)
+            {
+                sim.Step(Dt, Rider(lane, Town0 + 300 + i * 18f * Dt, 18f));
+                foreach (VehicleEvent e in sim.Events)
+                {
+                    if (e.Outcome == VehicleOutcome.Horn) horn = i;
+                    if (e.Outcome == VehicleOutcome.Hit) hit = i;
+                }
+            }
+            Assert.GreaterOrEqual(horn, 0);
+            Assert.Greater(hit, horn);
+            Assert.AreEqual(TrafficSim.HornTime, (hit - horn) * Dt, 0.15f, "the horn sounds about HornTime ahead");
+
+            // A plow never honks
+            sim.Reset();
+            sim.Launch(0, 0, 1, VehicleKind.Plow, (float)(Town0 + 360), 6f);
+            double down = TownLayout.LaneCentreX(42, 0, 0, 1);
+            for (int i = 0; i < 600; i++)
+            {
+                sim.Step(Dt, Rider(down, Town0 + 300 + i * 18f * Dt, 18f));
+                Assert.IsFalse(sim.Events.Any(e => e.Outcome == VehicleOutcome.Horn));
+            }
+        }
+
+        [Test]
+        public void Warning_LeadsAHit_ByAtLeast1s()
+        {
+            Tally t = Ride(TownLayout.LaneCentre, 22f, 120f);
+            Assert.Greater(t.Hits, 0);
+            Assert.AreEqual(t.Hits, t.Warned, "every hit was warned of");
+            Assert.GreaterOrEqual(t.Lead / t.Warned, 1.4, "mean warning lead (s)");
+
+            Tally up = Ride(-TownLayout.LaneCentre, 22f, 120f);
+            Assert.GreaterOrEqual(up.Lead / up.Warned, 1.4);
+        }
+
+        [Test]
+        public void Encounters_StayInTheirBands()
+        {
+            Tally up = Ride(-TownLayout.LaneCentre, 22f, 120f);
+            Assert.That(up.Hits / up.Minutes, Is.InRange(6.0, 14.0), "the wrong way up a lane at 79 km/h: hits a minute");
+
+            Tally centre = Ride(0, 14f, 120f);
+            Assert.That(centre.Calls / centre.Minutes, Is.InRange(4.0, 12.0), "threading the centre line at 50 km/h: close calls a minute");
+
+            foreach (double dx in new[] { 9.0, 48.0 })
+            {
+                Tally safe = Ride(dx, 22f, 120f);
+                Assert.AreEqual(0, safe.Hits + safe.Calls + safe.Horns, "the sidewalks and back lanes are safe lines");
+            }
+        }
+
+        [Test]
+        public void Launch_IsNotCappedAndNearestDistanceMeasuresFootprints()
+        {
+            var sim = new TrafficSim(1, 42);
+            for (int i = 0; i < TrafficSim.MaxActive + 2; i++) sim.Launch(0, i, 1, VehicleKind.Car, (float)(Town0 + 400 + i), 10f);
+            Assert.AreEqual(TrafficSim.MaxActive + 2, sim.Vehicles.Count);
+
+            TownVehicle v = sim.Vehicles[0];
+            Assert.AreEqual(0f, sim.NearestDistance(v.X, v.Z));
+            Assert.AreEqual(3f, sim.NearestDistance(v.X - v.HalfWidth - 3f, v.Z), 1e-4f);
+            sim.Reset();
+            Assert.AreEqual(float.PositiveInfinity, sim.NearestDistance(0, 0));
+        }
+    }
+}
