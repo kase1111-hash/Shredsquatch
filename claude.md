@@ -479,7 +479,7 @@ parts, `TerrainFeatures.CoinTrails.cs`, `RockfallSim` and `MogulRules`; the ridi
 `BoardSpeed`, `CrestPop`, `SpinRules`, `RiderRelocation` and `SpeedPerks`; the day in `DayCycle`
 and `MusicChoice`; quick throws in `QuickAim`. Flips, landings and combos are in `FlipRules`,
 `LandingJudge` and `ComboRules`; the deep carve in `CarveRules`; kicker timing in `TakeoffRules`;
-wipeouts in `WipeoutRules`; the chase in `ChaseRules`; grind lines in `GrindLineRules`; the town,
+wipeouts in `WipeoutRules`, slow bumps in `TreeBump`; the chase in `ChaseRules`; grind lines in `GrindLineRules`; the town,
 lifts and slalom in `TownLayout`, `TrafficSim`, `LiftLayout`, `SlalomLayout` and `SlalomJudge`.
 `TerrainFeatureSettings.Lifts` and `.Slalom` switch those two off.
 

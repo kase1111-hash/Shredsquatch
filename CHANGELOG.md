@@ -11,6 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A car or plow drawing level with the rider between two frames now counts as
   a close call; about one pass in two hundred was missed
+- Riding into a tree or a rock too slowly for a wipeout no longer pins the
+  rider against it. The board slides round and keeps at least 14 km/h
+  (`TreeBump`)
 - Hop, hop, hop no longer builds a combo. Any landing that scored used to
   extend the chain, plain jumps included. A link now needs a spin, a grab, a
   flip or a rodeo, a plain jump pays at x1 and leaves the combo alone, and

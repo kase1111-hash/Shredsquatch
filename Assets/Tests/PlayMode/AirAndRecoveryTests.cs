@@ -297,6 +297,36 @@ namespace Shredsquatch.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator ASlowHeadOnTree_IsSlidPast_WithNothingPressed()
+        {
+            Rider(new Vector3(0f, 0f, StartZ));
+            float ground = Mountain();
+            yield return SetOff();
+
+            GameObject trunk = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+            _made.Add(trunk);
+            trunk.name = "Tree";
+            trunk.tag = "Tree";
+            trunk.transform.localScale = new Vector3(1f, 4f, 1f);
+            Vector3 from = _rider.transform.position;
+            trunk.transform.position = new Vector3(from.x, ground, from.z + 5f);
+            Physics.SyncTransforms();
+            _physics.ApplyBoost(30f / 3.6f - _physics.CurrentSpeed);
+
+            bool touched = false;
+            _crash.OnGraze += () => touched = true;
+            yield return Until(() => touched, 2f);
+            Assert.IsTrue(touched, "the rider should reach the trunk");
+            float reached = Time.time;
+
+            yield return Until(() => _rider.transform.position.z > trunk.transform.position.z + 1f, 3f);
+            Assert.Greater(_rider.transform.position.z, trunk.transform.position.z + 1f, "past the trunk, not standing against it");
+            Assert.Less(Time.time - reached, 2f, "and soon");
+            Assert.IsFalse(_crash.IsInRagdoll, "too slow for a wipeout");
+            Assert.Greater(_physics.CurrentSpeedKmh, 10f, "still riding");
+        }
+
+        [UnityTest]
         public IEnumerator ASlideThatWouldEndBesideARock_IsSteeredOntoOpenSnow()
         {
             Rider(new Vector3(0f, 0f, StartZ));

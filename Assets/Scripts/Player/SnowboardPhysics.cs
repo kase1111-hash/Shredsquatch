@@ -1116,6 +1116,17 @@ namespace Shredsquatch.Player
             _currentSpeed = Mathf.Clamp(_currentSpeed + speedBoost, 0f, MaxSpeedMs * BoardSpeed.MaxScale);
         }
 
+        /// <summary>
+        /// The board pushes on a tree or a rock at a graze: the nose swings round to its open side
+        /// (TreeBump). away: from it to the rider. Nothing off the snow, on a box or in a wipeout's slide.
+        /// </summary>
+        public void SwingPast(Vector3 away)
+        {
+            if (!_isGrounded || _slideActive || _boxLocked) return;
+            float turn = TreeBump.Turn(Mathf.DeltaAngle(0f, transform.eulerAngles.y), away.x, away.z, Time.deltaTime);
+            if (turn != 0f) transform.Rotate(0f, turn, 0f, Space.World);
+        }
+
         /// <summary>Stopped dead (a tree, a rock): speed 0, any deep carve let go. Raises OnCrash.</summary>
         public void TriggerCrash(Vector3 impactPoint, float impactSpeed)
         {

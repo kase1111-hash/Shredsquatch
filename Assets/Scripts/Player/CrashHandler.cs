@@ -228,12 +228,17 @@ namespace Shredsquatch.Player
 
         /// <summary>
         /// Shared obstacle-impact logic for rigidbody collisions and CharacterController hits: at
-        /// crash speed a wipeout, thrown back off what was hit; below it a graze.
+        /// crash speed a wipeout, thrown back off what was hit; below it a graze that slides past it.
         /// </summary>
         public void HandleObstacleHit(GameObject obstacle, Vector3 contactPoint, float currentSpeed)
         {
-            if (_physics == null || !Vulnerable) return;
-            if (obstacle == null || !IsObstacle(obstacle)) return;
+            if (_physics == null || obstacle == null || !IsObstacle(obstacle)) return;
+            if (!Vulnerable)
+            {
+                // Still flashing from the last fall: nothing to pay, but no standing against a tree either
+                if (!IsInRagdoll && !IsRecovering) _physics.SwingPast(Flat(transform.position - contactPoint));
+                return;
+            }
 
             float speedKmh = currentSpeed * 3.6f;
 
@@ -247,12 +252,15 @@ namespace Shredsquatch.Player
             }
             else
             {
+                // Pushing on it: the nose swings round to its open side, every frame they touch (TreeBump)
+                _physics.SwingPast(Flat(transform.position - contactPoint));
+
                 // Powder spray, minor slow (rate-limited: controller hits repeat every frame)
                 if (Time.time - _lastGrazeTime < GrazeCooldown) return;
                 _lastGrazeTime = Time.time;
 
                 TriggerPowderSpray(contactPoint);
-                _physics.ApplyBoost(-20f / 3.6f); // -20 km/h
+                _physics.ApplyBoost((TreeBump.SpeedAfter(speedKmh) - speedKmh) / 3.6f);
                 OnGraze?.Invoke();
             }
         }
