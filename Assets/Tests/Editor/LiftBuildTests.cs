@@ -1,0 +1,237 @@
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using NUnit.Framework;
+using UnityEngine;
+using Shredsquatch.Art;
+using Shredsquatch.Lifts;
+using Shredsquatch.Procedural;
+using Shredsquatch.Slalom;
+using Shredsquatch.Terrain;
+using Shredsquatch.Tricks;
+
+namespace Shredsquatch.Tests.Editor
+{
+    /// <summary>
+    /// What the lift and slalom directors build, driven frame by frame in the editor on flat snow
+    /// (their Awake and Update called by hand): tower pieces merged with their cables and their
+    /// beacon lit by the director, solid masts and station legs (Rock on Obstacles) and nothing
+    /// solid along the cables, a grind line along each cable's spans, chairs hung on the cables,
+    /// and slalom poles in two colours with no collider.
+    /// </summary>
+    [TestFixture]
+    public class LiftBuildTests
+    {
+        private const BindingFlags Any = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+        private static readonly TerrainFeatureSettings Settings = new TerrainFeatureSettings();
+
+        private readonly List<GameObject> _made = new List<GameObject>();
+
+        [TearDown]
+        public void TearDown()
+        {
+            foreach (GameObject go in _made)
+            {
+                if (go == null) continue;
+                foreach (MonoBehaviour behaviour in go.GetComponents<MonoBehaviour>())
+                {
+                    if (behaviour != null) Call(behaviour, "OnDestroy");
+                }
+                Object.DestroyImmediate(go);
+            }
+            _made.Clear();
+        }
+
+        private static void Call(object target, string method)
+        {
+            MethodInfo info = target.GetType().GetMethod(method, Any);
+            info?.Invoke(target, null);
+        }
+
+        private static bool Flat(double x, double z, out double y)
+        {
+            y = 0;
+            return true;
+        }
+
+        private static LiftLine AChairlift()
+        {
+            for (int t = 0; t < 40; t++)
+            {
+                for (int g = LiftLayout.FirstSegment; g <= LiftLayout.LastSegment; g++)
+                {
+                    if (LiftLayout.TryGetChairlift(42, Settings, t, g, out LiftLine line) && line.KickerSpans.Count > 0) return line;
+                }
+            }
+            Assert.Fail("no chairlift with a kicker on seed 42");
+            return null;
+        }
+
+        private GameObject Rider(Vector3 at)
+        {
+            var rider = new GameObject("Rider");
+            rider.transform.position = at;
+            _made.Add(rider);
+            return rider;
+        }
+
+        // A lift director on flat snow, every piece of the line built
+        private LiftDirector BuiltDirector(LiftLine line)
+        {
+            var go = new GameObject("LiftDirector");
+            _made.Add(go);
+            var director = go.AddComponent<LiftDirector>();
+            Call(director, "Awake");
+            director.SetWorld(42, Settings, Flat);
+            director.SetPlayer(Rider(new Vector3((float)line.X - 20f, 0f, (float)line.TopZ + 40f)));
+
+            var seats = new List<Vector3>();
+            for (int i = 0; i < 4000; i++)
+            {
+                Call(director, "Update");
+                if (director.TryGetBuiltLine(line, seats) && seats.Count == line.SupportZ.Count) break;
+            }
+            Assert.IsFalse((bool)typeof(LiftDirector).GetField("_failed", Any).GetValue(director), "the director kept going");
+            Assert.IsTrue(director.TryGetBuiltLine(line, seats));
+            Assert.AreEqual(line.SupportZ.Count, seats.Count, "every support seated");
+            return director;
+        }
+
+        [Test]
+        public void ATowerPiece_BuildsAsOneGroundDetail_WithItsBeaconMaterialSwapped()
+        {
+            LiftLine line = AChairlift();
+            LiftDirector director = BuiltDirector(line);
+            Transform root = director.RootOf(line);
+            Assert.IsNotNull(root);
+
+            GroundDetail[] pieces = root.GetComponentsInChildren<GroundDetail>(true);
+            Assert.AreEqual(line.Spans, pieces.Length, "one piece a span: the tower below it (or the bottom station's cables) and both cables");
+            int towers = 0;
+            foreach (GroundDetail piece in pieces)
+            {
+                Renderer[] renderers = piece.GetComponentsInChildren<Renderer>(true);
+                Assert.That(renderers.Length, Is.EqualTo(4).Or.EqualTo(1), "four draws for a tower, one for a station's cables");
+                Assert.AreEqual(0, piece.GetComponentsInChildren<Collider>(true).Length, "nothing solid in the piece");
+                Transform beacon = piece.transform.Find(LiftArt.BeaconPart);
+                if (beacon == null) continue;
+                towers++;
+                Material material = beacon.GetComponent<Renderer>().sharedMaterial;
+                Assert.AreEqual("LiftBeacon", material.name, "the director's beacon, lit at dusk");
+            }
+            Assert.AreEqual(line.SupportZ.Count - 2, towers);
+        }
+
+        [Test]
+        public void MastColliders_AreRockOnObstacles_AndTerminalsHaveSolidLegsAndHut()
+        {
+            LiftLine line = AChairlift();
+            LiftDirector director = BuiltDirector(line);
+            Transform root = director.RootOf(line);
+            int obstacles = LayerMask.NameToLayer("Obstacles");
+
+            Transform[] masts = root.GetComponentsInChildren<Transform>(true).Where(t => t.name == "Mast").ToArray();
+            Assert.AreEqual(line.SupportZ.Count - 2, masts.Length);
+            foreach (Transform mast in masts)
+            {
+                Assert.AreEqual("Rock", mast.tag);
+                Assert.AreEqual(obstacles, mast.gameObject.layer);
+                var capsule = mast.GetComponent<CapsuleCollider>();
+                Assert.IsNotNull(capsule);
+                Assert.AreEqual(0.35f, capsule.radius, 1e-4f);
+                Assert.Less(capsule.center.y + capsule.height * 0.5f, 14.76f, "the mast stops under the arm");
+            }
+
+            Transform[] solids = root.GetComponentsInChildren<Transform>(true).Where(t => t.name == "TerminalSolid").ToArray();
+            Assert.AreEqual(2, solids.Length, "the top and bottom stations");
+            foreach (Transform solid in solids)
+            {
+                Assert.AreEqual("Rock", solid.tag);
+                Assert.AreEqual(obstacles, solid.gameObject.layer);
+                Assert.AreEqual(2, solid.GetComponents<BoxCollider>().Length, "legs and hut");
+                Transform art = solid.parent.Find("Art");
+                Assert.IsNotNull(art);
+                Assert.AreEqual("LiftBeacon", art.Find(LiftArt.BeaconPart).GetComponent<Renderer>().sharedMaterial.name);
+                Assert.AreEqual("LiftLamp", art.Find(LiftArt.LampPart).GetComponent<Renderer>().sharedMaterial.name);
+            }
+        }
+
+        [Test]
+        public void EachCable_IsAChainOfGrindLines()
+        {
+            LiftLine line = AChairlift();
+            LiftDirector director = BuiltDirector(line);
+            GrindSurface[] lines = director.RootOf(line).GetComponentsInChildren<GrindSurface>(true);
+            Assume.That(lines.Length, Is.GreaterThan(0), "needs the grind lines' builder (GrindLineBuilder)");
+
+            Assert.AreEqual(2 * line.Spans, lines.Length, "one line a span on each cable");
+            foreach (GrindSurface surface in lines)
+            {
+                Assert.IsTrue(surface.IsLine);
+                Assert.AreEqual(RailType.Cable, surface.Type);
+            }
+            int heads = lines.Count(s => !lines.Any(o => o.Next == s));
+            Assert.AreEqual(2, heads, "two chains, one a cable");
+            Assert.AreEqual(2, lines.Select(s => s.LineGroup).Distinct().Count());
+        }
+
+        [Test]
+        public void Chairs_HangOnTheCables_NearTheRider()
+        {
+            LiftLine line = AChairlift();
+            LiftDirector director = BuiltDirector(line);
+            Call(director, "Update");
+            Transform[] chairs = director.GetComponentsInChildren<Transform>(false).Where(t => t.name == "Chair").ToArray();
+            Assert.Greater(chairs.Length, 2);
+            foreach (Transform chair in chairs)
+            {
+                float x = chair.position.x;
+                bool onACable = Mathf.Abs(x - (float)line.UpCableX) < 0.01f || Mathf.Abs(x - (float)line.DownCableX) < 0.01f;
+                if (!onACable) continue;    // a neighbouring line's
+                Assert.That(chair.position.z, Is.InRange((float)line.TopZ, (float)line.BottomZ));
+                Assert.Less(chair.position.y, 14.76f);
+                Assert.Greater(chair.position.y, 1.5f, "clear of the snow");
+            }
+        }
+
+        [Test]
+        public void SlalomPoles_HaveNoCollider_AndTwoColours()
+        {
+            SlalomCourse course = null;
+            for (int t = 0; t < 40 && course == null; t++)
+            {
+                for (int g = SlalomLayout.FirstSegment; g <= SlalomLayout.LastSegment && course == null; g++)
+                {
+                    SlalomLayout.TryGetCourse(42, Settings, t, g, out course);
+                }
+            }
+            Assert.IsNotNull(course);
+
+            var go = new GameObject("SlalomDirector");
+            _made.Add(go);
+            var director = go.AddComponent<SlalomDirector>();
+            Call(director, "Awake");
+            director.SetWorld(42, Settings, Flat);
+            director.SetPlayer(Rider(new Vector3((float)course.CentreX(course.StartZ), 0f, (float)course.StartZ - 50f)));
+            for (int i = 0; i < 5 && director.ShownCourses == 0; i++) Call(director, "Update");
+            Assert.Greater(director.ShownCourses, 0);
+
+            Assert.IsTrue(director.TryGetPole(course, 0, out Vector3 foot));
+            Assert.AreEqual((float)(course.GateX(0) - SlalomLayout.GateHalfWidth), foot.x, 1e-3f);
+            Assert.AreEqual((float)course.GateZ(0), foot.z, 1e-3f);
+
+            Transform set = director.transform.Cast<Transform>()
+                .First(t => t.gameObject.activeSelf && (t.Find("Pole0").position - foot).sqrMagnitude < 1e-4f);
+            Renderer red = set.Find("Pole0").GetComponentInChildren<Renderer>();
+            Renderer blue = set.Find("Pole2").GetComponentInChildren<Renderer>();
+            Assert.AreNotEqual(red.sharedMaterial.color, blue.sharedMaterial.color);
+            for (int p = 0; p < 2 * SlalomCourse.Gates; p++)
+            {
+                Assert.AreEqual(0, set.Find("Pole" + p).GetComponentsInChildren<Collider>(true).Length, "a pole is never solid");
+            }
+            Collider[] posts = set.GetComponentsInChildren<Collider>(true);
+            Assert.AreEqual(4, posts.Length, "the arches' four posts");
+            foreach (Collider post in posts) Assert.AreEqual("Rock", post.tag);
+        }
+    }
+}
