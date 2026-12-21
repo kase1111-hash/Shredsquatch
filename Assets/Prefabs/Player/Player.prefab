@@ -141,7 +141,7 @@ MonoBehaviour:
   m_Name:
   m_EditorClassIdentifier: Shredsquatch.Tricks.TrickController
   _spinSpeed: 360
-  _flipSpeed: 360
+  _flipSpeed: 450
 --- !u!114 &114000000000007
 MonoBehaviour:
   m_ObjectHideFlags: 0

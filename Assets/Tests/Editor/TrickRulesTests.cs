@@ -6,7 +6,7 @@ namespace Shredsquatch.Tests.Editor
     /// <summary>
     /// The trick data agrees with SpinRules: a spin of n half turns needs half a second of air per
     /// half turn (the airtime fallback relies on it) and is named by its degrees, and a grab's
-    /// MinAirtime is what a grab in an air with no launch needs.
+    /// MinAirtime is what a grab in an air with no launch needs, and the flip rows are FlipRules'.
     /// </summary>
     [TestFixture]
     public class TrickRulesTests
@@ -37,6 +37,25 @@ namespace Shredsquatch.Tests.Editor
             foreach (TrickDefinition grab in TrickDatabase.Grabs)
             {
                 Assert.That(grab.MinAirtime, Is.EqualTo(SpinRules.MinFreeGrabAir), grab.Name);
+            }
+        }
+
+        [Test]
+        public void FlipRows_AgreeWithFlipRules()
+        {
+            var rows = new (TrickType type, int flips, int direction)[]
+            {
+                (TrickType.Frontflip, 1, 1), (TrickType.Backflip, 1, -1),
+                (TrickType.DoubleFront, 2, 1), (TrickType.DoubleBack, 2, -1)
+            };
+            foreach (var (type, flips, direction) in rows)
+            {
+                TrickDefinition flip = TrickDatabase.GetDefinition(type);
+                Assert.That(flip, Is.Not.Null, type.ToString());
+                Assert.That(flip.Name, Is.EqualTo(FlipRules.FlipName(flips, direction)), type.ToString());
+                Assert.That(flip.BasePoints, Is.EqualTo(FlipRules.FlipPoints(flips)), type.ToString());
+                Assert.That(flip.MinAirtime, Is.EqualTo(FlipRules.SecondsFor(flips)).Within(1e-6f), type.ToString());
+                Assert.That(flip.RequiresRamp, Is.False, type.ToString() + ": flips go anywhere");
             }
         }
     }

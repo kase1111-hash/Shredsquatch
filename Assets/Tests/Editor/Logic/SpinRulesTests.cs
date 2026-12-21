@@ -8,7 +8,8 @@ namespace Shredsquatch.Tests.Editor
     /// <summary>
     /// What a spin pays and when an air is trick air (SpinRules, decision 3): a half turn counts from
     /// 135 degrees, a spin pays the best tier its airtime met, the steer's take-off guard is the touch
-    /// pad's, and an air without a launch is trick air after the jump's coyote time.
+    /// pad's, an air without a launch is trick air after the jump's coyote time, and an air without a
+    /// launch spins in full after a fifth of a second.
     /// </summary>
     [TestFixture]
     public class SpinRulesTests
@@ -54,13 +55,13 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
-        public void SteerSpins_AtOnceOffALaunch_AfterHalfASecondOtherwise()
+        public void SteerSpins_AtOnceOffALaunch_AfterAFifthOfASecondOtherwise()
         {
             Assert.That(SpinRules.FullSteerSpin(true, 0f), Is.True, "a jump or a lip spins at once");
-            Assert.That(SpinRules.FullSteerSpin(false, 0.12f), Is.False, "a mogul hop steers");
-            Assert.That(SpinRules.FullSteerSpin(false, 0.49f), Is.False, "even the longest mogul hop steers");
-            Assert.That(SpinRules.FullSteerSpin(false, 0.5f), Is.True, "past half a second any air spins");
-            Assert.That(SpinRules.SteerAirGrace, Is.GreaterThan(SpinRules.AirGrace), "Q/E spin first");
+            Assert.That(SpinRules.FullSteerSpin(false, 0.12f), Is.False, "a pop steers");
+            Assert.That(SpinRules.FullSteerSpin(false, 0.19f), Is.False, "a very short pop only steers");
+            Assert.That(SpinRules.FullSteerSpin(false, 0.2f), Is.True, "past a fifth of a second any air spins");
+            Assert.That(SpinRules.SteerAirGrace, Is.GreaterThan(SpinRules.AirGrace), "the air is trick air first");
         }
 
         [Test]

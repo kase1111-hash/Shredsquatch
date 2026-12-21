@@ -1,3 +1,5 @@
+using System;
+
 namespace Shredsquatch.Tricks
 {
     /// <summary>How a landing went: graded by the worse of the yaw and the tilt off (LandingJudge).</summary>
@@ -40,8 +42,9 @@ namespace Shredsquatch.Tricks
     /// the nearest half turn, so landing switch is fine) and the tilt error (the flip's distance from
     /// upright). Stomp within StompLimit, clean within CleanLimit, sketchy within SketchyLimit, a
     /// crash past that; only a trick can be stomped. And what each grade does: points, the stomp's
-    /// speed boost, the sketchy sway. No engine. Workstream B owns this file: the constants are
-    /// final, the methods are stubs until it lands (Judge answers Clean, nothing pays more or less).
+    /// speed boost, the sketchy sway. A short free air that never became a full spin air (a mogul
+    /// hop) is judged on its tilt only; a landing onto a box, a rail, a bench, a ledge or a cable is
+    /// not judged. No engine.
     /// </summary>
     public static class LandingJudge
     {
@@ -79,81 +82,120 @@ namespace Shredsquatch.Tricks
         /// <summary>...and this much speed at once (SnowboardPhysics.ApplyBoost), km/h.</summary>
         public const float StompKickKmh = 6f;
 
-        /// <summary>Signed degrees of yaw from the nearest half turn (-90..90); NaN or infinite reads 90. Stub: 0.</summary>
+        /// <summary>Signed degrees of yaw from the nearest half turn (-90..90); NaN or infinite reads 90.</summary>
         public static float SignedYawError(float rotation)
         {
-            return 0f;
+            if (float.IsNaN(rotation) || float.IsInfinity(rotation)) return 90f;
+            float r = rotation % 180f;          // -180..180
+            if (r > 90f) r -= 180f;
+            else if (r < -90f) r += 180f;
+            return r;
         }
 
-        /// <summary>|SignedYawError(rotation)|. Stub: 0.</summary>
+        /// <summary>|SignedYawError(rotation)|.</summary>
         public static float YawError(float rotation)
         {
-            return 0f;
+            return MathF.Abs(SignedYawError(rotation));
         }
 
-        /// <summary>Signed degrees off upright (-180..180]: + nose down (past a front flip, or short of a back flip), - nose up; NaN or infinite reads 180. Stub: 0.</summary>
+        /// <summary>Signed degrees off upright (-180..180]: + nose down (past a front flip, or short of a back flip), - nose up; NaN or infinite reads 180.</summary>
         public static float SignedTilt(float pitch)
         {
-            return 0f;
+            if (float.IsNaN(pitch) || float.IsInfinity(pitch)) return 180f;
+            float r = pitch % 360f;
+            if (r > 180f) r -= 360f;
+            else if (r <= -180f) r += 360f;
+            return r;
         }
 
-        /// <summary>|SignedTilt(pitch)|. Stub: 0.</summary>
+        /// <summary>|SignedTilt(pitch)|.</summary>
         public static float TiltError(float pitch)
         {
-            return 0f;
+            return MathF.Abs(SignedTilt(pitch));
         }
 
-        /// <summary>The grade for these errors (the worse counts; NaN is a crash). A plain air (isTrick false) is at best Clean. Stub: Clean.</summary>
+        /// <summary>The grade for these errors (the worse counts; NaN is a crash). A plain air (isTrick false) is at best Clean.</summary>
         public static LandingGrade Grade(float yawError, float tiltError, bool isTrick)
         {
-            return LandingGrade.Clean;
+            float worst = MathF.Max(yawError, tiltError);
+            if (float.IsNaN(worst) || worst > SketchyLimit) return LandingGrade.Crash;
+            if (worst > CleanLimit) return LandingGrade.Sketchy;
+            if (worst > StompLimit || !isTrick) return LandingGrade.Clean;
+            return LandingGrade.Stomp;
         }
 
         /// <summary>
         /// Judges a landing: rotation is the air's yaw (TrickController's rotation), pitch its flip;
         /// judgeYaw false for an air that never became a full spin air; ontoGrind true onto a box,
-        /// rail, bench, ledge or cable (then Clean, Judged false, errors 0, Side 1). Stub: Clean,
-        /// judged unless onto a grind, errors 0, Side 1.
+        /// rail, bench, ledge or cable (then Clean, Judged false, errors 0, Side 1).
         /// </summary>
         public static LandingResult Judge(float rotation, float pitch, bool judgeYaw, bool ontoGrind, bool isTrick)
         {
-            return new LandingResult { Grade = LandingGrade.Clean, Judged = !ontoGrind, IsTrick = isTrick, Side = 1 };
+            var r = new LandingResult { IsTrick = isTrick, Judged = !ontoGrind, Side = 1 };
+            if (ontoGrind) { r.Grade = LandingGrade.Clean; return r; }
+            float yaw = judgeYaw ? SignedYawError(rotation) : 0f;
+            float tilt = SignedTilt(pitch);
+            r.YawError = MathF.Abs(yaw);
+            r.TiltError = MathF.Abs(tilt);
+            r.Side = r.YawError >= r.TiltError ? (yaw < 0f ? -1 : 1) : (tilt < 0f ? -1 : 1);
+            r.Grade = Grade(r.YawError, r.TiltError, isTrick);
+            return r;
         }
 
-        /// <summary>The grade's points factor: Stomp 1.25, Clean 1, Sketchy 0.6, Crash 0. Stub: 1.</summary>
+        /// <summary>The grade's points factor: Stomp 1.25, Clean 1, Sketchy 0.6, Crash 0.</summary>
         public static float PointsFactor(LandingGrade g)
         {
-            return 1f;
+            return g switch
+            {
+                LandingGrade.Stomp => StompFactor,
+                LandingGrade.Clean => 1f,
+                LandingGrade.Sketchy => SketchyFactor,
+                _ => 0f
+            };
         }
 
-        /// <summary>The grade's landing bonus: Stomp 750, Clean cleanBonus, else 0. Stub: cleanBonus.</summary>
+        /// <summary>The grade's landing bonus: Stomp 750, Clean cleanBonus, else 0.</summary>
         public static int Bonus(LandingGrade g, int cleanBonus)
         {
-            return cleanBonus;
+            return g switch
+            {
+                LandingGrade.Stomp => StompBonus,
+                LandingGrade.Clean => cleanBonus,
+                _ => 0
+            };
         }
 
-        /// <summary>A trick's points as landed: its total times the grade's factor (rounded half away from zero), plus the grade's bonus; 0 for a crash or nothing. Stub: trickTotal + cleanBonus when trickTotal > 0, else 0.</summary>
+        /// <summary>A trick's points as landed: its total times the grade's factor (rounded half away from zero), plus the grade's bonus; 0 for a crash or nothing.</summary>
         public static int Pay(int trickTotal, LandingGrade g, int cleanBonus)
         {
-            return trickTotal > 0 ? trickTotal + cleanBonus : 0;
+            if (trickTotal <= 0 || g == LandingGrade.Crash) return 0;
+            return (int)MathF.Round(trickTotal * PointsFactor(g), MidpointRounding.AwayFromZero) + Bonus(g, cleanBonus);
         }
 
-        /// <summary>A plain air's points: the basic jump, times SketchyFactor when sketchy, none for a crash. Stub: basicJump.</summary>
+        /// <summary>A plain air's points: the basic jump, times SketchyFactor when sketchy, none for a crash.</summary>
         public static int PayPlain(int basicJump, LandingGrade g)
         {
-            return basicJump;
+            return g switch
+            {
+                LandingGrade.Crash => 0,
+                LandingGrade.Sketchy => (int)MathF.Round(basicJump * SketchyFactor, MidpointRounding.AwayFromZero),
+                _ => basicJump
+            };
         }
 
-        /// <summary>The sway's roll (degrees) t seconds after a sketchy landing to side (-1/+1): side x 12 x e^(-4t) x sin(14t) for 0 &lt;= t &lt; SwaySeconds, else 0. Stub: 0.</summary>
+        /// <summary>The sway's roll (degrees) t seconds after a sketchy landing to side (-1/+1): side x 12 x e^(-4t) x sin(14t) for 0 &lt;= t &lt; SwaySeconds, else 0.</summary>
         public static float SwayRoll(float t, int side)
         {
-            return 0f;
+            if (!(t >= 0f) || t >= SwaySeconds) return 0f;
+            return (side < 0 ? -1f : 1f) * SwayDegrees * MathF.Exp(-SwayDecay * t) * MathF.Sin(SwayAngular * t);
         }
 
-        /// <summary>The stomp's speed scale with remaining seconds left: StompScale, easing to 1 over the last StompFadeSeconds; 1 at or under 0 and for NaN. Stub: 1.</summary>
+        /// <summary>The stomp's speed scale with remaining seconds left: StompScale, easing to 1 over the last StompFadeSeconds; 1 at or under 0 and for NaN.</summary>
         public static float StompScaleAt(float remaining)
         {
-            return 1f;
+            if (!(remaining > 0f)) return 1f;
+            float k = remaining >= StompFadeSeconds ? 1f : remaining / StompFadeSeconds;
+            return 1f + (StompScale - 1f) * k;
         }
     }
 }
