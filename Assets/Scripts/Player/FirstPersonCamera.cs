@@ -106,6 +106,13 @@ namespace Shredsquatch.Player
         // Closer than this to the eyes the rider's own head and torso would fill the picture
         private const float HeadClearance = 0.5f;
 
+        /// <summary>
+        /// The near plane (m): as far out as the rider's own arms allow (they come to 0.147 m), since
+        /// a nearer one costs depth precision, and surfaces close together then show through each
+        /// other far down the course.
+        /// </summary>
+        internal const float NearClip = 0.14f;
+
         private Camera _camera;
         private Transform _cameraTransform;
         private bool _cameraIsChild;     // the camera hangs under the holder (the chase view needs it apart)
@@ -189,7 +196,11 @@ namespace Shredsquatch.Player
 
             _targetFOV = _baseFOV;
             _speedFOV = _baseFOV;
-            if (_camera != null) _camera.fieldOfView = _baseFOV;
+            if (_camera != null)
+            {
+                _camera.fieldOfView = _baseFOV;
+                _camera.nearClipPlane = NearClip;
+            }
         }
 
         private void Start()

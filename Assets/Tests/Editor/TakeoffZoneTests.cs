@@ -151,6 +151,8 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(want.g, got.g, 1e-3f, "green");
             Assert.AreEqual(want.b, got.b, 1e-3f, "blue");
             Assert.AreEqual(want.a, got.a, 1e-3f, "alpha");
+            Assert.IsTrue(made.IsKeywordEnabled("_EMISSION"), "the band glows, so it reads in the dark");
+            Assert.Greater(made.GetColor("_EmissionColor").g, 0.1f, "in its own lime");
         }
 
         [Test]

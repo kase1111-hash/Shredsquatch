@@ -593,9 +593,14 @@ namespace Shredsquatch.Terrain
             if (mats.Takeoff == null && mats.Marker != null)
             {
                 mats.Takeoff = new Material(mats.Marker) { name = "ParkTakeoffBand", color = TakeoffColor };
+                // A glow of its own, so the place to jump still reads lime at dusk and at night
+                ProceduralRig.SetEmission(mats.Takeoff, TakeoffColor * TakeoffGlow);
             }
             return mats.Takeoff;
         }
+
+        /// <summary>The share of the takeoff band's lime that it gives off itself.</summary>
+        internal const float TakeoffGlow = 0.3f;
 
         /// <summary>The takeoff band's lime.</summary>
         public static readonly Color TakeoffColor = new Color(0.62f, 1.00f, 0.18f);

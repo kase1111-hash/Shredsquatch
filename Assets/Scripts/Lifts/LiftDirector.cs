@@ -228,7 +228,7 @@ namespace Shredsquatch.Lifts
             if (seats != null)
             {
                 seats.Clear();
-                for (int i = 0; i < runtime.Path.SeatedCount; i++)
+                for (int i = runtime.Path.First; i < runtime.Path.Next; i++)
                 {
                     seats.Add(new Vector3((float)line.X, (float)runtime.Path.SeatY(i), (float)line.SupportZ[i]));
                 }
@@ -387,11 +387,27 @@ namespace Shredsquatch.Lifts
                 if (gone) Remove(i);
             }
 
+            // A line whose next support has been left behind with no snow under it would wait for
+            // ever: start it again from the towers still in reach
+            float show = light ? TowerShowLight : TowerShow;
+            for (int i = _runtimes.Count - 1; i >= 0; i--)
+            {
+                Runtime runtime = _runtimes[i];
+                bool stuck = !runtime.Path.Complete && runtime.TriedFrame == _frameStamp - 1 && NextZ(runtime) < rider.z - show;
+                if (!stuck) continue;
+
+                int start = StartInReach(runtime.Line, rider.z - show);
+                if (start < 0) continue;
+                LiftLine line = runtime.Line;
+                Remove(i);
+                Add(line, start);
+            }
+
             _found.Clear();
             LiftLayout.LinesInRect(_seed, _settings, rider.x - side, rider.z - behind, rider.x + side, rider.z + ahead, _found);
             for (int i = 0; i < _found.Count && _runtimes.Count < MaxLines; i++)
             {
-                if (Find(_found[i]) == null) Add(_found[i]);
+                if (Find(_found[i]) == null) Add(_found[i], 0);
             }
         }
 
@@ -404,7 +420,17 @@ namespace Shredsquatch.Lifts
             return null;
         }
 
-        private void Add(LiftLine line)
+        // The first support from z down with snow under it that is not the bottom terminal, or -1
+        private int StartInReach(LiftLine line, double z)
+        {
+            for (int i = 0; i < line.SupportZ.Count - 1; i++)
+            {
+                if (line.SupportZ[i] >= z && _ground(line.X, line.SupportZ[i], out _)) return i;
+            }
+            return -1;
+        }
+
+        private void Add(LiftLine line, int start)
         {
             var root = new GameObject(line.Kind == LiftKind.Gondola ? "Gondola" : "Chairlift");
             root.transform.SetParent(transform, false);
@@ -420,6 +446,12 @@ namespace Shredsquatch.Lifts
             };
             runtime.PaidAt = new float[runtime.Path.CarrierCount];
             for (int k = 0; k < runtime.PaidAt.Length; k++) runtime.PaidAt[k] = float.NegativeInfinity;
+
+            if (start > 0) runtime.Path.SkipTo(start);
+            for (int k = 0; k < runtime.Kickers.Length; k++)
+            {
+                if (line.KickerSpans[k] < start) runtime.Kickers[k] = -1;
+            }
 
             _nextGroup += 2;
             if (_nextGroup > int.MaxValue - 4) _nextGroup = FirstGroup;
@@ -489,7 +521,7 @@ namespace Shredsquatch.Lifts
 
         private static double NextZ(Runtime runtime)
         {
-            int next = Math.Min(runtime.Path.SeatedCount, runtime.Path.SupportCount - 1);
+            int next = Math.Min(runtime.Path.Next, runtime.Path.SupportCount - 1);
             return runtime.Line.SupportZ[next];
         }
 
@@ -499,12 +531,12 @@ namespace Shredsquatch.Lifts
             LiftLine line = runtime.Line;
             for (int k = 0; k < runtime.Kickers.Length; k++)
             {
-                if (runtime.Kickers[k] != 0 || runtime.Path.SeatedCount <= line.KickerSpans[k] + 1) continue;
+                if (runtime.Kickers[k] != 0 || runtime.Path.Next <= line.KickerSpans[k] + 1) continue;
                 if (TryKicker(runtime, k)) return true;
             }
 
             if (runtime.Path.Complete || !runtime.Path.SeatNext(_ground)) return false;
-            BuildSupport(runtime, runtime.Path.SeatedCount - 1);
+            BuildSupport(runtime, runtime.Path.Next - 1);
             return true;
         }
 
@@ -523,16 +555,20 @@ namespace Shredsquatch.Lifts
 
             if (i == 0) return;
 
-            // The tower (not at the bottom terminal) and the two cables of the span above it, as one piece
+            // The tower (not at the bottom terminal) and the two cables of the span above it, as one
+            // piece; a line that starts part way down has no span above its first tower
             var b = new ModelBuilder(gondola ? "GondolaPiece" : "ChairPiece");
             if (!path.IsTerminal(i)) LiftArt.AddTower(b, height, gauge, gondola);
-            float span = (float)(line.SupportZ[i] - line.SupportZ[i - 1]);
-            float yA = (float)(path.SeatY(i - 1) - path.GroundY(i));
-            float sag = (float)path.Sag(i - 1);
-            int segments = LiftArt.CableSegments(span);
-            int sides = light ? CableSidesLight : CableSides;
-            LiftArt.AddCable(b, -gauge, yA, -span, height, 0f, sag, segments, sides, CableRadius);
-            LiftArt.AddCable(b, gauge, yA, -span, height, 0f, sag, segments, sides, CableRadius);
+            if (i > path.First)
+            {
+                float span = (float)(line.SupportZ[i] - line.SupportZ[i - 1]);
+                float yA = (float)(path.SeatY(i - 1) - path.GroundY(i));
+                float sag = (float)path.Sag(i - 1);
+                int segments = LiftArt.CableSegments(span);
+                int sides = light ? CableSidesLight : CableSides;
+                LiftArt.AddCable(b, -gauge, yA, -span, height, 0f, sag, segments, sides, CableRadius);
+                LiftArt.AddCable(b, gauge, yA, -span, height, 0f, sag, segments, sides, CableRadius);
+            }
 
             GroundDetail piece = GroundDetail.Build(b.Build(), snow, _groundLayer, light ? TowerShowLight : TowerShow, !light);
             if (piece != null)
@@ -543,6 +579,8 @@ namespace Shredsquatch.Lifts
             }
 
             if (!path.IsTerminal(i)) AddMast(runtime, foot, height);
+
+            if (i == path.First) return;
 
             // The grind lines along both cables, each carrying on from the span above
             runtime.LastUp = AddGrindLine(runtime, i - 1, true, runtime.LastUp);

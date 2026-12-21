@@ -8,7 +8,9 @@ namespace Shredsquatch.Lifts
     /// seat, the sagging cable between them, the carriers going round the loop and the grind lines
     /// along the cables. Supports are seated in order from the top, each once its own snow and its
     /// uphill span's snow are there; a support whose span would sag too near the snow is raised
-    /// (only that one: the one above is already fixed). Engine-free, doubles throughout.
+    /// (only that one: the one above is already fixed). A rider who comes to a long line part way
+    /// down finds its top's snow gone: SkipTo starts such a line at a tower instead. Engine-free,
+    /// doubles throughout.
     /// </summary>
     public sealed class LiftPath
     {
@@ -29,7 +31,8 @@ namespace Shredsquatch.Lifts
 
         private readonly double[] _seatY;
         private readonly double[] _groundY;
-        private int _seated;
+        private int _first;
+        private int _next;
 
         /// <summary>A path for line, nothing seated yet.</summary>
         public LiftPath(LiftLine line)
@@ -51,11 +54,17 @@ namespace Shredsquatch.Lifts
         /// <summary>Supports on the line (terminals included).</summary>
         public int SupportCount => _seatY.Length;
 
-        /// <summary>Supports 0 to SeatedCount - 1 have their heights.</summary>
-        public int SeatedCount => _seated;
+        /// <summary>The support the line starts from: 0, the top terminal, unless SkipTo passed it by.</summary>
+        public int First => _first;
 
-        /// <summary>Every support is seated.</summary>
-        public bool Complete => _seated == _seatY.Length;
+        /// <summary>The next support to seat. Supports First to Next - 1 have their heights.</summary>
+        public int Next => _next;
+
+        /// <summary>How many supports have their heights.</summary>
+        public int SeatedCount => _next - _first;
+
+        /// <summary>Every support from First down is seated.</summary>
+        public bool Complete => _next == _seatY.Length;
 
         private bool Gondola => Line.Kind == LiftKind.Gondola;
 
@@ -93,20 +102,33 @@ namespace Shredsquatch.Lifts
         public bool IsTerminal(int i) => i == 0 || i == _seatY.Length - 1;
 
         /// <summary>
+        /// Start the line at support i, for a line whose top has no snow under it any more. Only
+        /// before anything is seated, and never at the bottom terminal: false, changing nothing,
+        /// otherwise.
+        /// </summary>
+        public bool SkipTo(int i)
+        {
+            if (SeatedCount > 0 || i < 0 || i >= _seatY.Length - 1) return false;
+            _first = i;
+            _next = i;
+            return true;
+        }
+
+        /// <summary>
         /// Seat the next support (in order, top to bottom). groundAt gives the snow under any
         /// (x, z). False, changing nothing, while that snow is not loaded or when every support is
         /// seated already.
         /// </summary>
         public bool SeatNext(GroundSampler groundAt)
         {
-            if (groundAt == null || _seated >= _seatY.Length) return false;
+            if (groundAt == null || _next >= _seatY.Length) return false;
 
-            int i = _seated;
+            int i = _next;
             double z = Line.SupportZ[i];
             if (!groundAt(Line.X, z, out double ground)) return false;
 
             double h = IsTerminal(i) ? TerminalSeat : TowerSeat;
-            if (i > 0)
+            if (i > _first)
             {
                 double z0 = Line.SupportZ[i - 1];
                 double y0 = _seatY[i - 1];
@@ -130,7 +152,7 @@ namespace Shredsquatch.Lifts
 
             _groundY[i] = ground;
             _seatY[i] = ground + h;
-            _seated++;
+            _next++;
             return true;
         }
 
@@ -154,11 +176,11 @@ namespace Shredsquatch.Lifts
         /// <summary>The seated span (j between supports j and j + 1, both seated) holding z, or -1.</summary>
         public int SpanAt(double z)
         {
-            if (_seated < 2 || double.IsNaN(z)) return -1;
+            if (SeatedCount < 2 || double.IsNaN(z)) return -1;
             var supports = Line.SupportZ;
-            if (z < supports[0] || z > supports[_seated - 1]) return -1;
+            if (z < supports[_first] || z > supports[_next - 1]) return -1;
 
-            int lo = 0, hi = _seated - 1;
+            int lo = _first, hi = _next - 1;
             while (hi - lo > 1)
             {
                 int mid = (lo + hi) >> 1;
@@ -246,7 +268,7 @@ namespace Shredsquatch.Lifts
         /// </summary>
         public int FillSpanPoints(int span, bool upCable, double lift, double[] xyz)
         {
-            if (xyz == null || span < 0 || span + 1 >= _seated || xyz.Length < 3 * MaxSpanPoints) return 0;
+            if (xyz == null || span < _first || span + 1 >= _next || xyz.Length < 3 * MaxSpanPoints) return 0;
 
             double za = Line.SupportZ[span], zb = Line.SupportZ[span + 1];
             double length = zb - za;

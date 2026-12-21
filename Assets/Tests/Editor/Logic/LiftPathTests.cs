@@ -134,6 +134,37 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void SkipTo_StartsTheLineAtATower_WhenItsTopIsOutOfReach()
+        {
+            LiftLine line = Chair();
+            GroundSampler lower = (double x, double z, out double y) =>
+            {
+                y = -0.25 * z;
+                return z >= line.SupportZ[2] - 1;
+            };
+            var path = new LiftPath(line);
+            Assert.IsFalse(path.SeatNext(lower), "the top has no snow");
+            Assert.IsFalse(path.SkipTo(line.SupportZ.Count - 1), "never at the bottom terminal");
+            Assert.IsTrue(path.SkipTo(2));
+            Assert.AreEqual(0, path.SeatedCount);
+
+            while (path.SeatNext(lower)) { }
+            Assert.IsTrue(path.Complete);
+            Assert.AreEqual(2, path.First);
+            Assert.AreEqual(line.SupportZ.Count - 2, path.SeatedCount);
+            Assert.AreEqual(LiftPath.ChairSeat, path.Height(2), 1e-9, "it starts at a tower's height");
+
+            Assert.IsNaN(path.CableY(line.SupportZ[2] - 1), "no cable above the first tower");
+            Assert.AreEqual(path.SeatY(2), path.CableY(line.SupportZ[2]), 1e-9);
+            Assert.AreEqual(3, path.SpanAt(line.SupportZ[3] + 1));
+            var points = new double[3 * LiftPath.MaxSpanPoints];
+            Assert.AreEqual(0, path.FillSpanPoints(1, true, 0.06, points));
+            Assert.Greater(path.FillSpanPoints(2, true, 0.06, points), 1);
+            Assert.AreEqual(line.SupportZ[2], points[2], 1e-9, "the grind line starts at the first tower");
+            Assert.IsFalse(path.SkipTo(3), "too late once it is seated");
+        }
+
+        [Test]
         public void Carriers_GoDownTheDownCable_AndUpTheUpCable()
         {
             foreach (LiftLine line in new[] { Chair(), Gondola() })

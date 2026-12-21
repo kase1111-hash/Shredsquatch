@@ -239,6 +239,36 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void EveryClosePass_IsCounted_WhateverTheFrames()
+        {
+            // Far from the origin a position is only good to a millimetre, and the rider never moves quite
+            // as their speed says: a car may draw level between one step's end and the next one's start
+            float x = (float)TownLayout.LaneCentreX(42, 0, 0, -1) + TrafficSim.CarHalfWidth + TrafficSim.RiderRadius + 1f;
+            float z = (float)(Town0 + 400);
+            foreach (float strayed in new[] { 0f, 0.02f, -0.02f })
+            {
+                int missed = 0, twice = 0;
+                for (int run = 0; run < 1500; run++)
+                {
+                    var sim = new TrafficSim(1, 42);
+                    int id = sim.Launch(0, 0, -1, VehicleKind.Car, z + 6f + run * 0.0137f % 1f, 10f);
+                    float dt = 0.008f + run % 23 * 0.0011f;
+                    int calls = 0;
+                    for (float t = 0f; t < 1.5f; t += dt)
+                    {
+                        float shake = (int)(t / dt) % 2 == 0 ? strayed : 0f;
+                        sim.Step(dt, Rider(x, z + shake, 0f));
+                        calls += sim.Events.Count(e => e.Id == id && e.Outcome == VehicleOutcome.CloseCall);
+                    }
+                    if (calls == 0) missed++;
+                    if (calls > 1) twice++;
+                }
+                Assert.AreEqual(0, missed, $"passes missed of 1500, the rider {strayed} m off their line");
+                Assert.AreEqual(0, twice, "and none pays twice");
+            }
+        }
+
+        [Test]
         public void NotVulnerable_IsNeverHit()
         {
             var sim = new TrafficSim(1, 42);

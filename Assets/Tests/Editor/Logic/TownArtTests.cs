@@ -125,16 +125,38 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void Shops_WearAGarland_AlongTheirEaves()
         {
-            // A shop on its own: its string-light pass swags an evergreen garland, a box between each
-            // pair of bulbs, on the existing Evergreen part (no new material)
+            // A shop on its own: its string-light pass hangs the bulbs from an evergreen garland, a
+            // piece to every two bulbs, on the existing Evergreen part (no new material)
             TownItem shop = ChunkItems(42, 0, 37).First(i => i.Kind == TownItemKind.Shop);
             var items = new List<TownItem> { shop };
             foreach (bool light in new[] { false, true })
             {
-                ArtModel solids = TownArt.Build(42, items, 0, 37 * Chunk, Ground(37 * Chunk), light, true, out _);
+                TownArt.BuildChunk(42, items, 0, 37 * Chunk, Ground(37 * Chunk), light, out ArtModel solids, out ArtModel flat, out _);
+                List<ArtPart> parts = solids.Parts.Concat(flat.Parts).ToList();
+                string look = light ? "Light" : "Medium";
                 int bulbs = (int)(shop.Length / (light ? 1.4 : 0.8));
-                int evergreen = solids.Parts.Where(p => p.Name == "Evergreen").Sum(p => p.TriangleCount);
-                Assert.GreaterOrEqual(evergreen, 12 * (bulbs - 1), (light ? "Light" : "Medium") + ": a garland box between each pair of bulbs");
+                Assert.AreEqual(3 * bulbs, parts.Where(p => p.Name.StartsWith("Bulb")).Sum(p => p.TriangleCount), look + ": the bulbs");
+                int evergreen = parts.Where(p => p.Name == "Evergreen").Sum(p => p.TriangleCount);
+                Assert.GreaterOrEqual(evergreen, 6 * (bulbs / 2), look + ": the garland they hang from");
+            }
+        }
+
+        [Test]
+        public void EveryTownChunk_HasRoomForItsStringLights()
+        {
+            // The lights come before every other extra, so a busy chunk drops tables, not the holiday
+            foreach (var (seed, x, z) in Sweep())
+            {
+                List<TownItem> items = ChunkItems(seed, x, z);
+                int shops = items.Count(i => i.Kind == TownItemKind.Shop);
+                if (shops == 0) continue;
+                foreach (bool light in new[] { false, true })
+                {
+                    Chunk2(seed, x, z, light, out ArtModel solids, out ArtModel flat, out _);
+                    int triangles = solids.Parts.Concat(flat.Parts).Where(p => p.Name.StartsWith("Bulb")).Sum(p => p.TriangleCount);
+                    int all = items.Where(i => i.Kind == TownItemKind.Shop).Sum(i => 3 * (int)((float)i.Length / (light ? 1.4f : 0.8f)));
+                    Assert.GreaterOrEqual(triangles, 0.6 * all, $"seed {seed} chunk ({x}, {z}) light {light}: {shops} shops");
+                }
             }
         }
 

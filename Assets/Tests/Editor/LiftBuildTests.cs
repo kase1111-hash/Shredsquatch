@@ -54,13 +54,13 @@ namespace Shredsquatch.Tests.Editor
             return true;
         }
 
-        private static LiftLine AChairlift()
+        private static LiftLine AChairlift(int spans = 1)
         {
             for (int t = 0; t < 40; t++)
             {
                 for (int g = LiftLayout.FirstSegment; g <= LiftLayout.LastSegment; g++)
                 {
-                    if (LiftLayout.TryGetChairlift(42, Settings, t, g, out LiftLine line) && line.KickerSpans.Count > 0) return line;
+                    if (LiftLayout.TryGetChairlift(42, Settings, t, g, out LiftLine line) && line.KickerSpans.Count > 0 && line.Spans >= spans) return line;
                 }
             }
             Assert.Fail("no chairlift with a kicker on seed 42");
@@ -120,6 +120,44 @@ namespace Shredsquatch.Tests.Editor
                 Assert.AreEqual("LiftBeacon", material.name, "the director's beacon, lit at dusk");
             }
             Assert.AreEqual(line.SupportZ.Count - 2, towers);
+        }
+
+        [Test]
+        public void ALineReachedPartWayDown_IsBuiltFromTheTowersInReach()
+        {
+            LiftLine line = AChairlift(12);
+            double at = line.TopZ + 600;
+            var go = new GameObject("LiftDirector");
+            _made.Add(go);
+            var director = go.AddComponent<LiftDirector>();
+            Call(director, "Awake");
+
+            // The rider crosses to the line 600 m below its top, whose snow is gone by then
+            director.SetWorld(42, Settings, (double x, double z, out double y) =>
+            {
+                y = 0;
+                return z >= at - 500;
+            });
+            director.SetPlayer(Rider(new Vector3((float)line.X - 20f, 0f, (float)at)));
+
+            FieldInfo nextScan = typeof(LiftDirector).GetField("_nextScan", Any);
+            var seats = new List<Vector3>();
+            for (int i = 0; i < 4000; i++)
+            {
+                nextScan.SetValue(director, 0f);
+                Call(director, "Update");
+                if (director.TryGetBuiltLine(line, seats) && seats[seats.Count - 1].z >= (float)line.BottomZ - 0.5f) break;
+            }
+            Assert.IsFalse((bool)typeof(LiftDirector).GetField("_failed", Any).GetValue(director), "the director kept going");
+            Assert.IsTrue(director.TryGetBuiltLine(line, seats), "the line is there");
+            Assert.AreEqual((float)line.BottomZ, seats[seats.Count - 1].z, 0.5f, "down to its bottom station");
+            Assert.GreaterOrEqual(seats[0].z, (float)at - 500f, "from a tower with snow under it");
+            Assert.Less(seats[0].z, (float)at - 300f, "well behind the rider");
+
+            Transform[] masts = director.RootOf(line).GetComponentsInChildren<Transform>(true).Where(t => t.name == "Mast").ToArray();
+            Assert.AreEqual(seats.Count - 1, masts.Length, "a mast at every tower, the first one too");
+            GrindSurface[] lines = director.RootOf(line).GetComponentsInChildren<GrindSurface>(true);
+            Assert.AreEqual(2 * (seats.Count - 1), lines.Length, "a grind line a span on each cable");
         }
 
         [Test]

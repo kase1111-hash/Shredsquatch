@@ -42,6 +42,8 @@ namespace Shredsquatch.Modes
         public int Paint;
         /// <summary>Meeting state: overlapping the rider now, dipped under the roof in this overlap, done with the rider, horn sounded.</summary>
         public bool Overlapping, Dipped, Resolved, Honked;
+        /// <summary>How far down the slope of the rider it was when last looked at (m), so drawing level between two steps still counts; 0 before the first look.</summary>
+        public float Gap;
     }
 
     /// <summary>A vehicle meeting the rider during a step.</summary>
@@ -296,7 +298,7 @@ namespace Shredsquatch.Modes
                 else
                 {
                     // Drawn level without touching: close or not
-                    float before = dz + wz * (dt * (s - 1) / steps);
+                    float before = b.Gap != 0f ? b.Gap : dz;
                     if ((before > 0f && pz <= 0f) || (before < 0f && pz >= 0f))
                     {
                         b.Resolved = true;
@@ -307,6 +309,7 @@ namespace Shredsquatch.Modes
                         return;
                     }
                 }
+                b.Gap = pz;
             }
 
             // Horn: a car (not a plow) about to meet a rider in its path

@@ -14,8 +14,8 @@ namespace Shredsquatch.Art
     /// stripes and lime takeoff bands, the benches, the garden sets, the string lights and the
     /// snowmen, which do not). One renderer per part, so a chunk costs about two dozen draws. Items
     /// are drawn in priority tiers while the triangles stay under the budget: tier 0 always (the
-    /// street and everything solid or ridden), then tier 1 in order (garden sets, string lights and
-    /// their garlands, bandstands, snowmen, back-lane lamps, shop signs) until the budget is spent. The Light look
+    /// street and everything solid or ridden), then tier 1 in order (string lights and their
+    /// garlands, garden sets, bandstands, snowmen, back-lane lamps, shop signs) until the budget is spent. The Light look
     /// (Low quality and phones, which draw no shadows) is lighter shapes on a smaller budget with
     /// fewer colours, all in "TownSolids" ("TownFlat" is empty), about 15 draws a chunk. Every
     /// colour is the town's own, so the glow parts' shared materials can be dimmed by day
@@ -23,8 +23,8 @@ namespace Shredsquatch.Art
     /// </summary>
     public static class TownArt
     {
-        public const int MaxTriangles = 24000;
-        public const int LightMaxTriangles = 16000;
+        public const int MaxTriangles = 28000;
+        public const int LightMaxTriangles = 18000;
         public const float ShowDistance = 288f;
         /// <summary>
         /// The Light look's draw distance (m): no more than six chunks' art can be within it at once
@@ -53,6 +53,11 @@ namespace Shredsquatch.Art
         /// <summary>A shop's eaves over its floor (m): two storeys of 3.1 m on a 0.3 m plinth.</summary>
         public const float ShopEaves = 0.3f + 2f * ShopStorey;
         public const float ShopStorey = 3.1f;
+        /// <summary>
+        /// How far a shop's windows stand off its wall (m). The first town is 9 km from the origin,
+        /// where the depth of two flat triangles is only good to about 0.1 m.
+        /// </summary>
+        public const float WindowGap = 0.18f;
         /// <summary>The arch's striped posts' height over the higher post's snow (m), under its beam.</summary>
         public const float ArchPostHeight = 6.0f;
         /// <summary>The welcome board's top over its snow (m).</summary>
@@ -147,7 +152,7 @@ namespace Shredsquatch.Art
         /// <summary>Tier-0 items drawn in one step of a ChunkBuild.</summary>
         public const int ItemsPerStep = 40;
 
-        /// <summary>Tier-1 pieces (garden sets, string lights, signs and the rest) drawn in one step of a ChunkBuild.</summary>
+        /// <summary>Tier-1 pieces (string lights, garden sets, signs and the rest) drawn in one step of a ChunkBuild.</summary>
         public const int Tier1PerStep = 16;
 
         /// <summary>
@@ -247,7 +252,7 @@ namespace Shredsquatch.Art
         private const int StringLights = 100, ShopSign = 101;
         private static readonly int[] Tier1Order =
         {
-            (int)TownItemKind.GardenSet, StringLights, (int)TownItemKind.Bandstand, (int)TownItemKind.Snowman,
+            StringLights, (int)TownItemKind.GardenSet, (int)TownItemKind.Bandstand, (int)TownItemKind.Snowman,
             (int)TownItemKind.BackLamp, ShopSign
         };
 
@@ -624,7 +629,7 @@ namespace Shredsquatch.Art
 
                 // Windows: the shop window and door below, a row above (the Light look: one band a storey)
                 P(b, "Windows");
-                float face = front + 0.02f;
+                float face = front - 0.05f + WindowGap;
                 if (_light)
                 {
                     WindowQuad(b, -len * 0.5f + 1f, len * 0.5f - 1f, 1.0f, 2.4f, face);
@@ -867,37 +872,38 @@ namespace Shredsquatch.Art
                 else if (item.Kind == TownItemKind.BackLamp) Lamp(Solids, item);
             }
 
-            // Bulbs along the shop's eaves on the street side
+            // Bulbs along the shop's eaves on the street side, hung from an evergreen garland in the same
+            // swags. Every shop wears them, so they are light shapes: a bulb is a three-sided point (3
+            // triangles) and the garland an open three-sided tube, a piece to every two bulbs (6)
             private void StringLightsOn(in TownItem shop)
             {
                 float floor = ShopFloor(shop, _ground, out _);
                 float len = (float)shop.Length, front = (float)shop.Width * 0.5f + 0.45f;
-                FaceStreet(Flat, shop, floor);
                 int n = (int)(len / (_light ? 1.4f : 0.8f));
+
+                FaceStreet(Flat, shop, floor);
                 for (int i = 0; i < n; i++)
                 {
-                    float x = -len * 0.5f + (i + 0.5f) * len / n;
-                    float sag = 0.25f * (float)Math.Sin(Math.PI * ((i % 6) + 0.5) / 6.0);
+                    Vec3 top = Eaves(i, n, len, front);
                     Bulb(Flat, i);
-                    Flat.Push().Translate(x, 6.25f - sag, front).Box(0.16f, 0.16f, 0.16f).Pop();
+                    Flat.Tube(top, top - new Vec3(0f, 0.34f, 0f), 0.13f, 0f, 3, false, false);
                 }
                 Flat.Pop();
 
-                // An evergreen garland swagged along the eaves just above the bulbs, in the same swags
                 FaceStreet(Solids, shop, floor);
                 P(Solids, "Evergreen");
-                for (int i = 0; i + 1 < n; i++)
+                for (int i = 0; i + 1 < n; i += 2)
                 {
-                    float x0 = -len * 0.5f + (i + 0.5f) * len / n, x1 = -len * 0.5f + (i + 1.5f) * len / n;
-                    float y0 = 6.45f - 0.25f * (float)Math.Sin(Math.PI * ((i % 6) + 0.5) / 6.0);
-                    float y1 = 6.45f - 0.25f * (float)Math.Sin(Math.PI * (((i + 1) % 6) + 0.5) / 6.0);
-                    float run = x1 - x0, drop = y1 - y0;
-                    float span = (float)Math.Sqrt(run * run + drop * drop);
-                    float tilt = (float)(Math.Atan2(drop, run) * 180.0 / Math.PI);
-                    Solids.Push().Translate((x0 + x1) * 0.5f, (y0 + y1) * 0.5f, front - 0.05f).RotateZ(tilt)
-                        .Box(span + 0.06f, 0.2f, 0.2f).Pop();
+                    Solids.Tube(Eaves(i, n, len, front), Eaves(Math.Min(i + 2, n - 1), n, len, front), 0.13f, 0.13f, 3, false, false);
                 }
                 Solids.Pop();
+            }
+
+            // Where bulb i of n hangs along the eaves, in swags of six
+            private static Vec3 Eaves(int i, int n, float len, float front)
+            {
+                float sag = 0.25f * (float)Math.Sin(Math.PI * ((i % 6) + 0.5) / 6.0);
+                return new Vec3(-len * 0.5f + (i + 0.5f) * len / n, 6.4f - sag, front);
             }
 
             private void Sign(in TownItem shop)
