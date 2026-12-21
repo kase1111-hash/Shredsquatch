@@ -163,9 +163,143 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ends the page. They now point at URP's own blue noise and Bayer matrix
   textures, as the High asset already did. The Editor uses High, which is
   why it never showed
+- The HUD's small captions were hard to read on a phone. Phones now get
+  their own HUD, with no text under 10 CSS px (see Added)
+- A rider who wiped out beside a rock could get up on it, or stay held up
+  on something that was not snow. After a wipeout the rider now gets up
+  on open snow, 1.5 m clear of rocks and solids, downhill or beside where
+  they fell and never uphill (`PlayerController.StandOnOpenSnow`,
+  `OpenSnow`, `RiderRelocation`), and a rider held up on something that
+  is not snow for a second is slid off onto the snow at 30 km/h
+- Snowballs thrown without aiming went to the middle of the screen, which
+  in first person while carving could be well off the way the rider was
+  going. Quick throws now go forward along the rider's travel (see
+  Changed)
+- A sound loop or a music track that fell silent kept its last volume
+  while stopped, so when it started again it began at that stale level.
+  Silent loops and music now stop at a volume of 0
+  (`AudioManager`)
+- Ground scatter (drifts, grass, pebbles and twigs) was placed on the
+  smooth height, which cuts through the drawn triangles, so it could float
+  over a mogul's crest. It now sits on the snow as drawn
+  (`TerrainChunk.SampleSurfaceHeight`)
+- On the touch controls, a speech bubble's edge caption could sit under
+  the stick or the buttons. Captions now keep clear of them (see Added)
+- An aimed-throw Play Mode test failed now and then: the Input System
+  drops key and mouse events stamped between the Editor leaving Edit Mode
+  and entering Play Mode, and the test fixture's clock, which starts near
+  zero, could put a key press there. The input test fixtures move their
+  clock past that window (`InputClock`)
 
 ### Added
 
+- The course (`CourseMap`). A run starts on the bunny slope, the first
+  600 m at a 0.15 grade (about 8.5°), and the grade eases up to the main
+  slope's 0.23 (about 13°) by 1.5 km. From 9 km a cycle of four sections
+  repeats every 5,080 m: the glacier (1,280 m), the couloir (1,200 m),
+  the tree line (1,400 m) and the moguls (1,200 m). Each section sets its
+  own grade (the couloir's floor 0.30, the tree line 0.23, the moguls
+  0.20), and the couloir's walls and the moguls are part of the terrain
+  mesh, so the collider, the tracks and the coins follow them.
+  `TerrainFeatureSettings.Sections` switches the sections off
+- The couloir: parallel gullies 120-160 m apart, their floors 30-40 m
+  wide, between ridges 25-40 m high. The floor drops 12 m further over the
+  entry and 8 m further where it runs out into the tree line. The upper
+  walls and the ridges are solid rock (one collider tagged `Rock` per
+  chunk), so riding into them is a crash. Bare boulders lie on the gully
+  floors, always clear of each gully's centre line
+- Rockfall in the couloir, in Standard runs (`CouloirRockfall`,
+  `RockfallSim`, `RockfallBoulder`). From 150 m into a couloir, boulders
+  break loose 95-115 m ahead in the rider's gully or roll off its walls
+  55-70 m ahead: every 9 s in the first couloir, down to every 5.5 s from
+  the fourth. ROCKFALL warns on the side one is coming from, and on both
+  sides when it is coming down the rider's line. A hit knocks the rider
+  down; hopping one pays a +2,500 Boulder Hop and a close pass a +300
+  Close Call. The boulders are pale, snow-capped and glow faintly, so they
+  show at night
+- The tree line (`TreeLineArt`): conifers 18-28 m tall in lanes, as
+  tunnels and tight glades. A tunnel's edge trees lean in over a clear
+  corridor 8-12 m wide with their lowest boughs more than 5 m up, and a
+  clearing crosses the slope every 200 m, room to change lanes. Every
+  trunk is solid. A chunk's tree line is up to 24,000 triangles, built
+  over the frames that build no chunk. On the Low quality level, and in a
+  browser whose main pointer is a finger (`TerrainGenerator.LightTreeLine`),
+  it uses lighter tree shapes on 16,000 triangles a chunk, is drawn to
+  224 m and casts no canopy shadows; it still keeps every tunnel wall and
+  glade tree
+- The moguls: a field of bumps across the whole width, 1.2-1.6 m from
+  trough to crest, 16 m apart along rows 12 m apart
+- Rows of THE COULOIR, TREE LINE and MOGULS signs before each section, and
+  a banner on entering one, in every mode, once per entry: THE COULOIR
+  ("Pick a gully and hold it."), TREE LINE ("Stay in the lanes.") and
+  MOGULS ("Soak up the bumps.") (`CourseBanner`, `CourseAnnouncer`). A
+  banner waits for a free banner slot and never covers the Sasquatch's
+  line (`AnnounceSource.Course`)
+- Coin trails in the couloir and the tree line: 8 coins 10 m apart, down
+  the gully floors and the tunnels' clear lines
+  (`TerrainFeatures.CoinTrails`). The seeded coin lines and the scattered
+  props, trees, rocks, ramps and rails stay out of those sections, and the
+  trees, rocks, ramps and rails stay out of the moguls too
+- The business mogul (`MogulRules`, `NpcArchetype.BusinessMogul`): in
+  every mogul section (the first at 12.88 km, then every 5.08 km) a
+  businessman in a suit on gold skis rides the bumps ahead. He appears
+  just beyond the fog, 90-300 m ahead, rides at 55-80% of the rider's
+  speed and never over 72 km/h, and waits 12 m before the section ends.
+  Bump him (within 3 m, not while crashed) to mug him for +1,000 points,
+  with a "MUGGED!" popup and announcement: he loses his skis, somersaults
+  once, sits in the snow and shakes his fist
+- Gold skis (`SpeedPerks`, `GoldSkisState`, `PowerupManager.HasGoldSkis`).
+  The first mug of a run wins the mogul's gold skis for the rest of it:
+  8% more top and cruise speed (129.6 km/h tucked, 54 km/h cruising).
+  Later moguls pay points only, and a new run or the title takes the skis
+  back. The rider wears them crossed on the back (in first person only
+  their shadow shows), and a GOLD SKIS tag shows in the HUD's speed panel
+- The Hostile Takeover achievement: mug the business mogul. The results
+  screen says "Mugged the business mogul!" (or twice, or how many times)
+- Any air is trick air (`SpinRules`, `CrestPop`, `MouseSpin`). Rolling
+  off a deck, a drop or a crest at 45 km/h or more can spin and grab; an
+  air under 0.12 s does not count. The steer spins in the air too (once a
+  steer held through the take-off is let go), and on a desktop so does
+  mouse X, as a rate per second, so it feels the same at any frame rate.
+  A spin pays the best tier its airtime met (a 540 with 1.2 s of air pays
+  a 360), a hop off a crest or an edge never pays the basic jump, a grab
+  in such an air needs 0.5 s, and a wipeout in the air pays nothing.
+  Landing half a turn round rides away switch
+- A short free air (a mogul hop, a crest pop, rolling off an edge) steers
+  at the carve rate (`SpinRules.HopSteerShare`, 100 of the 360 degrees a
+  second) and the mouse keeps looking round. A launch (a jump or a lip),
+  or any air that has lasted 0.5 s (`SpinRules.SteerAirGrace`), gives the
+  full steer and mouse spin. A jump released during a mogul hop or a crest
+  pop waits up to 0.35 s for the board to touch down, then jumps
+  (`JumpController`)
+- Three more music tracks, all in A minor: Morning (dawn, 112 BPM),
+  Evening (dusk, 116 BPM) and Night (96 BPM). The riding track stays the
+  midday's, and the chase track still takes over from all of them. The
+  day's tracks crossfade over 4 s; every other change takes 1.5 s
+  (`MusicChoice`, `AudioManager.PlayMusic(track, fadeSeconds)`)
+- A HUD for phones in both orientations (`HudLayout.Build(format,
+  phone)`), picked as the menus pick theirs. Every text on it is 30 units
+  or more, which is 10 CSS px or more on the smallest phones (640x360 and
+  360x640). Sideways, the announcement, trick name, points and combo close
+  up one size smaller under the meters, the powerups move up the left
+  edge, the hazard warnings sit 50 units higher, and the toast and speed
+  panel take the bottom corners. Upright, distance, speed and score share
+  the top row and the powerups and the toast take the lanes under it.
+  Desktops, tablets and the Editor keep the standard HUD.
+  `HUDController.IsPhoneLayout` says which is up
+- On touch controls, world labels' edge captions keep clear of the
+  buttons and the stick (`TouchLayout.CaptionRoom`,
+  `LabelPlacement.Caption` with an inset). Upright, the left side stacks
+  up to two captions above the stick and the right side above the
+  buttons, both below the balance meter; on the shorter upright screens
+  the right side has no room, and a speaker off to the right shows their
+  line once in view. Sideways, one caption a side, in from the edge past
+  that side's controls and above the jump-charge and balance meters. The
+  newest caption keeps the room
+- The engine-free `BoardSpeed`, `CrestPop`, `SpinRules`, `MouseSpin`,
+  `RiderRelocation`, `RiderBodyArt`, `TreeLineArt`, `RockfallSim`,
+  `CourseBanner`, `MogulRules`, `SpeedPerks`, `DayCycle`, `PhaseBanners`,
+  `MusicChoice`, `QuickAim` and `SpeedFov`, with their tests
 - On-screen touch controls, so the web build plays on a phone or tablet
   held sideways or upright (`TouchControls`, `TouchPad`, `TouchOverlay`,
   `TouchLayout`). A left-thumb stick that starts where the thumb lands
@@ -1003,6 +1137,110 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The mountain falls at the course's grade instead of a steady 0.15
+  (`CourseMap.Drop`): 0.15 on the bunny slope, 0.23 from 1.5 km and
+  steeper in the couloir. The rollers grow with the grade (up to 1.53
+  times) except on and beside drops, cliffs, cabins and lodges, and fade
+  out of the couloir and the mogul field (`TerrainFeatureSettings.RollerGrowth`
+  switches that off). The earth in the ground's tint starts on steeper
+  ground as the grade rises, the couloir's rock shows bare, and the
+  sections get no forest-floor tone
+- Top speed follows the steepness (`BoardSpeed`): 120 km/h up to the
+  bunny slope's grade, about 126 km/h on the main grade and at most about
+  138 km/h on the steepest snow. Riding across the slope is slower, and an
+  unbraked climb never stalls below 15 km/h. The Sasquatch's pace and the
+  bear's path follow the same grade, so a wipeout costs about the same
+  ground on steep snow as on the bunny slope
+- Nitro is timed: it raises the top speed to 170 km/h for its 5 s, eases
+  it back to 120 km/h over the last 1.5 s, and the board then sheds the
+  extra speed at 10 km/h a second. With the gold skis it is capped at
+  180 km/h
+- The rider stands side-on. Riding regular the left foot is forward, the
+  chest turned 60° and the hips 80° toward the toe edge, and the boots sit
+  across the board in bindings turned 12°; after a landed half turn the
+  rider rides switch, the mirror image. After a heading snap the body and
+  board keep their place and the first-person view glides round to the
+  new line in about 0.5 s. The board trail starts at the board's trailing
+  end, and the settings preview opens on a three-quarter front view
+- A new smooth, rounded rider body (`RiderBodyArt`): 6,032 triangles
+  instead of 9,816, with the same 14 parts and sockets, and every outfit's
+  gear refitted to it. The Classic rider wears a white helmet and
+  blue-lens goggles over a face, with navy trim and cuffs on the orange
+  jacket. Every outfit, and every other rider's clothes and skin, is matte
+  except lenses, helmets, metal, skis and boards (and the mogul's gold);
+  the toy soldier's plastic has a smoothness of 0.35
+- Quick throws (F, left click, X, or a tap on THROW without aiming) go
+  along the way the rider travels across the snow, not to the middle of
+  the screen, and come down about 30 m ahead: 26 m at rest, 33.5 m at
+  90 km/h and 38 m from 144 km/h. Pellets go twice as far, flat about a
+  metre over the snow. A quick throw is lifted just over a lip, a brow or
+  a mogul crest and held low into walls. With the look turned 60° or more
+  from straight ahead, a quick throw goes the way the view looks
+  (`QuickAim`)
+- A small cone along a quick throw's line steers it onto a target: 10°,
+  1.5-8 m either side, 2-70 m out (the Sasquatch out to 120 m), the
+  Sasquatch first, then whatever is nearest the line, and anything just
+  hit last, only if the throw can reach it and the rider can see it. Such
+  a throw is steady and leads its target; other quick throws keep the
+  1.1° wobble
+- Aimed throws still go where the middle of the screen points, but at
+  empty sky, or at something out of reach, they fly straight along the
+  aim line at full strength (a 20° aim lands about 160 m out) instead of
+  a 45° lob (`Ballistics.SolveAimed`, `Ballistics.LaunchAlong`). The
+  crosshair marks where an aimed throw goes
+- Snowballs leave from the throwing hand in front of the right shoulder.
+  In first person the ball starts at least 0.6 m ahead of the eyes, so it
+  shows in the frame it leaves, and a throw leaves after the rider and the
+  view are placed for the frame, so it goes by that frame's spin and look
+  (`ProjectileThrower.LastThrow`). Every throw keeps 40% of the rider's
+  own motion, without the board's press into the slope
+- The first-person look eases back to straight ahead 1.5 s after the
+  mouse or stick is left alone, as the chase view does after 1.2 s and
+  touch after 0.5 s, and never while aiming
+  (`FirstPersonCamera.LookYaw`, `SetLook`). The view widens with speed as
+  before up to 180 km/h, then stops at 82.5° (`SpeedFov`)
+- The day loops every 12 km (`DayCycle`): dawn 0-3 km, midday 3-6, dusk
+  6-10 and night 10-12. Near 11 km the moon sets and the sun comes up
+  ahead, and at 12 km a new day begins with a DAWN banner ("Day N. You
+  rode out the night."). `GameManager.GetTimeOfDay` loops too. The music
+  and the phase banners follow the furthest point the run has reached, so
+  a recovery or a teleport back up the slope never switches them back;
+  the sky follows where the rider is. Each part of the day is announced
+  once per run, and a banner waits up to 8 s for the HUD's banner slot
+- The sky's backdrop (the dome, far ridges and foothills) is pitched to
+  the course's mean grade over the next 400 m, so the horizon lies on the
+  slope ahead: 0° on the bunny slope, about 4.4° on the main slope and
+  about 8.2° on the couloir floor. The stars, sun and moon are not
+  pitched. The headlamp dips 18° plus the extra fall of the next 10 m, so
+  its beam's centre lands 9-10 m ahead on any grade.
+  `SkyModel.SlopeGrade` is replaced by `StartGrade` (0.15) and `MainGrade`
+  (0.23)
+- The two dusk light keys drop from 1.48 and 1.85 to 1.35 (at 6.25 km)
+  and 1.62 (at 7 km), so sunlit snow stays inside white on the couloir's
+  steepest snow (a grade of about 0.36)
+- The glacier is the first section of every course cycle: an ice field at
+  the head of each 5,080 m cycle from 9 km instead of one in every 1,280 m
+  band. The crevasse watcher rests between the ice fields, and the GLACIER
+  rows after the first stand 40 m above their fields. BUNNY HILL boards
+  stand only on the first 600 m
+- Landing room is refitted for a full charge with the gold skis on the
+  0.23 grade: kickers keep 100, 120 and 146 m clear past their lips, the
+  log ramp 106 m, cabins 115 m (`StructureLayout.CabinAfter`), and the
+  ground past drops and cliffs is clear to 156 m and 175 m past the lip,
+  ending in arcs
+- Coins float 0.5 m over the drawn snow (the moguls included) instead of
+  1.5 m; powerups stay at 1.5 m. The other riders stand on the snow as
+  drawn instead of raycasting for it
+- On a phone, speech bubbles are drawn 1.3 times, edge captions 1.25 times
+  (instead of 0.9) and score popups 1.1 times; the touch VIEW label is 31
+  units on every touch screen; and the standard upright speed panel is 22
+  units taller to hold the GOLD SKIS tag. The coin bonus announcement
+  reads "10 coins: double trick points for the rest of the run"
+- The desktop air hint reads "In the air: steer or Q / E to spin, 1-4 to
+  grab"
+- Night Owl reads "Ride through the night to dawn with the headlamp" and
+  unlocks at 12 km with night mode unlocked, since the night is 10-12 km
+  of every 12 km day. Speed Demon needs 135 km/h
 - Every code-built canvas is scaled by `UiCanvasFit` instead of
   CanvasScaler's Scale With Screen Size: the same match of half the width
   and half the height, but never shorter than 935 units sideways or
