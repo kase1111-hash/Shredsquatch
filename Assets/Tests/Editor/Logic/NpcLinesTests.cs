@@ -7,7 +7,8 @@ namespace Shredsquatch.Tests.Editor
 {
     /// <summary>
     /// What the riders on the slope shout: short enough for one bubble, never twice the same,
-    /// original and family-friendly, with lines for every archetype in every mood.
+    /// original and family-friendly, with lines for every archetype in every mood, and the
+    /// business mogul's shout once he has been mugged.
     /// </summary>
     [TestFixture]
     public class NpcLinesTests
@@ -37,6 +38,9 @@ namespace Shredsquatch.Tests.Editor
                     for (int i = 0; i < count; i++) yield return NpcLines.Get(archetype, mood, i);
                 }
             }
+
+            // The business mogul's mugged shout keeps every rule the other lines keep
+            for (int i = 0; i < NpcLines.MuggedCount; i++) yield return NpcLines.GetMugged(i);
         }
 
         private static IEnumerable<string> Words(string text)
@@ -172,6 +176,15 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(0, NpcLines.Count((NpcArchetype)99, NpcMood.Chatter));
             Assert.AreEqual(string.Empty, NpcLines.Get((NpcArchetype)99, NpcMood.Chatter, 0));
             Assert.AreEqual(string.Empty, NpcLines.Get(NpcArchetype.HotDogger, (NpcMood)9, 0));
+        }
+
+        [Test]
+        public void TheMuggedShout_HasAChoiceOfLines_AndWraps()
+        {
+            Assert.GreaterOrEqual(NpcLines.MuggedCount, 3);
+            Assert.AreEqual(NpcLines.GetMugged(0), NpcLines.GetMugged(NpcLines.MuggedCount), "wraps");
+            Assert.AreEqual(NpcLines.GetMugged(NpcLines.MuggedCount - 1), NpcLines.GetMugged(-1), "negatives too");
+            Assert.AreEqual(NpcLines.GetMugged(1), NpcLines.GetMugged(1 - 2 * NpcLines.MuggedCount));
         }
     }
 }

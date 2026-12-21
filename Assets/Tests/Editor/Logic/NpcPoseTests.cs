@@ -8,7 +8,8 @@ namespace Shredsquatch.Tests.Editor
     /// <summary>
     /// The riders' procedural poses: limbs keep their lengths, feet stay on the skis or the board,
     /// the body leans into turns and crouches, poles never go through the snow, and the gestures
-    /// (a cheer, a shaken fist) read from a distance.
+    /// (a cheer, a shaken fist) read from a distance. The mugged business mogul sits in the snow
+    /// and somersaults without going into it.
     /// </summary>
     [TestFixture]
     public class NpcPoseTests
@@ -239,6 +240,101 @@ namespace Shredsquatch.Tests.Editor
             board.LookYaw = -1.4f;
             Vec3 face = Solve(board).Front[(int)NpcBone.Head];
             Assert.Greater(face.Z, 0.85f, "a regular boarder does not twist round to its tail side");
+        }
+
+        // The lowest point of a posed body, every vertex put in its bone's frame and then moved
+        // (the somersault); where says which bone it is on
+        private static float Lowest(NpcPose pose, ArtModel[] body, Func<Vec3, Vec3> move, out string where)
+        {
+            float lowest = float.MaxValue;
+            where = "";
+            for (int b = 0; b < body.Length; b++)
+            {
+                Vec3 y = pose.Axis[b], z = pose.Front[b], x = Vec3.Cross(y, z), p = pose.Position[b];
+                foreach (ArtPart part in body[b].Parts)
+                {
+                    foreach (Vec3 v in part.Vertices)
+                    {
+                        Vec3 w = move(p + x * v.X + y * v.Y + z * v.Z);
+                        if (w.Y < lowest)
+                        {
+                            lowest = w.Y;
+                            where = ((NpcBone)b).ToString();
+                        }
+                    }
+                }
+            }
+            return lowest;
+        }
+
+        [Test]
+        public void SatInTheSnow_HeRestsOnHisSeatAndBoots_KneesUp()
+        {
+            ArtModel[] body = NpcArt.BuildBody(NpcArchetype.BusinessMogul, false);
+            foreach (float lookYaw in new[] { -1.3f, 0f, 1.3f })
+            foreach (NpcGesture gesture in new[] { NpcGesture.None, NpcGesture.FistShake })
+            {
+                NpcPose pose = Solve(new NpcPoseInput
+                {
+                    Style = NpcStyle.Skier, Crouch = 0.35f, Stand = 1f, Down = 1f, LookYaw = lookYaw,
+                    Gesture = gesture, GestureWeight = 1f, GestureSide = 1f, Time = 0.4f
+                });
+
+                string what = $"look {lookYaw} {gesture}";
+                Assert.That(Lowest(pose, body, v => v, out string where), Is.InRange(-0.03f, 0.03f), what + ": " + where);
+                Assert.That(P(pose, NpcBone.ShinL).Y, Is.InRange(0.3f, 0.5f), what + ": knees up");
+                Assert.Greater(P(pose, NpcBone.FootL).Z, P(pose, NpcBone.Torso).Z + 0.4f, what + ": feet out ahead");
+            }
+
+            // Down 0 is the riding pose, bit for bit
+            NpcPose riding = Solve(new NpcPoseInput { Style = NpcStyle.Skier, Crouch = 0.4f, Lean = 0.3f, PlantLeft = 0.5f });
+            NpcPose zero = Solve(new NpcPoseInput { Style = NpcStyle.Skier, Crouch = 0.4f, Lean = 0.3f, PlantLeft = 0.5f, Down = 0f });
+            for (int i = 0; i < NpcRig.BoneCount; i++)
+            {
+                Assert.AreEqual(0f, Distance(riding.Position[i], zero.Position[i]), 1e-6f, ((NpcBone)i).ToString());
+            }
+        }
+
+        [Test]
+        public void GoingDown_KeepsEveryLimbWhole()
+        {
+            foreach (float down in new[] { 0.25f, 0.5f, 0.75f, 1f })
+            foreach (float lean in new[] { -0.8f, 0f, 0.8f })
+            foreach (float stand in new[] { 0f, 1f })
+            {
+                NpcPose pose = Solve(new NpcPoseInput { Style = NpcStyle.Skier, Crouch = 0.5f, Lean = lean, Stand = stand, Down = down, Tuck = 0.5f });
+                string what = $"down {down} lean {lean} stand {stand}";
+                for (int i = 0; i < NpcRig.BoneCount; i++)
+                {
+                    Assert.IsTrue(Finite(pose.Position[i]), what + " " + (NpcBone)i);
+                    Assert.AreEqual(1f, pose.Axis[i].Length, 1e-3f, what);
+                }
+                Assert.AreEqual(NpcRig.ThighLength, Distance(P(pose, NpcBone.ShinL), P(pose, NpcBone.ThighL)), 0.02f, what);
+                Assert.AreEqual(NpcRig.ShinLength, Distance(P(pose, NpcBone.FootR), P(pose, NpcBone.ShinR)), 0.02f, what);
+            }
+        }
+
+        [Test]
+        public void TheSomersault_KeepsHimOutOfTheSnow()
+        {
+            // NpcRider turns the rig once forward about MogulRules' pivot (Unity's rotation about
+            // +X: y' = y cos - z sin, z' = y sin + z cos) and lifts it, while the pose curls up
+            ArtModel[] body = NpcArt.BuildBody(NpcArchetype.BusinessMogul, false);
+            float pivotY = MogulRules.PivotHeight, pivotZ = MogulRules.PivotForward;
+            for (float t = 0f; t <= MogulRules.TumbleSeconds + 0.1f; t += 1f / 60f)
+            {
+                NpcPose pose = Solve(new NpcPoseInput { Style = NpcStyle.Skier, Crouch = 0.45f, Down = MogulRules.Curl(t), Time = t });
+
+                float angle = MogulRules.TumbleAngle(t) * MathF.PI / 180f;
+                float lift = MogulRules.TumbleLift(t);
+                float c = MathF.Cos(angle), s = MathF.Sin(angle);
+                float lowest = Lowest(pose, body, v =>
+                {
+                    float y = v.Y - pivotY, z = v.Z - pivotZ;
+                    return new Vec3(v.X, y * c - z * s + pivotY + lift, y * s + z * c + pivotZ);
+                }, out string where);
+                Assert.GreaterOrEqual(lowest, -0.03f, $"t {t:0.00}: {where}");
+            }
         }
     }
 }

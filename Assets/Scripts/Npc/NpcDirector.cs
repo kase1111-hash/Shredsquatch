@@ -3,12 +3,15 @@ using UnityEngine;
 using Shredsquatch.Art;
 using Shredsquatch.Core;
 using Shredsquatch.Player;
+using Shredsquatch.Powerups;
 using Shredsquatch.Procedural;
 using Shredsquatch.Props;
 using Shredsquatch.Sasquatch;
 using Shredsquatch.Terrain;
 using Shredsquatch.Toys;
 using Shredsquatch.Tricks;
+using Shredsquatch.UI;
+using Shredsquatch.UI.Layout;
 
 namespace Shredsquatch.Npc
 {
@@ -23,6 +26,11 @@ namespace Shredsquatch.Npc
     /// Update, so they share the player's position, the line gate and the physics buffers.
     /// Their bodies are built ahead, one a frame at a quiet moment (the title, or the first
     /// few hundred metres of a run), so a rider joining mid-run costs no more than a spawn.
+    ///
+    /// In the high country, where no roaming rider goes, the director places the business
+    /// mogul once in every mogul section (MogulRules): a businessman on gold skis riding the
+    /// bumps ahead of the player. Bumping him mugs him: points, the gold skis (once a run),
+    /// an announcement, and he tumbles into the snow without them.
     /// </summary>
     public class NpcDirector : MonoBehaviour
     {
@@ -37,8 +45,14 @@ namespace Shredsquatch.Npc
         /// <summary>The drawn snow is looked for this far above and below where it should be, metres.</summary>
         private const float SnowSearch = 1.5f;
 
-        /// <summary>Things built ahead of the riders, one a frame: every archetype's body, then the snow of a hit.</summary>
-        private const int WarmSteps = NpcArchetypes.Count + 1;
+        /// <summary>
+        /// Things built ahead of the riders, one a frame: every archetype's body, then the business
+        /// mogul's without his skis, then the snow of a hit and the gold of a mug.
+        /// </summary>
+        private const int WarmSteps = NpcArchetypes.Count + 2;
+
+        /// <summary>Seconds between tries to place the business mogul while his section's entry window is open.</summary>
+        private const float MogulRetry = 0.25f;
 
         // Hash salts (TerrainFeatures.Hash/U01): 81-89 are the riders'
         private const int SaltBehind = 81;
@@ -54,6 +68,11 @@ namespace Shredsquatch.Npc
         /// <summary>Salt for a rider's coin-flip sides (which way to dodge).</summary>
         internal const int SaltSide = 88;
 
+        // The business mogul's own salt (89) is MogulRules.Salt
+
+        /// <summary>The mug's announcement colour: the reward gold the bear's tag uses.</summary>
+        private static readonly Color MuggedColor = UiFactory.ToColor(UiColors.Gold);
+
         private GameObject _player;
         private Transform _playerTransform;
         private SnowboardPhysics _physics;
@@ -67,7 +86,6 @@ namespace Shredsquatch.Npc
         private readonly NpcLineGate _gate = new NpcLineGate();
         private readonly int[] _lastLine = new int[NpcArchetypes.Count * NpcLines.MoodCount];
         private readonly RaycastHit[] _hits = new RaycastHit[16];
-        private readonly RaycastHit[] _snowHits = new RaycastHit[8];
         private readonly Collider[] _overlaps = new Collider[16];
         private readonly Plane[] _frustum = new Plane[6];
 
@@ -92,6 +110,18 @@ namespace Shredsquatch.Npc
         private bool _muted;
         private int _sightMask;
         private bool _failed;
+
+        // The business mogul: the one placed in the current mogul section, the player's crash
+        // state (no mug while down) and the powerups that take his gold skis
+        private CrashHandler _crash;
+        private PowerupManager _powerups;
+        private NpcRider _mogul;
+        private int _mogulCycle = -1;           // the last mogul section (cycle) that had him this run
+        private float _mogulWaitSince = -1f;    // when he first found only spots in view
+        private float _nextMogulTry;
+        private Vector3 _lastMogulOffset;       // the player against him last frame, for the swept bump
+        private bool _hasMogulOffset;
+        private Material _goldBits;
 
         // With domain reload off in the editor, statics outlive the objects they point at
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -119,6 +149,9 @@ namespace Shredsquatch.Npc
         private int Seed => _terrain != null ? _terrain.Seed : 0;
 
         #endregion
+
+        /// <summary>The business mogul while he is on the slope (riding, tumbling or sat in the snow); null otherwise.</summary>
+        public NpcRider Mogul => _mogul != null && _mogul.IsActive ? _mogul : null;
 
         private void Awake()
         {
@@ -163,6 +196,8 @@ namespace Shredsquatch.Npc
             _physics = player != null ? player.GetComponent<SnowboardPhysics>() : null;
             _tricks = player != null ? player.GetComponent<TrickController>() : null;
             if (_tricks != null) _tricks.OnTrickCompleted += HandleTrickCompleted;
+            _crash = player != null ? player.GetComponent<CrashHandler>() : null;
+            _powerups = player != null ? player.GetComponent<PowerupManager>() : null;
 
             _template = null;
             _templateSearched = false;
@@ -223,6 +258,11 @@ namespace Shredsquatch.Npc
             _playerVelocity = Vector3.zero;
             _playerSpeed = 0f;
             _sasquatchActive = false;
+            _mogul = null;
+            _mogulCycle = -1;
+            _mogulWaitSince = -1f;
+            _nextMogulTry = 0f;
+            _hasMogulOffset = false;
         }
 
         private void ResetLines()
@@ -311,6 +351,7 @@ namespace Shredsquatch.Npc
                 if (rider.WantsToLeave(now)) rider.Deactivate();
             }
 
+            if (playing) UpdateMogul(now);
             if (playing && now >= _nextSpawn) TrySpawn(now);
         }
 
@@ -345,13 +386,25 @@ namespace Shredsquatch.Npc
 
         // One thing a frame at a quiet moment (the title, or the first few hundred metres of a
         // run): every archetype's body, so a rider's first appearance mid-run only puts on a
-        // body made earlier, then the snow a hit knocks off a rider
+        // body made earlier, then the business mogul's body without his skis (so the mug only
+        // swaps a mesh), then the snow a hit knocks off a rider and the gold a mug knocks off him
         private void WarmUp()
         {
             try
             {
-                if (_warmed < NpcArchetypes.Count) _bodies.TryGet((NpcArchetype)_warmed, Template(), out _, out _);
-                else SnowBits();
+                if (_warmed < NpcArchetypes.Count)
+                {
+                    _bodies.TryGet((NpcArchetype)_warmed, Template(), out _, out _);
+                }
+                else if (_warmed == NpcArchetypes.Count)
+                {
+                    _bodies.TryGetMugged(Template(), out _, out _);
+                }
+                else
+                {
+                    SnowBits();
+                    GoldBits();
+                }
                 _warmed++;
             }
             catch (Exception e)
@@ -366,55 +419,59 @@ namespace Shredsquatch.Npc
 
         #region Services for the riders
 
-        /// <summary>Ground height and slope normal at (x, z); false while that chunk is not loaded.</summary>
+        /// <summary>
+        /// Ground height and slope normal at (x, z), on the snow as it is drawn (moguls included);
+        /// false while that chunk is not loaded.
+        /// </summary>
         internal bool TryGetGround(float x, float z, out float height, out Vector3 normal)
         {
             normal = Vector3.up;
-            height = 0f;
-            if (_terrain == null || !_terrain.TryGetGroundHeight(x, z, out height)) return false;
+            if (!TryGetSurface(x, z, out height)) return false;
 
             const float step = 1.5f;
-            if (_terrain.TryGetGroundHeight(x + step, z, out float east)
-                && _terrain.TryGetGroundHeight(x - step, z, out float west)
-                && _terrain.TryGetGroundHeight(x, z + step, out float south)
-                && _terrain.TryGetGroundHeight(x, z - step, out float north))
+            if (TryGetSurface(x + step, z, out float east)
+                && TryGetSurface(x - step, z, out float west)
+                && TryGetSurface(x, z + step, out float south)
+                && TryGetSurface(x, z - step, out float north))
             {
                 normal = new Vector3(west - east, 2f * step, north - south).normalized;
             }
             return true;
         }
 
-        /// <summary>Ground height at (x, z), smooth between the terrain's grid points; false while that chunk is not loaded.</summary>
+        /// <summary>Ground height at (x, z), on the snow as it is drawn; false while that chunk is not loaded.</summary>
         internal bool TryGetHeight(float x, float z, out float height)
         {
-            height = 0f;
-            return _terrain != null && _terrain.TryGetGroundHeight(x, z, out height);
+            return TryGetSurface(x, z, out height);
         }
 
         /// <summary>
         /// Height of the snow as it is drawn at (x, z): the chunk's own flat triangles, which the
-        /// smooth height cuts across between grid points by a few centimetres. Looked for within
-        /// SnowSearch of near; false where no chunk is found there.
+        /// smooth height cuts across between grid points by a few centimetres. Only within
+        /// SnowSearch of near; false (and height near) where no chunk is loaded or the snow is
+        /// further off than that.
         /// </summary>
         internal bool TryGetSnow(float x, float z, float near, out float height)
         {
-            height = near;
-            var top = new Vector3(x, near + SnowSearch, z);
-            int count = Physics.RaycastNonAlloc(top, Vector3.down, _snowHits, 2f * SnowSearch, NpcRider.SnowMask,
-                QueryTriggerInteraction.Ignore);
-
-            bool found = false;
-            float best = float.MaxValue;
-            for (int i = 0; i < count; i++)
+            if (!TryGetSurface(x, z, out height) || Mathf.Abs(height - near) > SnowSearch)
             {
-                RaycastHit hit = _snowHits[i];
-                if (hit.distance >= best || hit.collider == null || !IsSnow(hit.collider)) continue;
-
-                best = hit.distance;
-                height = hit.point.y;
-                found = true;
+                height = near;
+                return false;
             }
-            return found;
+            return true;
+        }
+
+        // The drawn snow at (x, z), exact on the chunk's triangles. With no terrain at all (a world
+        // built in code, as the tests make) the snow is level at y = 0; the game always sets one,
+        // and roaming riders are never spawned without it.
+        private bool TryGetSurface(float x, float z, out float height)
+        {
+            if (_terrain == null)
+            {
+                height = 0f;
+                return true;
+            }
+            return _terrain.TryGetSurfaceHeight(x, z, out height);
         }
 
         /// <summary>A terrain chunk's own collider: the snow the riders ride on, never something to steer round.</summary>
@@ -782,6 +839,192 @@ namespace Shredsquatch.Npc
                 _plasticTint = tint;
             }
             return _plasticBits;
+        }
+
+        // The gold of his skis, from the shared cache: the flecks a mug knocks off him
+        private Material GoldBits()
+        {
+            if (_goldBits == null) _goldBits = ArtMeshFactory.GetMaterial(NpcArt.GoldFinish(), Template());
+            return _goldBits;
+        }
+
+        #endregion
+
+        #region The business mogul
+
+        // Once in every mogul section, while its entry window is open, he is placed ahead of the
+        // player out of sight (in the fog, out of view or behind a rise) where he can be; then
+        // every frame the player is checked against him for the bump
+        private void UpdateMogul(float now)
+        {
+            if (_mogul != null && !_mogul.IsActive) _mogul = null;
+            if (_mogul != null)
+            {
+                CheckBump(now);
+                return;
+            }
+
+            float playerZ = _playerPosition.z;
+            if (!MogulRules.TryGetSection(playerZ, out float start, out float end, out int cycle))
+            {
+                _mogulWaitSince = -1f;
+                return;
+            }
+            if (!MogulRules.Due(playerZ, start, end, cycle, _mogulCycle) || now < _nextMogulTry) return;
+            _nextMogulTry = now + MogulRetry;
+
+            int free = FreeSlot();
+            if (free < 0) return;
+
+            float hidden = FogHiddenDistance();
+            float z = playerZ + MogulRules.SpawnAhead(hidden);
+            Camera camera = Camera.main;
+            if (camera != null) GeometryUtility.CalculateFrustumPlanes(camera, _frustum);
+
+            // Where every spot would pop into view he waits a moment for a hidden one, then comes anyway
+            bool waited = _mogulWaitSince >= 0f && now - _mogulWaitSince >= MogulRules.VisibleGrace;
+            int seed = Seed;
+            for (int attempt = 0; attempt < 3; attempt++)
+            {
+                float side = TerrainFeatures.U01(seed, cycle, attempt, MogulRules.Salt) < 0.5 ? -1f : 1f;
+                float lateral = Mathf.Lerp(MogulRules.LateralMin, MogulRules.LateralMax,
+                    (float)TerrainFeatures.U01(seed, cycle, attempt + 4, MogulRules.Salt));
+                float x = _playerPosition.x + side * lateral;
+                if (!TryGetGround(x, z, out float ground, out _)) continue;
+
+                var at = new Vector3(x, ground, z);
+                if (Blocked(at)) continue;
+
+                bool seen = InView(camera, at) && ViewDepth(camera, at) < hidden && !BehindRise(camera, at);
+                if (seen && !waited)
+                {
+                    if (_mogulWaitSince < 0f) _mogulWaitSince = now;
+                    continue;
+                }
+
+                PlaceMogul(_riders[free] != null ? _riders[free] : CreateRider(free), cycle, x, z, end);
+                return;
+            }
+        }
+
+        private int FreeSlot()
+        {
+            for (int i = 0; i < _riders.Length; i++)
+            {
+                if (_riders[i] == null || !_riders[i].IsActive) return i;
+            }
+            return -1;
+        }
+
+        private void PlaceMogul(NpcRider rider, int cycle, float x, float z, float sectionEnd)
+        {
+            NpcArchetypeInfo info = NpcArchetypes.Get(NpcArchetype.BusinessMogul);
+            if (!_bodies.TryGet(NpcArchetype.BusinessMogul, Template(), out Mesh mesh, out Material[] materials)) return;
+
+            int seed = Seed;
+            var plan = new NpcSpawnPlan
+            {
+                Archetype = NpcArchetype.BusinessMogul,
+                Serial = ++_spawnSerial,
+                X = x,
+                Z = z,
+                Speed = MogulRules.TargetSpeed(_playerSpeed, z - _playerPosition.z),
+                SpeedFactor = MogulRules.FarFactor,
+                CruiseFactor = MogulRules.FarFactor,
+                FromBehind = false,
+                PassSide = 1f,
+                Goofy = false,
+                Amplitude = info.Swing * (0.8f + 0.4f * (float)TerrainFeatures.U01(seed, cycle, 8, MogulRules.Salt)),
+                Phase = (float)(TerrainFeatures.U01(seed, cycle, 9, MogulRules.Salt) * Math.PI * 2.0),
+                StopZ = MogulRules.StopZ(sectionEnd)
+            };
+
+            rider.Activate(plan, info, mesh, materials);
+            _mogul = rider;
+            _mogulCycle = cycle;
+            _mogulWaitSince = -1f;
+            _hasMogulOffset = false;
+        }
+
+        // The player against him this frame and last: a bump (swept between the two, so a fast
+        // pass between frames counts) mugs him, unless the player is down (crashed, getting up
+        // or in a crevasse), as the bear's tag
+        private void CheckBump(float now)
+        {
+            if (_mogul.IsMugged || _mogul.IsHidden)
+            {
+                _hasMogulOffset = false;
+                return;
+            }
+
+            Vector3 offset = _playerPosition - _mogul.transform.position;
+            Vector3 from = _hasMogulOffset ? _lastMogulOffset : offset;
+            _lastMogulOffset = offset;
+            _hasMogulOffset = true;
+
+            bool down = (_crash != null && (_crash.IsInRagdoll || _crash.IsRecovering))
+                || (_physics != null && _physics.InCrevasse);
+            if (!down && MogulRules.Bumped(from.x, from.y, from.z, offset.x, offset.y, offset.z)) Mug(now);
+        }
+
+        // Mugged: the points (and their popup over him), the gold skis once a run, his tumble
+        // without them, and the news on the HUD
+        private void Mug(float now)
+        {
+            GameManager manager = GameManager.Instance;
+            Vector3 top = _mogul.transform.position + _mogul.transform.up * 2.1f;
+            if (manager == null || !manager.ScoreTarget(ScoreTargetKind.Mogul, MogulRules.MugPoints, top, MogulText.MuggedLabel)) return;
+
+            // The prize and the news are others' code: a fault there must not take the riders off the slope
+            bool skis = false;
+            try
+            {
+                skis = _powerups != null && _powerups.AwardGoldSkis();
+            }
+            catch (Exception e)
+            {
+                Report("The gold skis were not handed over after an error: ", e);
+            }
+
+            if (!_bodies.TryGetMugged(Template(), out Mesh body, out Material[] materials))
+            {
+                body = null;
+                materials = null;
+            }
+            _mogul.Mug(now, body, materials, NpcLines.GetMugged((int)(Roll(MogulRules.Salt) * NpcLines.MuggedCount)));
+
+            try
+            {
+                HUDController hud = HUDController.Instance;
+                if (hud != null)
+                {
+                    hud.AnnounceAs(AnnounceSource.Wildlife, MogulText.MuggedTitle,
+                        MogulText.MuggedSubtitle(MogulRules.MugPoints, skis), MogulText.MuggedSeconds, MuggedColor);
+                }
+                if (GameFeedback.Instance != null) GameFeedback.Instance.TriggerNearMiss();
+            }
+            catch (Exception e)
+            {
+                Report("The mug's announcement failed: ", e);
+            }
+        }
+
+        /// <summary>The mug: gold flecks and snow knocked off the business mogul, flying on with him (velocity).</summary>
+        internal void GoldBurst(Vector3 position, Vector3 velocity)
+        {
+            if (_splatsOff) return;
+
+            try
+            {
+                PropDirector.Burst(position + Vector3.up * 0.6f, velocity + Vector3.up * 2f, GoldBits(), 10, 3f, 0.07f,
+                    float.NegativeInfinity, 1.5f);
+                PropDirector.Burst(position, velocity, SnowBits(), 12, 2.5f, 0.09f, float.NegativeInfinity, 1.5f);
+            }
+            catch (Exception e)
+            {
+                _splatsOff = true;
+                Report("Hit puffs on riders switched off after an error: ", e);
+            }
         }
 
         #endregion

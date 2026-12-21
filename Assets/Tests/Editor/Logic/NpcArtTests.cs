@@ -9,7 +9,8 @@ namespace Shredsquatch.Tests.Editor
     /// <summary>
     /// The riders' toy bodies: one model per bone in that bone's own space, a handful of bright
     /// surfaces each (one material apiece in the game), a small triangle budget, and gear that
-    /// matches how each archetype rides.
+    /// matches how each archetype rides. Cloth and skin are matte, and the business mogul keeps
+    /// everything but his gold skis once he has been mugged.
     /// </summary>
     [TestFixture]
     public class NpcArtTests
@@ -259,6 +260,128 @@ namespace Shredsquatch.Tests.Editor
             Assert.GreaterOrEqual(max.Y, 0.9f * length, what + " reaches the next joint");
             Assert.Less(max.Y, length + 0.12f, what + " stops at the next joint");
             Assert.Less(Math.Max(max.X - min.X, max.Z - min.Z), 0.3f, what + " is a limb, not a slab");
+        }
+
+        // Each surface a body shows, by name, with the finish it is drawn in
+        private static Dictionary<string, ArtPart> Finishes(ArtModel[] body)
+        {
+            var finishes = new Dictionary<string, ArtPart>();
+            foreach (ArtModel model in body)
+            {
+                foreach (ArtPart part in model.Parts)
+                {
+                    if (part.Vertices.Count > 0 && !finishes.ContainsKey(part.Name)) finishes.Add(part.Name, part);
+                }
+            }
+            return finishes;
+        }
+
+        // The lowest point of one bone's model, posed: its vertices put in the bone's frame
+        private static float LowestOf(NpcPose pose, ArtModel[] body, NpcBone bone)
+        {
+            int b = (int)bone;
+            Vec3 y = pose.Axis[b], z = pose.Front[b], x = Vec3.Cross(y, z), p = pose.Position[b];
+            float lowest = float.MaxValue;
+            foreach (ArtPart part in body[b].Parts)
+            {
+                foreach (Vec3 v in part.Vertices) lowest = Math.Min(lowest, (p + x * v.X + y * v.Y + z * v.Z).Y);
+            }
+            return lowest;
+        }
+
+        [Test]
+        public void RidersCloth_IsMatte_OnlyGlassesAndGearShine()
+        {
+            var shiny = new HashSet<string> { "Skis", "Board", "Wood", "Lens", "Shades", "Mirror", "Hair", "Beard" };
+            foreach (NpcArchetype archetype in Archetypes())
+            {
+                foreach (ArtPart part in Finishes(NpcArt.BuildBody(archetype)).Values)
+                {
+                    string what = archetype + " " + part.Name;
+                    if (shiny.Contains(part.Name))
+                    {
+                        Assert.LessOrEqual(part.Smoothness, 0.9f, what);
+                        continue;
+                    }
+                    Assert.LessOrEqual(part.Smoothness, 0.3f, what + ": cloth and skin are matte");
+                    Assert.AreEqual(0f, part.Metallic, what + ": no metal in cloth");
+                }
+            }
+        }
+
+        [Test]
+        public void TheBusinessMogul_WearsASuitAndTie_OnGoldSkis()
+        {
+            ArtModel[] body = NpcArt.BuildBody(NpcArchetype.BusinessMogul);
+            Dictionary<string, ArtPart> finishes = Finishes(body);
+            foreach (string name in new[] { "Suit", "Shirt", "Tie", "Shades", "Skis" }) Assert.IsTrue(finishes.ContainsKey(name), name);
+
+            // The gold skis glow a little, enough to read by night, within the riders' limit
+            ArtPart gold = finishes["Skis"];
+            Assert.Greater(gold.Color.R, 0.9f);
+            Assert.Greater(gold.Color.G, 0.7f);
+            Assert.Less(gold.Color.B, 0.4f);
+            Assert.That(Math.Max(gold.Emission.R, Math.Max(gold.Emission.G, gold.Emission.B)), Is.InRange(0.2f, 0.35f));
+
+            // The flecks a mug knocks off are his gold, so they share the skis' material
+            ArtPart flecks = NpcArt.GoldFinish();
+            Assert.AreEqual(0, flecks.Vertices.Count);
+            Assert.AreEqual(gold.Name, flecks.Name);
+            Assert.AreEqual(gold.Color.R, flecks.Color.R);
+            Assert.AreEqual(gold.Color.G, flecks.Color.G);
+            Assert.AreEqual(gold.Color.B, flecks.Color.B);
+            Assert.AreEqual(gold.Emission.R, flecks.Emission.R);
+            Assert.AreEqual(gold.Smoothness, flecks.Smoothness);
+            Assert.AreEqual(gold.Metallic, flecks.Metallic);
+
+            // The white shirt is the brightest cloth; the suit is dark
+            Assert.Greater(finishes["Shirt"].Color.G, 0.9f);
+            Assert.Less(finishes["Suit"].Color.G, 0.3f);
+
+            // He carries his briefcase in his left hand: riding, it hangs below that hand and clear of the snow
+            foreach (float lean in new[] { -0.65f, 0f, 0.65f })
+            {
+                var pose = new NpcPose();
+                pose.Solve(new NpcPoseInput { Style = NpcStyle.Skier, Crouch = 0.4f, Lean = lean });
+                int f = (int)NpcBone.ForearmL;
+                float hand = (pose.Position[f] + pose.Axis[f] * NpcRig.ForearmLength).Y;
+                float left = LowestOf(pose, body, NpcBone.ForearmL);
+                Assert.Less(left, hand - 0.25f, $"lean {lean}: the briefcase hangs from the left hand");
+                Assert.Greater(left, 0.05f, $"lean {lean}: and clears the snow");
+            }
+        }
+
+        [Test]
+        public void Mugged_TheBusinessMogul_KeepsAllButHisSkis()
+        {
+            ArtModel[] skis = NpcArt.BuildBody(NpcArchetype.BusinessMogul, true);
+            ArtModel[] none = NpcArt.BuildBody(NpcArchetype.BusinessMogul, false);
+            Assert.AreEqual(NpcRig.BoneCount, none.Length);
+
+            int triangles = 0;
+            for (int b = 0; b < none.Length; b++)
+            {
+                triangles += none[b].TriangleCount;
+                bool foot = b == (int)NpcBone.FootL || b == (int)NpcBone.FootR;
+                if (foot) Assert.Less(none[b].TriangleCount, skis[b].TriangleCount, (NpcBone)b + " loses its ski");
+                else Assert.AreEqual(skis[b].TriangleCount, none[b].TriangleCount, (NpcBone)b + " is unchanged");
+            }
+            Assert.That(triangles, Is.InRange(500, 1800));
+            Assert.That(Finishes(none).Count, Is.InRange(5, NpcArt.MaxParts));
+
+            // A boot alone: its sole on the snow, no ski under it
+            Assert.IsTrue(Bounds(NpcArt.BuildBone(NpcArchetype.BusinessMogul, NpcBone.FootL, false), out Vec3 min, out Vec3 max));
+            Assert.AreEqual(NpcRig.DeckHeight - NpcRig.AnkleHeight, min.Y, 0.01f, "the sole");
+            Assert.Less(max.Z - min.Z, 0.5f, "a boot, not a ski");
+
+            // Every roaming skier loses only its skis to the flag
+            for (int i = 0; i < NpcArchetypes.RoamingCount; i++)
+            {
+                var archetype = (NpcArchetype)i;
+                if (!NpcArchetypes.Get(archetype).IsSkier) continue;
+                Assert.Less(NpcArt.BuildBone(archetype, NpcBone.FootL, false).TriangleCount,
+                    NpcArt.BuildBone(archetype, NpcBone.FootL).TriangleCount, archetype.ToString());
+            }
         }
     }
 }

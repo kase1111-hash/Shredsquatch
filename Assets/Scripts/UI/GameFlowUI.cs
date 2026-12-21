@@ -72,6 +72,7 @@ namespace Shredsquatch.UI
         private AchievementManager _achievements;
         private readonly List<string> _runAchievements = new List<string>();
         private int _runBearsTagged;
+        private int _runMogulsMugged;
         private readonly StringBuilder _builder = new StringBuilder(256);
 
         // The results rows' labels, with and without the targets row
@@ -111,6 +112,7 @@ namespace Shredsquatch.UI
                 gm.OnStateChanged += HandleStateChanged;
                 gm.OnRunStarted += HandleRunStarted;
                 gm.OnReturnedToMenu += HandleReturnedToMenu;
+                gm.OnTargetScored += HandleTargetScored;
                 gm.MenuOwnsPause = true;
 
                 int saved = PlayerPrefs.GetInt(LastModeKey, 0);
@@ -147,6 +149,7 @@ namespace Shredsquatch.UI
                 gm.OnStateChanged -= HandleStateChanged;
                 gm.OnRunStarted -= HandleRunStarted;
                 gm.OnReturnedToMenu -= HandleReturnedToMenu;
+                gm.OnTargetScored -= HandleTargetScored;
                 gm.MenuOwnsPause = false;
             }
 
@@ -178,11 +181,18 @@ namespace Shredsquatch.UI
         {
             _runAchievements.Clear();
             _runBearsTagged = 0;
+            _runMogulsMugged = 0;
         }
 
         private void HandleReturnedToMenu()
         {
             _runBearsTagged = 0;
+            _runMogulsMugged = 0;
+        }
+
+        private void HandleTargetScored(TargetScore score)
+        {
+            if (score.Kind == ScoreTargetKind.Mogul) _runMogulsMugged++;
         }
 
         private void HandleWildlife(WildlifeNews news)
@@ -622,13 +632,17 @@ namespace Shredsquatch.UI
             string bears = WildlifeText.BearsTagged(_runBearsTagged);
             if (bears != null) _builder.Append(bears).Append('\n');
 
+            // The business moguls the rider bumped: "Mugged the business mogul!"
+            string mugs = MogulText.Mugged(_runMogulsMugged);
+            if (mugs != null) _builder.Append(mugs).Append('\n');
+
             for (int i = 0; i < result.Unlocks.Count; i++)
             {
                 _builder.Append("\nUnlocked: ").Append(result.Unlocks[i]);
             }
-            // The panel has room for a handful of lines (one fewer achievement when a bear line
-            // took one); summarise the rest
-            int shownAchievements = bears != null ? 3 : 4;
+            // The panel has room for a handful of lines (one fewer achievement for each line a
+            // bear or a mug took, never fewer than two); summarise the rest
+            int shownAchievements = ResultsNews.ShownAchievements((bears != null ? 1 : 0) + (mugs != null ? 1 : 0));
             for (int i = 0; i < _runAchievements.Count && i < shownAchievements; i++)
             {
                 _builder.Append("\nAchievement: ").Append(_runAchievements[i]);

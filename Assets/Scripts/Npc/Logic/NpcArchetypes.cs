@@ -12,7 +12,8 @@ namespace Shredsquatch.Npc
         LodgeSnob,      // gold jacket, fur hat, shades, white skis
         Rival,          // team suit, helmet, mirrored goggles, board
         OldTimer,       // wool jumper, bobble cap, beard, wooden skis
-        SkiBunny        // pastel one-piece, earmuffs, ponytail, board
+        SkiBunny,       // pastel one-piece, earmuffs, ponytail, board
+        BusinessMogul   // dark suit, white shirt, tie, slicked hair, shades, briefcase, gold skis (scheduled, never rolled)
     }
 
     public enum NpcStyle
@@ -40,7 +41,7 @@ namespace Shredsquatch.Npc
 
         public readonly NpcStyle Style;
 
-        /// <summary>Voice number for ToyAudio.Shout: 0-6, one per archetype.</summary>
+        /// <summary>Voice number for ToyAudio.Shout: 0-7, one per archetype.</summary>
         public readonly int Voice;
 
         /// <summary>Speech bubble colour, 0-1 RGB.</summary>
@@ -75,7 +76,14 @@ namespace Shredsquatch.Npc
 
     public static class NpcArchetypes
     {
-        public const int Count = 7;
+        /// <summary>Every archetype, the business mogul included (sizes per-archetype tables).</summary>
+        public const int Count = 8;
+
+        /// <summary>
+        /// The archetypes the slope rolls for (the first RoamingCount): the business mogul comes
+        /// only when a mogul section places him (MogulRules), never from Pick.
+        /// </summary>
+        public const int RoamingCount = 7;
 
         // Constant data, never changed at run time
         private static readonly NpcArchetypeInfo[] Table =
@@ -93,7 +101,9 @@ namespace Shredsquatch.Npc
             new NpcArchetypeInfo(NpcArchetype.OldTimer, "Old-Timer", NpcStyle.Skier, 5,
                 0.25f, 0.70f, 0.35f, 0.88f, 5.5f, 0.15f),
             new NpcArchetypeInfo(NpcArchetype.SkiBunny, "Ski Bunny", NpcStyle.Boarder, 6,
-                0.85f, 0.55f, 1.00f, 0.96f, 6.5f, 0.30f)
+                0.85f, 0.55f, 1.00f, 0.96f, 6.5f, 0.30f),
+            new NpcArchetypeInfo(NpcArchetype.BusinessMogul, "Business Mogul", NpcStyle.Skier, 7,
+                0.30f, 0.95f, 0.60f, 0.90f, 5.0f, 0.35f)
         };
 
         public static NpcArchetypeInfo Get(NpcArchetype kind)
@@ -110,18 +120,18 @@ namespace Shredsquatch.Npc
         public static NpcArchetype Pick(double roll, int busyMask)
         {
             int free = 0;
-            for (int i = 0; i < Count; i++)
+            for (int i = 0; i < RoamingCount; i++)
             {
                 if ((busyMask & (1 << i)) == 0) free++;
             }
 
             bool skipBusy = free > 0;
-            int choices = skipBusy ? free : Count;
+            int choices = skipBusy ? free : RoamingCount;
             if (roll < 0) roll = 0;
             int pick = (int)(roll * choices);
             if (pick >= choices) pick = choices - 1;
 
-            for (int i = 0; i < Count; i++)
+            for (int i = 0; i < RoamingCount; i++)
             {
                 if (skipBusy && (busyMask & (1 << i)) != 0) continue;
                 if (pick == 0) return (NpcArchetype)i;

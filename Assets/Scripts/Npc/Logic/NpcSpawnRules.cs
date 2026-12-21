@@ -33,6 +33,12 @@ namespace Shredsquatch.Npc
         /// <summary>How wide its S-turns swing (metres either side) and where in the rhythm it starts.</summary>
         public float Amplitude;
         public float Phase;
+
+        /// <summary>
+        /// Where the rider pulls up and stops, world z. 0 (unset) means NpcSpawnRules.StopZ (the roaming
+        /// riders, short of the glacier); the business mogul's is his section's MogulRules.StopZ.
+        /// </summary>
+        public float StopZ;
     }
 
     /// <summary>
