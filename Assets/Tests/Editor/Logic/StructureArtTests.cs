@@ -474,7 +474,7 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(4.5f, LogRampArt.Width);
             Assert.AreEqual(18f, LogRampArt.DeckAngle);
             Assert.AreEqual(5.5f, LogRampArt.SlopeLength);
-            Assert.AreEqual(84f, LogRampArt.After);
+            Assert.AreEqual(106f, LogRampArt.After);
             Assert.AreEqual(58f, LogRampArt.Gap);
 
             // As ParkFeatureBuilder.GetKickerDims works them out

@@ -230,7 +230,7 @@ namespace Shredsquatch.Terrain
         {
             double u = wz - d.LipZ;
             double first = -(d.RunUp + d.Table + 16);
-            double last = d.Landing + DropRunout;
+            double last = d.Landing + d.Runout;
             double halfWidth = d.Core + d.Shoulder + Math.Max(0, Math.Min(u, last));
 
             double across = Math.Max(0, Math.Abs(wx - d.LipX) - halfWidth) / ReliefDropAcross;

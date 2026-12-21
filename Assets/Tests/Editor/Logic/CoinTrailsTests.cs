@@ -1,0 +1,233 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using NUnit.Framework;
+using Shredsquatch.Props;
+using Shredsquatch.Terrain;
+
+namespace Shredsquatch.Tests.Editor
+{
+    /// <summary>
+    /// The course's coin trails (TerrainFeatures.CoinTrailsInRect): rows of coins 10 m apart down
+    /// the middle of the couloir's gully floors and along the tree line's tunnels, placed by hashes
+    /// alone so every chunk agrees on them, never on a wall or beside a trunk, and nowhere else.
+    /// </summary>
+    [TestFixture]
+    public class CoinTrailsTests
+    {
+        private static readonly int[] Seeds = { 1, 42, 2026 };
+        private const double Chunk = 256;
+
+        // A coin in a tunnel stands at least this far from any trunk's foot: half the narrowest
+        // corridor (CourseMap.CorridorMin) and the edge trees' setback, less their jitter and the sway
+        private const double TrunkClear = 5.0;
+
+        private static readonly TerrainFeatureSettings Settings = new TerrainFeatureSettings();
+
+        private static List<TerrainFeatures.TrailCoin> Coins(int seed, double minX, double minZ, double maxX, double maxZ)
+        {
+            var coins = new List<TerrainFeatures.TrailCoin>();
+            int added = TerrainFeatures.CoinTrailsInRect(seed, minX, minZ, maxX, maxZ, coins);
+            Assert.AreEqual(coins.Count, added, "the count it returns");
+            return coins;
+        }
+
+        private static string Key(TerrainFeatures.TrailCoin c) => c.X.ToString("R") + "|" + c.Z.ToString("R");
+
+        [Test]
+        public void Salts_AreTheirOwn()
+        {
+            Assert.AreEqual(164, TerrainFeatures.SaltCourseCoins);
+            Assert.AreEqual(165, TerrainFeatures.SaltCourseCoinPhase);
+
+            var types = new[]
+            {
+                typeof(TerrainFeatures), typeof(CourseMap), typeof(RunLayout), typeof(GlacierLayout), typeof(GlacierMesh),
+                typeof(StructureLayout), typeof(ForestLayout), typeof(GroundItemsLayout), typeof(PropLayout)
+            };
+            int ours = 0;
+            foreach (Type type in types)
+            {
+                foreach (FieldInfo field in type.GetFields(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static))
+                {
+                    if (!field.IsLiteral || field.FieldType != typeof(int) || !field.Name.StartsWith("Salt", StringComparison.Ordinal)) continue;
+                    int value = (int)field.GetRawConstantValue();
+                    if (value != 164 && value != 165) continue;
+
+                    bool trail = type == typeof(TerrainFeatures)
+                        && (field.Name == nameof(TerrainFeatures.SaltCourseCoins) || field.Name == nameof(TerrainFeatures.SaltCourseCoinPhase));
+                    Assert.IsTrue(trail, $"{type.Name}.{field.Name} uses the coin trails' salt {value}");
+                    ours++;
+                }
+            }
+            Assert.AreEqual(2, ours);
+        }
+
+        [Test]
+        public void Trails_AreTheSameEveryTime_AndChunksAgreeWithOneBigArea()
+        {
+            foreach (int seed in Seeds)
+            {
+                // The couloir and the tree line of the first two cycles, and the hand-overs between them
+                foreach (double z0 in new[] { 10240.0, 10752, 11264, 11776, 12288, 12800, 15360, 16384, 16896, 17408 })
+                {
+                    List<TerrainFeatures.TrailCoin> whole = Coins(seed, -640, z0, 640, z0 + 512);
+                    List<TerrainFeatures.TrailCoin> again = Coins(seed, -640, z0, 640, z0 + 512);
+                    Assert.AreEqual(whole.Count, again.Count);
+                    for (int i = 0; i < whole.Count; i++) Assert.AreEqual(Key(whole[i]), Key(again[i]));
+
+                    var pieces = new List<TerrainFeatures.TrailCoin>();
+                    for (int i = 0; i < 5; i++)
+                    {
+                        for (int j = 0; j < 2; j++)
+                        {
+                            double x = -640 + i * Chunk, z = z0 + j * Chunk;
+                            TerrainFeatures.CoinTrailsInRect(seed, x, z, x + Chunk, z + Chunk, pieces);
+                        }
+                    }
+
+                    var a = new List<string>();
+                    var b = new List<string>();
+                    foreach (TerrainFeatures.TrailCoin c in whole) a.Add(Key(c));
+                    foreach (TerrainFeatures.TrailCoin c in pieces) b.Add(Key(c));
+                    a.Sort(StringComparer.Ordinal);
+                    b.Sort(StringComparer.Ordinal);
+                    Assert.AreEqual(a, b, $"seed {seed} at z {z0}: each coin belongs to the chunk it stands in");
+
+                    foreach (TerrainFeatures.TrailCoin c in whole)
+                    {
+                        Assert.That(c.X, Is.GreaterThanOrEqualTo(-640.0).And.LessThan(640.0));
+                        Assert.That(c.Z, Is.GreaterThanOrEqualTo(z0).And.LessThan(z0 + 512));
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public void CouloirTrails_RunDownTheMiddleOfTheGullyFloors()
+        {
+            int coins = 0;
+            foreach (int seed in Seeds)
+            {
+                for (int cycle = 0; cycle <= 2; cycle++)
+                {
+                    double start = CourseMap.SectionStart(CourseSection.Couloir, cycle);
+                    double end = CourseMap.SectionEnd(CourseSection.Couloir, cycle);
+                    foreach (TerrainFeatures.TrailCoin c in Coins(seed, -1500, start, 1500, end))
+                    {
+                        string what = $"seed {seed}: the coin at ({c.X:F1}, {c.Z:F1})";
+                        Assert.AreEqual(CourseSection.Couloir, CourseMap.SectionAt(c.Z), what);
+                        Assert.GreaterOrEqual(CourseMap.Presence(CourseSection.Couloir, c.Z), TerrainFeatures.CoinTrailPresence, what);
+                        Assert.AreEqual(0.0, CourseMap.CouloirWall(seed, c.X, c.Z), what + " is on a wall");
+                        Assert.IsTrue(CourseMap.TryGetGully(seed, c.X, c.Z, out CouloirGully gully), what + " is in a gully");
+                        Assert.AreEqual(gully.CentreX, c.X, 0.5, what + " is in the middle of the floor");
+                        Assert.AreEqual(CourseMap.GullyCentreX(seed, cycle, gully.Index, c.Z), c.X, 1e-9, what);
+                        Assert.IsFalse(TerrainFeatures.IsReserved(seed, Settings, c.X, c.Z), what + " is on reserved ground");
+                        coins++;
+                    }
+                }
+            }
+            Assert.Greater(coins, 300, "the couloirs have coin trails");
+        }
+
+        [Test]
+        public void TunnelTrails_KeepToTheClearLine()
+        {
+            var trees = new List<TreeLineTree>();
+            int coins = 0;
+            double closest = double.MaxValue;
+            foreach (int seed in Seeds)
+            {
+                for (int cycle = 0; cycle <= 2; cycle++)
+                {
+                    double start = CourseMap.SectionStart(CourseSection.TreeLine, cycle);
+                    double end = CourseMap.SectionEnd(CourseSection.TreeLine, cycle);
+                    foreach (TerrainFeatures.TrailCoin c in Coins(seed, -1500, start, 1500, end))
+                    {
+                        string what = $"seed {seed}: the coin at ({c.X:F1}, {c.Z:F1})";
+                        Assert.AreEqual(CourseSection.TreeLine, CourseMap.SectionAt(c.Z), what);
+                        Assert.IsTrue(CourseMap.TryGetLane(seed, c.X, c.Z, out TreeLineLane lane), what);
+                        Assert.AreEqual(TreeLineLaneKind.Tunnel, lane.Kind, what + " is in a tunnel");
+                        Assert.AreEqual(lane.ClearX, c.X, 1e-9, what + " is on the tunnel's clear line");
+
+                        double trunk = CourseMap.NearestTree(seed, c.X, c.Z, 10, trees);
+                        closest = Math.Min(closest, trunk);
+                        Assert.GreaterOrEqual(trunk, TrunkClear, what + " is beside a trunk");
+                        Assert.IsFalse(TerrainFeatures.IsReserved(seed, Settings, c.X, c.Z), what + " is on reserved ground");
+                        coins++;
+                    }
+                }
+            }
+            Assert.Greater(coins, 300, "the tree lines have coin trails");
+            Assert.Less(closest, 10, "trunks line the tunnels");
+        }
+
+        [Test]
+        public void Trails_AreRowsOfCoinsTenMetresApart()
+        {
+            foreach (int seed in Seeds)
+            {
+                List<TerrainFeatures.TrailCoin> coins = Coins(seed, -1500, CourseMap.HighCountryZ, 1500, CourseMap.CycleStart(3));
+                var byZ = new Dictionary<long, List<TerrainFeatures.TrailCoin>>();
+                foreach (TerrainFeatures.TrailCoin c in coins)
+                {
+                    long key = (long)Math.Round(c.Z * 1000);
+                    if (!byZ.TryGetValue(key, out List<TerrainFeatures.TrailCoin> list)) byZ[key] = list = new List<TerrainFeatures.TrailCoin>();
+                    list.Add(c);
+                }
+
+                // Nearly every coin has the next or the one before it 10 m down or up the same line
+                int partnered = 0;
+                foreach (TerrainFeatures.TrailCoin c in coins)
+                {
+                    bool found = false;
+                    foreach (double dz in new[] { -TerrainFeatures.CoinTrailSpacing, TerrainFeatures.CoinTrailSpacing })
+                    {
+                        if (!byZ.TryGetValue((long)Math.Round((c.Z + dz) * 1000), out List<TerrainFeatures.TrailCoin> near)) continue;
+                        if (near.Exists(o => Math.Abs(o.X - c.X) < 2)) found = true;
+                    }
+                    if (found) partnered++;
+                }
+                Assert.Greater(coins.Count, 300, $"seed {seed}: trails in three cycles");
+                Assert.GreaterOrEqual(partnered, coins.Count * 0.95, $"seed {seed}: {partnered} of {coins.Count} coins are in a row");
+
+                // No two coins on the same spot, and never more than a trail's length in a row
+                var seen = new HashSet<string>();
+                foreach (TerrainFeatures.TrailCoin c in coins) Assert.IsTrue(seen.Add(Key(c)), $"seed {seed}: two coins at ({c.X}, {c.Z})");
+                foreach (TerrainFeatures.TrailCoin c in coins)
+                {
+                    int run = 1;
+                    while (byZ.TryGetValue((long)Math.Round((c.Z + run * TerrainFeatures.CoinTrailSpacing) * 1000), out List<TerrainFeatures.TrailCoin> next)
+                        && next.Exists(o => Math.Abs(o.X - c.X) < 2 * run))
+                    {
+                        run++;
+                    }
+                    Assert.LessOrEqual(run, TerrainFeatures.CoinTrailLength, $"seed {seed}: a row of {run} from ({c.X:F1}, {c.Z:F1})");
+                }
+            }
+        }
+
+        [Test]
+        public void Trails_OnlyInTheCouloirAndTheTreeLine()
+        {
+            foreach (int seed in Seeds)
+            {
+                // Nothing above the high country, whatever the rectangle
+                Assert.AreEqual(0, Coins(seed, -2000, -500, 2000, CourseMap.HighCountryZ).Count);
+                Assert.AreEqual(0, Coins(seed, 100, 12000, 100, 13000).Count, "an empty rectangle");
+                Assert.AreEqual(0, TerrainFeatures.CoinTrailsInRect(seed, -100, 11000, 100, 11500, null), "nowhere to put them");
+
+                int couloir = 0, treeLine = 0;
+                foreach (TerrainFeatures.TrailCoin c in Coins(seed, -1000, 0, 1000, 35000))
+                {
+                    CourseSection section = CourseMap.SectionAt(c.Z);
+                    if (section == CourseSection.Couloir) couloir++;
+                    else if (section == CourseSection.TreeLine) treeLine++;
+                    else Assert.Fail($"seed {seed}: a trail coin in the {section} at ({c.X:F1}, {c.Z:F1})");
+                }
+                Assert.Greater(couloir, 100, $"seed {seed}: couloir coins");
+                Assert.Greater(treeLine, 100, $"seed {seed}: tree-line coins");
+            }
+        }
+    }
+}

@@ -34,12 +34,14 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(1.00f, b);
 
             // Flat open snow (the mountain's grade alone, no curvature beyond the base noise's, no
-            // forest, not groomed) samples the centre of that texel exactly, in every zone
+            // forest, not groomed) samples the centre of that texel exactly, in every zone and at
+            // every grade of the course
             foreach (double z in new[] { 0.0, 600, 1999, 2000, 3500, 5000, 8000, 11000 })
             {
                 foreach (double laplacian in new[] { 0.0, 0.0003, -0.0003 })
                 {
                     Assert.AreEqual(0.5f / 8, GroundTint.U(GroundTint.Exposure(BaseGrade, laplacian, z, 0, 0)), $"z {z}, laplacian {laplacian}");
+                    Assert.AreEqual(0.5f / 8, GroundTint.U(GroundTint.Exposure(CourseMap.Grade(z), laplacian, z, 0, 0)), $"z {z}, laplacian {laplacian}");
                     Assert.AreEqual(1.5f / 4, GroundTint.V(GroundTint.Tone(0, laplacian, 0)), $"z {z}, laplacian {laplacian}");
                 }
             }
@@ -50,13 +52,15 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void SteepGround_ShowsEarth()
         {
-            // Chute walls and landings are bare from the Forest zone on...
+            // Chute walls and landings are bare from the Forest zone on, as steep beyond the course's
+            // own grade there as they were beyond the old 0.15...
             foreach (double z in new[] { 2300.0, 3500, 4700, 5300, 8000 })
             {
                 foreach (double slope in new[] { 0.55, 0.6, 0.72, 1.2 })
                 {
-                    Assert.AreEqual(1.0, GroundTint.Exposure(slope, 0, z, 0, 0), 1e-12, $"slope {slope} at z {z}");
-                    Assert.AreEqual(7.5f / 8, GroundTint.U(GroundTint.Exposure(slope, 0, z, 0, 0)), 1e-6f);
+                    double steep = slope + GroundTint.SteepShift(z);
+                    Assert.AreEqual(1.0, GroundTint.Exposure(steep, 0, z, 0, 0), 1e-12, $"slope {steep} at z {z}");
+                    Assert.AreEqual(7.5f / 8, GroundTint.U(GroundTint.Exposure(steep, 0, z, 0, 0)), 1e-6f);
                 }
             }
 
@@ -82,6 +86,75 @@ namespace Shredsquatch.Tests.Editor
 
             // Ice has its own material: no earth on it
             Assert.AreEqual(0.0, GroundTint.Exposure(0.7, -0.1, 9500, 0, 1));
+        }
+
+        [Test]
+        public void SteepShift_FollowsTheGrade()
+        {
+            // The earth's thresholds move up with the course's grade: not on the bunny slope, by the
+            // main slope's 0.08 past it, and never faster down the slope than MaxShiftPerMetre
+            Assert.AreEqual(0.0, GroundTint.SteepShift(0));
+            Assert.AreEqual(0.0, GroundTint.SteepShift(CourseMap.BunnyEndZ), 1e-12);
+            Assert.AreEqual(0.08, GroundTint.SteepShift(3000), 1e-12);
+
+            double fastest = 0;
+            for (double z = 0; z <= 30000; z += 0.25)
+            {
+                double rate = Math.Abs(GroundTint.SteepShift(z + 0.01) - GroundTint.SteepShift(z)) / 0.01;
+                fastest = Math.Max(fastest, rate);
+                if (GroundTint.SteepShift(z) < -1e-12) Assert.Fail($"the thresholds sink below the bunny slope's at z {z}");
+            }
+            Assert.LessOrEqual(fastest, GroundTint.MaxShiftPerMetre);
+            Assert.Greater(fastest, 0.5 * GroundTint.MaxShiftPerMetre, "the bound is near the fastest change");
+        }
+
+        [Test]
+        public void CouloirRock_ShowsBare()
+        {
+            // The couloir's rock faces are bare earth whatever their slope, and its gully floors keep
+            // their snow, from world positions as TerrainGenerator.GenerateHeightMap makes them
+            var s = new TerrainFeatureSettings();
+            const int seed = 42;
+            var uv = new float[2 * Resolution * Resolution];
+            int span = Resolution - 1;
+            double spacing = ChunkSize / span;
+            int rock = 0, floor = 0;
+            foreach ((int cx, int cz) in new[] { (2, 42), (0, 42), (-1, 43) })
+            {
+                GroundTint.Build(seed, s, cx, cz, ChunkSize, Apron(seed, s, cx, cz), HeightMultiplier, Grove, uv);
+                int i = 0;
+                for (int y = 0; y < Resolution; y++)
+                {
+                    double wz = (cz * span + y) * spacing - ChunkSize * 0.5;
+                    Assert.AreEqual(CourseSection.Couloir, CourseMap.SectionAt(wz), $"z {wz}");
+                    for (int x = 0; x < Resolution; x++, i++)
+                    {
+                        double wx = (cx * span + x) * spacing - ChunkSize * 0.5;
+                        if (CourseMap.CouloirRock(seed, wx, wz) >= GroundTint.CouloirRockTo)
+                        {
+                            rock++;
+                            Assert.AreEqual(7.5f / 8, uv[2 * i], 1e-6f, $"rock at ({wx}, {wz})");
+                        }
+
+                        // A vertex whose neighbours are all on the floor too: the snow of the gully
+                        bool onFloor = true;
+                        for (int k = -1; k <= 1 && onFloor; k++)
+                        {
+                            for (int m = -1; m <= 1; m++)
+                            {
+                                if (CourseMap.CouloirWall(seed, wx + k * spacing, wz + m * spacing) > 0) { onFloor = false; break; }
+                            }
+                        }
+                        if (onFloor)
+                        {
+                            floor++;
+                            Assert.AreEqual(GroundTint.PlainU, uv[2 * i], 1e-6f, $"floor at ({wx}, {wz})");
+                        }
+                    }
+                }
+            }
+            Assert.Greater(rock, 200, "rock faces");
+            Assert.Greater(floor, 200, "gully floors");
         }
 
         [Test]
@@ -200,7 +273,7 @@ namespace Shredsquatch.Tests.Editor
             double slopeBound = 1.5 / (GroundTint.SteepTo - GroundTint.SteepFrom) * GroundTint.RockExtreme;
             double curveBound = 1.5 / (GroundTint.CurveTo - GroundTint.CurveFrom);
             double crestBound = GroundTint.CrestExposure * curveBound * GroundTint.RockExtreme;
-            double zBound = 1.5 * (GroundTint.RockForest - GroundTint.RockTutorial) / 400;
+            double zBound = 1.5 * (GroundTint.RockForest - GroundTint.RockTutorial) / 400 + slopeBound * GroundTint.MaxShiftPerMetre;
 
             for (int i = 0; i < 20000; i++)
             {
@@ -550,7 +623,7 @@ namespace Shredsquatch.Tests.Editor
 
         // The chunk's apron height map as TerrainGenerator.GenerateHeightMap makes it (without the
         // base noise): heights in units of HeightMultiplier, vertex (x, y) at [x + 1, y + 1], world
-        // positions from global vertex indices
+        // positions from global vertex indices, the course's drop (CourseMap.Drop) for the slope
         private static float[,] Apron(int seed, TerrainFeatureSettings s, int cx, int cz)
         {
             int span = Resolution - 1;
@@ -563,7 +636,7 @@ namespace Shredsquatch.Tests.Editor
                 for (int xa = 0; xa < Resolution + 2; xa++)
                 {
                     double wx = (cx * span + xa - 1) * spacing - half;
-                    apron[xa, ya] = (float)((-BaseGrade * wz + TerrainFeatures.HeightOffset(seed, s, wx, wz)) / HeightMultiplier);
+                    apron[xa, ya] = (float)((-CourseMap.Drop(wz) + TerrainFeatures.HeightOffset(seed, s, wx, wz)) / HeightMultiplier);
                 }
             }
             return apron;

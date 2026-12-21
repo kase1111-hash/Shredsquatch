@@ -16,7 +16,8 @@ namespace Shredsquatch.Tests.Editor
     public class ReliefTests
     {
         private static readonly int[] Seeds = { 1, 42, 2026 };
-        private const double BaseGrade = 0.15;   // TerrainGenerator._slopeBias in the scene
+        // The base slope's fall over the 1 m these tests measure across, centred on z (CourseMap.Grade, exactly)
+        private static double Fall(double z) => CourseMap.Drop(z + 0.5) - CourseMap.Drop(z - 0.5);
 
         private static TerrainFeatureSettings DefaultSettings() => new TerrainFeatureSettings();
 
@@ -65,13 +66,14 @@ namespace Shredsquatch.Tests.Editor
                     }
                 }
 
-                // Every drop's and cliff's IsReserved footprint: run-up to runout, the landing fanning out at 45 degrees
+                // Every drop's and cliff's footprint: run-up to runout, the landing fanning out at 45
+                // degrees (IsReserved leaves the fan's far corners, out of reach, but the relief keeps off them)
                 for (int i = -5; i <= 4; i++)
                 {
                     for (int j = 0; j <= 30; j++)
                     {
                         if (!TerrainFeatures.TryGetDrop(seed, s, i, j, out DropFeature f)) continue;
-                        for (double u = -(f.RunUp + f.Table); u <= f.Landing + TerrainFeatures.DropRunout; u += 3)
+                        for (double u = -(f.RunUp + f.Table); u <= f.Landing + f.Runout; u += 3)
                         {
                             double half = f.Core + f.Shoulder + Math.Max(0, u);
                             for (double dx = -half + 0.5; dx < half; dx += 3)
@@ -242,9 +244,11 @@ namespace Shredsquatch.Tests.Editor
                 {
                     for (double z = 0; z < 12000; z += 10)
                     {
+                        if (CourseMap.CouloirWall(seed, x, z) > 0) continue;   // steep by design: CourseMapTests
+
                         double gx = TerrainFeatures.HeightOffset(seed, s, x + 0.5, z) - TerrainFeatures.HeightOffset(seed, s, x - 0.5, z);
                         double gz = TerrainFeatures.HeightOffset(seed, s, x, z + 0.5) - TerrainFeatures.HeightOffset(seed, s, x, z - 0.5);
-                        double downhillGz = gz - BaseGrade;
+                        double downhillGz = gz - Fall(z);
                         double slope = Math.Sqrt(gx * gx + downhillGz * downhillGz);
                         if (downhillGz > 0.045) Assert.Fail($"seed {seed}: climb {downhillGz} at ({x}, {z})");
                         if (slope >= 0.75) Assert.Fail($"seed {seed}: slope {slope} at ({x}, {z})");
@@ -286,7 +290,7 @@ namespace Shredsquatch.Tests.Editor
                             steepest = Math.Max(steepest, keep * (below - above) + ramp * Math.Abs(relief));
                         }
 
-                        double climb = features + steepest - BaseGrade;
+                        double climb = features + steepest - Fall(z);
                         if (climb >= 0.06) Assert.Fail($"seed {seed}: climb {climb} under a keep edge at ({x}, {z})");
                     }
                 }

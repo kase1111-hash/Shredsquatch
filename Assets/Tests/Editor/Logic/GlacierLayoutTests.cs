@@ -247,5 +247,88 @@ namespace Shredsquatch.Tests.Editor
                 Assert.IsFalse(GlacierLayout.TryGetField(42, s, GlacierLayout.StartZ + 10, out _, out _));
             }
         }
+
+        [Test]
+        public void Bands_FollowTheCourseCycle()
+        {
+            // One ice field at the head of every course cycle (its glacier section), and none in the
+            // couloir, the tree line or the moguls
+            var s = DefaultSettings();
+            for (double z = 8000; z <= 40000; z += 10)
+            {
+                if (GlacierLayout.BandOf(z) != CourseMap.CycleOf(z)) Assert.Fail($"the band at z {z}");
+            }
+            Assert.AreEqual(CourseMap.GlacierLength, GlacierLayout.BandLength);
+            for (int band = 0; band <= 6; band++)
+            {
+                Assert.AreEqual(CourseMap.CycleStart(band), GlacierLayout.FieldStart(band), $"band {band}");
+                Assert.AreEqual(CourseMap.SectionStart(CourseSection.Glacier, band), GlacierLayout.FieldStart(band), $"band {band}");
+            }
+
+            foreach (int seed in Seeds)
+            {
+                for (int cycle = 0; cycle <= 3; cycle++)
+                {
+                    Assert.LessOrEqual(GlacierLayout.FieldEnd(seed, cycle), CourseMap.SectionStart(CourseSection.Couloir, cycle) - 100,
+                        $"seed {seed}: cycle {cycle}'s ice ends well before its couloir");
+
+                    foreach (CourseSection section in new[] { CourseSection.Couloir, CourseSection.TreeLine, CourseSection.Moguls })
+                    {
+                        for (double z = CourseMap.SectionStart(section, cycle); z < CourseMap.SectionEnd(section, cycle); z += 7)
+                        {
+                            if (GlacierLayout.IceAmount(seed, s, z) != 0) Assert.Fail($"seed {seed}: ice in the {section} at z {z}");
+                        }
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public void CrevasseRows_OnlyNearTheFields()
+        {
+            // CrevassesNear (CrevasseWatcher's every-frame check) says yes wherever a crevasse lies
+            // within reach down or up the slope, and no in the couloir, the tree line and the moguls
+            const double reach = 35;
+            var s = DefaultSettings();
+            var found = new List<Crevasse>();
+            int near = 0;
+            foreach (int seed in Seeds)
+            {
+                found.Clear();
+                GlacierLayout.CrevassesInRect(seed, s, -600, GlacierLayout.StartZ - 100, 600, 30000 + reach, found);
+                Assert.Greater(found.Count, 50, $"seed {seed}: the strip has crevasses");
+
+                for (double z = 0; z <= 30000; z += 5)
+                {
+                    bool said = GlacierLayout.CrevassesNear(seed, s, z, reach);
+                    if (said) near++;
+
+                    double from = z - reach, to = z + reach;
+                    if (!said && found.Exists(c => c.MaxZ >= from && c.MinZ <= to))
+                    {
+                        Assert.Fail($"seed {seed}: a crevasse within {reach} m of z {z} went unseen");
+                    }
+
+                    CourseSection section = CourseMap.SectionAt(z);
+                    bool between = section == CourseSection.Couloir || section == CourseSection.TreeLine || section == CourseSection.Moguls;
+                    if (between && z < CourseMap.SectionEnd(section, CourseMap.CycleOf(z)) - reach && said)
+                    {
+                        Assert.Fail($"seed {seed}: crevasses near z {z}, in the {section}");
+                    }
+                }
+            }
+            Assert.Greater(near, 300, "the ice fields are watched");
+
+            // Nothing to watch for with the glacier off
+            var off = DefaultSettings();
+            off.Glacier = false;
+            foreach (TerrainFeatureSettings none in new[] { off, null })
+            {
+                for (double z = GlacierLayout.StartZ; z < GlacierLayout.StartZ + 2000; z += 50)
+                {
+                    Assert.IsFalse(GlacierLayout.CrevassesNear(42, none, z, reach));
+                }
+            }
+        }
     }
 }

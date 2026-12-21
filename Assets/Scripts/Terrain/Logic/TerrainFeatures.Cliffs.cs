@@ -59,6 +59,7 @@ namespace Shredsquatch.Terrain
             d.RunUp = big ? 110 : 90;
             d.Table = CliffTable;
             d.Landing = big ? 48 : 40;
+            d.Runout = CliffClearEnd - d.Landing;
             d.Core = CliffCore;
             d.Shoulder = big ? CliffShoulderExtreme : CliffShoulder;
 

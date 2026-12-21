@@ -247,7 +247,7 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(8.5f * Mathf.Cos(24f * Mathf.Deg2Rad), zLip, 1e-4f);
             ParkFeatureBuilder.GetPieceSpacing(ParkPiece.KickerMedium, out footprint, out after, out gap, out _);
             Assert.AreEqual(6.5f * Mathf.Cos(20f * Mathf.Deg2Rad), footprint, 1e-4f);
-            Assert.AreEqual(88f, after);
+            Assert.AreEqual(120f, after);
             Assert.AreEqual(58f, gap);
         }
 
@@ -292,7 +292,7 @@ namespace Shredsquatch.Tests.Editor
             for (int cx = 3; cx <= 5; cx++)
             {
                 var coord = new Vector2Int(cx, row);
-                TerrainChunk chunk = MakeChunk(coord, (wx, wz) => -0.15 * wz + TerrainFeatures.HeightOffset(seed, s, wx, wz));
+                TerrainChunk chunk = MakeChunk(coord, (wx, wz) => -CourseMap.Drop(wz) + TerrainFeatures.HeightOffset(seed, s, wx, wz));
                 var reservations = new List<ParkReservation>();
                 ParkFeatureBuilder.SpawnChunkFeatures(chunk, seed, s, zoneTier, null, reservations);
 
@@ -347,6 +347,61 @@ namespace Shredsquatch.Tests.Editor
                 kickers += built;
             }
             Assert.Greater(kickers, 0, "kickers built");
+        }
+
+        [Test]
+        public void EveryPiece_SeatsOnTheMainSlope()
+        {
+            // Below the bunny slope the mountain falls 0.23 m a metre (CourseMap.MainGrade). Every
+            // piece that builds on the 0.15 slope builds there too, where it did and turned as it
+            // was: no kicker's bottom floats under its lip and no box pitches past its limit. The
+            // chunks, from the tutorial slopes to the extreme zone, build every kind of piece.
+            TerrainFeatureSettings settings = LinesAndRuns();
+            var kinds = new HashSet<string>();
+            int pieces = 0;
+            foreach (int seed in new[] { 2, 2026 })
+            {
+                foreach (int row in new[] { 1, 9, 21, 24 })
+                {
+                    for (int column = -1; column <= 1; column++)
+                    {
+                        var coord = new Vector2Int(column, row);
+                        string where = "seed " + seed + ", chunk " + coord;
+                        TerrainChunk bunny = MakeSlope(coord);
+                        TerrainChunk main = MakeSlope(coord, (float)CourseMap.MainGrade);
+                        ParkFeatureBuilder.SpawnChunkFeatures(bunny, seed, settings, Tier(coord), null, new List<ParkReservation>());
+                        ParkFeatureBuilder.SpawnChunkFeatures(main, seed, settings, Tier(coord), null, new List<ParkReservation>());
+
+                        Assert.AreEqual(bunny.transform.childCount, main.transform.childCount, where);
+                        for (int i = 0; i < main.transform.childCount; i++)
+                        {
+                            Transform a = bunny.transform.GetChild(i);
+                            Transform b = main.transform.GetChild(i);
+                            Assert.AreEqual(a.name, b.name, where);
+                            Assert.AreEqual(a.localPosition.x, b.localPosition.x, 1e-4f, where + ": " + b.name);
+                            Assert.AreEqual(a.localPosition.z, b.localPosition.z, 1e-4f, where + ": " + b.name);
+
+                            // The same heading (a box is pitched with the slope, so compare it flat)
+                            Vector3 fa = a.localRotation * Vector3.forward;
+                            Vector3 fb = b.localRotation * Vector3.forward;
+                            Vector2 headingA = new Vector2(fa.x, fa.z).normalized;
+                            Vector2 headingB = new Vector2(fb.x, fb.z).normalized;
+                            Assert.Less(Vector2.Distance(headingA, headingB), 1e-4f, where + ": " + b.name);
+
+                            string kind = PieceKind(b.name, "ParkKicker_") ?? PieceKind(b.name, "ParkBox_");
+                            if (kind == null) continue;
+                            kinds.Add(kind);
+                            pieces++;
+                        }
+                    }
+                }
+            }
+
+            foreach (ParkPiece piece in System.Enum.GetValues(typeof(ParkPiece)))
+            {
+                Assert.IsTrue(kinds.Contains(piece.ToString()), piece + " built on the main slope");
+            }
+            Assert.Greater(pieces, 60);
         }
 
         [Test]
@@ -541,9 +596,9 @@ namespace Shredsquatch.Tests.Editor
             return km < 2f ? 0 : (km < 5f ? 1 : 2);
         }
 
-        // A chunk of plain slope falling 0.15 m per metre toward +Z, on which every piece whose
-        // footprint is clear builds
-        private TerrainChunk MakeSlope(Vector2Int coord)
+        // A chunk of plain slope falling grade metres a metre toward +Z (the bunny slope's 0.15
+        // unless given), on which every piece whose footprint is clear builds
+        private TerrainChunk MakeSlope(Vector2Int coord, float grade = 0.15f)
         {
             GameObject go = Track(new GameObject("TestChunk"));
             MeshFilter filter = go.AddComponent<MeshFilter>();
@@ -556,7 +611,7 @@ namespace Shredsquatch.Tests.Editor
             {
                 for (int x = 0; x < ChunkResolution; x++)
                 {
-                    heights[x, y] = -0.15f * (y * spacing - ChunkSize * 0.5f);
+                    heights[x, y] = -grade * (y * spacing - ChunkSize * 0.5f);
                 }
             }
 

@@ -18,9 +18,9 @@ namespace Shredsquatch.Tests.Editor
         private static readonly int[] Seeds = { 1, 42, 2026 };
         private const double Chunk = 256;
 
-        // The test mountain: seven chunks across, 48 down (to beyond 12 km, two ice fields in)
+        // The test mountain: seven chunks across, 64 down (to beyond 16 km: the first two cycles' ice fields)
         private const int ColumnsEachSide = 3;
-        private const int Rows = 48;
+        private const int Rows = 64;
 
         private static readonly Dictionary<int, List<PropPlan>> _mountains = new Dictionary<int, List<PropPlan>>();
         private static readonly TerrainFeatureSettings Settings = new TerrainFeatureSettings();
@@ -51,6 +51,14 @@ namespace Shredsquatch.Tests.Editor
             return kind == PropKind.TrailSign || kind == PropKind.WarningSign || kind == PropKind.InfoSign;
         }
 
+        // A warning of the course's sign rows (PropLayout.SectionRowZ)
+        private static bool IsSectionSign(PropPlan p)
+        {
+            return p.Kind == PropKind.WarningSign
+                && (p.Text == CourseMap.Title(CourseSection.Couloir) || p.Text == CourseMap.Title(CourseSection.TreeLine)
+                    || p.Text == CourseMap.Title(CourseSection.Moguls));
+        }
+
         private static string Key(PropPlan p)
         {
             return p.Kind + "|" + p.X.ToString("R") + "|" + p.Z.ToString("R") + "|" + p.Yaw.ToString("R") + "|" + p.Variant
@@ -77,7 +85,7 @@ namespace Shredsquatch.Tests.Editor
         {
             foreach (int seed in Seeds)
             {
-                foreach (double z0 in new[] { -128.0, 1920, 4992, 8832, 9856 })
+                foreach (double z0 in new[] { -128.0, 1920, 4992, 8832, 9856, 11264, 12800, 13952 })
                 {
                     var whole = new List<PropPlan>();
                     PropLayout.Plan(seed, Settings, -384, z0, 384, z0 + 512, null, null, whole);
@@ -140,7 +148,15 @@ namespace Shredsquatch.Tests.Editor
                     Assert.IsTrue(PropArt.CanWrite(p.Text), what + " can be spelled");
                     if (p.Z < PropLayout.SpawnZ) continue;   // the two friendly signs at the start
 
-                    Assert.IsFalse(TerrainFeatures.IsReserved(seed, Settings, p.X, p.Z), what + " is on reserved ground");
+                    // The course's sign rows may stand on the couloir's lowest walls, which the scatter keeps off
+                    if (IsSectionSign(p) && CourseMap.CouloirWall(seed, p.X, p.Z) <= PropLayout.SignWallLimit)
+                    {
+                        Assert.IsFalse(TerrainFeatures.IsReservedApartFromWalls(seed, Settings, p.X, p.Z), what + " is on reserved ground");
+                    }
+                    else
+                    {
+                        Assert.IsFalse(TerrainFeatures.IsReserved(seed, Settings, p.X, p.Z), what + " is on reserved ground");
+                    }
                     Assert.IsFalse(RunLayout.IsOnRun(seed, Settings, p.X, p.Z), what + " is on a run's snow");
                     Assert.IsFalse(GlacierLayout.NearCrevasse(seed, Settings, p.X, p.Z, PropLayout.CrevasseClear), what + " is at a crevasse's lip");
                 }
@@ -299,6 +315,119 @@ namespace Shredsquatch.Tests.Editor
                     }
                 }
                 Assert.AreEqual(crevasses.Count, signed, "seed " + seed + ": every crevasse is signed");
+            }
+        }
+
+        [Test]
+        public void BunnyHillBoards_OnlyOnTheBunnySlope()
+        {
+            // BUNNY HILL boards stand on the first 600 m, the bunny slope's 0.15 grade, and no further
+            foreach (int seed in Seeds)
+            {
+                int boards = 0;
+                foreach (PropPlan p in Mountain(seed))
+                {
+                    if (p.Text != PropLayout.BunnyHillText) continue;
+                    boards++;
+                    Assert.Less(p.Z, CourseMap.BunnyEndZ, "seed " + seed + ": a BUNNY HILL board at (" + p.X.ToString("F0") + ", " + p.Z.ToString("F0") + ")");
+                }
+                Assert.GreaterOrEqual(boards, 1, "seed " + seed + ": the start's board");
+            }
+        }
+
+        [Test]
+        public void SectionSigns_StandBeforeEachSection()
+        {
+            // A row of warnings across the slope before each of the course's sections, titled as the
+            // section: never on the ice, on a high couloir wall or beside a tree-line trunk
+            var trunks = new List<TreeLineTree>();
+            var sections = new[] { CourseSection.Couloir, CourseSection.TreeLine, CourseSection.Moguls };
+            foreach (int seed in Seeds)
+            {
+                for (int cycle = 0; cycle <= 2; cycle++)
+                {
+                    foreach (CourseSection section in sections)
+                    {
+                        double rowZ = PropLayout.SectionRowZ(seed, section, cycle);
+                        string title = CourseMap.Title(section);
+                        Assert.Less(rowZ, CourseMap.SectionStart(section, cycle) + 20, "at the head of the section");
+
+                        // The chunks round the row, seven across as on the test mountain
+                        var plans = new List<PropPlan>();
+                        int cz0 = (int)Math.Floor((rowZ - 20 + Chunk * 0.5) / Chunk);
+                        int cz1 = (int)Math.Floor((rowZ + 20 + Chunk * 0.5) / Chunk);
+                        for (int cz = cz0; cz <= cz1; cz++)
+                        {
+                            for (int cx = -ColumnsEachSide; cx <= ColumnsEachSide; cx++)
+                            {
+                                double minX = cx * Chunk - Chunk * 0.5, minZ = cz * Chunk - Chunk * 0.5;
+                                PropLayout.Plan(seed, Settings, minX, minZ, minX + Chunk, minZ + Chunk, null, null, plans);
+                            }
+                        }
+
+                        string where = "seed " + seed + ", cycle " + cycle + ", " + title + " at z " + rowZ.ToString("F0");
+                        List<PropPlan> row = plans.FindAll(p => p.Text == title);
+                        Assert.GreaterOrEqual(row.Count, 12, where + ": a row across the slope");
+                        foreach (PropPlan p in row)
+                        {
+                            string what = where + ": the sign at (" + p.X.ToString("F0") + ", " + p.Z.ToString("F0") + ")";
+                            Assert.AreEqual(PropKind.WarningSign, p.Kind, what);
+                            Assert.IsTrue(PropArt.CanWrite(p.Text), what + " can be spelled");
+                            Assert.LessOrEqual(Math.Abs(p.Z - rowZ), 9, what + " stands in the row");
+                            Assert.AreEqual(0.0, GlacierLayout.IceAmount(seed, Settings, p.Z), what + " is on the ice");
+                            Assert.LessOrEqual(CourseMap.CouloirWall(seed, p.X, p.Z), PropLayout.SignWallLimit, what + " is on a high wall");
+                            Assert.GreaterOrEqual(CourseMap.NearestTree(seed, p.X, p.Z, PropLayout.SignTrunkClear, trunks),
+                                PropLayout.SignTrunkClear, what + " is beside a trunk");
+                        }
+                    }
+                }
+
+                // And nowhere else on the test mountain
+                foreach (PropPlan p in Mountain(seed))
+                {
+                    int index = Array.FindIndex(sections, x => CourseMap.Title(x) == p.Text);
+                    if (index < 0) continue;
+                    int cycle = Math.Max(0, CourseMap.CycleOf(p.Z));
+                    Assert.LessOrEqual(Math.Abs(p.Z - PropLayout.SectionRowZ(seed, sections[index], cycle)), 9,
+                        "seed " + seed + ": a " + p.Text + " sign at z " + p.Z.ToString("F0") + " stands in its row");
+                }
+            }
+
+            Assert.Throws<ArgumentOutOfRangeException>(() => PropLayout.SectionRowZ(42, CourseSection.Glacier, 0));
+        }
+
+        [Test]
+        public void NoScatteredPropsInTheCouloirOrTreeLine()
+        {
+            // The course dresses the couloir and the tree line itself: no scattered props there,
+            // while the mogul field keeps its share
+            for (double z = CourseMap.HighCountryZ; z < 30000; z += 13)
+            {
+                CourseSection section = CourseMap.SectionAt(z);
+                if (section == CourseSection.Couloir || section == CourseSection.TreeLine)
+                {
+                    Assert.AreEqual(0.0, PropLayout.CellChance(z), "z " + z);
+                }
+                else
+                {
+                    Assert.Greater(PropLayout.CellChance(z), 0.0, "z " + z);
+                }
+            }
+
+            foreach (int seed in Seeds)
+            {
+                int moguls = 0;
+                foreach (PropPlan p in Mountain(seed))
+                {
+                    CourseSection section = CourseMap.SectionAt(p.Z);
+                    if (section == CourseSection.Moguls && !IsSign(p.Kind)) moguls++;
+                    if (section != CourseSection.Couloir && section != CourseSection.TreeLine) continue;
+
+                    string what = "seed " + seed + ": " + p.Kind + " " + p.Text + " at (" + p.X.ToString("F0") + ", " + p.Z.ToString("F0") + ")";
+                    Assert.AreEqual(PropKind.WarningSign, p.Kind, what);
+                    Assert.That(p.Text, Is.EqualTo(CourseMap.Title(CourseSection.TreeLine)).Or.EqualTo(CourseMap.Title(CourseSection.Couloir)), what);
+                }
+                Assert.Greater(moguls, 5, "seed " + seed + ": snowmen, balloons and trees on the moguls");
             }
         }
 

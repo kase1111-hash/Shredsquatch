@@ -120,13 +120,14 @@ namespace Shredsquatch.Terrain
 
         // Line tables (index = (int)ParkPiece; declared after the kicker table they read)
         // Footprint: along-line length. After: room needed past it inside the chunk, kept clear of
-        // trees and rocks (a landing at top tuck speed, 120 km/h, with a full charge, plus ~8 m).
-        // Gap: footprint end to the next entry. BodyHalfWidth includes the kicker flare.
+        // trees and rocks (a landing at the main slope's top speed with gold skis, 136 km/h, on the
+        // 0.23 grade with a full charge: 86, 104 and 129 m off the small, medium and large kickers,
+        // plus 14-17 m). Gap: footprint end to the next entry. BodyHalfWidth includes the kicker flare.
         private static readonly float[] Footprint =
         {
             KickerDeckLength(0), KickerDeckLength(1), KickerDeckLength(2), 18f, 16.5f, 18f, KickerDeckLength(6)
         };
-        private static readonly float[] After = { 72f, 88f, 110f, 14f, 14f, 14f, LogRampArt.After };
+        private static readonly float[] After = { 100f, 120f, 146f, 14f, 14f, 14f, LogRampArt.After };
         private static readonly float[] Gap = { 46f, 58f, 74f, 22f, 22f, 22f, LogRampArt.Gap };
         private static readonly float[] BodyHalfWidth =
         {

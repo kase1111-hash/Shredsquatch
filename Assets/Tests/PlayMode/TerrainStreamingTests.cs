@@ -1,4 +1,6 @@
 using System.Collections;
+using System.Collections.Generic;
+using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -249,6 +251,150 @@ namespace Shredsquatch.Tests.PlayMode
                 Assert.IsTrue(old[i] == null, "a chunk from before the rebuild is still alive");
             }
             Assert.AreEqual(before, Object.FindObjectsOfType<TerrainChunk>().Length);
+        }
+
+        [UnityTest]
+        public IEnumerator HighCountry_ChunksShowTheCourse()
+        {
+            const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
+            const int seed = 42;
+            System.Type type = typeof(TerrainGenerator);
+
+            // A plain stand-in for the coin, so every coin the chunks place can be found and measured.
+            // It is inactive, so its copies do nothing.
+            var coin = new GameObject("TestCoin");
+            coin.SetActive(false);
+            try
+            {
+                // Only the chunks round the rider: the default 2 km would build a hundred or more each time
+                type.GetField("_loadDistance", Private).SetValue(_terrainGenerator, 300f);
+                type.GetField("_coinPrefab", Private).SetValue(_terrainGenerator, coin);
+                _terrainGenerator.SetSeed(seed);
+                TerrainFeatureSettings features = _terrainGenerator.Features;
+
+                // The middle of the first couloir: chunk (0, 42) and its neighbours
+                _playerObj.transform.position = new Vector3(0f, 0f, 42 * 256f);
+                SetCourse(features, true);
+                _terrainGenerator.RebuildForNewRun();
+                yield return null; // the chunks from before go at the end of the frame
+
+                // Its coins are a trail's (the seeded coin lines keep out of the couloir), down the
+                // middle of a gully's floor and CoinLift over the snow
+                List<Transform> trail = CoinsOf(FindChunk(0, 42));
+                Assert.GreaterOrEqual(trail.Count, TerrainFeatures.CoinTrailLength, "chunk (0, 42) holds a coin trail");
+                foreach (Transform c in trail)
+                {
+                    Vector3 p = c.position;
+                    Assert.IsTrue(CourseMap.TryGetGully(seed, p.x, p.z, out CouloirGully floor), "a trail coin outside the couloir at " + p);
+                    Assert.AreEqual(floor.CentreX, p.x, 0.5, "a trail coin off its gully's middle at " + p);
+                }
+                AssertCoinsOnTheSnow(trail);
+
+                // The ridge right of the gully at x 0 over the gully's floor...
+                Assert.IsTrue(CourseMap.TryGetGully(seed, 0, 10880, out CouloirGully gully), "x 0, z 10880 is in the couloir");
+                float floorWith = Surface((float)gully.CentreX, 10880f);
+                float ridgeWith = Surface((float)gully.RightRidgeX, 10880f);
+
+                // ...less the same two points built without the course, which takes away the mountain's
+                // own noise between them (75 m apart, it often differs by more than 8 m)
+                SetCourse(features, false);
+                _terrainGenerator.RebuildForNewRun();
+                yield return null;
+                float plain = Surface((float)gully.RightRidgeX, 10880f) - Surface((float)gully.CentreX, 10880f);
+                Assert.AreEqual(gully.RightRidgeHeight, (ridgeWith - floorWith) - plain, 1.0, "the couloir's ridge over its floor at z 10880");
+
+                // The mogul field: chunks (0, 53) and (0, 54) either side of the rider, and their neighbours
+                _playerObj.transform.position = new Vector3(0f, 0f, 53.5f * 256f);
+                SetCourse(features, true);
+                _terrainGenerator.RebuildForNewRun();
+                yield return null;
+
+                // No seam: the two chunks draw their shared edge, z 13696, at the same heights
+                TerrainChunk upper = FindChunk(0, 53);
+                TerrainChunk lower = FindChunk(0, 54);
+                for (float x = -128f; x <= 128f; x += 3.25f)
+                {
+                    Assert.AreEqual(upper.SampleSurfaceHeight(x, 128f), lower.SampleSurfaceHeight(x, -128f), 1e-4f, "the seam at z 13696, x " + x);
+                }
+
+                // Every coin on the bumps stands CoinLift over the snow as it is drawn. Each of the six
+                // chunks has two seeded coin lines, each there by a 40 % chance.
+                var bumpCoins = new List<Transform>();
+                foreach (TerrainChunk chunk in Object.FindObjectsOfType<TerrainChunk>())
+                {
+                    bumpCoins.AddRange(CoinsOf(chunk));
+                }
+                Assert.Greater(bumpCoins.Count, 0, "no coin in the mogul field to measure");
+                AssertCoinsOnTheSnow(bumpCoins);
+
+                // Crest over trough along z 13600, again less the mountain built without the course
+                var bumps = new float[129];
+                for (int i = 0; i < bumps.Length; i++)
+                {
+                    bumps[i] = Surface(-32f + 0.5f * i, 13600f);
+                }
+                SetCourse(features, false);
+                _terrainGenerator.RebuildForNewRun();
+                yield return null;
+                float lowest = float.MaxValue;
+                float highest = float.MinValue;
+                for (int i = 0; i < bumps.Length; i++)
+                {
+                    float share = bumps[i] - Surface(-32f + 0.5f * i, 13600f);
+                    lowest = Mathf.Min(lowest, share);
+                    highest = Mathf.Max(highest, share);
+                }
+                Assert.That(highest - lowest, Is.InRange(0.6f, 2.4f), "the moguls' crest over trough along z 13600");
+            }
+            finally
+            {
+                Object.Destroy(coin);
+            }
+        }
+
+        // The course's shapes on or off. The rollers go with them: they are faded out where the
+        // shapes are (CourseMap.RollerRoom), and without the shapes they would come back in their place.
+        private static void SetCourse(TerrainFeatureSettings features, bool on)
+        {
+            features.Sections = on;
+            features.Rollers = on;
+        }
+
+        // Height of the drawn snow under world (x, z), which must be loaded
+        private float Surface(float x, float z)
+        {
+            Assert.IsTrue(_terrainGenerator.TryGetSurfaceHeight(x, z, out float height), "no chunk under (" + x + ", " + z + ")");
+            return height;
+        }
+
+        private static TerrainChunk FindChunk(int x, int z)
+        {
+            foreach (TerrainChunk chunk in Object.FindObjectsOfType<TerrainChunk>())
+            {
+                if (chunk.ChunkCoord == new Vector2Int(x, z)) return chunk;
+            }
+            Assert.Fail("chunk (" + x + ", " + z + ") is not loaded");
+            return null;
+        }
+
+        // The coins a chunk placed: the copies of the stand-in among its children
+        private static List<Transform> CoinsOf(TerrainChunk chunk)
+        {
+            var coins = new List<Transform>();
+            foreach (Transform child in chunk.transform)
+            {
+                if (child.name == "TestCoin(Clone)") coins.Add(child);
+            }
+            return coins;
+        }
+
+        private void AssertCoinsOnTheSnow(List<Transform> coins)
+        {
+            foreach (Transform c in coins)
+            {
+                Vector3 p = c.position;
+                Assert.AreEqual(Constants.Powerup.CoinLift, p.y - Surface(p.x, p.z), 0.01, "a coin's height over the snow at " + p);
+            }
         }
 
         [UnityTest]

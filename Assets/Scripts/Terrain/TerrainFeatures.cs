@@ -19,6 +19,13 @@ namespace Shredsquatch.Terrain
         public bool Glacier = true;     // ice fields and crevasses late in the run (GlacierLayout)
         public bool Structures = true;  // snowed-in A-frame cabins (ridden as ramps) and ski lodges (StructureLayout)
         public bool Relief = true;      // fall-line spurs, gullies and knolls where the rollers are not (Relief)
+
+        /// <summary>The course's own shapes (CourseMap.SectionHeight: couloir walls, moguls) and the rollers' room round them.</summary>
+        public bool Sections = true;
+
+        /// <summary>The rollers grow with the mountain's grade (RollerGrowth), so their backs still climb on the 0.23 slope.</summary>
+        public bool RollerGrowth = true;
+
         public float ChuteLaneChance = 0.55f;
         public float DropChanceForest = 0.35f;
         public float DropChanceExtreme = 0.5f;
@@ -48,6 +55,12 @@ namespace Shredsquatch.Terrain
         /// <summary>Width of the rounded shoulder either side of the core (DropShoulder for a drop).</summary>
         public double Shoulder;
 
+        /// <summary>
+        /// How far past the landing's foot the ground stays clear for the rider to come down on
+        /// (TerrainFeatures.DropClearEnd or CliffClearEnd less Landing; at most DropRunout).
+        /// </summary>
+        public double Runout;
+
         public bool IsCliff;
     }
 
@@ -63,6 +76,8 @@ namespace Shredsquatch.Terrain
     /// Everything fades in between StartZ and FullZ, so the spawn area is untouched.
     /// Cliff jumps (TerrainFeatures.Cliffs.cs) come out of TryGetDrop as drops with IsCliff set.
     /// Above the glacier (GlacierLayout) chutes fill in and no drops or park lines are built.
+    /// In the high country the course's sections (CourseMap) add the couloir's walls and the
+    /// moguls, and the rollers make room for them; the rollers grow with the grade (RollerGrowth).
     /// </summary>
     public static partial class TerrainFeatures
     {
@@ -90,7 +105,19 @@ namespace Shredsquatch.Terrain
         public const double DropCellZ = 320;
         public const double DropCore = 12;
         public const double DropShoulder = 22;
-        public const double DropRunout = 105;     // past the landing: a 120 km/h charged launch lands ~123 m out
+        // How far past the lip a drop's and a cliff's landing and run-out keep the ground clear down
+        // the fall line (DropFeature.Runout is this less the landing). A full-charge launch at the
+        // gold skis' top speed on the 0.23 slope (136 km/h) flies 153 m past a 5 m drop's lip and
+        // 156 m past a 7 m drop's, 172 m past a 10 m cliff's and 175 m past a 13 m cliff's: each
+        // kind's ground ends at its longest flight. A launch off the fall line flies less far.
+        public const double DropClearEnd = 156;
+        public const double CliffClearEnd = 175;
+
+        // The longest run-out past a landing's foot (a 10 m cliff's, 175 less its 40 m landing): how
+        // far the drops' reserved ground can reach into the next row. No longer: the relief's keep
+        // round the fan would then reach past the cells either side, and ReliefDropKeep looks no
+        // further.
+        public const double DropRunout = 135;
 
         // Hash salts
         public const int SaltRoller = 0xB0;
@@ -218,6 +245,23 @@ namespace Shredsquatch.Terrain
         }
 
         /// <summary>
+        /// How much the rollers grow with the mountain's grade at (wx, wz): 1 on the bunny slope, rising with
+        /// CourseMap.MountainGrade to MountainGrade / BunnyGrade (1.533 on the 0.23 slope) where nothing else shapes
+        /// the snow, so a roller's back climbs about as it did on the old 0.15 slope. The growth fades out on and beside
+        /// the drops and cliffs (ReliefDropKeep) and the cabins and lodges (StructureLayout.ReliefKeep), whose shapes and
+        /// landings were made for the rollers as they were. 1 when s.RollerGrowth is off. Continuous.
+        /// </summary>
+        public static double RollerGrowth(int seed, TerrainFeatureSettings s, double wx, double wz)
+        {
+            if (s == null || !s.RollerGrowth) return 1;
+            double extra = CourseMap.MountainGrade(wz) / CourseMap.BunnyGrade - 1;
+            if (extra <= 0) return 1;
+            double keep = s.Drops ? ReliefDropKeep(seed, s, wx, wz) : 1;
+            if (keep > 0) keep *= StructureLayout.ReliefKeep(seed, s, wx, wz);
+            return 1 + extra * keep;
+        }
+
+        /// <summary>
         /// The drop owned by cell (i, j), if any: a cornice drop, or else a cliff jump (IsCliff).
         /// Its whole footprint (and mask) lies inside the cell.
         /// </summary>
@@ -238,6 +282,7 @@ namespace Shredsquatch.Terrain
             d.RunUp = big ? 100 : 72;
             d.Table = 10;
             d.Landing = big ? 28 : 22;
+            d.Runout = DropClearEnd - d.Landing;
             d.Core = DropCore;
             d.Shoulder = DropShoulder;
 
@@ -263,7 +308,10 @@ namespace Shredsquatch.Terrain
             return true;
         }
 
-        /// <summary>Feature height in metres to add to the base terrain at world (wx, wz).</summary>
+        /// <summary>
+        /// Feature height in metres to add to the base terrain at world (wx, wz), plus the course's
+        /// sections (CourseMap.SectionHeight: the couloir's walls and the moguls) when s.Sections.
+        /// </summary>
         public static double HeightOffset(int seed, TerrainFeatureSettings s, double wx, double wz)
         {
             if (s == null || !s.Enabled) return 0;
@@ -324,18 +372,21 @@ namespace Shredsquatch.Terrain
             {
                 double amplitude = 1.0 + 0.25 * ForestBlend(wz) + 0.35 * ExtremeBlend(wz);
                 double weight = Smooth(0.55, 0.72, ValueNoise(seed, wx / RollerNoiseScale + 0.37, wz / RollerNoiseScale + 0.61, SaltRoller));
+                double room = s.Sections ? CourseMap.RollerRoom(wz) : 1;
+                double growth = weight > 0 && room > 0 ? RollerGrowth(seed, s, wx, wz) : 1;
                 double phaseZ = wz + RollerBend * Math.Sin(2 * Math.PI * wx / RollerBendWavelength);
-                roll = amplitude * g * weight * (1 - chuteMask) * (1 - dropMask) * Math.Sin(2 * Math.PI * phaseZ / RollerWavelength);
+                roll = amplitude * growth * room * g * weight * (1 - chuteMask) * (1 - dropMask) * Math.Sin(2 * Math.PI * phaseZ / RollerWavelength);
             }
 
             double relief = s.Relief ? Relief(seed, s, wx, wz) : 0;
-            return roll + chute + drop + relief;
+            double section = s.Sections ? CourseMap.SectionHeight(seed, wx, wz) : 0;
+            return roll + chute + drop + relief + section;
         }
 
         /// <summary>
         /// True where scattered obstacles (trees, rocks, coins, rails) must not spawn:
-        /// chute floors, drop and cliff run-ups/landings, the ice around crevasses, and the
-        /// cabins and lodges with their landings (StructureLayout).
+        /// chute floors, drop and cliff run-ups/landings, the ice around crevasses, the couloir's
+        /// walls, and the cabins and lodges with their landings (StructureLayout).
         /// </summary>
         public static bool IsReserved(int seed, TerrainFeatureSettings s, double wx, double wz)
         {
@@ -344,14 +395,37 @@ namespace Shredsquatch.Terrain
         }
 
         /// <summary>
+        /// IsReserved apart from the couloir's walls: the course's own sign rows check this (and the
+        /// wall's height themselves), as their signs may stand on a wall's lowest slopes.
+        /// </summary>
+        public static bool IsReservedApartFromWalls(int seed, TerrainFeatureSettings s, double wx, double wz)
+        {
+            if (s == null || !s.Enabled) return false;
+            return IsReservedByFeatures(seed, s, wx, wz) || StructureLayout.IsReserved(seed, s, wx, wz);
+        }
+
+        /// <summary>Metres of couloir wall above the gully floor from which the ground is reserved (IsReservedByTerrain).</summary>
+        public const double CouloirWallReserve = 0.5;
+
+        /// <summary>
         /// IsReserved for the terrain's own features only: chute floors, drop and cliff
-        /// run-ups/landings and the ice around crevasses. StructureLayout places the cabins and
-        /// lodges with this, never with IsReserved, which includes them.
+        /// run-ups/landings, the ice around crevasses and the couloir's walls. StructureLayout
+        /// places the cabins and lodges with this, never with IsReserved, which includes them.
         /// </summary>
         public static bool IsReservedByTerrain(int seed, TerrainFeatureSettings s, double wx, double wz)
         {
             if (s == null || !s.Enabled) return false;
 
+            // The couloir's walls: nothing stands on them (the rock and boulders are the course's own)
+            if (s.Sections && CourseMap.CouloirWall(seed, wx, wz) > CouloirWallReserve) return true;
+
+            return IsReservedByFeatures(seed, s, wx, wz);
+        }
+
+        // IsReservedByTerrain apart from the couloir's walls: chute floors, drop and cliff
+        // run-ups/landings and the ice around crevasses
+        private static bool IsReservedByFeatures(int seed, TerrainFeatureSettings s, double wx, double wz)
+        {
             int lane = LaneOf(wx);
             if (TryGetChute(seed, s, lane, out double jitter, out double phase)
                 && ChutePresence(seed, s, lane, wz) > 0.05
@@ -364,6 +438,9 @@ namespace Shredsquatch.Terrain
 
             // Drops auto-launch up to 45 degrees off-axis, so the cleared landing fans out at 45 degrees;
             // that reaches into the neighbouring cells across the slope, and the runout into the next row.
+            // A launch off the fall line flies no further than one straight down it (the snow falls away
+            // more slowly across the slope), so past the lip's ends the fan stops Landing + Runout out:
+            // its far corners, which no launch reaches, are left to the scatter.
             int i = (int)Math.Floor(wx / DropCellX);
             int j = (int)Math.Floor(wz / DropCellZ);
             for (int ii = i - 1; ii <= i + 1; ii++)
@@ -372,9 +449,10 @@ namespace Shredsquatch.Terrain
                 {
                     if (!TryGetDrop(seed, s, ii, jj, out DropFeature f)) continue;
                     double u = wz - f.LipZ;
-                    double dx = Math.Abs(wx - f.LipX);
-                    double halfWidth = f.Core + f.Shoulder + Math.Max(0, u);
-                    if (dx < halfWidth && u >= -(f.RunUp + f.Table) && u <= f.Landing + DropRunout)
+                    double end = f.Landing + f.Runout;
+                    if (u < -(f.RunUp + f.Table) || u > end) continue;
+                    double past = Math.Abs(wx - f.LipX) - (f.Core + f.Shoulder);
+                    if (past < Math.Max(0, u) && (past <= 0 || past * past + u * u <= end * end))
                     {
                         return true;
                     }
@@ -422,7 +500,7 @@ namespace Shredsquatch.Terrain
                 if (!TryGetDrop(seed, s, i, jj, out DropFeature f)) continue;
                 double u = wz - f.LipZ;
                 double dx = Math.Abs(wx - f.LipX);
-                if (dx < f.Core + f.Shoulder + 8 && u > -(f.RunUp + f.Table + 16) && u < f.Landing + DropRunout)
+                if (dx < f.Core + f.Shoulder + 8 && u > -(f.RunUp + f.Table + 16) && u < f.Landing + f.Runout)
                 {
                     return true;
                 }

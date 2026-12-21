@@ -168,6 +168,13 @@ namespace Shredsquatch.Terrain
         // input (infinities, huge numbers) never overflows a cell index
         private const double Far = 1e6;
 
+        // A drop fan's polygon (MeetsDropFan), in shares of its reach (Landing + Runout): the arc's
+        // tangent at 22.5 degrees off the fall line meets the 45-degree side this far along and out
+        // (1 / (sin 22.5 + cos 22.5)), and the far edge this far out past the lip's end (tan 11.25).
+        // Both rounded up, so the polygon holds the arc.
+        private const double FanSide = 0.76537;
+        private const double FanTop = 0.19892;
+
         // The lodge's sample lines (the ramps brief, 4.2): across, from the deck edge to the far
         // eave and just past the margin beyond it; along, the footprint's ends and the margin
         // beyond them
@@ -723,11 +730,13 @@ namespace Shredsquatch.Terrain
         }
 
         // True when a drop's or a cliff's reserved ground (IsReservedByTerrain: the run-up and
-        // table, Core + Shoulder either side, then the landing and runout fanning out at 45 degrees)
-        // overlaps the convex polygon. That ground is a strip with a fan below it, which is not
-        // convex where the two meet, so it is tested as the two convex pieces. Each drop's ground
-        // stays within its own cell and the next ones (TerrainFeatures.IsReservedByTerrain relies
-        // on the same), so these cells are all.
+        // table, Core + Shoulder either side, then the landing and runout fanning out at 45 degrees,
+        // ending in arcs Landing + Runout out from the lip's ends) overlaps the convex polygon. That
+        // ground is a strip with a fan below it, which is not convex where the two meet, so it is
+        // tested as the two convex pieces; the fan as a polygon round it, each arc inside two
+        // tangents (at 0 and 22.5 degrees off the fall line). Each drop's ground stays within its
+        // own cell and the next ones (TerrainFeatures.IsReservedByTerrain relies on the same), so
+        // these cells are all.
         private static bool MeetsDropFan(int seed, TerrainFeatureSettings s, double[] polygon)
         {
             if (s == null || !s.Enabled || !s.Drops) return false;
@@ -746,16 +755,20 @@ namespace Shredsquatch.Terrain
 
                     double half = d.Core + d.Shoulder;
                     double top = d.LipZ - (d.RunUp + d.Table);
-                    double end = d.Landing + TerrainFeatures.DropRunout;
+                    double end = d.Landing + d.Runout;
                     if (d.LipX + half + end < minX || d.LipX - half - end > maxX || top > maxZ || d.LipZ + end < minZ) continue;
 
                     double[] runUp = Rect(d.LipX - half, top, d.LipX + half, d.LipZ);
+                    double corner = FanSide * end;
+                    double edge = FanTop * end;
                     double[] fan =
                     {
                         d.LipX - half, d.LipZ,
                         d.LipX + half, d.LipZ,
-                        d.LipX + half + end, d.LipZ + end,
-                        d.LipX - half - end, d.LipZ + end
+                        d.LipX + half + corner, d.LipZ + corner,
+                        d.LipX + half + edge, d.LipZ + end,
+                        d.LipX - half - edge, d.LipZ + end,
+                        d.LipX - half - corner, d.LipZ + corner
                     };
                     if (Overlap(runUp, polygon) || Overlap(fan, polygon)) return true;
                 }
@@ -1010,7 +1023,7 @@ namespace Shredsquatch.Terrain
                 f.Seed = seed;
                 f.Flags = (s.Enabled ? 1 : 0) | (s.Rollers ? 2 : 0) | (s.Chutes ? 4 : 0) | (s.Drops ? 8 : 0)
                     | (s.ParkLines ? 16 : 0) | (s.Cliffs ? 32 : 0) | (s.Runs ? 64 : 0) | (s.Glacier ? 128 : 0)
-                    | (s.Structures ? 256 : 0) | (s.Relief ? 512 : 0);
+                    | (s.Structures ? 256 : 0) | (s.Relief ? 512 : 0) | (s.Sections ? 1024 : 0) | (s.RollerGrowth ? 2048 : 0);
                 f.ChuteLaneChance = BitConverter.SingleToInt32Bits(s.ChuteLaneChance);
                 f.DropChanceForest = BitConverter.SingleToInt32Bits(s.DropChanceForest);
                 f.DropChanceExtreme = BitConverter.SingleToInt32Bits(s.DropChanceExtreme);
@@ -1038,6 +1051,8 @@ namespace Shredsquatch.Terrain
                     Glacier = (Flags & 128) != 0,
                     Structures = (Flags & 256) != 0,
                     Relief = (Flags & 512) != 0,
+                    Sections = (Flags & 1024) != 0,
+                    RollerGrowth = (Flags & 2048) != 0,
                     ChuteLaneChance = BitConverter.Int32BitsToSingle(ChuteLaneChance),
                     DropChanceForest = BitConverter.Int32BitsToSingle(DropChanceForest),
                     DropChanceExtreme = BitConverter.Int32BitsToSingle(DropChanceExtreme),

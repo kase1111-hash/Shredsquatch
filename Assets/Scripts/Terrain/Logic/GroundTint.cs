@@ -14,12 +14,14 @@ namespace Shredsquatch.Terrain
     /// the snow's tone: packed or lying in a hollow (row 0, cool), open snow (row 1, whose first
     /// texel is exactly the snow material's colour), the forest's edge (row 2) and the forest
     /// floor (row 3: darker, cooler snow in the trees' shade, and brown needle litter and earth
-    /// where it thins). So earth shows on steep ground (chute walls, drop and cliff landings) and
-    /// a little on sharp crests, hollows and troughs are blue-white, the groomed runs are packed,
-    /// the snow in the forest bands beside the runs and under the thickets is the forest
-    /// floor's, with litter showing through it at a thicket's heart, and the snow among the
-    /// groves' scattered trees is a little greyer than the open snow, no more: they stand tens
-    /// of metres apart, and a forest floor laid under all of them turned whole fields grey-green.
+    /// where it thins). So earth shows on ground steep for its place on the course (chute walls,
+    /// drop and cliff landings: the thresholds follow CourseMap's grade), the couloir's rock is
+    /// bare, a little earth shows on sharp crests, hollows and troughs are blue-white, the
+    /// groomed runs are packed, the snow in the forest bands beside the runs and under the
+    /// thickets is the forest floor's, with litter showing through it at a thicket's heart, and
+    /// the snow among the groves' scattered trees is a little greyer than the open snow, no
+    /// more: they stand tens of metres apart, and a forest floor laid under all of them turned
+    /// whole fields grey-green.
     ///
     /// Every input comes from world positions and the chunk's apron height map, so two chunks
     /// agree exactly along the edge they share. Colours are display (sRGB) values, and the
@@ -40,9 +42,17 @@ namespace Shredsquatch.Terrain
         public const float PlainV = 0.375f;
 
         // Earth starts to show at this total slope (the mountain's grade included) and is bare by
-        // the second: chute walls reach 0.47-0.64, drop and cliff landings 0.45-0.72
+        // the second, on the bunny slope's 0.15 grade: chute walls reach 0.47-0.64, drop and cliff
+        // landings 0.45-0.72. Both move up with the course's grade (SteepShift).
         public const double SteepFrom = 0.30;
         public const double SteepTo = 0.55;
+
+        /// <summary>The fastest SteepShift changes down the slope, per metre (the couloir's exit: 0.00187).</summary>
+        public const double MaxShiftPerMetre = 0.0019;
+
+        // The couloir's rock (CourseMap.CouloirRock) shows from the first share and is bare by the second
+        public const double CouloirRockFrom = 0.35;
+        public const double CouloirRockTo = 0.65;
 
         // Crests and hollows by the Laplacian of the height, in 1/m: roller crests and troughs
         // reach 0.0175, chute rims and floors 0.125, the relief's spurs 0.0064, the base noise 0.0003
@@ -161,7 +171,7 @@ namespace Shredsquatch.Terrain
         /// </summary>
         public static double Exposure(double slope, double laplacian, double z, double groomed, double ice)
         {
-            return ExposureWith(slope, laplacian, ZoneRock(z), groomed, ice, 0);
+            return ExposureWith(slope, laplacian, ZoneRock(z), groomed, ice, 0, SteepShift(z));
         }
 
         /// <summary>
@@ -170,7 +180,24 @@ namespace Shredsquatch.Terrain
         /// </summary>
         public static double Exposure(double slope, double laplacian, double z, double groomed, double ice, double litter)
         {
-            return ExposureWith(slope, laplacian, ZoneRock(z), groomed, ice, litter);
+            return ExposureWith(slope, laplacian, ZoneRock(z), groomed, ice, litter, SteepShift(z));
+        }
+
+        /// <summary>
+        /// How much steeper than the bunny slope the course's base slope is at z (CourseMap.Grade less
+        /// BunnyGrade): 0 on the first 600 m, 0.08 on the main slope, up to 0.212 in the couloir's
+        /// drop-in. SteepFrom and SteepTo move up by this, so earth shows on ground as much steeper
+        /// than its own slope as it did on the old 0.15 mountain.
+        /// </summary>
+        public static double SteepShift(double z)
+        {
+            return CourseMap.Grade(z) - CourseMap.BunnyGrade;
+        }
+
+        /// <summary>How bare the couloir's rock shows at (x, z), 0 to 1: Smooth(CouloirRockFrom, CouloirRockTo, CourseMap.CouloirRock).</summary>
+        public static double CouloirRockShare(int seed, double x, double z)
+        {
+            return TerrainFeatures.Smooth(CouloirRockFrom, CouloirRockTo, CourseMap.CouloirRock(seed, x, z));
         }
 
         /// <summary>
@@ -308,10 +335,17 @@ namespace Shredsquatch.Terrain
                 double wz = (baseZ + y) * spacing - half;
                 double density = ForestDensity(wz);
                 double rock = ZoneRock(wz);
+                double shift = SteepShift(wz);
                 double bandCover = BandCover(wz);
                 double iceAmount = GlacierLayout.IceAmount(seed, s, wz);
                 double ice = Clamp01(iceAmount);
                 bool iced = iceAmount > 0;
+
+                // The couloir shows its rock; it, the tree line and the mogul field have no scattered
+                // trees or thickets, so no forest floor either
+                CourseSection section = CourseMap.SectionAt(wz);
+                bool couloir = section == CourseSection.Couloir;
+                bool treeless = iced || couloir || section == CourseSection.TreeLine || section == CourseSection.Moguls;
                 for (int t = 0; t < tracks.Length; t++)
                 {
                     tracks[t] = TrackRow.At(seed, s, firstTrack + t, wz);
@@ -337,11 +371,11 @@ namespace Shredsquatch.Terrain
                     double laplacian = (left + right + back + front - 4 * here) * curveScale;
 
                     // Wherever trees may stand (TerrainGenerator.IsTreeCleared: not on or beside a run,
-                    // nor where there is any ice) the groves' share of the forest floor and the
-                    // thickets' floor and litter (ThicketFloor); and the bands' floor beside the
-                    // groomed runs
+                    // nor where there is any ice, nor in the couloir, the tree line or the mogul field)
+                    // the groves' share of the forest floor and the thickets' floor and litter
+                    // (ThicketFloor); and the bands' floor beside the groomed runs
                     double forest = 0, litter = 0;
-                    if (!iced && !run.ClearsTrees(wx))
+                    if (!treeless && !run.ClearsTrees(wx))
                     {
                         forest = GroveShare * density * Clamp01(grove(wx, wz));
 
@@ -362,8 +396,11 @@ namespace Shredsquatch.Terrain
                     }
                     forest = Math.Max(forest, bandCover * run.BandAt(wx));
 
+                    // The couloir's rock shows through the snow as the litter does
+                    if (couloir) litter = Math.Max(litter, CouloirRockShare(seed, wx, wz));
+
                     double groomed = run.GroomedAt(wx);
-                    uv[2 * i] = U(ExposureWith(slope, laplacian, rock, groomed, ice, litter));
+                    uv[2 * i] = U(ExposureWith(slope, laplacian, rock, groomed, ice, litter, shift));
                     uv[2 * i + 1] = V(Tone(forest, laplacian, groomed));
                 }
             }
@@ -384,10 +421,11 @@ namespace Shredsquatch.Terrain
             }
         }
 
-        private static double ExposureWith(double slope, double laplacian, double rock, double groomed, double ice, double litter)
+        private static double ExposureWith(double slope, double laplacian, double rock, double groomed, double ice, double litter,
+            double shift)
         {
             double crest = TerrainFeatures.Smooth(CurveFrom, CurveTo, -laplacian);
-            double bare = Math.Max(TerrainFeatures.Smooth(SteepFrom, SteepTo, slope), CrestExposure * crest);
+            double bare = Math.Max(TerrainFeatures.Smooth(SteepFrom + shift, SteepTo + shift, slope), CrestExposure * crest);
             return Math.Max(Clamp01(bare * rock), Clamp01(litter)) * (1 - Clamp01(groomed)) * (1 - Clamp01(ice));
         }
 

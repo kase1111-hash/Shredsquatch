@@ -28,9 +28,10 @@ namespace Shredsquatch.Art
         public const float Flare = 5.902f;
         public const float BodyHalfWidth = 8.152f;
 
-        // Line spacing: landing room past the lip (full charge at 120 km/h plus the ramp's 5 km/h
-        // from a 2.4 m lip flies 76 m, plus 8 m) and the gap to the next piece (as the Medium's)
-        public const float After = 84f;
+        // Line spacing: landing room past the lip (a full charge at the gold skis' top speed on the
+        // 0.23 grade, 136 km/h, plus the ramp's 5 km/h from a 2.4 m lip flies 98 m, plus 8 m) and
+        // the gap to the next piece (as the Medium's)
+        public const float After = 106f;
         public const float Gap = 58f;
 
         public const int Trunks = 5;
