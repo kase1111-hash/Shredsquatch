@@ -23,7 +23,7 @@ namespace Shredsquatch.Tests.Editor
         // A bumpy slope in chunk space, defined everywhere (the overhang looks behind the rim)
         private static float Height(float x, float z) => 3f + 0.8f * (float)Math.Sin(x * 0.07f) + 0.5f * (float)Math.Cos(z * 0.05f) - 0.12f * z;
 
-        private static int FirstGlacierRow => (int)Math.Floor(GlacierLayout.StartZ / ChunkSize);
+        private static int FirstGlacierRow => (int)Math.Floor(GlacierLayout.FieldStart(0) / ChunkSize);
 
         /// <summary>Glacier chunks that hold at least one open quad.</summary>
         private static List<(int x, int z)> ChunksWithCrevasses(int seed, TerrainFeatureSettings s, int count)

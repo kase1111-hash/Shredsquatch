@@ -41,5 +41,12 @@ namespace Shredsquatch.Player
 
         /// <summary>The view button went down this frame.</summary>
         public bool ViewToggled;
+
+        /// <summary>
+        /// -1 (left) or 1 (right) on the frame the stick has been held out at the rim long enough
+        /// to start a deep carve that way (TouchPad.CarveHold), else 0. A press, as a bumper's
+        /// (PlayerInput.BumperPressed); the carve itself is SnowboardPhysics' to keep or end.
+        /// </summary>
+        public int CarvePressed;
     }
 }

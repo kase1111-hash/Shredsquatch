@@ -38,7 +38,8 @@ namespace Shredsquatch.Core
         ChristmasTree,  // its lights go out
         Sasquatch,      // stunned by a snowball or a pellet
         Bear,           // caught up with and tagged in a chase
-        Mogul           // the business mogul, mugged
+        Mogul,          // the business mogul, mugged
+        SlalomGate      // a slalom gate ridden through
     }
 
     public enum TimeOfDay

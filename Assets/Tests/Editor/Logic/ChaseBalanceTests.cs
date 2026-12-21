@@ -8,7 +8,8 @@ namespace Shredsquatch.Tests.Editor
     /// Decision 13's balance: on steeper snow a board's top speed rises (BoardSpeed.TopScale), and the
     /// Sasquatch's pace rises alike (BoardSpeed.ChasePace), so a wipeout costs about the ground it costs
     /// on the 0.15 grade, where neither changes. A model of a wipeout with the Sasquatch behind: the
-    /// rider at its top speed goes down (4 s), gets up (1.5 s) and rides off from 30 km/h in a tuck;
+    /// rider at its top speed hits something (WipeoutRules: a tumble sliding on at the obstacle bounce's
+    /// speed, a settle lying still, the get-up) and rides off from WipeoutRules.RestartKmh in a tuck;
     /// the Sasquatch runs at its rubber band's pace (1.3 far behind, 0.8 close, 1.3 x 1.2 while the
     /// rider is down).
     /// </summary>
@@ -35,32 +36,41 @@ namespace Shredsquatch.Tests.Editor
             double sasquatch = -gap0 / stretch;
             float v = top;
             double sv = 25.0 * pace * Band(gap0);
-            double ragdoll = 2.0 + 2.0 * Math.Clamp((v * 3.6 - 50.0) / 50.0, 0.0, 1.0);
-            const double recover = 1.5;
+            float kmh = v * 3.6f;
+            double tumble = WipeoutRules.TumbleSeconds(kmh);
+            double downFor = WipeoutRules.DownSeconds(kmh);
+            double lockedFor = WipeoutRules.LockedSeconds(kmh);
+            // Thrown off something dead ahead: the slide's start speed down the fall line (none: a head-on bounce goes aside)
+            WipeoutRules.SlideStart(WipeoutCause.Obstacle, 0f, 1f, kmh, 0f, -1f, kmh, out float _, out float slide);
 
             double time = 0.0, smallest = gap0;
             bool restarted = false;
             while (time < 120.0)
             {
-                bool down = time < ragdoll;
-                bool gettingUp = !down && time < ragdoll + recover;
-                if (down || gettingUp) v = 0f;
-                else if (!restarted)
-                {
-                    v = 30f / 3.6f;
-                    restarted = true;
-                }
+                bool down = time < downFor;
+                double move;
+                if (down) move = time < tumble ? slide * WipeoutRules.SlideShare((float)(time / tumble)) : 0.0;
+                else if (time < lockedFor) move = 0.0;
                 else
                 {
-                    v = isNew
-                        ? BoardSpeed.Step(v, slope, 15f, true, 1.5f, false, 0.5f, false, top, 1f, dt, 1f)
-                        : IceGrip.StepSpeed(v, angle, 15f, true, 1.5f, false, 0.5f, false, top, dt, 1f);
+                    if (!restarted)
+                    {
+                        v = WipeoutRules.RestartKmh / 3.6f;
+                        restarted = true;
+                    }
+                    else
+                    {
+                        v = isNew
+                            ? BoardSpeed.Step(v, slope, 15f, true, 1.5f, false, 0.5f, false, top, 1f, dt, 1f)
+                            : IceGrip.StepSpeed(v, angle, 15f, true, 1.5f, false, 0.5f, false, top, dt, 1f);
+                    }
+                    move = v * cos2;
                 }
 
                 double gap = (rider - sasquatch) * stretch;
                 double multiplier = down ? 1.3 * 1.2 : Band(gap);
                 sv += (25.0 * pace * multiplier - sv) * Math.Min(1.0, 2.0 * dt);
-                rider += v * cos2 * dt;
+                rider += move * dt;
                 sasquatch += sv * dt;
                 time += dt;
 

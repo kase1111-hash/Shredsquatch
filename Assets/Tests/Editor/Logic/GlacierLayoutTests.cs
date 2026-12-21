@@ -19,7 +19,7 @@ namespace Shredsquatch.Tests.Editor
         private static List<Crevasse> CrevassesIn(int seed, TerrainFeatureSettings s, double minX, double maxX, double length)
         {
             var list = new List<Crevasse>();
-            GlacierLayout.CrevassesInRect(seed, s, minX, GlacierLayout.StartZ, maxX, GlacierLayout.StartZ + length, list);
+            GlacierLayout.CrevassesInRect(seed, s, minX, GlacierLayout.FieldStart(0), maxX, GlacierLayout.FieldStart(0) + length, list);
             return list;
         }
 
@@ -261,7 +261,7 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(CourseMap.GlacierLength, GlacierLayout.BandLength);
             for (int band = 0; band <= 6; band++)
             {
-                Assert.AreEqual(CourseMap.CycleStart(band), GlacierLayout.FieldStart(band), $"band {band}");
+                Assert.AreEqual(CourseMap.CycleStart(band) + CourseMap.GlacierOffset, GlacierLayout.FieldStart(band), $"band {band}");
                 Assert.AreEqual(CourseMap.SectionStart(CourseSection.Glacier, band), GlacierLayout.FieldStart(band), $"band {band}");
             }
 

@@ -49,6 +49,52 @@ namespace Shredsquatch.Player
             dz = Rings[ring] * DirZ[dir];
         }
 
+        /// <summary>Metres a wipeout slide may be steered past its own length to end on open snow.</summary>
+        public const float SteerExtra = 8f;
+
+        /// <summary>
+        /// True when a wipeout slide of naturalLength metres may be steered to end dx, dz (metres, z
+        /// downhill) from where it starts: never uphill (dz at least -0.5), and no farther than
+        /// naturalLength + SteerExtra.
+        /// </summary>
+        public static bool CanSteer(float naturalLength, float dx, float dz)
+        {
+            if (float.IsNaN(dx) || float.IsNaN(dz) || dz < -0.5f) return false;
+            float reach = Math.Max(0f, float.IsNaN(naturalLength) ? 0f : naturalLength) + SteerExtra;
+            return Math.Sqrt(dx * dx + dz * dz) <= reach;
+        }
+
+        /// <summary>
+        /// The velocity over the ground (m/s) that takes the body from (posX, posZ) to where a slide
+        /// from (fromX, fromZ) to (toX, toZ) should be after the next dt seconds, coveredNext being
+        /// WipeoutRules.SlideCovered at the tumble's progress then; capped at WipeoutRules.MaxSlideSpeed.
+        /// Tracking the planned curve by position, not by an open-loop speed, keeps the body on it when
+        /// a collision, the ground or a slow frame nudges it. dt of 0 or less gives zero.
+        /// </summary>
+        public static void SlideVelocity(float fromX, float fromZ, float toX, float toZ, float coveredNext,
+            float posX, float posZ, float dt, out float vx, out float vz)
+        {
+            vx = 0f;
+            vz = 0f;
+            if (!(dt > 0f)) return;
+            float tx = fromX + (toX - fromX) * coveredNext;
+            float tz = fromZ + (toZ - fromZ) * coveredNext;
+            vx = (tx - posX) / dt;
+            vz = (tz - posZ) / dt;
+            float speed = (float)Math.Sqrt(vx * vx + vz * vz);
+            if (float.IsNaN(speed))
+            {
+                vx = 0f;
+                vz = 0f;
+                return;
+            }
+            if (speed > WipeoutRules.MaxSlideSpeed)
+            {
+                vx *= WipeoutRules.MaxSlideSpeed / speed;
+                vz *= WipeoutRules.MaxSlideSpeed / speed;
+            }
+        }
+
         /// <summary>Held up this long having moved less than HeldUpMove: slide them off onto open snow.</summary>
         public static bool Stuck(float seconds, float moved) => seconds >= HeldUpSeconds && moved < HeldUpMove;
     }

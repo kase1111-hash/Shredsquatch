@@ -2,12 +2,15 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using Shredsquatch.Core;
+using Shredsquatch.Lifts;
 using Shredsquatch.Player;
 using Shredsquatch.Powerups;
 using Shredsquatch.Progression;
 using Shredsquatch.Tricks;
 using Shredsquatch.Sasquatch;
+using Shredsquatch.Slalom;
 using Shredsquatch.Throwing;
+using Shredsquatch.Town;
 using Shredsquatch.Toys;
 using Shredsquatch.UI.Layout;
 using Shredsquatch.Wildlife;
@@ -16,11 +19,12 @@ namespace Shredsquatch.UI
 {
     /// <summary>
     /// The in-run HUD. Builds itself from HudLayout on its own canvas, so nothing needs wiring in
-    /// the scene: distance and best, trick score and coins, speed, the Sasquatch chase meter with
-    /// a danger tint, the bear meter under it while the rider chases a bear, trick and combo
-    /// popups, grind balance and jump charge meters, powerup timers, announcements, unlock toasts,
-    /// how-to prompts, hazard warnings, and the throwing crosshair with its reload arc and hit
-    /// marker.
+    /// the scene: distance and best, trick score and coins, speed (gold while a stomp's boost
+    /// runs), the Sasquatch chase meter with a danger tint, the bear meter under it while the rider
+    /// chases a bear (the slalom row in its place on a slalom course), trick and combo popups with
+    /// the landing's grade, callouts, grind balance and jump charge meters (the kicker's "JUMP!"
+    /// cue), powerup timers, announcements, unlock toasts, how-to prompts, hazard warnings, and the
+    /// throwing crosshair with its reload arc and hit marker.
     /// </summary>
     public class HUDController : MonoBehaviour
     {
@@ -43,10 +47,6 @@ namespace Shredsquatch.UI
         [SerializeField] private RailGrindController _railController;
         [SerializeField] private SasquatchAI _sasquatch;
 
-        private const float ChaseBarRange = 800f;       // m shown by the chase meter
-        private const float ChaseWarnDistance = 600f;
-        private const float ChaseDangerDistance = 300f;
-        private const float ChasePulseDistance = 150f;
         private const float SpeedBarMax = 130f;         // km/h at a full speed bar
         private const float FastSpeed = 100f;           // km/h where the speed bar turns hot
         private const float ToastTime = 3.5f;
@@ -60,7 +60,7 @@ namespace Shredsquatch.UI
         private const float HitPunch = 0.08f;
 
         // Chase meter colours from the HUD's palette: beyond 600 m, down to 300 m, inside 300 m,
-        // and while the Sasquatch is dazed
+        // and while the Sasquatch is dazed (ChaseMeter's gaps); it is lost in the gold of a reward
         private static readonly Color SafeColor = UiFactory.ToColor(UiColors.Safe);
         private static readonly Color WarningColor = UiFactory.ToColor(UiColors.Warning);
         private static readonly Color DangerColor = UiFactory.ToColor(UiColors.Danger);
@@ -71,6 +71,16 @@ namespace Shredsquatch.UI
         private static readonly Color BearColor = UiFactory.ToColor(LabelStyle.BearColor);
         private static readonly Color GotAwayColor = UiFactory.ToColor(UiColors.Dim);
         private static readonly Color RewardColor = UiFactory.ToColor(UiColors.Gold);
+
+        // The landing's grade on the points, the slalom row's caption and bar, and the speed
+        private static readonly Color WhiteColor = UiFactory.ToColor(UiColors.White);
+        private static readonly Color DimColor = UiFactory.ToColor(UiColors.Dim);
+        private static readonly Color AccentColor = UiFactory.ToColor(UiColors.Accent);
+        private static readonly Color IceColor = UiFactory.ToColor(UiColors.Ice);
+        private static readonly Color BearBarColor = UiFactory.ToColor(LabelStyle.BearColor);
+
+        // The PERFECT POP window's share of the takeoff zone: the cue's bar turns gold in it
+        private const float PerfectShare = 1f - TakeoffRules.PerfectWindow / TakeoffRules.Window;
 
         // Runtime HUD, the screen shape it is laid out for, and whether in its version for a phone
         private Canvas _canvas;
@@ -96,6 +106,7 @@ namespace Shredsquatch.UI
         private JumpController _jump;
         private PowerupManager _powerups;
         private CrashHandler _crash;
+        private SnowboardPhysics _physics;
         private AchievementManager _achievements;
 
         // Last values written to the texts, so they are only rebuilt when they change
@@ -122,10 +133,29 @@ namespace Shredsquatch.UI
         private readonly Queue<string> _toastTexts = new Queue<string>();
 
         // Chase
+        private readonly ChaseMeter _chaseMeter = new ChaseMeter();
         private bool _chaseVisible;
-        private float _chaseDistance = float.MaxValue;
+        private ChaseCaption _shownChaseCaption;
         private float _pulse;
-        private bool _shownDazed;
+
+        // The landing's grade comes in the same frame as its trick popup, in either order
+        private int _popupFrame = -1;
+        private int _popupPoints;
+        private bool _hasPendingGrade;
+        private LandingGrade _pendingGrade;
+        private int _pendingGradeFrame = -1;
+        private int _pendingGradePoints;
+
+        // The stomp's speed boost, and the charge meter's state: 0 hidden, 1 charging, 2 the kicker's cue
+        private bool _shownBoost;
+        private int _shownChargeMode;
+
+        // The slalom row, drawn into the bear meter's place while the rider is on a course
+        private readonly SlalomMeter _slalom = new SlalomMeter();
+        private bool _showingSlalom;
+        private string _shownSlalomCaption;
+        private int _shownSlalomTenths = -1;
+        private int _shownSlalomLook = -1;
 
         // Bear chase: the meter's state, and what was last written to it
         private readonly BearMeter _bearMeter = new BearMeter();
@@ -151,11 +181,14 @@ namespace Shredsquatch.UI
         /// <summary>How close the Sasquatch is as a 0-1 danger level (0 beyond 300 m).</summary>
         public float Danger { get; private set; }
 
-        /// <summary>The chase meter is up: the Sasquatch has appeared this run.</summary>
+        /// <summary>The chase meter is up: a Sasquatch is hunting, or one has just been lost.</summary>
         public bool IsChaseVisible => _chaseVisible;
 
         /// <summary>The bear meter is up: a bear chase is on, or one has just got away.</summary>
         public bool IsBearMeterVisible => _bearMeter.Visible;
+
+        /// <summary>The slalom row is up in the bear meter's place: the rider is on a slalom course, or has just finished one.</summary>
+        public bool IsSlalomRowVisible => _slalom.Visible;
 
         /// <summary>An announcement (the big centre text) is up.</summary>
         public bool IsAnnouncing => _announceTimer > 0f;
@@ -203,6 +236,12 @@ namespace Shredsquatch.UI
             // The animals report what they do: a bear chase starts, is won or gets away
             WildlifeEvents.Happened += HandleWildlife;
 
+            // ...and so do the chase, the slalom courses, the town's traffic and the lifts
+            ChaseEvents.Happened += HandleChase;
+            SlalomEvents.OnNews += HandleSlalom;
+            TrafficEvents.OnNews += HandleTraffic;
+            LiftEvents.OnNews += HandleLift;
+
             // Subscribe to error recovery events for user-visible feedback
             if (ErrorRecoveryManager.Instance != null)
             {
@@ -219,9 +258,14 @@ namespace Shredsquatch.UI
             UnsubscribeSasquatch();
             UnsubscribeCrash();
             UnsubscribePowerups();
+            UnsubscribeJump();
             SetAchievementManager(null);
             ToyEvents.ShotLandedAt -= HandleShotLanded;
             WildlifeEvents.Happened -= HandleWildlife;
+            ChaseEvents.Happened -= HandleChase;
+            SlalomEvents.OnNews -= HandleSlalom;
+            TrafficEvents.OnNews -= HandleTraffic;
+            LiftEvents.OnNews -= HandleLift;
 
             if (_gameManager != null)
             {
@@ -345,7 +389,7 @@ namespace Shredsquatch.UI
             UpdateMeters();
             UpdatePowerups();
             UpdateChase(dt);
-            UpdateBear(dt);
+            UpdateEventRow(dt);
             UpdateToast(dt);
             UpdatePrompt(dt);
             UpdateHazards(dt);
@@ -366,13 +410,18 @@ namespace Shredsquatch.UI
             }
 
             int speed = _player != null ? Mathf.RoundToInt(_player.GetCurrentSpeedKmh()) : 0;
-            if (speed != _shownSpeed)
+
+            // A stomp's short speed boost turns the speed gold while it runs
+            bool boost = _physics != null && _physics.GetSpeedScale(SpeedSource.Stomp) > 1.001f;
+            if (speed != _shownSpeed || boost != _shownBoost)
             {
+                if (speed != _shownSpeed) _view.SetText(HudLayout.Speed, UiText.Whole(speed));
+                if (boost != _shownBoost) _view.SetTextColor(HudLayout.Speed, boost ? RewardColor : WhiteColor);
                 _shownSpeed = speed;
-                _view.SetText(HudLayout.Speed, UiText.Whole(speed));
+                _shownBoost = boost;
                 _view.SetFill(HudLayout.SpeedBar, speed / SpeedBarMax);
                 _view.SetFillColor(HudLayout.SpeedBar,
-                    UiFactory.ToColor(speed >= FastSpeed ? UiColors.Accent : UiColors.Ice));
+                    boost ? RewardColor : (speed >= FastSpeed ? AccentColor : IceColor));
             }
 
             if (run.TrickScore != _shownScore)
@@ -443,17 +492,30 @@ namespace Shredsquatch.UI
             _view.SetActive(HudLayout.Prompt, false);
             _view.SetActive(HudLayout.Balance, false);
             _view.SetActive(HudLayout.Charge, false);
+            _shownChargeMode = 0;
+            _view.SetText(HudLayout.ChargeLabel, HudLayout.ChargeCaption);
+            _view.SetTextColor(HudLayout.ChargeLabel, DimColor);
             ClearHazards();
 
+            // No grade left waiting, and the speed back to its own colours
+            _hasPendingGrade = false;
+            _popupFrame = -1;
+            _shownBoost = false;
+            _view.SetTextColor(HudLayout.Speed, WhiteColor);
+            _view.SetTextColor(HudLayout.TrickName, WhiteColor);
+            _view.SetTextColor(HudLayout.TrickPoints, WhiteColor);
+
             // The Sasquatch goes back into hiding at the start of every run
-            _chaseVisible = false;
-            _chaseDistance = float.MaxValue;
-            Danger = 0f;
-            _view.SetActive(HudLayout.ChasePanel, false);
-            _view.SetActive(HudLayout.Vignette, false);
-            _shownDazed = false;
-            _view.SetText(HudLayout.ChaseLabel, HudLayout.ChaseName);
-            _view.SetTextColor(HudLayout.ChaseLabel, UiFactory.ToColor(UiColors.White));
+            _chaseMeter.Reset();
+            ResetChasePanel();
+
+            // ...and any slalom row with it
+            _slalom.Reset();
+            _showingSlalom = false;
+            _shownSlalomCaption = null;
+            _shownSlalomTenths = -1;
+            _shownSlalomLook = -1;
+            _view.SetFillColor(HudLayout.BearBar, BearBarColor);
 
             // ...and every bear chase with it
             _bearMeter.Reset();
@@ -521,12 +583,117 @@ namespace Shredsquatch.UI
         {
             _view.SetText(HudLayout.TrickName, trickName);
             _view.SetText(HudLayout.TrickPoints, "+" + UiText.Number(points));
+            _view.SetTextColor(HudLayout.TrickName, WhiteColor);
+            _view.SetTextColor(HudLayout.TrickPoints, WhiteColor);
             _view.SetActive(HudLayout.TrickName, true);
             _view.SetActive(HudLayout.TrickPoints, true);
 
             _trickTimer = _trickDisplayTime;
             _trickAge = 0f;
+
+            // The landing's grade may have come first this frame
+            _popupFrame = Time.frameCount;
+            _popupPoints = points;
+            if (_hasPendingGrade && _pendingGradeFrame == _popupFrame)
+            {
+                _hasPendingGrade = false;
+                ShowGrade(_pendingGrade);
+            }
+
             AnimateTrickPopup();
+        }
+
+        /// <summary>
+        /// A word over the trick slot ("PERFECT POP", "SKETCHY"), with "+points" under it when
+        /// points > 0. Shown 1.2 s; the next trick popup replaces it.
+        /// </summary>
+        public void ShowCallout(string word, int points)
+        {
+            ShowCallout(word, points, WhiteColor);
+        }
+
+        private void ShowCallout(string word, int points, Color color)
+        {
+            if (_view == null || string.IsNullOrEmpty(word)) return;
+
+            _view.SetText(HudLayout.TrickName, word);
+            _view.SetTextColor(HudLayout.TrickName, color);
+            _view.SetActive(HudLayout.TrickName, true);
+            bool paid = points > 0;
+            if (paid)
+            {
+                _view.SetText(HudLayout.TrickPoints, "+" + UiText.Number(points));
+                _view.SetTextColor(HudLayout.TrickPoints, WhiteColor);
+            }
+            _view.SetActive(HudLayout.TrickPoints, paid);
+
+            // Not a trick's popup: a grade that follows does not rewrite it
+            _popupFrame = -1;
+            _trickTimer = LandingText.CalloutSeconds;
+            _trickAge = 0f;
+            AnimateTrickPopup();
+        }
+
+        /// <summary>
+        /// How the landing went (TrickController.OnLanded): a stomp or a sketchy landing is written
+        /// on the popup of the trick it paid, which comes in the same frame, before or after this.
+        /// A sketchy landing or a bail with no popup gets its own callout.
+        /// </summary>
+        private void HandleLanded(LandingResult result)
+        {
+            if (_view == null) return;
+            LandingGrade grade = result.Grade;
+            if (grade != LandingGrade.Stomp && grade != LandingGrade.Sketchy && grade != LandingGrade.Crash) return;
+
+            if (_popupFrame == Time.frameCount)
+            {
+                ShowGrade(grade);
+                return;
+            }
+
+            _hasPendingGrade = true;
+            _pendingGrade = grade;
+            _pendingGradeFrame = Time.frameCount;
+            _pendingGradePoints = result.Points;
+        }
+
+        /// <summary>Write the grade on the trick popup that is up: "+1,234  STOMPED!" in gold, "SKETCHY" in amber.</summary>
+        private void ShowGrade(LandingGrade grade)
+        {
+            if (grade == LandingGrade.Crash)
+            {
+                ShowCallout(LandingText.Bail, 0, DangerColor);
+                return;
+            }
+
+            _view.SetText(HudLayout.TrickPoints, LandingText.Points(_popupPoints, grade));
+            _view.SetTextColor(HudLayout.TrickPoints, grade == LandingGrade.Stomp ? RewardColor : WarningColor);
+            _view.SetActive(HudLayout.TrickPoints, true);
+        }
+
+        /// <summary>A grade whose popup never came: its word alone, once the frame it came in is over.</summary>
+        private void ShowPendingGrade()
+        {
+            if (!_hasPendingGrade || _pendingGradeFrame == Time.frameCount) return;
+            _hasPendingGrade = false;
+
+            switch (_pendingGrade)
+            {
+                case LandingGrade.Stomp:
+                    ShowCallout(LandingText.Stomped, _pendingGradePoints, RewardColor);
+                    break;
+                case LandingGrade.Sketchy:
+                    ShowCallout(LandingText.Sketchy, 0, WarningColor);
+                    break;
+                case LandingGrade.Crash:
+                    ShowCallout(LandingText.Bail, 0, DangerColor);
+                    break;
+            }
+        }
+
+        private void HandlePerfectPop(int points)
+        {
+            ShowCallout(LandingText.PerfectPop, points, RewardColor);
         }
 
         /// <summary>
@@ -534,7 +701,9 @@ namespace Shredsquatch.UI
         /// </summary>
         public void ShowBonus(string bonusName, int points)
         {
-            if (_view != null) ShowTrick(bonusName, points);
+            if (_view == null) return;
+            if (points > 0) ShowTrick(bonusName, points);
+            else ShowCallout(bonusName, 0);
         }
 
         private void CacheGrindName(string railName)
@@ -576,6 +745,7 @@ namespace Shredsquatch.UI
 
         private void UpdateTrickPopup(float dt)
         {
+            ShowPendingGrade();
             if (_trickTimer <= 0f) return;
 
             _trickTimer -= dt;
@@ -806,14 +976,34 @@ namespace Shredsquatch.UI
 
         private void UpdateMeters()
         {
-            // Jump charge
+            // Jump charge, and on a kicker's run-in the "JUMP!" cue: its bar fills toward the lip
+            // and turns gold in the PERFECT POP window
             bool charging = _jump != null && _jump.IsCharging;
-            _view.SetActive(HudLayout.Charge, charging);
-            if (charging)
+            bool zone = _jump != null && _jump.InTakeoffZone;
+            int mode = zone ? 2 : (charging ? 1 : 0);
+            if (mode != _shownChargeMode)
+            {
+                if (mode == 0 || _shownChargeMode == 0) _view.SetActive(HudLayout.Charge, mode != 0);
+                if (mode != 0)
+                {
+                    _view.SetText(HudLayout.ChargeLabel, mode == 2 ? HudLayout.TakeoffCue : HudLayout.ChargeCaption);
+                    _view.SetTextColor(HudLayout.ChargeLabel, mode == 2 ? RewardColor : DimColor);
+                }
+                _shownChargeMode = mode;
+            }
+            // In a takeoff zone the bar is the zone, even while jump is held to charge (the usual
+            // way in: hold on the run-up, let go in the band), and it turns gold in the PERFECT window
+            if (zone)
+            {
+                float share = Mathf.Clamp01(_jump.TakeoffZoneShare);
+                _view.SetFill(HudLayout.ChargeBar, share);
+                _view.SetFillColor(HudLayout.ChargeBar, _jump.InPerfectWindow || share >= PerfectShare ? RewardColor : AccentColor);
+            }
+            else if (charging)
             {
                 float charge = _jump.ChargeProgress;
                 _view.SetFill(HudLayout.ChargeBar, charge);
-                _view.SetFillColor(HudLayout.ChargeBar, UiFactory.ToColor(charge >= 1f ? UiColors.Gold : UiColors.Accent));
+                _view.SetFillColor(HudLayout.ChargeBar, charge >= 1f ? RewardColor : AccentColor);
             }
 
             // Grind balance: the marker moves the way the stick is pushed, so the player steers it
@@ -891,63 +1081,124 @@ namespace Shredsquatch.UI
 
         private void OnSasquatchSpawn()
         {
-            _chaseVisible = true;
-            _view.SetActive(HudLayout.ChasePanel, true);
-            AnnounceAs(AnnounceSource.Sasquatch, "SASQUATCH!", "It's behind you. Don't crash.", 3.5f, DangerColor);
+            // A new Sasquatch: the meter starts afresh (a lost one's draining bar goes at once)
+            _chaseMeter.Reset();
+            if (_sasquatch != null && _sasquatch.IsActive)
+            {
+                _chaseMeter.Update(true, _sasquatch.ChaseGap, false, 0f);
+            }
+            ShowChase(0f);
+
+            bool next = _sasquatch != null && _sasquatch.Generation > 0;
+            AnnounceAs(AnnounceSource.Sasquatch, ChaseText.SpawnTitle, next ? ChaseText.NextSubtitle : ChaseText.FirstSubtitle,
+                ChaseText.SpawnSeconds, DangerColor);
         }
 
         private void UpdateProximity(float distance)
         {
-            _chaseDistance = distance;
-
             // Covers a Sasquatch wired in after it had already appeared
-            if (!_chaseVisible && _sasquatch != null && _sasquatch.IsActive)
+            if (!_chaseMeter.Visible && _sasquatch != null && _sasquatch.IsActive)
             {
-                _chaseVisible = true;
-                _view.SetActive(HudLayout.ChasePanel, true);
+                _chaseMeter.Update(true, _sasquatch.ChaseGap, _sasquatch.IsStunned, 0f);
+                ShowChase(0f);
             }
         }
 
         private void UpdateChase(float dt)
         {
-            if (!_chaseVisible)
+            bool hunting = _sasquatch != null && _sasquatch.IsActive;
+            _chaseMeter.Update(hunting, hunting ? _sasquatch.ChaseGap : 0f, hunting && _sasquatch.IsStunned, dt);
+            ShowChase(dt);
+        }
+
+        /// <summary>The chase news the HUD shows: an escape or a give-up (announced, the meter says LOST).</summary>
+        private void HandleChase(ChaseNews news)
+        {
+            if (_view == null) return;
+
+            GameManager gm = GameManager.Instance;
+            if (gm == null || gm.CurrentState != GameState.Playing) return;
+
+            switch (news.Moment)
             {
-                Danger = 0f;
+                case ChaseMoment.Escaped:
+                    _chaseMeter.Lost();
+                    ShowChase(0f);
+                    AnnounceAs(AnnounceSource.Sasquatch, ChaseText.EscapedTitle, ChaseText.EscapedSubtitle(news.Points),
+                        ChaseText.LostSeconds, RewardColor);
+                    break;
+
+                case ChaseMoment.GaveUp:
+                    _chaseMeter.Lost();
+                    ShowChase(0f);
+                    AnnounceAs(AnnounceSource.Sasquatch, ChaseText.GaveUpTitle, ChaseText.GaveUpSubtitle(news.Points),
+                        ChaseText.LostSeconds, RewardColor);
+                    break;
+            }
+        }
+
+        /// <summary>The chase panel back to hidden, its caption and colours their own.</summary>
+        private void ResetChasePanel()
+        {
+            _chaseVisible = false;
+            Danger = 0f;
+            _shownChase = -1;
+            _view.SetActive(HudLayout.ChasePanel, false);
+            _view.SetActive(HudLayout.Vignette, false);
+            _shownChaseCaption = ChaseCaption.Hunting;
+            _view.SetText(HudLayout.ChaseLabel, HudLayout.ChaseName);
+            _view.SetTextColor(HudLayout.ChaseLabel, WhiteColor);
+        }
+
+        /// <summary>Write the chase meter to the view, touching the texts only when they change.</summary>
+        private void ShowChase(float dt)
+        {
+            bool visible = _chaseMeter.Visible;
+            if (visible != _chaseVisible)
+            {
+                _chaseVisible = visible;
+                _view.SetActive(HudLayout.ChasePanel, visible);
+            }
+            if (!visible)
+            {
+                if (Danger > 0f)
+                {
+                    Danger = 0f;
+                    _view.SetActive(HudLayout.Vignette, false);
+                }
                 return;
             }
 
-            float distance = _chaseDistance;
+            // A throw that dazes it stops it for a moment: the panel says so, in ice; once it is
+            // lost, the panel says so in gold and its metres stay where they were
+            ChaseCaption caption = _chaseMeter.Caption;
+            if (caption != _shownChaseCaption)
+            {
+                _shownChaseCaption = caption;
+                _view.SetText(HudLayout.ChaseLabel, ChaseMeter.Text(caption));
+                _view.SetTextColor(HudLayout.ChaseLabel,
+                    caption == ChaseCaption.Dazed ? DazedColor : (caption == ChaseCaption.Lost ? RewardColor : WhiteColor));
+            }
 
-            // Fuller = closer
-            _view.SetFill(HudLayout.ChaseBar, 1f - Mathf.Clamp01(distance / ChaseBarRange));
-
-            int metres = Mathf.RoundToInt(Mathf.Clamp(distance, 0f, 9999f));
+            int metres = _chaseMeter.Metres;
             if (metres != _shownChase)
             {
                 _shownChase = metres;
                 _view.SetText(HudLayout.ChaseDistance, metres + " m");
             }
 
-            // A throw that dazes the Sasquatch stops it for a moment: the panel says so, in ice,
-            // and stops pulsing until it is back on its feet
-            bool dazed = _sasquatch != null && _sasquatch.IsStunned;
-            if (dazed != _shownDazed)
-            {
-                _shownDazed = dazed;
-                _view.SetText(HudLayout.ChaseLabel, dazed ? HudLayout.ChaseDazed : HudLayout.ChaseName);
-                _view.SetTextColor(HudLayout.ChaseLabel, dazed ? DazedColor : UiFactory.ToColor(UiColors.White));
-            }
-
-            Color barColor = dazed ? DazedColor
-                : (distance > ChaseWarnDistance ? SafeColor : (distance > ChaseDangerDistance ? WarningColor : DangerColor));
+            // Fuller = closer
+            _view.SetFill(HudLayout.ChaseBar, _chaseMeter.Fill);
+            Color barColor = caption == ChaseCaption.Lost ? RewardColor
+                : caption == ChaseCaption.Dazed ? DazedColor
+                : (metres > ChaseMeter.WarnGap ? SafeColor : (metres > ChaseMeter.DangerGap ? WarningColor : DangerColor));
             _view.SetFillColor(HudLayout.ChaseBar, barColor);
 
-            Danger = Mathf.InverseLerp(ChaseDangerDistance, 40f, distance);
+            Danger = _chaseMeter.Danger;
 
             // Under 150 m the panel and the screen edges pulse, faster the closer it gets
-            bool pulsing = !dazed && distance < ChasePulseDistance;
             _pulse += dt * Mathf.Lerp(4f, 11f, Danger);
-            float beat = pulsing ? 0.5f + 0.5f * Mathf.Sin(_pulse) : 0f;
+            float beat = _chaseMeter.Pulsing ? 0.5f + 0.5f * Mathf.Sin(_pulse) : 0f;
 
             _view.SetColor(HudLayout.ChasePanel,
                 Color.Lerp(UiFactory.ToColor(UiColors.Panel), UiFactory.ToColor(UiColors.DangerPanel), beat));
@@ -971,12 +1222,122 @@ namespace Shredsquatch.UI
         /// chase ends without a tag. The bear is prey, not a threat: no tint and no pulse, and
         /// the danger level stays the Sasquatch's alone.
         /// </summary>
-        private void UpdateBear(float dt)
+        private void UpdateEventRow(float dt)
         {
             WildlifeDirector wildlife = WildlifeDirector.Instance;
             BearStatus status = wildlife != null ? wildlife.Bear : default;
             _bearMeter.Update(status, dt);
+            _slalom.Tick(dt);
+
+            // On a slalom course the row is the slalom's; the bear meter keeps count underneath
+            // and is drawn in full again once the course is done
+            if (_slalom.Visible)
+            {
+                if (!_showingSlalom)
+                {
+                    _showingSlalom = true;
+                    _shownSlalomCaption = null;
+                    _shownSlalomTenths = -1;
+                    _shownSlalomLook = -1;
+                    _shownBearVisible = true;
+                    _view.SetActive(HudLayout.BearPanel, true);
+                }
+                ShowSlalom();
+                return;
+            }
+
+            if (_showingSlalom)
+            {
+                _showingSlalom = false;
+                _shownBearCaption = (BearCaption)(-1);
+                _shownBearMetres = -1;
+                _shownBearVisible = !_bearMeter.Visible;
+                _view.SetFillColor(HudLayout.BearBar, BearBarColor);
+            }
             ShowBearMeter();
+        }
+
+        /// <summary>Write the slalom row into the bear meter's place, touching the texts only when they change.</summary>
+        private void ShowSlalom()
+        {
+            string caption = _slalom.Caption;
+            if (!ReferenceEquals(caption, _shownSlalomCaption))
+            {
+                _shownSlalomCaption = caption;
+                _view.SetText(HudLayout.BearLabel, caption ?? string.Empty);
+            }
+
+            // Red while a miss flashes, the bar gold while the run is clean
+            int look = (_slalom.Missing ? 1 : 0) + (_slalom.Clean ? 2 : 0);
+            if (look != _shownSlalomLook)
+            {
+                _shownSlalomLook = look;
+                _view.SetTextColor(HudLayout.BearLabel, _slalom.Missing ? DangerColor : WhiteColor);
+                _view.SetFillColor(HudLayout.BearBar, _slalom.Clean ? RewardColor : IceColor);
+            }
+
+            int tenths = _slalom.Tenths;
+            if (tenths != _shownSlalomTenths)
+            {
+                _shownSlalomTenths = tenths;
+                _view.SetText(HudLayout.BearDistance, SlalomMeter.Time(tenths));
+            }
+
+            _view.SetFill(HudLayout.BearBar, _slalom.Fill);
+        }
+
+        /// <summary>
+        /// The slalom news the HUD shows: the row follows the course, and the finish is announced.
+        /// "MISSED" comes from a missed gate.
+        /// </summary>
+        private void HandleSlalom(SlalomNews news)
+        {
+            if (_view == null) return;
+
+            GameManager gm = GameManager.Instance;
+            if (gm == null || gm.CurrentState != GameState.Playing) return;
+
+            bool following = _slalom.Visible;
+            _slalom.Heard(news);
+
+            if (news.Moment == SlalomMoment.Finished)
+            {
+                int passed = following ? _slalom.PassedGates : (news.Clean ? news.Gates : news.Streak);
+                AnnounceAs(AnnounceSource.Course, SlalomMeter.FinishTitle(news.Clean),
+                    SlalomMeter.FinishSubtitle(news.Points, passed, news.Gates, news.Seconds), 2.5f,
+                    news.Clean ? RewardColor : IceColor);
+            }
+        }
+
+        /// <summary>The town's traffic news the HUD shows: the hops and close calls, as bonuses. The horn, the scrape and a knockdown are heard, not shown.</summary>
+        private void HandleTraffic(TrafficNews news)
+        {
+            if (_view == null) return;
+
+            GameManager gm = GameManager.Instance;
+            if (gm == null || gm.CurrentState != GameState.Playing) return;
+
+            switch (news.Moment)
+            {
+                case TrafficMoment.CarHop: ShowBonus(LandingText.CarHop, news.Points); break;
+                case TrafficMoment.PlowHop: ShowBonus(LandingText.PlowHop, news.Points); break;
+                case TrafficMoment.CloseCall: ShowBonus(LandingText.CloseCall, news.Points); break;
+            }
+        }
+
+        /// <summary>The lifts' news the HUD shows: a chair or a cabin hopped on the cable, as a bonus.</summary>
+        private void HandleLift(LiftNews news)
+        {
+            if (_view == null) return;
+
+            GameManager gm = GameManager.Instance;
+            if (gm == null || gm.CurrentState != GameState.Playing) return;
+
+            switch (news.Moment)
+            {
+                case LiftMoment.ChairHop: ShowBonus(LandingText.ChairHop, news.Points); break;
+                case LiftMoment.CabinHop: ShowBonus(LandingText.CabinHop, news.Points); break;
+            }
         }
 
         /// <summary>Write the meter's state to the view, touching only what changed.</summary>
@@ -1031,14 +1392,14 @@ namespace Shredsquatch.UI
 
                 case WildlifeMoment.BearTagged:
                     _bearMeter.Tagged();
-                    ShowBearMeter();
+                    if (!_showingSlalom) ShowBearMeter();
                     AnnounceAs(AnnounceSource.Wildlife, WildlifeText.TaggedTitle, WildlifeText.TaggedSubtitle(news.Points),
                         WildlifeText.TaggedSeconds, RewardColor);
                     break;
 
                 case WildlifeMoment.BearGotAway:
                     _bearMeter.GotAway();
-                    ShowBearMeter();
+                    if (!_showingSlalom) ShowBearMeter();
                     break;
             }
         }
@@ -1239,13 +1600,22 @@ namespace Shredsquatch.UI
         {
             UnsubscribeCrash();
             UnsubscribePowerups();
+            UnsubscribeJump();
 
             _jump = player != null ? player.GetComponent<JumpController>() : null;
             _powerups = player != null ? player.GetComponent<PowerupManager>() : null;
             _crash = player != null ? player.GetComponent<CrashHandler>() : null;
+            _physics = player != null ? player.GetComponent<SnowboardPhysics>() : null;
 
             if (_crash != null) _crash.OnRagdollStart += HandleWipeout;
             if (_powerups != null) _powerups.OnGoldSkis += HandleGoldSkis;
+            if (_jump != null) _jump.OnPerfectPop += HandlePerfectPop;
+        }
+
+        private void UnsubscribeJump()
+        {
+            if (_jump != null) _jump.OnPerfectPop -= HandlePerfectPop;
+            _jump = null;
         }
 
         private void UnsubscribeCrash()
@@ -1263,9 +1633,9 @@ namespace Shredsquatch.UI
         private void HandleWipeout()
         {
             // With the Sasquatch on the chase, the line is about it: no animal's covers it
-            if (_chaseVisible)
+            if (_sasquatch != null && _sasquatch.IsActive)
             {
-                AnnounceAs(AnnounceSource.Sasquatch, "WIPEOUT!", "Get up! It's coming!", 1.6f, Color.white);
+                AnnounceAs(AnnounceSource.Sasquatch, "WIPEOUT!", ChaseText.WipeoutSubtitle, 1.6f, Color.white);
             }
             else
             {
@@ -1289,10 +1659,12 @@ namespace Shredsquatch.UI
             tricks.OnTrickCompleted -= ShowTrick;
             tricks.OnComboUpdated -= UpdateCombo;
             tricks.OnComboEnded -= HandleComboEnded;
+            tricks.OnLanded -= HandleLanded;
 
             tricks.OnTrickCompleted += ShowTrick;
             tricks.OnComboUpdated += UpdateCombo;
             tricks.OnComboEnded += HandleComboEnded;
+            tricks.OnLanded += HandleLanded;
         }
 
         private void UnsubscribeTricks()
@@ -1301,6 +1673,7 @@ namespace Shredsquatch.UI
             _trickController.OnTrickCompleted -= ShowTrick;
             _trickController.OnComboUpdated -= UpdateCombo;
             _trickController.OnComboEnded -= HandleComboEnded;
+            _trickController.OnLanded -= HandleLanded;
         }
 
         /// <summary>

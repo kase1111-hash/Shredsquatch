@@ -503,7 +503,7 @@ MonoBehaviour:
   _input: {fileID: 114000020}
   _jumpController: {fileID: 114000022}
   _spinSpeed: 360
-  _flipSpeed: 360
+  _flipSpeed: 450
 --- !u!114 &114000026
 MonoBehaviour:
   m_ObjectHideFlags: 0

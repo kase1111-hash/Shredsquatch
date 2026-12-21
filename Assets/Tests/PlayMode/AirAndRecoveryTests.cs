@@ -14,13 +14,14 @@ namespace Shredsquatch.Tests.PlayMode
 {
     /// <summary>
     /// Any air is trick air, and a rider gets up on open snow (decisions 3 and 6), with a rider put
-    /// together in code on a simulated keyboard and mouse. Off the end of a deck a held E spins the
-    /// rider, and the landing pays the tier the air met and rides away switch. In the air the steer
-    /// spins once a steer held from the take-off has been let go. Mouse X looks round on the snow and
-    /// spins in the air. A rider who wipes out beside a rock, or stands on something that is not snow,
-    /// is put down on open snow downhill or beside them, never uphill. Nitro lifts the top speed at
-    /// once and lets it down by 10 km/h a second. A wipeout in the air pays nothing. Every frame is
-    /// 1/60 s of game time.
+    /// together in code on a simulated keyboard and mouse. Off the end of a deck a steer pressed in
+    /// the air spins the rider, and the landing pays the tier the air met and rides away switch. In
+    /// the air the steer spins once a steer held from the take-off has been let go. Mouse X looks
+    /// round on the snow and spins in the air. A rider who wipes out beside a rock, or stands on
+    /// something that is not snow, is put down on open snow downhill or beside them, never uphill,
+    /// and a wipeout's slide that would end beside a rock is steered onto open snow. Nitro lifts the
+    /// top speed at once and lets it down by 10 km/h a second. A wipeout in the air pays nothing.
+    /// Every frame is 1/60 s of game time.
     /// </summary>
     [TestFixture]
     public class AirAndRecoveryTests : InputTestFixture
@@ -55,6 +56,8 @@ namespace Shredsquatch.Tests.PlayMode
         private int _headingCorrections;
         private float _headingDelta;
         private int _motionResets;
+        private int _landings;                 // TrickController.OnLanded
+        private LandingResult _landing;
 
         [SetUp]
         public override void Setup()
@@ -81,6 +84,8 @@ namespace Shredsquatch.Tests.PlayMode
             _headingCorrections = 0;
             _headingDelta = 0f;
             _motionResets = 0;
+            _landings = 0;
+            _landing = default;
 
             _managerObject = new GameObject("GameManager");
             _manager = _managerObject.AddComponent<GameManager>();
@@ -107,18 +112,21 @@ namespace Shredsquatch.Tests.PlayMode
         [UnityTest]
         public IEnumerator AnyAir_SpinsAndPaysTheTierItMet_AndLandsSwitch()
         {
-            // Off the end of the upper deck the board drops 5 m onto the lower one: no jump, no lip, no snow
+            // Off the end of the upper deck the board drops 5 m onto the lower one: no jump, no lip, no snow.
+            // About 0.68 s of air: the steer (D), pressed once the air has begun so the take-off guard
+            // does not hold it, turns the rider at the carve rate until the air has lasted
+            // SpinRules.SteerAirGrace (0.2 s), then spins at full speed, 170-188 degrees in all.
             Deck("UpperDeck", -10f, 10f, -40f, 20f, 5f);
             Deck("LowerDeck", -10f, 10f, 20f, 120f, 0f);
             Rider(new Vector3(0f, 5.05f, 0f));
             yield return SetOff();
             _physics.ApplyBoost(15f);
 
-            yield return Until(() => _physics.InTrickAir, 3f);
-            Assert.IsTrue(_physics.InTrickAir, "rolling off the deck should be trick air once it has lasted the grace");
-            Press(_keyboard[Key.E], queueEventOnly: true);
+            yield return Until(() => _tricks.IsAirborne, 3f);
+            Assert.IsTrue(_tricks.IsAirborne, "rolling off the deck should be trick air once it has lasted the grace");
+            Press(_keyboard.dKey, queueEventOnly: true);
             yield return Until(() => _physics.IsGrounded, 2f);
-            Release(_keyboard[Key.E], queueEventOnly: true);
+            Release(_keyboard.dKey, queueEventOnly: true);
             Assert.IsTrue(_physics.IsGrounded, "the board should come down on the lower deck");
             yield return Frames(3);
 
@@ -126,7 +134,7 @@ namespace Shredsquatch.Tests.PlayMode
             Assert.That(_landFeet.z, Is.InRange(20f, 120f), "the board lands on the lower deck");
             Assert.LessOrEqual(_landFeet.y, 0.4f, "down when the board meets the deck, not a metre over it");
             Assert.AreEqual(1, _tricksPaid, "the drop pays once");
-            Assert.AreEqual("180", _trickName, "about 200 degrees with about 0.68 s of air is a 180");
+            Assert.AreEqual("180", _trickName, "about 180 degrees with about 0.68 s of air is a 180");
             Assert.Greater(_trickPoints, 0);
             Assert.AreEqual(0, _jumps, "no jump and no lip: no OnJump, so no BasicJump either");
             Assert.IsTrue(_physics.RidingSwitch, "a half turn lands switch");
@@ -134,6 +142,8 @@ namespace Shredsquatch.Tests.PlayMode
             Assert.IsTrue(_switchedTo, "to switch");
             Assert.AreEqual(1, _headingCorrections, "the landing turns the heading round once");
             Assert.Greater(Mathf.Abs(_headingDelta), 90f, "by about a half turn");
+            Assert.AreEqual(1, _landings, "one landing judged");
+            Assert.That(_landing.Grade, Is.EqualTo(LandingGrade.Stomp).Or.EqualTo(LandingGrade.Clean), "landed square to the way of travel, switch");
         }
 
         [UnityTest]
@@ -163,7 +173,7 @@ namespace Shredsquatch.Tests.PlayMode
             yield return null;
             if (!_physics.IsGrounded)
             {
-                Assert.IsTrue(_tricks.FullSpinAir, "past half a second it is");
+                Assert.IsTrue(_tricks.FullSpinAir, "past a fifth of a second it is");
                 Assert.AreEqual(1f, _tricks.SpinRate, 1e-4f, "and the steer spins at full speed");
             }
             Release(_keyboard.dKey, queueEventOnly: true);
@@ -263,23 +273,113 @@ namespace Shredsquatch.Tests.PlayMode
             Vector3 down = _rider.transform.position;
             Assert.IsTrue(_crash.Knockdown(down - _rider.transform.forward, 60f), "the knockdown should take");
 
-            // 60 km/h keeps the rider down 2.4 s: lerp(2, 4, InverseLerp(50, 100, 60))
-            yield return Until(() => !_crash.IsInRagdoll, 3f);
+            // 60 km/h keeps the rider down 1.171 s (WipeoutRules.DownSeconds): the tumble slides on 2.9 m
+            // down the slope, past the rock, and the get-up starts where it stopped
+            yield return Until(() => !_crash.IsInRagdoll, 1.6f);
             Assert.IsFalse(_crash.IsInRagdoll, "the wipeout should end");
             Assert.AreEqual(0, _motionResets, "getting up elsewhere is not a motion reset, which would end the get-up");
             Assert.IsTrue(_crash.IsRecovering, "the get-up carries on");
+            float getUpStarted = Time.time;
 
             Vector3 feet = _rider.transform.position;
             Vector3 probe = feet + Vector3.up;
             Assert.GreaterOrEqual(Vector3.Distance(rockCollider.ClosestPoint(probe), probe), 1.5f, "room round the rider: 1.5 m clear of the rock");
             Assert.GreaterOrEqual(feet.z, down.z - 0.01f, "never put down uphill of where they went down");
-            Assert.AreEqual(0f, Yaw(), 1e-3f, "facing straight downhill");
 
-            yield return Until(() => !_crash.IsRecovering, 2f);
+            yield return Until(() => !_crash.IsRecovering, 1.2f);
             Assert.IsFalse(_crash.IsRecovering, "the get-up should end");
+            Assert.AreEqual(WipeoutRules.GetUpSeconds, Time.time - getUpStarted, 2.5f * Frame, "the get-up takes 0.7 s");
+            Assert.AreEqual(0f, Yaw(), 1e-3f, "facing straight downhill");
             Assert.IsFalse(_physics.MovementLocked, "the controls come back after the get-up");
-            Assert.AreEqual(30f, _physics.CurrentSpeedKmh, 0.5f, "off again at the recovery speed");
+            Assert.AreEqual(Constants.Speed.CrashRestart, _physics.CurrentSpeedKmh, 0.5f, "off again at the crash restart speed");
             Assert.IsTrue(_physics.GroundIsTerrain, "on the mountain's own snow");
+            Assert.AreEqual(0, _motionResets);
+        }
+
+        [UnityTest]
+        public IEnumerator ASlowHeadOnTree_IsSlidPast_WithNothingPressed()
+        {
+            Rider(new Vector3(0f, 0f, StartZ));
+            float ground = Mountain();
+            yield return SetOff();
+
+            GameObject trunk = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+            _made.Add(trunk);
+            trunk.name = "Tree";
+            trunk.tag = "Tree";
+            trunk.transform.localScale = new Vector3(1f, 4f, 1f);
+            Vector3 from = _rider.transform.position;
+            trunk.transform.position = new Vector3(from.x, ground, from.z + 5f);
+            Physics.SyncTransforms();
+            _physics.ApplyBoost(30f / 3.6f - _physics.CurrentSpeed);
+
+            bool touched = false;
+            _crash.OnGraze += () => touched = true;
+            yield return Until(() => touched, 2f);
+            Assert.IsTrue(touched, "the rider should reach the trunk");
+            float reached = Time.time;
+
+            yield return Until(() => _rider.transform.position.z > trunk.transform.position.z + 1f, 3f);
+            Assert.Greater(_rider.transform.position.z, trunk.transform.position.z + 1f, "past the trunk, not standing against it");
+            Assert.Less(Time.time - reached, 2f, "and soon");
+            Assert.IsFalse(_crash.IsInRagdoll, "too slow for a wipeout");
+            Assert.Greater(_physics.CurrentSpeedKmh, 10f, "still riding");
+        }
+
+        [UnityTest]
+        public IEnumerator ASlideThatWouldEndBesideARock_IsSteeredOntoOpenSnow()
+        {
+            Rider(new Vector3(0f, 0f, StartZ));
+            Mountain();
+
+            // A knockdown from behind at 60 km/h slides the body 2.9 m on, to about (0, 42.9): a rock sits
+            // 0.6 m to the right of that spot, well inside the 1.5 m a rider needs round them
+            const float SlideEndZ = StartZ + 2.9f;
+            Assert.IsTrue(Physics.Raycast(new Vector3(1.6f, 500f, SlideEndZ), Vector3.down, out RaycastHit snow, 1000f),
+                "the snow under the rock");
+            GameObject rock = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            _made.Add(rock);
+            rock.name = "Rock";
+            rock.tag = "Rock";
+            rock.transform.localScale = new Vector3(2f, 2f, 2f);
+            rock.transform.position = new Vector3(1.6f, snow.point.y + 1f, SlideEndZ);
+            Collider rockCollider = rock.GetComponent<Collider>();
+
+            yield return SetOff();
+            Vector3 down = _rider.transform.position;
+            Vector3 stoppedAt = Vector3.zero;
+            int stops = 0;
+            _crash.OnSlideStopped += (position, direction) =>
+            {
+                stops++;
+                stoppedAt = position;
+            };
+            Assert.IsTrue(_crash.Knockdown(down - _rider.transform.forward, 60f), "the knockdown should take");
+
+            // Steered by position: never a jump of more than a frame at the 18 m/s cap
+            Vector3 last = _rider.transform.position;
+            float longestStep = 0f;
+            float until = Time.time + 1.6f;
+            while (_crash.IsInRagdoll && Time.time < until)
+            {
+                yield return null;
+                Vector3 now = _rider.transform.position;
+                longestStep = Mathf.Max(longestStep, new Vector2(now.x - last.x, now.z - last.z).magnitude);
+                last = now;
+            }
+
+            Assert.IsFalse(_crash.IsInRagdoll, "the wipeout should end");
+            Assert.AreEqual(1, stops, "the slide stops once");
+            Assert.Less(longestStep, 0.35f, "the body slides there, it is not put there");
+            Assert.AreEqual(0, _motionResets, "no snap");
+
+            Vector3 feet = _rider.transform.position;
+            Vector3 probe = feet + Vector3.up;
+            Assert.GreaterOrEqual(Vector3.Distance(rockCollider.ClosestPoint(probe), probe), 1.5f, "the slide ends on open snow");
+            Assert.AreEqual(-1f, feet.x, 0.6f, "steered left, away from the rock");
+            Assert.AreEqual(StartZ + 4.6f, feet.z, 0.6f, "and a little further down");
+            Assert.Less(new Vector2(feet.x - stoppedAt.x, feet.z - stoppedAt.z).magnitude, 0.05f,
+                "getting up where the slide stopped: it already ended on open snow");
         }
 
         [UnityTest]
@@ -315,7 +415,7 @@ namespace Shredsquatch.Tests.PlayMode
             }
 
             Assert.IsTrue(_physics.IsGrounded && _physics.GroundIsTerrain, "within 2.5 s the rider is on the mountain's snow");
-            Assert.AreEqual(30f, movedAtKmh, 0.5f, "put down on the snow at the recovery speed");
+            Assert.AreEqual(Constants.Speed.WipeoutRecovery, movedAtKmh, 0.5f, "put down on the snow at the recovery speed");
             Vector3 probe = _rider.transform.position + Vector3.up;
             Assert.GreaterOrEqual(Vector3.Distance(boxCollider.ClosestPoint(probe), probe), 1.5f, "clear of the crate");
             Assert.AreEqual(0, _motionResets, "sliding off is not a motion reset");
@@ -355,22 +455,25 @@ namespace Shredsquatch.Tests.PlayMode
             Rider(new Vector3(0f, 0.05f, 0f));
             yield return SetOff();
 
-            // About 0.77 s of air; 0.6 s of E turns the rider about 200 degrees, a 180 had they landed it
+            // About 0.8 s of air; D (pressed once the air has begun, so it is not held from the take-off)
+            // turns the rider, who is still in the air 35 frames (0.58 s) later
             _physics.ApplyJumpForce(8f);
-            Press(_keyboard[Key.E], queueEventOnly: true);
-            yield return Frames(36);
+            yield return Until(() => _tricks.IsAirborne, 0.2f);
+            Press(_keyboard.dKey, queueEventOnly: true);
+            yield return Frames(35);
             Assert.IsTrue(_tricks.IsAirborne, "still in the air");
-            Assert.AreEqual(1f, _tricks.SpinRate, 1e-4f, "E spins the rider");
+            Assert.AreEqual(1f, _tricks.SpinRate, 1e-4f, "D spins the rider in a launched air");
 
             Assert.IsTrue(_crash.Knockdown(_rider.transform.position - _rider.transform.forward, 60f), "the knockdown should take in the air");
             yield return null;
             Assert.IsFalse(_tricks.IsAirborne, "a wipeout ends the air at once");
-            Release(_keyboard[Key.E], queueEventOnly: true);
+            Release(_keyboard.dKey, queueEventOnly: true);
 
             yield return Until(() => _physics.IsGrounded, 2f);
             Assert.IsTrue(_physics.IsGrounded, "the rider comes down on the deck");
             yield return Frames(3);
             Assert.AreEqual(0, _tricksPaid, "nothing from that air pays");
+            Assert.AreEqual(0, _landings, "an air that ended in a wipeout has no landing");
         }
 
         #region The arena and the rider
@@ -451,6 +554,11 @@ namespace Shredsquatch.Tests.PlayMode
                 _tricksPaid++;
                 _trickName = name;
                 _trickPoints = points;
+            };
+            _tricks.OnLanded += result =>
+            {
+                _landings++;
+                _landing = result;
             };
             _jump.OnJump += airtime => _jumps++;
             _jump.OnLand += (airTime, clean) =>

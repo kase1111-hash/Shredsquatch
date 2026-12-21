@@ -15,7 +15,7 @@ namespace Shredsquatch.Tests.PlayMode
     /// The marks in the snow on a mountain built in code (2 m between grid points, chunks on
     /// layer 0) with a rider on it: the board's groove lies on the snow as its collider has it,
     /// the line breaks in the air and on a teleport and keeps what it laid, a crash leaves a
-    /// sitzmark, and a new run or the title leaves the snow clean. The mountain is bare (no
+    /// sitzmark where its slide stops, and a new run or the title leaves the snow clean. The mountain is bare (no
     /// kickers, boxes or cliffs), so the rider's way down is the same whatever the day's seed.
     /// </summary>
     [TestFixture]
@@ -211,7 +211,7 @@ namespace Shredsquatch.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator ACrash_LeavesASitzmark_WhereTheRiderWentDown()
+        public IEnumerator ACrash_LeavesASitzmark_WhereTheSlideStops()
         {
             yield return SetOff();
             yield return new WaitForSeconds(1f);
@@ -219,19 +219,45 @@ namespace Shredsquatch.Tests.PlayMode
             Assert.IsTrue(_physics.IsGrounded, "the rider should be on the snow");
             Assert.AreEqual(0, _tracks.CountOf(TrackKind.Slide), "riding leaves no body marks");
 
-            // Stopped dead, as by a tree: the wipeout starts and the board stops
+            // Knocked down from behind: the body tumbles on down the slope, and the sitzmark is pressed
+            // where the slide stops (CrashHandler.OnSlideStopped), not where the rider went down
+            var crash = _rider.GetComponent<CrashHandler>();
             Vector3 down = _rider.transform.position;
-            _physics.TriggerCrash(down + _rider.transform.forward, _physics.CurrentSpeed);
-            Assert.AreEqual(2, _tracks.CountOf(TrackKind.Slide), "a crash on the snow should leave one sitzmark (two segments)");
+            Vector3 stoppedAt = Vector3.zero;
+            int stops = 0;
+            crash.OnSlideStopped += (position, direction) =>
+            {
+                stops++;
+                stoppedAt = position;
+            };
+            Assert.IsTrue(crash.Knockdown(down - _rider.transform.forward, 60f), "the knockdown should take");
+            Assert.AreEqual(0, _tracks.CountOf(TrackKind.Slide), "no sitzmark until the slide stops");
+
+            // While the body slides it smears the snow (body-slide segments, also TrackKind.Slide), so
+            // the count is read every frame until the slide stops; the stamp then adds its two
+            // segments, plus at most the smear's one pending section that the stamp's lift lays
+            float until = Time.time + 2f;
+            int beforeStop = 0;
+            while (crash.IsInRagdoll && Time.time < until)
+            {
+                if (stops == 0) beforeStop = _tracks.CountOf(TrackKind.Slide);
+                yield return null;
+            }
+            Assert.AreEqual(1, stops, "the slide should stop once");
+            Assert.Greater(beforeStop, 0, "the sliding body should smear the snow");
+            int added = _tracks.CountOf(TrackKind.Slide) - beforeStop;
+            Assert.That(added, Is.InRange(2, 3), "a crash on the snow should leave one sitzmark (two segments) where the slide stops");
 
             yield return HoldStill();
 
-            // The sitzmark is the last thing laid; its middle cross-section is where the rider went down
+            // The sitzmark is the last thing laid; its middle cross-section is where the slide stopped
             int drawn = ReadDrawn();
             AssertOnTheSnow(drawn);
             Vector3 middle = Middle(drawn - 1, false);
-            Assert.Less(new Vector2(middle.x - down.x, middle.z - down.z).magnitude, 0.05f,
-                $"the sitzmark at {middle} should lie where the rider went down, {down}");
+            Assert.Less(new Vector2(middle.x - stoppedAt.x, middle.z - stoppedAt.z).magnitude, 0.05f,
+                $"the sitzmark at {middle} should lie where the slide stopped, {stoppedAt}");
+            Assert.Greater(new Vector2(middle.x - down.x, middle.z - down.z).magnitude, 1f,
+                $"the sitzmark at {middle} should not lie where the rider went down, {down}");
         }
 
         [UnityTest]

@@ -149,6 +149,16 @@ namespace Shredsquatch.Throwing
         }
 
         /// <summary>
+        /// The mark for a throw of this strength (0 the lightest pull of the right trigger, 1 full):
+        /// MarkDistance brought in by the throw's speed share (ThrowTuning.SpeedShare), so a light
+        /// pull lobs short. At strength 1 it is MarkDistance exactly.
+        /// </summary>
+        public static float MarkDistance(float speedAlong, bool pellets, float strength)
+        {
+            return MarkDistance(speedAlong, pellets) * ThrowTuning.SpeedShare(strength);
+        }
+
+        /// <summary>
         /// Where a first-person throw starts: the hand, moved forward along heading until it is at
         /// least FirstPersonAhead in front of the eye, in to at most FirstPersonMaxSide either side
         /// of it, and up to no more than FirstPersonMaxDrop below it. So the ball is on screen in

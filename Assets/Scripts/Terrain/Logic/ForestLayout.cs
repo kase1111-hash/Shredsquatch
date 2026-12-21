@@ -459,7 +459,7 @@ namespace Shredsquatch.Terrain
         public static bool InCourseSection(double z)
         {
             CourseSection section = CourseMap.SectionAt(z);
-            return section == CourseSection.Couloir || section == CourseSection.TreeLine || section == CourseSection.Moguls;
+            return section == CourseSection.Town || section == CourseSection.Couloir || section == CourseSection.TreeLine || section == CourseSection.Moguls;
         }
 
         /// <summary>

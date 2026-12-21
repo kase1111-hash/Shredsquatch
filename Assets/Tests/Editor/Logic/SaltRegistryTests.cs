@@ -1,0 +1,154 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using NUnit.Framework;
+using Shredsquatch.Terrain;
+
+namespace Shredsquatch.Tests.Editor
+{
+    /// <summary>
+    /// The placement salts: every int constant named Salt* in the game's code. Two placements
+    /// sharing a salt would roll the same dice and line up with each other, so every salt is used
+    /// once. The old salts keep their ranges; new ones come from 180-255, in the block of the
+    /// feature that owns them.
+    /// </summary>
+    [TestFixture]
+    public class SaltRegistryTests
+    {
+        private struct Salt
+        {
+            public Type Owner;
+            public string Name;
+            public int Value;
+            public override string ToString() => Owner.FullName + "." + Name + " = " + Value;
+        }
+
+        /// <summary>The ranges taken before the 180-255 blocks were handed out (inclusive).</summary>
+        private static readonly int[][] OldRanges =
+        {
+            new[] { 21, 24 }, new[] { 31, 33 }, new[] { 41, 43 }, new[] { 51, 59 }, new[] { 61, 69 },
+            new[] { 71, 79 }, new[] { 81, 89 }, new[] { 91, 99 }, new[] { 101, 117 }, new[] { 121, 129 },
+            new[] { 131, 138 }, new[] { 141, 179 }, new[] { 0x5A17, 0x5A1C }
+        };
+
+        private const int NewFirst = 180;
+        private const int NewLast = 255;
+
+        /// <summary>
+        /// Who owns a type's salts, by the type's namespace and name, and the owner's block
+        /// (inclusive). The first match wins; a type that matches none salts from the shared block
+        /// (250-255).
+        /// </summary>
+        private static readonly (string Owner, Func<Type, bool> Match, int First, int Last)[] Blocks =
+        {
+            ("town", t => InNamespace(t, "Shredsquatch.Town") || Starts(t, "Town", "Car", "Traffic", "Vehicle") && !Starts(t, "Carve"), 180, 199),
+            ("lifts", t => InNamespace(t, "Shredsquatch.Lifts") || Starts(t, "Lift"), 200, 209),
+            ("slalom", t => InNamespace(t, "Shredsquatch.Slalom") || Starts(t, "Slalom", "Flag"), 210, 219),
+            ("chase", t => InNamespace(t, "Shredsquatch.Sasquatch") || Starts(t, "Chase", "Sasquatch"), 220, 224),
+            ("ramps and rails", t => Starts(t, "Grind", "Rail", "Takeoff", "Kicker", "Ramp", "ScatterRail"), 235, 239),
+            ("tricks", t => InNamespace(t, "Shredsquatch.Tricks") || Starts(t, "Landing", "Trick"), 225, 229),
+            ("crash", t => Starts(t, "Wipeout", "Tumble", "Crash", "RiderRelocation"), 230, 234),
+            ("carving", t => Starts(t, "Carve", "Track", "Snowboard"), 240, 244),
+            ("input", t => Starts(t, "Control", "Trigger", "Touch", "Input"), 245, 249),
+            ("shared", t => true, 250, 255)
+        };
+
+        private static bool InNamespace(Type t, string ns)
+        {
+            return t.Namespace == ns || (t.Namespace != null && t.Namespace.StartsWith(ns + ".", StringComparison.Ordinal));
+        }
+
+        private static bool Starts(Type t, params string[] prefixes)
+        {
+            Type outer = t;
+            while (outer.DeclaringType != null) outer = outer.DeclaringType;
+            foreach (string p in prefixes)
+            {
+                if (outer.Name.StartsWith(p, StringComparison.Ordinal)) return true;
+            }
+            return false;
+        }
+
+        private static List<Salt> AllSalts()
+        {
+            Type[] types;
+            try
+            {
+                types = typeof(CourseMap).Assembly.GetTypes();
+            }
+            catch (ReflectionTypeLoadException e)
+            {
+                types = e.Types.Where(t => t != null).ToArray();
+            }
+
+            var salts = new List<Salt>();
+            const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.DeclaredOnly;
+            foreach (Type t in types)
+            {
+                foreach (FieldInfo f in t.GetFields(flags))
+                {
+                    if (!f.IsLiteral || f.FieldType != typeof(int) || !f.Name.StartsWith("Salt", StringComparison.Ordinal)) continue;
+                    salts.Add(new Salt { Owner = t, Name = f.Name, Value = (int)f.GetRawConstantValue() });
+                }
+            }
+            return salts;
+        }
+
+        [Test]
+        public void TheSaltsAreFound()
+        {
+            List<Salt> salts = AllSalts();
+            Assert.That(salts.Any(s => s.Owner == typeof(CourseMap)), "CourseMap's salts are not found");
+            Assert.That(salts.Count, Is.GreaterThan(100));
+        }
+
+        [Test]
+        public void EverySaltIsUsedOnce()
+        {
+            var clashes = AllSalts().GroupBy(s => s.Value).Where(g => g.Count() > 1)
+                .Select(g => string.Join(", ", g.Select(s => s.ToString()))).ToList();
+            Assert.That(clashes, Is.Empty, "Salts used twice:\n" + string.Join("\n", clashes));
+        }
+
+        [Test]
+        public void EverySaltIsInAnOldRangeOrTheNewBlocks()
+        {
+            var stray = AllSalts().Where(s => !(s.Value >= NewFirst && s.Value <= NewLast)
+                && !OldRanges.Any(r => s.Value >= r[0] && s.Value <= r[1])).Select(s => s.ToString()).ToList();
+            Assert.That(stray, Is.Empty, "Salts outside the old ranges and 180-255:\n" + string.Join("\n", stray));
+        }
+
+        [Test]
+        public void EveryNewSaltIsInItsOwnersBlock()
+        {
+            var wrong = new List<string>();
+            foreach (Salt s in AllSalts())
+            {
+                if (s.Value < NewFirst || s.Value > NewLast) continue;
+                var block = Blocks.First(b => b.Match(s.Owner));
+                if (s.Value < block.First || s.Value > block.Last)
+                {
+                    wrong.Add(s + " (owner " + block.Owner + ": " + block.First + "-" + block.Last + ")");
+                }
+            }
+            Assert.That(wrong, Is.Empty, "Salts outside their owner's block:\n" + string.Join("\n", wrong));
+        }
+
+        [Test]
+        public void TheBlocksDoNotOverlap()
+        {
+            for (int i = 0; i < Blocks.Length; i++)
+            {
+                Assert.That(Blocks[i].First, Is.GreaterThanOrEqualTo(NewFirst));
+                Assert.That(Blocks[i].Last, Is.LessThanOrEqualTo(NewLast));
+                Assert.That(Blocks[i].First, Is.LessThanOrEqualTo(Blocks[i].Last));
+                for (int j = i + 1; j < Blocks.Length; j++)
+                {
+                    bool apart = Blocks[i].Last < Blocks[j].First || Blocks[j].Last < Blocks[i].First;
+                    Assert.That(apart, Blocks[i].Owner + " and " + Blocks[j].Owner + " overlap");
+                }
+            }
+        }
+    }
+}

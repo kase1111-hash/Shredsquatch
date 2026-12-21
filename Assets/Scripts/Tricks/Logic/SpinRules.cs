@@ -7,7 +7,8 @@ namespace Shredsquatch.Tricks
     /// tier is its half turns (135 degrees or more is a 180); it pays the best tier its airtime met
     /// (half a second per half turn, TrickDatabase's MinAirtime), so a 540 with 1.2 s of air pays a
     /// 360 rather than nothing. In the air the steer spins too, but a steer already held as the board
-    /// leaves the snow waits to be let go first (the touch pad's take-off guard).
+    /// leaves the snow waits to be let go first (the touch pad's take-off guard). Flips and rodeos
+    /// follow the same full spin air (FlipRules).
     /// </summary>
     public static class SpinRules
     {
@@ -31,12 +32,12 @@ namespace Shredsquatch.Tricks
         public const float AirGrace = 0.12f;
 
         /// <summary>
-        /// Seconds: in an air that began without a launch (a mogul hop, a crest pop, rolling off a deck)
-        /// the steer and the mouse spin at full speed only once the board has been off the snow this
-        /// long. Mogul hops last 0.2-0.5 s: until then the steer turns the rider at the carve rate
-        /// (HopSteerShare) and the mouse keeps looking round. Q/E spin from AirGrace; a launch spins at once.
+        /// Seconds: in an air that began without a launch (a roller, a mogul, rolling off a lip or a
+        /// deck) the steer and the mouse spin at full speed once the board has been off the snow this
+        /// long; a very short pop under it only steers, at the carve rate (HopSteerShare), and the
+        /// mouse keeps looking round. A launch spins at once.
         /// </summary>
-        public const float SteerAirGrace = 0.5f;
+        public const float SteerAirGrace = 0.2f;
 
         /// <summary>The share of full spin speed the steer turns the rider at in a short free air: the carve rate on the snow (100 of the 360 degrees a second).</summary>
         public const float HopSteerShare = 100f / 360f;

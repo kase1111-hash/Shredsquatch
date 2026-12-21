@@ -2,6 +2,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.Controls;
 using Shredsquatch.Core;
+using Shredsquatch.Throwing;
 
 namespace Shredsquatch.Player
 {
@@ -30,6 +31,24 @@ namespace Shredsquatch.Player
         private InputAction _aimAction;
         private InputAction _crosshairAction;
         private InputAction _viewAction;
+        private InputAction _tuckButtonAction;   // X (west) held tucks
+        private InputAction _moveStickAction;    // the left stick as one vector: tuck forward, brake back (ControlRules.StickHold)
+        private InputAction _bumperLeftAction;   // Q, LB: deep carve on the snow, rodeo in the air
+        private InputAction _bumperRightAction;  // E, RB
+        private InputAction _throwPullAction;    // RT as a value: the throw's strength (TriggerPull)
+
+        // RT's throw: the pull's own rules, and the highest pull seen since the last frame (OnThrowPull)
+        private readonly TriggerPull _pull = new TriggerPull();
+        private float _pullPeak;
+
+        // The left stick's forward and back holds (ControlRules.StickHold's last answers), and
+        // this frame's tuck from W or the stick and from X, for ResolveTuck
+        private bool _stickForward, _stickBack;
+        private bool _tuckForward, _tuckButton;
+
+        // The bumpers: which went down since the last frame, and which went down last
+        private bool _bumperLeftWasPressed, _bumperRightWasPressed;
+        private int _lastBumper = 1;
 
         // Whether the rider is in a full spin air (a launch, or air past SpinRules.SteerAirGrace), for the mouse's spin (MouseSpinning)
         private Shredsquatch.Tricks.TrickController _tricks;
@@ -37,7 +56,11 @@ namespace Shredsquatch.Player
 
         // Movement
         public float SteerInput { get; private set; }      // -1 to 1
+
+        /// <summary>Any source of tuck (TuckSources is not None): W, the left stick forward, X held, jump held, the touch stick up.</summary>
         public bool IsTucking { get; private set; }
+
+        /// <summary>S, LT, the left stick pulled back near straight (ControlRules.StickHold), or the touch stick down.</summary>
         public bool IsBraking { get; private set; }
 
         // Jump
@@ -47,8 +70,9 @@ namespace Shredsquatch.Player
 
         // Tricks
         /// <summary>
-        /// Spin, -1 to 1: Q/E and the bumpers, and only while MouseSpinning mouse X as a rate per second
-        /// (MouseSpin.Rate), whichever is pushed harder.
+        /// Spin, -1 to 1: only while MouseSpinning mouse X as a rate per second (MouseSpin.Rate), and
+        /// the touch stick in the air. Q/E and the bumpers no longer spin (they carve and rodeo); the
+        /// left stick and A/D spin through TrickController's steer spin.
         /// </summary>
         public float SpinInput { get; private set; }
 
@@ -63,11 +87,43 @@ namespace Shredsquatch.Player
         private bool AirborneForTricks => _tricks != null ? _tricks.FullSpinAir : (_physics != null && _physics.InTrickAir && Shredsquatch.Tricks.SpinRules.FullSteerSpin(_physics.Launched, _physics.AirTime));
 
         public int GrabInput { get; private set; }         // 0=none, 1-4 for grabs
+
+        /// <summary>FlipAxis past ControlRules.FlipPush forward / back, or a touch flip. TrickController reads FlipAxis.</summary>
         public bool FlipForward { get; private set; }
         public bool FlipBackward { get; private set; }
         // Held flip controls, even when W and S are both down and the axis cancels out to 0
         public bool FlipForwardHeld { get; private set; }
         public bool FlipBackwardHeld { get; private set; }
+
+        /// <summary>
+        /// Every source making the rider tuck this frame (ControlRules.Tuck): W or the left stick
+        /// forward, X held, jump held (Space, A, touch JUMP), the touch stick up.
+        /// </summary>
+        public TuckSource TuckSources { get; private set; }
+
+        /// <summary>
+        /// The flip axis, -1 (back) to 1 (forward), raw: the stronger of the left stick Y and W/S, or
+        /// +1/-1 while the touch stick flips (TouchCommands.FlipForward/FlipBackward). No threshold
+        /// and no take-off guard; TrickController applies both (FlipRules).
+        /// </summary>
+        public float FlipAxis { get; private set; }
+
+        /// <summary>Q or LB held. Each side is read on its own, so both can be true. False on the touch controls (no rodeo on touch).</summary>
+        public bool EdgeLeftHeld { get; private set; }
+
+        /// <summary>E or RB held. As EdgeLeftHeld.</summary>
+        public bool EdgeRightHeld { get; private set; }
+
+        /// <summary>The bumper held, -1 left, 1 right, 0 none; with both held, the one pressed last (ControlRules.BumperHeld).</summary>
+        public int BumperHeld { get; private set; }
+
+        /// <summary>
+        /// -1 or 1 on the frame a bumper (Q/LB, E/RB) went down, or the touch stick's rim hold fired
+        /// (TouchCommands.CarvePressed); 0 otherwise, or with both bumpers down in one frame. On the
+        /// snow, SnowboardPhysics latches a deep carve on it; in the air nothing reads it. One frame
+        /// only.
+        /// </summary>
+        public int BumperPressed { get; private set; }
 
         // Camera
         /// <summary>
@@ -89,11 +145,30 @@ namespace Shredsquatch.Player
         public bool TouchLooking { get; private set; }
 
         // Throwing and the view
-        /// <summary>Throw (left mouse, F, gamepad X/Square) went down this frame.</summary>
+        /// <summary>
+        /// A throw went down this frame: F or the left mouse button pressed, the touch THROW button
+        /// tapped, or RT's pull let a throw go (TriggerPull).
+        /// </summary>
         public bool ThrowPressed { get; private set; }
 
-        /// <summary>Throw is held down (toy pellets keep firing).</summary>
+        /// <summary>
+        /// Throw held (toy pellets keep firing): F or the left mouse button held, the touch THROW
+        /// held, or RT held past TriggerPull.PelletOn (until under PelletOff).
+        /// </summary>
         public bool ThrowHeld { get; private set; }
+
+        /// <summary>How far RT is pulled this frame, 0-1 (raw, for a HUD meter if wanted).</summary>
+        public float ThrowPull { get; private set; }
+
+        /// <summary>True when this frame's ThrowPressed came from RT alone (not a key, the mouse or touch). ProjectileThrower ignores it for pellets, which RT fires by holding.</summary>
+        public bool ThrowFromTrigger { get; private set; }
+
+        /// <summary>
+        /// How hard this frame's throw goes, 0-1 (ThrowTuning.SpeedShare turns it into a speed): 1 for
+        /// a key, the mouse or touch; the pull's strength when RT let a throw go (TriggerPull); while
+        /// RT alone holds pellets, TriggerPull.Strength of the current pull; 1 otherwise.
+        /// </summary>
+        public float ThrowStrength { get; private set; } = 1f;
 
         /// <summary>Aim (right mouse, gamepad Y/Triangle) is held down.</summary>
         public bool AimHeld { get; private set; }
@@ -161,6 +236,11 @@ namespace Shredsquatch.Player
                     _aimAction = gameplay.FindAction("Aim");
                     _crosshairAction = gameplay.FindAction("Crosshair");
                     _viewAction = gameplay.FindAction("View");
+                    _tuckButtonAction = gameplay.FindAction("TuckButton");
+                    _moveStickAction = gameplay.FindAction("MoveStick");
+                    _bumperLeftAction = gameplay.FindAction("BumperLeft");
+                    _bumperRightAction = gameplay.FindAction("BumperRight");
+                    _throwPullAction = gameplay.FindAction("ThrowPull");
                 }
             }
 
@@ -175,6 +255,9 @@ namespace Shredsquatch.Player
             if (_throwAction != null) _throwAction.started += OnThrowStarted;
             if (_crosshairAction != null) _crosshairAction.started += OnCrosshairStarted;
             if (_viewAction != null) _viewAction.started += OnViewStarted;
+            if (_bumperLeftAction != null) _bumperLeftAction.performed += OnBumperLeft;
+            if (_bumperRightAction != null) _bumperRightAction.performed += OnBumperRight;
+            if (_throwPullAction != null) _throwPullAction.performed += OnThrowPull;
         }
 
         private void CreateDefaultInputActions()
@@ -189,12 +272,19 @@ namespace Shredsquatch.Player
                 .With("Positive", "<Keyboard>/rightArrow");
             _steerAction.AddBinding("<Gamepad>/leftStick/x");
 
-            // Tuck: W, Right Trigger
+            // Tuck: W (the left stick forward is read from MoveStick by ControlRules.StickHold); X
+            // held. Jump held tucks too (ResolveTuck). RT throws now
             _tuckAction = new InputAction("Tuck", InputActionType.Button);
             _tuckAction.AddBinding("<Keyboard>/w");
-            _tuckAction.AddBinding("<Gamepad>/rightTrigger");
+            _tuckButtonAction = new InputAction("TuckButton", InputActionType.Button);
+            _tuckButtonAction.AddBinding("<Gamepad>/buttonWest");
 
-            // Brake: S, Left Trigger
+            // The left stick as one vector, for tuck and brake by its direction. The Gamepad
+            // layout's leftStick already has its dead zone: no second one here
+            _moveStickAction = new InputAction("MoveStick", InputActionType.Value);
+            _moveStickAction.AddBinding("<Gamepad>/leftStick");
+
+            // Brake: S, Left Trigger (and the left stick pulled back, from MoveStick)
             _brakeAction = new InputAction("Brake", InputActionType.Button);
             _brakeAction.AddBinding("<Keyboard>/s");
             _brakeAction.AddBinding("<Gamepad>/leftTrigger");
@@ -204,17 +294,19 @@ namespace Shredsquatch.Player
             _jumpAction.AddBinding("<Keyboard>/space");
             _jumpAction.AddBinding("<Gamepad>/buttonSouth");
 
-            // Spin: Q/E, Bumpers; Mouse X as its own action so aiming can leave it out. The mouse's
-            // binding is raw: the pixels it moved this frame, made a rate per second by MouseSpin.Rate
-            _spinAction = new InputAction("Spin", InputActionType.Value);
-            _spinAction.AddCompositeBinding("1DAxis")
-                .With("Negative", "<Keyboard>/q")
-                .With("Positive", "<Keyboard>/e");
-            _spinAction.AddCompositeBinding("1DAxis")
-                .With("Negative", "<Gamepad>/leftShoulder")
-                .With("Positive", "<Gamepad>/rightShoulder");
+            // Air spin is the left stick X and A/D (TrickController's steer spin) and, in the air,
+            // mouse X, as its own action so aiming can leave it out. The mouse's binding is raw:
+            // the pixels it moved this frame, made a rate per second by MouseSpin.Rate
             _spinMouseAction = new InputAction("SpinMouse", InputActionType.Value);
             _spinMouseAction.AddBinding("<Mouse>/delta/x");
+
+            // The bumpers and Q/E no longer spin: they carve on the snow and rodeo in the air
+            _bumperLeftAction = new InputAction("BumperLeft", InputActionType.Button);
+            _bumperLeftAction.AddBinding("<Keyboard>/q");
+            _bumperLeftAction.AddBinding("<Gamepad>/leftShoulder");
+            _bumperRightAction = new InputAction("BumperRight", InputActionType.Button);
+            _bumperRightAction.AddBinding("<Keyboard>/e");
+            _bumperRightAction.AddBinding("<Gamepad>/rightShoulder");
 
             // Grab: 1-4 keys, D-Pad (encoded as Vector2)
             _grabAction = new InputAction("Grab", InputActionType.Value, binding: "<Gamepad>/dpad");
@@ -243,11 +335,13 @@ namespace Shredsquatch.Player
             _pauseAction.AddBinding("<Keyboard>/escape");
             _pauseAction.AddBinding("<Gamepad>/start");
 
-            // Throw: left mouse, F, X/Square
+            // Throw: left mouse, F (full strength). RT is its own value: how hard it is pulled sets
+            // the throw's strength (TriggerPull); a Button action would fire at the first millimetre
             _throwAction = new InputAction("Throw", InputActionType.Button);
             _throwAction.AddBinding("<Mouse>/leftButton");
             _throwAction.AddBinding("<Keyboard>/f");
-            _throwAction.AddBinding("<Gamepad>/buttonWest");
+            _throwPullAction = new InputAction("ThrowPull", InputActionType.Value);
+            _throwPullAction.AddBinding("<Gamepad>/rightTrigger");
 
             // Aim (held): right mouse, Y/Triangle
             _aimAction = new InputAction("Aim", InputActionType.Button);
@@ -282,6 +376,11 @@ namespace Shredsquatch.Player
             _aimAction?.Enable();
             _crosshairAction?.Enable();
             _viewAction?.Enable();
+            _tuckButtonAction?.Enable();
+            _moveStickAction?.Enable();
+            _bumperLeftAction?.Enable();
+            _bumperRightAction?.Enable();
+            _throwPullAction?.Enable();
         }
 
         private void OnDisable()
@@ -301,6 +400,16 @@ namespace Shredsquatch.Player
             _aimAction?.Disable();
             _crosshairAction?.Disable();
             _viewAction?.Disable();
+            _tuckButtonAction?.Disable();
+            _moveStickAction?.Disable();
+            _bumperLeftAction?.Disable();
+            _bumperRightAction?.Disable();
+            _throwPullAction?.Disable();
+
+            // A pull held when the rider was switched off must come back before it throws
+            _pull.Reset(true);
+            _pullPeak = 0f;
+            _stickForward = _stickBack = false;
 
             // A press seen just before the player was switched off is not news when it comes back
             ClearPresses();
@@ -319,6 +428,9 @@ namespace Shredsquatch.Player
             if (_throwAction != null) _throwAction.started -= OnThrowStarted;
             if (_crosshairAction != null) _crosshairAction.started -= OnCrosshairStarted;
             if (_viewAction != null) _viewAction.started -= OnViewStarted;
+            if (_bumperLeftAction != null) _bumperLeftAction.performed -= OnBumperLeft;
+            if (_bumperRightAction != null) _bumperRightAction.performed -= OnBumperRight;
+            if (_throwPullAction != null) _throwPullAction.performed -= OnThrowPull;
 
             // Dispose inline actions if we created them
             if (_inputActions == null)
@@ -338,6 +450,11 @@ namespace Shredsquatch.Player
                 _aimAction?.Dispose();
                 _crosshairAction?.Dispose();
                 _viewAction?.Dispose();
+                _tuckButtonAction?.Dispose();
+                _moveStickAction?.Dispose();
+                _bumperLeftAction?.Dispose();
+                _bumperRightAction?.Dispose();
+                _throwPullAction?.Dispose();
             }
         }
 
@@ -350,6 +467,7 @@ namespace Shredsquatch.Player
             ReadCameraInput();
             ReadMenuInput();
             if (_hasTouch) AddTouchCommands();
+            ResolveTuck();      // after the touch frame: the touch JUMP held and the touch stick tuck too
         }
 
         private void LateUpdate()
@@ -377,6 +495,7 @@ namespace Shredsquatch.Player
             _throwWasPressed = false;
             _crosshairWasPressed = false;
             _viewWasPressed = false;
+            _bumperLeftWasPressed = _bumperRightWasPressed = false;
             _touch = default;
             _hasTouch = false;
         }
@@ -384,7 +503,9 @@ namespace Shredsquatch.Player
         /// <summary>
         /// Add the touch controls' frame to the keys and gamepad: the stronger steer and spin, a
         /// button held or pressed by either, the touch grab when no key holds one. A flip pushed
-        /// on the stick counts as held too, so a lip launch treats it like a held W or S.
+        /// on the stick counts as held too, so a lip launch treats it like a held W or S. The
+        /// stick's rim hold is a bumper press (no bumper went down this frame); the touch THROW
+        /// throws at full strength. The touch tuck is read by ResolveTuck.
         /// </summary>
         private void AddTouchCommands()
         {
@@ -392,7 +513,6 @@ namespace Shredsquatch.Player
 
             float steer = Mathf.Clamp(touch.Steer, -1f, 1f);
             if (Mathf.Abs(steer) > Mathf.Abs(SteerInput)) SteerInput = steer;
-            IsTucking |= touch.Tuck;
             IsBraking |= touch.Brake;
 
             JumpPressed |= touch.JumpPressed;
@@ -402,11 +522,29 @@ namespace Shredsquatch.Player
             float spin = Mathf.Clamp(touch.Spin, -1f, 1f);
             if (Mathf.Abs(spin) > Mathf.Abs(SpinInput)) SpinInput = spin;
             if (GrabInput == 0 && touch.Grab >= 1 && touch.Grab <= 4) GrabInput = touch.Grab;
-            if (touch.FlipForward) FlipForward = FlipForwardHeld = true;
-            if (touch.FlipBackward) FlipBackward = FlipBackwardHeld = true;
+            if (touch.FlipForward)
+            {
+                FlipForward = FlipForwardHeld = true;
+                if (FlipAxis < 1f) FlipAxis = 1f;
+            }
+            if (touch.FlipBackward)
+            {
+                FlipBackward = FlipBackwardHeld = true;
+                if (FlipAxis > -1f) FlipAxis = -1f;
+            }
+            if (BumperPressed == 0 && touch.CarvePressed != 0) BumperPressed = touch.CarvePressed > 0 ? 1 : -1;
 
-            ThrowPressed |= touch.ThrowPressed;
-            ThrowHeld |= touch.ThrowHeld;
+            if (touch.ThrowPressed)
+            {
+                ThrowPressed = true;
+                ThrowFromTrigger = false;
+                ThrowStrength = 1f;
+            }
+            if (touch.ThrowHeld)
+            {
+                ThrowHeld = true;
+                ThrowStrength = 1f;
+            }
             AimHeld |= touch.AimHeld;
             ViewToggled |= touch.ViewToggled;
 
@@ -420,6 +558,12 @@ namespace Shredsquatch.Player
         private void OnPauseStarted(InputAction.CallbackContext ctx) => _pauseWasPressed = true;
         private void OnCrosshairStarted(InputAction.CallbackContext ctx) => _crosshairWasPressed = true;
         private void OnViewStarted(InputAction.CallbackContext ctx) => _viewWasPressed = true;
+        private void OnBumperLeft(InputAction.CallbackContext ctx) => _bumperLeftWasPressed = true;
+        private void OnBumperRight(InputAction.CallbackContext ctx) => _bumperRightWasPressed = true;
+
+        // A value action reports every change: keep the highest pull between two frames, so a
+        // flick that comes and goes between them still counts
+        private void OnThrowPull(InputAction.CallbackContext ctx) => _pullPeak = Mathf.Max(_pullPeak, ctx.ReadValue<float>());
 
         private void OnThrowStarted(InputAction.CallbackContext ctx)
         {
@@ -431,8 +575,23 @@ namespace Shredsquatch.Player
         private void ReadMovementInput()
         {
             SteerInput = _steerAction?.ReadValue<float>() ?? 0f;
-            IsTucking = _tuckAction?.IsPressed() ?? false;
-            IsBraking = _brakeAction?.IsPressed() ?? false;
+
+            // The stick tucks forward and brakes back only near straight, so a hard carve with the
+            // thumb a little forward or back of sideways does neither
+            Vector2 stick = _moveStickAction?.ReadValue<Vector2>() ?? Vector2.zero;
+            _stickForward = ControlRules.StickHold(_stickForward, stick.y, stick.x);
+            _stickBack = ControlRules.StickHold(_stickBack, -stick.y, stick.x);
+
+            _tuckForward = (_tuckAction?.IsPressed() ?? false) || _stickForward;
+            _tuckButton = _tuckButtonAction?.IsPressed() ?? false;
+            IsBraking = (_brakeAction?.IsPressed() ?? false) || _stickBack;
+        }
+
+        /// <summary>Tuck from every source, once the touch frame is in (the touch JUMP held counts as jump held).</summary>
+        private void ResolveTuck()
+        {
+            TuckSources = ControlRules.Tuck(_tuckForward, _tuckButton, JumpHeld, _hasTouch && _touch.Tuck);
+            IsTucking = TuckSources != TuckSource.None;
         }
 
         private void ReadJumpInput()
@@ -442,10 +601,33 @@ namespace Shredsquatch.Player
             JumpReleased = _jumpWasReleased;
         }
 
+        /// <summary>
+        /// The throw: F and the left mouse button throw at full strength; RT throws as hard as it
+        /// was pulled (TriggerPull), and holds the pellets on past its pellet line.
+        /// </summary>
         private void ReadThrowInput()
         {
-            ThrowPressed = _throwWasPressed;
-            ThrowHeld = IsHeld(_throwAction);
+            float now = _throwPullAction?.ReadValue<float>() ?? 0f;
+            if (float.IsNaN(now)) now = 0f;
+            float pull = Mathf.Max(now, _pullPeak);
+            _pullPeak = 0f;
+            ThrowPull = Mathf.Clamp01(now);
+
+            bool fired = false;
+            float strength = 1f;
+            if (Time.deltaTime > 0f) fired = _pull.Step(pull, Time.deltaTime, out strength);
+            else _pull.Reset(true);     // paused: a pull held through the pause must come back first
+
+            bool keyPress = _throwWasPressed;
+            bool keyHeld = IsHeld(_throwAction);
+            ThrowPressed = keyPress || fired;
+            ThrowFromTrigger = fired && !keyPress;
+            ThrowHeld = keyHeld || _pull.PelletsHeld;
+            if (keyPress || keyHeld) ThrowStrength = 1f;
+            else if (fired) ThrowStrength = strength;
+            else if (_pull.PelletsHeld) ThrowStrength = TriggerPull.Strength(ThrowPull);
+            else ThrowStrength = 1f;
+
             AimHeld = IsHeld(_aimAction);
             CrosshairToggled = _crosshairWasPressed;
             ViewToggled = _viewWasPressed;
@@ -480,17 +662,25 @@ namespace Shredsquatch.Player
             else if (grabVec.x < -0.5f) GrabInput = 3; // Left = Melon
             else if (grabVec.y < -0.5f) GrabInput = 4; // Down = Stalefish
 
-            // Flip input
+            // Flip: the raw axis for TrickController (which guards a push held from the take-off)
             float flipValue = _flipAction?.ReadValue<float>() ?? 0f;
-            FlipForward = flipValue > 0.5f;
-            FlipBackward = flipValue < -0.5f;
+            FlipAxis = float.IsNaN(flipValue) ? 0f : Mathf.Clamp(flipValue, -1f, 1f);
+            FlipForward = FlipAxis > ControlRules.FlipPush;
+            FlipBackward = FlipAxis < -ControlRules.FlipPush;
             ReadFlipKeysHeld();
+
+            // The bumpers, each read on its own: a deep carve on the snow, a rodeo in the air
+            EdgeLeftHeld = _bumperLeftAction?.IsPressed() ?? false;
+            EdgeRightHeld = _bumperRightAction?.IsPressed() ?? false;
+            BumperPressed = ControlRules.BumperPressed(_bumperLeftWasPressed, _bumperRightWasPressed);
+            if (BumperPressed != 0) _lastBumper = BumperPressed;
+            BumperHeld = ControlRules.BumperHeld(EdgeLeftHeld, EdgeRightHeld, _lastBumper);
         }
 
         /// <summary>
-        /// Spin from the keys and bumpers, or from the mouse when it is pushed harder (as one action
-        /// with both bindings would). The mouse spins only in the air (MouseSpinning), as a rate per
-        /// second (MouseSpin.Rate), and on the ground it only looks, so moving it is never "used Q/E".
+        /// Spin from the mouse in the air (MouseSpinning), as a rate per second (MouseSpin.Rate); on
+        /// the ground it only looks. An asset's Spin action, if it has one, is still read, and the
+        /// mouse wins when it is pushed harder (as one action with both bindings would).
         /// While aiming the mouse only aims: sweeping the crosshair across the sky in the air must
         /// not spin the rider (and the aim) round with it. On the touch controls the mouse does not
         /// spin at all (taps can arrive as mouse movement too).

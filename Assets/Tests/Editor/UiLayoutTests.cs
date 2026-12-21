@@ -396,11 +396,13 @@ namespace Shredsquatch.Tests.Editor
             UiNode metres = hud.Find(HudLayout.BearDistance);
             UiRect captionBox = UiLayoutSolver.Solve(hud, 1920f, 1080f)[HudLayout.BearLabel];
             UiRect metresBox = UiLayoutSolver.Solve(hud, 1920f, 1080f)[HudLayout.BearDistance];
-            foreach (string text in new[] { HudLayout.BearName, HudLayout.BearStumbled, HudLayout.BearGotAway })
+            foreach (string text in new[] { HudLayout.BearName, HudLayout.BearStumbled, HudLayout.BearGotAway,
+                SlalomMeter.Missed(10, 10), SlalomMeter.Gate(10, 10) })
             {
                 Assert.LessOrEqual(BoldWidth(text, caption.FontSize), captionBox.W, text);
             }
             Assert.LessOrEqual(BoldWidth(BearMeter.MaxMetres + " m", metres.FontSize), metresBox.W);
+            Assert.LessOrEqual(BoldWidth(SlalomMeter.Time(SlalomMeter.MaxTenths), metres.FontSize), metresBox.W);
             Assert.LessOrEqual(caption.FontSize * 1.15f, captionBox.H);
             Assert.LessOrEqual(metres.FontSize * 1.15f, metresBox.H);
         }

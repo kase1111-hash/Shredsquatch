@@ -1,0 +1,423 @@
+using System.Collections.Generic;
+using UnityEngine;
+using Shredsquatch.Art;
+using Shredsquatch.Core;
+using Shredsquatch.Player;
+using Shredsquatch.Procedural;
+using Shredsquatch.Rendering;
+using Shredsquatch.Terrain;
+using Shredsquatch.Town;
+
+namespace Shredsquatch.Modes
+{
+    /// <summary>
+    /// The traffic in Hollypine's streets: cars, vans and snow plows driving the lanes, the horn
+    /// warnings, the hits, and the points for hopping a car or a plow or for a close call (paid
+    /// through GameManager.AddBonusScore and reported on TrafficEvents, which the HUD and the
+    /// sounds listen to). On "GameModes", in every mode. TrafficSim decides everything; this gives
+    /// the vehicles bodies (pooled, drawn only: nothing here has a collider), acts on what
+    /// happens, and sets the town's glow for the time of day. Allocates nothing a frame once its
+    /// bodies are pooled.
+    /// </summary>
+    public sealed class TownTraffic : MonoBehaviour
+    {
+        /// <summary>Points for hopping a parked or moving car.</summary>
+        public const int CarHopPoints = 750;
+        /// <summary>Points for hopping a snow plow.</summary>
+        public const int PlowHopPoints = 1500;
+        /// <summary>Points for a close call with a moving vehicle.</summary>
+        public const int CloseCallPoints = 250;
+        /// <summary>Seconds between two close calls that pay.</summary>
+        public const float CloseCallCooldown = 1.5f;
+
+        /// <summary>A hit knocks the rider down at least this hard (km/h): a car, a plow.</summary>
+        public const float CarKnockdownKmh = 30f, PlowKnockdownKmh = 40f;
+        /// <summary>A plow's blade is heard scraping within this far (m), every PlowScrapeInterval seconds.</summary>
+        public const float PlowScrapeRange = 80f, PlowScrapeInterval = 1.5f;
+        /// <summary>Seconds between two settings of the town's glow.</summary>
+        public const float GlowInterval = 0.5f;
+        /// <summary>A plow's beacons swap this many times a second.</summary>
+        public const float BeaconRate = 4f;
+
+        // The traffic's own dice, hashed from the course seed (the town's salt block)
+        private const int SaltTraffic = 190;
+
+        private GameObject _player;
+        private Transform _rider;
+        private SnowboardPhysics _physics;
+        private CrashHandler _crash;
+        private TerrainGenerator _terrain;
+        private TrafficSim _sim;
+        private bool _active;
+        private bool _inTown;
+        private float _nextCloseCall;
+        private float _nextScrape;
+        private float _nextGlow;
+        private float _nearest = float.PositiveInfinity;
+
+        private static bool _riderInTown;
+
+        // The bodies: one a vehicle, pooled by look
+        private sealed class Body
+        {
+            public Transform Root;
+            public int Look;
+            public Renderer BeaconA, BeaconB;
+            public float Ground;
+        }
+
+        private const int Looks = CarArt.Shapes * CarArt.Paints + 1;
+        private const int PlowLook = Looks - 1;
+        private static readonly string[] LookKeys = MakeKeys();
+        private readonly Dictionary<int, Body> _bodies = new Dictionary<int, Body>();
+        private readonly Stack<Body>[] _pool = new Stack<Body>[Looks];
+        private readonly List<int> _stale = new List<int>();
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics()
+        {
+            _riderInTown = false;
+        }
+
+        /// <summary>True while the rider is in a town's span with the traffic running.</summary>
+        public static bool RiderInTown => _riderInTown;
+
+        /// <summary>Metres from the rider to the nearest vehicle's footprint (+Infinity when none).</summary>
+        public float NearestVehicleDistance => _nearest;
+
+        /// <summary>The traffic itself (null until the terrain is known): its vehicles, or one put on a street with TrafficSim.Launch.</summary>
+        public TrafficSim Sim => _sim;
+
+        /// <summary>Wired by SceneInitializer.WirePlayerInstance.</summary>
+        public void SetPlayer(GameObject player)
+        {
+            _player = player;
+            _rider = player != null ? player.transform : null;
+            _physics = player != null ? player.GetComponent<SnowboardPhysics>() : null;
+            _crash = player != null ? player.GetComponent<CrashHandler>() : null;
+        }
+
+        /// <summary>Wired by SceneInitializer.WirePlayerInstance (reads Seed and Features each run).</summary>
+        public void SetTerrain(TerrainGenerator terrain)
+        {
+            _terrain = terrain;
+        }
+
+        private void Start()
+        {
+            if (GameManager.Instance != null) GameManager.Instance.OnRunStarted += HandleRunStarted;
+        }
+
+        private void OnDestroy()
+        {
+            if (GameManager.Instance != null) GameManager.Instance.OnRunStarted -= HandleRunStarted;
+            _riderInTown = false;
+        }
+
+        private void HandleRunStarted()
+        {
+            if (_sim != null) _sim.Reset();
+            ReleaseAllBodies();
+            LeaveTown(false);
+            _nextCloseCall = 0f;
+        }
+
+        // A sim on the terrain's seed, made again when the seed changes
+        private bool EnsureSim()
+        {
+            if (_terrain == null) _terrain = FindAnyObjectByType<TerrainGenerator>();
+            if (_terrain == null) return false;
+
+            int courseSeed = _terrain.Seed;
+            if (_sim == null || _sim.TownSeed != courseSeed)
+            {
+                _sim = new TrafficSim((int)TerrainFeatures.Hash(courseSeed, 0, 0, SaltTraffic), courseSeed);
+                ReleaseAllBodies();
+            }
+            return true;
+        }
+
+        private void Update()
+        {
+            GameManager gm = GameManager.Instance;
+            bool run = gm != null && _rider != null && _physics != null && EnsureSim();
+            if (!run || gm.CurrentState == GameState.MainMenu)
+            {
+                if (_active)
+                {
+                    _active = false;
+                    _sim?.Reset();
+                    ReleaseAllBodies();
+                    LeaveTown(false);
+                }
+                return;
+            }
+
+            // Paused or on the results screen: leave the vehicles where they are
+            if (gm.CurrentState != GameState.Playing) return;
+            _active = true;
+
+            float km = gm.CurrentRun.Distance;
+            bool headlamp = gm.Progress.NightModeUnlocked;
+            if (Time.unscaledTime >= _nextGlow)
+            {
+                _nextGlow = Time.unscaledTime + GlowInterval;
+                TownBuilder.SetGlow(TownArt.GlowAt(km));
+            }
+
+            Vector3 position = _rider.position;
+            TerrainFeatureSettings features = _terrain.Features;
+            bool sections = features == null || (features.Enabled && features.Sections);
+            if (!sections || !TownLayout.TryGetTown(position.z, out _, out _))
+            {
+                if (_inTown)
+                {
+                    _sim.Reset();
+                    ReleaseAllBodies();
+                    LeaveTown(true);
+                }
+                _nearest = float.PositiveInfinity;
+                return;
+            }
+
+            if (!_inTown)
+            {
+                _inTown = true;
+                _riderInTown = true;
+                TrafficEvents.Raise(new TrafficNews(TrafficMoment.TownEntered, 0, position.x, position.y, position.z));
+            }
+
+            float fog = SkyModel.Evaluate(km, headlamp).Visibility;
+            if (gm.CurrentMode == GameMode.Storm) fog = Mathf.Min(fog, SkyModel.StormVisibility);
+            _sim.Fog = fog;
+
+            Vector3 velocity = _physics.Velocity;
+            var rider = new AvalancheRider
+            {
+                X = position.x,
+                Z = position.z,
+                Speed = velocity.z,
+                LateralSpeed = velocity.x,
+                Altitude = _physics.IsGrounded ? 0f : Altitude(position),
+                Vulnerable = _crash != null && _crash.Vulnerable
+            };
+
+            _sim.Step(Time.deltaTime, rider);
+            HandleEvents(position, rider);
+            Scrape(position);
+            SyncBodies();
+            _nearest = _sim.NearestDistance(position.x, position.z);
+        }
+
+        // The rider's height over the snow as the terrain draws it (a terrace or a car roof is not the ground)
+        private float Altitude(Vector3 position)
+        {
+            if (_terrain != null && _terrain.TryGetSurfaceHeight(position.x, position.z, out float surface))
+            {
+                return Mathf.Max(0f, position.y - surface);
+            }
+            return 0f;
+        }
+
+        private void LeaveTown(bool raise)
+        {
+            if (!_inTown) return;
+            _inTown = false;
+            _riderInTown = false;
+            _nearest = float.PositiveInfinity;
+            if (raise && _rider != null)
+            {
+                Vector3 p = _rider.position;
+                TrafficEvents.Raise(new TrafficNews(TrafficMoment.TownLeft, 0, p.x, p.y, p.z));
+            }
+        }
+
+        private void HandleEvents(Vector3 position, AvalancheRider rider)
+        {
+            IReadOnlyList<VehicleEvent> events = _sim.Events;
+            for (int i = 0; i < events.Count; i++)
+            {
+                VehicleEvent e = events[i];
+                bool plow = e.Kind == VehicleKind.Plow;
+                float y = position.y;
+                switch (e.Outcome)
+                {
+                    case VehicleOutcome.Hit:
+                        Hit(position, rider, e);
+                        break;
+
+                    case VehicleOutcome.Hopped:
+                    {
+                        int points = plow ? PlowHopPoints : CarHopPoints;
+                        GameManager.Instance?.AddBonusScore(points);
+                        TrafficEvents.Raise(new TrafficNews(plow ? TrafficMoment.PlowHop : TrafficMoment.CarHop, points, e.X, y, e.Z, plow));
+                        break;
+                    }
+
+                    case VehicleOutcome.CloseCall:
+                        if (Time.time < _nextCloseCall) break;
+                        _nextCloseCall = Time.time + CloseCallCooldown;
+                        GameManager.Instance?.AddBonusScore(CloseCallPoints);
+                        TrafficEvents.Raise(new TrafficNews(TrafficMoment.CloseCall, CloseCallPoints, e.X, y, e.Z, plow));
+                        break;
+
+                    case VehicleOutcome.Horn:
+                        TrafficEvents.Raise(new TrafficNews(TrafficMoment.Horn, 0, e.X, y, e.Z, plow));
+                        break;
+                }
+            }
+        }
+
+        // Knocked down from the side the vehicle came at, pushed along with it
+        private void Hit(Vector3 position, AvalancheRider rider, in VehicleEvent e)
+        {
+            if (_crash == null || !_crash.Vulnerable) return;
+
+            float vz = 0f;
+            IReadOnlyList<TownVehicle> vehicles = _sim.Vehicles;
+            for (int i = 0; i < vehicles.Count; i++)
+            {
+                if (vehicles[i].Id == e.Id) vz = vehicles[i].VZ;
+            }
+
+            float closing = vz - rider.Speed;
+            float front = closing < 0f ? 0.6f : -0.6f;
+            var point = position + new Vector3(e.Side * 0.6f, 0.6f, front);
+            float floor = e.Kind == VehicleKind.Plow ? PlowKnockdownKmh : CarKnockdownKmh;
+            float kmh = Mathf.Max(floor, e.ClosingSpeed * 3.6f);
+            if (_crash.Knockdown(point, kmh, new Vector3(0f, 0f, vz)))
+            {
+                TrafficEvents.Raise(new TrafficNews(TrafficMoment.Knockdown, 0, e.X, position.y, e.Z, e.Kind == VehicleKind.Plow));
+            }
+        }
+
+        // Every plow near enough is heard scraping the road, now and then
+        private void Scrape(Vector3 position)
+        {
+            if (Time.time < _nextScrape) return;
+            _nextScrape = Time.time + PlowScrapeInterval;
+
+            IReadOnlyList<TownVehicle> vehicles = _sim.Vehicles;
+            for (int i = 0; i < vehicles.Count; i++)
+            {
+                TownVehicle v = vehicles[i];
+                if (v.Kind != VehicleKind.Plow) continue;
+                float dx = v.X - position.x, dz = v.Z - position.z;
+                if (dx * dx + dz * dz > PlowScrapeRange * PlowScrapeRange) continue;
+                TrafficEvents.Raise(new TrafficNews(TrafficMoment.PlowScrape, 0, v.X, position.y, v.Z, true));
+            }
+        }
+
+        #region Bodies
+
+        private static string[] MakeKeys()
+        {
+            var keys = new string[Looks];
+            for (int shape = 0; shape < CarArt.Shapes; shape++)
+            {
+                for (int paint = 0; paint < CarArt.Paints; paint++) keys[shape * CarArt.Paints + paint] = "Town/Car/" + shape + "/" + paint;
+            }
+            keys[PlowLook] = "Town/Plow";
+            return keys;
+        }
+
+        private static int LookOf(in TownVehicle v)
+        {
+            if (v.Kind == VehicleKind.Plow) return PlowLook;
+            int shape = CarArt.ShapeOf(v.Kind, v.Id);
+            int paint = Mathf.Clamp(v.Paint, 0, CarArt.Paints - 1);
+            return shape * CarArt.Paints + paint;
+        }
+
+        // Every vehicle's body on the snow, pitched with it, nose along its lane; the plows' beacons flashing
+        private void SyncBodies()
+        {
+            _stale.Clear();
+            foreach (KeyValuePair<int, Body> pair in _bodies) _stale.Add(pair.Key);
+
+            bool beaconA = ((int)(Time.time * BeaconRate) & 1) == 0;
+            IReadOnlyList<TownVehicle> vehicles = _sim.Vehicles;
+            for (int i = 0; i < vehicles.Count; i++)
+            {
+                TownVehicle v = vehicles[i];
+                _stale.Remove(v.Id);
+                if (!_bodies.TryGetValue(v.Id, out Body body) || body.Root == null)
+                {
+                    body = AcquireBody(LookOf(v), _rider.position.y);
+                    if (body == null) continue;
+                    _bodies[v.Id] = body;
+                }
+
+                // Where no chunk is loaded, stay at the last height found
+                float hc = Surface(v.X, v.Z, body.Ground);
+                float hf = Surface(v.X, v.Z + v.HalfLength, hc), hb = Surface(v.X, v.Z - v.HalfLength, hc);
+                body.Ground = hc;
+                float pitch = Mathf.Atan2(hb - hf, 2f * v.HalfLength) * Mathf.Rad2Deg;
+                float yaw = v.VZ >= 0f ? 0f : 180f;
+                if (yaw != 0f) pitch = -pitch;
+                body.Root.SetPositionAndRotation(new Vector3(v.X, (hf + hb) * 0.5f, v.Z), Quaternion.Euler(pitch, yaw, 0f));
+
+                if (body.BeaconA != null) body.BeaconA.enabled = beaconA;
+                if (body.BeaconB != null) body.BeaconB.enabled = !beaconA;
+            }
+
+            for (int i = 0; i < _stale.Count; i++) ReleaseBody(_stale[i]);
+        }
+
+        private float Surface(float x, float z, float fallback)
+        {
+            return _terrain != null && _terrain.TryGetSurfaceHeight(x, z, out float h) ? h : fallback;
+        }
+
+        private Body AcquireBody(int look, float ground)
+        {
+            Stack<Body> pool = _pool[look];
+            while (pool != null && pool.Count > 0)
+            {
+                Body pooled = pool.Pop();
+                if (pooled.Root == null) continue;
+                pooled.Root.gameObject.SetActive(true);
+                pooled.Ground = ground;
+                return pooled;
+            }
+
+            // A new body: the vehicle's model, its glowing lights dimmed by day with the town's
+            Material template = _terrain != null ? _terrain.SnowMaterial : null;
+            ArtModel model = look == PlowLook
+                ? CarArt.Build(VehicleKind.Plow, 0, 0)
+                : CarArt.Build(look / CarArt.Paints == 2 ? VehicleKind.Van : VehicleKind.Car, look / CarArt.Paints, look % CarArt.Paints);
+            TownBuilder.RegisterGlow(model, template);
+
+            var root = new GameObject(look == PlowLook ? "TownPlow" : "TownCar").transform;
+            root.SetParent(transform, false);
+            Transform art = ArtMeshFactory.AttachModel(LookKeys[look], () => model, root, template);
+
+            var body = new Body { Root = root, Look = look, Ground = ground };
+            Transform a = art.Find(CarArt.BeaconAPart), b = art.Find(CarArt.BeaconBPart);
+            body.BeaconA = a != null ? a.GetComponent<Renderer>() : null;
+            body.BeaconB = b != null ? b.GetComponent<Renderer>() : null;
+            return body;
+        }
+
+        private void ReleaseBody(int id)
+        {
+            if (!_bodies.TryGetValue(id, out Body body)) return;
+            _bodies.Remove(id);
+            if (body.Root == null) return;
+
+            body.Root.gameObject.SetActive(false);
+            if (_pool[body.Look] == null) _pool[body.Look] = new Stack<Body>();
+            _pool[body.Look].Push(body);
+        }
+
+        private void ReleaseAllBodies()
+        {
+            _stale.Clear();
+            foreach (KeyValuePair<int, Body> pair in _bodies) _stale.Add(pair.Key);
+            for (int i = 0; i < _stale.Count; i++) ReleaseBody(_stale[i]);
+            _stale.Clear();
+        }
+
+        #endregion
+    }
+}

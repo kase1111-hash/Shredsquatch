@@ -26,6 +26,12 @@ namespace Shredsquatch.Terrain
         /// <summary>The rollers grow with the mountain's grade (RollerGrowth), so their backs still climb on the 0.23 slope.</summary>
         public bool RollerGrowth = true;
 
+        /// <summary>Chairlifts beside the groomed runs and gondolas above each town (LiftLayout).</summary>
+        public bool Lifts = true;
+
+        /// <summary>Slalom courses on groomed run segments (SlalomLayout).</summary>
+        public bool Slalom = true;
+
         public float ChuteLaneChance = 0.55f;
         public float DropChanceForest = 0.35f;
         public float DropChanceExtreme = 0.5f;
@@ -386,12 +392,16 @@ namespace Shredsquatch.Terrain
         /// <summary>
         /// True where scattered obstacles (trees, rocks, coins, rails) must not spawn:
         /// chute floors, drop and cliff run-ups/landings, the ice around crevasses, the couloir's
-        /// walls, and the cabins and lodges with their landings (StructureLayout).
+        /// walls, the cabins and lodges with their landings (StructureLayout), the towns
+        /// (TownLayout), the lift lines with their stations and kickers (LiftLayout) and the slalom
+        /// courses (SlalomLayout). None of those layouts calls back into this.
         /// </summary>
         public static bool IsReserved(int seed, TerrainFeatureSettings s, double wx, double wz)
         {
             if (s == null || !s.Enabled) return false;
-            return IsReservedByTerrain(seed, s, wx, wz) || StructureLayout.IsReserved(seed, s, wx, wz);
+            return IsReservedByTerrain(seed, s, wx, wz) || StructureLayout.IsReserved(seed, s, wx, wz)
+                || TownLayout.IsReserved(seed, s, wx, wz) || LiftLayout.IsReserved(seed, s, wx, wz)
+                || SlalomLayout.IsReserved(seed, s, wx, wz);
         }
 
         /// <summary>
@@ -401,7 +411,9 @@ namespace Shredsquatch.Terrain
         public static bool IsReservedApartFromWalls(int seed, TerrainFeatureSettings s, double wx, double wz)
         {
             if (s == null || !s.Enabled) return false;
-            return IsReservedByFeatures(seed, s, wx, wz) || StructureLayout.IsReserved(seed, s, wx, wz);
+            return IsReservedByFeatures(seed, s, wx, wz) || StructureLayout.IsReserved(seed, s, wx, wz)
+                || TownLayout.IsReserved(seed, s, wx, wz) || LiftLayout.IsReserved(seed, s, wx, wz)
+                || SlalomLayout.IsReserved(seed, s, wx, wz);
         }
 
         /// <summary>Metres of couloir wall above the gully floor from which the ground is reserved (IsReservedByTerrain).</summary>
@@ -464,13 +476,16 @@ namespace Shredsquatch.Terrain
 
         /// <summary>
         /// True where park lines must not go: rollers, chutes, drops and cliffs (with margins),
-        /// from GlacierLayout.FeatureMargin above the glacier on, and the cabins and lodges
-        /// (StructureLayout).
+        /// from GlacierLayout.FeatureMargin above the glacier on, the cabins and lodges
+        /// (StructureLayout), the towns (TownLayout), the lift stations and kickers (LiftLayout)
+        /// and the slalom courses (SlalomLayout). None of those layouts calls back into this.
         /// </summary>
         public static bool BlocksPark(int seed, TerrainFeatureSettings s, double wx, double wz)
         {
             if (s == null || !s.Enabled) return false;
-            return BlocksParkByTerrain(seed, s, wx, wz) || StructureLayout.BlocksPark(seed, s, wx, wz);
+            return BlocksParkByTerrain(seed, s, wx, wz) || StructureLayout.BlocksPark(seed, s, wx, wz)
+                || TownLayout.IsReserved(seed, s, wx, wz) || LiftLayout.BlocksPark(seed, s, wx, wz)
+                || SlalomLayout.BlocksPark(seed, s, wx, wz);
         }
 
         /// <summary>

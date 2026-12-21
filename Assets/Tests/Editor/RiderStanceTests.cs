@@ -352,6 +352,45 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void GetUp_EndsInTheStanceRidden()
+        {
+            foreach (bool ridingSwitch in new[] { false, true })
+            {
+                foreach (var plan in new[] { WipeoutRules.PlanTumble(70f, 0, 1), WipeoutRules.PlanTumble(70f, -1, 1) })
+                {
+                    var rider = NewRider(ridingSwitch);
+                    Run(rider, InStance(Riding, ridingSwitch), 1f);
+
+                    // A wipeout on CrashHandler's clock, then a second of riding
+                    var timeline = new WipeoutTimeline();
+                    timeline.Begin(plan);
+                    var input = InStance(Riding, ridingSwitch);
+                    RiderPose pose = rider.Pose;
+                    float riding = 0f;
+                    for (int frame = 0; frame < 600 && riding < 1f; frame++)
+                    {
+                        timeline.Step(Dt, true);
+                        input.Wipeout = timeline.Phase;
+                        input.WipeoutProgress = timeline.Progress;
+                        input.Tumble = timeline.Tumble;
+                        input.Crashed = timeline.Down;
+                        input.Recovering = timeline.GettingUp;
+                        pose = rider.Step(input, Dt);
+                        if (timeline.Phase == WipeoutPhase.None) riding += Dt;
+                    }
+
+                    string what = (ridingSwitch ? "switch" : "regular") + ", turn " + plan.Turn;
+                    float side = ridingSwitch ? -1f : 1f;
+                    if (ridingSwitch) Assert.Greater(pose.AnkleRight.z, pose.AnkleLeft.z + 0.35f, what + ": right foot forward");
+                    else Assert.Greater(pose.AnkleLeft.z, pose.AnkleRight.z + 0.35f, what + ": left foot forward");
+                    Assert.AreEqual(60f * side, Yaw(pose.UpperBody), 3f, what + ": chest towards the toe edge");
+                    Assert.AreEqual(80f * side, Yaw(pose.Hips), 3f, what);
+                    Assert.Less(Quaternion.Angle(Quaternion.identity, pose.RigRotation), 1f, what + ": upright");
+                }
+            }
+        }
+
+        [Test]
         public void Brake_SkidsOnTheHeelEdgeWithTheToesDownTheHill()
         {
             foreach (bool ridingSwitch in new[] { false, true })

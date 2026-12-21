@@ -25,6 +25,12 @@ namespace Shredsquatch.Tracks
         /// <summary>Seconds until it has faded away.</summary>
         public float Life;
 
+        /// <summary>
+        /// 0..1: how deep a carve is set on the snow (the deep carve on a bumper): a deeper cut with
+        /// steeper walls and a bigger berm thrown further out. 0 for every other mark.
+        /// </summary>
+        public float Deep;
+
         public TrackLook(TrackKind kind, float width, float strength, float berm, float life)
         {
             Kind = kind;
@@ -32,6 +38,7 @@ namespace Shredsquatch.Tracks
             Strength = strength;
             Berm = berm;
             Life = life;
+            Deep = 0f;
         }
     }
 
@@ -58,6 +65,12 @@ namespace Shredsquatch.Tracks
 
         /// <summary>Metres of thrown-up snow beyond a carve's outer lip.</summary>
         public const float BermReach = 0.12f;
+
+        /// <summary>A deep carve (TrackLook.Deep 1) throws its berm this many times BermReach further out.</summary>
+        public const float DeepBermReach = 1f;
+
+        /// <summary>A deep carve's walls, lips and berm crest lean this share more (so it reads deeper).</summary>
+        public const float DeepWall = 0.35f;
 
         /// <summary>How far a ski's groove reaches out past its centre line.</summary>
         public const float SkiGroove = 0.06f;
@@ -141,6 +154,16 @@ namespace Shredsquatch.Tracks
         /// </summary>
         public static TrackLook Board(float leanDeg, bool braking, bool ice)
         {
+            return Board(leanDeg, braking, ice, 0f);
+        }
+
+        /// <summary>
+        /// The rider's board, with deep 0..1 how far a deep carve has it (SnowboardPhysics.CarveDepth):
+        /// a carve then cuts darker, its berm grows to full and is thrown further out (TrackLook.Deep).
+        /// Ice and braking ignore it; deep 0 is exactly Board(leanDeg, braking, ice).
+        /// </summary>
+        public static TrackLook Board(float leanDeg, bool braking, bool ice, float deep)
+        {
             float c = CarveFactor(leanDeg);
             if (ice)
             {
@@ -156,7 +179,15 @@ namespace Shredsquatch.Tracks
             if (Math.Abs(leanDeg) >= Constants.Carving.CarveMinAngle)
             {
                 float side = leanDeg > 0f ? -1f : 1f;
-                return new TrackLook(TrackKind.Carve, BoardWidth * Lerp(1f, 0.6f, c), strength, side * 0.8f * c, BoardLife);
+                float d = Clamp01(deep);
+                if (!(d > 0f))
+                {
+                    return new TrackLook(TrackKind.Carve, BoardWidth * Lerp(1f, 0.6f, c), strength, side * 0.8f * c, BoardLife);
+                }
+                var look = new TrackLook(TrackKind.Carve, BoardWidth * Lerp(1f, 0.6f, c), Lerp(strength, 1f, d),
+                    side * Lerp(0.8f * c, 1f, d), BoardLife);
+                look.Deep = d;
+                return look;
             }
 
             return new TrackLook(TrackKind.Groove, BoardWidth, strength, 0f, BoardLife);
@@ -298,12 +329,16 @@ namespace Shredsquatch.Tracks
         {
             float berm = Math.Min(1f, Math.Abs(look.Berm));
             float inner = half / 3f;
-            float crest = BermTilt * berm;
+            float deep = Clamp01(look.Deep);
+            float reach = BermReach * (1f + DeepBermReach * deep);
+            float wall = 1f + DeepWall * deep;
+            depth *= wall;
+            float crest = BermTilt * berm * wall;
 
             if (look.Berm >= 0f)
             {
                 // Berm on the right of travel
-                Set(offsets, -half, -inner, inner, half, half + BermReach);
+                Set(offsets, -half, -inner, inner, half, half + reach);
                 Set(rows, TrackPalette.V(clear, 0f), TrackPalette.V(clear, s), TrackPalette.V(clear, s),
                     TrackPalette.V(clear, -berm), TrackPalette.V(clear, 0f));
                 Set(tilts, LipTilt * depth, 0f, -CarveWallTilt * depth, crest, 0f);
@@ -311,7 +346,7 @@ namespace Shredsquatch.Tracks
             else
             {
                 // Berm on the left of travel: the same, mirrored
-                Set(offsets, -half - BermReach, -half, -inner, inner, half);
+                Set(offsets, -half - reach, -half, -inner, inner, half);
                 Set(rows, TrackPalette.V(clear, 0f), TrackPalette.V(clear, -berm), TrackPalette.V(clear, s),
                     TrackPalette.V(clear, s), TrackPalette.V(clear, 0f));
                 Set(tilts, 0f, -crest, CarveWallTilt * depth, 0f, -LipTilt * depth);

@@ -404,7 +404,7 @@ namespace Shredsquatch.Tests.Editor
             for (double z = CourseMap.HighCountryZ; z < 30000; z += 13)
             {
                 CourseSection section = CourseMap.SectionAt(z);
-                if (section == CourseSection.Couloir || section == CourseSection.TreeLine)
+                if (section == CourseSection.Town || section == CourseSection.Couloir || section == CourseSection.TreeLine)
                 {
                     Assert.AreEqual(0.0, PropLayout.CellChance(z), "z " + z);
                 }

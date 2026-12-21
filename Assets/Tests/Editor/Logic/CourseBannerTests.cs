@@ -16,9 +16,9 @@ namespace Shredsquatch.Tests.Editor
     [TestFixture]
     public class CourseBannerTests
     {
-        private const double SweepTo = 25000;
+        private const double SweepTo = 27800;
 
-        private static readonly CourseSection[] Announced = { CourseSection.Couloir, CourseSection.TreeLine, CourseSection.Moguls };
+        private static readonly CourseSection[] Announced = { CourseSection.Town, CourseSection.Couloir, CourseSection.TreeLine, CourseSection.Moguls };
 
         // The first whole metre of a section where it is a quarter there
         private static double FirstDue(CourseSection section, int cycle)
@@ -49,7 +49,7 @@ namespace Shredsquatch.Tests.Editor
             }
 
             // Three whole cycles before 25 km, a banner for each of their three sections, at its first due metre
-            Assert.AreEqual(9, shown.Count);
+            Assert.AreEqual(12, shown.Count);
             for (int cycle = 0; cycle < 3; cycle++)
             {
                 foreach (CourseSection section in Announced)

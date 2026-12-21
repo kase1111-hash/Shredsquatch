@@ -53,7 +53,7 @@ namespace Shredsquatch.Tests.Editor
         {
             (int X, int Z) densest = (0, 0);
             int most = -1;
-            for (int cz = 45; cz <= 49; cz++)
+            for (int cz = 50; cz <= 54; cz++)
             {
                 for (int cx = -5; cx <= 4; cx++)
                 {
@@ -154,7 +154,7 @@ namespace Shredsquatch.Tests.Editor
             int chunks = 0, most = 0, mostLow = 0, mostEdgesAndGlades = 0;
             foreach (int seed in new[] { Seed, 1, 2026 })
             {
-                for (int cz = 44; cz <= 51; cz++)
+                for (int cz = 49; cz <= 56; cz++)
                 {
                     for (int cx = -6; cx <= 6; cx++)
                     {
@@ -192,7 +192,7 @@ namespace Shredsquatch.Tests.Editor
             {
                 int edges = 0, checkedVertices = 0;
                 double lowest = double.MaxValue;
-                for (int cz = 45; cz <= 50; cz++)
+                for (int cz = 50; cz <= 55; cz++)
                 {
                     for (int cx = -3; cx <= 3; cx++)
                     {
@@ -236,7 +236,7 @@ namespace Shredsquatch.Tests.Editor
         public void EveryTree_HasAnUprightTrunk_FromUnderTheSnowToOverARider()
         {
             int trees = 0;
-            foreach ((int cx, int cz) in new[] { (0, 46), (-2, 47), (1, 48), (3, 49) })
+            foreach ((int cx, int cz) in new[] { (0, 51), (-2, 52), (1, 53), (3, 54) })
             {
                 List<TreeLineTree> chunk = ChunkTrees(Seed, cx, cz);
                 double originX = cx * ChunkSize, originZ = cz * ChunkSize;
@@ -278,7 +278,7 @@ namespace Shredsquatch.Tests.Editor
         public void AnUprightTree_StaysInsideItsSpread()
         {
             int trees = 0;
-            foreach (TreeLineTree tree in ChunkTrees(Seed, 0, 47))
+            foreach (TreeLineTree tree in ChunkTrees(Seed, 0, 52))
             {
                 if (tree.LeanSide != 0) continue;
                 TreeLineArt.ChunkTrees built = TreeLineArt.Build(new List<TreeLineTree> { tree }, tree.X, tree.Z, (x, z) => 0f);
@@ -340,9 +340,9 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void Build_IsTheSameEveryTime_AndTakesNothingAmiss()
         {
-            List<TreeLineTree> trees = ChunkTrees(Seed, 1, 47);
-            TreeLineArt.ChunkTrees a = TreeLineArt.Build(trees, ChunkSize, 47 * ChunkSize, Ground);
-            TreeLineArt.ChunkTrees b = TreeLineArt.Build(trees, ChunkSize, 47 * ChunkSize, Ground);
+            List<TreeLineTree> trees = ChunkTrees(Seed, 1, 52);
+            TreeLineArt.ChunkTrees a = TreeLineArt.Build(trees, ChunkSize, 52 * ChunkSize, Ground);
+            TreeLineArt.ChunkTrees b = TreeLineArt.Build(trees, ChunkSize, 52 * ChunkSize, Ground);
             Assert.AreEqual(a.TriangleCount, b.TriangleCount);
             for (int p = 0; p < a.Canopy.Parts.Count; p++)
             {
@@ -359,7 +359,7 @@ namespace Shredsquatch.Tests.Editor
             {
                 TreeLineArt.Build(null, 0, 0, Ground),
                 TreeLineArt.Build(new List<TreeLineTree>(), 0, 0, Ground),
-                TreeLineArt.Build(trees, ChunkSize, 47 * ChunkSize, null)
+                TreeLineArt.Build(trees, ChunkSize, 52 * ChunkSize, null)
             })
             {
                 Assert.AreEqual(0, none.TriangleCount);
@@ -368,7 +368,7 @@ namespace Shredsquatch.Tests.Editor
             }
 
             // A tree on snow that cannot be found is not built
-            TreeLineArt.ChunkTrees holes = TreeLineArt.Build(trees, ChunkSize, 47 * ChunkSize, (x, z) => x < 0f ? float.NaN : 0f);
+            TreeLineArt.ChunkTrees holes = TreeLineArt.Build(trees, ChunkSize, 52 * ChunkSize, (x, z) => x < 0f ? float.NaN : 0f);
             Assert.Less(holes.Trees, trees.Count - holes.LeftOut);
             Assert.AreEqual(holes.Trees, holes.Trunks.Count);
         }

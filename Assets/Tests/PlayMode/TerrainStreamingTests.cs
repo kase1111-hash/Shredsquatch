@@ -272,16 +272,16 @@ namespace Shredsquatch.Tests.PlayMode
                 _terrainGenerator.SetSeed(seed);
                 TerrainFeatureSettings features = _terrainGenerator.Features;
 
-                // The middle of the first couloir: chunk (0, 42) and its neighbours
-                _playerObj.transform.position = new Vector3(0f, 0f, 42 * 256f);
+                // The middle of the first couloir: chunk (0, 47) and its neighbours
+                _playerObj.transform.position = new Vector3(0f, 0f, 47 * 256f);
                 SetCourse(features, true);
                 _terrainGenerator.RebuildForNewRun();
                 yield return null; // the chunks from before go at the end of the frame
 
                 // Its coins are a trail's (the seeded coin lines keep out of the couloir), down the
                 // middle of a gully's floor and CoinLift over the snow
-                List<Transform> trail = CoinsOf(FindChunk(0, 42));
-                Assert.GreaterOrEqual(trail.Count, TerrainFeatures.CoinTrailLength, "chunk (0, 42) holds a coin trail");
+                List<Transform> trail = CoinsOf(FindChunk(0, 47));
+                Assert.GreaterOrEqual(trail.Count, TerrainFeatures.CoinTrailLength, "chunk (0, 47) holds a coin trail");
                 foreach (Transform c in trail)
                 {
                     Vector3 p = c.position;
@@ -291,30 +291,30 @@ namespace Shredsquatch.Tests.PlayMode
                 AssertCoinsOnTheSnow(trail);
 
                 // The ridge right of the gully at x 0 over the gully's floor...
-                Assert.IsTrue(CourseMap.TryGetGully(seed, 0, 10880, out CouloirGully gully), "x 0, z 10880 is in the couloir");
-                float floorWith = Surface((float)gully.CentreX, 10880f);
-                float ridgeWith = Surface((float)gully.RightRidgeX, 10880f);
+                Assert.IsTrue(CourseMap.TryGetGully(seed, 0, 12080, out CouloirGully gully), "x 0, z 12080 is in the couloir");
+                float floorWith = Surface((float)gully.CentreX, 12080f);
+                float ridgeWith = Surface((float)gully.RightRidgeX, 12080f);
 
                 // ...less the same two points built without the course, which takes away the mountain's
                 // own noise between them (75 m apart, it often differs by more than 8 m)
                 SetCourse(features, false);
                 _terrainGenerator.RebuildForNewRun();
                 yield return null;
-                float plain = Surface((float)gully.RightRidgeX, 10880f) - Surface((float)gully.CentreX, 10880f);
-                Assert.AreEqual(gully.RightRidgeHeight, (ridgeWith - floorWith) - plain, 1.0, "the couloir's ridge over its floor at z 10880");
+                float plain = Surface((float)gully.RightRidgeX, 12080f) - Surface((float)gully.CentreX, 12080f);
+                Assert.AreEqual(gully.RightRidgeHeight, (ridgeWith - floorWith) - plain, 1.0, "the couloir's ridge over its floor at z 12080");
 
-                // The mogul field: chunks (0, 53) and (0, 54) either side of the rider, and their neighbours
-                _playerObj.transform.position = new Vector3(0f, 0f, 53.5f * 256f);
+                // The mogul field: chunks (0, 58) and (0, 59) either side of the rider, and their neighbours
+                _playerObj.transform.position = new Vector3(0f, 0f, 58.5f * 256f);
                 SetCourse(features, true);
                 _terrainGenerator.RebuildForNewRun();
                 yield return null;
 
-                // No seam: the two chunks draw their shared edge, z 13696, at the same heights
-                TerrainChunk upper = FindChunk(0, 53);
-                TerrainChunk lower = FindChunk(0, 54);
+                // No seam: the two chunks draw their shared edge, z 14976, at the same heights
+                TerrainChunk upper = FindChunk(0, 58);
+                TerrainChunk lower = FindChunk(0, 59);
                 for (float x = -128f; x <= 128f; x += 3.25f)
                 {
-                    Assert.AreEqual(upper.SampleSurfaceHeight(x, 128f), lower.SampleSurfaceHeight(x, -128f), 1e-4f, "the seam at z 13696, x " + x);
+                    Assert.AreEqual(upper.SampleSurfaceHeight(x, 128f), lower.SampleSurfaceHeight(x, -128f), 1e-4f, "the seam at z 14976, x " + x);
                 }
 
                 // Every coin on the bumps stands CoinLift over the snow as it is drawn. Each of the six
@@ -327,11 +327,11 @@ namespace Shredsquatch.Tests.PlayMode
                 Assert.Greater(bumpCoins.Count, 0, "no coin in the mogul field to measure");
                 AssertCoinsOnTheSnow(bumpCoins);
 
-                // Crest over trough along z 13600, again less the mountain built without the course
+                // Crest over trough along z 14800, again less the mountain built without the course
                 var bumps = new float[129];
                 for (int i = 0; i < bumps.Length; i++)
                 {
-                    bumps[i] = Surface(-32f + 0.5f * i, 13600f);
+                    bumps[i] = Surface(-32f + 0.5f * i, 14800f);
                 }
                 SetCourse(features, false);
                 _terrainGenerator.RebuildForNewRun();
@@ -340,11 +340,11 @@ namespace Shredsquatch.Tests.PlayMode
                 float highest = float.MinValue;
                 for (int i = 0; i < bumps.Length; i++)
                 {
-                    float share = bumps[i] - Surface(-32f + 0.5f * i, 13600f);
+                    float share = bumps[i] - Surface(-32f + 0.5f * i, 14800f);
                     lowest = Mathf.Min(lowest, share);
                     highest = Mathf.Max(highest, share);
                 }
-                Assert.That(highest - lowest, Is.InRange(0.6f, 2.4f), "the moguls' crest over trough along z 13600");
+                Assert.That(highest - lowest, Is.InRange(0.6f, 2.4f), "the moguls' crest over trough along z 14800");
             }
             finally
             {

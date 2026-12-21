@@ -130,7 +130,7 @@ namespace Shredsquatch.Tests.PlayMode
         [UnityTest]
         public IEnumerator TreeLine_ChunkGetsItsTrunksOverFrames()
         {
-            TerrainChunk chunk = Generate(0, 46);
+            TerrainChunk chunk = Generate(0, 51);
             Assert.IsNull(Child(chunk, "TreeLineCanopy"), "the tree line is drawn on a frame of its own");
             Assert.IsNull(Child(chunk, "TreeLineTrunks"), "the trunks come on frames of their own");
 
@@ -158,11 +158,11 @@ namespace Shredsquatch.Tests.PlayMode
             // Riding into an edge trunk from its corridor hits it, a metre off the snow
             Physics.SyncTransforms();
             int mask = LayerMask.GetMask("Obstacles");
-            var trees46 = new List<TreeLineTree>();
+            var treesHere = new List<TreeLineTree>();
             double originX = chunk.transform.position.x, originZ = chunk.transform.position.z;
-            CourseMap.TreesInRect(_terrain.Seed, originX - 128, originZ - 128, originX + 128, originZ + 128, trees46);
+            CourseMap.TreesInRect(_terrain.Seed, originX - 128, originZ - 128, originX + 128, originZ + 128, treesHere);
             int tried = 0;
-            foreach (TreeLineTree tree in trees46)
+            foreach (TreeLineTree tree in treesHere)
             {
                 if (tree.Role != TreeLineRole.Edge || tree.LeanSide == 0) continue;
                 if (!CourseMap.TryGetLane(_terrain.Seed, tree.X, tree.Z, out TreeLineLane lane) || lane.Kind != TreeLineLaneKind.Tunnel) continue;
@@ -197,7 +197,7 @@ namespace Shredsquatch.Tests.PlayMode
         [UnityTest]
         public IEnumerator Couloir_ChunkGetsItsRock()
         {
-            TerrainChunk chunk = Generate(0, 42);
+            TerrainChunk chunk = Generate(0, 47);
             Assert.IsNull(Child(chunk, "CouloirRock"), "the rock is built on a frame of its own");
 
             Transform rock = null;

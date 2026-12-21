@@ -1,47 +1,96 @@
 using UnityEngine;
-using System.Collections;
 using Shredsquatch.Core;
+using Shredsquatch.Procedural;
 
 namespace Shredsquatch.Player
 {
+    /// <summary>
+    /// Wipeouts (decision F): a short sliding tumble, a beat lying still, an automatic get-up, then
+    /// riding again at Constants.Speed.CrashRestart and invincible for a moment with the body
+    /// flashing. One clock, WipeoutTimeline, stepped here every frame, runs it all; nothing waits on
+    /// a press. During the tumble the body slides down the slope on a path planned at the impact,
+    /// steered to end on open snow (PlayerController.TryFindOpenSnow), and the sitzmark goes where it
+    /// stops (OnSlideStopped). Obstacle crashes, knockdowns (boulders, traffic, lift chairs) and
+    /// landing crashes all come through here. Below crash speed an obstacle is only a graze.
+    /// </summary>
     public class CrashHandler : MonoBehaviour
     {
         [Header("References")]
         [SerializeField] private SnowboardPhysics _physics;
-        [SerializeField] private Animator _animator;
-        [SerializeField] private Collider _playerCollider;
-
-        [Header("Ragdoll")]
-        [SerializeField] private Rigidbody[] _ragdollBodies;
-        [SerializeField] private Collider[] _ragdollColliders;
 
         [Header("Effects")]
         [SerializeField] private ParticleSystem _powderSprayPrefab;
 
-        private PlayerController _player;   // puts the rider on open snow before they get up
+        private PlayerController _player;   // finds open snow for the slide's end, and puts the rider there if it fell short
 
-        // State
-        private bool _isInRagdoll;
-        private bool _isRecovering;
-        private bool _isInvincible;
-        private float _tumbleDistance;
+        private readonly WipeoutTimeline _timeline = new WipeoutTimeline();
+        private WipeoutCause _cause;
+        private Vector3 _slideFrom;          // where the slide started (world; y unused)
+        private Vector3 _slideTo;            // where it is planned to stop (world; y unused)
+        private Vector3 _slideDirection;     // flat, unit: the way the body slid
+        private bool _sliding;               // the planned slide is being followed
+        private float _slideSpeed;           // m/s asked of the physics this frame
+        private float _getUpYawFrom;         // the root's heading as the get-up starts, eased to straight downhill
         private float _lastGrazeTime = -10f;
 
         private const float GrazeCooldown = 0.75f;
 
-        // Properties
-        public bool IsInRagdoll => _isInRagdoll;
-        public bool IsRecovering => _isRecovering;
-        public bool IsInvincible => _isInvincible;
-
         // Falling into a crevasse: nothing to hit and nothing to land on, only the end of the run
         private bool InCrevasse => _physics != null && _physics.InCrevasse;
 
-        // Events
+        /// <summary>Down in the snow: tumbling or lying still (WipeoutPhase Tumble or Settle).</summary>
+        public bool IsInRagdoll => _timeline.Down;
+
+        /// <summary>Getting back up (WipeoutPhase GetUp). The controls are still locked.</summary>
+        public bool IsRecovering => _timeline.GettingUp;
+
+        /// <summary>For WipeoutRules.InvincibleSeconds (1.5 s) after the controls come back: nothing knocks the rider down.</summary>
+        public bool IsInvincible => _timeline.Invincible;
+
+        /// <summary>Down or getting up: IsInRagdoll || IsRecovering.</summary>
+        public bool IsDown => _timeline.Down || _timeline.GettingUp;
+
+        /// <summary>
+        /// True when a hit would put the rider down: not down, not getting up, not invincible, not in
+        /// a crevasse. Traffic, plows, lift chairs and rockfall check this before playing a hit.
+        /// </summary>
+        public bool Vulnerable => !IsDown && !IsInvincible && !InCrevasse;
+
+        /// <summary>Where the wipeout is: Tumble, Settle, GetUp, or None when riding.</summary>
+        public WipeoutPhase Phase => _timeline.Phase;
+
+        /// <summary>0-1 through the current phase; 0 when not down.</summary>
+        public float PhaseProgress => _timeline.Progress;
+
+        /// <summary>The current (or last) wipeout's tumble: which way the body turns, how far, for how long.</summary>
+        public TumblePlan Tumble => _timeline.Tumble;
+
+        /// <summary>What put the rider down last.</summary>
+        public WipeoutCause LastCause => _cause;
+
+        /// <summary>Metres a second the body slides over the snow during the tumble; 0 otherwise.</summary>
+        public float SlideSpeed => _sliding ? _slideSpeed : 0f;
+
+        /// <summary>Seconds since the controls came back while invincible (the body flashes); -1 otherwise.</summary>
+        public float SinceControlsBack => _timeline.SinceControlsBack;
+
+        /// <summary>The impact: the rider goes down.</summary>
         public event System.Action OnRagdollStart;
+
+        /// <summary>No longer lying down: the get-up starts (also raised when a teleport ends a wipeout).</summary>
         public event System.Action OnRagdollEnd;
+
+        /// <summary>The controls are back: riding again, invincible for a moment.</summary>
         public event System.Action OnRecoveryComplete;
-        public event System.Action OnGraze;   // brushed an obstacle below crash speed
+
+        /// <summary>Brushed an obstacle below crash speed.</summary>
+        public event System.Action OnGraze;
+
+        /// <summary>The body came to rest: where it lies (world), and the slide's direction (world, flat). BoardTracks stamps the sitzmark here.</summary>
+        public event System.Action<Vector3, Vector3> OnSlideStopped;
+
+        /// <summary>The get-up starts (the same moment as OnRagdollEnd).</summary>
+        public event System.Action OnGetUpStart;
 
         private void Awake()
         {
@@ -51,14 +100,12 @@ namespace Shredsquatch.Player
 
         private void Start()
         {
-            // Disable ragdoll at start
-            SetRagdollActive(false);
-
             if (_physics != null)
             {
                 _physics.OnCrash += HandleCrash;
                 _physics.OnEdgeCatch += HandleEdgeCatch;
                 _physics.OnMotionReset += HandleMotionReset;
+                _physics.OnRelocated += HandleRelocated;
             }
         }
 
@@ -69,28 +116,108 @@ namespace Shredsquatch.Player
                 _physics.OnCrash -= HandleCrash;
                 _physics.OnEdgeCatch -= HandleEdgeCatch;
                 _physics.OnMotionReset -= HandleMotionReset;
+                _physics.OnRelocated -= HandleRelocated;
             }
+        }
+
+        private void Update()
+        {
+            if (_physics == null) return;
+            if (_timeline.Phase == WipeoutPhase.None && !_timeline.Invincible) return;
+
+            // Paused (or the run over): the wipeout waits where it is
+            GameManager manager = GameManager.Instance;
+            if (manager != null && manager.CurrentState != GameState.Playing) return;
+
+            // Down a crevasse the fall owns the body, and nobody gets up down there
+            if (InCrevasse && IsDown) return;
+
+            float dt = Time.deltaTime;
+            WipeoutStep step = _timeline.Step(dt, _physics.IsGrounded);
+
+            if (_timeline.Phase == WipeoutPhase.Tumble && _sliding) FollowSlide(dt);
+
+            if ((step & WipeoutStep.SlideStopped) != 0) StopSliding();
+            if ((step & WipeoutStep.GetUpStarted) != 0) StartGetUp();
+            if (_timeline.GettingUp) TurnDownhill(_timeline.Progress);
+            if ((step & WipeoutStep.ControlsBack) != 0) HandBackControls();
+        }
+
+        /// <summary>
+        /// The velocity that keeps the body on the planned slide: where it should be after the next
+        /// frame, from where it is now (position tracking absorbs a frame's lag and any nudge).
+        /// </summary>
+        private void FollowSlide(float dt)
+        {
+            float seconds = _timeline.Tumble.Seconds;
+            float next = seconds > 0f ? Mathf.Clamp01((_timeline.PhaseTime + dt) / seconds) : 1f;
+            Vector3 at = transform.position;
+            RiderRelocation.SlideVelocity(_slideFrom.x, _slideFrom.z, _slideTo.x, _slideTo.z,
+                WipeoutRules.SlideCovered(next), at.x, at.z, dt, out float vx, out float vz);
+
+            var velocity = new Vector3(vx, 0f, vz);
+            _slideSpeed = velocity.magnitude;
+            _physics.SetWipeoutSlide(_slideSpeed > 1e-4f ? velocity / _slideSpeed : Vector3.zero, _slideSpeed);
+        }
+
+        private void StopSliding()
+        {
+            bool was = _sliding;
+            _sliding = false;
+            _slideSpeed = 0f;
+            _physics.StopWipeoutSlide();
+            if (was) OnSlideStopped?.Invoke(transform.position, _slideDirection);
+        }
+
+        private void StartGetUp()
+        {
+            // The slide was steered onto open snow; if something stopped it short, get up on open snow
+            // anyway (a rock, a trunk, a roof, a couloir wall, a traffic lane). The move is not a motion
+            // reset, so the get-up carries on.
+            if (_player != null) _player.StandOnOpenSnow();
+
+            _getUpYawFrom = Mathf.DeltaAngle(0f, transform.eulerAngles.y);
+            OnRagdollEnd?.Invoke();
+            OnGetUpStart?.Invoke();
+        }
+
+        // Through the get-up the root turns from where it lay to straight down the fall line
+        private void TurnDownhill(float progress)
+        {
+            float yaw = _getUpYawFrom * (1f - ProceduralAnimation.EaseInOutCubic(progress));
+            transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+        }
+
+        private void HandBackControls()
+        {
+            transform.rotation = Quaternion.identity;
+            _physics.StopWipeoutSlide();
+            _physics.MovementLocked = false;
+            _physics.SetSpeedAfterRecovery(Constants.Speed.CrashRestart, transform.forward);
+            OnRecoveryComplete?.Invoke();
         }
 
         /// <summary>
         /// Teleport, run start or recovery: a wipeout from before must not play out in the new
         /// place. Without this, restarting while down replayed the tumble at the start line and
-        /// then snapped the new run to recovery speed.
+        /// then snapped the new run to recovery speed. ResetMotion sees to MovementLocked and the slide.
         /// </summary>
         private void HandleMotionReset()
         {
-            StopAllCoroutines();
-
-            bool wasDown = _isInRagdoll;
-            _isInRagdoll = false;
-            _isRecovering = false;
-            _isInvincible = false;
+            bool wasDown = _timeline.Down;
+            _timeline.Clear();
+            _sliding = false;
+            _slideSpeed = 0f;
             _lastGrazeTime = -10f;
 
-            SetRagdollActive(false);
-            if (_animator != null) _animator.enabled = true;
-
             if (wasDown) OnRagdollEnd?.Invoke();
+        }
+
+        // Put down elsewhere mid-tumble (the held-up watchdog, the get-up's open snow): the body stays where it was put
+        private void HandleRelocated()
+        {
+            _slideFrom = transform.position;
+            _slideTo = _slideFrom;
         }
 
         public void HandleCollision(Collision collision, float currentSpeed)
@@ -100,45 +227,83 @@ namespace Shredsquatch.Player
         }
 
         /// <summary>
-        /// Shared obstacle-impact logic for rigidbody collisions and CharacterController hits.
+        /// Shared obstacle-impact logic for rigidbody collisions and CharacterController hits: at
+        /// crash speed a wipeout, thrown back off what was hit; below it a graze that slides past it.
         /// </summary>
         public void HandleObstacleHit(GameObject obstacle, Vector3 contactPoint, float currentSpeed)
         {
-            if (_isInvincible || _isInRagdoll || _isRecovering || InCrevasse) return;
-            if (obstacle == null || !IsObstacle(obstacle)) return;
+            if (_physics == null || obstacle == null || !IsObstacle(obstacle)) return;
+            if (!Vulnerable)
+            {
+                // Still flashing from the last fall: nothing to pay, but no standing against a tree either
+                if (!IsInRagdoll && !IsRecovering) _physics.SwingPast(Flat(transform.position - contactPoint));
+                return;
+            }
 
             float speedKmh = currentSpeed * 3.6f;
 
             if (speedKmh > Constants.Speed.CrashThreshold)
             {
-                // Full ragdoll, then stop the board (OnCrash also ends the trick combo)
-                StartCoroutine(RagdollSequence(speedKmh, contactPoint));
-                _physics.TriggerCrash(contactPoint, currentSpeed);
+                // Thrown off what was hit: from in front, over backwards; from the side, rolled away from it
+                Vector3 push = Flat(transform.position - contactPoint);
+                Vector3 local = transform.InverseTransformDirection(push);
+                Begin(WipeoutCause.Obstacle, contactPoint, WipeoutRules.PlanKnockdown(speedKmh, local.x, local.z),
+                    push, speedKmh, Vector3.zero, true);
             }
             else
             {
+                // Pushing on it: the nose swings round to its open side, every frame they touch (TreeBump)
+                _physics.SwingPast(Flat(transform.position - contactPoint));
+
                 // Powder spray, minor slow (rate-limited: controller hits repeat every frame)
                 if (Time.time - _lastGrazeTime < GrazeCooldown) return;
                 _lastGrazeTime = Time.time;
 
                 TriggerPowderSpray(contactPoint);
-                _physics.ApplyBoost(-20f / 3.6f); // -20 km/h
+                _physics.ApplyBoost((TreeBump.SpeedAfter(speedKmh) - speedKmh) / 3.6f);
                 OnGraze?.Invoke();
             }
         }
 
         /// <summary>
         /// Wipe the rider out from something that never touches the CharacterController (an
-        /// Avalanche boulder catching them from behind). Returns false if they were already down
-        /// or still invincible.
+        /// Avalanche boulder, a rock from the couloir's walls), thrown away from the impact.
+        /// Returns false if they were already down, still invincible or in a crevasse.
         /// </summary>
         public bool Knockdown(Vector3 impactPoint, float impactSpeedKmh)
         {
-            if (_isInvincible || _isInRagdoll || _isRecovering || _physics == null || InCrevasse) return false;
+            return Knockdown(impactPoint, impactSpeedKmh, Flat(transform.position - impactPoint));
+        }
 
-            // Same order as an obstacle hit: start the tumble, then stop the board
-            StartCoroutine(RagdollSequence(Mathf.Max(impactSpeedKmh, Constants.Speed.CrashThreshold), impactPoint));
-            _physics.TriggerCrash(impactPoint, _physics.CurrentSpeed);
+        /// <summary>
+        /// Knock the rider down, thrown along push (world, any length; y ignored). impactSpeedKmh
+        /// is floored at 50. False (and nothing happens) when not Vulnerable.
+        /// </summary>
+        public bool Knockdown(Vector3 impactPoint, float impactSpeedKmh, Vector3 push)
+        {
+            if (_physics == null || !Vulnerable) return false;
+
+            float kmh = Mathf.Max(float.IsNaN(impactSpeedKmh) ? 0f : impactSpeedKmh, Constants.Speed.CrashThreshold);
+            float tumbleKmh = Mathf.Max(kmh, _physics.CurrentSpeedKmh);
+            push = Flat(push);
+            Vector3 local = transform.InverseTransformDirection(push);
+            Begin(WipeoutCause.Knockdown, impactPoint, WipeoutRules.PlanKnockdown(tumbleKmh, local.x, local.z),
+                push, kmh, Vector3.zero, true);
+            return true;
+        }
+
+        /// <summary>
+        /// A landing too far off: the rider tumbles by the larger error (tilt + forward, yaw +
+        /// clockwise from above) and slides on the way they were going. travel: the way the rider was
+        /// moving on touchdown (world). False when not Vulnerable: score it as sketchy then.
+        /// </summary>
+        public bool LandingCrash(Vector3 travel, float yawErrorDeg, float tiltErrorDeg)
+        {
+            if (_physics == null || !Vulnerable) return false;
+
+            float kmh = Mathf.Max(_physics.CurrentSpeedKmh, Constants.Speed.CrashThreshold);
+            Begin(WipeoutCause.Landing, transform.position, WipeoutRules.PlanLanding(kmh, yawErrorDeg, tiltErrorDeg),
+                Vector3.zero, kmh, travel, true);
             return true;
         }
 
@@ -151,181 +316,101 @@ namespace Shredsquatch.Player
             return parent != null && (parent.CompareTag("Tree") || parent.CompareTag("Rock"));
         }
 
-        public void HandleBadLanding(float angleOff)
-        {
-            if (_isInvincible || _isInRagdoll || _isRecovering || InCrevasse) return;
-
-            if (angleOff > Constants.Jump.LandingAngleMax)
-            {
-                // Perpendicular landing = crash
-                StartCoroutine(RagdollSequence(_physics.CurrentSpeedKmh, transform.position));
-            }
-            else if (angleOff > Constants.Jump.LandingAngleClean)
-            {
-                // Stumble
-                _physics.ApplyBoost(-30f / 3.6f); // -30 km/h
-                TriggerStumble();
-            }
-        }
-
+        // Someone else stopped the board (SnowboardPhysics.TriggerCrash): wipe out at the speed it had
         private void HandleCrash()
         {
-            if (!_isInRagdoll && !_isInvincible && !InCrevasse)
-            {
-                StartCoroutine(RagdollSequence(_physics.CurrentSpeedKmh, transform.position));
-            }
+            if (!Vulnerable) return;   // our own TriggerCrash: already down
+
+            float kmh = _physics.LastSpeedKmh > 0f ? _physics.LastSpeedKmh : Constants.Speed.CrashThreshold;
+            Begin(WipeoutCause.Obstacle, transform.position, WipeoutRules.PlanTumble(Mathf.Max(kmh, Constants.Speed.CrashThreshold), 0, 1),
+                Vector3.zero, kmh, Vector3.zero, false);
         }
 
+        // The edge caught (never raised in play today): slammed onto the side of the lean
         private void HandleEdgeCatch()
         {
-            if (!_isInRagdoll && !_isInvincible && !InCrevasse)
-            {
-                // Half ragdoll time for edge catch
-                StartCoroutine(RagdollSequence(_physics.CurrentSpeedKmh * 0.5f, transform.position, true));
-            }
+            if (!Vulnerable) return;
+
+            float kmh = _physics.CurrentSpeedKmh;
+            int side = _physics.LeanAngle >= 0f ? 1 : -1;
+            Begin(WipeoutCause.EdgeCatch, transform.position, WipeoutRules.PlanTumble(kmh, side, 1),
+                Vector3.zero, kmh, Vector3.zero, true);
         }
 
-        private IEnumerator RagdollSequence(float speedKmh, Vector3 impactPoint, bool isEdgeCatch = false)
+        /// <summary>
+        /// Every wipeout starts here: the clock, the locked controls, the run's no-crash streak, the
+        /// board stopped and the body's slide planned. stopBoard is false when the board has already
+        /// been stopped by someone else's TriggerCrash.
+        /// </summary>
+        private void Begin(WipeoutCause cause, Vector3 contact, TumblePlan plan, Vector3 push, float impactKmh,
+            Vector3 travelOverride, bool stopBoard)
         {
-            _isInRagdoll = true;
-            if (_physics != null) _physics.MovementLocked = true;
+            if (IsDown) return;
 
-            // Every wipeout comes through here (obstacles, bad landings, edge catches, boulders),
-            // so this is where the run's no-crash streak is broken
+            float riderKmh = stopBoard ? _physics.CurrentSpeedKmh : impactKmh;
+            Vector3 travel = Flat(travelOverride).normalized;
+            if (travel.sqrMagnitude < 0.5f) travel = Flat(_physics.Velocity).normalized;
+            if (travel.sqrMagnitude < 0.5f) travel = Flat(transform.forward).normalized;
+            if (travel.sqrMagnitude < 0.5f) travel = Vector3.forward;
+
+            _cause = cause;
+            _timeline.Begin(plan);
+            _physics.MovementLocked = true;
+
+            // Every wipeout comes through here, so this is where the run's no-crash streak is broken
             GameManager.Instance?.RecordWipeout();
             OnRagdollStart?.Invoke();
 
-            // Disable normal controls
-            if (_animator != null)
+            WipeoutRules.SlideStart(cause, travel.x, travel.z, riderKmh, push.x, push.z, impactKmh, out float vx, out float vz);
+            PlanSlide(vx, vz, _timeline.Tumble.Seconds, travel);
+
+            var start = new Vector3(vx, 0f, vz);
+            _slideSpeed = start.magnitude;
+            Vector3 direction = _slideSpeed > 1e-4f ? start / _slideSpeed : Vector3.zero;
+            if (stopBoard)
             {
-                _animator.enabled = false;
+                // Stops the board and raises OnCrash (the combo ends, a grind lets go); HandleCrash sees us down
+                _physics.TriggerCrash(contact, riderKmh / 3.6f, direction, _slideSpeed);
+            }
+            else
+            {
+                _physics.SetWipeoutSlide(direction, _slideSpeed);
             }
 
-            // Enable ragdoll physics
-            SetRagdollActive(true);
-
-            // Apply impact force
-            Vector3 impactDirection = (transform.position - impactPoint).normalized + Vector3.up * 0.5f;
-            float impactForce = speedKmh * 10f;
-
-            if (_ragdollBodies != null)
-            {
-                foreach (var rb in _ragdollBodies)
-                {
-                    if (rb != null)
-                    {
-                        rb.AddForce(impactDirection * impactForce, ForceMode.Impulse);
-                    }
-                }
-            }
-
-            // Calculate tumble distance
-            float speedRatio = Mathf.InverseLerp(50f, 100f, speedKmh);
-            _tumbleDistance = Mathf.Lerp(
-                Constants.Crash.TumbleDistanceBase,
-                Constants.Crash.TumbleDistanceMax,
-                speedRatio
-            );
-
-            // Ragdoll duration
-            float ragdollTime = Mathf.Lerp(
-                Constants.Crash.RagdollMinDuration,
-                Constants.Crash.RagdollMaxDuration,
-                speedRatio
-            );
-
-            if (isEdgeCatch)
-            {
-                ragdollTime *= 0.5f;
-            }
-
-            yield return new WaitForSeconds(ragdollTime);
-
-            // Tumbled into a crevasse meanwhile: nobody gets up down there (the run is ending)
-            if (InCrevasse) yield break;
-
-            // Get up on open snow, never on a rock, a trunk, a roof or a couloir wall (decision 6). The move
-            // is not a motion reset, so this coroutine carries on into the recovery
-            if (_player != null) _player.StandOnOpenSnow();
-
-            // End ragdoll
-            SetRagdollActive(false);
-            _isInRagdoll = false;
-            OnRagdollEnd?.Invoke();
-
-            // Start recovery
-            yield return StartCoroutine(RecoverySequence());
+            SpawnSpray(contact);
         }
 
-        private IEnumerator RecoverySequence()
+        /// <summary>
+        /// Where the slide stops, chosen before it starts: its natural end, or the nearest open snow
+        /// to it when the natural end is not open and that is within reach (RiderRelocation.CanSteer),
+        /// so the body never snaps at the end.
+        /// </summary>
+        private void PlanSlide(float vx, float vz, float seconds, Vector3 travel)
         {
-            _isRecovering = true;
+            Vector3 at = transform.position;
+            float speed = Mathf.Sqrt(vx * vx + vz * vz);
+            float length = WipeoutRules.SlideLength(speed, seconds);
+            Vector3 direction = speed > 1e-4f ? new Vector3(vx / speed, 0f, vz / speed) : Vector3.zero;
+            Vector3 natural = at + direction * length;
 
-            // Re-enable animator
-            if (_animator != null)
+            _slideFrom = at;
+            _slideTo = natural;
+            if (_player != null && _player.TryFindOpenSnow(natural, out Vector3 feet))
             {
-                _animator.enabled = true;
-                _animator.SetTrigger("StandUp");
+                Vector3 d = feet - at;
+                if (RiderRelocation.CanSteer(length, d.x, d.z)) _slideTo = feet;
             }
 
-            yield return new WaitForSeconds(Constants.Crash.RecoveryTime);
-
-            _isRecovering = false;
-
-            // Never hand the controls back halfway down a crevasse
-            if (InCrevasse) yield break;
-
-            _physics.MovementLocked = false;
-            _physics.SetSpeedAfterRecovery();
-
-            // Grant invincibility
-            _isInvincible = true;
-            OnRecoveryComplete?.Invoke();
-
-            yield return new WaitForSeconds(Constants.Crash.InvincibilityTime);
-
-            _isInvincible = false;
+            Vector3 way = Flat(_slideTo - _slideFrom);
+            _slideDirection = way.sqrMagnitude > 1e-4f ? way.normalized : travel;
+            _sliding = true;
         }
 
-        private void SetRagdollActive(bool active)
-        {
-            if (_ragdollBodies == null) return;
-
-            foreach (var rb in _ragdollBodies)
-            {
-                if (rb != null)
-                {
-                    rb.isKinematic = !active;
-                }
-            }
-
-            if (_ragdollColliders != null)
-            {
-                foreach (var col in _ragdollColliders)
-                {
-                    if (col != null)
-                    {
-                        col.enabled = active;
-                    }
-                }
-            }
-
-            // Toggle main collider opposite
-            if (_playerCollider != null)
-            {
-                _playerCollider.enabled = !active;
-            }
-        }
+        private static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0f, v.z);
 
         private void TriggerPowderSpray(Vector3 position)
         {
-            // Spawn powder particle effect
-            if (_powderSprayPrefab != null)
-            {
-                ParticleSystem spray = Instantiate(_powderSprayPrefab, position, Quaternion.identity);
-                spray.Play();
-                Destroy(spray.gameObject, spray.main.duration + spray.main.startLifetime.constantMax);
-            }
+            SpawnSpray(position);
 
             // Trigger near-miss feedback (screen shake + haptics)
             if (GameFeedback.Instance != null)
@@ -334,17 +419,17 @@ namespace Shredsquatch.Player
             }
         }
 
-        private void TriggerStumble()
+        private void SpawnSpray(Vector3 position)
         {
-            if (_animator != null)
-            {
-                _animator.SetTrigger("Stumble");
-            }
+            if (_powderSprayPrefab == null) return;
+            ParticleSystem spray = Instantiate(_powderSprayPrefab, position, Quaternion.identity);
+            spray.Play();
+            Destroy(spray.gameObject, spray.main.duration + spray.main.startLifetime.constantMax);
         }
 
         private void OnCollisionEnter(Collision collision)
         {
-            HandleCollision(collision, _physics.CurrentSpeed);
+            if (_physics != null) HandleCollision(collision, _physics.CurrentSpeed);
         }
 
         // The rider moves with a CharacterController, which reports contacts here

@@ -69,6 +69,16 @@ namespace Shredsquatch.Player
         private readonly float[] _speedScales = NewScales();
         private bool _swinging;               // a slow climb turning back toward the fall line
 
+        // The deep carve and the pull (CarveRules), and the wipeout slide (SetWipeoutSlide): while it
+        // is on, the body slides along _slideDir at _currentSpeed, and only while MovementLocked
+        private CarveState _carve;
+        private bool _slideActive;
+        private Vector3 _slideDir = Vector3.forward;   // flat, one long
+        private bool _movementLocked;
+
+        /// <summary>m/s: a wipeout slide this slow or slower stops dead.</summary>
+        private const float SlideStopSpeed = 0.05f;
+
         private static float[] NewScales()
         {
             var scales = new float[System.Enum.GetValues(typeof(SpeedSource)).Length];
@@ -96,6 +106,10 @@ namespace Shredsquatch.Player
         /// </summary>
         public bool IsGrounded => _isGrounded;
         public bool IsInPowder => _isInPowder;
+        /// <summary>
+        /// The board's lean, degrees (+ = carving right): up to Constants.Carving.CarveMaxAngle (44)
+        /// steering, up to CarveRules.DeepLeanMax (56) in a deep carve.
+        /// </summary>
         public float LeanAngle => _currentLeanAngle;
         public Vector3 Velocity => _velocity;
         public float Gravity => _gravity;
@@ -122,10 +136,19 @@ namespace Shredsquatch.Player
         public GrindSurface CurrentGrindSurface => _boxLocked ? _lockedSurface : null;
 
         /// <summary>
-        /// While true (ragdoll / recovery) no acceleration or steering is applied.
-        /// Gravity and ground contact keep running so the rider stays on the slope.
+        /// While true (ragdoll / recovery) no acceleration or steering is applied, and any deep carve
+        /// lets go. Gravity and ground contact keep running so the rider stays on the slope; a wipeout
+        /// slide (SetWipeoutSlide) moves the body only while it is true. Setting it false ends the slide.
         /// </summary>
-        public bool MovementLocked { get; set; }
+        public bool MovementLocked
+        {
+            get => _movementLocked;
+            set
+            {
+                _movementLocked = value;
+                if (!value) _slideActive = false;
+            }
+        }
 
         /// <summary>
         /// Extra velocity (m/s) from outside the rider, added to every move: Storm Mode's gusts.
@@ -188,7 +211,7 @@ namespace Shredsquatch.Player
 
         /// <summary>
         /// Sets one source's multiplier on the board's top speed. GoldSkis also scales the cruising
-        /// speed an untucked board settles to; Nitro scales the top only. 1 is none. Clamped to
+        /// speed an untucked board settles to; Nitro and Stomp scale the top only. 1 is none. Clamped to
         /// 0.5-1.5, with NaN or infinity reading as 1. The sources multiply with each other and with
         /// the steepness gain, and together they are capped at BoardSpeed.MaxScale (1.5) times the
         /// base top speed (180 km/h). A rise takes effect at once; a fall lowers the top speed by at
@@ -235,6 +258,201 @@ namespace Shredsquatch.Player
         /// </summary>
         public event System.Action<bool> OnSwitchChanged;
 
+        // The deep carve (CarveRules) and the wipeout slide
+
+        /// <summary>The deep carve's share of the board, 0..1, after the ice's (0 on bare ice). Rises over 0.15 s from a press, falls over 0.35 s after an exit. Tracks, spray and the carve sound read it.</summary>
+        public float CarveDepth => CarveRules.Share(in _carve, _grip);
+
+        /// <summary>+1 deep-carving on the right edge, -1 left, 0 none (includes the run-out).</summary>
+        public int DeepCarveSide => _carve.Side != 0 ? _carve.Side : (_carve.Linger > 0f ? _carve.LingerSide : 0);
+
+        /// <summary>True while a deep carve is latched (not during the run-out). TouchControls passes it to TouchPad.Step.</summary>
+        public bool DeepCarving => _carve.Side != 0;
+
+        /// <summary>The stick to pose the rider by on the snow, -1..1: SteerInput, unless the deep carve's side x CarveDepth is larger in size, then that.</summary>
+        public float CarveSteer
+        {
+            get
+            {
+                float steer = _input != null ? _input.SteerInput : 0f;
+                float deep = DeepCarveSide * CarveDepth;
+                return Mathf.Abs(deep) > Mathf.Abs(steer) ? deep : steer;
+            }
+        }
+
+        /// <summary>The pull's stored turn, signed degrees (0..+-20): a hard ordinary carve held one way a while keeps pulling.</summary>
+        public float CarvePull => _carve.Pull;
+
+        /// <summary>Why the last deep carve let go (None after a reset or a relocation).</summary>
+        public CarveEnd LastCarveEnd => _carve.LastEnd;
+
+        /// <summary>A deep carve was latched, or switched edge: side +1 right, -1 left.</summary>
+        public event System.Action<int> OnDeepCarveStart;
+
+        /// <summary>A deep carve let go, or began its run-out: raised once per carve, with why.</summary>
+        public event System.Action<CarveEnd> OnDeepCarveEnd;
+
+        /// <summary>The ground's normal under the board (Vector3.up in the air or after a reset).</summary>
+        public Vector3 GroundNormal => _isGrounded ? _groundNormal : Vector3.up;
+
+        /// <summary>
+        /// The board's speed (km/h) as the latest crash began, before TriggerCrash stopped it: on the
+        /// snow its speed then, in the air the speed it left the snow with. For the tumble and slide it
+        /// starts. A crash during a wipeout slide keeps the first crash's speed.
+        /// </summary>
+        public float LastSpeedKmh { get; private set; }
+
+        /// <summary>True while a wipeout slide moves the body.</summary>
+        public bool WipeoutSliding => _slideActive;
+
+        /// <summary>Multiplies the board's speed by factor (clamped 0..1; NaN reads 1). For a sketchy landing (LandingJudge.SketchySpeedFactor, 0.85).</summary>
+        public void ApplyLandingSlow(float factor)
+        {
+            float f = float.IsNaN(factor) ? 1f : Mathf.Clamp01(factor);
+            _currentSpeed *= f;
+            _velocity.x *= f;
+            _velocity.z *= f;
+        }
+
+        /// <summary>
+        /// As TriggerCrash(impactPoint, impactSpeed), but the body slides on along slideDirection
+        /// (flattened) at slideSpeed m/s while MovementLocked, until SetWipeoutSlide or
+        /// StopWipeoutSlide change it; in the air it is carried ballistically under normal gravity.
+        /// A zero direction, a speed of 0.05 m/s or less, or a board that is not MovementLocked stops
+        /// dead, as the 2-argument form always does. Lets any deep carve go. Raises OnCrash.
+        /// </summary>
+        public void TriggerCrash(Vector3 impactPoint, float impactSpeed, Vector3 slideDirection, float slideSpeed)
+        {
+            if (!_slideActive) LastSpeedKmh = CurrentSpeedKmh;
+            EndCarve(CarveEnd.Cancelled, true);
+            _isJumping = false;
+            _launched = false;
+            _poppedFlight = false;
+
+            if (MovementLocked && TryFlat(slideDirection, out Vector3 dir) && slideSpeed > SlideStopSpeed)
+            {
+                // The velocity is kept: ApplyGravity rebuilds it along the slide this frame
+                _slideActive = true;
+                _slideDir = dir;
+                _currentSpeed = Mathf.Min(slideSpeed, MaxSpeedMs * BoardSpeed.MaxScale);
+            }
+            else
+            {
+                _slideActive = false;
+                _currentSpeed = 0f;
+                _velocity = Vector3.zero;
+            }
+            OnCrash?.Invoke();
+        }
+
+        /// <summary>
+        /// While MovementLocked: the body slides along direction (flattened) at speedMs this frame,
+        /// on the snow and, as a ballistic carry under normal gravity, in the air (a knock-off from a
+        /// chair or a cable). CrashHandler calls it every frame of the tumble. A zero or non-finite
+        /// direction, or a speed of 0.05 m/s or less, stops it. The speed is capped at the board's
+        /// highest (180 km/h). Ignored when not locked, so a stray call cannot steer a riding board.
+        /// </summary>
+        public void SetWipeoutSlide(Vector3 direction, float speedMs)
+        {
+            if (!MovementLocked) return;
+            if (!TryFlat(direction, out Vector3 dir) || !(speedMs > SlideStopSpeed))
+            {
+                StopWipeoutSlide();
+                return;
+            }
+            _slideActive = true;
+            _slideDir = dir;
+            _currentSpeed = Mathf.Min(speedMs, MaxSpeedMs * BoardSpeed.MaxScale);
+        }
+
+        /// <summary>Stops the wipeout slide: speed 0, and no more carry across the snow or the air. Ignored when not MovementLocked.</summary>
+        public void StopWipeoutSlide()
+        {
+            if (!MovementLocked) return;
+            _slideActive = false;
+            _currentSpeed = 0f;
+            _velocity.x = 0f;
+            _velocity.z = 0f;
+        }
+
+        /// <summary>The 0-argument form at Constants.Speed.WipeoutRecovery (30 km/h): relocations and respawns.</summary>
+        public void SetSpeedAfterRecovery()
+        {
+            SetSpeedAfterRecovery(Constants.Speed.WipeoutRecovery);
+        }
+
+        /// <summary>
+        /// Back on the board at kmh (clamped to 0..180; NaN reads 0), going the way it faces. Clears
+        /// the wipeout slide and the carve.
+        /// </summary>
+        public void SetSpeedAfterRecovery(float kmh)
+        {
+            _slideActive = false;
+            EndCarve(CarveEnd.Cancelled, true);
+            float speed = kmh * KmhToMs;
+            if (!(speed > 0f)) speed = 0f;
+            _currentSpeed = Mathf.Min(speed, MaxSpeedMs * BoardSpeed.MaxScale);
+            Vector3 forward = transform.forward;
+            SetTravel(forward.x, forward.z);
+        }
+
+        /// <summary>
+        /// As SetSpeedAfterRecovery(kmh), facing headingDeg (0 straight down the mountain, clamped to
+        /// the heading limit +-80; a non-finite heading keeps the board's); the travel follows. A
+        /// turn raises OnHeadingCorrected, so the rider's pose glides round.
+        /// </summary>
+        public void SetSpeedAfterRecovery(float kmh, float headingDeg)
+        {
+            if (!float.IsNaN(headingDeg) && !float.IsInfinity(headingDeg))
+            {
+                Vector3 euler = transform.eulerAngles;
+                float yaw = Mathf.DeltaAngle(0f, euler.y);
+                float heading = Mathf.Clamp(Mathf.DeltaAngle(0f, headingDeg), -_maxHeadingAngle, _maxHeadingAngle);
+                if (!Mathf.Approximately(heading, yaw))
+                {
+                    euler.y = heading;
+                    transform.eulerAngles = euler;
+                    OnHeadingCorrected?.Invoke(Mathf.DeltaAngle(yaw, heading));
+                }
+            }
+            SetSpeedAfterRecovery(kmh);
+        }
+
+        /// <summary>
+        /// As SetSpeedAfterRecovery(kmh, headingDeg) with the heading of a world direction (flattened;
+        /// a zero direction keeps the board's heading). CrashHandler restarts at
+        /// Constants.Speed.CrashRestart this way.
+        /// </summary>
+        public void SetSpeedAfterRecovery(float kmh, Vector3 heading)
+        {
+            if (TryFlat(heading, out Vector3 dir))
+                SetSpeedAfterRecovery(kmh, Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg);
+            else
+                SetSpeedAfterRecovery(kmh);
+        }
+
+        /// <summary>A world direction made flat and one long; false for a zero or non-finite one.</summary>
+        private static bool TryFlat(Vector3 direction, out Vector3 flat)
+        {
+            flat = new Vector3(direction.x, 0f, direction.z);
+            float length = flat.magnitude;
+            if (!(length > 1e-4f) || float.IsInfinity(length))
+            {
+                flat = Vector3.zero;
+                return false;
+            }
+            flat /= length;
+            return true;
+        }
+
+        /// <summary>A deep carve lets go at once (no run-out); OnDeepCarveEnd is raised if one was latched.</summary>
+        private void EndCarve(CarveEnd why, bool clearPull)
+        {
+            bool latched = _carve.Side != 0;
+            CarveRules.Release(ref _carve, why, clearPull);
+            if (latched) OnDeepCarveEnd?.Invoke(why);
+        }
+
         private float MaxSpeedMs => _maxSpeed * KmhToMs;
 
         private void Awake()
@@ -269,6 +487,11 @@ namespace Shredsquatch.Player
                 HandleMovement();
                 HandleCarving();
                 SwingToFallLine();
+            }
+            else
+            {
+                // A wipeout (or a crevasse) lets any deep carve go and clears the pull
+                EndCarve(CarveEnd.Cancelled, true);
             }
 
             // Grounded state is fresh here, so ramp lips can launch the rider before this frame's move
@@ -565,12 +788,26 @@ namespace Shredsquatch.Player
                 _heldTop, CruiseScale, Time.deltaTime, _grip);
         }
 
+        /// <summary>
+        /// Steering on the snow (CarveRules): the plain steer, the deep carve a bumper latches and the
+        /// pull of a long hard carve, all scaled away on the glacier's ice. On a box the heading
+        /// follows the box. Off the snow the carve is held for a mogul hop and lets go after
+        /// CarveRules.AirKeep.
+        /// </summary>
         private void HandleCarving()
         {
-            if (!_isGrounded) return;
+            if (!_isGrounded)
+            {
+                bool latched = _carve.Side != 0;
+                CarveRules.InTheAir(ref _carve, AirTime);
+                if (latched && _carve.Side == 0) OnDeepCarveEnd?.Invoke(CarveEnd.Air);
+                return;
+            }
 
             if (_boxLocked && _lockedSurface != null)
             {
+                EndCarve(CarveEnd.Cancelled, true);
+
                 // On a box the heading follows the box axis; steer input only drives RailGrindController's balance game.
                 float yaw = Mathf.DeltaAngle(0f, transform.eulerAngles.y);
                 float newYaw = Mathf.MoveTowardsAngle(yaw, _lockedSurface.AxisYaw, Constants.Box.HeadingSnapRate * Time.deltaTime);
@@ -583,28 +820,47 @@ namespace Shredsquatch.Player
                 return;
             }
 
-            float steerInput = _input.SteerInput;
+            float dt = Time.deltaTime;
+            int sideBefore = _carve.Side;
+            var frame = new CarveInput
+            {
+                Steer = _input.SteerInput,
+                Press = _input.BumperPressed,
+                Braking = _input.IsBraking,
+                SpeedKmh = CurrentSpeedKmh,
+                Grip = _grip,
+                Heading = Mathf.DeltaAngle(0f, transform.eulerAngles.y),
+                MaxHeading = _maxHeadingAngle,
+                TurnSpeed = _turnSpeed,
+                Dt = dt
+            };
+            CarveStep step = CarveRules.Step(ref _carve, in frame);
 
-            // Update lean angle
-            float targetLean = steerInput * Constants.Carving.CarveMaxAngle;
-            _currentLeanAngle = Mathf.Lerp(_currentLeanAngle, targetLean, Time.deltaTime * 5f);
+            // Latched or switched edge; let go or began the run-out (raised once a carve)
+            if (_carve.Side != 0 && _carve.Side != sideBefore) OnDeepCarveStart?.Invoke(_carve.Side);
+            else if (sideBefore != 0 && _carve.Side == 0) OnDeepCarveEnd?.Invoke(_carve.LastEnd);
 
-            // Apply turn (RiderAnimator puts the board on edge from LeanAngle); lazier on ice
-            float turnAmount = steerInput * IceGrip.Turn(_turnSpeed, _grip) * Time.deltaTime;
-            transform.Rotate(0, turnAmount, 0);
+            // Lean and turn (RiderAnimator puts the board on edge from LeanAngle). With no deep carve
+            // and no pull these are the plain steer's, lazier on ice, exactly as before.
+            _currentLeanAngle = Mathf.Lerp(_currentLeanAngle, step.TargetLean, dt * 5f);
+            transform.Rotate(0, step.Yaw, 0);
 
-            // Check for edge catch (at or above threshold)
+            // A deep edge in the snow costs a little speed
+            if (step.Scrub > 0f) _currentSpeed *= Mathf.Exp(-step.Scrub * dt);
+
+            // A deep carve holds its edge (no edge catch, no carve boost) until its lean drains back
+            bool held = CarveRules.HoldsEdge(in _carve, _currentLeanAngle);
             float absLean = Mathf.Abs(_currentLeanAngle);
-            if (absLean >= Constants.Carving.EdgeCatchAngle)
+            if (!held && absLean >= Constants.Carving.EdgeCatchAngle)
             {
                 TriggerEdgeCatch();
                 return;
             }
 
             // Apply carve boost (in the carve zone, up to and including max carve angle)
-            if (absLean >= Constants.Carving.CarveMinAngle && absLean <= Constants.Carving.CarveMaxAngle)
+            if (!held && absLean >= Constants.Carving.CarveMinAngle && absLean <= Constants.Carving.CarveMaxAngle)
             {
-                _carveBoostAccumulator += Time.deltaTime;
+                _carveBoostAccumulator += dt;
                 if (_carveBoostAccumulator >= 1f)
                 {
                     // An edge that barely bites on ice gives little back
@@ -645,6 +901,20 @@ namespace Shredsquatch.Player
                 // Follow the slope, and press into it so the controller stays in contact
                 Vector3 desired = transform.forward * _currentSpeed;
 
+                if (_slideActive)
+                {
+                    // A wipeout slide: the body goes where CrashHandler says, at its speed over the
+                    // ground. CrashHandler plans the slide in flat metres, so the flat part is kept
+                    // whole and only tipped onto the slope; projecting it onto the slope would cut it
+                    // by cos^2 of the grade, and CrashHandler's tracking would then lurch to catch up.
+                    float upright = Mathf.Max(_groundNormal.y, 0.1f);
+                    float sx = _slideDir.x * _currentSpeed, sz = _slideDir.z * _currentSpeed;
+                    _velocity = new Vector3(sx, -(sx * _groundNormal.x + sz * _groundNormal.z) / upright, sz);
+                    _velocity.y -= _groundStickSpeed;
+                    TrackTravel();
+                    return;
+                }
+
                 if (_boxLocked && _lockedSurface != null)
                 {
                     // Slide along the box axis and steer back toward its centre line
@@ -670,8 +940,15 @@ namespace Shredsquatch.Player
                 // Rolled or popped off the snow: the press into it is given back once (a launch sets its own rise)
                 if (_leftSnowThisFrame) _velocity.y += _groundStickSpeed;
 
+                // A wipeout slide off a height (a chair, a cable) carries the body on, under normal gravity
+                if (_slideActive)
+                {
+                    _velocity.x = _slideDir.x * _currentSpeed;
+                    _velocity.z = _slideDir.z * _currentSpeed;
+                }
+
                 // A crest's pop falls at CrestPop.PopGravity times gravity: moguls give hops, not flights
-                float gravity = _poppedFlight ? _gravity * CrestPop.PopGravity : _gravity;
+                float gravity = _poppedFlight && !_slideActive ? _gravity * CrestPop.PopGravity : _gravity;
                 _velocity.y -= gravity * Time.deltaTime;
 
                 // Held up by something that is not snow (the ray misses, the controller stands on it): no fall builds up
@@ -689,6 +966,11 @@ namespace Shredsquatch.Player
         {
             if (_isGrounded)
             {
+                if (_slideActive)
+                {
+                    SetTravel(_slideDir.x, _slideDir.z);
+                    return;
+                }
                 if (_grip < 1f && !(_boxLocked && _lockedSurface != null)) return;
                 Vector3 forward = transform.forward;
                 SetTravel(forward.x, forward.z);
@@ -730,7 +1012,9 @@ namespace Shredsquatch.Player
 
             InCrevasse = true;
             _fallStopped = false;
+            EndCarve(CarveEnd.Cancelled, true);
             MovementLocked = true;
+            _slideActive = false;
 
             _isGrounded = false;
             _isJumping = false;
@@ -801,6 +1085,10 @@ namespace Shredsquatch.Player
 
         public void ApplyJumpForce(float force)
         {
+            // A take-off lets a deep carve go (and the pull), and ends any wipeout slide
+            EndCarve(CarveEnd.Air, true);
+            _slideActive = false;
+
             _isGrounded = false;
             _isJumping = true;
             _launched = true;
@@ -828,26 +1116,29 @@ namespace Shredsquatch.Player
             _currentSpeed = Mathf.Clamp(_currentSpeed + speedBoost, 0f, MaxSpeedMs * BoardSpeed.MaxScale);
         }
 
+        /// <summary>
+        /// The board pushes on a tree or a rock at a graze: the nose swings round to its open side
+        /// (TreeBump). away: from it to the rider. Nothing off the snow, on a box or in a wipeout's slide.
+        /// </summary>
+        public void SwingPast(Vector3 away)
+        {
+            if (!_isGrounded || _slideActive || _boxLocked) return;
+            float turn = TreeBump.Turn(Mathf.DeltaAngle(0f, transform.eulerAngles.y), away.x, away.z, Time.deltaTime);
+            if (turn != 0f) transform.Rotate(0f, turn, 0f, Space.World);
+        }
+
+        /// <summary>Stopped dead (a tree, a rock): speed 0, any deep carve let go. Raises OnCrash.</summary>
         public void TriggerCrash(Vector3 impactPoint, float impactSpeed)
         {
-            _currentSpeed = 0;
-            _velocity = Vector3.zero;
-            _isJumping = false;
-            _launched = false;
-            _poppedFlight = false;
-            OnCrash?.Invoke();
+            TriggerCrash(impactPoint, impactSpeed, Vector3.zero, 0f);
         }
 
         private void TriggerEdgeCatch()
         {
+            EndCarve(CarveEnd.Cancelled, true);
             _currentSpeed *= 0.5f;
             _currentLeanAngle = 0;
             OnEdgeCatch?.Invoke();
-        }
-
-        public void SetSpeedAfterRecovery()
-        {
-            _currentSpeed = Constants.Speed.WipeoutRecovery * KmhToMs;
         }
 
         /// <summary>
@@ -867,6 +1158,8 @@ namespace Shredsquatch.Player
             MovementLocked = false;
             ExternalVelocity = Vector3.zero;
             ClearGroundSurface();
+            _carve = default;            // no carve and no pull, and no events: everything starts afresh
+            _slideActive = false;
 
             IceAmount = 0f;
             _grip = 1f;
@@ -921,6 +1214,8 @@ namespace Shredsquatch.Player
             _grip = 1f;
             Vector3 forward = transform.forward;
             SetTravel(forward.x, forward.z);
+            _carve = default;            // put down elsewhere: no carve, no pull, no slide
+            _slideActive = false;
 
             _launched = false;
             _poppedFlight = false;

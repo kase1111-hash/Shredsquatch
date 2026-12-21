@@ -293,32 +293,229 @@ namespace Shredsquatch.Tests.Editor
             Assert.Less(Quaternion.Angle(before.UpperBody, after.UpperBody), 0.01f);
         }
 
+        // Every point of the body and the board that should stay out of the snow: (rig-space point, how far
+        // above the snow it must be at least). The head's centre keeps most of its radius clear.
+        private static (Vector3 point, float clear)[] BodyPoints(RiderPose pose)
+        {
+            var points = new System.Collections.Generic.List<(Vector3, float)>
+            {
+                (pose.Pelvis, 0.04f), (pose.Neck, 0.04f), (pose.Head, 0.1f),
+                (pose.HipLeft, 0.04f), (pose.HipRight, 0.04f), (pose.KneeLeft, 0.04f), (pose.KneeRight, 0.04f),
+                (pose.AnkleLeft, 0.04f), (pose.AnkleRight, 0.04f),
+                (pose.ShoulderLeft, 0.04f), (pose.ShoulderRight, 0.04f),
+            };
+            foreach (var corner in new[] { new Vector3(-0.15f, 0f, -0.75f), new Vector3(0.15f, 0f, -0.75f),
+                                           new Vector3(-0.15f, 0f, 0.75f), new Vector3(0.15f, 0f, 0.75f) })
+            {
+                points.Add((pose.BoardPosition + pose.BoardRotation * corner, 0.04f));
+            }
+            return points.ToArray();
+        }
+
+        // Height of a rig-space point over the snow, the slope falling groundPitch degrees ahead of the root
+        private static float OverSlope(RiderPose pose, Vector3 rigPoint, float groundPitch)
+        {
+            Vector3 p = ToRoot(pose, rigPoint);
+            float a = groundPitch * Mathf.Deg2Rad;
+            return (p.y + p.z * Mathf.Tan(a)) * Mathf.Cos(a);
+        }
+
+        /// <summary>
+        /// Runs a wipeout through the solver the way RiderAnimator feeds it from CrashHandler: the phase,
+        /// its progress and the tumble from a WipeoutTimeline, until the rider has been riding again for
+        /// ridingAfter seconds. each: called every frame with the pose, the phase and its progress.
+        /// </summary>
+        private static RiderPose Wipeout(RiderPoseSolver solver, TumblePlan plan, float groundPitch, float ridingAfter,
+            System.Action<RiderPose, WipeoutPhase, float> each = null, bool ridingSwitch = false)
+        {
+            var timeline = new WipeoutTimeline();
+            timeline.Begin(plan);
+            var input = Riding;
+            input.Switch = ridingSwitch;
+            RiderPose pose = solver.Pose;
+            float riding = 0f;
+            for (int frame = 0; frame < 2000; frame++)
+            {
+                timeline.Step(Dt, true);
+                input.Wipeout = timeline.Phase;
+                input.WipeoutProgress = timeline.Progress;
+                input.Tumble = timeline.Tumble;
+                input.Crashed = timeline.Down;
+                input.Recovering = timeline.GettingUp;
+                input.GroundPitch = timeline.Phase == WipeoutPhase.None ? 0f : groundPitch;
+                input.SlideSpeed = timeline.Phase == WipeoutPhase.Tumble ? 8f * WipeoutRules.SlideShare(timeline.Progress) : 0f;
+                pose = solver.Step(input, Dt);
+                each?.Invoke(pose, timeline.Phase, timeline.Progress);
+                if (timeline.Phase != WipeoutPhase.None) continue;
+                riding += Dt;
+                if (riding >= ridingAfter) break;
+            }
+            return pose;
+        }
+
         [Test]
-        public void Crash_TumblesOntoTheBackThenStandsUp()
+        public void Wipeout_TumblesSettlesThenGetsUp()
         {
             Run(_rider, Riding, 1f);
-            var crashed = Riding;
-            crashed.Crashed = true;
+            var plan = WipeoutRules.PlanTumble(60f, 0, 1);
+            float mostTurned = 0f;
+            bool checkedSettle = false, checkedKnees = false;
+            float lowestEyes = float.MaxValue, highestEyes = float.MinValue;
 
-            float lowestEyes = float.MaxValue;
-            RiderPose pose = default;
-            for (int frame = 0; frame < 150; frame++)
+            RiderPose pose = Wipeout(_rider, plan, 15f, 1f, (p, phase, u) =>
             {
-                pose = _rider.Step(crashed, Dt);
-                lowestEyes = Mathf.Min(lowestEyes, ToRoot(pose, pose.CameraPosition).y);
-            }
+                if (phase == WipeoutPhase.Tumble && u > 0.2f && u < 0.6f)
+                {
+                    // Head over heels: past upside down partway through
+                    Vector3 up = p.RigRotation * Vector3.up;
+                    if (up.y < -0.5f) mostTurned = Mathf.Max(mostTurned, 1f);
+                }
+                if (phase == WipeoutPhase.Settle || phase == WipeoutPhase.Tumble && u > 0.95f)
+                {
+                    float eyes = OverSlope(p, p.CameraPosition, 15f);
+                    lowestEyes = Mathf.Min(lowestEyes, eyes);
+                    highestEyes = Mathf.Max(highestEyes, eyes);
+                }
+                if (phase == WipeoutPhase.Settle && u > 0.5f && !checkedSettle)
+                {
+                    checkedSettle = true;
+                    Assert.Less((p.RigRotation * Vector3.forward).y, -0.7f, "lying face down: the chest's forward points into the snow");
+                    Assert.Greater(ToRoot(p, p.Head).z, ToRoot(p, p.Pelvis).z, "head downhill of the hips");
+                }
+                if (phase == WipeoutPhase.GetUp && u >= WipeoutRules.KneesEnd && !checkedKnees)
+                {
+                    checkedKnees = true;
+                    Assert.Less(ToRoot(p, p.KneeLeft).y, ToRoot(p, p.Pelvis).y, "on the knees: knees below the hips");
+                    Assert.Less(ToRoot(p, p.KneeRight).y, ToRoot(p, p.Pelvis).y);
+                    Assert.Less(OverSlope(p, p.HandLeft, 15f), 0.1f, "left hand on the snow");
+                    Assert.Less(OverSlope(p, p.HandRight, 15f), 0.1f, "right hand on the snow");
+                }
+            });
 
-            Assert.Greater((pose.RigRotation * Vector3.forward).y, 0.8f, "should end up looking at the sky");
-            Assert.Less(ToRoot(pose, pose.CameraPosition).y, 0.8f, "should be lying in the snow");
-            Assert.Greater(lowestEyes, 0.15f, "head should stay out of the snow");
-
-            var recovering = Riding;
-            recovering.Recovering = true;
-            Run(_rider, recovering, 1.5f);
-            pose = Run(_rider, Riding, 1f);
-
-            Assert.Less(Quaternion.Angle(Quaternion.identity, pose.RigRotation), 1f);
+            Assert.AreEqual(1f, mostTurned, "the body should turn past upside down mid-tumble");
+            Assert.IsTrue(checkedSettle && checkedKnees);
+            Assert.Greater(lowestEyes, 0.13f, "the eyes stay out of the snow lying down");
+            Assert.Less(highestEyes, 0.5f, "lying in the snow, not floating over it");
+            Assert.Greater((pose.RigRotation * Vector3.up).y, 0.95f, "standing again");
             AssertLegsOnBoard(pose);
+        }
+
+        [Test]
+        public void Wipeout_LimbsMoveDuringTheTumble()
+        {
+            Run(_rider, Riding, 1f);
+            var hands = new System.Collections.Generic.List<Vector3>();
+            var feet = new System.Collections.Generic.List<Vector3>();
+            var boards = new System.Collections.Generic.List<Quaternion>();
+            int frame = 0;
+            Wipeout(_rider, WipeoutRules.PlanTumble(80f, 0, 1), 15f, 0f, (p, phase, u) =>
+            {
+                frame++;
+                if (frame == 10 || frame == 30)
+                {
+                    hands.Add(p.HandLeft - p.Pelvis);
+                    feet.Add(p.AnkleLeft - p.Pelvis);
+                    boards.Add(Quaternion.Inverse(p.Hips) * p.BoardRotation);
+                }
+            });
+
+            Assert.AreEqual(2, hands.Count);
+            Assert.Greater(Vector3.Distance(hands[0], hands[1]), 0.15f, "the hands flail");
+            Assert.Greater(Vector3.Distance(feet[0], feet[1]), 0.05f, "the legs kick");
+            Assert.Greater(Quaternion.Angle(boards[0], boards[1]), 3f, "the board swings against the hips");
+        }
+
+        [Test]
+        public void Wipeout_RestsOnTheSlope_NotUnderIt()
+        {
+            foreach (float groundPitch in new[] { 0f, 20f, 35f })
+            {
+                foreach (var plan in new[] { WipeoutRules.PlanTumble(100f, 0, 1), WipeoutRules.PlanTumble(70f, 0, -1), WipeoutRules.PlanTumble(70f, 1, 1) })
+                {
+                    var rider = new RiderPoseSolver(1.6f, BoardHeight);
+                    Run(rider, Riding, 1f);
+                    float lowest = float.MaxValue;
+                    string where = "";
+                    Wipeout(rider, plan, groundPitch, 0f, (p, phase, u) =>
+                    {
+                        // Up to the push off the hands: after that the rider stands level on the board
+                        if (phase == WipeoutPhase.None || phase == WipeoutPhase.GetUp && u > WipeoutRules.PushEnd) return;
+                        foreach (var (point, clear) in BodyPoints(p))
+                        {
+                            float over = OverSlope(p, point, groundPitch) - clear;
+                            if (over < lowest)
+                            {
+                                lowest = over;
+                                where = phase + " " + u.ToString("0.00");
+                            }
+                        }
+                    });
+                    Assert.GreaterOrEqual(lowest, -0.002f, "pitch " + groundPitch + ", turn " + plan.Turn + ": under the snow at " + where);
+                }
+            }
+        }
+
+        [Test]
+        public void Wipeout_SideTumble_LiesOnThatSide()
+        {
+            foreach (int side in new[] { 1, -1 })
+            {
+                var rider = new RiderPoseSolver(1.6f, BoardHeight);
+                Run(rider, Riding, 1f);
+                bool seen = false;
+                Wipeout(rider, WipeoutRules.PlanTumble(70f, side, 1), 10f, 0f, (p, phase, u) =>
+                {
+                    if (phase != WipeoutPhase.Settle || seen) return;
+                    seen = true;
+                    Assert.Less((p.RigRotation * (side > 0 ? Vector3.right : Vector3.left)).y, -0.8f, "lying on side " + side);
+                });
+                Assert.IsTrue(seen);
+            }
+        }
+
+        [Test]
+        public void Wipeout_LegsNeverStretch()
+        {
+            Run(_rider, Riding, 1f);
+            float longest = 0f;
+            Wipeout(_rider, WipeoutRules.PlanTumble(110f, 0, 1), 25f, 1f, (p, phase, u) =>
+            {
+                longest = Mathf.Max(longest, Vector3.Distance(p.HipLeft, p.AnkleLeft));
+                longest = Mathf.Max(longest, Vector3.Distance(p.HipRight, p.AnkleRight));
+                Assert.AreEqual(RiderPoseSolver.ThighLength, Vector3.Distance(p.HipLeft, p.KneeLeft), 0.001f);
+                Assert.AreEqual(RiderPoseSolver.ShinLength, Vector3.Distance(p.KneeRight, p.AnkleRight), 0.001f);
+            });
+            Assert.LessOrEqual(longest, RiderPoseSolver.ThighLength + RiderPoseSolver.ShinLength + 1e-3f);
+        }
+
+        [Test]
+        public void SwayRoll_RollsTheBody_AndIsIgnoredWhileDown()
+        {
+            Run(_rider, Riding, 1f);
+            var sway = Riding;
+            sway.SwayRoll = 10f;
+            RiderPose pose = _rider.Step(sway, Dt);
+            Assert.AreEqual(-Mathf.Sin(10f * Mathf.Deg2Rad), (pose.RigRotation * Vector3.right).y, 0.02f,
+                "+10 rolls the body 10 degrees toward its right");
+            sway.SwayRoll = -10f;
+            pose = _rider.Step(sway, Dt);
+            Assert.AreEqual(Mathf.Sin(10f * Mathf.Deg2Rad), (pose.RigRotation * Vector3.right).y, 0.02f);
+            pose = Run(_rider, Riding, 0.1f);
+            Assert.Less(Quaternion.Angle(Quaternion.identity, pose.RigRotation), 0.5f, "gone with the sway");
+
+            // Lying in the snow, a sway left over from the landing does not roll the body
+            var a = new RiderPoseSolver(1.6f, BoardHeight);
+            var b = new RiderPoseSolver(1.6f, BoardHeight);
+            var down = Riding;
+            down.Crashed = true;
+            down.Wipeout = WipeoutPhase.Settle;
+            down.WipeoutProgress = 0.5f;
+            down.Tumble = WipeoutRules.PlanTumble(60f, 0, 1);
+            var swaying = down;
+            swaying.SwayRoll = 12f;
+            RiderPose still = Run(a, down, 0.2f);
+            RiderPose swayed = Run(b, swaying, 0.2f);
+            Assert.Less(Quaternion.Angle(still.RigRotation, swayed.RigRotation), 0.01f);
         }
 
         [Test]

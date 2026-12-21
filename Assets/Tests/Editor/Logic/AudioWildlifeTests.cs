@@ -79,7 +79,9 @@ namespace Shredsquatch.Tests.Editor
             {
                 Assert.AreEqual((int)AnimalSounds[i - 1] + 1, (int)AnimalSounds[i], AnimalSounds[i].ToString());
             }
-            Assert.AreEqual((int)SoundId.FoxHide + 1, (int)SoundId.WindLoop);
+            // The next batch's one-shots follow them, and still precede the loops
+            Assert.AreEqual((int)SoundId.FoxHide + 1, (int)SoundId.EscapeRoar);
+            Assert.AreEqual((int)SoundId.TownBells + 1, (int)SoundId.WindLoop);
         }
 
         // ------------------------------------------------------------------ the news -> sound table

@@ -123,7 +123,7 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
-        public void Kicker_HasGroundBodyAndAutoZone()
+        public void Kicker_HasGroundBodyAndTakeoffZone()
         {
             // Null materials must be tolerated
             GameObject root = Track(ParkFeatureBuilder.BuildKicker(ParkPiece.KickerSmall, null));
@@ -147,7 +147,9 @@ namespace Shredsquatch.Tests.Editor
                     RampZone zone = collider.GetComponent<RampZone>();
                     Assert.IsNotNull(zone, collider.name);
                     Assert.AreEqual(JumpController.RampType.SmallBump, zone.Ramp);
-                    Assert.IsTrue(zone.AutoLaunch);
+                    Assert.IsFalse(zone.AutoLaunch, "no auto-jump: the rider pops in the takeoff zone");
+                    Assert.IsTrue(zone.Takeoff);
+                    Assert.AreEqual(-zLip, zone.DeckStartLocalZ, 1e-3f, "the deck starts at the kicker's entry");
                     Assert.AreEqual(zLip, collider.transform.localPosition.z, 1e-4f);
                 }
                 else
@@ -162,6 +164,13 @@ namespace Shredsquatch.Tests.Editor
 
             Assert.AreEqual(1, solids, "solid colliders");
             Assert.AreEqual(1, triggers, "trigger colliders");
+
+            // The lime band before the lip is drawn only, and flat on the deck it casts no shadow
+            Transform band = root.transform.Find("TakeoffBand");
+            Assert.IsNotNull(band, "the kicker has its takeoff band");
+            Assert.IsNotNull(band.GetComponent<MeshRenderer>());
+            Assert.IsNull(band.GetComponent<Collider>());
+            Assert.AreEqual(UnityEngine.Rendering.ShadowCastingMode.Off, band.GetComponent<MeshRenderer>().shadowCastingMode);
         }
 
         [Test]
@@ -574,7 +583,8 @@ namespace Shredsquatch.Tests.Editor
             return 0.5 + 0.5 * System.Math.Sin(x / 83.0 + 0.4) * System.Math.Cos(z / 67.0 - 1.1);
         }
 
-        // The park lines and the runs, and nothing else that shapes the slope or takes ground
+        // The park lines and the runs, and nothing else that shapes the slope or takes ground (the
+        // chairlifts and slalom courses take ground beside the runs, where these chunks' forest is)
         private static TerrainFeatureSettings LinesAndRuns()
         {
             return new TerrainFeatureSettings
@@ -585,7 +595,9 @@ namespace Shredsquatch.Tests.Editor
                 Cliffs = false,
                 Glacier = false,
                 Structures = false,
-                Relief = false
+                Relief = false,
+                Lifts = false,
+                Slalom = false
             };
         }
 

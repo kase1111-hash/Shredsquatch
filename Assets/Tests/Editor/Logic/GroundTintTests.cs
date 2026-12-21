@@ -119,7 +119,7 @@ namespace Shredsquatch.Tests.Editor
             int span = Resolution - 1;
             double spacing = ChunkSize / span;
             int rock = 0, floor = 0;
-            foreach ((int cx, int cz) in new[] { (2, 42), (0, 42), (-1, 43) })
+            foreach ((int cx, int cz) in new[] { (2, 47), (0, 47), (-1, 48) })
             {
                 GroundTint.Build(seed, s, cx, cz, ChunkSize, Apron(seed, s, cx, cz), HeightMultiplier, Grove, uv);
                 int i = 0;
@@ -383,7 +383,7 @@ namespace Shredsquatch.Tests.Editor
             // functions say, from world positions as TerrainGenerator.GenerateHeightMap makes them
             var s = new TerrainFeatureSettings();
             const int seed = 42;
-            var chunks = new[] { (0, 0), (1, 3), (0, 8), (-1, 12), (2, 16), (-1, 20), (1, 20), (-2, 30), (0, 35) };
+            var chunks = new[] { (0, 0), (1, 3), (0, 8), (-1, 12), (2, 16), (-1, 20), (1, 20), (-2, 30), (0, 41) };
             var uv = new float[2 * Resolution * Resolution];
             int groomed = 0, banded = 0, treeRun = 0, iced = 0, bare = 0, forested = 0, hollow = 0, thicketFloor = 0, littered = 0;
 

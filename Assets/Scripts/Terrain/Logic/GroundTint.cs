@@ -275,7 +275,8 @@ namespace Shredsquatch.Terrain
         /// <summary>How groomed the snow at world (x, z) is, 0 to 1: packed on an open, fenced or lit run.</summary>
         public static double Groomed(int seed, TerrainFeatureSettings s, double x, double z)
         {
-            return TrackRow.At(seed, s, RunLayout.TrackOf(x), z).GroomedAt(x);
+            double groomed = TrackRow.At(seed, s, RunLayout.TrackOf(x), z).GroomedAt(x);
+            return CourseMap.SectionAt(z) == CourseSection.Town ? Math.Max(groomed, TownLayout.Packed(seed, x, z)) : groomed;
         }
 
         /// <summary>How much of world (x, z) is the ground of a groomed run's forest bands, 0 to 1.</summary>
@@ -345,7 +346,8 @@ namespace Shredsquatch.Terrain
                 // trees or thickets, so no forest floor either
                 CourseSection section = CourseMap.SectionAt(wz);
                 bool couloir = section == CourseSection.Couloir;
-                bool treeless = iced || couloir || section == CourseSection.TreeLine || section == CourseSection.Moguls;
+                bool town = section == CourseSection.Town;
+                bool treeless = iced || town || couloir || section == CourseSection.TreeLine || section == CourseSection.Moguls;
                 for (int t = 0; t < tracks.Length; t++)
                 {
                     tracks[t] = TrackRow.At(seed, s, firstTrack + t, wz);
@@ -400,6 +402,7 @@ namespace Shredsquatch.Terrain
                     if (couloir) litter = Math.Max(litter, CouloirRockShare(seed, wx, wz));
 
                     double groomed = run.GroomedAt(wx);
+                    if (town) groomed = Math.Max(groomed, TownLayout.Packed(seed, wx, wz));
                     uv[2 * i] = U(ExposureWith(slope, laplacian, rock, groomed, ice, litter, shift));
                     uv[2 * i + 1] = V(Tone(forest, laplacian, groomed));
                 }

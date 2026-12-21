@@ -72,12 +72,14 @@ namespace Shredsquatch.Tricks
             new TrickDefinition(TrickType.Stalefish, "Stalefish", 300, 0.5f)
         };
 
+        // The first two counts of each way, for reference; FlipRules names and pays any count, and
+        // TrickController pays from it
         public static readonly TrickDefinition[] Flips = new TrickDefinition[]
         {
-            new TrickDefinition(TrickType.Frontflip, "Frontflip", 2000, 1.5f, true),
-            new TrickDefinition(TrickType.Backflip, "Backflip", 2000, 1.5f, true),
-            new TrickDefinition(TrickType.DoubleFront, "Double Frontflip", 5000, 2.5f, true),
-            new TrickDefinition(TrickType.DoubleBack, "Double Backflip", 5000, 2.5f, true)
+            new TrickDefinition(TrickType.Frontflip, FlipRules.FlipName(1, 1), FlipRules.FlipPoints(1), FlipRules.SecondsFor(1)),
+            new TrickDefinition(TrickType.Backflip, FlipRules.FlipName(1, -1), FlipRules.FlipPoints(1), FlipRules.SecondsFor(1)),
+            new TrickDefinition(TrickType.DoubleFront, FlipRules.FlipName(2, 1), FlipRules.FlipPoints(2), FlipRules.SecondsFor(2)),
+            new TrickDefinition(TrickType.DoubleBack, FlipRules.FlipName(2, -1), FlipRules.FlipPoints(2), FlipRules.SecondsFor(2))
         };
 
         public static TrickDefinition GetDefinition(TrickType type)
@@ -104,6 +106,7 @@ namespace Shredsquatch.Tricks
         }
     }
 
+    /// <summary>This air's spin and grab; the flip and rodeo live in TrickController's FlipState.</summary>
     [System.Serializable]
     public class ActiveTrick
     {
@@ -113,9 +116,6 @@ namespace Shredsquatch.Tricks
         public GrabType Grab;
         public float GrabStartTime;
         public float GrabHoldDuration;
-        public bool IsFlipping;
-        public float FlipDirection;   // +1 frontflip, -1 backflip
-        public float FlipRotation;
         public bool Completed;
 
         public void Reset()
@@ -126,9 +126,6 @@ namespace Shredsquatch.Tricks
             Grab = GrabType.None;
             GrabStartTime = 0;
             GrabHoldDuration = 0;
-            IsFlipping = false;
-            FlipDirection = 0;
-            FlipRotation = 0;
             Completed = false;
         }
     }

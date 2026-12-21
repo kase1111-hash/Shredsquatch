@@ -20,6 +20,7 @@ namespace Shredsquatch.UI
         public const uint SasquatchColor = 0x7FE9FFFF;      // ice
         public const uint BearColor = 0xD9A066FF;           // honey
         public const uint MogulColor = 0xB98CFFFF;          // boardroom violet
+        public const uint SlalomGateColor = 0x73C7FFFF;     // gate-flag sky blue (0.45, 0.78, 1)
 
         /// <summary>The popup word over the points ("POP!").</summary>
         public const uint WordColor = UiColors.White;
@@ -55,6 +56,7 @@ namespace Shredsquatch.UI
                 ScoreTargetKind.Sasquatch => SasquatchColor,
                 ScoreTargetKind.Bear => BearColor,
                 ScoreTargetKind.Mogul => MogulColor,
+                ScoreTargetKind.SlalomGate => SlalomGateColor,
                 _ => UiColors.Gold
             };
         }

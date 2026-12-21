@@ -14,8 +14,10 @@ namespace Shredsquatch.Audio
     /// Decides what the game sounds like from moment to moment: turns gameplay events into
     /// one-shots, keeps the wind, snow, ice and grind loops in step with the rider, gives the
     /// Sasquatch its footfalls, breath and growls, gives the animals their calls and the chased
-    /// bear its breath (GameAudioDirector.Wildlife.cs), gives the rider a voice (RiderMood decides
-    /// when) and picks the music for the state of the chase. AudioManager does the actual playing.
+    /// bear its breath (GameAudioDirector.Wildlife.cs), plays the chase's, the slalom's, the town's
+    /// and the lifts' news and the town's bells (GameAudioDirector.Town.cs), gives the rider a
+    /// voice (RiderMood decides when) and picks the music for the state of the chase.
+    /// AudioManager does the actual playing.
     /// </summary>
     public partial class GameAudioDirector : MonoBehaviour
     {
@@ -71,6 +73,12 @@ namespace Shredsquatch.Audio
 
         // Down a crevasse: the beds cut and the music sinks; at the bottom, silence
         private bool _falling;
+        // One thump a touchdown: JumpController's OnLand and TrickController's grade (OnLanded) come
+        // in the same frame in either order, so the touchdown's sound is played in LateUpdate
+        private bool _landPending;
+        private float _landPendingAir;
+        private bool _landPendingClean;
+        private int _sketchyFrame = -1;
         private bool _squashed;
 
         private AchievementManager _achievements;
@@ -140,6 +148,7 @@ namespace Shredsquatch.Audio
             {
                 _jump.OnJump -= HandleJump;
                 _jump.OnLand -= HandleLand;
+                _jump.OnPerfectPop -= HandlePerfectPop;
             }
             if (_crash != null)
             {
@@ -152,6 +161,7 @@ namespace Shredsquatch.Audio
                 _tricks.OnTrickCompleted -= HandleTrick;
                 _tricks.OnComboUpdated -= HandleCombo;
                 _tricks.OnGrabStarted -= HandleGrab;
+                _tricks.OnLanded -= HandleLanded;
             }
             if (_rails != null)
             {
@@ -180,6 +190,7 @@ namespace Shredsquatch.Audio
             {
                 _jump.OnJump += HandleJump;
                 _jump.OnLand += HandleLand;
+                _jump.OnPerfectPop += HandlePerfectPop;
             }
             if (_crash != null)
             {
@@ -192,6 +203,7 @@ namespace Shredsquatch.Audio
                 _tricks.OnTrickCompleted += HandleTrick;
                 _tricks.OnComboUpdated += HandleCombo;
                 _tricks.OnGrabStarted += HandleGrab;
+                _tricks.OnLanded += HandleLanded;
             }
             if (_rails != null)
             {
@@ -319,6 +331,7 @@ namespace Shredsquatch.Audio
 
                 UpdateChase(audio, Time.deltaTime);
                 UpdateWildlife(audio);
+                UpdateTown(Time.deltaTime);
 
                 // A trick whose combo count never followed it still gets its cheer
                 if (_trickWaiting) LandTrick(1);
@@ -600,6 +613,7 @@ namespace Shredsquatch.Audio
             _falling = false;
             _squashed = false;
             ResetWildlife();
+            ResetTown();
 
             AudioManager audio = AudioManager.Instance;
             if (audio != null)
@@ -652,9 +666,12 @@ namespace Shredsquatch.Audio
             _targetStreak = now - _lastTargetTime <= TargetStreakWindow ? Mathf.Min(_targetStreak + 1, PitchLadder.TargetRungs - 1) : 0;
             _lastTargetTime = now;
 
+            // A slalom gate rings its own bell up the same ladder: gates come about a second apart,
+            // inside the streak window, so the ladder climbs gate by gate
             if (AudioManager.Instance != null)
             {
-                AudioManager.Instance.PlayPitched(SoundId.ScorePop, PitchLadder.Target(_targetStreak), 0.9f);
+                SoundId id = target.Kind == ScoreTargetKind.SlalomGate ? SoundId.GatePass : SoundId.ScorePop;
+                AudioManager.Instance.PlayPitched(id, PitchLadder.Target(_targetStreak), 0.9f);
             }
         }
 
@@ -678,16 +695,52 @@ namespace Shredsquatch.Audio
         private void HandleLand(float airTime, bool wasClean)
         {
             if (airTime < MinLandingAirtime) return;
+            _landPending = true;
+            _landPendingAir = airTime;
+            _landPendingClean = wasClean;
+        }
 
-            if (airTime >= HardLandingAirtime || !wasClean)
+        /// <summary>How the landing was judged: a stomp slaps down, a sketchy landing makes the touchdown's thump a hard one.</summary>
+        private void HandleLanded(LandingResult result)
+        {
+            switch (result.Grade)
             {
-                Play(SoundId.LandHard, Mathf.Lerp(0.7f, 1f, Mathf.InverseLerp(HardLandingAirtime, 3f, airTime)));
-            }
-            else
-            {
-                Play(SoundId.LandSoft, Mathf.Lerp(0.5f, 1f, Mathf.InverseLerp(MinLandingAirtime, HardLandingAirtime, airTime)));
+                case LandingGrade.Stomp:
+                    Play(SoundId.Stomp);
+                    break;
+                case LandingGrade.Sketchy:
+                    _sketchyFrame = Time.frameCount;
+                    break;
             }
         }
+
+        /// <summary>Plays this frame's touchdown once: hard after a long air or a sketchy grade, soft otherwise.</summary>
+        private void LateUpdate()
+        {
+            bool sketchy = _sketchyFrame == Time.frameCount;
+            if (_landPending)
+            {
+                float airTime = _landPendingAir;
+                if (sketchy || airTime >= HardLandingAirtime || !_landPendingClean)
+                {
+                    Play(SoundId.LandHard, sketchy && airTime < HardLandingAirtime
+                        ? 0.8f
+                        : Mathf.Lerp(0.7f, 1f, Mathf.InverseLerp(HardLandingAirtime, 3f, airTime)));
+                }
+                else
+                {
+                    Play(SoundId.LandSoft, Mathf.Lerp(0.5f, 1f, Mathf.InverseLerp(MinLandingAirtime, HardLandingAirtime, airTime)));
+                }
+            }
+            else if (sketchy)
+            {
+                Play(SoundId.LandHard, 0.8f);
+            }
+            _landPending = false;
+            _sketchyFrame = -1;
+        }
+
+        private void HandlePerfectPop(int points) => Play(SoundId.PerfectPop);
 
         private void HandleCrash()
         {

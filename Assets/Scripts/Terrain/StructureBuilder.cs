@@ -11,7 +11,8 @@ namespace Shredsquatch.Terrain
     /// <summary>
     /// Builds the cabins and ski lodges that StructureLayout places, in the chunk that owns each.
     /// A cabin is ridden as a ramp: a snow drift up its buried uphill roof to a lip on the ridge,
-    /// with an auto-launch zone there, a roof the rider slides off if too slow to launch, and
+    /// with a kicker's takeoff zone there (the lime band: jump in it to pop; it never launches on
+    /// its own), a roof the rider slides off if they ride over without jumping, and
     /// walls and a plinth that are solid only where the drift, the roof and the landing leave
     /// room. A lodge is a landmark and a solid. Rideable parts go on the Ground layer untagged;
     /// crash solids are boxes tagged Rock on the Obstacles layer. The layout has already kept the
@@ -137,7 +138,8 @@ namespace Shredsquatch.Terrain
         /// <summary>
         /// A cabin root at the origin, level and unscaled, its origin on the drift's entry edge:
         /// the drift (the ridden body), the roof slab, the walls, the plinth reaching plinthDepth
-        /// below the floor, the lip stripe, the auto-launch zone on the lip and the model.
+        /// below the floor, the lip stripe and takeoff band, the takeoff zone over the run-up and
+        /// drift, and the model.
         /// </summary>
         public static GameObject BuildCabin(in Structure cabin, float plinthDepth, ParkMaterials mats)
         {
@@ -177,20 +179,17 @@ namespace Shredsquatch.Terrain
                     new Vector3(CabinArt.RoofHalfWidth * 2f, 1f, CabinArt.PlinthLength), plinthDepth);
                 ParkFeatureBuilder.DrawAsProp(ArtMeshFactory.AttachModel(CabinPlinthKey, CabinArt.BuildPlinth, plinth, template), true);
 
-                // The lip as every kicker marks it: an orange stripe on the last 0.3 m of the drift
-                float angle = CabinArt.DeckAngle;
-                float angleRad = angle * Mathf.Deg2Rad;
-                ParkFeatureBuilder.AddVisualCube(t, "LipStripe",
-                    new Vector3(0f, CabinArt.YLip - 0.15f * Mathf.Sin(angleRad) + 0.03f, CabinArt.ZLip - 0.15f * Mathf.Cos(angleRad)),
-                    Quaternion.Euler(-angle, 0f, 0f), new Vector3(CabinArt.GableX * 2f, 0.05f, 0.3f), marker);
-
-                // Covers the last 5.5 m of the drift plus 0.5 m past the lip
-                var zone = new GameObject("LaunchZone");
-                zone.transform.SetParent(t, false);
-                zone.transform.localPosition = new Vector3(0f, CabinArt.YLip, CabinArt.ZLip);
-                zone.transform.localRotation = Quaternion.identity;
-                ParkFeatureBuilder.ConfigureZone(zone, JumpController.RampType.CabinAFrame, true, Constants.Launch.KickerMaxEntryAngle,
-                    new Vector3(0f, 1.0f, -2.5f), new Vector3(CabinArt.GableX * 2f + 1f, 4.5f, 6f));
+                // The lip as every kicker marks it (an orange stripe on the last 0.3 m of the drift),
+                // the lime band before it and the takeoff zone over the run-up and drift
+                ParkFeatureBuilder.AddTakeoffZone(t, new TakeoffSpec
+                {
+                    Ramp = JumpController.RampType.CabinAFrame,
+                    Lip = new Vector3(0f, CabinArt.YLip, CabinArt.ZLip),
+                    Yaw = 0f,
+                    DeckAngle = CabinArt.DeckAngle,
+                    DeckLength = CabinArt.ZLip / Mathf.Cos(CabinArt.DeckAngle * Mathf.Deg2Rad),
+                    Width = CabinArt.GableX * 2f
+                }, mats);
 
                 // The cabin itself: drawn only, its windows casting no shadow
                 int variant = Variant(cabin.Variant, CabinArt.Variants);

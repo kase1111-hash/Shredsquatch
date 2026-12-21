@@ -7,6 +7,8 @@ using Shredsquatch.Audio;
 using Shredsquatch.Audio.Synth;
 using Shredsquatch.Core;
 using Shredsquatch.Progression;
+using Shredsquatch.Sasquatch;
+using Shredsquatch.Slalom;
 using Shredsquatch.UI.Layout;
 using Shredsquatch.Wildlife;
 using RiderPreview = Shredsquatch.Player.RiderPreview;
@@ -73,6 +75,14 @@ namespace Shredsquatch.UI
         private readonly List<string> _runAchievements = new List<string>();
         private int _runBearsTagged;
         private int _runMogulsMugged;
+        private int _runEscapes;
+        private int _runGiveUps;
+        private int _runSlaloms;
+        private int _runCleanSlaloms;
+
+        // The results' news lines: every candidate in priority order, and the ones shown
+        private readonly string[] _newsCandidates = new string[4];
+        private readonly string[] _newsPicked = new string[ResultsNews.MaxNewsLines];
         private readonly StringBuilder _builder = new StringBuilder(256);
 
         // The results rows' labels, with and without the targets row
@@ -124,8 +134,11 @@ namespace Shredsquatch.UI
                 HandleStateChanged(gm.CurrentState);
             }
 
-            // A bear tagged on the run is named on its results
+            // A bear tagged on the run is named on its results, and so are the Sasquatches shaken
+            // off and the slaloms ridden
             WildlifeEvents.Happened += HandleWildlife;
+            ChaseEvents.Happened += HandleChase;
+            SlalomEvents.OnNews += HandleSlalom;
 
             // The on-screen pause button, and the footers' words for the controls in use
             ControlScheme.PauseRequested += HandlePauseRequested;
@@ -154,6 +167,8 @@ namespace Shredsquatch.UI
             }
 
             WildlifeEvents.Happened -= HandleWildlife;
+            ChaseEvents.Happened -= HandleChase;
+            SlalomEvents.OnNews -= HandleSlalom;
             ControlScheme.PauseRequested -= HandlePauseRequested;
             ControlScheme.Changed -= HandleSchemeChanged;
 
@@ -180,14 +195,35 @@ namespace Shredsquatch.UI
         private void HandleRunStarted()
         {
             _runAchievements.Clear();
-            _runBearsTagged = 0;
-            _runMogulsMugged = 0;
+            ClearRunNews();
         }
 
         private void HandleReturnedToMenu()
         {
+            ClearRunNews();
+        }
+
+        private void ClearRunNews()
+        {
             _runBearsTagged = 0;
             _runMogulsMugged = 0;
+            _runEscapes = 0;
+            _runGiveUps = 0;
+            _runSlaloms = 0;
+            _runCleanSlaloms = 0;
+        }
+
+        private void HandleChase(ChaseNews news)
+        {
+            if (news.Moment == ChaseMoment.Escaped) _runEscapes = news.Escapes;
+            else if (news.Moment == ChaseMoment.GaveUp) _runGiveUps = news.GiveUps;
+        }
+
+        private void HandleSlalom(SlalomNews news)
+        {
+            if (news.Moment != SlalomMoment.Finished) return;
+            _runSlaloms++;
+            if (news.Clean) _runCleanSlaloms++;
         }
 
         private void HandleTargetScored(TargetScore score)
@@ -628,21 +664,23 @@ namespace Shredsquatch.UI
             int rank = FindRank(run.Distance);
             if (rank > 0) _builder.Append("Leaderboard rank #").Append(rank).Append('\n');
 
-            // The chase the rider won: "Tagged a bear!"
-            string bears = WildlifeText.BearsTagged(_runBearsTagged);
-            if (bears != null) _builder.Append(bears).Append('\n');
-
-            // The business moguls the rider bumped: "Mugged the business mogul!"
-            string mugs = MogulText.Mugged(_runMogulsMugged);
-            if (mugs != null) _builder.Append(mugs).Append('\n');
+            // The run's news, two lines at most, in this order: the Sasquatches shaken off
+            // ("Escaped the Sasquatch!"), the bears tagged ("Tagged a bear!"), the slaloms ridden
+            // ("Rode a clean slalom!") and the business moguls bumped ("Mugged the business mogul!")
+            _newsCandidates[0] = ChaseText.News(_runEscapes, _runGiveUps);
+            _newsCandidates[1] = WildlifeText.BearsTagged(_runBearsTagged);
+            _newsCandidates[2] = SlalomMeter.News(_runSlaloms, _runCleanSlaloms);
+            _newsCandidates[3] = MogulText.Mugged(_runMogulsMugged);
+            int newsLines = ResultsNews.Pick(_newsCandidates, _newsPicked);
+            for (int i = 0; i < newsLines; i++) _builder.Append(_newsPicked[i]).Append('\n');
 
             for (int i = 0; i < result.Unlocks.Count; i++)
             {
                 _builder.Append("\nUnlocked: ").Append(result.Unlocks[i]);
             }
-            // The panel has room for a handful of lines (one fewer achievement for each line a
-            // bear or a mug took, never fewer than two); summarise the rest
-            int shownAchievements = ResultsNews.ShownAchievements((bears != null ? 1 : 0) + (mugs != null ? 1 : 0));
+            // The panel has room for a handful of lines (one fewer achievement for each line the
+            // news took, never fewer than two); summarise the rest
+            int shownAchievements = ResultsNews.ShownAchievements(newsLines);
             for (int i = 0; i < _runAchievements.Count && i < shownAchievements; i++)
             {
                 _builder.Append("\nAchievement: ").Append(_runAchievements[i]);

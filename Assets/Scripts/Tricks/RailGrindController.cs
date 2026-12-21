@@ -5,20 +5,6 @@ using Shredsquatch.Powerups;
 
 namespace Shredsquatch.Tricks
 {
-    public enum RailType
-    {
-        FallenPine,     // 150 pts/sec
-        FenceRail,      // 200 pts/sec
-        LogPile,        // 250 pts/sec
-        MetalBarrier,   // 300 pts/sec
-        CabinRidge,     // 350 pts/sec
-        PipeRail,       // 400 pts/sec
-        ChairliftCable, // 200-400 pts/sec
-        FunBox,         // 400 pts/sec (park box, ridden on top)
-        FlatBox,        // 450 pts/sec
-        DownBox         // 500 pts/sec
-    }
-
     public class RailGrindController : MonoBehaviour
     {
         [Header("References")]
@@ -60,6 +46,20 @@ namespace Shredsquatch.Tricks
         private float _offBoxTimer;
         private float _boxEntryProgress;     // Deck progress where the slide began
 
+        // Grind lines (GrindSurface.IsLine)
+        private GrindLineGate _lineGate;
+        private int _lineCap;                // Most per-metre points this grind pays; 0 = no cap
+        private int _lineEarned;             // Per-metre points paid this grind, against the cap
+        private GrindSurface _lastLine;
+        private float _lastLineLeftAt = float.NegativeInfinity;
+
+        // A hop off a grouped or high line keeps the grind for a re-snap: the score, timer and cap wait
+        // here (with _isGrinding false) until the rider lands back on the line or the hold runs out
+        private bool _hopHeld;
+        private float _heldSince;
+        private float _heldOffFor;           // Seconds grounded off the line while held
+        private bool _heldAirborne;          // The hop has left the deck (a re-snap needs that first)
+
         // Properties
         public bool IsGrinding => _isGrinding;
         public bool IsBoxGrinding => _isGrinding && _isBoxGrind;
@@ -76,6 +76,58 @@ namespace Shredsquatch.Tricks
         public event System.Action<string> OnGrindStart;         // rail name
         public event System.Action OnGrindFail;
 
+        /// <summary>The box or grind line being ridden on top of; null otherwise (tag-rail grinds included).</summary>
+        public GrindSurface CurrentSurface => _isGrinding && _isBoxGrind ? _boxSurface : null;
+
+        /// <summary>Riding a grind line (GrindSurface.IsLine): IsBoxGrinding is also true, so the pose is the box pose.</summary>
+        public bool IsLineGrinding
+        {
+            get
+            {
+                GrindSurface surface = CurrentSurface;
+                return surface != null && surface.IsLine;
+            }
+        }
+
+        /// <summary>Riding a high grind line (a lift cable).</summary>
+        public bool IsHighGrinding => IsLineGrinding && CurrentSurface.High;
+
+        /// <summary>The grind line last ridden (kept after it ends, for the lifts' hop and knock checks); null when none.</summary>
+        public GrindSurface LastLine => _lastLine != null ? _lastLine : null;
+
+        /// <summary>Seconds since the rider left LastLine (0 while on it; +Infinity when there is none).</summary>
+        public float SinceLeftLine
+        {
+            get
+            {
+                if (IsLineGrinding) return 0f;
+                if (LastLine == null) return float.PositiveInfinity;
+                return Time.time - _lastLineLeftAt;
+            }
+        }
+
+        /// <summary>
+        /// A hop off a grouped or high line is held for a re-snap: landing back on that line, its
+        /// GrindSurface.Next or a line of its LineGroup within GrindLineRules.HopTime (and within
+        /// ResnapTime of touching the snow) carries the same grind on.
+        /// </summary>
+        public bool IsHopHeld => _hopHeld;
+
+        /// <summary>A grind line ended without paying (balance fail, KnockOff, crash, reset): the deck closes and the rider drops to the snow.</summary>
+        public event System.Action<GrindSurface> OnLineDropped;
+
+        /// <summary>
+        /// Knock the rider off the grind line they are on (a lift chair, a car): the grind fails
+        /// (OnGrindFail, no points), the deck closes and the rider drops to the snow. False, doing
+        /// nothing, when not on a line.
+        /// </summary>
+        public bool KnockOff()
+        {
+            if (!IsLineGrinding) return false;
+            EndGrind(false);
+            return true;
+        }
+
         private void Awake()
         {
             if (_physics == null) _physics = GetComponent<SnowboardPhysics>();
@@ -83,6 +135,8 @@ namespace Shredsquatch.Tricks
             if (_trickController == null) _trickController = GetComponent<TrickController>();
             _jumpController = GetComponent<JumpController>();
             _powerups = GetComponent<PowerupManager>();
+            _lineGate = GetComponent<GrindLineGate>();
+            if (_lineGate == null) _lineGate = gameObject.AddComponent<GrindLineGate>();
         }
 
         private void Start()
@@ -120,10 +174,11 @@ namespace Shredsquatch.Tricks
             if (state != GameState.Playing)
             {
                 // Game over, menu or no manager: don't carry a stale grind into the next run
-                if (_isGrinding && state != GameState.Paused) CancelGrind();
+                if ((_isGrinding || _hopHeld) && state != GameState.Paused) CancelGrind();
                 return;
             }
 
+            UpdateHeldHop();
             UpdateBoxContact();
             if (!_isGrinding) return;
 
@@ -134,6 +189,9 @@ namespace Shredsquatch.Tricks
 
         public void StartGrind(Transform rail, RailType type, float entryRotation = 0f)
         {
+            // A held hop that ends on something else pays out first
+            if (_hopHeld) ResolveHeldHop();
+
             _isGrinding = true;
             _currentRail = rail;
             _currentRailType = type;
@@ -150,6 +208,8 @@ namespace Shredsquatch.Tricks
             _boxEntryProgress = 0f;
             _scoreRemainder = 0f;
             _grabAwarded = false;
+            _lineCap = 0;
+            _lineEarned = 0;
 
             // Apply spin entry bonus
             if (Mathf.Abs(entryRotation) >= 180f)
@@ -177,10 +237,23 @@ namespace Shredsquatch.Tricks
                 // A ragdolling rider (edge catch on the lead-in) can slide onto the deck: that is no slide
                 if (onDeck && surface != _bailedSurface && !_physics.MovementLocked)
                 {
+                    // Back on the line hopped off (or the next one, or one of its group): the same grind
+                    if (_hopHeld && _heldAirborne && _boxSurface != null
+                        && (surface == _boxSurface || _boxSurface.CarriesOnTo(surface)))
+                    {
+                        _hopHeld = false;
+                        _isGrinding = true;
+                        CarryOnTo(surface);
+                        return;
+                    }
+
                     StartGrind(surface.transform, surface.Type);
                     _isBoxGrind = true;
                     _boxSurface = surface;
                     _boxEntryProgress = surface.GetProgress(transform.position);
+                    _lineCap = surface.IsLine ? GrindLineRules.Cap(surface.Type, surface.PointsCap) : 0;
+                    _lineEarned = 0;
+                    if (surface.IsLine) _lastLine = surface;
                 }
                 return;
             }
@@ -191,14 +264,73 @@ namespace Shredsquatch.Tricks
             {
                 _offBoxTimer = 0f;
             }
+            else if (onDeck && _boxSurface != null && _boxSurface.CarriesOnTo(surface))
+            {
+                // The line runs on into the next one (or a line of its group): same trick, score and timer
+                CarryOnTo(surface);
+            }
             else
             {
                 _offBoxTimer += Time.deltaTime;
-                if (_offBoxTimer > Constants.Box.ExitGrace)
+                if (_offBoxTimer > ExitGrace(_boxSurface))
                 {
                     EndBoxGrind(false);
                 }
             }
+        }
+
+        /// <summary>Seconds off the deck before a slide ends: chained and grouped lines wait for a re-snap.</summary>
+        private static float ExitGrace(GrindSurface surface)
+        {
+            if (surface != null && surface.IsLine && (surface.Next != null || surface.LineGroup != 0))
+            {
+                return GrindLineRules.ResnapTime;
+            }
+            return Constants.Box.ExitGrace;
+        }
+
+        /// <summary>Carry the grind on to a line that continues the one ridden, keeping its score, timer and cap.</summary>
+        private void CarryOnTo(GrindSurface surface)
+        {
+            // Cleared on a chain means entered near the start of the first line and left near the end of the last
+            _boxEntryProgress = _boxEntryProgress <= 1f - GrindLineRules.ClearShare ? 0f : 1f;
+            _railProgress = 0f;
+            _boxSurface = surface;
+            _currentRail = surface.transform;
+            _isBoxGrind = true;
+            _offBoxTimer = 0f;
+            _lastLine = surface;
+        }
+
+        /// <summary>A held hop pays out when it runs out: in the air too long, or on the snow past the re-snap time.</summary>
+        private void UpdateHeldHop()
+        {
+            if (!_hopHeld) return;
+
+            if (_boxSurface == null)
+            {
+                ResolveHeldHop();
+                return;
+            }
+
+            if (_physics != null && !_physics.IsGrounded) _heldAirborne = true;
+            bool grounded = _physics != null && _physics.IsGrounded && _physics.CurrentGrindSurface == null;
+            _heldOffFor = grounded ? _heldOffFor + Time.deltaTime : 0f;
+
+            if (Time.time - _heldSince > GrindLineRules.HopTime || _heldOffFor > GrindLineRules.ResnapTime)
+            {
+                ResolveHeldHop();
+            }
+        }
+
+        /// <summary>Pay a held hop as a jump off the line.</summary>
+        private void ResolveHeldHop()
+        {
+            if (!_hopHeld) return;
+            _hopHeld = false;
+            _heldOffFor = 0f;
+            _isGrinding = true;
+            EndBoxGrind(true);
         }
 
         private void UpdateGrind()
@@ -212,24 +344,21 @@ namespace Shredsquatch.Tricks
             // Track distance traveled (speed in m/s * time)
             _grindDistance += _physics.CurrentSpeed * Time.deltaTime;
 
-            // Points per second based on rail type
-            float pointsPerSec = GetRailPointsPerSecond(_currentRailType);
-
-            // Bonus for long grinds
-            if (_grindDuration > 5f)
-            {
-                pointsPerSec *= 2f; // Double for 5+ seconds
-            }
-            else if (_grindDuration > 2f)
-            {
-                pointsPerSec *= 1.33f; // +33% for 2-5 seconds
-            }
+            // Lines pay per metre ridden; boxes and tag rails per second. Long grinds pay more
+            // (x1.33 after 2 s, x2 after 5 s).
+            float rate = IsLineGrinding
+                ? GrindLineRules.PointsPerMetre(_currentRailType) * _physics.CurrentSpeed
+                : GetRailPointsPerSecond(_currentRailType);
 
             // Carry the fraction between frames so no points are lost to per-frame rounding
-            _scoreRemainder += pointsPerSec * Time.deltaTime;
+            _scoreRemainder += rate * GrindLineRules.DurationScale(_grindDuration) * Time.deltaTime;
             int wholePoints = Mathf.FloorToInt(_scoreRemainder);
-            _grindScore += wholePoints;
             _scoreRemainder -= wholePoints;
+
+            // A line's cap holds its per-metre points only; the spin, grab, ollie and clear bonuses are not capped
+            if (_lineCap > 0) wholePoints = Mathf.Min(wholePoints, _lineCap - _lineEarned);
+            _lineEarned += wholePoints;
+            _grindScore += wholePoints;
 
             // Check for grab while grinding (the bonus pays once per grind)
             if (_input.GrabInput > 0)
@@ -261,8 +390,11 @@ namespace Shredsquatch.Tricks
             // Player input affects balance
             float balanceInput = _input.SteerInput;
 
-            // Boxes are wider than rails, so balancing on them is more forgiving
-            float sensitivity = _isBoxGrind ? Constants.Box.BalanceSensitivity : _balanceSensitivity;
+            // Boxes, benches and ledges are wider than rails, so balancing on them is more forgiving;
+            // thin rails and cables keep the rail sensitivity even when ridden as lines
+            float sensitivity = _isBoxGrind && (!IsLineGrinding || GrindLineRules.BoxLike(_currentRailType))
+                ? Constants.Box.BalanceSensitivity
+                : _balanceSensitivity;
 
             if (Mathf.Abs(balanceInput) > 0.1f)
             {
@@ -372,6 +504,22 @@ namespace Shredsquatch.Tricks
 
             if (_isBoxGrind)
             {
+                // A hop off a grouped or high line (over a lift chair) waits for a re-snap
+                GrindSurface line = CurrentSurface;
+                if (line != null && line.IsLine && (line.LineGroup != 0 || line.High)
+                    && _jumpController != null && !_jumpController.LastLaunchWasAuto)
+                {
+                    _isGrinding = false;
+                    _hopHeld = true;
+                    _heldSince = Time.time;
+                    _heldOffFor = 0f;
+                    _heldAirborne = false;
+                    _offBoxTimer = 0f;
+                    _lastLine = line;
+                    _lastLineLeftAt = Time.time;
+                    return;
+                }
+
                 EndBoxGrind(true);
             }
             else
@@ -396,17 +544,20 @@ namespace Shredsquatch.Tricks
         {
             if (!_isGrinding || !_isBoxGrind) return;
 
-            // Clipping a corner is not a slide
+            // Clipping a corner is not a slide (and riding off it is no drop)
             if (_grindDistance < Constants.Box.MinSlideDistance)
             {
-                CancelGrind();
+                ClearGrind();
                 return;
             }
 
             // Pays for riding on near the start and off near the end, not for a landing near the far end.
             // Each end is judged on its own: both are snapped to whole frames, so their difference can fall
             // short of ClearProgress on a full ride at low frame rates.
-            if (_boxEntryProgress <= 1f - Constants.Box.ClearProgress && _railProgress >= Constants.Box.ClearProgress)
+            bool cleared = IsLineGrinding
+                ? GrindLineRules.Cleared(_boxEntryProgress, _railProgress)
+                : _boxEntryProgress <= 1f - Constants.Box.ClearProgress && _railProgress >= Constants.Box.ClearProgress;
+            if (cleared)
             {
                 _grindScore += Constants.Box.ClearBonus;
             }
@@ -423,6 +574,14 @@ namespace Shredsquatch.Tricks
         public void EndGrind(bool success, bool jumped = false)
         {
             if (!_isGrinding) return;
+
+            bool onLine = IsLineGrinding;
+            GrindSurface line = _boxSurface;
+            if (onLine)
+            {
+                _lastLine = line;
+                _lastLineLeftAt = Time.time;
+            }
 
             // Falling off a box blocks an instant re-grind of the same box
             if (!success && _isBoxGrind) _bailedSurface = _boxSurface;
@@ -457,6 +616,12 @@ namespace Shredsquatch.Tricks
             }
             else
             {
+                // A failed line closes its deck so the rider drops to the snow
+                if (onLine)
+                {
+                    _lineGate.Drop(line);
+                    OnLineDropped?.Invoke(line);
+                }
                 OnGrindFail?.Invoke();
             }
 
@@ -465,13 +630,33 @@ namespace Shredsquatch.Tricks
             _isBoxGrind = false;
             _boxSurface = null;
             _scoreRemainder = 0f;
+            _lineCap = 0;
+            _lineEarned = 0;
         }
 
         /// <summary>
-        /// End any grind silently: no score and no events (crash, teleport, run reset, game over).
+        /// End any grind silently: no score and no grind events (crash, teleport, run reset, game
+        /// over). A grind line (or a hop held over one) closes its deck and raises OnLineDropped.
         /// </summary>
         public void CancelGrind()
         {
+            bool onLine = (_isGrinding || _hopHeld) && _isBoxGrind && _boxSurface != null && _boxSurface.IsLine;
+            if (onLine)
+            {
+                GrindSurface line = _boxSurface;
+                _lastLine = line;
+                _lastLineLeftAt = Time.time;
+                _lineGate.Drop(line);
+                OnLineDropped?.Invoke(line);
+            }
+            ClearGrind();
+        }
+
+        /// <summary>Forget the grind: no score and no events.</summary>
+        private void ClearGrind()
+        {
+            _hopHeld = false;
+            _heldOffFor = 0f;
             _isGrinding = false;
             _isBoxGrind = false;
             _boxSurface = null;
@@ -479,6 +664,8 @@ namespace Shredsquatch.Tricks
             _grindScore = 0;
             _scoreRemainder = 0f;
             _isHoldingGrab = false;
+            _lineCap = 0;
+            _lineEarned = 0;
         }
 
         private int GetRailPointsPerSecond(RailType type)
@@ -513,6 +700,9 @@ namespace Shredsquatch.Tricks
                 RailType.FunBox => "Fun Box",
                 RailType.FlatBox => "Flat Box",
                 RailType.DownBox => "Down Box",
+                RailType.Bench => "Bench",
+                RailType.Ledge => "Ledge",
+                RailType.Cable => "Lift Cable",
                 _ => "Rail"
             };
         }

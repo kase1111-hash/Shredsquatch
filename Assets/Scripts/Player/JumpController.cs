@@ -15,7 +15,7 @@ namespace Shredsquatch.Player
         [Header("Jump Settings")]
         [SerializeField] private float _baseJumpForce = 8f;
         [SerializeField] private float _chargeRate = 1f;
-        [Tooltip("Ramp zones marked AutoLaunch throw the rider at their lip without a button press.")]
+        [Tooltip("Ramp zones marked AutoLaunch (drops and cliffs) throw the rider at their lip without a button press.")]
         [SerializeField] private bool _autoLaunchOffLips = true;
 
         // State
@@ -42,6 +42,20 @@ namespace Shredsquatch.Player
         // Feet within this height of a lip count as being carried up the deck to it
         private const float LipCarryHeight = 0.35f;
 
+        // The kicker takeoff the rider is in (UpdateTakeoff), its lip and the armed pop (TakeoffRules)
+        private RampZone _takeoffZone;            // nearest takeoff zone whose lip is ahead (or at most PastLip behind)
+        private float _takeoffMetres;             // horizontal metres to its lip, negative past it
+        private float _takeoffClosing;            // m/s toward the lip (horizontal velocity along the zone's axis)
+        private float _takeoffFromDeck;           // metres past the deck's entry edge
+        private bool _takeoffGates;               // MinSpeed and MaxEntryAngle pass
+        private RampZone _takeoffMemory;          // a takeoff zone just left past its lip: a late release still pops
+        private float _takeoffMemoryUntil = -1f;
+        private RampZone _armedZone;              // a release in the zone waiting for the lip
+        private TakeoffGrade _armedGrade;
+        private float _armedCharge01;
+        private float _armedAt;
+        private TakeoffGrade _launchGrade;        // the grade the next Launch reports (then None)
+
         // Properties
         public float AirTime => _airTime;
         public bool IsAirborne => !_physics.IsGrounded;
@@ -51,10 +65,48 @@ namespace Shredsquatch.Player
         public bool IsCharging => _isCharging && _input.JumpHeld && _physics.IsGrounded;
         public float ChargeProgress => IsCharging ? Mathf.Clamp01(_chargeTime / Constants.Jump.ChargeTimeMax) : 0f;
 
+        // The kicker takeoff (TakeoffRules): kickers no longer launch on their own; a jump timed
+        // into the last moments before the lip pops at the lip.
+
+        /// <summary>On the snow (or within GroundedGrace) in a kicker's takeoff zone: the lip TakeoffRules.Window s or less away, gates passing. The HUD's "JUMP!".</summary>
+        public bool InTakeoffZone
+        {
+            get
+            {
+                return _takeoffZone != null && _takeoffGates && _takeoffMetres > 0f
+                    && TakeoffRules.TimeToLip(_takeoffMetres, _takeoffClosing) <= TakeoffRules.Window
+                    && Time.time - _lastGroundedTime <= Constants.Launch.GroundedGrace
+                    && _physics != null && !_physics.MovementLocked;
+            }
+        }
+
+        /// <summary>InTakeoffZone and the lip TakeoffRules.PerfectWindow s or less away.</summary>
+        public bool InPerfectWindow => InTakeoffZone && TakeoffRules.TimeToLip(_takeoffMetres, _takeoffClosing) <= TakeoffRules.PerfectWindow;
+
+        /// <summary>Seconds to the lip of the takeoff zone the rider is in; +Infinity when in none or past its lip.</summary>
+        public float TakeoffTimeToLip => _takeoffZone != null && _takeoffMetres > 0f
+            ? TakeoffRules.TimeToLip(_takeoffMetres, _takeoffClosing)
+            : float.PositiveInfinity;
+
+        /// <summary>How far through the takeoff zone: 0 at its entry, 1 at the lip (from TakeoffTimeToLip / TakeoffRules.Window); -1 when not in a zone. The HUD's takeoff cue.</summary>
+        public float TakeoffZoneShare => InTakeoffZone ? TakeoffRules.ZoneShare(TakeoffTimeToLip) : -1f;
+
+        /// <summary>A jump was released in the zone and will pop at the lip.</summary>
+        public bool TakeoffArmed => _armedZone != null;
+
+        /// <summary>How the last launch was timed on a kicker; None for every other launch. Set before OnTakeoff and OnJump, so an OnJump handler can read it.</summary>
+        public TakeoffGrade LastTakeoff { get; private set; }
+
         // Events
         public event System.Action<float> OnJump;           // airtime potential
         public event System.Action<float, bool> OnLand;    // airtime, wasClean
         public event System.Action OnChargeStart;
+
+        /// <summary>A kicker takeoff fired (Early, Zone or Perfect); raised inside Launch just before OnJump.</summary>
+        public event System.Action<TakeoffGrade> OnTakeoff;
+
+        /// <summary>A PERFECT POP: raised after OnJump with the points (TakeoffRules.PerfectPopPoints, 250), once they are added with GameManager.AddBonusScore.</summary>
+        public event System.Action<int> OnPerfectPop;
 
         private void Awake()
         {
@@ -95,7 +147,8 @@ namespace Shredsquatch.Player
             HalfpipeLip,    // +3m
             CabinAFrame,    // +3m
             CliffJump,      // +5-8m
-            LogRamp         // +2m
+            LogRamp,        // +2m
+            CarDrift = 8    // a parked car's snowbank in the town: +1.5m, +5 km/h
         }
 
         private void Update()
@@ -108,6 +161,7 @@ namespace Shredsquatch.Player
 
             if (_physics.IsGrounded) _lastGroundedTime = Time.time;
             RefreshCurrentRamp();
+            UpdateTakeoff();
 
             HandleJumpInput();
             TrackAirTime();
@@ -116,6 +170,16 @@ namespace Shredsquatch.Player
 
         private void HandleJumpInput()
         {
+            // Down (a crash, the get-up): no charge starts, none carries over and no armed pop waits
+            if (_physics.MovementLocked)
+            {
+                _isCharging = false;
+                _chargeTime = 0f;
+                _hopReleaseAt = -1f;
+                Disarm();
+                return;
+            }
+
             // A mogul hop or a crest pop is the snow's air, not a jump's: a charge may start in it, and a
             // release in it jumps the moment the board is back on the snow (if that comes soon enough)
             bool hop = !_physics.IsGrounded && _physics.PoppedFlight;
@@ -124,7 +188,7 @@ namespace Shredsquatch.Player
                 if (_physics.IsGrounded)
                 {
                     _hopReleaseAt = -1f;
-                    if (_isCharging) ExecuteJump();
+                    if (_isCharging) ReleaseJump();
                     return;
                 }
                 if (Time.time - _hopReleaseAt > HopJumpWait || !hop)
@@ -144,8 +208,12 @@ namespace Shredsquatch.Player
                 _isCharging = false;
             }
 
-            // Start charging
-            if ((_physics.IsGrounded || hop) && _input.JumpPressed)
+            // Start charging on a press, or with jump already held as the board comes down onto the
+            // snow (pressed in the air and held through the landing)
+            bool freshPress = (_physics.IsGrounded || hop) && _input.JumpPressed;
+            bool heldOnto = _physics.IsGrounded && _input.JumpHeld && !_isCharging && _armedZone == null
+                && Time.time - _lastLaunchTime >= Constants.Launch.Cooldown;
+            if (freshPress || heldOnto)
             {
                 _isCharging = true;
                 _chargeTime = 0f;
@@ -163,7 +231,7 @@ namespace Shredsquatch.Player
             {
                 if (CanJumpNow())
                 {
-                    ExecuteJump();
+                    ReleaseJump();
                 }
                 else if (hop)
                 {
@@ -209,15 +277,206 @@ namespace Shredsquatch.Player
         }
 
         /// <summary>
-        /// The single launch path for button jumps and lip auto-launches.
+        /// The jump button let go (or a hop's release met the snow): judged against the takeoff zone
+        /// the rider is in, if any. In the zone it arms a pop at the lip; on the deck before it, or
+        /// just past the lip, it pops at once; anywhere else it is a plain jump.
         /// </summary>
-        private void Launch(RampType ramp, float charge01, bool auto, float extraHeight = 0f)
+        private void ReleaseJump()
+        {
+            RampZone zone = _takeoffZone;
+            bool late = false;
+            if (zone == null || _takeoffMetres <= 0f)
+            {
+                if (zone == null && _takeoffMemory != null && Time.time <= _takeoffMemoryUntil) zone = _takeoffMemory;
+                if (zone != null) late = true;
+            }
+            if (zone == null)
+            {
+                ExecuteJump();
+                return;
+            }
+
+            float charge = _chargeTime / Constants.Jump.ChargeTimeMax;
+            TakeoffGrade grade = late
+                ? (GatesPass(zone) ? TakeoffGrade.Zone : TakeoffGrade.None)
+                : TakeoffRules.Judge(_takeoffMetres, _takeoffClosing, _takeoffFromDeck, _takeoffGates);
+
+            // A takeoff zone never becomes _currentRamp, so this is a plain jump
+            if (grade == TakeoffGrade.None)
+            {
+                ExecuteJump();
+                return;
+            }
+
+            if (!late && TakeoffRules.PopsAtLip(grade))
+            {
+                Arm(zone, grade, charge);
+                return;
+            }
+            FireTakeoff(zone, grade, charge);
+        }
+
+        private void Arm(RampZone zone, TakeoffGrade grade, float charge01)
+        {
+            _armedZone = zone;
+            _armedGrade = grade;
+            _armedCharge01 = charge01;
+            _armedAt = Time.time;
+            _isCharging = false;
+            _chargeTime = 0f;
+            _hopReleaseAt = -1f;
+        }
+
+        private void Disarm()
+        {
+            _armedZone = null;
+            _armedGrade = TakeoffGrade.None;
+            _armedCharge01 = 0f;
+        }
+
+        private void FireTakeoff(RampZone zone, TakeoffGrade grade, float charge01)
+        {
+            Disarm();
+            _takeoffMemory = null;
+            _launchGrade = grade;
+            Launch(zone.Ramp, charge01, false, zone.ExtraLaunchHeight, TakeoffRules.BonusShare(grade), TakeoffRules.HeightScale(grade));
+
+            if (grade == TakeoffGrade.Perfect)
+            {
+                GameManager.Instance?.AddBonusScore(TakeoffRules.PerfectPopPoints);
+                OnPerfectPop?.Invoke(TakeoffRules.PerfectPopPoints);
+            }
+        }
+
+        // A plain jump from where the rider is, for an armed pop that lost its kicker
+        private void FirePlain(float charge01)
+        {
+            Disarm();
+            _launchGrade = TakeoffGrade.None;
+            Launch(RampType.None, charge01, false);
+        }
+
+        /// <summary>
+        /// BeforeMove, ahead of the auto-launch zones: an armed pop fires when the lip is reached
+        /// this frame. True when it launched the rider (one launch a frame).
+        /// </summary>
+        private bool TryFireArmed()
+        {
+            if (_armedZone == null)
+            {
+                // A destroyed zone reads null too: forget it
+                if (!ReferenceEquals(_armedZone, null)) Disarm();
+                return false;
+            }
+            if (_physics.MovementLocked)
+            {
+                Disarm();
+                return false;
+            }
+
+            RampZone zone = _armedZone;
+            float now = Time.time;
+            if (_physics.IsGrounded) _lastGroundedTime = now;
+
+            // Steered out of the zone: the press still jumps, here and now
+            if (!_rampZones.Contains(zone))
+            {
+                if (!CanJumpNow())
+                {
+                    Disarm();
+                    return false;
+                }
+                FirePlain(_armedCharge01);
+                return true;
+            }
+
+            // Thrown off the deck before the lip (a bump, a crest): the press is spent
+            if (now - _lastGroundedTime > Constants.Launch.GroundedGrace)
+            {
+                Disarm();
+                return false;
+            }
+
+            Vector3 local = zone.transform.InverseTransformPoint(transform.position);
+            bool beside = zone.DeckHalfWidth > 0f && Mathf.Abs(local.x) > zone.DeckHalfWidth + TakeoffRules.LateralMargin;
+            float metres = zone.LipLocalZ - local.z;
+            float step = Mathf.Max(_physics.CurrentSpeed, TakeoffRules.MinClosingSpeed) * Time.deltaTime;
+            if (metres <= step)
+            {
+                if (beside) FirePlain(_armedCharge01);
+                else FireTakeoff(zone, _armedGrade, _armedCharge01);
+                return true;
+            }
+
+            // Slowed on the deck: judge it where it is
+            if (now - _armedAt > TakeoffRules.Window + TakeoffRules.ArmGrace)
+            {
+                TakeoffGrade grade = TakeoffRules.Judge(metres, Closing(zone), local.z - zone.DeckStartLocalZ, GatesPass(zone));
+                if (grade == TakeoffGrade.None) FirePlain(_armedCharge01);
+                else FireTakeoff(zone, grade, _armedCharge01);
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>Each Update after RefreshCurrentRamp: the nearest takeoff zone ahead and where the rider is on it.</summary>
+        private void UpdateTakeoff()
+        {
+            _takeoffZone = null;
+            float best = float.PositiveInfinity;
+            for (int i = 0; i < _rampZones.Count; i++)
+            {
+                RampZone zone = _rampZones[i];
+                if (zone == null || !zone.Takeoff) continue;
+
+                Vector3 local = zone.transform.InverseTransformPoint(transform.position);
+                if (zone.DeckHalfWidth > 0f && Mathf.Abs(local.x) > zone.DeckHalfWidth + TakeoffRules.LateralMargin) continue;
+
+                float metres = zone.LipLocalZ - local.z;
+                if (metres < -TakeoffRules.PastLip || metres >= best) continue;
+
+                best = metres;
+                _takeoffZone = zone;
+                _takeoffMetres = metres;
+                _takeoffFromDeck = local.z - zone.DeckStartLocalZ;
+            }
+            if (_takeoffZone == null) return;
+
+            _takeoffClosing = Closing(_takeoffZone);
+            _takeoffGates = GatesPass(_takeoffZone);
+        }
+
+        // Horizontal speed toward a zone's lip (m/s)
+        private float Closing(RampZone zone)
+        {
+            Vector3 v = _physics.Velocity;
+            v.y = 0f;
+            return Vector3.Dot(v, Flat(zone.transform.forward));
+        }
+
+        private bool GatesPass(RampZone zone)
+        {
+            return TakeoffRules.Gates(_physics.CurrentSpeed, zone.MinSpeed,
+                Vector3.Angle(Flat(transform.forward), Flat(zone.transform.forward)), zone.MaxEntryAngle);
+        }
+
+        private static Vector3 Flat(Vector3 v)
+        {
+            v.y = 0f;
+            return v.sqrMagnitude > 1e-6f ? v.normalized : Vector3.forward;
+        }
+
+        /// <summary>
+        /// The single launch path for button jumps, kicker takeoffs and lip auto-launches. A takeoff
+        /// pays bonusShare of the ramp's bonus height and speed boost, and scales the height by heightScale.
+        /// </summary>
+        private void Launch(RampType ramp, float charge01, bool auto, float extraHeight = 0f, float bonusShare = 1f, float heightScale = 1f)
         {
             float gravity = Gravity;
-            float jumpHeight = LaunchHeight(ramp, charge01, extraHeight);
+            float jumpHeight = LaunchHeight(ramp, charge01, extraHeight, bonusShare, heightScale);
 
             // Speed boost goes first so the flight carries it
-            float speedBoost = GetRampSpeedBoost(ramp);
+            float speedBoost = GetRampSpeedBoost(ramp) * bonusShare;
             if (speedBoost > 0f)
             {
                 _physics.ApplyBoost(speedBoost / 3.6f); // Convert km/h to m/s
@@ -231,7 +490,11 @@ namespace Shredsquatch.Player
             _lastLaunchTime = Time.time;
             _lastLaunchRamp = ramp;
 
-            // TrickController reads CurrentRamp and LastLaunchWasAuto inside OnJump
+            // TrickController reads CurrentRamp, LastLaunchWasAuto and LastTakeoff inside OnJump
+            LastTakeoff = _launchGrade;
+            _launchGrade = TakeoffGrade.None;
+            if (LastTakeoff != TakeoffGrade.None) OnTakeoff?.Invoke(LastTakeoff);
+
             _currentRamp = ramp;
             LastLaunchWasAuto = auto;
             OnJump?.Invoke(EstimateAirTime(jumpHeight, gravity));
@@ -247,13 +510,14 @@ namespace Shredsquatch.Player
         private float Gravity => _physics.Gravity > 0f ? _physics.Gravity : 20f;
 
         /// <summary>
-        /// Base height from flat ground plus the ramp bonus and any extra the lip's zone adds
-        /// (cliffs launch bigger than drops of the same type), then the charge bonus (0 to 50%).
+        /// Base height from flat ground plus bonusShare of the ramp bonus and any extra the lip's zone
+        /// adds (cliffs launch bigger than drops of the same type), then the charge bonus (0 to 50%),
+        /// then heightScale (a PERFECT POP's 10 %).
         /// </summary>
-        private float LaunchHeight(RampType ramp, float charge01, float extraHeight = 0f)
+        private float LaunchHeight(RampType ramp, float charge01, float extraHeight = 0f, float bonusShare = 1f, float heightScale = 1f)
         {
-            return (Constants.Jump.BaseHeight + GetRampBonus(ramp) + Mathf.Max(0f, extraHeight))
-                * (1f + Mathf.Clamp01(charge01) * Constants.Jump.ChargeBonus);
+            return (Constants.Jump.BaseHeight + (GetRampBonus(ramp) + Mathf.Max(0f, extraHeight)) * bonusShare)
+                * (1f + Mathf.Clamp01(charge01) * Constants.Jump.ChargeBonus) * heightScale;
         }
 
         /// <summary>
@@ -262,6 +526,9 @@ namespace Shredsquatch.Player
         /// </summary>
         private void CheckAutoLaunch()
         {
+            // An armed kicker pop fires whether or not lips launch on their own
+            if (TryFireArmed()) return;
+
             if (!_autoLaunchOffLips || _rampZones.Count == 0) return;
             if (_physics.MovementLocked) return;
 
@@ -363,6 +630,7 @@ namespace Shredsquatch.Player
                 // Cliff jumps provide variable height based on terrain, not randomness
                 RampType.CliffJump => 6.5f,
                 RampType.LogRamp => 2f,
+                RampType.CarDrift => 1.5f,
                 _ => 0f
             };
         }
@@ -376,6 +644,7 @@ namespace Shredsquatch.Player
                 RampType.CabinAFrame => 15f,
                 RampType.CliffJump => 25f,
                 RampType.LogRamp => 5f,
+                RampType.CarDrift => 5f,
                 _ => 0f
             };
         }
@@ -409,7 +678,17 @@ namespace Shredsquatch.Player
         private void OnTriggerExit(Collider other)
         {
             int index = _rampColliders.IndexOf(other);
-            if (index >= 0) RemoveRampAt(index);
+            if (index >= 0)
+            {
+                // Left a takeoff zone past its lip: a release in the next moment still pops
+                RampZone zone = _rampZones[index];
+                if (zone != null && zone.Takeoff && zone.LipLocalZ - zone.transform.InverseTransformPoint(transform.position).z <= 0.05f)
+                {
+                    _takeoffMemory = zone;
+                    _takeoffMemoryUntil = Time.time + Constants.Launch.RampMemory;
+                }
+                RemoveRampAt(index);
+            }
             RefreshCurrentRamp();
         }
 
@@ -453,6 +732,10 @@ namespace Shredsquatch.Player
                 }
 
                 RampZone zone = _rampZones[i];
+
+                // Takeoffs are judged by UpdateTakeoff; a zone's speed and heading limits hold button pops
+                if (zone != null && (zone.Takeoff || !GatesPass(zone))) continue;
+
                 float extra = zone != null ? zone.ExtraLaunchHeight : 0f;
                 if (GetRampBonus(_rampTypes[i]) > GetRampBonus(best))
                 {
@@ -500,6 +783,11 @@ namespace Shredsquatch.Player
             _airTime = 0f;
             _lastGroundedTime = -999f;
             _lastLaunchRamp = RampType.None;
+            Disarm();
+            _takeoffZone = null;
+            _takeoffMemory = null;
+            _launchGrade = TakeoffGrade.None;
+            LastTakeoff = TakeoffGrade.None;
 
             // Whatever air the rider was in is gone; the next touchdown is not that jump landing
             _wasGrounded = true;

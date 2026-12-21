@@ -74,6 +74,11 @@ namespace Shredsquatch.Player
         private Transform _rig;
         private Transform _cameraMount;
 
+        // The flash while invincible after a wipeout
+        private Renderer[] _flashRenderers;
+        private bool _flashing;
+        private bool _flashHidden;
+
         // Throwing
         private bool _aiming;
         private bool _shootsPellets;
@@ -176,6 +181,34 @@ namespace Shredsquatch.Player
             RiderPose pose = _solver.Step(GatherInput(), Time.deltaTime);
             ApplyPose(pose);
             UpdateGear(pose);
+            UpdateFlash();
+        }
+
+        /// <summary>
+        /// Invincible after a wipeout, the body flashes (WipeoutRules.FlashHidden): every renderer on
+        /// the rig is switched off for part of each flash. The renderers are gathered once as each
+        /// flash starts, so gear put on since is included, and nothing is allocated per frame.
+        /// </summary>
+        private void UpdateFlash()
+        {
+            float since = _crash != null ? _crash.SinceControlsBack : -1f;
+            bool hide = WipeoutRules.FlashHidden(since);
+            if (since >= 0f && !_flashing)
+            {
+                _flashing = true;
+                _flashRenderers = _rig.GetComponentsInChildren<Renderer>(true);
+            }
+            else if (since < 0f)
+            {
+                _flashing = false;
+            }
+
+            if (hide == _flashHidden || _flashRenderers == null) return;
+            _flashHidden = hide;
+            for (int i = 0; i < _flashRenderers.Length; i++)
+            {
+                if (_flashRenderers[i] != null) _flashRenderers[i].forceRenderingOff = hide;
+            }
         }
 
         /// <summary>
@@ -331,6 +364,11 @@ namespace Shredsquatch.Player
             {
                 state.Crashed = _crash.IsInRagdoll;
                 state.Recovering = _crash.IsRecovering;
+                state.Wipeout = _crash.Phase;
+                state.WipeoutProgress = _crash.PhaseProgress;
+                state.Tumble = _crash.Tumble;
+                state.SlideSpeed = _crash.SlideSpeed;
+                state.GroundPitch = GroundPitch();
             }
 
             // A fall into a crevasse lasts until the run is reset, past the end of the run
@@ -371,7 +409,8 @@ namespace Shredsquatch.Player
 
             if (_input != null)
             {
-                state.Steer = _input.SteerInput;
+                // On the snow the carve's own steer (a deep carve holds its arc with the stick let go)
+                state.Steer = _physics != null && state.Grounded ? _physics.CarveSteer : _input.SteerInput;
                 state.Tucking = _input.IsTucking;
                 state.Braking = _input.IsBraking;
             }
@@ -388,6 +427,7 @@ namespace Shredsquatch.Player
 
             if (_tricks != null)
             {
+                state.SwayRoll = _tricks.SwayRoll;
                 state.Grab = _tricks.HeldGrab;
                 state.Flipping = _tricks.IsFlipping;
                 state.FlipAngle = _tricks.FlipRotation;
@@ -404,6 +444,18 @@ namespace Shredsquatch.Player
             }
 
             return state;
+        }
+
+        // Degrees the snow under the board falls away ahead of the root (+ downhill), on the snow; 0 in the air
+        private float GroundPitch()
+        {
+            if (_physics == null || !_physics.IsGrounded) return 0f;
+            Vector3 normal = _physics.GroundNormal;
+            Vector3 forward = transform.forward;
+            forward.y = 0f;
+            if (normal.y < 0.05f || forward.sqrMagnitude < 1e-6f) return 0f;
+            forward.Normalize();
+            return Mathf.Atan2(Vector3.Dot(normal, forward), normal.y) * Mathf.Rad2Deg;
         }
 
         // The rifle on the back or in the hands, and the snowball held up ready

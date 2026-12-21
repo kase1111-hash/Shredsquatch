@@ -309,7 +309,7 @@ namespace Shredsquatch.Player
 
         /// <summary>
         /// Put the rider's feet at feet, facing yaw degrees (0: straight down the mountain), without a motion
-        /// reset: no OnMotionReset, so a wipeout's get-up carries on (CrashHandler's coroutines keep running).
+        /// reset: no OnMotionReset, so a wipeout's get-up carries on (CrashHandler's clock keeps running).
         /// The physics forgets the ground, the air and the motion and settles onto the snow below
         /// (SnowboardPhysics.NotifyRelocated). Also the new last safe position.
         /// </summary>
@@ -359,6 +359,28 @@ namespace Shredsquatch.Player
             }
             Debug.LogWarning("[PlayerController] No open snow near the rider; getting up where they are");
             return false;
+        }
+
+        /// <summary>
+        /// Feet on open snow near from: from itself when it is open, else the nearest open snow downhill
+        /// or beside it (OpenSnow.TryFind: the couloir's floor, a clear line in the tree line, off the
+        /// town's traffic lanes; never uphill). False when nothing within 20 m is open. A wipeout's slide
+        /// is steered to end here (CrashHandler).
+        /// </summary>
+        public bool TryFindOpenSnow(Vector3 from, out Vector3 feet)
+        {
+            feet = from;
+            if (_physics == null) return false;
+
+            float radius = _controller != null ? _controller.radius : RiderRelocation.BodyRadius;
+            float skin = _controller != null ? _controller.skinWidth : 0.08f;
+            if (OpenSnow.TrySnowAt(from.x, from.z, from.y, _physics.GroundMask, out RaycastHit hit)
+                && OpenSnow.IsOpen(_physics.Terrain, hit.point, transform, _overlap, _trees, true))
+            {
+                feet = hit.point + Vector3.up * (CrestPop.RestGap(radius, skin, hit.normal.y) + RiderRelocation.Lift);
+                return true;
+            }
+            return OpenSnow.TryFind(_physics, from, transform, _overlap, _trees, radius, skin, out feet);
         }
 
         /// <summary>Every RiderRelocation.SafeEvery seconds of riding on open snow, remember where (StandOnOpenSnow's fallback).</summary>

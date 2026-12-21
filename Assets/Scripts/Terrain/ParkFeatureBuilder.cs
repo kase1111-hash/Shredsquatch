@@ -28,6 +28,9 @@ namespace Shredsquatch.Terrain
         public Material FlatBox;
         public Material DownBox;
         public Material Marker;
+
+        /// <summary>The lime takeoff band (ParkFeatureBuilder.AddTakeoffZone): a copy of Marker, made on first use when null. The town draws its car ramps' bands in it.</summary>
+        public Material Takeoff;
     }
 
     /// <summary>
@@ -53,6 +56,40 @@ namespace Shredsquatch.Terrain
             float lateral = Mathf.Abs(px * Dir.y - pz * Dir.x);
             return lateral <= Mathf.Lerp(HalfWidthStart, HalfWidthEnd, Length > 0f ? along / Length : 0f);
         }
+    }
+
+    /// <summary>
+    /// A kicker-like deck's takeoff, in its feature root's frame (the root level; any yaw), for
+    /// ParkFeatureBuilder.AddTakeoffZone. A float marked "0 = default" takes the default when 0.
+    /// </summary>
+    public struct TakeoffSpec
+    {
+        /// <summary>The ramp type whose launch bonus the takeoff pays.</summary>
+        public JumpController.RampType Ramp;
+        /// <summary>Root-local centre of the lip, on the deck's top.</summary>
+        public Vector3 Lip;
+        /// <summary>Root-local yaw (degrees) the deck faces (0 = +Z).</summary>
+        public float Yaw;
+        /// <summary>Degrees the deck rises above level.</summary>
+        public float DeckAngle;
+        /// <summary>Metres along the deck's surface, entry edge to lip.</summary>
+        public float DeckLength;
+        /// <summary>The deck's width (m).</summary>
+        public float Width;
+        /// <summary>0 = Constants.Launch.KickerMaxEntryAngle.</summary>
+        public float MaxEntryAngle;
+        /// <summary>0 = Constants.Launch.DefaultMinSpeed (m/s).</summary>
+        public float MinSpeed;
+        /// <summary>Metres of launch height on top of the ramp type's bonus.</summary>
+        public float ExtraLaunchHeight;
+        /// <summary>0 = TakeoffRules.BandLength(DeckLength).</summary>
+        public float BandLength;
+        /// <summary>0 = TakeoffRules.RunUp (8 m).</summary>
+        public float RunUp;
+        /// <summary>True: no lip stripe (the caller draws its own lip mark).</summary>
+        public bool NoStripe;
+        /// <summary>True: no lime band (the caller draws it into its own merged mesh, in ParkMaterials.Takeoff's colour).</summary>
+        public bool NoBand;
     }
 
     /// <summary>
@@ -306,15 +343,14 @@ namespace Shredsquatch.Terrain
         #region Builders
 
         /// <summary>
-        /// A kicker root at the origin, level and unscaled: a convex snow body, a lip stripe and an
-        /// auto-launch zone whose origin sits on the lip.
+        /// A kicker root at the origin, level and unscaled: a convex snow body, a lip stripe, the
+        /// lime takeoff band and a takeoff zone (no auto-launch) whose origin sits on the lip.
         /// </summary>
         public static GameObject BuildKicker(ParkPiece p, ParkMaterials mats)
         {
             int i = KickerIndex(p);
             GetKickerDims(p, out float width, out float zLip, out float yLip, out _, out _);
             float angle = KickerAngle[i];
-            float angleRad = angle * Mathf.Deg2Rad;
 
             var root = new GameObject("ParkKicker_" + p);
             root.layer = GroundLayer;
@@ -340,18 +376,16 @@ namespace Shredsquatch.Terrain
                 DrawAsProp(logs, false);
             }
 
-            // Marker stripe on the last 0.3 m of the deck
-            AddVisualCube(root.transform, "LipStripe",
-                new Vector3(0f, yLip - 0.15f * Mathf.Sin(angleRad) + 0.03f, zLip - 0.15f * Mathf.Cos(angleRad)),
-                Quaternion.Euler(-angle, 0f, 0f), new Vector3(width, 0.05f, 0.3f), mats != null ? mats.Marker : null);
-
-            // Covers the last 5.5 m of the deck plus 0.5 m past the lip
-            var zone = new GameObject("LaunchZone");
-            zone.transform.SetParent(root.transform, false);
-            zone.transform.localPosition = new Vector3(0f, yLip, zLip);
-            zone.transform.localRotation = Quaternion.identity;
-            ConfigureZone(zone, KickerRamp[i], true, Constants.Launch.KickerMaxEntryAngle,
-                new Vector3(0f, 1.0f, -2.5f), new Vector3(width + 1f, 4.5f, 6f));
+            // The lip stripe, the lime band before it and the takeoff zone over the run-up and deck
+            AddTakeoffZone(root.transform, new TakeoffSpec
+            {
+                Ramp = KickerRamp[i],
+                Lip = new Vector3(0f, yLip, zLip),
+                Yaw = 0f,
+                DeckAngle = angle,
+                DeckLength = KickerSlopeLength[i],
+                Width = width
+            }, mats);
 
             return root;
         }
@@ -490,6 +524,104 @@ namespace Shredsquatch.Terrain
             box.isTrigger = true;
             box.center = center;
             box.size = size;
+        }
+
+        #endregion
+
+        #region Takeoffs
+
+        /// <summary>
+        /// The takeoff of a kicker-like deck under root: the lip stripe (0.3 m, Marker) unless
+        /// NoStripe, the lime band uphill of it (no collider, no shadow) unless NoBand, and the
+        /// LaunchZone trigger (Ignore Raycast, RampZone with Takeoff true and AutoLaunch false)
+        /// covering the run-up, the deck and TakeoffRules.PastLip beyond the lip. Returns the zone.
+        /// </summary>
+        public static RampZone AddTakeoffZone(Transform root, in TakeoffSpec spec, ParkMaterials mats)
+        {
+            if (root == null) return null;
+
+            float a = spec.DeckAngle * Mathf.Deg2Rad;
+            float sin = Mathf.Sin(a), cos = Mathf.Cos(a);
+            Quaternion yaw = Quaternion.Euler(0f, spec.Yaw, 0f);
+            Quaternion deck = yaw * Quaternion.Euler(-spec.DeckAngle, 0f, 0f);
+            Vector3 back = yaw * new Vector3(0f, -sin, -cos);      // unit, from the lip down the deck
+
+            if (!spec.NoStripe)
+            {
+                AddVisualCube(root, "LipStripe", spec.Lip + back * (TakeoffRules.LipStripe * 0.5f) + Vector3.up * 0.03f, deck,
+                    new Vector3(spec.Width, 0.05f, TakeoffRules.LipStripe), mats != null ? mats.Marker : null);
+            }
+
+            float band = spec.BandLength > 0f ? spec.BandLength : TakeoffRules.BandLength(spec.DeckLength);
+            if (!spec.NoBand && band > 0f)
+            {
+                GameObject b = AddVisualCube(root, "TakeoffBand",
+                    spec.Lip + back * (TakeoffRules.LipStripe + band * 0.5f) + Vector3.up * 0.03f, deck,
+                    new Vector3(spec.Width, 0.05f, band), TakeoffMaterial(mats));
+                b.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+
+            var go = new GameObject("LaunchZone");
+            go.transform.SetParent(root, false);
+            go.transform.localPosition = spec.Lip;
+            go.transform.localRotation = yaw;
+
+            // Over the run-up snow (up to 4.6 m above the entry 8 m uphill on a 30 degree slope) and
+            // the whole deck, and PastLip beyond the lip
+            float flat = spec.DeckLength * cos;
+            float rise = spec.DeckLength * sin;
+            float runUp = spec.RunUp > 0f ? spec.RunUp : TakeoffRules.RunUp;
+            float zMin = -(flat + runUp), zMax = TakeoffRules.PastLip;
+            float yMin = -(rise + 0.4f), yMax = 5f;
+            ConfigureZone(go, spec.Ramp, false, spec.MaxEntryAngle > 0f ? spec.MaxEntryAngle : Constants.Launch.KickerMaxEntryAngle,
+                new Vector3(0f, (yMin + yMax) * 0.5f, (zMin + zMax) * 0.5f),
+                new Vector3(spec.Width + 1f, yMax - yMin, zMax - zMin));
+
+            RampZone zone = go.GetComponent<RampZone>();
+            zone.Takeoff = true;
+            zone.DeckStartLocalZ = -flat;
+            zone.DeckHalfWidth = spec.Width * 0.5f;
+            if (spec.MinSpeed > 0f) zone.MinSpeed = spec.MinSpeed;
+            zone.ExtraLaunchHeight = spec.ExtraLaunchHeight;
+            return zone;
+        }
+
+        /// <summary>The band's lime material: a copy of Marker, made once per ParkMaterials and kept on it. Null when mats or Marker is null.</summary>
+        internal static Material TakeoffMaterial(ParkMaterials mats)
+        {
+            if (mats == null) return null;
+            if (mats.Takeoff == null && mats.Marker != null)
+            {
+                mats.Takeoff = new Material(mats.Marker) { name = "ParkTakeoffBand", color = TakeoffColor };
+                // A glow of its own, so the place to jump still reads lime at dusk and at night
+                ProceduralRig.SetEmission(mats.Takeoff, TakeoffColor * TakeoffGlow);
+            }
+            return mats.Takeoff;
+        }
+
+        /// <summary>The share of the takeoff band's lime that it gives off itself.</summary>
+        internal const float TakeoffGlow = 0.3f;
+
+        /// <summary>The takeoff band's lime.</summary>
+        public static readonly Color TakeoffColor = new Color(0.62f, 1.00f, 0.18f);
+
+        /// <summary>
+        /// A kicker seated on the snow ground gives (heights by local XZ), by the same seating and
+        /// rejection rules as the chunk's own kickers: the entry edge at entry, running along dir
+        /// (unit), turned yaw degrees. On success root is the kicker, unparented, at the seated
+        /// entry, with its takeoff zone. False (root null) when the snow rejects it.
+        /// </summary>
+        public static bool TryPlaceKicker(ParkPiece piece, Vector2 entry, Vector2 dir, float yaw, Func<Vector2, float> ground, ParkMaterials mats, out GameObject root)
+        {
+            root = null;
+            if (!IsKicker(piece) || ground == null) return false;
+
+            Vector2 right = new Vector2(dir.y, -dir.x);
+            if (!SeatKicker(piece, entry, dir, right, null, ground, out float h0)) return false;
+
+            root = BuildKicker(piece, mats);
+            root.transform.SetPositionAndRotation(new Vector3(entry.x, h0, entry.y), Quaternion.Euler(0f, yaw, 0f));
+            return true;
         }
 
         #endregion
@@ -972,23 +1104,27 @@ namespace Shredsquatch.Terrain
             };
         }
 
-        private static bool TryBuildKicker(in ChunkContext ctx, ParkPiece piece, Vector2 entry, Vector2 dir, Vector2 right, float yaw)
+        /// <summary>
+        /// Where a kicker's entry edge sits on the snow (the chunk's, or ground's when given), and
+        /// whether the snow takes it: none floating under the lip and none swallowing it.
+        /// </summary>
+        private static bool SeatKicker(ParkPiece piece, Vector2 entry, Vector2 dir, Vector2 right,
+            TerrainChunk chunk, Func<Vector2, float> ground, out float h0)
         {
-            TerrainChunk chunk = ctx.Chunk;
             GetKickerDims(piece, out float width, out float zLip, out float yLip, out float yBottom, out float flare);
             float halfWidth = width * 0.5f;
 
             // Seat the entry edge just under the lowest snow across its width
-            float h0 = Mathf.Min(Height(chunk, entry),
-                Mathf.Min(Height(chunk, entry + right * halfWidth), Height(chunk, entry - right * halfWidth))) - 0.02f;
+            h0 = Mathf.Min(Snow(chunk, ground, entry),
+                Mathf.Min(Snow(chunk, ground, entry + right * halfWidth), Snow(chunk, ground, entry - right * halfWidth))) - 0.02f;
 
             // Snow falling away under the lip would leave the bottom floating
             Vector2 lip = entry + dir * zLip;
             float floorY = h0 + yBottom + 0.15f;
-            float lipSnow = Height(chunk, lip);
+            float lipSnow = Snow(chunk, ground, lip);
             if (lipSnow < floorY
-                || Height(chunk, lip + right * (halfWidth + flare)) < floorY
-                || Height(chunk, lip - right * (halfWidth + flare)) < floorY)
+                || Snow(chunk, ground, lip + right * (halfWidth + flare)) < floorY
+                || Snow(chunk, ground, lip - right * (halfWidth + flare)) < floorY)
             {
                 return false;
             }
@@ -996,11 +1132,25 @@ namespace Shredsquatch.Terrain
             // Snow rising toward the lip would swallow it; on a cross-slope that happens at a corner first
             float lipClear = h0 + yLip - 0.6f;
             if (lipSnow > lipClear
-                || Height(chunk, lip + right * halfWidth) > lipClear
-                || Height(chunk, lip - right * halfWidth) > lipClear)
+                || Snow(chunk, ground, lip + right * halfWidth) > lipClear
+                || Snow(chunk, ground, lip - right * halfWidth) > lipClear)
             {
                 return false;
             }
+            return true;
+        }
+
+        private static float Snow(TerrainChunk chunk, Func<Vector2, float> ground, Vector2 local)
+        {
+            return ground != null ? ground(local) : Height(chunk, local);
+        }
+
+        private static bool TryBuildKicker(in ChunkContext ctx, ParkPiece piece, Vector2 entry, Vector2 dir, Vector2 right, float yaw)
+        {
+            TerrainChunk chunk = ctx.Chunk;
+            if (!SeatKicker(piece, entry, dir, right, chunk, null, out float h0)) return false;
+            GetKickerDims(piece, out _, out float zLip, out _, out _, out _);
+            Vector2 lip = entry + dir * zLip;
 
             GameObject root = BuildKicker(piece, ctx.Materials);
             chunk.AdoptObject(root, new Vector3(entry.x, h0, entry.y), Quaternion.Euler(0f, yaw, 0f));

@@ -27,12 +27,18 @@ namespace Shredsquatch.Player
         public float Balance;       // -1..1 rail balance
         public bool Crashed;        // wiped out, tumbling or lying in the snow
         public bool Recovering;     // getting back up
+        public WipeoutPhase Wipeout;    // CrashHandler.Phase; None with Crashed or Recovering set runs the solver's own clock
+        public float WipeoutProgress;   // 0..1 through the wipeout's phase (CrashHandler.PhaseProgress)
+        public TumblePlan Tumble;       // which way the body turns, how far and for how long (CrashHandler.Tumble)
+        public float SlideSpeed;        // m/s the body slides over the snow while down: the flailing's strength
+        public float GroundPitch;       // degrees the snow falls away ahead of the root (+ downhill): the body lies along it
         public bool Falling;        // dropping into a crevasse
         public bool Aiming;         // holding aim: the throwing arm (or the toy rifle) comes up
         public bool Rifle;          // aims and shoots a two-handed toy rifle instead of throwing
         public Vector3 AimDirection;    // where the rider looks (rig space, or view space with LookFromView); zero = straight ahead
         public bool LookFromView;   // AimDirection is relative to the first-person view, which glides after a heading snap
         public bool Switch;         // riding switch (SnowboardPhysics.RidingSwitch): right foot forward, the stance mirrored
+        public float SwayRoll;      // degrees of landing sway (TrickController.SwayRoll), + toward the right; 0 = none
     }
 
     /// <summary>
@@ -81,8 +87,9 @@ namespace Shredsquatch.Player
     /// <summary>
     /// Turns gameplay state into a full-body rider pose over time: a side-on soft-knee stance
     /// (regular, or mirrored riding switch), carving, tuck, braking skid, jump charge and ollie
-    /// pop, landing compression, grabs, spins, flips, boardslides, wipeouts, getting back up and
-    /// dropping into a crevasse. On top of that the head turns to where the rider looks, and
+    /// pop, landing compression, grabs, spins, flips, boardslides, a sketchy landing's sway,
+    /// wipeouts (a tumble with arms, legs, head and board flailing on springs, lying still on the
+    /// snow, then getting up onto the knees, pushing up and standing) and dropping into a crevasse. On top of that the head turns to where the rider looks, and
     /// aiming, throwing and the toy rifle's recoil move the arms. Pure math with no scene access,
     /// so it can be unit tested; RiderAnimator applies the result to the rig's transforms.
     /// </summary>
@@ -147,6 +154,8 @@ namespace Shredsquatch.Player
         private static readonly Vector3 AirLead = new Vector3(-0.46f, 0.42f, 0.34f);
         private static readonly Vector3 AirRear = new Vector3(0.44f, 0.4f, 0.2f);
         private static readonly Vector3 GrabFreeHand = new Vector3(0.6f, 0.58f, 0.05f);   // right side, mirrored for the left
+        private static readonly Vector3 FlingHand = new Vector3(-0.45f, 0.75f, 0.15f);    // left, thrown up at the impact; mirrored for the right
+        private static readonly Vector3 SprawlHand = new Vector3(-0.62f, 0.25f, 0.05f);   // left, sprawled on the snow
 
         // Throwing and aiming happen in aim space: the chest, turned (relative to the torso) to
         // face where the rider looks. Right hand unless noted.
@@ -187,9 +196,32 @@ namespace Shredsquatch.Player
         private const float MaxDeltaTime = 0.05f;
         private const float MinLandingAirtime = 0.12f;      // shorter "landings" are bumps
         private const float HeadingSmoothThreshold = 30f;   // smaller corrections are steering clamps
-        private const float TumblePitch = 290f;             // head over heels, ending on the back
-        private const float CrashDrop = 0.48f;
-        private const float StandUpTime = 1.1f;
+        // Wipeouts (WipeoutRules gives the timing and the turn). The joints and the board rest this
+        // far over the snow while down, the head further; springs make the limbs lag and flop.
+        private const float FallbackKmh = 60f;              // the solver's own clock (Crashed with no Wipeout phase)
+        private const float JointRest = 0.06f;
+        private const float HeadRest = 0.13f;
+        private const float RestFallRate = 20f;             // the body rises onto the snow at once and settles down onto it at this rate
+        private const float RestReturnRate = 10f;           // riding again: what is left of the rest height goes at this rate
+        private const float TumbleLegBend = 0.55f;          // never less in a tumble: with the board swung the legs would stretch
+        private const float HandStiffness = 140f;
+        private const float HandDamping = 9f;
+        private const float HandKick = 2.5f;                // m/s each hand is flung at a bounce's touchdown, by the slide's speed share
+        private const float LegStiffness = 110f;
+        private const float LegDamping = 8f;
+        private const float SwingStiffness = 90f;           // the board swinging about the bindings
+        private const float SwingDamping = 6f;
+        private const float MaxSwingPitch = 30f;
+        private const float MaxSwingRoll = 25f;
+        private const float NodStiffness = 120f;
+        private const float NodDamping = 8f;
+        private const float MaxNod = 35f;
+        private const float SwingPerTurnRate = 1f / 25f;    // degrees of lag per degree a second of turn
+        private const float KneelPitch = 62f;               // on hands and knees (plus half the slope)
+        private const float CrouchPitch = 18f;              // pushed up into a crouch
+        private const float StrapHop = 0.06f;               // the board's hop under the feet as the rider straps in
+        private const float HeelsBack = 0.3f;               // metres the board goes back behind a squared-up body that is down
+        public const float EdgeBite = 0.035f;               // a board on edge cuts this far into the snow; past it the body rides up onto the edge
         private const float GrindLift = 0.42f;              // board up on top of the rail
         private const float BodyShiftPerDegree = 0.004f;
         private const float LandingNodPerMetre = 18f;
@@ -255,17 +287,27 @@ namespace Shredsquatch.Player
         private bool _edgeCatchPending;
 
         // Wipeout
-        private bool _wasCrashed;
+        private WipeoutPhase _wipe;             // the phase drawn this frame
+        private float _wipeU;                   // progress through it
+        private TumblePlan _tumble;
+        private float _groundPitch;
+        private bool _wasCrashed;               // the solver's own clock: Crashed and Recovering with no Wipeout phase
         private bool _wasRecovering;
-        private float _crashTime;
-        private float _recoverTime;
-        private float _crashSide;               // 0 = forward tumble, +/-1 = slammed onto that side
-        private float _crashPitch;
-        private float _crashRoll;
-        private float _crashDrop;
-        private float _recoverPitch;
-        private float _recoverRoll;
-        private float _recoverDrop;
+        private float _fallbackTime;
+        private TumblePlan _fallbackPlan;
+        private Quaternion _crashRot = Quaternion.identity;
+        private float _restLift;                // metres the rig is moved so the body lies on the snow
+        private float _bounce;
+        private int _bounceCount;               // touchdowns so far in this tumble
+        private Spring3 _handSpringLeft;        // upper-body space
+        private Spring3 _handSpringRight;
+        private DampedSpring _legSpring;
+        private DampedSpring _swingPitch;       // degrees, the board's leading end down
+        private DampedSpring _swingRoll;        // degrees, the rig's right edge up
+        private DampedSpring _tumbleNod;        // degrees, the head nodding with the tumble
+        private float _plantWeight;             // getting up: the hands pushing on the snow
+        private float _swayRoll;
+        private bool _onSnow;                   // riding on the snow: a board on edge rests on that edge
 
         public RiderPose Pose { get; private set; }
 
@@ -333,9 +375,19 @@ namespace Shredsquatch.Player
 
             _wasCrashed = false;
             _wasRecovering = false;
-            _crashPitch = 0f;
-            _crashRoll = 0f;
-            _crashDrop = 0f;
+            _wipe = WipeoutPhase.None;
+            _wipeU = 0f;
+            _crashRot = Quaternion.identity;
+            _restLift = 0f;
+            _bounce = 0f;
+            _bounceCount = 0;
+            _legSpring.Reset();
+            _swingPitch.Reset();
+            _swingRoll.Reset();
+            _tumbleNod.Reset();
+            _plantWeight = 0f;
+            _swayRoll = 0f;
+            _onSnow = false;
 
             Pose = BuildPose(0f);
         }
@@ -409,9 +461,8 @@ namespace Shredsquatch.Player
             float dt = Mathf.Clamp(deltaTime, 0f, MaxDeltaTime);
             _time += dt;
             if (input.Switch != _switch) FlipStance();
-            UpdateActions(input, dt);
-
             UpdateWipeout(input, dt);
+            UpdateActions(input, dt);
             UpdateChannels(input, dt);
 
             _lastLean = input.Lean;
@@ -435,7 +486,7 @@ namespace Shredsquatch.Player
                 _lookYaw = _lookFromView ? Mathf.DeltaAngle(0f, lookInRig - _viewYawOffset) : lookInRig;
             }
 
-            bool busy = input.Crashed || input.Recovering || input.Falling;
+            bool busy = _wipe != WipeoutPhase.None || input.Falling;
             if (busy)
             {
                 _throwTime = -1f;
@@ -466,62 +517,155 @@ namespace Shredsquatch.Player
             bool rifleUp = _rifle && _sinceShot < RifleHoldTime;
             float aim = !busy && (input.Aiming || rifleUp) ? 1f : 0f;
             _aimWeight = ProceduralAnimation.Damp(_aimWeight, aim, aim > _aimWeight ? 14f : 8f, dt);
-            _headWeight = ProceduralAnimation.Damp(_headWeight, input.Crashed || input.Recovering ? 0f : 1f, 6f, dt);
+            _headWeight = ProceduralAnimation.Damp(_headWeight, _wipe != WipeoutPhase.None ? 0f : 1f, 6f, dt);
         }
 
+        /// <summary>
+        /// Which part of a wipeout to draw: CrashHandler's phase when it gives one, else the solver's
+        /// own clock for Crashed (a forward tumble at FallbackKmh, or onto the carving side after an
+        /// edge catch, then lying still until Crashed ends) and Recovering (a get-up). Then the body's
+        /// turn, its bounce and the springs the limbs and the board lag on.
+        /// </summary>
         private void UpdateWipeout(in RiderPoseInput input, float dt)
         {
-            if (input.Crashed && !_wasCrashed)
+            WipeoutPhase was = _wipe;
+            bool ownClock = input.Wipeout == WipeoutPhase.None;
+            bool crashed = ownClock && input.Crashed;
+            bool recovering = ownClock && !input.Crashed && input.Recovering;
+
+            if (!ownClock)
             {
-                _crashTime = 0f;
-                _crashSide = _edgeCatchPending ? (_lastLean >= 0f ? 1f : -1f) : 0f;
+                _wipe = input.Wipeout;
+                _wipeU = Clamp01(input.WipeoutProgress);
+                _tumble = input.Tumble;
+                if (!(_tumble.Seconds > 0f)) _tumble.Seconds = WipeoutRules.TumbleMinSeconds;
             }
-
-            if (input.Recovering && !_wasRecovering)
+            else if (crashed)
             {
-                _recoverTime = 0f;
-                _recoverPitch = Mathf.DeltaAngle(0f, _crashPitch);
-                _recoverRoll = Mathf.DeltaAngle(0f, _crashRoll);
-                _recoverDrop = _crashDrop;
-            }
-
-            _wasCrashed = input.Crashed;
-            _wasRecovering = input.Recovering;
-
-            if (input.Crashed)
-            {
-                _crashTime += dt;
-
-                if (_crashSide == 0f)
+                if (!_wasCrashed)
                 {
-                    // Head over heels, ending flat on the back looking at the sky
-                    _crashPitch = TumblePitch * ProceduralAnimation.EaseOutCubic(_crashTime / 0.85f);
-                    _crashRoll = 18f * Mathf.Sin(_crashTime * 8f) * Mathf.Exp(-3f * _crashTime);
+                    int side = _edgeCatchPending ? (_lastLean >= 0f ? 1 : -1) : 0;
+                    _fallbackPlan = WipeoutRules.PlanTumble(FallbackKmh, side, 1);
+                    _fallbackTime = 0f;
+                }
+                _fallbackTime += dt;
+                _tumble = _fallbackPlan;
+                if (_fallbackTime < _tumble.Seconds)
+                {
+                    _wipe = WipeoutPhase.Tumble;
+                    _wipeU = _fallbackTime / _tumble.Seconds;
                 }
                 else
                 {
-                    // Slammed down onto the side whose edge caught
-                    _crashRoll = -_crashSide * 78f * ProceduralAnimation.EaseOutBack(_crashTime / 0.45f);
-                    _crashPitch = 12f * ProceduralAnimation.EaseOutCubic(_crashTime / 0.45f);
+                    _wipe = WipeoutPhase.Settle;
+                    _wipeU = Clamp01((_fallbackTime - _tumble.Seconds) / WipeoutRules.SettleSeconds);
                 }
-
-                _crashDrop = CrashDrop * ProceduralAnimation.EaseOutCubic(_crashTime / 0.55f);
             }
-            else if (input.Recovering)
+            else if (recovering)
             {
-                _recoverTime += dt;
-                float remaining = 1f - ProceduralAnimation.EaseInOutCubic(_recoverTime / StandUpTime);
-                _crashPitch = _recoverPitch * remaining;
-                _crashRoll = _recoverRoll * remaining;
-                _crashDrop = _recoverDrop * remaining;
+                if (!_wasRecovering)
+                {
+                    _fallbackTime = 0f;
+                    if (!_wasCrashed && was == WipeoutPhase.None) _fallbackPlan = WipeoutRules.PlanTumble(FallbackKmh, 0, 1);
+                }
+                _fallbackTime += dt;
+                _tumble = _fallbackPlan;
+                _wipe = WipeoutPhase.GetUp;
+                _wipeU = Clamp01(_fallbackTime / WipeoutRules.GetUpSeconds);
             }
             else
             {
-                _crashPitch = ProceduralAnimation.Damp(Mathf.DeltaAngle(0f, _crashPitch), 0f, 8f, dt);
-                _crashRoll = ProceduralAnimation.Damp(Mathf.DeltaAngle(0f, _crashRoll), 0f, 8f, dt);
-                _crashDrop = ProceduralAnimation.Damp(_crashDrop, 0f, 8f, dt);
+                _wipe = WipeoutPhase.None;
+                _wipeU = 0f;
             }
+            _wasCrashed = crashed;
+            _wasRecovering = recovering;
+
+            float pitch = input.GroundPitch;
+            _groundPitch = float.IsNaN(pitch) ? 0f : Mathf.Clamp(pitch, -60f, 60f);
+
+            // A new tumble: the springs start from where the hands are, still
+            if (_wipe == WipeoutPhase.Tumble && was != WipeoutPhase.Tumble)
+            {
+                _bounceCount = 0;
+                _handSpringLeft = new Spring3 { Value = _handLeft };
+                _handSpringRight = new Spring3 { Value = _handRight };
+                _legSpring.Value = Mathf.Max(_legBend, TumbleLegBend);
+                _legSpring.Velocity = 0f;
+            }
+
+            float turnRate = 0f;   // degrees a second the body turns
+            switch (_wipe)
+            {
+                case WipeoutPhase.Tumble:
+                {
+                    float u = _wipeU;
+                    _crashRot = TumbleRotation(_tumble, u, _groundPitch);
+                    _bounce = WipeoutRules.Bounce(u, _tumble.Bounces);
+                    turnRate = _tumble.Turn * 2f * (1f - u) / _tumble.Seconds;
+
+                    // A touchdown between rolls flings the arms
+                    int touchdowns = Mathf.Min(_tumble.Bounces - 1, Mathf.FloorToInt(u * _tumble.Bounces));
+                    if (touchdowns > _bounceCount)
+                    {
+                        _bounceCount = touchdowns;
+                        float kick = HandKick * WipeoutRules.SlideShare(u);
+                        _handSpringLeft.Velocity += new Vector3(-0.6f, 0.75f, 0.3f) * kick;
+                        _handSpringRight.Velocity += new Vector3(0.6f, 0.75f, 0.3f) * kick;
+                    }
+                    break;
+                }
+                case WipeoutPhase.Settle:
+                    _crashRot = TumbleRotation(_tumble, 1f, _groundPitch);
+                    _bounce = 0f;
+                    break;
+                case WipeoutPhase.GetUp:
+                {
+                    float u = _wipeU;
+                    Quaternion pose = TumbleRotation(_tumble, 1f, _groundPitch);
+                    pose = Quaternion.Slerp(pose, Quaternion.Euler(KneelPitch + 0.5f * _groundPitch, 0f, 0f), WipeoutRules.Knees(u));
+                    pose = Quaternion.Slerp(pose, Quaternion.Euler(CrouchPitch, 0f, 0f), WipeoutRules.Push(u));
+                    _crashRot = Quaternion.Slerp(pose, Quaternion.identity, WipeoutRules.Stand(u));
+                    _bounce = 0f;
+                    break;
+                }
+                default:
+                    _crashRot = Quaternion.Slerp(_crashRot, Quaternion.identity, 1f - Mathf.Exp(-8f * dt));
+                    _bounce = 0f;
+                    break;
+            }
+
+            // The board and the head lag the turn on their springs, then settle
+            float lag = -turnRate * SwingPerTurnRate;
+            bool rolling = _wipe == WipeoutPhase.Tumble && _tumble.Side != 0;
+            bool pitching = _wipe == WipeoutPhase.Tumble && _tumble.Side == 0;
+            _swingPitch.Step(pitching ? Mathf.Clamp(lag, -MaxSwingPitch, MaxSwingPitch) : 0f, SwingStiffness, SwingDamping, dt);
+            _swingRoll.Step(rolling ? Mathf.Clamp(lag, -MaxSwingRoll, MaxSwingRoll) : 0f, SwingStiffness, SwingDamping, dt);
+            _tumbleNod.Step(_wipe == WipeoutPhase.Tumble ? Mathf.Clamp(lag, -MaxNod, MaxNod) : 0f, NodStiffness, NodDamping, dt);
+            _swingPitch.Value = Mathf.Clamp(_swingPitch.Value, -MaxSwingPitch, MaxSwingPitch);
+            _swingRoll.Value = Mathf.Clamp(_swingRoll.Value, -MaxSwingRoll, MaxSwingRoll);
+            _tumbleNod.Value = Mathf.Clamp(_tumbleNod.Value, -MaxNod, MaxNod);
+
+            // Getting up the hands push on the snow, from the knees until halfway through the push up
+            _plantWeight = _wipe == WipeoutPhase.GetUp
+                ? WipeoutRules.Knees(_wipeU) * (1f - Clamp01((WipeoutRules.Push(_wipeU) - 0.5f) / 0.5f))
+                : 0f;
         }
+
+        /// <summary>
+        /// The body's turn at tumble progress u: head over heels about the right axis (Side 0), or rolled
+        /// onto a side about the forward axis with a little forward pitch; in the second half it comes
+        /// to lie along the slope.
+        /// </summary>
+        private static Quaternion TumbleRotation(in TumblePlan plan, float u, float groundPitch)
+        {
+            float share = WipeoutRules.TurnShare(u);
+            float lie = groundPitch * Mathf.SmoothStep(0f, 1f, (u - 0.5f) / 0.5f);
+            if (plan.Side == 0) return Quaternion.Euler(plan.Turn * share + lie, 0f, 0f);
+            return Quaternion.Euler(12f * share + lie, 0f, -plan.Turn * share);
+        }
+
+        private static float Clamp01(float v) => v > 0f ? (v < 1f ? v : 1f) : 0f;   // NaN reads as 0
 
         private void UpdateChannels(in RiderPoseInput input, float dt)
         {
@@ -540,34 +684,50 @@ namespace Shredsquatch.Player
             Vector3 handLeft;
             Vector3 handRight;
 
-            if (input.Crashed)
+            bool down = _wipe == WipeoutPhase.Tumble || _wipe == WipeoutPhase.Settle;
+            bool gettingUp = _wipe == WipeoutPhase.GetUp;
+            if (down)
             {
-                legBend = 0.45f;
+                // Tumbling: arms thrown up, then flailing, then sprawled as the slide stops; the legs
+                // kick on their springs (TumbleLegBend at least, or they would stretch past the board)
+                legBend = 0.6f;
                 hunch = 10f;
-
-                if (_crashTime < 0.9f)
+                // Squared up, the feet go back behind the body (the heels toward the seat), so lying face
+                // down the bent knees rest on the snow under the hips instead of propping them up
+                boardOffset = new Vector3(0f, 0f, -HeelsBack * (1f - _stanceWeight));
+                if (_wipe == WipeoutPhase.Tumble)
                 {
-                    // Arms flailing through the tumble
-                    float t = _crashTime;
-                    handLeft = new Vector3(-0.45f, 0.5f, 0.1f)
+                    float u = _wipeU;
+                    float t = u * _tumble.Seconds;
+                    legBend = TumbleLegBend + 0.25f * Mathf.Abs(Mathf.Sin(2f * Mathf.PI * 1.7f * t));
+                    Vector3 flailLeft = new Vector3(-0.5f, 0.45f, 0.1f)
                         + new Vector3(0.25f * Mathf.Sin(t * 11f), 0.25f * Mathf.Cos(t * 9f), 0.15f * Mathf.Sin(t * 7f));
-                    handRight = new Vector3(0.45f, 0.5f, 0.1f)
+                    Vector3 flailRight = new Vector3(0.5f, 0.45f, 0.1f)
                         + new Vector3(0.25f * Mathf.Sin(t * 10f + 1.3f), 0.25f * Mathf.Cos(t * 8f + 0.7f), 0.15f * Mathf.Sin(t * 6f));
+                    float flail = Mathf.SmoothStep(0f, 1f, u / 0.2f);
+                    float sprawl = Mathf.SmoothStep(0f, 1f, (u - 0.6f) / 0.4f);
+                    handLeft = Vector3.Lerp(Vector3.Lerp(FlingHand, flailLeft, flail), SprawlHand, sprawl);
+                    handRight = Vector3.Lerp(Vector3.Lerp(Mirror(FlingHand), flailRight, flail), Mirror(SprawlHand), sprawl);
                 }
                 else
                 {
-                    // Sprawled in the snow
-                    handLeft = new Vector3(-0.62f, 0.25f, 0.05f);
-                    handRight = new Vector3(0.62f, 0.25f, 0.05f);
+                    handLeft = SprawlHand;
+                    handRight = Mirror(SprawlHand);
                 }
             }
-            else if (input.Recovering)
+            else if (gettingUp)
             {
-                // Push up off the snow, then stand
-                legBend = 0.55f;
-                hunch = 20f;
-                handLeft = new Vector3(-0.3f, -0.1f, 0.3f);
-                handRight = new Vector3(0.3f, -0.1f, 0.3f);
+                // Onto the knees, push up off the hands into a crouch, stand side-on: the hands come off
+                // the snow (RiderPose plants them) and swing forward, then out over the nose and tail
+                float u = _wipeU;
+                float push = WipeoutRules.Push(u);
+                float stand = WipeoutRules.Stand(u);
+                legBend = 0.6f;
+                hunch = Mathf.Lerp(Mathf.Lerp(10f, 20f, WipeoutRules.Knees(u)), 6f, stand);
+                Stance(ChargeLead, ChargeRear, out Vector3 chargeLeft, out Vector3 chargeRight);
+                Stance(RideLead, RideRear, out Vector3 rideLeft, out Vector3 rideRight);
+                handLeft = Vector3.Lerp(Vector3.Lerp(SprawlHand, chargeLeft, push), rideLeft, stand);
+                handRight = Vector3.Lerp(Vector3.Lerp(Mirror(SprawlHand), chargeRight, push), rideRight, stand);
             }
             else if (input.Grinding)
             {
@@ -667,7 +827,7 @@ namespace Shredsquatch.Player
                 }
             }
 
-            if (input.Falling && !input.Crashed && !input.Recovering)
+            if (input.Falling && _wipe == WipeoutPhase.None)
             {
                 // Dropping into a crevasse: arms thrown up and flailing, knees up, leaning back
                 float t = _time;
@@ -679,7 +839,7 @@ namespace Shredsquatch.Player
                     + new Vector3(0.12f * Mathf.Sin(t * 12f + 1.1f), 0.1f * Mathf.Cos(t * 10f + 0.4f), 0.1f * Mathf.Sin(t * 8f));
             }
 
-            _grabbing = (airborne || input.Grinding) && !input.Crashed && !input.Falling && input.Grab != GrabType.None;
+            _grabbing = (airborne || input.Grinding) && _wipe == WipeoutPhase.None && !input.Falling && input.Grab != GrabType.None;
             if (_grabbing)
             {
                 _grabStyle = GetGrabStyle(input.Grab, _switch);
@@ -699,8 +859,12 @@ namespace Shredsquatch.Player
             }
 
             // Side-on: the chest and hips face round towards the toe edge and follow part of the
-            // board's own turn. A forward tumble squares the body up so it goes head over heels.
-            _stanceWeight = ProceduralAnimation.Damp(_stanceWeight, input.Crashed && _crashSide == 0f ? 0f : 1f, StanceWeightRate, dt);
+            // board's own turn. A head-over-heels tumble squares the body up, and getting up turns it
+            // back side-on as it stands, in the stance it rode.
+            float stanceTarget = 1f;
+            if (_tumble.Side == 0 && down) stanceTarget = 0f;
+            else if (_tumble.Side == 0 && gettingUp) stanceTarget = WipeoutRules.Stand(_wipeU);
+            _stanceWeight = ProceduralAnimation.Damp(_stanceWeight, stanceTarget, StanceWeightRate, dt);
             float chestTarget = stance * ChestStanceYaw * _stanceWeight + ChestBoardFollow * stanceYaw;
             float hipsTarget = stance * HipsStanceYaw * _stanceWeight + HipsBoardFollow * stanceYaw;
 
@@ -716,6 +880,20 @@ namespace Shredsquatch.Player
             }
 
             _legBend = ProceduralAnimation.Damp(_legBend, legBend, 12f, dt);
+            if (down)
+            {
+                // The legs kick on a spring, never straighter than TumbleLegBend
+                _legSpring.Step(legBend, LegStiffness, LegDamping, dt);
+                _legBend = Mathf.Clamp(_legSpring.Value, TumbleLegBend, 1f);
+            }
+            else if (gettingUp)
+            {
+                // Knees right up, then a crouch, then the riding stance's soft knees
+                float u = _wipeU;
+                float bend = Mathf.Lerp(0.6f, 1f, WipeoutRules.Knees(u));
+                bend = Mathf.Lerp(bend, 0.75f, WipeoutRules.Push(u));
+                _legBend = Mathf.Lerp(bend, 0.15f, WipeoutRules.Stand(u));
+            }
             float groundTarget = input.Grounded || input.Grinding ? 1f : 0f;
             _groundBlend = ProceduralAnimation.Damp(_groundBlend, groundTarget, groundTarget > _groundBlend ? 30f : 8f, dt);
             _hunch = ProceduralAnimation.Damp(_hunch, hunch, 9f, dt);
@@ -724,7 +902,10 @@ namespace Shredsquatch.Player
             _nod = ProceduralAnimation.Damp(_nod, nod, 10f, dt);
             _boardEuler = ProceduralAnimation.Damp(_boardEuler, boardEuler, 12f, dt);
             _boardOffset = ProceduralAnimation.Damp(_boardOffset, boardOffset, 12f, dt);
-            _boardYaw = DampAngle(_boardYaw, stanceYaw + (_switch ? 180f : 0f), BoardYawRate, dt);
+            // Squared up, the board turns across under the feet (toe edge ahead), so lying face down it
+            // lies on its edge across the slope instead of standing on end in the snow
+            _boardYaw = DampAngle(_boardYaw, stanceYaw + (_switch ? 180f : 0f) - stance * 90f * (1f - _stanceWeight),
+                BoardYawRate, dt);
             _chestYaw = DampAngle(_chestYaw, chestTarget, StanceYawRate, dt);
             _hipsYaw = DampAngle(_hipsYaw, hipsTarget, StanceYawRate, dt);
             _kneeHintLeft = ProceduralAnimation.Damp(_kneeHintLeft, _switch ? Mirror(KneeHintRear) : KneeHintLead, KneeHintRate, dt);
@@ -735,7 +916,9 @@ namespace Shredsquatch.Player
             _grindLift = ProceduralAnimation.Damp(_grindLift, onRail ? GrindLift : 0f, 12f, dt);
             _onBox = input.Grinding && input.OnBox;
             _balanceRoll = ProceduralAnimation.Damp(_balanceRoll, input.Grinding ? -input.Balance * 9f : 0f, 10f, dt);
-            bool riding = input.Grounded && !input.Grinding && !input.Crashed && !input.Recovering;
+            bool riding = input.Grounded && !input.Grinding && _wipe == WipeoutPhase.None;
+            _onSnow = riding;
+            _swayRoll = _wipe == WipeoutPhase.None && !float.IsNaN(input.SwayRoll) ? Mathf.Clamp(input.SwayRoll, -45f, 45f) : 0f;
             _chatter = ProceduralAnimation.Damp(_chatter, riding ? speedRatio * speedRatio * MaxChatter : 0f, 10f, dt);
             _handLeftTarget = handLeft;
             _handRightTarget = handRight;
@@ -743,7 +926,7 @@ namespace Shredsquatch.Player
             _compression.Step(0f, 180f, 18f, dt);
             _ollie = ProceduralAnimation.Damp(_ollie, 0f, 7f, dt);
 
-            if (input.Flipping && !input.Crashed)
+            if (input.Flipping && _wipe == WipeoutPhase.None)
             {
                 // Follow the trick's real rotation so the view flips exactly as scored
                 _flipAngle = input.FlipAngle;
@@ -767,21 +950,28 @@ namespace Shredsquatch.Player
             float hipDrop = legFold * _groundBlend + compression;
             float fold = legFold + compression;
 
-            pose.RigPosition = new Vector3(0f, HipHeight - hipDrop + _grindLift - _crashDrop, 0f);
-            pose.RigRotation = Quaternion.Euler(_flipAngle + _crashPitch, 0f, _crashRoll + _balanceRoll);
+            // A wipeout's turn goes in front of the rest, so a 450 degree roll or an 800 degree
+            // somersault never meets a gimbal; the sway rolls toward its side (+ the right)
+            pose.RigPosition = new Vector3(0f, HipHeight - hipDrop + _grindLift + _restLift + _bounce, 0f);
+            pose.RigRotation = _crashRot * Quaternion.Euler(_flipAngle, 0f, _balanceRoll - _swayRoll);
 
             // Board, with a little edge chatter at speed while it's on the snow. Its nose points
             // down the line of travel regular and back up it riding switch; the pitch is kept for
             // the leading end and the roll for the rig's right edge, so switch flips both signs.
             float chatter = _chatter * (Mathf.Sin(_time * 41f) * 0.6f + Mathf.Sin(_time * 23f + 1.7f) * 0.4f);
-            pose.BoardPosition = new Vector3(0f, _boardHeight - HipHeight + fold, 0f) + _boardOffset;
-            pose.BoardRotation = Quaternion.Euler(stance * (_boardEuler.x - 24f * _ollie), _boardYaw, stance * _boardEuler.z + chatter);
+            // In a wipeout the board swings about the bindings on its springs, and hops under the feet
+            // as the rider straps in
+            float strap = _wipe == WipeoutPhase.GetUp ? StrapHop * WipeoutRules.Strap(_wipeU) : 0f;
+            pose.BoardPosition = new Vector3(0f, _boardHeight - HipHeight + fold + strap, 0f) + _boardOffset;
+            pose.BoardRotation = Quaternion.Euler(stance * (_boardEuler.x + _swingPitch.Value - 24f * _ollie), _boardYaw,
+                stance * (_boardEuler.z + _swingRoll.Value) + chatter);
 
             // A box deck is solid: when a grab tweak or the balance lean tips the board, rest its
-            // lowest edge on the deck (a nose or tail press) rather than burying that end. Rise at
-            // once so it never clips; ease back down afterwards so it never drops with a jolt.
+            // lowest edge on the deck (a nose or tail press) rather than burying that end. On the snow
+            // a board on edge cuts EdgeBite into it; carved deeper, the body rides up onto the edge.
+            // Rise at once so it never clips; ease back down afterwards so it never drops with a jolt.
             float deckRaise = 0f;
-            if (_onBox)
+            if (_onBox || _onSnow)
             {
                 float lowest = float.MaxValue;
                 for (int corner = 0; corner < 4; corner++)
@@ -792,7 +982,9 @@ namespace Shredsquatch.Player
                         (corner & 2) == 0 ? -_boardHalfLength : _boardHalfLength);
                     lowest = Mathf.Min(lowest, (pose.RigRotation * (pose.BoardPosition + pose.BoardRotation * offset)).y);
                 }
-                deckRaise = Mathf.Max(0f, _boardHeight - (pose.RigPosition.y + lowest));
+                deckRaise = _onBox
+                    ? Mathf.Max(0f, _boardHeight - (pose.RigPosition.y + lowest))
+                    : Mathf.Max(0f, -EdgeBite - (pose.RigPosition.y + lowest));
             }
             _deckRaise = Mathf.Max(deckRaise, ProceduralAnimation.Damp(_deckRaise, deckRaise, 12f, dt));
             pose.RigPosition.y += _deckRaise;
@@ -821,7 +1013,7 @@ namespace Shredsquatch.Player
             // On the ground, keep the head out of the snow while tumbling or rolling a botched
             // flip upright (upside down, the eyes are well below the hips)
             float headHeight = pose.RigPosition.y + (pose.RigRotation * pose.CameraPosition).y;
-            if (headHeight < MinHeadClearance)
+            if (headHeight < MinHeadClearance && _wipe == WipeoutPhase.None)
             {
                 pose.RigPosition.y += (MinHeadClearance - headHeight) * _groundBlend;
             }
@@ -869,7 +1061,8 @@ namespace Shredsquatch.Player
             float headPitch = lookPitch * Mathf.Lerp(0.5f, 1f, _aimWeight);
             _headYaw = Mathf.MoveTowards(_headYaw, Mathf.Clamp(lookYaw, -HeadYawLimit, HeadYawLimit), HeadTurnSpeed * dt);
             Quaternion headLook = Quaternion.Euler(Mathf.Clamp(headPitch, -40f, 45f), _headYaw, 0f);
-            pose.HeadRotation = upper * Quaternion.Slerp(Quaternion.identity, headLook, _headWeight);
+            pose.HeadRotation = upper * Quaternion.Slerp(Quaternion.identity, headLook, _headWeight)
+                                * Quaternion.Euler(_tumbleNod.Value, 0f, 0f);
             Quaternion armAim = Quaternion.Euler(Mathf.Clamp(lookPitch, -60f, 55f), Mathf.Clamp(lookYaw, -MaxArmYaw, MaxArmYaw), 0f);
             pose.ReleasePoint = pelvis + upper * (AimChest + armAim * ThrowRelease);
 
@@ -890,8 +1083,19 @@ namespace Shredsquatch.Player
                 handRate = Mathf.Lerp(HandRate, AimHandRate, _aimWeight);
             }
 
-            _handLeft = ProceduralAnimation.Damp(_handLeft, handLeftTarget, handRate, dt);
-            _handRight = ProceduralAnimation.Damp(_handRight, handRightTarget, handRate, dt);
+            if (_wipe == WipeoutPhase.Tumble || _wipe == WipeoutPhase.Settle)
+            {
+                // Down: the arms flop on their springs
+                _handSpringLeft.Step(handLeftTarget, HandStiffness, HandDamping, dt);
+                _handSpringRight.Step(handRightTarget, HandStiffness, HandDamping, dt);
+                _handLeft = _handSpringLeft.Value;
+                _handRight = _handSpringRight.Value;
+            }
+            else
+            {
+                _handLeft = ProceduralAnimation.Damp(_handLeft, handLeftTarget, handRate, dt);
+                _handRight = ProceduralAnimation.Damp(_handRight, handRightTarget, handRate, dt);
+            }
 
             if (_throwTime >= 0f)
             {
@@ -921,7 +1125,120 @@ namespace Shredsquatch.Player
             pose.ElbowRight = ProceduralAnimation.SolveTwoBone(pose.ShoulderRight, pelvis + upper * _handRight,
                 UpperArmLength, ForearmLength, upper * ElbowHintRight, out pose.HandRight);
 
+            RestOnTheSnow(ref pose, dt);
+            if (_plantWeight > 0.001f) PlantHands(ref pose, upper);
+
             return pose;
+        }
+
+        /// <summary>
+        /// In a wipeout the body lies on the snow: the rig is moved up or down so the lowest of its
+        /// joints and board corners sits JointRest over the slope (the head HeadRest), the slope being
+        /// the plane through the feet falling GroundPitch degrees ahead. It rises at once, so nothing
+        /// sinks into the snow, and settles down onto it; as the rider stands it hands back to the
+        /// riding height (the hands are left out while they push on the snow).
+        /// </summary>
+        private void RestOnTheSnow(ref RiderPose pose, float dt)
+        {
+            float target = 0f;
+            if (_wipe != WipeoutPhase.None)
+            {
+                float slope = Mathf.Tan(_groundPitch * Mathf.Deg2Rad);
+                float need = float.MinValue;
+                need = Mathf.Max(need, Shortfall(pose, pose.Pelvis, JointRest, slope));
+                need = Mathf.Max(need, Shortfall(pose, pose.Neck, JointRest, slope));
+                need = Mathf.Max(need, Shortfall(pose, pose.Head, HeadRest, slope));
+                need = Mathf.Max(need, Shortfall(pose, pose.CameraPosition, HeadRest, slope));
+                need = Mathf.Max(need, Shortfall(pose, pose.HipLeft, JointRest, slope));
+                need = Mathf.Max(need, Shortfall(pose, pose.HipRight, JointRest, slope));
+                need = Mathf.Max(need, Shortfall(pose, pose.KneeLeft, JointRest, slope));
+                need = Mathf.Max(need, Shortfall(pose, pose.KneeRight, JointRest, slope));
+                need = Mathf.Max(need, Shortfall(pose, pose.AnkleLeft, JointRest, slope));
+                need = Mathf.Max(need, Shortfall(pose, pose.AnkleRight, JointRest, slope));
+                need = Mathf.Max(need, Shortfall(pose, pose.ShoulderLeft, JointRest, slope));
+                need = Mathf.Max(need, Shortfall(pose, pose.ShoulderRight, JointRest, slope));
+                if (_plantWeight <= 0.001f)
+                {
+                    need = Mathf.Max(need, Shortfall(pose, pose.ElbowLeft, JointRest, slope));
+                    need = Mathf.Max(need, Shortfall(pose, pose.ElbowRight, JointRest, slope));
+                    need = Mathf.Max(need, Shortfall(pose, pose.HandLeft, JointRest, slope));
+                    need = Mathf.Max(need, Shortfall(pose, pose.HandRight, JointRest, slope));
+                }
+                for (int corner = 0; corner < 4; corner++)
+                {
+                    var offset = new Vector3(
+                        (corner & 1) == 0 ? -_boardHalfWidth : _boardHalfWidth,
+                        0f,
+                        (corner & 2) == 0 ? -_boardHalfLength : _boardHalfLength);
+                    need = Mathf.Max(need, Shortfall(pose, pose.BoardPosition + pose.BoardRotation * offset, JointRest, slope));
+                }
+
+                // need is measured with this frame's rest and bounce already in RigPosition; the
+                // bounce goes on top of the rest, not into it
+                target = _restLift + _bounce + need;
+                if (_wipe == WipeoutPhase.GetUp) target *= 1f - WipeoutRules.Stand(_wipeU);
+            }
+
+            float rest;
+            if (_wipe == WipeoutPhase.None) rest = ProceduralAnimation.Damp(_restLift, 0f, RestReturnRate, dt);
+            else rest = Mathf.Max(target, ProceduralAnimation.Damp(_restLift, target, RestFallRate, dt));
+            if (float.IsNaN(rest)) rest = 0f;
+
+            pose.RigPosition.y += rest - _restLift;
+            _restLift = rest;
+        }
+
+        // How far a rig-space point is below where it should rest: margin over the slope through the feet
+        private static float Shortfall(in RiderPose pose, Vector3 rigPoint, float margin, float slope)
+        {
+            Vector3 root = pose.RigPosition + pose.RigRotation * rigPoint;
+            float snow = -root.z * slope;
+            return snow + margin - root.y;
+        }
+
+        /// <summary>
+        /// Getting up, the hands push on the snow under the shoulders (as far as the arms reach), by
+        /// _plantWeight: placed after the body has come to rest, so they meet the slope this frame.
+        /// </summary>
+        private void PlantHands(ref RiderPose pose, Quaternion upper)
+        {
+            float slope = Mathf.Tan(_groundPitch * Mathf.Deg2Rad);
+            Vector3 left = Vector3.Lerp(pose.Pelvis + upper * _handLeft, PlantUnder(pose, pose.ShoulderLeft, slope), _plantWeight);
+            Vector3 right = Vector3.Lerp(pose.Pelvis + upper * _handRight, PlantUnder(pose, pose.ShoulderRight, slope), _plantWeight);
+            pose.ElbowLeft = ProceduralAnimation.SolveTwoBone(pose.ShoulderLeft, left,
+                UpperArmLength, ForearmLength, upper * ElbowHintLeft, out pose.HandLeft);
+            pose.ElbowRight = ProceduralAnimation.SolveTwoBone(pose.ShoulderRight, right,
+                UpperArmLength, ForearmLength, upper * ElbowHintRight, out pose.HandRight);
+        }
+
+        // The snow under a rig-space shoulder, a little ahead of it, back in rig space
+        private static Vector3 PlantUnder(in RiderPose pose, Vector3 shoulder, float slope)
+        {
+            Vector3 root = pose.RigPosition + pose.RigRotation * shoulder;
+            float z = root.z + 0.08f;
+            var onSnow = new Vector3(root.x, -z * slope + JointRest * 0.5f, z);
+            return Quaternion.Inverse(pose.RigRotation) * (onSnow - pose.RigPosition);
+        }
+
+        /// <summary>A point on a damped spring (the DampedSpring rule on three axes): a hand flopping in a wipeout.</summary>
+        private struct Spring3
+        {
+            public Vector3 Value;
+            public Vector3 Velocity;
+
+            private const float MaxSubStep = 1f / 120f;
+
+            public void Step(Vector3 target, float stiffness, float damping, float deltaTime)
+            {
+                int steps = Mathf.Max(1, Mathf.CeilToInt(deltaTime / MaxSubStep));
+                float h = deltaTime / steps;
+                for (int i = 0; i < steps; i++)
+                {
+                    Vector3 acceleration = stiffness * (target - Value) - damping * Velocity;
+                    Velocity += acceleration * h;
+                    Value += Velocity * h;
+                }
+            }
         }
 
         /// <summary>
