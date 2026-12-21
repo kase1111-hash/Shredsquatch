@@ -189,7 +189,10 @@ namespace Shredsquatch.Tests.PlayMode
 
             // Onto the last span, near enough the cable's end to ride off it well inside the time a
             // grind without steering keeps its balance: a failed line pays nothing, riding off pays
-            float z = QuietEndZ(line, 6f);
+            // (the chairs are 48 m apart at 2.5 m/s, so a quiet stretch comes round within 20 s)
+            float z = 0f;
+            yield return Until(() => TryQuietEndZ(line, 6f, out z), 25f);
+            Assert.Greater(z, 0f, "a quiet stretch before the cable's end");
             int fails = 0;
             _rails.OnGrindFail += () => fails++;
             yield return DropOntoTheUpCable(line, z);
@@ -315,8 +318,9 @@ namespace Shredsquatch.Tests.PlayMode
 
         // A z on the last span, 10-20 m before the up cable's grind line ends, with no chair within
         // gap metres on the up cable until the rider (riding down at 15 m/s) is past that end
-        private float QuietEndZ(LiftLine line, float gap)
+        private bool TryQuietEndZ(LiftLine line, float gap, out float quietZ)
         {
+            quietZ = 0f;
             LiftPath path = Seated(line);
             double end = line.SupportZ[line.SupportZ.Count - 1] - LiftPath.BottomGap;
             double from = System.Math.Max(line.SupportZ[line.SupportZ.Count - 2] + 2, end - 20);
@@ -336,10 +340,11 @@ namespace Shredsquatch.Tests.PlayMode
                         }
                     }
                 }
-                if (quiet) return (float)z;
+                if (!quiet) continue;
+                quietZ = (float)z;
+                return true;
             }
-            Assert.Inconclusive("no quiet stretch before the cable's end now");
-            return 0f;
+            return false;
         }
 
         // A z the rider can start from to meet a chair on the up cable about meet seconds later
