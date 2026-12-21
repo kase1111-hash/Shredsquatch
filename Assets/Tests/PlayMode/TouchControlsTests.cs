@@ -9,6 +9,7 @@ using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.EnhancedTouch;
 using UnityEngine.TestTools;
 using PlayerInput = Shredsquatch.Player.PlayerInput;
+using TuckSource = Shredsquatch.Player.TuckSource;
 
 namespace Shredsquatch.Tests.PlayMode
 {
@@ -152,14 +153,45 @@ namespace Shredsquatch.Tests.PlayMode
             yield return null;
             Assert.IsFalse(_input.JumpPressed);
             Assert.IsTrue(_input.JumpHeld, "held while the finger stays");
+            Assert.AreNotEqual(TuckSource.None, _input.TuckSources & TuckSource.Jump, "holding JUMP tucks");
+            Assert.IsTrue(_input.IsTucking);
 
             EndTouch(2, jump, queueEventOnly: true);
             yield return null;
             Assert.IsTrue(_input.JumpReleased);
             Assert.IsFalse(_input.JumpHeld);
+            Assert.IsFalse(_input.IsTucking, "and letting go stops the tuck");
 
             yield return null;
             Assert.IsFalse(_input.JumpReleased);
+        }
+
+        [UnityTest]
+        public IEnumerator AThumbHeldAtTheRim_StartsOneDeepCarve()
+        {
+            Vector2 home = PixelCentre(TouchLayout.StickHome);
+            Vector2 rim = home + new Vector2(UnitsToPixels(TouchLayout.StickRadius * 1.5f), 0f);
+
+            BeginTouch(5, home, queueEventOnly: true);
+            yield return null;
+            MoveTouch(5, rim, queueEventOnly: true);
+            yield return null;
+
+            // Out past the rim for 0.7 s: one carve to the right after TouchPad.CarveHold, no more
+            int right = 0, left = 0;
+            float until = Time.unscaledTime + 0.7f;
+            while (Time.unscaledTime < until)
+            {
+                if (_input.BumperPressed == 1) right++;
+                if (_input.BumperPressed == -1) left++;
+                yield return null;
+            }
+            Assert.AreEqual(1, right, "the rim hold presses a right carve once");
+            Assert.AreEqual(0, left);
+            Assert.IsFalse(_input.EdgeRightHeld, "no bumper is held on touch (no rodeo)");
+
+            EndTouch(5, rim, queueEventOnly: true);
+            yield return null;
         }
 
         [UnityTest]

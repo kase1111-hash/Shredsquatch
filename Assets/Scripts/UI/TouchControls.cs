@@ -70,6 +70,7 @@ namespace Shredsquatch.UI
         private TrickController _tricks;
         private JumpController _jump;
         private RailGrindController _grind;
+        private SnowboardPhysics _physics;
         private float _nextPlayerLookup;
 
         // The screen the layout was last worked out for, and its canvas
@@ -162,7 +163,9 @@ namespace Shredsquatch.UI
             // Going off forgets every finger, so nothing held carries over into a menu
             _pad.SetContext(active, airborne, pellets);
             FeedPad();
-            TouchCommands commands = _pad.Step(Time.unscaledDeltaTime);
+            // While a deep carve is on, the stick out at the far rim is steering out of it
+            bool deepCarving = _physics != null && _physics.DeepCarving;
+            TouchCommands commands = _pad.Step(Time.unscaledDeltaTime, deepCarving);
             Active = active;
 
             if (active)
@@ -439,6 +442,7 @@ namespace Shredsquatch.UI
             _tricks = player.GetComponentInChildren<TrickController>(true);
             _jump = player.GetComponentInChildren<JumpController>(true);
             _grind = player.GetComponentInChildren<RailGrindController>(true);
+            _physics = player.GetComponentInChildren<SnowboardPhysics>(true);
         }
 
         private void DrawOverlay(bool active)

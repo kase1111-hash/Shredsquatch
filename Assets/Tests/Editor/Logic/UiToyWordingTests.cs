@@ -42,7 +42,7 @@ namespace Shredsquatch.Tests.Editor
             Assert.LessOrEqual(longest.Split('\n').Length, 2);
 
             // The keys match the controls: throw, aim, crosshair and view, on keyboard and pad
-            foreach (string key in new[] { "F", "left click", "(X)", "right click", "(Y)" })
+            foreach (string key in new[] { "F", "left click", "RT", "right click", "(Y)" })
             {
                 StringAssert.Contains(key, ToyHints.ThrowAndAim);
             }

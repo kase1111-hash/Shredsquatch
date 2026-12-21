@@ -28,7 +28,9 @@ namespace Shredsquatch.Throwing
     /// view within 160 m, or straight along the aim line when the view meets nothing it can reach.
     /// Either way a throw at the Sasquatch, a rider or a running animal leads it (along the snow's
     /// rises and dips under it: Ballistics.LeadOverSnow), and every throw keeps 40% of the rider's
-    /// own motion so one thrown back up the slope still flies.
+    /// own motion so one thrown back up the slope still flies. How hard the throw goes comes from
+    /// PlayerInput.ThrowStrength (RT's pull; 1 for the keys, the mouse and touch): a light pull is a
+    /// short, slow lob (ThrowTuning.SpeedShare).
     ///
     /// The button's throw leaves in LateUpdate, once the rider and the view are placed for the
     /// frame, so it goes by this frame's spin, look and hand. Throws are moved by hand each frame
@@ -118,6 +120,8 @@ namespace Shredsquatch.Throwing
             public bool Assisted;       // the cone steered it onto a target
             public bool Along;          // launched straight along the aim line (nothing in reach to solve onto)
             public Object Picked;       // what the cone or the aim found (null: the snow, the sky)
+            public float Strength;      // 0-1: how hard it was thrown (PlayerInput.ThrowStrength; 1 for keys, the mouse, touch and ThrowAt)
+            public float Speed;         // its own launch speed, m/s, before the carry (the ammo's speed x ThrowTuning.SpeedShare)
         }
 
         /// <summary>The last throw that left the hand (default before the first). Read-only: a copy.</summary>
@@ -190,6 +194,8 @@ namespace Shredsquatch.Throwing
 
         // The button's throw: due in Update, thrown in LateUpdate
         private bool _throwDue;
+        private float _pressStrength = 1f;  // the strength of the last press, kept while the arm reloads (ThrowTrigger buffers it)
+        private float _dueStrength = 1f;    // the strength of the throw due in LateUpdate
 
         // The cone assist
         private readonly Collider[] _nearHits = new Collider[128];
@@ -337,6 +343,7 @@ namespace Shredsquatch.Throwing
             ReleaseAll();
             _trigger.Reset();
             _throwDue = false;
+            _pressStrength = _dueStrength = 1f;
             System.Array.Clear(_struck, 0, _struck.Length);
             if (IsAiming) SetAiming(false);
             _needRelease = true;
@@ -376,7 +383,14 @@ namespace Shredsquatch.Throwing
             if (_needRelease && Time.frameCount > _armFrame && !held) _needRelease = false;
 
             bool armed = able && !_needRelease && _input != null;
-            if (_trigger.Update(dt, armed && _input.ThrowPressed, armed && held)) _throwDue = true;
+            // RT's own release of a throw is not a pellet press: pellets fire while RT is held
+            bool pressed = armed && _input.ThrowPressed && !(UsesPellets && _input.ThrowFromTrigger);
+            if (pressed) _pressStrength = _input.ThrowStrength;
+            if (_trigger.Update(dt, pressed, armed && held))
+            {
+                _throwDue = true;
+                _dueStrength = UsesPellets && held ? _input.ThrowStrength : _pressStrength;
+            }
 
             Fly(dt);
             AnimateSplats(dt);
@@ -439,14 +453,18 @@ namespace Shredsquatch.Throwing
         {
             Vector3 origin = ThrowOrigin();
             Vector3 travel = TravelHeading();
-            var record = new ThrowRecord { Kind = ThrowKind.Scripted, Travel = travel, Heading = FlatOr(point - origin, travel) };
-            return ThrowFrom(origin, point, default, true, LaunchMode.Solve, record);
+            var record = new ThrowRecord
+            {
+                Kind = ThrowKind.Scripted, Travel = travel, Heading = FlatOr(point - origin, travel), Strength = 1f
+            };
+            return ThrowFrom(origin, point, default, true, LaunchMode.Solve, record, 1f);
         }
 
         private void Throw()
         {
-            if (IsAiming) ThrowAimed();
-            else ThrowQuick();
+            float strength = _dueStrength;
+            if (IsAiming) ThrowAimed(strength);
+            else ThrowQuick(strength);
         }
 
         /// <summary>
@@ -454,7 +472,7 @@ namespace Shredsquatch.Throwing
         /// leading it if it moves; straight along the aim line when the view meets nothing within
         /// range, or meets something out of reach.
         /// </summary>
-        private void ThrowAimed()
+        private void ThrowAimed(float strength)
         {
             Ray ray = AimRay();
             Vector3 travel = TravelHeading();
@@ -465,20 +483,24 @@ namespace Shredsquatch.Throwing
             var record = new ThrowRecord
             {
                 Kind = ThrowKind.Aimed, Heading = heading, Travel = travel, Aim = ray.direction,
-                LookYaw = LookYaw(), Picked = found
+                LookYaw = LookYaw(), Picked = found, Strength = strength
             };
-            ThrowFrom(origin, target, quarry, true, found != null ? LaunchMode.SolveElseAlong : LaunchMode.Along, record);
+            ThrowFrom(origin, target, quarry, true, found != null ? LaunchMode.SolveElseAlong : LaunchMode.Along, record,
+                ThrowTuning.SpeedShare(strength));
         }
 
         /// <summary>
         /// Quick: along the rider's travel across the snow, or the way the view looks when the rider
         /// has turned it well away (QuickAim.Heading); onto the snow a little way out (QuickAim.Mark),
-        /// or onto a target the cone finds near that line, steady and led.
+        /// or onto a target the cone finds near that line, steady and led. A lighter throw goes slower
+        /// and its mark comes in by the same share (QuickAim.MarkDistance), and the mark and the cone
+        /// are solved for the speed it really goes at.
         /// </summary>
-        private void ThrowQuick()
+        private void ThrowQuick(float strength)
         {
             bool pellets = UsesPellets;
-            float speed = pellets ? ThrowTuning.PelletSpeed : ThrowTuning.SnowballSpeed;
+            float share = ThrowTuning.SpeedShare(strength);
+            float speed = (pellets ? ThrowTuning.PelletSpeed : ThrowTuning.SnowballSpeed) * share;
             float gravity = pellets ? ThrowTuning.PelletGravity : ThrowTuning.SnowballGravity;
             float radius = pellets ? ThrowTuning.PelletRadius : ThrowTuning.SnowballRadius;
 
@@ -491,7 +513,7 @@ namespace Shredsquatch.Throwing
 
             Vector3 origin = ViewOrigin(heading);
             Vector3 carry = Carry();
-            float distance = QuickAim.MarkDistance(Vector3.Dot(RidingVelocity(), heading), pellets);
+            float distance = QuickAim.MarkDistance(Vector3.Dot(RidingVelocity(), heading), pellets, strength);
             Vector3 mark = ToVector3(QuickAim.Mark(ToFloat3(origin), ToFloat3(_root.position), ToFloat3(heading),
                 distance, pellets ? QuickAim.PelletAboveSnow : QuickAim.MarkAboveSnow, radius, _snowHeight,
                 speed, gravity, ToFloat3(carry)));
@@ -504,15 +526,17 @@ namespace Shredsquatch.Throwing
             var record = new ThrowRecord
             {
                 Kind = ThrowKind.Quick, Heading = heading, Travel = travel, LookYaw = lookYaw,
-                LookedAway = QuickAim.LooksAway(lookYaw), Assisted = assisted, Picked = picked
+                LookedAway = QuickAim.LooksAway(lookYaw), Assisted = assisted, Picked = picked, Strength = strength
             };
-            if (assisted) ThrowFrom(origin, point, quarry, true, LaunchMode.Solve, record);
-            else ThrowFrom(origin, mark, default, false, LaunchMode.Solve, record);
+            if (assisted) ThrowFrom(origin, point, quarry, true, LaunchMode.Solve, record, share);
+            else ThrowFrom(origin, mark, default, false, LaunchMode.Solve, record, share);
         }
 
-        private bool ThrowFrom(Vector3 origin, Vector3 target, Quarry quarry, bool steady, LaunchMode mode, ThrowRecord record)
+        /// <summary>Launch one and record it: share is the share of the ammo's full speed it goes at (ThrowTuning.SpeedShare).</summary>
+        private bool ThrowFrom(Vector3 origin, Vector3 target, Quarry quarry, bool steady, LaunchMode mode, ThrowRecord record, float share)
         {
-            if (!Launch(origin, target, quarry, steady, mode, out Vector3 velocity, out Vector3 carry, out bool along)) return false;
+            if (!Launch(origin, target, quarry, steady, mode, share, out Vector3 velocity, out Vector3 carry, out bool along,
+                out float speed)) return false;
 
             record.Frame = Time.frameCount;
             record.Origin = origin;
@@ -520,6 +544,7 @@ namespace Shredsquatch.Throwing
             record.Carry = carry;
             record.Target = target;
             record.Along = along;
+            record.Speed = speed;
             LastThrow = record;
 
             if (_rider != null) _rider.PlayThrow();
@@ -867,18 +892,20 @@ namespace Shredsquatch.Throwing
             Physics.SyncTransforms();
         }
 
-        private bool Launch(Vector3 origin, Vector3 target, Quarry quarry, bool steady, LaunchMode mode,
-            out Vector3 launched, out Vector3 carry, out bool along)
+        private bool Launch(Vector3 origin, Vector3 target, Quarry quarry, bool steady, LaunchMode mode, float share,
+            out Vector3 launched, out Vector3 carry, out bool along, out float speedUsed)
         {
             launched = Vector3.zero;
             carry = Vector3.zero;
             along = false;
+            speedUsed = 0f;
             if (!isActiveAndEnabled || !IsFinite(origin) || !IsFinite(target)) return false;
             if (_lookDirty || _pool == null) EnsureViews();
             if (_lookDirty || _pool == null) return false;
 
             bool pellets = UsesPellets;
-            float speed = pellets ? ThrowTuning.PelletSpeed : ThrowTuning.SnowballSpeed;
+            float shared = float.IsNaN(share) ? 1f : Mathf.Clamp(share, ThrowTuning.MinSpeedShare, 1f);
+            float speed = (pellets ? ThrowTuning.PelletSpeed : ThrowTuning.SnowballSpeed) * shared;
             float gravity = pellets ? ThrowTuning.PelletGravity : ThrowTuning.SnowballGravity;
             float radius = pellets ? ThrowTuning.PelletRadius : ThrowTuning.SnowballRadius;
 
@@ -945,6 +972,7 @@ namespace Shredsquatch.Throwing
             view.gameObject.SetActive(true);
             PoseShot(slot, 0f);
             launched = velocity;
+            speedUsed = speed;
             return true;
         }
 

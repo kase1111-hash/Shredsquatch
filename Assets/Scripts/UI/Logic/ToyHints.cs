@@ -25,7 +25,7 @@ namespace Shredsquatch.UI
         /// <summary>The bear hint waits this long after the bear being chased breaks into a run, for "BEAR!" to clear.</summary>
         public const float BearHintDelay = WildlifeText.BearSeconds;
 
-        public const string ThrowAndAim = "F, left click or (X) throws - hold right click or (Y) to aim";
+        public const string ThrowAndAim = "F, left click or RT throws - hold right click or (Y) to aim";
         public const string CrosshairAndView = "C or R3 shows the crosshair - V or SELECT for the chase view";
         public const string Stun = "Look back and hit the Sasquatch with a throw to daze it";
         public const string Bear = "Catch the bear: ride into it - a throw makes it stumble";

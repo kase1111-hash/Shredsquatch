@@ -1,11 +1,15 @@
+using System;
+
 namespace Shredsquatch.Throwing
 {
     /// <summary>
-    /// Reads the gamepad's right trigger as a throw: a pull past Arm starts one, and it goes when the
-    /// pull reaches FullPull, falls Drop below its peak, or holds still for StillTime; its strength
-    /// comes from the peak (Strength). Held past PelletOn (until under PelletOff) it holds the
-    /// pellets on. Engine-free. Workstream A owns this file: the constants are final, the members
-    /// are stubs until it lands (no pull ever throws).
+    /// The right trigger as a throw: how hard it is pulled sets how hard the throw goes. A pull
+    /// past Arm starts a throw, and it leaves when the pull stops rising: it falls Drop below the
+    /// highest it got to, it holds within StillBand for StillTime, or it reaches FullPull. The
+    /// throw's strength is that highest pull, from 0 at LightPull or less to 1 at FullPull. After
+    /// a throw the trigger has to come back under Rearm before it throws again. Toy pellets are
+    /// held instead: past PelletOn they keep firing until the pull falls under PelletOff.
+    /// Engine-free.
     /// </summary>
     public sealed class TriggerPull
     {
@@ -28,34 +32,90 @@ namespace Shredsquatch.Throwing
         /// <summary>...and stay on until it falls under this.</summary>
         public const float PelletOff = 0.25f;
 
-        /// <summary>A throw is being pulled.</summary>
-        public bool Pulling { get; private set; }
+        private bool _pulling;
+        private bool _spent;
+        private float _peak;
+        private float _stillFrom;
+        private float _stillFor;
 
-        /// <summary>The pull's peak so far.</summary>
-        public float Peak { get; private set; }
+        /// <summary>True while a pull is under way and has not thrown yet.</summary>
+        public bool Pulling => _pulling;
 
-        /// <summary>The trigger holds the pellets on (PelletOn/PelletOff hysteresis).</summary>
+        /// <summary>The highest pull of the throw under way (0 when none).</summary>
+        public float Peak => _pulling ? _peak : 0f;
+
+        /// <summary>True while the pull holds toy pellets firing (on past PelletOn, off under PelletOff).</summary>
         public bool PelletsHeld { get; private set; }
 
-        /// <summary>A pull's strength from its peak: clamp01((peak - LightPull) / (FullPull - LightPull)); NaN gives 0. Stub: 0.</summary>
+        /// <summary>
+        /// The strength of a throw whose pull reached peak: 0 at LightPull or less, 1 at FullPull
+        /// or more, in a straight line between.
+        /// </summary>
         public static float Strength(float peak)
         {
-            return 0f;
+            if (float.IsNaN(peak)) return 0f;
+            return Math.Clamp((peak - LightPull) / (FullPull - LightPull), 0f, 1f);
         }
 
         /// <summary>
-        /// One frame of the trigger (pull 0-1, NaN counts as 0; dt seconds). True on the frame a
-        /// throw goes, with its strength 0-1. Stub: false, strength 0.
+        /// Advance by dt seconds with this frame's pull (0 released to 1 fully pulled; the highest
+        /// it reached since the last frame, so a flick between two frames still counts). True when
+        /// a throw leaves this frame, with its strength (0-1).
         /// </summary>
         public bool Step(float pull, float dt, out float strength)
         {
             strength = 0f;
-            return false;
+            float p = float.IsNaN(pull) ? 0f : Math.Clamp(pull, 0f, 1f);
+            float step = dt > 0f && !float.IsInfinity(dt) ? dt : 0f;
+
+            PelletsHeld = PelletsHeld ? p >= PelletOff : p > PelletOn;
+
+            if (_spent)
+            {
+                if (p >= Rearm) return false;
+                _spent = false;
+            }
+
+            if (!_pulling)
+            {
+                if (p < Arm) return false;
+                _pulling = true;
+                _peak = p;
+                _stillFrom = p;
+                _stillFor = 0f;
+            }
+            else
+            {
+                if (p > _peak) _peak = p;
+                if (p > _stillFrom + StillBand)
+                {
+                    _stillFrom = p;
+                    _stillFor = 0f;
+                }
+                else
+                {
+                    _stillFor += step;
+                }
+            }
+
+            bool goes = _peak >= FullPull || p <= _peak - Drop || _stillFor >= StillTime;
+            if (!goes) return false;
+
+            strength = Strength(_peak);
+            _pulling = false;
+            _peak = 0f;
+            _spent = p >= Rearm;
+            return true;
         }
 
-        /// <summary>Clears the pull and the pellets; with waitForRelease the trigger must come back under Rearm first. Stub: does nothing.</summary>
+        /// <summary>Forget the pull under way and wait for the trigger to come back first (a new run, a pause).</summary>
         public void Reset(bool waitForRelease)
         {
+            _pulling = false;
+            _peak = 0f;
+            _stillFor = 0f;
+            _spent = waitForRelease;
+            PelletsHeld = false;
         }
     }
 }

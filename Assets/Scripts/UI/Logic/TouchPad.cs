@@ -49,6 +49,17 @@ namespace Shredsquatch.UI
         public const float TakeOffPush = 0.3f;
         public const float TakeOffRelease = 0.25f;
 
+        // On the snow, the stick held out sideways at the rim (CarveRim of the radius, well past
+        // full lock, so an ordinary hard steer short of it does not count) for CarveHold seconds
+        // starts a deep carve that way, as a bumper press does. It counts once: the thumb has to
+        // come back inside CarveRelease (or lift) before it can start another, and a thumb still
+        // out at the rim when the board lands, or while a deep carve is on, has to come back in
+        // first too (so steering out to the far rim ends a carve rather than starting another).
+        // FullLock above is only how hard the stick steers; this rim is the carve's own line.
+        public const float CarveRim = 0.9f;
+        public const float CarveRelease = 0.7f;
+        public const float CarveHold = 0.4f;
+
         // A finger on THROW that moves this far (canvas units) is aiming, not only throwing
         public const float AimDrag = 30f;
 
@@ -122,6 +133,12 @@ namespace Shredsquatch.UI
         private bool _spinGuard;
         private bool _flipGuard;
 
+        // The deep carve at the rim: how long the stick has been held out (s), which way, and
+        // whether this hold has already counted
+        private float _carveHeld;
+        private int _carveSide;
+        private bool _carveSpent;
+
         // The grab the last press of GRAB took (0 before the first)
         private int _grabType;
 
@@ -190,6 +207,9 @@ namespace Shredsquatch.UI
             _stick = _jump = _grab = _throw = _view = _pause = _look = null;
             _tuck = _brake = false;
             _spinGuard = _flipGuard = false;
+            _carveHeld = 0f;
+            _carveSide = 0;
+            _carveSpent = false;
             ClearEvents();
         }
 
@@ -335,6 +355,8 @@ namespace Shredsquatch.UI
                     _stick = null;
                     _tuck = _brake = false;
                     _spinGuard = _flipGuard = false;
+                    _carveHeld = 0f;
+                    _carveSpent = false;
                     break;
 
                 case Role.Jump:
@@ -375,12 +397,11 @@ namespace Shredsquatch.UI
 
         /// <summary>
         /// Everything the fingers asked for since the last Step, for PlayerInput this frame. Also
-        /// updates View and PauseTapped. dt is the frame's length in seconds (no rule here is
-        /// timed yet: presses and lifts are counted, not held for). deepCarving is
-        /// SnowboardPhysics.DeepCarving: while a deep carve is on, the stick's rim hold
-        /// (TouchCommands.CarvePressed) stays spent until the stick comes back inside its release
-        /// line, so steering out to the far rim ends the carve rather than starting another
-        /// (not read yet).
+        /// updates View and PauseTapped. dt is the frame's length in seconds (the stick's hold at
+        /// the rim for a deep carve is timed by it; presses and lifts are counted, not held for).
+        /// deepCarving is SnowboardPhysics.DeepCarving: while a deep carve is on, the stick's rim
+        /// hold (TouchCommands.CarvePressed) stays spent until the stick comes back inside
+        /// CarveRelease, so steering out to the far rim ends the carve rather than starting another.
         /// </summary>
         public TouchCommands Step(float dt, bool deepCarving = false)
         {
@@ -412,6 +433,8 @@ namespace Shredsquatch.UI
                 _brake = _brake ? vy <= -BrakeOff : vy < -BrakeOn;
             }
 
+            int carve = StepCarve(vx, dt, deepCarving);
+
             bool aiming = _throw != null && _throw.Aiming;
             bool pelletsHeld = _throw != null && _throw.Pellets;
 
@@ -432,7 +455,8 @@ namespace Shredsquatch.UI
                 ThrowPressed = _throwPressed || _throwLifted,
                 ThrowHeld = pelletsHeld || _throwLifted,
                 AimHeld = aiming || _throwLiftedAiming,
-                ViewToggled = _viewToggled
+                ViewToggled = _viewToggled,
+                CarvePressed = carve
             };
 
             if (_airborne && _stick != null)
@@ -449,6 +473,53 @@ namespace Shredsquatch.UI
             View = BuildView(vx, vy);
             ClearEvents();
             return commands;
+        }
+
+        /// <summary>
+        /// The deep carve at the rim: -1 or 1 on the frame the stick, on the snow, has been held out
+        /// that way past CarveRim for CarveHold seconds; 0 otherwise. In the air, or while a deep
+        /// carve is on, the hold starts over, and a thumb out past CarveRelease must come back in
+        /// before it counts again.
+        /// </summary>
+        private int StepCarve(float vx, float dt, bool deepCarving)
+        {
+            float push = Math.Abs(vx);
+            if (_stick == null)
+            {
+                _carveHeld = 0f;
+                _carveSpent = false;
+                return 0;
+            }
+
+            if (_airborne || deepCarving)
+            {
+                _carveHeld = 0f;
+                _carveSpent = push >= CarveRelease;
+                return 0;
+            }
+
+            if (push < CarveRim)
+            {
+                _carveHeld = 0f;
+                if (push < CarveRelease) _carveSpent = false;
+                return 0;
+            }
+
+            if (_carveSpent) return 0;
+
+            int side = vx < 0f ? -1 : 1;
+            if (side != _carveSide)
+            {
+                _carveSide = side;
+                _carveHeld = 0f;
+            }
+
+            _carveHeld += dt > 0f && !float.IsInfinity(dt) ? dt : 0f;
+            if (_carveHeld < CarveHold) return 0;
+
+            _carveHeld = 0f;
+            _carveSpent = true;
+            return side;
         }
 
         /// <summary>

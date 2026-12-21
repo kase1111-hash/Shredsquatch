@@ -229,6 +229,24 @@ namespace Shredsquatch.Tests.PlayMode
             yield return null;
 
             Assert.AreNotEqual(before, _thrower.LastThrow.Frame, "the key should have thrown");
+            Assert.AreEqual(1f, _thrower.LastThrow.Strength, 1e-6f, "F throws at full strength");
+        }
+
+        /// <summary>
+        /// Pull the right trigger to pull and hold it there until a throw leaves (or seconds run
+        /// out), then let it go and wait a frame.
+        /// </summary>
+        private IEnumerator PullRT(Gamepad pad, float pull, float seconds = 2f)
+        {
+            ClearOtherTargets();
+            int before = _thrower.LastThrow.Frame;
+
+            Set(pad.rightTrigger, pull, queueEventOnly: true);
+            float until = Time.time + seconds;
+            while (_thrower.LastThrow.Frame == before && Time.time < until) yield return null;
+
+            Set(pad.rightTrigger, 0f, queueEventOnly: true);
+            yield return null;
         }
 
         /// <summary>The probe ran after the thrower in the frame the last throw left in, so what it saw is that frame as drawn.</summary>
@@ -524,6 +542,100 @@ namespace Shredsquatch.Tests.PlayMode
 
             yield return new WaitForSeconds(2.2f);
             Assert.Less(Mathf.Abs(_view.LookYaw), 30f, "then eases back to straight ahead");
+        }
+
+        #endregion
+
+        #region The right trigger
+
+        [UnityTest]
+        public IEnumerator ALightPullOfTheTrigger_LobsShortAndSlow()
+        {
+            yield return Ride(false);
+            Gamepad pad = InputSystem.AddDevice<Gamepad>();
+            int before = _thrower.LastThrow.Frame;
+            yield return PullRT(pad, 0.25f);
+
+            ProjectileThrower.ThrowRecord thrown = _thrower.LastThrow;
+            Assert.AreNotEqual(before, thrown.Frame, "a light pull should throw");
+            Assert.AreEqual(ProjectileThrower.ThrowKind.Quick, thrown.Kind);
+            Assert.AreEqual(0.067f, thrown.Strength, 0.02f, "a quarter pull is nearly the lightest throw");
+            Assert.AreEqual(18.5f, thrown.Speed, 0.5f, "about half of a full throw's 38 m/s");
+            Assert.AreEqual(18.5f, (thrown.Velocity - thrown.Carry).magnitude, 0.6f, "launched at that speed");
+            Assert.That(Flat(thrown.Target - thrown.Origin).magnitude, Is.InRange(8f, 21f), "the mark comes in with it");
+        }
+
+        [UnityTest]
+        public IEnumerator AFullPullOfTheTrigger_ThrowsAsTheKeyDoes()
+        {
+            yield return Ride(false);
+            Gamepad pad = InputSystem.AddDevice<Gamepad>();
+            int before = _thrower.LastThrow.Frame;
+            yield return PullRT(pad, 1f);
+
+            ProjectileThrower.ThrowRecord thrown = _thrower.LastThrow;
+            Assert.AreNotEqual(before, thrown.Frame, "a full pull should throw");
+            Assert.AreEqual(1f, thrown.Strength, 1e-6f);
+            Assert.AreEqual(ThrowTuning.SnowballSpeed, thrown.Speed, 0.3f, "the key's own speed");
+            Vector3 toMark = thrown.Target - thrown.Origin;
+            Assert.That(Vector3.Dot(toMark, thrown.Heading), Is.InRange(18f, 45f), "the mark is about 30 m out, as for the key");
+        }
+
+        [UnityTest]
+        public IEnumerator OnePullOfTheTrigger_IsOneThrow()
+        {
+            yield return Ride(false);
+            Gamepad pad = InputSystem.AddDevice<Gamepad>();
+            ClearOtherTargets();
+
+            int last = _thrower.LastThrow.Frame;
+            int throws = 0;
+            Set(pad.rightTrigger, 0.6f, queueEventOnly: true);
+            float until = Time.time + 1f;
+            while (Time.time < until)
+            {
+                yield return null;
+                int frame = _thrower.LastThrow.Frame;
+                if (frame != last)
+                {
+                    throws++;
+                    last = frame;
+                }
+            }
+            Set(pad.rightTrigger, 0f, queueEventOnly: true);
+            yield return null;
+
+            Assert.AreEqual(1, throws, "held, the trigger throws once; it must come back before the next");
+        }
+
+        [UnityTest]
+        public IEnumerator ToySoldierPellets_FireWhileTheTriggerIsHeld_AtThePullsSpeed()
+        {
+            GameSettings.RiderSkin = RiderSkinType.ToySoldier;
+            yield return Ride(false);
+            Assume.That(_thrower.UsesPellets, "the toy soldier's outfit should have been built");
+            Gamepad pad = InputSystem.AddDevice<Gamepad>();
+            ClearOtherTargets();
+
+            int last = _thrower.LastThrow.Frame;
+            int shots = 0;
+            Set(pad.rightTrigger, 0.6f, queueEventOnly: true);
+            float until = Time.time + 0.6f;
+            while (Time.time < until)
+            {
+                yield return null;
+                int frame = _thrower.LastThrow.Frame;
+                if (frame != last)
+                {
+                    shots++;
+                    last = frame;
+                }
+            }
+            Set(pad.rightTrigger, 0f, queueEventOnly: true);
+            yield return null;
+
+            Assert.GreaterOrEqual(shots, 2, "pellets keep firing while the trigger is held");
+            Assert.AreEqual(48.3f, _thrower.LastThrow.Speed, 0.5f, "at the speed of a 0.6 pull");
         }
 
         #endregion

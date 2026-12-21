@@ -24,6 +24,25 @@ namespace Shredsquatch.Throwing
         public const float PelletSpread = 1.6f;
         public const float PelletAimedSpread = 0.2f;
 
+        /// <summary>
+        /// The share of its full speed the lightest throw goes at: the right trigger pulled about a
+        /// fifth of the way (TriggerPull strength 0). A full pull, and F, the mouse, the touch THROW
+        /// button and scripted throws, go at the full speed (strength 1).
+        /// </summary>
+        public const float MinSpeedShare = 0.45f;
+
+        /// <summary>
+        /// The share of its full speed a throw of this strength goes at: MinSpeedShare at 0, the
+        /// full speed at 1, in a straight line between (held to 0-1; not a number counts as full).
+        /// The quick throw's mark comes in by the same share (QuickAim.MarkDistance).
+        /// </summary>
+        public static float SpeedShare(float strength)
+        {
+            if (float.IsNaN(strength)) return 1f;
+            float s = strength < 0f ? 0f : (strength > 1f ? 1f : strength);
+            return MinSpeedShare + (1f - MinSpeedShare) * s;
+        }
+
         /// <summary>The share of the rider's own velocity a throw keeps (enough not to be overtaken, little enough to throw back uphill).</summary>
         public const float CarryShare = 0.4f;
 

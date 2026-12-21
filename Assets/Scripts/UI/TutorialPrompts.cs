@@ -37,6 +37,7 @@ namespace Shredsquatch.UI
         private GameManager _gameManager;
         private PlayerInput _input;
         private JumpController _jump;
+        private TrickController _tricks;
         private RailGrindController _rails;
         private FirstPersonCamera _camera;
 
@@ -119,6 +120,7 @@ namespace Shredsquatch.UI
             _input = player != null ? player.GetComponent<PlayerInput>() : null;
             _jump = player != null ? player.GetComponent<JumpController>() : null;
             _rails = player != null ? player.GetComponent<RailGrindController>() : null;
+            _tricks = player != null ? player.GetComponent<TrickController>() : null;
             _camera = player != null ? player.GetComponentInChildren<FirstPersonCamera>(true) : null;
 
             if (_jump != null) _jump.OnJump += HandleJump;
@@ -163,7 +165,7 @@ namespace Shredsquatch.UI
             _shownBalance = true;
 
             // Worth interrupting for: without it the first box always ends in a fall
-            Show("Sliding! Tap A / D (or the stick) to keep the BALANCE marker centred", TouchText.TutorialBalance);
+            Show(TutorialText.Balance, TouchText.TutorialBalance);
         }
 
         private void HandleTargetScored(TargetScore score)
@@ -257,8 +259,7 @@ namespace Shredsquatch.UI
                 case Step.Steer:
                     if (!(_hasSteered && _hasTucked))
                     {
-                        Show("A / D or left stick to steer\nHold W or right trigger to tuck and go faster",
-                            TouchText.TutorialSteer);
+                        Show(TutorialText.Steer, TouchText.TutorialSteer);
                     }
                     _step = Step.Jump;
                     return true;
@@ -267,8 +268,7 @@ namespace Shredsquatch.UI
                     if (distance < 0.12f) return false;
                     if (!_hasJumped)
                     {
-                        Show("SPACE or (A) to jump - hold it to charge a bigger one\nKickers and drops launch you on their own",
-                            TouchText.TutorialJump);
+                        Show(TutorialText.Jump, TouchText.TutorialJump);
                     }
                     _step = Step.Tricks;
                     return true;
@@ -277,16 +277,14 @@ namespace Shredsquatch.UI
                     if (distance < 0.35f) return false;
                     if (!_hasTricked)
                     {
-                        Show("In the air: steer or Q / E to spin, 1-4 to grab\nOff a ramp, W or S flips. Land it clean for a bonus",
-                            TouchText.TutorialAir);
+                        Show(TutorialText.Air, TouchText.TutorialAir);
                     }
                     _step = Step.Obstacles;
                     return true;
 
                 case Step.Obstacles:
                     if (distance < 0.9f) return false;
-                    Show("Trees and rocks: brush past slowly, or hit them fast and wipe out\nS brakes",
-                        TouchText.TutorialTrees);
+                    Show(TutorialText.Trees, TouchText.TutorialTrees);
                     _step = Step.Boxes;
                     return true;
 
@@ -294,7 +292,7 @@ namespace Shredsquatch.UI
                     if (distance < 1.4f) return false;
                     if (!_shownBalance)
                     {
-                        Show("Ride straight onto a coloured box to slide it\nChain tricks within a second of landing to build a combo");
+                        Show(TutorialText.Boxes);
                     }
                     _step = Step.Done;
                     return true;
@@ -340,8 +338,13 @@ namespace Shredsquatch.UI
             if (_input == null) return;
 
             if (Mathf.Abs(_input.SteerInput) > 0.3f) _hasSteered = true;
-            if (_input.IsTucking) _hasTucked = true;
-            if (Mathf.Abs(_input.SpinInput) > 0.1f || _input.GrabInput != 0) _hasTricked = true;
+            // Holding jump to charge is not finding out about tucking: any other source is
+            if ((_input.TuckSources & ~TuckSource.Jump) != TuckSource.None) _hasTucked = true;
+
+            // A steer spin, a flip or a rodeo (TrickController), a grab, or a mouse or touch spin
+            bool spinning = _tricks != null && Mathf.Abs(_tricks.SpinRate) > 0.1f;
+            bool flipping = _tricks != null && (_tricks.IsFlipping || _tricks.IsRodeo);
+            if (spinning || flipping || _input.GrabInput != 0 || Mathf.Abs(_input.SpinInput) > 0.1f) _hasTricked = true;
         }
 
         /// <summary>What the rider has found out about throwing by themselves: no hint needed for that.</summary>
