@@ -177,11 +177,25 @@ namespace Shredsquatch.Terrain
             return CourseMap.SectionAt(maxZ - 1) == section;
         }
 
-        // The Low quality level (0), which phones run: lighter trees on a smaller budget, drawn less far, no canopy shadows
-        private static bool CourseLowQuality()
+        /// <summary>
+        /// The light tree line (lighter trees on a smaller budget, drawn less far, no canopy shadows): on
+        /// the Low quality level, or in a browser whose main pointer is a finger (a phone or a tablet,
+        /// WebPage.TouchFirst, asked once). The web build runs Medium on phones too, so the quality level
+        /// alone would miss them.
+        /// </summary>
+        public static bool LightTreeLine
         {
-            return QualitySettings.GetQualityLevel() == 0;
+            get
+            {
+                if (QualitySettings.GetQualityLevel() == 0) return true;
+                if (_courseTouchFirst < 0) _courseTouchFirst = Shredsquatch.Core.WebPage.TouchFirst ? 1 : 0;
+                return _courseTouchFirst == 1;
+            }
         }
+
+        private static int _courseTouchFirst = -1;
+
+        private static bool CourseLowQuality() => LightTreeLine;
 
         #region Tree line
 

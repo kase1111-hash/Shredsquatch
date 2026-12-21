@@ -535,8 +535,9 @@ namespace Shredsquatch.Terrain
         {
             try
             {
+                // On the snow as drawn (the planar triangles), so nothing floats over a mogul's crest
                 ArtModel model = GroundScatter.Build(_seed, coord.x, coord.y, _chunkSize,
-                    chunk.SampleHeight, (x, z) => IsScatterBlocked(chunk, x, z));
+                    chunk.SampleSurfaceHeight, (x, z) => IsScatterBlocked(chunk, x, z));
 
                 // Nothing in the scatter is tall enough for a shadow that reads: they only shimmer
                 GroundDetail detail = GroundDetail.Build(model, _terrainMaterial, chunk.gameObject.layer,

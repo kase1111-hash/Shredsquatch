@@ -1342,21 +1342,33 @@ namespace Shredsquatch.Tests.Editor
             float h = boxHeight * WorldLabelLayout.CaptionScaleFor(true);
 
             foreach (Case c in ScreenCases())
+            foreach (bool touch in new[] { false, true })
             {
                 if (!c.Phone) continue;
                 UiScreen hud = HudLayout.Build(c.Format, true);
                 Dictionary<string, UiRect> rects = Solve(hud, c);
+                UiScreen pad = TouchLayout.Build(c.Format);
+                Dictionary<string, UiRect> padRects = Solve(pad, c);
                 var canvas = new UiRect(0f, 0f, c.W, c.H);
                 foreach (EdgeSide side in new[] { EdgeSide.Left, EdgeSide.Right })
                 {
                     float bottom = LabelPlacement.CaptionBottom;
-                    for (int k = 0; k < WorldLabelLayout.BubbleCount; k++)
+                    float inset = 0f;
+                    float ceiling = float.MaxValue;
+                    if (touch) TouchLayout.CaptionRoom(c.Format, side == EdgeSide.Right, c.H, out bottom, out inset, out ceiling);
+                    // Every side has room for the tallest caption on touch, but the right of the
+                    // shorter upright canvases, where the buttons reach up to the meters: there
+                    // a speaker off to the right shows their line once in view
+                    bool roomless = c.Format == UiFormat.Tall && side == EdgeSide.Right && c.H < 2000f;
+                    if (touch && !roomless) Assert.LessOrEqual(bottom + h, ceiling, $"{side} at {c} has room for the tallest caption on touch");
+                    for (int k = 0; k < WorldLabelLayout.BubbleCount && bottom + h <= ceiling; k++)
                     {
-                        LabelPlacement.Caption(side, bottom, w, h, c.W, out float centreX, out float centreY);
-                        float left = side == EdgeSide.Left ? LabelPlacement.CaptionInset : centreX - w * 0.5f;
-                        float right = side == EdgeSide.Left ? centreX + w * 0.5f : c.W - LabelPlacement.CaptionInset;
+                        LabelPlacement.Caption(side, bottom, inset, w, h, c.W, out float centreX, out float centreY);
+                        float edge = LabelPlacement.CaptionInset + inset;
+                        float left = side == EdgeSide.Left ? edge : centreX - w * 0.5f;
+                        float right = side == EdgeSide.Left ? centreX + w * 0.5f : c.W - edge;
                         var caption = new UiRect(left, centreY - h * 0.5f, right - left, h);
-                        string at = $"{side} caption {k} at {c}";
+                        string at = $"{side} caption {k} at {c}" + (touch ? " (touch)" : "");
 
                         Assert.IsTrue(caption.Inside(canvas), at + " leaves the screen");
                         foreach (UiNode node in hud.Nodes)
@@ -1364,6 +1376,10 @@ namespace Shredsquatch.Tests.Editor
                             if (node.Parent != null || node.Id == HudLayout.Vignette) continue;
                             Assert.IsFalse(caption.Overlaps(rects[node.Id]), at + " covers " + node.Id);
                         }
+                        // On the touch controls they keep clear of the buttons and the stick's ring too
+                        if (touch)
+                            foreach (string id in new[] { TouchLayout.Jump, TouchLayout.Grab, TouchLayout.Throw, TouchLayout.View, TouchLayout.Pause, TouchLayout.StickHome })
+                                Assert.IsFalse(caption.Overlaps(padRects[id]), at + " on touch covers " + id);
                         bottom += h + LabelPlacement.CaptionGap;
                     }
                 }

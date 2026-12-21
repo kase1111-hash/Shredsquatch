@@ -21,6 +21,10 @@ namespace Shredsquatch.Player
         // State
         private float _chargeTime;
         private bool _isCharging;
+
+        // A jump released in a mogul hop or crest pop waits this long (s) for the board to meet the snow
+        private const float HopJumpWait = 0.35f;
+        private float _hopReleaseAt = -1f;
         private float _airTime;
         private bool _wasGrounded;
         private RampType _currentRamp = RampType.None;
@@ -112,6 +116,28 @@ namespace Shredsquatch.Player
 
         private void HandleJumpInput()
         {
+            // A mogul hop or a crest pop is the snow's air, not a jump's: a charge may start in it, and a
+            // release in it jumps the moment the board is back on the snow (if that comes soon enough)
+            bool hop = !_physics.IsGrounded && _physics.PoppedFlight;
+            if (_hopReleaseAt >= 0f)
+            {
+                if (_physics.IsGrounded)
+                {
+                    _hopReleaseAt = -1f;
+                    if (_isCharging) ExecuteJump();
+                    return;
+                }
+                if (Time.time - _hopReleaseAt > HopJumpWait || !hop)
+                {
+                    _hopReleaseAt = -1f;
+                    _isCharging = false;
+                }
+                else
+                {
+                    return;
+                }
+            }
+
             // A release that happened while paused never reached us; don't carry that charge on
             if (_isCharging && !_input.JumpHeld && !_input.JumpReleased)
             {
@@ -119,7 +145,7 @@ namespace Shredsquatch.Player
             }
 
             // Start charging
-            if (_physics.IsGrounded && _input.JumpPressed)
+            if ((_physics.IsGrounded || hop) && _input.JumpPressed)
             {
                 _isCharging = true;
                 _chargeTime = 0f;
@@ -138,6 +164,11 @@ namespace Shredsquatch.Player
                 if (CanJumpNow())
                 {
                     ExecuteJump();
+                }
+                else if (hop)
+                {
+                    // Released in a mogul hop: the jump waits for the touchdown
+                    _hopReleaseAt = Time.time;
                 }
                 else
                 {
@@ -464,6 +495,7 @@ namespace Shredsquatch.Player
         {
             ClearRampState();
             _isCharging = false;
+            _hopReleaseAt = -1f;
             _chargeTime = 0f;
             _airTime = 0f;
             _lastGroundedTime = -999f;

@@ -239,6 +239,8 @@ namespace Shredsquatch.Terrain
             public int Track;
             public int Side;
             public double Priority;
+            /// <summary>An outcrop of bare boulders: no earth skirt and no grass round them (the couloir's floor boulders, on snow far above the forest).</summary>
+            public bool Bare;
         }
 
         /// <summary>One of the four corners of an item's footprint (k = 0 to 3), world.</summary>
@@ -495,7 +497,8 @@ namespace Shredsquatch.Terrain
                 DirZ = 1,
                 HalfLength = reach,
                 HalfWidth = reach,
-                Priority = 0
+                Priority = 0,
+                Bare = true
             };
             return true;
         }
@@ -950,7 +953,12 @@ namespace Shredsquatch.Terrain
         {
             switch (item.Kind)
             {
-                case ItemKind.Outcrop: return OutcropArt.Get(item.Variant).TriangleCount;
+                case ItemKind.Outcrop:
+                    OutcropArt.Outcrop outcrop = OutcropArt.Get(item.Variant);
+                    if (!item.Bare) return outcrop.TriangleCount;
+                    int bare = 0;
+                    for (int i = 0; i < outcrop.Boulders.Count; i++) bare += outcrop.Boulders[i].Model.TriangleCount;
+                    return bare;
                 case ItemKind.Stump: return MarginWoodArt.GetStump(item.Variant).Model.TriangleCount;
                 case ItemKind.Log: return MarginWoodArt.GetLog(item.Variant).Model.TriangleCount;
                 default: return (item.Spans ? RailFenceArt.Span() : RailFenceArt.LonePost()).TriangleCount;
@@ -965,6 +973,7 @@ namespace Shredsquatch.Terrain
                 case ItemKind.Outcrop:
                     OutcropArt.Outcrop outcrop = OutcropArt.Get(item.Variant);
                     for (int i = 0; i < outcrop.Boulders.Count; i++) rocks.Reserve(outcrop.Boulders[i].Model);
+                    if (item.Bare) break;
                     for (int i = 0; i < outcrop.Clumps.Count; i++) ground.Reserve(outcrop.Clumps[i].Model);
                     ground.Reserve(outcrop.Skirt);
                     break;
@@ -1020,6 +1029,7 @@ namespace Shredsquatch.Terrain
                 any = true;
             }
             if (!any) return false;
+            if (item.Bare) return true;
 
             for (int i = 0; i < outcrop.Clumps.Count; i++)
             {

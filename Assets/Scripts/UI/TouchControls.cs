@@ -155,7 +155,7 @@ namespace Shredsquatch.UI
             FindPlayer(now);
 
             bool active = ControlScheme.Touch && Riding();
-            bool airborne = _tricks != null && _tricks.IsAirborne && !(_grind != null && _grind.IsGrinding);
+            bool airborne = _tricks != null && _tricks.FullSpinAir && !(_grind != null && _grind.IsGrinding);   // a mogul hop still steers
             ProjectileThrower thrower = ProjectileThrower.Local;
             bool pellets = thrower != null && thrower.UsesPellets;
 

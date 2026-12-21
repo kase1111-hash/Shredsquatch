@@ -665,8 +665,11 @@ namespace Shredsquatch.UI
             LabelPlacement.Separate(_boxX, _boxY, _boxW, _boxH, _inView, count, height);
 
             // Captions stack up their edge, the oldest at the bottom
-            StackCaptions(EdgeSide.Left, width);
-            StackCaptions(EdgeSide.Right, width);
+            // On the touch controls the captions keep clear of the stick and the buttons
+            bool touch = TouchControls.Instance != null && TouchControls.Instance.Active;
+            UiFormat format = height > width ? UiFormat.Tall : UiFormat.Wide;
+            StackCaptions(EdgeSide.Left, width, height, touch, format);
+            StackCaptions(EdgeSide.Right, width, height, touch, format);
 
             for (int i = 0; i < count; i++)
             {
@@ -682,7 +685,7 @@ namespace Shredsquatch.UI
             }
         }
 
-        private void StackCaptions(EdgeSide side, float width)
+        private void StackCaptions(EdgeSide side, float width, float height, bool touch, UiFormat format)
         {
             // The side's captions in the order they were shouted (three at most: a small sort)
             int n = 0;
@@ -701,13 +704,29 @@ namespace Shredsquatch.UI
             }
 
             float bottom = LabelPlacement.CaptionBottom;
-            for (int k = 0; k < n; k++)
+            float inset = 0f;
+            float ceiling = float.MaxValue;
+            if (touch) TouchLayout.CaptionRoom(format, side == EdgeSide.Right, height, out bottom, out inset, out ceiling);
+
+            // Where the side has less room, the newest captions keep it and the older wait unseen
+            int first = n;
+            float used = 0f;
+            for (int k = n - 1; k >= 0; k--)
+            {
+                Bubble bubble = _bubbles[_captionOrder[k]];
+                float need = used + bubble.BoxHeight * bubble.Scale + (k < n - 1 ? LabelPlacement.CaptionGap : 0f);
+                if (bottom + need > ceiling) break;
+                used = need;
+                first = k;
+            }
+            for (int k = 0; k < first; k++) _bubbles[_captionOrder[k]].Visible = false;
+            for (int k = first; k < n; k++)
             {
                 int i = _captionOrder[k];
                 Bubble bubble = _bubbles[i];
                 float w = bubble.Width * bubble.Scale;
                 float h = bubble.BoxHeight * bubble.Scale;
-                LabelPlacement.Caption(side, bottom, w, h, width, out _boxX[i], out _boxY[i]);
+                LabelPlacement.Caption(side, bottom, inset, w, h, width, out _boxX[i], out _boxY[i]);
                 _boxW[i] = w;
                 _boxH[i] = h;
                 bottom += h + LabelPlacement.CaptionGap;

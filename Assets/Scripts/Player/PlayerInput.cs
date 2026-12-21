@@ -31,7 +31,7 @@ namespace Shredsquatch.Player
         private InputAction _crosshairAction;
         private InputAction _viewAction;
 
-        // Whether the rider is in the air for tricks, for the mouse's spin (MouseSpinning)
+        // Whether the rider is in a full spin air (a launch, or air past SpinRules.SteerAirGrace), for the mouse's spin (MouseSpinning)
         private Shredsquatch.Tricks.TrickController _tricks;
         private SnowboardPhysics _physics;
 
@@ -60,7 +60,7 @@ namespace Shredsquatch.Player
         public bool MouseSpinning { get; private set; }
 
         // In the air for tricks, as last frame left it (this reads input before the trick controller runs)
-        private bool AirborneForTricks => _tricks != null ? _tricks.IsAirborne : (_physics != null && _physics.InTrickAir);
+        private bool AirborneForTricks => _tricks != null ? _tricks.FullSpinAir : (_physics != null && _physics.InTrickAir && Shredsquatch.Tricks.SpinRules.FullSteerSpin(_physics.Launched, _physics.AirTime));
 
         public int GrabInput { get; private set; }         // 0=none, 1-4 for grabs
         public bool FlipForward { get; private set; }

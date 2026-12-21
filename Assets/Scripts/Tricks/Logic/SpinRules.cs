@@ -30,6 +30,20 @@ namespace Shredsquatch.Tricks
         /// <summary>Seconds: an air that began without a launch is trick air once the board has been off the snow this long (Constants.Launch.CoyoteTime).</summary>
         public const float AirGrace = 0.12f;
 
+        /// <summary>
+        /// Seconds: in an air that began without a launch (a mogul hop, a crest pop, rolling off a deck)
+        /// the steer and the mouse spin at full speed only once the board has been off the snow this
+        /// long. Mogul hops last 0.2-0.5 s: until then the steer turns the rider at the carve rate
+        /// (HopSteerShare) and the mouse keeps looking round. Q/E spin from AirGrace; a launch spins at once.
+        /// </summary>
+        public const float SteerAirGrace = 0.5f;
+
+        /// <summary>The share of full spin speed the steer turns the rider at in a short free air: the carve rate on the snow (100 of the 360 degrees a second).</summary>
+        public const float HopSteerShare = 100f / 360f;
+
+        /// <summary>Whether the steer and the mouse spin at full speed: in a launched air at once, in any other air once it has lasted SteerAirGrace.</summary>
+        public static bool FullSteerSpin(bool launched, float airTime) => launched || airTime >= SteerAirGrace;
+
         /// <summary>Seconds: a grab in an air that began without a launch pays only with this much air (TrickDatabase's grab MinAirtime).</summary>
         public const float MinFreeGrabAir = 0.5f;
 

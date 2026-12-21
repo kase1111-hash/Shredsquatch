@@ -820,6 +820,8 @@ namespace Shredsquatch.Tests.Editor
                             if (CourseMap.SectionAt(item.Z) != CourseSection.Couloir) continue;
                             Assert.AreEqual(GroundItemsLayout.ItemKind.Outcrop, item.Kind, at);
                             Assert.IsTrue(CourseMap.TryGetGully(seed, item.X, item.Z, out CouloirGully g) && g.OnFloor, at + " off the gully floors");
+                            Assert.IsTrue(item.Bare, at + ": bare boulders on the snow, with no earth or grass round them");
+                            Assert.Less(GroundItemsLayout.Triangles(item), OutcropArt.Get(item.Variant).TriangleCount, at + ": the boulders' triangles only");
                             couloir++;
                         }
                     }

@@ -615,9 +615,11 @@ namespace Shredsquatch.Audio
                     source.volume = volume * sfxVolume;
                     if (!source.isPlaying) source.Play();
                 }
-                else if (source.isPlaying)
+                else
                 {
-                    source.Stop();
+                    // Silent means 0, so a source started again later never begins at a stale level
+                    source.volume = 0f;
+                    if (source.isPlaying) source.Stop();
                 }
             }
         }
@@ -655,9 +657,10 @@ namespace Shredsquatch.Audio
                     source.volume = weight * level * MusicChoice.Gain((MusicTrack)i);
                     if (!source.isPlaying) source.Play();
                 }
-                else if (source.isPlaying)
+                else
                 {
-                    source.Stop();
+                    source.volume = 0f;
+                    if (source.isPlaying) source.Stop();
                 }
             }
         }

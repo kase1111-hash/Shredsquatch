@@ -134,6 +134,41 @@ namespace Shredsquatch.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator AShortFreeAir_SteersAtTheCarveRate_AndTheMouseStillLooks()
+        {
+            // The same 0.68 s roll off the upper deck: a free air, like a long mogul hop
+            Deck("UpperDeck", -10f, 10f, -40f, 20f, 5f);
+            Deck("LowerDeck", -10f, 10f, 20f, 120f, 0f);
+            Rider(new Vector3(0f, 5.05f, 0f));
+            yield return SetOff();
+            _physics.ApplyBoost(15f);
+
+            yield return Until(() => _tricks.IsAirborne, 3f);
+            Assert.IsTrue(_tricks.IsAirborne, "rolling off the deck is trick air");
+            Assert.IsFalse(_physics.Launched, "with no jump and no lip");
+            Press(_keyboard.dKey, queueEventOnly: true);
+            Set(_mouse.delta, new Vector2(10f, 0f), queueEventOnly: true);
+            yield return null;
+
+            Assert.Less(_physics.AirTime, SpinRules.SteerAirGrace, "still a short air");
+            Assert.IsFalse(_tricks.FullSpinAir, "a short free air is not a full spin air");
+            Assert.AreEqual(SpinRules.HopSteerShare, _tricks.SpinRate, 1e-4f, "the steer turns the rider at the carve rate");
+            Assert.IsFalse(_input.MouseSpinning, "the mouse does not spin in a short free air");
+            Assert.AreNotEqual(0f, _input.MouseLook.x, "it looks round");
+
+            yield return Until(() => _physics.AirTime >= SpinRules.SteerAirGrace, 1f);
+            yield return null;
+            if (!_physics.IsGrounded)
+            {
+                Assert.IsTrue(_tricks.FullSpinAir, "past half a second it is");
+                Assert.AreEqual(1f, _tricks.SpinRate, 1e-4f, "and the steer spins at full speed");
+            }
+            Release(_keyboard.dKey, queueEventOnly: true);
+            yield return Until(() => _physics.IsGrounded, 2f);
+            Assert.IsTrue(_physics.IsGrounded, "the board comes down on the lower deck");
+        }
+
+        [UnityTest]
         public IEnumerator AnyAir_SteerSpins_ButNotIfHeldFromTakeOff()
         {
             // Wide, so a held D turns the rider on the spot rather than steering them off the side

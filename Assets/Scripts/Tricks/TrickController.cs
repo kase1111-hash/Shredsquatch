@@ -245,6 +245,14 @@ namespace Shredsquatch.Tricks
         }
 
         /// <summary>
+        /// In the air for full-speed steer and mouse spins: a jump or a launch off a lip at once, any other
+        /// air once it has lasted SpinRules.SteerAirGrace. In a shorter free air (a mogul hop, a crest pop)
+        /// the steer turns the rider at the carve rate and the mouse keeps looking round.
+        /// </summary>
+        public bool FullSpinAir => _isAirborne && (_jumpAir
+            || (_physics != null && SpinRules.FullSteerSpin(_physics.Launched, _physics.AirTime)));
+
+        /// <summary>
         /// Q/E, the bumpers and (in the air) the mouse, or the steer, whichever is pushed harder. A steer
         /// held as the air began waits to be let go (SpinRules.SteerRelease). On the touch controls the
         /// stick's steer already reaches SpinInput in the air through TouchPad, with its own guard.
@@ -254,7 +262,11 @@ namespace Shredsquatch.Tricks
             if (_input == null) return 0f;
             float steer = _input.SteerInput;
             if (_steerSpinGuard && Mathf.Abs(steer) < SpinRules.SteerRelease) _steerSpinGuard = false;
-            float steerSpin = _steerSpinGuard || ControlScheme.Touch ? 0f : steer;
+
+            // A short free air (a mogul hop) only turns the rider at the carve rate; on the touch controls
+            // the stick reaches SpinInput once the air is a full spin air (TouchControls), and steers before
+            bool full = FullSpinAir;
+            float steerSpin = _steerSpinGuard || (ControlScheme.Touch && full) ? 0f : steer * (full ? 1f : SpinRules.HopSteerShare);
             return SpinRules.Strongest(_input.SpinInput, steerSpin);
         }
 

@@ -192,6 +192,33 @@ namespace Shredsquatch.Tests.Editor
             }
         }
 
+        // The course's steepest snow: the couloir's drop-in (CourseMap.Grade), where a dusk couloir comes round every few days
+        private static float SteepestCourseGrade()
+        {
+            double steepest = 0;
+            for (double z = 0; z < Shredsquatch.Terrain.CourseMap.HighCountryZ + 2 * Shredsquatch.Terrain.CourseMap.CycleLength; z += 1)
+            {
+                steepest = Math.Max(steepest, Shredsquatch.Terrain.CourseMap.Grade(z));
+            }
+            return (float)steepest;
+        }
+
+        [Test]
+        public void SunlitSnow_StaysInsideWhite_OnTheCoursesSteepestSnow()
+        {
+            float grade = SteepestCourseGrade();
+            Assert.Greater(grade, 0.35f, "the couloir's drop-in");
+            for (float km = 0f; km <= MaxKm; km += Step)
+            {
+                SkyState state = SkyModel.Evaluate(km, true);
+                string at = $"at {km:F2} km, grade {grade}";
+
+                Assert.LessOrEqual(SkyModel.SlopeLight(state, 0, grade), 1.1f, "red " + at);
+                Assert.LessOrEqual(SkyModel.SlopeLight(state, 1, grade), 1.1f, "green " + at);
+                Assert.LessOrEqual(SkyModel.SlopeLight(state, 2, grade), 1.1f, "blue " + at);
+            }
+        }
+
         [Test]
         public void SunlitSnow_StaysInsideWhite()
         {

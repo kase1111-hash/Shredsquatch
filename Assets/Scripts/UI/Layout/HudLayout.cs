@@ -117,6 +117,12 @@ namespace Shredsquatch.UI.Layout
         /// <summary>Fraction of the balance track at each end where the rider is about to fall.</summary>
         public const float BalanceDangerFraction = 0.14f;
 
+        /// <summary>On a landscape phone the balance meter's top (the charge under it), from the canvas bottom.</summary>
+        public const float PhoneWideMetersTop = 288f;
+
+        /// <summary>On an upright phone the balance meter's bottom (the lowest meter), this far below the canvas centre.</summary>
+        public const float PhoneTallMetersDrop = 388f;
+
         /// <summary>The landscape HUD (UiFormat.Wide).</summary>
         public static UiScreen Build()
         {
@@ -403,7 +409,7 @@ namespace Shredsquatch.UI.Layout
             // sightline (317.5 up at 935 tall), over the prompt, which takes the width between the
             // toast and the speed panel: 882 at 5:4, more on every listed phone, so a gamepad's
             // longer lines fit too. Its words wrap rather than run off it
-            s.Move(Balance, UiPlace.BottomCenter(0f, 214f, 500f, 74f));
+            s.Move(Balance, UiPlace.BottomCenter(0f, PhoneWideMetersTop - 74f, 500f, 74f));
             s.Move("balanceLabel", UiPlace.TopStretch(0f, 4f, 36f)).Sized(31);
             s.Move(Charge, UiPlace.BottomCenter(0f, 166f, 500f, 44f));
             s.Move("chargeLabel", UiPlace.LeftCenter(20f, 0f, 96f, 36f)).Sized(31);
@@ -497,7 +503,7 @@ namespace Shredsquatch.UI.Layout
             s.Move(PromptText, UiPlace.Stretch(20f, 8f, 20f, 8f)).Sized(30).Wrapped();
             s.Move("chargeLabel", UiPlace.LeftCenter(20f, 0f, 96f, 36f)).Sized(31);
             s.Move(ChargeBar, UiPlace.Stretch(124f, 15f, 20f, 15f));
-            s.Move(Balance, Column(-388f, 420f, 74f));
+            s.Move(Balance, Column(-PhoneTallMetersDrop, 420f, 74f));
             s.Move("balanceLabel", UiPlace.TopStretch(0f, 4f, 36f)).Sized(31);
         }
 

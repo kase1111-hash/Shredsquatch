@@ -54,6 +54,28 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void SteerSpins_AtOnceOffALaunch_AfterHalfASecondOtherwise()
+        {
+            Assert.That(SpinRules.FullSteerSpin(true, 0f), Is.True, "a jump or a lip spins at once");
+            Assert.That(SpinRules.FullSteerSpin(false, 0.12f), Is.False, "a mogul hop steers");
+            Assert.That(SpinRules.FullSteerSpin(false, 0.49f), Is.False, "even the longest mogul hop steers");
+            Assert.That(SpinRules.FullSteerSpin(false, 0.5f), Is.True, "past half a second any air spins");
+            Assert.That(SpinRules.SteerAirGrace, Is.GreaterThan(SpinRules.AirGrace), "Q/E spin first");
+        }
+
+        [Test]
+        public void AHopsSteer_TurnsAtTheCarveRate_AndNeverReachesA180()
+        {
+            Assert.That(SpinRules.HopSteerShare * 360f, Is.EqualTo(100f).Within(1e-3f), "the snow's 100 degrees a second");
+            Assert.That(SpinRules.HopSteerShare, Is.GreaterThan(SpinRules.DeadZone), "a full steer still turns");
+
+            // The most a hop's steer can turn before full spin: well short of the 135 degrees a 180 needs
+            float most = SpinRules.HopSteerShare * 360f * SpinRules.SteerAirGrace;
+            Assert.That(SpinRules.TierFor(most), Is.EqualTo(0));
+            Assert.That(most, Is.LessThan(90f), "nor does it land the rider switch");
+        }
+
+        [Test]
         public void Strongest_ThePushHarder()
         {
             Assert.That(SpinRules.Strongest(0.3f, -0.8f), Is.EqualTo(-0.8f));

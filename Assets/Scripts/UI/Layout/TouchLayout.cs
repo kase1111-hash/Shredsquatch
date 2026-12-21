@@ -64,6 +64,43 @@ namespace Shredsquatch.UI.Layout
         private const float TallJumpRight = 24f;
         private const float TallJumpBottom = 40f;
 
+        // The stick ring's bottom-left corner
+        private const float TallStickLeft = 48f;
+        private const float TallStickBottom = 40f;
+        private const float WideStickLeft = 150f;
+        private const float WideStickBottom = 172f;
+
+        /// <summary>
+        /// Where world labels' edge captions go on one side while the touch controls show, clear of
+        /// them: from bottom up to ceiling, inset this much further in from the edge. Upright they
+        /// stack from above the side's controls up to the balance meter (on the shorter canvases
+        /// the right's buttons leave no room there). Sideways the screen is too
+        /// short for that, as the controls fill both lower corners and the panels, warnings and
+        /// meters the rest, so they start in from the edge past the side's controls, above the
+        /// meters, with room for one caption (the tallest, two lines, is 97.5).
+        /// </summary>
+        public static void CaptionRoom(UiFormat format, bool rightSide, float canvasHeight,
+            out float bottom, out float inset, out float ceiling)
+        {
+            if (format == UiFormat.Tall)
+            {
+                bottom = Gap + (rightSide ? TallJumpBottom + JumpSize + Gap + ActionSize : TallStickBottom + StickBaseSize);
+                inset = 0f;
+                ceiling = canvasHeight * 0.5f - HudLayout.PhoneTallMetersDrop - CaptionClearance;
+            }
+            else
+            {
+                bottom = HudLayout.PhoneWideMetersTop + Gap;
+                inset = Gap + (rightSide ? WideJumpRight + JumpSize + Gap + ActionSize : WideStickLeft + StickBaseSize)
+                    - Shredsquatch.UI.LabelPlacement.CaptionInset;
+                ceiling = bottom + WideCaptionRoom;
+            }
+        }
+
+        // A caption's room sideways (one, up to two lines), and its clearance under a meter
+        private const float WideCaptionRoom = 100f;
+        private const float CaptionClearance = 8f;
+
         public static UiScreen Build(UiFormat format)
         {
             var s = new UiScreen("Touch");
@@ -77,8 +114,8 @@ namespace Shredsquatch.UI.Layout
             s.Group(StickZone, null, tall
                 ? Zone(1f, 0.5f, TallJumpRight + JumpSize + Gap + ActionSize + Gap, HudLayout.SightlineBelow + Gap)
                 : Zone(0.5f, 1f, HudLayout.SightlineHalfWidth + Gap, TopLeftHud + Gap));
-            UiPlace home = tall ? UiPlace.BottomLeft(48f, 40f, StickBaseSize, StickBaseSize)
-                : UiPlace.BottomLeft(150f, 172f, StickBaseSize, StickBaseSize);
+            UiPlace home = tall ? UiPlace.BottomLeft(TallStickLeft, TallStickBottom, StickBaseSize, StickBaseSize)
+                : UiPlace.BottomLeft(WideStickLeft, WideStickBottom, StickBaseSize, StickBaseSize);
             s.Image(StickHome, null, home, ToySprites.TouchRing, ControlColor);
 
             // The overlay moves these to the finger: kept on the bottom-left corner, so their

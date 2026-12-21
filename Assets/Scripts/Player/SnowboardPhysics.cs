@@ -151,6 +151,9 @@ namespace Shredsquatch.Player
         /// <summary>True from ApplyJumpForce (a jump, a lip, a rail's ollie) until the board is back on the snow.</summary>
         public bool Launched => _launched;
 
+        /// <summary>True while a crest or a mogul has thrown the board off the snow (CrestPop), until it is back on it.</summary>
+        public bool PoppedFlight => _poppedFlight && !_isGrounded;
+
         /// <summary>
         /// In the air for tricks: off the snow after any launch, or once off it for SpinRules.AirGrace
         /// (0.12 s), so rolling off a lip that would not launch, a drop, a cliff, a roller or a mogul's

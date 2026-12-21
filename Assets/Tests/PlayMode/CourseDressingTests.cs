@@ -103,7 +103,7 @@ namespace Shredsquatch.Tests.PlayMode
         // On the Low quality level the edge trees take the glade trees' shape, and the glade trees the far one.
         private static int TreesDrawn(Transform canopy)
         {
-            bool light = QualitySettings.GetQualityLevel() == 0;
+            bool light = TerrainGenerator.LightTreeLine;
             var shapes = light
                 ? new[] { (TreeLineRole.Edge, ForestArt.FirPart), (TreeLineRole.Filler, ForestArt.PinePart) }
                 : new[] { (TreeLineRole.Edge, ForestArt.SprucePart), (TreeLineRole.Glade, ForestArt.FirPart), (TreeLineRole.Filler, ForestArt.PinePart) };
@@ -268,7 +268,12 @@ namespace Shredsquatch.Tests.PlayMode
 
             var rider = new GameObject("Player");
             rider.tag = "Player";
-            rider.AddComponent<CharacterController>();
+            // Shaped as the game's rider (ProceduralAssetFactory): a centred capsule would hold the feet a metre
+            // over the snow, and the held-up watchdog would carry the rider off the test's patch of snow
+            var controller = rider.AddComponent<CharacterController>();
+            controller.height = 1.8f;
+            controller.radius = 0.3f;
+            controller.center = new Vector3(0f, 0.9f, 0f);
             rider.AddComponent<PlayerInput>();
             rider.AddComponent<SnowboardPhysics>();
             rider.AddComponent<JumpController>();

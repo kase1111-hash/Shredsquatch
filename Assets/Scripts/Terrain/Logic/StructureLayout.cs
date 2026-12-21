@@ -69,7 +69,7 @@ namespace Shredsquatch.Terrain
         public const double CabinYBottom = -4.672;      // drift bottom below the entry
         public const double CabinSideSlope = 30.0;      // flare angle in degrees
         public const double CabinBodyHalfWidth = 18.4;  // to the buried flare corners
-        public const double CabinAfter = 102;           // landing room past the lip
+        public const double CabinAfter = 115;           // landing room past the lip: a full-charge flight off the roof at the 0.23 grade's top speed (about 107 m), and 8 m
         public const double CabinStartZ = 3000;         // no cabin row starts above this
         public const double CabinEndZ = 8800;           // every cabin's landing ends by here
 
