@@ -169,7 +169,8 @@ namespace Shredsquatch.Tests.Editor
                     RampZone zone = collider.GetComponent<RampZone>();
                     Assert.IsNotNull(zone, collider.name);
                     Assert.AreEqual(JumpController.RampType.CabinAFrame, zone.Ramp);
-                    Assert.IsTrue(zone.AutoLaunch);
+                    Assert.IsFalse(zone.AutoLaunch, "a cabin pops on the player's timed jump");
+                    Assert.IsTrue(zone.Takeoff);
                     Assert.AreEqual(Constants.Launch.KickerMaxEntryAngle, zone.MaxEntryAngle);
                     Assert.AreEqual(Constants.Launch.DefaultMinSpeed, zone.MinSpeed);
 
@@ -235,7 +236,8 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(CabinArt.FloorY - 1.2f, Corner(plinth, 1, -1, 1).y, 1e-3f);
 
             AssertNoTreeOrRail(root);
-            AssertDrawnOnly(root, 8, true);
+            // The model's parts, the lip stripe and the takeoff band
+            AssertDrawnOnly(root, 9, true);
         }
 
         [Test]
@@ -258,7 +260,8 @@ namespace Shredsquatch.Tests.Editor
                     RampZone zone = collider.GetComponent<RampZone>();
                     Assert.IsNotNull(zone, collider.name);
                     Assert.AreEqual(JumpController.RampType.LogRamp, zone.Ramp);
-                    Assert.IsTrue(zone.AutoLaunch);
+                    Assert.IsFalse(zone.AutoLaunch, "a log ramp pops on the player's timed jump");
+                    Assert.IsTrue(zone.Takeoff);
                     Assert.AreEqual(LogRampArt.ZLip, collider.transform.localPosition.z, 1e-3f);
                     Assert.AreEqual(LogRampArt.YLip, collider.transform.localPosition.y, 1e-3f);
                 }
@@ -276,7 +279,8 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(1, solids, "solid colliders: the deck alone, the logs are drawn only");
             Assert.AreEqual(1, triggers, "trigger colliders");
             AssertNoTreeOrRail(root);
-            AssertDrawnOnly(root, 5, false);
+            // The model's parts, the lip stripe and the takeoff band
+            AssertDrawnOnly(root, 6, false);
 
             // Flat on the deck: the logs cast no shadow
             foreach (MeshRenderer renderer in root.transform.Find("Art").GetComponentsInChildren<MeshRenderer>(true))

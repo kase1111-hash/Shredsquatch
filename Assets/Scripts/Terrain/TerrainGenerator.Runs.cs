@@ -12,7 +12,7 @@ namespace Shredsquatch.Terrain
     /// rock on the cliff faces, and the fences, strings of lights and marker poles along the
     /// groomed runs. Where they go comes from hashes of the seed and world position, and nothing
     /// here draws from the shared seeded stream. They do keep off this chunk's coins and rails
-    /// (NearCoin, ReserveRail), which come from that stream, so they follow wherever this build's
+    /// (NearCoin, and the rails' own reservations from RailBuilder), which come from that stream, so they follow wherever this build's
     /// coins and rails fell: a chunk rebuilt mid-run can differ where its coins and rails do.
     /// </summary>
     public partial class TerrainGenerator
@@ -31,11 +31,6 @@ namespace Shredsquatch.Terrain
 
         /// <summary>No edge tree stands this near a coin: the lowest boughs of a big pine reach about this far.</summary>
         private const float CoinKeepOut = 3f;
-
-        // A rail's ground: half the longest rail (the 10 m pipe) and room to get on and off it,
-        // along it; room for the rider either side of it
-        private const float RailReachAlong = 5f + 4f;
-        private const float RailReachAcross = 2.5f;
 
         private readonly List<TreeRunTree> _edgeTrees = new List<TreeRunTree>();
         private readonly List<GameObject> _edgePines = new List<GameObject>();
@@ -206,28 +201,6 @@ namespace Shredsquatch.Terrain
                 if (dx * dx + dz * dz < CoinKeepOut * CoinKeepOut) return true;
             }
             return false;
-        }
-
-        /// <summary>
-        /// Reserves the ground of a rail SpawnRails has placed (chunk-local), so the edge trees
-        /// and the fences, lights and ground cover built after it keep off it. Rails stand well
-        /// inside their chunk, so this never reaches a neighbour's ground.
-        /// </summary>
-        private void ReserveRail(Vector3 localPos, Quaternion rotation)
-        {
-            Vector3 forward = rotation * Vector3.forward;
-            var dir = new Vector2(forward.x, forward.z);
-            if (dir.sqrMagnitude < 1e-6f) dir = new Vector2(0f, 1f);
-            dir.Normalize();
-
-            _reservations.Add(new ParkReservation
-            {
-                Origin = new Vector2(localPos.x, localPos.z) - dir * RailReachAlong,
-                Dir = dir,
-                Length = 2f * RailReachAlong,
-                HalfWidthStart = RailReachAcross,
-                HalfWidthEnd = RailReachAcross
-            });
         }
 
         /// <summary>

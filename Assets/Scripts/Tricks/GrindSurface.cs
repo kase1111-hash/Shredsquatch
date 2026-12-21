@@ -3,8 +3,9 @@ using UnityEngine;
 namespace Shredsquatch.Tricks
 {
     /// <summary>
-    /// A park box the rider slides along on top of. Lives on the box root, which is pitched and
-    /// yawed but never rolled; the deck runs along the root's local +Z between DeckStartZ and DeckEndZ.
+    /// A park box or grind line the rider slides along on top of. Lives on the root, which is
+    /// pitched and yawed but never rolled (a line's root is yawed only); the deck runs along the
+    /// root's local +Z between DeckStartZ and DeckEndZ.
     /// </summary>
     public class GrindSurface : MonoBehaviour
     {
@@ -13,8 +14,7 @@ namespace Shredsquatch.Tricks
         public float DeckEndZ = 1f;
         public float DeckHalfWidth = 0.8f;
 
-        // Grind lines (GrindLineBuilder, workstream D): benches, ledges, scattered rails and lift
-        // cables. Until D lands nothing builds one and the members below are stubs.
+        // Grind lines (GrindLineBuilder): benches, ledges, scattered rails and lift cables
 
         /// <summary>A grind line (GrindLineBuilder): the deck is LocalPoints joined by DeckColliders, opened by GrindLineGate.</summary>
         public bool IsLine;
@@ -44,21 +44,78 @@ namespace Shredsquatch.Tricks
         /// </summary>
         public GrindSurface Next;
 
-        /// <summary>World height of the line above the world point's spot on the axis (held at the end heights beyond the ends). Stub: the root's height.</summary>
+        // The line's points along its axis and their heights, for LineHeightAt (built on first use)
+        private float[] _along;
+        private float[] _height;
+        private bool _started;
+
+        /// <summary>World height of the line above the world point's spot on the axis (held at the end heights beyond the ends).</summary>
         public float LineHeightAt(Vector3 world)
         {
-            return transform.position.y;
+            if (LocalPoints == null || LocalPoints.Length == 0) return transform.position.y;
+            if (_along == null || _along.Length != LocalPoints.Length)
+            {
+                _along = new float[LocalPoints.Length];
+                _height = new float[LocalPoints.Length];
+            }
+            for (int i = 0; i < LocalPoints.Length; i++)
+            {
+                _along[i] = LocalPoints[i].z;
+                _height[i] = LocalPoints[i].y;
+            }
+            float z = transform.InverseTransformPoint(world).z;
+            return transform.position.y + GrindLineRules.HeightAt(_along, _height, z);
         }
 
         /// <summary>Horizontal length of the line (DeckEndZ - DeckStartZ).</summary>
         public float LineLength => DeckEndZ - DeckStartZ;
 
-        /// <summary>Whether the deck colliders are on. Stub: false.</summary>
+        /// <summary>Whether the deck colliders are on.</summary>
         public bool DeckOpen { get; private set; }
 
-        /// <summary>Turns the deck colliders on or off; changes only on a change. Stub: does nothing.</summary>
+        /// <summary>Turns the deck colliders on or off; changes them only on a change.</summary>
         public void SetDeckOpen(bool open)
         {
+            if (open == DeckOpen) return;
+            DeckOpen = open;
+            if (DeckColliders == null) return;
+            for (int i = 0; i < DeckColliders.Length; i++)
+            {
+                if (DeckColliders[i] != null) DeckColliders[i].enabled = open;
+            }
+        }
+
+        /// <summary>
+        /// Whether a grind on this line carries straight on onto other: other is this line's Next,
+        /// or both are lines of the same LineGroup.
+        /// </summary>
+        public bool CarriesOnTo(GrindSurface other)
+        {
+            if (other == null || other == this) return false;
+            if (Next == other) return true;
+            return IsLine && other.IsLine && LineGroup != 0 && other.LineGroup == LineGroup;
+        }
+
+        private void Start()
+        {
+            _started = true;
+            if (IsLine) GrindLineIndex.Register(this);
+        }
+
+        private void OnEnable()
+        {
+            if (IsLine && _started) GrindLineIndex.Register(this);
+        }
+
+        private void OnDisable()
+        {
+            GrindLineIndex.Unregister(this);
+            SetDeckOpen(false);
+        }
+
+        private void OnDestroy()
+        {
+            GrindLineIndex.Unregister(this);
         }
 
         public Vector3 AxisFlat

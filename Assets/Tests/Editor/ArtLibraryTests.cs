@@ -218,17 +218,22 @@ namespace Shredsquatch.Tests.Editor
                 Assert.Less(max.X - min.X, 2f);
             }
 
+            // The scattered rails (RailArt at pitch 0): the line from z 0 to Length at Top, a ride-on
+            // ramp EntryRamp before it, and posts sunk 0.9 m into the snow
             ArtLibrary.Build(ArtKind.FenceRail, 0).Bounds(out Vec3 fenceMin, out Vec3 fenceMax);
-            Assert.AreEqual(0.86f, fenceMax.Y, 0.02f, "fence top rail");
-            Assert.AreEqual(6f, fenceMax.Z - fenceMin.Z, 0.05f);
+            Assert.AreEqual(1.05f, fenceMax.Y, 0.02f, "fence top rail");
+            Assert.AreEqual(12f + 2.5f, fenceMax.Z - fenceMin.Z, 0.3f, "fence and its ramp");
+            Assert.LessOrEqual(fenceMin.Y, -0.85f, "fence posts sunk");
 
             ArtLibrary.Build(ArtKind.PipeRail, 0).Bounds(out Vec3 pipeMin, out Vec3 pipeMax);
-            Assert.AreEqual(0.75f, pipeMax.Y, 0.02f, "pipe top");
-            Assert.AreEqual(10f, pipeMax.Z - pipeMin.Z, 0.05f);
+            Assert.AreEqual(0.90f, pipeMax.Y, 0.02f, "pipe top");
+            Assert.AreEqual(20f + 2.5f, pipeMax.Z - pipeMin.Z, 0.3f, "pipe and its ramp");
+            Assert.LessOrEqual(pipeMin.Y, -0.85f, "pipe legs sunk");
 
             ArtLibrary.Build(ArtKind.MetalRail, 0).Bounds(out Vec3 railMin, out Vec3 railMax);
-            Assert.AreEqual(0.53f, railMax.Y, 0.02f, "metal rail top");
-            Assert.AreEqual(8f, railMax.Z - railMin.Z, 0.05f);
+            Assert.AreEqual(0.60f, railMax.Y, 0.02f, "metal rail top");
+            Assert.AreEqual(16f + 2.0f, railMax.Z - railMin.Z, 0.3f, "metal rail and its ramp");
+            Assert.LessOrEqual(railMin.Y, -0.85f, "metal legs sunk");
         }
 
         [Test]

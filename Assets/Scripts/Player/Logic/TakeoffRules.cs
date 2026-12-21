@@ -1,3 +1,5 @@
+using System;
+
 namespace Shredsquatch.Player
 {
     /// <summary>How a launch was timed against a kicker's lip (JumpController.LastTakeoff).</summary>
@@ -15,8 +17,7 @@ namespace Shredsquatch.Player
 
     /// <summary>
     /// The kicker takeoff's timing rules: the zone before the lip the player wants to jump in, the
-    /// perfect window at its end, and what each grade pays. Pure arithmetic, no engine. Workstream
-    /// D owns this file: the constants are final, the methods are added by D.
+    /// perfect window at its end, and what each grade pays. Pure arithmetic, no engine.
     /// </summary>
     public static class TakeoffRules
     {
@@ -50,5 +51,76 @@ namespace Shredsquatch.Player
         public const float LateralMargin = 0.25f;
         /// <summary>The takeoff zone reaches this far past the lip (m).</summary>
         public const float PastLip = 0.5f;
+
+        /// <summary>Seconds to the lip: metresToLip over the closing speed, never divided by less than MinClosingSpeed.</summary>
+        public static float TimeToLip(float metresToLip, float closingSpeed)
+        {
+            float v = closingSpeed > MinClosingSpeed ? closingSpeed : MinClosingSpeed;
+            return metresToLip / v;
+        }
+
+        /// <summary>Whether a button pop may use the ramp: fast enough and heading within maxEntryDeg of its axis.</summary>
+        public static bool Gates(float speed, float minSpeed, float headingOffDeg, float maxEntryDeg)
+        {
+            return speed >= minSpeed && Math.Abs(headingOffDeg) <= maxEntryDeg;
+        }
+
+        /// <summary>
+        /// How a release is timed: None when the gates fail; Zone at or past the lip (a late release);
+        /// Perfect within PerfectWindow of it and Zone within Window; before that Early on the deck
+        /// (metresFromDeckStart at least -DeckMargin) and None on the run-up.
+        /// </summary>
+        public static TakeoffGrade Judge(float metresToLip, float closingSpeed, float metresFromDeckStart, bool gates)
+        {
+            if (!gates) return TakeoffGrade.None;
+            if (metresToLip <= 0f) return TakeoffGrade.Zone;
+            float t = TimeToLip(metresToLip, closingSpeed);
+            if (t <= PerfectWindow) return TakeoffGrade.Perfect;
+            if (t <= Window) return TakeoffGrade.Zone;
+            return metresFromDeckStart >= -DeckMargin ? TakeoffGrade.Early : TakeoffGrade.None;
+        }
+
+        /// <summary>The share of the ramp's bonus height and speed boost a grade gets: EarlyShare for Early, else 1.</summary>
+        public static float BonusShare(TakeoffGrade grade)
+        {
+            return grade == TakeoffGrade.Early ? EarlyShare : 1f;
+        }
+
+        /// <summary>The launch height scale of a grade: PerfectHeightScale for Perfect, else 1.</summary>
+        public static float HeightScale(TakeoffGrade grade)
+        {
+            return grade == TakeoffGrade.Perfect ? PerfectHeightScale : 1f;
+        }
+
+        /// <summary>Whether a grade waits for the lip to pop (Zone and Perfect); Early pops at once.</summary>
+        public static bool PopsAtLip(TakeoffGrade grade)
+        {
+            return grade == TakeoffGrade.Zone || grade == TakeoffGrade.Perfect;
+        }
+
+        /// <summary>
+        /// How far through the takeoff zone a rider timeToLip seconds from the lip is: 0 at its entry
+        /// (Window seconds out), 1 at the lip; -1 outside it (further out, or no zone: +Infinity).
+        /// </summary>
+        public static float ZoneShare(float timeToLip)
+        {
+            if (!(timeToLip <= Window)) return -1f;
+            if (timeToLip <= 0f) return 1f;
+            return 1f - timeToLip / Window;
+        }
+
+        /// <summary>
+        /// The lime band's length on a deck deckSlopeLength long: BandShare of it, held to
+        /// BandMin..BandMax, and never longer than the deck left uphill of the lip stripe.
+        /// </summary>
+        public static float BandLength(float deckSlopeLength)
+        {
+            float band = deckSlopeLength * BandShare;
+            if (band < BandMin) band = BandMin;
+            if (band > BandMax) band = BandMax;
+            float room = deckSlopeLength - LipStripe;
+            if (band > room) band = room;
+            return band > 0f ? band : 0f;
+        }
     }
 }

@@ -1,10 +1,11 @@
+using System;
+
 namespace Shredsquatch.Tricks
 {
     /// <summary>
     /// The grind lines' rules (benches, ledges, scattered rails and lift cables): when a line's deck
     /// opens under the rider, what a metre of it pays and how much one grind may pay. Pure
-    /// arithmetic, no engine. Workstream D owns this file: the constants and the two pay tables
-    /// (PointsPerMetre, Cap) are final, the other methods are stubs until it lands.
+    /// arithmetic, no engine.
     /// </summary>
     public static class GrindLineRules
     {
@@ -44,6 +45,14 @@ namespace Shredsquatch.Tricks
         public const float QueryRadius = 24f;
         /// <summary>GrindLineIndex's cell size (m).</summary>
         public const float CellSize = 32f;
+        /// <summary>
+        /// A grind on a grouped line (GrindSurface.LineGroup) carries on when the rider is back on a
+        /// line of the group within this many seconds of leaving it, or of the board meeting
+        /// something again after a hop (a jump off the line).
+        /// </summary>
+        public const float ResnapTime = 0.25f;
+        /// <summary>The longest hop (s) off a grouped line that may still land back on it and carry the grind on.</summary>
+        public const float HopTime = 1.5f;
 
         /// <summary>Points a metre of grinding pays on this type: FallenPine 30, FenceRail 40, LogPile 35, MetalBarrier 45, CabinRidge 45, PipeRail 50, ChairliftCable 30, Bench 60, Ledge 45, Cable 30, else 40.</summary>
         public static float PointsPerMetre(RailType t)
@@ -78,53 +87,84 @@ namespace Shredsquatch.Tricks
             }
         }
 
-        /// <summary>A heading off the line's axis folded to 0-90 degrees: riding it switch counts as along. Stub: 0.</summary>
+        /// <summary>A heading off the line's axis folded to 0-90 degrees: riding it switch counts as along.</summary>
         public static float FoldHeading(float offAxisDeg)
         {
-            return 0f;
+            float d = Math.Abs(offAxisDeg) % 360f;
+            if (d > 180f) d = 360f - d;
+            return d > 90f ? 180f - d : d;
         }
 
-        /// <summary>Whether a line's deck should be open under the rider (coming down onto it from the air, stepping onto its low end from the snow, or riding it now). Stub: false.</summary>
+        /// <summary>
+        /// Whether a line's deck should be open under the rider: always while riding it
+        /// (grindingThis); never while locked onto another surface or just dropped off this one;
+        /// otherwise within AlongMargin of its ends, CaptureHalfWidth of its axis and MaxEntryAngle
+        /// of its heading (either way along), with the feet no lower than FromAirMargin under the
+        /// line in the air (coming down onto it) or StepUpHeight on the snow (stepping onto its low end).
+        /// </summary>
         public static bool Open(float along, float length, float lateral, float feetAboveLine, bool grounded,
             float headingOffAxisDeg, bool locked, bool grindingThis, bool dropped)
         {
-            return false;
+            if (grindingThis) return true;
+            if (locked || dropped) return false;
+            if (along < -AlongMargin || along > length + AlongMargin) return false;
+            if (Math.Abs(lateral) > CaptureHalfWidth) return false;
+            if (FoldHeading(headingOffAxisDeg) > MaxEntryAngle) return false;
+            float below = grounded ? StepUpHeight : FromAirMargin;
+            return feetAboveLine >= -below;
         }
 
-        /// <summary>Whether a dropped line may reopen: the feet clear below it by DropClearBelow, or DropTime (HighDropTime when high) has passed. Stub: true.</summary>
+        /// <summary>Whether a dropped line may reopen: the feet clear below it by DropClearBelow, or DropTime (HighDropTime when high) has passed.</summary>
         public static bool DropOver(float feetAboveLine, float secondsSinceDrop, bool high)
         {
-            return true;
+            return feetAboveLine < -DropClearBelow || secondsSinceDrop >= (high ? HighDropTime : DropTime);
         }
 
-        /// <summary>The grind's duration multiplier: 1, 1.33 after 2 s, 2 after 5 s. Stub: 1.</summary>
+        /// <summary>The grind's duration multiplier: 1, 1.33 after 2 s, 2 after 5 s.</summary>
         public static float DurationScale(float seconds)
         {
+            if (seconds > 5f) return 2f;
+            if (seconds > 2f) return 1.33f;
             return 1f;
         }
 
-        /// <summary>Whether a grind from entryProgress to exitProgress (0-1 along) cleared the line (ClearShare covered, ClearEnd reached). Stub: false.</summary>
+        /// <summary>Whether a grind from entryProgress to exitProgress (0-1 along) cleared the line: ClearShare of it covered and ClearEnd reached.</summary>
         public static bool Cleared(float entryProgress, float exitProgress)
         {
-            return false;
+            return exitProgress >= ClearEnd && exitProgress - entryProgress >= ClearShare;
         }
 
-        /// <summary>Box-like types balance at the boxes' sensitivity: FunBox, FlatBox, DownBox, Bench, Ledge. Stub: false.</summary>
+        /// <summary>Box-like types balance at the boxes' sensitivity: FunBox, FlatBox, DownBox, Bench, Ledge.</summary>
         public static bool BoxLike(RailType t)
         {
-            return false;
+            return t == RailType.FunBox || t == RailType.FlatBox || t == RailType.DownBox
+                || t == RailType.Bench || t == RailType.Ledge;
         }
 
-        /// <summary>The line's height at a along, from its points' along and y (held at the end heights beyond the ends). Stub: 0.</summary>
+        /// <summary>The line's height at a along, from its points' along (rising) and y, held at the end heights beyond the ends.</summary>
         public static float HeightAt(float[] along, float[] y, float a)
         {
-            return 0f;
+            int n = along.Length;
+            if (n == 0) return 0f;
+            if (a <= along[0]) return y[0];
+            for (int i = 1; i < n; i++)
+            {
+                if (a <= along[i])
+                {
+                    float span = along[i] - along[i - 1];
+                    float t = span > 1e-6f ? (a - along[i - 1]) / span : 1f;
+                    return y[i - 1] + (y[i] - y[i - 1]) * t;
+                }
+            }
+            return y[n - 1];
         }
 
-        /// <summary>GrindLineIndex's cell key of a world x, z: ((long)floor(x / CellSize) &lt;&lt; 32) ^ (uint)floor(z / CellSize). Stub: 0.</summary>
+        /// <summary>GrindLineIndex's cell key of a world x, z: ((long)floor(x / CellSize) &lt;&lt; 32) ^ (uint)floor(z / CellSize).</summary>
         public static long CellOf(float x, float z)
         {
-            return 0L;
+            long cx = (long)Math.Floor(x / CellSize);
+            long cz = (long)Math.Floor(z / CellSize);
+            return (cx << 32) ^ (uint)cz;
         }
     }
 }

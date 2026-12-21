@@ -940,6 +940,14 @@ namespace Shredsquatch.Terrain
             }
         }
 
+        // Set when a scattered rail fails to build: the rest of the session places none
+        private bool _railBuildFailed;
+
+        /// <summary>
+        /// Scattered rails: contact grind lines pitched to the snow with a ride-on ramp
+        /// (RailBuilder). The prefab only names the kind. The seeded draws are exactly as they
+        /// always were, so everything placed after the rails lands where it did.
+        /// </summary>
         private void SpawnRails(TerrainChunk chunk, float[,] heightMap, TerrainZone zone)
         {
             if (_railPrefabs == null || _railPrefabs.Length == 0) return;
@@ -953,6 +961,7 @@ namespace Shredsquatch.Terrain
                 _ => 1
             };
 
+            RailBuilder.BeginChunk();
             for (int i = 0; i < railCount; i++)
             {
                 if (_seededRandom.NextDouble() > 0.25) continue; // 25% chance per rail
@@ -961,18 +970,46 @@ namespace Shredsquatch.Terrain
                 float z = SeededRandomRange(_chunkSize * 0.2f, _chunkSize * 0.8f);
 
                 float height = chunk.SampleHeight(x - _chunkSize / 2, z - _chunkSize / 2);
-
                 Vector3 localPos = new Vector3(x - _chunkSize / 2, height, z - _chunkSize / 2);
-                // Rails run roughly downhill with slight angle variation
-                Quaternion rotation = Quaternion.Euler(0, SeededRandomRange(-30, 30), 0);
 
+                // Rails run roughly downhill with slight angle variation
+                int yaw = SeededRandomRange(-30, 30);
                 GameObject prefab = _railPrefabs[SeededRandomRange(0, _railPrefabs.Length)];
+
+                // Nothing below draws from _seededRandom
+                if (_railBuildFailed) continue;
                 if (IsReserved(chunk, localPos.x, localPos.z)) continue;
                 if (SectionClearsScatter(chunk.ChunkCoord.y * (double)_chunkSize + localPos.z)) continue;
 
-                chunk.SpawnObject(prefab, localPos, rotation, Vector3.one);
-                ReserveRail(localPos, rotation);
+                try
+                {
+                    RailKind kind = RailArt.KindOf(prefab != null ? prefab.name : null);
+                    RailSpec spec = RailArt.Spec(kind);
+                    Vector3 dir = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward;
+                    Vector3 rampStart = localPos - dir * (spec.Length * 0.5f + spec.EntryRamp);
+                    Vector3 lineEnd = localPos + dir * (spec.Length * 0.5f);
+                    if (IsReserved(chunk, rampStart.x, rampStart.z) || IsReserved(chunk, lineEnd.x, lineEnd.z)) continue;
+
+                    if (!RailBuilder.TryBuild(chunk, kind, localPos, yaw, RailTemplate(prefab), out ParkReservation reserved)) continue;
+                    _reservations.Add(reserved);
+                }
+                catch (System.Exception e)
+                {
+                    _railBuildFailed = true;
+                    Debug.LogWarning("[TerrainGenerator] Scattered rails failed and are off for this session: " + e.Message);
+                }
             }
+        }
+
+        /// <summary>The material a rail's art is tinted from: the prefab's own, else the park marker material.</summary>
+        private Material RailTemplate(GameObject prefab)
+        {
+            if (prefab != null)
+            {
+                MeshRenderer renderer = prefab.GetComponentInChildren<MeshRenderer>();
+                if (renderer != null && renderer.sharedMaterial != null) return renderer.sharedMaterial;
+            }
+            return GetParkMaterials().Marker;
         }
 
         private void UnloadChunk(Vector2Int coord)
