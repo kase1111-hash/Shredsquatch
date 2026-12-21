@@ -13,10 +13,14 @@ namespace Shredsquatch.Tests.Editor
     public class NpcArchetypesTests
     {
         [Test]
-        public void SevenArchetypes_EachWithItsOwnVoiceTitleAndColour()
+        public void EightArchetypes_EachWithItsOwnVoiceTitleAndColour()
         {
-            Assert.AreEqual(7, NpcArchetypes.Count);
+            Assert.AreEqual(8, NpcArchetypes.Count);
             Assert.AreEqual(NpcArchetypes.Count, Enum.GetValues(typeof(NpcArchetype)).Length);
+
+            // The business mogul comes last, outside the archetypes the slope rolls for
+            Assert.AreEqual(7, NpcArchetypes.RoamingCount);
+            Assert.AreEqual(NpcArchetype.BusinessMogul, (NpcArchetype)NpcArchetypes.RoamingCount);
 
             var voices = new HashSet<int>();
             var titles = new HashSet<string>();
@@ -66,20 +70,23 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void Pick_ChoosesACharacterNotAlreadyOnTheSlope()
         {
-            int all = (1 << NpcArchetypes.Count) - 1;
+            int all = (1 << NpcArchetypes.RoamingCount) - 1;
+            int mogul = 1 << (int)NpcArchetype.BusinessMogul;
             for (int busy = 0; busy <= all; busy++)
             {
                 var reached = new HashSet<NpcArchetype>();
                 for (int r = 0; r <= 200; r++)
                 {
                     NpcArchetype pick = NpcArchetypes.Pick(r / 200.0, busy);
-                    Assert.That((int)pick, Is.InRange(0, NpcArchetypes.Count - 1));
+                    Assert.That((int)pick, Is.InRange(0, NpcArchetypes.RoamingCount - 1));
                     if (busy != all) Assert.AreEqual(0, busy & (1 << (int)pick), $"busy {busy}: picked {pick}");
+                    Assert.AreEqual(pick, NpcArchetypes.Pick(r / 200.0, busy | mogul), "the mogul on the slope changes nothing");
                     reached.Add(pick);
                 }
 
-                // Every free character can come up (all of them when none is free)
-                for (int i = 0; i < NpcArchetypes.Count; i++)
+                // Every free character can come up (all of them when none is free), never the mogul
+                Assert.IsFalse(reached.Contains(NpcArchetype.BusinessMogul), $"busy {busy}: the mogul is never rolled");
+                for (int i = 0; i < NpcArchetypes.RoamingCount; i++)
                 {
                     bool free = (busy & (1 << i)) == 0 || busy == all;
                     Assert.AreEqual(free, reached.Contains((NpcArchetype)i), $"busy {busy}: archetype {i}");

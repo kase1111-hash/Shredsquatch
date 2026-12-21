@@ -1,5 +1,6 @@
 using System;
 using NUnit.Framework;
+using Shredsquatch.Player;
 using Shredsquatch.Wildlife;
 
 namespace Shredsquatch.Tests.Editor
@@ -84,11 +85,13 @@ namespace Shredsquatch.Tests.Editor
             float slope = 20f * deg;
             BearPath.OnSnow(0f, 0f, MathF.Cos(slope), MathF.Sin(slope), out dx, out dz);
             Assert.AreEqual(0f, dx, 1e-5f, "straight down a 20 degree slope...");
-            Assert.AreEqual(MathF.Cos(slope) * MathF.Cos(slope), dz, 1e-5f, "...the slope takes its share, as it does of the board");
+            Assert.AreEqual(MathF.Cos(slope) * MathF.Cos(slope) * K(0f, 0f, MathF.Cos(slope), MathF.Sin(slope)), dz, 1e-5f,
+                "...the slope takes its share, and its steepness raises the pace, as it does the board's");
 
             BearPath.OnSnow(0.6f, 0f, MathF.Cos(slope), MathF.Sin(slope), out dx, out dz);
-            Assert.AreEqual(MathF.Sin(0.6f), dx, 1e-5f, "angled: the slope takes nothing across it...");
-            Assert.AreEqual(MathF.Cos(0.6f) * MathF.Cos(slope) * MathF.Cos(slope), dz, 1e-5f, "...only down it");
+            float k = K(0.6f, 0f, MathF.Cos(slope), MathF.Sin(slope));
+            Assert.AreEqual(MathF.Sin(0.6f) * k, dx, 1e-5f, "angled: the slope takes nothing across it but its steepness raises the pace...");
+            Assert.AreEqual(MathF.Cos(0.6f) * MathF.Cos(slope) * MathF.Cos(slope) * k, dz, 1e-5f, "...and takes its share only down it");
 
             BearPath.OnSnow(0.3f, 0.2f, 2.5f, 0.9f, out float longX, out float longZ);
             float n = MathF.Sqrt(0.2f * 0.2f + 2.5f * 2.5f + 0.9f * 0.9f);
@@ -163,15 +166,23 @@ namespace Shredsquatch.Tests.Editor
         }
 
         // A board pointed at yaw on snow with normal n: its way across the snow per m/s of its
-        // speed (SnowboardPhysics: Vector3.ProjectOnPlane(forward * speed, groundNormal))
+        // speed (SnowboardPhysics: ProjectOnPlane(forward * speed, groundNormal), at a top speed
+        // raised by the steepness along it)
         private static void Board(float yaw, float nx, float ny, float nz, out float x, out float z)
         {
             float fx = MathF.Sin(yaw), fz = MathF.Cos(yaw);
             float length = MathF.Sqrt(nx * nx + ny * ny + nz * nz);
             float ux = nx / length, uz = nz / length;
             float into = fx * ux + fz * uz;
-            x = fx - into * ux;
-            z = fz - into * uz;
+            float raised = BoardSpeed.TopScale(BoardSpeed.GradeAlong(fx, fz, nx, ny, nz));
+            x = (fx - into * ux) * raised;
+            z = (fz - into * uz) * raised;
+        }
+
+        // The steepness' raise of the pace on a heading (BoardSpeed.TopScale of the grade along it)
+        private static float K(float heading, float nx, float ny, float nz)
+        {
+            return BoardSpeed.TopScale(BoardSpeed.GradeAlong(MathF.Sin(heading), MathF.Cos(heading), nx, ny, nz));
         }
 
         [Test]

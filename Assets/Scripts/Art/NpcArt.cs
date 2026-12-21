@@ -24,11 +24,11 @@ namespace Shredsquatch.Art
 
         private enum Hat { None, Headband, Beanie, Helmet, FurHat, BobbleCap, Earmuffs }
 
-        private enum Hair { None, Mullet, Tufts, Ponytail, SideTufts }
+        private enum Hair { None, Mullet, Tufts, Ponytail, SideTufts, Slicked }
 
         private enum Eyewear { None, Aviators, Shades, Goggles }
 
-        private enum Detail { Flash, Plaid, ChestStripe, FurCollar, Chevron, FairIsle, Fluffy }
+        private enum Detail { Flash, Plaid, ChestStripe, FurCollar, Chevron, FairIsle, Fluffy, SuitAndTie }
 
         private sealed class Outfit
         {
@@ -41,6 +41,9 @@ namespace Shredsquatch.Art
             public Detail Detail;
             public bool Moustache, Beard, GogglesUp, Socks;
 
+            /// <summary>A briefcase hangs from the left glove by its handle.</summary>
+            public bool Briefcase;
+
             /// <summary>Baggy clothes: wider torso and limbs.</summary>
             public float Bulk = 1f;
         }
@@ -48,37 +51,62 @@ namespace Shredsquatch.Art
         /// <summary>The rider's body: one model per bone, in NpcBone order (bones a style does not use are empty).</summary>
         public static ArtModel[] BuildBody(NpcArchetype archetype)
         {
+            return BuildBody(archetype, true);
+        }
+
+        /// <summary>
+        /// The body with or without its skis (skis false: a skier's boots alone, for the business
+        /// mogul sitting in the snow once he has been mugged). Boarders keep their board either way.
+        /// </summary>
+        public static ArtModel[] BuildBody(NpcArchetype archetype, bool skis)
+        {
             Outfit outfit = OutfitFor(archetype);
             var models = new ArtModel[NpcRig.BoneCount];
             for (int i = 0; i < models.Length; i++)
             {
-                models[i] = BuildBone(archetype, outfit, (NpcBone)i);
+                models[i] = BuildBone(archetype, outfit, (NpcBone)i, skis);
             }
             return models;
         }
 
-        public static ArtModel BuildBone(NpcArchetype archetype, NpcBone bone)
+        /// <summary>
+        /// The business mogul's gold (his skis, poles and clasps) as a bare surface with no
+        /// triangles: the material the gold flecks of a mug are drawn with, the same as his skis'.
+        /// </summary>
+        public static ArtPart GoldFinish()
         {
-            return BuildBone(archetype, OutfitFor(archetype), bone);
+            Finish f = OutfitFor(NpcArchetype.BusinessMogul).Gear;
+            return new ArtPart { Name = f.Name, Color = f.Color, Emission = f.Emission, Smoothness = f.Smoothness, Metallic = f.Metallic };
         }
 
-        private static ArtModel BuildBone(NpcArchetype archetype, Outfit o, NpcBone bone)
+        public static ArtModel BuildBone(NpcArchetype archetype, NpcBone bone)
         {
-            var b = new ModelBuilder("Npc/" + archetype + "/" + bone);
+            return BuildBone(archetype, OutfitFor(archetype), bone, true);
+        }
+
+        /// <summary>One bone's model, with or without the skis (see BuildBody).</summary>
+        public static ArtModel BuildBone(NpcArchetype archetype, NpcBone bone, bool skis)
+        {
+            return BuildBone(archetype, OutfitFor(archetype), bone, skis);
+        }
+
+        private static ArtModel BuildBone(NpcArchetype archetype, Outfit o, NpcBone bone, bool skis)
+        {
+            var b = new ModelBuilder("Npc/" + archetype + "/" + bone + (skis ? "" : "/NoSkis"));
             switch (bone)
             {
                 case NpcBone.Torso: Torso(b, o); break;
                 case NpcBone.Head: Head(b, o); break;
                 case NpcBone.UpperArmL:
                 case NpcBone.UpperArmR: UpperArm(b, o); break;
-                case NpcBone.ForearmL:
-                case NpcBone.ForearmR: Forearm(b, o); break;
+                case NpcBone.ForearmL: Forearm(b, o, true); break;
+                case NpcBone.ForearmR: Forearm(b, o, false); break;
                 case NpcBone.ThighL:
                 case NpcBone.ThighR: Thigh(b, o); break;
                 case NpcBone.ShinL:
                 case NpcBone.ShinR: Shin(b, o); break;
                 case NpcBone.FootL:
-                case NpcBone.FootR: Foot(b, o); break;
+                case NpcBone.FootR: Foot(b, o, skis); break;
                 case NpcBone.PoleL:
                 case NpcBone.PoleR: if (o.Style == NpcStyle.Skier) Pole(b, o); break;
                 case NpcBone.Board: if (o.Style == NpcStyle.Boarder) Board(b, o); break;
@@ -111,6 +139,7 @@ namespace Shredsquatch.Art
                 case NpcArchetype.Rival: return Rival();
                 case NpcArchetype.OldTimer: return OldTimer();
                 case NpcArchetype.SkiBunny: return SkiBunny();
+                case NpcArchetype.BusinessMogul: return BusinessMogul();
                 default: return HotDogger();
             }
         }
@@ -118,17 +147,17 @@ namespace Shredsquatch.Art
         // Teal one-piece with a hot pink flash, pink headband, blond mullet, red skis
         private static Outfit HotDogger()
         {
-            Finish suit = F("Suit", 0.10f, 0.76f, 0.71f, 0.40f);
-            Finish flash = F("Flash", 1.00f, 0.25f, 0.64f, 0.30f, 0f, 0.22f);
-            Finish white = F("White", 0.95f, 0.96f, 1.00f, 0.35f);
-            Finish dark = F("Dark", 0.12f, 0.12f, 0.15f, 0.40f);
+            Finish suit = F("Suit", 0.10f, 0.76f, 0.71f, 0.25f);
+            Finish flash = F("Flash", 1.00f, 0.25f, 0.64f, 0.25f, 0f, 0.22f);
+            Finish white = F("White", 0.95f, 0.96f, 1.00f, 0.25f);
+            Finish dark = F("Dark", 0.12f, 0.12f, 0.15f, 0.25f);
             return new Outfit
             {
                 Style = NpcStyle.Skier,
                 Top = suit, Bottom = suit, Accent = flash,
-                Skin = F("Skin", 1.00f, 0.80f, 0.66f, 0.45f),
+                Skin = F("Skin", 1.00f, 0.80f, 0.66f, 0.25f),
                 HairColour = F("Hair", 1.00f, 0.86f, 0.35f, 0.30f),
-                Gear = F("Skis", 0.90f, 0.12f, 0.14f, 0.60f),
+                Gear = F("Skis", 0.90f, 0.12f, 0.14f, 0.50f),
                 Dark = dark, Gloves = white, Boots = white, Cuffs = flash, Poles = dark, Grips = flash,
                 Stripe = flash, Lens = dark,
                 Hat = Hat.Headband, Hair = Hair.Mullet, Eyewear = Eyewear.None, Detail = Detail.Flash
@@ -140,14 +169,14 @@ namespace Shredsquatch.Art
         {
             Finish dark = F("Dark", 0.13f, 0.13f, 0.16f, 0.25f);
             Finish beanie = F("Beanie", 1.00f, 0.52f, 0.08f, 0.10f, 0f, 0.10f);
-            Finish board = F("Board", 0.55f, 0.90f, 0.15f, 0.55f, 0f, 0.08f);
+            Finish board = F("Board", 0.55f, 0.90f, 0.15f, 0.50f, 0f, 0.08f);
             return new Outfit
             {
                 Style = NpcStyle.Boarder,
                 Top = F("Flannel", 0.85f, 0.16f, 0.14f, 0.12f),
                 Bottom = F("Pants", 0.42f, 0.48f, 0.22f, 0.12f),
                 Accent = beanie,
-                Skin = F("Skin", 0.86f, 0.62f, 0.44f, 0.45f),
+                Skin = F("Skin", 0.86f, 0.62f, 0.44f, 0.25f),
                 HairColour = F("Hair", 0.42f, 0.26f, 0.12f, 0.25f),
                 Gear = board, Dark = dark, Gloves = beanie, Boots = dark, Cuffs = dark,
                 Poles = dark, Grips = dark, Stripe = dark, Lens = board,
@@ -159,15 +188,15 @@ namespace Shredsquatch.Art
         // Red jacket with a white stripe, white trousers, aviators, mullet and moustache, navy skis
         private static Outfit Instructor()
         {
-            Finish white = F("White", 0.95f, 0.96f, 1.00f, 0.35f);
-            Finish dark = F("Dark", 0.10f, 0.10f, 0.12f, 0.40f);
-            Finish skis = F("Skis", 0.12f, 0.18f, 0.48f, 0.60f);
+            Finish white = F("White", 0.95f, 0.96f, 1.00f, 0.25f);
+            Finish dark = F("Dark", 0.10f, 0.10f, 0.12f, 0.25f);
+            Finish skis = F("Skis", 0.12f, 0.18f, 0.48f, 0.50f);
             return new Outfit
             {
                 Style = NpcStyle.Skier,
-                Top = F("Jacket", 0.88f, 0.12f, 0.12f, 0.35f),
+                Top = F("Jacket", 0.88f, 0.12f, 0.12f, 0.25f),
                 Bottom = white, Accent = white,
-                Skin = F("Skin", 0.96f, 0.74f, 0.58f, 0.45f),
+                Skin = F("Skin", 0.96f, 0.74f, 0.58f, 0.25f),
                 HairColour = F("Hair", 0.45f, 0.27f, 0.12f, 0.30f),
                 Gear = skis, Dark = dark, Gloves = dark, Boots = dark, Cuffs = white, Poles = skis, Grips = dark,
                 Stripe = white, Lens = F("Lens", 0.15f, 0.55f, 0.65f, 0.90f, 0.35f, 0.15f),
@@ -179,15 +208,15 @@ namespace Shredsquatch.Art
         // Gold jacket, fur hat, collar and cuffs, black stretch pants, shades, white skis, gold poles
         private static Outfit LodgeSnob()
         {
-            Finish gold = F("Gold", 0.98f, 0.74f, 0.18f, 0.62f, 0.45f, 0.06f);
+            Finish gold = F("Gold", 0.98f, 0.74f, 0.18f, 0.30f, 0f, 0.06f);
             Finish fur = F("Fur", 0.96f, 0.92f, 0.82f, 0.06f);
             Finish black = F("Pants", 0.10f, 0.10f, 0.12f, 0.30f);
-            Finish skis = F("Skis", 0.95f, 0.95f, 0.98f, 0.65f);
+            Finish skis = F("Skis", 0.95f, 0.95f, 0.98f, 0.50f);
             return new Outfit
             {
                 Style = NpcStyle.Skier,
                 Top = gold, Bottom = black, Accent = fur,
-                Skin = F("Skin", 1.00f, 0.84f, 0.74f, 0.45f),
+                Skin = F("Skin", 1.00f, 0.84f, 0.74f, 0.25f),
                 HairColour = fur,
                 Gear = skis, Dark = black, Gloves = black, Boots = skis, Cuffs = fur, Poles = gold, Grips = black,
                 Stripe = gold, Lens = F("Shades", 0.06f, 0.06f, 0.08f, 0.90f, 0.30f),
@@ -198,16 +227,16 @@ namespace Shredsquatch.Art
         // Blue team suit with a yellow chevron, navy pants, helmet, orange mirrored goggles, white board
         private static Outfit Rival()
         {
-            Finish team = F("Team", 0.12f, 0.36f, 0.95f, 0.40f);
-            Finish stripe = F("Stripe", 1.00f, 0.85f, 0.10f, 0.35f, 0f, 0.14f);
-            Finish dark = F("Dark", 0.10f, 0.10f, 0.12f, 0.40f);
+            Finish team = F("Team", 0.12f, 0.36f, 0.95f, 0.30f);
+            Finish stripe = F("Stripe", 1.00f, 0.85f, 0.10f, 0.25f, 0f, 0.14f);
+            Finish dark = F("Dark", 0.10f, 0.10f, 0.12f, 0.25f);
             return new Outfit
             {
                 Style = NpcStyle.Boarder,
-                Top = team, Bottom = F("Pants", 0.08f, 0.12f, 0.35f, 0.35f), Accent = stripe,
-                Skin = F("Skin", 0.55f, 0.36f, 0.24f, 0.45f),
+                Top = team, Bottom = F("Pants", 0.08f, 0.12f, 0.35f, 0.25f), Accent = stripe,
+                Skin = F("Skin", 0.55f, 0.36f, 0.24f, 0.25f),
                 HairColour = dark,
-                Gear = F("Board", 0.95f, 0.95f, 0.98f, 0.60f), Dark = dark, Gloves = dark, Boots = dark,
+                Gear = F("Board", 0.95f, 0.95f, 0.98f, 0.50f), Dark = dark, Gloves = dark, Boots = dark,
                 Cuffs = stripe, Poles = dark, Grips = dark, Stripe = stripe,
                 Lens = F("Mirror", 1.00f, 0.55f, 0.15f, 0.90f, 0.40f, 0.15f),
                 Hat = Hat.Helmet, Hair = Hair.None, Eyewear = Eyewear.Goggles, Detail = Detail.Chevron
@@ -221,12 +250,12 @@ namespace Shredsquatch.Art
             Finish knit = F("Knit", 0.80f, 0.16f, 0.16f, 0.10f, 0f, 0.08f);
             Finish tweed = F("Tweed", 0.48f, 0.33f, 0.20f, 0.12f);
             Finish wood = F("Wood", 0.72f, 0.47f, 0.24f, 0.45f);
-            Finish dark = F("Dark", 0.14f, 0.11f, 0.10f, 0.35f);
+            Finish dark = F("Dark", 0.14f, 0.11f, 0.10f, 0.25f);
             return new Outfit
             {
                 Style = NpcStyle.Skier,
                 Top = wool, Bottom = tweed, Accent = knit,
-                Skin = F("Skin", 0.98f, 0.72f, 0.60f, 0.45f),
+                Skin = F("Skin", 0.98f, 0.72f, 0.60f, 0.25f),
                 HairColour = F("Beard", 0.92f, 0.92f, 0.94f, 0.15f),
                 Gear = wood, Dark = dark, Gloves = knit, Boots = tweed, Cuffs = knit, Poles = wood, Grips = dark,
                 Stripe = knit, Lens = dark,
@@ -238,19 +267,40 @@ namespace Shredsquatch.Art
         // Pastel pink one-piece, white fluffy trim and earmuffs, mint belt, ponytail, lilac board
         private static Outfit SkiBunny()
         {
-            Finish pastel = F("Pastel", 1.00f, 0.72f, 0.86f, 0.40f);
-            Finish mint = F("Mint", 0.55f, 0.95f, 0.80f, 0.35f, 0f, 0.14f);
+            Finish pastel = F("Pastel", 1.00f, 0.72f, 0.86f, 0.25f);
+            Finish mint = F("Mint", 0.55f, 0.95f, 0.80f, 0.25f, 0f, 0.14f);
             Finish fluff = F("Fluff", 0.98f, 0.98f, 1.00f, 0.08f);
-            Finish dark = F("Dark", 0.12f, 0.10f, 0.12f, 0.40f);
+            Finish dark = F("Dark", 0.12f, 0.10f, 0.12f, 0.25f);
             return new Outfit
             {
                 Style = NpcStyle.Boarder,
                 Top = pastel, Bottom = pastel, Accent = mint,
-                Skin = F("Skin", 0.66f, 0.45f, 0.30f, 0.45f),
+                Skin = F("Skin", 0.66f, 0.45f, 0.30f, 0.25f),
                 HairColour = F("Hair", 0.24f, 0.14f, 0.08f, 0.30f),
-                Gear = F("Board", 0.74f, 0.58f, 1.00f, 0.55f), Dark = dark, Gloves = fluff, Boots = fluff,
+                Gear = F("Board", 0.74f, 0.58f, 1.00f, 0.50f), Dark = dark, Gloves = fluff, Boots = fluff,
                 Cuffs = fluff, Poles = dark, Grips = dark, Stripe = mint, Lens = dark,
                 Hat = Hat.Earmuffs, Hair = Hair.Ponytail, Eyewear = Eyewear.None, Detail = Detail.Fluffy
+            };
+        }
+
+        // Charcoal suit, white shirt and red tie, slicked-back black hair, dark shades, a black
+        // briefcase, gold skis and gold poles
+        private static Outfit BusinessMogul()
+        {
+            Finish suit = F("Suit", 0.16f, 0.17f, 0.22f, 0.25f);
+            Finish shirt = F("Shirt", 0.96f, 0.96f, 0.98f, 0.25f);
+            Finish dark = F("Dark", 0.07f, 0.07f, 0.08f, 0.30f);
+            Finish gold = F("Skis", 1.00f, 0.80f, 0.22f, 0.55f, 0.40f, 0.30f);
+            return new Outfit
+            {
+                Style = NpcStyle.Skier,
+                Top = suit, Bottom = suit, Accent = F("Tie", 0.85f, 0.10f, 0.14f, 0.25f),
+                Skin = F("Skin", 0.98f, 0.78f, 0.64f, 0.25f),
+                HairColour = F("Hair", 0.10f, 0.08f, 0.07f, 0.50f),
+                Gear = gold, Dark = dark, Gloves = dark, Boots = dark, Cuffs = shirt, Poles = gold, Grips = dark,
+                Stripe = shirt, Lens = F("Shades", 0.05f, 0.05f, 0.07f, 0.85f),
+                Hat = Hat.None, Hair = Hair.Slicked, Eyewear = Eyewear.Shades, Detail = Detail.SuitAndTie,
+                Briefcase = true
             };
         }
 
@@ -347,6 +397,17 @@ namespace Shredsquatch.Art
                     Paint(b, o.Accent);
                     b.Push().Translate(0f, 0.085f, 0f).Box(0.345f * k, 0.05f, 0.245f * k).Pop();
                     break;
+
+                case Detail.SuitAndTie:
+                    // The shirt in the open front of the jacket and its collar, a tie down the middle
+                    Paint(b, o.Stripe);
+                    b.Push().Translate(0f, 0.33f, front + 0.004f).Box(0.13f, 0.20f, 0.012f).Pop();
+                    b.Tube(P(0f, 0.46f, 0f), P(0f, 0.52f, 0f), 0.075f, 0.072f, 8);
+                    Paint(b, o.Accent);
+                    b.Push().Translate(0f, 0.415f, front + 0.012f).Box(0.05f, 0.04f, 0.02f).Pop();
+                    b.Push().Translate(0f, 0.30f, front + 0.012f).Box(0.045f, 0.20f, 0.012f).Pop();
+                    b.Push().Translate(0f, 0.195f, front + 0.012f).RotateZ(45f).Box(0.032f, 0.032f, 0.012f).Pop();
+                    break;
             }
         }
 
@@ -418,6 +479,13 @@ namespace Shredsquatch.Art
                     Paint(b, o.HairColour);
                     b.Push().Translate(-0.152f, c + 0.01f, -0.03f).Box(0.04f, 0.07f, 0.08f).Pop();
                     b.Push().Translate(0.152f, c + 0.01f, -0.03f).Box(0.04f, 0.07f, 0.08f).Pop();
+                    break;
+
+                case Hair.Slicked:
+                    // Combed straight back, close to the head, with a neat edge at the nape
+                    Paint(b, o.HairColour);
+                    b.Push().Translate(0f, c + 0.035f, -0.02f).TaperedBox(0.322f, 0.31f, 0.135f, 0.25f, 0.25f).Pop();
+                    b.Push().Translate(0f, c - 0.035f, -0.125f).Box(0.26f, 0.12f, 0.07f).Pop();
                     break;
             }
         }
@@ -537,7 +605,7 @@ namespace Shredsquatch.Art
         }
 
         // Elbow at the origin, the middle of the hand ForearmLength along +Y
-        private static void Forearm(ModelBuilder b, Outfit o)
+        private static void Forearm(ModelBuilder b, Outfit o, bool left)
         {
             float k = o.Bulk;
             const float length = NpcRig.ForearmLength;
@@ -551,6 +619,28 @@ namespace Shredsquatch.Art
             Paint(b, o.Gloves);
             b.Push().Translate(0f, length, 0f).Scale(1f, 1.15f, 0.9f).Ball(0.068f, 0).Pop();
             b.Push().Translate(0f, length - 0.02f, 0.055f).Box(0.035f, 0.055f, 0.035f).Pop();
+
+            if (left && o.Briefcase) Briefcase(b, o, length);
+        }
+
+        // A briefcase held by its handle in the left glove. The left forearm rides pointing
+        // forward, down and in, so in the bone's own space the way down is about (0.61, 0.66,
+        // -0.43) whether the rider leans, plants a pole or stands: the case hangs that way
+        // (its +Y up toward the hand, its length along the way the rider goes).
+        private static void Briefcase(ModelBuilder b, Outfit o, float length)
+        {
+            b.Push().Translate(0f, length, 0f).RotateX(-44f).RotateY(-14f).RotateZ(141f);
+
+            Paint(b, o.Dark);
+            b.Push().Translate(0f, -0.06f, 0f).Box(0.02f, 0.05f, 0.10f).Pop();
+            b.Push().Translate(0f, -0.195f, 0f).Box(0.075f, 0.22f, 0.32f).Pop();
+
+            // Gold clasps on the outer face
+            Paint(b, o.Gear);
+            b.Push().Translate(-0.0425f, -0.11f, -0.09f).Box(0.012f, 0.025f, 0.035f).Pop();
+            b.Push().Translate(-0.0425f, -0.11f, 0.09f).Box(0.012f, 0.025f, 0.035f).Pop();
+
+            b.Pop();
         }
 
         // Hip at the origin, the knee ThighLength along +Y
@@ -575,7 +665,7 @@ namespace Shredsquatch.Art
         }
 
         // Ankle at the origin, the deck (ski or board top) under the sole, the toe toward +Z
-        private static void Foot(ModelBuilder b, Outfit o)
+        private static void Foot(ModelBuilder b, Outfit o, bool skis)
         {
             float sole = NpcRig.DeckHeight - NpcRig.AnkleHeight;     // -0.10
 
@@ -585,13 +675,16 @@ namespace Shredsquatch.Art
 
             if (o.Style != NpcStyle.Skier) return;
 
-            // A ski under the boot: flat on the snow, its tip turned up, a little kick at the tail
-            float bottom = -NpcRig.AnkleHeight;
-            float mid = bottom + NpcRig.DeckHeight * 0.5f;
-            Paint(b, o.Gear);
-            b.Push().Translate(0f, mid, 0.05f).Box(0.095f, NpcRig.DeckHeight, 1.36f).Pop();
-            b.Push().Translate(0f, mid, 0.73f).RotateX(-24f).Translate(0f, 0f, 0.09f).Box(0.095f, NpcRig.DeckHeight, 0.18f).Pop();
-            b.Push().Translate(0f, mid, -0.63f).RotateX(12f).Translate(0f, 0f, -0.05f).Box(0.095f, NpcRig.DeckHeight, 0.1f).Pop();
+            if (skis)
+            {
+                // A ski under the boot: flat on the snow, its tip turned up, a little kick at the tail
+                float bottom = -NpcRig.AnkleHeight;
+                float mid = bottom + NpcRig.DeckHeight * 0.5f;
+                Paint(b, o.Gear);
+                b.Push().Translate(0f, mid, 0.05f).Box(0.095f, NpcRig.DeckHeight, 1.36f).Pop();
+                b.Push().Translate(0f, mid, 0.73f).RotateX(-24f).Translate(0f, 0f, 0.09f).Box(0.095f, NpcRig.DeckHeight, 0.18f).Pop();
+                b.Push().Translate(0f, mid, -0.63f).RotateX(12f).Translate(0f, 0f, -0.05f).Box(0.095f, NpcRig.DeckHeight, 0.1f).Pop();
+            }
 
             Paint(b, o.Dark);
             b.Push().Translate(0f, sole + 0.008f, 0.035f).Box(0.11f, 0.025f, 0.32f).Pop();

@@ -10,41 +10,58 @@ namespace Shredsquatch.Npc
     /// surface (so a rider is one renderer with a handful of materials), every vertex bound
     /// rigidly to its bone, built in the bone's own space with identity bind poses. The mesh
     /// stays readable so WebGL can skin it on the CPU. Built on first use and kept until the
-    /// director that owns the cache is destroyed.
+    /// director that owns the cache is destroyed. One slot past the archetypes holds the
+    /// business mogul without his skis (mugged).
     /// </summary>
     public sealed class NpcBodyCache
     {
-        private readonly Mesh[] _meshes = new Mesh[NpcArchetypes.Count];
-        private readonly Material[][] _materials = new Material[NpcArchetypes.Count][];
+        private const int MuggedSlot = NpcArchetypes.Count;
+
+        private readonly Mesh[] _meshes = new Mesh[NpcArchetypes.Count + 1];
+        private readonly Material[][] _materials = new Material[NpcArchetypes.Count + 1][];
 
         /// <summary>The body for an archetype; template is any URP/Lit material to copy (null: the shader by name).</summary>
         public bool TryGet(NpcArchetype archetype, Material template, out Mesh mesh, out Material[] materials)
         {
             int index = (int)archetype;
-            if (index < 0 || index >= _meshes.Length) index = 0;
+            if (index < 0 || index >= NpcArchetypes.Count) index = 0;
 
-            if (_meshes[index] == null) Build(index, template);
+            if (_meshes[index] == null) Build(index, (NpcArchetype)index, true, template);
 
             mesh = _meshes[index];
             materials = _materials[index];
             return mesh != null && materials != null;
         }
 
-        /// <summary>Destroy every mesh this cache made (the materials are shared art and stay).</summary>
+        /// <summary>The business mogul's body without his skis (mugged): same surfaces, the same shared materials.</summary>
+        public bool TryGetMugged(Material template, out Mesh mesh, out Material[] materials)
+        {
+            if (_meshes[MuggedSlot] == null) Build(MuggedSlot, NpcArchetype.BusinessMogul, false, template);
+
+            mesh = _meshes[MuggedSlot];
+            materials = _materials[MuggedSlot];
+            return mesh != null && materials != null;
+        }
+
+        /// <summary>Destroy every mesh this cache made, the mugged mogul's too (the materials are shared art and stay).</summary>
         public void Clear()
         {
             for (int i = 0; i < _meshes.Length; i++)
             {
-                if (_meshes[i] != null) Object.Destroy(_meshes[i]);
+                if (_meshes[i] != null)
+                {
+                    // Outside play (an editor test) a mesh can only be destroyed at once
+                    if (Application.isPlaying) Object.Destroy(_meshes[i]);
+                    else Object.DestroyImmediate(_meshes[i]);
+                }
                 _meshes[i] = null;
                 _materials[i] = null;
             }
         }
 
-        private void Build(int index, Material template)
+        private void Build(int slot, NpcArchetype archetype, bool skis, Material template)
         {
-            var archetype = (NpcArchetype)index;
-            ArtModel[] bones = NpcArt.BuildBody(archetype);
+            ArtModel[] bones = NpcArt.BuildBody(archetype, skis);
 
             // Surfaces in the order they first appear; each becomes one submesh and one material
             var surfaces = new List<ArtPart>();
@@ -106,7 +123,7 @@ namespace Shredsquatch.Npc
             var bindposes = new Matrix4x4[NpcRig.BoneCount];
             for (int i = 0; i < bindposes.Length; i++) bindposes[i] = Matrix4x4.identity;
 
-            var mesh = new Mesh { name = "NpcBody " + archetype };
+            var mesh = new Mesh { name = "NpcBody " + archetype + (skis ? "" : " NoSkis") };
             if (vertexCount > 65535) mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
             mesh.vertices = vertices;
             mesh.normals = normals;
@@ -119,8 +136,8 @@ namespace Shredsquatch.Npc
             var materials = new Material[names.Count];
             for (int s = 0; s < names.Count; s++) materials[s] = ArtMeshFactory.GetMaterial(surfaces[s], template);
 
-            _meshes[index] = mesh;
-            _materials[index] = materials;
+            _meshes[slot] = mesh;
+            _materials[slot] = materials;
         }
     }
 }

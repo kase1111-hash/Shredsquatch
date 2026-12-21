@@ -14,6 +14,8 @@ namespace Shredsquatch.UI
     /// rider sees once, new or not: the keys, on the first run that gets going, and dazing the
     /// Sasquatch, a few seconds after it first shows up. The bear chase gets one too: how to
     /// catch a bear, a moment after one breaks into a run, and only while that chase is on.
+    /// A rider on the on-screen touch controls is told about those instead of keys (TouchText),
+    /// and a prompt still up when the rider switches between them is reworded for the new ones.
     /// </summary>
     public class TutorialPrompts : MonoBehaviour
     {
@@ -67,6 +69,11 @@ namespace Shredsquatch.UI
         private float _bearSeenAt = -1f;
         private bool _bearHintUp;
 
+        // The prompt last put up, as the keys and gamepad say it and as touch does; both null
+        // when it reads the same either way. A null touch wording means touch has nothing to say.
+        private string _promptKeys;
+        private string _promptTouch;
+
         private void Start()
         {
             _throwHintSeen = PlayerPrefs.GetInt(ToyHints.ThrowSeenKey, 0) != 0;
@@ -74,11 +81,13 @@ namespace Shredsquatch.UI
             _bearHintSeen = PlayerPrefs.GetInt(ToyHints.BearSeenKey, 0) != 0;
             Subscribe();
             WildlifeEvents.Happened += HandleWildlife;
+            ControlScheme.Changed += HandleSchemeChanged;
         }
 
         private void OnDestroy()
         {
             WildlifeEvents.Happened -= HandleWildlife;
+            ControlScheme.Changed -= HandleSchemeChanged;
 
             if (_gameManager != null)
             {
@@ -140,6 +149,7 @@ namespace Shredsquatch.UI
             _chaseSeenAt = -1f;
             _bearSeenAt = -1f;
             _bearHintUp = false;
+            _promptKeys = _promptTouch = null;
         }
 
         private void HandleJump(float estimatedAirtime)
@@ -153,7 +163,7 @@ namespace Shredsquatch.UI
             _shownBalance = true;
 
             // Worth interrupting for: without it the first box always ends in a fall
-            Show("Sliding! Tap A / D (or the stick) to keep the BALANCE marker centred");
+            Show("Sliding! Tap A / D (or the stick) to keep the BALANCE marker centred", TouchText.TutorialBalance);
         }
 
         private void HandleTargetScored(TargetScore score)
@@ -247,7 +257,8 @@ namespace Shredsquatch.UI
                 case Step.Steer:
                     if (!(_hasSteered && _hasTucked))
                     {
-                        Show("A / D or left stick to steer\nHold W or right trigger to tuck and go faster");
+                        Show("A / D or left stick to steer\nHold W or right trigger to tuck and go faster",
+                            TouchText.TutorialSteer);
                     }
                     _step = Step.Jump;
                     return true;
@@ -256,7 +267,8 @@ namespace Shredsquatch.UI
                     if (distance < 0.12f) return false;
                     if (!_hasJumped)
                     {
-                        Show("SPACE or (A) to jump - hold it to charge a bigger one\nKickers and drops launch you on their own");
+                        Show("SPACE or (A) to jump - hold it to charge a bigger one\nKickers and drops launch you on their own",
+                            TouchText.TutorialJump);
                     }
                     _step = Step.Tricks;
                     return true;
@@ -265,14 +277,16 @@ namespace Shredsquatch.UI
                     if (distance < 0.35f) return false;
                     if (!_hasTricked)
                     {
-                        Show("In the air: Q / E to spin, 1-4 to grab\nOff a ramp, W or S flips. Land it clean for a bonus");
+                        Show("In the air: steer or Q / E to spin, 1-4 to grab\nOff a ramp, W or S flips. Land it clean for a bonus",
+                            TouchText.TutorialAir);
                     }
                     _step = Step.Obstacles;
                     return true;
 
                 case Step.Obstacles:
                     if (distance < 0.9f) return false;
-                    Show("Trees and rocks: brush past slowly, or hit them fast and wipe out\nS brakes");
+                    Show("Trees and rocks: brush past slowly, or hit them fast and wipe out\nS brakes",
+                        TouchText.TutorialTrees);
                     _step = Step.Boxes;
                     return true;
 
@@ -299,11 +313,17 @@ namespace Shredsquatch.UI
 
             if (!_throwHintSeen && distance >= ToyHints.ThrowHintKm)
             {
-                MarkSeen(ref _throwHintSeen, ToyHints.ThrowSeenKey);
-                string hint = ToyHints.ThrowHint(_hasThrown, _hasAimed, _hasToggledCrosshair, _hasToggledView);
+                string keys = ToyHints.ThrowHint(_hasThrown, _hasAimed, _hasToggledCrosshair, _hasToggledView, false);
+                string touch = ToyHints.ThrowHint(_hasThrown, _hasAimed, _hasToggledCrosshair, _hasToggledView, true);
+                string hint = TouchText.Pick(ControlScheme.Touch, keys, touch);
+
+                // Seen once shown, or once there is nothing left to find in either wording: the
+                // on-screen controls have no crosshair button, so a rider on them who has found
+                // the rest keeps the keys' crosshair line for a run on keys
+                if (hint != null || keys == null) MarkSeen(ref _throwHintSeen, ToyHints.ThrowSeenKey);
                 if (hint != null)
                 {
-                    Show(hint);
+                    Show(keys, touch);
                     return;
                 }
             }
@@ -311,7 +331,7 @@ namespace Shredsquatch.UI
             if (!_stunHintSeen && _chaseSeenAt >= 0f && _runTime >= _chaseSeenAt + ToyHints.StunHintDelay)
             {
                 MarkSeen(ref _stunHintSeen, ToyHints.StunSeenKey);
-                Show(ToyHints.Stun);
+                Show(ToyHints.StunHint(false), ToyHints.StunHint(true));
             }
         }
 
@@ -354,6 +374,7 @@ namespace Shredsquatch.UI
             PlayerPrefs.SetInt(key, 1);
         }
 
+        /// <summary>A prompt that reads the same on the keys and on the on-screen controls.</summary>
         private void Show(string message)
         {
             HUDController hud = HUDController.Instance;
@@ -362,6 +383,33 @@ namespace Shredsquatch.UI
             hud.ShowPrompt(message, _promptSeconds);
             _quietUntil = _runTime + _promptSeconds + _gapSeconds;
             _bearHintUp = message == ToyHints.Bear;
+            _promptKeys = _promptTouch = null;
+        }
+
+        /// <summary>
+        /// A prompt in the words of the controls the rider is using: the keys and gamepad, or the
+        /// on-screen touch controls. Both are kept, so a switch while it is up rewords it.
+        /// </summary>
+        private void Show(string keys, string touch)
+        {
+            Show(TouchText.Pick(ControlScheme.Touch, keys, touch));
+            _promptKeys = keys;
+            _promptTouch = touch;
+        }
+
+        /// <summary>
+        /// The rider switched between the keys and the on-screen controls: a prompt still up that
+        /// reads differently on each takes the new controls' words for the time it has left, or
+        /// comes down when the new controls have nothing to say.
+        /// </summary>
+        private void HandleSchemeChanged()
+        {
+            if (_promptKeys == null && _promptTouch == null) return;
+
+            HUDController hud = HUDController.Instance;
+            if (hud == null || !hud.IsPromptVisible) return;
+
+            hud.RewordPrompt(TouchText.Pick(ControlScheme.Touch, _promptKeys, _promptTouch));
         }
     }
 }

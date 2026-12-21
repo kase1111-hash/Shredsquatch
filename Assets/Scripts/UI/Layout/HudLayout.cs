@@ -3,6 +3,8 @@ namespace Shredsquatch.UI.Layout
     /// <summary>
     /// The in-run HUD on a 1920x1080 reference canvas. The centre of the screen is the rider's
     /// sightline and stays empty: stats sit in the corners, popups above the horizon, meters below it.
+    /// Each format has a version for a phone (Build(format, true)), whose texts are big enough to
+    /// read on one.
     /// </summary>
     public static class HudLayout
     {
@@ -49,6 +51,16 @@ namespace Shredsquatch.UI.Layout
         public const string CrosshairRing = "crosshairRing";
         public const string CrosshairDot = "crosshairDot";
         public const string CrosshairHit = "crosshairHit";
+        public const string GoldSkis = "goldSkis";
+
+        /// <summary>
+        /// The sightline: the middle of the screen, where the slope ahead is, which nothing but the
+        /// crosshair may cover. It reaches this far either side of the centre, and this far below
+        /// and above it.
+        /// </summary>
+        public const float SightlineHalfWidth = 300f;
+        public const float SightlineBelow = 150f;
+        public const float SightlineAbove = 90f;
 
         /// <summary>
         /// The crosshair's box. It sits on the screen centre, and at 2560x1080 the combo popup's
@@ -85,10 +97,71 @@ namespace Shredsquatch.UI.Layout
         /// <summary>The caption over the trick score; the HUD adds the multiplier in force ("TRICK SCORE x2").</summary>
         public const string ScoreCaption = "TRICK SCORE";
 
+        /// <summary>
+        /// The speed panel's tag while the run has the gold skis (PowerupManager.HasGoldSkis). Two
+        /// short words, so a narrow corner can stack them: landscape does, upright has the width
+        /// for one line.
+        /// </summary>
+        public const string GoldSkisCaption = "GOLD SKIS";
+
+        /// <summary>
+        /// The coin bonus announcement's line, for the coin that starts the bonus
+        /// (Constants.Score.CoinBonusCoins): "10 coins: double trick points for the rest of the
+        /// run". Short enough for the phone's announcement line (PhoneLayoutTests).
+        /// </summary>
+        public static string CoinBonusLine(int coins)
+        {
+            return coins + " coins: double trick points for the rest of the run";
+        }
+
         /// <summary>Fraction of the balance track at each end where the rider is about to fall.</summary>
         public const float BalanceDangerFraction = 0.14f;
 
+        /// <summary>On a landscape phone the balance meter's top (the charge under it), from the canvas bottom.</summary>
+        public const float PhoneWideMetersTop = 288f;
+
+        /// <summary>On an upright phone the balance meter's bottom (the lowest meter), this far below the canvas centre.</summary>
+        public const float PhoneTallMetersDrop = 388f;
+
+        /// <summary>The landscape HUD (UiFormat.Wide).</summary>
         public static UiScreen Build()
+        {
+            return Build(UiFormat.Wide);
+        }
+
+        /// <summary>
+        /// The HUD for a canvas of this format. The portrait one has the same nodes in the same
+        /// order under the same parents, only placed (and some texts sized) for a tall screen,
+        /// so a built HUD is re-placed where it stands when the phone turns (UiFactory.Relayout).
+        /// This is the standard version, the same as Build(format, false).
+        /// </summary>
+        public static UiScreen Build(UiFormat format)
+        {
+            UiScreen s = BuildWide();
+            if (format == UiFormat.Tall) PlaceTall(s);
+            return s;
+        }
+
+        /// <summary>
+        /// The HUD for a canvas of this format, in its version for a phone (phone true: the
+        /// screen is a phone's by UiFormats.IsPhone) or the standard one (phone false: the same
+        /// as Build(format)). The phone versions have the same nodes again, with every text 30
+        /// units or more, so 10 CSS px or more on every phone the game is checked on
+        /// (PhoneLayoutTests); they move what the bigger texts need room for. Any version of
+        /// either format can be re-placed as any other (UiFactory.Relayout).
+        /// </summary>
+        public static UiScreen Build(UiFormat format, bool phone)
+        {
+            UiScreen s = Build(format);
+            if (phone)
+            {
+                if (format == UiFormat.Tall) PlaceTallPhone(s);
+                else PlaceWidePhone(s);
+            }
+            return s;
+        }
+
+        private static UiScreen BuildWide()
         {
             var s = new UiScreen("HUD");
 
@@ -177,6 +250,10 @@ namespace Shredsquatch.UI.Layout
             s.Text("speedUnit", "speedPanel", UiPlace.BottomRight(18f, 36f, 72f, 30f), "km/h", 24, UiColors.Dim, UiAlign.Left);
             s.Bar(SpeedBar, "speedPanel", UiPlace.BottomStretch(18f, 10f, 10f), UiColors.Track, UiColors.Ice);
 
+            // ...and over the unit, while the run has the gold skis: the two words stacked
+            s.Text(GoldSkis, "speedPanel", UiPlace.BottomRight(18f, 68f, 72f, 46f), GoldSkisCaption, 20, UiColors.Gold, UiAlign.Left, true)
+                .Wrapped().Hide();
+
             // The screen centre, where throws go: a ring and dot in the ammunition's colour while
             // the crosshair is on or aim is held, a reload arc round it while the next throw gets
             // ready, and four ticks for a moment when a throw hits something. Drawn last, on top.
@@ -187,6 +264,259 @@ namespace Shredsquatch.UI.Layout
             s.Image(CrosshairHit, Crosshair, UiPlace.Stretch(), ToySprites.CrossHit, UiColors.Gold).Hide();
 
             return s;
+        }
+
+        /// <summary>
+        /// The portrait HUD, for canvases 900 to 1610 wide and 1288 to 2304 tall. The lower part
+        /// of the screen is the thumbs' (TouchLayout), so only passing things go below the
+        /// sightline. Distance, speed and score share the top edge; under them the mode sits at
+        /// the left and the touch VIEW and PAUSE buttons at the right.
+        ///
+        /// The popups hang from the screen's centre as a column over the sightline, so they keep
+        /// their place above the slope ahead. The toast, the powerups and the hazard warnings
+        /// hang from the top corners instead: on a narrow, tall canvas the corners are far above
+        /// the centre, and these sit over the column; on a wider, squarer one they come down
+        /// beside it, where the canvas has the width. The column's rows are narrow enough for
+        /// those lanes to pass them (PhoneLayoutTests sweeps the whole range).
+        /// </summary>
+        private static void PlaceTall(UiScreen s)
+        {
+            // Top edge: distance, speed and score side by side, which fits the narrowest canvas
+            s.Move("distancePanel", UiPlace.TopLeft(24f, 20f, 320f, 112f));
+            s.Move(Distance, UiPlace.TopLeft(18f, 6f, 290f, 64f));
+            s.Move(Best, UiPlace.TopLeft(20f, 72f, 290f, 30f));
+            s.Move(ModeLabel, UiPlace.TopLeft(28f, 138f, 316f, 30f));
+
+            // The speed panel reaches 22 lower than the corner panels, for the gold skis' tag on
+            // one line under the bar (the bar stays where it was)
+            s.Move("speedPanel", UiPlace.TopCenter(0f, 20f, 180f, 134f));
+            s.Move(Speed, UiPlace.TopStretch(8f, 0f, 66f)).Sized(54).Aligned(UiAlign.Center);
+            s.Move("speedUnit", UiPlace.TopStretch(8f, 64f, 22f)).Sized(18).Aligned(UiAlign.Center);
+            s.Move(SpeedBar, UiPlace.TopStretch(18f, 92f, 10f));
+            OneLine(s.Move(GoldSkis, UiPlace.TopStretch(8f, 106f, 24f)).Sized(18).Aligned(UiAlign.Center));
+
+            // A size down for the coins and the caption, which share a narrower panel's top line
+            // ("1234 COINS" and "TRICK SCORE x1.5" keep a gap between them)
+            s.Move("scorePanel", UiPlace.TopRight(24f, 20f, 320f, 112f));
+            s.Move(Coins, UiPlace.TopLeft(16f, 10f, 128f, 26f)).Sized(18);
+            s.Move(ScoreLabel, UiPlace.TopRight(16f, 10f, 160f, 26f)).Sized(18);
+            s.Move(Score, UiPlace.TopRight(16f, 40f, 288f, 60f));
+
+            // The column over the sightline, bottom up from just above it: combo, points, trick,
+            // the announcement's line and title, then the bear and chase meters on top
+            s.Move(Combo, Column(96f, 420f, 38f)).Sized(30);
+            s.Move(TrickPoints, Column(136f, 420f, 42f)).Sized(34);
+            s.Move(TrickName, Column(180f, 700f, 50f)).Sized(40);
+            s.Move(AnnounceSub, Column(236f, 640f, 32f)).Sized(24);
+            s.Move(Announce, Column(270f, 560f, 70f)).Sized(56);
+
+            s.Move(BearPanel, Column(348f, 340f, 30f));
+            s.Move(BearLabel, UiPlace.LeftCenter(12f, 0f, 150f, 22f)).Sized(16);
+            s.Move(BearBar, UiPlace.Stretch(170f, 10f, 82f, 10f));
+            s.Move(BearDistance, UiPlace.RightCenter(12f, 0f, 64f, 22f)).Sized(16);
+
+            s.Move(ChasePanel, Column(384f, 340f, 64f));
+            s.Move(ChaseLabel, UiPlace.TopLeft(16f, 6f, 210f, 28f)).Sized(20);
+            s.Move(ChaseDistance, UiPlace.TopRight(16f, 6f, 90f, 28f)).Sized(20);
+            s.Move(ChaseBar, UiPlace.BottomStretch(16f, 10f, 12f));
+
+            // The left lane under the mode: toasts, then the powerups (top down now), then the
+            // left hazard warning, level with the right one under the touch buttons
+            s.Move(Toast, UiPlace.TopLeft(24f, 184f, 340f, 70f));
+            s.Move(ToastTitle, UiPlace.TopLeft(16f, 8f, 308f, 24f));
+            s.Move(ToastText, UiPlace.TopLeft(16f, 32f, 308f, 32f)).Sized(24);
+
+            s.Move("powerups", UiPlace.TopLeft(24f, 262f, 340f, 150f));
+            for (int i = 0; i < PowerupRows.Length; i++)
+            {
+                string row = PowerupRows[i];
+                s.Move(row, UiPlace.TopStretch(0f, i * 52f, 46f));
+                s.Move(row + "Label", UiPlace.TopLeft(12f, 4f, 236f, 26f)).Sized(18);
+                s.Move(PowerupTimeIds[i], UiPlace.TopRight(12f, 4f, 72f, 26f)).Sized(18);
+                s.Move(PowerupBarIds[i], UiPlace.BottomStretch(12f, 7f, 8f));
+            }
+
+            s.Move(HazardLeft, UiPlace.TopLeft(24f, 420f, 250f, 100f));
+            s.Move(HazardRight, UiPlace.TopRight(24f, 420f, 250f, 100f));
+
+            // Under the sightline and over the thumbs: the prompt (two lines of 28 px fit its
+            // 880), then the jump charge and the grind balance, each clear of the JUMP, GRAB and
+            // THROW buttons at every width
+            s.Move(Prompt, Column(-254f, 880f, 96f));
+            s.Move(Charge, Column(-306f, 420f, 44f));
+            s.Move(Balance, Column(-384f, 420f, 70f));
+        }
+
+        /// <summary>
+        /// The landscape HUD on a phone: canvases 935 to 1288 tall, drawn at a third of a CSS px
+        /// a unit on the smallest listed phone (640x360), so every text is 30 units or more. The
+        /// corners keep their panels; the popups close up under the meters and end above the
+        /// sightline on the shortest canvas (377.5 down at 935). At 5:4 (1610 wide) the bottom
+        /// holds the toast, the tutorial's prompt and the speed panel side by side, so the
+        /// powerups, whose rows cannot be narrower than their words, go up the left edge under
+        /// the mode, beside the popups, and the narrower toast (its title and name each on two
+        /// lines) comes down to the corner.
+        /// </summary>
+        private static void PlaceWidePhone(UiScreen s)
+        {
+            // Top left: the distance (54 units already) over its best, then the mode
+            s.Move(Best, UiPlace.TopLeft(20f, 72f, 310f, 36f)).Sized(31);
+            s.Move(ModeLabel, UiPlace.TopLeft(28f, 138f, 340f, 36f)).Sized(31);
+
+            // Top right: the panel grows to the left so the coins and the caption keep one line
+            s.Move("scorePanel", UiPlace.TopRight(24f, 20f, 500f, 112f));
+            s.Move(Coins, UiPlace.TopLeft(18f, 8f, 198f, 36f)).Sized(31);
+            s.Move(ScoreLabel, UiPlace.TopRight(18f, 8f, 262f, 36f)).Sized(31);
+            s.Move(Score, UiPlace.TopRight(18f, 46f, 464f, 60f));
+
+            // Top centre: the chase over the bear, a little taller for their words
+            s.Move(ChasePanel, UiPlace.TopCenter(0f, 20f, 556f, 72f));
+            s.Move(ChaseLabel, UiPlace.TopLeft(18f, 6f, 348f, 36f)).Sized(31);
+            s.Move(ChaseDistance, UiPlace.TopRight(18f, 6f, 150f, 36f)).Sized(31);
+            s.Move(ChaseBar, UiPlace.BottomStretch(18f, 10f, 14f));
+            s.Move(BearPanel, UiPlace.TopCenter(0f, 96f, 556f, 40f));
+            s.Move(BearLabel, UiPlace.LeftCenter(14f, 0f, 300f, 36f)).Sized(31);
+            s.Move(BearBar, UiPlace.Stretch(322f, 13f, 140f, 13f));
+            s.Move(BearDistance, UiPlace.RightCenter(14f, 0f, 118f, 36f)).Sized(31);
+
+            // The popups, closed up and a size down, 2 apart, narrow enough to pass the powerups
+            // at 1610 wide
+            s.Move(Announce, UiPlace.TopCenter(0f, 140f, 700f, 66f)).Sized(56);
+            s.Move(AnnounceSub, UiPlace.TopCenter(0f, 208f, 704f, 36f)).Sized(30);
+            s.Move(TrickName, UiPlace.TopCenter(0f, 246f, 704f, 48f)).Sized(40);
+            s.Move(TrickPoints, UiPlace.TopCenter(0f, 296f, 600f, 36f)).Sized(31);
+            s.Move(Combo, UiPlace.TopCenter(0f, 334f, 600f, 36f)).Sized(31);
+
+            // Left edge under the mode: the powerups, top down
+            s.Move("powerups", UiPlace.TopLeft(24f, 178f, 424f, 146f));
+            for (int i = 0; i < PowerupRows.Length; i++)
+            {
+                string row = PowerupRows[i];
+                s.Move(row, UiPlace.TopStretch(0f, i * 50f, 46f));
+                s.Move(row + "Label", UiPlace.TopLeft(12f, 2f, 318f, 36f)).Sized(30);
+                s.Move(PowerupTimeIds[i], UiPlace.TopRight(12f, 2f, 80f, 36f)).Sized(30);
+                s.Move(PowerupBarIds[i], UiPlace.BottomStretch(12f, 2f, 6f));
+            }
+
+            // The hazard warnings 50 higher than on the desktop: under the powerups and over a
+            // full stack of edge captions (WorldLabelLayout.PhoneCaptionScale) on the shortest canvas
+            s.Move(HazardLeft, UiPlace.LeftCenter(40f, 90f, 250f, 100f));
+            s.Move(HazardLeftLabel, UiPlace.BottomStretch(0f, 6f, 36f)).Sized(31);
+            s.Move(HazardRight, UiPlace.RightCenter(40f, 90f, 250f, 100f));
+            s.Move(HazardRightLabel, UiPlace.BottomStretch(0f, 6f, 36f)).Sized(31);
+
+            // Under the sightline: the grind balance over the jump charge, ending below the
+            // sightline (317.5 up at 935 tall), over the prompt, which takes the width between the
+            // toast and the speed panel: 882 at 5:4, more on every listed phone, so a gamepad's
+            // longer lines fit too. Its words wrap rather than run off it
+            s.Move(Balance, UiPlace.BottomCenter(0f, PhoneWideMetersTop - 74f, 500f, 74f));
+            s.Move("balanceLabel", UiPlace.TopStretch(0f, 4f, 36f)).Sized(31);
+            s.Move(Charge, UiPlace.BottomCenter(0f, 166f, 500f, 44f));
+            s.Move("chargeLabel", UiPlace.LeftCenter(20f, 0f, 96f, 36f)).Sized(31);
+            s.Move(ChargeBar, UiPlace.Stretch(124f, 15f, 20f, 15f));
+            s.Move(Prompt, UiPlace.BottomStretch(364f, 64f, 96f));
+            s.Move(PromptText, UiPlace.Stretch(20f, 8f, 20f, 8f)).Sized(30).Wrapped();
+
+            // Bottom left: the toast, its title and the achievement's name each on two lines
+            s.Move(Toast, UiPlace.BottomLeft(24f, 20f, 330f, 148f));
+            s.Move(ToastTitle, UiPlace.TopLeft(16f, 3f, 298f, 69f)).Sized(30).Wrapped();
+            s.Move(ToastText, UiPlace.TopLeft(16f, 76f, 298f, 69f)).Sized(30).Wrapped();
+
+            // Bottom right: the speed a size down with the gold skis' tag stacked to its left and
+            // the unit at its foot (on the number's baseline); the panel stays under JUMP
+            s.Move("speedPanel", UiPlace.BottomRight(24f, 20f, 336f, 118f));
+            s.Move(Speed, UiPlace.BottomRight(98f, 23f, 134f, 88f)).Sized(72);
+            s.Move("speedUnit", UiPlace.BottomRight(14f, 35f, 80f, 36f)).Sized(31);
+            s.Move(GoldSkis, UiPlace.BottomLeft(6f, 24f, 96f, 72f)).Sized(30);
+        }
+
+        /// <summary>
+        /// The portrait HUD on a phone: canvases 900 to 1610 wide, drawn at a third of a CSS px a
+        /// unit on the smallest listed phones, so every text is 30 units or more. The top row
+        /// shares its 900 units between a narrower distance and score and a wider speed panel,
+        /// whose tag gets a line under the bar; the powerups climb to just under the mode, the
+        /// toast (title and name each on two lines) goes to the right lane under VIEW and PAUSE,
+        /// both hazard warnings under them, and the column over the sightline closes up a size
+        /// down, with a slimmer chase panel on top, so it passes the lanes on squatter canvases.
+        /// </summary>
+        private static void PlaceTallPhone(UiScreen s)
+        {
+            // Top row: 24 + 300 + 16 + 220 + 16 + 300 + 24 = 900
+            s.Move("distancePanel", UiPlace.TopLeft(24f, 20f, 300f, 112f));
+            s.Move(Distance, UiPlace.TopLeft(14f, 6f, 278f, 64f));
+            s.Move(Best, UiPlace.TopLeft(16f, 72f, 276f, 36f)).Sized(31);
+            s.Move(ModeLabel, UiPlace.TopLeft(24f, 136f, 316f, 36f)).Sized(31);
+
+            // The speed panel stops above the powerups (176 down), which pass under it at 900 wide
+            s.Move("speedPanel", UiPlace.TopCenter(0f, 20f, 220f, 154f));
+            s.Move("speedUnit", UiPlace.TopStretch(8f, 64f, 36f)).Sized(31);
+            s.Move(SpeedBar, UiPlace.TopStretch(18f, 103f, 8f));
+            s.Move(GoldSkis, UiPlace.TopStretch(8f, 114f, 36f)).Sized(31);
+
+            // The caption over the score over the coins; VIEW and PAUSE hang from 148 down
+            s.Move("scorePanel", UiPlace.TopRight(24f, 20f, 300f, 128f));
+            s.Move(ScoreLabel, UiPlace.TopRight(16f, 4f, 268f, 36f)).Sized(31);
+            s.Move(Score, UiPlace.TopRight(16f, 40f, 268f, 52f)).Sized(44);
+            s.Move(Coins, UiPlace.TopLeft(16f, 92f, 268f, 36f)).Sized(31);
+
+            // Left lane: the powerups, top down, from just under the mode
+            s.Move("powerups", UiPlace.TopLeft(24f, 176f, 424f, 158f));
+            for (int i = 0; i < PowerupRows.Length; i++)
+            {
+                string row = PowerupRows[i];
+                s.Move(row, UiPlace.TopStretch(0f, i * 54f, 50f));
+                s.Move(row + "Label", UiPlace.TopLeft(12f, 2f, 318f, 36f)).Sized(30);
+                s.Move(PowerupTimeIds[i], UiPlace.TopRight(12f, 2f, 80f, 36f)).Sized(30);
+                s.Move(PowerupBarIds[i], UiPlace.BottomStretch(12f, 4f, 6f));
+            }
+
+            // Right lane under VIEW and PAUSE: the toast
+            s.Move(Toast, UiPlace.TopRight(24f, 292f, 278f, 156f));
+            s.Move(ToastTitle, UiPlace.TopLeft(16f, 6f, 246f, 70f)).Sized(30).Wrapped();
+            s.Move(ToastText, UiPlace.TopLeft(16f, 80f, 246f, 70f)).Sized(30).Wrapped();
+
+            // Both hazard warnings under the lanes
+            s.Move(HazardLeft, UiPlace.TopLeft(24f, 456f, 250f, 100f));
+            s.Move(HazardRight, UiPlace.TopRight(24f, 456f, 250f, 100f));
+            s.Move(HazardLeftLabel, UiPlace.BottomStretch(0f, 6f, 36f)).Sized(31);
+            s.Move(HazardRightLabel, UiPlace.BottomStretch(0f, 6f, 36f)).Sized(31);
+
+            // The column, closed up and a size down, 2 apart, the chase panel one line and a bar
+            s.Move(Combo, Column(92f, 420f, 36f)).Sized(31);
+            s.Move(TrickPoints, Column(130f, 420f, 36f)).Sized(31);
+            s.Move(TrickName, Column(168f, 640f, 42f)).Sized(36);
+            s.Move(AnnounceSub, Column(212f, 730f, 36f)).Sized(30);
+            s.Move(Announce, Column(250f, 560f, 54f)).Sized(46);
+
+            s.Move(BearPanel, Column(306f, 512f, 40f));
+            s.Move(BearLabel, UiPlace.LeftCenter(12f, 0f, 290f, 36f)).Sized(30);
+            s.Move(BearBar, UiPlace.Stretch(306f, 13f, 130f, 13f));
+            s.Move(BearDistance, UiPlace.RightCenter(12f, 0f, 114f, 36f)).Sized(30);
+
+            s.Move(ChasePanel, Column(348f, 512f, 50f));
+            s.Move(ChaseLabel, UiPlace.TopLeft(12f, 2f, 336f, 36f)).Sized(30);
+            s.Move(ChaseDistance, UiPlace.TopRight(12f, 2f, 120f, 36f)).Sized(30);
+            s.Move(ChaseBar, UiPlace.BottomStretch(12f, 4f, 8f));
+
+            // Under the sightline: the prompt's words (wrapping rather than running off the
+            // narrowest canvas), the charge and the balance
+            s.Move(PromptText, UiPlace.Stretch(20f, 8f, 20f, 8f)).Sized(30).Wrapped();
+            s.Move("chargeLabel", UiPlace.LeftCenter(20f, 0f, 96f, 36f)).Sized(31);
+            s.Move(ChargeBar, UiPlace.Stretch(124f, 15f, 20f, 15f));
+            s.Move(Balance, Column(-PhoneTallMetersDrop, 420f, 74f));
+            s.Move("balanceLabel", UiPlace.TopStretch(0f, 4f, 36f)).Sized(31);
+        }
+
+        /// <summary>A box centred across the canvas with its bottom this far above the centre.</summary>
+        private static UiPlace Column(float bottom, float w, float h)
+        {
+            return UiPlace.Center(0f, bottom + h * 0.5f, w, h);
+        }
+
+        /// <summary>A text kept on one line where the landscape build wraps it.</summary>
+        private static void OneLine(UiNode text)
+        {
+            text.Wrap = false;
         }
     }
 }

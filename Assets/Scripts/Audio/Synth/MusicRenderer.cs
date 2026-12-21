@@ -84,6 +84,24 @@ namespace Shredsquatch.Audio.Synth
         /// <summary>Length of the loop: exactly bars * 4 * 60 / bpm seconds, rounded to a sample.</summary>
         public int TotalSamples { get; }
 
+        /// <summary>
+        /// Every pitch a track plays, as MIDI note numbers, lowest first, each once; the drums
+        /// that have no pitch are left out. Builds the note list only (cheap, no audio), for the
+        /// tests that keep the tracks in one key.
+        /// </summary>
+        public static int[] Pitches(MusicTrack track)
+        {
+            Score score = MusicScores.Build(track, SampleRate);
+            var pitches = new System.Collections.Generic.SortedSet<int>();
+            foreach (NoteEvent note in score.Notes)
+            {
+                if (note.Pitch > 0f) pitches.Add((int)Math.Round(note.Pitch));
+            }
+            var result = new int[pitches.Count];
+            pitches.CopyTo(result);
+            return result;
+        }
+
         /// <summary>Fraction of the work done, 0..1.</summary>
         public float Progress
         {

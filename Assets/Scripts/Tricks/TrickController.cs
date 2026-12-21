@@ -26,6 +26,15 @@ namespace Shredsquatch.Tricks
         private bool _flipForwardBlocked;   // W (or stick up) already held at a no-button lip launch
         private bool _flipBackwardBlocked;  // S (or stick down) already held at a no-button lip launch
 
+        // Any air is trick air (decision 3)
+        private RailGrindController _railGrind;
+        private bool _jumpAir;            // this air began with OnJump (a jump or a lip launch): pays BasicJump, flips from a ramp
+        private bool _steerSpinGuard;     // steer already held as the air began: it spins only once let go
+        private TrickType _paidSpin;      // what the last landing paid, for its name
+        private TrickType _paidFlip;
+        private GrabType _paidGrab;
+        private bool Grinding => _railGrind != null && _railGrind.IsGrinding;
+
         // Combo tracking
         private List<TrickType> _comboTricks = new List<TrickType>();
         private int _comboCount;
@@ -41,7 +50,14 @@ namespace Shredsquatch.Tricks
         // Properties
         public int ComboCount => _comboCount;
         public bool IsPerformingTrick => _currentTrick.Type != TrickType.None || _currentTrick.Grab != GrabType.None;
-        public bool IsAirborne => _isAirborne;   // launched and not yet landed: spins, grabs and flips count
+        /// <summary>
+        /// In the air for tricks: spins, grabs and (from ramps) flips count. It starts with OnJump (a
+        /// jump or a lip), or with SnowboardPhysics.InTrickAir for any other air (a free air). It ends at
+        /// the landing, or unpaid in a wipeout, a crevasse, a grind that took over a free air, or a
+        /// relocation (SnowboardPhysics.OnRelocated: the combo is left to its chain window, unlike
+        /// ResetMotion, which ends it).
+        /// </summary>
+        public bool IsAirborne => _isAirborne;
         public bool IsFlipping => _isAirborne && _currentTrick.IsFlipping;
         public float FlipRotation => _currentTrick.FlipRotation;   // degrees, + = frontflip
 
@@ -54,12 +70,21 @@ namespace Shredsquatch.Tricks
                 ? _currentTrick.Grab
                 : GrabType.None;
 
+        /// <summary>
+        /// How fast the rider is being spun this frame, -1 (left) to 1 (right) of full spin speed; 0 on
+        /// the ground. It is Q/E, the bumpers and the mouse (PlayerInput.SpinInput) or the steer,
+        /// whichever is pushed harder; a steer held as the air began counts only once let go. For
+        /// RiderAnimator in place of SpinInput.
+        /// </summary>
+        public float SpinRate { get; private set; }
+
         private void Awake()
         {
             if (_input == null) _input = GetComponent<PlayerInput>();
             if (_jumpController == null) _jumpController = GetComponent<JumpController>();
             _powerups = GetComponent<PowerupManager>();
             _physics = GetComponent<SnowboardPhysics>();
+            _railGrind = GetComponent<RailGrindController>();
         }
 
         private void Start()
@@ -70,7 +95,11 @@ namespace Shredsquatch.Tricks
                 _jumpController.OnLand += OnLandingInternal;
             }
 
-            if (_physics != null) _physics.OnMotionReset += HandleMotionReset;
+            if (_physics != null)
+            {
+                _physics.OnMotionReset += HandleMotionReset;
+                _physics.OnRelocated += HandleRelocated;
+            }
         }
 
         private void OnDestroy()
@@ -81,7 +110,11 @@ namespace Shredsquatch.Tricks
                 _jumpController.OnLand -= OnLandingInternal;
             }
 
-            if (_physics != null) _physics.OnMotionReset -= HandleMotionReset;
+            if (_physics != null)
+            {
+                _physics.OnMotionReset -= HandleMotionReset;
+                _physics.OnRelocated -= HandleRelocated;
+            }
         }
 
         /// <summary>
@@ -94,7 +127,20 @@ namespace Shredsquatch.Tricks
             _currentTrick.Reset();
             _flipForwardBlocked = false;
             _flipBackwardBlocked = false;
+            _jumpAir = false;
+            _steerSpinGuard = false;
+            SpinRate = 0f;
             EndCombo(false);
+        }
+
+        /// <summary>Put down elsewhere (PlayerController.RelocateTo): whatever air the rider was in is over and pays nothing.</summary>
+        private void HandleRelocated()
+        {
+            EndAirUnpaid();
+            _jumpAir = false;
+            _steerSpinGuard = false;
+            _flipForwardBlocked = false;
+            _flipBackwardBlocked = false;
         }
 
         private void Update()
@@ -110,27 +156,64 @@ namespace Shredsquatch.Tricks
                     _isAirborne = false;
                     _currentTrick.Reset();
                 }
+                SpinRate = 0f;
                 return;
             }
 
+            // Any air is trick air once it has lasted SpinRules.AirGrace or began with a launch (decision 3);
+            // a jump or a lip has already started it through OnJump
+            if (!_isAirborne && _physics != null && _physics.InTrickAir && !Grinding) BeginFreeAir();
+
             if (_isAirborne)
             {
-                ProcessSpinInput();
-                ProcessGrabInput();
-                ProcessFlipInput();
-                UpdateTrickProgress();
+                // A wipeout takes the air away, and a grind takes a free air: nothing from it scores
+                if ((_physics != null && _physics.MovementLocked) || (!_jumpAir && Grinding))
+                {
+                    EndAirUnpaid();
+                }
+                else
+                {
+                    ProcessSpinInput();
+                    ProcessGrabInput();
+                    ProcessFlipInput();
+                    UpdateTrickProgress();
+                }
             }
-            else if (_comboCount > 0 && Time.time - _lastLandTime > Constants.Combo.ChainWindow)
+            else
             {
+                SpinRate = 0f;
+
                 // No jump inside the chain window: the combo is over. Ending it here (rather than
                 // silently at the next landing) lets the HUD and the coin magnet stop on time.
-                EndCombo(true);
+                if (_comboCount > 0 && Time.time - _lastLandTime > Constants.Combo.ChainWindow) EndCombo(true);
             }
+        }
+
+        /// <summary>An air that began without OnJump: off a lip that would not launch, a drop, a cliff, a roller, a mogul or a rail's ollie.</summary>
+        private void BeginFreeAir()
+        {
+            _isAirborne = true;
+            _jumpAir = false;
+            _airStartTime = Time.time - _physics.AirTime;
+            _currentTrick.Reset();
+            _currentTrick.StartTime = _airStartTime;
+            _launchedFromRamp = false;                       // flips stay off ramps
+            _flipForwardBlocked = _flipBackwardBlocked = false;
+            _steerSpinGuard = _input != null && Mathf.Abs(_input.SteerInput) > SpinRules.SteerPush;
+        }
+
+        /// <summary>The air is over and pays nothing (a wipeout, a grind that took a free air, a relocation).</summary>
+        private void EndAirUnpaid()
+        {
+            _isAirborne = false;
+            SpinRate = 0f;
+            _currentTrick.Reset();
         }
 
         private void OnJumpStarted(float estimatedAirtime)
         {
             _isAirborne = true;
+            _jumpAir = true;
             _airStartTime = Time.time;
             _currentTrick.Reset();
             _currentTrick.StartTime = Time.time;
@@ -145,20 +228,46 @@ namespace Shredsquatch.Tricks
             bool auto = _jumpController != null && _jumpController.LastLaunchWasAuto;
             _flipForwardBlocked = auto && _input.FlipForwardHeld;
             _flipBackwardBlocked = auto && _input.FlipBackwardHeld;
+
+            // The touch pad's take-off guard for the steer: a steer held as the board leaves waits to be let go
+            _steerSpinGuard = _input != null && Mathf.Abs(_input.SteerInput) > SpinRules.SteerPush;
         }
 
         private void ProcessSpinInput()
         {
-            float spinInput = _input.SpinInput;
-
-            if (Mathf.Abs(spinInput) > 0.1f)
+            SpinRate = ReadSpinRate();
+            if (Mathf.Abs(SpinRate) > SpinRules.DeadZone)
             {
-                float spinAmount = spinInput * _spinSpeed * Time.deltaTime;
+                float spinAmount = SpinRate * _spinSpeed * Time.deltaTime;
                 _currentTrick.Rotation += spinAmount;
-
-                // Rotate player visually
-                transform.Rotate(0, spinAmount, 0);
+                transform.Rotate(0, spinAmount, 0);   // the root turns; the physics' velocity does not
             }
+        }
+
+        /// <summary>
+        /// In the air for full-speed steer and mouse spins: a jump or a launch off a lip at once, any other
+        /// air once it has lasted SpinRules.SteerAirGrace. In a shorter free air (a mogul hop, a crest pop)
+        /// the steer turns the rider at the carve rate and the mouse keeps looking round.
+        /// </summary>
+        public bool FullSpinAir => _isAirborne && (_jumpAir
+            || (_physics != null && SpinRules.FullSteerSpin(_physics.Launched, _physics.AirTime)));
+
+        /// <summary>
+        /// Q/E, the bumpers and (in the air) the mouse, or the steer, whichever is pushed harder. A steer
+        /// held as the air began waits to be let go (SpinRules.SteerRelease). On the touch controls the
+        /// stick's steer already reaches SpinInput in the air through TouchPad, with its own guard.
+        /// </summary>
+        private float ReadSpinRate()
+        {
+            if (_input == null) return 0f;
+            float steer = _input.SteerInput;
+            if (_steerSpinGuard && Mathf.Abs(steer) < SpinRules.SteerRelease) _steerSpinGuard = false;
+
+            // A short free air (a mogul hop) only turns the rider at the carve rate; on the touch controls
+            // the stick reaches SpinInput once the air is a full spin air (TouchControls), and steers before
+            bool full = FullSpinAir;
+            float steerSpin = _steerSpinGuard || (ControlScheme.Touch && full) ? 0f : steer * (full ? 1f : SpinRules.HopSteerShare);
+            return SpinRules.Strongest(_input.SpinInput, steerSpin);
         }
 
         private void ProcessGrabInput()
@@ -220,6 +329,7 @@ namespace Shredsquatch.Tricks
             if (!_isAirborne) return;
 
             _isAirborne = false;
+            SpinRate = 0f;
 
             // Calculate and award points
             int totalPoints = CalculateTrickScore(airTime, wasClean);
@@ -271,56 +381,44 @@ namespace Shredsquatch.Tricks
         {
             int total = 0;
 
-            // Spin points
-            TrickType spinTrick = GetSpinTrickFromRotation(_currentTrick.Rotation);
-            if (spinTrick != TrickType.None)
+            // Spin: the best tier the airtime met (a 540 with 1.2 s of air pays a 360)
+            _paidSpin = SpinTrickForTier(SpinRules.PaidTier(_currentTrick.Rotation, airTime));
+            if (_paidSpin != TrickType.None)
             {
-                var def = TrickDatabase.GetDefinition(spinTrick);
-                if (def != null && airTime >= def.MinAirtime)
-                {
-                    int spinPoints = ApplyRepetitionPenalty(spinTrick, def.BasePoints);
-                    total += spinPoints;
-                }
+                var def = TrickDatabase.GetDefinition(_paidSpin);
+                if (def != null) total += ApplyRepetitionPenalty(_paidSpin, def.BasePoints);
             }
 
-            // Grab points (timing-based)
-            if (_currentTrick.Grab != GrabType.None)
+            // Grab (timing-based): in an air that began without a launch only with SpinRules.MinFreeGrabAir of air
+            _paidGrab = _currentTrick.Grab != GrabType.None && (_jumpAir || airTime >= SpinRules.MinFreeGrabAir)
+                ? _currentTrick.Grab : GrabType.None;
+            if (_paidGrab != GrabType.None)
+                total += CalculateGrabPoints(_currentTrick.GrabStartTime, _currentTrick.GrabHoldDuration);
+
+            // Flip (ramp launches only, as before)
+            _paidFlip = _currentTrick.IsFlipping ? GetFlipTrickFromRotation(_currentTrick.FlipRotation) : TrickType.None;
+            if (_paidFlip != TrickType.None)
             {
-                int grabPoints = CalculateGrabPoints(_currentTrick.GrabStartTime, _currentTrick.GrabHoldDuration);
-                total += grabPoints;
+                var def = TrickDatabase.GetDefinition(_paidFlip);
+                if (def != null) total += def.BasePoints;
             }
 
-            // Flip points
-            if (_currentTrick.IsFlipping)
-            {
-                TrickType flipTrick = GetFlipTrickFromRotation(_currentTrick.FlipRotation);
-                if (flipTrick != TrickType.None)
-                {
-                    var def = TrickDatabase.GetDefinition(flipTrick);
-                    if (def != null)
-                    {
-                        total += def.BasePoints;
-                    }
-                }
-            }
+            // Style bonuses, then the clean land bonus
+            total = ApplyStyleBonuses(total, _paidSpin, _paidGrab, _paidFlip != TrickType.None);
+            if (wasClean && total > 0) total += Constants.Score.CleanLandBonus;
 
-            // Style bonuses
-            total = ApplyStyleBonuses(total, spinTrick, _currentTrick.Grab, _currentTrick.IsFlipping);
-
-            // Clean land bonus
-            if (wasClean && total > 0)
-            {
-                total += Constants.Score.CleanLandBonus;
-            }
-
-            // Basic jump if nothing else
-            if (total == 0 && airTime >= 0.3f)
-            {
-                total = Constants.Score.BasicJump;
-            }
-
+            // A plain jump still pays; a plain hop off a crest or an edge does not
+            if (total == 0 && _jumpAir && airTime >= 0.3f) total = Constants.Score.BasicJump;
             return total;
         }
+
+        /// <summary>The spin trick of a tier of half turns (SpinRules.TierFor): 1 is the 180 ... 6 the 1080.</summary>
+        private static TrickType SpinTrickForTier(int tier) => tier switch
+        {
+            1 => TrickType.Spin180, 2 => TrickType.Spin360, 3 => TrickType.Spin540,
+            4 => TrickType.Spin720, 5 => TrickType.Spin900, 6 => TrickType.Spin1080,
+            _ => TrickType.None
+        };
 
         private int CalculateGrabPoints(float grabStartTime, float holdDuration)
         {
@@ -336,20 +434,6 @@ namespace Shredsquatch.Tricks
             int holdBonus = Mathf.FloorToInt(clampedHold / 0.5f) * 50;
 
             return basePoints + holdBonus;
-        }
-
-        private TrickType GetSpinTrickFromRotation(float rotation)
-        {
-            float absRotation = Mathf.Abs(rotation);
-
-            if (absRotation >= 1080 - 45) return TrickType.Spin1080;
-            if (absRotation >= 900 - 45) return TrickType.Spin900;
-            if (absRotation >= 720 - 45) return TrickType.Spin720;
-            if (absRotation >= 540 - 45) return TrickType.Spin540;
-            if (absRotation >= 360 - 45) return TrickType.Spin360;
-            if (absRotation >= 180 - 45) return TrickType.Spin180;
-
-            return TrickType.None;
         }
 
         private TrickType GetFlipTrickFromRotation(float rotation)
@@ -422,33 +506,29 @@ namespace Shredsquatch.Tricks
             };
         }
 
+        /// <summary>The name of what the landing paid (CalculateTrickScore), spin, flip, grab: "Air" when only the jump paid.</summary>
         private string BuildTrickName()
         {
             List<string> parts = new List<string>();
 
             // Spin
-            TrickType spin = GetSpinTrickFromRotation(_currentTrick.Rotation);
-            if (spin != TrickType.None)
+            if (_paidSpin != TrickType.None)
             {
-                var def = TrickDatabase.GetDefinition(spin);
+                var def = TrickDatabase.GetDefinition(_paidSpin);
                 if (def != null) parts.Add(def.Name);
             }
 
             // Flip
-            if (_currentTrick.IsFlipping)
+            if (_paidFlip != TrickType.None)
             {
-                TrickType flip = GetFlipTrickFromRotation(_currentTrick.FlipRotation);
-                if (flip != TrickType.None)
-                {
-                    var def = TrickDatabase.GetDefinition(flip);
-                    if (def != null) parts.Add(def.Name);
-                }
+                var def = TrickDatabase.GetDefinition(_paidFlip);
+                if (def != null) parts.Add(def.Name);
             }
 
             // Grab
-            if (_currentTrick.Grab != GrabType.None)
+            if (_paidGrab != GrabType.None)
             {
-                parts.Add(TrickDatabase.GetGrabName(_currentTrick.Grab));
+                parts.Add(TrickDatabase.GetGrabName(_paidGrab));
             }
 
             return parts.Count > 0 ? string.Join(" ", parts) : "Air";

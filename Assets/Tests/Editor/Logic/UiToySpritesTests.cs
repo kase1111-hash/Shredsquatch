@@ -6,7 +6,8 @@ namespace Shredsquatch.Tests.Editor
     /// <summary>
     /// The UI's generated sprites: every name draws, at a size a WebGL texture is happy with,
     /// and each shape is the one its name promises (a hollow ring, ticks on the diagonals, a
-    /// nine-sliced bubble, a tail pointing down, an arrow pointing right).
+    /// nine-sliced bubble, a tail pointing down, an arrow pointing right, the touch controls' ring
+    /// and disc).
     /// </summary>
     [TestFixture]
     public class UiToySpritesTests
@@ -194,6 +195,71 @@ namespace Shredsquatch.Tests.Editor
                 previous = glow.Alpha(x, c);
             }
             Assert.AreEqual(0, glow.Alpha(0, 0));
+        }
+
+        [Test]
+        public void TouchRing_IsHollowWithADarkRim()
+        {
+            SpriteImage ring = ToySprites.Render(ToySprites.TouchRing);
+            int c = ring.Width / 2;
+            Assert.AreEqual(ToySprites.TouchPixels, ring.Width);
+            Assert.IsTrue(ring.Mipmaps, "drawn at many sizes");
+
+            // Clear inside, so the slope shows through the stick
+            Assert.AreEqual(0, ring.Alpha(c, c));
+            Assert.AreEqual(0, ring.Alpha(c + 40, c));
+
+            // A white line near its edge, edged in dark so it still shows on white snow
+            Assert.AreEqual(255, ring.Alpha(c + 58, c));
+            Assert.AreEqual(255, ring.White(c + 58, c));
+            Assert.Greater(ring.Alpha(c + 62, c), 60);
+            Assert.Less(ring.White(c + 62, c), 80);
+            Assert.AreEqual(0, ring.Alpha(0, 0));
+        }
+
+        [Test]
+        public void TouchDisc_HasAFainterFaceInASolidEdge()
+        {
+            SpriteImage disc = ToySprites.Render(ToySprites.TouchDisc);
+            int c = disc.Width / 2;
+            Assert.AreEqual(ToySprites.TouchPixels, disc.Width);
+            Assert.IsTrue(disc.Mipmaps, "drawn at many sizes");
+
+            // An even white face that lets some of the slope through...
+            byte face = disc.Alpha(c, c);
+            Assert.AreEqual((int)(ToySprites.TouchFaceAlpha * 255f + 0.5f), face);
+            Assert.AreEqual(255, disc.White(c, c));
+            for (int x = c; x < c + 54; x++)
+            {
+                Assert.AreEqual(face, disc.Alpha(x, c), $"face at {x}");
+            }
+
+            // ...inside a solid white band at its edge, and a dark rim outside that
+            Assert.AreEqual(255, disc.Alpha(c + 58, c));
+            Assert.AreEqual(255, disc.White(c + 58, c));
+            Assert.Greater(disc.Alpha(c + 61, c), 60);
+            Assert.Less(disc.White(c + 61, c), 80);
+            Assert.AreEqual(0, disc.Alpha(0, 0));
+            Assert.AreEqual(0, disc.Alpha(disc.Width - 1, c));
+        }
+
+        [Test]
+        public void TouchRing_FillsRoundTheDiscsEdge()
+        {
+            // JUMP's charge is the ring stretched over the button's disc, so wherever the ring's
+            // line is solid the disc's edge band is too: the charge never crosses the label
+            SpriteImage ring = ToySprites.Render(ToySprites.TouchRing);
+            SpriteImage disc = ToySprites.Render(ToySprites.TouchDisc);
+            Assert.AreEqual(disc.Width, ring.Width);
+            Assert.AreEqual(disc.Height, ring.Height);
+
+            for (int y = 0; y < ring.Height; y++)
+            {
+                for (int x = 0; x < ring.Width; x++)
+                {
+                    if (ring.Alpha(x, y) >= 250) Assert.GreaterOrEqual(disc.Alpha(x, y), 250, $"ring off the disc's edge at {x},{y}");
+                }
+            }
         }
 
         [Test]

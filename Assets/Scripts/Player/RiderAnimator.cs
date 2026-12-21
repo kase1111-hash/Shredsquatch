@@ -1,6 +1,7 @@
 using UnityEngine;
 using Shredsquatch.Art;
 using Shredsquatch.Core;
+using Shredsquatch.Powerups;
 using Shredsquatch.Procedural;
 using Shredsquatch.Throwing;
 using Shredsquatch.Tricks;
@@ -8,13 +9,16 @@ using Shredsquatch.Tricks;
 namespace Shredsquatch.Player
 {
     /// <summary>
-    /// Procedurally animates and dresses the rider. Builds a simple body around the board and
+    /// Procedurally animates and dresses the rider. Builds a smooth body around the board and
     /// camera (RiderBody) and dresses it in the outfit picked in Settings (RiderOutfit), then poses
     /// it every frame from the physics, jump, trick, rail, crash, crevasse and throwing state via
     /// RiderPoseSolver. Owns the board's pose: edge lean, ollie, grab tweaks, skids and slides.
+    /// The rider stands side-on, left foot forward, and after a landed half-turn rides switch
+    /// (the mirror image) for as long as SnowboardPhysics.RidingSwitch says.
     /// While the camera is in or right by the head (first person) the head, the torso and
     /// everything worn on them only cast shadows, so they never block the view; the chase view
-    /// shows the whole rider.
+    /// shows the whole rider. The gold skis go on the back while PowerupManager says the run
+    /// holds them.
     /// </summary>
     /// <remarks>
     /// Hierarchy built at runtime:
@@ -58,6 +62,7 @@ namespace Shredsquatch.Player
         private CrevasseWatcher _crevasse;
         private FirstPersonCamera _view;
         private GameManager _game;
+        private PowerupManager _powerups;
 
         private RiderPoseSolver _solver;
         private RiderBody _body;
@@ -85,6 +90,7 @@ namespace Shredsquatch.Player
             _crash = GetComponent<CrashHandler>();
             _crevasse = GetComponent<CrevasseWatcher>();
             _view = GetComponentInChildren<FirstPersonCamera>(true);
+            _powerups = GetComponent<PowerupManager>();
 
             BuildRig();
             RefreshOutfit();
@@ -103,10 +109,13 @@ namespace Shredsquatch.Player
             {
                 _physics.OnHeadingCorrected += HandleHeadingCorrected;
                 _physics.OnEdgeCatch += HandleEdgeCatch;
+                _physics.OnMotionReset += HandleMotionReset;
             }
 
             // Added to the rider after it was built
             if (_crevasse == null) _crevasse = GetComponent<CrevasseWatcher>();
+            if (_powerups == null) _powerups = GetComponent<PowerupManager>();
+            if (_powerups != null) _powerups.OnGoldSkis += HandleGoldSkis;
 
             _game = GameManager.Instance;
             if (_game != null)
@@ -125,7 +134,7 @@ namespace Shredsquatch.Player
                 HandleCameraAtHead(_view.CameraAtHead);
             }
 
-            // The progress has loaded by now
+            // The progress has loaded by now (and the skis, if a run already holds them, go on)
             RefreshOutfit();
         }
 
@@ -141,7 +150,10 @@ namespace Shredsquatch.Player
             {
                 _physics.OnHeadingCorrected -= HandleHeadingCorrected;
                 _physics.OnEdgeCatch -= HandleEdgeCatch;
+                _physics.OnMotionReset -= HandleMotionReset;
             }
+
+            if (_powerups != null) _powerups.OnGoldSkis -= HandleGoldSkis;
 
             if (_game != null)
             {
@@ -167,12 +179,13 @@ namespace Shredsquatch.Player
         }
 
         /// <summary>
-        /// Stand the rider up and cancel any animation in progress (run start).
+        /// Stand the rider up, in the stance the physics rides in (regular at a run start), and
+        /// cancel any animation in progress (run start).
         /// </summary>
         public void ResetPose()
         {
             if (_solver == null || _body == null) return;
-            _solver.Reset();
+            _solver.Reset(RidingSwitch);
             _aiming = false;
             _sinceThrow = SnowballRegrowSeconds;
             ApplyPose(_solver.Pose);
@@ -202,14 +215,21 @@ namespace Shredsquatch.Player
         }
 
         /// <summary>
-        /// Where snowballs and pellets leave from: the right glove, or the toy rifle's muzzle.
-        /// Always a sensible point, a wipeout included.
+        /// Where snowballs and pellets leave from, in the world, as posed for this frame: the toy
+        /// rifle's muzzle, else the throwing hand's release point (RiderPose.ReleasePoint: in front
+        /// of the right shoulder along the look, where the overarm swing lets go), else the right
+        /// mitten. Always a finite, sensible point, a wipeout and switch included.
         /// </summary>
         public Vector3 ThrowOrigin
         {
             get
             {
                 if (_outfit != null && _outfit.TryGetMuzzle(out Vector3 muzzle)) return muzzle;
+                if (_rig != null && _solver != null)
+                {
+                    Vector3 release = _rig.TransformPoint(_solver.Pose.ReleasePoint);
+                    if (IsFinite(release)) return release;
+                }
                 if (_body != null && _body.GloveRight != null) return _body.GloveRight.position;
                 return _cameraMount != null ? _cameraMount.position : transform.position + Vector3.up * 1.4f;
             }
@@ -225,6 +245,22 @@ namespace Shredsquatch.Player
         private void HandleLand(float airTime, bool wasClean) => _solver.Land(airTime);
         private void HandleHeadingCorrected(float deltaDegrees) => _solver.CorrectHeading(deltaDegrees);
         private void HandleEdgeCatch() => _solver.EdgeCatch();
+
+        private bool RidingSwitch => _physics != null && _physics.RidingSwitch;
+
+        // A teleport (a run start, a respawn, an error recovery, a catch after falling through the
+        // world) starts regular: stand that way at once, not with the board swinging round from switch
+        private void HandleMotionReset()
+        {
+            if (_solver == null || _body == null) return;
+            _solver.Reset(RidingSwitch);
+            ApplyPose(_solver.Pose);
+        }
+
+        private void HandleGoldSkis(bool has)
+        {
+            if (_outfit != null) _outfit.ShowGoldSkis(has);
+        }
 
         private void HandleCameraAtHead(bool atHead)
         {
@@ -269,6 +305,9 @@ namespace Shredsquatch.Player
             // Pose by what is worn: a toy soldier whose gear could not be built is dressed as the
             // classic rider, so it throws overarm instead of raising and recoiling a rifle it lacks
             _shootsPellets = _outfit.HasRifle;
+
+            // Whatever is worn now carries the skis if the run holds them
+            if (_powerups != null) _outfit.ShowGoldSkis(_powerups.HasGoldSkis);
         }
 
         private void WearClassic()
@@ -297,8 +336,22 @@ namespace Shredsquatch.Player
             // A fall into a crevasse lasts until the run is reset, past the end of the run
             if (_crevasse != null) state.Falling = _crevasse.IsFalling;
 
-            // The head (and a raised arm) turn to where the camera looks
-            if (_view != null) state.AimDirection = _rig.InverseTransformDirection(_view.AimRay.direction);
+            // Regular or switch, in every state: the stance outlasts the run's end
+            state.Switch = RidingSwitch;
+
+            // The head (and a raised arm) turn to where the camera looks. In first person the
+            // camera hangs on the head's mount, which glides round after a half-turn
+            // (RiderPose.ViewYaw): the look is passed relative to that mount, as last placed, so
+            // the head follows the view through the glide. The chase camera is placed in the world
+            // on its own, so its look is passed as seen from the rig.
+            if (_view != null)
+            {
+                Vector3 seen = _rig.InverseTransformDirection(_view.AimRay.direction);
+                state.LookFromView = !_view.ThirdPerson;
+                state.AimDirection = state.LookFromView
+                    ? Quaternion.Euler(0f, -_solver.Pose.ViewYaw, 0f) * seen
+                    : seen;
+            }
 
             // Outside a run (menus, the start countdown, game over) the gameplay systems stop
             // updating, so just stand there rather than freeze mid-move
@@ -321,10 +374,11 @@ namespace Shredsquatch.Player
                 state.Steer = _input.SteerInput;
                 state.Tucking = _input.IsTucking;
                 state.Braking = _input.IsBraking;
-
-                // Spins only turn the rider after a launch, not when rolling off an edge
-                if (_tricks != null && _tricks.IsAirborne) state.Spin = _input.SpinInput;
             }
+
+            // Spins only turn the rider after a launch, not when rolling off an edge, and the body
+            // turns at the rate the trick controller spins the rider
+            if (_tricks != null && _tricks.IsAirborne) state.Spin = _tricks.SpinRate;
 
             if (_jump != null)
             {
@@ -420,7 +474,7 @@ namespace Shredsquatch.Player
             _board.SetParent(_rig, false);
 
             // Every outfit copies the board's material, so the body renders with whatever
-            // pipeline the scene uses; the classic outfit keeps the board's own look
+            // pipeline the scene uses; the body wears it until the first outfit goes on
             Material boardMaterial = null;
             var boardRenderer = _board.GetComponent<Renderer>();
             if (boardRenderer != null) boardMaterial = boardRenderer.sharedMaterial;
@@ -429,7 +483,7 @@ namespace Shredsquatch.Player
 
             _body = new RiderBody(_rig, _board, boardMaterial);
             bool firstPerson = _view == null || _view.CameraAtHead;
-            _outfit = new RiderOutfit(_body, _template, boardMaterial, firstPerson);
+            _outfit = new RiderOutfit(_body, _template, firstPerson);
         }
 
         private Transform CreateBoard()
@@ -453,6 +507,13 @@ namespace Shredsquatch.Player
             _board.localRotation = pose.BoardRotation;
 
             _body.Place(pose);
+        }
+
+        private static bool IsFinite(Vector3 v)
+        {
+            return !float.IsNaN(v.x) && !float.IsInfinity(v.x)
+                && !float.IsNaN(v.y) && !float.IsInfinity(v.y)
+                && !float.IsNaN(v.z) && !float.IsInfinity(v.z);
         }
     }
 }

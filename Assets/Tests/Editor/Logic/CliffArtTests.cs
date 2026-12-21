@@ -123,7 +123,7 @@ namespace Shredsquatch.Tests.Editor
                             {
                                 DropFeature d = cliff.Feature;
                                 double u = z - d.LipZ;
-                                if (u < -(d.RunUp + d.Table) || u > d.Landing + TerrainFeatures.DropRunout) continue;
+                                if (u < -(d.RunUp + d.Table) || u > d.Landing + d.Runout) continue;
                                 Assert.GreaterOrEqual(Math.Abs(x - d.LipX), d.Core + 1, $"{part.Name} vertex at ({x:F2}, {z:F2}) in the lane of cliff ({cliff.I}, {cliff.J})");
                             }
 

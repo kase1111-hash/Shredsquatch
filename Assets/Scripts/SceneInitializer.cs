@@ -45,6 +45,8 @@ namespace Shredsquatch.Core
         private TutorialPrompts _tutorial;
         private AvalancheDirector _avalanche;
         private StormDirector _storm;
+        private CouloirRockfall _rockfall;
+        private CourseAnnouncer _courseAnnouncer;
         private Npc.NpcDirector _npcs;
         private Props.PropDirector _props;
         private Wildlife.WildlifeDirector _wildlife;
@@ -221,6 +223,13 @@ namespace Shredsquatch.Core
                 _flowUI = new GameObject("GameFlowUI").AddComponent<GameFlowUI>();
             }
 
+            // The on-screen touch controls: out of sight until a finger touches the screen (or the
+            // browser says it is a phone or a tablet)
+            if (TouchControls.Instance == null)
+            {
+                new GameObject("TouchControls").AddComponent<TouchControls>();
+            }
+
             _tutorial = new GameObject("TutorialPrompts").AddComponent<TutorialPrompts>();
 
             if (EnvironmentController.Instance == null)
@@ -232,6 +241,8 @@ namespace Shredsquatch.Core
             var modes = new GameObject("GameModes");
             _avalanche = modes.AddComponent<AvalancheDirector>();
             _storm = modes.AddComponent<StormDirector>();
+            _rockfall = modes.AddComponent<CouloirRockfall>();
+            _courseAnnouncer = modes.AddComponent<CourseAnnouncer>();      // the course's section banners, in every mode
 
             // Points over hit targets and speech bubbles over shouting riders
             if (WorldLabels.Instance == null)
@@ -537,6 +548,8 @@ namespace Shredsquatch.Core
                 if (_tutorial != null) _tutorial.SetPlayer(_playerInstance);
                 if (_avalanche != null) _avalanche.SetPlayer(_playerInstance);
                 if (_storm != null) _storm.SetPlayer(_playerInstance);
+                if (_rockfall != null) _rockfall.SetPlayer(_playerInstance);
+                if (_courseAnnouncer != null) _courseAnnouncer.SetPlayer(_playerInstance);
                 if (_npcs != null) _npcs.SetPlayer(_playerInstance);
                 if (_props != null) _props.SetPlayer(_playerInstance);
                 if (_wildlife != null) _wildlife.SetPlayer(_playerInstance);

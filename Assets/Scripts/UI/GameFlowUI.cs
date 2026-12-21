@@ -45,6 +45,9 @@ namespace Shredsquatch.UI
         private const int BoardEntries = 5;
         private const string LastModeKey = "LastMode";
 
+        // How long a row armed by a first tap waits for the second, in real time (see Arm)
+        private const float ConfirmSeconds = 3f;
+
         private static readonly GameMode[] Modes = { GameMode.Standard, GameMode.Avalanche, GameMode.Storm };
 
         private Canvas _canvas;
@@ -69,6 +72,7 @@ namespace Shredsquatch.UI
         private AchievementManager _achievements;
         private readonly List<string> _runAchievements = new List<string>();
         private int _runBearsTagged;
+        private int _runMogulsMugged;
         private readonly StringBuilder _builder = new StringBuilder(256);
 
         // The results rows' labels, with and without the targets row
@@ -108,6 +112,7 @@ namespace Shredsquatch.UI
                 gm.OnStateChanged += HandleStateChanged;
                 gm.OnRunStarted += HandleRunStarted;
                 gm.OnReturnedToMenu += HandleReturnedToMenu;
+                gm.OnTargetScored += HandleTargetScored;
                 gm.MenuOwnsPause = true;
 
                 int saved = PlayerPrefs.GetInt(LastModeKey, 0);
@@ -121,6 +126,15 @@ namespace Shredsquatch.UI
 
             // A bear tagged on the run is named on its results
             WildlifeEvents.Happened += HandleWildlife;
+
+            // The on-screen pause button, and the footers' words for the controls in use
+            ControlScheme.PauseRequested += HandlePauseRequested;
+            ControlScheme.Changed += HandleSchemeChanged;
+            RefreshControlHints();
+
+            // Asked once and kept, so the pages cannot flip between versions as the player
+            // switches controls; LateUpdate lays them out for a phone if this is one
+            _coarsePointer = WebPage.TouchFirst;
         }
 
         private void OnDestroy()
@@ -135,10 +149,13 @@ namespace Shredsquatch.UI
                 gm.OnStateChanged -= HandleStateChanged;
                 gm.OnRunStarted -= HandleRunStarted;
                 gm.OnReturnedToMenu -= HandleReturnedToMenu;
+                gm.OnTargetScored -= HandleTargetScored;
                 gm.MenuOwnsPause = false;
             }
 
             WildlifeEvents.Happened -= HandleWildlife;
+            ControlScheme.PauseRequested -= HandlePauseRequested;
+            ControlScheme.Changed -= HandleSchemeChanged;
 
             SetAchievementManager(null);
             SetPreviewActive(false);
@@ -164,17 +181,27 @@ namespace Shredsquatch.UI
         {
             _runAchievements.Clear();
             _runBearsTagged = 0;
+            _runMogulsMugged = 0;
         }
 
         private void HandleReturnedToMenu()
         {
             _runBearsTagged = 0;
+            _runMogulsMugged = 0;
+        }
+
+        private void HandleTargetScored(TargetScore score)
+        {
+            if (score.Kind == ScoreTargetKind.Mogul) _runMogulsMugged++;
         }
 
         private void HandleWildlife(WildlifeNews news)
         {
             if (news.Moment == WildlifeMoment.BearTagged) _runBearsTagged++;
         }
+
+        /// <summary>A menu page is up (title, pause, results or settings), over the game or not.</summary>
+        public bool IsMenuUp => _screen != Page.None;
 
         #region Building
 
@@ -183,10 +210,14 @@ namespace Shredsquatch.UI
             UiFactory.EnsureEventSystem();
             _canvas = UiFactory.CreateCanvas("Menu Canvas", SortingOrder);
 
-            AddScreen(Page.Title, MenuLayout.BuildTitle(), MenuLayout.TitleItems);
-            AddScreen(Page.Pause, MenuLayout.BuildPause(), MenuLayout.PauseItems);
-            AddScreen(Page.GameOver, MenuLayout.BuildGameOver(), MenuLayout.OverItems);
-            AddScreen(Page.Settings, MenuLayout.BuildSettings(), MenuLayout.SettingsItems);
+            // Laid out for the screen's shape now, in the standard versions until Start knows
+            // whether this is a phone; LateUpdate follows both from then on
+            _format = UiFormats.ForScreen(Screen.width, Screen.height);
+            _phone = false;
+            AddScreen(Page.Title, PageLayout(Page.Title, _format, _phone), MenuLayout.TitleItems);
+            AddScreen(Page.Pause, PageLayout(Page.Pause, _format, _phone), MenuLayout.PauseItems);
+            AddScreen(Page.GameOver, PageLayout(Page.GameOver, _format, _phone), MenuLayout.OverItems);
+            AddScreen(Page.Settings, PageLayout(Page.Settings, _format, _phone), MenuLayout.SettingsItems);
 
             _views[Page.Title].SetText(MenuLayout.TitleVersion, "v" + Constants.Version.Number);
             BuildPreview(_views[Page.Settings]);
@@ -249,6 +280,75 @@ namespace Shredsquatch.UI
 
         #endregion
 
+        #region Screen shape
+
+        // The shape the pages are laid out for (UiFormat.Tall for a phone held upright), and
+        // whether in their versions for a phone's small screen
+        private UiFormat _format;
+        private bool _phone;
+
+        // Whether the browser's main pointer is a finger (WebPage.TouchFirst), read once in Start.
+        // With the screen's size it makes the phone choice (UiFormats.IsPhone). Never true
+        // outside a web build, so the Editor, the desktop and the tests have the standard pages
+        private bool _coarsePointer;
+
+        // The page's drawing pixels to a CSS px (WebPage.PixelRatio), asked again only when the
+        // screen's size changes, since asking makes the browser work out its layout
+        private float _pixelRatio = 1f;
+        private int _ratioWidth;
+        private int _ratioHeight;
+
+        /// <summary>
+        /// Follows the screen's shape and size: when it crosses UiFormats.TallBelowAspect (a phone
+        /// turned, a window dragged narrow), or the phone choice changes (a browser window on a
+        /// tablet resized), every page is re-placed where it stands, open or not, and then what
+        /// this class places over the layouts itself: the colour chip beside its name, and the
+        /// rider picture in a box that has changed shape. Kept apart from the input handling in
+        /// Update.
+        /// </summary>
+        private void LateUpdate()
+        {
+            // A window with no size (minimised) has no shape to follow
+            if (_canvas == null || Screen.width <= 0 || Screen.height <= 0) return;
+
+            UiFormat format = UiFormats.ForScreen(Screen.width, Screen.height);
+            if (_coarsePointer && (Screen.width != _ratioWidth || Screen.height != _ratioHeight))
+            {
+                _ratioWidth = Screen.width;
+                _ratioHeight = Screen.height;
+                _pixelRatio = WebPage.PixelRatio;
+            }
+            bool phone = UiFormats.IsPhone(Screen.width, Screen.height, _pixelRatio, _coarsePointer);
+            if (format == _format && phone == _phone) return;
+
+            _format = format;
+            _phone = phone;
+            foreach (KeyValuePair<Page, UiView> page in _views)
+            {
+                UiFactory.Relayout(page.Value, PageLayout(page.Key, format, phone));
+            }
+
+            if (_views.TryGetValue(Page.Settings, out UiView settings) && settings.IsActive(MenuLayout.SetColourChip))
+            {
+                PlaceChip(settings, MenuLayout.SetColour + MenuLayout.ValueSuffix);
+            }
+            FitPreview();
+        }
+
+        private static UiScreen PageLayout(Page page, UiFormat format, bool phone)
+        {
+            switch (page)
+            {
+                case Page.Title: return MenuLayout.BuildTitle(format, phone);
+                case Page.Pause: return MenuLayout.BuildPause(format, phone);
+                case Page.GameOver: return MenuLayout.BuildGameOver(format, phone);
+                case Page.Settings: return MenuLayout.BuildSettings(format, phone);
+                default: return null;
+            }
+        }
+
+        #endregion
+
         #region Screens
 
         private void HandleStateChanged(GameState state)
@@ -274,6 +374,9 @@ namespace Shredsquatch.UI
         {
             // Leaving settings is the moment its changes are worth a disk write
             if (_screen == Page.Settings && screen != Page.Settings) GameSettings.Save();
+
+            // A row armed by a tap waits on its own page only
+            Disarm();
 
             foreach (KeyValuePair<Page, UiView> pair in _views)
             {
@@ -314,6 +417,7 @@ namespace Shredsquatch.UI
                     break;
             }
 
+            RefreshControlHints();
             RefreshSelection();
         }
 
@@ -528,13 +632,17 @@ namespace Shredsquatch.UI
             string bears = WildlifeText.BearsTagged(_runBearsTagged);
             if (bears != null) _builder.Append(bears).Append('\n');
 
+            // The business moguls the rider bumped: "Mugged the business mogul!"
+            string mugs = MogulText.Mugged(_runMogulsMugged);
+            if (mugs != null) _builder.Append(mugs).Append('\n');
+
             for (int i = 0; i < result.Unlocks.Count; i++)
             {
                 _builder.Append("\nUnlocked: ").Append(result.Unlocks[i]);
             }
-            // The panel has room for a handful of lines (one fewer achievement when a bear line
-            // took one); summarise the rest
-            int shownAchievements = bears != null ? 3 : 4;
+            // The panel has room for a handful of lines (one fewer achievement for each line a
+            // bear or a mug took, never fewer than two); summarise the rest
+            int shownAchievements = ResultsNews.ShownAchievements((bears != null ? 1 : 0) + (mugs != null ? 1 : 0));
             for (int i = 0; i < _runAchievements.Count && i < shownAchievements; i++)
             {
                 _builder.Append("\nAchievement: ").Append(_runAchievements[i]);
@@ -813,6 +921,238 @@ namespace Shredsquatch.UI
 
         #endregion
 
+        #region Touch and the web page
+
+        // The pause and results pages' footers have no constants in MenuLayout
+        private const string PauseNavHint = "pauseNavHint";
+        private const string OverNavHint = "overNavHint";
+
+        // The footers' words for the keys and gamepad, as the layout has them, kept aside while
+        // the touch words stand in
+        private readonly Dictionary<string, string> _keyHints = new Dictionary<string, string>();
+
+        /// <summary>
+        /// The on-screen pause button: pauses the run being ridden, as the pause key does, and does
+        /// nothing while a page is up (on the pause page, RESUME is the way back).
+        /// </summary>
+        private void HandlePauseRequested()
+        {
+            GameManager gm = GameManager.Instance;
+            if (gm == null || _screen != Page.None || gm.CurrentState != GameState.Playing) return;
+            PauseRun(gm);
+        }
+
+        /// <summary>
+        /// Pauses the run if the page was hidden since the last frame (another tab or app, a
+        /// locked phone), and says whether it did. A phone does not always blur the window first,
+        /// and a hidden page stops drawing, so this is the first moment the game can know. Outside
+        /// a web build it never fires.
+        /// </summary>
+        private bool WatchPageHidden(GameManager gm)
+        {
+            if (!WebPage.TakeHidden()) return false;
+            if (_screen != Page.None || gm.CurrentState != GameState.Playing) return false;
+
+            PauseRun(gm);
+            return true;
+        }
+
+        /// <summary>
+        /// The footers name the controls in use: the keys, mouse and gamepad as the layout words
+        /// them, or the on-screen touch controls. Every page is set, shown or not, and a text that
+        /// is already right is left alone.
+        /// </summary>
+        private void RefreshControlHints()
+        {
+            bool touch = ControlScheme.Touch;
+            SetControlHint(Page.Title, MenuLayout.TitleControls, TouchText.TitleControls, touch);
+            SetControlHint(Page.Title, MenuLayout.TitleToyControls, TouchText.TitleToyControls, touch);
+            SetControlHint(Page.Title, MenuLayout.TitleNavHint, TouchText.TitleNav, touch);
+            SetControlHint(Page.Pause, PauseNavHint, TouchText.PauseNav, touch);
+            SetControlHint(Page.GameOver, OverNavHint, TouchText.ResultsNav, touch);
+            SetControlHint(Page.Settings, MenuLayout.SetNavHint, TouchText.SettingsNav, touch);
+        }
+
+        private void SetControlHint(Page page, string id, string touchText, bool touch)
+        {
+            if (!_views.TryGetValue(page, out UiView view)) return;
+            Text label = view.Label(id);
+            if (label == null) return;
+
+            if (touch)
+            {
+                if (label.text == touchText) return;
+                _keyHints[id] = label.text;
+                label.text = touchText;
+            }
+            else if (label.text == touchText && _keyHints.TryGetValue(id, out string keys))
+            {
+                label.text = keys;
+            }
+        }
+
+        /// <summary>
+        /// The player changed controls: the footers follow, and a row a tap armed goes back to its
+        /// own words when the keys, mouse or gamepad take over (they act at once).
+        /// </summary>
+        private void HandleSchemeChanged()
+        {
+            if (!ControlScheme.Touch) Disarm();
+            RefreshControlHints();
+        }
+
+        // The row a first tap armed (RESTART, END RUN or QUIT), on which page, its own words to
+        // put back, and until when it waits for the second tap
+        private string _armed;
+        private Page _armedPage;
+        private string _armedText;
+        private float _armedUntil;
+
+        /// <summary>What a row that ends something says after its first tap, or null for a row that acts on one.</summary>
+        private static string ConfirmText(string id)
+        {
+            switch (id)
+            {
+                case MenuLayout.PauseRestart: return TouchText.ConfirmRestart;
+                case MenuLayout.PauseEnd: return TouchText.ConfirmEnd;
+                case MenuLayout.TitleQuit: return TouchText.ConfirmQuit;
+                default: return null;
+            }
+        }
+
+        private bool IsArmed(Page screen, string id)
+        {
+            return _armed == id && _armedPage == screen && Time.unscaledTime < _armedUntil;
+        }
+
+        /// <summary>
+        /// The first tap on RESTART, END RUN or QUIT: a finger that slips off RESUME must not
+        /// throw the run away, so the row only says to tap again ("TAP AGAIN TO END RUN"), and
+        /// waits ConfirmSeconds for it in real time (the pause page has the game's clock stopped).
+        /// A tap on another row, a key or gamepad press, a page change, the time running out or
+        /// the controls leaving touch take it back (Disarm).
+        /// </summary>
+        private void Arm(Page screen, string id, string confirm)
+        {
+            Disarm();
+
+            UiView view = _views[screen];
+            Text label = view.Label(id);
+            _armed = id;
+            _armedPage = screen;
+            _armedText = label != null ? label.text : null;
+            _armedUntil = Time.unscaledTime + ConfirmSeconds;
+            view.SetText(id, confirm);
+            PlayUi(SoundId.UiMove);
+        }
+
+        /// <summary>An armed row says its own words again and takes a first tap again. Safe to call any time.</summary>
+        private void Disarm()
+        {
+            if (_armed == null) return;
+
+            if (_armedText != null && _views.TryGetValue(_armedPage, out UiView view)) view.SetText(_armed, _armedText);
+            _armed = null;
+            _armedText = null;
+        }
+
+        /// <summary>
+        /// A click or tap on a row. The rows that step through values (the title's mode and the
+        /// settings) step back for a tap left of the middle of their value and on for one right
+        /// of it, so a phone can step both ways (a tap on "&lt;" goes back, one on "&gt;" goes on);
+        /// any other row does what selecting it does. On touch, a row that ends something takes
+        /// a second tap (Arm).
+        /// </summary>
+        private void ActivateClicked(Page screen, string id)
+        {
+            string confirm = ControlScheme.Touch ? ConfirmText(id) : null;
+            if (confirm != null && !IsArmed(screen, id))
+            {
+                Arm(screen, id, confirm);
+                return;
+            }
+
+            // The second tap on an armed row, or a tap on any other row, takes the arming back
+            Disarm();
+            if (!StepsByTap(screen, id))
+            {
+                Activate(id);
+                return;
+            }
+
+            // A tap steps a level either way, so neither end wraps round: a tap on the right of a
+            // full bar leaves it full (confirming the row with a key, which only steps on, wraps)
+            Adjust(id, TapDirection(_views[screen], id));
+        }
+
+        private static bool StepsByTap(Page screen, string id)
+        {
+            if (screen == Page.Title) return id == MenuLayout.TitleMode;
+            return screen == Page.Settings && id != MenuLayout.SetBack;
+        }
+
+        /// <summary>-1 for a click left of the middle of the row's value, +1 anywhere else (and when it cannot tell).</summary>
+        private int TapDirection(UiView view, string id)
+        {
+            RectTransform row = view.Rect(id);
+            UiClickable clickable = view.Clickable(id);
+            if (row == null || clickable == null) return 1;
+
+            // An overlay canvas is in screen pixels already and takes no camera
+            Camera eventCamera = _canvas != null && _canvas.renderMode != RenderMode.ScreenSpaceOverlay
+                ? _canvas.worldCamera
+                : null;
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(row, clickable.ClickPosition, eventCamera, out Vector2 local))
+            {
+                return 1;
+            }
+
+            return local.x < ValueMiddle(view, id, row) ? -1 : 1;
+        }
+
+        /// <summary>
+        /// Where a stepping row splits into back and on, across the row in its own space: the
+        /// middle of its bar for a level (the volumes, the look speed), otherwise the middle of
+        /// its value's words as drawn. A choice's "&lt;  CLASSIC  &gt;" sits at the right end of its
+        /// row and the title's "&lt;  STANDARD  &gt;" fills its row, so either way a tap on "&lt;"
+        /// steps back and one on "&gt;" steps on.
+        /// </summary>
+        private static float ValueMiddle(UiView view, string id, RectTransform row)
+        {
+            RectTransform bar = view.Rect(id + MenuLayout.BarSuffix);
+            if (bar != null) return row.InverseTransformPoint(bar.TransformPoint(bar.rect.center)).x;
+
+            Text value = view.Label(id + MenuLayout.ValueSuffix);
+            if (value == null) value = view.Label(id);
+            if (value == null) return row.rect.center.x;
+
+            RectTransform box = value.rectTransform;
+            var middle = new Vector3(WordsMiddle(value), box.rect.center.y, 0f);
+            return row.InverseTransformPoint(box.TransformPoint(middle)).x;
+        }
+
+        /// <summary>The middle of a text's words as drawn across its box, in the text's own space.</summary>
+        private static float WordsMiddle(Text text)
+        {
+            Rect box = text.rectTransform.rect;
+            float width = Mathf.Min(text.preferredWidth, box.width);
+            switch (text.alignment)
+            {
+                case TextAnchor.UpperLeft:
+                case TextAnchor.MiddleLeft:
+                case TextAnchor.LowerLeft:
+                    return box.xMin + width * 0.5f;
+                case TextAnchor.UpperRight:
+                case TextAnchor.MiddleRight:
+                case TextAnchor.LowerRight:
+                    return box.xMax - width * 0.5f;
+                default:
+                    return box.center.x;
+            }
+        }
+
+        #endregion
+
         #region Input
 
         private void Update()
@@ -822,6 +1162,9 @@ namespace Shredsquatch.UI
 
             float now = Time.unscaledTime;
             float dt = Time.unscaledDeltaTime;
+
+            // A row armed by a tap waits ConfirmSeconds for its second tap, and no longer
+            if (_armed != null && now >= _armedUntil) Disarm();
 
             if (_screen != Page.None)
             {
@@ -847,19 +1190,25 @@ namespace Shredsquatch.UI
             Keyboard keyboard = Keyboard.current;
             Gamepad gamepad = Gamepad.current;
 
-            // The pause key works without any screen up
-            // P as well as Esc: while the pointer is locked a browser keeps the first Esc for
-            // itself (it releases the pointer), so on the web Esc alone takes two presses
+            // Asked every frame, menus or not, so a hide is never saved up for a later run
+            if (WatchPageHidden(gm)) return;
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+            KeepEscapeWhileUsed(gm);
+
+            // A key pressed in the frame the run pauses must not also work the pause menu
+            if (WatchBrowserLetGo(gm)) return;
+#endif
+
+            // The pause key works without any screen up. On the web a browser can keep for itself
+            // the Esc that frees a locked pointer or leaves fullscreen (Chrome, Edge and Firefox
+            // do), and WatchBrowserLetGo pauses the run instead
             bool pausePressed = (keyboard != null && (keyboard.escapeKey.wasPressedThisFrame || keyboard.pKey.wasPressedThisFrame))
                 || (gamepad != null && gamepad.startButton.wasPressedThisFrame);
 
             if (_screen == Page.None)
             {
-                if (pausePressed && gm.CurrentState == GameState.Playing)
-                {
-                    gm.PauseGame();
-                    PlayUi(SoundId.UiPause);
-                }
+                if (pausePressed && gm.CurrentState == GameState.Playing) PauseRun(gm);
                 return;
             }
 
@@ -868,6 +1217,7 @@ namespace Shredsquatch.UI
             bool back = pausePressed || (gamepad != null && gamepad.buttonEast.wasPressedThisFrame);
             if (back)
             {
+                Disarm();
                 Back();
                 return;
             }
@@ -882,6 +1232,9 @@ namespace Shredsquatch.UI
                 || (gamepad != null && (gamepad.dpad.right.isPressed || gamepad.leftStick.right.isPressed));
             bool confirm = (keyboard != null && (keyboard.enterKey.wasPressedThisFrame || keyboard.spaceKey.wasPressedThisFrame))
                 || (gamepad != null && gamepad.buttonSouth.wasPressedThisFrame);
+
+            // The keys and gamepad act at once, so they take back a tap's arming of a row
+            if (up || down || leftHeld || rightHeld || confirm) Disarm();
 
             int horizontal = HorizontalStep(leftHeld, rightHeld, now);
             if (_screen == Page.GameOver)
@@ -915,6 +1268,86 @@ namespace Shredsquatch.UI
 
             if (confirm) Activate(CurrentItem());
         }
+
+        private void PauseRun(GameManager gm)
+        {
+            gm.PauseGame();
+            PlayUi(SoundId.UiPause);
+        }
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+        // Whether the browser really holds the pointer (Assets/Plugins/WebGL/WebGLBridge.jslib).
+        // Cursor.lockState cannot say: Unity keeps it Locked after the browser lets go, so that
+        // the next click on the game locks the pointer again.
+        [System.Runtime.InteropServices.DllImport("__Internal")]
+        private static extern int IsPointerLocked();
+
+        // Whether the page fills the screen through the page's fullscreen button (same file)
+        [System.Runtime.InteropServices.DllImport("__Internal")]
+        private static extern int IsFullscreen();
+
+        private bool _pointerWasLocked;
+        private bool _wasFullscreen;
+
+        /// <summary>
+        /// Pauses the run when the browser frees the mouse or leaves fullscreen in the middle of
+        /// it, and says whether it did. The Esc that does either may never reach the game, so
+        /// without this the run would go on with no mouse look and no cursor, or with the player
+        /// suddenly out of fullscreen. The touch controls never lock the pointer, so on touch only
+        /// fullscreen is watched.
+        /// </summary>
+        private bool WatchBrowserLetGo(GameManager gm)
+        {
+            bool riding = _screen == Page.None && gm.CurrentState == GameState.Playing;
+
+            // The camera frees the pointer when the player switches to touch mid-run: that is not
+            // the browser letting go, so the lock is forgotten, never missed
+            bool touch = ControlScheme.Touch;
+            if (touch) _pointerWasLocked = false;
+            bool locked = riding && !touch && IsPointerLocked() != 0;
+            bool fullscreen = riding && IsFullscreen() != 0;
+            bool letGo = riding && ((_pointerWasLocked && !locked) || (_wasFullscreen && !fullscreen));
+            _pointerWasLocked = locked;
+            _wasFullscreen = fullscreen;
+            if (letGo) PauseRun(gm);
+            return letGo;
+        }
+
+        [System.Runtime.InteropServices.DllImport("__Internal")]
+        private static extern void KeepEscapeKey(int keep);
+
+        private int _escapeKept = -1;
+
+        /// <summary>
+        /// Marks Esc presses as used while Esc does something here: riding, and on the pause,
+        /// settings and results pages. A page that shows the game in a frame (the play page does)
+        /// can take an unused Esc as the player leaving the game and move the focus away, which
+        /// pauses the run, so resuming with Esc would pause it again. The results page keeps Esc
+        /// through its first moments too, when Esc does nothing yet, so that an Esc pressed as the
+        /// rider is caught cannot take the focus away. On the title Esc does nothing, so it is
+        /// left to the page.
+        /// </summary>
+        private void KeepEscapeWhileUsed(GameManager gm)
+        {
+            bool used = _screen == Page.None ? gm.CurrentState == GameState.Playing : _screen != Page.Title;
+            int keep = used ? 1 : 0;
+            if (keep == _escapeKept) return;
+            _escapeKept = keep;
+            KeepEscapeKey(keep);
+        }
+
+        /// <summary>
+        /// Clicking away from the game or switching tabs pauses a run. The game keeps running
+        /// in the background, so the rider would otherwise ride on with no one steering.
+        /// </summary>
+        private void OnApplicationFocus(bool hasFocus)
+        {
+            if (hasFocus || Instance != this) return;
+
+            GameManager gm = GameManager.Instance;
+            if (gm != null && _screen == Page.None && gm.CurrentState == GameState.Playing) PauseRun(gm);
+        }
+#endif
 
         /// <summary>
         /// -1, 0 or +1: one step when left/right is first pressed, then repeating while held.
@@ -986,7 +1419,7 @@ namespace Shredsquatch.UI
 
             _selected = index;
             RefreshSelection();
-            Activate(id);
+            ActivateClicked(screen, id);
         }
 
         private void Back()

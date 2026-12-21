@@ -272,8 +272,10 @@ namespace Shredsquatch.Sasquatch
         {
             if (_player == null) return;
 
-            // Calculate speed
-            float targetSpeed = _baseSpeed * _rubberBandMultiplier;
+            // Calculate speed. Its pace follows the steepness as a board's top speed does (decision 13):
+            // a wipeout costs about what it does on the bunny grade
+            float targetSpeed = _baseSpeed * _rubberBandMultiplier
+                * Shredsquatch.Player.BoardSpeed.ChasePace((float)Shredsquatch.Terrain.CourseMap.Grade(transform.position.z));
 
             if (_isRepelled)
             {

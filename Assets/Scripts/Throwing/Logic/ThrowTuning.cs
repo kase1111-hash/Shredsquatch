@@ -13,7 +13,7 @@ namespace Shredsquatch.Throwing
         public const float SnowballRadius = 0.12f;
         public const float SnowballGravity = 12f;
         public const float SnowballKick = 1.4f;
-        public const float SnowballSpread = 1.1f;      // wobble when thrown without aiming
+        public const float SnowballSpread = 1.1f;      // wobble on a quick throw the cone did not steer onto a target
 
         // Toy pellets: fast, nearly flat, and they keep coming while the trigger is held
         public const float PelletSpeed = 65f;
@@ -34,8 +34,9 @@ namespace Shredsquatch.Throwing
         public const float PelletLifetime = 3f;
 
         /// <summary>
-        /// A snowball gets longer: its highest lob (45 degrees, when the aim is out of reach) needs
-        /// about 4.5 s to come back down, and it should land rather than vanish in the air.
+        /// A snowball gets longer: its highest throws (along an aim line 30 degrees up, about 4.5 s;
+        /// ThrowAt's 45 degree lob, about 4.5 s; a look-back throw at the Sasquatch 120 m off, under
+        /// 3.5 s) must land rather than vanish in the air.
         /// </summary>
         public const float SnowballLifetime = 5f;
 

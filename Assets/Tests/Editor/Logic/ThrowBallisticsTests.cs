@@ -715,7 +715,9 @@ namespace Shredsquatch.Tests.Editor
             }
 
             Assert.Greater(seen * 3, throws, "for over a third of the throws the bear is in sight");
-            Assert.GreaterOrEqual(missedAtItsPace, 8, "led at the pace it crosses the ground now, some throws miss");
+            // The board's steepness pace (BearPath.OnSnow) evens out the bear's pace over the rollers, so led
+            // at the pace it crosses the ground now, fewer throws miss than they once did; some still do
+            Assert.GreaterOrEqual(missedAtItsPace, 1, "led at the pace it crosses the ground now, some throws miss");
             Assert.Greater(missedAlongItsLine * 3, throws * 2, "led along the line it is on now, most of them miss");
         }
 
@@ -954,6 +956,73 @@ namespace Shredsquatch.Tests.Editor
 
             Assert.IsFalse(Ballistics.SolveAngle(500f, 0f, ThrowTuning.SnowballSpeed, ThrowTuning.SnowballGravity, out float angle));
             Assert.AreEqual(Ballistics.MaxRangeAngle, angle, 1e-6f);
+        }
+
+        [Test]
+        public void AnAimedThrowIntoTheSky_GoesAlongTheAimLine_NotAtFortyFive()
+        {
+            // The aim line 20 degrees up met nothing: its end, at the aim's range, is far out of reach
+            float up = 20f / Deg;
+            var target = new Float3(0f, ThrowTuning.AimRange * MathF.Sin(up), ThrowTuning.AimRange * MathF.Cos(up));
+            Assert.IsFalse(Ballistics.SolveAimed(Float3.Zero, target, Float3.Zero, ThrowTuning.SnowballSpeed,
+                ThrowTuning.SnowballGravity, Float3.Zero, out Float3 velocity));
+
+            Assert.AreEqual(20f, MathF.Atan2(velocity.Y, velocity.FlatLength) * Deg, 0.01f, "along the aim line");
+            Assert.AreEqual(38f, velocity.Length, 0.01f, "at full strength");
+            Assert.AreEqual(0f, velocity.X, 1e-4f, "the way the view looks");
+
+            // A scripted throw at the same point still lobs at 45 degrees
+            Assert.IsFalse(Ballistics.SolveLaunch(Float3.Zero, target, Float3.Zero, ThrowTuning.SnowballSpeed,
+                ThrowTuning.SnowballGravity, Float3.Zero, out Float3 lobbed));
+            Assert.AreEqual(45f, MathF.Atan2(lobbed.Y, lobbed.FlatLength) * Deg, 0.01f);
+        }
+
+        [Test]
+        public void AnAimedThrowAtSomethingOutOfReach_GoesAlongTheLine()
+        {
+            Float3 target = new Float3(120f, 0f, 160f);     // 200 m off, level with the hand
+            Assert.IsFalse(Ballistics.SolveAimed(Float3.Zero, target, Float3.Zero, ThrowTuning.SnowballSpeed,
+                ThrowTuning.SnowballGravity, Float3.Zero, out Float3 velocity));
+
+            Assert.AreEqual(0.6f, velocity.X / velocity.FlatLength, 0.001f, "towards it");
+            Assert.AreEqual(0.8f, velocity.Z / velocity.FlatLength, 0.001f);
+            Assert.AreEqual(0f, MathF.Atan2(velocity.Y, velocity.FlatLength) * Deg, 0.01f, "along the line to it, not lobbed");
+        }
+
+        [Test]
+        public void AnAimedThrowInReach_IsSolvedAsBefore()
+        {
+            var target = new Float3(10f, -3f, 40f);
+            var moving = new Float3(2f, 0f, 0f);
+            var carry = new Float3(0f, 0f, 6f);
+            Assert.IsTrue(Ballistics.SolveAimed(Float3.Zero, target, moving, ThrowTuning.SnowballSpeed,
+                ThrowTuning.SnowballGravity, carry, out Float3 aimed));
+            Assert.IsTrue(Ballistics.SolveLaunch(Float3.Zero, target, moving, ThrowTuning.SnowballSpeed,
+                ThrowTuning.SnowballGravity, carry, out Float3 solved));
+            AssertSame(solved, aimed, "the same arc onto it, led the same");
+        }
+
+        [Test]
+        public void LaunchAlong_GoesAlongTheLineAtFullStrength_PlusTheCarry()
+        {
+            var direction = new Float3(3f, 4f, 12f);
+            var carry = new Float3(2f, -1f, 5f);
+            Float3 own = Ballistics.LaunchAlong(direction, 38f, carry) - carry;
+
+            var across = new Float3(own.Y * direction.Z - own.Z * direction.Y, own.Z * direction.X - own.X * direction.Z,
+                own.X * direction.Y - own.Y * direction.X);
+            Assert.Less(across.Length, 1e-3f, "along the line");
+            Assert.Greater(own.X * direction.X + own.Y * direction.Y + own.Z * direction.Z, 0f, "not back along it");
+            Assert.AreEqual(38f, own.Length, 1e-3f, "at full strength");
+        }
+
+        [Test]
+        public void LaunchAlong_WithNothingToGoAlong_KeepsOnlyTheCarry()
+        {
+            var carry = new Float3(2f, -1f, 5f);
+            AssertSame(carry, Ballistics.LaunchAlong(Float3.Zero, 38f, carry), "no direction");
+            AssertSame(carry, Ballistics.LaunchAlong(new Float3(float.NaN, 0f, 1f), 38f, carry), "a NaN direction");
+            AssertSame(carry, Ballistics.LaunchAlong(new Float3(0f, 0f, 1f), 0f, carry), "no strength");
         }
 
         [Test]

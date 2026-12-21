@@ -186,12 +186,12 @@ namespace Shredsquatch.Tests.Editor
             // kept clear too, no post, span end or span middle and no edge tree stands in any
             // prop's. It is rare (a scattered prop's square never crosses a chunk edge, so only a
             // sign near an edge or a span ending on the neighbour's ground meets one), so many
-            // seeds are swept to find it happening.
+            // seeds are swept to find it happening (the first eighty: about one in twenty has it).
             var s = DefaultSettings();
             var posts = new List<RunLiningArt.Post>();
             var trees = new List<TreeRunTree>();
             int before = 0, spans = 0, edgeTrees = 0;
-            for (int seed = 1; seed <= 40; seed++)
+            for (int seed = 1; seed <= 80; seed++)
             {
                 Dictionary<long, List<Square>> squares = PropSquares(seed, s, ChunkMinX - 1, ChunkMaxX + 1, ChunkMinZ - 1, ChunkMaxZ + 1);
                 var near = new NeighbourPropSquares(null);

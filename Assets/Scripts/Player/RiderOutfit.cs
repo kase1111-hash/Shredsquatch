@@ -11,7 +11,8 @@ namespace Shredsquatch.Player
     /// Dresses a RiderBody in one of the outfits of RiderGearArt: colours and finishes every body
     /// slot, thickens baggy or fluffy limbs, hangs the gear models on the sockets, and switches
     /// what shows: head and torso pieces only cast shadows in first person, the toy rifle moves
-    /// between the back and the hands, the snowball shows while one is held up.
+    /// between the back and the hands, the snowball shows while one is held up. Wears the gold
+    /// skis crossed on the back while the run holds them (ShowGoldSkis).
     /// </summary>
     /// <remarks>
     /// Meshes and materials come from ArtMeshFactory, which builds each once and shares it (by
@@ -22,30 +23,35 @@ namespace Shredsquatch.Player
     {
         private readonly RiderBody _body;
         private readonly Material _template;
-        private readonly Material _boardMaterial;
         private readonly List<GameObject> _gear = new List<GameObject>();
         private readonly List<Renderer> _headAndTorso = new List<Renderer>();
         private readonly List<GameObject> _stowed = new List<GameObject>();
         private readonly List<GameObject> _drawn = new List<GameObject>();
         private readonly List<GameObject> _snowball = new List<GameObject>();
         private readonly List<Renderer> _scratch = new List<Renderer>();
+        private readonly List<Renderer> _goldSkiRenderers = new List<Renderer>();
+
+        /// <summary>The name of the gold skis' root, under the torso socket.</summary>
+        public const string GoldSkisName = "GoldSkis";
 
         private bool _worn;
+        private RiderOutfitArt _art;
         private RiderLook _look;
         private ArtColor _plastic;
         private ArtColor _shade;
         private bool _firstPerson;
         private bool _showDrawn;
         private bool _showSnowball;
+        private GameObject _goldSkis;
+        private bool _wantGoldSkis;
+        private bool _goldSkisFailed;
 
         /// <param name="template">A lit material in the build whose shader the outfit's materials copy (null: URP Lit).</param>
-        /// <param name="boardMaterial">The board's own material, kept for the classic look (null: made like the rest).</param>
         /// <param name="firstPerson">Whether the camera starts at the rider's eyes.</param>
-        public RiderOutfit(RiderBody body, Material template, Material boardMaterial, bool firstPerson)
+        public RiderOutfit(RiderBody body, Material template, bool firstPerson)
         {
             _body = body;
             _template = template;
-            _boardMaterial = boardMaterial;
             _firstPerson = firstPerson;
         }
 
@@ -77,11 +83,12 @@ namespace Shredsquatch.Player
             RiderOutfitArt art = RiderGearArt.Outfit(look, plastic, shade);
             RemoveGear();
 
+            // Every slot from the outfit's own finishes, the classic board included (its matte
+            // dark blue is the colour the scene's board had)
             for (int i = 0; i < RiderGearArt.SlotCount; i++)
             {
                 var slot = (RiderSlot)i;
-                bool ownBoard = slot == RiderSlot.Board && look == RiderLook.Classic && _boardMaterial != null;
-                _body.SetMaterial(slot, ownBoard ? _boardMaterial : MaterialFor(art.Surface(slot)));
+                _body.SetMaterial(slot, MaterialFor(art.Surface(slot)));
                 _body.SetGirth(slot, art.Girth(slot));
             }
             _body.SetBootsVisible(!art.ModelledBoots);
@@ -108,15 +115,44 @@ namespace Shredsquatch.Player
             }
             _scratch.Clear();
 
+            _art = art;
             _look = look;
             _plastic = plastic;
             _shade = shade;
             _worn = true;
 
+            // Skis still held go back on, laid over this outfit's back
+            _goldSkisFailed = false;
+            if (_wantGoldSkis) AttachGoldSkis();
+
             ApplyView();
             ApplyGearState();
             return true;
         }
+
+        /// <summary>
+        /// Wear the gold skis crossed on the back (true) or take them off (false). The wish outlasts
+        /// a change of outfit: the next outfit put on wears them too, laid over its own back gear.
+        /// Torso gear, so in first person they only cast their shadow. Cheap when unchanged; with
+        /// no outfit worn yet the wish is kept for the first one.
+        /// </summary>
+        public void ShowGoldSkis(bool show)
+        {
+            _wantGoldSkis = show;
+            if (show)
+            {
+                if (_goldSkis != null) return;
+                AttachGoldSkis();
+                ApplyView();
+            }
+            else
+            {
+                DetachGoldSkis();
+            }
+        }
+
+        /// <summary>True while the gold skis are on the rider's back.</summary>
+        public bool GoldSkisShown => _goldSkis != null;
 
         /// <summary>
         /// First person hides the head, the torso and everything worn on them from the camera
@@ -171,7 +207,42 @@ namespace Shredsquatch.Player
             _stowed.Clear();
             _drawn.Clear();
             _snowball.Clear();
+            DetachGoldSkis();
             _worn = false;
+        }
+
+        // Under the torso socket as RiderRig/Socket_Torso/GoldSkis, with the parts "Gold" and
+        // "Binding" under it. An error only loses the look: the run keeps the skis' speed and tag.
+        private void AttachGoldSkis()
+        {
+            if (_goldSkis != null || !_worn || _art == null || _goldSkisFailed) return;
+
+            RiderOutfitArt art = _art;
+            try
+            {
+                Transform root = ArtMeshFactory.AttachModel(RiderGearArt.GoldSkisKey(_look),
+                    () => RiderGearArt.GoldSkis(art), _body.Socket(RiderSocket.Torso), _template);
+                root.name = GoldSkisName;
+                _goldSkis = root.gameObject;
+                root.GetComponentsInChildren(true, _goldSkiRenderers);
+            }
+            catch (System.Exception ex)
+            {
+                _goldSkisFailed = true;
+                _goldSkiRenderers.Clear();
+                Debug.LogWarning("[RiderOutfit] Could not build the gold skis for " + _look + ": " + ex.Message);
+            }
+        }
+
+        private void DetachGoldSkis()
+        {
+            _goldSkiRenderers.Clear();
+            if (_goldSkis == null) return;
+
+            // Destroy waits for the end of the frame: hide them now
+            _goldSkis.SetActive(false);
+            Object.Destroy(_goldSkis);
+            _goldSkis = null;
         }
 
         private void ApplyView()
@@ -181,6 +252,10 @@ namespace Shredsquatch.Player
             for (int i = 0; i < _headAndTorso.Count; i++)
             {
                 if (_headAndTorso[i] != null) _headAndTorso[i].shadowCastingMode = mode;
+            }
+            for (int i = 0; i < _goldSkiRenderers.Count; i++)
+            {
+                if (_goldSkiRenderers[i] != null) _goldSkiRenderers[i].shadowCastingMode = mode;
             }
         }
 

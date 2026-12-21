@@ -16,7 +16,8 @@ namespace Shredsquatch.Npc
     /// reacts to snowballs and pellets (a hit sound and a puff, swerve, speed burst, an angry
     /// line, a shaken fist), to the Sasquatch (a scared line, flailing, fleeing) and to the
     /// player's tricks (a cheer). No physics body: a trigger on Default catches shots and
-    /// never touches the player.
+    /// never touches the player. The business mogul is one of them, placed by the director in
+    /// each mogul section: bumped (mugged), he loses his skis, somersaults and sits in the snow.
     /// </summary>
     public class NpcRider : MonoBehaviour, IShotTarget
     {
@@ -51,9 +52,6 @@ namespace Shredsquatch.Npc
         /// (targets, coins, other riders) are ignored.
         /// </summary>
         internal const int ObstacleMask = (1 << 0) | (1 << 8) | (1 << 10);
-
-        /// <summary>Where the terrain chunks' colliders are: Ground (8) in the game, Default (0) when built in code.</summary>
-        internal const int SnowMask = (1 << 0) | (1 << 8);
 
         private NpcDirector _director;
         private NpcArchetypeInfo _info;
@@ -119,12 +117,29 @@ namespace Shredsquatch.Npc
         private SnowTrackSystem _tracks;
         private int _stroke = -1;
 
+        // The business mogul: his own stop line; once mugged, the tumble and the seat in the snow
+        private const float HailRange = 45f;
+        private float _stopZ = NpcSpawnRules.StopZ;
+        private bool _isMogul;
+        private bool _hailed;
+        private bool _mugged;
+        private float _muggedAt;
+        private bool _sat;
+
         public bool IsActive => _active;
         public NpcArchetype Archetype => _info != null ? _info.Kind : NpcArchetype.HotDogger;
         public float Speed => _carver.Speed;
         public float X => _carver.X;
         public float Z => _carver.Z;
         public float PlayerDistance => _playerDistance;
+
+        /// <summary>This rider is the business mogul (placed by the director in a mogul section).</summary>
+        public bool IsBusinessMogul => _active && _isMogul;
+
+        /// <summary>The business mogul has been mugged: tumbling, or sat in the snow without his skis.</summary>
+        public bool IsMugged => _active && _mugged;
+
+        internal bool IsHidden => _hidden;
 
         #region Setup
 
@@ -182,6 +197,11 @@ namespace Shredsquatch.Npc
             _homeX = plan.X;
             _lane = new NpcLane(plan.X, 28f, false);
             _laneTimer = 0f;
+            _stopZ = plan.StopZ > 0f ? plan.StopZ : NpcSpawnRules.StopZ;
+            _isMogul = info.Kind == NpcArchetype.BusinessMogul;
+            _hailed = false;
+            _mugged = false;
+            _sat = false;
 
             _unloadedFor = 0f;
             _normal = Vector3.up;
@@ -211,6 +231,10 @@ namespace Shredsquatch.Npc
             _skin.sharedMesh = mesh;
             _skin.sharedMaterials = materials;
             _skin.localBounds = BodyBounds;
+
+            // A pooled body may last have been a mugged mogul's, mid-somersault
+            _rig.localPosition = Vector3.zero;
+            _rig.localRotation = Quaternion.identity;
 
             _active = true;
             gameObject.SetActive(true);
@@ -261,14 +285,19 @@ namespace Shredsquatch.Npc
 
             Vector3 player = _director.PlayerPosition;
             MeasurePlayer(player);
+            if (_mugged)
+            {
+                TickMugged(dt, now, player);
+                return;
+            }
             React(now, dt, player);
 
             float desired = Steer(now, dt, player, out float slow);
             float target = TargetSpeed(now, dt) * slow;
             _carver.Step(dt, desired, target);
-            if (_carver.Z > NpcSpawnRules.StopZ)
+            if (_carver.Z > _stopZ)
             {
-                _carver.Z = NpcSpawnRules.StopZ;
+                _carver.Z = _stopZ;
                 _carver.Speed = 0f;
             }
 
@@ -297,6 +326,9 @@ namespace Shredsquatch.Npc
             if (!_active) return false;
             if (_unloadedFor > GiveUpAfter) return true;
             if (now < _bubbleUntil) return false;
+
+            // The business mogul waits at his stop line however far ahead: he leaves only once left behind
+            if (_isMogul) return MogulRules.ShouldLeave(_aheadOfPlayer, _closingSpeed);
             return NpcSpawnRules.ShouldDespawn(_playerDistance, _aheadOfPlayer, _closingSpeed);
         }
 
@@ -406,10 +438,14 @@ namespace Shredsquatch.Npc
             if (nearest < 4f) slow = 0.75f;
             desired += _avoid;
 
-            // Never through the player: give way to them ahead, sidestep them coming from behind
-            float dx = player.x - _carver.X;
-            desired += NpcSteering.GiveWay(dx, playerAhead, 2.6f, 14f, preferSide);
-            desired += 0.6f * NpcSteering.GiveWay(dx, -playerAhead, 2f, 8f, preferSide);
+            // Never through the player: give way to them ahead, sidestep them coming from behind.
+            // The business mogul gives way to nobody: he is there to be caught.
+            if (!_isMogul)
+            {
+                float dx = player.x - _carver.X;
+                desired += NpcSteering.GiveWay(dx, playerAhead, 2.6f, 14f, preferSide);
+                desired += 0.6f * NpcSteering.GiveWay(dx, -playerAhead, 2f, 8f, preferSide);
+            }
             desired += _director.Separation(this, preferSide);
 
             if (now < _fleeUntil) desired += NpcSteering.FleeBias(_threatX, _threatDistance, FearRange + 15f, preferSide);
@@ -419,6 +455,16 @@ namespace Shredsquatch.Npc
 
         private float TargetSpeed(float now, float dt)
         {
+            // The business mogul keeps under the player's speed and never over his own top speed,
+            // a scare or a snowball's burst included, and pulls up at his own stop line
+            if (_isMogul)
+            {
+                float mogul = MogulRules.TargetSpeed(_director.PlayerSpeed, _aheadOfPlayer);
+                if (now < _fleeUntil) mogul = mogul * 1.3f + 2f;
+                mogul = Mathf.Min(mogul * _burst, MogulRules.TopSpeed);
+                return Mathf.Min(mogul, NpcSteering.StoppingSpeed(_carver.Z, _stopZ, 3f));
+            }
+
             // Overtakers ease to cruising speed once they are well past the player
             if (_overtaking && _aheadOfPlayer > 25f) _overtaking = false;
             if (!_overtaking && _factor > _cruiseFactor && _aheadOfPlayer > 0f)
@@ -431,7 +477,7 @@ namespace Shredsquatch.Npc
             target *= _burst;
 
             // Pull up at the bottom of the snow, short of the glacier
-            return Mathf.Min(target, NpcSteering.StoppingSpeed(_carver.Z, NpcSpawnRules.StopZ, 3f));
+            return Mathf.Min(target, NpcSteering.StoppingSpeed(_carver.Z, _stopZ, 3f));
         }
 
         // Which lane to carve: a groomed run near the rider, else its own line over open snow
@@ -589,6 +635,13 @@ namespace Shredsquatch.Npc
                 _passArmed = true;
             }
 
+            // The business mogul hails the player coming up behind him, once
+            if (_isMogul && !_hailed && _aheadOfPlayer > 0f && _playerDistance < HailRange)
+            {
+                _hailed = true;
+                RequestLine(NpcMood.Chatter, now);
+            }
+
             TrySpeak(now);
         }
 
@@ -620,10 +673,14 @@ namespace Shredsquatch.Npc
             _burst = 1.35f;
             _grudgeUntil = now + GrudgeSeconds;
 
-            float side = SideToward(shot.ShooterPosition);
-            SetGesture(NpcGesture.Flinch, 0.3f, side, now);
-            _queued = NpcGesture.FistShake;
-            _queuedSeconds = 2.2f;
+            // A mugged mogul mid-somersault is a curled ball: an arm out would swing through the snow
+            if (!_mugged || now - _muggedAt >= MogulRules.TumbleSeconds)
+            {
+                float side = SideToward(shot.ShooterPosition);
+                SetGesture(NpcGesture.Flinch, 0.3f, side, now);
+                _queued = NpcGesture.FistShake;
+                _queuedSeconds = 2.2f;
+            }
 
             // The thrower leaves a target that reacts to show its own hit: a crunch or a tick
             // every time, and the snow (or chips of plastic) knocked off, flying on with the
@@ -742,6 +799,122 @@ namespace Shredsquatch.Npc
 
         #endregion
 
+        #region The business mogul
+
+        // The dent he leaves sitting in the snow: metres along and across, how deep, how long it lasts
+        private const float SeatLength = 1.6f;
+        private const float SeatWidth = 0.9f;
+        private const float SeatStrength = 0.8f;
+        private const float SeatLife = 90f;
+
+        /// <summary>
+        /// Mugged by the player: his skis come off (muggedBody, the same surfaces on the same
+        /// materials), he curls up, somersaults once and sits in the snow; his shout goes out at once.
+        /// Only the business mogul, once.
+        /// </summary>
+        internal void Mug(float now, Mesh muggedBody, Material[] muggedMaterials, string line)
+        {
+            if (!_active || !_isMogul || _mugged) return;
+
+            _mugged = true;
+            _muggedAt = now;
+            _sat = false;
+            if (muggedBody != null && muggedMaterials != null)
+            {
+                _skin.sharedMesh = muggedBody;
+                _skin.sharedMaterials = muggedMaterials;
+            }
+            LiftTrack();
+
+            // A curled ball: no arms out, nothing to flee, a grudge against the player
+            _grudgeUntil = now + GrudgeSeconds;
+            _fleeUntil = NpcLineGate.Never;
+            _swerve = 0f;
+            _burst = 1f;
+            _tuck = 0f;
+            _gesture = NpcGesture.None;
+            _gestureWeight = 0f;
+            _queued = NpcGesture.None;
+
+            Play(ToyCue.SnowmanTopple);
+            _director.GoldBurst(transform.position + transform.up * 0.3f, transform.forward * _carver.Speed);
+            ShoutNow(line, NpcMood.Angry, now);
+        }
+
+        // Mugged: no steering and no reactions; he slides on along his heading, somersaults once,
+        // sits down and shakes his fist at the player
+        private void TickMugged(float dt, float now, Vector3 player)
+        {
+            float t = now - _muggedAt;
+            _carver.Speed = MogulRules.TumbleSpeed(_carver.Speed, t, dt);
+            _carver.Step(dt, _carver.Heading, _carver.Speed);
+            if (_carver.Z > _stopZ)
+            {
+                _carver.Z = _stopZ;
+                _carver.Speed = 0f;
+            }
+
+            if (!_director.TryGetGround(_carver.X, _carver.Z, out float ground, out Vector3 normal))
+            {
+                _unloadedFor += dt;
+                return;
+            }
+
+            _normal = Vector3.Slerp(_normal, normal, 1f - Mathf.Exp(-10f * dt));
+            PlaceRoot(ground);
+            if (_hidden) SetHidden(false);
+            Tumble(t);
+
+            if (!_sat && t >= MogulRules.TumbleSeconds)
+            {
+                _sat = true;
+                StampSeat();
+                SetGesture(NpcGesture.FistShake, MogulRules.FistSeconds, SideToward(player), now);
+            }
+
+            TrySpeak(now);
+            Pose(now, dt, player);
+        }
+
+        // The somersault: the rig (the bones' parent and the skin's root bone) turns once forward
+        // (+X: the head goes over the skis) about MogulRules' pivot, lifted at the middle of the turn
+        private void Tumble(float t)
+        {
+            if (t >= MogulRules.TumbleSeconds)
+            {
+                _rig.localRotation = Quaternion.identity;
+                _rig.localPosition = Vector3.zero;
+                return;
+            }
+
+            var pivot = new Vector3(0f, MogulRules.PivotHeight, MogulRules.PivotForward);
+            Quaternion roll = Quaternion.AngleAxis(MogulRules.TumbleAngle(t), Vector3.right);
+            _rig.localRotation = roll;
+            _rig.localPosition = pivot - roll * pivot + Vector3.up * MogulRules.TumbleLift(t);
+        }
+
+        // A line said now, whatever the gate says (the mugged shout); the slope's next line still
+        // waits its usual gap after it
+        private void ShoutNow(string line, NpcMood mood, float now)
+        {
+            if (string.IsNullOrEmpty(line) || _hidden) return;
+
+            _request.Clear();
+            _director.Gate.Spoke(now);
+            _lastLine = now;
+            _bubbleUntil = now + BubbleSeconds;
+            Shout(line, mood);
+        }
+
+        private void StampSeat()
+        {
+            SnowTrackSystem tracks = SnowTrackSystem.Instance;
+            if (tracks == null) return;
+            tracks.Stamp(transform.position, _carver.Heading, SeatLength, SeatWidth, TrackKind.Slide, SeatStrength, SeatLife);
+        }
+
+        #endregion
+
         #region Body language
 
         private static int Rank(NpcGesture gesture)
@@ -800,7 +973,7 @@ namespace Shredsquatch.Npc
 
             // Skiers tuck when running fast and straight
             float tuckTarget = _info.IsSkier
-                ? Mathf.Clamp01((_carver.Speed - 24f) / 6f) * Mathf.Clamp01(1f - Mathf.Abs(_lean) / 0.35f)
+                ? Mathf.Clamp01((_carver.Speed - NpcPose.TuckFrom) / NpcPose.TuckRange) * Mathf.Clamp01(1f - Mathf.Abs(_lean) / 0.35f)
                 : 0f;
             _tuck = Mathf.MoveTowards(_tuck, tuckTarget, dt * 1.5f);
 
@@ -832,6 +1005,7 @@ namespace Shredsquatch.Npc
             _poseInput.GestureWeight = _gestureWeight;
             _poseInput.GestureSide = _gestureSide;
             _poseInput.LookYaw = _lookYaw;
+            _poseInput.Down = _mugged ? MogulRules.Curl(now - _muggedAt) : 0f;
             _pose.Solve(_poseInput);
 
             ApplyPose(dt);

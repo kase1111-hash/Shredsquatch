@@ -47,6 +47,45 @@ namespace Shredsquatch.UI.Layout
         /// <summary>Bubbles shown as edge captions are a little smaller: they are not in the scene.</summary>
         public const float CaptionScale = 0.9f;
 
+        /// <summary>
+        /// On a phone (UiFormats.IsPhone) a bubble over a speaker is drawn this much bigger, so
+        /// its words (24 units) are 31.2 units, 10.4 CSS px on the smallest phones, when the
+        /// speaker is near (BubbleMotion.DistanceScale is 1 up to 10 m).
+        /// </summary>
+        public const float PhoneBubbleScale = 1.3f;
+
+        /// <summary>
+        /// On a phone an edge caption is drawn at this in place of CaptionScale: its words are
+        /// 30 units, 10 CSS px on the smallest phones. A stack of three of the biggest stays under
+        /// the phone HUD's raised warnings.
+        /// </summary>
+        public const float PhoneCaptionScale = 1.25f;
+
+        /// <summary>
+        /// On a phone a popup is drawn this much bigger, so its word (28 units) is 30.8 units,
+        /// 10.3 CSS px on the smallest phones, when it is near (PopupMotion.DistanceScale is 1 up
+        /// to 12 m). The points under it are bigger still.
+        /// </summary>
+        public const float PhonePopupScale = 1.1f;
+
+        /// <summary>What a bubble over its speaker is drawn at before its distance shrinks it.</summary>
+        public static float BubbleScale(bool phone)
+        {
+            return phone ? PhoneBubbleScale : 1f;
+        }
+
+        /// <summary>What an edge caption is drawn at.</summary>
+        public static float CaptionScaleFor(bool phone)
+        {
+            return phone ? PhoneCaptionScale : CaptionScale;
+        }
+
+        /// <summary>What a popup is drawn at before its distance shrinks it and its punch swells it.</summary>
+        public static float PopupScale(bool phone)
+        {
+            return phone ? PhonePopupScale : 1f;
+        }
+
         public static readonly string[] PopupIds = Ids("pop", PopupCount, "");
         public static readonly string[] PopupWordIds = Ids("pop", PopupCount, "Word");
         public static readonly string[] PopupNumberIds = Ids("pop", PopupCount, "Number");

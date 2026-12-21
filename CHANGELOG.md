@@ -156,9 +156,418 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   menu; crash, trick and jump state survived a restart; the Sasquatch,
   powerup timers and magnetised coins kept running after a run ended
 - The Sasquatch reported a distance of 0 on the frame it first appeared
+- On a platform whose default quality level is Low or Medium (the web,
+  Android and iOS) the game stopped on its first frame. The Low and Medium
+  URP assets did not name the two dithering textures URP reads every frame,
+  so URP threw a NullReferenceException each frame, which in a web build
+  ends the page. They now point at URP's own blue noise and Bayer matrix
+  textures, as the High asset already did. The Editor uses High, which is
+  why it never showed
+- The HUD's small captions were hard to read on a phone. Phones now get
+  their own HUD, with no text under 10 CSS px (see Added)
+- A rider who wiped out beside a rock could get up on it, or stay held up
+  on something that was not snow. After a wipeout the rider now gets up
+  on open snow, 1.5 m clear of rocks and solids, downhill or beside where
+  they fell and never uphill (`PlayerController.StandOnOpenSnow`,
+  `OpenSnow`, `RiderRelocation`), and a rider held up on something that
+  is not snow for a second is slid off onto the snow at 30 km/h
+- Snowballs thrown without aiming went to the middle of the screen, which
+  in first person while carving could be well off the way the rider was
+  going. Quick throws now go forward along the rider's travel (see
+  Changed)
+- A sound loop or a music track that fell silent kept its last volume
+  while stopped, so when it started again it began at that stale level.
+  Silent loops and music now stop at a volume of 0
+  (`AudioManager`)
+- Ground scatter (drifts, grass, pebbles and twigs) was placed on the
+  smooth height, which cuts through the drawn triangles, so it could float
+  over a mogul's crest. It now sits on the snow as drawn
+  (`TerrainChunk.SampleSurfaceHeight`)
+- On the touch controls, a speech bubble's edge caption could sit under
+  the stick or the buttons. Captions now keep clear of them (see Added)
+- An aimed-throw Play Mode test failed now and then: the Input System
+  drops key and mouse events stamped between the Editor leaving Edit Mode
+  and entering Play Mode, and the test fixture's clock, which starts near
+  zero, could put a key press there. The input test fixtures move their
+  clock past that window (`InputClock`)
 
 ### Added
 
+- The course (`CourseMap`). A run starts on the bunny slope, the first
+  600 m at a 0.15 grade (about 8.5°), and the grade eases up to the main
+  slope's 0.23 (about 13°) by 1.5 km. From 9 km a cycle of four sections
+  repeats every 5,080 m: the glacier (1,280 m), the couloir (1,200 m),
+  the tree line (1,400 m) and the moguls (1,200 m). Each section sets its
+  own grade (the couloir's floor 0.30, the tree line 0.23, the moguls
+  0.20), and the couloir's walls and the moguls are part of the terrain
+  mesh, so the collider, the tracks and the coins follow them.
+  `TerrainFeatureSettings.Sections` switches the sections off
+- The couloir: parallel gullies 120-160 m apart, their floors 30-40 m
+  wide, between ridges 25-40 m high. The floor drops 12 m further over the
+  entry and 8 m further where it runs out into the tree line. The upper
+  walls and the ridges are solid rock (one collider tagged `Rock` per
+  chunk), so riding into them is a crash. Bare boulders lie on the gully
+  floors, always clear of each gully's centre line
+- Rockfall in the couloir, in Standard runs (`CouloirRockfall`,
+  `RockfallSim`, `RockfallBoulder`). From 150 m into a couloir, boulders
+  break loose 95-115 m ahead in the rider's gully or roll off its walls
+  55-70 m ahead: every 9 s in the first couloir, down to every 5.5 s from
+  the fourth. ROCKFALL warns on the side one is coming from, and on both
+  sides when it is coming down the rider's line. A hit knocks the rider
+  down; hopping one pays a +2,500 Boulder Hop and a close pass a +300
+  Close Call. The boulders are pale, snow-capped and glow faintly, so they
+  show at night
+- The tree line (`TreeLineArt`): conifers 18-28 m tall in lanes, as
+  tunnels and tight glades. A tunnel's edge trees lean in over a clear
+  corridor 8-12 m wide with their lowest boughs more than 5 m up, and a
+  clearing crosses the slope every 200 m, room to change lanes. Every
+  trunk is solid. A chunk's tree line is up to 24,000 triangles, built
+  over the frames that build no chunk. On the Low quality level, and in a
+  browser whose main pointer is a finger (`TerrainGenerator.LightTreeLine`),
+  it uses lighter tree shapes on 16,000 triangles a chunk, is drawn to
+  224 m and casts no canopy shadows; it still keeps every tunnel wall and
+  glade tree
+- The moguls: a field of bumps across the whole width, 1.2-1.6 m from
+  trough to crest, 16 m apart along rows 12 m apart
+- Rows of THE COULOIR, TREE LINE and MOGULS signs before each section, and
+  a banner on entering one, in every mode, once per entry: THE COULOIR
+  ("Pick a gully and hold it."), TREE LINE ("Stay in the lanes.") and
+  MOGULS ("Soak up the bumps.") (`CourseBanner`, `CourseAnnouncer`). A
+  banner waits for a free banner slot and never covers the Sasquatch's
+  line (`AnnounceSource.Course`)
+- Coin trails in the couloir and the tree line: 8 coins 10 m apart, down
+  the gully floors and the tunnels' clear lines
+  (`TerrainFeatures.CoinTrails`). The seeded coin lines and the scattered
+  props, trees, rocks, ramps and rails stay out of those sections, and the
+  trees, rocks, ramps and rails stay out of the moguls too
+- The business mogul (`MogulRules`, `NpcArchetype.BusinessMogul`): in
+  every mogul section (the first at 12.88 km, then every 5.08 km) a
+  businessman in a suit on gold skis rides the bumps ahead. He appears
+  just beyond the fog, 90-300 m ahead, rides at 55-80% of the rider's
+  speed and never over 72 km/h, and waits 12 m before the section ends.
+  Bump him (within 3 m, not while crashed) to mug him for +1,000 points,
+  with a "MUGGED!" popup and announcement: he loses his skis, somersaults
+  once, sits in the snow and shakes his fist
+- Gold skis (`SpeedPerks`, `GoldSkisState`, `PowerupManager.HasGoldSkis`).
+  The first mug of a run wins the mogul's gold skis for the rest of it:
+  8% more top and cruise speed (129.6 km/h tucked, 54 km/h cruising).
+  Later moguls pay points only, and a new run or the title takes the skis
+  back. The rider wears them crossed on the back (in first person only
+  their shadow shows), and a GOLD SKIS tag shows in the HUD's speed panel
+- The Hostile Takeover achievement: mug the business mogul. The results
+  screen says "Mugged the business mogul!" (or twice, or how many times)
+- Any air is trick air (`SpinRules`, `CrestPop`, `MouseSpin`). Rolling
+  off a deck, a drop or a crest at 45 km/h or more can spin and grab; an
+  air under 0.12 s does not count. The steer spins in the air too (once a
+  steer held through the take-off is let go), and on a desktop so does
+  mouse X, as a rate per second, so it feels the same at any frame rate.
+  A spin pays the best tier its airtime met (a 540 with 1.2 s of air pays
+  a 360), a hop off a crest or an edge never pays the basic jump, a grab
+  in such an air needs 0.5 s, and a wipeout in the air pays nothing.
+  Landing half a turn round rides away switch
+- A short free air (a mogul hop, a crest pop, rolling off an edge) steers
+  at the carve rate (`SpinRules.HopSteerShare`, 100 of the 360 degrees a
+  second) and the mouse keeps looking round. A launch (a jump or a lip),
+  or any air that has lasted 0.5 s (`SpinRules.SteerAirGrace`), gives the
+  full steer and mouse spin. A jump released during a mogul hop or a crest
+  pop waits up to 0.35 s for the board to touch down, then jumps
+  (`JumpController`)
+- Three more music tracks, all in A minor: Morning (dawn, 112 BPM),
+  Evening (dusk, 116 BPM) and Night (96 BPM). The riding track stays the
+  midday's, and the chase track still takes over from all of them. The
+  day's tracks crossfade over 4 s; every other change takes 1.5 s
+  (`MusicChoice`, `AudioManager.PlayMusic(track, fadeSeconds)`)
+- A HUD for phones in both orientations (`HudLayout.Build(format,
+  phone)`), picked as the menus pick theirs. Every text on it is 30 units
+  or more, which is 10 CSS px or more on the smallest phones (640x360 and
+  360x640). Sideways, the announcement, trick name, points and combo close
+  up one size smaller under the meters, the powerups move up the left
+  edge, the hazard warnings sit 50 units higher, and the toast and speed
+  panel take the bottom corners. Upright, distance, speed and score share
+  the top row and the powerups and the toast take the lanes under it.
+  Desktops, tablets and the Editor keep the standard HUD.
+  `HUDController.IsPhoneLayout` says which is up
+- On touch controls, world labels' edge captions keep clear of the
+  buttons and the stick (`TouchLayout.CaptionRoom`,
+  `LabelPlacement.Caption` with an inset). Upright, the left side stacks
+  up to two captions above the stick and the right side above the
+  buttons, both below the balance meter; on the shorter upright screens
+  the right side has no room, and a speaker off to the right shows their
+  line once in view. Sideways, one caption a side, in from the edge past
+  that side's controls and above the jump-charge and balance meters. The
+  newest caption keeps the room
+- The engine-free `BoardSpeed`, `CrestPop`, `SpinRules`, `MouseSpin`,
+  `RiderRelocation`, `RiderBodyArt`, `TreeLineArt`, `RockfallSim`,
+  `CourseBanner`, `MogulRules`, `SpeedPerks`, `DayCycle`, `PhaseBanners`,
+  `MusicChoice`, `QuickAim` and `SpeedFov`, with their tests
+- On-screen touch controls, so the web build plays on a phone or tablet
+  held sideways or upright (`TouchControls`, `TouchPad`, `TouchOverlay`,
+  `TouchLayout`). A left-thumb stick that starts where the thumb lands
+  steers, tucks when pushed up and brakes when pulled down, and in the air
+  spins and flips. JUMP charges while held and jumps when let go, GRAB
+  holds a grab and takes the next one on each press, THROW throws on a tap
+  or aims while held and dragged, VIEW swaps the view and II pauses. A drag
+  anywhere else looks round, and the view eases back half a second after
+  the finger lifts. The rules are engine-free and tested: the stick's curve
+  (nothing in its first 12 %, full lock from 62 %), tuck and brake past
+  45 % (let go inside 35 %), take-off guards that keep a stick pushed for a
+  carve or a tuck from spinning or flipping the rider off a kicker, a tap
+  between two frames, one finger per control, and every held control
+  dropped with no release or throw when the controls go off. The overlay
+  has a canvas of its own that never takes a tap; the buttons are drawn
+  faintly, light up while held, and JUMP fills a ring as it charges
+- Touch mode (`ControlScheme`). It is on from the start where a finger is
+  the browser's main pointer (`WebPage.TouchFirst`) and whenever a finger
+  touches the game, and off on a key, a gamepad, or a mouse click more than
+  a second after the last touch. In touch mode the mouse does nothing
+  during a run and the camera never locks the cursor, so the game needs
+  neither pointer lock nor fullscreen. The tutorial, the throwing hints and
+  the menus' footers name the touch controls (`TouchText`)
+- Upright screens. The HUD and the menus have upright layouts with the same
+  nodes as the sideways ones (`UiFormat`; a canvas narrower than 5:4 is
+  upright), and switch in place when a phone turns (`UiFactory.Relayout`).
+  Upright, the HUD keeps the sightline and the bottom of the screen clear,
+  the menus stack into one column, and the view widens to keep at least
+  50° across (`ViewFov`, at most 105° tall)
+- Menus by tap. II pauses a ride and nothing else; a tap on a mode's or a
+  setting's < or > (or on a bar's left or right side) steps it back or
+  on, and a bar stops at either end rather than wrapping round, as a mouse
+  click now does too; and a page hidden by switching apps or tabs pauses a
+  run (`WebPage.TakeHidden`)
+- Menus laid out for phones. Where a finger is the browser's main pointer
+  and the screen is phone-sized (`UiFormats.IsPhone`: the canvas is drawn
+  at under half the 1920x1080 reference), the title, pause, settings and
+  results pages take phone versions (`MenuLayout.BuildTitle(format, phone)`
+  and the like). Their rows are at least 40 CSS px tall even on a 360x640
+  phone, about a fingertip, and no text on them is under 10 px. The screen
+  is measured in CSS px, the page's own pixels (`WebPage.PixelRatio`), so a
+  phone gets these pages whether its page draws at a ratio of 1, as the
+  play page does, or at the phone's own 2 or 3, as Unity's default page
+  does. Sideways,
+  the settings sit in two columns of five and the results in two panels
+  side by side; upright, the rows take a share of the tall screen. Tablets
+  and desktops keep the standard pages, touch or not, and a page switches
+  in place when a phone turns
+- On touch, RESTART, END RUN and QUIT take a second tap. The first only
+  turns the row into TAP AGAIN TO RESTART (or END RUN, or QUIT) for 3
+  seconds of real time, so a finger that slips off RESUME loses nothing.
+  A tap on another row, a key or a gamepad, a page change or the controls
+  leaving touch takes it back. A click still acts at once
+- A how-to prompt that is up when the rider switches between the keys and
+  the touch controls is reworded for the new controls for the time it has
+  left; one touch has no words for (the crosshair line) comes down
+  (`HUDController.RewordPrompt`)
+- Snowed-in A-frame cabins, ridden as ramps (`StructureLayout`,
+  `StructureBuilder`, `CabinArt`). The uphill half of each cabin lies
+  buried in a wind-packed drift 8 m wide that rises at 22° for 10 m to a
+  lip on the roof's ridge. Ridden at 6 m/s or more and within 30° of its
+  line, the lip pops the rider as a kicker's does, with 3 m of launch
+  height on top of the base jump and 15 km/h more speed
+  (`RampType.CabinAFrame`); otherwise the rider goes over the ridge and
+  slides off down the roof. The downhill half shows below the lip: a 60°
+  roof of snow down to an eave at floor level, two timber half-gables
+  with a warm window each, a stovepipe, a woodpile and a stone plinth, in
+  three variants. The walls and plinth are solid and tagged `Rock`, so
+  riding into them is a crash
+- Cabins stand from about 3.1 km, in a column of 384 m cells down each
+  chute lane (one every 288 m across the slope). Three cells in four try
+  up to four spots for one, its lip within 100 m of the lane's centre and
+  its line up to 8° off the fall line, where the drift keeps off the
+  chutes, drops, cliffs and runs and its 102 m landing keeps off the
+  chute floors, drops, cliffs and tree runs. Cabins stand at least 120 m
+  apart, lip to lip, none in another's landing, and every landing ends
+  by 8.8 km
+- Ski lodges beside the groomed runs (`StructureLayout`,
+  `StructureBuilder`, `LodgeArt`): a log hall 12 m by 18 m under a 35°
+  metal roof with snow on it, a deck with a railing on the gable that
+  faces the run, warm windows, shutters and an 11 m stone chimney. The
+  three variants have a green roof with red shutters, a red roof with
+  green shutters or a brown roof with red shutters. A lodge's hall, deck,
+  roof and chimney are solid and tagged `Rock`, so riding into one is a
+  crash; nothing on a lodge is ridden
+- Each 768 m of a run's track rolls for a lodge (85%), which stands beside
+  an open, fenced or lit stretch on either side, its deck 22 m from the
+  run's centre line (6 m outside the run's edge). The floor sits just
+  above the highest snow under it, on a stone plinth that reaches below
+  the lowest. Lodges stand at least 140 m apart; no cabin or cabin
+  landing comes within 10 m of one, and no park line within 12 m
+- Cabins and lodges are placed from the seed and world position alone, so
+  every chunk agrees on them and a rebuilt chunk gets the same ones
+  (`TerrainFeatureSettings.Structures`, on by default). The scattered
+  trees and rocks, ground cover, edge trees, props, rails, terrain-placed
+  coins, animals, the forest and the ground items keep off their ground
+  (`TerrainFeatures.IsReserved` includes it). If one cannot be built, a
+  warning is logged once and the cabins and lodges stay off for the
+  session; the chunk's halfpipes and park lines are still built
+
+- A log ramp in the park lines (`ParkPiece.LogRamp`, `LogRampArt`): a snow
+  kicker 4.5 m wide with an 18° deck and a 1.6 m lip, five trunks laid up
+  the deck and a cross log under the lip. It launches with 2 m of launch
+  height on top of the base jump and 5 km/h (`RampType.LogRamp`). The
+  logs have no colliders and are only looked at; nothing grinds on them.
+  It is 15% of the pieces in the park lines from 2 km, taken from the
+  medium kickers, flat boxes and down boxes, 5% each; the tutorial lines
+  have none
+- A park kicker, the log ramp among them, is built only if its landing
+  area and a margin round it stay clear of every cabin's and lodge's
+  solid parts
+
+- Forest down both sides of the groomed runs (`ForestLayout`,
+  `ForestArt`): three staggered rows of trees along every open, fenced
+  and lit run, the trunks 22-37 m from its centre line, so a run reads as
+  a lane cut through the forest. Each row has a station every 5.5-8 m.
+  Outside the glades (22% of a row's 48 m blocks), 80% of stations hold a
+  tree on the tutorial slope, 85% in the forest and 70% below 5 km. Of
+  the front row's trees, 22% are saplings
+- The bands are pine, spruce and fir with a few bare broadleaf trees, the
+  spruce rising toward the tree line: 40% pine, 22% spruce and 30% fir to
+  2 km, 42%, 32% and 18% to 5 km, and 34%, 50% and 10% beyond, the rest
+  broadleaf. Saplings are young firs under 4 m
+- Thickets of 6-12 trees within 10 m of a centre stand in 64 m cells
+  where the groves are thick, in 25% of those cells on the tutorial
+  slope, 45% in the forest and 35% below 5 km, and in 60% in the first
+  600 m, so the view from the start has green in it. None stands within
+  22 m of a groomed run's centre line. A thicket is 45% spruce, 30% pine
+  and 25% fir, and 35% of its trees past 7 m from its centre are saplings
+- A chunk draws its bands and thickets as two merged models within 320 m
+  of the camera: the needles of trees of 4 m or more, which cast shadows,
+  and the trunks, branches, saplings and snow, which cast none. A chunk
+  keeps within 12,500 triangles, leaving out the back rows first. Every
+  tree of 4 m or more has a trunk collider tagged `Rock`, so riding into
+  one is a crash; birds do not perch in these trees and avalanche
+  boulders do not flatten them. The trees keep off the runs and the
+  strips cleared beside them, the ice, the start lane, the park lines
+  (the snow 6 m either side of a line, from its first piece through the
+  gaps to the end of its last piece's run-out), cabins, lodges, coins
+  and props
+- The scattered trees follow a mix by zone (`TreeMix`): conifers, birches
+  and dead snags 70%, 20% and 10% on the tutorial slope, 75%, 15% and 10%
+  in the forest and 70%, 8% and 22% below 5 km, where the snags read
+  brown against the snow. They were an even pick over every tree prefab.
+  A kind with no prefab hands its share to the others. The kind takes the
+  one seeded draw that used to pick the prefab, so every tree stands
+  where it stood
+
+- Rock outcrops, stumps, logs and split-rail fences (`GroundItemsLayout`,
+  `OutcropArt`, `MarginWoodArt`, `RailFenceArt`), so the slopes are not
+  all white. An outcrop is two or three warm grey boulders with caps of
+  snow on a skirt of bare earth, with clumps of dry grass round its foot,
+  in eight variants, its largest boulder 1.6-2.6 m in radius. A 64 m cell
+  holds one at a chance of 12% on the tutorial slope, 25% in the forest
+  and 45% below 5 km, and more often on a crest. None stands in a cell
+  deep in a grove or in one that holds a thicket, within 41 m of a
+  groomed run's centre line or within 12 m of a tree run's edge, and a
+  chunk has at most eight
+- Down both sides of every groomed run, a station every 22-40 m holds a
+  group of one to three stumps (60% of stations) or a half-sunk log
+  (25%), in six variants each, with brown bark, a pale cut face and snow
+  on top. They lie 18.5-21 m from the centre line, between the strip
+  cleared of trees and the forest
+- Split-rail fences along both edges of the open runs, 17.6 m from the
+  centre line: a post every 3 m and two rails, 0.48 m and 0.90 m above the
+  snow, in stretches of 30-90 m with gaps of 30-100 m
+- The boulders, stumps and logs are solid and tagged `Rock`, so riding
+  into one is a crash; the fences, earth and grass have no collider. A
+  chunk draws them as two merged models: the boulders, which cast shadows
+  and show from 400 m, and the rest, with no shadows, from 240 m. Like the
+  forest, they keep off the park lines' snow
+
+- The ground has colour (`GroundTint`, `TerrainGenerator.Tint.cs`) with no
+  new shader and no extra draw call. Every chunk vertex carries
+  coordinates into an 8 by 4 palette in its UV0, which URP Lit samples as
+  the `_BaseMap` of the chunks' own copy of the snow material. The park
+  pieces, drifts, props and animals keep the plain material, and the
+  palette's plain texel is exactly the snow's colour. If the tint cannot
+  be built, a warning is logged once and the ground is plain snow
+- Earth and scree show through on steep ground from a total slope of
+  0.30 and are bare by 0.55, as on chute walls and drop and cliff
+  landings, and a little shows on sharp crests. There is less on the
+  tutorial slope, more below 5 km and none on groomed snow or ice.
+  Hollows and troughs are blue-white, the groomed runs are packed snow,
+  and the forest bands and thickets have a forest floor, with brown
+  needle litter at a thicket's heart
+- Relief, a third style of terrain (`TerrainFeatures.Relief`): spurs and
+  gullies down the fall line, 5 m high and 176 m apart across the slope,
+  wandering 24 m either way over 1,400 m, with knolls of 2 m on top. It
+  starts at 512 m and is full by 900 m, only where the rollers are not,
+  and keeps off the chutes, runs, drops, cliffs, cabins and lodges
+  (`StructureLayout.ReliefKeep`), the spawn and the glacier. The runs
+  keep their snow level, so they run in a cut or on a shelf with banks of
+  up to about 5 m. It is added to the height last, so with it off
+  (`TerrainFeatureSettings.Relief`, on by default) the slope is exactly
+  what it was
+
+- Wooded foothills round the horizon (`SkyFoothills`, drawn by
+  `SkyBackdrop`): a ring of low hills between the rider and the far
+  ridges, their skyline 1.3-3.7° above the slope's horizon, dark with
+  conifers up to a saw-toothed tree line at 2.4°, with bare rock and snow
+  on the crests that rise above it. They are lit like the land, by the
+  sky and 35% of the sun, and hazed by distance, so they keep green in
+  view after the fog has taken the snow: green by day, olive at dusk,
+  dark at night, and gone in a storm with the far ridges. They rise out
+  of the horizon's haze colour, so their foot meets the fogged far
+  terrain with no edge
+- They turn about the slope's normal as the rider crosses the mountain,
+  about 8° for each 288 m, so they slide against the far ridges and stay
+  on the slope's horizon. They are one mesh of 1,734 vertices and 2,880
+  triangles, built once, recoloured as the sky changes and drawn in one
+  call
+
+- Engine-free rules for the world, tested without Unity
+  (1071 engine-free tests in all): where the cabins and
+  lodges stand and what they keep off (`StructureLayout`), the cabin,
+  lodge and log ramp models and their solids (`CabinArt`, `LodgeArt`,
+  `LogRampArt`), the forest (`ForestLayout`, `ForestArt`), the scattered
+  tree mix (`TreeMix`), the ground items (`GroundItemsLayout`,
+  `OutcropArt`, `MarginWoodArt`, `RailFenceArt`), the ground tint
+  (`GroundTint`), the relief (`TerrainFeatures.Relief`), the foothills
+  (`SkyFoothills`), the ambient probe (`AmbientGradient`) and the day's
+  light (`SkyModel`: the sunlit slope at least 2.5 times its shade, the
+  shade sky blue and the haze never grey)
+- Edit Mode tests in Unity that a cabin is a drift to ride and boxes to
+  crash into, a lodge only boxes and a log ramp a kicker with logs drawn
+  on its deck, that their plinths reach the snow over a dip and on a
+  cross fall, and that a cabin whose eave lies in the next chunk is
+  seated from the height carried past the edge (`StructureBuilderTests`);
+  that the log ramp is a kicker of its own size, each tier's piece
+  weights sum to one, kickers land clear of cabins and lodges, and the
+  forest and ground items keep off the park lines' snow
+  (`ParkFeatureBuilderTests`); and that Unity reads
+  the probe as `AmbientGradient` writes it, giving each direction its
+  colour (`EnvironmentAmbientTests`). Play Mode tests that the rider
+  preview is lit from every side under the run's probe and under a
+  trilight ambient, and gives the world its light back
+  (`RiderPreviewLightingTests`). No one has yet ridden the cabins, lodges
+  or log ramps by hand; they were checked by these tests and by
+  screenshots taken in Unity with software rendering
+
+- A web build. **Shredsquatch > Build for Web** in the Editor, or
+  `-executeMethod Shredsquatch.Editor.WebBuild.BuildFromCommandLine` from a
+  terminal (`-buildPath`, `-development`), writes a WebGL 2 build to
+  `Builds/WebGL`. `WebBuild` sets the web player settings each time:
+  uncompressed files any static server can host, single-threaded
+  WebAssembly, IL2CPP with full exception support (an error is logged and
+  the game goes on, as in the Editor; a development build adds stack traces
+  and function names), WebGL 2 only and 256 MB of memory growing up to
+  2 GB. The README's Play in a browser section has the commands
+- On the web, a run pauses when the browser frees the mouse or leaves
+  fullscreen, and when the page loses focus or its tab is switched. Chrome,
+  Edge and Firefox keep for themselves the Esc that frees a locked pointer or
+  leaves fullscreen, so the game never saw it and the run rode on with no
+  mouse look and no cursor, or carried on outside fullscreen. `Cursor.lockState`
+  cannot tell (Unity keeps it Locked so that a click locks the pointer again),
+  so the game asks the browser through `IsPointerLocked` and `IsFullscreen` in
+  `Assets/Plugins/WebGL/WebGLBridge.jslib`
+- On the web, the game marks Esc presses as handled while Esc does something
+  in it: during a run and on the pause, settings and results pages
+  (`KeepEscapeKey` in the same file). A page that shows the game in a frame, as
+  the play page does, takes an unhandled Esc as the player leaving the game
+  and moves the focus away, so after Esc on the pause or settings page the
+  game's keys stopped working until a click. On the title screen, where Esc
+  does nothing, the key and its repeats are still left to the page. Elsewhere
+  the repeats of a held Esc reach neither the game nor the page: Chrome and
+  Edge keep only the first Esc that frees the mouse or leaves fullscreen, so
+  the first repeat resumed the run that Esc had just paused
 - Tracks in the snow (`SnowTrackSystem`, `BoardTracks`). The board cuts a
   groove; leaning 30° or more, a narrower, deeper carve with a berm of snow
   on the outside of the turn; braking, a wide, shallow skid; where the
@@ -353,7 +762,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `Startle`. A scripted flock takes the place of the flock gone longest,
   else the one flying longest, else the one sitting longest
 - Engine-free rules for all of it, tested without Unity: 354 new test
-  cases, 940 in all
+  cases
   - Tracks (56): `TrackProfile`, `TrackPalette`, `TrackPen` (with every
     segment's clearance over the rollers), `TrackFade`, `TrackRing`,
     `Footfall`, `TerrainSurface` for the snow as drawn and
@@ -728,6 +1137,161 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The mountain falls at the course's grade instead of a steady 0.15
+  (`CourseMap.Drop`): 0.15 on the bunny slope, 0.23 from 1.5 km and
+  steeper in the couloir. The rollers grow with the grade (up to 1.53
+  times) except on and beside drops, cliffs, cabins and lodges, and fade
+  out of the couloir and the mogul field (`TerrainFeatureSettings.RollerGrowth`
+  switches that off). The earth in the ground's tint starts on steeper
+  ground as the grade rises, the couloir's rock shows bare, and the
+  sections get no forest-floor tone
+- Top speed follows the steepness (`BoardSpeed`): 120 km/h up to the
+  bunny slope's grade, about 126 km/h on the main grade and at most about
+  138 km/h on the steepest snow. Riding across the slope is slower, and an
+  unbraked climb never stalls below 15 km/h. The Sasquatch's pace and the
+  bear's path follow the same grade, so a wipeout costs about the same
+  ground on steep snow as on the bunny slope
+- Nitro is timed: it raises the top speed to 170 km/h for its 5 s, eases
+  it back to 120 km/h over the last 1.5 s, and the board then sheds the
+  extra speed at 10 km/h a second. With the gold skis it is capped at
+  180 km/h
+- The rider stands side-on. Riding regular the left foot is forward, the
+  chest turned 60° and the hips 80° toward the toe edge, and the boots sit
+  across the board in bindings turned 12°; after a landed half turn the
+  rider rides switch, the mirror image. After a heading snap the body and
+  board keep their place and the first-person view glides round to the
+  new line in about 0.5 s. The board trail starts at the board's trailing
+  end, and the settings preview opens on a three-quarter front view
+- A new smooth, rounded rider body (`RiderBodyArt`): 6,032 triangles
+  instead of 9,816, with the same 14 parts and sockets, and every outfit's
+  gear refitted to it. The Classic rider wears a white helmet and
+  blue-lens goggles over a face, with navy trim and cuffs on the orange
+  jacket. Every outfit, and every other rider's clothes and skin, is matte
+  except lenses, helmets, metal, skis and boards (and the mogul's gold);
+  the toy soldier's plastic has a smoothness of 0.35
+- Quick throws (F, left click, X, or a tap on THROW without aiming) go
+  along the way the rider travels across the snow, not to the middle of
+  the screen, and come down about 30 m ahead: 26 m at rest, 33.5 m at
+  90 km/h and 38 m from 144 km/h. Pellets go twice as far, flat about a
+  metre over the snow. A quick throw is lifted just over a lip, a brow or
+  a mogul crest and held low into walls. With the look turned 60° or more
+  from straight ahead, a quick throw goes the way the view looks
+  (`QuickAim`)
+- A small cone along a quick throw's line steers it onto a target: 10°,
+  1.5-8 m either side, 2-70 m out (the Sasquatch out to 120 m), the
+  Sasquatch first, then whatever is nearest the line, and anything just
+  hit last, only if the throw can reach it and the rider can see it. Such
+  a throw is steady and leads its target; other quick throws keep the
+  1.1° wobble
+- Aimed throws still go where the middle of the screen points, but at
+  empty sky, or at something out of reach, they fly straight along the
+  aim line at full strength (a 20° aim lands about 160 m out) instead of
+  a 45° lob (`Ballistics.SolveAimed`, `Ballistics.LaunchAlong`). The
+  crosshair marks where an aimed throw goes
+- Snowballs leave from the throwing hand in front of the right shoulder.
+  In first person the ball starts at least 0.6 m ahead of the eyes, so it
+  shows in the frame it leaves, and a throw leaves after the rider and the
+  view are placed for the frame, so it goes by that frame's spin and look
+  (`ProjectileThrower.LastThrow`). Every throw keeps 40% of the rider's
+  own motion, without the board's press into the slope
+- The first-person look eases back to straight ahead 1.5 s after the
+  mouse or stick is left alone, as the chase view does after 1.2 s and
+  touch after 0.5 s, and never while aiming
+  (`FirstPersonCamera.LookYaw`, `SetLook`). The view widens with speed as
+  before up to 180 km/h, then stops at 82.5° (`SpeedFov`)
+- The day loops every 12 km (`DayCycle`): dawn 0-3 km, midday 3-6, dusk
+  6-10 and night 10-12. Near 11 km the moon sets and the sun comes up
+  ahead, and at 12 km a new day begins with a DAWN banner ("Day N. You
+  rode out the night."). `GameManager.GetTimeOfDay` loops too. The music
+  and the phase banners follow the furthest point the run has reached, so
+  a recovery or a teleport back up the slope never switches them back;
+  the sky follows where the rider is. Each part of the day is announced
+  once per run, and a banner waits up to 8 s for the HUD's banner slot
+- The sky's backdrop (the dome, far ridges and foothills) is pitched to
+  the course's mean grade over the next 400 m, so the horizon lies on the
+  slope ahead: 0° on the bunny slope, about 4.4° on the main slope and
+  about 8.2° on the couloir floor. The stars, sun and moon are not
+  pitched. The headlamp dips 18° plus the extra fall of the next 10 m, so
+  its beam's centre lands 9-10 m ahead on any grade.
+  `SkyModel.SlopeGrade` is replaced by `StartGrade` (0.15) and `MainGrade`
+  (0.23)
+- The two dusk light keys drop from 1.48 and 1.85 to 1.35 (at 6.25 km)
+  and 1.62 (at 7 km), so sunlit snow stays inside white on the couloir's
+  steepest snow (a grade of about 0.36)
+- The glacier is the first section of every course cycle: an ice field at
+  the head of each 5,080 m cycle from 9 km instead of one in every 1,280 m
+  band. The crevasse watcher rests between the ice fields, and the GLACIER
+  rows after the first stand 40 m above their fields. BUNNY HILL boards
+  stand only on the first 600 m
+- Landing room is refitted for a full charge with the gold skis on the
+  0.23 grade: kickers keep 100, 120 and 146 m clear past their lips, the
+  log ramp 106 m, cabins 115 m (`StructureLayout.CabinAfter`), and the
+  ground past drops and cliffs is clear to 156 m and 175 m past the lip,
+  ending in arcs
+- Coins float 0.5 m over the drawn snow (the moguls included) instead of
+  1.5 m; powerups stay at 1.5 m. The other riders stand on the snow as
+  drawn instead of raycasting for it
+- On a phone, speech bubbles are drawn 1.3 times, edge captions 1.25 times
+  (instead of 0.9) and score popups 1.1 times; the touch VIEW label is 31
+  units on every touch screen; and the standard upright speed panel is 22
+  units taller to hold the GOLD SKIS tag. The coin bonus announcement
+  reads "10 coins: double trick points for the rest of the run"
+- The desktop air hint reads "In the air: steer or Q / E to spin, 1-4 to
+  grab"
+- Night Owl reads "Ride through the night to dawn with the headlamp" and
+  unlocks at 12 km with night mode unlocked, since the night is 10-12 km
+  of every 12 km day. Speed Demon needs 135 km/h
+- Every code-built canvas is scaled by `UiCanvasFit` instead of
+  CanvasScaler's Scale With Screen Size: the same match of half the width
+  and half the height, but never shorter than 935 units sideways or
+  narrower than 900 upright, so a phone's short screen still fits every
+  layout. 16:9, 16:10, 4:3 and 21:9 windows look as before; a wider one
+  draws the UI a little smaller instead of clipping it, and a window
+  narrower than 5:4 shows the upright layouts
+- The day's light is retuned (`SkyModel`). The sun is brighter and the
+  light from the sky lower and bluer, so from the start to 7.5 km the
+  sunlit slope gets at least 2.5 times the light of its shade (green, in
+  linear light), where it got about twice, and the shade is a clear sky
+  blue, its blue at least 0.2 over its red. The sun stands at
+  24° at dawn (was 18°) and 40° at midday (was 50°). Keys at 1 km and
+  6.25 km take dawn to the morning and the afternoon to dusk through a
+  lilac haze, so the haze never passes through grey; its saturation stays
+  at 0.08 or more to 9.2 km
+- From 1 km to 6.25 km, through the morning and the afternoon, the sun is
+  only a little warm, so sunlit snow reads as a warm white. It is gold at
+  dawn and dusk
+- The ambient light's three colours go straight into Unity's ambient
+  probe (`AmbientGradient`, `EnvironmentController`), so the shade takes
+  the sky's blue. From above comes the sky's colour, the snow's shade;
+  from the side a duller mix of sky and haze, for tree sides, trunks and
+  the rider; and from below the sunlit snow's bounce (`SkyState.Equator`,
+  `SkyState.Ground`). Unity's own trilight mode blurs its three colours
+  into one another (in 2023.2 a face looking straight up gets 0.54 of the
+  sky colour and 0.46 of the side colour), so under it the shade came out
+  lighter and greyer than the sky, by up to 0.11 at dawn. With
+  `EnvironmentController._trilightAmbient` off (it is on by default) the
+  sky's colour lights every side alike, as before. The rider preview in
+  Settings lights its rider with a flat probe of its own and gives the
+  world its probe back (`RiderPreview`)
+- The forest floor's darker, cooler snow lies only in the forest bands
+  beside the groomed runs and under the thickets. Among the groves'
+  scattered trees, which stand tens of metres apart, the snow is only a
+  little greyer than open snow, so the open fields stay white. The forest
+  floor is never green, since under a warm sun a green-grey snow reads as
+  a field of grass
+- The art kit's pines wear yellow greens in place of blue-greens, and
+  carry snow on the top half of each tier only, where it covered the top
+  70% (`ArtLibrary`, `ArtLibrary.PineSnowLine`), so every tier shows green
+  below its snow; the birds' perches follow the snow (`BirdPerch`). Dead
+  trees are a weathered brown in place of grey. The ground cover's grass
+  is a drier straw and its twigs a red-brown, and its tufts are bigger,
+  six to ten blades up to 85 cm (`GroundScatter`)
+- `SkyState` gains `Equator` and `Ground`; `TerrainFeatureSettings` gains
+  `Structures`, `Relief`, `CabinChance` and `LodgeChance`; `ParkPiece`
+  gains `LogRamp` at its end. `TerrainFeatures.IsReserved` and
+  `BlocksPark` include the cabins and lodges, and `IsReservedByTerrain`
+  and `BlocksParkByTerrain` give the terrain's own features alone
+
 - 21 achievements, up from 17, one of them hidden as before: the four for
   the animals come after `GetMeOff` (ids 17-20), so no saved id changes.
   `AchievementId` moved, unchanged apart from them, to
@@ -788,15 +1352,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and the ground around each rail. Both are skipped after the seeded draws,
   so everything else stays put
 - Powerups and coin lines move up to 24 m sideways to stay 6 m clear of a
-  crevasse; a powerup or coin that still cannot is left out
-  (`PowerupSpawner`)
+  crevasse, out of a cabin's or lodge's solid parts
+  (`StructureLayout.Blocks`) and 1.5 m clear of any tree or rock; a
+  powerup or coin that still cannot is left out (`PowerupSpawner`)
 - Mouse look and the right stick are separate input actions, so a fast flick
   of the mouse is never read as a stick. While aiming the mouse only aims
   and no longer spins the rider in the air
 - The headlamp hangs from the rider's head instead of the camera, so it stays
   with the rider in the chase view
 - `GroundDetail.Build` takes how far away the detail is drawn (240 m by
-  default); a cliff's rock is drawn out to 400 m
+  default) and whether it casts shadows; a cliff's rock is drawn out to
+  400 m, and the ground cover casts no shadows
 - The Settings rows are tighter again, to fit the RIDER and COLOUR rows, and
   stand to the left of the rider preview
 - `AudioManager` plays sounds at a point in the world, eight at a time (a
@@ -808,8 +1374,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   fraction of what the zone names promise (about one tree per two hectares
   in the "dense forest"); they are now set per hectare
   (`TerrainGenerator.TreesPerHectare`, `RocksPerHectare`) and come out at
-  about 3 trees per hectare on the tutorial slope, 10 in the forest and 5
-  below 5 km, with up to 2 rocks per hectare. Trees stand in groves with
+  about 3 scattered trees per hectare on the tutorial slope, 10 in the
+  forest and 5 below 5 km, with up to 2 rocks per hectare; the forest
+  bands and thickets are in addition to these. Trees stand in groves with
   glades between them, from noise read in world space so a grove runs across
   chunk edges. Obstacle layouts for a given seed have changed
 - Terrain streaming builds one chunk a frame instead of two, now that a

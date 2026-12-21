@@ -1,5 +1,7 @@
 using UnityEngine;
 using System.Collections;
+using Shredsquatch.Audio;
+using Shredsquatch.Audio.Synth;
 using Shredsquatch.Core;
 using Shredsquatch.Player;
 
@@ -32,15 +34,32 @@ namespace Shredsquatch.Powerups
         private Material _originalBoardMaterial;
         private float _trickMultiplier = 1f;
 
+        // The gold skis, won by mugging the business mogul: held to the end of the run
+        private GoldSkisState _goldSkis;
+
         // Properties
         public bool GoldenBoardActive => _goldenBoardActive;
         public bool NitroActive => _nitroActive;
         public bool RepellentActive => _repellentActive;
         public float TrickMultiplier => _trickMultiplier;
 
+        /// <summary>
+        /// True while the run holds the gold skis (won by mugging the business mogul): from the
+        /// award (AwardGoldSkis) until a new run or the menu clears them, the board's top and
+        /// cruise speeds are SpeedPerks.GoldSkisScale (+8 %) higher.
+        /// </summary>
+        public bool HasGoldSkis => _goldSkis.Held;
+
         // Events
         public event System.Action<PowerupType> OnPowerupActivated;
         public event System.Action<PowerupType> OnPowerupExpired;
+
+        /// <summary>
+        /// Raised with true on the gold skis' award and with false when a new run or the menu clears
+        /// them, through SafeExecution. A field-like event with no explicit accessors: a test raises it
+        /// through its backing field.
+        /// </summary>
+        public event System.Action<bool> OnGoldSkis;
 
         private void Awake()
         {
@@ -106,9 +125,11 @@ namespace Shredsquatch.Powerups
             _nitroActive = true;
             _nitroTimer = Constants.Powerup.NitroDuration;
 
-            // Apply the speed boost (convert km/h to m/s)
+            // Raise the top speed while it lasts (UpdateNitro eases it back), then kick the board
+            // up toward it (km/h to m/s). Another pickup restarts the timer; it does not stack.
             if (_physics != null)
             {
+                _physics.SetSpeedScale(SpeedSource.Nitro, SpeedPerks.NitroScale);
                 _physics.ApplyBoost(Constants.Powerup.NitroBoost / 3.6f);
             }
 
@@ -150,6 +171,23 @@ namespace Shredsquatch.Powerups
             }
         }
 
+        /// <summary>
+        /// Gives this run the gold skis, won by mugging the business mogul: the board's GoldSkis
+        /// speed scale of 1.08 (SnowboardPhysics.SetSpeedScale), the SoundId.GoldenBoardOn sound, a
+        /// boost rumble and OnGoldSkis(true) for the rider's look and the HUD tag. True the first
+        /// time in a run; false after, changing nothing.
+        /// </summary>
+        public bool AwardGoldSkis()
+        {
+            if (!_goldSkis.Award()) return false;
+
+            if (_physics != null) _physics.SetSpeedScale(SpeedSource.GoldSkis, SpeedPerks.GoldSkisScale);
+            if (AudioManager.Instance != null) AudioManager.Instance.Play(SoundId.GoldenBoardOn);
+            if (GameFeedback.Instance != null) GameFeedback.Instance.TriggerBoost();
+            SafeExecution.TryInvoke(OnGoldSkis, true, "OnGoldSkis");
+            return true;
+        }
+
         private void UpdateGoldenBoard()
         {
             if (!_goldenBoardActive) return;
@@ -180,6 +218,9 @@ namespace Shredsquatch.Powerups
             if (!_nitroActive) return;
 
             _nitroTimer -= Time.deltaTime;
+
+            // The raised top speed holds, then eases back to 1 over Nitro's last moments
+            if (_physics != null) _physics.SetSpeedScale(SpeedSource.Nitro, SpeedPerks.NitroScaleAt(_nitroTimer));
 
             if (_nitroTimer <= 0)
             {
@@ -239,6 +280,14 @@ namespace Shredsquatch.Powerups
             {
                 _boardRenderer.material = _originalBoardMaterial;
             }
+
+            // A new run or the menu: no raised top speed, and the gold skis go back
+            if (_physics != null)
+            {
+                _physics.SetSpeedScale(SpeedSource.Nitro, 1f);
+                _physics.SetSpeedScale(SpeedSource.GoldSkis, 1f);
+            }
+            if (_goldSkis.Clear()) SafeExecution.TryInvoke(OnGoldSkis, false, "OnGoldSkis");
         }
     }
 }

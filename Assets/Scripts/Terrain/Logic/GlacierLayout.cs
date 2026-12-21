@@ -56,19 +56,20 @@ namespace Shredsquatch.Terrain
     /// seed and settings), like TerrainFeatures: every chunk agrees on where the ice and the
     /// crevasses are, and a rebuilt chunk gets the same ones.
     ///
-    /// From StartZ down the mountain is cut into bands of BandLength metres. Each band is an ice
-    /// field for its first 900-1150 m, then snow to the next band. Ice fades in and out over Edge
-    /// metres at each end of a field. Crevasses open only well inside a field: long holes on the
-    /// 4 m quad grid, 8-12 m across and 104-128 m down the slope, in 64 m columns, so between
-    /// them there is always at least 24 m of solid ice to ride down, and at least 32 m of ice
-    /// bridges each one from the next in its column.
+    /// One band of ice and snow at the head of every course cycle (CourseMap): the glacier
+    /// section's first 900-1150 m are ice, then snow until the couloir. BandOf and FieldStart
+    /// follow CourseMap's cycle. Ice fades in and out over Edge metres at each end of a field.
+    /// Crevasses open only well inside a field: long holes on the 4 m quad grid, 8-12 m across
+    /// and 104-128 m down the slope, in 64 m columns, so between them there is always at least
+    /// 24 m of solid ice to ride down, and at least 32 m of ice bridges each one from the next in
+    /// its column.
     /// </summary>
     public static class GlacierLayout
     {
         /// <summary>Where the first ice field begins: late in a run, at dusk.</summary>
         public const double StartZ = 9000;
 
-        public const double BandLength = 1280;
+        public const double BandLength = 1280;  // the glacier section's length (CourseMap.GlacierLength)
         public const double MinIce = 900;
         public const double MaxIce = 1150;
         public const double Edge = 64;
@@ -99,16 +100,16 @@ namespace Shredsquatch.Terrain
             return s != null && s.Enabled && s.Glacier;
         }
 
-        /// <summary>The band z falls in, or -1 above the glacier.</summary>
+        /// <summary>The band z falls in (the course's cycle, CourseMap.CycleOf), or -1 above the glacier.</summary>
         public static int BandOf(double z)
         {
-            return z < StartZ ? -1 : (int)Math.Floor((z - StartZ) / BandLength);
+            return CourseMap.CycleOf(z);
         }
 
-        /// <summary>Where band b's ice field begins.</summary>
+        /// <summary>Where band b's ice field begins: the start of cycle b's glacier section.</summary>
         public static double FieldStart(int band)
         {
-            return StartZ + band * BandLength;
+            return CourseMap.CycleStart(band);
         }
 
         /// <summary>Where band b's ice field ends and the snow before the next band begins.</summary>
@@ -154,6 +155,22 @@ namespace Shredsquatch.Terrain
                 end = FieldEnd(seed, band + 1);
             }
             return true;
+        }
+
+        /// <summary>
+        /// True when z is within reach of a stretch that can hold crevasses (from FieldStart + CrevasseInset to
+        /// FieldEnd - CrevasseInset of this cycle's field or the next one's). Cheap: CrevasseWatcher asks it every frame.
+        /// </summary>
+        public static bool CrevassesNear(int seed, TerrainFeatureSettings s, double z, double reach)
+        {
+            if (!Enabled(s) || z + reach < StartZ + CrevasseInset) return false;
+            int band = Math.Max(0, BandOf(z - reach));
+            for (int b = band; b <= band + 1; b++)
+            {
+                double from = FieldStart(b) + CrevasseInset - reach, to = FieldEnd(seed, b) - CrevasseInset + reach;
+                if (z >= from && z <= to) return true;
+            }
+            return false;
         }
 
         /// <summary>True from FeatureMargin above the first ice on: no drops, cliffs, park lines or runs.</summary>

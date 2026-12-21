@@ -18,10 +18,9 @@ namespace Shredsquatch.Tests.Editor
     [TestFixture]
     public class TrackChordTests
     {
-        // The game's mountain (GameScene): vertices 4 m apart (256 m chunks, 65 a side), falling
-        // 0.15 m for every metre downhill, here with the rollers on it and no other feature
+        // The game's mountain (GameScene): vertices 4 m apart (256 m chunks, 65 a side), falling at
+        // the course's grade (CourseMap.Drop), here with the rollers on it and no other feature
         private const float Grid = 4f;
-        private const float Grade = 0.15f;
 
         // A rider at an NPC's pace, moved once a frame at 60 frames a second
         private const float Speed = 27f;
@@ -96,7 +95,8 @@ namespace Shredsquatch.Tests.Editor
                         where + $": an NPC line sank {npc.Deepest * 100:F2} cm, the board's {board.Deepest * 100:F2} cm");
 
                     // These rollers are steep enough to tell: segments 2.5 m long sink several times as much
-                    Assert.Greater(sparse.Under, 1.0 + 4 * board.Under,
+                    // (the rollers grown with the grade sink the board's own a little more)
+                    Assert.Greater(sparse.Under, 1.0 + 3 * board.Under,
                         where + $": a line laid every 2.5 m lay only {sparse.Under:F2} m under the snow");
                 }
             }
@@ -219,7 +219,7 @@ namespace Shredsquatch.Tests.Editor
         {
             double x = i * (double)Grid;
             double z = j * (double)Grid;
-            return (float)(-Grade * z + TerrainFeatures.HeightOffset(_seed, _rollers, x, z));
+            return (float)(-CourseMap.Drop(z) + TerrainFeatures.HeightOffset(_seed, _rollers, x, z));
         }
 
         // The snow as it is drawn: the flat triangle under (x, z)

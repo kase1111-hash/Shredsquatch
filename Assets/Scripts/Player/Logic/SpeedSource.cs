@@ -1,0 +1,16 @@
+namespace Shredsquatch.Player
+{
+    /// <summary>
+    /// What may scale the board's top speed through SnowboardPhysics.SetSpeedScale. Each source
+    /// holds its own multiplier (1 is none); the sources multiply with each other. The numbers index
+    /// the physics' per-source scales: add new sources at the end, and never renumber one.
+    /// </summary>
+    public enum SpeedSource
+    {
+        /// <summary>The business mogul's gold skis, held to the end of the run: they also scale the cruising speed.</summary>
+        GoldSkis = 0,
+
+        /// <summary>The Nitro powerup, while it lasts: it scales the top speed only.</summary>
+        Nitro = 1
+    }
+}

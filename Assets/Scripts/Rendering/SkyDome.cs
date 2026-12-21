@@ -1,5 +1,6 @@
 using System;
 using Shredsquatch.Art;
+using Shredsquatch.Terrain;
 
 namespace Shredsquatch.Rendering
 {
@@ -70,11 +71,66 @@ namespace Shredsquatch.Rendering
 
         /// <summary>
         /// Degrees the slope's horizon sits above eye level in a direction (azimuth 0 = downhill):
-        /// below it looking down the mountain, above it looking back up.
+        /// below it looking down the mountain, above it looking back up. For the slope the
+        /// backdrop is built for, the bunny slope (SkyModel.StartGrade).
         /// </summary>
         public static float HorizonTilt(float azimuthDegrees)
         {
-            return MathF.Atan(-SkyModel.SlopeGrade * MathF.Cos(azimuthDegrees * Deg)) / Deg;
+            return HorizonTilt(azimuthDegrees, SkyModel.StartGrade);
+        }
+
+        /// <summary>The same for a slope of any grade (metres down per metre forward).</summary>
+        public static float HorizonTilt(float azimuthDegrees, float grade)
+        {
+            return MathF.Atan(-grade * MathF.Cos(azimuthDegrees * Deg)) / Deg;
+        }
+
+        /// <summary>
+        /// Metres ahead of the camera over which the backdrop takes the slope's fall: about where
+        /// the snow that is loaded fades into the fog, so the backdrop's horizon meets its edge.
+        /// </summary>
+        public const float GradeReach = 400f;
+
+        /// <summary>
+        /// The base slope's mean grade over the GradeReach metres ahead of world z (CourseMap):
+        /// what the far edge of the snow in view lies on, and so what to pitch the backdrop for.
+        /// </summary>
+        public static float GradeAhead(double z)
+        {
+            return GradeAhead(z, GradeReach);
+        }
+
+        /// <summary>
+        /// The base slope's mean grade over the reach metres ahead of world z: the height it
+        /// loses over them, divided by them. The grade at z itself for a reach of 0 or less.
+        /// </summary>
+        public static float GradeAhead(double z, double reach)
+        {
+            if (!(reach > 0.0)) return (float)CourseMap.Grade(z);
+            return (float)((CourseMap.Drop(z + reach) - CourseMap.Drop(z)) / reach);
+        }
+
+        /// <summary>
+        /// Degrees the backdrop (the dome, the ridges and the foothills) is pitched forward so that
+        /// its horizon, built for the bunny slope, lies on a slope of this grade: the downhill side
+        /// goes down and the uphill side up. 0 on the bunny slope, about 4.4 on the main slope.
+        /// A plane through the eye turned about its own left-right line is still such a plane, so
+        /// the horizon lands exactly where the steeper slope's is, all the way round.
+        /// </summary>
+        public static float TiltFor(float grade)
+        {
+            return (MathF.Atan(grade) - MathF.Atan(SkyModel.StartGrade)) / Deg;
+        }
+
+        /// <summary>
+        /// Where a direction of the backdrop points once the backdrop is pitched forward by
+        /// tiltDegrees, as Quaternion.Euler(tiltDegrees, 0, 0) turns it (+Z goes down).
+        /// </summary>
+        public static Vec3 Pitch(Vec3 v, float tiltDegrees)
+        {
+            float t = tiltDegrees * Deg;
+            float cos = MathF.Cos(t), sin = MathF.Sin(t);
+            return new Vec3(v.X, v.Y * cos - v.Z * sin, v.Y * sin + v.Z * cos);
         }
 
         /// <summary>
@@ -300,6 +356,16 @@ namespace Shredsquatch.Rendering
         /// <summary>The dome's colours, one per vertex of BuildDome, in the same order.</summary>
         public static void ColorDome(SkyState sky, float clear, SkyColor[] colors)
         {
+            ColorDome(sky, clear, colors, 0f);
+        }
+
+        /// <summary>
+        /// The dome's colours with the dome pitched forward by tiltDegrees (TiltFor): the glow
+        /// round the sun or moon is worked out where each vertex then points, so it stays round
+        /// the disc, which is not pitched.
+        /// </summary>
+        public static void ColorDome(SkyState sky, float clear, SkyColor[] colors, float tiltDegrees)
+        {
             int columns = Segments + 1;
             for (int r = 0; r < Rings.Length; r++)
             {
@@ -307,7 +373,9 @@ namespace Shredsquatch.Rendering
                 {
                     int i = r * columns + s;
                     if (i >= colors.Length) return;
-                    colors[i] = DomeColor(sky, Rings[r], Direction(Rings[r], DomeAzimuth(s)), clear);
+                    Vec3 direction = Direction(Rings[r], DomeAzimuth(s));
+                    if (tiltDegrees != 0f) direction = Pitch(direction, tiltDegrees);
+                    colors[i] = DomeColor(sky, Rings[r], direction, clear);
                 }
             }
         }

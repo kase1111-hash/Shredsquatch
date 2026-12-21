@@ -1,0 +1,900 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using NUnit.Framework;
+using Shredsquatch.Props;
+using Shredsquatch.Terrain;
+
+namespace Shredsquatch.Tests.Editor
+{
+    /// <summary>
+    /// CourseMap: the course past the start as pure functions of world position. The sections and
+    /// their cycle, the grade and its exact drop, the couloir's gullies, the tree line's lanes and
+    /// trees, and the mogul field, checked against the decisions they come from.
+    /// </summary>
+    [TestFixture]
+    public class CourseMapTests
+    {
+        private static readonly int[] Seeds = { 1, 42, 2026 };
+
+        private static readonly CourseSection[] HighCountry =
+        {
+            CourseSection.Glacier, CourseSection.Couloir, CourseSection.TreeLine, CourseSection.Moguls
+        };
+
+        // ---- Sections and the cycle ----------------------------------------------------------
+
+        [Test]
+        public void Cycle_IsTheFourSectionsInOrder()
+        {
+            Assert.AreEqual(GlacierLayout.StartZ, CourseMap.HighCountryZ, "the first cycle starts at the glacier");
+            Assert.AreEqual(GlacierLayout.BandLength, CourseMap.GlacierLength, "the glacier section is one of today's bands");
+            Assert.AreEqual(1280.0, CourseMap.GlacierLength);
+            Assert.AreEqual(1200.0, CourseMap.CouloirLength);
+            Assert.AreEqual(1400.0, CourseMap.TreeLineLength);
+            Assert.AreEqual(1200.0, CourseMap.MogulsLength);
+            Assert.AreEqual(5080.0, CourseMap.CycleLength);
+            Assert.AreEqual(1280.0, CourseMap.CouloirOffset);
+            Assert.AreEqual(2480.0, CourseMap.TreeLineOffset);
+            Assert.AreEqual(3880.0, CourseMap.MogulsOffset);
+        }
+
+        [Test]
+        public void SectionAt_FollowsTheTable()
+        {
+            var table = new (double z, CourseSection section, int cycle)[]
+            {
+                (-100, CourseSection.Mountain, -1), (0, CourseSection.Mountain, -1), (8999.999, CourseSection.Mountain, -1),
+                (9000, CourseSection.Glacier, 0), (10279.999, CourseSection.Glacier, 0),
+                (10280, CourseSection.Couloir, 0), (11479.999, CourseSection.Couloir, 0),
+                (11480, CourseSection.TreeLine, 0), (12879.999, CourseSection.TreeLine, 0),
+                (12880, CourseSection.Moguls, 0), (14079.999, CourseSection.Moguls, 0),
+                (14080, CourseSection.Glacier, 1), (15360, CourseSection.Couloir, 1),
+                (9000 + 7 * 5080 + 3000, CourseSection.TreeLine, 7)
+            };
+
+            foreach (var row in table)
+            {
+                Assert.AreEqual(row.section, CourseMap.SectionAt(row.z), $"section at {row.z}");
+                Assert.AreEqual(row.cycle, CourseMap.CycleOf(row.z), $"cycle at {row.z}");
+                Assert.AreEqual(row.z >= 9000, CourseMap.InHighCountry(row.z), $"high country at {row.z}");
+            }
+
+            Assert.AreEqual(9000.0, CourseMap.CycleStart(0));
+            Assert.AreEqual(14080.0, CourseMap.CycleStart(1));
+        }
+
+        [Test]
+        public void Spans_TileTheHighCountry()
+        {
+            double z = CourseMap.HighCountryZ;
+            for (int i = 0; i < 4 * 30; i++)
+            {
+                CourseSection expected = HighCountry[i % 4];
+                CourseSpan span = CourseMap.SpanAt(z);
+                Assert.AreEqual(expected, span.Section, $"span {i}");
+                Assert.AreEqual(i / 4, span.Cycle, $"span {i}");
+                Assert.AreEqual(z, span.Start, $"span {i} starts where the last one ended");
+                Assert.AreEqual(CourseMap.LengthOf(expected), span.Length, 1e-9, $"span {i}");
+                Assert.AreEqual(span.Start, CourseMap.SectionStart(expected, span.Cycle));
+                Assert.AreEqual(span.End, CourseMap.SectionEnd(expected, span.Cycle));
+                Assert.IsTrue(span.Contains(span.Start) && !span.Contains(span.End));
+                Assert.AreEqual(expected, CourseMap.SectionAt(span.End - 1e-6), $"span {i}'s last metre");
+                z = span.End;
+            }
+
+            Assert.AreEqual(CourseMap.CycleStart(30), z);
+
+            CourseSpan mountain = CourseMap.SpanAt(500);
+            Assert.AreEqual(CourseSection.Mountain, mountain.Section);
+            Assert.AreEqual(-1, mountain.Cycle);
+            Assert.AreEqual(double.NegativeInfinity, mountain.Start);
+            Assert.AreEqual(CourseMap.HighCountryZ, mountain.End);
+        }
+
+        [Test]
+        public void TryGetSpan_FindsTheSpanAtOrAhead()
+        {
+            foreach (CourseSection section in HighCountry)
+            {
+                for (double z = -500; z < 40000; z += 37)
+                {
+                    Assert.IsTrue(CourseMap.TryGetSpan(section, z, out CourseSpan span), $"{section} from {z}");
+                    Assert.AreEqual(section, span.Section);
+                    Assert.Greater(span.End, z, $"{section} from {z}: not behind");
+                    if (!span.Contains(z))
+                    {
+                        Assert.Greater(span.Start, z);
+                        Assert.AreNotEqual(section, CourseMap.SectionAt(z), $"{section} from {z}: z is in one, so that one");
+                        if (z < CourseMap.HighCountryZ) Assert.AreEqual(0, span.Cycle, "the first one");
+                        else Assert.Less(span.Start - z, CourseMap.CycleLength, "the next one, not a later one");
+                    }
+                }
+            }
+
+            Assert.IsTrue(CourseMap.TryGetSpan(CourseSection.Mountain, 100, out CourseSpan m));
+            Assert.AreEqual(CourseMap.HighCountryZ, m.End);
+            Assert.IsFalse(CourseMap.TryGetSpan(CourseSection.Mountain, CourseMap.HighCountryZ, out _));
+        }
+
+        [Test]
+        public void Presence_RampsInAndOut()
+        {
+            foreach (int cycle in new[] { 0, 3 })
+            {
+                CheckRamps(CourseSection.Couloir, cycle, 200, 160);
+                CheckRamps(CourseSection.TreeLine, cycle, 120, 100);
+                CheckRamps(CourseSection.Moguls, cycle, 80, 80);
+
+                double g0 = CourseMap.SectionStart(CourseSection.Glacier, cycle);
+                double g1 = CourseMap.SectionEnd(CourseSection.Glacier, cycle);
+                Assert.AreEqual(1.0, CourseMap.Presence(CourseSection.Glacier, g0));
+                Assert.AreEqual(1.0, CourseMap.Presence(CourseSection.Glacier, g1 - 1e-6));
+                Assert.AreEqual(0.0, CourseMap.Presence(CourseSection.Glacier, g1));
+            }
+
+            Assert.AreEqual(1.0, CourseMap.Presence(CourseSection.Mountain, 8999));
+            Assert.AreEqual(0.0, CourseMap.Presence(CourseSection.Mountain, 9000));
+            Assert.AreEqual(0.0, CourseMap.Presence(CourseSection.Glacier, 8999));
+        }
+
+        private static void CheckRamps(CourseSection section, int cycle, double entry, double exit)
+        {
+            double start = CourseMap.SectionStart(section, cycle);
+            double end = CourseMap.SectionEnd(section, cycle);
+            Assert.AreEqual(0.0, CourseMap.Presence(section, start - 1), $"{section} before");
+            Assert.AreEqual(0.0, CourseMap.Presence(section, start), $"{section} at its start");
+            Assert.AreEqual(0.5, CourseMap.Presence(section, start + 0.5 * entry), 1e-12, $"{section} half way in");
+            Assert.AreEqual(1.0, CourseMap.Presence(section, start + entry), 1e-12, $"{section} in");
+            Assert.AreEqual(1.0, CourseMap.Presence(section, 0.5 * (start + end)), $"{section} middle");
+            Assert.AreEqual(0.5, CourseMap.Presence(section, end - 0.5 * exit), 1e-12, $"{section} half way out");
+            Assert.Less(CourseMap.Presence(section, end - 1e-6), 1e-6, $"{section} at its end");
+            Assert.AreEqual(0.0, CourseMap.Presence(section, end), $"{section} after");
+
+            for (double v = 0; v < entry; v += 1)
+            {
+                Assert.LessOrEqual(CourseMap.Presence(section, start + v), CourseMap.Presence(section, start + v + 1) + 1e-15);
+            }
+            for (double v = end - exit; v < end - 1; v += 1)
+            {
+                Assert.GreaterOrEqual(CourseMap.Presence(section, v) + 1e-15, CourseMap.Presence(section, v + 1));
+            }
+        }
+
+        [Test]
+        public void Title_NamesEachSection()
+        {
+            Assert.AreEqual(PropLayout.GlacierWord, CourseMap.Title(CourseSection.Glacier));
+            Assert.AreEqual("THE COULOIR", CourseMap.Title(CourseSection.Couloir));
+            Assert.AreEqual("TREE LINE", CourseMap.Title(CourseSection.TreeLine));
+            Assert.AreEqual("MOGULS", CourseMap.Title(CourseSection.Moguls));
+            Assert.AreEqual("", CourseMap.Title(CourseSection.Mountain));
+        }
+
+        // ---- Grade and drop ------------------------------------------------------------
+
+        [Test]
+        public void Grade_FollowsTheDecisions()
+        {
+            Assert.AreEqual(0.15, CourseMap.Grade(-50));
+            Assert.AreEqual(0.15, CourseMap.Grade(0));
+            Assert.AreEqual(0.15, CourseMap.Grade(600), "the bunny slope keeps today's grade");
+            Assert.AreEqual(0.19, CourseMap.Grade(1050), 1e-12, "half way up the ease");
+            Assert.AreEqual(0.23, CourseMap.Grade(1500), 1e-12, "the main grade from 1500 m");
+            Assert.AreEqual(0.23, CourseMap.Grade(5000));
+            foreach (int cycle in new[] { 0, 5 })
+            {
+                double c = CourseMap.CycleStart(cycle);
+                Assert.AreEqual(0.23, CourseMap.Grade(c + 500), "glacier");
+                Assert.AreEqual(0.30, CourseMap.Grade(c + CourseMap.CouloirOffset + 600), 1e-12, "couloir floor");
+                Assert.AreEqual(0.23, CourseMap.Grade(c + CourseMap.TreeLineOffset + 700), 1e-12, "tree line");
+                Assert.AreEqual(0.20, CourseMap.Grade(c + CourseMap.MogulsOffset + 600), 1e-12, "moguls");
+            }
+
+            double lowest = double.MaxValue, highest = double.MinValue;
+            for (double z = -1000; z < 40000; z += 0.5)
+            {
+                double g = CourseMap.Grade(z);
+                lowest = Math.Min(lowest, g);
+                highest = Math.Max(highest, g);
+            }
+            Assert.AreEqual(0.15, lowest, 1e-12, "never gentler than the bunny slope");
+            Assert.That(highest, Is.InRange(0.36, 0.37), "the couloir's entry is the steepest base slope (0.362)");
+        }
+
+        [Test]
+        public void Drop_IsTheIntegralOfGrade()
+        {
+            const double from = -500;
+            const double step = 0.25;
+            double sum = 0;
+            double worst = 0;
+            for (double z = from; z < 30000; z += step)
+            {
+                sum += step / 6 * (CourseMap.Grade(z) + 4 * CourseMap.Grade(z + 0.5 * step) + CourseMap.Grade(z + step));
+                worst = Math.Max(worst, Math.Abs(sum - (CourseMap.Drop(z + step) - CourseMap.Drop(from))));
+            }
+            Assert.Less(worst, 1e-6, "Drop is the exact integral of Grade");
+        }
+
+        [Test]
+        public void Drop_HitsItsMarks()
+        {
+            Assert.AreEqual(0.0, CourseMap.Drop(0));
+            Assert.AreEqual(-75.0, CourseMap.Drop(-500), 1e-12);
+            Assert.AreEqual(90.0, CourseMap.Drop(600), 1e-9);
+            Assert.AreEqual(261.0, CourseMap.Drop(1500), 1e-9);
+            Assert.AreEqual(1986.0, CourseMap.Drop(9000), 1e-9);
+            Assert.AreEqual(3212.2, CourseMap.Drop(14080), 1e-6);
+            for (int cycle = 0; cycle < 50; cycle++)
+            {
+                double fall = CourseMap.Drop(CourseMap.CycleStart(cycle + 1)) - CourseMap.Drop(CourseMap.CycleStart(cycle));
+                Assert.AreEqual(1226.2, fall, 1e-6, $"cycle {cycle} drops the same as every other");
+            }
+        }
+
+        [Test]
+        public void Drop_IsContinuous_AndAlwaysFalls()
+        {
+            var lines = new List<double> { 0, 600, 1500, 9000 };
+            for (int cycle = 0; cycle < 4; cycle++)
+            {
+                double c = CourseMap.CycleStart(cycle);
+                lines.AddRange(new[]
+                {
+                    c, c + 1280, c + 1480, c + 2320, c + 2480, c + 2600, c + 3780, c + 3880, c + 3960, c + 5000, c + 5080
+                });
+            }
+
+            foreach (double z in lines)
+            {
+                Assert.Less(Math.Abs(CourseMap.Drop(z + 1e-7) - CourseMap.Drop(z - 1e-7)), 1e-6, $"no step in the snow at {z}");
+                Assert.Less(Math.Abs(CourseMap.Grade(z + 1e-7) - CourseMap.Grade(z - 1e-7)), 1e-5, $"no kink in the slope at {z}");
+            }
+
+            for (double z = -100; z < 30000; z += 0.5)
+            {
+                Assert.Greater(CourseMap.Drop(z + 0.5), CourseMap.Drop(z), $"the slope falls at {z}");
+            }
+        }
+
+        [Test]
+        public void MountainGrade_StaysOnTheMainGradeInTheHighCountry()
+        {
+            for (double z = -200; z < 9000; z += 7)
+            {
+                Assert.AreEqual(CourseMap.Grade(z), CourseMap.MountainGrade(z), $"at {z}");
+            }
+            for (double z = 9000; z < 30000; z += 7)
+            {
+                Assert.AreEqual(0.23, CourseMap.MountainGrade(z), $"at {z}");
+            }
+        }
+
+        // ---- Shapes ------------------------------------------------------------------
+
+        [Test]
+        public void SectionHeight_IsZeroOffTheCouloirAndMoguls_AndTheirsOnThem()
+        {
+            foreach (int seed in Seeds)
+            {
+                for (double x = -1000; x < 1000; x += 53)
+                {
+                    for (double z = -100; z < 30000; z += 17)
+                    {
+                        double h = CourseMap.SectionHeight(seed, x, z);
+                        switch (CourseMap.SectionAt(z))
+                        {
+                            case CourseSection.Couloir:
+                                Assert.AreEqual(CourseMap.CouloirWall(seed, x, z), h, $"wall at ({x}, {z})");
+                                Assert.AreEqual(0.0, CourseMap.MogulHeight(seed, x, z));
+                                break;
+                            case CourseSection.Moguls:
+                                Assert.AreEqual(CourseMap.MogulHeight(seed, x, z), h, $"moguls at ({x}, {z})");
+                                Assert.AreEqual(0.0, CourseMap.CouloirWall(seed, x, z));
+                                break;
+                            default:
+                                Assert.AreEqual(0.0, h, $"nothing at ({x}, {z})");
+                                break;
+                        }
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public void RollerRoom_ClearsTheCouloirAndMoguls()
+        {
+            for (double z = -100; z < 8900; z += 10) Assert.AreEqual(1.0, CourseMap.RollerRoom(z), $"mountain {z}");
+            for (int cycle = 0; cycle < 3; cycle++)
+            {
+                double g0 = CourseMap.SectionStart(CourseSection.Glacier, cycle);
+                double c0 = CourseMap.SectionStart(CourseSection.Couloir, cycle);
+                double t0 = CourseMap.SectionStart(CourseSection.TreeLine, cycle);
+                double m0 = CourseMap.SectionStart(CourseSection.Moguls, cycle);
+                double m1 = CourseMap.SectionEnd(CourseSection.Moguls, cycle);
+                for (double z = g0 + (cycle == 0 ? 0 : 100); z <= c0 - 100; z += 1) Assert.AreEqual(1.0, CourseMap.RollerRoom(z), $"glacier {z}");
+                for (double z = c0; z < t0; z += 1) Assert.AreEqual(0.0, CourseMap.RollerRoom(z), $"couloir {z}");
+                for (double z = t0 + 100; z <= m0 - 100; z += 1) Assert.AreEqual(1.0, CourseMap.RollerRoom(z), $"tree line {z}");
+                for (double z = m0; z < m1; z += 1) Assert.AreEqual(0.0, CourseMap.RollerRoom(z), $"moguls {z}");
+            }
+
+            for (double z = 8800; z < 20000; z += 0.05)
+            {
+                Assert.Less(Math.Abs(CourseMap.RollerRoom(z + 0.05) - CourseMap.RollerRoom(z)), 0.002, $"no step at {z}");
+            }
+        }
+
+        // ---- Couloir ------------------------------------------------------------------
+
+        // Every gully across [-3000, 3000) at z, by index
+        private static SortedDictionary<int, CouloirGully> Gullies(int seed, double z)
+        {
+            var found = new SortedDictionary<int, CouloirGully>();
+            for (double x = -3000; x < 3000; x += 2)
+            {
+                Assert.IsTrue(CourseMap.TryGetGully(seed, x, z, out CouloirGully g), $"every x is in a gully ({x}, {z})");
+                found[g.Index] = g;
+            }
+            return found;
+        }
+
+        [Test]
+        public void Couloir_GulliesAreSpacedAndSized()
+        {
+            foreach (int seed in Seeds)
+            {
+                for (int cycle = 0; cycle < 4; cycle++)
+                {
+                    foreach (double v in new[] { 300.0, 600.0, 900.0 })
+                    {
+                        double z = CourseMap.SectionStart(CourseSection.Couloir, cycle) + v;
+                        var gullies = new List<CouloirGully>(Gullies(seed, z).Values);
+                        Assert.Greater(gullies.Count, 35);
+                        for (int i = 0; i < gullies.Count; i++)
+                        {
+                            CouloirGully g = gullies[i];
+                            Assert.That(g.FloorRightX - g.FloorLeftX, Is.InRange(30.0, 40.0), "floors are 30-40 m wide");
+                            Assert.That(g.LeftRidgeHeight, Is.InRange(25.0, 40.0), "ridges stand 25-40 m");
+                            Assert.That(g.RightRidgeHeight, Is.InRange(25.0, 40.0), "ridges stand 25-40 m");
+                            Assert.Less(g.LeftRidgeX, g.FloorLeftX);
+                            Assert.Less(g.FloorLeftX, g.CentreX);
+                            Assert.Less(g.CentreX, g.FloorRightX);
+                            Assert.Less(g.FloorRightX, g.RightRidgeX);
+                            if (i > 0)
+                            {
+                                CouloirGully left = gullies[i - 1];
+                                Assert.AreEqual(g.Index - 1, left.Index, "neighbours are numbered in order");
+                                Assert.That(g.CentreX - left.CentreX, Is.InRange(120.0, 160.0), "a gully every 120-160 m");
+                                Assert.AreEqual(left.RightRidgeX, g.LeftRidgeX, 1e-9, "they share the ridge between them");
+                                Assert.AreEqual(left.RightRidgeHeight, g.LeftRidgeHeight, 1e-9);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public void Couloir_WallsRiseFromTheFloorToTheRidge()
+        {
+            foreach (int seed in Seeds)
+            {
+                double z = CourseMap.SectionStart(CourseSection.Couloir, 1) + 640;
+                foreach (CouloirGully g in Gullies(seed, z).Values)
+                {
+                    if (g.CentreX < -1000 || g.CentreX > 1000) continue;
+                    for (double x = g.FloorLeftX + 0.01; x < g.FloorRightX; x += 0.5)
+                    {
+                        Assert.AreEqual(0.0, CourseMap.CouloirWall(seed, x, z), $"flat floor at {x}");
+                        Assert.IsTrue(CourseMap.TryGetGully(seed, x, z, out CouloirGully on) && on.OnFloor && on.Index == g.Index);
+                    }
+
+                    double last = 0;
+                    for (double x = g.FloorRightX; x <= g.RightRidgeX; x += 0.5)
+                    {
+                        double h = CourseMap.CouloirWall(seed, x, z);
+                        Assert.GreaterOrEqual(h, last - 1e-12, $"the wall only rises toward the ridge ({x})");
+                        last = h;
+                    }
+                    Assert.AreEqual(g.RightRidgeHeight, CourseMap.CouloirWall(seed, g.RightRidgeX, z), 1e-9, "the ridge's full height on its line");
+                }
+            }
+        }
+
+        [Test]
+        public void Couloir_LowerWallsAreSnow_UpperWallsAndRidgesAreRock()
+        {
+            foreach (int seed in Seeds)
+            {
+                for (int cycle = 0; cycle < 3; cycle++)
+                {
+                    double z = CourseMap.SectionStart(CourseSection.Couloir, cycle) + 500;
+                    foreach (CouloirGully g in Gullies(seed, z).Values)
+                    {
+                        if (g.CentreX < -1500 || g.CentreX > 1500) continue;
+                        double snowTo = double.NaN;
+                        for (double x = g.FloorRightX; x <= g.RightRidgeX; x += 0.25)
+                        {
+                            double h = CourseMap.CouloirWall(seed, x, z);
+                            double rock = CourseMap.CouloirRock(seed, x, z);
+                            double slope = Math.Abs(CourseMap.CouloirWall(seed, x + 0.25, z) - CourseMap.CouloirWall(seed, x - 0.25, z)) / 0.5;
+                            if (h < CourseMap.RockHeightFrom) Assert.AreEqual(0.0, rock, $"no rock low on the wall ({x}, {z})");
+                            if (rock < 0.5)
+                            {
+                                Assert.Less(slope, 1.0, $"snow is under 45 degrees ({x}, {z}): carvable");
+                                snowTo = x;
+                            }
+                            else
+                            {
+                                Assert.Greater(h / g.RightRidgeHeight, 0.42, $"rock only on the upper wall ({x}, {z})");
+                            }
+                        }
+
+                        Assert.Greater(snowTo - g.FloorRightX, 25.0, "a band of carvable snow above the floor");
+                        Assert.Less(snowTo, g.RightRidgeX - 8, "rock below the ridge");
+                        Assert.GreaterOrEqual(CourseMap.CouloirRock(seed, g.RightRidgeX, z), 0.99, "the ridge top is rock");
+                        Assert.AreEqual(0.0, CourseMap.CouloirRock(seed, g.CentreX, z), "the floor is snow");
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public void Couloir_FloorsAndSnowNeverClimb()
+        {
+            // The floors and the snow walls (with the grade) fall all the way down the couloir, the ramps included
+            foreach (int seed in Seeds)
+            {
+                for (int cycle = 0; cycle < 2; cycle++)
+                {
+                    double start = CourseMap.SectionStart(CourseSection.Couloir, cycle);
+                    for (double v = 0.5; v < CourseMap.CouloirLength; v += 2)
+                    {
+                        double z = start + v;
+                        double fall = CourseMap.Drop(z + 0.5) - CourseMap.Drop(z - 0.5);
+                        for (double x = -600; x < 600; x += 3)
+                        {
+                            if (CourseMap.CouloirRock(seed, x, z) >= 0.5) continue;
+                            double climb = CourseMap.CouloirWall(seed, x, z + 0.5) - CourseMap.CouloirWall(seed, x, z - 0.5) - fall;
+                            Assert.Less(climb, -0.05, $"seed {seed}: the snow climbs at ({x}, {z})");
+                        }
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public void Couloir_WallsRiseOverTheEntry_AndFallAwayAtTheExit()
+        {
+            foreach (int seed in Seeds)
+            {
+                double start = CourseMap.SectionStart(CourseSection.Couloir, 0);
+                double end = CourseMap.SectionEnd(CourseSection.Couloir, 0);
+                double Highest(double z)
+                {
+                    double best = 0;
+                    for (double x = -400; x < 400; x += 1) best = Math.Max(best, CourseMap.CouloirWall(seed, x, z));
+                    return best;
+                }
+
+                Assert.AreEqual(0.0, Highest(start), "no walls where the couloir starts");
+                Assert.AreEqual(0.0, Highest(start - 1), "nor before it");
+                Assert.That(Highest(start + 100), Is.InRange(12.5, 20.0), "half height half way up the entry");
+                Assert.That(Highest(start + 200), Is.InRange(25.0, 40.0), "full height after the entry");
+                Assert.That(Highest(end - 80), Is.InRange(12.5, 20.0), "half height half way down the exit");
+                Assert.Less(Highest(end - 1), 0.01, "the walls are gone where the tree line starts");
+                Assert.AreEqual(0.0, Highest(end));
+            }
+        }
+
+        [Test]
+        public void NearestFloorX_IsOnAFloor()
+        {
+            foreach (int seed in Seeds)
+            {
+                double start = CourseMap.SectionStart(CourseSection.Couloir, 0);
+                for (double v = 210; v < 1030; v += 41)
+                {
+                    double z = start + v;
+                    for (double x = -700; x < 700; x += 1.7)
+                    {
+                        double floor = CourseMap.NearestFloorX(seed, x, z, 3);
+                        Assert.IsTrue(CourseMap.TryGetGully(seed, floor, z, out CouloirGully g));
+                        Assert.IsTrue(g.OnFloor, $"({x}, {z}) goes to the floor");
+                        Assert.GreaterOrEqual(floor, g.FloorLeftX + 3 - 1e-9);
+                        Assert.LessOrEqual(floor, g.FloorRightX - 3 + 1e-9);
+                        Assert.LessOrEqual(Math.Abs(floor - x), 66.5, "the floor below, not a far one");
+                        CourseMap.TryGetGully(seed, x, z, out CouloirGully here);
+                        Assert.AreEqual(here.Index, g.Index, "the gully whose wall it is on");
+                        if (here.OnFloor && x >= here.FloorLeftX + 3 && x <= here.FloorRightX - 3) Assert.AreEqual(x, floor, "already on the floor");
+                    }
+                }
+
+                Assert.AreEqual(123.0, CourseMap.NearestFloorX(seed, 123, 5000, 3), "outside the couloir");
+                Assert.AreEqual(123.0, CourseMap.NearestFloorX(seed, 123, CourseMap.SectionStart(CourseSection.TreeLine, 0) + 10, 3));
+            }
+        }
+
+        [Test]
+        public void GullyCentreX_FollowsTheGully()
+        {
+            foreach (int seed in Seeds)
+            {
+                double start = CourseMap.SectionStart(CourseSection.Couloir, 2);
+                for (double v = 0; v < CourseMap.CouloirLength; v += 50)
+                {
+                    double z = start + v;
+                    for (double x = -500; x < 500; x += 23)
+                    {
+                        CourseMap.TryGetGully(seed, x, z, out CouloirGully g);
+                        Assert.AreEqual(g.CentreX, CourseMap.GullyCentreX(seed, g.Cycle, g.Index, z), 1e-9);
+                        double ahead = CourseMap.GullyCentreX(seed, g.Cycle, g.Index, z + 10);
+                        Assert.LessOrEqual(Math.Abs(ahead - g.CentreX), 10 * 2 * Math.PI * CourseMap.CouloirSway / CourseMap.CouloirSwayWavelength + 1e-9,
+                            "the gullies sway gently");
+                    }
+                }
+            }
+        }
+
+        // ---- Moguls -------------------------------------------------------------------
+
+        [Test]
+        public void Moguls_CrestsAndTroughsSitOnVertices()
+        {
+            // A 64 m x 48 m window of 4 m vertices holds 4 x 4 lattice cells: 16 crests and 32 troughs, at full height
+            foreach (int seed in Seeds)
+            {
+                for (int cycle = 0; cycle < 6; cycle++)
+                {
+                    double z0 = CourseMap.SectionStart(CourseSection.Moguls, cycle) + 400;
+                    int crests = 0, troughs = 0;
+                    for (int i = 0; i < 16; i++)
+                    {
+                        for (int j = 0; j < 12; j++)
+                        {
+                            double shade = CourseMap.MogulShade(seed, -128 + 4 * i, z0 + 4 * j);
+                            if (Math.Abs(shade - 1) < 1e-9) crests++;
+                            if (Math.Abs(shade) < 1e-9) troughs++;
+                        }
+                    }
+                    Assert.AreEqual(16, crests, $"seed {seed} cycle {cycle}: crests on vertices");
+                    Assert.AreEqual(32, troughs, $"seed {seed} cycle {cycle}: troughs on vertices");
+                }
+            }
+        }
+
+        [Test]
+        public void Moguls_StandTheirHeight_AroundThePlainSlope()
+        {
+            foreach (int seed in Seeds)
+            {
+                double z0 = CourseMap.SectionStart(CourseSection.Moguls, 1) + 200;
+                double sum = 0;
+                int count = 0;
+                double lowest = double.MaxValue, highest = double.MinValue;
+                for (double x = -240; x < 240; x += 1)
+                {
+                    for (double z = z0; z < z0 + 480; z += 1)
+                    {
+                        double h = CourseMap.MogulHeight(seed, x, z);
+                        sum += h;
+                        count++;
+                        lowest = Math.Min(lowest, h);
+                        highest = Math.Max(highest, h);
+                    }
+                }
+                Assert.Less(Math.Abs(sum / count), 0.02, "the field neither lifts nor sinks the slope");
+                Assert.That(highest - lowest, Is.InRange(1.2, 1.6), "trough to crest");
+                Assert.That(-lowest, Is.InRange(1.2 * 5.0 / 27.0 - 1e-9, 1.6 * 5.0 / 27.0 + 1e-9), "the troughs' depth");
+            }
+        }
+
+        [Test]
+        public void Moguls_ClimbAndFall_AsDrawn()
+        {
+            // The 4 m triangles the terrain draws (and collides with): with the field's grade some uphill
+            // faces climb, so the board slows on them, and nothing is steeper than the slope tests allow
+            foreach (int seed in Seeds)
+            {
+                double z0 = CourseMap.SectionStart(CourseSection.Moguls, 0) + 200;
+                int faces = 0, climbing = 0;
+                double steepest = 0, biggestClimb = double.MinValue;
+                for (int i = -40; i < 40; i++)
+                {
+                    for (int j = 0; j < 180; j++)
+                    {
+                        double x = 4 * i, z = z0 + 4 * j;
+                        double h00 = Height(seed, x, z), h10 = Height(seed, x + 4, z);
+                        double h01 = Height(seed, x, z + 4), h11 = Height(seed, x + 4, z + 4);
+
+                        // TerrainSurface.PlanarHeight's two triangles: (0,0),(1,1),(1,0) and (0,0),(0,1),(1,1)
+                        foreach (var (gx, gz) in new[] { ((h10 - h00) / 4, (h11 - h10) / 4), ((h11 - h01) / 4, (h01 - h00) / 4) })
+                        {
+                            faces++;
+                            if (gz > 0) climbing++;
+                            biggestClimb = Math.Max(biggestClimb, gz);
+                            steepest = Math.Max(steepest, Math.Sqrt(gx * gx + gz * gz));
+                        }
+                    }
+                }
+
+                Assert.Greater(climbing, faces * 0.05, $"seed {seed}: uphill faces climb ({climbing} of {faces})");
+                Assert.Greater(biggestClimb, 0.08, $"seed {seed}: the steepest climb");
+                Assert.Less(biggestClimb, 0.15, $"seed {seed}: no wall to ride into");
+                Assert.Less(steepest, 0.65, $"seed {seed}: under the 0.75 limit");
+            }
+        }
+
+        private static double Height(int seed, double x, double z) => CourseMap.SectionHeight(seed, x, z) - CourseMap.Drop(z);
+
+        [Test]
+        public void Moguls_FadeInAndOut()
+        {
+            foreach (int seed in Seeds)
+            {
+                double start = CourseMap.SectionStart(CourseSection.Moguls, 0);
+                double end = CourseMap.SectionEnd(CourseSection.Moguls, 0);
+                double Biggest(double z)
+                {
+                    double best = 0;
+                    for (double x = -100; x < 100; x += 0.5) best = Math.Max(best, Math.Abs(CourseMap.MogulHeight(seed, x, z)));
+                    return best;
+                }
+
+                Assert.AreEqual(0.0, Biggest(start));
+                Assert.LessOrEqual(Biggest(start + 40), 0.5 * 1.6 * (1 - 5.0 / 27.0) + 1e-9, "half size half way in");
+                Assert.Less(Biggest(end - 1e-3), 1e-6);
+                Assert.AreEqual(0.0, Biggest(end));
+            }
+        }
+
+        // ---- Tree line ------------------------------------------------------------------
+
+        private static List<CourseMapTreeKey> Keys(List<TreeLineTree> trees)
+        {
+            var keys = new List<CourseMapTreeKey>();
+            foreach (TreeLineTree t in trees) keys.Add(new CourseMapTreeKey(t));
+            keys.Sort();
+            return keys;
+        }
+
+        [Test]
+        public void TreeLine_TreesAreFixed_AndTileThePlane()
+        {
+            foreach (int seed in Seeds)
+            {
+                double z0 = CourseMap.SectionStart(CourseSection.TreeLine, 1) - 100;
+                var whole = new List<TreeLineTree>();
+                var again = new List<TreeLineTree>();
+                int n = CourseMap.TreesInRect(seed, -300, z0, 300, z0 + 700, whole);
+                CourseMap.TreesInRect(seed, -300, z0, 300, z0 + 700, again);
+                Assert.AreEqual(n, whole.Count);
+                Assert.Greater(n, 1000);
+                for (int i = 0; i < n; i++)
+                {
+                    Assert.AreEqual(whole[i].X, again[i].X);
+                    Assert.AreEqual(whole[i].Z, again[i].Z);
+                    Assert.AreEqual(whole[i].Height, again[i].Height);
+                }
+
+                var parts = new List<TreeLineTree>();
+                double[] xs = { -300, -77.3, 0, 151.9, 300 };
+                double[] zs = { z0, z0 + 213.7, z0 + 456.1, z0 + 700 };
+                for (int a = 0; a + 1 < xs.Length; a++)
+                {
+                    for (int b = 0; b + 1 < zs.Length; b++)
+                    {
+                        CourseMap.TreesInRect(seed, xs[a], zs[b], xs[a + 1], zs[b + 1], parts);
+                    }
+                }
+                CollectionAssert.AreEqual(Keys(whole), Keys(parts), "each tree in exactly one of the rectangles");
+            }
+        }
+
+        [Test]
+        public void TreeLine_TreesKeepToTheirPlan()
+        {
+            var trees = new List<TreeLineTree>();
+            foreach (int seed in Seeds)
+            {
+                for (int cycle = 0; cycle < 3; cycle++)
+                {
+                    double start = CourseMap.SectionStart(CourseSection.TreeLine, cycle);
+                    trees.Clear();
+                    CourseMap.TreesInRect(seed, -400, start - 50, 400, start + CourseMap.TreeLineLength + 50, trees);
+                    foreach (TreeLineTree t in trees)
+                    {
+                        double v = t.Z - start;
+                        Assert.That(v, Is.InRange(0.0, CourseMap.TreeLineLength), "only in the tree line");
+                        for (int k = 1; k < 7; k++) Assert.GreaterOrEqual(Math.Abs(v - 200 * k), 8.0, "the clearings stay open");
+
+                        Assert.IsTrue(CourseMap.TryGetLane(seed, t.X, t.Z, out TreeLineLane lane));
+                        Assert.That(t.Variant, Is.InRange(0, 7));
+                        Assert.That(t.Yaw, Is.InRange(0.0, 360.0));
+                        switch (t.Role)
+                        {
+                            case TreeLineRole.Edge:
+                                Assert.That(t.Height, Is.InRange(22.0, 28.0));
+                                Assert.That(t.Lean, Is.InRange(0.0, 16.0));
+                                Assert.AreEqual(TreeLineLaneKind.Tunnel, lane.Kind, "edge trees line tunnels");
+                                Assert.Greater((lane.CentreX - t.X) * t.LeanSide, 0, "edge trees lean over their corridor");
+                                double top = t.X + t.LeanSide * t.Height * Math.Sin(t.Lean * Math.PI / 180);
+                                Assert.Less(Math.Abs(top - lane.CentreX), 1.75, "the tops nearly meet over the corridor");
+                                Assert.AreEqual(1.0f, t.Keep);
+                                break;
+                            case TreeLineRole.Backing:
+                                Assert.That(t.Height, Is.InRange(20.0, 28.0));
+                                Assert.AreEqual(0.0, t.Lean);
+                                Assert.AreEqual(TreeLineLaneKind.Tunnel, lane.Kind);
+                                break;
+                            case TreeLineRole.Filler:
+                                Assert.That(t.Height, Is.InRange(18.0, 28.0));
+                                Assert.AreEqual(TreeLineLaneKind.Tunnel, lane.Kind);
+                                break;
+                            case TreeLineRole.Glade:
+                                Assert.That(t.Height, Is.InRange(18.0, 26.0));
+                                Assert.AreEqual(TreeLineLaneKind.Glade, lane.Kind);
+                                break;
+                        }
+
+                        if (lane.Kind == TreeLineLaneKind.Tunnel)
+                        {
+                            Assert.GreaterOrEqual(Math.Abs(t.X - lane.CentreX), lane.HalfWidth + 1.0, "no trunk in a tunnel's corridor");
+                            Assert.That(2 * lane.HalfWidth, Is.InRange(8.0, 12.0), "corridors 8-12 m wide");
+                        }
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public void TreeLine_EveryClearLineRunsOpen()
+        {
+            // From any point of a segment, the clear line TryGetLane gives runs down to the segment's end with no
+            // trunk within 2 m: the forest is lanes, never a wall across the fall line
+            var near = new List<TreeLineTree>();
+            foreach (int seed in Seeds)
+            {
+                double start = CourseMap.SectionStart(CourseSection.TreeLine, 0);
+                for (int segment = 0; segment < 7; segment++)
+                {
+                    double top = start + 200 * segment + 10;
+                    double bottom = start + 200 * (segment + 1) - 10;
+                    for (double x = -300; x < 300; x += 7.1)
+                    {
+                        Assert.IsTrue(CourseMap.TryGetLane(seed, x, top, out TreeLineLane lane));
+                        double offset = lane.ClearX - lane.CentreX;
+                        Assert.LessOrEqual(Math.Abs(lane.ClearX - x), 24.5, "a clear line within half a module");
+                        for (double z = top; z < bottom; z += 2)
+                        {
+                            CourseMap.TryGetLane(seed, lane.CentreX, z, out TreeLineLane here);
+                            double clearX = here.CentreX + offset;
+                            double gap = CourseMap.NearestTree(seed, clearX, z, 3, near);
+                            Assert.GreaterOrEqual(gap, 2.0, $"seed {seed}: a trunk on the clear line at ({clearX}, {z})");
+                        }
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public void TreeLine_LanesMixTunnelsAndGlades()
+        {
+            int tunnels = 0, glades = 0;
+            foreach (int seed in Seeds)
+            {
+                for (int cycle = 0; cycle < 4; cycle++)
+                {
+                    double start = CourseMap.SectionStart(CourseSection.TreeLine, cycle);
+                    for (int segment = 0; segment < 7; segment++)
+                    {
+                        double z = start + 200 * segment + 100;
+                        for (double x = -2400; x < 2400; x += 48)
+                        {
+                            CourseMap.TryGetLane(seed, x, z, out TreeLineLane lane);
+                            if (lane.Kind == TreeLineLaneKind.Tunnel) tunnels++;
+                            if (lane.Kind == TreeLineLaneKind.Glade) glades++;
+                        }
+                    }
+                }
+            }
+            double share = tunnels / (double)(tunnels + glades);
+            Assert.That(share, Is.InRange(0.42, 0.58), "about half the lanes are tunnels");
+
+            Assert.IsTrue(CourseMap.TryGetLane(42, 0, CourseMap.SectionStart(CourseSection.TreeLine, 0) + 200, out TreeLineLane clearing));
+            Assert.AreEqual(TreeLineLaneKind.Clearing, clearing.Kind);
+            Assert.IsFalse(CourseMap.TryGetLane(42, 0, CourseMap.SectionStart(CourseSection.TreeLine, 0) - 1, out _));
+            Assert.AreEqual(7.0, CourseMap.NearestClearX(42, 7, 5000), "outside the tree line");
+        }
+
+        [Test]
+        public void TreeLine_ChunksStayWithinTheirCount()
+        {
+            var trees = new List<TreeLineTree>();
+            foreach (int seed in Seeds)
+            {
+                for (int cycle = 0; cycle < 3; cycle++)
+                {
+                    double start = CourseMap.SectionStart(CourseSection.TreeLine, cycle);
+                    for (double z = start + 128; z + 256 <= start + CourseMap.TreeLineLength; z += 256)
+                    {
+                        for (double x = -640; x < 640; x += 256)
+                        {
+                            trees.Clear();
+                            int n = CourseMap.TreesInRect(seed, x, z, x + 256, z + 256, trees);
+                            Assert.That(n, Is.InRange(600, 1000), $"trees in the chunk at ({x}, {z})");
+                        }
+                    }
+                }
+
+                trees.Clear();
+                Assert.AreEqual(0, CourseMap.TreesInRect(seed, -128, 5000, 128, 5256, trees), "none on the mountain");
+                Assert.AreEqual(0, CourseMap.TreesInRect(seed, -128, CourseMap.SectionStart(CourseSection.Moguls, 0) + 20, 128,
+                    CourseMap.SectionStart(CourseSection.Moguls, 0) + 276, trees), "none in the moguls");
+            }
+        }
+
+        // ---- Salts -------------------------------------------------------------------
+
+        [Test]
+        public void Salts_AreUnique_AndKeepOffTheOthers()
+        {
+            var ours = new List<int>();
+            foreach (FieldInfo field in typeof(CourseMap).GetFields(BindingFlags.Public | BindingFlags.Static))
+            {
+                if (field.IsLiteral && field.FieldType == typeof(int) && field.Name.StartsWith("Salt", StringComparison.Ordinal))
+                {
+                    ours.Add((int)field.GetRawConstantValue());
+                }
+            }
+            Assert.AreEqual(16, ours.Count);
+
+            var others = new List<int>();
+            foreach (Type type in new[] { typeof(TerrainFeatures), typeof(RunLayout), typeof(GlacierLayout), typeof(GlacierMesh), typeof(StructureLayout) })
+            {
+                foreach (FieldInfo field in type.GetFields(BindingFlags.Public | BindingFlags.Static))
+                {
+                    if (field.IsLiteral && field.FieldType == typeof(int) && field.Name.StartsWith("Salt", StringComparison.Ordinal))
+                    {
+                        others.Add((int)field.GetRawConstantValue());
+                    }
+                }
+            }
+
+            foreach (int salt in ours)
+            {
+                Assert.That(salt, Is.InRange(141, 159), "CourseMap's block");
+                Assert.AreEqual(1, ours.FindAll(other => other == salt).Count, $"salt {salt} is used more than once");
+                Assert.IsFalse(others.Contains(salt), $"salt {salt} is another layout's");
+            }
+        }
+
+        // Sorts trees by position for set comparisons
+        private readonly struct CourseMapTreeKey : IComparable<CourseMapTreeKey>, IEquatable<CourseMapTreeKey>
+        {
+            private readonly double _x;
+            private readonly double _z;
+
+            public CourseMapTreeKey(TreeLineTree t)
+            {
+                _x = t.X;
+                _z = t.Z;
+            }
+
+            public int CompareTo(CourseMapTreeKey other)
+            {
+                int c = _x.CompareTo(other._x);
+                return c != 0 ? c : _z.CompareTo(other._z);
+            }
+
+            public bool Equals(CourseMapTreeKey other) => _x.Equals(other._x) && _z.Equals(other._z);
+
+            public override bool Equals(object obj) => obj is CourseMapTreeKey other && Equals(other);
+
+            public override int GetHashCode() => _x.GetHashCode() * 31 + _z.GetHashCode();
+
+            public override string ToString() => $"({_x}, {_z})";
+        }
+    }
+}

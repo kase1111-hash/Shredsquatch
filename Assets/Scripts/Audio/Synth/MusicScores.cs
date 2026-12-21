@@ -63,9 +63,11 @@ namespace Shredsquatch.Audio.Synth
     }
 
     /// <summary>
-    /// The three compositions. All are in A minor on a strict sixteenth-note grid, built from
-    /// chord tones and the A minor pentatonic scale, so they are consonant by construction and
-    /// can be crossfaded into one another at any point.
+    /// The six compositions. All are in A minor (or its relative, C major) on a strict
+    /// sixteenth-note grid, built from chord tones and the A minor pentatonic scale, so they are
+    /// consonant by construction and can be crossfaded into one another at any point. Only the
+    /// chase leaves the white keys, for its E major chord's G sharp; the four the day rides to
+    /// (Morning, Ride, Evening, Night) never do, since they fade into one another over seconds.
     /// </summary>
     internal static class MusicScores
     {
@@ -74,7 +76,7 @@ namespace Shredsquatch.Audio.Synth
         private const int F3 = 53, G3 = 55, Gs3 = 56, A3 = 57, B3 = 59;
         private const int C4 = 60, D4 = 62, E4 = 64, F4 = 65, G4 = 67, A4 = 69, B4 = 71;
         private const int C5 = 72, D5 = 74, E5 = 76, F5 = 77, G5 = 79, Gs5 = 80, A5 = 81, B5 = 83;
-        private const int C6 = 84, D6 = 86;
+        private const int C6 = 84, D6 = 86, E6 = 88;
         private const int Rest = 0;
 
         public static Score Build(MusicTrack track, int sampleRate)
@@ -84,6 +86,9 @@ namespace Shredsquatch.Audio.Synth
                 case MusicTrack.Menu: return Menu(sampleRate);
                 case MusicTrack.Ride: return Ride(sampleRate);
                 case MusicTrack.Chase: return Chase(sampleRate);
+                case MusicTrack.Morning: return Morning(sampleRate);
+                case MusicTrack.Evening: return Evening(sampleRate);
+                case MusicTrack.Night: return Night(sampleRate);
                 default: throw new ArgumentOutOfRangeException(nameof(track));
             }
         }
@@ -320,6 +325,233 @@ namespace Shredsquatch.Audio.Synth
                 }
 
                 score.Add(Instrument.Lead, bar, 0f, 15.5f, line[bar], 0.09f, 0.4f);
+            }
+            return score;
+        }
+
+        /// <summary>
+        /// The dawn's track. 112 BPM, 16 bars. C - G - Am - F, a bar each (the riding track's
+        /// chords, started on C): a half-time kick, a soft backbeat, off-beat hats, the riding
+        /// track's pluck arpeggio and the menu's bells over it, climbing in the second eight
+        /// bars. Lighter and brighter than the riding track it gives way to at 3 km.
+        /// </summary>
+        private static Score Morning(int sampleRate)
+        {
+            var score = new Score(112, 16, sampleRate)
+            {
+                Peak = 0.65f,
+                Drive = 0.9f,
+                EchoSteps = 3f,
+                EchoFeedback = 0.35f,
+                EchoMix = 0.5f,
+                ReverbSeconds = 1.6f,
+                ReverbMix = 0.6f
+            };
+
+            int[] roots = { C3, G2, A2, F2 };
+            int[][] arpeggios =
+            {
+                new[] { C4, G4, C5, G4, E5, G4, C5, G4 },
+                new[] { B3, D4, G4, D4, B4, D4, G4, D4 },
+                new[] { A3, E4, A4, E4, C5, E4, A4, E4 },
+                new[] { A3, C4, F4, C4, A4, C4, F4, C4 }
+            };
+            float[] accents = { 1f, 0.7f, 0.85f, 0.7f, 1f, 0.7f, 0.85f, 0.7f };
+
+            // Three bell notes a bar, on the second, ninth and thirteenth sixteenths; the second
+            // eight bars take the figure an octave or so higher
+            int[][] bells =
+            {
+                new[] { E5, G5, C6 }, new[] { D5, G5, B5 }, new[] { C5, E5, A5 }, new[] { C5, F5, A5 },
+                new[] { G5, C6, E6 }, new[] { G5, B5, D6 }, new[] { A5, C6, E6 }, new[] { A5, F5, C5 }
+            };
+            int[] bellSteps = { 2, 8, 12 };
+
+            for (int bar = 0; bar < score.Bars; bar++)
+            {
+                int chord = bar % 4;
+                bool secondHalf = bar >= 8;
+                bool fill = bar % 8 == 7;
+
+                Drums(score, Instrument.Kick, bar, fill ? "x.....x.x.x....." : "x.......x.......", 0.5f, 0f);
+                Drums(score, Instrument.Snare, bar, "............x...", 0.32f, 0.2f);
+                Drums(score, Instrument.HatClosed, bar, "..x...x...x...x.", 0.24f, 0f);
+                if (fill)
+                {
+                    // A tom pickup into the next phrase, as the riding track has: it also gives
+                    // the loop's last sixteenth the energy its first one has (the seam)
+                    score.Add(Instrument.Tom, bar, 13f, 1f, C3, 0.36f, 0.1f);
+                    score.Add(Instrument.Tom, bar, 14f, 1f, C3, 0.46f, 0.1f);
+                    score.Add(Instrument.Tom, bar, 15f, 1f, G2, 0.6f, 0.1f);
+                }
+
+                score.Add(Instrument.SubBass, bar, 0f, 6f, roots[chord], 0.26f, 0f);
+                score.Add(Instrument.SubBass, bar, 8f, 6f, roots[chord], 0.2f, 0f);
+
+                for (int i = 0; i < 8; i++)
+                {
+                    score.Add(Instrument.Pluck, bar, i * 2, 2f, arpeggios[chord][i], 0.24f * accents[i], 0.5f);
+                }
+
+                int[] figure = bells[(secondHalf ? 4 : 0) + chord];
+                for (int i = 0; i < bellSteps.Length; i++)
+                {
+                    score.Add(Instrument.Bell, bar, bellSteps[i], 4f, figure[i], 0.22f, 0.6f);
+                }
+            }
+            return score;
+        }
+
+        /// <summary>
+        /// The dusk's track. 116 BPM, 16 bars. F - G - Em - Am, a bar each (warmer, and a little
+        /// wistful): a pad under everything, the riding track's off-beat bass, four-on-the-floor
+        /// drums at a lower level, a sixteenth-note arpeggio with a longer echo, and a low lead
+        /// over the second eight bars.
+        /// </summary>
+        private static Score Evening(int sampleRate)
+        {
+            var score = new Score(116, 16, sampleRate)
+            {
+                Peak = 0.7f,
+                Drive = 1f,
+                EchoSteps = 3f,
+                EchoFeedback = 0.42f,
+                EchoMix = 0.55f,
+                ReverbSeconds = 1.8f,
+                ReverbMix = 0.6f
+            };
+
+            int[] roots = { F2, G2, E2, A2 };
+            int[][] chords =
+            {
+                new[] { A3, C4, F4 },
+                new[] { G3, B3, D4 },
+                new[] { G3, B3, E4 },
+                new[] { A3, C4, E4 }
+            };
+            int[][] arpeggios =
+            {
+                new[] { F3, C4, F4, A4 },
+                new[] { G3, D4, G4, B4 },
+                new[] { E3, B3, E4, G4 },
+                new[] { A3, E4, A4, C5 }
+            };
+            (int note, int steps)[][] lead =
+            {
+                new[] { (C5, 6), (A4, 2), (G4, 4), (A4, 4) },
+                new[] { (B4, 6), (D5, 2), (B4, 4), (G4, 4) },
+                new[] { (E5, 6), (D5, 2), (B4, 4), (G4, 4) },
+                new[] { (A4, 8), (E4, 4), (Rest, 4) },
+                new[] { (C5, 6), (D5, 2), (E5, 4), (F5, 4) },
+                new[] { (D5, 6), (B4, 2), (G4, 4), (D5, 4) },
+                new[] { (E5, 6), (G5, 2), (E5, 4), (B4, 4) },
+                new[] { (A4, 4), (C5, 4), (E5, 6), (Rest, 2) }
+            };
+
+            for (int bar = 0; bar < score.Bars; bar++)
+            {
+                int chord = bar % 4;
+                bool secondHalf = bar >= 8;
+                bool fill = bar % 8 == 7;
+
+                Drums(score, Instrument.Kick, bar, "x...x...x...x...", 0.48f, 0f);
+                Drums(score, Instrument.Snare, bar, "....x.......x...", 0.4f, 0.15f);
+                Drums(score, Instrument.HatClosed, bar, fill ? "o.x.o.x.o.x.o..." : "o.x.o.x.o.x.o.x.", 0.2f, 0f);
+                if (fill)
+                {
+                    score.Add(Instrument.Tom, bar, 13f, 1f, A3, 0.32f, 0.1f);
+                    score.Add(Instrument.Tom, bar, 14f, 1f, E3, 0.4f, 0.1f);
+                    score.Add(Instrument.Tom, bar, 15f, 1f, A2, 0.5f, 0.1f);
+                }
+
+                foreach (int note in chords[chord])
+                {
+                    score.Add(Instrument.Pad, bar, 0f, 16f, note, 0.045f, 0.5f);
+                }
+
+                for (int beat = 0; beat < 4; beat++)
+                {
+                    score.Add(Instrument.SubBass, bar, beat * 4 + 2, 2f, roots[chord], 0.26f, 0f);
+                }
+
+                for (int i = 0; i < 16; i++)
+                {
+                    score.Add(Instrument.Pluck, bar, i, 1f, arpeggios[chord][i % 4], i % 4 == 0 ? 0.2f : 0.13f, 0.55f);
+                }
+
+                if (secondHalf) Melody(score, Instrument.Lead, bar, lead[bar - 8], 0.17f, 0.55f);
+            }
+            return score;
+        }
+
+        /// <summary>
+        /// The night's track. 96 BPM, 16 bars. Am - F - Dm - Em, two bars each, twice: a long
+        /// pad, a soft sub bass, a kick on one and the and of three, quiet hats and no snare, and
+        /// a sparse bell line that fills out in the second eight bars. Slow, dark and spacious,
+        /// but never silent: the rider is still riding.
+        /// </summary>
+        private static Score Night(int sampleRate)
+        {
+            var score = new Score(96, 16, sampleRate)
+            {
+                Peak = 0.62f,
+                Drive = 0.85f,
+                EchoSteps = 3f,
+                EchoFeedback = 0.4f,
+                EchoMix = 0.5f,
+                ReverbSeconds = 2.4f,
+                ReverbMix = 0.8f
+            };
+
+            int[] roots = { A2, F2, D3, E2 };
+            int[][] chords =
+            {
+                new[] { A3, C4, E4 },
+                new[] { A3, C4, F4 },
+                new[] { A3, D4, F4 },
+                new[] { G3, B3, E4 }
+            };
+            int[][] bells =
+            {
+                new[] { E5, A5 }, new[] { C6, B5 },
+                new[] { F5, A5 }, new[] { C6, A5 },
+                new[] { F5, D5 }, new[] { A5, F5 },
+                new[] { G5, E5 }, new[] { B5, E5 }
+            };
+
+            for (int bar = 0; bar < score.Bars; bar++)
+            {
+                int chord = (bar / 2) % 4;
+                bool secondHalf = bar >= 8;
+
+                if (bar % 2 == 0)
+                {
+                    foreach (int note in chords[chord])
+                    {
+                        score.Add(Instrument.Pad, bar, 0f, 32f, note, 0.06f, 0.5f);
+                    }
+                }
+
+                score.Add(Instrument.SubBass, bar, 0f, 8f, roots[chord], 0.12f, 0f);
+                score.Add(Instrument.SubBass, bar, 8f, 8f, roots[chord], 0.08f, 0f);
+
+                Drums(score, Instrument.Kick, bar, "x.........x.....", 0.42f, 0f);
+                Drums(score, Instrument.HatClosed, bar, "..o...o...o...x.", 0.18f, 0.1f);
+                if (bar % 8 == 7)
+                {
+                    // A soft low tom pickup at each phrase end, so the loop's tail is not much
+                    // quieter than its downbeat (the seam)
+                    score.Add(Instrument.Tom, bar, 14f, 1f, E3, 0.3f, 0.2f);
+                    score.Add(Instrument.Tom, bar, 15f, 1f, A2, 0.42f, 0.2f);
+                }
+
+                // The odd bars always, and every bar of the second half
+                if (secondHalf || bar % 2 == 1)
+                {
+                    int[] figure = bells[bar % 8];
+                    score.Add(Instrument.Bell, bar, 4f, 6f, figure[0], 0.24f, 0.7f);
+                    score.Add(Instrument.Bell, bar, 10f, 6f, figure[1], 0.2f, 0.7f);
+                }
             }
             return score;
         }

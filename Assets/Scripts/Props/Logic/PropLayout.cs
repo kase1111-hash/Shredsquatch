@@ -50,7 +50,9 @@ namespace Shredsquatch.Props
     /// the spawn. Signs go where they mean something: a trail sign at the top of every run, a
     /// warning beside the run-up of every drop and cliff, a HALFPIPE board where a chute opens,
     /// a row of GLACIER warnings above each ice field, a CREVASSE warning beside the top of
-    /// every crevasse and two friendly signs at the start.
+    /// every crevasse, a row of signs before each of the course's sections (THE COULOIR, TREE
+    /// LINE, MOGULS) and two friendly signs at the start. Nothing is scattered in the couloir or
+    /// the tree line, which the course dresses itself.
     /// </summary>
     public static class PropLayout
     {
@@ -73,6 +75,19 @@ namespace Shredsquatch.Props
         /// <summary>The GLACIER warnings stand this far above the first ice of a field, one every GlacierSignSpacing across.</summary>
         public const double GlacierWarning = 150;
         public const double GlacierSignSpacing = 96;
+
+        /// <summary>
+        /// From the second cycle on, the GLACIER row stands this far above the field: in the exit
+        /// ramp of the moguls before it, where the bumps fade out.
+        /// </summary>
+        public const double GlacierWarningLater = 40;
+
+        // The rows of signs before the course's sections (SectionRowZ), spaced as the GLACIER rows
+        public const double CouloirWarning = 150;      // THE COULOIR row: this far above the couloir (never on the ice)
+        public const double TreeLineSignBefore = 30;   // TREE LINE row: on the couloir's last, lowest walls
+        public const double MogulsSignAfter = 10;      // MOGULS row: where the first bumps are 4 % high
+        public const double SignWallLimit = 2;         // m of couloir wall a sign may stand on
+        public const double SignTrunkClear = 4;        // m from any tree-line trunk
 
         // Salts (TerrainFeatures.Hash/U01): 71-79 are the props'
         public const int SaltOn = 71;
@@ -187,13 +202,21 @@ namespace Shredsquatch.Props
 
         #region Scattered props
 
-        /// <summary>The chance that a cell holds a spot, by where it is on the mountain.</summary>
+        /// <summary>The chance that a cell holds a spot, by where it is on the mountain (none in the couloir or the tree line).</summary>
         public static double CellChance(double z)
         {
+            if (NoScatter(z)) return 0;
             if (z < ForestZ) return 0.28;
             if (z < ExtremeZ) return 0.25;      // the forest has drops (and their warnings) too
             if (z < GlacierLayout.StartZ) return 0.24;
             return 0.22;    // the snow between the ice fields (spots on the ice itself are refused)
+        }
+
+        // The couloir's walls and the tree line's trunks leave no room for scattered props
+        private static bool NoScatter(double z)
+        {
+            CourseSection section = CourseMap.SectionAt(z);
+            return section == CourseSection.Couloir || section == CourseSection.TreeLine;
         }
 
         private static void PlanCell(int seed, TerrainFeatureSettings s, int cx, int cz,
@@ -247,7 +270,7 @@ namespace Shredsquatch.Props
                 default:
                     int index = Math.Min(InfoTextTable.Length - 1, (int)(count * InfoTextTable.Length));
                     string text = InfoTextTable[index];
-                    if (text == BunnyHillText && midZ >= ForestZ) text = InfoTextTable[0];
+                    if (text == BunnyHillText && z >= CourseMap.BunnyEndZ) text = InfoTextTable[0];
                     plan.Text = text;
                     plan.Variant = InfoStyle(text);
                     plan.Yaw = (float)(turn * 15);
@@ -359,8 +382,8 @@ namespace Shredsquatch.Props
 
         /// <summary>
         /// True where a scattered prop of this radius may stand: past the spawn and off the start
-        /// lane, off reserved ground, runs and the strip cleared beside them, off the ice, off
-        /// the caller's ground and clear of every sign.
+        /// lane, off reserved ground, runs and the strip cleared beside them, off the ice, out of
+        /// the couloir and the tree line, off the caller's ground and clear of every sign.
         /// </summary>
         private static bool ScatterClear(int seed, TerrainFeatureSettings s, double x, double z, double r,
             List<PropPlan> signs, Func<double, double, bool> blocked)
@@ -368,6 +391,7 @@ namespace Shredsquatch.Props
             if (z - r < SpawnZ) return false;
             if (z - r < StartLaneZ && Math.Abs(x) < StartLaneHalfWidth + r) return false;
             if (GlacierLayout.IceAmount(seed, s, z - r) > 0 || GlacierLayout.IceAmount(seed, s, z + r) > 0) return false;
+            if (NoScatter(z - r) || NoScatter(z + r)) return false;
 
             for (int k = 0; k < 5; k++)
             {
@@ -410,6 +434,7 @@ namespace Shredsquatch.Props
             AddChuteSigns(seed, s, minX, minZ, maxX, maxZ, signs);
             AddGlacierSigns(seed, s, minX, minZ, maxX, maxZ, signs);
             AddCrevasseSigns(seed, s, minX, minZ, maxX, maxZ, signs);
+            AddSectionSigns(seed, s, minX, minZ, maxX, maxZ, signs);
         }
 
         // Two friendly signs where every run begins, either side of the way down
@@ -562,8 +587,8 @@ namespace Shredsquatch.Props
         {
             if (!GlacierLayout.Enabled(s)) return;
 
-            int band0 = Math.Max(0, (int)Math.Floor((minZ - GlacierLayout.StartZ) / GlacierLayout.BandLength) - 1);
-            int band1 = (int)Math.Floor((maxZ + GlacierWarning + 50 - GlacierLayout.StartZ) / GlacierLayout.BandLength) + 1;
+            int band0 = Math.Max(0, GlacierLayout.BandOf(minZ) - 1);
+            int band1 = Math.Max(0, GlacierLayout.BandOf(maxZ + GlacierWarning + 50)) + 1;
             double half = PropArt.WarningSignWidth(GlacierWord) * 0.5;
 
             for (int band = band0; band <= band1; band++)
@@ -592,19 +617,79 @@ namespace Shredsquatch.Props
         }
 
         /// <summary>
-        /// The z of band b's row of GLACIER warnings: GlacierWarning above the field's first ice,
-        /// or nearer it when the field above ends closer than that (always on snow).
+        /// The z of band b's row of GLACIER warnings: GlacierWarning above the first field's ice;
+        /// for the later fields GlacierWarningLater above it, in the exit ramp of the cycle before's
+        /// moguls (always on snow: that cycle's own field ended a couloir and a tree line earlier).
         /// </summary>
         public static double GlacierRowZ(int seed, int band)
         {
             double start = GlacierLayout.FieldStart(band);
-            double z = start - GlacierWarning;
-            if (band > 0)
+            if (band <= 0) return start - GlacierWarning;
+            return Math.Max(start - GlacierWarningLater, GlacierLayout.FieldEnd(seed, band - 1) + 16);
+        }
+
+        // The sections that get a row of signs before them, in the order a run meets them
+        private static readonly CourseSection[] SignedSections = { CourseSection.Couloir, CourseSection.TreeLine, CourseSection.Moguls };
+
+        // A row of signs across the slope before each of the course's sections, spaced and jittered
+        // as the GLACIER rows: THE COULOIR on the glacier's snow tail, TREE LINE on the couloir's
+        // last, lowest walls and MOGULS where the first bumps rise. A sign keeps off the higher
+        // walls and away from the tree line's trunks.
+        private static void AddSectionSigns(int seed, TerrainFeatureSettings s, double minX, double minZ, double maxX, double maxZ,
+            List<PropPlan> signs)
+        {
+            if (maxZ + 200 < CourseMap.HighCountryZ) return;
+
+            List<TreeLineTree> trunks = null;
+            int c0 = Math.Max(0, CourseMap.CycleOf(minZ - 200));
+            int c1 = CourseMap.CycleOf(maxZ + 200);
+            int k0 = (int)Math.Floor((minX - 60) / GlacierSignSpacing);
+            int k1 = (int)Math.Floor((maxX + 60) / GlacierSignSpacing);
+
+            for (int c = c0; c <= c1; c++)
             {
-                double previousEnd = GlacierLayout.FieldEnd(seed, band - 1);
-                z = Math.Max(z, Math.Min(previousEnd + 16, start - 40));
+                foreach (CourseSection section in SignedSections)
+                {
+                    double z = SectionRowZ(seed, section, c);
+                    if (z + 20 < minZ || z - 20 >= maxZ) continue;
+
+                    string text = CourseMap.Title(section);
+                    double half = PropArt.WarningSignWidth(text) * 0.5;
+                    int row = unchecked(4096 + c * 4 + (int)section);
+                    for (int k = k0; k <= k1; k++)
+                    {
+                        var sign = new PropPlan
+                        {
+                            Kind = PropKind.WarningSign, Count = 1, Text = text,
+                            X = (k + 0.5) * GlacierSignSpacing + (TerrainFeatures.U01(seed, k, row, SaltSide) - 0.5) * 40,
+                            Z = z + (TerrainFeatures.U01(seed, k, row, SaltJitter) - 0.5) * 16,
+                            Yaw = (float)((TerrainFeatures.U01(seed, k, row, SaltYaw) - 0.5) * 20)
+                        };
+
+                        if (!Inside(sign, minX, minZ, maxX, maxZ) || !SignClear(seed, s, sign.X, sign.Z, sign.Yaw, half, true)) continue;
+
+                        if (trunks == null) trunks = new List<TreeLineTree>();
+                        if (CourseMap.NearestTree(seed, sign.X, sign.Z, SignTrunkClear, trunks) < SignTrunkClear) continue;
+                        signs.Add(sign);
+                    }
+                }
             }
-            return z;
+        }
+
+        /// <summary>World z of the row of signs before a section of a cycle (Couloir, TreeLine or Moguls).</summary>
+        public static double SectionRowZ(int seed, CourseSection section, int cycle)
+        {
+            switch (section)
+            {
+                case CourseSection.Couloir:
+                    return Math.Max(CourseMap.SectionStart(section, cycle) - CouloirWarning, GlacierLayout.FieldEnd(seed, cycle) + 16);
+                case CourseSection.TreeLine:
+                    return CourseMap.SectionStart(section, cycle) - TreeLineSignBefore;
+                case CourseSection.Moguls:
+                    return CourseMap.SectionStart(section, cycle) + MogulsSignAfter;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(section));
+            }
         }
 
         // A CREVASSE warning on the ice beside the top of every crevasse
@@ -670,9 +755,12 @@ namespace Shredsquatch.Props
         /// <summary>
         /// True where a sign of this half width may stand: past the spawn and off the start lane,
         /// not on reserved ground, not on a run's snow (its edge is fine) and clear of crevasses.
-        /// Signs are the one thing that may stand on the ice.
+        /// Signs are the one thing that may stand on the ice. With onWalls (the course's sign rows)
+        /// a sign may stand on up to SignWallLimit of couloir wall, end to end, where IsReserved
+        /// keeps the scatter off from TerrainFeatures.CouloirWallReserve up.
         /// </summary>
-        private static bool SignClear(int seed, TerrainFeatureSettings s, double x, double z, float yaw, double half)
+        private static bool SignClear(int seed, TerrainFeatureSettings s, double x, double z, float yaw, double half,
+            bool onWalls = false)
         {
             if (z < SpawnZ) return false;
             if (z < StartLaneZ && Math.Abs(x) < StartLaneHalfWidth + half) return false;
@@ -686,7 +774,15 @@ namespace Shredsquatch.Props
                 double t = k * 0.5 * half;
                 double px = x + ax * t;
                 double pz = z + az * t;
-                if (TerrainFeatures.IsReserved(seed, s, px, pz)) return false;
+                if (onWalls)
+                {
+                    if (CourseMap.CouloirWall(seed, px, pz) > SignWallLimit) return false;
+                    if (TerrainFeatures.IsReservedApartFromWalls(seed, s, px, pz)) return false;
+                }
+                else if (TerrainFeatures.IsReserved(seed, s, px, pz))
+                {
+                    return false;
+                }
                 if (RunLayout.IsOnRun(seed, s, px, pz)) return false;
                 if (GlacierLayout.NearCrevasse(seed, s, px, pz, CrevasseClear)) return false;
             }

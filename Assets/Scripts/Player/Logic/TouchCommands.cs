@@ -1,0 +1,45 @@
+namespace Shredsquatch.Player
+{
+    /// <summary>
+    /// What the on-screen touch controls ask of the rider this frame, in PlayerInput's own terms.
+    /// TouchControls hands one to PlayerInput every frame before PlayerInput reads its actions,
+    /// and PlayerInput adds it to what the keys, mouse and gamepad say. Engine-free.
+    /// </summary>
+    public struct TouchCommands
+    {
+        /// <summary>-1 (left) to 1 (right).</summary>
+        public float Steer;
+
+        public bool Tuck;
+        public bool Brake;
+
+        /// <summary>Jump went down this frame, is held, came up this frame.</summary>
+        public bool JumpPressed;
+        public bool JumpHeld;
+        public bool JumpReleased;
+
+        /// <summary>-1 to 1, only while airborne.</summary>
+        public float Spin;
+
+        /// <summary>0 for none, 1-4 for the grabs (as PlayerInput.GrabInput).</summary>
+        public int Grab;
+
+        /// <summary>A flip direction held this frame (as PlayerInput.FlipForward/FlipBackward).</summary>
+        public bool FlipForward;
+        public bool FlipBackward;
+
+        /// <summary>How far to turn the view this frame, in degrees: yaw to the right, pitch up.</summary>
+        public float LookYaw;
+        public float LookPitch;
+
+        /// <summary>A finger is turning the view (looking round or aiming a throw), moving or not.</summary>
+        public bool Looking;
+
+        public bool ThrowPressed;
+        public bool ThrowHeld;
+        public bool AimHeld;
+
+        /// <summary>The view button went down this frame.</summary>
+        public bool ViewToggled;
+    }
+}

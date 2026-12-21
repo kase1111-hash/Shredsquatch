@@ -134,7 +134,7 @@ namespace Shredsquatch.Progression
                 [AchievementId.NightOwl] = new Achievement(
                     AchievementId.NightOwl,
                     "Night Owl",
-                    "Survive past 10km in Night Mode",
+                    "Ride through the night to dawn with the headlamp",
                     AchievementType.Single
                 ),
                 [AchievementId.AvalancheSurvivor] = new Achievement(
@@ -154,7 +154,7 @@ namespace Shredsquatch.Progression
                 [AchievementId.SpeedDemon] = new Achievement(
                     AchievementId.SpeedDemon,
                     "Speed Demon",
-                    "Reach 120 km/h",
+                    "Reach 135 km/h",
                     AchievementType.Single
                 ),
                 [AchievementId.CloseCall] = new Achievement(
@@ -212,6 +212,14 @@ namespace Shredsquatch.Progression
                     "Sharp Eyes",
                     "Find a snow fox hiding in the snow",
                     AchievementType.Single
+                ),
+
+                // Characters
+                [AchievementId.HostileTakeover] = new Achievement(
+                    AchievementId.HostileTakeover,
+                    "Hostile Takeover",
+                    "Mug the business mogul",
+                    AchievementType.Single
                 )
             };
         }
@@ -223,6 +231,7 @@ namespace Shredsquatch.Progression
                 GameManager.Instance.OnRunRecorded += OnRunRecorded;
                 GameManager.Instance.OnDistanceChanged += OnDistanceChanged;
                 GameManager.Instance.OnRunStarted += OnRunStarted;
+                GameManager.Instance.OnTargetScored += OnTargetScored;
             }
 
             // The animals report what they do through one static event
@@ -294,6 +303,7 @@ namespace Shredsquatch.Progression
                 GameManager.Instance.OnRunRecorded -= OnRunRecorded;
                 GameManager.Instance.OnDistanceChanged -= OnDistanceChanged;
                 GameManager.Instance.OnRunStarted -= OnRunStarted;
+                GameManager.Instance.OnTargetScored -= OnTargetScored;
             }
 
             WildlifeEvents.Happened -= OnWildlife;
@@ -348,11 +358,11 @@ namespace Shredsquatch.Progression
             // Unlock distance marks as they are passed, not only when the run ends
             CheckDistanceAchievements(distance);
 
-            // Check speed
+            // Check speed: a top tuck is 120 km/h, and steep snow takes the board on to 125-140
             if (GameManager.Instance != null)
             {
                 float speed = GameManager.Instance.CurrentRun.MaxSpeed;
-                if (speed >= 120f)
+                if (speed >= 135f)
                 {
                     TryUnlock(AchievementId.SpeedDemon);
                 }
@@ -396,6 +406,14 @@ namespace Shredsquatch.Progression
             if (counted && news.Moment == WildlifeMoment.BearTagged) SaveProgress();
         }
 
+        /// <summary>A target scored: mugging the business mogul unlocks Hostile Takeover (TryUnlock saves it at once).</summary>
+        private void OnTargetScored(TargetScore score)
+        {
+            if (_saveData == null) return;
+
+            MogulAchievements.OnTargetScored(score.Kind, this);
+        }
+
         private bool _wasInPulsingRed;
 
         private void OnSasquatchDistanceChanged(float distance)
@@ -430,8 +448,9 @@ namespace Shredsquatch.Progression
 
             GameMode mode = GameManager.Instance.CurrentMode;
 
-            // Night mode requires checking if night was reached (10km+)
-            if (GameManager.Instance.Progress.NightModeUnlocked && distance >= 10f)
+            // The night is 10-12 km of every 12-km day (DayCycle): at 12 km the rider has ridden
+            // through it, by the headlamp, to the next dawn
+            if (GameManager.Instance.Progress.NightModeUnlocked && distance >= 12f)
             {
                 TryUnlock(AchievementId.NightOwl);
             }

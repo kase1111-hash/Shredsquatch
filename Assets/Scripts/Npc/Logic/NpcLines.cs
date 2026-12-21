@@ -68,8 +68,35 @@ namespace Shredsquatch.Npc
                 new[] { "Yay! You nailed it!", "Ten sparkles out of ten!", "Ooh, do it again!" },
                 new[] { "Hey! I just fluffed my hair!", "Rude! Totally rude!", "Ugh! Snow in my earmuffs!" },
                 new[] { "Eek! A giant teddy bear!", "Not cuddly! NOT CUDDLY!", "Somebody hold my board!" }
+            },
+            // Business mogul
+            new[]
+            {
+                new[] { "Synergy!", "Let's circle back!", "Do you know what these skis cost?" },
+                new[] { "Now that's a growth curve!", "Bullish! Very bullish!", "Promote that kid!" },
+                new[] { "This suit is tailored!", "I'm billing you for that!", "See you in court, kid!" },
+                new[] { "Sell! SELL! SELL!", "That yeti is not on the agenda!", "Somebody call my broker!" }
             }
         };
+
+        // The business mogul's shout as he is mugged for his gold skis: said at once, past the
+        // line gate. Constant data, never changed at run time.
+        private static readonly string[] MuggedLines =
+        {
+            "My gold skis! My lawyers!", "Those skis were a tax write-off!", "Hostile takeover! Help!"
+        };
+
+        /// <summary>How many lines the business mogul has for being mugged.</summary>
+        public static int MuggedCount => MuggedLines.Length;
+
+        /// <summary>The mugged line at index (wrapped).</summary>
+        public static string GetMugged(int index)
+        {
+            int n = MuggedLines.Length;
+            index %= n;
+            if (index < 0) index += n;
+            return MuggedLines[index];
+        }
 
         public static int Count(NpcArchetype archetype, NpcMood mood)
         {

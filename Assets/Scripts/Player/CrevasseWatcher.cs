@@ -186,6 +186,14 @@ namespace Shredsquatch.Player
             TerrainFeatureSettings features = terrain.Features;
             if (!GlacierLayout.Enabled(features)) return;
 
+            // Between the ice fields (the course's couloir, tree line and moguls) there is nothing to
+            // watch for either: as above the glacier, no hang on a lip carries over
+            if (!GlacierLayout.CrevassesNear(seed, features, p.z, CrevasseAhead.Range + 10.0))
+            {
+                _overHoleTime = 0f;
+                return;
+            }
+
             if (CheckDrop(terrain, seed, features, p)) return;
             Warn(seed, features, p);
         }

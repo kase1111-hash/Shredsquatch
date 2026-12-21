@@ -18,7 +18,8 @@ namespace Shredsquatch.Art
     }
 
     /// <summary>
-    /// The primitive body pieces an outfit colours. A left and right pair share a slot.
+    /// The body pieces an outfit colours (RiderBodyArt builds them), and the board. A left and
+    /// right pair share a slot.
     /// </summary>
     public enum RiderSlot
     {
@@ -38,7 +39,9 @@ namespace Shredsquatch.Art
     /// facing where the rider looks. Torso: the hips, +Y up the spine, +Z out of the chest. A limb
     /// socket sits on the joint nearer the body with +Y running down the limb and +Z towards the
     /// point of the elbow or the kneecap; a hand socket sits on the hand turned like its forearm.
-    /// Foot: the ankle, turned with the board. Board: the board's centre, its top 1 cm up and the
+    /// Foot: the ankle, +Z from heel to toe across the board towards its toe edge, turned 12
+    /// degrees towards the foot's own end of the board, the sole 8 cm down on the board's top.
+    /// Board: the board's centre, its top 1 cm up and the
     /// nose along +Z. Weapon: the right hand, +Z along the aim.
     /// </summary>
     public enum RiderSocket
@@ -155,13 +158,21 @@ namespace Shredsquatch.Art
 
         public void Add(string key, RiderSocket socket, RiderGearShow show, Func<ArtModel> build)
         {
-            Gear.Add(new RiderGear(key, socket, show, build));
+            Gear.Add(new RiderGear(key, socket, show, Fitted(socket, build)));
         }
 
         public void AddPair(string key, RiderSocket left, RiderSocket right, Func<ArtModel> build)
         {
-            Gear.Add(new RiderGear(key, left, RiderGearShow.Always, build));
-            Gear.Add(new RiderGear(key, right, RiderGearShow.Always, build));
+            Gear.Add(new RiderGear(key, left, RiderGearShow.Always, Fitted(left, build)));
+            Gear.Add(new RiderGear(key, right, RiderGearShow.Always, Fitted(right, build)));
+        }
+
+        // Gear is modelled round the old capsule body: what is worn on the torso and limbs is
+        // refitted to the smooth body as it is built (with the girth the outfit has set by then)
+        private Func<ArtModel> Fitted(RiderSocket socket, Func<ArtModel> build)
+        {
+            if (!RiderBodyArt.Conforms(socket)) return build;
+            return () => RiderBodyArt.Conform(build(), socket, Girth(RiderBodyArt.SlotOf(socket)));
         }
     }
 
@@ -184,17 +195,14 @@ namespace Shredsquatch.Art
         public const float UpperArmLength = 0.32f;
         public const float ForearmLength = 0.34f;       // elbow to the middle of the glove
 
-        // The primitive pieces: capsule thicknesses (diameters), the head and glove spheres, boot blocks
+        // The old primitive capsules' diameters: gear is still modelled round them, and
+        // RiderBodyArt.Conform refits it to the smooth body. The head is a sphere this big.
         public const float TorsoThickness = 0.34f;
         public const float HeadRadius = 0.125f;
         public const float UpperArmThickness = 0.11f;
         public const float ForearmThickness = 0.09f;
-        public const float GloveSize = 0.11f;
         public const float ThighThickness = 0.16f;
         public const float ShinThickness = 0.13f;
-        public const float BootWidth = 0.12f;
-        public const float BootHeight = 0.11f;
-        public const float BootLength = 0.28f;
 
         // The board the gear is built for (the scene's board block)
         public const float BoardWidth = 0.3f;
@@ -217,7 +225,15 @@ namespace Shredsquatch.Art
         /// <summary>Where a pellet leaves the toy rifle, in Weapon socket space.</summary>
         public static readonly Vec3 Muzzle = new Vec3(0f, 0.012f, 0.47f);
 
-        private const float ToyPlasticSmoothness = 0.55f;
+        private const float ToyPlasticSmoothness = 0.35f;
+
+        /// <summary>How far the gold skis stand off whatever is furthest back on the torso.</summary>
+        public const float GoldSkiGap = 0.025f;
+
+        // The gold skis' reach in Torso socket space, for finding what they lie over
+        private const float GoldSkiHalfWidth = 0.36f;
+        private const float GoldSkiTail = -0.45f;
+        private const float GoldSkiTip = 0.95f;
 
         // Shared colours
         private static readonly ArtColor SkinTone = new ArtColor(0.94f, 0.75f, 0.6f);
@@ -254,19 +270,25 @@ namespace Shredsquatch.Art
 
         private static RiderOutfitArt Classic()
         {
-            // The original orange-jacket rider, finished like the board it was first made from
+            // The orange-jacket rider: a white helmet and goggles, navy trims on the jacket,
+            // everything matte but the lens and the helmet's shell
             var outfit = new RiderOutfitArt(RiderLook.Classic);
-            var jacket = new Finish("Jacket", new ArtColor(0.95f, 0.4f, 0.1f), 0.8f, 0.2f);
-            var pants = new Finish("Pants", new ArtColor(0.12f, 0.15f, 0.25f), 0.8f, 0.2f);
+            var jacket = new Finish("Jacket", new ArtColor(0.95f, 0.4f, 0.1f), 0.25f);
+            var pants = new Finish("Pants", new ArtColor(0.12f, 0.15f, 0.25f), 0.2f);
+            var trim = new Finish("Trim", new ArtColor(0.12f, 0.15f, 0.25f), 0.25f);
             outfit.Set(RiderSlot.Torso, jacket.Surface);
-            outfit.Set(RiderSlot.Head, new Finish("Helmet", new ArtColor(0.92f, 0.92f, 0.96f), 0.8f, 0.2f).Surface);
+            outfit.Set(RiderSlot.Head, new Finish("Skin", SkinTone, 0.25f).Surface);
             outfit.Set(RiderSlot.UpperArm, jacket.Surface);
             outfit.Set(RiderSlot.Forearm, jacket.Surface);
-            outfit.Set(RiderSlot.Hand, new Finish("Gloves", new ArtColor(0.08f, 0.08f, 0.1f), 0.8f, 0.2f).Surface);
+            outfit.Set(RiderSlot.Hand, new Finish("Gloves", new ArtColor(0.08f, 0.08f, 0.1f), 0.25f).Surface);
             outfit.Set(RiderSlot.Thigh, pants.Surface);
             outfit.Set(RiderSlot.Shin, pants.Surface);
-            outfit.Set(RiderSlot.Foot, new Finish("Boots", new ArtColor(0.2f, 0.16f, 0.12f), 0.8f, 0.2f).Surface);
-            outfit.Set(RiderSlot.Board, new Finish("Board", new ArtColor(0.1f, 0.1f, 0.15f), 0.8f, 0.2f).Surface);
+            outfit.Set(RiderSlot.Foot, new Finish("Boots", new ArtColor(0.2f, 0.16f, 0.12f), 0.3f).Surface);
+            outfit.Set(RiderSlot.Board, new Finish("Board", new ArtColor(0.1f, 0.1f, 0.15f), 0.5f).Surface);
+
+            outfit.Add("Rider/Classic/Head", RiderSocket.Head, RiderGearShow.Always, ClassicHead);
+            outfit.Add("Rider/Classic/Jacket", RiderSocket.Torso, RiderGearShow.Always, () => ClassicJacket(trim));
+            outfit.AddPair("Rider/Classic/Cuff", RiderSocket.ForearmLeft, RiderSocket.ForearmRight, () => ClassicCuff(trim));
             AddSnowball(outfit);
             return outfit;
         }
@@ -275,7 +297,7 @@ namespace Shredsquatch.Art
         {
             // One moulded colour from helmet to base; the darker shade picks out the recesses
             var p = new Finish("Plastic", plastic, ToyPlasticSmoothness);
-            var s = new Finish("Shade", shade, 0.45f);
+            var s = new Finish("Shade", shade, 0.25f);
             string colour = ColorKey(plastic) + "/" + ColorKey(shade);
 
             var outfit = new RiderOutfitArt(RiderLook.ToySoldier) { ModelledBoots = true, CoveredBoard = true };
@@ -294,11 +316,11 @@ namespace Shredsquatch.Art
         private static RiderOutfitArt SpikyMerc()
         {
             var top = new Finish("Top", new ArtColor(0.2f, 0.19f, 0.34f), 0.3f);
-            var skin = new Finish("Skin", SkinTone, 0.35f);
+            var skin = new Finish("Skin", SkinTone, 0.25f);
             var trousers = new Finish("Trousers", new ArtColor(0.17f, 0.17f, 0.24f), 0.25f);
-            var boot = new Finish("Boot", new ArtColor(0.24f, 0.16f, 0.1f), 0.35f);
+            var boot = new Finish("Boot", new ArtColor(0.24f, 0.16f, 0.1f), 0.3f);
             var sole = new Finish("Sole", new ArtColor(0.12f, 0.09f, 0.07f), 0.3f);
-            var leather = new Finish("Leather", new ArtColor(0.42f, 0.25f, 0.12f), 0.35f);
+            var leather = new Finish("Leather", new ArtColor(0.42f, 0.25f, 0.12f), 0.3f);
             var metal = new Finish("Metal", new ArtColor(0.72f, 0.76f, 0.82f), 0.7f, 0.5f);
 
             var outfit = new RiderOutfitArt(RiderLook.SpikyMerc) { ModelledBoots = true };
@@ -306,11 +328,11 @@ namespace Shredsquatch.Art
             outfit.Set(RiderSlot.Head, skin.Surface);
             outfit.Set(RiderSlot.UpperArm, skin.Surface);      // sleeveless
             outfit.Set(RiderSlot.Forearm, skin.Surface);
-            outfit.Set(RiderSlot.Hand, new Finish("Gloves", new ArtColor(0.16f, 0.11f, 0.08f), 0.35f).Surface);
+            outfit.Set(RiderSlot.Hand, new Finish("Gloves", new ArtColor(0.16f, 0.11f, 0.08f), 0.25f).Surface);
             outfit.Set(RiderSlot.Thigh, trousers.Surface, 1.22f);   // baggy
             outfit.Set(RiderSlot.Shin, trousers.Surface, 1.28f);
             outfit.Set(RiderSlot.Foot, boot.Surface);
-            outfit.Set(RiderSlot.Board, new Finish("Steel", new ArtColor(0.56f, 0.6f, 0.66f), 0.65f, 0.45f).Surface);
+            outfit.Set(RiderSlot.Board, new Finish("Steel", new ArtColor(0.56f, 0.6f, 0.66f), 0.5f, 0.4f).Surface);
 
             outfit.Add("Rider/SpikyMerc/Head", RiderSocket.Head, RiderGearShow.Always, MercHead);
             outfit.Add("Rider/SpikyMerc/Torso", RiderSocket.Torso, RiderGearShow.Always, () => MercTorso(leather, metal));
@@ -355,9 +377,9 @@ namespace Shredsquatch.Art
         {
             var wool = new Finish("Wool", new ArtColor(0.96f, 0.95f, 0.92f), 0.2f);
             var red = new Finish("Red", new ArtColor(0.86f, 0.1f, 0.14f), 0.25f);
-            var skin = new Finish("Skin", SkinTone, 0.35f);
+            var skin = new Finish("Skin", SkinTone, 0.25f);
             var jeans = new Finish("Jeans", new ArtColor(0.22f, 0.34f, 0.68f), 0.2f);
-            var boot = new Finish("Boot", new ArtColor(0.46f, 0.28f, 0.14f), 0.35f);
+            var boot = new Finish("Boot", new ArtColor(0.46f, 0.28f, 0.14f), 0.3f);
             var sole = new Finish("Sole", new ArtColor(0.18f, 0.12f, 0.08f), 0.3f);
             var cuff = new Finish("Cuff", new ArtColor(0.34f, 0.2f, 0.1f), 0.3f);
 
@@ -385,21 +407,21 @@ namespace Shredsquatch.Art
         private static RiderOutfitArt NeonRad()
         {
             // Colour blocks that glow a little, so the suit still reads after dark
-            var magenta = new Finish("Magenta", new ArtColor(1f, 0.12f, 0.62f), 0.5f, 0f, 0.22f);
-            var cyan = new Finish("Cyan", new ArtColor(0.05f, 0.85f, 0.95f), 0.5f, 0f, 0.22f);
-            var yellow = new Finish("Yellow", new ArtColor(1f, 0.9f, 0.08f), 0.5f, 0f, 0.2f);
-            var white = new Finish("White", new ArtColor(0.97f, 0.97f, 0.97f), 0.4f);
+            var magenta = new Finish("Magenta", new ArtColor(1f, 0.12f, 0.62f), 0.3f, 0f, 0.22f);
+            var cyan = new Finish("Cyan", new ArtColor(0.05f, 0.85f, 0.95f), 0.3f, 0f, 0.22f);
+            var yellow = new Finish("Yellow", new ArtColor(1f, 0.9f, 0.08f), 0.3f, 0f, 0.2f);
+            var white = new Finish("White", new ArtColor(0.97f, 0.97f, 0.97f), 0.3f);
 
             var outfit = new RiderOutfitArt(RiderLook.NeonRad) { ModelledBoots = true };
             outfit.Set(RiderSlot.Torso, magenta.Surface);
-            outfit.Set(RiderSlot.Head, new Finish("Skin", SkinTone, 0.35f).Surface);
+            outfit.Set(RiderSlot.Head, new Finish("Skin", SkinTone, 0.25f).Surface);
             outfit.Set(RiderSlot.UpperArm, cyan.Surface);
             outfit.Set(RiderSlot.Forearm, yellow.Surface);
             outfit.Set(RiderSlot.Hand, white.Surface);
             outfit.Set(RiderSlot.Thigh, cyan.Surface);
             outfit.Set(RiderSlot.Shin, magenta.Surface);
             outfit.Set(RiderSlot.Foot, white.Surface);
-            outfit.Set(RiderSlot.Board, new Finish("Deck", new ArtColor(0.32f, 0.1f, 0.52f), 0.6f).Surface);
+            outfit.Set(RiderSlot.Board, new Finish("Deck", new ArtColor(0.32f, 0.1f, 0.52f), 0.5f).Surface);
 
             outfit.Add("Rider/NeonRad/Head", RiderSocket.Head, RiderGearShow.Always, () => NeonHead(yellow));
             outfit.Add("Rider/NeonRad/Torso", RiderSocket.Torso, RiderGearShow.Always, () => NeonTorso(cyan, yellow));
@@ -415,6 +437,61 @@ namespace Shredsquatch.Art
         private static void AddSnowball(RiderOutfitArt outfit)
         {
             outfit.Add("Rider/Snowball", RiderSocket.HandRight, RiderGearShow.Snowball, Snowball);
+        }
+
+        #endregion
+
+        #region Gold skis
+
+        /// <summary>The mesh cache key of the gold skis worn over one look.</summary>
+        public static string GoldSkisKey(RiderLook look)
+        {
+            return "Rider/GoldSkis/" + look;
+        }
+
+        /// <summary>
+        /// The gold skis, crossed on the back, in Torso socket space: tips up past the shoulders
+        /// and turned up away from the back, tails below the seat, GoldSkiGap clear of the back
+        /// and of whatever the outfit carries on it. Not one of the outfit's Gear: RiderOutfit
+        /// wears them while the rider has them.
+        /// </summary>
+        public static ArtModel GoldSkis(RiderOutfitArt outfit)
+        {
+            // Lie over the furthest-back face the skis could reach: the back itself, a pack, a
+            // slung rifle, a blade
+            float back = RiderBodyArt.TorsoBackDepth * outfit.Girth(RiderSlot.Torso);
+            foreach (RiderGear gear in outfit.Gear)
+            {
+                if (gear.Socket != RiderSocket.Torso) continue;
+                foreach (ArtPart part in gear.Build().Parts)
+                {
+                    for (int i = 0; i + 2 < part.Vertices.Count; i += 3)
+                    {
+                        Vec3 a = part.Vertices[i], b = part.Vertices[i + 1], c = part.Vertices[i + 2];
+                        if (Math.Max(a.X, Math.Max(b.X, c.X)) < -GoldSkiHalfWidth) continue;
+                        if (Math.Min(a.X, Math.Min(b.X, c.X)) > GoldSkiHalfWidth) continue;
+                        if (Math.Max(a.Y, Math.Max(b.Y, c.Y)) < GoldSkiTail) continue;
+                        if (Math.Min(a.Y, Math.Min(b.Y, c.Y)) > GoldSkiTip) continue;
+                        back = Math.Max(back, -Math.Min(a.Z, Math.Min(b.Z, c.Z)));
+                    }
+                }
+            }
+            back += GoldSkiGap;
+
+            var builder = new ModelBuilder("GoldSkis");
+            var gold = new ArtColor(1f, 0.8f, 0.22f);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                // Crossed at the shoulder blades, the right ski over the left
+                builder.Push().Translate(0f, 0.25f, -back - (side > 0 ? 0.012f : 0f)).RotateZ(side * 25f);
+                builder.Paint("Gold", gold, gold.Scaled(0.3f), 0.55f, 0.4f);
+                builder.Push().Translate(0f, -0.07f, 0f).Box(0.085f, 1.26f, 0.016f).Pop();
+                builder.Push().Translate(0f, 0.56f, 0f).RotateX(-28f).Translate(0f, 0.07f, 0f).Box(0.085f, 0.14f, 0.016f).Pop();
+                builder.Paint("Binding", new ArtColor(0.15f, 0.15f, 0.17f), 0.3f);
+                builder.Push().Translate(0f, -0.1f, -0.02f).Box(0.07f, 0.24f, 0.026f).Pop();
+                builder.Pop();
+            }
+            return builder.Build();
         }
 
         #endregion
@@ -494,6 +571,72 @@ namespace Shredsquatch.Art
             {
                 b.Push().Translate(side * spread, y, z).Scale(1f, 1.25f, 0.5f).Ball(0.016f, 0).Pop();
             }
+        }
+
+        #endregion
+
+        #region Classic
+
+        // A white helmet over the head, goggles across the eyes with a strap round the back, and
+        // a nose under the goggles, so there is a face
+        private static ArtModel ClassicHead()
+        {
+            var b = new ModelBuilder("ClassicHead");
+
+            // The shell, a little proud of the head and tipped back to clear the goggles
+            b.Paint("Helmet", new ArtColor(0.92f, 0.92f, 0.96f), 0.45f);
+            b.Push().Translate(0f, 0.018f, -0.004f).RotateX(-12f);
+            Profile(b, 14, 0f, 0.139f, 0.04f, 0.134f, 0.075f, 0.119f, 0.104f, 0.093f, 0.126f, 0.058f, 0.139f, 0f);
+            Band(b, -0.012f, 0f, 0.141f, 0.139f, 14);
+            b.Pop();
+
+            b.Paint("Frame", new ArtColor(0.12f, 0.12f, 0.14f), 0.35f);
+            Arc(b, -78f, 78f, -0.012f, 0.05f, 0.146f, 0.012f, 10);
+            b.Paint("Lens", new ArtColor(0.3f, 0.45f, 0.85f), 0.85f, 0.3f);
+            Arc(b, -66f, 66f, -0.004f, 0.042f, 0.15f, 0.004f, 8);
+            b.Paint("Strap", new ArtColor(0.08f, 0.08f, 0.1f), 0.25f);
+            Arc(b, 78f, 282f, 0f, 0.032f, 0.147f, 0.006f, 10);
+
+            b.Paint("Skin", SkinTone, 0.25f);
+            b.Tube(V(0f, -0.03f, 0.108f), V(0f, -0.04f, 0.152f), 0.022f, 0.006f, 6, false, true);
+            return b.Build();
+        }
+
+        // The old torso capsule's radius at height y (gear is modelled round it, then refitted)
+        private static float OldTorso(float y)
+        {
+            return RiderBodyArt.OldRadius(RiderProportions.NeckHeight, RiderProportions.TorsoThickness, 1f, y);
+        }
+
+        // A stand-up collar, a hem band and a zip down the front
+        private static ArtModel ClassicJacket(Finish trim)
+        {
+            var b = new ModelBuilder("ClassicJacket");
+            Paint(b, trim);
+            Band(b, 0.525f, 0.565f, OldTorso(0.525f) + 0.01f, OldTorso(0.565f) + 0.012f, 16);
+            Band(b, 0.565f, 0.6f, OldTorso(0.565f) + 0.012f, OldTorso(0.6f) + 0.016f, 16);
+            Band(b, 0f, 0.045f, OldTorso(0f) + 0.012f, OldTorso(0.045f) + 0.01f, 16);
+
+            float[] heights = { 0.045f, 0.12f, 0.2f, 0.3f, 0.4f, 0.47f, 0.525f };
+            for (int i = 0; i + 1 < heights.Length; i++)
+            {
+                float y0 = heights[i], y1 = heights[i + 1];
+                float z0 = OldTorso(y0) + 0.006f, z1 = OldTorso(y1) + 0.006f;
+                Vec3 a = V(-0.012f, y0, z0), c = V(0.012f, y0, z0), d = V(0.012f, y1, z1), e = V(-0.012f, y1, z1);
+                Vec3 inner = V(0f, 0f, -0.008f);
+                Quad(b, a, c, d, e, V(0f, 0f, 1f));
+                Quad(b, a + inner, a, e, e + inner, V(-1f, 0f, 0f));
+                Quad(b, c + inner, d + inner, d, c, V(1f, 0f, 0f));
+            }
+            return b.Build();
+        }
+
+        private static ArtModel ClassicCuff(Finish trim)
+        {
+            var b = new ModelBuilder("ClassicCuff");
+            Paint(b, trim);
+            Band(b, 0.255f, 0.3f, 0.051f, 0.05f, 12);
+            return b.Build();
         }
 
         #endregion
@@ -650,7 +793,7 @@ namespace Shredsquatch.Art
         private static ArtModel MercHead()
         {
             var b = new ModelBuilder("SpikyMercHead");
-            b.Paint("Hair", new ArtColor(1f, 0.85f, 0.32f), 0.35f);
+            b.Paint("Hair", new ArtColor(1f, 0.85f, 0.32f), 0.3f);
 
             // A cap of hair set back off the face, then tall spikes swept up and back
             b.Push().Translate(0f, 0.03f, -0.028f);
@@ -774,7 +917,7 @@ namespace Shredsquatch.Art
             var b = new ModelBuilder("SnowBunnyHead");
 
             // The face in the hood's opening, ringed with white fluff
-            b.Paint("Skin", SkinTone, 0.35f);
+            b.Paint("Skin", SkinTone, 0.25f);
             b.Push().Translate(0f, -0.01f, 0.098f).Scale(1f, 1.05f, 0.42f).Ball(0.083f, 1).Pop();
 
             Paint(b, fur);
@@ -908,7 +1051,7 @@ namespace Shredsquatch.Art
             b.Push().RotateY(-26f).Translate(0f, 0.33f, 0.178f).Box(0.035f, 0.26f, 0.012f).Pop();
             b.Push().RotateY(26f).Translate(0f, 0.33f, 0.178f).Box(0.035f, 0.26f, 0.012f).Pop();
 
-            b.Paint("Stick", new ArtColor(0.55f, 0.36f, 0.19f), 0.35f);
+            b.Paint("Stick", new ArtColor(0.55f, 0.36f, 0.19f), 0.3f);
             b.Tube(V(0.2f, -0.28f, -0.3f), V(-0.19f, 0.98f, -0.3f), 0.017f, 0.015f, 6);
             b.Push().Translate(-0.195f, 1f, -0.3f).Ball(0.026f, 0).Pop();
             return b.Build();
@@ -970,10 +1113,14 @@ namespace Shredsquatch.Art
 
             Paint(b, yellow);
             SlopedBand(b, 0.22f, 0.024f, 0.179f, -MathF.Tan(22f * MathF.PI / 180f), 12);
-            b.Push().Translate(0f, 0.27f, 0.173f).Box(0.014f, 0.4f, 0.008f).Pop();
+            for (int i = 0; i < 4; i++)
+            {
+                // In four lengths, so refitted to the body it follows the chest's curve
+                b.Push().Translate(0f, 0.12f + 0.1f * i, 0.173f).Box(0.014f, 0.1f, 0.008f).Pop();
+            }
             Band(b, 0.045f, 0.075f, 0.178f, 0.178f, 12);
 
-            b.Paint("Bag", new ArtColor(0.1f, 0.1f, 0.12f), 0.5f);
+            b.Paint("Bag", new ArtColor(0.1f, 0.1f, 0.12f), 0.3f);
             b.Push().Translate(0f, 0.06f, 0.2f).Box(0.16f, 0.075f, 0.06f).Pop();
             return b.Build();
         }
@@ -1124,6 +1271,25 @@ namespace Shredsquatch.Art
             {
                 b.Tube(V(0f, heightRadius[i], 0f), V(0f, heightRadius[i + 2], 0f),
                     heightRadius[i + 1], heightRadius[i + 3], sides, false, false);
+            }
+        }
+
+        // Part of a solid ring round the Y axis, from angle a0 to a1 (degrees: 0 is +Z, 90 is
+        // +X), between heights y0 and y1, its outside at radius r and depth d thick, with a top
+        // and bottom but open ends: a goggle frame, a lens, a strap
+        private static void Arc(ModelBuilder b, float a0, float a1, float y0, float y1, float r, float d, int steps)
+        {
+            Vec3 up = V(0f, 1f, 0f), down = V(0f, -1f, 0f), top = V(0f, y1, 0f), bottom = V(0f, y0, 0f);
+            for (int i = 0; i < steps; i++)
+            {
+                float t0 = (a0 + (a1 - a0) * i / steps) * MathF.PI / 180f;
+                float t1 = (a0 + (a1 - a0) * (i + 1) / steps) * MathF.PI / 180f;
+                Vec3 o0 = V(MathF.Sin(t0) * r, 0f, MathF.Cos(t0) * r), o1 = V(MathF.Sin(t1) * r, 0f, MathF.Cos(t1) * r);
+                Vec3 i0 = V(MathF.Sin(t0) * (r - d), 0f, MathF.Cos(t0) * (r - d)), i1 = V(MathF.Sin(t1) * (r - d), 0f, MathF.Cos(t1) * (r - d));
+                Vec3 out0 = V(MathF.Sin((t0 + t1) * 0.5f), 0f, MathF.Cos((t0 + t1) * 0.5f));
+                Quad(b, o0 + bottom, o1 + bottom, o1 + top, o0 + top, out0);
+                Quad(b, o0 + top, o1 + top, i1 + top, i0 + top, up);
+                Quad(b, o0 + bottom, i0 + bottom, i1 + bottom, o1 + bottom, down);
             }
         }
 

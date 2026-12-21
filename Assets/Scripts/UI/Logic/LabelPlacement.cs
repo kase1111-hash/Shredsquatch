@@ -84,7 +84,14 @@ namespace Shredsquatch.UI
         public static void Caption(EdgeSide side, float bottom, float boxWidth, float boxHeight, float width,
             out float centreX, out float centreY)
         {
-            float fromEdge = CaptionInset + ArrowWidth + ArrowGap + boxWidth * 0.5f;
+            Caption(side, bottom, 0f, boxWidth, boxHeight, width, out centreX, out centreY);
+        }
+
+        /// <summary>The same, with the arrow a further extraInset in from the edge (clear of the touch controls there).</summary>
+        public static void Caption(EdgeSide side, float bottom, float extraInset, float boxWidth, float boxHeight, float width,
+            out float centreX, out float centreY)
+        {
+            float fromEdge = extraInset + CaptionInset + ArrowWidth + ArrowGap + boxWidth * 0.5f;
             centreX = side == EdgeSide.Left ? fromEdge : width - fromEdge;
             centreY = bottom + boxHeight * 0.5f;
         }

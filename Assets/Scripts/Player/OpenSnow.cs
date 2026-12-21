@@ -1,0 +1,103 @@
+using System.Collections.Generic;
+using UnityEngine;
+using Shredsquatch.Terrain;
+
+namespace Shredsquatch.Player
+{
+    /// <summary>
+    /// Open snow for a rider to stand on (decision 6): the mountain's own snow (a terrain chunk under
+    /// the ground mask) no steeper than about 35 degrees, not in a building or by a crevasse, no
+    /// solid within RiderRelocation.Reach of the point a metre over it, on a gully's floor in the
+    /// couloir and clear of the trunks in the tree line.
+    /// </summary>
+    public static class OpenSnow
+    {
+        /// <summary>What a crash comes from: Default (0, the factory's trees and rocks, props) and Obstacles (10: prefabs, cliffs, cabins, lodges).</summary>
+        public const int SolidMask = (1 << 0) | (1 << 10);
+
+        /// <summary>The snow at (x, z) under the rider's height: false off the terrain's snow or where too steep.</summary>
+        public static bool TrySnowAt(float x, float z, float fromY, int groundMask, out RaycastHit hit)
+        {
+            var origin = new Vector3(x, fromY + RiderRelocation.ProbeAbove, z);
+            if (!Physics.Raycast(origin, Vector3.down, out hit, RiderRelocation.ProbeLength, groundMask, QueryTriggerInteraction.Ignore))
+                return false;
+            return hit.collider.GetComponent<TerrainChunk>() != null && hit.normal.y >= RiderRelocation.MinSnowUp;
+        }
+
+        /// <summary>
+        /// True when snow is a place to stand: see the class summary. onFloorOnly: in the couloir only
+        /// a floor at least RiderRelocation.GullyMargin inside its edges counts (where riders are put);
+        /// otherwise any floor (where a rider already is).
+        /// </summary>
+        public static bool IsOpen(TerrainGenerator terrain, Vector3 snow, Transform rider, Collider[] buffer,
+            List<TreeLineTree> trees, bool onFloorOnly)
+        {
+            if (terrain != null)
+            {
+                int seed = terrain.Seed;
+                if (StructureLayout.Blocks(seed, terrain.Features, snow.x, snow.z)) return false;
+
+                // As PowerupSpawner.MayNearCrevasse: no crevasse comes near anything above the glacier
+                if (snow.z >= GlacierLayout.StartZ + GlacierLayout.CrevasseInset - GlacierLayout.KeepOut
+                    && GlacierLayout.NearCrevasse(seed, terrain.Features, snow.x, snow.z, GlacierLayout.KeepOut)) return false;
+
+                switch (CourseMap.SectionAt(snow.z))
+                {
+                    case CourseSection.Couloir:
+                        if (!CourseMap.TryGetGully(seed, snow.x, snow.z, out CouloirGully g) || !g.OnFloor) return false;
+                        if (onFloorOnly && (snow.x < g.FloorLeftX + RiderRelocation.GullyMargin
+                            || snow.x > g.FloorRightX - RiderRelocation.GullyMargin)) return false;
+                        break;
+                    case CourseSection.TreeLine:
+                        if (CourseMap.NearestTree(seed, snow.x, snow.z, RiderRelocation.TreeClear, trees) < RiderRelocation.TreeClear) return false;
+                        break;
+                }
+            }
+
+            Vector3 centre = snow + Vector3.up * RiderRelocation.ProbeHeight;
+            int count = Physics.OverlapSphereNonAlloc(centre, RiderRelocation.Reach, buffer, SolidMask, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                Collider c = buffer[i];
+                if (c == null) continue;
+                if (rider != null && c.transform.IsChildOf(rider)) continue;     // the rider's own colliders
+                if (c.GetComponent<TerrainChunk>() != null) continue;            // the snow itself
+                return false;
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// The nearest open snow to from, downhill or beside it (RiderRelocation.Spot order): in the
+        /// couloir round the nearest floor x (CourseMap.NearestFloorX, margin 3), in the tree line round
+        /// the nearest clear line (CourseMap.NearestClearX). feet is where the rider's feet go (the rest
+        /// gap plus RiderRelocation.Lift over the snow). False when none of the 50 spots will do.
+        /// </summary>
+        public static bool TryFind(SnowboardPhysics physics, Vector3 from, Transform rider, Collider[] buffer,
+            List<TreeLineTree> trees, float radius, float skin, out Vector3 feet)
+        {
+            feet = from;
+            TerrainGenerator terrain = physics.Terrain;
+            double centreX = from.x;
+            if (terrain != null)
+            {
+                CourseSection section = CourseMap.SectionAt(from.z);
+                if (section == CourseSection.Couloir) centreX = CourseMap.NearestFloorX(terrain.Seed, from.x, from.z, RiderRelocation.GullyMargin);
+                else if (section == CourseSection.TreeLine) centreX = CourseMap.NearestClearX(terrain.Seed, from.x, from.z);
+            }
+
+            int groundMask = physics.GroundMask;
+            for (int i = 0; i < RiderRelocation.Count; i++)
+            {
+                RiderRelocation.Spot(i, out float dx, out float dz);
+                float x = (float)centreX + dx;
+                float z = from.z + dz;
+                if (!TrySnowAt(x, z, from.y, groundMask, out RaycastHit hit)) continue;
+                if (!IsOpen(terrain, hit.point, rider, buffer, trees, true)) continue;
+                feet = hit.point + Vector3.up * (CrestPop.RestGap(radius, skin, hit.normal.y) + RiderRelocation.Lift);
+                return true;
+            }
+            return false;
+        }
+    }
+}

@@ -150,7 +150,7 @@ namespace Shredsquatch.Tests.Editor
 
         // Rendering is deterministic (asserted below), so each sound is rendered once and shared
         private static readonly float[][] SoundCache = new float[SoundSynth.Count][];
-        private static readonly float[][] MusicCache = new float[3][];
+        private static readonly float[][] MusicCache = new float[Enum.GetValues(typeof(MusicTrack)).Length][];
 
         private static float[] Sound(SoundId id)
         {
@@ -497,6 +497,9 @@ namespace Shredsquatch.Tests.Editor
         [TestCase(MusicTrack.Menu, 90, 8)]
         [TestCase(MusicTrack.Ride, 124, 16)]
         [TestCase(MusicTrack.Chase, 150, 16)]
+        [TestCase(MusicTrack.Morning, 112, 16)]
+        [TestCase(MusicTrack.Evening, 116, 16)]
+        [TestCase(MusicTrack.Night, 96, 16)]
         public void Music_LengthIsAWholeNumberOfBarsAtTheTempo(MusicTrack track, int bpm, int bars)
         {
             int expected = (int)Math.Round(bars * 4 * 60.0 / bpm * MusicRenderer.SampleRate);
@@ -508,6 +511,9 @@ namespace Shredsquatch.Tests.Editor
         [TestCase(MusicTrack.Menu)]
         [TestCase(MusicTrack.Ride)]
         [TestCase(MusicTrack.Chase)]
+        [TestCase(MusicTrack.Morning)]
+        [TestCase(MusicTrack.Evening)]
+        [TestCase(MusicTrack.Night)]
         public void Music_StepRunsToCompletionReportingProgress(MusicTrack track)
         {
             var renderer = new MusicRenderer(track);
@@ -544,6 +550,9 @@ namespace Shredsquatch.Tests.Editor
         [TestCase(MusicTrack.Menu)]
         [TestCase(MusicTrack.Ride)]
         [TestCase(MusicTrack.Chase)]
+        [TestCase(MusicTrack.Morning)]
+        [TestCase(MusicTrack.Evening)]
+        [TestCase(MusicTrack.Night)]
         public void Music_TerminatesWithANonPositiveBudget(MusicTrack track)
         {
             var renderer = new MusicRenderer(track);
@@ -559,6 +568,9 @@ namespace Shredsquatch.Tests.Editor
         [TestCase(MusicTrack.Menu, 0.6f)]
         [TestCase(MusicTrack.Ride, 0.7f)]
         [TestCase(MusicTrack.Chase, 0.75f)]
+        [TestCase(MusicTrack.Morning, 0.65f)]
+        [TestCase(MusicTrack.Evening, 0.7f)]
+        [TestCase(MusicTrack.Night, 0.62f)]
         public void Music_SitsAtItsMixLevel(MusicTrack track, float peak)
         {
             float[] samples = Music(track);
@@ -574,6 +586,9 @@ namespace Shredsquatch.Tests.Editor
         [TestCase(MusicTrack.Menu)]
         [TestCase(MusicTrack.Ride)]
         [TestCase(MusicTrack.Chase)]
+        [TestCase(MusicTrack.Morning)]
+        [TestCase(MusicTrack.Evening)]
+        [TestCase(MusicTrack.Night)]
         public void Music_WrapsSeamlessly(MusicTrack track)
         {
             string problem = DescribeSeam(Music(track), MusicRenderer.SampleRate);
@@ -583,6 +598,9 @@ namespace Shredsquatch.Tests.Editor
         [TestCase(MusicTrack.Menu)]
         [TestCase(MusicTrack.Ride)]
         [TestCase(MusicTrack.Chase)]
+        [TestCase(MusicTrack.Morning)]
+        [TestCase(MusicTrack.Evening)]
+        [TestCase(MusicTrack.Night)]
         public void Music_IsDeterministicWhateverTheStepBudget(MusicTrack track)
         {
             float[] reference = Music(track);
@@ -593,6 +611,9 @@ namespace Shredsquatch.Tests.Editor
         [TestCase(MusicTrack.Menu)]
         [TestCase(MusicTrack.Ride)]
         [TestCase(MusicTrack.Chase)]
+        [TestCase(MusicTrack.Morning)]
+        [TestCase(MusicTrack.Evening)]
+        [TestCase(MusicTrack.Night)]
         public void Music_HasNoSilentGap(MusicTrack track)
         {
             float[] samples = Music(track);
@@ -602,6 +623,46 @@ namespace Shredsquatch.Tests.Editor
                 double rms = RmsDb(samples, start, window);
                 Assert.Greater(rms, -45.0, "half-second window at sample " + start + " is nearly silent");
             }
+        }
+
+        [TestCase(MusicTrack.Morning)]
+        [TestCase(MusicTrack.Evening)]
+        [TestCase(MusicTrack.Night)]
+        public void Music_TheDaysTracksSitWithTheRidingTrack(MusicTrack track)
+        {
+            // They take over from one another over seconds: a jump in loudness would show
+            float[] ride = Music(MusicTrack.Ride);
+            float[] samples = Music(track);
+            double difference = RmsDb(samples, 0, samples.Length) - RmsDb(ride, 0, ride.Length);
+            Assert.That(difference, Is.InRange(-3.0, 3.0), "dB against the riding track");
+        }
+
+        [TestCase(MusicTrack.Menu, false)]
+        [TestCase(MusicTrack.Ride, false)]
+        [TestCase(MusicTrack.Chase, true)]
+        [TestCase(MusicTrack.Morning, false)]
+        [TestCase(MusicTrack.Evening, false)]
+        [TestCase(MusicTrack.Night, false)]
+        public void Music_KeepsToTheKey(MusicTrack track, bool gSharp)
+        {
+            // A minor's white keys, so any two can be crossfaded, and the pitch ladders and
+            // stingers fit over all of them; the chase alone has its E major chord's G sharp
+            int[] pitches = MusicRenderer.Pitches(track);
+            Assert.Greater(pitches.Length, 5);
+            bool seenGSharp = false;
+            foreach (int pitch in pitches)
+            {
+                int pitchClass = pitch % 12;
+                bool white = pitchClass == 0 || pitchClass == 2 || pitchClass == 4 || pitchClass == 5
+                    || pitchClass == 7 || pitchClass == 9 || pitchClass == 11;
+                if (pitchClass == 8 && gSharp)
+                {
+                    seenGSharp = true;
+                    continue;
+                }
+                Assert.IsTrue(white, $"MIDI note {pitch} is off the white keys");
+            }
+            Assert.AreEqual(gSharp, seenGSharp);
         }
     }
 }

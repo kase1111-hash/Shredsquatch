@@ -157,7 +157,8 @@ namespace Shredsquatch.UI
         }
 
         /// <summary>
-        /// A screen-space overlay canvas that scales with the screen like the layout solver assumes.
+        /// A screen-space overlay canvas at the size the layout solver assumes: UiCanvasFit keeps
+        /// its scaler at UiLayoutSolver.CanvasSize's scale as the screen changes.
         /// </summary>
         public static Canvas CreateCanvas(string name, int sortingOrder, Transform parent = null)
         {
@@ -169,11 +170,11 @@ namespace Shredsquatch.UI
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             canvas.sortingOrder = sortingOrder;
 
+            // The scale is set rather than worked out by the scaler, whose own screen matching
+            // has no floor for a very wide or very narrow screen
             var scaler = go.AddComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(UiLayoutSolver.ReferenceWidth, UiLayoutSolver.ReferenceHeight);
-            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
-            scaler.matchWidthOrHeight = UiLayoutSolver.MatchWidthOrHeight;
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
+            go.AddComponent<UiCanvasFit>();
 
             go.AddComponent<GraphicRaycaster>();
             return canvas;
@@ -222,11 +223,7 @@ namespace Shredsquatch.UI
                 }
 
                 RectTransform rect = CreateRect(node.Id, nodeParent);
-                rect.anchorMin = new Vector2(node.AnchorMinX, node.AnchorMinY);
-                rect.anchorMax = new Vector2(node.AnchorMaxX, node.AnchorMaxY);
-                rect.pivot = new Vector2(node.PivotX, node.PivotY);
-                rect.anchoredPosition = new Vector2(node.X, node.Y);
-                rect.sizeDelta = new Vector2(node.W, node.H);
+                Place(rect, node);
                 view.Rects[node.Id] = rect;
 
                 switch (node.Kind)
@@ -265,6 +262,42 @@ namespace Shredsquatch.UI
             return view;
         }
 
+        /// <summary>
+        /// Re-place a built view from another version of its screen, one with the same ids (as
+        /// HudLayout.Build and MenuLayout's pages give for each UiFormat): the anchors, pivot,
+        /// position and size of every node the view has, and the size, alignment and wrapping of
+        /// its texts and button labels. What the game has set since (texts, colours, what shows)
+        /// stays as it is; ids the view does not have are skipped.
+        /// </summary>
+        public static void Relayout(UiView view, UiScreen screen)
+        {
+            if (view == null || screen == null) return;
+
+            for (int i = 0; i < screen.Nodes.Count; i++)
+            {
+                UiNode node = screen.Nodes[i];
+                if (!view.Rects.TryGetValue(node.Id, out RectTransform rect) || rect == null) continue;
+                Place(rect, node);
+
+                if (node.Kind != UiKind.Text && node.Kind != UiKind.Button) continue;
+                if (!view.Texts.TryGetValue(node.Id, out Text text) || text == null) continue;
+
+                text.fontSize = node.FontSize;
+                text.alignment = ToAnchor(node.Align);
+                text.horizontalOverflow = WrapMode(node);
+                if (node.Kind == UiKind.Button) PadLabel(text.rectTransform, node.Align);
+            }
+        }
+
+        private static void Place(RectTransform rect, UiNode node)
+        {
+            rect.anchorMin = new Vector2(node.AnchorMinX, node.AnchorMinY);
+            rect.anchorMax = new Vector2(node.AnchorMaxX, node.AnchorMaxY);
+            rect.pivot = new Vector2(node.PivotX, node.PivotY);
+            rect.anchoredPosition = new Vector2(node.X, node.Y);
+            rect.sizeDelta = new Vector2(node.W, node.H);
+        }
+
         private static void BuildBar(UiView view, UiNode node, RectTransform rect)
         {
             view.Images[node.Id] = AddImage(rect, ToColor(node.Color), null);
@@ -288,12 +321,16 @@ namespace Shredsquatch.UI
 
             RectTransform label = CreateRect("Label", rect);
             Stretch(label);
-            if (node.Align == UiAlign.Left || node.Align == UiAlign.Right)
-            {
-                label.offsetMin = new Vector2(ButtonLabelPadding, 0f);
-                label.offsetMax = new Vector2(-ButtonLabelPadding, 0f);
-            }
+            PadLabel(label, node.Align);
             view.Texts[node.Id] = AddText(label, node, font, ToColor(node.FillColor));
+        }
+
+        /// <summary>A label set to one side keeps off the button's edge; a centred one spans it.</summary>
+        private static void PadLabel(RectTransform label, UiAlign align)
+        {
+            float padding = align == UiAlign.Left || align == UiAlign.Right ? ButtonLabelPadding : 0f;
+            label.offsetMin = new Vector2(padding, 0f);
+            label.offsetMax = new Vector2(-padding, 0f);
         }
 
         private static RectTransform CreateRect(string name, Transform parent)
@@ -336,7 +373,7 @@ namespace Shredsquatch.UI
             text.raycastTarget = false;
 
             // Never clip: a value a little wider than planned should still be readable
-            text.horizontalOverflow = HorizontalWrapMode.Overflow;
+            text.horizontalOverflow = WrapMode(node);
             text.verticalOverflow = VerticalWrapMode.Overflow;
 
             if (node.Outline)
@@ -353,6 +390,15 @@ namespace Shredsquatch.UI
             }
 
             return text;
+        }
+
+        /// <summary>
+        /// Runs past the box's sides, or, for a text laid out to wrap (a footer on a narrow
+        /// canvas), breaks onto the next line at its width.
+        /// </summary>
+        private static HorizontalWrapMode WrapMode(UiNode node)
+        {
+            return node.Wrap ? HorizontalWrapMode.Wrap : HorizontalWrapMode.Overflow;
         }
 
         private static TextAnchor ToAnchor(UiAlign align)

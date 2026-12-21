@@ -71,8 +71,12 @@ namespace Shredsquatch.Terrain
         /// drawn mesh and the collider alike, so the rider falls through them. Without it the chunk
         /// is built exactly as it always was.
         /// </param>
+        /// <param name="paletteUVs">
+        /// Optional UV0 per vertex (row by row, width x height), the ground tint's coordinates into
+        /// the ground material's palette. Without it UV0 is the chunk's 0-1 grid, as it always was.
+        /// </param>
         public void GenerateMesh(float[,] heightMap, float heightMultiplier, AnimationCurve heightCurve, float[,] apronHeights = null,
-            GlacierCell[] glacier = null, Material iceMaterial = null)
+            GlacierCell[] glacier = null, Material iceMaterial = null, Vector2[] paletteUVs = null)
         {
             int width = heightMap.GetLength(0);
             int height = heightMap.GetLength(1);
@@ -135,7 +139,7 @@ namespace Shredsquatch.Terrain
 
             _mesh.Clear();
             _mesh.vertices = vertices;
-            _mesh.uv = uvs;
+            _mesh.uv = paletteUVs != null && paletteUVs.Length == uvs.Length ? paletteUVs : uvs;
 
             if (triangles != null)
             {

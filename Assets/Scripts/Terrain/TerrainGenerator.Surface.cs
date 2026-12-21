@@ -11,7 +11,7 @@ namespace Shredsquatch.Terrain
     {
         /// <summary>
         /// Height of the drawn snow at world (x, z), from the chunk that is loaded there: exact on
-        /// its triangles. False where no chunk is loaded yet (height is then 0).
+        /// its triangles, the moguls included. False where no chunk is loaded yet (height is then 0).
         /// </summary>
         public bool TryGetSurfaceHeight(float worldX, float worldZ, out float height)
         {

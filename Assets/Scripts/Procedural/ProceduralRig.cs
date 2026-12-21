@@ -5,8 +5,9 @@ using UnityEngine.Rendering;
 namespace Shredsquatch.Procedural
 {
     /// <summary>
-    /// Builds and places the primitive body parts of the procedural character rigs.
-    /// Parts have no colliders, so they never interfere with gameplay physics or triggers.
+    /// Builds and places the body parts of the procedural character rigs: Unity's primitives, or
+    /// a mesh built in code (the rider's body). Parts have no colliders, so they never interfere
+    /// with gameplay physics or triggers.
     /// </summary>
     public static class ProceduralRig
     {
@@ -19,11 +20,22 @@ namespace Shredsquatch.Procedural
         public static Transform CreatePart(string name, PrimitiveType shape, Transform parent, Material material,
             bool visibleToCamera = true)
         {
+            return CreatePart(name, GetMesh(shape), parent, material, visibleToCamera);
+        }
+
+        /// <summary>
+        /// Create a rendered part with the given mesh under parent, on the parent's layer, with
+        /// no collider. A part that is not visible to the camera still casts its shadow. The mesh
+        /// is shared, never copied: the caller keeps it alive.
+        /// </summary>
+        public static Transform CreatePart(string name, Mesh mesh, Transform parent, Material material,
+            bool visibleToCamera = true)
+        {
             var part = new GameObject(name);
             part.layer = parent.gameObject.layer;
             part.transform.SetParent(parent, false);
 
-            part.AddComponent<MeshFilter>().sharedMesh = GetMesh(shape);
+            part.AddComponent<MeshFilter>().sharedMesh = mesh;
 
             var renderer = part.AddComponent<MeshRenderer>();
             renderer.sharedMaterial = material;

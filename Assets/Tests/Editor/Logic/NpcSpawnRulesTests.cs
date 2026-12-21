@@ -79,6 +79,13 @@ namespace Shredsquatch.Tests.Editor
             }
             Assert.AreEqual(4, NpcSpawnRules.MaxActive);
             Assert.AreEqual(NpcSpawnRules.MaxActive, previous);
+
+            // No roaming rider in the high country, all the way down the course: there only the
+            // business mogul rides, placed by the director in each mogul section
+            for (float z = NpcSpawnRules.StopZ - 39f; z <= 40000f; z += 50f)
+            {
+                Assert.AreEqual(0, NpcSpawnRules.DesiredCount(z), "at " + z);
+            }
         }
 
         [Test]

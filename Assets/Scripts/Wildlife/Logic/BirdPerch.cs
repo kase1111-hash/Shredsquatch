@@ -45,8 +45,8 @@ namespace Shredsquatch.Wildlife
         // A pine's tiers, as ArtLibrary builds them (its own numbers, which the tests hold it to)
         private const int PineVariants = 6;
         private const float TierOverlap = 0.56f;
-        private const float SnowFrom = 0.3f;
-        private static readonly float[] PineRows = { 0.32f, 0.38f };
+        private const float SnowFrom = ArtLibrary.PineSnowLine;
+        private static readonly float[] PineRows = { SnowFrom + 0.01f, SnowFrom + 0.02f };
         private const int ConeAngles = 12;
         private static readonly float[] ConeRows = { 0.5f, 0.62f, 0.74f, 0.86f };
 
@@ -160,9 +160,12 @@ namespace Shredsquatch.Wildlife
         }
 
         // On the snow of the middle tiers: one row of birds on the ridges where the faces of a
-        // tier meet, one a little higher in the middle of the faces, each sat on the snow
+        // tier meet, one a little higher in the middle of the faces, each sat on the snow. The
+        // snow starts half way up a tier, close under the boughs of the tier above, so a seat is
+        // kept only where the bird has room under them (as on a birch, Clearance from every face)
         private static int PineSpots(int variant, BirdPerchSpot[] output)
         {
+            ArtModel model = ArtLibrary.Build(ArtKind.Pine, variant);
             float height = PineHeight(variant);
             int tiers = PineTiers(variant);
             int sides = PineSides(variant);
@@ -177,7 +180,7 @@ namespace Shredsquatch.Wildlife
                 PineTier(variant, tier, out float baseY, out float radius, out float tierHeight, out float turn, out float tilt);
                 if (baseY < height * BandLow || baseY > height * 0.8f) continue;
 
-                // The snow on the tier: from 30 % up its cone to its top
+                // The snow on the tier: from its snow line up its cone to its top
                 float top = radius * 0.3f;
                 float snowBase = (radius + (top - radius) * SnowFrom) * 1.07f + 0.03f;
                 float snowTop = top * 1.07f + 0.03f;
@@ -200,7 +203,9 @@ namespace Shredsquatch.Wildlife
                     for (int k = 0; k < sides && count < output.Length; k++)
                     {
                         float angle = (k + 0.5f * row) * step;
-                        output[count++] = OnPine(MathF.Sin(angle) * r, y, MathF.Cos(angle) * r, baseY, turn, tilt, lean);
+                        BirdPerchSpot spot = OnPine(MathF.Sin(angle) * r, y, MathF.Cos(angle) * r, baseY, turn, tilt, lean);
+                        if (!Clear(model, new Vec3(spot.X, spot.Y, spot.Z), Clearance)) continue;
+                        output[count++] = spot;
                     }
                 }
             }

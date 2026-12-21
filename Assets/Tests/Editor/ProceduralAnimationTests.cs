@@ -61,12 +61,13 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(RiderPoseSolver.ThighLength, Vector3.Distance(pose.HipLeft, pose.KneeLeft), 0.001f);
             Assert.AreEqual(RiderPoseSolver.ShinLength, Vector3.Distance(pose.KneeRight, pose.AnkleRight), 0.001f);
 
-            Vector3 frontBinding = pose.BoardPosition + pose.BoardRotation
-                * new Vector3(0f, RiderPoseSolver.AnkleHeight, RiderPoseSolver.StanceHalfLength);
-            Vector3 backBinding = pose.BoardPosition + pose.BoardRotation
-                * new Vector3(0f, RiderPoseSolver.AnkleHeight, -RiderPoseSolver.StanceHalfLength);
-            Assert.Less(Vector3.Distance(pose.AnkleLeft, frontBinding), 0.01f, "front foot came off the board");
-            Assert.Less(Vector3.Distance(pose.AnkleRight, backBinding), 0.01f, "back foot came off the board");
+            // The left binding is at the board's nose end: in front regular, behind riding switch
+            Vector3 leftBinding = pose.BoardPosition + pose.BoardRotation
+                * new Vector3(-RiderPoseSolver.BindingHeelward, RiderPoseSolver.AnkleHeight, RiderPoseSolver.StanceHalfLength);
+            Vector3 rightBinding = pose.BoardPosition + pose.BoardRotation
+                * new Vector3(-RiderPoseSolver.BindingHeelward, RiderPoseSolver.AnkleHeight, -RiderPoseSolver.StanceHalfLength);
+            Assert.Less(Vector3.Distance(pose.AnkleLeft, leftBinding), 0.01f, "left foot came off the board");
+            Assert.Less(Vector3.Distance(pose.AnkleRight, rightBinding), 0.01f, "right foot came off the board");
         }
 
         [Test]
@@ -256,22 +257,40 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
-        public void HeadingSnap_SwingsTheViewRoundInsteadOfTeleporting()
+        public void HeadingSnap_KeepsTheBodyInPlaceAndGlidesTheViewRound()
         {
-            Run(_rider, Riding, 1f);
+            // A landed 180: SnowboardPhysics turns the player root to the new line of travel and
+            // the rider rides switch from then on
+            RiderPose before = Run(_rider, Riding, 1f);
+            var ridingSwitch = Riding;
+            ridingSwitch.Switch = true;
 
             _rider.CorrectHeading(-180f);
-            Assert.Greater(Quaternion.Angle(Quaternion.identity, _rider.Step(Riding, Dt).RigRotation), 120f);
+            RiderPose after = _rider.Step(ridingSwitch, Dt);
 
-            Assert.Less(Quaternion.Angle(Quaternion.identity, Run(_rider, Riding, 1f).RigRotation), 1f);
+            // The root turned by -180 degrees, so what was rig rotation R is now turn * R
+            Quaternion turn = Quaternion.Euler(0f, -180f, 0f);
+            Assert.Less(Quaternion.Angle(before.BoardRotation, turn * after.BoardRotation), 1.5f, "board should stay where it was");
+            Assert.Less(Quaternion.Angle(before.UpperBody, turn * after.UpperBody), 12f, "chest should only start to unwind");
+            Assert.Greater(Quaternion.Angle(Quaternion.identity, after.CameraRotation), 150f, "view should start where it was looking");
+            Assert.Less(Quaternion.Angle(Quaternion.identity, after.RigRotation), 1f, "body should not swing round as a whole");
+
+            RiderPose settled = Run(_rider, ridingSwitch, 1f);
+            Assert.Less(Quaternion.Angle(Quaternion.identity, settled.CameraRotation), 1f, "view should have glided round to the line of travel");
+            Assert.Less(Quaternion.Angle(Quaternion.Euler(0f, 180f, 0f), settled.BoardRotation), 1.5f, "board should ride tail first");
+            AssertLegsOnBoard(settled);
         }
 
         [Test]
         public void HeadingSnap_IgnoresSmallSteeringClamps()
         {
-            Run(_rider, Riding, 1f);
+            RiderPose before = Run(_rider, Riding, 1f);
             _rider.CorrectHeading(-3f);
-            Assert.Less(Quaternion.Angle(Quaternion.identity, _rider.Step(Riding, Dt).RigRotation), 0.01f);
+            RiderPose after = _rider.Step(Riding, Dt);
+
+            Assert.Less(Quaternion.Angle(Quaternion.identity, after.RigRotation), 0.01f);
+            Assert.Less(Quaternion.Angle(before.CameraRotation, after.CameraRotation), 0.01f);
+            Assert.Less(Quaternion.Angle(before.UpperBody, after.UpperBody), 0.01f);
         }
 
         [Test]

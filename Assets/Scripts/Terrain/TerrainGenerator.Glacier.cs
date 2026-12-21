@@ -18,11 +18,15 @@ namespace Shredsquatch.Terrain
         private bool _glacierMeshFailed;
         private bool _glacierArtFailed;
 
-        /// <summary>The chunk's mesh: on the glacier with its ice and its crevasse holes.</summary>
-        private void GenerateChunkMesh(TerrainChunk chunk, Vector2Int coord, float[,] heightMap, float[,] apronMap)
+        /// <summary>
+        /// The chunk's mesh: on the glacier with its ice and its crevasse holes. paletteUVs, when
+        /// given, are the ground tint's palette coordinates, one per vertex.
+        /// </summary>
+        private void GenerateChunkMesh(TerrainChunk chunk, Vector2Int coord, float[,] heightMap, float[,] apronMap,
+            Vector2[] paletteUVs = null)
         {
             GlacierCell[] glacier = PlanGlacier(coord, heightMap.GetLength(0));
-            chunk.GenerateMesh(heightMap, _heightMultiplier, null, apronMap, glacier, glacier != null ? IceMaterial : null);
+            chunk.GenerateMesh(heightMap, _heightMultiplier, null, apronMap, glacier, glacier != null ? IceMaterial : null, paletteUVs);
         }
 
         /// <summary>Ice and holes for a chunk's cells; null off the glacier (the chunk is then built as ever).</summary>

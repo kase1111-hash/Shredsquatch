@@ -28,9 +28,9 @@ namespace Shredsquatch.Art
         private const float Filled = 0.85f;     // share of the squares that hold something
 
         private static readonly ArtColor SnowColor = new ArtColor(0.95f, 0.97f, 1.00f);
-        private static readonly ArtColor GrassColor = new ArtColor(0.74f, 0.63f, 0.36f);
+        private static readonly ArtColor GrassColor = new ArtColor(0.66f, 0.50f, 0.26f);     // dry, warm straw
         private static readonly ArtColor StoneColor = new ArtColor(0.40f, 0.42f, 0.46f);
-        private static readonly ArtColor TwigColor = new ArtColor(0.27f, 0.20f, 0.15f);
+        private static readonly ArtColor TwigColor = new ArtColor(0.36f, 0.22f, 0.14f);      // red-brown bark
 
         /// <summary>
         /// Build a chunk's ground cover. x and z run from -chunkSize / 2 to +chunkSize / 2;
@@ -133,22 +133,25 @@ namespace Shredsquatch.Art
             return new Vec3(px, y + above, pz);
         }
 
-        /// <summary>A few blades of last year's grass standing out of the snow.</summary>
+        /// <summary>
+        /// A clump of last year's grass standing out of the snow: six to ten blades up to 85 cm,
+        /// big enough to show its straw colour from the run.
+        /// </summary>
         private static void Tuft(ModelBuilder b, ref ArtRandom random, float x, float y, float z)
         {
             b.Paint(GrassPart, GrassColor, 0.05f);
 
-            int blades = random.Range(4, 8);
+            int blades = random.Range(6, 11);
             for (int i = 0; i < blades; i++)
             {
                 float a = random.Range(0f, 2f * MathF.PI);
                 float spread = random.Range(0.02f, 0.14f);
-                float tall = random.Range(0.28f, 0.62f);
+                float tall = random.Range(0.40f, 0.85f);
                 float lean = random.Range(0.06f, 0.30f);
 
                 var foot = new Vec3(x + MathF.Cos(a) * spread, y - 0.05f, z + MathF.Sin(a) * spread);
                 var tip = new Vec3(foot.X + MathF.Cos(a) * lean, y + tall, foot.Z + MathF.Sin(a) * lean);
-                b.Tube(foot, tip, random.Range(0.02f, 0.035f), 0f, 3, false, false);
+                b.Tube(foot, tip, random.Range(0.03f, 0.045f), 0f, 3, false, false);
             }
         }
 

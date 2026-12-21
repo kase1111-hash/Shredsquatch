@@ -72,9 +72,25 @@ namespace Shredsquatch.UI
         private static readonly Color GotAwayColor = UiFactory.ToColor(UiColors.Dim);
         private static readonly Color RewardColor = UiFactory.ToColor(UiColors.Gold);
 
-        // Runtime HUD
+        // Runtime HUD, the screen shape it is laid out for, and whether in its version for a phone
         private Canvas _canvas;
         private UiView _view;
+        private UiFormat _format;
+        private bool _phone;
+
+        // The phone choice, made the way GameFlowUI makes it for the menus: the browser's main
+        // pointer is a finger (WebPage.TouchFirst, asked once in Start and kept) and the screen in
+        // CSS px is a phone's (UiFormats.IsPhone). The page's pixel ratio is asked again only when
+        // the screen's size changes, since asking makes the browser work out its layout. Outside
+        // a web build there is no finger, so the Editor, the desktop and the tests keep the
+        // standard HUD
+        private bool _coarsePointer;
+        private float _pixelRatio = 1f;
+        private int _ratioWidth;
+        private int _ratioHeight;
+
+        // The speed panel's GOLD SKIS tag is up
+        private bool _shownGoldSkis;
 
         // Player parts, found from _player
         private JumpController _jump;
@@ -144,6 +160,13 @@ namespace Shredsquatch.UI
         /// <summary>An announcement (the big centre text) is up.</summary>
         public bool IsAnnouncing => _announceTimer > 0f;
 
+        /// <summary>
+        /// The HUD is in its version for a phone (HudLayout.Build(format, true)): the browser's
+        /// main pointer is a finger and the screen is a phone's (UiFormats.IsPhone). WorldLabels
+        /// draws its words bigger to match. False outside a web build.
+        /// </summary>
+        public bool IsPhoneLayout => _phone;
+
         private void Awake()
         {
             if (Instance == null) Instance = this;
@@ -152,6 +175,9 @@ namespace Shredsquatch.UI
 
         private void Start()
         {
+            // Asked once and kept, as the menus do: a touch screen laptop stays a laptop
+            _coarsePointer = WebPage.TouchFirst;
+
             // SetPlayer / SetTrickController / SetSasquatch subscribe when called; this covers
             // references assigned in the Inspector instead
             if (_trickController != null) SubscribeTricks(_trickController);
@@ -192,6 +218,7 @@ namespace Shredsquatch.UI
             UnsubscribeRails();
             UnsubscribeSasquatch();
             UnsubscribeCrash();
+            UnsubscribePowerups();
             SetAchievementManager(null);
             ToyEvents.ShotLandedAt -= HandleShotLanded;
             WildlifeEvents.Happened -= HandleWildlife;
@@ -227,7 +254,11 @@ namespace Shredsquatch.UI
             try
             {
                 _canvas = UiFactory.CreateCanvas("HUD Canvas", SortingOrder);
-                _view = UiFactory.Build(HudLayout.Build(), _canvas.transform, font);
+                _format = UiFormats.ForScreen(Screen.width, Screen.height);
+
+                // The standard version: the first frame's WatchFormat switches to the phone's
+                // when the screen is a phone's (the pointer is only known from Start)
+                _view = UiFactory.Build(HudLayout.Build(_format, _phone), _canvas.transform, font);
 
                 // Nothing on the HUD is clickable; don't let it swallow menu clicks
                 var raycaster = _canvas.GetComponent<GraphicRaycaster>();
@@ -255,6 +286,44 @@ namespace Shredsquatch.UI
             }
         }
 
+        /// <summary>
+        /// Re-place the HUD when the screen changes shape across UiFormats.TallBelowAspect (a
+        /// phone turned, a window dragged narrow) or the phone choice changes (a window on a
+        /// tablet made phone-sized, the first frame on a phone). Checked in every state, so a
+        /// HUD hidden under a menu is right when it shows again. The balance marker is put back
+        /// on its track by UpdateMeters each frame, and the popups' punch is only their scale,
+        /// which a relayout leaves alone.
+        /// </summary>
+        private void WatchFormat()
+        {
+            // A window with no size (minimised) has no shape to follow
+            if (_view == null || _view.Root == null || Screen.width <= 0 || Screen.height <= 0) return;
+
+            UiFormat format = UiFormats.ForScreen(Screen.width, Screen.height);
+            bool phone = IsPhoneScreen();
+            if (format == _format && phone == _phone) return;
+
+            _format = format;
+            _phone = phone;
+            UiFactory.Relayout(_view, HudLayout.Build(format, phone));
+        }
+
+        /// <summary>
+        /// Whether the screen is a phone's, by the menus' rule (GameFlowUI.LateUpdate): only with
+        /// a finger for a pointer, measured in CSS px, the page's pixel ratio asked again only
+        /// when the screen's size has changed.
+        /// </summary>
+        private bool IsPhoneScreen()
+        {
+            if (_coarsePointer && (Screen.width != _ratioWidth || Screen.height != _ratioHeight))
+            {
+                _ratioWidth = Screen.width;
+                _ratioHeight = Screen.height;
+                _pixelRatio = WebPage.PixelRatio;
+            }
+            return UiFormats.IsPhone(Screen.width, Screen.height, _pixelRatio, _coarsePointer);
+        }
+
         private static void HideSceneText(Text text, ref Font font)
         {
             if (text == null) return;
@@ -264,6 +333,8 @@ namespace Shredsquatch.UI
 
         private void Update()
         {
+            WatchFormat();
+
             GameManager gm = GameManager.Instance;
             if (gm == null || gm.CurrentState != GameState.Playing) return;
 
@@ -401,6 +472,9 @@ namespace Shredsquatch.UI
                 _shownPowerupTenths[i] = -1;
             }
 
+            // ...and the gold skis' tag: a run starts without them
+            ShowGoldSkis(false);
+
             ResetCrosshair();
         }
 
@@ -416,8 +490,7 @@ namespace Shredsquatch.UI
             // The coin that starts the bonus, not every coin after it
             if (coins != Constants.Score.CoinBonusCoins) return;
 
-            Announce("COIN BONUS!",
-                coins + " coins: trick points are doubled for the rest of the run", 3f, UiFactory.ToColor(UiColors.Gold));
+            Announce("COIN BONUS!", HudLayout.CoinBonusLine(coins), 3f, UiFactory.ToColor(UiColors.Gold));
         }
 
         private void HandleStateChanged(GameState state)
@@ -587,8 +660,9 @@ namespace Shredsquatch.UI
         /// <summary>
         /// Announce for someone, if the slot may be theirs: the last line wins, but an animal's
         /// never covers the Sasquatch's while that is up (AnnounceRules). True when it showed.
+        /// Shown only if AnnounceRules.MayReplace(IsAnnouncing, the current line's source, source).
         /// </summary>
-        private bool AnnounceAs(AnnounceSource source, string title, string subtitle, float seconds, Color color)
+        public bool AnnounceAs(AnnounceSource source, string title, string subtitle, float seconds, Color color)
         {
             if (_view == null || !AnnounceRules.MayReplace(IsAnnouncing, _announceSource, source)) return false;
 
@@ -685,6 +759,23 @@ namespace Shredsquatch.UI
 
         public bool IsPromptVisible => _promptTimer > 0f;
 
+        /// <summary>
+        /// Change what the prompt that is up says, keeping the time it has left; an empty message
+        /// takes it down. With no prompt up nothing happens.
+        /// </summary>
+        public void RewordPrompt(string message)
+        {
+            if (_view == null || _promptTimer <= 0f) return;
+
+            if (string.IsNullOrEmpty(message))
+            {
+                ShowPrompt(null);
+                return;
+            }
+
+            _view.SetText(HudLayout.PromptText, message);
+        }
+
         private void UpdatePrompt(float dt)
         {
             if (_promptTimer <= 0f) return;
@@ -750,11 +841,27 @@ namespace Shredsquatch.UI
 
         private void UpdatePowerups()
         {
+            // The gold skis' tag follows the run's skis: OnGoldSkis says so at once, and this
+            // catches skis won before the HUD knew the rider
+            bool gold = _powerups != null && _powerups.HasGoldSkis;
+            if (gold != _shownGoldSkis) ShowGoldSkis(gold);
+
             if (_powerups == null) return;
 
             UpdatePowerupRow(0, _powerups.GoldenBoardActive, PowerupType.GoldenBoard, Constants.Powerup.GoldenBoardDuration);
             UpdatePowerupRow(1, _powerups.NitroActive, PowerupType.NitroTuck, Constants.Powerup.NitroDuration);
             UpdatePowerupRow(2, _powerups.RepellentActive, PowerupType.Repellent, Constants.Powerup.RepellentDuration);
+        }
+
+        private void HandleGoldSkis(bool has)
+        {
+            ShowGoldSkis(has);
+        }
+
+        private void ShowGoldSkis(bool shown)
+        {
+            _shownGoldSkis = shown;
+            _view.SetActive(HudLayout.GoldSkis, shown);
         }
 
         private void UpdatePowerupRow(int index, bool active, PowerupType type, float duration)
@@ -1131,18 +1238,26 @@ namespace Shredsquatch.UI
         private void AdoptPlayer(PlayerController player)
         {
             UnsubscribeCrash();
+            UnsubscribePowerups();
 
             _jump = player != null ? player.GetComponent<JumpController>() : null;
             _powerups = player != null ? player.GetComponent<PowerupManager>() : null;
             _crash = player != null ? player.GetComponent<CrashHandler>() : null;
 
             if (_crash != null) _crash.OnRagdollStart += HandleWipeout;
+            if (_powerups != null) _powerups.OnGoldSkis += HandleGoldSkis;
         }
 
         private void UnsubscribeCrash()
         {
             if (_crash != null) _crash.OnRagdollStart -= HandleWipeout;
             _crash = null;
+        }
+
+        private void UnsubscribePowerups()
+        {
+            if (_powerups != null) _powerups.OnGoldSkis -= HandleGoldSkis;
+            _powerups = null;
         }
 
         private void HandleWipeout()
