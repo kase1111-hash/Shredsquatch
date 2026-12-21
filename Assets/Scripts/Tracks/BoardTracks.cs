@@ -7,11 +7,13 @@ namespace Shredsquatch.Tracks
 {
     /// <summary>
     /// The rider's board in the snow: a groove behind it while it rides the snow, a narrower,
-    /// deeper carve with the snow thrown up on the outside of the turn when leaning hard, a wide
-    /// skid when braking across, a thin scratch on the glacier's ice, the smear of a body sliding
-    /// after an edge catch and a sitzmark where a crash stopped it dead. The line breaks in the
-    /// air, on boxes, rails and kickers and on a teleport, and starts afresh on landing.
-    /// Added to the player by SnowTrackSystem.SetPlayer. Runs after the board's physics.
+    /// deeper carve with the snow thrown up on the outside of the turn when leaning hard (deeper
+    /// and darker still, its berm thrown further out, in a deep carve), a wide skid when braking
+    /// across, a thin scratch on the glacier's ice, the smear of a body sliding in a wipeout and a
+    /// sitzmark where the slide came to rest (CrashHandler.OnSlideStopped). The line breaks in the
+    /// air, on boxes, rails and kickers and on a teleport, and starts afresh on landing. A carving
+    /// or braking board also throws snow (CarveSpray). Added to the player by
+    /// SnowTrackSystem.SetPlayer. Runs after the board's physics.
     /// </summary>
     [DefaultExecutionOrder(60)]
     public class BoardTracks : MonoBehaviour
@@ -19,7 +21,7 @@ namespace Shredsquatch.Tracks
         /// <summary>Slower than this (m/s) lays nothing: a rider standing, or held still for a shot.</summary>
         private const float MinSpeed = 1.5f;
 
-        /// <summary>Still sliding this fast after an edge catch, the body leaves a smear.</summary>
+        /// <summary>Still sliding this fast in a wipeout, the body leaves a smear.</summary>
         private const float SlideSpeed = 2f;
 
         /// <summary>The line is laid from this far ahead of the feet, under the board's nose, so the unfinished end is always beneath the board.</summary>
@@ -33,6 +35,11 @@ namespace Shredsquatch.Tracks
         private RailGrindController _rails;
 
         private SnowboardPhysics _heardPhysics;
+        private CrashHandler _heardCrash;
+
+        // The snow thrown up, made on the first frame of play; the camera it faces
+        private CarveSpray _spray;
+        private Camera _camera;
 
         private SnowTrackSystem _system;
         private int _stroke = -1;
@@ -59,6 +66,8 @@ namespace Shredsquatch.Tracks
             StopListening();
             if (_system != null && _stroke >= 0) _system.CloseStroke(_stroke);
             _stroke = -1;
+            _spray?.Dispose();
+            _spray = null;
         }
 
         private void FindParts()
@@ -71,13 +80,17 @@ namespace Shredsquatch.Tracks
 
         private void Listen()
         {
-            if (_heardPhysics == _physics) return;
+            if (_heardPhysics == _physics && _heardCrash == _crash) return;
 
             StopListening();
             _heardPhysics = _physics;
-            if (_heardPhysics == null) return;
-            _heardPhysics.OnMotionReset += HandleMotionReset;
-            _heardPhysics.OnCrash += HandleCrash;
+            if (_heardPhysics != null)
+            {
+                _heardPhysics.OnMotionReset += HandleMotionReset;
+                _heardPhysics.OnCrash += HandleCrash;
+            }
+            _heardCrash = _crash;
+            if (_heardCrash != null) _heardCrash.OnSlideStopped += HandleSlideStopped;
         }
 
         private void StopListening()
@@ -88,6 +101,8 @@ namespace Shredsquatch.Tracks
                 _heardPhysics.OnCrash -= HandleCrash;
             }
             _heardPhysics = null;
+            if (_heardCrash != null) _heardCrash.OnSlideStopped -= HandleSlideStopped;
+            _heardCrash = null;
         }
 
         private void Update()
@@ -96,10 +111,11 @@ namespace Shredsquatch.Tracks
 
             GameManager manager = GameManager.Instance;
             GameState state = manager != null ? manager.CurrentState : GameState.MainMenu;
-            if (state == GameState.Paused) return;   // the line waits where it is
+            if (state == GameState.Paused) return;   // the line waits where it is, and the spray hangs in the air
             if (state != GameState.Playing)
             {
                 system.Lift(_stroke);
+                _spray?.Clear();
                 return;
             }
 
@@ -109,8 +125,12 @@ namespace Shredsquatch.Tracks
             float speed = _physics.CurrentSpeed;
             bool contact = OnTheSnow() && speed >= MinSpeed;
 
+            bool down = _crash != null && _crash.IsInRagdoll;
+            bool braking = _input != null && _input.IsBraking;
+            bool ice = system.IsIceAt(mark.x, mark.z);
+
             TrackLook look;
-            if (_crash != null && _crash.IsInRagdoll)
+            if (down)
             {
                 // Caught an edge and still sliding: the body smears the snow; stopped, nothing more
                 contact = contact && speed >= SlideSpeed;
@@ -121,11 +141,26 @@ namespace Shredsquatch.Tracks
                 // Scratch where the snow under the mark is drawn as ice. The ice's edge is ragged,
                 // cell by cell, while the physics' IceAmount is the same right across the slope:
                 // by that, the board would cut grooves into drawn ice and scratch drawn snow.
-                bool braking = _input != null && _input.IsBraking;
-                look = TrackProfile.Board(_physics.LeanAngle, braking, system.IsIceAt(mark.x, mark.z));
+                // A deep carve cuts deeper and darker, its berm thrown further out (TrackLook.Deep)
+                look = TrackProfile.Board(_physics.LeanAngle, braking, ice, _physics.CarveDepth);
             }
 
             system.Mark(_stroke, mark, heading, look, contact);
+            StepSpray(travel, contact && !down, braking, ice);
+        }
+
+        /// <summary>
+        /// The snow thrown up: new bits only while the board carves or brakes on the snow (not down,
+        /// not on ice: CarveSprayRules); the bits already flying fly on regardless.
+        /// </summary>
+        private void StepSpray(Vector3 travel, bool throwing, bool braking, bool ice)
+        {
+            if (_spray == null) _spray = new CarveSpray();
+            if (_camera == null) _camera = Camera.main;
+
+            float kmh = throwing ? _physics.CurrentSpeedKmh : 0f;
+            _spray.Step(transform.position, travel, _physics.Velocity, kmh, _physics.LeanAngle, _physics.CarveDepth,
+                braking, ice ? 1f : 0f, _camera, Time.deltaTime);
         }
 
         private bool TryGetStroke(out SnowTrackSystem system)
@@ -172,18 +207,25 @@ namespace Shredsquatch.Tracks
             if (_system != null && _stroke >= 0) _system.Lift(_stroke);
         }
 
-        // Stopped dead by a tree, a rock or a boulder: a sitzmark where the rider went down. The
-        // wipeout has begun by now (CrashHandler raises OnRagdollStart first, while the board
-        // still has its speed); TriggerCrash has just stopped the board. An edge catch slides on
-        // instead, and the line turns into the body's smear.
+        // A crash: the board's line ends here. The body slides on (its smear is drawn while it is
+        // down and moving), and the sitzmark goes where the slide comes to rest (HandleSlideStopped).
         private void HandleCrash()
+        {
+            if (!TryGetStroke(out SnowTrackSystem system)) return;
+            system.Lift(_stroke);
+        }
+
+        // The wipeout's slide came to rest (CrashHandler.OnSlideStopped): a sitzmark where the body
+        // lies, along the way it slid
+        private void HandleSlideStopped(Vector3 at, Vector3 direction)
         {
             if (!TryGetStroke(out SnowTrackSystem system) || !OnTheSnow()) return;
 
             system.Lift(_stroke);
-            Vector3 forward = transform.forward;
-            float yaw = Mathf.Atan2(forward.x, forward.z);
-            system.Stamp(transform.position, yaw, TrackProfile.SitzmarkLength, TrackProfile.SitzmarkWidth,
+            var flat = new Vector3(direction.x, 0f, direction.z);
+            if (!(flat.sqrMagnitude > 1e-6f)) flat = transform.forward;
+            float yaw = Mathf.Atan2(flat.x, flat.z);
+            system.Stamp(at, yaw, TrackProfile.SitzmarkLength, TrackProfile.SitzmarkWidth,
                 TrackKind.Slide, SitzmarkStrength, TrackProfile.SlideLife);
         }
     }
