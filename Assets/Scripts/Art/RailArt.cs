@@ -115,7 +115,7 @@ namespace Shredsquatch.Art
             const float r = 0.09f;
             float c0 = top - Drop(r, t);
 
-            b.Paint("rail", Wood);
+            b.Paint("rail", Wood).Texture(ArtTexture.Wood);
             b.Tube(new Vec3(0f, c0, 0f), new Vec3(0f, c0 - l * t, l), r, r, 6);
             PitchedBox(b, 0f, l, 0.5f * top + 0.075f, t, pitch, 0.07f, 0.15f);
 
@@ -123,7 +123,7 @@ namespace Shredsquatch.Art
             for (int i = 0; i < posts; i++)
             {
                 float z = i * spec.PostSpacing;
-                b.Paint("post", BarkDark);
+                b.Paint("post", BarkDark).Texture(ArtTexture.Wood);
                 Post(b, z, c0 - z * t, -z * t - Burial, 0.21f);
                 if (i == 0 || i == posts - 1)
                 {

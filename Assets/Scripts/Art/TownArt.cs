@@ -268,12 +268,15 @@ namespace Shredsquatch.Art
             return Math.Max(0.25f, Math.Min(1f, glow));
         }
 
-        /// <summary>Selects paint (0-5) on b; the Light look folds the six facades into three.</summary>
+        /// <summary>
+        /// Selects paint (0-5) on b; the Light look folds the six facades into three. The cranberry one is
+        /// of brick, the others of painted boards.
+        /// </summary>
         public static void PaintOf(ModelBuilder b, int paint, bool light)
         {
             paint = Math.Max(0, Math.Min(Facades.Length - 1, paint));
             if (light) paint = paint / 2 * 2;
-            b.Paint("Paint" + paint, Facades[paint], 0.15f);
+            b.Paint("Paint" + paint, Facades[paint], 0.15f).Texture(paint == 0 ? ArtTexture.Brick : ArtTexture.Wood);
         }
 
         /// <summary>A parked car's drift (a kicker up to the roof, chunk-local): the deck's entry and lip corners and the lip's height.</summary>
@@ -431,8 +434,8 @@ namespace Shredsquatch.Art
                 switch (name)
                 {
                     case "Trim": b.Paint(name, Trim, 0.2f); break;
-                    case "Timber": b.Paint(name, Timber, 0.1f); break;
-                    case "Stone": b.Paint(name, Stone, 0.1f); break;
+                    case "Timber": b.Paint(name, Timber, 0.1f).Texture(ArtTexture.Wood); break;
+                    case "Stone": b.Paint(name, Stone, 0.1f).Texture(ArtTexture.Brick); break;
                     case "Windows": b.Paint(name, Window, WindowGlow, 0.3f); break;
                     case "Accent": b.Paint(name, Accent, 0.25f); break;
                     case "Glass":
@@ -441,12 +444,12 @@ namespace Shredsquatch.Art
                         break;
                     case "Metal": b.Paint(name, CarArt.Metal, 0.3f); break;
                     case "Evergreen": b.Paint(name, Evergreen, 0.05f); break;
-                    case "Ruts": b.Paint(name, Ruts, 0.25f); break;
+                    case "Ruts": b.Paint(name, Ruts, 0.25f).Texture(ArtTexture.Asphalt); break;
                     case "Stripe": b.Paint(name, Stripe, 0.2f); break;
                     case "Band": b.Paint(name, Band, 0.2f); break;
                     case "Wood":
-                        if (_light) b.Paint("Timber", Timber, 0.1f);
-                        else b.Paint(name, Wood, 0.1f);
+                        if (_light) b.Paint("Timber", Timber, 0.1f).Texture(ArtTexture.Wood);
+                        else b.Paint(name, Wood, 0.1f).Texture(ArtTexture.Wood);
                         break;
                     case "Snow": b.Paint(GroundScatter.SnowPart, Snow); break;
                     default: throw new ArgumentException("No town part " + name);
@@ -749,8 +752,10 @@ namespace Shredsquatch.Art
                     float ya = y0 + (y1 - y0) * (float)((a - z0) / row.Length);
                     float ye = y0 + (y1 - y0) * (float)((e - z0) / row.Length);
                     P(Flat, "Wood");
+                    Flat.Grain(0f, 0f, 1f);
                     Slab(Flat, x - 0.25f, x + 0.25f, LZ(a), LZ(e), ya - 0.07f, ya, ye - 0.07f, ye);
                     if (!_light) Slab(Flat, x + back - 0.03f, x + back + 0.03f, LZ(a), LZ(e), ya + 0.05f, ya + 0.45f, ye + 0.05f, ye + 0.45f);
+                    Flat.GrainAsDrawn();
                     P(Flat, "Accent");
                     double m = (a + e) * 0.5;
                     float ym = (ya + ye) * 0.5f;
@@ -811,7 +816,7 @@ namespace Shredsquatch.Art
                 P(b, "Timber");
                 for (int s = -1; s <= 1; s += 2) b.Push().Translate(s * (half - 0.2f), 1.0f, 0f).Box(0.16f, 2.4f, 0.16f).Pop();
                 PaintOf(b, 0, _light);
-                b.Push().Translate(0f, 1.75f, 0f).Box(half * 2f, 0.9f, 0.12f).Pop();
+                b.Plain(true).Push().Translate(0f, 1.75f, 0f).Box(half * 2f, 0.9f, 0.12f).Pop().Plain(false);
                 P(b, "Trim");
                 b.Push().Translate(0f, 1.75f, 0f);
                 PropArt.BlockText(b, WelcomeWords, (half * 2f - 0.4f) / (WelcomeWords.Length * 4f - 1f), -0.07f);

@@ -15,6 +15,8 @@ namespace Shredsquatch.Art
         // Part names the props look up at runtime
         public const string SnowPart = "Snow";
         public const string LatexPart = "Latex";
+        /// <summary>For Soft: a ball of even the fewest faces is round, and a box or a six-sided pole keeps its edges.</summary>
+        internal const float RoundCrease = 50f;
         public const string LightsRedPart = "LightsRed";
         public const string LightsBluePart = "LightsBlue";
         public const string LightsGoldPart = "LightsGold";
@@ -307,7 +309,7 @@ namespace Shredsquatch.Art
 
         private static void AddSnowmanBody(ModelBuilder b, int look, string scarfPart)
         {
-            b.Paint(SnowPart, Snow, 0.3f);
+            b.Paint(SnowPart, Snow, 0.3f).Soft(RoundCrease);
             b.Push().Translate(0f, 0.42f, 0f).Scale(1f, 0.9f, 1f).Ball(0.48f, 1, 0.05f, 11 + look).Pop();
             b.Push().Translate(0f, 0.98f, 0f).Ball(0.34f, 1, 0.05f, 12 + look).Pop();
 
@@ -340,7 +342,7 @@ namespace Shredsquatch.Art
         private static void AddSnowmanHead(ModelBuilder b)
         {
             const float r = SnowmanHeadRadius;
-            b.Paint(SnowPart, Snow, 0.3f).Ball(r, 1, 0.04f, 21);
+            b.Paint(SnowPart, Snow, 0.3f).Soft(RoundCrease).Ball(r, 1, 0.04f, 21);
 
             // The carrot sticks out of the front
             b.Paint("Carrot", Carrot, 0.3f);
@@ -421,7 +423,7 @@ namespace Shredsquatch.Art
             const float raised = face - DecalLift;      // the front of the symbol and the letters
             const float symbolY = 1.62f;
 
-            b.Paint("Post", Wood, 0.15f);
+            b.Paint("Post", Wood, 0.15f).Texture(ArtTexture.Wood);
             for (int side = -1; side <= 1; side += 2)
             {
                 b.Push().Translate(side * (width * 0.5f - 0.12f), 0.875f, 0.045f).Box(0.1f, 2.15f, 0.1f).Pop();
@@ -523,13 +525,13 @@ namespace Shredsquatch.Art
             const float boardY = 1.55f;
             const float boardZ = -0.03f;
 
-            b.Paint("Post", Wood, 0.15f);
+            b.Paint("Post", Wood, 0.15f).Texture(ArtTexture.Wood);
             for (int side = -1; side <= 1; side += 2)
             {
                 b.Push().Translate(side * (width * 0.5f - 0.14f), 0.825f, 0.05f).Box(0.11f, 2.05f, 0.11f).Pop();
             }
 
-            b.Paint("Board", BoardColours[style], 0.3f);
+            b.Paint("Board", BoardColours[style], 0.3f).Texture(ArtTexture.Wood);
             b.Push().Translate(0f, boardY, boardZ).Box(width, 0.5f, 0.05f).Pop();
 
             // The letters and the snow on top are both near white
@@ -653,7 +655,7 @@ namespace Shredsquatch.Art
             float centre = BalloonCentre(height);
             float bottom = centre - BalloonRadius * BalloonStretch;
 
-            b.Paint(LatexPart, c, c.Scaled(0.12f), 0.7f);
+            b.Paint(LatexPart, c, c.Scaled(0.12f), 0.7f).Soft(RoundCrease);
             b.Push().Translate(0f, centre, 0f).Scale(1f, BalloonStretch, 1f).Ball(BalloonRadius, 1).Pop();
             b.Push().Translate(0f, bottom - 0.055f, 0f).Cone(0.022f, 0.05f, 0.065f, 5).Pop();
 

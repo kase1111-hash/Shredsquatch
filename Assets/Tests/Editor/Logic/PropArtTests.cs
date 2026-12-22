@@ -95,7 +95,7 @@ namespace Shredsquatch.Tests.Editor
 
                         Vec3 face = Vec3.Cross(b - a, c - a);
                         Assert.Greater(face.Length, 0f, where + " has a degenerate triangle");
-                        Assert.Greater(Vec3.Dot(face.Normalized(), n), 0.999f, where + " winding");
+                        Assert.Greater(Vec3.Dot(face.Normalized(), n), part.CreaseDegrees > 0f ? 0.8f : 0.999f, where + " winding");
                     }
 
                     Assert.That(part.Smoothness, Is.InRange(0f, 1f), where);

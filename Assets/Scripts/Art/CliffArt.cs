@@ -427,7 +427,7 @@ namespace Shredsquatch.Art
             float peakY = centreY + Math.Min(Math.Max(sum / SlabCorners - centreY, 0.6f * rock.Thickness), rock.Thickness) + 0.02f;
             var peak = new Vec3(x, peakY, z);
 
-            b.Paint(RockPart, RockColor, RockSmoothness);
+            b.Paint(RockPart, RockColor, RockSmoothness).Texture(ArtTexture.Rock);
             var centre = new Vec3(x, centreY, z);
             for (int c = 0; c < SlabCorners; c++)
             {
@@ -496,7 +496,7 @@ namespace Shredsquatch.Art
         // The sides of an upright block from its foot to its head, and its top rising to peak
         private static void Upright(ModelBuilder b, Rock rock, Vec3[] foot, Vec3[] head, Vec3 peak)
         {
-            b.Paint(RockPart, RockColor, RockSmoothness);
+            b.Paint(RockPart, RockColor, RockSmoothness).Texture(ArtTexture.Rock);
             for (int c = 0; c < foot.Length; c++)
             {
                 int n = (c + 1) % foot.Length;
@@ -684,7 +684,7 @@ namespace Shredsquatch.Art
                 b.Tube(new Vec3(0f, y0, 0f), new Vec3(0f, y0 + band, 0f), Radius, Radius, 6, k == 0, k == Bands - 1);
             }
 
-            b.Paint(HazardOrangePart, HazardOrange, HazardOrange.Scaled(0.15f), 0.55f);
+            b.Paint(HazardOrangePart, HazardOrange, HazardOrange.Scaled(0.15f), 0.55f).Soft(PropArt.RoundCrease);
             b.Push().Translate(0f, PoleHeight + 0.07f, 0f).Ball(0.11f, 0).Pop();
 
             // The pennant, seen from either side

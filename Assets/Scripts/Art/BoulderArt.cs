@@ -219,16 +219,16 @@ namespace Shredsquatch.Art
             {
                 var parts = new[]
                 {
-                    Part(StonePart, StoneColor, 0.1f), Part(DarkPart, DarkColor, 0.1f), Part(PalePart, PaleColor, 0.1f),
-                    Part(SnowPart, SnowColor, 0.3f)
+                    Part(StonePart, StoneColor, 0.1f, ArtTexture.Rock), Part(DarkPart, DarkColor, 0.1f, ArtTexture.Rock),
+                    Part(PalePart, PaleColor, 0.1f, ArtTexture.Rock), Part(SnowPart, SnowColor, 0.3f, ArtTexture.None)
                 };
                 model.Parts.AddRange(parts);
                 return parts;
             }
 
-            private static ArtPart Part(string name, ArtColor color, float smoothness)
+            private static ArtPart Part(string name, ArtColor color, float smoothness, ArtTexture texture)
             {
-                return new ArtPart { Name = name, Color = color, Emission = ArtColor.Black, Smoothness = smoothness };
+                return new ArtPart { Name = name, Color = color, Emission = ArtColor.Black, Smoothness = smoothness, Texture = texture };
             }
 
             /// <summary>Stamps the next few boulders, the solid ones first; nothing once Done.</summary>

@@ -185,8 +185,8 @@ namespace Shredsquatch.Art
             var b = new ModelBuilder("OutcropBoulder");
             float centre = radius * Rise;
 
-            if (index % 2 == 0) b.Paint(StonePart, StoneColor);
-            else b.Paint(DarkStonePart, DarkStoneColor);
+            if (index % 2 == 0) b.Paint(StonePart, StoneColor).Texture(ArtTexture.Rock);
+            else b.Paint(DarkStonePart, DarkStoneColor).Texture(ArtTexture.Rock);
             b.Push().Translate(0f, centre, 0f).RotateY(turn).Scale(1f, squash, 1f).Ball(radius, 1, Roughness, seed).Pop();
 
             b.Paint(GroundScatter.SnowPart, SnowColor, 0.3f);
@@ -234,7 +234,8 @@ namespace Shredsquatch.Art
         private static ArtModel Skirt(float lead)
         {
             var b = new ModelBuilder("OutcropSkirt");
-            b.Paint(EarthPart, MarginWoodArt.BarkColor);
+            b.Paint(EarthPart, MarginWoodArt.BarkColor).Texture(ArtTexture.Bark);
+            b.Plain(true);      // earth, in the logs' colour and part
             b.Push().Translate(0f, SkirtBottom, 0f).Cone(lead * SkirtOuter, lead * SkirtTop, SkirtHeight, SkirtSides, false, true).Pop();
             return b.Build();
         }

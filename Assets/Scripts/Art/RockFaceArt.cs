@@ -135,7 +135,7 @@ namespace Shredsquatch.Art
 
         private static ArtPart Part(ArtModel model, string name, ArtColor color, float smoothness)
         {
-            var part = new ArtPart { Name = name, Color = color, Smoothness = smoothness };
+            var part = new ArtPart { Name = name, Color = color, Smoothness = smoothness, Texture = name == GroundScatter.SnowPart ? ArtTexture.None : ArtTexture.Rock };
             model.Parts.Add(part);
             return part;
         }
