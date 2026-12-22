@@ -3,6 +3,7 @@ using System;
 
 namespace Shredsquatch.Core
 {
+    [DefaultExecutionOrder(5)]      // after the physics (0) has moved the rider: the clock and the distance are of this frame
     public class GameManager : MonoBehaviour, IRecoverable
     {
         public static GameManager Instance { get; private set; }
