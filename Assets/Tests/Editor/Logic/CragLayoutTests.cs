@@ -152,7 +152,7 @@ namespace Shredsquatch.Tests.Editor
             {
                 Assert.That(c.HalfWidthAt(0), Is.Zero);
                 Assert.That(c.HalfWidthAt(c.Length), Is.Zero);
-                Assert.That(c.HalfWidthAt(10), Is.EqualTo(2.68).Within(1e-9));
+                Assert.That(c.HalfWidthAt(10), Is.EqualTo(2.2).Within(1e-9));
                 Assert.That(c.HalfWidthAt(c.Length * 0.749), Is.EqualTo(c.HalfWidth).Within(1e-9), "its full width somewhere");
                 Assert.That(c.Length, Is.LessThanOrEqualTo(CragLayout.MaxLength));
                 Assert.That(c.HalfWidth, Is.LessThanOrEqualTo(CragLayout.MaxHalfWidth));
@@ -215,7 +215,7 @@ namespace Shredsquatch.Tests.Editor
             var s = On();
             foreach (Crag c in All(3, s))
             {
-                double x = c.X + 0.5 * c.HalfWidth, z = c.Z + 0.65 * c.Length;
+                double x = c.X + 0.5 * c.HalfWidth, z = c.Z + 0.749 * c.Length;      // where every crag has its full width
                 Assert.That(TerrainFeatures.IsReserved(3, s, x, z), Is.True, c.Place + " " + c.X + ", " + c.Z);
                 Assert.That(TerrainFeatures.IsReservedApartFromWalls(3, s, x, z), Is.True, c.Place + " " + c.X + ", " + c.Z);
                 Assert.That(TerrainFeatures.BlocksPark(3, s, c.X + c.HalfWidth + 10, z), Is.True, c.Place + " " + c.X + ", " + c.Z);

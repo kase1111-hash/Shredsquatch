@@ -9,8 +9,9 @@ namespace Shredsquatch.Terrain
     /// </summary>
     public struct Crag
     {
-        /// <summary>The outline widens by this much (m each side) to a metre from its point: 15 degrees off the fall line.</summary>
-        public const double NoseSpread = 0.268;
+        /// <summary>The outline widens by this much (m each side) to a metre from its point: 12.4 degrees off the fall line, so that a
+        /// rider heading straight down puts no more than a graze's speed into the rock even at the top speed Nitro gives.</summary>
+        public const double NoseSpread = 0.22;
 
         /// <summary>The same at the lower end, which nobody rides into.</summary>
         public const double TailSpread = 0.8;
