@@ -30,6 +30,9 @@ namespace Shredsquatch.Core
 
         [System.Runtime.InteropServices.DllImport("__Internal")]
         private static extern void SetDrawingRatio(float ratio);
+
+        [System.Runtime.InteropServices.DllImport("__Internal")]
+        private static extern void NoteState(string line);
 #endif
 
         /// <summary>
@@ -131,6 +134,17 @@ namespace Shredsquatch.Core
         {
 #if UNITY_WEBGL && !UNITY_EDITOR
             SetFrameLimit(framesPerSecond);
+#endif
+        }
+
+        /// <summary>
+        /// Tell the page in one line what the game is doing, for a page that keeps a crash log.
+        /// Outside a web build it does nothing.
+        /// </summary>
+        public static void Note(string line)
+        {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            NoteState(line);
 #endif
         }
 

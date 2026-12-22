@@ -267,6 +267,7 @@ namespace Shredsquatch.Core
             display.AddComponent<FpsCounter>();
             _viewSurface = display.AddComponent<ViewSurface>();            // smooth edges for the player's view
             display.AddComponent<ViewSharpness>();                         // and in a browser, as sharp as the screen shows
+            display.AddComponent<SessionNotes>();                          // what the game is doing, for a web page's crash log
 
             // Points over hit targets and speech bubbles over shouting riders
             if (WorldLabels.Instance == null)
