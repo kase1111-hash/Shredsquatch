@@ -58,7 +58,7 @@ namespace Shredsquatch.UI
         // How long a row armed by a first tap waits for the second, in real time (see Arm)
         private const float ConfirmSeconds = 3f;
 
-        private static readonly GameMode[] Modes = { GameMode.Standard, GameMode.Avalanche, GameMode.Storm };
+        private static readonly GameMode[] Modes = { GameMode.Standard, GameMode.Avalanche, GameMode.Storm, GameMode.Ghost };
 
         private Canvas _canvas;
         private readonly Dictionary<Page, UiView> _views = new Dictionary<Page, UiView>();
@@ -613,12 +613,13 @@ namespace Shredsquatch.UI
             string name = _mode.ToString().ToUpperInvariant();
 
             view.SetText(MenuLayout.TitleMode, unlocked ? "<  " + name + "  >" : "<  " + name + "  (LOCKED)  >");
-            view.SetText(MenuLayout.TitleModeHint, ModeDescription(_mode, gm.Progress, unlocked));
+            view.SetText(MenuLayout.TitleModeHint, ModeDescription(_mode, gm, unlocked));
             view.SetTextColor(MenuLayout.TitleModeHint, UiFactory.ToColor(unlocked ? UiColors.Dim : UiColors.Warning));
         }
 
-        private static string ModeDescription(GameMode mode, PlayerProgress progress, bool unlocked)
+        private static string ModeDescription(GameMode mode, GameManager gm, bool unlocked)
         {
+            PlayerProgress progress = gm.Progress;
             if (!unlocked)
             {
                 return mode + " Mode unlocks at " + UiText.Whole(PlayerProgress.ModeUnlockDistance(mode))
@@ -629,6 +630,7 @@ namespace Shredsquatch.UI
             {
                 GameMode.Avalanche => "Boulders roll down from behind. Watch the warnings and get out of their line.",
                 GameMode.Storm => "A blizzard: you can barely see, and gusts shove you sideways.",
+                GameMode.Ghost => GhostText.Hint(gm.BestTape != null),
                 _ => "The mountain, the tricks, and something that wants to catch you."
             };
         }
@@ -1659,8 +1661,8 @@ namespace Shredsquatch.UI
                 case MenuLayout.TitleMode:
                     // A choice, not a slider: holding the key must not spin through it
                     if (repeat) break;
-                    int index = System.Array.IndexOf(Modes, _mode);
-                    _mode = Modes[(index + direction + Modes.Length) % Modes.Length];
+                    GameManager game = GameManager.Instance;
+                    _mode = GameModes.Next(Modes, _mode, direction, game != null ? game.Progress : null);
                     _hintFlash = 0f;
                     RefreshMode();
                     PlayUi(SoundId.UiMove);

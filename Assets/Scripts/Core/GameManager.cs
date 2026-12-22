@@ -38,6 +38,29 @@ namespace Shredsquatch.Core
         public CoffeeSale LastSale { get; private set; } = CoffeeSale.None;
 
         /// <summary>
+        /// How far down the run is (m), taken in the same moment as its clock (CurrentRun.RunSeconds).
+        /// CurrentRun.Distance is the same in kilometres, and rounds to a few millimetres or worse.
+        /// </summary>
+        public double RunMetres { get; private set; }
+
+        /// <summary>
+        /// The pace of the best run on the mountain (GameModes.IsMountain) that was recorded, or null when
+        /// there is none yet. Read from the store when it is first asked for.
+        /// </summary>
+        public GhostTape BestTape
+        {
+            get
+            {
+                if (!_tapeLoaded)
+                {
+                    _tapeLoaded = true;
+                    _bestTape = GhostTapeStore.Load();
+                }
+                return _bestTape;
+            }
+        }
+
+        /// <summary>
         /// Set by the menu UI while it exists: it reads the pause key itself (Esc also means
         /// "back" in its sub-pages), so the rider must not toggle pause on the same press.
         /// </summary>
@@ -89,6 +112,11 @@ namespace Shredsquatch.Core
         private const float MinBestToCelebrateKm = 0.5f;
 
         private bool _bestBeaten;
+
+        // The run's pace, kept in case it turns out the best one
+        private readonly GhostRecorder _recorder = new GhostRecorder();
+        private GhostTape _bestTape;
+        private bool _tapeLoaded;
 
         // Shorter runs than this that the player abandoned are not worth a leaderboard entry
         private const float MinRecordedDistanceKm = 0.05f;
@@ -153,6 +181,8 @@ namespace Shredsquatch.Core
 
             _currentMode = mode;
             CurrentRun.Reset();
+            RunMetres = 0.0;
+            _recorder.Reset();
             _lastDistanceUpdate = 0f;
             _runRecorded = false;
             _bestBeaten = false;
@@ -254,12 +284,15 @@ namespace Shredsquatch.Core
             // failing here means the player loses earned progress
             try
             {
-                LastRunResult = Progress.RecordRun(CurrentRun);
+                LastRunResult = Progress.RecordRun(CurrentRun, reason);
             }
             catch (System.Exception ex)
             {
                 Debug.LogError($"[GameManager] Recording the run failed — progress may be incomplete: {ex.Message}");
             }
+
+            // Beside the progress, so that both are written out together
+            KeepTape();
 
             try
             {
@@ -271,6 +304,23 @@ namespace Shredsquatch.Core
             }
 
             SafeExecution.TryInvoke(OnRunRecorded, "OnRunRecorded");
+        }
+
+        /// <summary>Keep this run's pace if it is the best yet. A tape that fails costs the tape alone.</summary>
+        private void KeepTape()
+        {
+            if (!GameModes.IsMountain(_currentMode)) return;
+            try
+            {
+                GhostTape tape = _recorder.Finish(_currentMode);
+                if (tape == null || !tape.Beats(BestTape)) return;
+                _bestTape = tape;
+                GhostTapeStore.Save(tape);
+            }
+            catch (System.Exception ex)
+            {
+                Debug.LogWarning($"[GameManager] The run's pace was not kept: {ex.Message}");
+            }
         }
 
         public void ReturnToMenu()
@@ -309,6 +359,8 @@ namespace Shredsquatch.Core
             // On the course, not in the world: the world moves back under a long run (CourseOrigin)
             double downhillDistance = Math.Max(0.0, CourseOrigin.CourseZ(_player.position.z) - _startCourseZ);
             CurrentRun.Distance = (float)(downhillDistance / 1000.0); // Convert to km
+            RunMetres = downhillDistance;
+            if (GameModes.IsMountain(_currentMode)) _recorder.Add(CurrentRun.RunSeconds, downhillDistance);
 
             if (!_bestBeaten && Progress.BestDistance >= MinBestToCelebrateKm && CurrentRun.Distance > Progress.BestDistance)
             {
@@ -472,6 +524,8 @@ namespace Shredsquatch.Core
 
             // Reset run stats
             CurrentRun.Reset();
+            RunMetres = 0.0;
+            _recorder.Reset();
             _lastDistanceUpdate = 0f;
             _runRecorded = true;
             LastSale = CoffeeSale.None;

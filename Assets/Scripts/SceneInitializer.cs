@@ -47,6 +47,7 @@ namespace Shredsquatch.Core
         private AvalancheDirector _avalanche;
         private StormDirector _storm;
         private CouloirRockfall _rockfall;
+        private GhostRace _ghost;
         private CourseAnnouncer _courseAnnouncer;
         private Npc.NpcDirector _npcs;
         private Props.PropDirector _props;
@@ -257,6 +258,7 @@ namespace Shredsquatch.Core
             _rockfall = modes.AddComponent<CouloirRockfall>();
             _courseAnnouncer = modes.AddComponent<CourseAnnouncer>();      // the course's section banners, in every mode
             _townTraffic = modes.AddComponent<TownTraffic>();              // Hollypine's cars and plows, in every mode
+            _ghost = modes.AddComponent<GhostRace>();                      // the rider's best run, ridden beside them
             _sweat = modes.AddComponent<SweatBonus>();                     // the bonus every ten kilometres, in every mode
 
             // The frame rate limit from the settings, and the counter that shows what comes of it
@@ -601,6 +603,7 @@ namespace Shredsquatch.Core
                 if (_avalanche != null) _avalanche.SetPlayer(_playerInstance);
                 if (_storm != null) _storm.SetPlayer(_playerInstance);
                 if (_rockfall != null) _rockfall.SetPlayer(_playerInstance);
+                if (_ghost != null) _ghost.SetPlayer(_playerInstance);
                 if (_courseAnnouncer != null) _courseAnnouncer.SetPlayer(_playerInstance);
                 if (_npcs != null) _npcs.SetPlayer(_playerInstance);
                 if (_props != null) _props.SetPlayer(_playerInstance);
@@ -616,6 +619,7 @@ namespace Shredsquatch.Core
             if (_wildlife != null) _wildlife.SetTerrain(_terrainGenerator);
             if (_tracks != null) _tracks.SetTerrain(_terrainGenerator);
             if (_townTraffic != null) _townTraffic.SetTerrain(_terrainGenerator);
+            if (_ghost != null) _ghost.SetTerrain(_terrainGenerator);
             if (_lifts != null) _lifts.SetTerrain(_terrainGenerator);
             if (_slalom != null) _slalom.SetTerrain(_terrainGenerator);
 

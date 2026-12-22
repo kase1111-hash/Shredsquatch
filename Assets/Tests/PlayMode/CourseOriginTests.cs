@@ -33,7 +33,7 @@ namespace Shredsquatch.Tests.PlayMode
         private readonly List<Vector3> _vertices = new List<Vector3>();
         private HashSet<GameObject> _before;
         // The player's own progress: a run of 98 km here must not count as theirs
-        private static readonly string[] Kept = { "PlayerProgress", "Achievements", "LocalLeaderboard" };
+        private static readonly string[] Kept = { "PlayerProgress", "Achievements", "LocalLeaderboard", "RunTape" };
 
         private readonly Dictionary<string, string> _savedPrefs = new Dictionary<string, string>();
         private readonly RaycastHit[] _hits = new RaycastHit[16];

@@ -366,6 +366,9 @@ namespace Shredsquatch.Core
             new DistanceUnlock(30f, "Golden Sasquatch")
         };
 
+        /// <summary>What the results say of the run that opened the ghost's mode. Said nowhere before that.</summary>
+        public const string GhostUnlock = "Ghost Mode. Race your best run.";
+
         public float BestDistance;
         public int BestTrickScore;
         public int BestCombo;
@@ -408,7 +411,8 @@ namespace Shredsquatch.Core
                 GameMode.Avalanche => AvalancheModeUnlocked,
                 GameMode.Storm => StormModeUnlocked,
                 GameMode.Ghost => GhostModeUnlocked,
-                _ => true
+                GameMode.Standard => true,
+                _ => false
             };
         }
 
@@ -440,9 +444,10 @@ namespace Shredsquatch.Core
         }
 
         /// <summary>
-        /// Fold a finished run into the saved bests and totals, and report what it changed.
+        /// Fold a finished run into the saved bests and totals, and report what it changed. A run that
+        /// ended with the coffee opens the race against the ghost.
         /// </summary>
-        public RunResult RecordRun(RunStats run)
+        public RunResult RecordRun(RunStats run, RunEndReason reason = RunEndReason.Caught)
         {
             var result = new RunResult
             {
@@ -462,6 +467,12 @@ namespace Shredsquatch.Core
                 {
                     result.Unlocks.Add(Unlocks[i].Description);
                 }
+            }
+
+            if (reason == RunEndReason.Coffee && !GhostModeUnlocked)
+            {
+                GhostModeUnlocked = true;
+                result.Unlocks.Insert(0, GhostUnlock);     // first: the panel shows only so many
             }
 
             CheckUnlocks(run.Distance);
