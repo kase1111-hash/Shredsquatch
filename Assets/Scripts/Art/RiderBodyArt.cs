@@ -28,6 +28,9 @@ namespace Shredsquatch.Art
         public readonly List<Vec3> Normals = new List<Vec3>();
         public readonly List<int> Triangles = new List<int>();
 
+        /// <summary>Empty (a plain piece), or one a vertex for the cloth its outfit gives it.</summary>
+        public readonly List<Vec2> Uvs = new List<Vec2>();
+
         public int TriangleCount => Triangles.Count / 3;
     }
 
@@ -490,14 +493,7 @@ namespace Shredsquatch.Art
             var fitted = new ArtModel { Name = model.Name };
             foreach (ArtPart part in model.Parts)
             {
-                var moved = new ArtPart
-                {
-                    Name = part.Name,
-                    Color = part.Color,
-                    Emission = part.Emission,
-                    Smoothness = part.Smoothness,
-                    Metallic = part.Metallic
-                };
+                ArtPart moved = part.CopyFinish();
                 for (int i = 0; i + 2 < part.Vertices.Count; i += 3)
                 {
                     Vec3 a = ConformPoint(socket, part.Vertices[i], girth);
@@ -506,6 +502,7 @@ namespace Shredsquatch.Art
                     Vec3 face = Vec3.Cross(b - a, c - a);
                     if (face.Length < 1e-10f) continue;     // squashed flat: nothing left to draw
                     Vec3 normal = face.Normalized();
+                    moved.CarryUvs(part, i, 3);
                     moved.Vertices.Add(a);
                     moved.Vertices.Add(b);
                     moved.Vertices.Add(c);
@@ -513,6 +510,7 @@ namespace Shredsquatch.Art
                     moved.Normals.Add(normal);
                     moved.Normals.Add(normal);
                 }
+                if (moved.CreaseDegrees > 0f) ArtSmoothing.Apply(moved, moved.CreaseDegrees);
                 fitted.Parts.Add(moved);
             }
             return fitted;

@@ -583,7 +583,9 @@ namespace Shredsquatch.Lifts
             Vector3 foot = OnCourse(line.X, path.GroundY(i), line.SupportZ[i]);
             Material snow = _terrain != null ? _terrain.SnowMaterial : null;
 
-            if (path.IsTerminal(i)) AddTerminal(runtime, i, foot, height, snow);
+            Material plain = Plain();
+
+            if (path.IsTerminal(i)) AddTerminal(runtime, i, foot, height, plain);
 
             if (i == 0) return;
 
@@ -602,12 +604,12 @@ namespace Shredsquatch.Lifts
                 LiftArt.AddCable(b, gauge, yA, -span, height, 0f, sag, segments, sides, CableRadius);
             }
 
-            GroundDetail piece = GroundDetail.Build(b.Build(), snow, _groundLayer, light ? TowerShowLight : TowerShow, !light);
+            GroundDetail piece = GroundDetail.Build(b.Build(), snow, plain, _groundLayer, light ? TowerShowLight : TowerShow, !light);
             if (piece != null)
             {
                 piece.transform.SetParent(runtime.Root.transform, false);
                 piece.transform.position = foot;
-                Swap(piece.transform, LiftArt.BeaconPart, BeaconMaterial(snow));
+                Swap(piece.transform, LiftArt.BeaconPart, BeaconMaterial(plain));
             }
 
             if (!path.IsTerminal(i)) AddMast(runtime, foot, height);
@@ -619,7 +621,10 @@ namespace Shredsquatch.Lifts
             runtime.LastDown = AddGrindLine(runtime, i - 1, false, runtime.LastDown);
         }
 
-        private void AddTerminal(Runtime runtime, int i, Vector3 foot, float seat, Material snow)
+        // What the lifts' painted parts are copied from
+        private Material Plain() => _terrain != null ? _terrain.PlainMaterial : null;
+
+        private void AddTerminal(Runtime runtime, int i, Vector3 foot, float seat, Material template)
         {
             LiftLine line = runtime.Line;
             bool gondola = line.Kind == LiftKind.Gondola;
@@ -633,9 +638,9 @@ namespace Shredsquatch.Lifts
             float yaw = line.Side > 0 ? 180f : 0f;
             holder.transform.SetPositionAndRotation(foot, Quaternion.Euler(0f, yaw, 0f));
             int look = line.Look;
-            Transform art = ArtMeshFactory.AttachModel(key, () => LiftArt.Terminal(line.Kind, rounded, look), holder.transform, snow);
-            Swap(art, LiftArt.BeaconPart, BeaconMaterial(snow));
-            Swap(art, LiftArt.LampPart, LampMaterial(snow));
+            Transform art = ArtMeshFactory.AttachModel(key, () => LiftArt.Terminal(line.Kind, rounded, look), holder.transform, template);
+            Swap(art, LiftArt.BeaconPart, BeaconMaterial(template));
+            Swap(art, LiftArt.LampPart, LampMaterial(template));
 
             // Solid legs under the wheel housing (clear of a rider coming off the cable's end) and hut
             float gauge = (float)line.Gauge;
@@ -894,7 +899,7 @@ namespace Shredsquatch.Lifts
 
             var chair = new GameObject("Chair");
             chair.transform.SetParent(transform, false);
-            Material template = _terrain != null ? _terrain.SnowMaterial : null;
+            Material template = Plain();
             Transform art = light
                 ? ArtMeshFactory.AttachModel("LiftChairLite", LiftArt.ChairLite, chair.transform, template)
                 : ArtMeshFactory.Attach(ArtKind.ChairliftChair, 0, chair.transform, template);
@@ -910,7 +915,7 @@ namespace Shredsquatch.Lifts
 
             var cabin = new GameObject("Cabin");
             cabin.transform.SetParent(transform, false);
-            Material template = _terrain != null ? _terrain.SnowMaterial : null;
+            Material template = Plain();
             Transform art = ArtMeshFactory.AttachModel("LiftCabin", () => LiftArt.Cabin(0), cabin.transform, template);
             if (light) NoShadows(art);
             Transform body = art != null ? art.Find("cabin") : null;
@@ -930,7 +935,7 @@ namespace Shredsquatch.Lifts
             {
                 // The art kit's shared material for that paint, as LiftArt.Cabin(look) would get
                 var paint = new ArtPart { Name = "cabin", Color = LiftArt.LookColor(look), Smoothness = 0.45f };
-                _cabinLooks[look] = ArtMeshFactory.GetMaterial(paint, _terrain != null ? _terrain.SnowMaterial : null);
+                _cabinLooks[look] = ArtMeshFactory.GetMaterial(paint, Plain());
             }
             if (body.sharedMaterial != _cabinLooks[look]) body.sharedMaterial = _cabinLooks[look];
         }

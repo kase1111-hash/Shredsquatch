@@ -10,11 +10,13 @@ namespace Shredsquatch.Core
         GameOver
     }
 
+    /// <summary>How the mountain is played. Saved by number: add new modes at the end.</summary>
     public enum GameMode
     {
         Standard,
         Avalanche,
-        Storm
+        Storm,
+        Ghost       // the mountain again, against the rider's own best run
     }
 
     /// <summary>How a run finished. Add new reasons at the end.</summary>
@@ -374,6 +376,7 @@ namespace Shredsquatch.Core
         public bool AvalancheModeUnlocked;  // 15km
         public bool StormModeUnlocked;      // 20km
         public bool GoldenSasquatchUnlocked; // 30km
+        public bool GhostModeUnlocked;      // not by distance: a run ended by the coffee opens it
         public string[] UnlockedSkins = System.Array.Empty<string>();
         public string[] UnlockedTrails = System.Array.Empty<string>();
 
@@ -404,11 +407,12 @@ namespace Shredsquatch.Core
             {
                 GameMode.Avalanche => AvalancheModeUnlocked,
                 GameMode.Storm => StormModeUnlocked,
+                GameMode.Ghost => GhostModeUnlocked,
                 _ => true
             };
         }
 
-        /// <summary>The distance a mode unlocks at, or 0 when it is always available.</summary>
+        /// <summary>The distance a mode unlocks at, or 0 when it is not distance that unlocks it.</summary>
         public static float ModeUnlockDistance(GameMode mode)
         {
             return mode switch

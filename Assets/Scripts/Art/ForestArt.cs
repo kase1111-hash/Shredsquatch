@@ -181,6 +181,7 @@ namespace Shredsquatch.Art
                     else if (from.Name == FirPart) to = fir;
                     else to = pine;
 
+                    to.CarryUvs(from, 0, from.Vertices.Count);
                     for (int v = 0; v < from.Vertices.Count; v++)
                     {
                         Vec3 a = from.Vertices[v];

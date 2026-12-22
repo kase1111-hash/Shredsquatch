@@ -101,6 +101,16 @@ namespace Shredsquatch.Rendering
         /// <summary>Sideways wind on the snowfall in m/s (+X = blowing right). Set by Storm mode.</summary>
         public float WindX { get; set; }
 
+        /// <summary>
+        /// The light on the snow ahead as it is this frame, storm and all, for snow dust and other
+        /// unlit snow (linear colours). A plain bright day until the first frame.
+        /// </summary>
+        public SnowLight SnowLightNow { get; private set; } = new SnowLight
+        {
+            Lit = new Color(0.95f, 0.95f, 0.95f, 1f),
+            Shade = new Color(0.4f, 0.45f, 0.55f, 1f)
+        };
+
         /// <summary>How far the rider can see right now, in metres (after storm and night).</summary>
         public float Visibility => _hasApplied ? _applied.Visibility : SkyModel.DawnVisibility;
 
@@ -338,6 +348,10 @@ namespace Shredsquatch.Rendering
             }
 
             ApplyAmbient(ambient, equator, ground);
+
+            float facing = SkyModel.SlopeFacing(_applied.LightElevation, _applied.LightAzimuth, _appliedGrade);
+            SnowLightNow = SnowLight.From(ambient, equator, _sun != null ? _sun.color : Color.black,
+                _sun != null ? _sun.intensity : 0f, facing);
 
             if (_driveFog)
             {

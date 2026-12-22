@@ -943,8 +943,8 @@ namespace Shredsquatch.Terrain
                 }
             }
 
-            rocks.DropEmpty();
-            ground.DropEmpty();
+            rocks.Finish();
+            ground.Finish();
             return result;
         }
 
@@ -1163,14 +1163,7 @@ namespace Shredsquatch.Terrain
                     if (parts[i].Name == like.Name) return i;
                 }
 
-                parts.Add(new ArtPart
-                {
-                    Name = like.Name,
-                    Color = like.Color,
-                    Emission = like.Emission,
-                    Smoothness = like.Smoothness,
-                    Metallic = like.Metallic
-                });
+                parts.Add(like.CopyFinish());
                 _room.Add(0);
                 return parts.Count - 1;
             }
@@ -1221,7 +1214,7 @@ namespace Shredsquatch.Terrain
                         Vec3 a = Map(vertices[i], origin, right, up, forward);
                         Vec3 b = Map(vertices[i + 1], origin, right, up, forward);
                         Vec3 c = Map(vertices[i + 2], origin, right, up, forward);
-                        Add(to, a, b, c);
+                        Add(to, a, b, c, from, i);
                     }
                 }
             }
@@ -1245,15 +1238,20 @@ namespace Shredsquatch.Terrain
                         if (!Lay(vertices[i], x, z, cos, sin, height, originX, originZ, out Vec3 a)) continue;
                         if (!Lay(vertices[i + 1], x, z, cos, sin, height, originX, originZ, out Vec3 b)) continue;
                         if (!Lay(vertices[i + 2], x, z, cos, sin, height, originX, originZ, out Vec3 c)) continue;
-                        Add(to, a, b, c);
+                        Add(to, a, b, c, from, i);
                     }
                 }
             }
 
-            /// <summary>Takes out the parts nothing was copied into.</summary>
-            public void DropEmpty()
+            /// <summary>Once everything is copied: takes out the parts nothing went into, and rounds the soft ones.</summary>
+            public void Finish()
             {
                 _model.Parts.RemoveAll(part => part.Vertices.Count == 0);
+                for (int i = 0; i < _model.Parts.Count; i++)
+                {
+                    ArtPart part = _model.Parts[i];
+                    if (part.CreaseDegrees > 0f) ArtSmoothing.Apply(part, part.CreaseDegrees);
+                }
             }
 
             private static Vec3 Map(Vec3 p, Vec3 origin, Vec3 right, Vec3 up, Vec3 forward)
@@ -1271,13 +1269,15 @@ namespace Shredsquatch.Terrain
                 return Finite(y);
             }
 
-            private static void Add(ArtPart part, Vec3 a, Vec3 b, Vec3 c)
+            // from's triangle at its vertex i, moved to a, b, c
+            private static void Add(ArtPart part, Vec3 a, Vec3 b, Vec3 c, ArtPart from, int i)
             {
                 Vec3 normal = Vec3.Cross(b - a, c - a);
                 float length = normal.Length;
                 if (length < 1e-10f) return;
                 normal = normal * (1f / length);
 
+                part.CarryUvs(from, i, 3);
                 part.Vertices.Add(a);
                 part.Vertices.Add(b);
                 part.Vertices.Add(c);

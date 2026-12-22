@@ -300,7 +300,7 @@ namespace Shredsquatch.Terrain
                     (x, z) => ParkFeatureBuilder.GroundHeight(chunk, x, z), _cliffColliders);
 
                 // A cliff is a landmark: keep its rock in view well past the ground cover's range
-                GroundDetail detail = GroundDetail.Build(model, _terrainMaterial, chunk.gameObject.layer, CliffRockShowDistance);
+                GroundDetail detail = GroundDetail.Build(model, SnowMaterial, PlainMaterial, chunk.gameObject.layer, CliffRockShowDistance);
                 if (detail == null) return;
 
                 detail.gameObject.name = "CliffRocks";
@@ -357,7 +357,7 @@ namespace Shredsquatch.Terrain
                     (x, z) => ParkFeatureBuilder.GroundHeight(chunk, x, z),
                     (x, z) => IsReserved(chunk, x, z) || NeighbourPropReserved(chunk, x, z));
 
-                GroundDetail detail = GroundDetail.Build(model, _terrainMaterial, chunk.gameObject.layer);
+                GroundDetail detail = GroundDetail.Build(model, SnowMaterial, PlainMaterial, chunk.gameObject.layer);
                 if (detail == null) return;
 
                 detail.gameObject.name = "RunLining";

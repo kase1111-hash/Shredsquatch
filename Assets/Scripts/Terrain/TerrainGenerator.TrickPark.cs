@@ -183,12 +183,12 @@ namespace Shredsquatch.Terrain
             float show = light ? TrickParkArt.LightShowDistance : TrickParkArt.ShowDistance;
             TrickPark_Detail(chunk, solids, show, !light);
             TrickPark_Detail(chunk, flat, show, false);
-            TownBuilder.RegisterGlow(solids, _terrainMaterial);
+            TownBuilder.RegisterGlow(solids, PlainMaterial);
         }
 
         private void TrickPark_Detail(TerrainChunk chunk, ArtModel model, float show, bool castShadows)
         {
-            GroundDetail detail = GroundDetail.Build(model, _terrainMaterial, chunk.gameObject.layer, show, castShadows);
+            GroundDetail detail = GroundDetail.Build(model, SnowMaterial, PlainMaterial, chunk.gameObject.layer, show, castShadows);
             if (detail == null) return;
 
             // The chunk's from here on, whatever happens next

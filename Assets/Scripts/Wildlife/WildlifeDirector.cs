@@ -767,12 +767,12 @@ namespace Shredsquatch.Wildlife
             return _template;
         }
 
-        /// <summary>The slope's own snow material (a hiding fox's coat takes it on); a snow-white copy of the template without terrain.</summary>
+        /// <summary>The slope's plain snow material (a hiding fox's coat takes it on, and it moves); a snow-white copy of the template without terrain.</summary>
         internal Material SnowMaterial()
         {
             if (_snowMaterial != null) return _snowMaterial;
 
-            _snowMaterial = _terrain != null ? _terrain.SnowMaterial : null;
+            _snowMaterial = _terrain != null ? _terrain.PlainMaterial : null;
             if (_snowMaterial == null)
             {
                 var snow = new ArtPart
@@ -792,7 +792,7 @@ namespace Shredsquatch.Wildlife
             if (_snowBits == null)
             {
                 ArtModel snowball = ProjectileArt.Snowball();
-                if (snowball.Parts.Count > 0) _snowBits = ArtMeshFactory.GetMaterial(snowball.Parts[0], Template());
+                if (snowball.Parts.Count > 0) _snowBits = ArtMeshFactory.GetPlainMaterial(snowball.Parts[0], Template());
             }
             return _snowBits;
         }

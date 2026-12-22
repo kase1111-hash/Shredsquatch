@@ -304,6 +304,9 @@ namespace Shredsquatch.Tracks
             return _terrain != null && CourseOrigin.CourseZ(z) >= GlacierLayout.StartZ && _terrain.IsDrawnAsIce(x, z);
         }
 
+        /// <summary>Whether the snow at world (x, z) is a groomed run's. False before the terrain is there.</summary>
+        public bool IsGroomedAt(float x, float z) => IsGroomed(x, z);
+
         /// <summary>Every mark gone now (a run starts, back to the title).</summary>
         public void ClearAll()
         {

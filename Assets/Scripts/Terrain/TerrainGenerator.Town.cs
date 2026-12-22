@@ -232,15 +232,15 @@ namespace Shredsquatch.Terrain
                 throw;
             }
 
-            TownBuilder.RegisterGlow(solids, _terrainMaterial);
-            TownBuilder.RegisterGlow(flat, _terrainMaterial);
+            TownBuilder.RegisterGlow(solids, PlainMaterial);
+            TownBuilder.RegisterGlow(flat, PlainMaterial);
         }
 
         // One of the town's merged objects, named after its model, its lime band in the takeoff
         // material when there is one; null when the model is empty
         private GameObject TownDetail(ArtModel model, int layer, float showDistance, bool castShadows)
         {
-            GroundDetail detail = GroundDetail.Build(model, _terrainMaterial, layer, showDistance, castShadows);
+            GroundDetail detail = GroundDetail.Build(model, SnowMaterial, PlainMaterial, layer, showDistance, castShadows);
             if (detail == null) return null;
 
             detail.gameObject.name = model.Name;

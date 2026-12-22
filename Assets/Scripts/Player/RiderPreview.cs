@@ -153,6 +153,22 @@ namespace Shredsquatch.Player
             if (Instance == this) Instance = null;
         }
 
+        /// <summary>What the picture is asked to be of.</summary>
+        public PreviewView View { get; private set; }
+
+        /// <summary>Which side of the board Board and Face show: its top, or its base.</summary>
+        public bool ShowsTop { get; private set; } = true;
+
+        /// <summary>
+        /// Choose what the picture is of; top says which side of the board, where that matters. Shown or
+        /// not, it stays chosen until the next call. For now the whole rider is shown whatever is asked.
+        /// </summary>
+        public void Show(PreviewView view, bool top)
+        {
+            View = view;
+            ShowsTop = top;
+        }
+
         /// <summary>Start or stop rendering the preview (the settings page is open or closed).</summary>
         public void SetVisible(bool visible)
         {

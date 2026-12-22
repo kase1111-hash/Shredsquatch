@@ -253,7 +253,7 @@ namespace Shredsquatch.Terrain
         // One of the tree line's merged objects, named after its model; null when it is empty
         private GameObject CourseDetail(ArtModel model, int layer, float showDistance, bool castShadows)
         {
-            GroundDetail detail = GroundDetail.Build(model, _terrainMaterial, layer, showDistance, castShadows);
+            GroundDetail detail = GroundDetail.Build(model, SnowMaterial, PlainMaterial, layer, showDistance, castShadows);
             if (detail == null) return null;
 
             detail.gameObject.name = model.Name;

@@ -381,7 +381,7 @@ namespace Shredsquatch.Slalom
         {
             var set = new CourseSet { Root = new GameObject("SlalomCourse" + index) };
             set.Root.transform.SetParent(transform, false);
-            Material template = _terrain != null ? _terrain.SnowMaterial : null;
+            Material template = _terrain != null ? _terrain.PlainMaterial : null;
 
             for (int p = 0; p < PolesPerSet; p++)
             {

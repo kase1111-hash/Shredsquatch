@@ -181,7 +181,7 @@ namespace Shredsquatch.Terrain
 
         private void BouldersDraw(BoulderWork work, ArtModel model, bool castShadows)
         {
-            GroundDetail detail = GroundDetail.Build(model, _terrainMaterial, work.Chunk.gameObject.layer,
+            GroundDetail detail = GroundDetail.Build(model, SnowMaterial, PlainMaterial, work.Chunk.gameObject.layer,
                 work.Light ? BoulderLightShowDistance : BoulderShowDistance, castShadows);
             if (detail == null) return;
 

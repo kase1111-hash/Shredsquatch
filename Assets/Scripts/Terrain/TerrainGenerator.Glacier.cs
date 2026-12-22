@@ -56,7 +56,7 @@ namespace Shredsquatch.Terrain
                 if (_iceMaterial == null)
                 {
                     var look = new ArtPart { Name = "GlacierIce", Color = IceColor, Emission = IceGlow, Smoothness = IceSmoothness };
-                    _iceMaterial = ArtMeshFactory.GetMaterial(look, _terrainMaterial);
+                    _iceMaterial = ArtMeshFactory.GetMaterial(look, PlainMaterial);
                 }
                 return _iceMaterial;
             }
@@ -77,7 +77,7 @@ namespace Shredsquatch.Terrain
                     _chunkResolution, chunk.SampleHeight);
                 if (model.TriangleCount == 0) return;
 
-                GroundDetail detail = GroundDetail.Build(model, _terrainMaterial, chunk.gameObject.layer);
+                GroundDetail detail = GroundDetail.Build(model, SnowMaterial, PlainMaterial, chunk.gameObject.layer);
                 if (detail == null) return;
 
                 // Down a hole or thinner than a broom handle: nothing here needs a shadow

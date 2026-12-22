@@ -34,10 +34,10 @@ namespace Shredsquatch.Terrain
             return face;
         }
 
-        /// <summary>The drawn rock and snow, one renderer per part. snow is the terrain's own material.</summary>
-        public void Draw(RockFaceArt.Built built, Material snow)
+        /// <summary>The drawn rock and snow, one renderer per part. snow and plain are the terrain's own materials.</summary>
+        public void Draw(RockFaceArt.Built built, Material snow, Material plain)
         {
-            GroundDetail detail = GroundDetail.Build(built.Model, snow, gameObject.layer, ShowDistance);
+            GroundDetail detail = GroundDetail.Build(built.Model, snow, plain, gameObject.layer, ShowDistance);
             if (detail == null) return;
 
             detail.gameObject.name = "RockFaceArt";

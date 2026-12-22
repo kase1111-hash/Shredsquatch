@@ -100,7 +100,7 @@ namespace Shredsquatch.Terrain
                 }
                 else if (!work.Drawn)
                 {
-                    work.Face.Draw(work.Built, _terrainMaterial);
+                    work.Face.Draw(work.Built, SnowMaterial, PlainMaterial);
                     work.Drawn = true;
                 }
                 else

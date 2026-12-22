@@ -69,7 +69,7 @@ namespace Shredsquatch.Terrain
                 }
                 else if (!work.Drawn)
                 {
-                    work.Face.Draw(work.Built, _terrainMaterial);
+                    work.Face.Draw(work.Built, SnowMaterial, PlainMaterial);
                     double half = _chunkSize * 0.5, middle = work.Chunk.ChunkCoord.y * (double)_chunkSize;
                     work.Face.gameObject.AddComponent<CouloirSight>().Watch(_seed, work.Cycle, work.Gully, middle - half, middle + half);
                     work.Drawn = true;

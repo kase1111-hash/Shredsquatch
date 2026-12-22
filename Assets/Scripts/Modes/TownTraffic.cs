@@ -401,7 +401,7 @@ namespace Shredsquatch.Modes
             }
 
             // A new body: the vehicle's model, its glowing lights dimmed by day with the town's
-            Material template = _terrain != null ? _terrain.SnowMaterial : null;
+            Material template = _terrain != null ? _terrain.PlainMaterial : null;
             ArtModel model = look == PlowLook
                 ? CarArt.Build(VehicleKind.Plow, 0, 0)
                 : CarArt.Build(look / CarArt.Paints == 2 ? VehicleKind.Van : VehicleKind.Car, look / CarArt.Paints, look % CarArt.Paints);

@@ -531,7 +531,11 @@ namespace Shredsquatch.Player
             var boardRenderer = _board.GetComponent<Renderer>();
             if (boardRenderer != null) boardMaterial = boardRenderer.sharedMaterial;
             _template = boardMaterial;
-            if (_template != null) OutfitTemplate = _template;
+            if (_template != null)
+            {
+                OutfitTemplate = _template;
+                GearLook.Template = _template;
+            }
 
             _body = new RiderBody(_rig, _board, boardMaterial);
             bool firstPerson = _view == null || _view.CameraAtHead;

@@ -839,7 +839,7 @@ namespace Shredsquatch.Npc
             if (_snowBits == null)
             {
                 ArtModel snowball = ProjectileArt.Snowball();
-                if (snowball.Parts.Count > 0) _snowBits = ArtMeshFactory.GetMaterial(snowball.Parts[0], Template());
+                if (snowball.Parts.Count > 0) _snowBits = ArtMeshFactory.GetPlainMaterial(snowball.Parts[0], Template());
             }
             return _snowBits;
         }
@@ -850,7 +850,7 @@ namespace Shredsquatch.Npc
             if (_plasticBits == null || tint != _plasticTint)
             {
                 ArtModel pellet = ProjectileArt.Pellet(new ArtColor(tint.r, tint.g, tint.b));
-                _plasticBits = pellet.Parts.Count > 0 ? ArtMeshFactory.GetMaterial(pellet.Parts[0], Template()) : null;
+                _plasticBits = pellet.Parts.Count > 0 ? ArtMeshFactory.GetPlainMaterial(pellet.Parts[0], Template()) : null;
                 _plasticTint = tint;
             }
             return _plasticBits;

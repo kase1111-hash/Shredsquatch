@@ -4,8 +4,8 @@ using System.Collections.Generic;
 namespace Shredsquatch.Art
 {
     /// <summary>
-    /// Builds an ArtModel out of simple faceted solids. Everything is flat shaded: the low-poly
-    /// look is the style, and it needs no textures. Triangles are wound the way Unity expects
+    /// Builds an ArtModel out of simple faceted solids. Everything is flat shaded unless its paint is
+    /// Soft: the low-poly look is the style. Triangles are wound the way Unity expects
     /// (the normal is cross(b - a, c - a)), whatever order a solid was described in.
     /// </summary>
     public sealed class ModelBuilder
@@ -23,8 +23,17 @@ namespace Shredsquatch.Art
             _model = new ArtModel { Name = name };
         }
 
+        /// <summary>
+        /// The model, its Soft paints smoothed. Whoever takes the model first and goes on adding to it
+        /// asks for it again at the end if one of its paints is Soft.
+        /// </summary>
         public ArtModel Build()
         {
+            for (int i = 0; i < _model.Parts.Count; i++)
+            {
+                ArtPart part = _model.Parts[i];
+                if (part.CreaseDegrees > 0f) ArtSmoothing.Apply(part, part.CreaseDegrees);
+            }
             return _model;
         }
 
@@ -43,6 +52,30 @@ namespace Shredsquatch.Art
                 _model.Parts.Add(_part);
             }
             return this;
+        }
+
+        /// <summary>
+        /// Shade the current paint as a round surface: faces that meet at less than creaseDegrees run
+        /// into each other, sharper edges stay edges. 0 is flat, as every paint starts.
+        /// </summary>
+        public ModelBuilder Soft(float creaseDegrees)
+        {
+            Current().CreaseDegrees = creaseDegrees;
+            return this;
+        }
+
+        /// <summary>Give the current paint a tiling pattern (its colour is multiplied by it).</summary>
+        public ModelBuilder Texture(ArtTexture texture)
+        {
+            Current().Texture = texture;
+            return this;
+        }
+
+        // The part being added to; a solid drawn before any paint gets a plain light grey one
+        private ArtPart Current()
+        {
+            if (_part == null) Paint("default", new ArtColor(0.8f, 0.8f, 0.8f));
+            return _part;
         }
 
         #region Transform
@@ -147,18 +180,29 @@ namespace Shredsquatch.Art
         /// </summary>
         public void Triangle(Vec3 a, Vec3 b, Vec3 c, Vec3 outward)
         {
-            if (_part == null) Paint("default", new ArtColor(0.8f, 0.8f, 0.8f));
+            AddTriangle(a, b, c, Vec3.Dot(Vec3.Cross(b - a, c - a), outward) < 0f, false, default, default, default);
+        }
 
-            Vec3 local = Vec3.Cross(b - a, c - a);
-            if (local.Length < 1e-10f) return;     // degenerate: nothing to draw
+        /// <summary>
+        /// Add a triangle with a place in a picture at each corner. Its order counts: it faces the way
+        /// cross(b - a, c - a) points (under a mirroring transform too). Give a paint UVs on all of its
+        /// triangles or on none; the ones left out would all show the picture's corner.
+        /// </summary>
+        public void Triangle(Vec3 a, Vec3 b, Vec3 c, Vec2 ua, Vec2 ub, Vec2 uc)
+        {
+            AddTriangle(a, b, c, false, true, ua, ub, uc);
+        }
 
-            bool flip = Vec3.Dot(local, outward) < 0f;
+        private void AddTriangle(Vec3 a, Vec3 b, Vec3 c, bool flip, bool mapped, Vec2 ua, Vec2 ub, Vec2 uc)
+        {
+            ArtPart part = Current();
+            if (Vec3.Cross(b - a, c - a).Length < 1e-10f) return;     // degenerate: nothing to draw
+
             if (Mirrored) flip = !flip;
             if (flip)
             {
-                Vec3 swap = b;
-                b = c;
-                c = swap;
+                (b, c) = (c, b);
+                (ub, uc) = (uc, ub);
             }
 
             Vec3 ta = Apply(a);
@@ -168,12 +212,19 @@ namespace Shredsquatch.Art
             if (normal.Length < 1e-10f) return;
             normal = normal.Normalized();
 
-            _part.Vertices.Add(ta);
-            _part.Vertices.Add(tb);
-            _part.Vertices.Add(tc);
-            _part.Normals.Add(normal);
-            _part.Normals.Add(normal);
-            _part.Normals.Add(normal);
+            if (mapped || part.Uvs.Count > 0)
+            {
+                while (part.Uvs.Count < part.Vertices.Count) part.Uvs.Add(default);
+                part.Uvs.Add(ua);
+                part.Uvs.Add(ub);
+                part.Uvs.Add(uc);
+            }
+            part.Vertices.Add(ta);
+            part.Vertices.Add(tb);
+            part.Vertices.Add(tc);
+            part.Normals.Add(normal);
+            part.Normals.Add(normal);
+            part.Normals.Add(normal);
         }
 
         private void Quad(Vec3 a, Vec3 b, Vec3 c, Vec3 d, Vec3 outward)

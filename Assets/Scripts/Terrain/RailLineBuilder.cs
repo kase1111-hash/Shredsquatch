@@ -26,11 +26,11 @@ namespace Shredsquatch.Terrain
         /// root, so it goes with the chunk; a null parent is the world). spec.Ground gives the snow in
         /// that frame, or spec.Tops the riding heights. Null, building nothing, when the spec's path has
         /// no two points apart or it has neither. snow is the terrain's snow material for the ramp;
-        /// left out, the parent chunk's own is used.
+        /// left out, the parent chunk's own is used. plain is what the rail's own colours are copied from.
         /// </summary>
-        public static GameObject Build(Transform parent, in RailLineSpec spec, Material snow = null)
+        public static GameObject Build(Transform parent, in RailLineSpec spec, Material snow = null, Material plain = null)
         {
-            var job = new Job(parent, spec, snow);
+            var job = new Job(parent, spec, snow, plain);
             while (job.Step()) { }
             return job.Root;
         }
@@ -41,6 +41,7 @@ namespace Shredsquatch.Terrain
             private readonly Transform _parent;
             private readonly RailLineSpec _spec;
             private readonly Material _snow;
+            private readonly Material _plain;
             private RailLinePlan _plan;
             private ArtModel _model;
             private GrindSurface _last;
@@ -55,11 +56,12 @@ namespace Shredsquatch.Terrain
             /// <summary>Where the line runs, once planned.</summary>
             public RailLinePlan Plan => _plan;
 
-            public Job(Transform parent, in RailLineSpec spec, Material snow)
+            public Job(Transform parent, in RailLineSpec spec, Material snow, Material plain = null)
             {
                 _parent = parent;
                 _spec = spec;
                 _snow = snow;
+                _plain = plain;
             }
 
             /// <summary>One piece of the work; false once there is no more.</summary>
@@ -124,7 +126,7 @@ namespace Shredsquatch.Terrain
                     MeshRenderer ground = chunk.GetComponent<MeshRenderer>();
                     if (ground != null) snow = ground.sharedMaterial;
                 }
-                GroundDetail detail = GroundDetail.Build(_model, snow, layer, _spec.Light ? LightShowDistance : ShowDistance, false);
+                GroundDetail detail = GroundDetail.Build(_model, snow, _plain, layer, _spec.Light ? LightShowDistance : ShowDistance, false);
                 if (detail == null) return;
                 detail.gameObject.name = _model.Name;
                 detail.transform.SetParent(Root.transform, false);

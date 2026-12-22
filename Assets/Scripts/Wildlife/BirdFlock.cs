@@ -294,7 +294,7 @@ namespace Shredsquatch.Wildlife
             mesh.bounds = new Bounds(Vector3.zero, Vector3.one * 4f);
 
             var materials = new Material[surfaces.Count];
-            for (int s = 0; s < surfaces.Count; s++) materials[s] = ArtMeshFactory.GetMaterial(surfaces[s], template);
+            for (int s = 0; s < surfaces.Count; s++) materials[s] = ArtMeshFactory.GetPlainMaterial(surfaces[s], template);
 
             _mesh = mesh;
             _materials = materials;

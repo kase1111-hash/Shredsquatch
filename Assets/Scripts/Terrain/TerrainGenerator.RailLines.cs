@@ -47,7 +47,7 @@ namespace Shredsquatch.Terrain
                     spec.OriginX = originX;
                     spec.OriginZ = originZ;
                     spec.Light = LightTreeLine;
-                    _railLineWork.Add(new RailLineWork { Chunk = chunk, Job = new RailLineBuilder.Job(chunk.transform, spec, _terrainMaterial) });
+                    _railLineWork.Add(new RailLineWork { Chunk = chunk, Job = new RailLineBuilder.Job(chunk.transform, spec, SnowMaterial, PlainMaterial) });
                 }
             }
             catch (Exception ex)

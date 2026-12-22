@@ -177,7 +177,7 @@ namespace Shredsquatch.Terrain
             // The crest hides the next lodge, so its trees are drawn as far as there is anything to hide
             if (work.Plan == null) show = work.Light ? LodgeHallArt.LightCrestShowDistance : LodgeHallArt.CrestShowDistance;
             ArtModel model = work.Art.Model;
-            GroundDetail detail = GroundDetail.Build(model, _terrainMaterial, work.Chunk.gameObject.layer, show, !work.Light && work.Plan != null);
+            GroundDetail detail = GroundDetail.Build(model, SnowMaterial, PlainMaterial, work.Chunk.gameObject.layer, show, !work.Light && work.Plan != null);
             if (detail == null) return;
             detail.gameObject.name = LodgeHallArt.ModelName;
             work.Chunk.AdoptObject(detail.gameObject, Vector3.zero, Quaternion.identity);
@@ -188,7 +188,7 @@ namespace Shredsquatch.Terrain
             {
                 if (LodgeHallArt.GlowsWithTheTown(model.Parts[i].Name)) windows.Parts.Add(model.Parts[i]);
             }
-            if (windows.Parts.Count > 0) TownBuilder.RegisterGlow(windows, _terrainMaterial);
+            if (windows.Parts.Count > 0) TownBuilder.RegisterGlow(windows, PlainMaterial);
         }
     }
 }

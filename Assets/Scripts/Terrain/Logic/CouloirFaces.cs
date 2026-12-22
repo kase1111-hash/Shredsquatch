@@ -172,6 +172,7 @@ namespace Shredsquatch.Terrain
                     into.Model.Parts.Add(part);
                     continue;
                 }
+                all.CarryUvs(part, 0, part.Vertices.Count);
                 all.Vertices.AddRange(part.Vertices);
                 all.Normals.AddRange(part.Normals);
             }

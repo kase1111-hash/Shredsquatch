@@ -238,6 +238,7 @@ namespace Shredsquatch.Art
                     ArtPart from = model.Parts[p];
                     ArtPart to = parts[PartIndex(from.Name)];
 
+                    to.CarryUvs(from, 0, from.Vertices.Count);
                     for (int v = 0; v < from.Vertices.Count; v++)
                     {
                         Vec3 a = from.Vertices[v];

@@ -415,6 +415,7 @@ namespace Shredsquatch.Art
                     {
                         part.Vertices.RemoveRange(keep, part.Vertices.Count - keep);
                         part.Normals.RemoveRange(keep, part.Normals.Count - keep);
+                        if (part.Uvs.Count > keep) part.Uvs.RemoveRange(keep, part.Uvs.Count - keep);
                     }
                 }
             }

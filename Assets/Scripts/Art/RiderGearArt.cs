@@ -73,6 +73,17 @@ namespace Shredsquatch.Art
         Snowball    // the snowball held up ready to throw
     }
 
+    /// <summary>
+    /// What a piece of gear dresses. Of what is worn on the head, the face stays whatever the rider
+    /// puts on, and the hat comes off when the player has picked another.
+    /// </summary>
+    public enum RiderLayer
+    {
+        Body,
+        Face,
+        Hat
+    }
+
     /// <summary>The colour and finish of one body slot.</summary>
     public readonly struct RiderSurface
     {
@@ -99,13 +110,15 @@ namespace Shredsquatch.Art
         public readonly string Key;
         public readonly RiderSocket Socket;
         public readonly RiderGearShow Show;
+        public readonly RiderLayer Layer;
         private readonly Func<ArtModel> _build;
 
-        public RiderGear(string key, RiderSocket socket, RiderGearShow show, Func<ArtModel> build)
+        public RiderGear(string key, RiderSocket socket, RiderGearShow show, RiderLayer layer, Func<ArtModel> build)
         {
             Key = key;
             Socket = socket;
             Show = show;
+            Layer = layer;
             _build = build;
         }
 
@@ -130,7 +143,17 @@ namespace Shredsquatch.Art
         /// <summary>A model covers the board (the toy soldier's base), so the board block is hidden.</summary>
         public bool CoveredBoard;
 
+        /// <summary>
+        /// The outfit's own headgear can come off for a hat the player picked. Where it is part of the
+        /// costume it stays, and the player's hat waits for another outfit.
+        /// </summary>
+        public bool TakesHat;
+
+        /// <summary>The outfit's own boot colour: what the boots are until the player picks one.</summary>
+        public ArtColor BootColor => Surface(RiderSlot.Foot).Color;
+
         private readonly RiderSurface[] _surfaces = new RiderSurface[RiderGearArt.SlotCount];
+        private readonly ArtTexture[] _fabrics = new ArtTexture[RiderGearArt.SlotCount];
         private readonly float[] _girth = new float[RiderGearArt.SlotCount];
 
         public RiderOutfitArt(RiderLook look)
@@ -150,21 +173,34 @@ namespace Shredsquatch.Art
             return _girth[(int)slot];
         }
 
-        public void Set(RiderSlot slot, RiderSurface surface, float girth = 1f)
+        /// <summary>The cloth the slot's body piece is made of (it needs the piece's UVs: BodyMesh.Uvs); None is plain.</summary>
+        public ArtTexture Fabric(RiderSlot slot)
+        {
+            return _fabrics[(int)slot];
+        }
+
+        public void Set(RiderSlot slot, RiderSurface surface, float girth = 1f, ArtTexture fabric = ArtTexture.None)
         {
             _surfaces[(int)slot] = surface;
             _girth[(int)slot] = girth;
+            _fabrics[(int)slot] = fabric;
         }
 
+        /// <summary>Gear on one socket. What is on the head is the face, unless the other overload says it is the hat.</summary>
         public void Add(string key, RiderSocket socket, RiderGearShow show, Func<ArtModel> build)
         {
-            Gear.Add(new RiderGear(key, socket, show, Fitted(socket, build)));
+            Add(key, socket, show, socket == RiderSocket.Head ? RiderLayer.Face : RiderLayer.Body, build);
+        }
+
+        public void Add(string key, RiderSocket socket, RiderGearShow show, RiderLayer layer, Func<ArtModel> build)
+        {
+            Gear.Add(new RiderGear(key, socket, show, layer, Fitted(socket, build)));
         }
 
         public void AddPair(string key, RiderSocket left, RiderSocket right, Func<ArtModel> build)
         {
-            Gear.Add(new RiderGear(key, left, RiderGearShow.Always, Fitted(left, build)));
-            Gear.Add(new RiderGear(key, right, RiderGearShow.Always, Fitted(right, build)));
+            Gear.Add(new RiderGear(key, left, RiderGearShow.Always, RiderLayer.Body, Fitted(left, build)));
+            Gear.Add(new RiderGear(key, right, RiderGearShow.Always, RiderLayer.Body, Fitted(right, build)));
         }
 
         // Gear is modelled round the old capsule body: what is worn on the torso and limbs is
@@ -189,6 +225,8 @@ namespace Shredsquatch.Art
         public const float ShinLength = 0.42f;
         public const float AnkleHeight = 0.09f;         // above the board's centre
         public const float StanceHalfLength = 0.22f;    // feet either side of the board's centre
+        public const float BindingHeelward = 0.035f;    // each ankle from the board's middle line towards the heel edge
+        public const float BindingAngle = 12f;          // degrees each foot is turned towards its own end of the board
         public const float ShoulderHalfWidth = 0.19f;
         public const float ShoulderHeight = 0.48f;      // above the hips
         public const float NeckHeight = 0.56f;          // above the hips
@@ -272,7 +310,7 @@ namespace Shredsquatch.Art
         {
             // The orange-jacket rider: a white helmet and goggles, navy trims on the jacket,
             // everything matte but the lens and the helmet's shell
-            var outfit = new RiderOutfitArt(RiderLook.Classic);
+            var outfit = new RiderOutfitArt(RiderLook.Classic) { TakesHat = true };
             var jacket = new Finish("Jacket", new ArtColor(0.95f, 0.4f, 0.1f), 0.25f);
             var pants = new Finish("Pants", new ArtColor(0.12f, 0.15f, 0.25f), 0.2f);
             var trim = new Finish("Trim", new ArtColor(0.12f, 0.15f, 0.25f), 0.25f);
@@ -383,7 +421,7 @@ namespace Shredsquatch.Art
             var sole = new Finish("Sole", new ArtColor(0.18f, 0.12f, 0.08f), 0.3f);
             var cuff = new Finish("Cuff", new ArtColor(0.34f, 0.2f, 0.1f), 0.3f);
 
-            var outfit = new RiderOutfitArt(RiderLook.LostHiker) { ModelledBoots = true };
+            var outfit = new RiderOutfitArt(RiderLook.LostHiker) { ModelledBoots = true, TakesHat = true };
             outfit.Set(RiderSlot.Torso, wool.Surface);
             outfit.Set(RiderSlot.Head, skin.Surface);
             outfit.Set(RiderSlot.UpperArm, wool.Surface);
@@ -412,7 +450,7 @@ namespace Shredsquatch.Art
             var yellow = new Finish("Yellow", new ArtColor(1f, 0.9f, 0.08f), 0.3f, 0f, 0.2f);
             var white = new Finish("White", new ArtColor(0.97f, 0.97f, 0.97f), 0.3f);
 
-            var outfit = new RiderOutfitArt(RiderLook.NeonRad) { ModelledBoots = true };
+            var outfit = new RiderOutfitArt(RiderLook.NeonRad) { ModelledBoots = true, TakesHat = true };
             outfit.Set(RiderSlot.Torso, magenta.Surface);
             outfit.Set(RiderSlot.Head, new Finish("Skin", SkinTone, 0.25f).Surface);
             outfit.Set(RiderSlot.UpperArm, cyan.Surface);

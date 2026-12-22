@@ -116,8 +116,8 @@ namespace Shredsquatch.Player
         // The bindings: each ankle sits this far from the board's middle line towards the heel
         // edge, so the boot (its middle RiderBodyArt.BootCentre towards the toes) is centred on
         // the board; each foot is turned this many degrees from straight across towards its end
-        public const float BindingHeelward = 0.035f;
-        public const float BindingAngle = 12f;
+        public const float BindingHeelward = RiderProportions.BindingHeelward;
+        public const float BindingAngle = RiderProportions.BindingAngle;
 
         // The side-on stance, regular (left foot forward): degrees the chest and hips face round
         // from the line of travel towards the toe edge, and how much of the board's own turn (a

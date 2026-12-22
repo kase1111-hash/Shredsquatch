@@ -353,9 +353,10 @@ namespace Shredsquatch.Art
                 }
                 if (to == null)
                 {
-                    to = new ArtPart { Name = from.Name, Color = from.Color, Emission = from.Emission, Smoothness = from.Smoothness, Metallic = from.Metallic };
+                    to = from.CopyFinish();
                     into.Parts.Add(to);
                 }
+                to.CarryUvs(from, 0, from.Vertices.Count);
                 for (int i = 0; i < from.Vertices.Count; i++)
                 {
                     to.Vertices.Add(at + Turn(from.Vertices[i], cos, sin) * scale);

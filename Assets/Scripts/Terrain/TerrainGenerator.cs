@@ -637,7 +637,7 @@ namespace Shredsquatch.Terrain
                     chunk.SampleSurfaceHeight, (x, z) => IsScatterBlocked(chunk, x, z));
 
                 // Nothing in the scatter is tall enough for a shadow that reads: they only shimmer
-                GroundDetail detail = GroundDetail.Build(model, _terrainMaterial, chunk.gameObject.layer,
+                GroundDetail detail = GroundDetail.Build(model, SnowMaterial, PlainMaterial, chunk.gameObject.layer,
                     GroundDetail.DefaultShowDistance, castShadows: false);
                 if (detail != null) chunk.AdoptObject(detail.gameObject, Vector3.zero, Quaternion.identity);
             }
@@ -751,7 +751,7 @@ namespace Shredsquatch.Terrain
 
         private Material MakeParkMaterial(float r, float g, float b)
         {
-            return _terrainMaterial != null ? new Material(_terrainMaterial) { color = new Color(r, g, b) } : null;
+            return PlainMaterial != null ? new Material(PlainMaterial) { color = new Color(r, g, b) } : null;
         }
 
         // Helper methods for seeded random
@@ -1130,8 +1130,17 @@ namespace Shredsquatch.Terrain
 
         public float ChunkSize => _chunkSize;
 
-        /// <summary>The snow's own material, the one every chunk is drawn with (null before the generator has initialised).</summary>
+        /// <summary>
+        /// The snow's own material, for snow that lies on the ground and stays there: drifts, caps, the
+        /// ground itself (null before the generator has initialised).
+        /// </summary>
         public Material SnowMaterial => _terrainMaterial;
+
+        /// <summary>
+        /// The plain white material under it, with no pattern of the ground's: what every painted part is
+        /// copied from, and what snow on something that moves wears.
+        /// </summary>
+        public Material PlainMaterial => _terrainMaterial;
 
         /// <summary>
         /// Height of the ground at world (x, z), from the chunk that is loaded there. False where no

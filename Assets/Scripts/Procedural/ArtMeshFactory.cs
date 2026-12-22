@@ -7,7 +7,7 @@ namespace Shredsquatch.Procedural
     /// <summary>
     /// Turns the engine-free models of Shredsquatch.Art into meshes and materials. Each model
     /// variant is built once and shared by every object that shows it; so is each surface's
-    /// material, however many models use the same colour.
+    /// material, however many models use the same colour and pattern.
     /// </summary>
     public static class ArtMeshFactory
     {
@@ -21,6 +21,9 @@ namespace Shredsquatch.Procedural
         private static readonly Dictionary<int, BuiltPart[]> _models = new Dictionary<int, BuiltPart[]>();
         private static readonly Dictionary<string, BuiltPart[]> _namedModels = new Dictionary<string, BuiltPart[]>();
         private static readonly Dictionary<string, Material> _materials = new Dictionary<string, Material>();
+
+        // Kept between meshes, so that a chunk's worth of them does not leave a list each behind
+        private static readonly List<Vec2> _projected = new List<Vec2>();
 
         // With domain reload off in the editor, statics outlive the objects they point at
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -111,7 +114,10 @@ namespace Shredsquatch.Procedural
             return built.ToArray();
         }
 
-        /// <summary>A part as a mesh of its own (flat shaded). The caller owns it.</summary>
+        /// <summary>
+        /// A part as a mesh of its own, with the part's own normals and with UVs when it has some or when
+        /// it has a texture to be laid on it. The caller owns it.
+        /// </summary>
         public static Mesh BuildMesh(string name, ArtPart part)
         {
             int count = part.Vertices.Count;
@@ -125,30 +131,70 @@ namespace Shredsquatch.Procedural
                 Vec3 n = part.Normals[i];
                 vertices[i] = new Vector3(v.X, v.Y, v.Z);
                 normals[i] = new Vector3(n.X, n.Y, n.Z);
-                triangles[i] = i;       // flat shaded: no vertex is shared
+                triangles[i] = i;       // no vertex is shared
             }
 
             var mesh = new Mesh { name = name };
             if (count > 65535) mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
             mesh.vertices = vertices;
             mesh.normals = normals;
+            Vector2[] uvs = UvsOf(part);
+            if (uvs != null) mesh.uv = uvs;
             mesh.triangles = triangles;
             mesh.RecalculateBounds();
             mesh.UploadMeshData(true);
             return mesh;
         }
 
-        /// <summary>The shared material for a part's colour and finish, made on first use.</summary>
+        // The part's own UVs, or the ones its texture is projected with; null when it needs none
+        private static Vector2[] UvsOf(ArtPart part)
+        {
+            List<Vec2> from = part.Uvs;
+            if (from.Count != part.Vertices.Count || from.Count == 0)
+            {
+                if (part.Texture == ArtTexture.None) return null;
+                from = _projected;
+                ArtProjection.Box(part, ArtTextureArt.Metres(part.Texture), from);
+            }
+
+            var uvs = new Vector2[from.Count];
+            for (int i = 0; i < uvs.Length; i++) uvs[i] = new Vector2(from[i].X, from[i].Y);
+            _projected.Clear();
+            return uvs;
+        }
+
+        /// <summary>
+        /// GetMaterial without the part's texture: for a mesh that was not made by BuildMesh and has no
+        /// UVs, on which a texture would be one flat, darker shade.
+        /// </summary>
+        public static Material GetPlainMaterial(ArtPart part, Material template)
+        {
+            if (part.Texture == ArtTexture.None) return GetMaterial(part, template);
+
+            ArtPart plain = part.CopyFinish();
+            plain.Texture = ArtTexture.None;
+            return GetMaterial(plain, template);
+        }
+
+        /// <summary>
+        /// The shared material for a part's colour, finish and texture, made on first use. A texture
+        /// darkens what it lies on, so the colour under it is lifted by as much: the part keeps the
+        /// colour it was painted, whichever it wears.
+        /// </summary>
         public static Material GetMaterial(ArtPart part, Material template)
         {
             string key = part.Color.R.ToString("F3") + "," + part.Color.G.ToString("F3") + "," + part.Color.B.ToString("F3")
                 + "|" + part.Emission.R.ToString("F3") + "," + part.Emission.G.ToString("F3") + "," + part.Emission.B.ToString("F3")
                 + "|" + part.Smoothness.ToString("F2") + "|" + part.Metallic.ToString("F2");
+            if (part.Texture != ArtTexture.None) key += "|" + part.Texture;
 
             if (_materials.TryGetValue(key, out Material material) && material != null) return material;
 
-            material = ProceduralRig.CreateMaterial(template, new Color(part.Color.R, part.Color.G, part.Color.B));
+            Texture2D texture = ArtTextureCache.Get(part.Texture);
+            ArtColor color = texture != null ? ArtTextureArt.Lift(part.Color, part.Texture) : part.Color;
+            material = ProceduralRig.CreateMaterial(template, new Color(color.R, color.G, color.B));
             material.name = "Art " + key;
+            if (texture != null) SetTexture(material, texture);
             if (material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", part.Smoothness);
             if (material.HasProperty("_Metallic")) material.SetFloat("_Metallic", part.Metallic);
 
@@ -165,6 +211,16 @@ namespace Shredsquatch.Procedural
 
             _materials[key] = material;
             return material;
+        }
+
+        /// <summary>Lay a texture on a lit material, once over the UVs whatever its template was tiled by.</summary>
+        public static void SetTexture(Material material, Texture texture)
+        {
+            string slot = material.HasProperty("_BaseMap") ? "_BaseMap" : "_MainTex";
+            if (!material.HasProperty(slot)) return;
+            material.SetTexture(slot, texture);
+            material.SetTextureScale(slot, Vector2.one);
+            material.SetTextureOffset(slot, Vector2.zero);
         }
     }
 }
