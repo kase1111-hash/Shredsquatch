@@ -244,6 +244,27 @@ namespace Shredsquatch.Tests.Editor
                 most = MathF.Max(most, light);
             }
             Assert.Less(most, least * 1.6f, "all its light together");
+
+            // Nor does a hop over a bump put it out, and coming down light it, at a stroke
+            foreach (float speed in new[] { 14f, 22f })
+            {
+                for (int hop = 1; hop <= 10; hop++)
+                {
+                    ride = new Ride(BoardTrailType.Lightning) { Dark = 1f, Speed = speed };
+                    ride.Go(1f);
+                    float was = Light(ride.Mesh);
+                    for (int f = 0; f < 60; f++)
+                    {
+                        ride.Laying = f >= hop;
+                        ride.Go(Frame);
+                        float light = Light(ride.Mesh);
+                        string when = "frame " + f + " of a hop of " + hop + " at " + speed;
+                        Assert.Greater(light, was * 0.66f, when);
+                        Assert.Less(light, was * 1.5f, when);
+                        was = light;
+                    }
+                }
+            }
         }
 
         // Alpha times area over every triangle

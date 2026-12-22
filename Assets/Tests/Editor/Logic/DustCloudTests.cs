@@ -108,10 +108,12 @@ namespace Shredsquatch.Tests.Editor
 
         [TestCase(true, 390f / 844f)]
         [TestCase(false, 16f / 9f)]
-        public void HoweverMuchThereIs_ItNeverTakesMoreOfThePictureThanItsShare(bool light, float aspect)
+        public void HoweverMuchThereIs_ItHardlyTakesMoreOfThePictureThanItsShare(bool light, float aspect)
         {
             int capacity = light ? SnowDustRules.LightCapacity : SnowDustRules.Capacity;
             float limit = SnowDustRules.FillLimit(light);
+            // It shrinks over a few frames, so a sudden crowd takes a little more for a moment
+            float most = limit * 1.35f;
             var cloud = new DustCloud(capacity, Flat);
             SoftMesh mesh = Mesh(capacity);
             for (int f = 0; f < 120; f++)
@@ -120,10 +122,43 @@ namespace Shredsquatch.Tests.Editor
                 cloud.Step(Frame, 0f);
                 mesh.Clear();
                 cloud.Draw(mesh, Eye(3f, aspect), Lit, Shade, limit);
-                Assert.LessOrEqual(cloud.Fill, limit * 1.001f);
-                Assert.LessOrEqual(Area(mesh, Eye(3f, aspect)), limit * 1.001f, "as drawn");
+                Assert.LessOrEqual(cloud.Fill, most * 1.001f);
+                Assert.LessOrEqual(Area(mesh, Eye(3f, aspect)), most * 1.001f, "as drawn");
             }
             Assert.Greater(cloud.Fill, limit * 0.5f, "a hard case, or the test shows nothing");
+        }
+
+        // One puff that comes close to the lens, or passes it, must not make the whole cloud jump in size
+        [Test]
+        public void OnAnUprightPhone_ThePuffsChangeSizeSmoothly()
+        {
+            const float speed = 28f;
+            float limit = SnowDustRules.FillLimit(true);
+            var cloud = new DustCloud(SnowDustRules.LightCapacity, Flat);
+            SoftMesh mesh = Mesh(SnowDustRules.LightCapacity);
+            float due = 0f, was = 1f, least = 1f;
+            for (int f = 0; f < 480; f++)
+            {
+                // A hard brake straight down the slope, and a big landing in the middle of it
+                var board = new Vec3(0f, 0f, f * speed * Frame);
+                due += SnowDustRules.Rate(speed * 3.6f, 0f, 0f, true, DustSurface.Powder) * SnowDustRules.LightRate * Frame;
+                for (; due >= 1f; due--) cloud.Plume(1, board, Down, Down * speed, 0f, 0.15f, 0.9f);
+                if (f == 240) cloud.Ring(12, board, Down * (speed * 0.8f), 1.6f, 4f);
+
+                cloud.Step(Frame, 0f);
+                mesh.Clear();
+                SoftEye eye = Eye(0f, 390f / 844f);
+                eye.Position = board + new Vec3(0f, 1.8f, -4.5f);
+                cloud.Draw(mesh, eye, Lit, Shade, limit);
+                Assert.That(cloud.Squeeze / was, Is.InRange(0.96f, 1.04f), "frame " + f);
+                was = cloud.Squeeze;
+                least = MathF.Min(least, was);
+
+                // Paused, it holds its size
+                cloud.Draw(mesh, eye, Lit, Shade, limit * 2f);
+                Assert.AreEqual(was, cloud.Squeeze, 1e-6f);
+            }
+            Assert.Less(least, 0.95f, "a hard case, or the test shows nothing");
         }
 
         // The drawn squares' own share of the picture, from their middle rows

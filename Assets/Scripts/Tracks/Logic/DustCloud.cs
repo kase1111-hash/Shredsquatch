@@ -23,6 +23,13 @@ namespace Shredsquatch.Tracks
         // The snow under a puff is asked for again this often: it drifts a metre or two in its life
         private const float LookSeconds = 0.25f;
 
+        // Seconds the puffs take to shrink when they cover too much, and to grow back
+        private const float ShrinkSeconds = 0.08f;
+        private const float GrowSeconds = 0.3f;
+
+        // While they do, they may cover this many times the limit and no more: a phone has to fill it all
+        private const float MostOver = 1.35f;
+
         private struct Puff
         {
             public Vec3 At, Velocity;
@@ -39,7 +46,8 @@ namespace Shredsquatch.Tracks
         private readonly Puff[] _puffs;
         private readonly DustGround _ground;
         private int _next;
-        private float _squeeze = 1f;
+        private float _fit = 1f;        // the share of their size that would cover no more than the limit
+        private float _gone;            // seconds stepped since the last drawing
         private uint _random = 0x6D2B79F5u;
 
         public DustCloud(int capacity, DustGround ground)
@@ -55,6 +63,9 @@ namespace Shredsquatch.Tracks
 
         /// <summary>How many whole pictures they covered when last drawn.</summary>
         public float Fill { get; private set; }
+
+        /// <summary>The share of its own size every puff was last drawn at.</summary>
+        public float Squeeze { get; private set; } = 1f;
 
         /// <summary>
         /// Raises count puffs beside a board whose middle is at at, going along travel (flat, one long)
@@ -98,7 +109,7 @@ namespace Shredsquatch.Tracks
         private void Raise(Vec3 at, Vec3 velocity, float life, float start, float end, float alpha)
         {
             // Too many in the picture already: more would only be drawn smaller still
-            if (_squeeze < 0.7f) return;
+            if (_fit < 0.7f) return;
 
             ref Puff puff = ref _puffs[_next];
             _next = (_next + 1) % _puffs.Length;
@@ -139,6 +150,7 @@ namespace Shredsquatch.Tracks
         public void Step(float dt, float windX)
         {
             if (Alive == 0 || !(dt > 0f)) return;
+            _gone += dt;
 
             float keep = MathF.Exp(-SnowDustRules.Drag * dt);
             float wind = windX * SnowDustRules.WindShare;
@@ -174,25 +186,27 @@ namespace Shredsquatch.Tracks
 
         /// <summary>
         /// Writes every puff in front of the eye into mesh: lit and shade are the light on loose snow
-        /// (SnowLight, linear), limit the whole pictures they may cover together.
+        /// (SnowLight, linear), limit the whole pictures they may cover together
+        /// (MostOver times that for a moment, when a crowd comes close to the lens).
         /// </summary>
         public void Draw(SoftMesh mesh, in SoftEye eye, ArtColor lit, ArtColor shade, float limit)
         {
+            float gone = _gone;
+            _gone = 0f;
             Fill = 0f;
             if (Alive == 0)
             {
-                _squeeze = 1f;
+                _fit = Squeeze = 1f;
                 return;
             }
 
-            // Too much of the picture: every puff is drawn smaller. One the picture's edge cuts through
-            // gives up less of its share than the rest, so it takes a second look or a third
-            _squeeze = 1f;
-            Fill = FillAt(eye, _squeeze);
-            for (int look = 0; look < 4 && Fill > limit; look++)
+            // Too much of the picture: every puff is drawn smaller. Eased both ways, or one puff coming
+            // close to the lens, or passing it, would make all the others jump in size
+            _fit = Fit(eye, 1f, limit);
+            if (_fit != Squeeze)
             {
-                _squeeze *= 0.995f * MathF.Sqrt(limit / Fill);
-                Fill = FillAt(eye, _squeeze);
+                float ease = 1f - MathF.Exp(-gone / (_fit < Squeeze ? ShrinkSeconds : GrowSeconds));
+                Squeeze = Fit(eye, Squeeze + (_fit - Squeeze) * ease, limit * MostOver);
             }
 
             lit = Sunny(lit, shade);
@@ -203,6 +217,20 @@ namespace Shredsquatch.Tracks
                 ref readonly Puff puff = ref _puffs[(_next + n) % _puffs.Length];
                 if (puff.Life > 0f && eye.Depth(puff.At) > 0.7f) Write(mesh, puff, eye, lit, shade);
             }
+        }
+
+        // The share of their size, squeeze at most, at which the puffs cover no more than limit; Fill is what
+        // they cover then. One the picture's edge cuts through gives up less of its share than the
+        // rest, so it takes a second look or a third
+        private float Fit(in SoftEye eye, float squeeze, float limit)
+        {
+            Fill = FillAt(eye, squeeze);
+            for (int look = 0; look < 4 && Fill > limit; look++)
+            {
+                squeeze *= 0.995f * MathF.Sqrt(limit / Fill);
+                Fill = FillAt(eye, squeeze);
+            }
+            return squeeze;
         }
 
         // The whole pictures the puffs cover, each drawn at a share squeeze of its size
@@ -245,7 +273,7 @@ namespace Shredsquatch.Tracks
             float alpha = puff.Alpha * SnowDustRules.AlphaAt(puff.Age, puff.Life);
             if (alpha < 0.004f || !mesh.HasRoom(PuffVertices, PuffIndices)) return;
 
-            float half = 0.5f * SizeOf(puff) * _squeeze;
+            float half = 0.5f * SizeOf(puff) * Squeeze;
             float sin = MathF.Sin(puff.Turn), cos = MathF.Cos(puff.Turn);
             Vec3 right = (eye.Right * cos + eye.Up * sin) * half;
             Vec3 up = (eye.Up * cos - eye.Right * sin) * half;
@@ -287,7 +315,8 @@ namespace Shredsquatch.Tracks
             for (int i = 0; i < _puffs.Length; i++) _puffs[i].Life = 0f;
             Alive = 0;
             Fill = 0f;
-            _squeeze = 1f;
+            _gone = 0f;
+            _fit = Squeeze = 1f;
         }
 
         /// <summary>Where the newest puff is (tests follow it); false when nothing is in the air.</summary>
