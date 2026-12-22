@@ -7,7 +7,7 @@ using Shredsquatch.Terrain;
 namespace Shredsquatch.Tests.Editor
 {
     /// <summary>
-    /// Where a rider who falls in the trick park or the main lodge gets up: from every place there they could lie,
+    /// Where a rider who falls in the trick park or the Alpine Lodge gets up: from every place there they could lie,
     /// on the snow, a roof, a ramp or something low, the spot the game would choose is close by and never up the
     /// mountain. The searches of OpenSnow and IndoorFloor, over the layouts instead of the colliders.
     /// </summary>

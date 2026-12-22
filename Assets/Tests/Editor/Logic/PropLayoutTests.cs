@@ -410,7 +410,7 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void NoScatteredProps_WhereASectionKeepsThemOff()
         {
-            // The town, the couloir, the tree line, the cliffs, the trick park and the main lodge have no
+            // The town, the couloir, the tree line, the cliffs, the trick park and the Alpine Lodge have no
             // room for scattered props, while the boulder field and the mogul field keep their share
             for (double z = CourseMap.HighCountryZ; z < 30000; z += 13)
             {

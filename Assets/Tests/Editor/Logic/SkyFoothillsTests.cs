@@ -253,6 +253,24 @@ namespace Shredsquatch.Tests.Editor
             Assert.Greater(capped, SkyFoothills.Segments / 10, "and some rise into rock and snow");
         }
 
+        [Test]
+        public void TheHighCrests_AreJaggedPeaks()
+        {
+            int peaks = 0, sharp = 0;
+            for (int c = 0; c < SkyFoothills.Segments; c++)
+            {
+                float here = SkyFoothills.Crest(SkyFoothills.ColumnAzimuth(c));
+                float left = SkyFoothills.Crest(SkyFoothills.ColumnAzimuth(c) - 2.5f), right = SkyFoothills.Crest(SkyFoothills.ColumnAzimuth(c) + 2.5f);
+                float before = SkyFoothills.Crest(SkyFoothills.ColumnAzimuth(c - 1)), after = SkyFoothills.Crest(SkyFoothills.ColumnAzimuth(c + 1));
+                if (SkyFoothills.IsWoodedToTheTop(c) || here < before || here <= after) continue;
+                peaks++;
+                if (here - Math.Max(left, right) > 0.4f) sharp++;
+            }
+
+            Assert.Greater(peaks, 40, "peaks all round");
+            Assert.Greater(sharp, 15, "many of them pointed: well over the snow 2.5 degrees to either side");
+        }
+
         #endregion
 
         #region Colours

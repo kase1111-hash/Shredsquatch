@@ -6,7 +6,7 @@ namespace Shredsquatch.Terrain
     {
         // ---- The lodge's lanes and valley --------------------------------------------------
 
-        /// <summary>One main lodge, and one trick park above it, to every lane of this width across the slope (m).</summary>
+        /// <summary>One Alpine Lodge, and one trick park above it, to every lane of this width across the slope (m).</summary>
         public const double LodgeLanePitch = 512;
 
         /// <summary>The valley's floor is level across this far either side of a lane's centre (m).</summary>
@@ -29,7 +29,7 @@ namespace Shredsquatch.Terrain
         }
 
         /// <summary>
-        /// The valley that runs through the trick park and the main lodge below it (m, added to the base
+        /// The valley that runs through the trick park and the Alpine Lodge below it (m, added to the base
         /// slope): in each lane 0 within LodgeValleyFloor of the centre, rising to LodgeValleyRise on the
         /// line between two lanes. It deepens from nothing over the park's first LodgeValleyIn metres,
         /// holds across the join of the two sections and is gone again by the lodge section's end. 0
@@ -50,7 +50,7 @@ namespace Shredsquatch.Terrain
         }
 
         /// <summary>
-        /// The main lodge's own local shapes (m, added to the base slope and the valley, LodgeValley) in a
+        /// The Alpine Lodge's own local shapes (m, added to the base slope and the valley, LodgeValley) in a
         /// cycle, v metres into the section (0 to LodgeLength): its floors' treads and banks. A pure
         /// function of its arguments, called for every vertex, and exactly 0 at both ends of the section.
         /// The base noise is settled here (NoiseRoom), and the grade is LodgeGrade alone from v LodgeEntry

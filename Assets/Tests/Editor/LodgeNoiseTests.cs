@@ -6,7 +6,7 @@ using Shredsquatch.Terrain;
 namespace Shredsquatch.Tests.Editor
 {
     /// <summary>
-    /// The base noise settling round the main lodges, on the terrain generator itself with the game
+    /// The base noise settling round the Alpine Lodges, on the terrain generator itself with the game
     /// scene's numbers and Unity's own noise: the lodge's floor is the plane of its grade, the way in
     /// and out always falls, and everywhere else the ground is what it was.
     /// </summary>

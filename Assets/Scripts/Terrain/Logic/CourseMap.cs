@@ -24,9 +24,9 @@ namespace Shredsquatch.Terrain
         Boulders = 6,
         /// <summary>The steepest stretch: terraces that end in sheer lips.</summary>
         Cliffs = 7,
-        /// <summary>The trick park, above the main lodge.</summary>
+        /// <summary>The trick park, above the Alpine Lodge.</summary>
         TrickPark = 8,
-        /// <summary>The main lodge, one to every lane of the slope.</summary>
+        /// <summary>The Alpine Lodge, one to every lane of the slope.</summary>
         Lodge = 9
     }
 
@@ -115,7 +115,7 @@ namespace Shredsquatch.Terrain
         /// <summary>The trick park's length (m).</summary>
         public const double TrickParkLength = 800;
 
-        /// <summary>The main lodge section's length (m), forecourt and exit terrace included.</summary>
+        /// <summary>The Alpine Lodge section's length (m), forecourt and exit terrace included.</summary>
         public const double LodgeLength = 720;
 
         /// <summary>The mogul field's length (m): last, so the gondolas above every later town cross moguls.</summary>
@@ -152,7 +152,7 @@ namespace Shredsquatch.Terrain
         /// <summary>The trick park (about 11.3 degrees).</summary>
         public const double TrickParkGrade = 0.20;
 
-        /// <summary>The main lodge's floor: the gentlest of the course (about 4.6 degrees), and still steep enough to start a stopped rider.</summary>
+        /// <summary>The Alpine Lodge's floor: the gentlest of the course (about 4.6 degrees), and still steep enough to start a stopped rider.</summary>
         public const double LodgeGrade = 0.08;
 
         /// <summary>The mogul field: a touch gentler than the main grade, so the bumps' uphill faces climb.</summary>
@@ -269,7 +269,7 @@ namespace Shredsquatch.Terrain
             {
                 Section = CourseSection.Lodge, Offset = LodgeOffset, Length = LodgeLength, Grade = LodgeGrade,
                 Entry = LodgeEntry, Exit = LodgeExit,
-                Title = "MAIN LODGE",
+                Title = "ALPINE LODGE",
                 Flags = Wild | SectionFlags.NoProps | SectionFlags.Built
             },
             new SectionRow
@@ -626,7 +626,7 @@ namespace Shredsquatch.Terrain
 
         /// <summary>
         /// How much of the base noise's own hills the ground keeps at (x, z): 1 (all) everywhere but
-        /// round the main lodge, whose floor is a plane that falls at the section's grade alone. 0
+        /// round the Alpine Lodge, whose floor is a plane that falls at the section's grade alone. 0
         /// through the lodge section, easing over NoiseFade metres below it and over the first
         /// ParkNoiseFade metres of the trick park above it, which is built on the settled ground.
         /// </summary>

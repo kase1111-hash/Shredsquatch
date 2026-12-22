@@ -319,7 +319,7 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void Disabled_PlacesNothing_AndLeavesTheTerrainsAnswers()
         {
-            var off = new TerrainFeatureSettings { Structures = false, Lifts = false, Slalom = false, RailLines = false };
+            var off = new TerrainFeatureSettings { Structures = false, Lifts = false, Slalom = false, RailLines = false, Crags = false };
             var allOff = new TerrainFeatureSettings { Enabled = false };
             foreach (TerrainFeatureSettings s in new[] { off, allOff, null })
             {

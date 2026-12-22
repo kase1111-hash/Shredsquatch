@@ -133,6 +133,7 @@ namespace Shredsquatch.Tests.PlayMode
             // One ball to a solid boulder, its top where the boulder's is
             var rocks = new List<BoulderRock>();
             BoulderFieldLayout.RocksInRect(Seed, new TerrainFeatureSettings(), -128, minZ, 128, minZ + 256, rocks);
+            CragLayout.ClearRocks(Seed, new TerrainFeatureSettings(), rocks);
             Transform holder = chunk.transform.Find("BoulderSolids");
             Assert.IsNotNull(holder, "no solid boulders");
             Assert.IsTrue(holder.CompareTag("Rock"), "hitting one is a crash");

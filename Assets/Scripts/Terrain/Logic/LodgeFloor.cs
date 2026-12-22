@@ -3,7 +3,7 @@ using System;
 namespace Shredsquatch.Terrain
 {
     /// <summary>
-    /// The main lodge's floor: treads that fall a shade over 5 cm a metre, and between them short banks
+    /// The Alpine Lodge's floor: treads that fall a shade over 5 cm a metre, and between them short banks
     /// of a metre and a half or so, which the lodge draws as flights of steps. All of it is the snow
     /// itself, so a board always slides. A function of the metres into the section (v) alone across
     /// the whole building, so every floor is flat from wall to wall. Banks start and end on the snow

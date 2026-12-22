@@ -288,7 +288,7 @@ namespace Shredsquatch.Powerups
             return GlacierLayout.NearCrevasse(terrain.Seed, terrain.Features, x, courseZ, GlacierLayout.KeepOut);
         }
 
-        /// <summary>True inside a cabin's walls, a lodge's footprint, the town's shops, parked cars, lanes and terraces, or what the course's sections build.</summary>
+        /// <summary>True inside a cabin's walls, a lodge's footprint, the town's shops, parked cars, lanes and terraces, what the course's sections build, or on a crag.</summary>
         private bool InBuilding(float x, float z)
         {
             TerrainGenerator terrain = FindTerrain();
@@ -296,7 +296,8 @@ namespace Shredsquatch.Powerups
             double courseZ = CourseOrigin.CourseZ(z);
             return StructureLayout.Blocks(terrain.Seed, terrain.Features, x, courseZ)
                 || TownLayout.Blocks(terrain.Seed, terrain.Features, x, courseZ)
-                || SectionLayouts.Blocks(terrain.Seed, terrain.Features, x, courseZ);
+                || SectionLayouts.Blocks(terrain.Seed, terrain.Features, x, courseZ)
+                || CragLayout.IsReserved(terrain.Seed, terrain.Features, x, courseZ);
         }
 
         /// <summary>

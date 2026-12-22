@@ -89,7 +89,7 @@ namespace Shredsquatch.Props
         public const double TreeLineSignBefore = 30;   // TREE LINE row: on the couloir's last, lowest walls
         public const double CliffsSignAfter = 10;      // THE CLIFFS row: just below the tree line's last trunks, well above the first lip
         public const double TrickParkSignBefore = 30;  // TRICK PARK row: where the cliff section runs out
-        public const double LodgeSignBefore = 30;      // MAIN LODGE row: at the park's foot
+        public const double LodgeSignBefore = 30;      // ALPINE LODGE row: at the park's foot
         public const double MogulsSignAfter = 10;      // MOGULS row: where the first bumps are 4 % high
         public const double SignWallLimit = 2;         // m of couloir wall a sign may stand on
         public const double SignTrunkClear = 4;        // m from any tree-line trunk

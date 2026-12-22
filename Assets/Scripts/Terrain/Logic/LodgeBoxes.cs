@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace Shredsquatch.Terrain
 {
-    /// <summary>What a box of the main lodge is to a rider.</summary>
+    /// <summary>What a box of the Alpine Lodge is to a rider.</summary>
     public enum LodgeBoxRole
     {
         /// <summary>Something to brush along or hit (tag Rock, Obstacles layer, LodgeWall).</summary>

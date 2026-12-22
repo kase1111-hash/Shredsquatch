@@ -6,7 +6,7 @@ using Shredsquatch.Terrain;
 namespace Shredsquatch.Tests.Editor
 {
     /// <summary>
-    /// The main lodge's solids as box colliders (LodgeBoxes): every deck where the plan has it, every wall
+    /// The Alpine Lodge's solids as box colliders (LodgeBoxes): every deck where the plan has it, every wall
     /// filled, nothing over a roof or across a way through, and no chunk with too many.
     /// </summary>
     [TestFixture]

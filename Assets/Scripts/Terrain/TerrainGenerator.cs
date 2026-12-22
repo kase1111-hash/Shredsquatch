@@ -185,6 +185,7 @@ namespace Shredsquatch.Terrain
                     Ws0_ContinueTown();
                     Sections_Continue();
                     RailLines_Continue();
+                    Crags_Continue();
                 }
             }
         }
@@ -356,9 +357,10 @@ namespace Shredsquatch.Terrain
                 Ws0_AddLifts(chunk, coord);
                 Ws0_AddSlalom(chunk, coord);
 
-                // The boulder field, the cliffs, the trick park and the main lodge
+                // The boulder field, the cliffs, the trick park and the Alpine Lodge
                 Sections_Add(chunk, coord);
                 RailLines_AddChunk(chunk, coord);
+                Crags_AddChunk(chunk, coord);
             }
             finally
             {
@@ -1024,6 +1026,7 @@ namespace Shredsquatch.Terrain
                 Ws0_ForgetSlalom(chunk);
                 Sections_Forget(chunk);
                 RailLines_ForgetChunk(chunk);
+                Crags_ForgetChunk(chunk);
                 chunk.Clear();
                 Destroy(chunk.gameObject);
                 _chunks.Remove(coord);

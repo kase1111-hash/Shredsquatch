@@ -190,7 +190,7 @@ namespace Shredsquatch.Terrain
         /// How much steeper than the bunny slope the course's base slope is at z (CourseMap.Grade less
         /// BunnyGrade): 0 on the first 600 m, 0.08 on the main slope, up to 0.308 in the couloir's
         /// drop-in. SteepFrom and SteepTo move up by this, so earth shows on ground as much steeper
-        /// than its own slope as it did on the old 0.15 mountain. Never below 0: on the main lodge's
+        /// than its own slope as it did on the old 0.15 mountain. Never below 0: on the Alpine Lodge's
         /// gentler floor earth still waits for the slopes it needs on the bunny slope.
         /// </summary>
         public static double SteepShift(double z)

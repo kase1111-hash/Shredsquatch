@@ -1,6 +1,7 @@
 using UnityEngine;
 using Shredsquatch.Core;
 using Shredsquatch.Player;
+using Shredsquatch.Terrain;
 
 namespace Shredsquatch.Sasquatch
 {
@@ -81,17 +82,25 @@ namespace Shredsquatch.Sasquatch
         // Whether the mountain has the course's couloir, whose bends the chase follows
         private bool FollowsGullies => _terrain != null && _terrain.Features != null && _terrain.Features.Enabled && _terrain.Features.Sections;
 
-        /// <summary>Where it runs to from a position: the rider, or down the rider's gully (GullyChase), or down past the side of the building it is beside.</summary>
+        /// <summary>Where it runs to from a position: the rider, round a crag in between, or down the rider's gully (GullyChase), or down past the side of the building it is beside.</summary>
         private Vector3 RunTo(Vector3 from)
         {
             if (!_lodge.Beside(CourseOrigin.CourseZ(from.z)))
             {
                 Vector3 rider = _player.position;
                 if (!FollowsGullies || !GullyChase.TrySteer(_terrain.Seed, from.x, CourseOrigin.CourseZ(from.z), rider.x,
-                    CourseOrigin.CourseZ(rider.z), out double toX, out double toZ)) return rider;
+                    CourseOrigin.CourseZ(rider.z), out double toX, out double toZ)) return RoundACrag(from, rider);
                 return new Vector3((float)toX, from.y, CourseOrigin.WorldZ(toZ));
             }
             return new Vector3(RoundTheLodge(from.x, from.z), from.y, from.z + RoundLookAhead);
+        }
+
+        /// <summary>The rider, or beside the crag that stands between (CragLayout.TryWayRound): it does not run through rock.</summary>
+        private Vector3 RoundACrag(Vector3 from, Vector3 rider)
+        {
+            if (_terrain == null || !CragLayout.TryWayRound(_terrain.Seed, _terrain.Features, from.x, CourseOrigin.CourseZ(from.z),
+                rider.x, CourseOrigin.CourseZ(rider.z), out double x, out double z)) return rider;
+            return new Vector3((float)x, from.y, CourseOrigin.WorldZ(z));
         }
     }
 }

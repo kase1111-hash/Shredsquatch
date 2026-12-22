@@ -5,7 +5,7 @@ using Shredsquatch.Player;
 namespace Shredsquatch.Terrain
 {
     /// <summary>
-    /// Where the main lodges stand (CourseSection.Lodge), one to every lane (CourseMap.LodgeLane): LodgePlan
+    /// Where the Alpine Lodges stand (CourseSection.Lodge), one to every lane (CourseMap.LodgeLane): LodgePlan
     /// lays one out, this answers for the mountain. Between two lanes a band of tall trees stands on the
     /// valley's crest, from half way down the trick park to the lodge's end, so nobody in one lane
     /// sees the next one's lodge. (StructureLayout's lodges are the small halls beside the groomed runs

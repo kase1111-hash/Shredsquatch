@@ -5,7 +5,7 @@ using Shredsquatch.Tricks;
 
 namespace Shredsquatch.Terrain
 {
-    /// <summary>What a solid of the main lodge is.</summary>
+    /// <summary>What a solid of the Alpine Lodge is.</summary>
     public enum LodgeSolidKind
     {
         /// <summary>The rooms either side of the lobby.</summary>
@@ -177,7 +177,7 @@ namespace Shredsquatch.Terrain
     }
 
     /// <summary>
-    /// One main lodge: everything that stands in it, in its own frame. Three ways lead through it, side by
+    /// One Alpine Lodge: everything that stands in it, in its own frame. Three ways lead through it, side by
     /// side: the lobby and the shop hall behind it down the middle (open to the sky), a garden lane on one side
     /// and a lane past the guest rooms on the other. They meet in the courtyard, part again round the lower
     /// hall, and all come together in the second courtyard, the coffee yard, whose two long walls lead every

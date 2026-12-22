@@ -5,7 +5,7 @@ using Shredsquatch.Player;
 namespace Shredsquatch.Terrain
 {
     /// <summary>
-    /// The trick park above the main lodge (CourseSection.TrickPark), one to every lane
+    /// The trick park above the Alpine Lodge (CourseSection.TrickPark), one to every lane
     /// (CourseMap.LodgeLane): its lines, its features and the fences that lead every rider to the
     /// lodge. The same park in every lane of every cycle, laid out once in lane metres (x from the
     /// lane's centre) and v, the metres into the section:

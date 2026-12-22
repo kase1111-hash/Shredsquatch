@@ -7,7 +7,7 @@ using Shredsquatch.Terrain;
 namespace Shredsquatch.Tests.Editor
 {
     /// <summary>
-    /// The main lodge's art (LodgeHallArt): within its budgets for every lodge and wherever the chunks cut
+    /// The Alpine Lodge's art (LodgeHallArt): within its budgets for every lodge and wherever the chunks cut
     /// it, whole numbers only, standing where the plan has it, and its words all in letters there are.
     /// </summary>
     [TestFixture]
@@ -196,6 +196,14 @@ namespace Shredsquatch.Tests.Editor
                 }
             }
             CollectionAssert.AllItemsAreUnique(LodgePlan.Names);
+        }
+
+        [Test]
+        public void TheLodgesName_FitsTheBoardOverTheDoors()
+        {
+            Assert.AreEqual(CourseMap.Title(CourseSection.Lodge), LodgeHallArt.LodgeWords, "the signs up the hill and the lodge itself agree");
+            float width = PropArt.TextWidth(LodgeHallArt.LodgeWords, LodgeHallArt.LodgeWordsCell);
+            Assert.LessOrEqual(width, 2 * LodgeHallArt.LodgeWordsHalf - 1.5, "with room at both ends");
         }
 
         // The bar's sign reads at 60 m: letters 1.8 m tall, facing up the hill, over the rooms in front of it
