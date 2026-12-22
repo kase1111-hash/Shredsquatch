@@ -103,6 +103,12 @@ namespace Shredsquatch.Core
         }
 
         /// <summary>
+        /// What SetPixelRatio last asked for, 1 until then and outside a web build. The browser's mouse
+        /// movement comes multiplied by it. It asks the page nothing, so it can be read every frame.
+        /// </summary>
+        public static float DrawingRatio { get; private set; } = 1f;
+
+        /// <summary>
         /// Draw this many pixels for one CSS px from the next frame on: Screen.width and PixelRatio
         /// change with it. The page's own devicePixelRatio setting is only where the game starts.
         /// Outside a web build it does nothing.
@@ -111,6 +117,7 @@ namespace Shredsquatch.Core
         {
 #if UNITY_WEBGL && !UNITY_EDITOR
             SetDrawingRatio(ratio);
+            if (ratio > 0f) DrawingRatio = ratio;
 #endif
         }
 

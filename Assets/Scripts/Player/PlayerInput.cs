@@ -695,7 +695,7 @@ namespace Shredsquatch.Player
             if (_spinMouseAction != null)
             {
                 if (!MouseSpinning) _spinCarried = 0f;
-                float mouse = MouseSpinning ? MouseSpin.Take(ref _spinCarried, _spinMouseAction.ReadValue<float>(), Time.deltaTime) : 0f;
+                float mouse = MouseSpinning ? MouseSpin.Take(ref _spinCarried, HandPixels(_spinMouseAction.ReadValue<float>()), Time.deltaTime) : 0f;
                 if (Mathf.Abs(mouse) > Mathf.Abs(spin)) spin = mouse;
             }
             else if (!MouseSpinning && IsFromMouse(_spinAction))
@@ -737,7 +737,7 @@ namespace Shredsquatch.Player
             Vector2 look = _lookAction?.ReadValue<Vector2>() ?? Vector2.zero;
 
             // On the touch controls only a finger turns the view, never the mouse (TouchLook)
-            Vector2 mouse = ControlScheme.Touch ? Vector2.zero : look;
+            Vector2 mouse = ControlScheme.Touch ? Vector2.zero : new Vector2(HandPixels(look.x), HandPixels(look.y));
 
             // While mouse X spins the rider it does not also turn the view (ReadTrickInput ran first)
             if (MouseSpinning) mouse.x = 0f;
@@ -763,6 +763,8 @@ namespace Shredsquatch.Player
             TouchLook = Vector2.zero;
             TouchLooking = false;
         }
+
+        private static float HandPixels(float moved) => MouseTravel.Undrawn(moved, WebPage.DrawingRatio);
 
         private static bool IsFromMouse(InputAction action)
         {
