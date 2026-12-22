@@ -9,6 +9,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The mountain no longer shakes far down a long run. Every 4,096 m the whole
+  world is moved back under the rider at a quiet moment on the snow, so
+  positions keep their precision however long a run lasts (`CourseOrigin`,
+  `CourseOriginShifter`)
+- The Sasquatch keeps after a rider over steep edges: it throws itself off a
+  cliff's lip, leaps up a step it cannot run up, and keeps to the
+  rider's gully in the couloir (`SasquatchLeap`, `GullyChase`)
+- A rider who gets nowhere for a few seconds without braking, or goes to and
+  fro in a closed corner, is put on open ground a little further down, indoors
+  or out, and one who has fallen under the snow is put back on top of it
+  (`IndoorRescue`, `OutdoorRescue`, `PacingWatch`, `FallGuard`)
+- Riding into the upright end of a terrace, a kerb too high to climb or the
+  side of a deck turns the board along it. Caught between two rocks, trees or
+  walls, the board picks one way out and keeps to it (`WallRules`,
+  `CornerSwing`)
+- Closing a page with SPACE or (A) no longer makes the rider jump
+  (`ReleaseFirst`)
+- Falling off a long rail still counts the metres ridden, and "Tricks landed"
+  on the results counts tricks in the air only: grinds have their own line
 - A car or plow drawing level with the rider between two frames now counts as
   a close call; about one pass in two hundred was missed
 - Riding into a tree or a rock too slowly for a wipeout no longer pins the
@@ -214,6 +233,48 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   clock past that window (`InputClock`)
 
 ### Added
+
+- **The main lodge**, near the end of every course cycle: ride in at the front
+  doors, through a lobby with a fireplace and down an open hall of shops, and
+  out to the slopes on the far side. A garden lane and a lane past two floors
+  of guest rooms run beside the hall, and they meet in two courtyards. Ramps lead
+  up to roofs with gaps and ridge beams, three shops can be ridden through in
+  first person, and there are ledges, benches, stair rails and a 104 m
+  handrail to grind. The Sasquatch waits outside, and boulders and gusts stop
+  at the door (`LodgePlan`, `LodgeLayout`, `LodgeBuilder`, `IndoorZone`)
+- The lodge's coffee bar: ride over the mat with 100 coins to buy a coffee,
+  once a visit, and a receipt of all the run has counted so far prints
+  (`CoffeeMat`, `CoffeeVisit`, `ReceiptText`). The HUD's coins are the coins held; the coin bonus and the
+  lifetime total lose nothing by it
+- **A trick park** above the lodge, LOOSE ANTLER: a line of six kickers, a
+  rail line with a 100 m steel pipe, and a half pipe with a spine and two
+  wallrides, between fences that close in to the lodge's doors
+  (`TrickParkLayout`, `TrickParkBuilder`)
+- **A cliff section** below the tree line: four lips 15-25 m high, 240 m
+  apart, on a 0.45 grade. Marked jump lanes and channels lead between stands
+  of trees, cabins and boulders to landings kept clear (`CliffTerraces`,
+  `CliffSectionLayout`)
+- **A boulder field** below the glacier: creeks of ice 5-8 m wide wind through
+  packed boulders, and ramps of ice cross the rocks from one creek to the
+  next. There is always a way through without a jump (`BoulderCreeks`,
+  `BoulderFieldLayout`)
+- **Long rails** of 80-120 m in every section, paid by the metre up to 4,000:
+  fence lines on the open mountain and the cliffs, joined garden walls in
+  town, rope lines and fins of ice on the glacier, log lines over the
+  boulders, steel cables in the couloir, fallen trees in the tree line, the
+  park's steel pipe, the lodge's handrail and snow fences over the moguls
+  (`RailLineLayout`, `RailLineLooks`)
+- Every 10 km of a run pays 2,000 points: YOU'VE WORKED UP A SWEAT
+  (`SweatBonus`)
+- A display page in Settings with a frame rate limit of 60 (the default), 120
+  or 240 and an FPS counter, off by default (`FrameRateLimiter`, `FpsCounter`)
+- Rows of signs and a banner for the boulder field, the cliffs, the trick park
+  and the main lodge, as for the other sections
+- Animals live in the tree line and the mogul field of every course cycle as
+  well as on the mountain, with one bear a cycle in the tree line
+  (`WildlifeRange`)
+- A run counts far more of what it does, by where each point came from
+  (`RunStats`, `ScoreSource`)
 
 - **Hollypine**, a ski town that opens every course cycle from 9 km. Its
   streets run down the slope between painted shops with lit windows, wreaths
@@ -1187,6 +1248,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `Assets/InputSystem` input actions asset
 
 ### Changed
+
+- The course cycle is 10,360 m long with nine sections: town, glacier, boulder
+  field, couloir, tree line, cliffs, trick park, main lodge and moguls. The
+  first glacier is at 10.2 km, the first boulder field at 11.64 km, the
+  couloir at 12.64 km, the tree line at 14.04 km, the cliffs at 15.44 km, the
+  park at 16.64 km, the lodge at 17.44 km and the moguls at 18.16 km. All that
+  differs between sections stands in one table (`CourseMap`)
+- Crevasses are bigger and look torn: 152-208 m long and 12-24 m across at
+  their widest, with ragged edges, layered walls of ice, snow cornices and the
+  stumps of snow bridges. On about four in ten one lip stands 1.5-4 m higher
+  than the other. The glacier is 1,440 m long
+- The couloir is steeper (0.42, about 23°) and 1,400 m long, and its gullies
+  zig-zag up to 25 m either way between stepped walls of jagged rock with
+  crests some 55-70 m over the floor. Brushing a wall slides you along it;
+  only more than 40 km/h straight into it is a wipeout (`CouloirProfile`,
+  `WallRules`)
+- Cornice drops and cliffs end in a sheer step with a jagged rock face under a
+  broken edge, instead of a rounded slope (`CliffStep`, `StepOutline`,
+  `RockFaceArt`). They still launch you at the lip
+- The Sasquatch finds another gear every 10 km instead of topping out at 22
+  km. Each step makes it 7% faster while the rider is down and raises its top
+  pace, up to 209 km/h. Behind a rider who stays up the difference is felt at
+  10 and 20 km and is about half a percent a step after that (`ChaseRules`)
+- On long rails and lift cables the rider leans over slowly, and a short push
+  every few seconds holds the line. Falling off one still pays the metres
+  ridden (`GrindBalance`)
+- Storm Mode's gusts hold off on the approach to a lip in the cliff section
+  until the rider has landed (`CliffLull`)
+- Bears have a bare neck until they are tagged, and wear a tracking collar
+  from then on, in place of the red scarf
+- The frame rate is held to 60 by default. In a browser it used to follow the
+  screen's
+- Rail Rider asks for 1,000 metres of grinding, up from 100
 
 - Controls. In the air the left stick (A/D) spins and the bumpers (Q/E) do
   rodeos; on the snow the bumpers carve. The right trigger throws, and how far

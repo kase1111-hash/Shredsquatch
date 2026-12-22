@@ -789,26 +789,27 @@ namespace Shredsquatch.Terrain
 
         // The second courtyard: the lanes, the hall and the roofs all come down into it, and its walls lead on to the
         // coffee. The street line runs down its middle, 12 m wide, off the hall's kicker and down the steps; what there
-        // is to sit on and slide stands either side of that, a second and more past the end of the roofs
+        // is to sit on and slide stands close either side of that, inside the lines of the shops' roofs (HallHalf
+        // out to BlockOuter): a rider straight off a ridge has nothing before them down to the coffee
         private void CoffeeYard()
         {
-            Cover(LodgeFloorKind.Paving, -9, 9, 474, 498);
+            Cover(LodgeFloorKind.Paving, -10.4, 10.4, 474, 499);
             StepsAt(8, -YardWall(505), YardWall(505));
 
-            // A fire with benches round it on the bar's side, a tall tree in its bed on the other
-            Solid(LodgeSolidKind.FirePit, 12.2, 14.8, 484.7, 487.3, F(486) + 0.6, F(486) + 0.6);
-            BenchAt(10, 481, 491);
-            BenchAt(17, 481, 491);
-            PlanterAt(-13.5, 3, 480, 492, 0.6);
-            TreeAt(-13.5, 486, 9, false, 0.6);
-            BenchAt(-17.6, 481, 491);
-            // In the shelter of those two, out of every line
-            LampPost(-14, 495);
-            LampPost(14, 495);
+            // Each side under its lamp: a fire and two benches below it on the bar's side, a tall tree in its bed and
+            // a bench on the other. The benches come last, as a board slides off their ends
+            LampPost(-9, 480.5);
+            LampPost(9, 480.5);
+            Solid(LodgeSolidKind.FirePit, 7.7, 10.3, 482, 484.6, F(483.3) + 0.6, F(483.3) + 0.6);
+            BenchAt(8, 486.2, 493);
+            BenchAt(10, 486.2, 493);
+            PlanterAt(-8.9, 2.8, 481.6, 490, 0.6);
+            TreeAt(-8.9, 486, 9, false, 0.6);
+            BenchAt(-9, 491.5, 498);
 
             for (int side = -1; side <= 1; side += 2)
             {
-                LedgeAt(side * 6.5, 1.0, 472, 484, 0.6);
+                LedgeAt(side * 6.5, 1.0, 466, 478, 0.6);
                 Line(RailType.PipeRail, side * 4, 497, 511, 0.9, 0, "Stair Rail");
             }
         }

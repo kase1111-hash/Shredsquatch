@@ -595,6 +595,29 @@ namespace Shredsquatch.Tests.Editor
         #region The coffee yard
 
         [Test]
+        public void StraightOffAShopsRoof_NothingInTheYardIsInTheWay()
+        {
+            foreach (int turned in new[] { 1, -1 })
+            {
+                List<Wall> walls = Walls(Either(turned), true);
+                foreach (double body in Bodies)
+                {
+                    foreach (double kmh in new[] { 42, 54, 70, 90, 120 })
+                    {
+                        for (int side = -1; side <= 1; side += 2)
+                        {
+                            for (double x = LodgePlan.HallHalf + 0.1; x < LodgePlan.BlockOuter; x += 0.2)
+                            {
+                                double into = Slide(walls, side * x, LodgePlan.RoofsEnd + 1, 0, kmh, body, LodgePlan.CourtV + 20, out string hit, out _);
+                                Assert.Less(into, WallRules.CrashKmh, $"{hit}, off the roof at x {side * x:F1} at {kmh} km/h");
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        [Test]
         public void TheCoffeeYard_IsACourtyard_WithTheStreetLineStraightThroughIt()
         {
             foreach (LodgePlan plan in Plans())
@@ -622,7 +645,7 @@ namespace Shredsquatch.Tests.Editor
                 foreach (LodgeSolid s in plan.Solids)
                 {
                     if (s.Overhead || s.Ride || s.V1 < LodgePlan.RoofsEnd || s.V0 > 500 || s.Kind == LodgeSolidKind.Trunk) continue;
-                    if (Math.Abs(s.MidX) > 8) Assert.GreaterOrEqual(s.V0, LodgePlan.RoofsEnd + 20, $"the {s.Kind} at x {s.MidX:F1}");
+                    if (s.Kind != LodgeSolidKind.Ledge) Assert.GreaterOrEqual(s.V0, LodgePlan.RoofsEnd + 20, $"the {s.Kind} at x {s.MidX:F1}");
                     Assert.Greater(LodgePlan.YardWall(s.V1) - Math.Max(Math.Abs(s.X0), Math.Abs(s.X1)), 5, $"beside the {s.Kind} at x {s.MidX:F1}");
                 }
 

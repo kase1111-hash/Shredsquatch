@@ -15,30 +15,42 @@ A 3D first-person snowboarding infinite runner game built in Unity - a spiritual
 Assets/
 ├── Scripts/           # C# source code
 │   ├── Core/          # GameManager, state, settings, constants, error handling; ControlScheme (touch
-│   │                  # mode), WebPage (what the browser page knows)
+│   │                  # mode), WebPage (what the browser page knows); CourseOrigin and CourseOriginShifter (the world's
+│   │                  # origin moving with a long run), WorldShift, RunCounter, FrameRateLimiter
+│   │   └── Logic/     # Engine-free origin steps (CourseOriginMath), frame limit (FrameRateRules, FramePlan),
+│   │                  # FPS count (FpsMeter), the coffee and the end of the game (CoffeeRules)
 │   ├── Player/        # PlayerController, physics, input, camera, rider body and outfits, CrevasseWatcher,
-│   │                  # OpenSnow (where a fallen rider can stand)
+│   │                  # OpenSnow (where a fallen rider can stand), IndoorZone, IndoorFloor and IndoorWatcher (what
+│   │                  # building the rider is in), LodgeWall, SignedDeck, IceDeck (markers on colliders)
 │   │   └── Logic/     # Engine-free ice grip, crevasse warning and fall to black, chase-view slope,
 │   │                  # the wider view upright (ViewFov), what touch asks of the rider (TouchCommands),
 │   │                  # top speed by grade (BoardSpeed), crest pops (CrestPop), the mouse's spin
-│   │                  # (MouseSpin), getting up on open snow (RiderRelocation), FOV by speed (SpeedFov)
+│   │                  # (MouseSpin), getting up on open snow (RiderRelocation), FOV by speed (SpeedFov), walls to slide along
+│   │                  # (WallRules), riders held or fallen through (IndoorRescue, FallGuard), a visit
+│   │                  # indoors (IndoorKind, IndoorHold, IndoorView)
 │   ├── Tricks/        # TrickController, RailGrindController
-│   │   └── Logic/     # Engine-free spin tiers and trick air (SpinRules), flips, landings, combos, grind lines
+│   │   └── Logic/     # Engine-free spin tiers and trick air (SpinRules), flips, landings, combos, grind lines and
+│   │                  # their balance (GrindBalance)
 │   ├── Terrain/       # TerrainGenerator (+ .Props, .Runs, .Glacier, .Surface, .Tint, .Forest, .GroundItems,
-│   │                  # .Course partials), StructureBuilder (cabins and lodges), procedural generation
-│   │   └── Logic/     # Engine-free course (CourseMap + .Couloir, .TreeLine, .Moguls), its coin trails
+│   │                  # .Course, .Sections, .Boulders, .Couloir, .Cliffs, .TrickPark, .Lodge, .RockFaces, .RailLines, .Height
+│   │                  # partials), StructureBuilder (cabins and lodges), RockFaceBuilder, RailLineBuilder, TrickParkBuilder,
+│   │                  # LodgeBuilder, CoffeeMat, CouloirSight, CliffFieldSolid, procedural generation
+│   │   └── Logic/     # Engine-free course (CourseMap + .Boulders, .Couloir, .CouloirWalls, .TreeLine, .Cliffs, .TrickPark,
+│   │                  # .Lodge, .Moguls; SectionLayouts, BoulderCreeks, BoulderFieldLayout, CouloirProfile, CliffTerraces,
+│   │                  # CliffSectionLayout, TrickParkLayout, LodgePlan, LodgeLayout, RailLineLayout), its coin trails
 │   │                  # (TerrainFeatures.CoinTrails.cs), ski runs, cliffs, glacier layout and mesh, neighbours' prop squares,
 │   │                  # the height of the snow as the chunks draw it, cabins and lodges (StructureLayout),
 │   │                  # forest bands and thickets (ForestLayout), the scattered trees' kinds (TreeMix),
-│   │                  # ground items (GroundItemsLayout), the ground's tint (GroundTint),
+│   │                  # ground items (GroundItemsLayout), the ground's tint (GroundTint), sheer steps (CliffStep, StepOutline),
 │   │                  # relief (TerrainFeatures.Relief.cs)
-│   ├── Sasquatch/     # SasquatchAI, chase mechanics
-│   │   └── Logic/     # Engine-free chase cycle, pace, stuck watch and events
+│   ├── Sasquatch/     # SasquatchAI (+ .Indoors partial), chase mechanics, SweatBonus
+│   │   └── Logic/     # Engine-free chase cycle, pace, stuck watch and events, its leaps (SasquatchLeap), its way
+│   │                  # down a gully (GullyChase), waiting outside (LodgeVisit), the 10 km steps (SweatSteps)
 │   ├── Powerups/      # Collectibles, power-ups, spawning
 │   │   └── Logic/     # Engine-free gold skis (GoldSkisState) and speed scales (SpeedPerks)
 │   ├── Modes/         # Avalanche and Storm: engine-free cores + directors; the couloir's rockfall (CouloirRockfall);
 │   │                  # the town's traffic (TownTraffic)
-│   │   └── Logic/     # Engine-free rockfall (RockfallSim, RockfallBoulder), traffic (TrafficSim)
+│   │   └── Logic/     # Engine-free rockfall (RockfallSim, RockfallBoulder), traffic (TrafficSim), lulls (WindShelter, CliffLull)
 │   ├── Lifts/         # LiftDirector: chairlifts and gondolas
 │   │   └── Logic/     # Engine-free line path, events, ground sampling
 │   ├── Slalom/        # SlalomDirector
@@ -56,13 +68,14 @@ Assets/
 │   ├── Wildlife/      # WildlifeDirector and its species (birds, elk, foxes, the bear), CritterBody
 │   │   └── Logic/     # Engine-free animal rules and schedules, rigs and poses, the bear chase
 │   ├── UI/            # HUDController, GameFlowUI (menus), UiFactory, UiCanvasFit, WorldLabels,
-│   │                  # TouchControls and TouchOverlay (the on-screen touch controls), CourseAnnouncer
+│   │                  # TouchControls and TouchOverlay (the on-screen touch controls), CourseAnnouncer, FpsCounter
 │   │   ├── Layout/    # Engine-free screen layouts, sideways and upright (UiFormat), the touch
 │   │                  # controls' (TouchLayout), and their solver
 │   │   └── Logic/     # Engine-free world-label rules; toy hints, settings and results wording;
 │   │                  # the bear meter and the animals' wording; the touch controls' rules
 │   │                  # (TouchPad) and wording (TouchText); section banners (CourseBanner), the
-│   │                  # mogul's wording (MogulText), the results' news (ResultsNews)
+│   │                  # mogul's wording (MogulText), the results' news (ResultsNews), the coffee, its receipt and the credits
+│   │                  # (CoffeeText, ReceiptText, ReceiptPrinter, CreditRoll, CreditsText), DisplayText
 │   ├── Audio/         # AudioManager, GameAudioDirector (+ .Wildlife partial), ToyAudio
 │   │   ├── Logic/     # Engine-free toy cues, rider and NPC voices, RiderMood, the animals' calls,
 │   │   │              # which music track plays and how fast it fades (MusicChoice)
@@ -73,7 +86,8 @@ Assets/
 │   ├── Art/           # Engine-free low-poly models (ModelBuilder, ArtLibrary, SasquatchArt, GroundScatter,
 │   │                  # RiderBodyArt, RiderGearArt, TreeLineArt, PropArt, NpcArt, ProjectileArt, RunLiningArt, CliffArt, CrevasseArt,
 │   │                  # WildlifeArt, BirdArt, CabinArt, LodgeArt, LogRampArt, ForestArt, OutcropArt,
-│   │                  # MarginWoodArt, RailFenceArt, TownArt, CarArt, LiftArt, RailArt, SlalomArt)
+│   │                  # MarginWoodArt, RailFenceArt, TownArt, CarArt, LiftArt, RailArt, SlalomArt, RockFaceArt, RailLineArt,
+│   │                  # BoulderArt, BoulderCreekArt, BoulderRampArt, CouloirCragArt, CliffFieldArt, TrickParkArt, LodgeHallArt)
 │   ├── Procedural/    # ArtMeshFactory, ModelArt, GroundDetail, ProceduralAssetFactory, mesh generation
 │   ├── Rendering/     # EnvironmentController, SkyModel, SkyDome, SkyBackdrop, ShaderManager
 │   │   └── Logic/     # Engine-free foothills (SkyFoothills), ambient probe (AmbientGradient), the
@@ -148,6 +162,11 @@ anything that renders.
   to move the clock past that window; otherwise a press several seconds in can vanish now and
   then (it did, for the aimed throw in `ThrowAimTests`).
 
+- A Play Mode test that wants the rider far down the course calls
+  `CourseOriginShifter.Instance.MoveCourseTo(courseZ)` after `GameManager.StartRun`: the origin
+  moves, the chunks there are built and the rider stands on open snow. Chunks a test builds with a
+  bare `TerrainGenerator` stand on the `Default` layer, so its rays use the mask `~0`, not `Ground`.
+
 ### Running Tests Without Unity
 ```bash
 dotnet test Tools/LogicTests
@@ -159,6 +178,11 @@ under `Assets/Scripts`, all of `Art/`, `Audio/Synth/` and `UI/Layout/`, and ever
 added to it by hand.
 
 Key test files:
+- `CourseMapTests.cs`, `BoulderFieldLayoutTests.cs`, `CliffSectionLayoutTests.cs`, `TrickParkLayoutTests.cs`, `LodgeLayoutTests.cs`, `RailLine*Tests.cs`, `SaltRegistryTests.cs` (Edit Mode, engine-free) - The sections: placement, ways through, clear landings, budgets, and one table of every salt block; `BoulderFieldTests.cs`, `CliffSectionTests.cs`, `RockFaceTests.cs`, `TrickParkTests.cs`, `LodgeTests.cs`, `LongRailTests.cs` (Play Mode) build and ride them
+- `ChaseLongRunTests.cs` (Edit Mode, engine-free) - Plays the chase out over a long run, so a change to `ChaseRules` that makes 100 km impossible, or free, fails here first
+- `CourseOriginMathTests.cs` (Edit Mode, engine-free), `CourseOriginTests.cs` (Play Mode) - The origin's steps; the course and a ride are the same wherever the origin is, and everything that remembers a place moves with it
+- `IndoorTests.cs`, `IndoorChaseTests.cs` (Play Mode) - The camera, the walls and the rescue indoors; the Sasquatch, boulders and gusts staying out
+- `CoffeeSaleTests.cs`, `SweatBonusTests.cs`, `FrameRateLimitTests.cs`, `UiDisplayPageTests.cs` (Play Mode) - A sale, its receipt and the coffee that ends the game; the 10 km bonus; the frame limit; the display page
 - `TownLayoutTests.cs`, `TrafficSimTests.cs`, `TownArtTests.cs`, `LiftLayoutTests.cs`, `LiftPathTests.cs`, `Slalom*Tests.cs` (Edit Mode, engine-free) - The town, its traffic, the lifts and the slalom: placement, budgets, scoring; `TownBuilderTests.cs`, `LiftBuildTests.cs` (Edit Mode), `TownDressingTests.cs`, `TownTrafficTests.cs`, `SlalomAndLiftTests.cs` (Play Mode) build and ride them
 - `FlipRulesTests.cs`, `LandingJudgeTests.cs`, `ComboRulesTests.cs`, `CarveRulesTests.cs`, `TakeoffRulesTests.cs`, `WipeoutRulesTests.cs`, `ChaseBalanceTests.cs` (Edit Mode, engine-free) - The riding, landing, crash and chase rules; `WipeoutTests.cs` and `GamepadControlsTests.cs` (Play Mode) ride them
 - `UiLayoutTests.cs` (Edit Mode, engine-free) - HUD, menu and world-label layouts: on-canvas, no overlap, ids the controllers use
@@ -188,7 +212,7 @@ Key test files:
 - `SnowTrackTests.cs` - On a mountain built in code, the board's groove lies on the snow (no more than 3 cm above its collider) in one draw, breaks in the air and on a teleport and keeps what it laid; a crash leaves a sitzmark; a run start or the title clears every mark
 - `BearChaseTests.cs` - A startled bear runs down the slope and the HUD's status follows it; a throw trips it once (a hit, no points); riding into it tags it once, for 2000
 - `UiBearHudTests.cs` - "BEAR!" and "BEAR TAGGED!" come from the news, "GOT AWAY" shows on the meter before it goes, a new run starts with no meter, a bear's line never covers the Sasquatch's, nothing shows while paused
-- `CourseMapTests.cs` (Edit Mode, engine-free) - The course: each section's span in its 6280 m cycle, the grade and its exact integral (`Drop`), presence over the ramps, the couloir's gullies, walls and rock, the moguls on the grid's vertices, the tree line's lanes and trees, and salts that keep off each other's
+- `CourseMapTests.cs` (Edit Mode, engine-free) - The course: each section's span in its 10,360 m cycle, the grade and its exact integral (`Drop`), presence over the ramps, the couloir's gullies, walls and rock, the moguls on the grid's vertices, the tree line's lanes and trees, and salts that keep off each other's
 - `SpinRulesTests.cs`, `BoardSpeedTests.cs`, `CrestPopTests.cs`, `MouseSpinTests.cs`, `RiderRelocationTests.cs`, `SpeedPerksTests.cs` (Edit Mode, engine-free) - Trick air, spin tiers and the short free air's carve-rate steer; top speed by grade; crest pops; the mouse's spin rate; where a fallen rider may stand; the gold skis' and Nitro's speed
 - `TrickRulesTests.cs`, `RiderStanceTests.cs`, `BoardTrailTailTests.cs`, `PowerupHeightTests.cs`, `SkyPitchTests.cs`, `ThrowFrameOrderTests.cs`, `NpcBodyCacheTests.cs` (Edit Mode) - The trick data agrees with `SpinRules`; the side-on stance, switch and the throw's release point; the trail from the trailing end; coins 0.5 m and powerups 1.5 m over the drawn snow; `SkyDome.Pitch` turns as `Quaternion.Euler` does; a throw leaves in `LateUpdate` by the frame as drawn; the mugged mogul's body
 - `AirAndRecoveryTests.cs` - On a simulated keyboard and mouse: any air spins and pays the tier it met and lands switch, a short free air steers at the carve rate while the mouse still looks, the steer spins once a take-off steer is let go, mouse X looks on the snow and spins in the air, a rider who wipes out beside a rock or is held up on something that is not snow is put on open snow and never uphill, and Nitro lets the top speed down by 10 km/h a second
@@ -241,8 +265,8 @@ Tricks), which per-feature assemblies cannot express.
 | Class | Purpose |
 |-------|---------|
 | `GameManager` | Central state machine, run statistics, run recording |
-| `SceneInitializer` | Wires the scene and creates the code-built systems (audio, HUD, menus, progression, environment, modes, world labels, NPC riders, props, the animals' `WildlifeDirector` "Wildlife", the `SnowTrackSystem` "SnowTracks", rider preview, the couloir's `CouloirRockfall` and the section banners' `CourseAnnouncer`, both handed the player); adds `ProjectileThrower` and `CrevasseWatcher` to the player; gives the wildlife director and the snow tracks the player and the terrain (`SetPlayer`, `SetTerrain`), and the wildlife director the Sasquatch once it spawns (`SetSasquatch`) |
-| `PlayerController` | Orchestrates physics, input, jumping, crashing. As a wipeout ends, `StandOnOpenSnow` moves a rider who is off the mountain's own snow, within `RiderRelocation.Reach` (1.5 m) of a solid or on a couloir wall to open snow downhill or beside them, never uphill (`OpenSnow.TryFind`: a gully floor in the couloir, a clear line in the tree line), else to the last open snow ridden over; a watchdog does the same, at recovery speed, for a rider held up on something that is not snow for `HeldUpSeconds` (1 s). `RelocateTo` moves the rider without a motion reset |
+| `SceneInitializer` | Wires the scene and creates the code-built systems (audio, HUD, menus, progression, environment, modes, world labels, NPC riders, props, the animals' `WildlifeDirector` "Wildlife", the `SnowTrackSystem` "SnowTracks", rider preview, the couloir's `CouloirRockfall` and the section banners' `CourseAnnouncer`, both handed the player, the `CourseOriginShifter`, the `FrameRateLimiter`, the `FpsCounter` and the `SweatBonus`); adds `ProjectileThrower` and `CrevasseWatcher` to the player; gives the wildlife director and the snow tracks the player and the terrain (`SetPlayer`, `SetTerrain`), and the wildlife director the Sasquatch once it spawns (`SetSasquatch`) |
+| `PlayerController` | Orchestrates physics, input, jumping, crashing. As a wipeout ends, `StandOnOpenSnow` moves a rider who is off the mountain's own snow, within `RiderRelocation.Reach` (1.5 m) of a solid or on a couloir wall to open snow downhill or beside them, never uphill (`OpenSnow.TryFind`: a gully floor in the couloir, a clear line in the tree line), else to the last open snow ridden over; a watchdog does the same, at recovery speed, for a rider held up on something that is not snow for `HeldUpSeconds` (1 s). In a building `IndoorRescue` watches instead (less than 1 m of the way in 4 s) and on the mountain `OutdoorRescue` (less than 1 m in 3 s while the board shows speed or pushes on something; the spot comes from `SnowAhead`, always further down), both with `PacingWatch` for one who goes to and fro and gets no further down; `FallGuard` puts back one who is 150 m below the last ground ridden and under the snow (depth alone would catch a long flight off a cliff). `RelocateTo` moves the rider without a motion reset |
 | `SnowboardPhysics` | Gravity-driven descent, carving, momentum. The top speed follows the grade ridden (`BoardSpeed`: 120 km/h to the 0.15 grade, about 126 on 0.23, at most 1.15 times), times the speed scales `PowerupManager` sets (`SetSpeedScale`, `SpeedSource.GoldSkis` and `Nitro`, from `SpeedPerks`), never past 1.5 times (180 km/h), falling at most 10 km/h a second; a crest or a mogul at 45 km/h or more pops the board off the snow (`CrestPop`, `PoppedFlight`). `Launched` is true from a jump or a lip to the landing |
 | `TrickController` | Trick execution, combo tracking. Any air is trick air (`SpinRules`: off the snow after a launch, or for `AirGrace`, 0.12 s); a spin pays the best tier its airtime met. The steer spins in the air once a take-off steer is let go, and the mouse too on a desktop (`MouseSpin`, a rate). `FullSpinAir` is true in a launched air at once and in any other air from `SpinRules.SteerAirGrace` (0.2 s); before that the steer turns the rider at `HopSteerShare` (the carve rate, 100 of 360° a second), the mouse looks round and the touch stick steers (`PlayerInput.MouseSpinning`, `TouchControls`). Air spins turn the body at `SpinRate`. Flips and rodeos run through `FlipRules.Step`, `LandingJudge` grades every landing (`OnLanded(LandingResult)`, `LastGrade`) and `ComboRules` decides what links |
 | `JumpController` | Jumps, charge, ramp launches. A jump released during a mogul hop or a crest pop (`SnowboardPhysics.PoppedFlight`) waits up to `HopJumpWait` (0.35 s) for the board to touch down, then jumps; a charge may start in such an air. A charge also starts on the snow whenever jump is held and nothing is charging. In a takeoff zone (`RampZone`, `TakeoffRules`) a release waits for the lip |
@@ -255,8 +279,8 @@ Tricks), which per-feature assemblies cannot express.
 | `FirstPersonCamera` | The rider's view: from their eyes, or the chase view behind them (the view key; kept in `GameSettings.ThirdPerson`); aiming narrows it, and in the chase view moves it over the right shoulder. The chase view leans with the slope of the line ridden (`ChaseSlope`), and its boom keeps out of the snow, trees, rocks and ramps. The look drifts back to straight ahead after `FirstPersonRecentreDelay` (1.5 s) without look input in first person, 1.2 s in the chase view and 0.5 s on touch, at the same rate, never while aiming (`LookYaw`, `SetLook`). The view widens with speed up to 180 km/h and no further, 82.5° (`SpeedFov`) |
 | `ProjectileThrower` / `ThrowTuning` | The rider's throwing arm (snowballs, or pellets in the toy soldier's colour that keep firing while held). A quick throw goes along the rider's travel to a mark about 30 m ahead (26 m + 0.3 m per m/s, 18-38 m; pellets twice as far, 1 m over the snow), or the way the view looks once it is turned `QuickAim.LookAwayDegrees` (60°) away, and a cone along that line (10° and 1.5-8 m either side, 2-70 m, the Sasquatch to 120 m) steers it onto a target, steady and led (`QuickAim`). An aimed throw goes through the middle of the screen, along the aim line at full strength when nothing in reach is there (`Ballistics.SolveAimed`, `LaunchAlong`; `SolveLaunch` keeps its 45° fallback for `ThrowAt`). Either leads the Sasquatch, an NPC rider or a running animal over the snow ahead (`Ballistics.LeadOverSnow`, which over a brow keeps the throw its own radius and `SnowClearanceMargin` above the snow). Throws leave in `LateUpdate`, after the rider and the view are placed, from the hand (in first person at least 0.6 m ahead of the eyes); `LastThrow` records the last (`ThrowKind`, `ThrowRecord`). Crosshair, a fixed pool of throws swept with sphere casts / its numbers |
 | `IShotTarget` / `IMovingTarget` / `ShotInfo` / `ToyEvents` | The toy-box contracts in `Toys/`: what a thing that reacts to hits implements, what a moving one adds so the aim leads it (its `Velocity`, how it goes on from where it is, and `GoesLikeABoard` for one the slope slows as it slows a board: the running bear), what a hit carries, and the static `Shouted` and `ShotLandedAt` events |
-| `SasquatchAI` / `ChaseCycle` / `ChaseRules` | NavMesh pathfinding, rubber-band chase; its pace grows with the distance and with each new one. `ChaseCycle` is the engine-free cycle: hunting, escaped (1000 m clear), given up (10 minutes), waiting for the next; `StuckWatch` puts a stuck one back behind the rider; news goes out on `ChaseEvents`. A throw's hit stuns it for 1 s ("DAZED!", 500), then hits do nothing for 3 s (`Stun`, `StunWindow`, `Constants.Targets`) |
-| `CrashHandler` / `WipeoutTimeline` / `WipeoutRules` | The wipeout: a sliding tumble (`SnowboardPhysics` carries the body), a beat lying still, an automatic get-up, then 35 km/h and 1.5 s invincible. `Knockdown` and `LandingCrash` are the ways in |
+| `SasquatchAI` / `ChaseCycle` / `ChaseRules` | NavMesh pathfinding, rubber-band chase; its pace grows with the distance and with each new one. `ChaseCycle` is the engine-free cycle: hunting, escaped (1000 m clear), given up (10 minutes), waiting for the next; `StuckWatch` puts a stuck one back behind the rider; news goes out on `ChaseEvents`. Every 10 km (`KmPerStep`) is a step: its own pace grows 7% (`StepScale`, all of it felt only when the rider is down), the ceiling on its pace behind a rider who is up grows 0.5% (`CeilingStep`), and its top pace goes from 44 to 58 m/s (`TopPace(km)`). A flawless tuck has only about a tenth to spare, so change the ceiling with `ChaseLongRunTests` open. It leaps off lips and up steps it cannot climb (`SasquatchLeap`), keeps to the rider's gully (`GullyChase`), and waits outside a building and comes back 450-600 m behind the way out (`LodgeVisit`, `SasquatchAI.Indoors.cs`). A throw's hit stuns it for 1 s ("DAZED!", 500), then hits do nothing for 3 s (`Stun`, `StunWindow`, `Constants.Targets`) |
+| `CrashHandler` / `WipeoutTimeline` / `WipeoutRules` / `WallRules` | The wipeout: a sliding tumble (`SnowboardPhysics` carries the body), a beat lying still, an automatic get-up, then 35 km/h and 1.5 s invincible. `Knockdown` and `LandingCrash` are the ways in. A solid marked `LodgeWall` is judged by the speed straight into it alone (`WallRules`): over 40 km/h is a wipeout, less slides the rider along it, and up to 20 km/h into it costs no speed |
 | `CarveRules` | The deep carve on the bumpers and the pull of a long hard turn, stepped by `SnowboardPhysics` (`CarveDepth`, `DeepCarving`) |
 | `TownLayout` / `TownBuilder` / `TownArt` / `CarArt` | Hollypine: placement from the seed, built over idle frames in tiers under a triangle budget, and its models. `TownTraffic` with `TrafficSim` drives the cars, vans and plows; news on `TrafficEvents` |
 | `LiftLayout` / `LiftDirector` / `LiftPath` / `LiftArt` | Chairlifts and gondolas: placement, building tower by tower near the rider (from the first tower in reach), the cable's curve, the models; news on `LiftEvents` |
@@ -269,19 +293,33 @@ Tricks), which per-feature assemblies cannot express.
 | `Cosmetics` | Engine-free table of Sasquatch skins, board trails, rider outfits and toy colours: names, colours, unlock distances (outfits and toy colours are free), stepping through the unlocked ones |
 | `SasquatchSkinManager` | Recolours the Sasquatch's fur and eyes to the skin chosen in Settings |
 | `BoardTrail` | The chosen trail: a glowing ribbon behind the board while it is on the snow (added to the rider by `SceneInitializer`); the groove the board cuts in the snow is `BoardTracks` |
-| `TerrainGenerator` | Infinite procedural terrain with chunk streaming. The base noise falls by `CourseMap.Drop`; ground scatter sits on the drawn snow (`SampleSurfaceHeight`) |
-| `CourseMap` | The course as pure functions of world z (and the seed for the shapes): the bunny slope (to 600 m, grade 0.15), the main grade (0.23 from 1500 m), and from 9000 m a 6280 m cycle of `CourseSection.Town` (1200 m, 0.20), `Glacier` (1280 m), `Couloir` (1200 m, floor 0.30), `TreeLine` (1400 m, 0.23) and `Moguls` (1200 m, 0.20). `SectionAt`, `SpanAt`, `Presence` (smoothstep ramps), `Grade` and its exact integral `Drop`, `SectionHeight` (the couloir's walls, ridges 25-40 m, and the moguls, 1.2-1.6 m), the gullies (`NearestFloorX`, `GullyCentreX`) and the tree line's trees (`NearestTree`). Doubles throughout, so chunk edges agree bit for bit. `TerrainFeatureSettings.Sections` switches it off, `RollerGrowth` the rollers' growth with the grade (up to 1.53 times) |
-| `TerrainGenerator.Course` / `TreeLineArt` | Dresses a chunk's sections: the couloir's rock (one collider tagged `Rock` per chunk) and its bare floor boulders, the tree line's trees with an upright trunk capsule under each (`Rock`, `Obstacles`), built over the frames that build no chunk, and the coin trails (`TerrainFeatures.CoinTrails`: 8 coins 10 m apart down the gullies and tunnels). `LightTreeLine` (the Low quality level, or `WebPage.TouchFirst`) takes the light tree line: 16,000 triangles a chunk instead of 24,000, drawn to 224 m, no canopy shadows / the tree line's conifers (18-28 m) and their light versions |
-| `TerrainFeatures` | Pure world-space terrain shape terms (rollers, chutes, drops, cliffs: 10 m from 2 km, 13 m from about 5 km; relief; the course's walls and moguls). `IsReserved` and `BlocksPark` take in the cabins and lodges (`StructureLayout`), and `HeightOffset` adds the relief last, with none on their ground (`StructureLayout.ReliefKeep`) |
+| `TerrainGenerator` | Infinite procedural terrain with chunk streaming. The base noise falls by `CourseMap.Drop` and settles round the lodge (`CourseMap.SettleNoise`); ground scatter sits on the drawn snow (`SampleSurfaceHeight`). Its public heights (`GroundHeightAt` and the like) take and give world positions, `GroundSampler` takes a course z and gives a course height |
+| `CourseMap` | The course as pure functions of course z (and the seed for the shapes): the bunny slope (to 600 m, grade 0.15), the main grade (0.23 from 1500 m), and from 9000 m a 10,360 m cycle of nine sections: `CourseSection.Town` (1200 m, 0.20), `Glacier` (1440 m, 0.23), `Boulders` (1000 m, 0.22), `Couloir` (1400 m, 0.42), `TreeLine` (1400 m, 0.23), `Cliffs` (1200 m, 0.45), `TrickPark` (800 m, 0.20), `Lodge` (720 m, 0.08) and `Moguls` (1200 m, 0.20). All that is only a number, a name or a yes or no about a section stands in one table (`Rows`, a `SectionRow` with `SectionFlags` such as `NoScatter`, `NoProps`, `OwnGround`, `Treeless`): ask `HasFlag`, `HasFlagAt` or `AnyHasFlag`, never list sections by name. `OrderOf` gives the ride order; `SectionAt`, `SpanAt`, `Presence` (smoothstep ramps), `Grade` and its exact integral `Drop`, `SectionHeight` (the sections' own shapes) and `CellHole` (cells left out of the snow) the rest. Doubles throughout, so chunk edges agree bit for bit. `TerrainFeatureSettings.Sections` switches it off, `RollerGrowth` the rollers' growth with the grade (up to 1.53 times) |
+| `CourseOrigin` / `CourseOriginShifter` / `CourseOriginMath` | How far the world has been moved back under the rider (`CourseZ`, `WorldZ`, `CourseY`, `WorldY`, `Shifted`) / moves it by steps of 4096 m once the rider is 4352 m out and riding quietly on the snow (`IsQuiet`), at 5376 m whatever they are doing / the engine-free steps. See World Space and Course Space |
+| `SectionLayouts` | The four sections that dress their own ground (`BoulderFieldLayout`, `CliffSectionLayout`, `TrickParkLayout`, `LodgeLayout`), asked at once by `TerrainFeatures.IsReserved` and `BlocksPark`, the lifts, the pickups (`Blocks`), `OpenSnow` (`BlocksRider`) and `RailLineLayout` (`RailLines`, with the couloir's) |
+| `BoulderCreeks` / `BoulderFieldLayout` / `BoulderRamp` | The boulder field: the narrow ice creeks between the rocks, some all the way down and some that end in a ramp / its rocks, ramps, log lines and coins / the ice ramps over the rocks. The creeks' banks are skinned over the 4 m grid (`BoulderCreekArt`); an `IceDeck` counts as full ice underfoot |
+| `CouloirProfile` / `CouloirFaces` / `CouloirSight` | A gully's cross-section: a zig-zag floor 30-40 m wide, stepped faces and a crest 55-72 m up / the rock hung on the faces, solid through a smooth guide wall 1.2 m in front of it, marked `LodgeWall` / hides the gullies the rider cannot see over the crests |
+| `CliffTerraces` / `CliffSectionLayout` / `CliffField` | The cliff section's four lips (15-25 m high, 240 m apart, gentle landings below) / the lanes, channels, stands and coins between them / the solids beside the lanes |
+| `CliffStep` / `StepOutline` / `RockFaceArt` / `RockFaceBuilder` | The sheer step, one 4 m cell long, at the foot of every mountain cliff (88% of its height) and cornice drop (all of it) / the outline of a stepped edge in the snow / the jagged rock and snow cap hung on it / puts them in the scene over several frames |
+| `TrickParkLayout` / `TrickParkShapes` / `TrickParkBuilder` / `TrickParkArt` | The trick park: every item's place from the course / the kickers', half pipe's and wallrides' shapes / their solids and zones / the models |
+| `LodgePlan` / `LodgeLayout` / `LodgeFloor` / `LodgeBoxes` / `LodgeBuilder` / `LodgeHallArt` | The main lodge: one building's parts in its own frame (mirrored left to right for some, `Side`; only the plan's add methods flip x) / the lodges in the course and what they reserve / the floor's height / its solids as boxes / the colliders, zones, decks and grind lines / the models |
+| `IndoorZone` / `IndoorWatcher` / `IndoorFloor` | A box of a building with what is overhead (`IndoorKind`: open air, a high hall, a low room) / the one caller of `IndoorZone.Refresh`, once a frame / a clear bit of the same floor for a rider put back indoors. In a low room the view goes to first person: ask `FirstPersonCamera.ShowsChase` for the view as it is and `ThirdPerson` for the player's choice |
+| `CoffeeMat` / `CoffeeRules` | The mat in front of the coffee bar, which asks `GameManager.BuyCoffee` once a visit / what a coffee costs and which one ends the game. See The Coffee and the Ending |
+| `RailLineLayout` / `RailLineLooks` / `RailLineBuilder` | The long rails (80-120 m): where they run, a pure function of seed and position / each look's height, bend, points and name / a line's colliders, grind line and model |
+| `RunStats` / `ScoreSource` / `RunCounter` | What a run has done / where each point came from / counts what the animals and the slaloms report. `GameManager.LiveRun` is the run while it is being ridden, else null: count into that |
+| `FrameRateLimiter` / `FpsMeter` / `FpsCounter` | The only writer of `vSyncCount` and `targetFrameRate` (60, 120 or 240, `FrameRateRules`; in a browser through `WebPage.LimitFrames`, as Unity ignores both there) / counts frames over half a second / shows the count, bottom centre, on its own canvas (sorting order 40) |
+| `SweatBonus` / `SweatSteps` | 2,000 points at every 10 km, with its announcement |
+| `TerrainGenerator.Course` / `TreeLineArt` | Dresses a chunk's sections: the couloir's bare floor boulders (its rock walls are in `TerrainGenerator.Couloir.cs`), the tree line's trees with an upright trunk capsule under each (`Rock`, `Obstacles`), built over the frames that build no chunk, and the coin trails (`TerrainFeatures.CoinTrails`: 8 coins 10 m apart down the gullies and tunnels). `LightTreeLine` (the Low quality level, or `WebPage.TouchFirst`) takes the light tree line: 16,000 triangles a chunk instead of 24,000, drawn to 224 m, no canopy shadows / the tree line's conifers (18-28 m) and their light versions |
+| `TerrainFeatures` | Pure world-space terrain shape terms (rollers, chutes, drops and cliffs that end in a sheer step; relief; the course's own sections). `IsReserved` and `BlocksPark` take in the cabins and lodges (`StructureLayout`), the sections' layouts (`SectionLayouts`) and the long rails, and `HeightOffset` adds the relief last, with none on their ground (`StructureLayout.ReliefKeep`) |
 | `TerrainFeatures.Relief` | The third terrain style, on the half of the slope the rollers leave: fall-line spurs and gullies (up to 5 m high, 176 m apart, wandering up to 24 m either way over 1400 m) and 2 m knolls, from 512 m down and at full strength by 900 m. Kept off the runs, chutes, drops, cliffs, cabins and lodges, the spawn and the glacier (`ReliefRoom`); a run keeps its snow level and ends up in a cut or on a shelf. With `TerrainFeatureSettings.Relief` off every other height is exactly what it was |
 | `ParkFeatureBuilder` | Runtime kickers, boxes and ramp zones. The log ramp (`ParkPiece.LogRamp`) is a kicker 4.5 m wide at 18° with logs drawn up its deck (`RampType.LogRamp`: +2 m, +5 km/h). Each chunk's cabins and lodges are built here (`StructureBuilder`), after its drop zones and before its halfpipes and park lines |
 | `StructureLayout` / `StructureBuilder` | Where the snowed-in A-frame cabins and the ski lodges stand, a pure function of seed, settings and position, safe from any thread / builds a chunk's (`CabinRamp_<i>_<j>`, `Lodge_<track>_<cell>`). A cabin's uphill half is buried in a drift that is a 22° kicker 8 m wide with its lip on the roof's ridge (`RampType.CabinAFrame`: +3 m, +15 km/h); a rider too slow to launch slides off the roof. Each cell, a chute lane's 288 m column by a 384 m row, rolls for one with a chance of 0.75 (`CabinChance`) and tries up to 4 spots for it, in rows from 3000 m down with every landing ended by 8800 m; no two cabins stand closer than 120 m, lip to lip. A lodge stands beside an open, fenced or lit groomed run, its deck 22 m from the centre line and facing the run. Each 768 m of a run rolls for one with a chance of 0.85 (`LodgeChance`), and no two lodges stand closer than 140 m. No cabin's body or landing comes within 10 m of a lodge. The drift and the roof are on `Ground`; the cabin's walls and plinth and the lodge's boxes and plinth are crash solids (`Rock`, on `Obstacles`). `IsReserved` holds a cabin's body and 102 m landing fan and a lodge's footprint with 6 m round it on all but the run's side, `BlocksPark` the same for a cabin and 12 m round a lodge, `Blocks` their solid parts alone, and `MeetsSolid` whether a convex polygon comes within a margin of those solid parts (a park kicker is built only if its whole landing stays `CabinLandingMargin`, 3 m, off them) |
 | `CabinArt` / `LodgeArt` / `LogRampArt` | Engine-free models, 3 variants of each building: the A-frame's downhill half (60° roof down to an eave at floor level, a warm window in each half-gable, stovepipe, woodpile, a stone plinth that `StructureBuilder` scales down to the snow) / a 12 m by 18 m log hall with a 35° roof, a deck and railing facing the run, a stone chimney and a plinth / the log ramp's logs. The windows glow in a material no other model shares |
 | `RunLayout` / `TerrainGenerator.Runs` | Ski runs as pure functions of world position: 32 m groomed runs (open, fenced or lit) and 10 m tree runs, in 384 m segments / the tree-run edge trees (planted after their chunk is built, by `PlantEdgeTrees`), the run lining and the cliffs' rock (solid above the lip, tagged `Rock`) |
-| `GlacierLayout` / `GlacierMesh` / `CrevasseWatcher` | The glacier at the head of every course cycle from 9000 m (`BandOf` and `FieldStart` follow `CourseMap`): ice fields, and crevasses on a 4 m grid; the watcher rests between fields (`CrevassesNear`) / which cells of a chunk's mesh are snow, ice or a hole / the crevasse warning (it holds its side of the HUD over a gust's or a boulder's), then the fall that ends the run: the view darkens, keeps some light for the squash and goes black (`CrevasseDark`; `RunEndReason.Crevasse`; the results say "SQUASHED!", from `RunEndText`) |
+| `GlacierLayout` / `GlacierMesh` / `CrevasseWatcher` | The glacier at the head of every course cycle from 9000 m (`BandOf` and `FieldStart` follow `CourseMap`): ice fields, and crevasses on a 4 m grid, 152-208 m long and 12-24 m wide at most, some with one lip 1.5-4 m higher; the watcher rests between fields (`CrevassesNear`) / which cells of a chunk's mesh are snow, ice or a hole / the crevasse warning (it holds its side of the HUD over a gust's or a boulder's), then the fall that ends the run: the view darkens, keeps some light for the squash and goes black (`CrevasseDark`; `RunEndReason.Crevasse`; the results say "SQUASHED!", from `RunEndText`) |
 | `ForestLayout` / `ForestArt` / `TerrainGenerator.Forest` | The forest, a pure function of seed and position: bands of three staggered rows down both sides of every open, fenced and lit run segment, trunks 22-37 m from its centre line, a station every 5.5-8 m with glades in 48 m blocks, saplings in front and the zone's mix of pine, spruce, fir and bare broadleaf; and thickets of 6-12 trees in 64 m cells where the groves' cover is 0.6 or more (more of them in the first 600 m), none within 22 m of a groomed run's centre. Trees keep off the runs and the strips cleared beside them, the ice, the start lane, reserved ground (park features, props, the cabins and lodges) and coins / each species built once per variant and copied into a chunk's parts / a chunk's forest as three objects: the canopy (needles of the trees 4 m or taller; casts shadows) and the understorey (bark, saplings, snow; no shadows), both shown to 320 m, and `ForestTrunks`, a capsule collider for each tree 4 m or taller (tagged `Rock`, on `Obstacles`) |
 | `TreeMix` | The scattered trees' kind by zone (conifer, birch, dead: 0.70/0.20/0.10 in Tutorial, 0.75/0.15/0.10 in Forest, 0.70/0.08/0.22 in Extreme), from the one `_seededRandom` draw that used to pick the prefab; which prefab of that kind comes from a hash |
-| `GroundItemsLayout` / `OutcropArt` / `MarginWoodArt` / `RailFenceArt` / `TerrainGenerator.GroundItems` | What lies on the ground, a pure function of seed and position: rock outcrops with earth skirts and grass (none in the couloir, the tree line or the moguls; the couloir's floor boulders are `Item.Bare`, with no skirt or grass), at most one in each 64 m cell (chance 0.12, 0.25 or 0.45 by zone, 0.35 more on a crest, none deep in a grove) and never in a cell with a thicket, at least 41 m from a groomed run's centre and 12 m from a tree run's edge; stumps (groups of 1-3) and logs 18.5-21 m from a groomed run's centre, a station every 22-40 m; split-rail fences 17.6 m out along open runs, in stretches of 30-90 m with gaps of 30-100 m / their models / a chunk's items as two objects, the outcrops' boulders (cast shadows, shown to 400 m) and the rest (no shadows, 240 m), with box colliders for the boulders, stumps and logs (tagged `Rock`, on `Obstacles`); the fences, skirts and grass have none |
+| `GroundItemsLayout` / `OutcropArt` / `MarginWoodArt` / `RailFenceArt` / `TerrainGenerator.GroundItems` | What lies on the ground, a pure function of seed and position: rock outcrops with earth skirts and grass (none in a section flagged `NoForest`; the couloir's floor boulders are `Item.Bare`, with no skirt or grass), at most one in each 64 m cell (chance 0.12, 0.25 or 0.45 by zone, 0.35 more on a crest, none deep in a grove) and never in a cell with a thicket, at least 41 m from a groomed run's centre and 12 m from a tree run's edge; stumps (groups of 1-3) and logs 18.5-21 m from a groomed run's centre, a station every 22-40 m; split-rail fences 17.6 m out along open runs, in stretches of 30-90 m with gaps of 30-100 m / their models / a chunk's items as two objects, the outcrops' boulders (cast shadows, shown to 400 m) and the rest (no shadows, 240 m), with box colliders for the boulders, stumps and logs (tagged `Rock`, on `Obstacles`); the fences, skirts and grass have none |
 | `GroundTint` / `TerrainGenerator.Tint` | The ground's colour with no new shader and no extra draw call: each chunk vertex carries UV0 coordinates into an 8 × 4 palette. Across is how much earth shows (from a total slope of 0.30, bare by 0.55, a little on sharp crests, more in the Extreme zone and less in Tutorial, none on groomed snow or ice); down is the snow's tone (packed on the groomed runs and blue-white in hollows, open snow, the forest's edge, and the forest floor in the bands and under the thickets, darker and cooler with brown needle litter at a thicket's heart). Neighbouring chunks agree exactly on their shared edge / the chunks draw with `SnowGround`, a copy of the terrain material with the palette (`SnowGroundPalette`) as its `_BaseMap` |
 | `PropDirector` / `PropLayout` | Wakes props near the rider, hides them far off and flies their hit bits / where snowmen, signs, balloons and Christmas trees stand (pure function of seed and position) |
 | `PropBehaviour` / `PropFactory` | What every prop shares (an `IShotTarget` that pays once, only during a run) / builds a prop's model, colliders and behaviour from its `PropPlan` |
@@ -291,16 +329,16 @@ Tricks), which per-feature assemblies cannot express.
 | `NpcRider` / `NpcArchetypes` | One NPC rider: carves (leaving two ski lines or a board's groove in the snow), steers round trees, rocks and park pieces, flees the Sasquatch, cheers tricks, shouts lines, and swerves and yells when hit, with a hit sound and a puff of snow or plastic (an `IShotTarget` worth no points) / the seven characters (Neon Hot-Dogger, Powder Bro, Ski Instructor, Lodge Snob, Team Rival, Old-Timer, Ski Bunny) |
 | `SnowTrackSystem` / `BoardTracks` | Every mark in the snow (boards, skis, the Sasquatch's feet, the animals' prints, slides and beds) in one world-space mesh drawn in one call: a ring of 4096 segments that fade through a palette texture, cleared on both run events (see Leaving a Mark in the Snow) / the rider's line: a groove, a carve with a berm on the outside of a hard turn, a skid when braking, a scratch where the snow is drawn as glacier ice, a smear after an edge catch and a sitzmark where a crash stopped the rider; it breaks in the air, on boxes, rails and kickers and on a teleport, and is added to the player by `SnowTrackSystem.SetPlayer` |
 | `WildlifeDirector` / `WildlifeSpecies` | The animals: one species each for the birds, the elk, the foxes and the bear (`Birds`, `Elk`, `Foxes`, `Bears`), run from the director's `Update` and sharing its view of the rider, the Sasquatch, the ground, the camera, the fog and the seed; with `Spawning` off only scripted spawns appear (see Adding an Animal) / the base class each kind derives from |
-| `CritterBody` / `CritterPose` | One elk's, bear's or fox's body: one skinned renderer over the shared 21-bone rig (`CritterRig`, models from `WildlifeArt`), a trigger capsule on `Default`, the feet that came down (for prints), its coat taking on the snow (`SetCamouflage`: a fox hiding, the bear fading away; every surface but `WildlifeArt.DarkPart` goes, `CritterSkin.SnowSurfaces`, and blocks are set only part-way through a blend), and the `Velocity` throws lead it by (`IMovingTarget`: how it goes on from where it is, with `GoesLikeABoard` set while the bear runs or stumbles) / the engine-free gaits and poses |
+| `CritterBody` / `CritterPose` | One elk's, bear's or fox's body: one skinned renderer over the shared 19-bone rig (`CritterRig`, models from `WildlifeArt`), a trigger capsule on `Default`, the feet that came down (for prints), its coat taking on the snow (`SetCamouflage`: a fox hiding, the bear fading away; every surface but `WildlifeArt.DarkPart` goes, `CritterSkin.SnowSurfaces`, and blocks are set only part-way through a blend), and the `Velocity` throws lead it by (`IMovingTarget`: how it goes on from where it is, with `GoesLikeABoard` set while the bear runs or stumbles) / the engine-free gaits and poses |
 | `BirdSpecies` / `BirdFlock` | Flocks of 5-8 in the trees ahead of the rider (a pool of 4; each tree rolls once, with a chance of 0.25 before 2000 m, 0.12 to 5000 m and 0.10 beyond): they burst out when the rider comes within 26 m (`BirdRules.FlushRange`) or will pass within 18 m in the next second, when a throw lands within 10 m of the tree, or when the Sasquatch comes within 40 m / one flock: one skinned mesh, three bones a bird, no collider |
 | `ElkSpecies` / `ElkHerd` | Herds of 3-5, a bull and his cows, on open snow off the groomed runs (the first 700-1100 m down, then one every 900-1600 m; `ElkSchedule`, its rolls keyed by the scheduled z so a seed gives the same herds at any speed or frame rate; a spot the fog would show moves out to 20 m past the fog line, `ElkSchedule.PastFog`), at most 2 out: they watch the rider from 110 m (`ElkRules.WatchRange`) and scatter at 32 m (`ScatterRange`), at a hit or a throw landing within 10 m, or with the Sasquatch within 70 m, each elk sent within 85° of straight away (`AwayLimit`) and 110° of straight downhill (`UphillLimit`) / one herd, the `IShotTarget` for all its elk |
 | `FoxSpecies` / `SnowFox` | Snow foxes (the first 1200-1800 m down, then one every 700-1300 m), at most 2 out, one in five with a partner: at 55 m (`FoxRules.AlertRange`) a fox stops and stares, then lies down and blends into the snow; it bolts at 6.5 m (`BoltRange`), at a hit or a throw landing within 4 m, or with the Sasquatch within 12 m; it counts as found (`FoxBrain.WasHidden`, for Sharp Eyes) only if it had blended in and the rider or a throw flushed it / one fox, an `IShotTarget` |
-| `BearSpecies` / `BearActor` / `BearChase` | The bear the rider chases, in Standard runs only (`BearSchedule`: the first between 1500 and 2500 m, then every 2500-4000 m, at most 3 a run and none past 7400 m): it waits ahead and rears up when the rider comes within 85 m (`StartleGap`) or has had it in view for 3 s (`SeenSeconds`) inside the escape gap (140-200 m, where the fog hides it), then after 0.5 s runs at 0.80, 0.90 or 0.96 of the rider's tuck top speed (120 km/h) as the gap closes past 120 m and 30 m, going over the slope the way the board does (`BearPath.OnSnow`: the slope slows it as it slows the rider, so it stays slower than a flawless tuck on any slope and at any angle) and weaving less as the rider closes (`BearPath.WeaveShare`: no weave within 30 m, so a led throw lands unless it changes course or pace on the way, round a tree, onto a run, off a lip or speeding up as the rider closes within 30 m, or drops too far past a brow). While it runs or stumbles its body goes like a board (`IMovingTarget.GoesLikeABoard`) and gives the velocity it goes on with from where it is (its heading laid onto the slope under it now, not its last step over the slope it left), so throws lead it as `BearPath.OnSnow` moves it; tagged or leaving, it keeps its pace across the ground. On its belly above 83 km/h by its chase speed, so on any slope. A throw trips it (half its speed gone at once, slowing for 0.6 s; never in its first 2 s of running), then hits do nothing for 4 s; riding within 3.5 m of it (`TagRadius`) tags it once a chase ("TAGGED!", 2000, `ScoreTargetKind.Bear`). The HUD reads the chase from `WildlifeDirector.Bear` / the bear on the slope, an `IShotTarget` / the engine-free speed bands, stumble, tag and endings |
+| `BearSpecies` / `BearActor` / `BearChase` | The bear the rider chases, in Standard runs only (`BearSchedule`: the first between 1500 and 2500 m, then every 2500-4000 m, at most 3 on the mountain and none past 7400 m; then one in the tree line of every cycle; its neck is bare until it is tagged, and from then on it wears a tracking collar, `WildlifeArt.CollaredBear`): it waits ahead and rears up when the rider comes within 85 m (`StartleGap`) or has had it in view for 3 s (`SeenSeconds`) inside the escape gap (140-200 m, where the fog hides it), then after 0.5 s runs at 0.80, 0.90 or 0.96 of the rider's tuck top speed (120 km/h) as the gap closes past 120 m and 30 m, going over the slope the way the board does (`BearPath.OnSnow`: the slope slows it as it slows the rider, so it stays slower than a flawless tuck on any slope and at any angle) and weaving less as the rider closes (`BearPath.WeaveShare`: no weave within 30 m, so a led throw lands unless it changes course or pace on the way, round a tree, onto a run, off a lip or speeding up as the rider closes within 30 m, or drops too far past a brow). While it runs or stumbles its body goes like a board (`IMovingTarget.GoesLikeABoard`) and gives the velocity it goes on with from where it is (its heading laid onto the slope under it now, not its last step over the slope it left), so throws lead it as `BearPath.OnSnow` moves it; tagged or leaving, it keeps its pace across the ground. On its belly above 83 km/h by its chase speed, so on any slope. A throw trips it (half its speed gone at once, slowing for 0.6 s; never in its first 2 s of running), then hits do nothing for 4 s; riding within 3.5 m of it (`TagRadius`) tags it once a chase ("TAGGED!", 2000, `ScoreTargetKind.Bear`). The HUD reads the chase from `WildlifeDirector.Bear` / the bear on the slope, an `IShotTarget` / the engine-free speed bands, stumble, tag and endings |
 | `WildlifeEvents` | The static event that tells the rest of the game what the animals did (`WildlifeNews`, one `WildlifeMoment` each). The animals' calls and the chased bear's breathing (`WildlifeSounds`, `BearPanting`, played from `GameAudioDirector.Wildlife.cs`), the HUD's bear meter and announcements, the bear hint, the achievements, the gamepad rumble and the results page (bears tagged) listen; a listener that throws is logged as a warning and the others still hear |
-| `RailGrindController` / `GrindLineBuilder` / `GrindLineIndex` | Rail, grind-line and park-box grinding with balance mechanics. Rails, cables, benches and ledges are grind lines paid by the metre (`GrindLineRules`), chained so one grind crosses from one to the next |
+| `RailGrindController` / `GrindLineBuilder` / `GrindLineIndex` | Rail, grind-line and park-box grinding with balance mechanics. Rails, cables, benches and ledges are grind lines paid by the metre (`GrindLineRules`), chained so one grind crosses from one to the next. On a line of 40 m or more (`GrindLineRules.LongLine`) the balance is slower (`GrindBalance`): left alone the rider falls after 6-7 s, a short push holds it, and a fall still pays the metres ridden (`LastFailPoints`) and counts them (`RunStats.RecordGrindMetres`) |
 | `ErrorRecoveryManager` | Safe execution wrappers |
 | `HUDController` | The in-run HUD, built at runtime from `HudLayout`, with the bear meter (`BearMeter`) under the Sasquatch's chase meter. Each announcement records who it is for (`AnnounceSource`), so an animal's or a section's line (`AnnounceSource.Course`) never covers the Sasquatch's (`AnnounceRules`). Phones get their own HUD (`HudLayout.Build(format, phone)`, chosen as the menus choose theirs; `IsPhoneLayout`), every text 30 units or more. The speed panel's GOLD SKIS tag shows while the run has the gold skis |
-| `GameFlowUI` | Title, pause, results and settings pages; owns the pause key, and pauses a ride for the touch pause button (`ControlScheme.PauseRequested`) and when the page is hidden (`WebPage.TakeHidden`). A tap on a stepping row steps back left of the middle of its value (a level's bar, a choice's words as drawn) and on right of it. On touch, RESTART, END RUN and QUIT take a second tap (`Arm`/`Disarm`: 3 s of real time; another row, a key, a page change or leaving touch takes it back). Takes the phone pages (`MenuLayout.BuildTitle(format, phone)` and the like) where `UiFormats.IsPhone` (a finger is the main pointer and the canvas, measured in CSS px with `WebPage.PixelRatio`, is drawn at under half the reference), re-laid out in place when that or the format changes |
+| `GameFlowUI` | Title, pause, results, settings and display pages, the coffee's receipt and the credits (`GameFlowUI.Ending.cs`); owns the pause key, and pauses a ride for the touch pause button (`ControlScheme.PauseRequested`) and when the page is hidden (`WebPage.TakeHidden`). A tap on a stepping row steps back left of the middle of its value (a level's bar, a choice's words as drawn) and on right of it. On touch, RESTART, END RUN and QUIT take a second tap (`Arm`/`Disarm`: 3 s of real time; another row, a key, a page change or leaving touch takes it back). Takes the phone pages (`MenuLayout.BuildTitle(format, phone)` and the like) where `UiFormats.IsPhone` (a finger is the main pointer and the canvas, measured in CSS px with `WebPage.PixelRatio`, is drawn at under half the reference), re-laid out in place when that or the format changes |
 | `UiFactory` / `UiLayoutSolver` | Build uGUI from layout data / solve the same data without Unity. `UiFactory.Relayout` re-places a built view for another format (a phone turned) |
 | `UiFormat` / `UiCanvasFit` | Wide (sideways, desktop) or Tall (a canvas narrower than 5:4) layouts; the HUD's and the menus' Tall ones are the Wide build with nodes moved (`UiScreen.Move`), so the ids match, and `TouchLayout` places each node for the format in one build / keeps each `UiFactory.CreateCanvas` canvas at the scale `UiLayoutSolver.CanvasSize` solves (half width, half height, never shorter than 935 units sideways or narrower than 900 upright); the scaler stays at Constant Pixel Size |
 | `ControlScheme` / `WebPage` | Whether the touch controls are in use (`Touch`, `Changed`) and the touch pause button's request / what the browser page knows: a finger is its main pointer (`TouchFirst`), it was hidden (`TakeHidden`), how many drawing pixels make a CSS px (`PixelRatio`), from `WebGLBridge.jslib`; false (a ratio of 1) off the web |
@@ -314,14 +352,14 @@ Tricks), which per-feature assemblies cannot express.
 | `ToyAudio` / `ToyCue` / `ToySounds` | Plays the toy-box sounds by what happened (`Play`, `PlayAt`, `Shout`; does nothing without an `AudioManager`) / the cues / each cue's clip, level, pitch spread and reach |
 | `RiderVoices` / `RiderMood` / `NpcVoices` | Each outfit's voice (clips and pitch; the toy colour tunes the soldier's) / when the rider speaks (gasp, yelp, cheer, oof, phew, the crevasse scream), one line at a time by priority, fed by `GameAudioDirector` / the NPC babble: 8 voices, then the numbers wrap |
 | `DayCycle` / `DayProgress` / `PhaseBanners` | The 12 km day (dawn 0-3, midday 3-6, dusk 6-10, night 10-12 km, then round again) / the furthest the run has come, which the music and banners follow / the phase banners, DAWN's "Day N. You rode out the night." among them, each waiting up to 8 s for the banner slot |
-| `EnvironmentController` / `SkyModel` | Day/night light, fog, headlamp (dipped 18° plus the next 10 m's extra fall), snowfall and the ambient light / the curves behind them over the 12 km day (`StartGrade` 0.15, `MainGrade` 0.23; the dusk keys' light 1.35 at 6.25 km and 1.62 at 7 km keeps sunlit snow inside white on the couloir's 0.36 drop-in), the ambient's three colours among them (`Ambient` from above, `Equator` from the side, `Ground` from below). Every frame the ambient is written as a probe from those colours (`RenderSettings.ambientMode` Custom, `GradientProbe`), so each direction gets exactly its colour; with `_trilightAmbient` off the sky's colour lights every side alike (Flat). `FlatProbe` gives a probe of one colour |
+| `EnvironmentController` / `SkyModel` | Day/night light, fog, headlamp (dipped 18° plus the next 10 m's extra fall), snowfall and the ambient light / the curves behind them over the 12 km day (`StartGrade` 0.15, `MainGrade` 0.23; the dusk keys' light 1.35 at 6.25 km and 1.62 at 7 km keeps sunlit snow inside white up to a grade of 0.36, and all but its red on the couloir's 0.46 drop-in), the ambient's three colours among them (`Ambient` from above, `Equator` from the side, `Ground` from below). Every frame the ambient is written as a probe from those colours (`RenderSettings.ambientMode` Custom, `GradientProbe`), so each direction gets exactly its colour; with `_trilightAmbient` off the sky's colour lights every side alike (Flat). `FlatProbe` gives a probe of one colour |
 | `SkyDome` / `SkyBackdrop` | The sky's shapes and colours (gradient, sun and moon, stars, ridges) / the camera-following meshes that draw them, the foothills (`SkyFoothills`) last, at render queue 2505. The dome, ridges and foothills are pitched to the course's mean grade over the next 400 m (`SkyDome.Pitch`); stars, sun and moon are not |
 | `SkyFoothills` | A ring of wooded foothills in front of the far ridges: 288 columns of six points, from 5° below the slope's horizon to crests 1.3-3.7° above it, conifers up to a saw-tooth tree line at 2.4° and bare rock and snow on the higher crests. They rise out of the horizon's haze colour, so their foot meets the fogged far terrain with no edge; above the foot they are lit like the land (the ambient and 35% of the sun) and hazed by distance, and a storm hides them in the fog's colour. `SkyBackdrop` turns them about the slope's normal as the rider crosses the mountain, as if they stood 2 km away (`ParallaxDegrees`: about 8° for one 288 m chute lane) |
 | `AmbientGradient` | The nine numbers per colour channel of an ambient probe that is exactly one colour from above, another from every level direction and a third from below, with a smooth curve between. Unity's own trilight mode blurs its three colours (measured in 2023.2, a face looking straight up gets 0.543 of the sky's colour and 0.458 of the equator's) |
-| `AvalancheDirector` / `AvalancheSim` | Avalanche Mode's boulders / their rules |
-| `StormDirector` / `WindModel` | Storm Mode's gusts / their rules |
+| `AvalancheDirector` / `AvalancheSim` | Avalanche Mode's boulders, gone while the rider is indoors and for 3 s after (`IndoorHold`) / their rules |
+| `StormDirector` / `WindModel` | Storm Mode's gusts, which stop indoors (`WindShelter`) and above a lip of the cliff section (`CliffLull`) / their rules |
 | `CouloirRockfall` / `RockfallSim` | The couloir's rockfall in Standard runs: from 150 m into a couloir, boulders 95-115 m ahead in the rider's gully or 55-70 m ahead off its walls, every 9 s in the first couloir down to 5.5 s from the fourth; ROCKFALL on the HUD, a knock-down on a hit, Boulder Hop (2500) and Close Call (300) / the engine-free schedule and rolls (`RockfallBoulder`) |
-| `CourseAnnouncer` / `CourseBanner` | The section banners, in every mode, once per entry (THE COULOIR, TREE LINE, MOGULS) / their words and when they are due |
+| `CourseAnnouncer` / `CourseBanner` | The section banners, in every mode, once per entry (every section with `SectionFlags.Banner`) / their words and when they are due |
 | `PowerupManager` / `SpeedPerks` / `GoldSkisState` | Powerups, Nitro's timed top speed (170 km/h, easing back over its last 1.5 s) and the gold skis (`AwardGoldSkis`, `HasGoldSkis`, `OnGoldSkis`; cleared by a new run or the title) / the speed scales (gold skis 1.08) / whether the run holds the skis |
 | `ShaderManager` | Runtime shader property management (not in the scene yet) |
 
@@ -358,19 +396,21 @@ marks in the snow, the animals and their achievements, the cabins and lodges, th
 ground items, the ground's tint and relief, and the sky's foothills and ambient probe sit in a
 `Logic/` folder beside the code that applies them, in the same namespace; the outfits are in
 `Cosmetics.cs` and `Art/RiderGearArt.cs`:
-- `Terrain/Logic` - `CourseMap` (with `CourseMap.Couloir.cs`, `.TreeLine.cs`, `.Moguls.cs`: the course's sections), the coin trails (`TerrainFeatures.CoinTrails.cs`), `RunLayout`, the cliffs (`TerrainFeatures.Cliffs.cs`), `GlacierLayout`, `GlacierMesh`, `NeighbourPropSquares`, `TerrainSurface` (the height of the snow as the chunks draw it), `StructureLayout` (the cabins and lodges), `ForestLayout` (the forest bands and thickets), `TreeMix` (the scattered trees' kinds), `GroundItemsLayout` (outcrops, stumps and logs, fences), `GroundTint` (the ground's palette coordinates), the relief (`TerrainFeatures.Relief.cs`)
+- `Terrain/Logic` - `CourseMap` (with a part for each section that shapes its snow: `CourseMap.Boulders.cs`, `.Couloir.cs` and `.CouloirWalls.cs`, `.TreeLine.cs`, `.Cliffs.cs`, `.TrickPark.cs`, `.Lodge.cs`, `.Moguls.cs`), `SectionFlags`, `SectionLayouts`, the boulder field (`BoulderCreeks`, `BoulderCrossing`, `BoulderRamp`, `BoulderRock`, `BoulderFieldLayout`), the couloir (`CouloirProfile`, `CouloirFaces`, `CouloirRails`), the cliff section (`CliffTerraces`, `CliffWay`, `CliffField`, `CliffSectionLayout`), sheer steps (`CliffStep`, `StepOutline`, `SnowEdge`, and `DrawnSnow`, the snow the rock hangs on, kept in course heights as the world may move while a wall is built), the trick park (`TrickPark*`), the lodge (`LodgeFloor`, `LodgePlan`, `LodgeLayout`, `LodgeBoxes`, `CoffeeVisit`), the long rails (`RailLine*`), `Crevasse`, the coin trails (`TerrainFeatures.CoinTrails.cs`), `RunLayout`, the cliffs (`TerrainFeatures.Cliffs.cs`), `GlacierLayout`, `GlacierMesh`, `NeighbourPropSquares`, `TerrainSurface` (the height of the snow as the chunks draw it), `StructureLayout` (the cabins and lodges), `ForestLayout` (the forest bands and thickets), `TreeMix` (the scattered trees' kinds), `GroundItemsLayout` (outcrops, stumps and logs, fences), `GroundTint` (the ground's palette coordinates), the relief (`TerrainFeatures.Relief.cs`)
 - `Rendering/Logic` - `SkyFoothills` (the foothills' shape and colours), `AmbientGradient` (the ambient probe from three colours), `DayCycle` (the 12 km day), `DayProgress` (the furthest the run has come), `PhaseBanners`
 - `Props/Logic` - `PropLayout`, `PropMotion`
 - `Npc/Logic` - `NpcArchetypes`, `NpcLines`, `NpcLineGate`, `NpcSpawnRules`, `NpcSteering`, `NpcPose`, `NpcRig`, `MogulRules` (the business mogul)
 - `Throwing/Logic` - `Ballistics` (with its own `Float3`), `QuickAim`, `ThrowTrigger`, `StunWindow`, `ThrowTuning`
 - `Audio/Logic` - `ToyCue`, `ToySounds`, `RiderVoices`, `NpcVoices`, `RiderMood`, `WildlifeSounds` (the animals' calls), `BearPanting` (the chased bear's breathing), `MusicChoice` (which track plays, and its fade)
-- `Player/Logic` - `IceGrip`, `CrevasseAhead`, `CrevasseDark`, `ChaseSlope`, `ViewFov`, `TouchCommands`, `BoardSpeed`, `SpeedSource`, `CrestPop`, `MouseSpin`, `RiderRelocation`, `SpeedFov`
-- `Tricks/Logic` - `SpinRules` (trick air, spin tiers, the short free air's steer)
-- `Modes/Logic` - `RockfallSim`, `RockfallBoulder` (the couloir's rockfall)
+- `Player/Logic` - `IceGrip`, `CrevasseAhead`, `CrevasseDark`, `ChaseSlope`, `ViewFov`, `TouchCommands`, `BoardSpeed`, `SpeedSource`, `CrestPop`, `MouseSpin`, `RiderRelocation`, `SpeedFov`, `WallRules`, `CornerSwing`, `FallGuard`, `IndoorKind`, `IndoorHold`, `IndoorRescue`, `OutdoorRescue`, `PacingWatch`, `IndoorView`, `ReleaseFirst`
+- `Core/Logic` - `CourseOriginMath`, `CoffeeRules`, `FrameRateRules`, `FramePlan`, `FpsMeter`
+- `Sasquatch/Logic` - `ChaseCycle`, `ChaseRules`, `StuckWatch`, `SweatSteps`, `SasquatchLeap`, `GullyChase`, `LodgeVisit`
+- `Tricks/Logic` - `SpinRules` (trick air, spin tiers, the short free air's steer), `GrindBalance` (the lean on short and long lines)
+- `Modes/Logic` - `RockfallSim`, `RockfallBoulder` (the couloir's rockfall), `WindShelter` (no wind indoors), `CliffLull` (none above a lip)
 - `Powerups/Logic` - `SpeedPerks` (the gold skis' and Nitro's speed scales), `GoldSkisState`
-- `UI/Logic` - world-label placement, motion, slots and style; toy sprites; hint, settings and results wording; the touch controls (`TouchPad`, `TouchPadView`, `TouchText`); the bear meter (`BearMeter`), which announcement may replace another (`AnnounceRules`) and the animals' words (`WildlifeText`); the section banners (`CourseBanner`), the mogul's words (`MogulText`) and the results' news (`ResultsNews`)
+- `UI/Logic` - world-label placement, motion, slots and style; toy sprites; hint, settings and results wording; the touch controls (`TouchPad`, `TouchPadView`, `TouchText`); the bear meter (`BearMeter`), which announcement may replace another (`AnnounceRules`) and the animals' words (`WildlifeText`); the section banners (`CourseBanner`), the mogul's words (`MogulText`), the results' news (`ResultsNews`), the display page (`DisplayText`), and the coffee: `CoffeeText`, `ReceiptText`, `ReceiptPrinter`, `CreditRoll`, `CreditsText`
 - `Tracks/Logic` - `TrackPen` (where a moving mark lays its segments), `TrackProfile` (each mark's cross-section, width, strength and life, as a `TrackLook`), `TrackPalette`, `TrackFade`, `TrackRing`, `TrackKind`, `Footfall`
-- `Wildlife/Logic` - `WildlifeRules` (where animals may be, and their salts), `WildlifeMoment`, `BearStatus`; the bodies (`CritterKind`, `CritterSize`, `CritterMotion`, `CritterRig`, `CritterPose`, `CritterSkin`); the birds (`BirdRules`, `BirdPerch`, `BirdCrowns`, `BirdFlight`, `BirdRig`, `BirdTreeRing`, `BirdState`); the elk (`ElkRules`, `ElkMind`, `ElkSchedule`, `ElkState`); the foxes (`FoxRules`, `FoxBrain`, `FoxSchedule`, `FoxState`); the bear (`BearChase`, `BearSchedule`, `BearPath`, `BearState`)
+- `Wildlife/Logic` - `WildlifeRules` (where animals may be, and their salts), `WildlifeRange` (the stretches they live on), `WildlifeMoment`, `BearStatus`; the bodies (`CritterKind`, `CritterSize`, `CritterMotion`, `CritterRig`, `CritterPose`, `CritterSkin`); the birds (`BirdRules`, `BirdPerch`, `BirdCrowns`, `BirdFlight`, `BirdRig`, `BirdTreeRing`, `BirdState`); the elk (`ElkRules`, `ElkMind`, `ElkSchedule`, `ElkState`); the foxes (`FoxRules`, `FoxBrain`, `FoxSchedule`, `FoxState`); the bear (`BearChase`, `BearSchedule`, `BearPath`, `BearState`)
 - `Progression/Logic` - `AchievementId` (saved by number: new ones go at the end; `HostileTakeover` is the last), `WildlifeAchievements` (with `IAchievementKeeper`), `MogulAchievements`
 
 `Tools/LogicTests` compiles every file in a `Logic/` folder without listing it, so nothing
@@ -389,8 +429,13 @@ A chunk must come out the same however often it is rebuilt, and neighbouring chu
   141-144, the tree line 146-154, the moguls 155-157; 145 spare), the couloir's floor boulders
   160-163 (`GroundItemsLayout`), the coin trails 164-165 (`TerrainFeatures.CoinTrails`), the town
   180-189 with its traffic 190 (`TownLayout`, `TrafficSim`), the lifts 200-203 (`LiftLayout`), the
-  slalom 210-212 (`SlalomLayout`), and the
-  business mogul 89 (`MogulRules`, the last of the NPC riders' block). `StructureLayoutTests`,
+  slalom 210-212 (`SlalomLayout`), the long rails 235-239 (`RailLineLayout`, `RailLineLooks`), the
+  sheer steps 260-261 (`CliffStep`), the animals past the mountain 280-281 (`WildlifeRules`; 282-284
+  free), the glacier and the boulder field 290-301, the couloir 310-318, the cliff section 320-334,
+  the trick park 340, the lodge 355-358 and 360-362, and the
+  business mogul 89 (`MogulRules`, the last of the NPC riders' block). `SaltRegistryTests` finds every
+  `const int Salt*` in the code, fails on a number used twice or outside its owner's block, and
+  holds the table of blocks (180 to 379): raise `NewLast` and add a row for a new owner. `StructureLayoutTests`,
   `ForestLayoutTests`, `GroundItemsLayoutTests`, `ReliefTests` and `CourseMapTests` keep theirs
   unique and inside their blocks
 - Never draw from `_seededRandom` in new code: the trees, rocks, ramps, coins and rails share
@@ -428,16 +473,60 @@ A chunk must come out the same however often it is rebuilt, and neighbouring chu
 ### Code-Built Systems
 The HUD, the menus, audio, the environment, the game modes, the world labels, the NPC
 riders, the prop director, the wildlife director ("Wildlife"), the snow tracks
-("SnowTracks"), the rider preview, the touch controls, the couloir's rockfall (`CouloirRockfall`) and
-the section banners (`CourseAnnouncer`) are created by `SceneInitializer.EnsureSystems` and
+("SnowTracks"), the rider preview, the touch controls, the couloir's rockfall (`CouloirRockfall`),
+the section banners (`CourseAnnouncer`), the origin (`CourseOriginShifter`), the 10 km bonus (`SweatBonus`),
+the frame limit (`FrameRateLimiter`) and the FPS counter (`FpsCounter`) are created by `SceneInitializer.EnsureSystems` and
 build their own objects; `ProjectileThrower` and `CrevasseWatcher` are added to the player
 in `WirePlayerInstance`, and `BoardTracks` by `SnowTrackSystem.SetPlayer`. Nothing for them
 is wired in `GameScene.unity`. One MonoBehaviour per file, named after the class (several in
 one file can break player builds); a large one is split into `partial` files
 (`TerrainGenerator.Props.cs`, `.Runs.cs`, `.Glacier.cs`, `.Surface.cs`, `.Tint.cs`,
-`.Forest.cs`, `.GroundItems.cs`, `.Course.cs`; `GameAudioDirector.Wildlife.cs`), and helpers that need no
+`.Forest.cs`, `.GroundItems.cs`, `.Course.cs`, `.Sections.cs` and one for each section it calls; `GameAudioDirector.Wildlife.cs`), and helpers that need no
 Unity callbacks are plain or static classes (`RiderBody`, `RiderOutfit`, the wildlife species,
 `StructureBuilder`).
+
+### World Space and Course Space
+Unity's floats get coarse a few kilometres from the origin, so the whole world moves back under the
+rider about every 4 km (`CourseOriginShifter`, execution order -500, before anything else in the
+frame). A position in the scene is **world space**. The course, its sections, the chunks' grid and
+every engine-free layout are in **course space**, in doubles. x is the same in both.
+- Convert with `CourseOrigin.CourseZ` / `WorldZ` and `CourseY` / `WorldY`, at the edge where a layout
+  meets the scene. `transform.position.z` is never the distance down the course.
+- Anything that remembers a world position either hangs under a terrain chunk (chunks are moved),
+  remembers course space, or adds the delta it gets from `CourseOrigin.Shifted`; unsubscribe in
+  `OnDestroy`. Trails and world-space particles go through `WorldShift.Move`. The world must be moved in
+  full when the handlers are done, as physics is synced once after them.
+- Never keep a world height, or the step between two, from one frame to the next in work that is
+  spread over frames: a move in between leaves it hundreds of metres out. Keep course heights and convert
+  as the thing is placed. Chunk vertices hold course heights already.
+- A new hold on the rider (a line, a lift, a cutscene) joins `CourseOriginShifter.IsQuiet`, or the
+  world may move in the middle of it.
+- Only `GameManager` calls `CourseOrigin.Reset`, on a run start, at the title and in recovery.
+- `CourseOriginTests.AMove_TakesEveryRememberedPlaceWithIt` is where a new system that remembers a
+  place is added.
+
+### The Coffee and the Ending
+The game can be finished, and the player is never told how. **Nothing a player reads may say or hint
+that there is an ending**: not the README, the changelog, a sign, a hint, an achievement, a speech
+bubble or a commit message shown in the game. This file is the one place that explains it.
+- `CoffeeMat` calls `GameManager.BuyCoffee` once a visit (`CoffeeVisit`: the same lodge does not sell twice in a run). `CoffeeRules.Judge` answers `TooPoor` (under 100
+  coins: the HUD says so and the ride goes on), `Sold`, or `SoldAndDone` when the run is past 100 km
+  (`FinishKm`) with 100,000 trick points or more (`FinishScore`).
+- A sale takes the coins, raises `OnCoffeeSale` and pauses, and `GameFlowUI.PausedPage` shows the
+  receipt in place of the pause page. After `Sold`, CONTINUE resumes the ride. After `SoldAndDone` it
+  calls `EndRun(RunEndReason.Coffee)`, and the credits, the results and the title follow. That run is
+  saved at the sale, so closing the page on the receipt loses nothing.
+- Both receipts are the same: nothing in `ReceiptText` may read `GameManager.LastSale`.
+- `ReceiptText.Build` prints fixed lines, then every other count above zero (`BuildCounts`): a new `RunStats`
+  field goes in there, and `EndingTextTests` fails until it does or is named as an exception. A slip longer
+  than its window slides (`ReceiptSlide`).
+- The receipt and the credits show what `RunStats` counted; the credits list the points source by
+  source, with the streak and speed bonuses, down to the run's total. A new `ScoreSource` goes in with
+  its name in `CreditsText.LabelOf` (`EndingTextTests` fails without one), or the sum does not add up.
+- `RunStats.CoinsHeld` is `CoinsCollected - CoinsSpent`. The HUD and the till use what is held; the
+  coin bonus and the lifetime total go by what was collected, so a coffee never costs score.
+- Both pages run on unscaled time. A press that closes a page must not reach the rider as a jump:
+  `JumpController` ignores the button until it has been let go once (`ReleaseFirst`).
 
 ### Error Handling
 - `ErrorRecoveryManager` counts every logged error and resets the run after 5 in 10 s,
@@ -466,7 +555,10 @@ Most tunable game values are in `Assets/Scripts/Core/Constants.cs`:
 - Target points and the Sasquatch's stun (`Constants.Targets`)
 
 The toy-box systems keep their numbers beside their rules: `ThrowTuning`, `NpcSpawnRules`,
-`PropLayout`, `RunLayout`, `GlacierLayout`, `RiderMood`. So do the marks in the snow
+`PropLayout`, `RunLayout`, `GlacierLayout`, `RiderMood`. The sections keep theirs in their layouts
+(`BoulderCreeks`, `CouloirProfile`, `CliffTerraces`, `TrickParkLayout`, `LodgePlan`), the long rails in
+`RailLineLayout` and `RailLineLooks`, the price of a coffee and the end of the game in `CoffeeRules`, the
+frame limits in `FrameRateRules`. So do the marks in the snow
 (`TrackProfile`, `TrackPen`, `TrackFade`) and the animals (`WildlifeRules`, `BirdRules`,
 `ElkRules`, `ElkSchedule`, `FoxRules`, `BearChase`, `BearPath`, `BearSchedule`); the bear's
 tag pays `Constants.Targets.BearTag`. The world's dressing keeps its numbers in
@@ -511,7 +603,9 @@ actions (Throw, Aim, Crosshair, View, SpinMouse, LookStick); if it is ever assig
 - Cache GetComponent calls in Awake/Start
 - Use PropertyToID for shader property access
 - Avoid FindObjectOfType in gameplay code
-- Target 60 FPS for WebGL builds
+- Target 60 FPS for WebGL builds. The limit in Settings is 60, 120 or 240 (`FrameRateRules`), so nothing
+  may count frames for time: background work that takes a share of each frame scales it as
+  `SynthBudget` does
 - Terrain chunks: load 512 m, unload 768 m, one chunk built per frame
 - Planting is set per hectare in `TerrainGenerator` (`TreesPerHectare`, `RocksPerHectare`,
   scaled by the zone's density). Each scattered tree is its own object with a collider: the
@@ -534,8 +628,11 @@ actions (Throw, Aim, Crosshair, View, SpinMouse, LookStick); if it is ever assig
 - A town chunk is at most 28,000 triangles (18,000 light: `TownArt.MaxTriangles`), built over idle
   frames. The street and everything solid always goes in, then the string lights, then gardens and
   the rest while there is room, so a new street-side extra belongs in `TownArt.Tier1Order`
-- Depth is coarse far down the course: at 9 km flat faces closer than about 0.1 m can show through
-  each other. Keep decals at least 0.15 m off a wall (`TownArt.WindowGap`), and leave
+- Limits for the built sections, triangles a chunk (light in brackets): boulder field 23,000 (14,500),
+  trick park 20,000 (12,000), lodge 28,000 (18,000), sheer rock faces 6,000 (3,000), one long rail
+  4,000. Solids go in before anything that is only looked at, so nobody rides through a wall that is
+  still to come
+- Flat faces closer than about 0.1 m can show through each other from afar. Keep decals at least 0.15 m off a wall (`TownArt.WindowGap`), and leave
   `FirstPersonCamera.NearClip` at 0.14 m (the rider's arms come to 0.147 m)
 - A cabin is at most 8 draw calls and under 3,000 triangles, a lodge at most 10 and under
   6,000, a log ramp at most 5 and under 2,500 (`StructureArtTests`). The ground's tint adds no
@@ -554,7 +651,7 @@ actions (Throw, Aim, Crosshair, View, SpinMouse, LookStick); if it is ever assig
   object per chunk; cliff rock is one object per chunk too, with a box collider (tagged
   `Rock`, on `Obstacles`) for each solid piece
 - Glow comes from emissive parts (run bulbs, Christmas tree lights, crevasse wand tips, the
-  bear's scarf, the cabins' and lodges' windows), not `Light` components; the code adds only
+  bear's collar, the windows of the cabins and lodges), not `Light` components; the code adds only
   the headlamp and the settings preview's two lamps
 - Props animate from 250 m of the rider until they are 270 m away, and are hidden past 430 m
   until they are back within 400 m (`PropDirector`); each NPC rider is one skinned renderer
@@ -562,6 +659,45 @@ actions (Throw, Aim, Crosshair, View, SpinMouse, LookStick); if it is ever assig
   Every mark in the snow is in one mesh drawn in one call (`SnowTrackSystem`)
 
 ## Common Tasks
+
+### Adding a Course Section
+1. Append it to `CourseSection` (the numbers are used in props' ids, so never reorder them) and give
+   it a row in `CourseMap.Rows` where it is ridden, with its offset, length, grade, ramps, title and
+   `SectionFlags`. Every later section moves, and so do the starts written in the README
+2. Its own shape goes in a `CourseMap.<Section>.cs` part called from `SectionHeight` (flag
+   `OwnGround`): a pure function of the seed, the cycle, x and v (metres into the section), exactly 0 on
+   its first and last row, or a cliff opens at the seam. The snow is a 4 m grid: a rise of 2.5-7 m in
+   one cell is drawn as a slope too steep to ride and too low to hang rock on. Nowhere a rider
+   can stop may fall by less than 0.04 a metre, or a stopped rider stays there
+3. Place what stands on it in an engine-free layout with `IsReserved`, `BlocksPark`, `Blocks`, `BlocksRider` and
+   `RailLines`, and add it to all five in `SectionLayouts`. The layout must never ask
+   `TerrainFeatures.IsReserved` or `BlocksPark`, `LiftLayout` or `RailLineLayout`: they ask it, some with a
+   lock held, so that recurses or deadlocks. `Blocks` keeps pickups off, `BlocksRider`
+   says where a fallen rider may not be put down: only what really stands there, or they are sent far
+   up the hill to find open snow
+4. Dress the chunks from a `TerrainGenerator.<Section>.cs` part through three seams in
+   `TerrainGenerator.Sections.cs`: `X_AddChunk` (the chunk's own frame: only plan), `X_Continue` (one
+   piece of work on a frame that built no chunk, solids first) and `X_ForgetChunk`. A chunk can go while its
+   work waits. A seam that throws is logged once and switched off
+5. Upright rock goes through `RockFaces_Queue` with an outline from `StepOutline`: the snow slopes
+   across a whole cell where the rock is sheer, so every lip needs its snow cap. Give long walls blocks
+   at least 6 m wide, or the triangles run out
+6. Give it a banner subtitle (`CourseBanner`), a sign row (`PropLayout.SectionRowZ`), a long rail and a
+   block of salts in `SaltRegistryTests`
+7. Test that a rider let go anywhere at the top comes out at the foot, and that every landing is
+   clear, for many seeds (`LodgeLayoutTests` and `CliffSectionLayoutTests` show how)
+
+### Adding to the Main Lodge or the Trick Park
+- Work in the plan's own frame (x from the lane's centre, v metres into the section). `LodgePlan`'s
+  add methods flip x for a mirrored lodge, and nothing else may
+- Anything solid is tagged `Rock` on `Obstacles` and marked `LodgeWall`, or a touch at speed is a
+  wipeout. Floors and roofs to ride are on `Ground` and marked `SignedDeck`, so they pull like
+  snow; other decks speed a board up both ways. A wall under a deck stops 0.65 m below it, or the
+  rider catches on it at the edge
+- The `IndoorZone`s tile the whole footprint, courtyards and roofs included (`IndoorKind.OpenAir`), as
+  they also keep the Sasquatch, the boulders and the rescue right. Only `IndoorWatcher` refreshes them
+- `LodgeLayoutTests` prove that there is no spot a rider cannot ride out of and that every way
+  through meets the coffee mat
 
 ### Adding a New Trick
 1. Add trick definition in `TrickController.cs`
@@ -573,6 +709,8 @@ actions (Throw, Aim, Crosshair, View, SpinMouse, LookStick); if it is ever assig
 ### Adding a HUD Element or Menu Row
 1. Declare the node in `HudLayout` / `MenuLayout` (ids are constants there; menu rows
    also go in the page's item list)
+   Keep the bottom centre clear: the FPS counter stands there on its own canvas
+   (`UiDisplayPageTests`). `AnnounceRules.TitleSize` shrinks a long announcement to fit its box
 2. Drive it from `HUDController` / `GameFlowUI` through the `UiView` setters
 3. Place it for upright screens too if it needs another spot there: the Tall build
    (`HudLayout.Build(UiFormat)`, `MenuLayout.BuildTitle(UiFormat)` and the like) moves
@@ -590,9 +728,9 @@ actions (Throw, Aim, Crosshair, View, SpinMouse, LookStick); if it is ever assig
 1. Add the id to `SoundId` (one-shots before the loops, a new loop just before `StormLoop`)
    and render it in `SoundSynth` (loops must be seamless)
 2. Add its row to the table in `AudioSynthTests`. `AudioWildlifeTests` pins the animals'
-   sounds as the last one-shots (`BirdFlush` right after `CrevasseSquash`, `FoxHide` right
-   before `WindLoop`), so a one-shot added after `FoxHide` takes its place in that test's
-   last check
+   sounds as one block (`BirdFlush` right after `CrevasseSquash`, `FoxHide` right
+   before `EscapeRoar`) and checks that the last one-shot of all, `TillRing`, stands right before
+   `WindLoop`: a new one-shot goes after `TillRing` and takes its place in that check
 3. Play it from `GameAudioDirector` (`AudioManager.Play`, `PlayPitched`, `PlayUi`, or
    `SetLoop` for a bed)
 
@@ -604,7 +742,7 @@ them from pure solvers (`RiderPoseSolver`, `SasquatchGait`) using the shared
 two-bone IK and damping in `Procedural/ProceduralAnimation.cs`. NPC riders are posed by
 the engine-free `NpcPose` (`Npc/Logic`), with its own two-bone IK (`NpcMath` in
 `NpcRig.cs`), onto one skinned mesh per archetype (`NpcBodyCache`). The elk, the bear and
-the foxes are posed by the engine-free `CritterPose` (`Wildlife/Logic`) on one shared 21-bone
+the foxes are posed by the engine-free `CritterPose` (`Wildlife/Logic`) on one shared 19-bone
 rig (`CritterRig`), each animal one skinned mesh (`CritterBody`, built by `SkinnedBodyBuilder`
 from `WildlifeArt`); a bird flock is one skinned mesh from `BirdArt`, its birds seated on the
 crown by `BirdPerch` and flown by `BirdFlight`.
@@ -621,7 +759,8 @@ The rider crashes into a collider only if its object, or that object's parent, i
 powder and 20 km/h off, at most once in 0.75 s. Solids built in code are tagged `Rock` on the
 `Obstacles` layer (10): the cliff rock, the forest's trunks (`ForestTrunks`; the scattered
 prefab trees keep `Tree`), the ground items' boulders, stumps and logs, the cabins' walls and
-plinths, and the lodges' boxes and plinths. Give a new one the same. The Sasquatch knocks over
+plinths, and the lodges' boxes and plinths. Give a new one the same. A long wall the rider is meant
+to brush past also gets a `LodgeWall` (the couloir's rock, the trick park and the main lodge have it). The Sasquatch knocks over
 or destroys what is tagged `Tree` when it runs into it, and Avalanche Mode's boulders destroy
 it, so a shared object such as a chunk's trunks would go all at once; bird flocks perch only
 in the art kit's trees tagged `Tree` (`BirdSpecies`).
@@ -646,7 +785,8 @@ with `ModelBuilder`; a prefab shows one through its `ModelArt` component.
 ### Adding a Park Feature
 1. Terrain shapes go in `TerrainFeatures.HeightOffset`: world XZ only (no chunk
    indices or RNG state), exactly zero outside a footprint that stays inside
-   its cell or lane, and faces under 40°. `HeightOffset` adds the relief on top, so
+   its cell or lane, and faces under 40°, or a sheer step of one 4 m cell with rock hung on it (`CliffStep`).
+   `HeightOffset` adds the relief on top, so
    give the new shape its own fade in `ReliefRoom`, as the chutes (40 m), runs (30 m
    beside, 64 m past the ends) and drops and cliffs (48 m across, 64 m along) have
 2. Rideable solids go on layer `Ground` with root rotation pitch/yaw only and
@@ -685,14 +825,16 @@ with `ModelBuilder`; a prefab shows one through its `ModelArt` component.
 2. Return true from `OnShot` only when the target reacted (it shows the hit marker), false
    when it ignores the shot (already knocked down, already popped). On true the thrower leaves
    no splat and plays no hit sound, so the target shows and sounds its own hit
-3. Pay points with `GameManager.ScoreTarget(kind, points, position, label)` and count the
+3. Pay points with `GameManager.ScoreTarget(kind, points, position, label)` (anything else that
+   pays goes through `AddBonusScore(points, source)`, never `ScoreSource.Other` for something with a name) and count the
    object as paid only when it returns true (it returns false outside a run), so each object
    pays once (`PropBehaviour.PayOnce` does this). Pay for a shot inside `OnShot`: the hit
    marker turns gold only when the target paid while the shot landed (`ShotLanded.Paid`), and
    white when it reacted without paying. The points go into the trick score through
    the same path as every target, and `OnTargetScored` brings the popup and the score sound:
    play only the hit's own `ToyCue`, and do not also call `HUDController.ShowBonus`
-4. A new kind goes at the END of `ScoreTargetKind` (`Core/GameState.cs`), with its points in
+4. A new kind goes at the END of `ScoreTargetKind` (`Core/GameState.cs`), with its `ScoreSource` at the
+   same place (from `Snowman` on they run in step) and that source's name in `CreditsText.LabelOf`, with its points in
    `Constants.Targets` and a popup colour of its own in `LabelStyle.KindColor`
    (`UiLabelStyleTests`)
 5. A prop derives from `PropBehaviour` (it registers with `PropDirector` and reacts only
@@ -798,15 +940,15 @@ species that throws is switched off with one warning and its animals cleared awa
 others carry on.
 1. Derive from `WildlifeSpecies` with an `internal` constructor that takes the director,
    create it in `WildlifeDirector.Awake` with the other four (in `_species`, with a public
-   property such as `Birds` for scripts and tests), and override `Name`, `ActiveCount`, `Tick`
-   and `DespawnAll`. As needed, override `Coast`, `ResetRun` (reset the run's own state and
+   property such as `Birds` for scripts and tests), and override `Name`, `ActiveCount`, `Tick`,
+   `DespawnAll` and `Shift` (the world has moved: add the delta to every world position it keeps). As needed, override `Coast`, `ResetRun` (reset the run's own state and
    call the base, which despawns everything) and `WarmUp` (build one thing a call; true when
    nothing is left). Pool the animals and allocate nothing per frame
 2. Place by distance down the slope with `Director.Roll(a, b, salt)` (the run's seed) and
-   salts from `WildlifeRules`: 118 and 119 are spare, and a new salt goes in
-   `WildlifeRules.Salts` too, where `WildlifeRulesTests` keeps them unique and within 101-119.
-   Animals stay between `WildlifeRules.StartZ` (500 m) and `LimitZ` (8800 m, 200 m short of
-   the glacier), on `Director.IsOpenSnow` (off reserved ground, and off the groomed runs unless
+   salts from `WildlifeRules`: 118, 119 and 282-284 are spare (`WildlifeRulesTests`,
+   `SaltRegistryTests`).
+   Animals stay on the stretches of `WildlifeRange` (the mountain from `WildlifeRules.StartZ`, 500 m, to
+   `LimitZ`, 8800 m, and the tree line and the moguls of every cycle), in course z, on `Director.IsOpenSnow` (off reserved ground, and off the groomed runs unless
    allowed) with room to stand (`Director.IsClear`: no tree, rock or park piece), and appear
    only where nobody sees them pop in (`Director.OutOfSight`: out of view, in the fog or behind
    a rise). Take them away once they are out of sight behind the rider, or beyond
