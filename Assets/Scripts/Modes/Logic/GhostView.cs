@@ -12,12 +12,16 @@ namespace Shredsquatch.Modes
         /// <summary>How much of the view counts as in sight, from its middle to either side.</summary>
         public const double Share = 0.8;
 
-        // A rider going further across the hill than this is looking away: the ghost stays with the slope
-        private const double MostHeading = 60.0 * Math.PI / 180.0;
+        // As far across the hill as the board may point (SnowboardPhysics._maxHeadingAngle), so a rider
+        // carving hard still sees the ghost. Past it they are looking away: the ghost stays with the slope
+        private const double MostHeading = 80.0 * Math.PI / 180.0;
         private const double MostAngle = 80.0 * Math.PI / 180.0;
 
         /// <summary>How far behind the rider the view is from (m): 0 at the rider's own eyes.</summary>
         public double Back;
+
+        /// <summary>How far to the right of the rider it is from (m, across the view): over the shoulder while aiming.</summary>
+        public double Right;
 
         /// <summary>The tangent of half the angle the view shows across.</summary>
         public double TanHalfAcross;
@@ -36,8 +40,9 @@ namespace Shredsquatch.Modes
         {
             double heading = Math.Max(-MostHeading, Math.Min(MostHeading, Heading));
             double half = Math.Atan(Share * Math.Max(0.05, TanHalfAcross));
-            double fromX = -Back * Math.Sin(heading);
-            double depth = ahead + Back * Math.Cos(heading);
+            double sin = Math.Sin(heading), cos = Math.Cos(heading);
+            double fromX = Right * cos - Back * sin;
+            double depth = Math.Max(0.0, ahead + Back * cos + Right * sin);     // level with the view: no strip at all
             left = fromX + depth * Math.Tan(Math.Max(-MostAngle, heading - half));
             right = fromX + depth * Math.Tan(Math.Min(MostAngle, heading + half));
         }

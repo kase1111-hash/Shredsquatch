@@ -528,6 +528,9 @@ namespace Shredsquatch.Player
             if (IsFinite(position))
             {
                 _cameraTransform.SetPositionAndRotation(position, rotation);
+                Vector3 from = Quaternion.Euler(0f, -yaw, 0f) * (position - rootPosition);
+                ChaseBehind = -from.z;
+                ChaseAside = from.x;
             }
             _chaseSnap = false;
         }
@@ -858,6 +861,15 @@ namespace Shredsquatch.Player
         public bool ShowsChase => ThirdPerson && !_indoorView.Forced;
 
         /// <summary>
+        /// Metres the chase view last had the camera behind the rider, level and along the way it looks:
+        /// the boom, or what is left of it by a tree, on a steep slope or over the shoulder while aiming.
+        /// </summary>
+        public float ChaseBehind { get; private set; } = ChaseBack;
+
+        /// <summary>...and to the right of them, across the way it looks: over the shoulder while aiming.</summary>
+        public float ChaseAside { get; private set; }
+
+        /// <summary>
         /// True while the camera is in or right by the rider's head, where their own head and
         /// torso would fill the picture: first person, the near end of a glide between the views,
         /// or a chase boom pushed in against the rider. Follows where the camera really is.
@@ -1026,6 +1038,8 @@ namespace Shredsquatch.Player
             _targetFOV = _baseFOV;
             _chaseSnap = true;
             _boomLength = -1f;
+            ChaseBehind = ChaseBack;
+            ChaseAside = 0f;
             _hasLastRootPosition = false;
             _viewBlend = 1f;
             _crashCam = false;

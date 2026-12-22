@@ -27,6 +27,17 @@ namespace Shredsquatch.Tests.Editor
             };
         }
 
+        /// <summary>Over the right shoulder, zoomed in, as while aiming in the chase view.</summary>
+        private static GhostView Shoulder(double aspect, double headingDegrees)
+        {
+            GhostView view = View(aspect, true, headingDegrees);
+            view.TanHalfAcross = Math.Max(Math.Tan(29.0 * Math.PI / 180.0) * aspect, Math.Tan(18.0 * Math.PI / 180.0));
+            view.TanDown = view.TanHalfAcross / aspect;
+            view.Back = 2.2;
+            view.Right = 0.7;
+            return view;
+        }
+
         [Test]
         public void Squeeze_IsTrueNearby_NeverTurnsBack_AndHasNoKink()
         {
@@ -60,30 +71,89 @@ namespace Shredsquatch.Tests.Editor
         {
             foreach (double aspect in Aspects)
             {
-                for (double heading = -60.0; heading <= 60.0; heading += 10.0)
+                // To both ends of what the board may point across the hill
+                for (double heading = -80.0; heading <= 80.0; heading += 10.0)
                 {
-                    GhostView view = View(aspect, chase, heading);
-                    foreach (double side in new[] { -GhostSide.Beside, GhostSide.Beside, GhostSide.Between, -GhostSide.Between })
-                    {
-                        foreach (double gap in new[] { -300.0, -2.0, 0.0, 3.0, 9.0, 40.0, 900.0 })
-                        {
-                            GhostPlace.Solve(GhostGap.Drawn(gap), view, side, out double x, out double ahead);
-                            string where = "aspect " + aspect + ", heading " + heading + ", side " + side + ", gap " + gap;
-                            Assert.IsTrue(GhostPlace.IsClear(x, ahead), "on top of the rider: " + where);
-                            Assert.LessOrEqual(ahead, GhostGap.Far + 0.01, where);
+                    AssertInSight(View(aspect, chase, heading), "aspect " + aspect + ", heading " + heading);
+                }
+            }
+        }
 
-                            // From the camera, turned its way: in front of it, and inside the view's sides
-                            double psi = heading * Math.PI / 180.0;
-                            double dx = x + view.Back * Math.Sin(psi), dz = ahead + view.Back * Math.Cos(psi);
-                            double depth = dz * Math.Cos(psi) + dx * Math.Sin(psi);
-                            double across = dx * Math.Cos(psi) - dz * Math.Sin(psi);
-                            Assert.Greater(depth, 0.5, where);
-                            Assert.LessOrEqual(Math.Abs(across) / depth, view.TanHalfAcross * 0.9, "out of sight: " + where);
+        [Test]
+        public void EveryScreen_WhileAiming_AnyGap_ShowsIt()
+        {
+            foreach (double aspect in Aspects)
+            {
+                for (double heading = -80.0; heading <= 80.0; heading += 10.0)
+                {
+                    AssertInSight(Shoulder(aspect, heading), "aiming, aspect " + aspect + ", heading " + heading);
+                }
+            }
+        }
+
+        private static void AssertInSight(GhostView view, string which)
+        {
+            foreach (double side in new[] { -GhostSide.Beside, GhostSide.Beside, GhostSide.Between, -GhostSide.Between })
+            {
+                foreach (double gap in new[] { -300.0, -2.0, 0.0, 3.0, 9.0, 15.0, 40.0, 900.0 })
+                {
+                    GhostPlace.Solve(GhostGap.Drawn(gap), view, side, out double x, out double ahead);
+                    string where = which + ", side " + side + ", gap " + gap;
+                    Assert.IsTrue(GhostPlace.IsClear(x, ahead), "on top of the rider: " + where);
+                    Assert.LessOrEqual(ahead, GhostGap.Far + 0.01, where);
+                    Assert.LessOrEqual(Away(x, ahead), GhostPlace.MostAway + 0.01, "carried away: " + where);
+
+                    // From the camera, turned its way: in front of it, and inside the view's sides
+                    double sin = Math.Sin(view.Heading), cos = Math.Cos(view.Heading);
+                    double dx = x + view.Back * sin - view.Right * cos, dz = ahead + view.Back * cos + view.Right * sin;
+                    double depth = dz * cos + dx * sin;
+                    double across = dx * cos - dz * sin;
+                    Assert.Greater(depth, 0.5, where);
+                    Assert.LessOrEqual(Math.Abs(across) / depth, view.TanHalfAcross * 0.9, "out of sight: " + where);
+                }
+            }
+        }
+
+        [Test]
+        public void AFarGhost_MovesSmoothly_AsTheViewTurns_AndTheGapGrows()
+        {
+            // Beyond the oval nothing may jump: a small turn, or a small change of the gap, is a small move
+            foreach (double aspect in Aspects)
+            {
+                for (int back = 0; back < 3; back++)
+                {
+                    GhostView At(double heading) => back == 2 ? Shoulder(aspect, heading) : View(aspect, back == 1, heading);
+                    string which = "aspect " + aspect + ", view " + back;
+
+                    foreach (double gap in new[] { 12.0, 20.0, 40.0, 900.0 })
+                    {
+                        GhostPlace.Solve(GhostGap.Drawn(gap), At(-85.0), -GhostSide.Beside, out double lastX, out double lastAhead);
+                        for (double heading = -85.0; heading <= 85.0; heading += 0.1)
+                        {
+                            GhostPlace.Solve(GhostGap.Drawn(gap), At(heading), -GhostSide.Beside, out double x, out double ahead);
+                            Assert.Less(Away(x - lastX, ahead - lastAhead), 0.15, which + ", gap " + gap + ", heading " + heading);
+                            lastX = x;
+                            lastAhead = ahead;
+                        }
+                    }
+
+                    for (double heading = -80.0; heading <= 80.0; heading += 20.0)
+                    {
+                        GhostView view = At(heading);
+                        GhostPlace.Solve(GhostGap.Drawn(12.0), view, -GhostSide.Beside, out double lastX, out double lastAhead);
+                        for (double gap = 12.0; gap < 120.0; gap += 0.1)
+                        {
+                            GhostPlace.Solve(GhostGap.Drawn(gap), view, -GhostSide.Beside, out double x, out double ahead);
+                            Assert.Less(Away(x - lastX, ahead - lastAhead), 0.3, which + ", gap " + gap + ", heading " + heading);
+                            lastX = x;
+                            lastAhead = ahead;
                         }
                     }
                 }
             }
         }
+
+        private static double Away(double x, double ahead) => Math.Sqrt(x * x + ahead * ahead);
 
         [Test]
         public void OnAWideScreen_ItRidesBesideTheRider()
@@ -109,7 +179,7 @@ namespace Shredsquatch.Tests.Editor
                     if (i % 90 == 0)
                     {
                         gapSpeed = (random.NextDouble() - 0.5) * 24.0;
-                        steer = (random.NextDouble() - 0.5) * 120.0;
+                        steer = (random.NextDouble() - 0.5) * 160.0;
                         left = random.NextDouble() < 0.7;
                         right = random.NextDouble() < 0.7;
                         over = random.NextDouble() < 0.2 ? 6.0 : 0.9;

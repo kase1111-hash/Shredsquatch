@@ -146,6 +146,27 @@ namespace Shredsquatch.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator TheView_SaysWhereItIs_OnTheBoom_AndOverTheShoulder()
+        {
+            yield return BuildRider(true);
+            FirstPersonCamera view = _eyes.GetComponent<FirstPersonCamera>();
+            Assert.AreEqual(CameraBehind(), view.ChaseBehind, 0.01f);
+            Assert.AreEqual(0f, view.ChaseAside, 0.01f);
+
+            view.SetAimZoom(true);
+            yield return new WaitForSeconds(0.5f);
+            Assert.AreEqual(2.2f, view.ChaseBehind, 0.05f);
+            Assert.AreEqual(0.7f, view.ChaseAside, 0.05f);
+            Assert.AreEqual(_camera.position.x - Spot.x, view.ChaseAside, 0.01f);
+
+            // Along and across the way the view looks, whichever way that is
+            _rider.transform.rotation = Quaternion.Euler(0f, 70f, 0f);
+            yield return Frames(20);
+            Assert.AreEqual(2.2f, view.ChaseBehind, 0.05f);
+            Assert.AreEqual(0.7f, view.ChaseAside, 0.05f);
+        }
+
+        [UnityTest]
         public IEnumerator HeadAndTorso_HideOnlyWhileTheCameraIsAtTheHead()
         {
             yield return BuildRider(false);

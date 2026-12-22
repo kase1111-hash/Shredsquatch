@@ -16,6 +16,12 @@ namespace Shredsquatch.Modes
         /// <summary>The most it is ever drawn further ahead than its pace has it (m), to be seen or to keep clear.</summary>
         public const double MostExtra = 12.0;
 
+        /// <summary>
+        /// Never drawn further than this from the rider (m), across and ahead together: with the view turned
+        /// across the hill, keeping in sight would carry a far ghost away to the side.
+        /// </summary>
+        public const double MostAway = GhostGap.Far + 1.0;
+
         private const double Settle = 0.3;          // seconds for a change of place to be most of the way there
         private const double SideSettle = 0.5;
         private const double LagSeconds = 0.12;     // it follows the rider's own moves across this much late...
@@ -82,14 +88,19 @@ namespace Shredsquatch.Modes
 
         /// <summary>
         /// The place for a ghost this far ahead by its pace: across where it is wanted, moved in as far as
-        /// it takes to be in sight, and as far ahead as it takes to be clear of the rider there.
+        /// it takes to be in sight, as far ahead as it takes to be clear of the rider there, and no
+        /// further from them than MostAway (or than it takes to be seen under them, high in the air).
         /// </summary>
         public static void Solve(double drawn, in GhostView view, double across, out double x, out double ahead)
         {
-            double least = Math.Max(drawn, Math.Min(view.LeastAhead(), drawn + MostExtra));
-            ahead = least;
+            double seen = Math.Min(view.LeastAhead(), drawn + MostExtra);
+            ahead = Math.Max(drawn, seen);
             x = InSight(view, across, ahead);
-            if (IsClear(x, ahead)) return;
+            if (IsClear(x, ahead))
+            {
+                Near(view, across, Math.Max(MostAway, seen), ref x, ref ahead);
+                return;
+            }
 
             // Straight ahead at the end of the oval it is always clear, so the nearest clear place is between
             double inside = ahead, outside = ClearAhead;
@@ -100,6 +111,22 @@ namespace Shredsquatch.Modes
                 else inside = middle;
             }
             ahead = outside;
+            x = InSight(view, across, ahead);
+        }
+
+        // Back up the edge of the view until it is within reach: still in sight, and far outside the oval
+        private static void Near(in GhostView view, double across, double most, ref double x, ref double ahead)
+        {
+            if (x * x + ahead * ahead <= most * most) return;
+            double inside = 0.0, outside = ahead;
+            for (int i = 0; i < 20; i++)
+            {
+                double middle = 0.5 * (inside + outside);
+                double there = InSight(view, across, middle);
+                if (there * there + middle * middle > most * most) outside = middle;
+                else inside = middle;
+            }
+            ahead = inside;
             x = InSight(view, across, ahead);
         }
 
