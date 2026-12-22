@@ -1710,6 +1710,7 @@ namespace Shredsquatch.UI
                     break;
 
                 case MenuLayout.DispLimit:
+                case MenuLayout.DispEdges:
                 case MenuLayout.DispFps:
                     if (!repeat) AdjustDisplay(id, direction);
                     break;

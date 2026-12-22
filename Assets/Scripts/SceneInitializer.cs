@@ -56,6 +56,7 @@ namespace Shredsquatch.Core
         private Lifts.LiftDirector _lifts;
         private Slalom.SlalomDirector _slalom;
         private SweatBonus _sweat;
+        private ViewSurface _viewSurface;
 
         private void Awake()
         {
@@ -262,6 +263,8 @@ namespace Shredsquatch.Core
             var display = new GameObject("Display");
             display.AddComponent<FrameRateLimiter>();
             display.AddComponent<FpsCounter>();
+            _viewSurface = display.AddComponent<ViewSurface>();            // smooth edges for the player's view
+            display.AddComponent<ViewSharpness>();                         // and in a browser, as sharp as the screen shows
 
             // Points over hit targets and speech bubbles over shouting riders
             if (WorldLabels.Instance == null)
@@ -442,6 +445,9 @@ namespace Shredsquatch.Core
                 crevasses = _playerInstance.AddComponent<Player.CrevasseWatcher>();
             }
             crevasses.SetTerrain(_terrainGenerator);
+
+            // Smooth edges for the player's camera
+            if (_viewSurface != null) _viewSurface.SetCamera(_playerInstance.GetComponentInChildren<Camera>());
 
             // Wire GameFeedback to player components
             if (GameFeedback.Instance != null)

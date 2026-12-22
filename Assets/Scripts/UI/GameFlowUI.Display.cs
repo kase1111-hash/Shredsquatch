@@ -5,13 +5,14 @@ using Shredsquatch.UI.Layout;
 
 namespace Shredsquatch.UI
 {
-    /// <summary>The settings' second page, DISPLAY: the frame rate limit and the FPS counter.</summary>
+    /// <summary>The settings' second page, DISPLAY: the frame rate limit, smooth edges and the FPS counter.</summary>
     public partial class GameFlowUI
     {
         private void RefreshDisplay()
         {
             UiView view = _views[Page.Display];
             view.SetText(MenuLayout.DispLimit + MenuLayout.ValueSuffix, DisplayText.Limit(GameSettings.FrameRateLimit));
+            view.SetText(MenuLayout.DispEdges + MenuLayout.ValueSuffix, DisplayText.OnOff(GameSettings.SmoothEdges));
             view.SetText(MenuLayout.DispFps + MenuLayout.ValueSuffix, DisplayText.Counter(GameSettings.ShowFps));
             RefreshDisplayHint();
         }
@@ -26,6 +27,9 @@ namespace Shredsquatch.UI
                     hint = DisplayText.LimitHint(GameSettings.FrameRateLimit, FrameRateLimiter.ScreenRate,
                         Application.platform == RuntimePlatform.WebGLPlayer);
                     break;
+                case MenuLayout.DispEdges:
+                    hint = DisplayText.EdgesHint(GameSettings.SmoothEdges);
+                    break;
                 case MenuLayout.DispFps:
                     hint = DisplayText.CounterHint;
                     break;
@@ -33,12 +37,16 @@ namespace Shredsquatch.UI
             _views[Page.Display].SetText(MenuLayout.DispHint, hint);
         }
 
-        /// <summary>Step a row of the display page: the limit goes round its three, the counter is on or off.</summary>
+        /// <summary>Step a row of the display page: the limit goes round its three, the others are on or off.</summary>
         private void AdjustDisplay(string id, int direction)
         {
             if (id == MenuLayout.DispLimit)
             {
                 GameSettings.FrameRateLimit = FrameRateRules.Next(GameSettings.FrameRateLimit, direction);
+            }
+            else if (id == MenuLayout.DispEdges)
+            {
+                GameSettings.SmoothEdges = !GameSettings.SmoothEdges;
             }
             else
             {

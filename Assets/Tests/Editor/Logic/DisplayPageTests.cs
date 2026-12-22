@@ -76,7 +76,7 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void TheRows_HoldTheirWordsApart_AndTheHintsFit()
         {
-            var hints = new List<string> { DisplayText.CounterHint };
+            var hints = new List<string> { DisplayText.CounterHint, DisplayText.EdgesHint(true), DisplayText.EdgesHint(false) };
             foreach (int limit in FrameRateRules.Limits)
             foreach (double screen in new[] { 0.0, 59.94, 60.0, 143.98, 165.0, 9999.0 })
             foreach (bool browser in Versions)
@@ -94,12 +94,12 @@ namespace Shredsquatch.Tests.Editor
                     Dictionary<string, UiRect> r = UiLayoutSolver.Solve(page, c.W, c.H);
                     var canvas = new UiRect(0f, 0f, c.W, c.H);
 
-                    foreach (string id in new[] { MenuLayout.DispLimit, MenuLayout.DispFps })
+                    foreach (string id in new[] { MenuLayout.DispLimit, MenuLayout.DispEdges, MenuLayout.DispFps })
                     {
                         UiNode row = page.Find(id);
                         UiNode value = page.Find(id + MenuLayout.ValueSuffix);
                         float widest = 0f;
-                        if (id == MenuLayout.DispFps) widest = BoldWidth(DisplayText.Counter(false), value.FontSize);
+                        if (id != MenuLayout.DispLimit) widest = BoldWidth(DisplayText.OnOff(false), value.FontSize);
                         else foreach (int limit in FrameRateRules.Limits) widest = Math.Max(widest, BoldWidth(DisplayText.Limit(limit), value.FontSize));
                         Assert.LessOrEqual(widest, r[value.Id].W, at);
                         Assert.Less(r[id].X + RowLabelPadding + BoldWidth(row.Text, row.FontSize) + 16f, r[value.Id].Right - widest, at + ": " + id);
@@ -130,6 +130,9 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual("<  240  >", DisplayText.Limit(240));
             Assert.AreEqual("ON", DisplayText.Counter(true));
             Assert.AreEqual("OFF", DisplayText.Counter(false));
+            Assert.AreEqual("ON", DisplayText.OnOff(true));
+            Assert.AreEqual(DisplayText.EdgesOnHint, DisplayText.EdgesHint(true));
+            Assert.AreEqual(DisplayText.EdgesOffHint, DisplayText.EdgesHint(false));
             Assert.AreEqual(DisplayText.DefaultLimitHint, DisplayText.LimitHint(60, 60.0, false));
             Assert.AreEqual("Your screen shows 60 a second, so you will see no more", DisplayText.LimitHint(120, 59.94, false));
             Assert.AreEqual("Your screen shows 144 a second, so you will see no more", DisplayText.LimitHint(240, 143.98, false));

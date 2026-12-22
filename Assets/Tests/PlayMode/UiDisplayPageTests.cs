@@ -12,7 +12,7 @@ using Shredsquatch.UI.Layout;
 
 namespace Shredsquatch.Tests.PlayMode
 {
-    /// <summary>The settings' DISPLAY page by the keys: into it from the settings, its two choices, and back out a page at a time.</summary>
+    /// <summary>The settings' DISPLAY page by the keys: into it from the settings, its three choices, and back out a page at a time.</summary>
     [TestFixture]
     public class UiDisplayPageTests : InputTestFixture
     {
@@ -23,6 +23,7 @@ namespace Shredsquatch.Tests.PlayMode
         private GameManager _gameManager;
         private int _limit;
         private bool _showFps;
+        private bool _edges;
 
         [SetUp]
         public override void Setup()
@@ -32,8 +33,10 @@ namespace Shredsquatch.Tests.PlayMode
 
             _limit = GameSettings.FrameRateLimit;
             _showFps = GameSettings.ShowFps;
+            _edges = GameSettings.SmoothEdges;
             GameSettings.FrameRateLimit = 60;
             GameSettings.ShowFps = false;
+            GameSettings.SmoothEdges = true;
 
             _keyboard = InputSystem.AddDevice<Keyboard>();
             ControlScheme.SetTouch(false);
@@ -56,12 +59,13 @@ namespace Shredsquatch.Tests.PlayMode
             if (_eventSystemObj != null) Object.DestroyImmediate(_eventSystemObj);
             GameSettings.FrameRateLimit = _limit;
             GameSettings.ShowFps = _showFps;
+            GameSettings.SmoothEdges = _edges;
             Time.timeScale = 1f;
             base.TearDown();
         }
 
         [UnityTest]
-        public IEnumerator TheKeys_OpenIt_ChangeBothChoices_AndComeBackAPageAtATime()
+        public IEnumerator TheKeys_OpenIt_ChangeEachChoice_AndComeBackAPageAtATime()
         {
             yield return null;
             Click(MenuLayout.TitleSettings);
@@ -88,6 +92,14 @@ namespace Shredsquatch.Tests.PlayMode
             Assert.AreEqual(240, GameSettings.FrameRateLimit);
             yield return Tap(_keyboard.leftArrowKey);
             Assert.AreEqual(120, GameSettings.FrameRateLimit);
+
+            yield return Tap(_keyboard.downArrowKey);
+            Assert.AreEqual(DisplayText.EdgesOnHint, Words(MenuLayout.DispHint));
+            Assert.AreEqual("ON", Words(MenuLayout.DispEdges + MenuLayout.ValueSuffix));
+            yield return Tap(_keyboard.enterKey);
+            Assert.IsFalse(GameSettings.SmoothEdges);
+            Assert.AreEqual("OFF", Words(MenuLayout.DispEdges + MenuLayout.ValueSuffix));
+            Assert.AreEqual(DisplayText.EdgesOffHint, Words(MenuLayout.DispHint));
 
             yield return Tap(_keyboard.downArrowKey);
             Assert.AreEqual(DisplayText.CounterHint, Words(MenuLayout.DispHint));

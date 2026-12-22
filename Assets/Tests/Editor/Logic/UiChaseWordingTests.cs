@@ -73,7 +73,7 @@ namespace Shredsquatch.Tests.Editor
                 ChaseText.SpawnTitle, ChaseText.FirstSubtitle, ChaseText.NextSubtitle, ChaseText.EscapedTitle,
                 ChaseText.GaveUpTitle, ChaseText.WipeoutSubtitle, ChaseText.EscapedSubtitle(3000), ChaseText.GaveUpSubtitle(2000),
                 ChaseText.SweatTitle, ChaseText.SweatSubtitle,
-                DisplayText.PageHint, DisplayText.DefaultLimitHint, DisplayText.BrowserHint, DisplayText.FastHint, DisplayText.CounterHint,
+                DisplayText.PageHint, DisplayText.DefaultLimitHint, DisplayText.BrowserHint, DisplayText.FastHint, DisplayText.CounterHint, DisplayText.EdgesOnHint, DisplayText.EdgesOffHint,
                 ChaseText.News(1, 0), ChaseText.News(0, 2), ChaseText.News(2, 2),
                 LandingText.Stomped, LandingText.Sketchy, LandingText.Bail, LandingText.PerfectPop, LandingText.CarHop,
                 LandingText.PlowHop, LandingText.CloseCall, LandingText.ChairHop, LandingText.CabinHop,
