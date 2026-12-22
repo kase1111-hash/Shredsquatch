@@ -36,7 +36,8 @@ namespace Shredsquatch.Tests.Editor
             {
                 HudLayout.Build, MenuLayout.BuildTitle, MenuLayout.BuildPause,
                 MenuLayout.BuildGameOver, MenuLayout.BuildSettings, MenuLayout.BuildDisplay, TouchLayout.Build,
-                MenuLayout.BuildReceipt, MenuLayout.BuildCredits
+                MenuLayout.BuildReceipt, MenuLayout.BuildCredits,
+                MenuLayout.BuildGear, MenuLayout.BuildHat, MenuLayout.BuildTint, MenuLayout.BuildPicture
             };
         }
 
@@ -47,7 +48,8 @@ namespace Shredsquatch.Tests.Editor
             {
                 HudLayout.Build, MenuLayout.BuildTitle, MenuLayout.BuildPause,
                 MenuLayout.BuildGameOver, MenuLayout.BuildSettings, MenuLayout.BuildDisplay,
-                MenuLayout.BuildReceipt, MenuLayout.BuildCredits
+                MenuLayout.BuildReceipt, MenuLayout.BuildCredits,
+                MenuLayout.BuildGear, MenuLayout.BuildHat, MenuLayout.BuildTint, MenuLayout.BuildPicture
             };
         }
 

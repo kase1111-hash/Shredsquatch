@@ -1,0 +1,203 @@
+using System;
+using Shredsquatch.Core;
+
+namespace Shredsquatch.UI
+{
+    /// <summary>
+    /// The words of the four gear pages: what the rows show, the line about the row under the cursor
+    /// and the caption under the rider. The lines are at most MaxHint characters, which every version
+    /// of the pages has room for. No UnityEngine.
+    /// </summary>
+    public static class GearText
+    {
+        /// <summary>The most characters a line under the rows has.</summary>
+        public const int MaxHint = 92;
+
+        /// <summary>The most characters of a file's name on the picture page.</summary>
+        public const int MaxFileName = 14;
+
+        public const string YourPicture = "MY PICTURE";
+        public const string YourOwn = "YOUR OWN";
+        public const string Original = "ORIGINAL";
+
+        #region Rows
+
+        public static string Top(BoardTop top) => top == BoardTop.Picture ? YourPicture : Gear.Tops[(int)Gear.Resolve(top)].Name;
+
+        public static string Base(BoardBase face) => face == BoardBase.Picture ? YourPicture : Gear.Bases[(int)Gear.Resolve(face)].Name;
+
+        public static string Hat(HatStyle hat) => Gear.Hats[(int)Gear.Resolve(hat)].Name;
+
+        /// <summary>"BEANIE  >", for a row that opens a page of its own.</summary>
+        public static string Opens(string name) => name + "  >";
+
+        /// <summary>The name of a hat's two colours, or that the player mixed them himself.</summary>
+        public static string HatColours(uint main, uint trim)
+        {
+            int pair = Gear.HatColorIndex(main, trim);
+            return pair < 0 ? YourOwn : Gear.HatColors[pair].Name;
+        }
+
+        /// <summary>What a row with a colour chip says beside it: the colour's name once one is picked.</summary>
+        public static string Colour(bool picked, uint rgb) => picked ? ColourWheel.Name(rgb) : Original;
+
+        /// <summary>"BOOTS COLOUR", at the top of a piece's page.</summary>
+        public static string ColourTitle(GearSlot slot)
+        {
+            switch (slot)
+            {
+                case GearSlot.Boots: return "BOOTS COLOUR";
+                case GearSlot.Bindings: return "BINDINGS COLOUR";
+                case GearSlot.Straps: return "STRAPS COLOUR";
+                case GearSlot.Hat: return "HAT COLOUR";
+                default: return "TRIM COLOUR";
+            }
+        }
+
+        public static string PictureTitle(bool top) => top ? "TOP PICTURE" : "BASE PICTURE";
+
+        /// <summary>"214", the hue in whole degrees; the other two bars show a percentage.</summary>
+        public static string Hue(float degrees) => ((int)Math.Round(degrees) % 360).ToString();
+
+        /// <summary>"DARK GREEN  #1F5A2C", under the wheel's rows.</summary>
+        public static string ColourLine(uint rgb) => ColourWheel.Name(rgb) + "   " + ColourWheel.Hex(rgb);
+
+        /// <summary>"2.5x".</summary>
+        public static string Zoom(float zoom)
+        {
+            int tenths = (int)Math.Round(zoom * 10f);
+            return tenths / 10 + "." + tenths % 10 + "x";
+        }
+
+        /// <summary>A file's name for the row it is chosen in, in capitals, cut where it is too long.</summary>
+        public static string FileName(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return string.Empty;
+            string upper = name.ToUpperInvariant();
+            return upper.Length <= MaxFileName ? upper : upper.Substring(0, MaxFileName - 2) + "..";
+        }
+
+        #endregion
+
+        #region Outfits
+
+        /// <summary>Whether the outfit lets the player's hat on: some have headgear that is part of them.</summary>
+        public static bool TakesHat(RiderSkinType rider)
+        {
+            return rider == RiderSkinType.Classic || rider == RiderSkinType.LostHiker || rider == RiderSkinType.NeonRad;
+        }
+
+        /// <summary>Whether the outfit shows the board, the boots and the bindings: a toy is one piece from helmet to base.</summary>
+        public static bool ShowsGear(RiderSkinType rider) => rider != RiderSkinType.ToySoldier;
+
+        /// <summary>Under the rider: what is looked at, or on two lines that this outfit keeps its own on.</summary>
+        public static string Caption(RiderSkinDefinition rider, bool hat, string shown)
+        {
+            if (hat ? TakesHat(rider.Type) : ShowsGear(rider.Type)) return shown;
+            return OutfitsOwn(rider, hat);
+        }
+
+        private static string OutfitsOwn(RiderSkinDefinition rider, bool hat)
+        {
+            string name = rider.Name.ToUpperInvariant();
+            if (rider.Type == RiderSkinType.ToySoldier) return name + "\nWEARS HIS OWN";
+            return name + (hat ? "\nKEEPS ITS OWN HAT" : "\nWEARS ITS OWN");
+        }
+
+        #endregion
+
+        #region MY GEAR and HAT
+
+        public const string OwnPictureHint = "Put a picture of your own here, from this device";
+        public const string OwnPictureAgainHint = "Fit your picture again, or put another one here";
+        public const string ResetHint = "Everything as it came. Your pictures are kept";
+        public const string Sure = "SURE?";
+        public const string ResetArmedHint = "Once more puts everything back as it came";
+        public const string ResetDoneHint = "Everything is as it came";
+
+        public static string TopHint(BoardTop top) => top == BoardTop.Picture ? "Your own picture" : Gear.Tops[(int)Gear.Resolve(top)].Blurb;
+
+        public static string BaseHint(BoardBase face) => face == BoardBase.Picture ? "Your own picture" : Gear.Bases[(int)Gear.Resolve(face)].Blurb;
+
+        public static string HatHint(HatStyle hat) => Gear.Hats[(int)Gear.Resolve(hat)].Blurb;
+
+        public static string PictureHint(bool has) => has ? OwnPictureAgainHint : OwnPictureHint;
+
+        public static string ColourHint(GearSlot slot, bool picked)
+        {
+            switch (slot)
+            {
+                case GearSlot.Boots: return picked ? "The same boots under every outfit" : "The colour the outfit comes with, until you mix one";
+                case GearSlot.Bindings: return "The plates and the high backs";
+                case GearSlot.Straps: return "Over the toes and the ankles";
+                case GearSlot.Hat: return "Mix the hat's own colour";
+                default: return "The cuff, the ball on top and the stripes";
+            }
+        }
+
+        public const string HatPairsHint = "Two colours that go together. Or mix your own below";
+        public const string NoHatHint = "The outfit's own has its own colours: pick a style first";
+
+        #endregion
+
+        #region A picture
+
+        public const string FitHint = "Drag the picture, or use the bars. What is under the board is what you ride";
+        public const string FitTouchHint = "Drag the picture, pinch it, or use the bars. What is under the board is what you ride";
+        public const string NeedPicture = "Choose a picture first";
+        public const string TurnHint = "A quarter turn";
+        public const string FlipHint = "The other way round, as in a mirror";
+        public const string AcrossFullHint = "The picture is just as wide as the board. Zoom in to push it";
+        public const string AlongFullHint = "The picture is just as long as the board. Zoom in to push it";
+        public const string UseHint = "Keep it, and ride it";
+        public const string CancelHint = "Leave the board as it was";
+        public const string FolderHint = "Put your pictures in this folder, then step through them here";
+        public const string NoFilesHint = "No pictures in the folder yet. OPEN FOLDER shows you where to put them";
+        public const string FilesHint = "The pictures in the folder";
+        public const string BrowserHint = "A JPG, a PNG or a WebP. It stays on this device: nothing is sent anywhere";
+        public const string BrowserPadHint = "A browser opens your files for a tap, a click or ENTER only, not for a gamepad";
+        public const string FileHint = "A JPG or a PNG from this computer";
+
+        public const string Reading = "Reading the picture...";
+        public const string NotAPicture = "That file is not a picture this can read";
+        public const string TooBig = "That picture is too big (25 MB at most)";
+        public const string Failed = "That picture could not be read. Try a smaller one";
+        public const string CannotOpen = "This page cannot open pictures";
+        public const string NotKept = "It could not be kept: it is on the board until you leave the game";
+
+        /// <summary>What to say about a picture that is on its way or did not come, or null.</summary>
+        public static string State(PictureState state)
+        {
+            switch (state)
+            {
+                case PictureState.Reading: return Reading;
+                case PictureState.NotAPicture: return NotAPicture;
+                case PictureState.TooBig: return TooBig;
+                case PictureState.Failed: return Failed;
+                case PictureState.CannotOpen: return CannotOpen;
+                default: return null;
+            }
+        }
+
+        /// <summary>Whether it is bad news, to say in the warning colour.</summary>
+        public static bool IsTrouble(PictureState state)
+        {
+            return state == PictureState.NotAPicture || state == PictureState.TooBig || state == PictureState.Failed || state == PictureState.CannotOpen;
+        }
+
+        /// <summary>The label of the row that opens the file window, and the line in the empty square.</summary>
+        public const string Choose = "CHOOSE A PICTURE";
+        public const string ChooseAgain = "ANOTHER PICTURE";
+        public const string Empty = "YOUR PICTURE\nGOES HERE";
+
+        #endregion
+
+        /// <summary>The lines above, for checks that every one of them fits.</summary>
+        public static readonly string[] Hints =
+        {
+            OwnPictureHint, OwnPictureAgainHint, ResetHint, ResetArmedHint, ResetDoneHint, HatPairsHint, NoHatHint, FitHint, FitTouchHint, NeedPicture, TurnHint,
+            FlipHint, AcrossFullHint, AlongFullHint, UseHint, CancelHint, FolderHint, NoFilesHint, FilesHint, BrowserHint, BrowserPadHint, FileHint, Reading,
+            NotAPicture, TooBig, Failed, CannotOpen, NotKept
+        };
+    }
+}

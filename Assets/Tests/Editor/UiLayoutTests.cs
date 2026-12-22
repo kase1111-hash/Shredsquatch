@@ -37,7 +37,11 @@ namespace Shredsquatch.Tests.Editor
                 MenuLayout.BuildSettings(),
                 MenuLayout.BuildDisplay(),
                 MenuLayout.BuildReceipt(),
-                MenuLayout.BuildCredits()
+                MenuLayout.BuildCredits(),
+                MenuLayout.BuildGear(),
+                MenuLayout.BuildHat(),
+                MenuLayout.BuildTint(),
+                MenuLayout.BuildPicture()
             };
         }
 
@@ -420,6 +424,10 @@ namespace Shredsquatch.Tests.Editor
             AssertMenuItems(MenuLayout.BuildDisplay(), MenuLayout.DisplayItems);
             AssertMenuItems(MenuLayout.BuildReceipt(), MenuLayout.ReceiptItems);
             AssertMenuItems(MenuLayout.BuildCredits(), MenuLayout.CreditsItems);
+            AssertMenuItems(MenuLayout.BuildGear(), MenuLayout.GearItems);
+            AssertMenuItems(MenuLayout.BuildHat(), MenuLayout.HatItems);
+            AssertMenuItems(MenuLayout.BuildTint(), MenuLayout.TintItems);
+            AssertMenuItems(MenuLayout.BuildPicture(), MenuLayout.PictureItems);
         }
 
         private static void AssertMenuItems(UiScreen screen, string[] items)
@@ -454,6 +462,10 @@ namespace Shredsquatch.Tests.Editor
             AssertTextsClearOfItems(MenuLayout.BuildDisplay(), MenuLayout.DisplayItems);
             AssertTextsClearOfItems(MenuLayout.BuildReceipt(), MenuLayout.ReceiptItems);
             AssertTextsClearOfItems(MenuLayout.BuildCredits(), MenuLayout.CreditsItems);
+            AssertTextsClearOfItems(MenuLayout.BuildGear(), MenuLayout.GearItems);
+            AssertTextsClearOfItems(MenuLayout.BuildHat(), MenuLayout.HatItems);
+            AssertTextsClearOfItems(MenuLayout.BuildTint(), MenuLayout.TintItems);
+            AssertTextsClearOfItems(MenuLayout.BuildPicture(), MenuLayout.PictureItems);
         }
 
         /// <summary>
