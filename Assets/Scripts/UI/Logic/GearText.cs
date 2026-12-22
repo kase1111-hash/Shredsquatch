@@ -142,8 +142,8 @@ namespace Shredsquatch.UI
 
         #region A picture
 
-        public const string FitHint = "Drag the picture, or use the bars. What is under the board is what you ride";
-        public const string FitTouchHint = "Drag the picture, pinch it, or use the bars. What is under the board is what you ride";
+        public const string FitHint = "Drag it, or use the bars. What is under the board is what you ride";
+        public const string FitTouchHint = "Drag it, pinch it, or use the bars. What is under the board is what you ride";
         public const string NeedPicture = "Choose a picture first";
         public const string TurnHint = "A quarter turn";
         public const string FlipHint = "The other way round, as in a mirror";

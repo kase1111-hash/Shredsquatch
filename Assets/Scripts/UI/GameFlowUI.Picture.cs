@@ -16,7 +16,7 @@ namespace Shredsquatch.UI
     /// </summary>
     public partial class GameFlowUI
     {
-        // What the board shows while a picture is moved: a quarter of a face each way, quick to draw
+        // What the board shows while a picture is moved: half a face each way, quick to draw
         private const int FitWidth = 128;
         private const int FitHeight = 640;
 

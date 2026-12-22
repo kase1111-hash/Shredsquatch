@@ -498,7 +498,7 @@ namespace Shredsquatch.UI.Layout
         {
             s.Button(id, menu, UiPlace.Stretch(), label, 28, UiColors.Button, UiColors.White).Align = UiAlign.Left;
             s.Text(id + ValueSuffix, id, UiPlace.RightCenter(ValueInset, 0f, 96f, 40f), "", 28, UiColors.White, UiAlign.Right, true);
-            s.Group(id + BarSuffix, id, UiPlace.RightCenter(134f, 0f, 220f, 40f));
+            s.Group(id + BarSuffix, id, UiPlace.RightCenter(126f, 0f, 200f, 40f));   // clear of BRIGHTNESS
             s.Panel(id + StripSuffix, id + BarSuffix, UiPlace.Stretch(0f, 7f, 0f, 7f), UiColors.White);
             s.Panel(id + MarkSuffix, id + BarSuffix, UiPlace.LeftCenter(0f, 0f, MarkWidth, 40f), UiColors.Night);
             s.Panel(id + MarkSuffix + FaceSuffix, id + MarkSuffix, UiPlace.Stretch(3f, 3f, 3f, 3f), UiColors.White);
