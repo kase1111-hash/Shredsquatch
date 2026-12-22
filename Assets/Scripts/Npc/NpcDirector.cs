@@ -744,7 +744,12 @@ namespace Shredsquatch.Npc
         // Room to start: no tree, rock or park piece where the rider would stand (the snow does not count)
         private bool Blocked(Vector3 ground)
         {
-            int count = Physics.OverlapSphereNonAlloc(ground + Vector3.up, 1.2f, _overlaps, NpcRider.ObstacleMask,
+            const float room = 1.2f;
+
+            // A crag's collider is only a skin: well inside the rock the sphere below touches nothing
+            if (_terrain != null && CragLayout.Blocks(Seed, _terrain.Features, ground.x, CourseOrigin.CourseZ(ground.z), room)) return true;
+
+            int count = Physics.OverlapSphereNonAlloc(ground + Vector3.up, room, _overlaps, NpcRider.ObstacleMask,
                 QueryTriggerInteraction.Ignore);
             for (int i = 0; i < count; i++)
             {

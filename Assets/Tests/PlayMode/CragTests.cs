@@ -6,8 +6,10 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.TestTools;
 using Shredsquatch.Core;
+using Shredsquatch.Npc;
 using Shredsquatch.Player;
 using Shredsquatch.Terrain;
+using Shredsquatch.Wildlife;
 using PlayerInput = Shredsquatch.Player.PlayerInput;
 
 namespace Shredsquatch.Tests.PlayMode
@@ -62,14 +64,19 @@ namespace Shredsquatch.Tests.PlayMode
             return obj;
         }
 
-        // A crag of the open mountain, in the middle of a chunk's width so that one column of chunks holds the ride past it
+        // How far down it a crag comes to its full width, and where it begins to close again
+        private static double Shoulder(Crag c) => c.HalfWidth / Crag.NoseSpread;
+        private static double Hip(Crag c) => c.Length - c.HalfWidth / Crag.TailSpread;
+
+        // A crag of the open mountain, in the middle of a chunk's width so that one column of chunks holds the ride past it,
+        // and at its full width for two of its solid's steps (4 m) or more
         private static Crag OneCrag()
         {
             var found = new List<Crag>();
             CragLayout.InRect(Seed, new TerrainFeatureSettings(), -1500, 2000, 1500, 8000, found);
             foreach (Crag c in found)
             {
-                if (System.Math.Abs(c.X - System.Math.Round(c.X / ChunkSize) * ChunkSize) < 70) return c;
+                if (System.Math.Abs(c.X - System.Math.Round(c.X / ChunkSize) * ChunkSize) < 70 && Hip(c) - Shoulder(c) > 8) return c;
             }
             Assert.Fail("no crag to test on");
             return default;
@@ -106,7 +113,7 @@ namespace Shredsquatch.Tests.PlayMode
 
         private RaycastHit Across(Crag c, int side)
         {
-            float z = (float)(c.Z + 0.65 * c.Length), x = (float)c.X + side * ((float)c.HalfWidth + 6f);
+            float z = (float)(c.Z + 0.5 * (Shoulder(c) + Hip(c))), x = (float)c.X + side * ((float)c.HalfWidth + 6f);
             Assert.IsTrue(_terrain.TryGetGroundHeight(x, z, out float y));
             Assert.IsTrue(Physics.Raycast(new Vector3(x, y + 1f, z), new Vector3(-side, 0f, 0f), out RaycastHit hit, 12f, ~0, QueryTriggerInteraction.Ignore),
                 "nothing solid where the crag should be");
@@ -149,6 +156,32 @@ namespace Shredsquatch.Tests.PlayMode
             Hidden("GenerateChunk", typeof(Vector2Int)).Invoke(_terrain, new object[] { coord });
             yield return Finish();
             Assert.AreEqual((float)(c.X + c.HalfWidth), Across(c, 1).point.x, 0.05f, "built the same again");
+        }
+
+        [UnityTest]
+        public IEnumerator InsideTheRock_IsNoRoomForAnAnimalOrARider()
+        {
+            Crag c = OneCrag();
+            yield return Build(c);
+
+            var wildlife = Make("Wildlife").AddComponent<WildlifeDirector>();
+            wildlife.Spawning = false;
+            wildlife.SetTerrain(_terrain);
+            var riders = Make("NpcRiders").AddComponent<NpcDirector>();
+            riders.SetTerrain(_terrain);
+            const BindingFlags hidden = BindingFlags.Instance | BindingFlags.NonPublic;
+            MethodInfo isClear = typeof(WildlifeDirector).GetMethod("IsClear", hidden), blocked = typeof(NpcDirector).GetMethod("Blocked", hidden);
+            Assert.IsNotNull(isClear, "WildlifeDirector.IsClear");
+            Assert.IsNotNull(blocked, "NpcDirector.Blocked");
+
+            // Far enough in that a sphere there touches none of the solid's skin
+            float x = (float)c.X, z = (float)(c.Z + 0.5 * (Shoulder(c) + Hip(c)));
+            Assert.IsTrue(_terrain.TryGetGroundHeight(x, z, out float y));
+            var inside = new Vector3(x, y, z);
+            Assert.IsFalse(Physics.CheckSphere(inside + Vector3.up * 1.2f, 1f, LayerMask.GetMask("Obstacles"), QueryTriggerInteraction.Ignore),
+                "the skin is hollow, or this proves nothing");
+            Assert.IsFalse((bool)isClear.Invoke(wildlife, new object[] { inside, 1f }), "an animal has no room in the rock");
+            Assert.IsTrue((bool)blocked.Invoke(riders, new object[] { inside }), "nor has a rider");
         }
 
         [UnityTest]
