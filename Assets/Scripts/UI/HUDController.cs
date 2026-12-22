@@ -3,6 +3,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using Shredsquatch.Core;
 using Shredsquatch.Lifts;
+using Shredsquatch.Modes;
 using Shredsquatch.Player;
 using Shredsquatch.Powerups;
 using Shredsquatch.Progression;
@@ -117,6 +118,10 @@ namespace Shredsquatch.UI
         private int _shownChase = -1;
         private int _shownMultiplierTenths = -1;
         private readonly int[] _shownPowerupTenths = { -1, -1, -1 };
+
+        // The race against the ghost: when the gap is written next, and what was written last
+        private float _ghostGapIn;
+        private string _shownGhostGap;
 
         // Popups
         private string _lastGrindName = "Grind";
@@ -390,6 +395,7 @@ namespace Shredsquatch.UI
 
             float dt = Time.deltaTime;
             UpdateStats(gm);
+            UpdateGhostGap(dt);
             UpdateTrickPopup(dt);
             UpdateAnnouncement(dt);
             UpdateMeters();
@@ -458,6 +464,31 @@ namespace Shredsquatch.UI
             }
         }
 
+        /// <summary>
+        /// Where the mode's name stands, how far the ghost really is: rewritten a few times a second, so
+        /// it can be read, and only when it has changed.
+        /// </summary>
+        private void UpdateGhostGap(float dt)
+        {
+            GhostRace race = GhostRace.Instance;
+            if (race == null || !race.IsRacing) return;
+
+            _ghostGapIn -= dt;
+            if (_ghostGapIn > 0f) return;
+            _ghostGapIn = GhostText.RefreshSeconds;
+
+            GhostStanding standing = race.Standing;
+            string gap = standing.IsOver
+                ? GhostText.Beaten(standing.BeatenBy)
+                : GhostText.Gap(standing.GapMetres, standing.GapSeconds);
+            if (gap == _shownGhostGap) return;
+            _shownGhostGap = gap;
+            _view.SetText(HudLayout.ModeLabel, gap);
+            _view.SetTextColor(HudLayout.ModeLabel, standing.IsOver ? RewardColor
+                : GhostText.IsLevel(standing.GapMetres) ? WhiteColor
+                : standing.GapMetres > 0.0 ? WarningColor : SafeColor);
+        }
+
         private void HandleRunStarted()
         {
             GameManager gm = GameManager.Instance;
@@ -474,6 +505,9 @@ namespace Shredsquatch.UI
             GameMode mode = gm != null ? gm.CurrentMode : GameMode.Standard;
             _view.SetActive(HudLayout.ModeLabel, mode != GameMode.Standard);
             _view.SetText(HudLayout.ModeLabel, mode.ToString().ToUpperInvariant() + " MODE");
+            _view.SetTextColor(HudLayout.ModeLabel, AccentColor);
+            _shownGhostGap = null;
+            _ghostGapIn = GhostText.RefreshSeconds;
 
             ResetTransients();
         }

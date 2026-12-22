@@ -104,11 +104,11 @@ namespace Shredsquatch.Wildlife
         /// What to do with the rider at riderZ: Place when a bear is due and nothing stands in
         /// its way, Postpone when one is due but the Sasquatch is within SasquatchClear of the
         /// rider (sasquatchDistance: float.MaxValue when it is not out), the rider is down or a
-        /// bear is still out (bearOut). Bears come in Standard runs only, and on the mountain none past LatestZ.
+        /// bear is still out (bearOut). Bears come where the mountain is ridden for itself (GameModes.IsMountain), and on the mountain none past LatestZ.
         /// </summary>
         public BearCall Check(float riderZ, GameMode mode, float sasquatchDistance, bool riderDown, bool bearOut)
         {
-            if (mode != GameMode.Standard || float.IsNaN(riderZ)) return BearCall.Wait;
+            if (!GameModes.IsMountain(mode) || float.IsNaN(riderZ)) return BearCall.Wait;
             if (riderZ > WildlifeRules.LimitZ)
             {
                 if (!CycleIsDue(riderZ)) return BearCall.Wait;

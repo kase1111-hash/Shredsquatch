@@ -29,6 +29,7 @@ namespace Shredsquatch.Tests.PlayMode
         private GameFlowUI _menus;
         private GameObject _eventSystemObj;
         private string _savedProgress;
+        private string _savedTape;
         private int _runsRecorded;
         private int _sales;
 
@@ -37,6 +38,7 @@ namespace Shredsquatch.Tests.PlayMode
         {
             // A hundred kilometres here must not become the machine's best run
             _savedProgress = PlayerPrefs.HasKey(ProgressKey) ? PlayerPrefs.GetString(ProgressKey) : null;
+            _savedTape = PlayerPrefs.HasKey(GhostTapeStore.Key) ? PlayerPrefs.GetString(GhostTapeStore.Key) : null;
             ControlScheme.SetTouch(false);
 
             bool hadEventSystem = Object.FindAnyObjectByType<EventSystem>() != null;
@@ -68,6 +70,8 @@ namespace Shredsquatch.Tests.PlayMode
 
             if (_savedProgress != null) PlayerPrefs.SetString(ProgressKey, _savedProgress);
             else PlayerPrefs.DeleteKey(ProgressKey);
+            if (_savedTape != null) PlayerPrefs.SetString(GhostTapeStore.Key, _savedTape);
+            else PlayerPrefs.DeleteKey(GhostTapeStore.Key);
             PlayerPrefs.Save();
         }
 
@@ -223,6 +227,28 @@ namespace Shredsquatch.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator TheLastCoffee_OpensTheGhostsMode_AndOnlyTheResultsSaySo()
+        {
+            _gameManager.Progress.GhostModeUnlocked = false;
+            Has(100, 100.5f, CoffeeRules.FinishScore);
+            _gameManager.BuyCoffee();
+            Assert.IsTrue(_gameManager.Progress.GhostModeUnlocked, "saved at the counter");
+            Assert.IsFalse(AnyTextShowing("ghost"), "the receipt says nothing");
+
+            yield return new WaitForSecondsRealtime(0.7f);
+            Click(MenuLayout.ReceiptContinue);
+            yield return new WaitForSecondsRealtime(0.5f);
+            Click(MenuLayout.ReceiptContinue);
+            Assert.IsFalse(AnyTextShowing("ghost"), "nor do the credits");
+            yield return new WaitForSecondsRealtime(0.5f);
+            Click(MenuLayout.CreditsSkip);
+            yield return new WaitForSecondsRealtime(0.5f);
+            Click(MenuLayout.CreditsSkip);
+            Assert.IsTrue(IsUp(MenuLayout.OverNews));
+            StringAssert.Contains(PlayerProgress.GhostUnlock, Label(MenuLayout.OverNews).text);
+        }
+
+        [UnityTest]
         public IEnumerator ACoffeeNeedsARider()
         {
             Has(500, 5f, 1000);
@@ -256,6 +282,17 @@ namespace Shredsquatch.Tests.PlayMode
             yield return null;
             WildlifeEvents.Raise(new WildlifeNews(WildlifeMoment.FoxBolted, Vector3.zero, null));
             Assert.AreEqual(1, run.Foxes);
+        }
+
+        // Whether a word can be read anywhere on the pages that are up
+        private static bool AnyTextShowing(string word)
+        {
+            GameObject canvas = GameObject.Find("Menu Canvas");
+            foreach (Text text in canvas.GetComponentsInChildren<Text>(false))
+            {
+                if (text.text.ToLowerInvariant().Contains(word)) return true;
+            }
+            return false;
         }
 
         private void Has(int coins, float km, int score)

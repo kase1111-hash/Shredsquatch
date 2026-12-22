@@ -12,7 +12,7 @@ using Shredsquatch.UI;
 namespace Shredsquatch.Modes
 {
     /// <summary>
-    /// The couloir's rockfall in Standard runs. Boulders break loose ahead of the rider and roll
+    /// The couloir's rockfall, where the mountain is ridden for itself (GameModes.IsMountain). Boulders break loose ahead of the rider and roll
     /// down their gully, or come off its walls: each is announced by an alarm and a ROCKFALL
     /// warning, rumbles louder as the rider closes on it, and knocks the rider down if they meet
     /// it. RockfallSim decides everything; this gives the boulders bodies (pale, snow-dusted rock
@@ -148,7 +148,7 @@ namespace Shredsquatch.Modes
         private void Update()
         {
             GameManager gm = GameManager.Instance;
-            bool run = gm != null && gm.CurrentMode == GameMode.Standard && _rider != null && _physics != null && EnsureSim();
+            bool run = gm != null && GameModes.IsMountain(gm.CurrentMode) && _rider != null && _physics != null && EnsureSim();
 
             if (!run || gm.CurrentState == GameState.MainMenu)
             {

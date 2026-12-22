@@ -648,7 +648,10 @@ namespace Shredsquatch.Player
             return playerAngle <= Constants.Jump.LandingAngleClean;
         }
 
-        private float GetRampBonus(RampType ramp)
+        private float GetRampBonus(RampType ramp) => BonusOf(ramp);
+
+        /// <summary>Metres of height a kind of ramp adds to a plain jump's.</summary>
+        public static float BonusOf(RampType ramp)
         {
             return ramp switch
             {
