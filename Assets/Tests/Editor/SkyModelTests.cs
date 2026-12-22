@@ -314,7 +314,7 @@ namespace Shredsquatch.Tests.Editor
             // The fog lays the horizon's colour over everything past a hundred metres or so, so a
             // grey horizon greys out the whole frame. Blended straight from blue to orange it
             // would pass through grey; from the start line to late dusk it keeps a colour, and
-            // through the night and the sunrise as well.
+            // through the night and the sunrise as well. At 0.08 the frame still looked washed.
             for (int i = 0; i <= (int)Math.Round(MaxKm * 100f); i++)
             {
                 float km = i / 100f;
@@ -322,7 +322,7 @@ namespace Shredsquatch.Tests.Editor
                 float max = Math.Max(haze.R, Math.Max(haze.G, haze.B));
                 float min = Math.Min(haze.R, Math.Min(haze.G, haze.B));
                 Assert.Greater(max, 0f, $"at {km:F2} km");
-                Assert.GreaterOrEqual((max - min) / max, 0.08f, $"at {km:F2} km");
+                Assert.GreaterOrEqual((max - min) / max, 0.15f, $"at {km:F2} km");
             }
         }
 
