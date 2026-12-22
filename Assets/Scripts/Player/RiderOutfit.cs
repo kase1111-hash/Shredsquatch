@@ -12,7 +12,10 @@ namespace Shredsquatch.Player
     /// slot, thickens baggy or fluffy limbs, hangs the gear models on the sockets, and switches
     /// what shows: head and torso pieces only cast shadows in first person, the toy rifle moves
     /// between the back and the hands, the snowball shows while one is held up. Wears the gold
-    /// skis crossed on the back while the run holds them (ShowGoldSkis).
+    /// skis crossed on the back while the run holds them (ShowGoldSkis). Every look but the toy
+    /// soldier, who is moulded in one piece with his boots and base, rides the player's own gear
+    /// (GearSettings, in GearLook's materials): the board, the bindings, the boots, and the hat
+    /// where the outfit lets go of its own.
     /// </summary>
     /// <remarks>
     /// Meshes and materials come from ArtMeshFactory, which builds each once and shares it (by
@@ -45,6 +48,10 @@ namespace Shredsquatch.Player
         private GameObject _goldSkis;
         private bool _wantGoldSkis;
         private bool _goldSkisFailed;
+        private HatStyle _hat;                  // the player's hat that is on; OutfitsOwn: none
+        private HatBounce _bounce;
+        private bool _playerGearFailed;
+        private bool _hatFailed;
 
         /// <param name="template">A lit material in the build whose shader the outfit's materials copy (null: URP Lit).</param>
         /// <param name="firstPerson">Whether the camera starts at the rider's eyes.</param>
@@ -78,7 +85,7 @@ namespace Shredsquatch.Player
         public bool Wear(RiderLook look, ArtColor plastic, ArtColor shade)
         {
             bool sameColour = look != RiderLook.ToySoldier || (Same(plastic, _plastic) && Same(shade, _shade));
-            if (_worn && look == _look && sameColour) return false;
+            if (_worn && look == _look && sameColour && !HatChanged) return false;
 
             RiderOutfitArt art = RiderGearArt.Outfit(look, plastic, shade);
             RemoveGear();
@@ -88,22 +95,30 @@ namespace Shredsquatch.Player
             for (int i = 0; i < RiderGearArt.SlotCount; i++)
             {
                 var slot = (RiderSlot)i;
-                _body.SetMaterial(slot, MaterialFor(art.Surface(slot)));
+                _body.SetMaterial(slot, MaterialFor(art, slot));
                 _body.SetGirth(slot, art.Girth(slot));
             }
-            _body.SetBootsVisible(!art.ModelledBoots);
-            _body.SetBoardVisible(!art.CoveredBoard);
+
+            // The player's gear takes the place of the boots and of whatever the outfit has on its own
+            // board; his hat that of the outfit's. If one cannot be built the outfit's own stays.
+            bool playerGear = !art.CoveredBoard && WearPlayerGear(art);
+            _hat = WearHat(HatFor(art));
+            _body.SetBootsVisible(!playerGear && !art.ModelledBoots);
+            _body.SetBoardVisible(!playerGear && !art.CoveredBoard);
 
             for (int i = 0; i < art.Gear.Count; i++)
             {
                 RiderGear gear = art.Gear[i];
-                Transform root = ArtMeshFactory.AttachModel(gear.Key, gear.Build, _body.Socket(gear.Socket), _template);
-                _gear.Add(root.gameObject);
+                if (playerGear && (gear.Socket == RiderSocket.Board || gear.Socket == RiderSocket.FootLeft || gear.Socket == RiderSocket.FootRight)) continue;
+                if (_hat != HatStyle.OutfitsOwn && gear.Layer == RiderLayer.Hat) continue;
 
-                if (RiderGearArt.HiddenInFirstPerson(gear.Socket))
+                Transform root = ArtMeshFactory.AttachModel(gear.Key, gear.Build, _body.Socket(gear.Socket), _template);
+                AddGear(root, gear.Socket);
+                if (playerGear && (gear.Socket == RiderSocket.ShinLeft || gear.Socket == RiderSocket.ShinRight))
                 {
-                    root.GetComponentsInChildren(true, _scratch);
-                    _headAndTorso.AddRange(_scratch);
+                    // Down the shin is +Y
+                    root.localPosition = new Vector3(0f, -BootArt.CuffLift, 0f);
+                    root.localScale = new Vector3(BootArt.CuffWiden, 1f, BootArt.CuffWiden);
                 }
 
                 switch (gear.Show)
@@ -113,7 +128,6 @@ namespace Shredsquatch.Player
                     case RiderGearShow.Snowball: _snowball.Add(root.gameObject); break;
                 }
             }
-            _scratch.Clear();
 
             _art = art;
             _look = look;
@@ -129,6 +143,121 @@ namespace Shredsquatch.Player
             ApplyGearState();
             return true;
         }
+
+        #region The player's gear
+
+        /// <summary>
+        /// True when the hat now chosen is not the one that is on. Nothing else in GearSettings needs
+        /// dressing again: a colour or a design changes the materials the gear already wears.
+        /// </summary>
+        public bool HatChanged => _worn && _art != null && !_hatFailed && HatFor(_art) != _hat;
+
+        /// <summary>Swing the hat's pom-pom and braids: once a frame, when the body is where it will be drawn.</summary>
+        public void StepHat(float dt)
+        {
+            if (_bounce != null) _bounce.Step(_body.Socket(RiderSocket.Head), dt);
+        }
+
+        /// <summary>Knock the pom-pom, in metres a second.</summary>
+        public void KickHat(float speed)
+        {
+            if (_bounce != null) _bounce.Kick(speed);
+        }
+
+        /// <summary>The rider has been put somewhere else: what hangs on the hat hangs still.</summary>
+        public void ResetHat()
+        {
+            if (_bounce != null) _bounce.Reset();
+        }
+
+        // The hat the player chose, on an outfit that can take its own headgear off
+        private static HatStyle HatFor(RiderOutfitArt art)
+        {
+            return art.TakesHat ? GearSettings.Hat : HatStyle.OutfitsOwn;
+        }
+
+        // The board, the bindings, the boots that never leave them, and the boots' shafts on the shins.
+        // False, with nothing of it left on, when it cannot be built: he then rides the plain block.
+        private bool WearPlayerGear(RiderOutfitArt art)
+        {
+            if (_playerGearFailed) return false;
+
+            int from = _gear.Count;
+            try
+            {
+                ArtColor boots = art.BootColor;
+                GearLook.SetOutfitBoots(new Color(boots.R, boots.G, boots.B));
+
+                float girth = art.Girth(RiderSlot.Shin);
+                string shaft = "Gear/BootShaft/" + girth.ToString("F2", System.Globalization.CultureInfo.InvariantCulture);
+                AttachPlayerGear("Gear/Board", BoardArt.Build, RiderSocket.Board);
+                AttachPlayerGear("Gear/Bindings", BindingArt.Build, RiderSocket.Board);
+                AttachPlayerGear("Gear/Boots", BootArt.BuildPair, RiderSocket.Board);
+                AttachPlayerGear(shaft, () => BootArt.BuildShaft(girth), RiderSocket.ShinLeft);
+                AttachPlayerGear(shaft, () => BootArt.BuildShaft(girth), RiderSocket.ShinRight);
+                return true;
+            }
+            catch (System.Exception ex)
+            {
+                _playerGearFailed = true;
+                TakeOff(from);
+                Debug.LogWarning("[RiderOutfit] Could not build the board and boots; riding the plain ones: " + ex.Message);
+                return false;
+            }
+        }
+
+        // Puts the hat on and says which is on now
+        private HatStyle WearHat(HatStyle style)
+        {
+            if (style == HatStyle.OutfitsOwn || _hatFailed) return HatStyle.OutfitsOwn;
+
+            int from = _gear.Count;
+            try
+            {
+                AttachPlayerGear("Gear/Hat/" + style, () => HatArt.Build(style), RiderSocket.Head);
+                Transform pom = AttachSwinging("Gear/HatPom/" + style, HatArt.Pom(style), HatArt.PomAnchor(style));
+                Transform ties = AttachSwinging("Gear/HatTies/" + style, HatArt.Ties(style), HatArt.TiesAnchor(style));
+                if (pom != null || ties != null) _bounce = new HatBounce(pom, ties);
+                return style;
+            }
+            catch (System.Exception ex)
+            {
+                _hatFailed = true;
+                TakeOff(from);
+                Debug.LogWarning("[RiderOutfit] Could not build the hat " + style + "; wearing the outfit's own: " + ex.Message);
+                return HatStyle.OutfitsOwn;
+            }
+        }
+
+        private Transform AttachSwinging(string key, ArtModel model, Vec3 anchor)
+        {
+            if (model == null) return null;
+            Transform root = AttachPlayerGear(key, () => model, RiderSocket.Head);
+            root.localPosition = new Vector3(anchor.X, anchor.Y, anchor.Z);
+            return root;
+        }
+
+        // A model whose parts wear GearLook's materials by their names
+        private Transform AttachPlayerGear(string key, System.Func<ArtModel> build, RiderSocket socket)
+        {
+            Transform root = ArtMeshFactory.AttachModel(key, build, _body.Socket(socket), _template);
+            AddGear(root, socket);
+            for (int i = 0; i < _scratch.Count; i++)
+            {
+                Renderer part = _scratch[i];
+                if (!GearLook.TryGetSurface(part.name, out GearSurface surface)) continue;
+                part.sharedMaterial = GearLook.For(surface);
+
+                // Too small, or too close against the boot, to be missed in the shadow
+                if (surface == GearSurface.Straps || surface == GearSurface.Metal || surface == GearSurface.BootTrim)
+                {
+                    part.shadowCastingMode = ShadowCastingMode.Off;
+                }
+            }
+            return root;
+        }
+
+        #endregion
 
         /// <summary>
         /// Wear the gold skis crossed on the back (true) or take them off (false). The wish outlasts
@@ -193,22 +322,39 @@ namespace Shredsquatch.Player
         /// <summary>Take the gear off (the body keeps its last colours).</summary>
         public void RemoveGear()
         {
-            for (int i = 0; i < _gear.Count; i++)
-            {
-                GameObject gear = _gear[i];
-                if (gear == null) continue;
-
-                // Destroy waits for the end of the frame: hide it now so old and new never show together
-                gear.SetActive(false);
-                Object.Destroy(gear);
-            }
-            _gear.Clear();
+            TakeOff(0);
+            _bounce = null;
+            _hat = HatStyle.OutfitsOwn;
             _headAndTorso.Clear();
             _stowed.Clear();
             _drawn.Clear();
             _snowball.Clear();
             DetachGoldSkis();
             _worn = false;
+        }
+
+        // Keep a model that has been put on; its renderers are left in _scratch
+        private void AddGear(Transform root, RiderSocket socket)
+        {
+            _gear.Add(root.gameObject);
+            root.GetComponentsInChildren(true, _scratch);
+            if (RiderGearArt.HiddenInFirstPerson(socket)) _headAndTorso.AddRange(_scratch);
+        }
+
+        // Take off everything that was put on after the first count models
+        private void TakeOff(int count)
+        {
+            for (int i = _gear.Count - 1; i >= count; i--)
+            {
+                GameObject gear = _gear[i];
+                _gear.RemoveAt(i);
+                if (gear == null) continue;
+
+                // Destroy waits for the end of the frame: hide it now so old and new never show together
+                gear.SetActive(false);
+                if (Application.isPlaying) Object.Destroy(gear);
+                else Object.DestroyImmediate(gear);
+            }
         }
 
         // Under the torso socket as RiderRig/Socket_Torso/GoldSkis, with the parts "Gold" and
@@ -266,15 +412,18 @@ namespace Shredsquatch.Player
             SetActive(_snowball, _showSnowball);
         }
 
-        private Material MaterialFor(RiderSurface surface)
+        // The slot's own finish, in the cloth its outfit is made of where the piece can show it
+        private Material MaterialFor(RiderOutfitArt art, RiderSlot slot)
         {
+            RiderSurface surface = art.Surface(slot);
             var part = new ArtPart
             {
                 Name = "Rider",
                 Color = surface.Color,
                 Emission = surface.Emission,
                 Smoothness = surface.Smoothness,
-                Metallic = surface.Metallic
+                Metallic = surface.Metallic,
+                Texture = _body.TakesCloth(slot) ? art.Fabric(slot) : ArtTexture.None
             };
             return ArtMeshFactory.GetMaterial(part, _template);
         }

@@ -39,6 +39,10 @@ namespace Shredsquatch.Player
         private const float SnowballHeldWeight = 0.6f;
         private const float SnowballRegrowSeconds = 0.3f;
 
+        // A landing shakes the hat's pom-pom, in metres a second for each second in the air, up to a most
+        private const float LandingHatKick = 0.7f;
+        private const float MaxLandingHatKick = 1.2f;
+
         /// <summary>
         /// The lit material every outfit copies (the board's own, so its shader is sure to be in
         /// the build), for the settings-page preview. Null until a rider has been built.
@@ -130,6 +134,7 @@ namespace Shredsquatch.Player
             }
 
             GameSettings.Changed += RefreshOutfit;
+            GearSettings.Changed += HandleGearChanged;
 
             // Head and torso hide by where the camera really is, not by which view was picked:
             // the switch glides, and the camera is still far off (or still in the head) at first
@@ -167,6 +172,7 @@ namespace Shredsquatch.Player
             }
 
             GameSettings.Changed -= RefreshOutfit;
+            GearSettings.Changed -= HandleGearChanged;
             if (_view != null) _view.OnCameraAtHeadChanged -= HandleCameraAtHead;
 
             if (_outfit != null) _outfit.RemoveGear();
@@ -181,6 +187,7 @@ namespace Shredsquatch.Player
             RiderPose pose = _solver.Step(GatherInput(), Time.deltaTime);
             ApplyPose(pose);
             UpdateGear(pose);
+            if (_outfit != null) _outfit.StepHat(Time.deltaTime);
             UpdateFlash();
         }
 
@@ -222,7 +229,11 @@ namespace Shredsquatch.Player
             _aiming = false;
             _sinceThrow = SnowballRegrowSeconds;
             ApplyPose(_solver.Pose);
-            if (_outfit != null) _outfit.SetGearState(false, false);
+            if (_outfit != null)
+            {
+                _outfit.SetGearState(false, false);
+                _outfit.ResetHat();
+            }
         }
 
         /// <summary>
@@ -275,7 +286,13 @@ namespace Shredsquatch.Player
         public bool OutfitFailed => _outfitFailed;
 
         private void HandleJump(float estimatedAirtime) => _solver.Jump();
-        private void HandleLand(float airTime, bool wasClean) => _solver.Land(airTime);
+
+        private void HandleLand(float airTime, bool wasClean)
+        {
+            _solver.Land(airTime);
+            if (_outfit != null) _outfit.KickHat(Mathf.Min(airTime * LandingHatKick, MaxLandingHatKick));
+        }
+
         private void HandleHeadingCorrected(float deltaDegrees) => _solver.CorrectHeading(deltaDegrees);
         private void HandleEdgeCatch() => _solver.EdgeCatch();
 
@@ -288,6 +305,7 @@ namespace Shredsquatch.Player
             if (_solver == null || _body == null) return;
             _solver.Reset(RidingSwitch);
             ApplyPose(_solver.Pose);
+            if (_outfit != null) _outfit.ResetHat();
         }
 
         private void HandleGoldSkis(bool has)
@@ -308,7 +326,17 @@ namespace Shredsquatch.Player
             _sinceThrow = SnowballRegrowSeconds;
             if (_crevasse == null) _crevasse = GetComponent<CrevasseWatcher>();
             RefreshOutfit();
-            if (_outfit != null) _outfit.SetGearState(false, false);
+            if (_outfit != null)
+            {
+                _outfit.SetGearState(false, false);
+                _outfit.ResetHat();
+            }
+        }
+
+        // Every frame while a colour is dragged: only another hat is something to put on
+        private void HandleGearChanged()
+        {
+            if (_outfit != null && _outfit.HatChanged) RefreshOutfit();
         }
 
         /// <summary>Wear what the settings say. Cheap when nothing changed.</summary>

@@ -1,3 +1,4 @@
+using System;
 using Shredsquatch.Npc;
 
 namespace Shredsquatch.Art
@@ -704,23 +705,51 @@ namespace Shredsquatch.Art
             b.Tube(P(0f, tip + 0.12f, 0f), P(0f, tip + 0.15f, 0f), 0.055f, 0.055f, 6);
         }
 
-        // The board's middle on the snow at the origin, its nose toward +Z
+        // The rows of the board's outline ahead of its middle, and again behind it. It lies flat out to
+        // where its rider rests it on the snow (NpcRig.GearReach).
+        private static readonly float[] BoardRows = { 0f, 0.3f, 0.57f, 0.66f, 0.72f, 0.745f };
+
+        // The board's middle on the snow at the origin, its nose toward +Z: the player's board
+        // (BoardArt) in fewer faces
         private static void Board(ModelBuilder b, Outfit o)
         {
-            float deck = NpcRig.DeckHeight;
-            float half = NpcRig.BoardLength * 0.5f - 0.17f;
+            const float deck = NpcRig.DeckHeight;
+            const float stretch = NpcRig.BoardLength / RiderProportions.BoardLength;
+            const float widen = NpcRig.BoardWidth / RiderProportions.BoardWidth;
+
+            // Round the outline from the tail's left corner: up the right side, down the left
+            int rows = 2 * BoardRows.Length - 1, count = 2 * rows;
+            var foot = new Vec3[count];
+            var top = new Vec3[count];
+            for (int i = 0; i < rows; i++)
+            {
+                int row = i - (BoardRows.Length - 1);
+                float z = MathF.Sign(row) * BoardRows[Math.Abs(row)], half = BoardArt.HalfWidth(z) * widen, up = BoardArt.Kick(z);
+                foot[i] = P(half, up, z * stretch);
+                foot[count - 1 - i] = P(-half, up, z * stretch);
+                top[i] = P(half - 0.005f, up + deck, z * stretch);
+                top[count - 1 - i] = P(-half + 0.005f, up + deck, z * stretch);
+            }
 
             Paint(b, o.Gear);
-            b.Push().Translate(0f, deck * 0.5f, 0f).Box(NpcRig.BoardWidth, deck, half * 2f).Pop();
-            b.Push().Translate(0f, deck * 0.5f, half).RotateX(-20f).Translate(0f, 0f, 0.085f).Box(NpcRig.BoardWidth - 0.02f, deck, 0.17f).Pop();
-            b.Push().Translate(0f, deck * 0.5f, -half).RotateX(20f).Translate(0f, 0f, -0.085f).Box(NpcRig.BoardWidth - 0.02f, deck, 0.17f).Pop();
+            b.Soft(40f);
+            ArtSheet.Strip(b, foot, top, true);
+            for (int i = 0; i + 1 < rows; i++)
+            {
+                int left = count - 1 - i;
+                ArtSheet.Quad(b, top[left], top[i], top[i + 1], top[left - 1]);
+                ArtSheet.Quad(b, foot[i], foot[left], foot[left - 1], foot[i + 1]);
+            }
 
+            Vec3 right = P(1f, 0f, 0f), upwards = P(0f, 1f, 0f), ahead = P(0f, 0f, 1f);
             Paint(b, o.Stripe);
-            b.Push().Translate(0f, deck + 0.003f, 0f).Box(0.07f, 0.006f, half * 2f - 0.1f).Pop();
+            ArtSheet.Block(b, P(0f, deck, 0f), right, upwards, ahead, 0.07f, 0.005f, 1.04f, 0.005f);
 
             Paint(b, o.Dark);
-            b.Push().Translate(0f, deck + 0.015f, NpcRig.StanceHalf).Box(0.24f, 0.03f, 0.15f).Pop();
-            b.Push().Translate(0f, deck + 0.015f, -NpcRig.StanceHalf).Box(0.24f, 0.03f, 0.15f).Pop();
+            for (int end = -1; end <= 1; end += 2)
+            {
+                ArtSheet.Block(b, P(0f, deck, end * NpcRig.StanceHalf), right, upwards, ahead, 0.24f, 0.03f, 0.15f, 0.012f);
+            }
         }
 
         #endregion
