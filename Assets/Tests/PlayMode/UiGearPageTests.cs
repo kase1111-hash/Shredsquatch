@@ -282,6 +282,7 @@ namespace Shredsquatch.Tests.PlayMode
             Click(MenuLayout.GearStraps);
             Assert.AreEqual(GearText.ColourTitle(GearSlot.Straps), Words(MenuLayout.TintTitle));
             Assert.IsFalse(GearSettings.HasColor(GearSlot.Straps));
+            yield return null;      // a page that has just opened waits for a frame with no arrow held
 
             yield return Tap(_keyboard.rightArrowKey);
             Assert.IsTrue(GearSettings.HasColor(GearSlot.Straps), "one press and it is worn");

@@ -40,6 +40,7 @@ namespace Shredsquatch.Tests.PlayMode
         private GameObject _rider;
         private GhostRace _race;
         private GameObject _hudObj;
+        private GameObject _wall;
 
         [UnitySetUp]
         public IEnumerator SetUp()
@@ -67,6 +68,7 @@ namespace Shredsquatch.Tests.PlayMode
             Time.captureDeltaTime = _savedCaptureDeltaTime;
             Time.timeScale = 1f;
             if (_hudObj != null) Object.Destroy(_hudObj);
+            if (_wall != null) Object.Destroy(_wall);     // here, so that a failure does not leave it in the next test's way
             Object.Destroy(_race.gameObject);
             Object.Destroy(_manager.gameObject);
             Object.Destroy(_rider);
@@ -186,9 +188,9 @@ namespace Shredsquatch.Tests.PlayMode
             Restart(GameMode.Ghost);
 
             // Across its whole way, where it will be in a second
-            GameObject wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            wall.transform.position = new Vector3(0f, 0f, 30f);
-            wall.transform.localScale = new Vector3(60f, 20f, 1f);
+            _wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            _wall.transform.position = new Vector3(0f, 0f, 30f);
+            _wall.transform.localScale = new Vector3(60f, 20f, 1f);
 
             float last = float.MinValue;
             for (int i = 0; i < 240; i++)
@@ -196,14 +198,14 @@ namespace Shredsquatch.Tests.PlayMode
                 yield return Slide(Frame, Pace);
                 Vector3 off = _race.Position - _rider.transform.position;
                 Assert.IsTrue(_race.IsShown);
-                Assert.IsTrue(GhostPlace.IsClear(off.x, off.z), "on top of the rider at " + off);
+                // A thousandth over, for the rounding of a place in the world
+                Assert.IsTrue(GhostPlace.IsClear(off.x * 1.001, off.z * 1.001), "on top of the rider at " + off);
                 Assert.Less(Mathf.Abs(off.x), 5f);
                 Assert.Greater(_race.Position.z, last, "held up");
                 last = _race.Position.z;
             }
             Assert.Greater(last, 60f, "through the wall");
             Assert.AreEqual(0.0, _race.Standing.GapMetres, 1.0);
-            Object.Destroy(wall);
         }
 
         [UnityTest]

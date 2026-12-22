@@ -76,6 +76,7 @@ namespace Shredsquatch.Tests.PlayMode
 
             // Act - Move player past spawn distance (5km = 5000m in Z)
             _playerObj.transform.position = new Vector3(0, 0, 5100f);
+            Physics.SyncTransforms();     // or the rider's next move starts from where the controller still has them
 
             // Wait for distance update and spawn check
             yield return new WaitForSeconds(0.2f);

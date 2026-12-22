@@ -240,7 +240,7 @@ namespace Shredsquatch.Tests.PlayMode
             yield return new WaitForSecondsRealtime(0.5f);
             Click(MenuLayout.ReceiptContinue);
             Assert.IsFalse(AnyTextShowing("ghost"), "nor do the credits");
-            yield return new WaitForSecondsRealtime(0.5f);
+            yield return new WaitForSecondsRealtime(1.2f);      // they take no press at first, so a mashed key skips nothing
             Click(MenuLayout.CreditsSkip);
             yield return new WaitForSecondsRealtime(0.5f);
             Click(MenuLayout.CreditsSkip);
