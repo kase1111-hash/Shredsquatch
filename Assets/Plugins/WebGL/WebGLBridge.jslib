@@ -85,6 +85,34 @@ mergeInto(LibraryManager.library, {
         }
     },
 
+    // How many of the screen's own pixels make one CSS px, whatever the page draws at.
+    PageDeviceRatio: function() {
+        return window.devicePixelRatio || 1;
+    },
+
+    // The canvas's size on the page, in CSS px. 0 where it cannot be told.
+    CanvasCssWidth: function() {
+        try {
+            return Module['canvas'].getBoundingClientRect().width || 0;
+        } catch (e) {
+            return 0;
+        }
+    },
+    CanvasCssHeight: function() {
+        try {
+            return Module['canvas'].getBoundingClientRect().height || 0;
+        } catch (e) {
+            return 0;
+        }
+    },
+
+    // Draws this many pixels for one CSS px from the next frame on. The engine reads the page's
+    // devicePixelRatio setting on every frame and sizes the canvas by it, so writing it is enough,
+    // on the play page and on Unity's own.
+    SetDrawingRatio: function(ratio) {
+        if (ratio > 0) Module['devicePixelRatio'] = ratio;
+    },
+
     // 1 once after the page was hidden (another tab or app, a locked phone), then 0 until it is
     // hidden again. A hidden page stops drawing, so the game cannot see it while it happens, and
     // a phone does not always blur the window first. The listeners start with the first call.

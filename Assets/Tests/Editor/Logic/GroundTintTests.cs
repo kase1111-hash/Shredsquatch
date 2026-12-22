@@ -441,7 +441,9 @@ namespace Shredsquatch.Tests.Editor
                         double e = GroundTint.Exposure(slope, laplacian, wz, packed, ice, litter);
                         double t = GroundTint.Tone(forest, laplacian, packed);
 
-                        Assert.AreEqual(GroundTint.U(e), uv[2 * i], 1e-6f, $"U of chunk ({cx}, {cz}) vertex ({x}, {y})");
+                        // A groomed run carries the comb in its U, but not a town's streets
+                        double combed = CourseMap.SectionAt(wz) == CourseSection.Town ? 0 : packed * (1 - Math.Min(1, Math.Max(0, ice)));
+                        Assert.AreEqual(GroundTint.Combed(GroundTint.U(e), combed), uv[2 * i], 1e-6f, $"U of chunk ({cx}, {cz}) vertex ({x}, {y})");
                         Assert.AreEqual(GroundTint.V(t), uv[2 * i + 1], 1e-6f, $"V of chunk ({cx}, {cz}) vertex ({x}, {y})");
 
                         if (packed > 0.5) groomed++;

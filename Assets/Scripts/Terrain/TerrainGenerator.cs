@@ -37,6 +37,8 @@ namespace Shredsquatch.Terrain
         [Header("Prefabs")]
         [SerializeField] private GameObject _chunkPrefab;
         [SerializeField] private Material _terrainMaterial;
+        [Tooltip("The snow with its pattern (Shredsquatch/Snow Ground). Empty, or a shader the device cannot run: plain snow")]
+        [SerializeField] private Material _snowGroundMaterial;
 
         [Header("Obstacle Prefabs")]
         [SerializeField] private GameObject[] _treePrefabs;
@@ -159,6 +161,7 @@ namespace Shredsquatch.Terrain
             }
 
             TintRelease();
+            SnowRelease();
         }
 
         private static void DestroyMaterial(Material material)
@@ -1137,7 +1140,7 @@ namespace Shredsquatch.Terrain
         /// The snow's own material, for snow that lies on the ground and stays there: drifts, caps, the
         /// ground itself (null before the generator has initialised).
         /// </summary>
-        public Material SnowMaterial => _terrainMaterial;
+        public Material SnowMaterial => SnowCover();
 
         /// <summary>
         /// The plain white material under it, with no pattern of the ground's: what every painted part is

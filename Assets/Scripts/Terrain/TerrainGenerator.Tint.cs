@@ -13,7 +13,7 @@ namespace Shredsquatch.Terrain
         private System.Func<double, double, double> _tintGrove;
 
         /// <summary>
-        /// The material every chunk's ground is drawn with: a copy of the snow material whose base
+        /// The material every chunk's ground is drawn with: a copy of the snow's (SnowTemplate) whose base
         /// map is the ground tint's palette (GroundTint) and whose base colour is white, so the
         /// palette alone gives the colour and its plain texel is the snow's own. Made once. Never
         /// _terrainMaterial itself: the park pieces, drifts, props and critters are made from it
@@ -32,7 +32,7 @@ namespace Shredsquatch.Terrain
                 if (_terrainMaterial == null) throw new System.InvalidOperationException("there is no snow material to copy");
 
                 palette = TintBuildPalette();
-                material = new Material(_terrainMaterial) { name = "SnowGround" };
+                material = new Material(SnowTemplate()) { name = "SnowGround" };
 
                 // URP Lit samples _BaseMap with UV0 and no keyword; the built-in shaders call it _MainTex
                 string baseMap = material.HasProperty("_BaseMap") ? "_BaseMap"

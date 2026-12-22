@@ -1,7 +1,7 @@
 namespace Shredsquatch.UI.Layout
 {
     /// <summary>
-    /// The settings' second page, DISPLAY: the frame rate limit and the FPS counter. The settings
+    /// The settings' second page, DISPLAY: the frame rate limit, smooth edges and the FPS counter. The settings
     /// page already has all the rows an ultrawide window or a phone can hold, so DISPLAY shares
     /// BACK's row there and opens this one, which comes in the same four versions.
     /// </summary>
@@ -11,18 +11,19 @@ namespace Shredsquatch.UI.Layout
         public const string SetDisplay = "setDisplay";
 
         public const string DispLimit = "dispLimit";
+        public const string DispEdges = "dispEdges";
         public const string DispFps = "dispFps";
         public const string DispBack = "dispBack";
         public const string DispTitle = "dispTitle";
         public const string DispHint = "dispHint";
         public const string DispNavHint = "dispNavHint";
-        public static readonly string[] DisplayItems = { DispLimit, DispFps, DispBack };
+        public static readonly string[] DisplayItems = { DispLimit, DispEdges, DispFps, DispBack };
 
-        // Three rows, so they take the other pages' size rather than the settings' tight one
+        // Four rows, so they take the other pages' size rather than the settings' tight one
         private const float DisplayWidth = 760f;
-        private const float DisplayHeight = 2f * ItemPitch + ItemHeight;
-        private const float WidePhoneDisplayHeight = 2f * WidePhonePitch + WidePhoneRow;
-        private const float TallPhoneDisplayHeight = 2f * TallPhonePitch + TallPhoneRow;
+        private const float DisplayHeight = 3f * ItemPitch + ItemHeight;
+        private const float WidePhoneDisplayHeight = 3f * WidePhonePitch + WidePhoneRow;
+        private const float TallPhoneDisplayHeight = 3f * TallPhonePitch + TallPhoneRow;
 
         /// <summary>The landscape display page (UiFormat.Wide).</summary>
         public static UiScreen BuildDisplay()
@@ -60,8 +61,9 @@ namespace Shredsquatch.UI.Layout
 
             s.Group("dispMenu", null, UiPlace.Center(0f, 0f, DisplayWidth, DisplayHeight));
             DisplayRow(s, DispLimit, 0, "FRAME RATE LIMIT");
-            DisplayRow(s, DispFps, 1, "FPS COUNTER");
-            s.Button(DispBack, "dispMenu", UiPlace.TopStretch(0f, 2f * ItemPitch, ItemHeight), "BACK", ItemFont, UiColors.Button, UiColors.White);
+            DisplayRow(s, DispEdges, 1, "SMOOTH EDGES");
+            DisplayRow(s, DispFps, 2, "FPS COUNTER");
+            s.Button(DispBack, "dispMenu", UiPlace.TopStretch(0f, 3f * ItemPitch, ItemHeight), "BACK", ItemFont, UiColors.Button, UiColors.White);
 
             // Under the rows: what the row under the cursor is about
             s.Text(DispHint, null, UiPlace.Center(0f, -DisplayHeight * 0.5f - 32f, 1100f, 32f), "", 22, UiColors.Dim, UiAlign.Center);
@@ -74,13 +76,13 @@ namespace Shredsquatch.UI.Layout
         /// <summary>Upright: the title, the rows across the canvas and the hint as one block about the middle.</summary>
         private static void PlaceTallDisplay(UiScreen s)
         {
-            s.Move(DispTitle, UiPlace.Center(0f, 230f, 820f, 84f)).Sized(72);
+            s.Move(DispTitle, UiPlace.Center(0f, DisplayHeight * 0.5f + 117f, 820f, 84f)).Sized(72);
             s.Move("dispMenu", UiPlace.Center(0f, 0f, 852f, DisplayHeight));
             s.Move(DispHint, UiPlace.Center(0f, -DisplayHeight * 0.5f - 46f, 820f, 52f)).Wrapped();
             s.Move(DispNavHint, UiPlace.BottomStretch(TallSide, 40f, TallFooter20)).Wrapped();
         }
 
-        /// <summary>A phone held sideways: the title at the top, three fingertip rows about the middle with the hint under them.</summary>
+        /// <summary>A phone held sideways: the title at the top, four fingertip rows about the middle with the hint under them.</summary>
         private static void PlaceWidePhoneDisplay(UiScreen s)
         {
             s.Move(DispTitle, UiPlace.TopCenter(0f, 12f, 1200f, 72f)).Sized(60);
@@ -95,7 +97,7 @@ namespace Shredsquatch.UI.Layout
         /// <summary>A phone held upright: as upright on a desktop, with fingertip rows.</summary>
         private static void PlaceTallPhoneDisplay(UiScreen s)
         {
-            s.Move(DispTitle, UiPlace.Center(0f, 300f, 820f, 84f)).Sized(72);
+            s.Move(DispTitle, UiPlace.Center(0f, TallPhoneDisplayHeight * 0.5f + 90f, 820f, 84f)).Sized(72);
 
             s.Move("dispMenu", UiPlace.Center(0f, 0f, 852f, TallPhoneDisplayHeight));
             PhoneDisplayRows(s, TallPhonePitch, TallPhoneRow, TallPhoneSettingFont, TallPhoneBackFont);
@@ -108,7 +110,7 @@ namespace Shredsquatch.UI.Layout
         {
             PhoneRows(s, DisplayItems, pitch, height, fontSize);
             s.Find(DispBack).Sized(backFont);
-            foreach (string id in new[] { DispLimit, DispFps })
+            foreach (string id in new[] { DispLimit, DispEdges, DispFps })
             {
                 s.Move(id + ValueSuffix, UiPlace.RightCenter(ValueInset, 0f, ChoiceValueWidth, 44f)).Sized(fontSize);
             }

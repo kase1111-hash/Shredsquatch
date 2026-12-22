@@ -161,6 +161,16 @@ namespace Shredsquatch.Terrain
             return (float)((0.5 + (Columns - 1) * Clamp01(exposure)) / Columns);
         }
 
+        /// <summary>
+        /// The palette's U on snow a groomer has combed (0 to 1): below the first column's centre, down
+        /// to the palette's very edge. The palette is clamped, so the colour is the first column's all
+        /// the way, and SnowGround.shader can tell a groomed run by it and draw the comb's lines there.
+        /// </summary>
+        public static float Combed(float u, double combed)
+        {
+            return u - PlainU * (float)Clamp01(combed);
+        }
+
         /// <summary>The palette's V for a tone (0 to 1): from the first row's centre to the last's.</summary>
         public static float V(double tone)
         {
@@ -438,7 +448,10 @@ namespace Shredsquatch.Terrain
                     double groomed = run.GroomedAt(wx);
                     if (town) groomed = Math.Max(groomed, TownLayout.Packed(seed, wx, wz));
                     if (park) groomed = Math.Max(groomed, TrickParkLayout.Packed(wx, wz));
-                    uv[2 * i] = U(ExposureWith(slope, laplacian, rock, groomed, ice, litter, shift));
+
+                    // A town's streets are packed by its traffic, and ice takes no comb
+                    double combed = town ? 0 : groomed * (1 - ice);
+                    uv[2 * i] = Combed(U(ExposureWith(slope, laplacian, rock, groomed, ice, litter, shift)), combed);
                     uv[2 * i + 1] = V(Tone(forest, laplacian, groomed));
                 }
             }

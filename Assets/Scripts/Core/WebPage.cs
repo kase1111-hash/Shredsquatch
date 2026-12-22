@@ -18,6 +18,18 @@ namespace Shredsquatch.Core
 
         [System.Runtime.InteropServices.DllImport("__Internal")]
         private static extern void SetFrameLimit(int framesPerSecond);
+
+        [System.Runtime.InteropServices.DllImport("__Internal")]
+        private static extern float PageDeviceRatio();
+
+        [System.Runtime.InteropServices.DllImport("__Internal")]
+        private static extern float CanvasCssWidth();
+
+        [System.Runtime.InteropServices.DllImport("__Internal")]
+        private static extern float CanvasCssHeight();
+
+        [System.Runtime.InteropServices.DllImport("__Internal")]
+        private static extern void SetDrawingRatio(float ratio);
 #endif
 
         /// <summary>
@@ -56,6 +68,50 @@ namespace Shredsquatch.Core
                 return 1f;
 #endif
             }
+        }
+
+        /// <summary>
+        /// How many of the screen's own pixels make one CSS px (3 on many phones), whatever the page
+        /// draws at: PixelRatio says that. Pinching or zooming the page can change it. 1 outside a web build.
+        /// </summary>
+        public static float DeviceRatio
+        {
+            get
+            {
+#if UNITY_WEBGL && !UNITY_EDITOR
+                float ratio = PageDeviceRatio();
+                return ratio >= 0.25f && ratio <= 8f ? ratio : 1f;
+#else
+                return 1f;
+#endif
+            }
+        }
+
+        /// <summary>
+        /// The size of the game's canvas in CSS px, 0 by 0 where it is not known and outside a web
+        /// build. It asks the page's layout, so not for every frame.
+        /// </summary>
+        public static void CanvasSize(out float width, out float height)
+        {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            width = CanvasCssWidth();
+            height = CanvasCssHeight();
+#else
+            width = 0f;
+            height = 0f;
+#endif
+        }
+
+        /// <summary>
+        /// Draw this many pixels for one CSS px from the next frame on: Screen.width and PixelRatio
+        /// change with it. The page's own devicePixelRatio setting is only where the game starts.
+        /// Outside a web build it does nothing.
+        /// </summary>
+        public static void SetPixelRatio(float ratio)
+        {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            SetDrawingRatio(ratio);
+#endif
         }
 
         /// <summary>

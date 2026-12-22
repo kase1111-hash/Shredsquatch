@@ -9,15 +9,24 @@ namespace Shredsquatch.UI
         public static string Limit(int limit) => SettingsText.Choice(limit.ToString(), FrameRateRules.Limits.Length > 1);
 
         /// <summary>The counter row's value.</summary>
-        public static string Counter(bool shown) => shown ? "ON" : "OFF";
+        public static string Counter(bool shown) => OnOff(shown);
+
+        /// <summary>The value of a row that is on or off.</summary>
+        public static string OnOff(bool shown) => shown ? "ON" : "OFF";
 
         /// <summary>The line on the settings page while the cursor is on DISPLAY.</summary>
-        public const string PageHint = "The frame rate limit and the FPS counter";
+        public const string PageHint = "Frame rate, smooth edges and the FPS counter";
 
         public const string DefaultLimitHint = "The easiest on the battery and the fans";
         public const string BrowserHint = "A browser draws no more than your screen shows";
         public const string FastHint = "Smoother, on a screen and a computer that keep up";
         public const string CounterHint = "Shows how many frames are drawn each second";
+
+        public const string EdgesOnHint = "Turn this off if the game runs slowly";
+        public const string EdgesOffHint = "Turn this on for smoother, sharper edges";
+
+        /// <summary>The line while the cursor is on the smooth edges row: what the other choice is for.</summary>
+        public static string EdgesHint(bool on) => on ? EdgesOnHint : EdgesOffHint;
 
         /// <summary>
         /// The line while the cursor is on the limit row, for a screen of this rate (frames a second,
