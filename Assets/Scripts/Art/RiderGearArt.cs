@@ -617,10 +617,10 @@ namespace Shredsquatch.Art
             }
 
             Paint(b, pants);
-            float hips = OldTorso(0f) + 0.003f;
-            KnitBand(b, ArtTexture.Weave, -0.06f, 0.02f, hips, hips, 16, 32);
-            KnitBand(b, ArtTexture.Weave, -0.1f, -0.06f, hips * 0.84f, hips, 16, 32);
-            KnitBand(b, ArtTexture.Weave, -0.128f, -0.1f, 0.03f, hips * 0.84f, 16, 32);
+            float hips = OldTorso(0f) + 0.007f;
+            KnitBand(b, ArtTexture.Weave, -0.06f, 0.02f, hips, hips, 20, 40);
+            KnitBand(b, ArtTexture.Weave, -0.1f, -0.06f, hips * 0.84f, hips, 20, 40);
+            KnitBand(b, ArtTexture.Weave, -0.128f, -0.1f, 0.03f, hips * 0.84f, 20, 40);
             return b.Build();
         }
 

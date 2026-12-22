@@ -9,7 +9,8 @@ namespace Shredsquatch.Terrain
     ///
     /// Grain is the snow up close: R how light it is, G and B which way the surface leans (x and z), A a
     /// few single crystals to glint. Wind is the snow further off: R broad, soft patches, G and B the lean
-    /// of wind ripples a couple of metres apart. Each one's R, G and B average 128, in every mipmap too,
+    /// of wind ripples a couple of metres apart, A the pale cracks of the glacier's ice (snow does not look
+    /// at it). Each one's R, G and B average 128, in every mipmap too,
     /// so the pattern fades out by itself with the distance and never changes the snow's colour as a
     /// whole: the ski tracks, drawn with a plain material in the snow's own colours, still match it.
     /// </summary>
@@ -46,6 +47,10 @@ namespace Shredsquatch.Terrain
         private const int RippleV = 7;
         private const double WindContrast = 165;
         private const double WindLean = 210;
+
+        // Plates of ice across the wind's tile, and how far from an edge its crack fades out, in plates
+        private const int CrackCells = 5;
+        private const double CrackWidth = 0.1;
 
         /// <summary>The snow up close (GrainSize a side).</summary>
         public static byte[] Grain()
@@ -105,8 +110,42 @@ namespace Shredsquatch.Terrain
             for (int i = 0; i < patches.Length; i++) patches[i] += 0.22 * ripples[i];
             WriteLevel(patches, WindContrast, 0, pixels);
 
-            for (int i = 0; i < patches.Length; i++) pixels[4 * i + 3] = 255;
+            WriteCracks(n, pixels);
             return pixels;
+        }
+
+        // The edges between plates of ice some three metres across: 255 along an edge, 0 a pixel or two away.
+        // A plate is all that lies nearest its own point, one point to a cell, round from edge to edge.
+        private static void WriteCracks(int size, byte[] pixels)
+        {
+            var wander = new double[size * size];
+            AddNoise(wander, size, 9, 0.7, Seed + 60);
+            AddNoise(wander, size, 21, 0.3, Seed + 61);
+
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    int i = y * size + x;
+                    double u = (double)x * CrackCells / size + wander[i];
+                    double v = (double)y * CrackCells / size + wander[(i + size * size / 2) % (size * size)];
+                    int cu = (int)Math.Floor(u), cv = (int)Math.Floor(v);
+                    double near = double.MaxValue, next = double.MaxValue;
+                    for (int dy = -1; dy <= 1; dy++)
+                    {
+                        for (int dx = -1; dx <= 1; dx++)
+                        {
+                            int kx = (cu + dx + CrackCells) % CrackCells, ky = (cv + dy + CrackCells) % CrackCells;
+                            double ex = cu + dx + 0.5 + 0.8 * Unit(kx, ky, Seed + 62) - u;
+                            double ey = cv + dy + 0.5 + 0.8 * Unit(kx, ky, Seed + 63) - v;
+                            double away = Math.Sqrt(ex * ex + ey * ey);
+                            if (away < near) { next = near; near = away; }
+                            else if (away < next) next = away;
+                        }
+                    }
+                    pixels[4 * i + 3] = (byte)(255 * Math.Max(0, 1 - (next - near) / CrackWidth));
+                }
+            }
         }
 
         // Value noise of this many cells across the tile, -share/2 to share/2, round from edge to edge

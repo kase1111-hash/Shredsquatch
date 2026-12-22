@@ -15,6 +15,7 @@ namespace Shredsquatch.Terrain
         private const float IceSmoothness = 0.75f;
 
         private Material _iceMaterial;
+        private Material _ownIce;           // the same, when it is this generator's to destroy
         private bool _glacierMeshFailed;
         private bool _glacierArtFailed;
 
@@ -48,13 +49,27 @@ namespace Shredsquatch.Terrain
             }
         }
 
-        /// <summary>Made once from the terrain's own material and shared by every glacier chunk.</summary>
+        /// <summary>
+        /// Made once and shared by every glacier chunk: the snow's own shader with its cracks and glow
+        /// switched on, or a plain material where that shader does not run.
+        /// </summary>
         private Material IceMaterial
         {
             get
             {
                 if (_iceMaterial == null)
                 {
+                    Material template = SnowTemplate();
+                    if (template != _terrainMaterial)
+                    {
+                        _iceMaterial = _ownIce = new Material(template) { name = "GlacierIce" };
+                        _ownIce.SetTexture("_BaseMap", Texture2D.whiteTexture);
+                        _ownIce.SetColor("_BaseColor", new Color(IceColor.R, IceColor.G, IceColor.B));
+                        _ownIce.SetColor("_EmissionColor", new Color(IceGlow.R, IceGlow.G, IceGlow.B));
+                        _ownIce.SetFloat("_Smoothness", IceSmoothness);
+                        _ownIce.SetFloat("_ClearCoatMask", 1f);
+                        return _iceMaterial;
+                    }
                     var look = new ArtPart { Name = "GlacierIce", Color = IceColor, Emission = IceGlow, Smoothness = IceSmoothness };
                     _iceMaterial = ArtMeshFactory.GetMaterial(look, PlainMaterial);
                 }

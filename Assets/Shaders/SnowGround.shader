@@ -6,6 +6,9 @@
 // the reflections, the headlamp and the fog, from the same includes and with the same keywords. The ski
 // tracks are drawn over the snow with Lit itself, so any other light would show round every one of them.
 //
+// The glacier's ice is the same with _ClearCoatMask at 1 (Lit's own value, which does nothing without its
+// keyword): pale cracks between plates, and the material's glow, brighter and darker with the pattern.
+//
 // _SnowPattern is set for all snow at once (TerrainGenerator.Snow.cs): how strong the grain, the lean,
 // the comb's lines and the glints are. It starts at 0, where this is Lit's plain snow. It is not a
 // property and LitInput's block of properties is taken whole: that keeps the SRP batcher going.
@@ -126,6 +129,11 @@ Shader "Shredsquatch/Snow Ground"
                 half blink = frac(grain.a * 9.0 + dot(data.viewDirectionWS.xz, half2(7.0, 11.0)));
                 half glint = saturate(grain.a * 3.0 - 1.0) * saturate(blink * 4.0 - 2.6);
                 surface.albedo += _SnowPattern.w * glint * lies * saturate(1.4 - input.uv.x * 6.0);
+
+                // Ice: at night there is only its glow, so the pattern has to show in that too
+                half crack = _ClearCoatMask * wind.a * lies;
+                surface.albedo = lerp(surface.albedo, half3(0.95, 0.98, 1.0), 0.6 * crack);
+                surface.emission = _ClearCoatMask * _EmissionColor.rgb * (1.0 + 2.0 * crack + 4.0 * _SnowPattern.x * lies * level);
 
                 data.normalWS = normalize(data.normalWS + lies * half3(
                     _SnowPattern.y * lean.x + _SnowPattern.z * comb * side, 0.0, _SnowPattern.y * lean.y));

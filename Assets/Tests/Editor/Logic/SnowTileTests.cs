@@ -93,6 +93,25 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void TheIcesCracks_AreThinLines_AllOverTheTile_WithNoSeam()
+        {
+            byte[] wind = SnowTile.Wind();
+            const int n = SnowTile.WindSize;
+            int lit = 0, seam = 0, inside = 0;
+            for (int y = 0; y < n; y++)
+            {
+                for (int x = 0; x < n; x++)
+                {
+                    int here = wind[4 * (y * n + x) + 3], right = wind[4 * (y * n + (x + 1) % n) + 3];
+                    if (here > 64) lit++;
+                    if (x == n - 1) seam += System.Math.Abs(here - right); else inside += System.Math.Abs(here - right);
+                }
+            }
+            Assert.That(lit / (double)(n * n), Is.InRange(0.04, 0.3));
+            Assert.Less(seam / (double)n, 2.5 * inside / (n * (n - 1.0)), "no jump where the tile meets itself");
+        }
+
+        [Test]
         public void ThePatterns_AreTheSameEveryTime()
         {
             CollectionAssert.AreEqual(SnowTile.Grain(), SnowTile.Grain());
