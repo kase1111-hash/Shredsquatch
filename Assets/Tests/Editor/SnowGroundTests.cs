@@ -23,7 +23,8 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual("Assets/Shaders/SnowGround.shader", AssetDatabase.GetAssetPath(shader));
             Assert.IsTrue(shader.isSupported);
             Assert.IsFalse(ShaderUtil.ShaderHasError(shader));
-            Assert.AreEqual(3, shader.passCount, "drawn, casting a shadow, and for the depth");
+            // passCount is that of the shader in use, which is the fallback's until the pipeline has drawn a frame
+            Assert.AreEqual(3, ShaderUtil.GetShaderData(shader).GetSubshader(0).PassCount, "drawn, casting a shadow, and for the depth");
         }
 
         [Test]
