@@ -6,7 +6,8 @@ namespace Shredsquatch.Core
 {
     /// <summary>
     /// Global error handling and recovery system.
-    /// Catches unhandled exceptions and attempts to recover gracefully.
+    /// Counts unhandled exceptions, and when they go on (RecoveryRule) has every system recover, which
+    /// ends the run. An error that is only logged, the engine's own included, never ends a run.
     /// </summary>
     public class ErrorRecoveryManager : MonoBehaviour
     {
@@ -18,7 +19,7 @@ namespace Shredsquatch.Core
         [SerializeField] private bool _logToConsole = true;
 
         // Error tracking
-        private Queue<float> _recentErrorTimes = new Queue<float>();
+        private RecoveryRule _rule;
         private int _totalErrors;
         private bool _isRecovering;
 
@@ -40,6 +41,7 @@ namespace Shredsquatch.Core
             }
             Instance = this;
             DontDestroyOnLoad(gameObject);
+            _rule = new RecoveryRule(_maxErrorsBeforeReset, _errorWindowSeconds);
 
             // Subscribe to Unity's error logging
             Application.logMessageReceived += HandleLogMessage;
@@ -52,10 +54,7 @@ namespace Shredsquatch.Core
 
         private void HandleLogMessage(string condition, string stackTrace, LogType type)
         {
-            if (type == LogType.Exception || type == LogType.Error)
-            {
-                RecordError(condition, stackTrace, type == LogType.Exception);
-            }
+            if (type == LogType.Exception) RecordError();
         }
 
         /// <summary>
@@ -124,30 +123,14 @@ namespace Shredsquatch.Core
                 Debug.LogWarning($"[ErrorRecovery] Caught exception: {message}\n{ex.StackTrace}");
             }
 
-            RecordError(message, ex.StackTrace, true);
+            RecordError();
             OnErrorCaught?.Invoke(ex);
         }
 
-        private void RecordError(string message, string stackTrace, bool isException)
+        private void RecordError()
         {
-            float currentTime = Time.unscaledTime;
             _totalErrors++;
-
-            // Track recent errors
-            _recentErrorTimes.Enqueue(currentTime);
-
-            // Remove old errors outside the window
-            while (_recentErrorTimes.Count > 0 &&
-                   currentTime - _recentErrorTimes.Peek() > _errorWindowSeconds)
-            {
-                _recentErrorTimes.Dequeue();
-            }
-
-            // Check if we've hit the error threshold
-            if (_recentErrorTimes.Count >= _maxErrorsBeforeReset && !_isRecovering)
-            {
-                AttemptRecovery();
-            }
+            if (_rule != null && _rule.Add(Time.realtimeSinceStartupAsDouble) && !_isRecovering) AttemptRecovery();
         }
 
         /// <summary>
@@ -158,17 +141,17 @@ namespace Shredsquatch.Core
             if (_isRecovering) return;
 
             _isRecovering = true;
-            OnRecoveryStarted?.Invoke();
+            SafeExecution.TryInvoke(OnRecoveryStarted, "OnRecoveryStarted");
 
             if (_logToConsole)
             {
-                Debug.LogWarning($"[ErrorRecovery] Too many errors ({_recentErrorTimes.Count} in {_errorWindowSeconds}s). Attempting recovery...");
+                Debug.LogWarning($"[ErrorRecovery] Exceptions keep coming ({_totalErrors} so far). Attempting recovery...");
             }
 
             bool allRecovered = true;
 
             // Try to recover each system
-            foreach (var system in _recoverableSystems)
+            foreach (var system in _recoverableSystems.ToArray())
             {
                 try
                 {
@@ -192,7 +175,7 @@ namespace Shredsquatch.Core
             }
 
             // Clear error history after recovery attempt
-            _recentErrorTimes.Clear();
+            _rule?.Forget();
             _isRecovering = false;
 
             if (allRecovered)
@@ -233,7 +216,7 @@ namespace Shredsquatch.Core
             }
 
             // Clear error history
-            _recentErrorTimes.Clear();
+            _rule?.Forget();
             _totalErrors = 0;
         }
 
@@ -242,7 +225,7 @@ namespace Shredsquatch.Core
         /// </summary>
         public (int total, int recent) GetErrorStats()
         {
-            return (_totalErrors, _recentErrorTimes.Count);
+            return (_totalErrors, _rule != null ? _rule.Recent : 0);
         }
     }
 

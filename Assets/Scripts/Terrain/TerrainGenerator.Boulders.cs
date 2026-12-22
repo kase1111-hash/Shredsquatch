@@ -220,7 +220,7 @@ namespace Shredsquatch.Terrain
         // One ramp's deck: ridden like the ground, icy underfoot, with its own takeoff
         private void BouldersAddRampSolid(BoulderWork work, BoulderRamp ramp)
         {
-            Mesh mesh = ArtMeshFactory.BuildMesh("BoulderRampSolid", BoulderRampArt.Solid(in ramp, work.OriginX, work.OriginZ, work.Ground));
+            Mesh mesh = ArtMeshFactory.BuildMesh("BoulderRampSolid", BoulderRampArt.Solid(in ramp, work.OriginX, work.OriginZ, work.Ground), forCollider: true);
             if (!_boulderMeshes.TryGetValue(work.Chunk, out List<Mesh> meshes))
             {
                 meshes = new List<Mesh>();

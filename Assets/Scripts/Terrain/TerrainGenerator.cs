@@ -324,23 +324,23 @@ namespace Shredsquatch.Terrain
             Vector3 worldPos = GetChunkWorldPosition(coord);
             chunkObj.transform.position = worldPos;
 
-            // Generate heightmap with downhill slope bias. NoiseGenerator samples by vertex
-            // index, so the offset must advance by (resolution - 1) vertices per chunk for
-            // neighbouring chunks to line up seamlessly.
-            Vector2 noiseOffset = new Vector2(coord.x, coord.y) * (_chunkResolution - 1);
-            float[,] apronMap = GenerateHeightMap(coord, noiseOffset);
-            float[,] heightMap = ExtractInterior(apronMap);
-
-            // Height curve is already applied in GenerateHeightMap (before the slope bias). The apron
-            // gives border vertices the same normals as the neighbouring chunk's matching vertices.
-            // On the glacier the mesh also gets its ice and its crevasse holes.
-            // Ground colour per vertex (earth on steep ground, forest floor under the groves) as
-            // coordinates into the ground material's palette; null leaves the plain snow
-            Vector2[] tint = BuildGroundTint(coord, apronMap);
-            GenerateChunkMesh(chunk, coord, heightMap, apronMap, tint);
-
             try
             {
+                // Generate heightmap with downhill slope bias. NoiseGenerator samples by vertex
+                // index, so the offset must advance by (resolution - 1) vertices per chunk for
+                // neighbouring chunks to line up seamlessly.
+                Vector2 noiseOffset = new Vector2(coord.x, coord.y) * (_chunkResolution - 1);
+                float[,] apronMap = GenerateHeightMap(coord, noiseOffset);
+                float[,] heightMap = ExtractInterior(apronMap);
+
+                // Height curve is already applied in GenerateHeightMap (before the slope bias). The apron
+                // gives border vertices the same normals as the neighbouring chunk's matching vertices.
+                // On the glacier the mesh also gets its ice and its crevasse holes.
+                // Ground colour per vertex (earth on steep ground, forest floor under the groves) as
+                // coordinates into the ground material's palette; null leaves the plain snow
+                Vector2[] tint = BuildGroundTint(coord, apronMap);
+                GenerateChunkMesh(chunk, coord, heightMap, apronMap, tint);
+
                 // Spawn obstacles based on distance/zone
                 SpawnObstacles(chunk, coord, heightMap);
 
@@ -364,6 +364,12 @@ namespace Shredsquatch.Terrain
                 Sections_Add(chunk, coord);
                 RailLines_AddChunk(chunk, coord);
                 Crags_AddChunk(chunk, coord);
+            }
+            catch (System.Exception ex)
+            {
+                // Kept as far as it got: a chunk left out here would stand about unowned and be built
+                // again on the next frame, and the one after
+                Debug.LogError($"[TerrainGenerator] Chunk {coord} was not finished: {ex.Message}\n{ex.StackTrace}");
             }
             finally
             {
@@ -666,8 +672,8 @@ namespace Shredsquatch.Terrain
             }
             catch (System.Exception e)
             {
-                // A throw here would orphan the chunk and regenerate it every frame
-                Debug.LogException(e);
+                // Said without LogException, which counts towards a recovery. The slope goes on without them.
+                Debug.LogError($"[TerrainGenerator] Park features left out of chunk {chunk.ChunkCoord}: {e.Message}\n{e.StackTrace}");
             }
         }
 
@@ -1247,13 +1253,19 @@ namespace Shredsquatch.Terrain
             _seededRandom = new System.Random(_seed);
 
             GenerateInitialChunks();
+            _rebuiltFrame = Time.frameCount;
         }
+
+        private int _rebuiltFrame = -1;     // when the whole mountain was last built again
 
         /// <summary>
         /// IRecoverable implementation - clear bad chunks and reset generation state.
         /// </summary>
         public void AttemptRecovery()
         {
+            // The game manager's own recovery goes back to the title, which has just built it all again
+            if (_rebuiltFrame == Time.frameCount) return;
+
             // Clear the generation queue
             _chunksToGenerate.Clear();
             _queuedChunks.Clear();
