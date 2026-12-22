@@ -87,6 +87,15 @@ namespace Shredsquatch.UI
             return rider == RiderSkinType.Classic || rider == RiderSkinType.LostHiker || rider == RiderSkinType.NeonRad;
         }
 
+        /// <summary>
+        /// Whether the hat page's colours change anything: on every hat it lists, and on the classic rider's
+        /// own, which is one of them. Another outfit's own hat keeps its colours.
+        /// </summary>
+        public static bool HatTakesColours(RiderSkinType rider, HatStyle hat)
+        {
+            return hat != HatStyle.OutfitsOwn || rider == RiderSkinType.Classic;
+        }
+
         /// <summary>Whether the outfit shows the board, the boots and the bindings: a toy is one piece from helmet to base.</summary>
         public static bool ShowsGear(RiderSkinType rider) => rider != RiderSkinType.ToySoldier;
 

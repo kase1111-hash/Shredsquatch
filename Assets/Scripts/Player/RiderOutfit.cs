@@ -102,7 +102,7 @@ namespace Shredsquatch.Player
             // The player's gear takes the place of the boots and of whatever the outfit has on its own
             // board; his hat that of the outfit's. If one cannot be built the outfit's own stays.
             bool playerGear = !art.CoveredBoard && WearPlayerGear(art);
-            _hat = WearHat(HatFor(art));
+            _hat = WearHat(art.HatWorn(GearSettings.Hat));
             _body.SetBootsVisible(!playerGear && !art.ModelledBoots);
             _body.SetBoardVisible(!playerGear && !art.CoveredBoard);
 
@@ -150,7 +150,7 @@ namespace Shredsquatch.Player
         /// True when the hat now chosen is not the one that is on. Nothing else in GearSettings needs
         /// dressing again: a colour or a design changes the materials the gear already wears.
         /// </summary>
-        public bool HatChanged => _worn && _art != null && !_hatFailed && HatFor(_art) != _hat;
+        public bool HatChanged => _worn && _art != null && !_hatFailed && _art.HatWorn(GearSettings.Hat) != _hat;
 
         /// <summary>Swing the hat's pom-pom and braids: once a frame, when the body is where it will be drawn.</summary>
         public void StepHat(float dt)
@@ -168,12 +168,6 @@ namespace Shredsquatch.Player
         public void ResetHat()
         {
             if (_bounce != null) _bounce.Reset();
-        }
-
-        // The hat the player chose, on an outfit that can take its own headgear off
-        private static HatStyle HatFor(RiderOutfitArt art)
-        {
-            return art.TakesHat ? GearSettings.Hat : HatStyle.OutfitsOwn;
         }
 
         // The board, the bindings, the boots that never leave them, and the boots' shafts on the shins.

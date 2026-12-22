@@ -355,10 +355,12 @@ namespace Shredsquatch.UI
             AfterSettingChanged();
         }
 
+        private bool HatTakesColours() => GearText.HatTakesColours(CurrentRider(BestDistance()).Type, GearSettings.Hat);
+
         /// <summary>The colours are the hat's own: with the outfit's headgear on there is nothing to colour, and the line says so.</summary>
         private bool NoHatOfHisOwn()
         {
-            if (GearSettings.Hat != HatStyle.OutfitsOwn) return false;
+            if (HatTakesColours()) return false;
             PlayUi(SoundId.UiBack);
             Note(GearText.NoHatHint, true);
             return true;
@@ -400,7 +402,7 @@ namespace Shredsquatch.UI
         private void RefreshHat()
         {
             UiView view = _views[Page.Hat];
-            bool own = GearSettings.Hat != HatStyle.OutfitsOwn;
+            bool own = HatTakesColours();
             view.SetText(MenuLayout.HatStyle + MenuLayout.ValueSuffix, SettingsText.Choice(GearText.Hat(GearSettings.Hat), true));
             view.SetText(MenuLayout.HatColours + MenuLayout.ValueSuffix,
                 SettingsText.Choice(GearText.HatColours(GearSettings.GetColor(GearSlot.Hat), GearSettings.GetColor(GearSlot.HatTrim)), own));
@@ -510,12 +512,12 @@ namespace Shredsquatch.UI
             }
         }
 
-        private static string HatHintFor(string id)
+        private string HatHintFor(string id)
         {
             switch (id)
             {
                 case MenuLayout.HatStyle: return GearText.HatHint(GearSettings.Hat);
-                case MenuLayout.HatColours: return GearSettings.Hat == HatStyle.OutfitsOwn ? GearText.NoHatHint : GearText.HatPairsHint;
+                case MenuLayout.HatColours: return HatTakesColours() ? GearText.HatPairsHint : GearText.NoHatHint;
                 case MenuLayout.HatMain: return GearText.ColourHint(GearSlot.Hat, true);
                 case MenuLayout.HatTrim: return GearText.ColourHint(GearSlot.HatTrim, true);
                 default: return string.Empty;

@@ -157,6 +157,16 @@ namespace Shredsquatch.Art
         /// </summary>
         public HatStyle OwnHat = HatStyle.OutfitsOwn;
 
+        /// <summary>
+        /// The hat of HatArt's the outfit wears when this one is picked. OutfitsOwn: none of them, and the
+        /// outfit's own Hat gear is worn; otherwise that gear stays off.
+        /// </summary>
+        public HatStyle HatWorn(HatStyle picked)
+        {
+            if (!TakesHat) return HatStyle.OutfitsOwn;
+            return picked != HatStyle.OutfitsOwn ? picked : OwnHat;
+        }
+
         /// <summary>The outfit's own boot colour: what the boots are until the player picks one.</summary>
         public ArtColor BootColor => Surface(RiderSlot.Foot).Color;
 
@@ -340,7 +350,7 @@ namespace Shredsquatch.Art
 
             outfit.Add("Rider/Classic/Face", RiderSocket.Head, RiderGearShow.Always, RiderLayer.Face, ClassicFace);
             outfit.Add("Rider/Classic/Hat", RiderSocket.Head, RiderGearShow.Always, RiderLayer.Hat, ClassicHat);
-            outfit.Add("Rider/Classic/Jacket", RiderSocket.Torso, RiderGearShow.Always, () => ClassicJacket(trim));
+            outfit.Add("Rider/Classic/Jacket", RiderSocket.Torso, RiderGearShow.Always, () => ClassicJacket(trim, pants));
             outfit.AddPair("Rider/Classic/Cuff", RiderSocket.ForearmLeft, RiderSocket.ForearmRight, () => ClassicCuff(trim));
             AddSnowball(outfit);
             return outfit;
@@ -581,14 +591,16 @@ namespace Shredsquatch.Art
             return RiderBodyArt.OldRadius(RiderProportions.NeckHeight, RiderProportions.TorsoThickness, 1f, y);
         }
 
-        // A stand-up collar, a hem band and a zip down the front
-        private static ArtModel ClassicJacket(Finish trim)
+        // A stand-up collar, a hem band and a zip down the front, and the seat of the pants under the hem:
+        // the torso, all of it jacket, goes on below its own hips
+        private static ArtModel ClassicJacket(Finish trim, Finish pants)
         {
             var b = new ModelBuilder("ClassicJacket");
             Paint(b, trim);
             KnitBand(b, ArtTexture.Rib, 0.525f, 0.565f, OldTorso(0.525f) + 0.01f, OldTorso(0.565f) + 0.012f, 20, 20);
             KnitBand(b, ArtTexture.Rib, 0.565f, 0.6f, OldTorso(0.565f) + 0.012f, OldTorso(0.6f) + 0.016f, 20, 20);
             KnitBand(b, ArtTexture.Rib, 0f, 0.045f, OldTorso(0f) + 0.012f, OldTorso(0.045f) + 0.01f, 20, 40);
+            KnitLip(b, 0f, OldTorso(0f) - 0.02f, OldTorso(0f) + 0.012f, 20, false);
 
             // The zip is of the same part and no cloth: all of it wears one lit spot of the ribbing
             b.Soft(0f);
@@ -603,6 +615,12 @@ namespace Shredsquatch.Art
                 ZipQuad(b, a + inner, a, e, e + inner);
                 ZipQuad(b, c, c + inner, d + inner, d);
             }
+
+            Paint(b, pants);
+            float hips = OldTorso(0f) + 0.003f;
+            KnitBand(b, ArtTexture.Weave, -0.06f, 0.02f, hips, hips, 16, 32);
+            KnitBand(b, ArtTexture.Weave, -0.1f, -0.06f, hips * 0.84f, hips, 16, 32);
+            KnitBand(b, ArtTexture.Weave, -0.128f, -0.1f, 0.03f, hips * 0.84f, 16, 32);
             return b.Build();
         }
 
@@ -619,6 +637,8 @@ namespace Shredsquatch.Art
             var b = new ModelBuilder("ClassicCuff");
             Paint(b, trim);
             KnitBand(b, ArtTexture.Rib, 0.255f, 0.305f, 0.053f, 0.052f, 12, 12);
+            KnitLip(b, 0.255f, 0.035f, 0.053f, 12, false);
+            KnitLip(b, 0.305f, 0.03f, 0.052f, 12, true);
             return b.Build();
         }
 
@@ -1029,6 +1049,22 @@ namespace Shredsquatch.Art
                 Vec2 ua = new Vec2(i * round, v0), uc = new Vec2((i + 1) * round, v0), ud = new Vec2((i + 1) * round, v1), ue = new Vec2(i * round, v1);
                 b.Triangle(a, c, d, ua, uc, ud);
                 b.Triangle(a, d, e, ua, ud, ue);
+            }
+        }
+
+        // The turned edge that closes a KnitBand's end: without it the open tube shows its far side as gaps.
+        // All of it wears one lit spot of the cloth, as the zip does.
+        private static void KnitLip(ModelBuilder b, float y, float inner, float outer, int sides, bool facingUp)
+        {
+            var spot = new Vec2(0.125f, 0.125f);
+            for (int i = 0; i < sides; i++)
+            {
+                float a0 = MathF.PI * 2f * i / sides, a1 = MathF.PI * 2f * (i + 1) / sides;
+                Vec3 d0 = V(MathF.Sin(a0), 0f, MathF.Cos(a0)), d1 = V(MathF.Sin(a1), 0f, MathF.Cos(a1)), up = V(0f, y, 0f);
+                Vec3 i0 = d0 * inner + up, i1 = d1 * inner + up, o0 = d0 * outer + up, o1 = d1 * outer + up;
+                if (!facingUp) (i0, i1, o0, o1) = (i1, i0, o1, o0);
+                b.Triangle(i0, o0, o1, spot, spot, spot);
+                b.Triangle(i0, o1, i1, spot, spot, spot);
             }
         }
 

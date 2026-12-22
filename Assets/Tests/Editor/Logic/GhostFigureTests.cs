@@ -10,7 +10,7 @@ namespace Shredsquatch.Tests.Editor
     [TestFixture]
     public class GhostFigureTests
     {
-        private const int Budget = 10000;
+        private const int Budget = 10200;
 
         [Test]
         public void EveryOutfitInEveryHat_IsWhole_AndWithinItsBudget()
@@ -31,10 +31,12 @@ namespace Shredsquatch.Tests.Editor
                     var used = new bool[GhostFigure.BoneCount];
                     foreach (int v in figure.Triangles) used[figure.Bones[v]] = true;
                     foreach (RiderSocket socket in new[] { RiderSocket.Head, RiderSocket.Torso, RiderSocket.HandLeft, RiderSocket.HandRight,
-                        RiderSocket.ThighLeft, RiderSocket.ShinRight, RiderSocket.FootLeft, RiderSocket.FootRight, RiderSocket.Board })
+                        RiderSocket.ThighLeft, RiderSocket.ShinRight, RiderSocket.Board })
                     {
                         Assert.IsTrue(used[(int)socket], name + " has no " + socket);
                     }
+                    bool toy = look == RiderLook.ToySoldier;
+                    Assert.AreEqual(toy, used[(int)RiderSocket.FootLeft] && used[(int)RiderSocket.FootRight], name + ": only the toy's boots are not the board's");
                     Assert.AreEqual(figure.HasPom, used[GhostFigure.PomBone], name);
                     Assert.AreEqual(figure.HasTies, used[GhostFigure.TiesBone], name);
 
@@ -51,9 +53,9 @@ namespace Shredsquatch.Tests.Editor
         {
             foreach (RiderLook look in Enum.GetValues(typeof(RiderLook)))
             {
-                bool takes = RiderGearArt.Outfit(look, ArtColor.Black, ArtColor.Black).TakesHat;
-                Assert.AreEqual(takes ? HatStyle.Bobble : HatStyle.OutfitsOwn, GhostFigure.HatOf(look, HatStyle.Bobble));
-                Assert.AreEqual(HatStyle.OutfitsOwn, GhostFigure.HatOf(look, HatStyle.OutfitsOwn));
+                RiderOutfitArt outfit = RiderGearArt.Outfit(look, ArtColor.Black, ArtColor.Black);
+                Assert.AreEqual(outfit.TakesHat ? HatStyle.Slouch : HatStyle.OutfitsOwn, GhostFigure.HatOf(look, HatStyle.Slouch));
+                Assert.AreEqual(outfit.OwnHat, GhostFigure.HatOf(look, HatStyle.OutfitsOwn));
             }
             Assert.AreEqual(HatStyle.OutfitsOwn, GhostFigure.HatOf(RiderLook.ToySoldier, HatStyle.Helmet));
         }

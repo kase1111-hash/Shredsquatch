@@ -117,6 +117,25 @@ namespace Shredsquatch.Art
             return b.Build();
         }
 
+        /// <summary>An outfit's own shin gear (a hem, a fur cuff) moved up and widened to lie over the shaft.</summary>
+        public static ArtModel OverTheBoot(ArtModel cuff)
+        {
+            var over = new ArtModel { Name = cuff.Name };
+            foreach (ArtPart part in cuff.Parts)
+            {
+                ArtPart moved = part.CopyFinish();
+                moved.CarryUvs(part, 0, part.Vertices.Count);
+                for (int i = 0; i < part.Vertices.Count; i++)
+                {
+                    Vec3 v = part.Vertices[i], n = part.Normals[i];
+                    moved.Vertices.Add(new Vec3(v.X * CuffWiden, v.Y - CuffLift, v.Z * CuffWiden));
+                    moved.Normals.Add(new Vec3(n.X / CuffWiden, n.Y, n.Z / CuffWiden).Normalized());
+                }
+                over.Parts.Add(moved);
+            }
+            return over;
+        }
+
         /// <summary>
         /// The padded shaft round the end of the shin, the same for both legs. girth is how much thicker than
         /// the plain body the outfit's shins are (RiderOutfitArt.Girth): the shaft goes over the trousers.

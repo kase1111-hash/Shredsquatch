@@ -39,10 +39,6 @@ namespace Shredsquatch.Player
         private const float SnowballHeldWeight = 0.6f;
         private const float SnowballRegrowSeconds = 0.3f;
 
-        // A landing shakes the hat's pom-pom, in metres a second for each second in the air, up to a most
-        private const float LandingHatKick = 0.7f;
-        private const float MaxLandingHatKick = 1.2f;
-
         /// <summary>
         /// The lit material every outfit copies (the board's own, so its shader is sure to be in
         /// the build), for the settings-page preview. Null until a rider has been built.
@@ -287,11 +283,8 @@ namespace Shredsquatch.Player
 
         private void HandleJump(float estimatedAirtime) => _solver.Jump();
 
-        private void HandleLand(float airTime, bool wasClean)
-        {
-            _solver.Land(airTime);
-            if (_outfit != null) _outfit.KickHat(Mathf.Min(airTime * LandingHatKick, MaxLandingHatKick));
-        }
+        // The hat's pom-pom needs no knock of its own: it feels the head go down
+        private void HandleLand(float airTime, bool wasClean) => _solver.Land(airTime);
 
         private void HandleHeadingCorrected(float deltaDegrees) => _solver.CorrectHeading(deltaDegrees);
         private void HandleEdgeCatch() => _solver.EdgeCatch();

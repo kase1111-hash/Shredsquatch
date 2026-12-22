@@ -47,9 +47,9 @@ namespace Shredsquatch.Art
         private const float SteelUnder = 0.0035f;
 
         // Rows along the board: up to the widest place, and then round each end
-        private const int FlatRows = 5;
+        private const int FlatRows = 4;
         private const int KickRows = 2;
-        private const int TipRows = 9;
+        private const int TipRows = 8;
 
         // The parts' colours where they are not worn with GearLook's materials
         private static readonly ArtColor FaceColor = new ArtColor(0.1f, 0.1f, 0.15f);

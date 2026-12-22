@@ -216,6 +216,8 @@ namespace Shredsquatch.Tests.Editor
                 var grey = new ArtColor(0.5f, 0.5f, 0.5f);
                 RiderOutfitArt outfit = RiderGearArt.Outfit((RiderLook)Enum.Parse(typeof(RiderLook), rider.Type.ToString()), grey, grey);
                 Assert.AreEqual(outfit.TakesHat, GearText.TakesHat(rider.Type), rider.Name);
+                Assert.AreEqual(outfit.OwnHat != HatStyle.OutfitsOwn, GearText.HatTakesColours(rider.Type, HatStyle.OutfitsOwn), rider.Name);
+                Assert.IsTrue(GearText.HatTakesColours(rider.Type, HatStyle.Slouch), rider.Name);
                 Assert.AreEqual(!outfit.CoveredBoard, GearText.ShowsGear(rider.Type), rider.Name);
                 Assert.AreEqual(outfit.TakesHat, GearText.Caption(rider, true, "X") == "X", rider.Name);
             }

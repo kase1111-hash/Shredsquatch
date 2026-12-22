@@ -31,44 +31,44 @@ namespace Shredsquatch.Modes
         // Vertices that are the same in every way are one: most of a smooth part's are
         private readonly Dictionary<Corner, int> _corners = new Dictionary<Corner, int>();
 
-        /// <summary>The hat a look really wears when this one is chosen: its own where it takes no other.</summary>
+        /// <summary>The hat of HatArt's a look really wears when this one is chosen; OutfitsOwn when its own is none of them.</summary>
         public static HatStyle HatOf(RiderLook look, HatStyle chosen)
         {
-            return RiderGearArt.Outfit(look, ArtColor.Black, ArtColor.Black).TakesHat ? chosen : HatStyle.OutfitsOwn;
+            return RiderGearArt.Outfit(look, ArtColor.Black, ArtColor.Black).HatWorn(chosen);
         }
 
         public static GhostFigure Build(RiderLook look, HatStyle chosen)
         {
             RiderOutfitArt outfit = RiderGearArt.Outfit(look, ArtColor.Black, ArtColor.Black);
-            HatStyle hat = outfit.TakesHat ? chosen : HatStyle.OutfitsOwn;
+            HatStyle hat = outfit.HatWorn(chosen);
             var figure = new GhostFigure();
 
             // The toy soldier is moulded in one with his own boots and base; everyone else wears what is modelled
             bool moulded = look == RiderLook.ToySoldier;
-            ArtModel bootLeft = moulded ? null : BootArt.Build(true);
-            ArtModel bootRight = moulded ? null : BootArt.Build(false);
-            bool boots = !moulded && bootLeft.TriangleCount > 0 && bootRight.TriangleCount > 0;
-
-            figure.AddBody(outfit, !boots && !outfit.ModelledBoots);
+            figure.AddBody(outfit);
             for (int i = 0; i < outfit.Gear.Count; i++)
             {
                 RiderGear gear = outfit.Gear[i];
                 if (gear.Show == RiderGearShow.Drawn || gear.Show == RiderGearShow.Snowball) continue;
                 if (gear.Layer == RiderLayer.Hat && hat != HatStyle.OutfitsOwn) continue;
                 if (gear.Socket == RiderSocket.Board && !moulded) continue;
-                if ((gear.Socket == RiderSocket.FootLeft || gear.Socket == RiderSocket.FootRight) && boots) continue;
-                figure.Add(gear.Build(), (int)gear.Socket);
+                if ((gear.Socket == RiderSocket.FootLeft || gear.Socket == RiderSocket.FootRight) && !moulded) continue;
+
+                ArtModel model = gear.Build();
+                bool cuff = !moulded && (gear.Socket == RiderSocket.ShinLeft || gear.Socket == RiderSocket.ShinRight);
+                figure.Add(cuff ? BootArt.OverTheBoot(model) : model, (int)gear.Socket);
             }
 
             if (!moulded)
             {
                 figure.Add(BoardArt.Build(), (int)RiderSocket.Board);
                 figure.Add(BindingArt.Build(), (int)RiderSocket.Board);
-            }
-            if (boots)
-            {
-                figure.Add(bootLeft, (int)RiderSocket.FootLeft);
-                figure.Add(bootRight, (int)RiderSocket.FootRight);
+
+                // As RiderOutfit wears them: the shells stand in the bindings, the shafts lean with the shins
+                figure.Add(BootArt.BuildPair(), (int)RiderSocket.Board);
+                ArtModel shaft = BootArt.BuildShaft(outfit.Girth(RiderSlot.Shin));
+                figure.Add(shaft, (int)RiderSocket.ShinLeft);
+                figure.Add(shaft, (int)RiderSocket.ShinRight);
             }
             if (hat != HatStyle.OutfitsOwn)
             {
@@ -83,13 +83,13 @@ namespace Shredsquatch.Modes
             return figure;
         }
 
-        private void AddBody(RiderOutfitArt outfit, bool feet)
+        private void AddBody(RiderOutfitArt outfit)
         {
             for (int i = 0; i < RiderGearArt.SocketCount; i++)
             {
                 var socket = (RiderSocket)i;
                 if (!TryPieceOf(socket, out RiderBodyPiece piece)) continue;
-                if (piece == RiderBodyPiece.Foot && !feet) continue;
+                if (piece == RiderBodyPiece.Foot) continue;       // in boots, his own or the toy's
 
                 // Thicker clothes, as RiderBody.SetGirth has them: limbs across, mittens all over
                 RiderSlot slot = RiderBodyArt.SlotOf(socket);

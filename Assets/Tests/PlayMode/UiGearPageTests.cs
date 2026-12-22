@@ -209,8 +209,7 @@ namespace Shredsquatch.Tests.PlayMode
             yield return Tap(_keyboard.enterKey);
             Assert.IsTrue(IsUp(MenuLayout.HatStyle));
             yield return Tap(_keyboard.downArrowKey);
-            yield return Tap(_keyboard.rightArrowKey);
-            Assert.AreEqual(GearText.NoHatHint, Words(MenuLayout.HatHint), "the outfit's own has no colours to choose");
+            Assert.AreEqual(GearText.HatPairsHint, Words(MenuLayout.HatHint), "the classic rider's own hat is one of these");
             yield return Tap(_keyboard.upArrowKey);
             yield return Tap(_keyboard.rightArrowKey);
             Assert.AreEqual(Gear.Next(HatStyle.OutfitsOwn, 1), GearSettings.Hat);
