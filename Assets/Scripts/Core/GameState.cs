@@ -88,7 +88,7 @@ namespace Shredsquatch.Core
     public class RunStats
     {
         public float Distance;
-        public int TrickCount;
+        public int TrickCount;           // air tricks landed; grinds have a count of their own
         public int TrickScore;
         public float MaxSpeed;
         public int MaxCombo;
@@ -107,8 +107,8 @@ namespace Shredsquatch.Core
         public int Grabs;
         public int BestTrick;            // points: the best single trick
         public int Grinds;               // grinds landed
-        public float GrindMetres;
-        public float LongestGrind;       // metres
+        public float GrindMetres;        // paid for, landed or not
+        public float LongestGrind;       // metres, landed or not
         public int NearMisses;           // brushed past a tree or a rock and rode on
         public int Slaloms;              // courses finished
         public int CleanSlaloms;         // ...of them, the ones with no gate missed
@@ -230,6 +230,15 @@ namespace Shredsquatch.Core
         public void RecordGrind(float metres)
         {
             Grinds++;
+            RecordGrindMetres(metres);
+        }
+
+        /// <summary>
+        /// Metres ground that count without a grind landed: the part of a long line ridden before
+        /// falling off it, which is paid for too.
+        /// </summary>
+        public void RecordGrindMetres(float metres)
+        {
             if (!(metres > 0f)) return;
             GrindMetres += metres;
             if (metres > LongestGrind) LongestGrind = metres;

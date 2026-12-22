@@ -54,15 +54,15 @@ namespace Shredsquatch.UI.Layout
         public static readonly string[] OverItems = { OverAgain, OverMenu };
 
         /// <summary>
-        /// The results rows, top to bottom. GameFlowUI writes a value for each, and leaves out
+        /// The results rows, top to bottom. ResultsText writes a value for each, and leaves out
         /// the targets row (and its value) for a run that hit nothing.
         /// </summary>
         public static readonly string[] OverRows =
         {
-            "Distance", "Trick score", "Tricks landed", "Best combo", "Targets hit",
+            "Distance", "Trick score", "Tricks landed", "Grinds", "Best combo", "Targets hit",
             "Top speed", "Coins", "Time", "Bonus", "Total score"
         };
-        public const int OverTargetsRow = 4;
+        public const int OverTargetsRow = 5;
 
         // Settings
         public const string SetMaster = "setMaster";
@@ -169,6 +169,7 @@ namespace Shredsquatch.UI.Layout
         private const float TallPhonePitch = TallPhoneRow + TallPhoneGap;
         private const int TallPhoneRowFont = 48;
         private const int TallPhoneText = 31;
+        private const int TallPhoneNumbers = 30;    // the results' eleven rows, still 10 px on the smallest phone
         private const int TallPhoneSettingFont = 32;
         private const float TallPhoneMenuHeight = 3f * TallPhonePitch + TallPhoneRow;
 
@@ -481,16 +482,16 @@ namespace Shredsquatch.UI.Layout
             s.Text(OverTitle, null, UiPlace.TopStretch(40f, 70f, 150f), "SQUATCHED!", 128, UiColors.White, UiAlign.Center, true);
             s.Text(OverSubtitle, null, UiPlace.TopStretch(60f, 226f, 44f), "", 32, UiColors.Ice, UiAlign.Center);
 
-            // Left: the run's numbers, labels and values as two aligned columns. Ten lines of
-            // 30 px text are about 345 px, which is what the panel has under its title.
-            s.Panel(OverStatsPanel, null, UiPlace.Center(-320f, -42f, 600f, 440f), UiColors.Panel);
+            // Left: the run's numbers, labels and values as two aligned columns. Eleven lines
+            // of 30 px text are about 380 px, which is what the panel has under its title.
+            s.Panel(OverStatsPanel, null, UiPlace.Center(-320f, -42f, 600f, 466f), UiColors.Panel);
             s.Text("overStatsTitle", OverStatsPanel, UiPlace.TopStretch(28f, 16f, 36f), "THIS RUN", 26, UiColors.Ice, UiAlign.Left, true);
             s.Text(OverLabels, OverStatsPanel, UiPlace.Stretch(28f, 20f, 28f, 64f),
                 string.Join("\n", OverRows), 30, UiColors.Dim, UiAlign.TopLeft);
             s.Text(OverValues, OverStatsPanel, UiPlace.Stretch(28f, 20f, 28f, 64f), "", 30, UiColors.White, UiAlign.TopRight, true);
 
             // Right: what the run earned
-            s.Panel(OverNewsPanel, null, UiPlace.Center(320f, -42f, 600f, 440f), UiColors.Panel);
+            s.Panel(OverNewsPanel, null, UiPlace.Center(320f, -42f, 600f, 466f), UiColors.Panel);
             s.Text(OverBadge, OverNewsPanel, UiPlace.TopStretch(28f, 16f, 44f), "", 34, UiColors.Gold, UiAlign.Left, true);
             s.Text(OverNews, OverNewsPanel, UiPlace.Stretch(28f, 20f, 28f, 72f), "", 26, UiColors.White, UiAlign.TopLeft);
 
@@ -504,7 +505,7 @@ namespace Shredsquatch.UI.Layout
 
         /// <summary>
         /// Upright: the title over the run's numbers over what it earned, as one block about the
-        /// middle (each panel a little shorter than side by side; ten rows of 28 px still fit),
+        /// middle (each panel a little shorter than side by side; eleven rows of 28 px still fit),
         /// and the two buttons at the bottom, under the thumbs.
         /// </summary>
         private static void PlaceTallGameOver(UiScreen s)
@@ -512,7 +513,7 @@ namespace Shredsquatch.UI.Layout
             s.Move(OverTitle, UiPlace.Center(0f, 552f, 820f, 104f)).Sized(88);
             s.Move(OverSubtitle, UiPlace.Center(0f, 463f, 820f, 66f)).Sized(28).Wrapped();
 
-            s.Move(OverStatsPanel, UiPlace.Center(0f, 208f, 600f, 420f));
+            s.Move(OverStatsPanel, UiPlace.Center(0f, 208f, 600f, 432f));
             s.Move(OverLabels, UiPlace.Stretch(28f, 16f, 28f, 60f)).Sized(28);
             s.Move(OverValues, UiPlace.Stretch(28f, 16f, 28f, 60f)).Sized(28);
             s.Move(OverNewsPanel, UiPlace.Center(0f, -224f, 600f, 420f));
@@ -524,8 +525,8 @@ namespace Shredsquatch.UI.Layout
 
         /// <summary>
         /// A phone held sideways: the title higher and smaller, the two panels centred between the
-        /// subtitle and the buttons, and the buttons a fingertip tall over the footer. Ten lines
-        /// of 30 units fill 345 of the 406 the numbers have, and what the run earned has room for
+        /// subtitle and the buttons, and the buttons a fingertip tall over the footer. Eleven lines
+        /// of 30 units fill 380 of the 406 the numbers have, and what the run earned has room for
         /// eleven, as on a desktop. The panels are wider than a desktop's so that the longest line
         /// of news ("Unlocked: Classic Yeti and Abominable skins", which never wraps) fits at 30.
         /// </summary>
@@ -551,7 +552,8 @@ namespace Shredsquatch.UI.Layout
         /// what it earned, and the two buttons over the footer, under the thumbs. The block is
         /// centred between the canvas's top and the buttons, which is 112 units over the middle
         /// whatever the height: on the squarest upright canvas (1290 tall) it fills that space to
-        /// within 7 units of either end. Each panel holds ten lines of 31 units, and is wide enough
+        /// within 7 units of either end. The numbers are eleven lines of 30 units and what the run
+        /// earned has room for ten of 31, and each panel is wide enough
         /// for the longest line of news, which never wraps.
         /// </summary>
         private static void PlaceTallPhoneGameOver(UiScreen s)
@@ -559,10 +561,10 @@ namespace Shredsquatch.UI.Layout
             s.Move(OverTitle, UiPlace.Center(0f, 596f, 820f, 84f)).Sized(72);
             s.Move(OverSubtitle, UiPlace.Center(0f, 516f, 820f, 72f)).Sized(TallPhoneText);
 
-            s.Move(OverStatsPanel, UiPlace.Center(0f, 253f, TallPhoneOverPanel, 434f));
-            s.Move("overStatsTitle", UiPlace.TopStretch(PhoneOverPadding, 16f, 36f)).Sized(TallPhoneText);
-            s.Move(OverLabels, UiPlace.Stretch(PhoneOverPadding, 16f, PhoneOverPadding, 60f)).Sized(TallPhoneText);
-            s.Move(OverValues, UiPlace.Stretch(PhoneOverPadding, 16f, PhoneOverPadding, 60f)).Sized(TallPhoneText);
+            s.Move(OverStatsPanel, UiPlace.Center(0f, 256f, TallPhoneOverPanel, 444f));
+            s.Move("overStatsTitle", UiPlace.TopStretch(PhoneOverPadding, 12f, 36f)).Sized(TallPhoneText);
+            s.Move(OverLabels, UiPlace.Stretch(PhoneOverPadding, 10f, PhoneOverPadding, 54f)).Sized(TallPhoneNumbers);
+            s.Move(OverValues, UiPlace.Stretch(PhoneOverPadding, 10f, PhoneOverPadding, 54f)).Sized(TallPhoneNumbers);
             s.Move(OverNewsPanel, UiPlace.Center(0f, -193f, TallPhoneOverPanel, 442f));
             s.Move(OverNews, UiPlace.Stretch(PhoneOverPadding, 16f, PhoneOverPadding, 68f)).Sized(TallPhoneText);
 

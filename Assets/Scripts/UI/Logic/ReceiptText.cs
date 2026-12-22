@@ -1,19 +1,25 @@
 using System.Collections.Generic;
+using System.Text;
 using Shredsquatch.Core;
 using Shredsquatch.UI.Layout;
 
 namespace Shredsquatch.UI
 {
     /// <summary>
-    /// What the coffee bar's till prints: a label at the left and a value at the right on every
-    /// line. The coins, the time, the distance, the snowballs, the bears and the snowmen are on every
-    /// receipt; whatever else the run counted follows until the paper is full. The two kinds of
-    /// sale print the same receipt: nothing here may read GameManager.LastSale. Engine-free.
+    /// What the coffee bar's till prints. First the lines on every receipt, one under another: the
+    /// coins, the time, the distance, the snowballs, the bears and the snowmen. Then, after a blank
+    /// line and in two columns, everything else the run counted that is above zero, however much
+    /// that is: a slip that outgrows the screen slides (ReceiptSlide). A label stands at the left of
+    /// its line or column and its value at the right. The two kinds of sale print the same receipt:
+    /// nothing here may read GameManager.LastSale. Engine-free.
     /// </summary>
     public static class ReceiptText
     {
-        /// <summary>Lines the paper has room for in every version of the page.</summary>
-        public const int MaxLines = 18;
+        /// <summary>The lines on every receipt, the blank one after the coins among them.</summary>
+        public const int FixedLines = 11;
+
+        /// <summary>A count's label, a space and its value: what a column holds in every version of the page.</summary>
+        public const int ColumnCharacters = 23;
 
         /// <summary>The shop's name, over the lines.</summary>
         public const string Head = "COFFEE BAR";
@@ -25,8 +31,8 @@ namespace Shredsquatch.UI
         public const string NoThrows = "--";
 
         /// <summary>
-        /// Fill labels and values (cleared first) with the receipt for the coffee this run has just
-        /// bought: as many of one as of the other, MaxLines at most.
+        /// Fill labels and values (cleared first) with the FixedLines lines of the receipt for the
+        /// coffee this run has just bought.
         /// </summary>
         public static void Build(RunStats run, List<string> labels, List<string> values)
         {
@@ -46,18 +52,100 @@ namespace Shredsquatch.UI
             Add(labels, values, "Snowball hits", HitRate(run));
             Add(labels, values, "Bears tagged", UiText.Number(run.TimesFrom(ScoreSource.Bear)));
             Add(labels, values, "Snowmen disassembled", UiText.Number(run.TimesFrom(ScoreSource.Snowman)));
+        }
 
-            Extra(labels, values, "Balloons popped", run.TimesFrom(ScoreSource.Balloon));
-            Extra(labels, values, "Signs hit", run.TimesFrom(ScoreSource.WarningSign) + run.TimesFrom(ScoreSource.InfoSign));
-            Extra(labels, values, "Trees switched off", run.TimesFrom(ScoreSource.ChristmasTree));
-            Extra(labels, values, "Sasquatches shaken off", run.TimesFrom(ScoreSource.Escape) + run.TimesFrom(ScoreSource.GiveUp));
-            Extra(labels, values, "Tricks landed", run.TrickCount);
-            Extra(labels, values, "Metres ground", (int)run.GrindMetres);
-            Extra(labels, values, "Slalom gates", run.TimesFrom(ScoreSource.SlalomGate));
-            Extra(labels, values, "Foxes found", run.Foxes);
-            Extra(labels, values, "Flocks put up", run.Flocks);
-            Extra(labels, values, "Elk herds scattered", run.Herds);
-            Extra(labels, values, "Wipeouts", run.Wipeouts);
+        /// <summary>
+        /// Fill labels and values (cleared first) with everything else the run counted, in reading
+        /// order: the first goes to the left column, the second to the right one beside it, and so on.
+        /// </summary>
+        public static void BuildCounts(RunStats run, List<string> labels, List<string> values)
+        {
+            labels.Clear();
+            values.Clear();
+            if (run == null) return;
+
+            // Tricks and grinds mean what they mean on the results and the credits
+            Count(labels, values, "Tricks landed", run.TimesFrom(ScoreSource.Trick));
+            Count(labels, values, "Grinds", run.TimesFrom(ScoreSource.Grind));
+            Count(labels, values, "Best trick", run.BestTrick);
+            Count(labels, values, "Metres ground", (int)run.GrindMetres);
+            if (run.MaxCombo > 0) Add(labels, values, "Best combo", "x" + UiText.Number(run.MaxCombo));
+            if (run.LongestGrind >= 1f) Add(labels, values, "Longest grind", UiText.Number((int)run.LongestGrind) + " m");
+            Count(labels, values, "Grabs", run.Grabs);
+            Count(labels, values, "Perfect pops", run.TimesFrom(ScoreSource.PerfectPop));
+
+            Count(labels, values, "Slalom gates", run.TimesFrom(ScoreSource.SlalomGate));
+            Count(labels, values, "Slaloms finished", run.Slaloms);
+            Count(labels, values, "Clean slaloms", run.CleanSlaloms);
+            Count(labels, values, "Slalom bonuses", run.TimesFrom(ScoreSource.SlalomBonus));
+
+            Count(labels, values, "Cars jumped", run.TimesFrom(ScoreSource.CarHop));
+            Count(labels, values, "Plows jumped", run.TimesFrom(ScoreSource.PlowHop));
+            Count(labels, values, "Chairs hopped", run.TimesFrom(ScoreSource.ChairHop));
+            Count(labels, values, "Gondolas hopped", run.TimesFrom(ScoreSource.CabinHop));
+            Count(labels, values, "Boulders hopped", run.TimesFrom(ScoreSource.BoulderHop));
+            Count(labels, values, "Obstacles brushed", run.NearMisses);
+            Count(labels, values, "Car close calls", run.TimesFrom(ScoreSource.TrafficCloseCall));
+            Count(labels, values, "Rock close calls", run.TimesFrom(ScoreSource.RockCloseCall));
+
+            Count(labels, values, "Balloons popped", run.TimesFrom(ScoreSource.Balloon));
+            Count(labels, values, "Signs hit", run.TimesFrom(ScoreSource.WarningSign) + run.TimesFrom(ScoreSource.InfoSign));
+            Count(labels, values, "Trees switched off", run.TimesFrom(ScoreSource.ChristmasTree));
+            Count(labels, values, "Moguls mugged", run.TimesFrom(ScoreSource.Mogul));
+            Count(labels, values, "Sasquatch escapes", run.TimesFrom(ScoreSource.Escape) + run.TimesFrom(ScoreSource.GiveUp));
+            Count(labels, values, "Sasquatches dazed", run.TimesFrom(ScoreSource.SasquatchStun));
+
+            Count(labels, values, "Foxes found", run.Foxes);
+            Count(labels, values, "Flocks put up", run.Flocks);
+            Count(labels, values, "Elk herds scattered", run.Herds);
+            Count(labels, values, "Power-ups", run.Powerups);
+            Count(labels, values, "Wipeouts", run.Wipeouts);
+            Count(labels, values, "Sweats worked up", run.TimesFrom(ScoreSource.Sweat));
+            Count(labels, values, "Odds and ends", run.TimesFrom(ScoreSource.Other));
+
+            // The one just bought has its line at the top
+            if (run.Coffees > 1) Count(labels, values, "Coffees so far", run.Coffees);
+            if (run.MaxSpeed > 0f) Add(labels, values, "Top speed", UiText.Whole(run.MaxSpeed) + " km/h");
+        }
+
+        /// <summary>The lines that many counts take, two on each.</summary>
+        public static int CountRows(int counts) => (counts + 1) / 2;
+
+        /// <summary>The lines of a receipt with that many counts, the blank one before them included.</summary>
+        public static int Lines(int counts) => counts > 0 ? FixedLines + 1 + CountRows(counts) : FixedLines;
+
+        /// <summary>The rows of counts among the first printed lines of the receipt.</summary>
+        public static int RowsPrinted(int printed, int counts)
+        {
+            int rows = printed - FixedLines - 1;
+            int all = CountRows(counts);
+            return rows < 0 ? 0 : rows < all ? rows : all;
+        }
+
+        /// <summary>
+        /// Write one side of the receipt (a list from Build) as far as it is printed.
+        /// </summary>
+        public static void Write(StringBuilder to, List<string> lines, int printed)
+        {
+            to.Length = 0;
+            for (int i = 0; i < lines.Count && i < printed; i++) to.Append(i > 0 ? "\n" : string.Empty).Append(lines[i]);
+        }
+
+        /// <summary>
+        /// Write one column of a list from BuildCounts (0 the left, 1 the right), rows rows of it,
+        /// after blank lines that put it under the lines above in a text of the same size.
+        /// </summary>
+        public static void WriteColumn(StringBuilder to, List<string> counts, int column, int rows)
+        {
+            to.Length = 0;
+            if (rows <= 0) return;
+            to.Append('\n', FixedLines + 1);
+            for (int i = 0; i < rows; i++)
+            {
+                if (i > 0) to.Append('\n');
+                int at = i * 2 + column;
+                if (at < counts.Count) to.Append(counts[at]);
+            }
         }
 
         /// <summary>"63% (36 of 57)", or "--" with nothing thrown.</summary>
@@ -67,9 +155,9 @@ namespace Shredsquatch.UI
             return UiText.Percent(run.HitRate) + " (" + UiText.Number(run.Hits) + " of " + UiText.Number(run.Throws) + ")";
         }
 
-        private static void Extra(List<string> labels, List<string> values, string label, int count)
+        private static void Count(List<string> labels, List<string> values, string label, int count)
         {
-            if (count > 0 && labels.Count < MaxLines) Add(labels, values, label, UiText.Number(count));
+            if (count > 0) Add(labels, values, label, UiText.Number(count));
         }
 
         private static void Add(List<string> labels, List<string> values, string label, string value)

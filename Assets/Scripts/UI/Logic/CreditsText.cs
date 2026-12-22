@@ -91,6 +91,10 @@ namespace Shredsquatch.UI
                 Row("Longest without a wipeout", UiText.Km(run.LongestCleanStretch));
                 Tally("Coins collected", run.CoinsCollected);
                 Tally("Coins spent on coffee", run.CoinsSpent);
+
+                // What the total below was multiplied by, as the results page says it
+                if (run.StreakMultiplier > 1f) Row("Streak bonus", UiText.Times(run.StreakMultiplier));
+                if (run.SpeedMultiplier > 1f) Row("Speed bonus", UiText.Times(run.SpeedMultiplier));
                 Row("Total score", UiText.Tenths(run.CalculateTotalScore()));
                 Gap();
             }

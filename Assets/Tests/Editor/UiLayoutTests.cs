@@ -544,14 +544,14 @@ namespace Shredsquatch.Tests.Editor
             }
 
             // The results labels and values are two columns of the same lines: GameFlowUI writes
-            // ten values (distance, trick score, tricks, combo, targets, speed, coins, time, bonus,
-            // total), or nine for a run that hit no targets
+            // eleven values (distance, trick score, tricks, grinds, combo, targets, speed, coins, time,
+            // bonus, total), or ten for a run that hit no targets
             int labelLines = over.Find(MenuLayout.OverLabels).Text.Split('\n').Length;
-            Assert.AreEqual(10, labelLines);
+            Assert.AreEqual(11, labelLines);
             Assert.AreEqual(MenuLayout.OverRows.Length, labelLines);
             Assert.AreEqual("Targets hit", MenuLayout.OverRows[MenuLayout.OverTargetsRow]);
 
-            // ...and ten lines of that size have to fit the panel they are in (a line of Unity's
+            // ...and eleven lines of that size have to fit the panel they are in (a line of Unity's
             // built-in font is 1.15 x its size), on a phone held sideways too
             foreach (bool phone in Versions)
             {

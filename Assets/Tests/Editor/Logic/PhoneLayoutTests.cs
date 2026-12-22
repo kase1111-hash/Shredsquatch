@@ -903,14 +903,15 @@ namespace Shredsquatch.Tests.Editor
                 UiScreen pause = menus[1];
                 AssertFits(pause, Solve(pause, c), MenuLayout.PauseStats, LongestRunSoFar(), c);
 
-                // Results: the ten lines of numbers, as many of what the run earned, and the
+                // Results: the eleven lines of numbers, ten of what the run earned, and the
                 // longest way to say how it ended
                 UiScreen over = menus[2];
                 Dictionary<string, UiRect> o = Solve(over, c);
-                foreach (string id in new[] { MenuLayout.OverLabels, MenuLayout.OverValues, MenuLayout.OverNews })
+                foreach (string id in new[] { MenuLayout.OverLabels, MenuLayout.OverValues })
                 {
                     AssertHoldsLines(over, o, id, MenuLayout.OverRows.Length, c);
                 }
+                AssertHoldsLines(over, o, MenuLayout.OverNews, 10, c);
                 foreach (RunEndReason reason in System.Enum.GetValues(typeof(RunEndReason)))
                 {
                     AssertFits(over, o, MenuLayout.OverSubtitle, RunEndText.Subtitle(reason, UiText.Km(999.99f)), c);

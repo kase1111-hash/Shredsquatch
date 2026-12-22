@@ -46,10 +46,32 @@ namespace Shredsquatch.Tests.Editor
             var labels = new List<string>();
             var values = new List<string>();
             ReceiptText.Build(run, labels, values);
+            Assert.AreEqual(ReceiptText.FixedLines, labels.Count);
+            List<string[]> rows = Rows(labels, values);
+            rows.AddRange(Counts(run));
+            return rows;
+        }
+
+        /// <summary>What the receipt has in its two columns, in reading order.</summary>
+        private static List<string[]> Counts(RunStats run)
+        {
+            var labels = new List<string>();
+            var values = new List<string>();
+            ReceiptText.BuildCounts(run, labels, values);
+            return Rows(labels, values);
+        }
+
+        private static List<string[]> Rows(List<string> labels, List<string> values)
+        {
             Assert.AreEqual(labels.Count, values.Count);
             var rows = new List<string[]>();
             for (int i = 0; i < labels.Count; i++) rows.Add(new[] { labels[i], values[i] });
             return rows;
+        }
+
+        private static string Text(List<string[]> rows)
+        {
+            return string.Join("\n", rows.ConvertAll(r => r[0] + " " + r[1]));
         }
 
         private static string Value(List<string[]> rows, string label)
@@ -124,12 +146,182 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void EverySource_IsCountedOnTheReceipt()
+        {
+            foreach (ScoreSource source in Enum.GetValues(typeof(ScoreSource)))
+            {
+                // The coins are the receipt's first line, and the bears and the snowmen are on every one
+                if (source == ScoreSource.Coin) continue;
+                var run = new RunStats { CoinsCollected = 100 };
+                run.BuyCoffee();
+                for (int i = 0; i < 37; i++) run.AddPoints(source, 10);
+                List<string[]> rows = Receipt(run).FindAll(r => r[1] == "37");
+                Assert.AreEqual(1, rows.Count, source + " has one line of its own");
+                if (source != ScoreSource.Bear && source != ScoreSource.Snowman) Assert.AreEqual(1, Counts(run).Count, source.ToString());
+            }
+        }
+
+        [Test]
+        public void EveryNumberTheRunKeeps_IsOnTheReceipt()
+        {
+            // The ones that are not, and why: a new one has to be put on the receipt or named here
+            var aside = new Dictionary<string, string>
+            {
+                { nameof(RunStats.TrickCount), "tricks landed go by their source, as grinds do" },
+                { nameof(RunStats.Grinds), "grinds go by their source, the lines fallen off included" },
+                { nameof(RunStats.TargetsHit), "each kind of target has its own line" },
+                { nameof(RunStats.TargetPoints), "in the trick score" },
+                { nameof(RunStats.CleanSince), "where a stretch began, not a count" },
+                { nameof(RunStats.BestCleanStretch), "a distance, on the credits" },
+                { nameof(RunStats.Hits), "a share of the throws" }
+            };
+            var plain = new RunStats { CoinsCollected = 500 };
+            string without = Text(Receipt(plain));
+            foreach (System.Reflection.FieldInfo field in typeof(RunStats).GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance))
+            {
+                var run = new RunStats { CoinsCollected = 500 };
+                field.SetValue(run, Convert.ChangeType(7, field.FieldType));
+                Assert.AreEqual(!aside.ContainsKey(field.Name), Text(Receipt(run)) != without, field.Name);
+            }
+        }
+
+        [Test]
+        public void ALongRun_LosesNothingFromItsReceipt()
+        {
+            RunStats run = LongRun();
+            run.Coffees = 2;
+            run.BuyCoffee();
+            List<string[]> rows = Receipt(run);
+            Assert.Greater(rows.Count, 40);
+            foreach (string label in new[]
+            {
+                "Foxes found", "Flocks put up", "Elk herds scattered", "Wipeouts", "Cars jumped", "Plows jumped", "Chairs hopped",
+                "Gondolas hopped", "Boulders hopped", "Car close calls", "Rock close calls", "Grabs", "Moguls mugged", "Power-ups"
+            })
+            {
+                Value(rows, label);
+            }
+            var once = new HashSet<string>();
+            foreach (string[] row in rows)
+            {
+                Assert.IsTrue(once.Add(row[0]), row[0] + " twice");
+                Assert.AreNotEqual("0", row[1], row[0]);
+            }
+        }
+
+        [Test]
+        public void OneNameMeansOneNumber_OnTheReceipt_TheResults_AndTheCredits()
+        {
+            var run = new RunStats { CoinsCollected = 100, TrickCount = 65 };
+            for (int i = 0; i < 40; i++) run.AddPoints(ScoreSource.Trick, 100);
+            for (int i = 0; i < 25; i++) run.AddPoints(ScoreSource.Grind, 100);
+            run.BuyCoffee();
+
+            List<string[]> receipt = Receipt(run);
+            Dictionary<string, string> results = Results(run);
+            var credits = new CreditsText(run);
+            foreach (KeyValuePair<string, string> count in new Dictionary<string, string> { { "Tricks landed", "40" }, { "Grinds", "25" } })
+            {
+                Assert.AreEqual(count.Value, Value(receipt, count.Key));
+                Assert.AreEqual(count.Value, results[count.Key]);
+                Assert.AreEqual(count.Value, credits.Counts.Split('\n')[Array.IndexOf(credits.Labels.Split('\n'), count.Key)]);
+            }
+        }
+
+        private static Dictionary<string, string> Results(RunStats run)
+        {
+            string[] labels = ResultsText.Labels(run).Split('\n');
+            string[] values = ResultsText.Values(run).Split('\n');
+            Assert.AreEqual(labels.Length, values.Length, "two columns of the same lines");
+            var rows = new Dictionary<string, string>();
+            for (int i = 0; i < labels.Length; i++) rows.Add(labels[i], values[i]);
+            return rows;
+        }
+
+        [Test]
+        public void TheResults_LeaveTheTargetsOut_OfARunThatHitNone()
+        {
+            var run = new RunStats { Distance = 20f, RunSeconds = 600.0, MaxCombo = 3, CoinsCollected = 12, MaxSpeed = 140f };
+            run.AddPoints(ScoreSource.Trick, 5000);
+            Dictionary<string, string> rows = Results(run);
+            Assert.IsFalse(rows.ContainsKey("Targets hit"));
+            Assert.AreEqual("12 (x2 tricks)", rows["Coins"]);
+            Assert.AreEqual("10:00", rows["Time"]);
+            Assert.AreEqual("x2 streak  x1.5 speed", rows["Bonus"]);
+            Assert.AreEqual("90.0", rows["Total score"]);
+
+            run.RecordTarget(100);
+            rows = Results(run);
+            Assert.AreEqual("1  (+100)", rows["Targets hit"]);
+            Assert.AreEqual("none", Results(new RunStats())["Bonus"]);
+        }
+
+        [Test]
+        public void TheCredits_NameWhatTheTotalWasMultipliedBy_JustBeforeIt()
+        {
+            var fast = new RunStats { Distance = 20f, RunSeconds = 600.0 };
+            fast.AddPoints(ScoreSource.Trick, 5000);
+            var credits = new CreditsText(fast);
+            string[] labels = credits.Labels.Split('\n');
+            string[] values = credits.Values.Split('\n');
+            int total = Array.IndexOf(labels, "Total score");
+            Assert.AreEqual("Streak bonus", labels[total - 2]);
+            Assert.AreEqual("x2", values[total - 2]);
+            Assert.AreEqual("Speed bonus", labels[total - 1]);
+            Assert.AreEqual("x1.5", values[total - 1]);
+            Assert.AreEqual("90.0", values[total], "20 km x 1.5 for the tricks x 2 x 1.5");
+
+            // One alone: 3 km without a wipeout, slowly
+            labels = new CreditsText(new RunStats { Distance = 3f, RunSeconds = 600.0 }).Labels.Split('\n');
+            Assert.AreEqual("Streak bonus", labels[Array.IndexOf(labels, "Total score") - 1]);
+            Assert.AreEqual(-1, Array.IndexOf(labels, "Speed bonus"));
+
+            // And neither when the total is the plain one
+            labels = new CreditsText(new RunStats { Distance = 0.5f, RunSeconds = 600.0 }).Labels.Split('\n');
+            Assert.AreEqual(-1, Array.IndexOf(labels, "Streak bonus"));
+            Assert.AreEqual(-1, Array.IndexOf(labels, "Speed bonus"));
+        }
+
+        [Test]
+        public void TheReceiptsColumns_RunLevel_AndComeOutWithTheirLines()
+        {
+            var labels = new List<string> { "a", "b", "c", "d", "e" };
+            var to = new System.Text.StringBuilder();
+            Assert.AreEqual(3, ReceiptText.CountRows(5));
+            Assert.AreEqual(ReceiptText.FixedLines + 4, ReceiptText.Lines(5));
+            Assert.AreEqual(ReceiptText.FixedLines, ReceiptText.Lines(0), "no blank line under a quiet run's");
+
+            int blank = ReceiptText.FixedLines + 1;
+            for (int printed = 0; printed <= blank; printed++) Assert.AreEqual(0, ReceiptText.RowsPrinted(printed, 5));
+            Assert.AreEqual(1, ReceiptText.RowsPrinted(blank + 1, 5));
+            Assert.AreEqual(3, ReceiptText.RowsPrinted(blank + 3, 5));
+            Assert.AreEqual(3, ReceiptText.RowsPrinted(blank + 5, 5), "the foot is no row");
+
+            string above = new string('\n', blank);
+            ReceiptText.WriteColumn(to, labels, 0, 0);
+            Assert.AreEqual(string.Empty, to.ToString());
+            ReceiptText.WriteColumn(to, labels, 0, 2);
+            Assert.AreEqual(above + "a\nc", to.ToString());
+            ReceiptText.WriteColumn(to, labels, 1, 3);
+            Assert.AreEqual(above + "b\nd\n", to.ToString(), "an odd one out leaves its neighbour empty");
+            ReceiptText.Write(to, labels, 2);
+            Assert.AreEqual("a\nb", to.ToString());
+            ReceiptText.Write(to, labels, 99);
+            Assert.AreEqual("a\nb\nc\nd\ne", to.ToString());
+        }
+
+        [Test]
         public void TheReceipt_FitsItsPaper_InEveryVersion()
         {
             RunStats run = LongRun();
             run.BuyCoffee();
-            List<string[]> rows = Receipt(run);
-            Assert.AreEqual(ReceiptText.MaxLines, rows.Count, "a full paper");
+            List<string[]> rows = Receipt(run).GetRange(0, ReceiptText.FixedLines);
+            List<string[]> counts = Counts(run);
+            foreach (string[] count in counts)
+            {
+                // A run's points and metres can be long; the longest names have small numbers
+                Assert.LessOrEqual(count[0].Length + 1 + count[1].Length, ReceiptText.ColumnCharacters, count[0] + " " + count[1]);
+            }
 
             foreach (UiFormat format in Formats)
             {
@@ -143,20 +335,56 @@ namespace Shredsquatch.Tests.Editor
                     UiRect box = rects[MenuLayout.ReceiptLabels];
                     string at = $"{format} phone {phone}";
 
-                    Assert.GreaterOrEqual(box.H, (ReceiptText.MaxLines + MenuLayout.ReceiptFootLines) * LineHeight * font, at);
                     foreach (string[] row in rows)
                     {
                         Assert.LessOrEqual((row[0].Length + row[1].Length + 1) * CharWidth * font, box.W, $"{at}: {row[0]} {row[1]}");
                     }
                     Assert.LessOrEqual(ReceiptText.Foot.Length * 0.72f * font, box.W, at);
-                    Assert.AreEqual(font, page.Find(MenuLayout.ReceiptValues).FontSize, at);
-                    Assert.AreEqual(font, page.Find(MenuLayout.ReceiptFoot).FontSize, at);
 
-                    // The head and the lines sit where GameFlowUI thinks they do when it cuts the paper
-                    Assert.AreEqual(rects[MenuLayout.ReceiptPaper].Top - MenuLayout.ReceiptTop, box.Top, 0.01f, at);
+                    // Both columns hold their widest, side by side with a gap between them
+                    UiRect left = rects[MenuLayout.ReceiptLeftLabels];
+                    UiRect right = rects[MenuLayout.ReceiptRightLabels];
+                    Assert.GreaterOrEqual(left.W, ReceiptText.ColumnCharacters * CharWidth * font, at);
+                    Assert.AreEqual(left.W, right.W, 0.01f, at);
+                    Assert.GreaterOrEqual(right.X - left.Right, 30f, at);
+                    Assert.AreEqual(left, rects[MenuLayout.ReceiptLeftValues], at);
+                    Assert.AreEqual(right, rects[MenuLayout.ReceiptRightValues], at);
+
+                    // One size and one top for every text, so that their lines run level, where
+                    // GameFlowUI thinks they are when it cuts the paper
+                    foreach (string id in new[]
+                    {
+                        MenuLayout.ReceiptLabels, MenuLayout.ReceiptValues, MenuLayout.ReceiptLeftLabels, MenuLayout.ReceiptLeftValues,
+                        MenuLayout.ReceiptRightLabels, MenuLayout.ReceiptRightValues, MenuLayout.ReceiptFoot
+                    })
+                    {
+                        Assert.AreEqual(font, page.Find(id).FontSize, $"{at} {id}");
+                        Assert.AreEqual(rects[MenuLayout.ReceiptPaper].Top - MenuLayout.ReceiptTop, rects[id].Top, 0.01f, $"{at} {id}");
+                    }
                     Assert.LessOrEqual(box.Top, rects[MenuLayout.ReceiptHead].Y, at);
+
+                    // The window reaches the top of the screen, and stands on the till's slot
+                    UiRect window = rects[MenuLayout.ReceiptWindow];
+                    Assert.AreEqual(height, window.Top, 0.01f, at);
+                    Assert.AreEqual(window.Y, rects[MenuLayout.ReceiptPaper].Y, 0.01f, at);
+                    Assert.That(window.Top - rects[MenuLayout.ReceiptPaper].Top, Is.InRange(8f, 60f), at + ": the head clear of the screen's edge");
+                    Assert.Less(window.Y - rects["receiptSlot"].Top, 1f, at);
                 }
             }
+        }
+
+        [TestCase(1600f, 900f, false, 30, TestName = "OnADesktop_ThirtyCountsShowAtOnce")]
+        [TestCase(844f, 390f, true, 18, TestName = "OnAPhoneSideways_EighteenCountsShowAtOnce")]
+        [TestCase(390f, 844f, true, 40, TestName = "OnAPhoneUpright_EveryCountShowsAtOnce")]
+        public void HowMuchOfTheReceiptShowsAtOnce(float screenWidth, float screenHeight, bool phone, int counts)
+        {
+            UiFormat format = UiFormats.ForScreen(screenWidth, screenHeight);
+            UiLayoutSolver.CanvasSize(screenWidth, screenHeight, out float width, out float height, out _);
+            UiScreen page = MenuLayout.BuildReceipt(format, phone);
+            float room = UiLayoutSolver.Solve(page, width, height)[MenuLayout.ReceiptPaper].H;
+            float line = page.Find(MenuLayout.ReceiptLabels).FontSize * LineHeight;
+            float length = MenuLayout.ReceiptTop + (ReceiptText.Lines(counts) + MenuLayout.ReceiptFootLines) * line + MenuLayout.ReceiptBottom;
+            Assert.LessOrEqual(length, room);
         }
 
         [Test]

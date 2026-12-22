@@ -27,6 +27,9 @@ namespace Shredsquatch.Player
         private float _hopReleaseAt = -1f;
         private float _airTime;
         private bool _wasGrounded;
+
+        // The press that closed the last page (RESUME, RIDE AGAIN, a receipt) is no jump
+        private ReleaseFirst _jumpButton;
         private RampType _currentRamp = RampType.None;
         private float _rampMemoryUntil = -1f;
         private float _lastGroundedTime = -999f;
@@ -168,7 +171,10 @@ namespace Shredsquatch.Player
         private void Update()
         {
             if (GameManager.Instance?.CurrentState != GameState.Playing)
+            {
+                _jumpButton.Page();
                 return;
+            }
 
             // Down a crevasse there is no jumping, no air to time and no landing to come
             if (_physics.InCrevasse) return;
@@ -184,6 +190,8 @@ namespace Shredsquatch.Player
 
         private void HandleJumpInput()
         {
+            bool pageButton = _jumpButton.Ignores(_input.JumpHeld, _input.JumpPressed);
+
             // Down (a crash, the get-up): no charge starts, none carries over and no armed pop waits
             if (_physics.MovementLocked)
             {
@@ -214,6 +222,15 @@ namespace Shredsquatch.Player
                 {
                     return;
                 }
+            }
+
+            // Held since a page was up (it closed the page, or was held through a pause): no charge
+            // starts or goes on until the button has been let go
+            if (pageButton)
+            {
+                _isCharging = false;
+                _chargeTime = 0f;
+                return;
             }
 
             // A release that happened while paused never reached us; don't carry that charge on

@@ -89,10 +89,6 @@ namespace Shredsquatch.UI
         private readonly string[] _newsPicked = new string[ResultsNews.MaxNewsLines];
         private readonly StringBuilder _builder = new StringBuilder(256);
 
-        // The results rows' labels, with and without the targets row
-        private string _overLabels;
-        private string _overLabelsNoTargets;
-
         // The rider preview: its picture, the box it is fitted into, and the preview told to render
         private RawImage _preview;
         private RectTransform _previewBox;
@@ -267,11 +263,6 @@ namespace Shredsquatch.UI
 
             _views[Page.Title].SetText(MenuLayout.TitleVersion, "v" + Constants.Version.Number);
             BuildPreview(_views[Page.Settings]);
-
-            _overLabels = string.Join("\n", MenuLayout.OverRows);
-            var rows = new List<string>(MenuLayout.OverRows);
-            rows.RemoveAt(MenuLayout.OverTargetsRow);
-            _overLabelsNoTargets = string.Join("\n", rows);
 
 #if UNITY_WEBGL && !UNITY_EDITOR
             // A browser tab has nothing to quit to
@@ -637,35 +628,8 @@ namespace Shredsquatch.UI
             view.SetTextColor(MenuLayout.OverTitle, UiFactory.ToColor(RunEndText.TitleColor(reason)));
             view.SetText(MenuLayout.OverSubtitle, RunEndText.Subtitle(reason, UiText.Km(run.Distance)));
 
-            // The targets row only for a run that hit something
-            bool targets = run.TargetsHit > 0;
-            view.SetText(MenuLayout.OverLabels, targets ? _overLabels : _overLabelsNoTargets);
-
-            _builder.Length = 0;
-            _builder.Append(UiText.Km(run.Distance)).Append('\n');
-            _builder.Append(UiText.Number(run.TrickScore)).Append('\n');
-            _builder.Append(run.TrickCount).Append('\n');
-            _builder.Append('x').Append(run.MaxCombo).Append('\n');
-            if (targets)
-            {
-                // Their points are already in the trick score; say what they came to
-                _builder.Append(run.TargetsHit).Append("  (+").Append(UiText.Number(run.TargetPoints)).Append(")\n");
-            }
-            _builder.Append(UiText.Whole(run.MaxSpeed)).Append(" km/h\n");
-            _builder.Append(run.CoinsCollected);
-            if (run.CoinBonusActive)
-            {
-                // The coin bonus is already in the trick score it doubled; say that it applied
-                _builder.Append(" (").Append(UiText.Times(run.CoinTrickMultiplier)).Append(" tricks)");
-            }
-            _builder.Append('\n');
-            _builder.Append(UiText.Clock(run.RunTime)).Append('\n');
-            AppendScoreBonuses(_builder, run);
-            _builder.Append('\n');
-
-            // Distance x (1 + tricks / 10,000) x the bonuses: small numbers, so keep a decimal
-            _builder.Append(UiText.Tenths(run.CalculateTotalScore()));
-            view.SetText(MenuLayout.OverValues, _builder.ToString());
+            view.SetText(MenuLayout.OverLabels, ResultsText.Labels(run));
+            view.SetText(MenuLayout.OverValues, ResultsText.Values(run));
 
             string badge = result.NewBestDistance ? "NEW BEST DISTANCE!"
                 : (result.NewBestTrickScore ? "NEW BEST TRICK SCORE!" : "RUN REPORT");
@@ -724,22 +688,6 @@ namespace Shredsquatch.UI
                 _builder.Append("\nNext unlock at ").Append(UiText.Whole(next.DistanceKm)).Append(" km:\n").Append(next.Description);
             }
             view.SetText(MenuLayout.OverNews, _builder.ToString());
-        }
-
-        /// <summary>
-        /// The multipliers the total score was given: "x1.3 streak  x1.5 speed", or "none".
-        /// </summary>
-        private static void AppendScoreBonuses(StringBuilder builder, RunStats run)
-        {
-            float streak = run.StreakMultiplier;
-            float speed = run.SpeedMultiplier;
-            bool hasStreak = streak > 1f;
-            bool hasSpeed = speed > 1f;
-
-            if (hasStreak) builder.Append(UiText.Times(streak)).Append(" streak");
-            if (hasStreak && hasSpeed) builder.Append("  ");
-            if (hasSpeed) builder.Append(UiText.Times(speed)).Append(" speed");
-            if (!hasStreak && !hasSpeed) builder.Append("none");
         }
 
         /// <summary>Where this run's distance sits on the local board, or 0 when it is not on it.</summary>

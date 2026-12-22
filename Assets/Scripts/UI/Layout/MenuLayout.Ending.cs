@@ -7,10 +7,15 @@ namespace Shredsquatch.UI.Layout
     public static partial class MenuLayout
     {
         // Receipt
+        public const string ReceiptWindow = "receiptWindow";
         public const string ReceiptPaper = "receiptPaper";
         public const string ReceiptHead = "receiptHead";
         public const string ReceiptLabels = "receiptLabels";
         public const string ReceiptValues = "receiptValues";
+        public const string ReceiptLeftLabels = "receiptLeftLabels";
+        public const string ReceiptLeftValues = "receiptLeftValues";
+        public const string ReceiptRightLabels = "receiptRightLabels";
+        public const string ReceiptRightValues = "receiptRightValues";
         public const string ReceiptFoot = "receiptFoot";
         public const string ReceiptContinue = "receiptContinue";
         public const string ReceiptNavHint = "receiptNavHint";
@@ -22,8 +27,13 @@ namespace Shredsquatch.UI.Layout
         /// <summary>Under its last line.</summary>
         public const float ReceiptBottom = 18f;
 
-        /// <summary>A line and the words under the lines: what the paper holds besides ReceiptText.MaxLines.</summary>
+        /// <summary>A line and the words under the lines: what the paper holds besides ReceiptText.Lines.</summary>
         public const int ReceiptFootLines = 2;
+
+        // Between the head of a slip and the top of the screen, when the head shows; upright on a
+        // phone the FPS counter is up there (FpsLayout)
+        private const float SlipHeadroom = 16f;
+        private const float TallPhoneSlipHeadroom = 56f;
 
         // Credits
         public const string CreditsRoll = "creditsRoll";
@@ -78,58 +88,101 @@ namespace Shredsquatch.UI.Layout
         }
 
         /// <summary>
-        /// The paper stands on the slot of the till it comes out of, at its full length: GameFlowUI
-        /// makes it as long as what has been printed, standing on the same spot.
+        /// The paper stands on the slot of the till it comes out of, at the bottom of a window that
+        /// reaches up to the top of the screen and cuts off what is outside it (GameFlowUI gives it
+        /// the mask). Here the paper is as tall as fits; GameFlowUI makes it as long as what has
+        /// been printed, which can be longer, and slides it. All of its texts are one size, so
+        /// their lines run level.
         /// </summary>
         private static UiScreen WideReceipt()
         {
             var s = new UiScreen("Receipt");
 
             s.Panel("receiptDim", null, UiPlace.Stretch(), UiColors.ScreenDim);
-            s.Panel(ReceiptPaper, null, UiPlace.Center(0f, 0f, 640f, 700f), UiColors.Paper);
+            s.Group(ReceiptWindow, null, UiPlace.Stretch());
+            s.Panel(ReceiptPaper, ReceiptWindow, Standing(SlipHeadroom), UiColors.Paper);
             s.Text(ReceiptHead, ReceiptPaper, UiPlace.TopStretch(24f, 16f, 40f), "", 32, UiColors.Ink, UiAlign.Center, true).NoShadow();
-            s.Text(ReceiptLabels, ReceiptPaper, UiPlace.Stretch(28f, ReceiptBottom, 28f, ReceiptTop), "", 26, UiColors.Ink, UiAlign.TopLeft).NoShadow();
-            s.Text(ReceiptValues, ReceiptPaper, UiPlace.Stretch(28f, ReceiptBottom, 28f, ReceiptTop), "", 26, UiColors.Ink, UiAlign.TopRight, true).NoShadow();
-            s.Text(ReceiptFoot, ReceiptPaper, UiPlace.Stretch(28f, ReceiptBottom, 28f, ReceiptTop), "", 26, UiColors.Ink, UiAlign.Top).NoShadow();
-            s.Panel("receiptSlot", null, UiPlace.Center(0f, 0f, 680f, SlotHeight), UiColors.PaperEdge);
-            PlacePaper(s, 83f, 640f, 700f, 26);
+            foreach (string labels in new[] { ReceiptLabels, ReceiptLeftLabels, ReceiptRightLabels })
+            {
+                s.Text(labels, ReceiptPaper, UiPlace.Stretch(), "", 26, UiColors.Ink, UiAlign.TopLeft).NoShadow();
+            }
+            foreach (string values in new[] { ReceiptValues, ReceiptLeftValues, ReceiptRightValues })
+            {
+                s.Text(values, ReceiptPaper, UiPlace.Stretch(), "", 26, UiColors.Ink, UiAlign.TopRight, true).NoShadow();
+            }
+            s.Text(ReceiptFoot, ReceiptPaper, UiPlace.Stretch(), "", 26, UiColors.Ink, UiAlign.Top).NoShadow();
+            s.Panel("receiptSlot", null, UiPlace.Stretch(), UiColors.PaperEdge);
+            PlaceSlip(s, 82f, new Slip { Width = 800f, Single = 584f, Side = 28f, Gap = 56f, Headroom = SlipHeadroom, FontSize = 26 });
 
-            s.Button(ReceiptContinue, null, UiPlace.BottomCenter(0f, 110f, 390f, ItemHeight), "CONTINUE", ItemFont, UiColors.Button, UiColors.White);
-            s.Text(ReceiptNavHint, null, UiPlace.BottomStretch(40f, 60f, 30f),
-                "ENTER, SPACE or (A): continue", 20, UiColors.Dim, UiAlign.Center);
+            s.Button(ReceiptContinue, null, UiPlace.RightCenter(40f, 0f, 320f, ItemHeight), "CONTINUE", ItemFont, UiColors.Button, UiColors.White);
+            s.Text(ReceiptNavHint, null, UiPlace.BottomStretch(40f, 44f, 30f),
+                "UP, DOWN or wheel: read a long slip      ENTER, SPACE or (A): continue", 20, UiColors.Dim, UiAlign.Center);
             return s;
         }
 
-        /// <summary>The paper y units over the middle of the screen, the till's slot under it, its lines in this size.</summary>
-        private static void PlacePaper(UiScreen s, float y, float width, float height, int fontSize)
+        /// <summary>A slip's measures, across: the paper, the lines in one column, and the two columns of counts.</summary>
+        private struct Slip
         {
-            s.Move(ReceiptPaper, UiPlace.Center(0f, y, width, height));
-            s.Move("receiptSlot", UiPlace.Center(0f, y - (height + SlotHeight) * 0.5f - SlotGap, width + 40f, SlotHeight));
-            s.Find(ReceiptLabels).Sized(fontSize);
-            s.Find(ReceiptValues).Sized(fontSize);
-            s.Find(ReceiptFoot).Sized(fontSize);
+            public float Width;
+            public float Single;    // the one column, in the middle of the paper
+            public float Side;      // from the paper's edge to a column of counts
+            public float Gap;       // between the two columns
+            public float Headroom;
+            public int FontSize;
         }
 
-        /// <summary>Upright: the paper in the middle, the button and the footer at the bottom.</summary>
+        /// <summary>The till's slot this high over the bottom of the screen, the paper on it and its window from there up.</summary>
+        private static void PlaceSlip(UiScreen s, float slotY, Slip slip)
+        {
+            s.Move("receiptSlot", UiPlace.BottomCenter(0f, slotY, slip.Width + 20f, SlotHeight));
+            s.Move(ReceiptWindow, Band(0f, slip.Width, 0f, slotY + SlotHeight + SlotGap, 1f, 0f));
+            s.Move(ReceiptPaper, Standing(slip.Headroom));
+
+            float single = (slip.Width - slip.Single) * 0.5f;
+            float half = (slip.Width + slip.Gap) * 0.5f;
+            PlaceLines(s, ReceiptLabels, single, single, slip.FontSize);
+            PlaceLines(s, ReceiptValues, single, single, slip.FontSize);
+            PlaceLines(s, ReceiptLeftLabels, slip.Side, half, slip.FontSize);
+            PlaceLines(s, ReceiptLeftValues, slip.Side, half, slip.FontSize);
+            PlaceLines(s, ReceiptRightLabels, half, slip.Side, slip.FontSize);
+            PlaceLines(s, ReceiptRightValues, half, slip.Side, slip.FontSize);
+            PlaceLines(s, ReceiptFoot, single, single, slip.FontSize);
+        }
+
+        private static void PlaceLines(UiScreen s, string id, float left, float right, int fontSize)
+        {
+            s.Move(id, UiPlace.Stretch(left, ReceiptBottom, right, ReceiptTop)).Sized(fontSize);
+        }
+
+        /// <summary>The paper in its window: held at its foot, on the window's own, and as tall as shows its head.</summary>
+        private static UiPlace Standing(float headroom)
+        {
+            UiPlace place = UiPlace.Stretch(0f, 0f, 0f, headroom);
+            place.PivotY = 0f;
+            place.Y = 0f;
+            return place;
+        }
+
+        /// <summary>Upright: the button and the footer under the till.</summary>
         private static void PlaceTallReceipt(UiScreen s)
         {
-            PlacePaper(s, 0f, 700f, 740f, 28);
+            PlaceSlip(s, 190f, new Slip { Width = 848f, Single = 644f, Side = 28f, Gap = 46f, Headroom = SlipHeadroom, FontSize = 28 });
             s.Move(ReceiptContinue, UiPlace.BottomCenter(0f, 112f, 390f, ItemHeight));
             s.Move(ReceiptNavHint, UiPlace.BottomStretch(TallSide, 48f, TallFooter20)).Wrapped();
         }
 
-        /// <summary>A phone held sideways: the paper takes the canvas's height, so the button goes beside it.</summary>
+        /// <summary>A phone held sideways: the slip takes the canvas's height over the footer, the button stands beside it.</summary>
         private static void PlaceWidePhoneReceipt(UiScreen s)
         {
-            PlacePaper(s, 16f, 760f, 800f, WidePhoneText);
-            s.Move(ReceiptContinue, UiPlace.RightCenter(40f, 0f, 320f, WidePhoneRow)).Sized(WidePhoneRowFont);
-            s.Move(ReceiptNavHint, UiPlace.BottomStretch(40f, 20f, 38f)).Sized(WidePhoneText);
+            PlaceSlip(s, 54f, new Slip { Width = 910f, Single = 704f, Side = 28f, Gap = 50f, Headroom = SlipHeadroom, FontSize = WidePhoneText });
+            s.Move(ReceiptContinue, UiPlace.RightCenter(40f, 0f, 280f, WidePhoneRow)).Sized(WidePhoneRowFont);
+            s.Move(ReceiptNavHint, UiPlace.BottomStretch(40f, 10f, 38f)).Sized(WidePhoneText);
         }
 
-        /// <summary>A phone held upright: a paper almost as wide as the canvas, over a fingertip's button.</summary>
+        /// <summary>A phone held upright: a slip almost as wide as the canvas, over a fingertip's button.</summary>
         private static void PlaceTallPhoneReceipt(UiScreen s)
         {
-            PlacePaper(s, 60f, 820f, 810f, TallPhoneText);
+            PlaceSlip(s, 236f, new Slip { Width = 880f, Single = 764f, Side = 20f, Gap = 32f, Headroom = TallPhoneSlipHeadroom, FontSize = TallPhoneText });
             s.Move(ReceiptContinue, UiPlace.BottomCenter(0f, 100f, 520f, TallPhoneRow)).Sized(TallPhoneRowFont);
             s.Move(ReceiptNavHint, UiPlace.BottomStretch(TallSide, 20f, 72f)).Sized(TallPhoneText);
         }

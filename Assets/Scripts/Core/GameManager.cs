@@ -327,8 +327,12 @@ namespace Shredsquatch.Core
         public void AddTrickScore(int points, int comboLength, ScoreSource source = ScoreSource.Trick)
         {
             CurrentRun.AddPoints(source, points);
-            CurrentRun.TrickCount++;
-            if (source == ScoreSource.Trick && points > CurrentRun.BestTrick) CurrentRun.BestTrick = points;
+            if (source == ScoreSource.Trick)
+            {
+                // A grind keeps the combo like a trick, and is counted with its own source
+                CurrentRun.TrickCount++;
+                if (points > CurrentRun.BestTrick) CurrentRun.BestTrick = points;
+            }
 
             if (comboLength > CurrentRun.MaxCombo)
             {

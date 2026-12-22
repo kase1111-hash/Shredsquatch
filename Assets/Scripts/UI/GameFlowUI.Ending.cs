@@ -10,9 +10,10 @@ namespace Shredsquatch.UI
 {
     /// <summary>
     /// The pages of a coffee. The receipt comes up in place of the pause page when a coffee has
-    /// just been sold, prints itself line by line and goes on with one CONTINUE: back to the ride,
-    /// or, after the coffee that finishes the game, to the credits and then the results. Nothing
-    /// on the receipt tells the two apart. Both pages run on unscaled time.
+    /// just been sold, prints itself line by line, slides back to its head if it is longer than the
+    /// screen (then the keys, the stick, the wheel or a finger move it) and goes on with one
+    /// CONTINUE: back to the ride, or, after the coffee that finishes the game, to the credits and
+    /// then the results. Nothing on the receipt tells the two apart. Both pages run on unscaled time.
     /// </summary>
     public partial class GameFlowUI
     {
@@ -28,11 +29,26 @@ namespace Shredsquatch.UI
         // A coffee was sold and its receipt has not been put up yet
         private bool _saleToPrint;
 
+        // Canvas units a notch of the mouse wheel moves a long receipt. Some platforms call a
+        // notch 1 and others 120, so a bigger number is counted in the latter
+        private const float SlipPerNotch = 110f;
+        private const float WheelNotch = 120f;
+
         private readonly ReceiptPrinter _printer = new ReceiptPrinter();
-        private readonly List<string> _receiptLabels = new List<string>(ReceiptText.MaxLines);
-        private readonly List<string> _receiptValues = new List<string>(ReceiptText.MaxLines);
-        private float _paperY;
-        private float _paperHeight;
+        private readonly ReceiptSlide _slide = new ReceiptSlide();
+        private readonly List<string> _receiptLabels = new List<string>(ReceiptText.FixedLines);
+        private readonly List<string> _receiptValues = new List<string>(ReceiptText.FixedLines);
+        private readonly List<string> _countLabels = new List<string>(40);
+        private readonly List<string> _countValues = new List<string>(40);
+        private float _slipHeadroom;
+        private bool _slipHeldSinceRide;    // a direction still held from the ride does not move the slip
+        private bool _slipFingerSinceRide;  // ...nor does a finger still down from it
+        private bool _slipPressed;
+        private bool _slipDragged;
+        private float _slipDragY;
+
+        // A press has to move this far (canvas units) to pull the slip: a tap or a resting thumb does not
+        private const float SlipDragStart = 14f;
 
         private readonly CreditRoll _roll = new CreditRoll();
         private int _creditLines;
@@ -61,10 +77,15 @@ namespace Shredsquatch.UI
         /// <summary>What these two pages place over their layouts, after they are built or laid out anew.</summary>
         private void PlaceEndingPages()
         {
-            RectTransform paper = _views[Page.Receipt].Rect(MenuLayout.ReceiptPaper);
-            _paperY = paper.anchoredPosition.y;
-            _paperHeight = paper.sizeDelta.y;
-            if (_screen == Page.Receipt) CutPaper();
+            // What of a long receipt is past the window's ends is not drawn. The paper is held at its
+            // foot only, so its size is its own length and not the window's less the layout's headroom
+            UiView receipt = _views[Page.Receipt];
+            RectTransform window = receipt.Rect(MenuLayout.ReceiptWindow);
+            if (window.GetComponent<RectMask2D>() == null) window.gameObject.AddComponent<RectMask2D>();
+            RectTransform paper = receipt.Rect(MenuLayout.ReceiptPaper);
+            _slipHeadroom = -paper.sizeDelta.y;
+            paper.anchorMax = new Vector2(paper.anchorMax.x, 0f);
+            CutPaper();
 
             _creditLineHeight = 0f;
             if (_screen == Page.Credits) PlaceCredits();
@@ -84,7 +105,12 @@ namespace Shredsquatch.UI
             if (gm == null) return;
 
             ReceiptText.Build(gm.CurrentRun, _receiptLabels, _receiptValues);
-            _printer.Start(_receiptLabels.Count + MenuLayout.ReceiptFootLines);
+            ReceiptText.BuildCounts(gm.CurrentRun, _countLabels, _countValues);
+            _printer.Start(ReceiptText.Lines(_countLabels.Count) + MenuLayout.ReceiptFootLines);
+            _slide.Start();
+            _slipHeldSinceRide = true;
+            _slipFingerSinceRide = true;
+            _slipPressed = false;
             _views[Page.Receipt].SetText(MenuLayout.ReceiptHead, ReceiptText.Head);
             ShowPrinted();
             CutPaper();
@@ -92,13 +118,16 @@ namespace Shredsquatch.UI
 
         private void UpdateReceipt(float dt)
         {
-            if (_printer.Done) return;
-
-            if (_printer.Step(dt) > 0)
+            if (!_printer.Done && _printer.Step(dt) > 0)
             {
                 ShowPrinted();
                 PlayUi(_printer.Done ? SoundId.TillRing : SoundId.TillPrint);
             }
+
+            UiView view = _views[Page.Receipt];
+            RectTransform window = view.Rect(MenuLayout.ReceiptWindow);
+            float tooLong = window != null ? PaperLength(view) + _slipHeadroom - window.rect.height : 0f;
+            _slide.Step(dt, tooLong, _printer.Done, SlipHeld(), SlipMoved());
             CutPaper();
         }
 
@@ -106,42 +135,104 @@ namespace Shredsquatch.UI
         private void ShowPrinted()
         {
             UiView view = _views[Page.Receipt];
-            int lines = Mathf.Min(_printer.Printed, _receiptLabels.Count);
+            int printed = _printer.Printed;
+            int counts = _countLabels.Count;
+            int rows = ReceiptText.RowsPrinted(printed, counts);
 
-            _builder.Length = 0;
-            for (int i = 0; i < lines; i++) _builder.Append(i > 0 ? "\n" : string.Empty).Append(_receiptLabels[i]);
+            ReceiptText.Write(_builder, _receiptLabels, printed);
             view.SetText(MenuLayout.ReceiptLabels, _builder.ToString());
-
-            _builder.Length = 0;
-            for (int i = 0; i < lines; i++) _builder.Append(i > 0 ? "\n" : string.Empty).Append(_receiptValues[i]);
+            ReceiptText.Write(_builder, _receiptValues, printed);
             view.SetText(MenuLayout.ReceiptValues, _builder.ToString());
 
+            ReceiptText.WriteColumn(_builder, _countLabels, 0, rows);
+            view.SetText(MenuLayout.ReceiptLeftLabels, _builder.ToString());
+            ReceiptText.WriteColumn(_builder, _countValues, 0, rows);
+            view.SetText(MenuLayout.ReceiptLeftValues, _builder.ToString());
+            ReceiptText.WriteColumn(_builder, _countLabels, 1, rows);
+            view.SetText(MenuLayout.ReceiptRightLabels, _builder.ToString());
+            ReceiptText.WriteColumn(_builder, _countValues, 1, rows);
+            view.SetText(MenuLayout.ReceiptRightValues, _builder.ToString());
+
             _builder.Length = 0;
-            if (_printer.Done) _builder.Append('\n', _receiptLabels.Count + MenuLayout.ReceiptFootLines - 1).Append(ReceiptText.Foot);
+            if (_printer.Done) _builder.Append('\n', ReceiptText.Lines(counts) + MenuLayout.ReceiptFootLines - 1).Append(ReceiptText.Foot);
             view.SetText(MenuLayout.ReceiptFoot, _builder.ToString());
+        }
+
+        /// <summary>How long the paper is by now (canvas units).</summary>
+        private float PaperLength(UiView view)
+        {
+            Text lines = view.Label(MenuLayout.ReceiptLabels);
+            float line = lines != null ? lines.fontSize * MenuLayout.LineHeight : 0f;
+            return MenuLayout.ReceiptTop + _printer.Feed * line + MenuLayout.ReceiptBottom;
         }
 
         /// <summary>
         /// The paper is as long as what has come out of the till and stands on its slot, so the first
-        /// lines rise as the next ones print.
+        /// lines rise as the next ones print; once it is printed it can be pulled down past the slot.
         /// </summary>
         private void CutPaper()
         {
             UiView view = _views[Page.Receipt];
             RectTransform paper = view.Rect(MenuLayout.ReceiptPaper);
-            Text lines = view.Label(MenuLayout.ReceiptLabels);
-            if (paper == null || lines == null) return;
+            if (paper == null) return;
 
-            float height = MenuLayout.ReceiptTop + _printer.Feed * lines.fontSize * MenuLayout.LineHeight + MenuLayout.ReceiptBottom;
-            height = Mathf.Min(height, _paperHeight);
+            paper.sizeDelta = new Vector2(paper.sizeDelta.x, PaperLength(view));
+            paper.anchoredPosition = new Vector2(paper.anchoredPosition.x, -_slide.Down);
+        }
 
-            Vector2 size = paper.sizeDelta;
-            size.y = height;
-            paper.sizeDelta = size;
+        /// <summary>
+        /// +1 while up is held on the keys, the pad or the stick, -1 for down. The rider arrives
+        /// steering, tucking or braking: what has been held since then does nothing until let go.
+        /// </summary>
+        private float SlipHeld()
+        {
+            Keyboard keyboard = Keyboard.current;
+            Gamepad gamepad = Gamepad.current;
+            bool up = (keyboard != null && (keyboard.wKey.isPressed || keyboard.upArrowKey.isPressed))
+                || (gamepad != null && (gamepad.dpad.up.isPressed || gamepad.leftStick.up.isPressed));
+            bool down = (keyboard != null && (keyboard.sKey.isPressed || keyboard.downArrowKey.isPressed))
+                || (gamepad != null && (gamepad.dpad.down.isPressed || gamepad.leftStick.down.isPressed));
+            if (!up && !down) _slipHeldSinceRide = false;
+            return _slipHeldSinceRide || up == down ? 0f : up ? 1f : -1f;
+        }
 
-            Vector2 at = paper.anchoredPosition;
-            at.y = _paperY - paper.pivot.y * (_paperHeight - height);
-            paper.anchoredPosition = at;
+        /// <summary>
+        /// How far a finger, or the mouse with its button held, dragged the slip down this frame, in
+        /// canvas units, and the wheel: turned up, it shows what is higher on the slip.
+        /// </summary>
+        private float SlipMoved()
+        {
+            float moved = 0f;
+            Pointer pointer = Pointer.current;
+            bool pressed = pointer != null && pointer.press.isPressed;
+            if (!pressed) _slipFingerSinceRide = false;
+            if (pressed && !_slipFingerSinceRide)
+            {
+                float y = pointer.position.ReadValue().y;
+                float scale = _canvas != null && _canvas.scaleFactor > 0f ? _canvas.scaleFactor : 1f;
+                if (!_slipPressed)
+                {
+                    _slipDragY = y;
+                    _slipDragged = false;
+                }
+                float down = (_slipDragY - y) / scale;
+                if (_slipDragged || Mathf.Abs(down) >= SlipDragStart)
+                {
+                    _slipDragged = true;
+                    _slipDragY = y;
+                    moved += down;
+                }
+            }
+            _slipPressed = pressed;
+
+            Mouse mouse = Mouse.current;
+            if (mouse != null)
+            {
+                float wheel = mouse.scroll.ReadValue().y;
+                if (Mathf.Abs(wheel) >= WheelNotch * 0.1f) wheel /= WheelNotch;
+                moved += Mathf.Clamp(wheel, -1f, 1f) * SlipPerNotch;
+            }
+            return moved;
         }
 
         /// <summary>CONTINUE, Esc or (B): the rest of the receipt first, if it is still printing; then on.</summary>

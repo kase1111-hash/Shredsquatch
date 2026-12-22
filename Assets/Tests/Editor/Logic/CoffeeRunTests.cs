@@ -87,6 +87,20 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void ALineFallenOff_KeepsItsMetres_ButIsNoGrindLanded()
+        {
+            var run = new RunStats();
+            run.RecordGrind(12f);
+            run.RecordGrindMetres(90f);
+            run.RecordGrindMetres(0f);
+            run.RecordGrindMetres(-3f);
+            run.RecordGrindMetres(float.NaN);
+            Assert.AreEqual(1, run.Grinds);
+            Assert.AreEqual(102f, run.GrindMetres, 1e-4f);
+            Assert.AreEqual(90f, run.LongestGrind);
+        }
+
+        [Test]
         public void ANewRun_StartsEveryCountFromNothing()
         {
             // Every public number, so one added later cannot be forgotten in Reset

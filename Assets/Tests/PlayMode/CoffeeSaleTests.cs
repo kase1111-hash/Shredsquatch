@@ -132,6 +132,56 @@ namespace Shredsquatch.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator ALongRunsReceipt_PrintsEveryCount_AndSlidesBackToItsHead()
+        {
+            Has(130, 80f, 9000);
+            RunStats run = _gameManager.CurrentRun;
+            foreach (ScoreSource source in System.Enum.GetValues(typeof(ScoreSource)))
+            {
+                if (source != ScoreSource.Coin) run.AddPoints(source, 10);
+            }
+            run.Foxes = 3;
+            run.Flocks = 4;
+            run.Herds = 5;
+            run.Wipeouts = 6;
+            run.Grabs = 7;
+            run.Powerups = 8;
+            run.NearMisses = 9;
+            run.Slaloms = 2;
+            run.CleanSlaloms = 1;
+            run.BestTrick = 900;
+            run.MaxCombo = 4;
+            run.GrindMetres = 300f;
+            run.LongestGrind = 120f;
+
+            Assert.AreEqual(CoffeeSale.Sold, _gameManager.BuyCoffee());
+            Assert.IsNotNull(Node(MenuLayout.ReceiptWindow).GetComponent<RectMask2D>(), "what is past the screen's end is cut off");
+            Assert.AreEqual(string.Empty, Label(MenuLayout.ReceiptLeftLabels).text);
+            yield return new WaitForSecondsRealtime(0.7f);
+            Click(MenuLayout.ReceiptContinue);
+            yield return null;
+
+            string left = Label(MenuLayout.ReceiptLeftLabels).text;
+            string right = Label(MenuLayout.ReceiptRightLabels).text;
+            foreach (string label in new[] { "Foxes found", "Flocks put up", "Elk herds scattered", "Wipeouts", "Cars jumped", "Moguls mugged", "Power-ups" })
+            {
+                StringAssert.Contains(label, left + "\n" + right);
+            }
+            Assert.AreEqual(Lines(MenuLayout.ReceiptLeftLabels), Lines(MenuLayout.ReceiptLeftValues), "a value beside every label");
+            Assert.AreEqual(Lines(MenuLayout.ReceiptRightLabels), Lines(MenuLayout.ReceiptRightValues));
+
+            // Whatever the window's size here: the head ends up in sight, by itself if it was not
+            var paper = (RectTransform)Node(MenuLayout.ReceiptPaper);
+            var window = (RectTransform)Node(MenuLayout.ReceiptWindow);
+            Assert.AreEqual(0f, paper.anchoredPosition.y, 0.01f, "standing on the till once printed");
+            yield return new WaitForSecondsRealtime(ReceiptSlide.RestSeconds + ReceiptSlide.SlideSeconds + 0.5f);
+            float top = paper.anchoredPosition.y + paper.sizeDelta.y;
+            Assert.LessOrEqual(top, window.rect.height + 0.5f, "the head of the slip");
+            if (paper.sizeDelta.y > window.rect.height) Assert.Less(paper.anchoredPosition.y, 0f);
+            Assert.AreEqual(GameState.Paused, _gameManager.CurrentState, "and it waits for the player");
+        }
+
+        [UnityTest]
         public IEnumerator TheLastCoffee_SavesTheRunOnce_ThenCredits_Results_AndTheTitle()
         {
             Has(100, 100.5f, CoffeeRules.FinishScore);

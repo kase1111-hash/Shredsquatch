@@ -616,6 +616,7 @@ namespace Shredsquatch.Tricks
                 if (LastFailPoints > 0)
                 {
                     OnGrindDistanceComplete?.Invoke(_grindDistance);
+                    GameManager.Instance?.LiveRun?.RecordGrindMetres(_grindDistance);
                     GameManager.Instance?.AddBonusScore(LastFailPoints, ScoreSource.Grind);
                 }
                 OnGrindFail?.Invoke();

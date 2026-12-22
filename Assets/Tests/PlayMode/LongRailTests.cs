@@ -143,6 +143,10 @@ namespace Shredsquatch.Tests.PlayMode
             Assert.GreaterOrEqual(Time.time - started, 6f, "but not before six seconds");
             Assert.AreEqual(0, _grindsPaid, "no bonuses");
             Assert.Greater(_grind.LastFailPoints, 0, "the metres ridden are kept");
+            RunStats run = _manager.CurrentRun;
+            Assert.Greater(run.GrindMetres, 30f, "in the run's counts as well as its points");
+            Assert.AreEqual(run.GrindMetres, run.LongestGrind, 1e-3f);
+            Assert.AreEqual(0, run.Grinds, "but it is no grind landed");
 
             float until = Time.time + 0.3f;
             while (Time.time < until)
