@@ -85,7 +85,7 @@ namespace Shredsquatch.Art
             {
                 if (model.Parts[i].Name == name) return model.Parts[i];
             }
-            var part = new ArtPart { Name = name, Color = color, Smoothness = smoothness };
+            var part = new ArtPart { Name = name, Color = color, Smoothness = smoothness, Texture = name == GroundScatter.SnowPart ? ArtTexture.None : ArtTexture.Rock };
             model.Parts.Add(part);
             return part;
         }

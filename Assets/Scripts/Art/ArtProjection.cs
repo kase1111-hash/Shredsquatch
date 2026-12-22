@@ -24,20 +24,45 @@ namespace Shredsquatch.Art
             into.Clear();
             List<Vec3> vertices = part.Vertices;
             if (into.Capacity < vertices.Count) into.Capacity = vertices.Count;
-            float scale = metres > 0f ? 1f / metres : 1f;
 
             for (int i = 0; i + 2 < vertices.Count; i += 3)
             {
-                Vec3 a = vertices[i], b = vertices[i + 1], c = vertices[i + 2];
-                Vec3 face = Vec3.Cross(b - a, c - a);
-                float x = MathF.Abs(face.X), y = MathF.Abs(face.Y) * (1f + 2f * Bias), z = MathF.Abs(face.Z) * (1f - Bias);
-                int side = y >= x && y >= z ? 1 : (x >= z ? 0 : 2);
-
-                into.Add(On(a, side, scale));
-                into.Add(On(b, side, scale));
-                into.Add(On(c, side, scale));
+                Triangle(part.Texture, vertices[i], vertices[i + 1], vertices[i + 2], metres, out Vec2 ua, out Vec2 ub, out Vec2 uc);
+                into.Add(ua);
+                into.Add(ub);
+                into.Add(uc);
             }
             while (into.Count < vertices.Count) into.Add(default);
+        }
+
+        /// <summary>
+        /// One triangle's corners, as Box lays them. Shingles alone lie down their roof, whichever way it
+        /// falls: their rows are level and one lies over the next.
+        /// </summary>
+        public static void Triangle(ArtTexture kind, Vec3 a, Vec3 b, Vec3 c, float metres, out Vec2 ua, out Vec2 ub, out Vec2 uc)
+        {
+            float scale = metres > 0f ? 1f / metres : 1f;
+            Vec3 face = Vec3.Cross(b - a, c - a);
+            if (kind == ArtTexture.Shingle)
+            {
+                Vec3 normal = face.Normalized();
+                Vec3 level = Vec3.Cross(Vec3.Up, normal);
+                if (level.Length > 0.05f)
+                {
+                    level = level.Normalized() * scale;
+                    Vec3 up = Vec3.Cross(normal, level);
+                    ua = new Vec2(Vec3.Dot(a, level), Vec3.Dot(a, up));
+                    ub = new Vec2(Vec3.Dot(b, level), Vec3.Dot(b, up));
+                    uc = new Vec2(Vec3.Dot(c, level), Vec3.Dot(c, up));
+                    return;
+                }
+            }
+
+            float x = MathF.Abs(face.X), y = MathF.Abs(face.Y) * (1f + 2f * Bias), z = MathF.Abs(face.Z) * (1f - Bias);
+            int side = y >= x && y >= z ? 1 : (x >= z ? 0 : 2);
+            ua = On(a, side, scale);
+            ub = On(b, side, scale);
+            uc = On(c, side, scale);
         }
 
         private static Vec2 On(Vec3 p, int side, float scale)

@@ -48,6 +48,7 @@ namespace Shredsquatch.Art
             public float Smooth;
             /// <summary>The paint that stands in for it in the light look (itself when it has its own there).</summary>
             public Tone Light;
+            public ArtTexture Texture;
         }
 
         private enum Tone
@@ -60,12 +61,19 @@ namespace Shredsquatch.Art
             return new Paint { Name = name, Color = new ArtColor(r, g, b), Emission = new ArtColor(er, eg, eb), Smooth = smooth, Light = light };
         }
 
+        private static Paint P(string name, float r, float g, float b, Tone light, ArtTexture texture)
+        {
+            Paint paint = P(name, r, g, b, light);
+            paint.Texture = texture;
+            return paint;
+        }
+
         private static readonly Paint[] Paints =
         {
             P(GroundScatter.SnowPart, 0.95f, 0.97f, 1.00f, Tone.Snow, 0.3f),
-            P("LodgeLog", 0.36f, 0.215f, 0.125f, Tone.Log),
-            P("LodgePlank", 0.625f, 0.405f, 0.225f, Tone.Plank),
-            P("LodgeStone", 0.545f, 0.515f, 0.485f, Tone.Stone),
+            P("LodgeLog", 0.36f, 0.215f, 0.125f, Tone.Log, ArtTexture.Wood),
+            P("LodgePlank", 0.625f, 0.405f, 0.225f, Tone.Plank, ArtTexture.Wood),
+            P("LodgeStone", 0.545f, 0.515f, 0.485f, Tone.Stone, ArtTexture.Rock),
             P("LodgeStoneDark", 0.345f, 0.325f, 0.315f, Tone.Metal),
             P("LodgeCream", 0.965f, 0.925f, 0.835f, Tone.Cream),
             P("LodgeWindow", 1.00f, 0.80f, 0.45f, Tone.Window, 0.4f, 1.00f, 0.62f, 0.26f),
@@ -224,7 +232,18 @@ namespace Shredsquatch.Art
             {
                 Paint paint = Paints[(int)tone];
                 if (_light) paint = Paints[(int)paint.Light];
-                _b.Paint(paint.Name, paint.Color, paint.Emission, paint.Smooth);
+                _b.Paint(paint.Name, paint.Color, paint.Emission, paint.Smooth).Texture(paint.Texture);
+            }
+
+            // Boards run the long way of what is drawn next
+            private void Boards(double x, double y, double v)
+            {
+                x = Math.Abs(x);
+                y = Math.Abs(y);
+                v = Math.Abs(v);
+                if (y > x && y > v) _b.Grain(0f, 1f, 0f);
+                else if (x > v) _b.Grain(1f, 0f, 0f);
+                else _b.Grain(0f, 0f, 1f);
             }
 
             private void Quad(Vec3 a, Vec3 b, Vec3 c, Vec3 d, Vec3 outward)
@@ -239,12 +258,14 @@ namespace Shredsquatch.Art
                 if (x1 < x0) { double t = x0; x0 = x1; x1 = t; }
                 Vec3 a = At(x0, foot0, v0), b = At(x1, foot0, v0), c = At(x1, foot1, v1), d = At(x0, foot1, v1);
                 Vec3 e = At(x0, top0, v0), f = At(x1, top0, v0), g = At(x1, top1, v1), h = At(x0, top1, v1);
+                Boards(x1 - x0, top0 - foot0, v1 - v0);
                 if ((faces & Up) != 0) Quad(a, b, f, e, new Vec3(0, 0, -1));
                 if ((faces & Down) != 0) Quad(d, c, g, h, new Vec3(0, 0, 1));
                 if ((faces & Left) != 0) Quad(a, d, h, e, new Vec3(-1, 0, 0));
                 if ((faces & Right) != 0) Quad(b, c, g, f, new Vec3(1, 0, 0));
                 if ((faces & Top) != 0) Quad(e, f, g, h, new Vec3(0, 1, 0));
                 if ((faces & Under) != 0) Quad(a, b, c, d, new Vec3(0, -1, 0));
+                _b.GrainAsDrawn();
             }
 
             private void Box(double x0, double x1, double v0, double v1, double foot, double top, int faces = Sides | Top)
@@ -280,6 +301,7 @@ namespace Shredsquatch.Art
             // Something flat on the floor, cut at the rows where the floor turns
             private void Flat(double x0, double x1, double v0, double v1, double lift)
             {
+                Boards(x1 - x0, 0, v1 - v0);
                 double at = v0;
                 while (at < v1 - 1e-6)
                 {
@@ -292,6 +314,7 @@ namespace Shredsquatch.Art
                     Quad(At(x0, F(at) + lift, at), At(x1, F(at) + lift, at), At(x1, F(to) + lift, to), At(x0, F(to) + lift, to), new Vec3(0, 1, 0));
                     at = to;
                 }
+                _b.GrainAsDrawn();
             }
 
             // Words on a wall that faces along x, or up the hill (way 0)
@@ -1641,7 +1664,7 @@ namespace Shredsquatch.Art
                 Use(red ? Tone.Red : Tone.Cream);
                 _b.Tube(foot, foot + new Vec3(0, height, 0), r * 0.72f, r, 6, false, false);
                 Use(Tone.Log);
-                _b.Tube(foot + new Vec3(0, height * 0.9f, 0), foot + new Vec3(0, height * 0.92f, 0), r * 0.95f, r * 0.95f, 6, false, true);
+                _b.Plain(true).Tube(foot + new Vec3(0, height * 0.9f, 0), foot + new Vec3(0, height * 0.92f, 0), r * 0.95f, r * 0.95f, 6, false, true).Plain(false);
             }
 
             // Whoever makes the coffee: an apron, a bobble hat and a wave
@@ -1658,7 +1681,7 @@ namespace Shredsquatch.Art
                 _b.Push().Translate(-0.34f, 1.2f, 0).RotateZ(-8f).Box(0.14f, 0.6f, 0.16f).Pop();
                 _b.Push().Translate(0.4f, 1.62f, 0).RotateZ(-22f).Box(0.14f, 0.62f, 0.16f).Pop();
                 Use(Tone.Plank);
-                _b.Push().Translate(0, 1.72f, 0).Ball(0.2f, 1).Pop();
+                _b.Plain(true).Push().Translate(0, 1.72f, 0).Ball(0.2f, 1).Pop().Plain(false);
                 Use(Tone.Metal);
                 for (int i = -1; i <= 1; i += 2) _b.Push().Translate(i * 0.075f, 1.75f, -0.19f).Box(0.045f, 0.06f, 0.03f).Pop();
                 Use(Tone.Red);
@@ -1700,7 +1723,7 @@ namespace Shredsquatch.Art
                     _b.Tube(p(a), p(b), 0.16f, 0.16f, 5, false, false);
                 }
                 Use(Tone.Log);
-                _b.Tube(at + new Vec3(0, 2.3f, 0), at + new Vec3(0, 2.32f, 0), 1.45f, 1.45f, 10, false, true);
+                _b.Plain(true).Tube(at + new Vec3(0, 2.3f, 0), at + new Vec3(0, 2.32f, 0), 1.45f, 1.45f, 10, false, true).Plain(false);
                 Use(Tone.Red);
                 _b.Tube(at + new Vec3(0, 0.9f, 0), at + new Vec3(0, 1.4f, 0), 1.29f, 1.38f, 10, false, false);
                 Use(Tone.Snow);

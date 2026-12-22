@@ -139,6 +139,7 @@ namespace Shredsquatch.Art
 
             public void Draw(in TrickParkItem item)
             {
+                Solids.Grain(0f, 0f, 1f);       // the park's boards run the way it is ridden
                 DrawPads(item);
                 switch (item.Kind)
                 {
@@ -170,7 +171,7 @@ namespace Shredsquatch.Art
             private ModelBuilder PaintWhite() => Solids.Paint("ParkWhite", White, 0.15f);
             private ModelBuilder PaintDark() => Solids.Paint("ParkDark", Dark, 0.3f, 0.3f);
             private ModelBuilder PaintSteel() => Solids.Paint("ParkSteel", Steel, 0.65f, 0.7f);
-            private ModelBuilder PaintTimber() => Solids.Paint("ParkTimber", Timber, 0.1f);
+            private ModelBuilder PaintTimber() => Solids.Paint("ParkTimber", Timber, 0.1f).Texture(ArtTexture.Wood);
             private ModelBuilder PaintInk() => Solids.Paint("ParkInk", Ink, 0.25f);
             private ModelBuilder PaintShaped() => Solids.Paint("ParkShaped", Shaped, 0.2f);
 

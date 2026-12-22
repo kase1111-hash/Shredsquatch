@@ -16,10 +16,17 @@ namespace Shredsquatch.Art
         /// <summary>The darkest shade any of them holds (of 1, as the screen shows it).</summary>
         public const float Darkest = 0.7f;
 
+        /// <summary>The boards one above the other in the wood's tile.</summary>
+        internal const int Boards = 4;
+
         private const int KindCount = (int)ArtTexture.Asphalt + 1;
 
         // 0 until worked out
         private static readonly float[] _means = new float[KindCount];
+        private static readonly Vec2[] _plain = new Vec2[KindCount];
+
+        /// <summary>True for what the world is built of (wood, bark, rock, brick, shingle, asphalt), false for cloth and None.</summary>
+        public static bool IsWorld(ArtTexture kind) => kind >= ArtTexture.Wood && (int)kind < KindCount;
 
         /// <summary>How large one tile is on the model, in metres.</summary>
         public static float Metres(ArtTexture kind)
@@ -56,14 +63,51 @@ namespace Shredsquatch.Art
                 case ArtTexture.Asphalt: Asphalt(shade); break;
             }
 
+            float floor = Floor(kind);
             var bytes = new byte[shade.Length];
             for (int i = 0; i < shade.Length; i++)
             {
-                bytes[i] = (byte)(Math.Clamp(shade[i], Darkest, 1f) * 255f + 0.5f);
+                bytes[i] = (byte)(Math.Clamp(shade[i], floor, 1f) * 255f + 0.5f);
             }
 
-            if ((int)kind >= 0 && (int)kind < KindCount) _means[(int)kind] = MeanOf(bytes);
+            if (kind > ArtTexture.None && (int)kind < KindCount)
+            {
+                float mean = MeanOf(bytes);
+                _plain[(int)kind] = PlainSpotOf(bytes, mean);
+                _means[(int)kind] = mean;
+            }
             return bytes;
+        }
+
+        /// <summary>
+        /// A place of the tile that is as bright as the whole of it, and so is all around it: a triangle
+        /// with this at all three corners shows no pattern and still has the colour the rest has from afar.
+        /// </summary>
+        public static Vec2 PlainSpot(ArtTexture kind)
+        {
+            if (kind <= ArtTexture.None || (int)kind >= KindCount) return default;
+            if (_means[(int)kind] <= 0f) Build(kind);
+            return _plain[(int)kind];
+        }
+
+        // The corner of four pixels that are all nearest to the mean
+        private static Vec2 PlainSpotOf(byte[] bytes, float mean)
+        {
+            float shade = ToScreen(mean) * 255f, best = float.MaxValue;
+            var spot = default(Vec2);
+            for (int y = 1; y < Size; y++)
+            {
+                for (int x = 1; x < Size; x++)
+                {
+                    int i = y * Size + x;
+                    float off = MathF.Max(MathF.Max(MathF.Abs(bytes[i] - shade), MathF.Abs(bytes[i - 1] - shade)),
+                        MathF.Max(MathF.Abs(bytes[i - Size] - shade), MathF.Abs(bytes[i - Size - 1] - shade)));
+                    if (off >= best) continue;
+                    best = off;
+                    spot = new Vec2(x / (float)Size, y / (float)Size);
+                }
+            }
+            return spot;
         }
 
         /// <summary>What the texture multiplies light by on average (of linear light, not of the bytes).</summary>

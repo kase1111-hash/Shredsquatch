@@ -15,6 +15,10 @@ namespace Shredsquatch.Art
         private readonly Stack<float[]> _stack = new Stack<float[]>();
         private ArtPart _part;
 
+        // How the pattern lies on what is drawn next: the solid being drawn, the direction asked for, or no pattern at all
+        private ArtGrain _solid, _asked;
+        private bool _inSolid, _asks, _plain;
+
         // Current transform, row-major 3x4: [0..2 | 3], [4..6 | 7], [8..10 | 11]
         private float[] _m = { 1f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 1f, 0f };
 
@@ -68,6 +72,35 @@ namespace Shredsquatch.Art
         public ModelBuilder Texture(ArtTexture texture)
         {
             Current().Texture = texture;
+            return this;
+        }
+
+        /// <summary>
+        /// Lay the grain of wood and bark along this direction (in the current space) on the triangles
+        /// drawn next, until GrainAsDrawn. Boxes and tubes do not need it: theirs runs their long way.
+        /// </summary>
+        public ModelBuilder Grain(float x, float y, float z)
+        {
+            _asked = ArtGrain.Along(ApplyDirection(new Vec3(x, y, z)));
+            _asks = true;
+            return this;
+        }
+
+        /// <summary>Back to the usual: a triangle's pattern is laid by the way it faces.</summary>
+        public ModelBuilder GrainAsDrawn()
+        {
+            _asks = false;
+            return this;
+        }
+
+        /// <summary>
+        /// While on, what is drawn shows none of its paint's pattern, only its colour: for the smooth
+        /// things that share a part with patterned ones (a car in a shop front's paint). For the world's
+        /// patterns, not the cloths.
+        /// </summary>
+        public ModelBuilder Plain(bool on)
+        {
+            _plain = on;
             return this;
         }
 
@@ -158,6 +191,14 @@ namespace Shredsquatch.Art
                 _m[8] * p.X + _m[9] * p.Y + _m[10] * p.Z + _m[11]);
         }
 
+        private Vec3 ApplyDirection(Vec3 d)
+        {
+            return new Vec3(
+                _m[0] * d.X + _m[1] * d.Y + _m[2] * d.Z,
+                _m[4] * d.X + _m[5] * d.Y + _m[6] * d.Z,
+                _m[8] * d.X + _m[9] * d.Y + _m[10] * d.Z);
+        }
+
         private bool Mirrored
         {
             get
@@ -193,6 +234,11 @@ namespace Shredsquatch.Art
             AddTriangle(a, b, c, false, true, ua, ub, uc);
         }
 
+        private void Triangle(Vec3 a, Vec3 b, Vec3 c, Vec3 outward, Vec2 ua, Vec2 ub, Vec2 uc)
+        {
+            AddTriangle(a, b, c, Vec3.Dot(Vec3.Cross(b - a, c - a), outward) < 0f, true, ua, ub, uc);
+        }
+
         private void AddTriangle(Vec3 a, Vec3 b, Vec3 c, bool flip, bool mapped, Vec2 ua, Vec2 ub, Vec2 uc)
         {
             ArtPart part = Current();
@@ -212,6 +258,17 @@ namespace Shredsquatch.Art
             if (normal.Length < 1e-10f) return;
             normal = normal.Normalized();
 
+            // A pattern of the world is laid here, while it is known what is being drawn
+            if (!mapped && ArtTextureArt.IsWorld(part.Texture))
+            {
+                Lay(part.Texture, ta, tb, tc, normal, out ua, out ub, out uc);
+                mapped = true;
+            }
+            else if (mapped && _plain && ArtTextureArt.IsWorld(part.Texture))
+            {
+                ua = ub = uc = ArtTextureArt.PlainSpot(part.Texture);
+            }
+
             if (mapped || part.Uvs.Count > 0)
             {
                 while (part.Uvs.Count < part.Vertices.Count) part.Uvs.Add(default);
@@ -225,6 +282,41 @@ namespace Shredsquatch.Art
             part.Normals.Add(normal);
             part.Normals.Add(normal);
             part.Normals.Add(normal);
+        }
+
+        private void Lay(ArtTexture kind, Vec3 a, Vec3 b, Vec3 c, Vec3 normal, out Vec2 ua, out Vec2 ub, out Vec2 uc)
+        {
+            if (_plain)
+            {
+                ua = ub = uc = ArtTextureArt.PlainSpot(kind);
+            }
+            else if ((_inSolid || _asks) && ArtGrain.Runs(kind))
+            {
+                ArtGrain grain = _inSolid ? _solid : _asked;
+                ua = grain.At(a, normal, kind);
+                ub = grain.At(b, normal, kind);
+                uc = grain.At(c, normal, kind);
+            }
+            else
+            {
+                ArtProjection.Triangle(kind, a, b, c, ArtTextureArt.Metres(kind), out ua, out ub, out uc);
+            }
+        }
+
+        // The grain of a box of this size around (0, y, 0) runs its long way
+        private void BeginSolid(float width, float height, float depth, float y)
+        {
+            if (_part == null || !ArtGrain.Runs(_part.Texture)) return;
+
+            Vec3 x = ApplyDirection(new Vec3(width * 0.5f, 0f, 0f));
+            Vec3 up = ApplyDirection(new Vec3(0f, height * 0.5f, 0f));
+            Vec3 z = ApplyDirection(new Vec3(0f, 0f, depth * 0.5f));
+            float lx = x.Length, ly = up.Length, lz = z.Length;
+            Vec3 middle = Apply(new Vec3(0f, y, 0f));
+            if (ly > lx && ly > lz) _solid = ArtGrain.Of(middle, up, x, z);
+            else if (lz > lx) _solid = ArtGrain.Of(middle, z, x, up);
+            else _solid = ArtGrain.Of(middle, x, up, z);
+            _inSolid = true;
         }
 
         private void Quad(Vec3 a, Vec3 b, Vec3 c, Vec3 d, Vec3 outward)
@@ -254,6 +346,19 @@ namespace Shredsquatch.Art
             Vec3 u = Vec3.Cross(helper, forward).Normalized();
             Vec3 v = Vec3.Cross(forward, u);
 
+            // Grain runs the tube's length and goes round its thicker end, side by side
+            ArtTexture kind = _part != null ? _part.Texture : ArtTexture.None;
+            bool grained = ArtGrain.Runs(kind) && !_plain;
+            float thick = MathF.Max(fromRadius, toRadius), done = 0f, scale = 1f, begin = 0f, end = 0f;
+            if (grained)
+            {
+                float around = 0f;
+                for (int i = 0; i < sides; i++) around += Side(u, v, i, sides, thick);
+                Vec3 laid = ApplyDirection(axis);
+                ArtGrain.Round(kind, Apply(from), laid.Normalized(), around, out begin, out scale);
+                end = begin + laid.Length / ArtTextureArt.Metres(kind);
+            }
+
             float twist = twistDegrees * (MathF.PI / 180f);
             for (int i = 0; i < sides; i++)
             {
@@ -270,13 +375,33 @@ namespace Shredsquatch.Art
                 Vec3 t1 = to + e1 * toRadius;
                 Vec3 outward = d0 + d1;
 
-                if (toRadius > 0f) Triangle(b0, t0, t1, outward);
-                if (fromRadius > 0f) Triangle(b0, t1, b1, outward);
+                if (grained)
+                {
+                    float r0 = done * scale;
+                    done += Side(u, v, i, sides, thick);
+                    float r1 = done * scale;
+                    Vec2 ub0 = ArtGrain.Lay(kind, begin, r0), ub1 = ArtGrain.Lay(kind, begin, r1);
+                    Vec2 ut0 = ArtGrain.Lay(kind, end, r0), ut1 = ArtGrain.Lay(kind, end, r1);
+                    if (toRadius > 0f) Triangle(b0, t0, t1, outward, ub0, ut0, ut1);
+                    if (fromRadius > 0f) Triangle(b0, t1, b1, outward, ub0, ut1, ub1);
+                }
+                else
+                {
+                    if (toRadius > 0f) Triangle(b0, t0, t1, outward);
+                    if (fromRadius > 0f) Triangle(b0, t1, b1, outward);
+                }
 
                 if (capFrom && fromRadius > 0f) Triangle(from, b0, b1, forward * -1f);
                 if (capTo && toRadius > 0f) Triangle(to, t0, t1, forward);
             }
             return this;
+        }
+
+        // How wide side i of a tube is once it is in place
+        private float Side(Vec3 u, Vec3 v, int i, int sides, float radius)
+        {
+            float a0 = MathF.PI * 2f * i / sides, a1 = MathF.PI * 2f * (i + 1) / sides;
+            return ApplyDirection((u * (MathF.Cos(a1) - MathF.Cos(a0)) + v * (MathF.Sin(a1) - MathF.Sin(a0))) * radius).Length;
         }
 
         /// <summary>A cone or frustum standing on y = 0.</summary>
@@ -293,12 +418,14 @@ namespace Shredsquatch.Art
             Vec3 p000 = new Vec3(-x, -y, -z), p100 = new Vec3(x, -y, -z), p010 = new Vec3(-x, y, -z), p110 = new Vec3(x, y, -z);
             Vec3 p001 = new Vec3(-x, -y, z), p101 = new Vec3(x, -y, z), p011 = new Vec3(-x, y, z), p111 = new Vec3(x, y, z);
 
+            BeginSolid(width, height, depth, 0f);
             Quad(p000, p010, p110, p100, new Vec3(0f, 0f, -1f));
             Quad(p001, p101, p111, p011, new Vec3(0f, 0f, 1f));
             Quad(p000, p001, p011, p010, new Vec3(-1f, 0f, 0f));
             Quad(p100, p110, p111, p101, new Vec3(1f, 0f, 0f));
             Quad(p010, p011, p111, p110, new Vec3(0f, 1f, 0f));
             Quad(p000, p100, p101, p001, new Vec3(0f, -1f, 0f));
+            _inSolid = false;
             return this;
         }
 
@@ -312,12 +439,14 @@ namespace Shredsquatch.Art
             Vec3 b00 = new Vec3(-x, 0f, -z), b10 = new Vec3(x, 0f, -z), b01 = new Vec3(-x, 0f, z), b11 = new Vec3(x, 0f, z);
             Vec3 t00 = new Vec3(-tx, height, -tz), t10 = new Vec3(tx, height, -tz), t01 = new Vec3(-tx, height, tz), t11 = new Vec3(tx, height, tz);
 
+            BeginSolid(MathF.Max(width, topWidth), height, MathF.Max(depth, topDepth), height * 0.5f);
             Quad(b00, t00, t10, b10, new Vec3(0f, 0f, -1f));
             Quad(b01, b11, t11, t01, new Vec3(0f, 0f, 1f));
             Quad(b00, b01, t01, t00, new Vec3(-1f, 0f, 0f));
             Quad(b10, t10, t11, b11, new Vec3(1f, 0f, 0f));
             Quad(t00, t01, t11, t10, new Vec3(0f, 1f, 0f));
             Quad(b00, b10, b11, b01, new Vec3(0f, -1f, 0f));
+            _inSolid = false;
             return this;
         }
 

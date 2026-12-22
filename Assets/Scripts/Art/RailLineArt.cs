@@ -74,7 +74,7 @@ namespace Shredsquatch.Art
             {
                 float a = i * each, b = (i + 1) * each;
                 float butt = random.Range(0.46f, 0.56f), tip = random.Range(0.20f, 0.26f);
-                l.B.Paint("RailLineBark", Bark);
+                l.B.Paint("RailLineBark", Bark).Texture(ArtTexture.Bark);
                 l.Run(a + 0.15f, b - 0.25f, (p, q, s, t) =>
                 {
                     float r0 = butt + (tip - butt) * (s - a) / each, r1 = butt + (tip - butt) * (t - a) / each;
@@ -85,7 +85,7 @@ namespace Shredsquatch.Art
                 l.B.Push();
                 l.Place(a + 0.25f, 0f, -0.62f);
                 l.B.Push().Scale(1.45f, 0.6f, 1f);
-                l.B.Paint("RailLineRoots", PostWood).Tube(new Vec3(0f, 0f, -0.22f), new Vec3(0f, 0f, 0.2f), 0.85f, 1f, 9, true, true, 14f);
+                l.B.Paint("RailLineRoots", PostWood).Texture(ArtTexture.Bark).Tube(new Vec3(0f, 0f, -0.22f), new Vec3(0f, 0f, 0.2f), 0.85f, 1f, 9, true, true, 14f);
                 l.B.Pop();
                 for (int k = 0; k < 6; k++)
                 {
@@ -103,7 +103,7 @@ namespace Shredsquatch.Art
                     float side = random.Next() < 0.5f ? -1f : 1f;
                     l.B.Push();
                     l.Place(s, 0f, -0.4f);
-                    l.B.Paint("RailLineBark", Bark).Tube(new Vec3(side * 0.3f, 0f, 0f), new Vec3(side * random.Range(0.75f, 1.05f), 0.1f, 0.35f), 0.08f, 0.03f, 4);
+                    l.B.Paint("RailLineBark", Bark).Texture(ArtTexture.Bark).Tube(new Vec3(side * 0.3f, 0f, 0f), new Vec3(side * random.Range(0.75f, 1.05f), 0.1f, 0.35f), 0.08f, 0.03f, 4);
                     l.B.Pop();
                 }
                 float step = l.Light ? 1.7f : 1.15f;
@@ -127,13 +127,13 @@ namespace Shredsquatch.Art
         private static void Fence(Line l)
         {
             int sides = l.Light ? 4 : 6;
-            l.B.Paint("RailLineFenceRail", FenceWood);
+            l.B.Paint("RailLineFenceRail", FenceWood).Texture(ArtTexture.Wood);
             l.Run(0f, l.Length, (p, q, s, t) =>
             {
                 Bar(l, p, q, 0f, 0.12f, sides);
                 Bar(l, p, q, -0.45f, 0.1f, sides);
             });
-            Posts(l, l.Light ? 4.0f : 2.7f, 0.25f, "RailLineFencePost", PostWood, 0.04f);
+            Posts(l, l.Light ? 4.0f : 2.7f, 0.25f, "RailLineFencePost", PostWood, 0.04f, ArtTexture.Wood);
         }
 
         // A tall snow fence: dark steel posts and wide orange slats with gaps between, down to the
@@ -253,7 +253,7 @@ namespace Shredsquatch.Art
                 l.B.Tube(l.At(s, 0.75f, down), head, 0.07f, 0.06f, 5);
                 l.B.Push();
                 l.Place(s, 0f, -0.2f);
-                l.B.Paint("RailLineOrange", Orange, Orange.Scaled(0.12f)).Box(0.26f, 0.24f, 0.4f);
+                l.B.Paint("RailLineOrange", Orange, Orange.Scaled(0.12f)).Soft(PropArt.RoundCrease).Box(0.26f, 0.24f, 0.4f);
                 l.B.Pop();
                 if (i == 0) continue;
                 l.B.Push();
@@ -306,14 +306,14 @@ namespace Shredsquatch.Art
                     var outward = new Vec3(l.RightAt(s).X * side, 1.5f, l.RightAt(s).Z * side);
                     l.B.Paint("RailLineRidgeCap", Red, 0.4f);
                     Strip(l, s, t, 0f, 0f, side * Cap, -0.05f, outward);
-                    l.B.Paint("RailLineShingle", Shingle);
+                    l.B.Paint("RailLineShingle", Shingle).Texture(ArtTexture.Shingle);
                     Strip(l, s, t, side * Cap, -0.05f, side * Eave, -Drop, outward);
                     Strip(l, s, t, side * Eave, -Drop, side * Eave, -Drop - 0.22f, new Vec3(outward.X, 0f, outward.Z));
                     l.B.Paint(GroundScatter.SnowPart, Snow);
                     Strip(l, s, t, side * Eave * 0.62f, -0.33f, side * (Eave + 0.05f), -Drop + 0.06f, outward);
                 }
             });
-            l.B.Paint("RailLineShingle", Shingle);
+            l.B.Paint("RailLineShingle", Shingle).Texture(ArtTexture.Shingle);
             for (int end = 0; end < 2; end++)
             {
                 float s = end * l.Length;
@@ -333,7 +333,7 @@ namespace Shredsquatch.Art
             {
                 float a = i * each, b = (i + 1) * each;
                 float r = random.Range(0.36f, 0.44f);
-                l.B.Paint("RailLineBark", Bark);
+                l.B.Paint("RailLineBark", Bark).Texture(ArtTexture.Bark);
                 l.Run(a + 0.08f, b - 0.08f, (p, q, s, t) => Bar(l, p, q, 0f, r, sides));
                 Cut(l, a + 0.08f, r, -1f);
                 Cut(l, b - 0.08f, r);
@@ -345,7 +345,7 @@ namespace Shredsquatch.Art
                 l.B.Push();
                 l.Place(s, random.Range(-0.15f, 0.15f), -0.16f - high);
                 l.B.RotateY(random.Range(0f, 360f)).Scale(random.Range(1.5f, 1.9f), high, random.Range(1.3f, 1.7f));
-                l.B.Paint("RailLineBoulder", Stone).Ball(1f, 1, 0.09f, l.Variant + i);
+                l.B.Paint("RailLineBoulder", Stone).Texture(ArtTexture.Rock).Ball(1f, 1, 0.09f, l.Variant + i);
                 l.B.Pop();
             }
         }
@@ -391,10 +391,10 @@ namespace Shredsquatch.Art
 
         // Upright square posts under the line, one at each end and about spacing apart between, their
         // tops under it by down
-        private static void Posts(Line l, float spacing, float width, string part, ArtColor color, float down)
+        private static void Posts(Line l, float spacing, float width, string part, ArtColor color, float down, ArtTexture texture = ArtTexture.None)
         {
             int count = Math.Max(1, (int)Math.Round(l.Length / spacing));
-            l.B.Paint(part, color);
+            l.B.Paint(part, color).Texture(texture);
             for (int i = 0; i <= count; i++)
             {
                 float s = Math.Min(l.Length - width, Math.Max(width, l.Length * i / count));

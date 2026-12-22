@@ -65,7 +65,7 @@ namespace Shredsquatch.Art
                 Vec3 butt = axis + along * (SlopeLength - TrunkLength);
                 Vec3 end = axis + along * SlopeLength;
 
-                b.Paint("bark", Bark).Tube(butt, end, r, r, 8, true, false);
+                b.Paint("bark", Bark).Texture(ArtTexture.Bark).Tube(butt, end, r, r, 8, true, false);
                 b.Paint("cut", CutWood).Tube(end, end + along * 0.01f, r, r * 0.86f, 8, false, true);
 
                 // Snow lying along the outer trunks' lower halves
@@ -82,7 +82,7 @@ namespace Shredsquatch.Art
             var centre = new Vec3(0f, lip.Y - CrossLogRadius, lip.Z + CrossLogRadius);
             var left = centre + new Vec3(-half, 0f, 0f);
             var right = centre + new Vec3(half, 0f, 0f);
-            b.Paint("bark", Bark).Tube(left, right, CrossLogRadius, CrossLogRadius, 8, false, false);
+            b.Paint("bark", Bark).Texture(ArtTexture.Bark).Tube(left, right, CrossLogRadius, CrossLogRadius, 8, false, false);
             b.Paint("cut", CutWood)
                 .Tube(left, left + new Vec3(-0.01f, 0f, 0f), CrossLogRadius, CrossLogRadius * 0.86f, 8, false, true)
                 .Tube(right, right + new Vec3(0.01f, 0f, 0f), CrossLogRadius, CrossLogRadius * 0.86f, 8, false, true);

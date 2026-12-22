@@ -60,7 +60,7 @@ namespace Shredsquatch.Art
             float arm = gondola ? 7f : 5.6f;
             float footing = gondola ? 1.6f : 1.3f;
 
-            b.Paint("concrete", Concrete).TaperedBox(footing, footing, 0.5f, footing - 0.3f, footing - 0.3f);
+            b.Paint("concrete", Concrete).Texture(ArtTexture.Asphalt).TaperedBox(footing, footing, 0.5f, footing - 0.3f, footing - 0.3f);
             b.Paint("paint", TowerPaint, 0.4f, 0.3f)
                 .Tube(new Vec3(0f, 0.5f, 0f), new Vec3(0f, top, 0f), mastBase, mastTop, 8, false, true);
             b.Push().Translate(0f, top, 0f).Box(arm, 0.26f, 0.3f).Pop();
@@ -84,7 +84,7 @@ namespace Shredsquatch.Art
                 }
             }
 
-            b.Paint(BeaconPart, Beacon, 0.6f).Push().Translate(0f, seat + BeaconTop - BeaconRadius, 0f).Ball(BeaconRadius, 1).Pop();
+            b.Paint(BeaconPart, Beacon, 0.6f).Soft(PropArt.RoundCrease).Push().Translate(0f, seat + BeaconTop - BeaconRadius, 0f).Ball(BeaconRadius, 1).Pop();
         }
 
         /// <summary>
@@ -151,7 +151,7 @@ namespace Shredsquatch.Art
 
             // The operator's hut beside it, clear of the cables
             float hutX = -(gauge + 2.6f);
-            b.Paint("hut", HutWood, 0.2f);
+            b.Paint("hut", HutWood, 0.2f).Texture(ArtTexture.Wood);
             b.Push().Translate(hutX, 1.3f, 0f).Box(2.8f, 2.6f, 3f).Pop();
             b.Paint("snow", Snow);
             b.Push().Translate(hutX, 2.66f, 0f).Box(3.1f, 0.12f, 3.3f).Pop();
@@ -164,7 +164,7 @@ namespace Shredsquatch.Art
             {
                 b.Push().Translate(sx * (width * 0.5f - 0.3f), seat + housing - 0.3f, -depth * 0.5f - 0.1f).Box(0.3f, 0.2f, 0.2f).Pop();
             }
-            b.Paint(BeaconPart, Beacon, 0.6f).Push().Translate(0f, seat + housing + BeaconRadius, 0f).Ball(BeaconRadius, 1).Pop();
+            b.Paint(BeaconPart, Beacon, 0.6f).Soft(PropArt.RoundCrease).Push().Translate(0f, seat + housing + BeaconRadius, 0f).Ball(BeaconRadius, 1).Pop();
             return b.Build();
         }
 

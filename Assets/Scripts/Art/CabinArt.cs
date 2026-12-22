@@ -36,6 +36,7 @@ namespace Shredsquatch.Art
         // The half-gables' outer faces stand at the deck's edges
         public const float GableX = (float)(StructureLayout.CabinWidth * 0.5);
         public const float GableThickness = 0.3f;
+        private const float GableSunk = 0.12f;          // its edge lies this far under the roof's top, in the snow
 
         // Solids keep this far under the roof plane. The walls are columns this long down each
         // half-gable, each as high as the roof at its downhill end allows.
@@ -115,7 +116,7 @@ namespace Shredsquatch.Art
         public static ArtModel BuildPlinth()
         {
             var b = new ModelBuilder("CabinPlinth");
-            b.Paint("stone", LodgeArt.Stone);
+            b.Paint("stone", LodgeArt.Stone).Texture(ArtTexture.Rock);
             Block(b, 0f, -0.5f, 0f, RoofHalfWidth * 2f, 1f, PlinthLength);
             return b.Build();
         }
@@ -125,11 +126,13 @@ namespace Shredsquatch.Art
         private static void Gable(ModelBuilder b, int side)
         {
             float x = side * GableX;
-            b.Paint("timber", Timber);
-            Prism(b, new[] { new Vec3(x, FloorY, ZLip), new Vec3(x, YLip, ZLip), new Vec3(x, FloorY, EaveZ) },
+            b.Paint("timber", Timber).Texture(ArtTexture.Wood);
+            b.Grain(0f, 1f, 0f);        // upright boards, as the battens over them
+            Prism(b, new[] { new Vec3(x, FloorY, ZLip), new Vec3(x, YLip - GableSunk, ZLip), new Vec3(x, FloorY, EaveZ - GableSunk / RoofTan) },
                 new Vec3(-side * GableThickness, 0f, 0f));
+            b.GrainAsDrawn();
 
-            b.Paint("trim", Trim);
+            b.Paint("trim", Trim).Texture(ArtTexture.Wood);
             float[] battens = { 0.12f, 1.3f, 1.85f };
             for (int i = 0; i < battens.Length; i++)
             {
@@ -143,7 +146,7 @@ namespace Shredsquatch.Art
             float wz = ZLip + 0.7f;
             b.Paint(WindowPart, LodgeArt.WindowColor, LodgeArt.WindowGlow);
             Block(b, x + side * 0.02f, wy, wz, 0.04f, 1.0f, 0.8f);
-            b.Paint("trim", Trim);
+            b.Paint("trim", Trim).Texture(ArtTexture.Wood);
             Block(b, x + side * 0.04f, wy + 0.54f, wz, 0.06f, 0.08f, 0.96f);
             Block(b, x + side * 0.04f, wy - 0.54f, wz, 0.06f, 0.08f, 0.96f);
             Block(b, x + side * 0.04f, wy, wz + 0.44f, 0.06f, 1.16f, 0.08f);
@@ -161,7 +164,7 @@ namespace Shredsquatch.Art
             b.Push().Translate(0f, YLip, ZLip).RotateX(RoofPitch);
             b.Paint("snow", Snow);
             Block(b, 0f, -0.125f, slope * 0.5f, RoofHalfWidth * 2f, 0.25f, slope);
-            b.Paint("trim", Trim);
+            b.Paint("trim", Trim).Texture(ArtTexture.Wood);
             Block(b, 0f, -0.3f, slope * 0.5f, RoofHalfWidth * 2f, 0.1f, slope);
             Block(b, RoofHalfWidth + 0.03f, -0.2f, slope * 0.5f, 0.06f, 0.4f, slope + 0.06f);
             Block(b, -RoofHalfWidth - 0.03f, -0.2f, slope * 0.5f, 0.06f, 0.4f, slope + 0.06f);
@@ -197,8 +200,8 @@ namespace Shredsquatch.Art
                     float x = side * (GableX + 0.11f + col * 0.17f);
                     float y = FloorY + r + row * rise;
                     float shift = (row + col) % 2 == 0 ? 0f : 0.05f;   // ragged ends
-                    b.Paint("trim", Trim).Tube(new Vec3(x, y, z0 + shift + 0.02f), new Vec3(x, y, z1 + shift - 0.02f), r, r, 6, false, false);
-                    b.Paint("timber", Timber).Tube(new Vec3(x, y, z0 + shift), new Vec3(x, y, z1 + shift), r * 0.9f, r * 0.9f, 6);
+                    b.Paint("trim", Trim).Texture(ArtTexture.Wood).Tube(new Vec3(x, y, z0 + shift + 0.02f), new Vec3(x, y, z1 + shift - 0.02f), r, r, 6, false, false);
+                    b.Paint("timber", Timber).Texture(ArtTexture.Wood).Tube(new Vec3(x, y, z0 + shift), new Vec3(x, y, z1 + shift), r * 0.9f, r * 0.9f, 6);
                 }
             }
 

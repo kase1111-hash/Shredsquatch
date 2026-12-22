@@ -128,7 +128,7 @@ namespace Shredsquatch.Art
             }
             var top = new Vec3(leanX, 0.97f, leanZ);
 
-            b.Paint(RockPart, Rock, RockSmoothness);
+            b.Paint(RockPart, Rock, RockSmoothness).Texture(ArtTexture.Rock);
             for (int i = 0; i < Sides; i++)
             {
                 int n = (i + 1) % Sides;
@@ -178,12 +178,12 @@ namespace Shredsquatch.Art
             float wallTop = ridge - slope * WallHalfX;
 
             // The stone it stands on, down past the snow on the low side
-            b.Paint(RockPart, Rock, RockSmoothness);
+            b.Paint(RockPart, Rock, RockSmoothness).Texture(ArtTexture.Rock);
             b.Push().Translate(0f, -PlinthDeep, 0f).TaperedBox(2f * WallHalfX + 0.9f, 2f * WallHalfZ + 0.9f, PlinthDeep, 2f * WallHalfX + 0.3f, 2f * WallHalfZ + 0.3f).Pop();
             b.Push().Translate(hand * 1.9f, ridge - slope * 1.9f - 0.6f, 1.2f).TaperedBox(1.3f, 1.3f, 3.1f, 1.05f, 1.05f).Pop();
 
             // Walls in thick courses of logs, their ends standing out at the corners
-            b.Paint(LogPart, Logs, 0.1f);
+            b.Paint(LogPart, Logs, 0.1f).Texture(ArtTexture.Wood);
             const int Courses = 5;
             float course = wallTop / Courses;
             for (int i = 0; i < Courses; i++)
@@ -203,7 +203,7 @@ namespace Shredsquatch.Art
             }
 
             // The dark between the logs, the boards under the roof, the door and the frames
-            b.Paint(TrimPart, Trim, 0.1f);
+            b.Paint(TrimPart, Trim, 0.1f).Texture(ArtTexture.Wood);
             b.Push().Translate(0f, wallTop * 0.5f, 0f).Box(2f * WallHalfX + 0.2f, wallTop, 2f * WallHalfZ + 0.2f).Pop();
             for (int side = -1; side <= 1; side += 2) RoofSlab(b, side, ridge, slope, 0f, 0.16f, RoofHalfZ + 0.06f, 0.06f);
             int front = porchUp ? -1 : 1;
@@ -221,7 +221,7 @@ namespace Shredsquatch.Art
             {
                 for (int k = -1; k <= 1; k += 2)
                 {
-                    b.Paint(TrimPart, Trim, 0.1f);
+                    b.Paint(TrimPart, Trim, 0.1f).Texture(ArtTexture.Wood);
                     b.Push().Translate(side * (WallHalfX + 0.24f), 1.35f, k * 2.1f).Box(0.1f, 1.25f, 1.35f).Pop();
                     b.Paint(WindowPart, LodgeArt.WindowColor, LodgeArt.WindowGlow);
                     b.Push().Translate(side * (WallHalfX + 0.28f), 1.35f, k * 2.1f).Box(0.08f, 1f, 1.1f).Pop();
@@ -267,7 +267,7 @@ namespace Shredsquatch.Art
 
         private static void Window(ModelBuilder b, float x, float y, int end, float width, float height, float outBy = 0.24f)
         {
-            b.Paint(TrimPart, Trim, 0.1f);
+            b.Paint(TrimPart, Trim, 0.1f).Texture(ArtTexture.Wood);
             Panel(b, x, y, end, width + 0.25f, height + 0.25f, 0.1f, outBy);
             b.Paint(WindowPart, LodgeArt.WindowColor, LodgeArt.WindowGlow);
             Panel(b, x, y, end, width, height, 0.08f, outBy + 0.04f);
@@ -293,7 +293,7 @@ namespace Shredsquatch.Art
                 b.Tube(new Vec3(0f, Foot + band * k, 0f), new Vec3(0f, Foot + band * (k + 1), 0f), Radius, Radius, 5, false, false);
             }
 
-            b.Paint(GlowPart, Glow, GlowLight, 0.4f);
+            b.Paint(GlowPart, Glow, GlowLight, 0.4f).Soft(PropArt.RoundCrease);
             b.Push().Translate(0f, PoleHeight + 0.2f, 0f).Ball(0.34f, 0).Pop();
             float s = side < 0 ? -1f : 1f;
             var high = new Vec3(s * Radius, PoleHeight - 0.15f, 0f);

@@ -6,7 +6,7 @@ namespace Shredsquatch.Art
 {
     /// <summary>
     /// The ski lodge that stands beside a groomed run (StructureLayout places it, StructureBuilder
-    /// builds it): a log hall under a steep metal roof with snow on it, a deck with a railing on
+    /// builds it): a log hall under a steep shingled roof with snow on it, a deck with a railing on
     /// the gable that faces the run, warm windows, red shutters and a stone chimney.
     /// Built in the lodge root's space: origin at the centre of the footprint on the floor, +Z
     /// toward the run (the deck and the big gable), symmetric in X, because the yaw turns X up
@@ -26,6 +26,7 @@ namespace Shredsquatch.Art
 
         // Roof: 35 degrees, the ridge along Z, eaves 0.8 m past the walls
         public const float RoofPitch = 35f;
+        private const float GableSunk = 0.08f;          // the gables end this far under the roof, inside it
         public const float RoofTan = 0.70020754f;       // tan 35
         public const float RidgeY = WallHeight + HalfWidth * RoofTan;    // 9.0
         public const float EaveX = (float)StructureLayout.LodgeHalfAlong;   // 6.8
@@ -124,7 +125,7 @@ namespace Shredsquatch.Art
         public static ArtModel BuildPlinth()
         {
             var b = new ModelBuilder("LodgePlinth");
-            b.Paint("stone", Stone);
+            b.Paint("stone", Stone).Texture(ArtTexture.Rock);
             Block(b, 0f, -0.5f, 0f, PlinthHalfX * 2f, 1f, PlinthHalfZ * 2f);
             return b.Build();
         }
@@ -135,20 +136,21 @@ namespace Shredsquatch.Art
             float length = FrontZ - BackZ;
 
             // The side walls run the whole length; the gable walls fit between them
-            b.Paint("logs", Logs);
+            b.Paint("logs", Logs).Texture(ArtTexture.Wood);
             for (int side = -1; side <= 1; side += 2)
             {
                 Block(b, side * (HalfWidth - 0.15f), WallHeight * 0.5f, midZ, 0.3f, WallHeight, length);
             }
             Block(b, 0f, WallHeight * 0.5f, FrontZ - 0.15f, HalfWidth * 2f - 0.6f, WallHeight, 0.3f);
             Block(b, 0f, WallHeight * 0.5f, BackZ + 0.15f, HalfWidth * 2f - 0.6f, WallHeight, 0.3f);
-            Prism(b, new[] { new Vec3(-HalfWidth, WallHeight, FrontZ), new Vec3(HalfWidth, WallHeight, FrontZ), new Vec3(0f, RidgeY, FrontZ) },
+            const float gable = HalfWidth - GableSunk / RoofTan;
+            Prism(b, new[] { new Vec3(-gable, WallHeight, FrontZ), new Vec3(gable, WallHeight, FrontZ), new Vec3(0f, RidgeY - GableSunk, FrontZ) },
                 new Vec3(0f, 0f, -0.3f));
-            Prism(b, new[] { new Vec3(-HalfWidth, WallHeight, BackZ), new Vec3(HalfWidth, WallHeight, BackZ), new Vec3(0f, RidgeY, BackZ) },
+            Prism(b, new[] { new Vec3(-gable, WallHeight, BackZ), new Vec3(gable, WallHeight, BackZ), new Vec3(0f, RidgeY - GableSunk, BackZ) },
                 new Vec3(0f, 0f, 0.3f));
 
             // Dark chinking between the logs, every 0.6 m, and up into the gables
-            b.Paint("trim", Trim);
+            b.Paint("trim", Trim).Texture(ArtTexture.Wood);
             for (int k = 1; k * 0.6f < WallHeight - 0.1f; k++)
             {
                 float y = k * 0.6f;
@@ -162,7 +164,7 @@ namespace Shredsquatch.Art
             for (int k = 9; k * 0.6f < RidgeY - 0.5f; k++)
             {
                 float y = k * 0.6f;
-                float half = (RidgeY - y) / RoofTan - 0.25f;
+                float half = (RidgeY - y) / RoofTan - 0.35f;
                 if (half < 0.3f) continue;
                 Block(b, 0f, y, FrontZ + 0.015f, half * 2f, 0.05f, 0.03f);
                 Block(b, 0f, y, BackZ - 0.015f, half * 2f, 0.05f, 0.03f);
@@ -184,7 +186,7 @@ namespace Shredsquatch.Art
                 float x = FrontWindowX[i];
                 b.Paint(WindowPart, WindowColor, WindowGlow);
                 Block(b, x, WindowY, FrontZ + 0.025f, 1.2f, 1.6f, 0.05f);
-                b.Paint("trim", Trim);
+                b.Paint("trim", Trim).Texture(ArtTexture.Wood);
                 Block(b, x, WindowY + 0.85f, FrontZ + 0.04f, 1.4f, 0.1f, 0.08f);
                 Block(b, x, WindowY - 0.85f, FrontZ + 0.04f, 1.4f, 0.1f, 0.08f);
                 Block(b, x - 0.65f, WindowY, FrontZ + 0.04f, 0.1f, 1.8f, 0.08f);
@@ -192,9 +194,9 @@ namespace Shredsquatch.Art
                 Block(b, x, WindowY, FrontZ + 0.05f, 0.06f, 1.6f, 0.07f);
             }
 
-            b.Paint("accent", accent);
+            b.Paint("accent", accent).Texture(ArtTexture.Wood);
             Block(b, 0f, 1.1f, FrontZ + 0.03f, 1.2f, 2.2f, 0.06f);
-            b.Paint("trim", Trim);
+            b.Paint("trim", Trim).Texture(ArtTexture.Wood);
             Block(b, 0f, 2.26f, FrontZ + 0.045f, 1.5f, 0.12f, 0.09f);
             Block(b, -0.66f, 1.15f, FrontZ + 0.045f, 0.12f, 2.3f, 0.09f);
             Block(b, 0.66f, 1.15f, FrontZ + 0.045f, 0.12f, 2.3f, 0.09f);
@@ -205,7 +207,7 @@ namespace Shredsquatch.Art
             b.Paint(WindowPart, WindowColor, WindowGlow);
             Prism(b, new[] { new Vec3(-halfBase, sill, FrontZ), new Vec3(halfBase, sill, FrontZ), new Vec3(0f, apex, FrontZ) },
                 new Vec3(0f, 0f, 0.05f));
-            b.Paint("trim", Trim);
+            b.Paint("trim", Trim).Texture(ArtTexture.Wood);
             Block(b, 0f, sill - 0.06f, FrontZ + 0.045f, halfBase * 2f + 0.2f, 0.12f, 0.09f);
             Block(b, 0f, (sill + apex) * 0.5f, FrontZ + 0.06f, 0.07f, apex - sill, 0.07f);
             float bar = MathF.Sqrt(halfBase * halfBase + (apex - sill) * (apex - sill)) + 0.1f;
@@ -224,10 +226,10 @@ namespace Shredsquatch.Art
                     float z = SideWindowZ[i];
                     b.Paint(WindowPart, WindowColor, WindowGlow);
                     Block(b, face + side * 0.025f, WindowY, z, 0.05f, 1.6f, 1.2f);
-                    b.Paint("accent", accent);
+                    b.Paint("accent", accent).Texture(ArtTexture.Wood);
                     Block(b, face + side * 0.03f, WindowY, z - 0.95f, 0.06f, 1.6f, 0.55f);
                     Block(b, face + side * 0.03f, WindowY, z + 0.95f, 0.06f, 1.6f, 0.55f);
-                    b.Paint("trim", Trim);
+                    b.Paint("trim", Trim).Texture(ArtTexture.Wood);
                     Block(b, face + side * 0.045f, WindowY + 0.85f, z, 0.09f, 0.1f, 1.35f);
                     Block(b, face + side * 0.045f, WindowY - 0.85f, z, 0.09f, 0.1f, 1.35f);
                     Block(b, face + side * 0.05f, WindowY, z, 0.07f, 1.6f, 0.07f);
@@ -235,7 +237,7 @@ namespace Shredsquatch.Art
             }
         }
 
-        private static void Roof(ModelBuilder b, ArtColor metal)
+        private static void Roof(ModelBuilder b, ArtColor shingles)
         {
             float slope = EaveX / MathF.Cos(RoofPitch * (MathF.PI / 180f));
             float midZ = (RoofFrontZ + RoofBackZ) * 0.5f;
@@ -244,17 +246,17 @@ namespace Shredsquatch.Art
             for (int side = -1; side <= 1; side += 2)
             {
                 // In here local X (times side) runs down the roof from the ridge and local Y is the
-                // roof's outward normal. Snow lies on the upper part; the metal shows at the eaves.
+                // roof's outward normal. Snow lies on the upper part; the shingles show at the eaves.
                 b.Push().Translate(0f, RidgeY, midZ).RotateZ(-side * RoofPitch);
 
-                b.Paint("roof", metal, 0.35f, 0.3f);
+                b.Paint("roof", shingles, 0.15f).Texture(ArtTexture.Shingle);
                 Block(b, side * slope * 0.5f, -0.1f, 0f, slope, 0.2f, length);
 
                 float snow = slope * 0.62f;
                 b.Paint("snow", Snow);
                 Block(b, side * snow * 0.5f, 0.125f, 0f, snow, 0.25f, length - 0.1f);
 
-                b.Paint("trim", Trim);
+                b.Paint("trim", Trim).Texture(ArtTexture.Wood);
                 Block(b, side * (slope + 0.03f), -0.15f, 0f, 0.06f, 0.3f, length + 0.12f);
                 Block(b, side * slope * 0.5f, -0.15f, length * 0.5f + 0.03f, slope, 0.3f, 0.06f);
                 Block(b, side * slope * 0.5f, -0.15f, -length * 0.5f - 0.03f, slope, 0.3f, 0.06f);
@@ -271,7 +273,7 @@ namespace Shredsquatch.Art
         private static void Chimney(ModelBuilder b)
         {
             const float cap = 0.25f;
-            b.Paint("stone", Stone);
+            b.Paint("stone", Stone).Texture(ArtTexture.Brick);
             Block(b, 0f, (ChimneyTop - cap) * 0.5f, ChimneyZ, ChimneyHalf * 2f, ChimneyTop - cap, ChimneyHalf * 2f);
             Block(b, 0f, ChimneyTop - cap * 0.5f, ChimneyZ, ChimneyHalf * 2f + 0.3f, cap, ChimneyHalf * 2f + 0.3f);
             b.Paint("snow", Snow);
@@ -287,11 +289,11 @@ namespace Shredsquatch.Art
             float postX = DeckHalfWidth - 0.1f;
             float post = RailHeight - boards;
 
-            b.Paint("logs", Logs);
+            b.Paint("logs", Logs).Texture(ArtTexture.Wood);
             Block(b, 0f, boards * 0.5f, midZ, DeckHalfWidth * 2f, boards, depth);
 
             // Railing round the three open sides: posts, a top rail and a middle rail
-            b.Paint("trim", Trim);
+            b.Paint("trim", Trim).Texture(ArtTexture.Wood);
             for (int i = 0; i <= 6; i++)
             {
                 float x = -postX + i * (postX / 3f);
