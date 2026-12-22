@@ -69,6 +69,7 @@ namespace Shredsquatch.Player
         private float _gradeSmoothed;         // grade along the way of travel, smoothed (BoardSpeed.Smooth)
         private float _heldTop;               // m/s, BoardSpeed.HoldTop of the target
         private readonly float[] _speedScales = NewScales();
+        private readonly CornerSwing _corner = new CornerSwing();   // the way out from between two things pushed on at once
         private bool _swinging;               // a slow climb turning back toward the fall line
 
         // The deep carve and the pull (CarveRules), and the wipeout slide (SetWipeoutSlide): while it
@@ -1140,12 +1141,16 @@ namespace Shredsquatch.Player
 
         /// <summary>
         /// The board pushes on a tree or a rock at a graze: the nose swings round to its open side
-        /// (TreeBump). away: from it to the rider. Nothing off the snow, on a box or in a wipeout's slide.
+        /// (TreeBump), or out from between two of them (CornerSwing).
+        /// away: from it to the rider. Nothing off the snow, on a box or in a wipeout's slide.
         /// </summary>
         public void SwingPast(Vector3 away)
         {
             if (!_isGrounded || _slideActive || _boxLocked) return;
-            float turn = TreeBump.Turn(Mathf.DeltaAngle(0f, transform.eulerAngles.y), away.x, away.z, Time.deltaTime);
+            float heading = Mathf.DeltaAngle(0f, transform.eulerAngles.y);
+            float turn = _corner.Touch(heading, away.x, away.z, Time.time)
+                ? _corner.Turn(heading, TreeBump.SwingRate, Time.deltaTime)
+                : TreeBump.Turn(heading, away.x, away.z, Time.deltaTime);
             if (turn != 0f) transform.Rotate(0f, turn, 0f, Space.World);
         }
 
@@ -1168,7 +1173,27 @@ namespace Shredsquatch.Player
             }
             if (_boxLocked) return;
 
-            float turn = WallRules.Turn(Mathf.DeltaAngle(0f, transform.eulerAngles.y), n.x, n.z, open.x, open.z, Time.deltaTime);
+            float heading = Mathf.DeltaAngle(0f, transform.eulerAngles.y);
+            TurnAlongFace(heading, n, WallRules.Turn(heading, n.x, n.z, open.x, open.z, Time.deltaTime));
+        }
+
+        /// <summary>
+        /// The board pushes on an upright face of built ground (a terrace, a kerb, the side of a deck): its nose
+        /// swings round to run along it, the way CrashHandler found open (WallRules.OpenWay). normal: the
+        /// face's, toward the rider. Only while riding: nothing in the air, on a box or in a wipeout, so
+        /// landings on an edge and boxes ridden onto are as they were.
+        /// </summary>
+        public void SlideAlongFace(Vector3 normal, int way)
+        {
+            if (MovementLocked || !_isGrounded || _boxLocked || _slideActive || !TryFlat(normal, out Vector3 n)) return;
+            float heading = Mathf.DeltaAngle(0f, transform.eulerAngles.y);
+            TurnAlongFace(heading, n, WallRules.TurnAlong(heading, n.x, n.z, way, Time.deltaTime));
+        }
+
+        // Turns the nose by turn, or out of the corner when a second face shuts that way (CornerSwing)
+        private void TurnAlongFace(float heading, Vector3 n, float turn)
+        {
+            if (_corner.Touch(heading, n.x, n.z, Time.time)) turn = _corner.Turn(heading, WallRules.SwingRate, Time.deltaTime);
             if (turn != 0f) transform.Rotate(0f, turn, 0f, Space.World);
 
             // On ice the board goes on the way it was sliding: that turns along the wall too
@@ -1227,6 +1252,7 @@ namespace Shredsquatch.Player
             _settleOnBand = true;
             _supported = false;
             _leftSnowThisFrame = false;
+            _corner.Reset();
             _swinging = false;
             _gradeSmoothed = 0f;
             _heldTop = BoardSpeed.Top(MaxSpeedMs, 0f, ScaleProduct());   // the scales themselves are kept: only their caller changes them
@@ -1272,6 +1298,7 @@ namespace Shredsquatch.Player
             _settleOnBand = true;
             _supported = false;
             _leftSnowThisFrame = false;
+            _corner.Reset();
             _swinging = false;
 
             OnRelocated?.Invoke();

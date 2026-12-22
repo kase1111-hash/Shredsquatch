@@ -113,6 +113,51 @@ namespace Shredsquatch.Player
             return Math.Max(-most, Math.Min(most, turn));
         }
 
+        /// <summary>Room the rider needs to get round the end of a face (m).</summary>
+        public const float BodyRoom = 1.4f;
+
+        /// <summary>
+        /// Which way along a face of built ground (a terrace, a kerb, a deck's side) the board turns: 1 for
+        /// the way (-nz, nx), -1 for the other. Each way has how far the face goes on (end, metres) and how far
+        /// the rider could go before the next solid (free): one that is shut off before the face ends, or that
+        /// leads back up the mountain, is taken only when the other is no better. Then the way the board leans,
+        /// and close to square on the nearer end.
+        /// </summary>
+        public static int OpenWay(float heading, float nx, float nz, float end, float free, float otherEnd, float otherFree)
+        {
+            float length = (float)Math.Sqrt(nx * nx + nz * nz);
+            if (!(length > 1e-4f)) return 1;
+            float tx = -nz / length, tz = nx / length;
+            double yaw = heading * Math.PI / 180.0;
+            float along = (float)(Math.Sin(yaw) * tx + Math.Cos(yaw) * tz);
+
+            bool open = free >= end + BodyRoom && Math.Abs(HeadingOf(tx, tz)) <= Uphill;
+            bool otherOpen = otherFree >= otherEnd + BodyRoom && Math.Abs(HeadingOf(-tx, -tz)) <= Uphill;
+            if (open != otherOpen) return open ? 1 : -1;
+            if (!open && Math.Abs(free - otherFree) > 0.5f) return free > otherFree ? 1 : -1;
+            if (Math.Abs(along) >= Square) return along > 0f ? 1 : -1;
+            if (Math.Abs(end - otherEnd) > 0.25f) return end < otherEnd ? 1 : -1;
+            if (Math.Abs(along) >= 1e-3f) return along > 0f ? 1 : -1;
+            return tx > 0f ? 1 : -1;
+        }
+
+        /// <summary>
+        /// Degrees to turn the board this step to run along a face the given way (OpenWay). 0 once it points
+        /// along the face or away from it.
+        /// </summary>
+        public static float TurnAlong(float heading, float nx, float nz, int way, float dt)
+        {
+            float length = (float)Math.Sqrt(nx * nx + nz * nz);
+            if (!(length > 1e-4f) || !(dt > 0f)) return 0f;
+            double yaw = heading * Math.PI / 180.0;
+            if ((Math.Sin(yaw) * nx + Math.Cos(yaw) * nz) / length >= -1e-4) return 0f;
+
+            float sign = way < 0 ? -1f : 1f;
+            float target = Math.Max(-MaxHeading, Math.Min(MaxHeading, HeadingOf(-nz * sign, nx * sign)));
+            float turn = target - heading, most = SwingRate * dt;
+            return Math.Max(-most, Math.Min(most, turn));
+        }
+
         private static float HeadingOf(float x, float z) => (float)(Math.Atan2(x, z) * 180.0 / Math.PI);
     }
 }

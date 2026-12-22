@@ -62,38 +62,17 @@ namespace Shredsquatch.Terrain
         }
 
         /// <summary>
-        /// The drawn snow's height at a course (x, z), in this chunk's own heights, past its edges too: the
-        /// planes between the grid's vertices, each worked out once by the generator's own formula.
+        /// The drawn snow's height at a course (x, z), in this chunk's own heights, past its edges too
+        /// (DrawnSnow). It may be kept from frame to frame: the generator's formula answers in the world's
+        /// heights, and these are turned into the course's as they are read, so a move of the world
+        /// (CourseOrigin) in between changes nothing.
         /// </summary>
         private Func<double, double, double> RockFaces_Snow(TerrainChunk chunk)
         {
             double originX = chunk.ChunkCoord.x * (double)_chunkSize, originZ = chunk.ChunkCoord.y * (double)_chunkSize;
-            double spacing = VertexSpacing;
-            var known = new Dictionary<Vector2Int, float>();
-
-            // The formula answers in the world's heights; the chunk's own height at a vertex they share
-            // gives the step between the two
-            float at = (float)originX, down = CourseOrigin.WorldZ(originZ);
-            float lift = chunk.SampleSurfaceHeight(0f, 0f) - ModelledGroundHeight(at, down);
-
-            float Vertex(int i, int j)
-            {
-                var key = new Vector2Int(i, j);
-                if (!known.TryGetValue(key, out float y))
-                {
-                    y = ModelledGroundHeight((float)(originX + i * spacing), CourseOrigin.WorldZ(originZ + j * spacing)) + lift;
-                    known.Add(key, y);
-                }
-                return y;
-            }
-
-            return (x, z) =>
-            {
-                double gx = (x - originX) / spacing, gz = (z - originZ) / spacing;
-                int i = (int)Math.Floor(gx), j = (int)Math.Floor(gz);
-                return TerrainSurface.PlanarHeight(Vertex(i, j), Vertex(i + 1, j), Vertex(i, j + 1), Vertex(i + 1, j + 1),
-                    (float)(gx - i), (float)(gz - j));
-            };
+            var snow = new DrawnSnow(originX, originZ, VertexSpacing, chunk.SampleSurfaceHeight(0f, 0f),
+                (x, z) => CourseOrigin.CourseY(ModelledGroundHeight((float)x, CourseOrigin.WorldZ(z))));
+            return snow.At;
         }
 
         /// <summary>One step of the first waiting face, on a frame that built no chunk.</summary>

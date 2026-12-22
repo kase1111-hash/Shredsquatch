@@ -56,6 +56,9 @@ namespace Shredsquatch.Player
         // Held up in a building (IndoorRescue): grounded or not, unlike the watchdog above
         private readonly IndoorRescue _indoorRescue = new IndoorRescue();
 
+        // Held on the mountain by anything at all, the board showing speed (OutdoorRescue)
+        private readonly OutdoorRescue _outdoorRescue = new OutdoorRescue();
+
         // Where a run begins. Defaults to the scene placement; SceneInitializer moves it
         // onto the generated terrain surface. Every run starts with the course's origin at 0
         // (GameManager), so this one place does not move with the world.
@@ -148,6 +151,7 @@ namespace Shredsquatch.Player
             UpdateOpenSnow();
             CheckHeldUp();
             CheckHeldIndoors();
+            CheckHeldOutdoors();
         }
 
         private void CheckFellThroughWorld()
@@ -290,6 +294,7 @@ namespace Shredsquatch.Player
             _hasOpenSnow = false;
             _heldUpTime = 0f;
             _indoorRescue.Reset();
+            _outdoorRescue.Reset();
 
             // Start standing, even if the last run ended mid-wipeout
             if (_riderAnimator != null)
@@ -340,6 +345,7 @@ namespace Shredsquatch.Player
             _lastSafeRotation = rotation;
             _hasOpenSnow = false;
             _heldUpTime = 0f;
+            _outdoorRescue.Reset();
         }
 
         // The world moved under the rider (CourseOrigin): the rider moves with it, and so does every
@@ -355,6 +361,7 @@ namespace Shredsquatch.Player
             _lastSafePosition += delta;
             _lastOpenSnow += delta;
             _heldUpFrom += delta;
+            _outdoorRescue.Shift(delta.x, delta.z);
             WorldShift.Move(_snowSpray, delta);
             WorldShift.Move(_boardTrail, delta);
         }
@@ -384,7 +391,10 @@ namespace Shredsquatch.Player
         /// open snow ridden over, then the last safe position. In a building, or on a deck that pulls like snow
         /// (a roof, wherever it is), to that floor instead (StandIndoors). True when the rider was moved.
         /// </summary>
-        public bool StandOnOpenSnow()
+        public bool StandOnOpenSnow() => StandOnOpenSnow(false);
+
+        // held: something holds the rider here, so what is ahead comes before snow they have already ridden
+        private bool StandOnOpenSnow(bool held)
         {
             if (_physics == null || _physics.InCrevasse) return false;
             if (IndoorZone.Current != null || OnSignedFloor) return StandIndoors();
@@ -398,6 +408,11 @@ namespace Shredsquatch.Player
             float radius = _controller != null ? _controller.radius : RiderRelocation.BodyRadius;
             float skin = _controller != null ? _controller.skinWidth : 0.08f;
             if (OpenSnow.TryFind(_physics, at, transform, _overlap, _trees, radius, skin, out Vector3 feet))
+            {
+                RelocateTo(feet, 0f);
+                return true;
+            }
+            if (held && SnowAhead.TryFind(_physics, transform, _overlap, _trees, radius, skin, 0f, out feet))
             {
                 RelocateTo(feet, 0f);
                 return true;
@@ -521,7 +536,7 @@ namespace Shredsquatch.Player
             if (!RiderRelocation.Stuck(_heldUpTime, moved)) return;
 
             _heldUpTime = 0f;
-            if (StandOnOpenSnow()) _physics.SetSpeedAfterRecovery();
+            if (StandOnOpenSnow(true)) _physics.SetSpeedAfterRecovery();
         }
 
         /// <summary>
@@ -547,6 +562,38 @@ namespace Shredsquatch.Player
             RelocateTo(feet, 0f);
             _physics.SetSpeedAfterRecovery();
             _indoorRescue.Rescued();
+        }
+
+        /// <summary>
+        /// The watchdog on the mountain (OutdoorRescue): the board shows speed or pushes on something and the
+        /// rider gets nowhere, whatever it is that holds them. They are put on open snow a little further down
+        /// (SnowAhead), or on the deck they are on past what stands on it. Never back up the mountain.
+        /// </summary>
+        private void CheckHeldOutdoors()
+        {
+            bool watching = IndoorZone.Current == null && _physics != null && !_physics.InCrevasse && !_physics.MovementLocked
+                && (_physics.IsGrounded || _physics.Supported) && _physics.CurrentGrindSurface == null
+                && (_input == null || !_input.IsBraking)
+                && (_crashHandler == null || !_crashHandler.IsDown)
+                && (_railController == null || !_railController.IsGrinding);
+            Vector3 at = transform.position;
+            float speed = _physics != null ? _physics.CurrentSpeed : 0f;
+            if (!_outdoorRescue.Tick(watching, at.x, at.z, speed, _crashHandler != null && _crashHandler.OnFace, Time.deltaTime)) return;
+
+            float radius = _controller != null ? _controller.radius : RiderRelocation.BodyRadius;
+            float skin = _controller != null ? _controller.skinWidth : 0.08f;
+            float atLeast = _outdoorRescue.Again ? OutdoorRescue.FurtherMetres : 0f;
+            Vector3 feet = at;
+            bool found = OnSignedFloor && IndoorFloor.TryFindAhead(_physics, transform, _overlap, radius, skin, atLeast, out feet);
+            if (!found && !SnowAhead.TryFind(_physics, transform, _overlap, _trees, radius, skin, atLeast, out feet))
+            {
+                _outdoorRescue.TryLater();
+                return;
+            }
+
+            RelocateTo(feet, 0f);
+            _physics.SetSpeedAfterRecovery(OutdoorRescue.SpeedKmh);
+            _outdoorRescue.Rescued();
         }
 
         // Public getters for other systems

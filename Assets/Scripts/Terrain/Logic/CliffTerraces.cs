@@ -308,7 +308,8 @@ namespace Shredsquatch.Terrain
         /// <summary>
         /// How high rock stands over the snow along a lip at a column (0: none). None across a way down, always beside
         /// a jump lane, like a gate, and in broken groups along the rest, so the edge is ragged against the
-        /// sky and there are gaps to ride through.
+        /// sky. Between any two horns there is room to ride through (RockFaceArt.HornPitch), and none stand on
+        /// the side of a jog (StepOutline), so nobody is held behind them.
         /// </summary>
         public static double Crest(int seed, in LipColumn at, int cycle, int row, int column)
         {

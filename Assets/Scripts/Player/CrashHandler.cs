@@ -1,6 +1,8 @@
 using UnityEngine;
 using Shredsquatch.Core;
 using Shredsquatch.Procedural;
+using Shredsquatch.Terrain;
+using Shredsquatch.Tricks;
 
 namespace Shredsquatch.Player
 {
@@ -40,6 +42,17 @@ namespace Shredsquatch.Player
         // The last solid whose side was touched, and whether it is a LodgeWall (looked up once, not every frame along it)
         private Collider _touched;
         private bool _touchedIsWall;
+        private bool _touchedIsBuilt;           // ground somebody built, not the mountain's snow, a wall or an obstacle
+
+        // The face of built ground leant on last, and the way along it that was found open
+        private Collider _builtFace;
+        private int _builtWay = 1;
+        private float _builtTime = -10f;
+        private float _pressedAt = -10f;                // the last touch of an upright face
+        private const float BuiltKept = 0.5f;           // seconds
+        private const float MostAlong = 10f;            // a face longer than this has no end worth looking for (m)
+        private const float AlongHeight = 1.1f, AlongRadius = 0.35f, PastFace = 3f;
+        private static readonly RaycastHit[] s_along = new RaycastHit[16];
         private CharacterController _controller;
 
         // Falling into a crevasse: nothing to hit and nothing to land on, only the end of the run
@@ -89,6 +102,9 @@ namespace Shredsquatch.Player
 
         /// <summary>The controls are back: riding again, invincible for a moment.</summary>
         public event System.Action OnRecoveryComplete;
+
+        /// <summary>The rider is pushing on something upright right now, whatever it is (the watchdog's sign of being held).</summary>
+        public bool OnFace => Time.time - _pressedAt < 0.2f;
 
         /// <summary>Brushed an obstacle below crash speed.</summary>
         public event System.Action OnGraze;
@@ -264,13 +280,18 @@ namespace Shredsquatch.Player
             // Ground underfoot: nothing to look up (a tagged top still is, or landing on a ledge would be a crash)
             bool face = WallRules.IsFace(normal.y, point.y - transform.position.y, _controller != null ? _controller.stepOffset : 0f);
             if (!face && !IsObstacle(solid.gameObject)) return false;
+            if (face) _pressedAt = Time.time;
 
             if (solid != _touched)
             {
                 _touched = solid;
                 _touchedIsWall = solid.GetComponentInParent<LodgeWall>() != null;
+                _touchedIsBuilt = !_touchedIsWall && solid.gameObject.layer == ParkFeatureBuilder.GroundLayer
+                    && solid.CompareTag("Untagged") && !IsObstacle(solid.gameObject)
+                    && solid.attachedRigidbody == null && solid.GetComponent<TerrainChunk>() == null
+                    && !IsGrindLine(solid);
             }
-            if (!_touchedIsWall) return false;
+            if (!_touchedIsWall) return face && _touchedIsBuilt && HitBuiltFace(solid, point, normal);
             if (!face || IsDown || InCrevasse) return true;
 
             Vector3 v = _physics.Velocity;
@@ -295,6 +316,85 @@ namespace Shredsquatch.Player
             _physics.ApplyBoost((WallRules.SpeedAfter(speedKmh, intoKmh) - speedKmh) / 3.6f);
             OnGraze?.Invoke();
             return true;
+        }
+
+        /// <summary>
+        /// The upright face of something built to be ridden on (a terrace, a kerb, the side or back of a deck
+        /// or a kicker, a lift's pad): never a wipeout, but the board cannot climb it either, and stood
+        /// against it for ever. Its nose turns along the open way (SnowboardPhysics.SlideAlongFace) and a firm
+        /// knock costs what a wall's does. Only a rider on the ground, and not one riding the thing itself.
+        /// </summary>
+        private bool HitBuiltFace(Collider solid, Vector3 point, Vector3 normal)
+        {
+            if (!_physics.IsGrounded || _physics.MovementLocked || IsDown || InCrevasse) return true;
+            if (solid == _physics.GroundCollider || _physics.CurrentGrindSurface != null) return true;
+
+            Vector3 n = Flat(normal).normalized;
+            if (n == Vector3.zero) return true;
+
+            // The way is looked for when the board first meets the face, and kept while it leans on it
+            if (solid != _builtFace || Time.time - _builtTime > BuiltKept)
+            {
+                var along = new Vector3(-n.z, 0f, n.x);
+                _builtFace = solid;
+                float end = EndOf(solid, point, along), otherEnd = EndOf(solid, point, -along);
+                _builtWay = WallRules.OpenWay(Mathf.DeltaAngle(0f, transform.eulerAngles.y), n.x, n.z,
+                    end, FreeAlong(along, n, end), otherEnd, FreeAlong(-along, n, otherEnd));
+            }
+            _builtTime = Time.time;
+
+            Vector3 v = _physics.Velocity;
+            float intoKmh = WallRules.Into(v.x, v.z, n.x, n.z) * 3.6f;
+            float speedKmh = _physics.CurrentSpeedKmh;
+            _physics.SlideAlongFace(n, _builtWay);
+
+            if (!Vulnerable || intoKmh <= WallRules.FreeKmh || Time.time - _lastGrazeTime < GrazeCooldown) return true;
+            _lastGrazeTime = Time.time;
+            TriggerPowderSpray(point);
+            _physics.ApplyBoost((WallRules.SpeedAfter(speedKmh, intoKmh) - speedKmh) / 3.6f);
+            OnGraze?.Invoke();
+            return true;
+        }
+
+        // A ledge or a rail: solid only for a rider who is getting onto it (GrindLineGate)
+        private static bool IsGrindLine(Collider solid)
+        {
+            GrindSurface surface = solid.GetComponentInParent<GrindSurface>();
+            return surface != null && surface.IsLine;
+        }
+
+        // How far a face's collider reaches from point along a direction across the ground
+        private static float EndOf(Collider solid, Vector3 point, Vector3 along)
+        {
+            Bounds b = solid.bounds;
+            float end = Vector3.Dot(b.center - point, along) + Mathf.Abs(along.x) * b.extents.x + Mathf.Abs(along.z) * b.extents.z;
+            return Mathf.Clamp(end, 0f, MostAlong);
+        }
+
+        // How far the rider could go along it before another upright thing. A face that ends against one, so
+        // that there is no way on past it (a terrace beside its shop), counts as shut at its end
+        private float FreeAlong(Vector3 along, Vector3 normal, float end)
+        {
+            float round = end + WallRules.BodyRoom;
+            Vector3 body = transform.position + Vector3.up * AlongHeight;
+            float free = UprightAt(body, along, MostAlong + 2f * WallRules.BodyRoom);
+            if (free < round || end >= MostAlong) return free;
+            return UprightAt(body + along * round, -normal, PastFace) < PastFace ? end : free;
+        }
+
+        // The nearest upright thing from a point in a direction, or reach when there is none
+        private float UprightAt(Vector3 from, Vector3 way, float reach)
+        {
+            int count = Physics.SphereCastNonAlloc(from, AlongRadius, way, s_along, reach, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            float nearest = reach;
+            for (int i = 0; i < count; i++)
+            {
+                RaycastHit hit = s_along[i];
+                if (hit.collider == null || hit.distance <= 0f || hit.normal.y > WallRules.FaceUp) continue;
+                if (hit.collider.transform.IsChildOf(transform)) continue;
+                nearest = Mathf.Min(nearest, hit.distance);
+            }
+            return nearest;
         }
 
         /// <summary>

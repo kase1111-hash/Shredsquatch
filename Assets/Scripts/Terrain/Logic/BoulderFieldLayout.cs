@@ -33,7 +33,7 @@ namespace Shredsquatch.Terrain
         public const double RockChance = 0.94;
 
         /// <summary>A solid boulder keeps this far from the bank on the outside of a bend, and on its inside (m).</summary>
-        public const double OutsideClear = 4, InsideClear = 1.5;
+        public const double OutsideClear = 4.5, InsideClear = 2;
 
         /// <summary>The biggest boulder's radius (m).</summary>
         public const double BiggestRadius = 3.1;

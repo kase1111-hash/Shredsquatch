@@ -43,8 +43,12 @@ namespace Shredsquatch.Terrain
         /// <summary>Crossings in every gap between two creeks, each starting half a sway after the last.</summary>
         public const int CrossingsPerGap = 4;
 
-        /// <summary>A through creek is this wide at its narrowest and its widest (m), and a crossing's creek between its two ends (WidthOf).</summary>
-        public const double MinWidth = 8, MaxWidth = 12, CrossingWidth = 9;
+        /// <summary>
+        /// A through creek is this wide at its narrowest and its widest (m): narrow, but never less than a cell of
+        /// ice and its half (4 m and 1), so the cell under its middle always is ice. A crossing's creek is wider
+        /// between its two ends (WidthOf): that is where riders line up for a ramp, and land.
+        /// </summary>
+        public const double MinWidth = 5, MaxWidth = 8, CrossingWidth = 9;
 
         /// <summary>How deep the beds lie under the ground around them (m), and the bank either side (m).</summary>
         public const double MinDepth = 1.5, MaxDepth = 1.65, Bank = 4;
@@ -166,7 +170,7 @@ namespace Shredsquatch.Terrain
         public static double WidthOf(int seed, int cycle, in BoulderCrossing c, double v)
         {
             double u = v - c.Start;
-            const double ease = 60;
+            const double ease = 36;
             if (u < ease) return CreekWidth(seed, cycle, c.From, v) + (CrossingWidth - CreekWidth(seed, cycle, c.From, v)) * TerrainFeatures.Smooth(0, ease, u);
             if (u <= Bend - ease) return CrossingWidth;
             return CrossingWidth + (CreekWidth(seed, cycle, c.To, v) - CrossingWidth) * TerrainFeatures.Smooth(Bend - ease, Bend, u);
@@ -186,7 +190,7 @@ namespace Shredsquatch.Terrain
             double open = TerrainFeatures.Smooth(OpenFrom, OpenTo, v) * (1 - TerrainFeatures.Smooth(CloseFrom, CloseTo, v));
 
             int near = NearestCreek(seed, cycle, x, v);
-            double depth = 0, reach = MaxWidth * 0.5 + Bank;
+            double depth = 0, reach = Math.Max(MaxWidth, CrossingWidth) * 0.5 + Bank;
             double d = Math.Abs(x - CreekX(seed, cycle, near, v));
             if (d < reach)
             {

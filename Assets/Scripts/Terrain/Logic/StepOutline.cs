@@ -33,7 +33,7 @@ namespace Shredsquatch.Terrain
             /// </summary>
             public double Lip;
 
-            /// <summary>How high rock may rise above the snow at the lip here (0: snow to the edge, ridden over).</summary>
+            /// <summary>How high rock may rise above the snow at the lip here (0: snow to the edge, ridden over). Never on the side of a jog.</summary>
             public float Crest;
 
             /// <summary>True in a lane riders use: no rock above the lip and only low rubble below it.</summary>
@@ -88,6 +88,7 @@ namespace Shredsquatch.Terrain
             {
                 double front = wall.Front(k), back = wall.Back(k);
                 double a = k * Cell;
+                int points = spec.Line.Count;
                 if (k == first)
                 {
                     wall.Add(k, a, front, a, back);
@@ -123,6 +124,15 @@ namespace Shredsquatch.Terrain
                         wall.Add(k, a, front, a, backBefore);
                     }
                     if (before >= front && back != backBefore) wall.Repeat(k, a, back);
+
+                    // Rock stands over the edge only where it looks the way the wall does: a spur of the cliff with
+                    // rock round all its sides would hold whoever rode out onto it
+                    for (int i = points; i < spec.Line.Count - 1; i++)
+                    {
+                        RockFaceSpec.Point p = spec.Line[i];
+                        p.Crest = 0f;
+                        spec.Line[i] = p;
+                    }
                 }
                 if (k == last - 1) wall.Add(k, last * Cell, front, last * Cell, back);
             }

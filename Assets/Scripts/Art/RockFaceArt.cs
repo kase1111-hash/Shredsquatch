@@ -10,8 +10,8 @@ namespace Shredsquatch.Art
     /// amount, with thin dark beds eaten back between them; the beds dip a little and cut across the
     /// face, so its edge and foot slice through them. Buttresses and hollows swell through the whole
     /// height and carry the edge in and out with them. Snow lies on the ledges, drifts against the foot
-    /// and caps the top; beside the lane broken horns of rock rise through the cap, and rubble lies
-    /// below.
+    /// and caps the top; beside the lane broken horns of rock rise through the cap, one here and one there with
+    /// room to ride between them, and rubble lies below.
     ///
     /// Nothing hangs out further below than MostOverhang back under the edge, and nothing in the first
     /// LipClear metres under it stands out past it, so a board leaves the cap over a clean 90 degree
@@ -41,6 +41,9 @@ namespace Shredsquatch.Art
 
         /// <summary>Rubble in a lane stands no higher than this (m) over the snow, and is not solid.</summary>
         public const float ClearRubble = 0.3f;
+
+        /// <summary>Horns over the edge stand one to this many metres at most, each no wider than HornReach, so a rider passes between any two.</summary>
+        public const float HornPitch = 4f, HornReach = 2.2f;
 
         public const int SaltMass = 262;
         public const int SaltBlock = 263;
@@ -124,7 +127,7 @@ namespace Shredsquatch.Art
                 PutCap(w, q);
                 if (w.Slices[q].Skip) continue;
                 PutBlocks(w, q);
-                PutHorn(w, q);
+                PutHorns(w, q);
                 PutFoot(w, q);
             }
             return result;
@@ -576,52 +579,59 @@ namespace Shredsquatch.Art
             Solid(w.Out.Cap, back, foot, behind, Vec3.Up);
         }
 
-        // A broken horn of rock standing through the cap at its edge, snow on its shoulders
-        private static void PutHorn(Work w, int q)
+        // The broken horns of rock standing through the cap at its edge, snow on their shoulders. They stand one to
+        // every HornPitch metres of the course at most, each inside the middle HornReach of its place, so there is
+        // always a gap wider than a rider between two, and a horn's back is one flat side: nobody who comes
+        // slowly down to the edge is held behind them (a wall of horns closed whole spurs of the cliff off)
+        private static void PutHorns(Work w, int q)
         {
             Slice slice = w.Slices[q];
             if (slice.Crest < 0.3f) return;
             Station a = w.Stations[q], b = w.Stations[q + 1];
-            var random = RandomAt(w, a, SaltHorn);
-            if (random.Next() < 0.26f) return;      // a gap in the row
+            float dx = b.X - a.X, dz = b.Z - a.Z, length = MathF.Sqrt(dx * dx + dz * dz);
+            if (length < 0.7f) return;
 
-            float dx = b.X - a.X, dz = b.Z - a.Z;
-            if (dx * dx + dz * dz < 0.5f) return;
-            Vec3 outward = Outward(w, q);
-            if (w.Spec.DrawnBlock >= 6f)
+            // Places are counted along the course's own x or z, whichever the piece runs along
+            bool alongX = MathF.Abs(dx) >= MathF.Abs(dz);
+            double start = alongX ? w.Spec.OriginX + a.X : w.Spec.OriginZ + a.Z, end = alongX ? w.Spec.OriginX + b.X : w.Spec.OriginZ + b.Z;
+            double low = Math.Min(start, end), high = Math.Max(start, end);
+            for (int place = (int)Math.Ceiling(low / HornPitch - 0.5); (place + 0.5) * HornPitch < high; place++)
             {
-                PutTeeth(w, slice, a, b, outward, MathF.Sqrt(dx * dx + dz * dz), ref random);
-                return;
+                PutHorn(w, q, place, alongX ? a.KeyB : a.KeyA, (float)(((place + 0.5) * HornPitch - start) / (end - start)), length);
             }
-
-            float tall = slice.Crest * random.Range(0.35f, 1f);
-            float front = slice.Rim - random.Range(0f, 0.12f), back = slice.Rim - random.Range(1.5f, 3f);
-            float left = random.Range(-0.12f, 0.1f), right = random.Range(0.9f, 1.12f);
-            Block(w, a, b, outward, left, right, back, front, -CapThickness - 0.25f, tall, ref random);
-
-            // Most lean on a lower one, on one side or behind
-            if (w.Spec.Light || random.Next() < 0.35f) return;
-            float low = tall * random.Range(0.35f, 0.65f);
-            if (low < 0.7f) return;
-            float shift = random.Range(-0.35f, 0.35f);
-            Block(w, a, b, outward, left + shift, left + shift + random.Range(0.5f, 0.8f), back - random.Range(0.5f, 1.4f),
-                back + 0.6f, -CapThickness - 0.4f, low, ref random);
         }
 
-        // On wide blocks one horn as wide as the block would be a cube: a broken row of narrow ones instead, high and low by turns
-        private static void PutTeeth(Work w, in Slice slice, in Station a, in Station b, Vec3 outward, float length, ref ArtRandom random)
+        // The horn of one place, its middle at share at of the piece from station q
+        private static void PutHorn(Work w, int q, int place, int across, float at, float length)
         {
-            int teeth = Math.Max(1, (int)MathF.Round(length / (w.Spec.Light ? 3.6f : 2.8f)));
-            bool high = random.Next() < 0.5f;
-            for (int k = 0; k < teeth; k++)
+            var random = new ArtRandom(unchecked((int)TerrainFeatures.Hash(w.Spec.Seed, place, across, SaltHorn)));
+            if (random.Next() < 0.32f) return;      // a wider gap in the row
+
+            Slice slice = w.Slices[q];
+            Station a = w.Stations[q], b = w.Stations[q + 1];
+            Vec3 outward = Outward(w, q);
+            float half = random.Range(0.62f, 1f) * HornReach * 0.5f, off = random.Range(-1f, 1f) * (HornReach * 0.5f - half);
+            float from = off - half, to = off + half;
+
+            // Behind the edge of every block it stands over
+            float rim = slice.Rim;
+            if (at * length + from < 0f) rim = Math.Min(rim, Rim(w, q - 1, -1));
+            if (at * length + to > length) rim = Math.Min(rim, Rim(w, q + 1, 1));
+            float front = rim - random.Range(0f, 0.2f), back = front - random.Range(1.2f, 2.6f);
+            float tall = slice.Crest * random.Range(0.45f, 1f);
+
+            // Half are broken: a lower shoulder on one side, its back in line with the taller part's
+            float split = to;
+            float low = tall * random.Range(0.35f, 0.7f);
+            bool broken = !w.Spec.Light && low > 0.6f && random.Next() < 0.5f, left = random.Next() < 0.5f;
+            if (broken)
             {
-                high = !high;
-                float tall = slice.Crest * (high ? random.Range(0.7f, 1f) : random.Range(0.2f, 0.5f));
-                if (tall < 0.5f) continue;
-                float from = (k + random.Range(-0.15f, 0.12f)) / teeth, to = (k + random.Range(0.85f, 1.2f)) / teeth;
-                float front = slice.Rim - random.Range(0f, 0.3f), back = front - random.Range(1.2f, 2.6f);
-                Block(w, a, b, outward, from, to, back, front, -CapThickness - 0.25f, tall, ref random);
+                split = from + (to - from) * (left ? random.Range(0.3f, 0.45f) : random.Range(0.55f, 0.7f));
+                Block(w, a, b, outward, at + (left ? from : split) / length, at + (left ? split : to) / length, back,
+                    front - random.Range(0f, 0.4f), -CapThickness - 0.4f, low, ref random);
             }
+            Block(w, a, b, outward, at + (broken && left ? split : from) / length, at + (broken && !left ? split : to) / length, back, front,
+                -CapThickness - 0.25f, tall, ref random);
         }
 
         // An upright block over part of a slice: leaning sides, a tilted broken top and snow lying on it
@@ -643,7 +653,7 @@ namespace Shredsquatch.Art
                 float ground = lip - rise * depth;
                 low[c] = new Vec3(x, ground + foot, z);
 
-                float inT = random.Range(0.02f, 0.2f) * Math.Min(1f, 1.6f * (to - from)) * (c == 0 || c == 3 ? 1f : -1f);
+                float inT = random.Range(0.02f, 0.2f) * Math.Min(1f, 1.2f * (to - from)) * (c == 0 || c == 3 ? 1f : -1f);
                 float inD = random.Range(0.02f, 0.3f) * (c < 2 ? -1f : 1f);
                 high[c] = new Vec3(x + (b.X - a.X) * inT + outward.X * inD, ground + tall * random.Range(0.66f, 1.08f),
                     z + (b.Z - a.Z) * inT + outward.Z * inD);

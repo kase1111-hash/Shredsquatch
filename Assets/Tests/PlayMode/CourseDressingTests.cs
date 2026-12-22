@@ -53,6 +53,7 @@ namespace Shredsquatch.Tests.PlayMode
         public IEnumerator TearDown()
         {
             Time.timeScale = 1f;
+            CourseOrigin.Reset();
 
             // Everything the test made, and whatever its systems made (not the engine's own "[...]" objects)
             foreach (GameObject root in Roots())
@@ -193,6 +194,41 @@ namespace Shredsquatch.Tests.PlayMode
             }
             Assert.AreEqual(20, tried, "edge trees to ride into");
             yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator Couloir_RockBuiltAcrossAMoveOfTheWorld_StandsWhereItAlwaysDid([Values(1, 3, 4)] int facesBefore)
+        {
+            // One gully's rock with the world still, then the same with the world moved on between two of its faces
+            CourseOrigin.Reset();
+            Bounds still = default, moved = default;
+            for (int pass = 0; pass < 2; pass++)
+            {
+                TerrainChunk chunk = Generate(0, 52);
+                for (int frame = 0; frame < 40; frame++)
+                {
+                    if (pass == 1 && frame == facesBefore) CourseOrigin.Shift(4096.0, -896.0);
+                    IdleFrame();
+                }
+                Bounds rock = default;
+                bool any = false;
+                foreach (MeshCollider part in chunk.GetComponentsInChildren<MeshCollider>(true))
+                {
+                    if (part.name != RockFaceBuilder.SolidName) continue;
+                    if (any) rock.Encapsulate(part.sharedMesh.bounds);
+                    else rock = part.sharedMesh.bounds;
+                    any = true;
+                }
+                Assert.IsTrue(any, "rock in this chunk");
+                if (pass == 0) still = rock;
+                else moved = rock;
+                typeof(TerrainGenerator).GetMethod("UnloadChunk", BindingFlags.Instance | BindingFlags.NonPublic)
+                    .Invoke(_terrain, new object[] { new Vector2Int(0, 52) });
+                yield return null;
+            }
+            CourseOrigin.Reset();
+            Assert.Less((still.min - moved.min).magnitude, 0.2f, "its lowest corner");
+            Assert.Less((still.max - moved.max).magnitude, 0.2f, "its highest corner");
         }
 
         [UnityTest]

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using NUnit.Framework;
+using Shredsquatch.Player;
 using Shredsquatch.Terrain;
 
 namespace Shredsquatch.Tests.Editor
@@ -53,7 +54,7 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
-        public void ThroughCreeks_RunTheWholeSection_OnTwoOrThreeCellsOfIceInEveryRow()
+        public void ThroughCreeks_RunTheWholeSection_OnOneOrTwoCellsOfIceInEveryRow()
         {
             foreach (int seed in Seeds)
             {
@@ -68,7 +69,8 @@ namespace Shredsquatch.Tests.Editor
                             if (u < BoulderCreeks.IceFrom || u >= BoulderCreeks.IceTo) continue;
 
                             double x = BoulderCreeks.CreekX(seed, cycle, creek, u), width = BoulderCreeks.CreekWidth(seed, cycle, creek, u);
-                            Assert.That(width, Is.InRange(8.0, 12.0));
+                            Assert.That(width, Is.InRange(5.0, 8.0));
+                            Assert.AreEqual(1.0, BoulderFieldLayout.IceAt(seed, x, z), "ice under the middle of the creek");
                             int cells = 0;
                             for (double q = Math.Floor((x - 10) / 4) * 4 + 2; q < x + 10; q += 4)
                             {
@@ -78,11 +80,57 @@ namespace Shredsquatch.Tests.Editor
                                     Assert.AreEqual(1.0, BoulderFieldLayout.IceAt(seed, q, z));
                                 }
                             }
-                            Assert.That(cells, Is.InRange(2, 3), $"seed {seed} creek {creek} v {u}");
+                            Assert.That(cells, Is.InRange(1, 2), $"seed {seed} creek {creek} v {u}");
                         }
                     }
                 }
             }
+        }
+
+        [Test]
+        public void ARider_HoldsTheBends_OnTheNarrowIce([Values(50f, 60f, 70f)] float kmh)
+        {
+            // The board as the game turns it (CarveRules' plain steer, IceGrip's drift on the ice), a rider who looks
+            // most of a second ahead and answers a quarter of a second late, and no help from the banks
+            const float dt = 1f / 60f;
+            const int late = 15;
+            double furthest = double.MinValue;
+            int onIce = 0, frames = 0;
+            foreach (int seed in Seeds)
+            {
+                for (int creek = -3; creek <= 3; creek++)
+                {
+                    double v = 80, x = BoulderCreeks.CreekX(seed, 0, creek, v);
+                    float heading = 0, travelX = 0, travelZ = 1, speed = kmh / 3.6f;
+                    var carve = default(CarveState);
+                    var steers = new Queue<float>();
+                    while (v < 850)
+                    {
+                        // Point the way the creek goes where the board will be when it answers, and a little back to its middle
+                        double aim = v + 0.9 * speed, middle = BoulderCreeks.CreekX(seed, 0, creek, v);
+                        double way = Math.Atan((BoulderCreeks.CreekX(seed, 0, creek, aim + 2) - BoulderCreeks.CreekX(seed, 0, creek, aim - 2)) / 4) * 180 / Math.PI;
+                        steers.Enqueue((float)Math.Max(-1, Math.Min(1, (way + 3 * (middle - x) - heading) / 12)));
+                        float steer = steers.Count > late ? steers.Dequeue() : 0f;
+
+                        bool ice = BoulderFieldLayout.IceAt(seed, x, Start(0) + v) > 0;
+                        float grip = IceGrip.Grip(ice ? 1f : 0f);
+                        var frame = new CarveInput { Steer = steer, SpeedKmh = kmh, Grip = grip, Heading = heading, MaxHeading = 80f, TurnSpeed = 100f, Dt = dt };
+                        heading += CarveRules.Step(ref carve, in frame).Yaw;
+                        double yaw = heading * Math.PI / 180;
+                        IceGrip.Swing(ref travelX, ref travelZ, (float)Math.Sin(yaw), (float)Math.Cos(yaw), grip, dt);
+                        x += travelX * speed * dt;
+                        v += travelZ * speed * dt;
+
+                        double off = Math.Abs(x - BoulderCreeks.CreekX(seed, 0, creek, v)), half = BoulderCreeks.CreekWidth(seed, 0, creek, v) * 0.5;
+                        furthest = Math.Max(furthest, off - half);
+                        Assert.Less(off, half, $"seed {seed} creek {creek} v {v:F0}: off the bed at {kmh} km/h");
+                        frames++;
+                        if (ice) onIce++;
+                    }
+                }
+            }
+            TestContext.WriteLine($"{kmh} km/h: never nearer than {-furthest:F2} m to the bed's edge, {100.0 * onIce / frames:F0}% of the time on ice");
+            Assert.Greater(onIce, frames * 0.8, "on the ice nearly all the way");
         }
 
         [Test]
@@ -291,6 +339,35 @@ namespace Shredsquatch.Tests.Editor
                 double t = 0;
                 while (BoulderRamp.Rise + up * t - 10 * t * t + CourseMap.BouldersGrade * across * t > 0) t += 0.01;
                 Assert.That(across * t, Is.InRange(BoulderCreeks.RocksTo - BoulderCreeks.RampLip, BoulderCreeks.LandingTo - BoulderCreeks.RampLip), $"{kmh} km/h");
+            }
+        }
+
+        [Test]
+        public void AJumpAtAnyRidingSpeed_LandsInTheNextCreeksLine()
+        {
+            double slope = (BoulderRamp.HeightAt(1) - BoulderRamp.HeightAt(0.9)) / 0.977 - CourseMap.BouldersGrade;
+            foreach (int seed in Seeds)
+            {
+                foreach (BoulderCrossing c in Crossings(seed, 0, BoulderCrossingKind.Ramp))
+                {
+                    double lip = c.Start + BoulderCreeks.RampLip, x0 = BoulderCreeks.CrossingX(seed, 0, in c, lip);
+                    foreach (double kmh in new[] { 55.0, 70, 90, 120 })
+                    {
+                        double speed = kmh / 3.6, flat = speed * Math.Cos(Math.Atan(slope)), up = speed * Math.Sin(Math.Atan(slope)), t = 0;
+                        while (BoulderRamp.Rise + up * t - 10 * t * t + CourseMap.BouldersGrade * flat * t > 0) t += 0.01;
+
+                        // Along the ramp's own way from the middle of its lip, and 3 degrees off it either way
+                        foreach (double error in new[] { -3.0, 0, 3 })
+                        {
+                            double way = Math.Atan(c.Way * BoulderCreeks.Slant) + error * Math.PI / 180;
+                            double x = x0 + Math.Sin(way) * flat * t, v = lip + Math.Cos(way) * flat * t;
+                            double width = BoulderCreeks.WidthOf(seed, 0, in c, v);
+                            Assert.LessOrEqual(Math.Abs(x - BoulderCreeks.CrossingX(seed, 0, in c, v)), width * 0.5, $"seed {seed} {kmh} km/h {error} degrees off");
+                            if (v < BoulderCreeks.IceTo && v > c.Start + BoulderCreeks.HeadFrom + 1)
+                                Assert.IsTrue(BoulderCreeks.InBed(seed, 0, x, v), $"seed {seed} {kmh} km/h: down beside the next creek's ice");
+                        }
+                    }
+                }
             }
         }
 
