@@ -1,0 +1,224 @@
+using System;
+using System.Collections.Generic;
+using NUnit.Framework;
+using Shredsquatch.Art;
+using Shredsquatch.Terrain;
+
+namespace Shredsquatch.Tests.Editor
+{
+    /// <summary>What a crag is drawn and hit as: a broken ridge inside a smooth closed skin.</summary>
+    [TestFixture]
+    public class CragArtTests
+    {
+        // Some crags of every place, each built at a point of the course near it so that its floats stay small
+        private static IEnumerable<(Crag Crag, CliffScene Scene)> Some(int each = 4)
+        {
+            for (int seed = 1; seed <= 3; seed++)
+            {
+                var scene = new CliffScene(seed);
+                var all = new List<Crag>();
+                CragLayout.InRect(seed, scene.Settings, -700, 0, 700, CourseMap.CycleStart(1), all);
+                var left = new[] { 2 * each, each, each, each, each, each };
+                for (int k = 0; k < all.Count; k += 3)
+                {
+                    if (left[(int)all[k].Place]-- > 0) yield return (all[k], scene);
+                }
+            }
+        }
+
+        private static RockFaceArt.Built Build(in Crag c, CliffScene scene, bool light = false)
+        {
+            double lift = scene.Snow(c.X, c.Z);
+            return CragArt.Build("crag", in c, c.X, c.Z, (x, z) => scene.Snow(x, z) - lift, light);
+        }
+
+        [Test]
+        public void ACrag_StaysInsideItsBudget()
+        {
+            int most = 0, mostLight = 0;
+            foreach (var (c, scene) in Some())
+            {
+                RockFaceArt.Built full = Build(in c, scene), light = Build(in c, scene, true);
+                most = Math.Max(most, full.Model.TriangleCount);
+                mostLight = Math.Max(mostLight, light.Model.TriangleCount);
+                Assert.That(full.Model.TriangleCount, Is.InRange(250, 1300), "length " + c.Length);
+                Assert.That(light.Model.TriangleCount, Is.LessThan(full.Model.TriangleCount * 0.7));
+                Assert.That(full.Solid.Count / 3, Is.LessThan(260));
+                Assert.That(full.Cap, Is.Empty, "nobody rides on a crag");
+            }
+            TestContext.WriteLine("Most triangles: " + most + ", light " + mostLight);
+        }
+
+        [Test]
+        public void Light_IsDrawnInTwoParts()
+        {
+            foreach (var (c, scene) in Some(1))
+            {
+                int parts = 0;
+                foreach (ArtPart part in Build(in c, scene, true).Model.Parts) if (part.Vertices.Count > 0) parts++;
+                Assert.That(parts, Is.EqualTo(2));
+            }
+        }
+
+        [Test]
+        public void TheParts_AreTheCliffsRockAndTheTerrainsSnow()
+        {
+            foreach (var (c, scene) in Some(1))
+            {
+                ArtModel model = Build(in c, scene).Model;
+                Assert.That(model.Parts.ConvertAll(p => p.Name), Is.EqualTo(new[] { RockFaceArt.RockPart, RockFaceArt.DarkPart, GroundScatter.SnowPart }));
+                Assert.That(model.Parts[0].Texture, Is.EqualTo(ArtTexture.Rock));
+                Assert.That(model.Parts[1].Texture, Is.EqualTo(ArtTexture.Rock));
+                Assert.That(model.Parts[2].Texture, Is.EqualTo(ArtTexture.None));
+            }
+        }
+
+        [Test]
+        public void EveryTriangle_FacesTheWayItsNormalsSay()
+        {
+            foreach (var (c, scene) in Some())
+            {
+                foreach (ArtPart part in Build(in c, scene).Model.Parts)
+                {
+                    Assert.That(part.Normals.Count, Is.EqualTo(part.Vertices.Count));
+                    for (int i = 0; i + 2 < part.Vertices.Count; i += 3)
+                    {
+                        Vec3 cross = Vec3.Cross(part.Vertices[i + 1] - part.Vertices[i], part.Vertices[i + 2] - part.Vertices[i]);
+                        Assert.That(cross.Length, Is.GreaterThan(0f));
+                        Assert.That(float.IsNaN(cross.X + cross.Y + cross.Z), Is.False);
+                        for (int k = 0; k < 3; k++)
+                        {
+                            Assert.That(part.Normals[i + k].Length, Is.EqualTo(1f).Within(0.01f));
+                            Assert.That(Vec3.Dot(cross.Normalized(), part.Normals[i + k]), Is.GreaterThan(0f), part.Name);
+                        }
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public void NothingDrawn_StandsOutsideTheSolid()
+        {
+            foreach (var (c, scene) in Some())
+            {
+                foreach (ArtPart part in Build(in c, scene).Model.Parts)
+                {
+                    foreach (Vec3 v in part.Vertices)
+                    {
+                        Assert.That(v.Z, Is.InRange(-0.01, c.Length + 0.01));
+                        Assert.That(Math.Abs(v.X), Is.LessThanOrEqualTo(c.HalfWidthAt(v.Z) + 0.12), part.Name + " " + v.Z + " m down a crag of " + c.Length);
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public void TheCrest_IsJaggedAndReachesItsHeight()
+        {
+            foreach (var (c, scene) in Some())
+            {
+                // The skyline a rider beside it sees, metre by metre
+                double lift = scene.Snow(c.X, c.Z);
+                List<Vec3> rock = Build(in c, scene).Model.Parts[0].Vertices;
+                var top = new double[(int)c.Length + 1];
+                for (int at = 0; at < top.Length; at++)
+                {
+                    for (int i = 0; i < rock.Count; i++)
+                    {
+                        Vec3 a = rock[i], b = rock[i % 3 == 2 ? i - 2 : i + 1];
+                        if (a.Z > at == b.Z > at) continue;
+                        double y = a.Y + (b.Y - a.Y) * (at - a.Z) / (b.Z - a.Z);
+                        top[at] = Math.Max(top[at], y - (scene.Snow(c.X, c.Z + at) - lift));
+                    }
+                }
+
+                double highest = 0;
+                int turns = 0;
+                for (int i = 0; i < top.Length; i++) highest = Math.Max(highest, top[i]);
+                for (int i = 1; i + 1 < top.Length; i++) if ((top[i] - top[i - 1]) * (top[i + 1] - top[i]) < 0) turns++;
+                Assert.That(highest, Is.InRange(0.55 * c.Height, 1.45 * c.Height), "height " + c.Height);
+                Assert.That(turns, Is.GreaterThanOrEqualTo(3), "a crest of teeth, not a hump: " + string.Join(" ", Array.ConvertAll(top, t => t.ToString("F1"))));
+            }
+        }
+
+        [Test]
+        public void TheSolid_IsClosedAndFacesOut()
+        {
+            foreach (var (c, scene) in Some())
+            {
+                List<Vec3> solid = Build(in c, scene).Solid;
+                double volume = 0;
+                var edges = new Dictionary<string, int>();
+                string Name(Vec3 v) => Math.Round(v.X, 3) + 0.0 + "," + (Math.Round(v.Y, 3) + 0.0) + "," + (Math.Round(v.Z, 3) + 0.0);
+                for (int i = 0; i < solid.Count; i += 3)
+                {
+                    volume += Vec3.Dot(solid[i], Vec3.Cross(solid[i + 1], solid[i + 2])) / 6;
+                    for (int k = 0; k < 3; k++)
+                    {
+                        string a = Name(solid[i + k]), b = Name(solid[i + (k + 1) % 3]);
+                        string key = string.CompareOrdinal(a, b) < 0 ? a + "|" + b : b + "|" + a;
+                        edges.TryGetValue(key, out int seen);
+                        edges[key] = seen + (string.CompareOrdinal(a, b) < 0 ? 1 : -1);
+                    }
+                }
+
+                // Open only underneath, 2 m down in the snow
+                foreach (KeyValuePair<string, int> edge in edges)
+                {
+                    if (edge.Value == 0) continue;
+                    foreach (string end in edge.Key.Split('|'))
+                    {
+                        string[] at = end.Split(',');
+                        double x = double.Parse(at[0]), y = double.Parse(at[1]), z = double.Parse(at[2]);
+                        Assert.That(y, Is.LessThan(scene.Snow(c.X + x, c.Z + z) - scene.Snow(c.X, c.Z) - 1.5), "a hole in the skin at " + end);
+                    }
+                }
+                Assert.That(volume, Is.GreaterThan(0), "inside out");
+            }
+        }
+
+        [Test]
+        public void TheSnowBlownAgainstIt_IsLow()
+        {
+            foreach (var (c, scene) in Some())
+            {
+                double lift = scene.Snow(c.X, c.Z);
+                foreach (Vec3 v in Build(in c, scene).Model.Parts[2].Vertices)
+                {
+                    // Only the drift reaches up above the first rock
+                    if (v.Z > 3) continue;
+                    Assert.That(v.Y - (scene.Snow(c.X + v.X, c.Z + v.Z) - lift), Is.LessThan(1.7));
+                }
+            }
+        }
+
+        [Test]
+        public void TheSameCrag_IsBuiltTheSameWhereverItsSpaceBegins()
+        {
+            foreach (var (c, scene) in Some(1))
+            {
+                double lift = scene.Snow(c.X, c.Z);
+                double Snow(double x, double z) => scene.Snow(x, z) - lift;
+                ArtModel here = CragArt.Build("a", in c, c.X, c.Z, Snow, false).Model, there = CragArt.Build("b", in c, c.X - 60, c.Z + 90, Snow, false).Model;
+                for (int p = 0; p < here.Parts.Count; p++)
+                {
+                    Assert.That(there.Parts[p].Vertices.Count, Is.EqualTo(here.Parts[p].Vertices.Count));
+                    for (int i = 0; i < here.Parts[p].Vertices.Count; i++)
+                    {
+                        Vec3 gap = there.Parts[p].Vertices[i] - here.Parts[p].Vertices[i] - new Vec3(60f, 0f, -90f);
+                        Assert.That(gap.Length, Is.LessThan(0.001f));
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public void NoCrag_IsNoModel()
+        {
+            var none = new Crag();
+            RockFaceArt.Built built = CragArt.Build("none", in none, 0, 0, (x, z) => 0, false);
+            Assert.That(built.Model.TriangleCount, Is.Zero);
+            Assert.That(built.Solid, Is.Empty);
+        }
+    }
+}

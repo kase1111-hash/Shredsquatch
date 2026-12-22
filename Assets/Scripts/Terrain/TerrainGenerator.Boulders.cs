@@ -71,6 +71,7 @@ namespace Shredsquatch.Terrain
                 Light = LightTreeLine
             };
             BoulderFieldLayout.RocksInRect(_seed, _features, originX - half, originZ - half, originX + half, originZ + half, work.Rocks);
+            CragLayout.ClearRocks(_seed, _features, work.Rocks);
             BoulderFieldLayout.RampsInRect(_seed, _features, originX - half, originZ - half, originX + half, originZ + half, work.Ramps);
             _boulderWork.Add(work);
 
