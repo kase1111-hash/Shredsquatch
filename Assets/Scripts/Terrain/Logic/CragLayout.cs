@@ -47,7 +47,7 @@ namespace Shredsquatch.Terrain
         public const double KeepOff = 4, ParkKeepOff = 12;
 
         /// <summary>The longest, widest and highest any crag is (m).</summary>
-        public const double MaxLength = 66, MaxHalfWidth = 9.5, MaxHeight = 22;
+        public const double MaxLength = 66, MaxHalfWidth = 8.8, MaxHeight = 22;
 
         /// <summary>The open snow between a crag and the nearest boulder (m).</summary>
         public const double RockGap = 3;
@@ -57,8 +57,9 @@ namespace Shredsquatch.Terrain
         private const int Tries = 5;
         private const int MemoLimit = 20000, MemoCount = 4;
 
-        // Small, middling and large: length, half width and height, each a tenth more or less from crag to crag
-        private static readonly double[] Lengths = { 35, 46, 60 }, HalfWidths = { 4.6, 6.9, 8.6 }, Heights = { 9.5, 14.5, 20 };
+        // Small, middling and large: length, half width and height, each a tenth more or less from crag to crag. Length and
+        // width are rolled apart, and the widest of a size must still open and close (Crag's spreads) within its shortest
+        private static readonly double[] Lengths = { 35, 46, 60 }, HalfWidths = { 4.6, 6.2, 8.0 }, Heights = { 9.5, 14.5, 20 };
 
         private sealed class Memo
         {

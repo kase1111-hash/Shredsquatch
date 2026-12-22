@@ -85,6 +85,7 @@ namespace Shredsquatch.Modes
         private readonly List<Boulder> _boulders = new List<Boulder>();
         private readonly List<BoulderEvent> _events = new List<BoulderEvent>();
         private readonly List<int> _spawned = new List<int>();
+        private readonly List<Boulder> _broken = new List<Boulder>();
         private readonly int _seed;
         private uint _rng;
         private float _nextWaveIn;
@@ -104,6 +105,15 @@ namespace Shredsquatch.Modes
 
         /// <summary>Ids of boulders created during the last Step.</summary>
         public IReadOnlyList<int> Spawned => _spawned;
+
+        /// <summary>Boulders that broke on something solid during the last Step, as they were when they met it.</summary>
+        public IReadOnlyList<Boulder> Broken => _broken;
+
+        /// <summary>
+        /// Whether something solid stands at (x, z) for a boulder of a radius: one that rolls into it breaks there,
+        /// before the rider or past them. Null: nothing stands in the way.
+        /// </summary>
+        public Func<float, float, float, bool> Blocked { get; set; }
 
         /// <summary>Seconds until the next wave, once the avalanche has started.</summary>
         public float NextWaveIn => _nextWaveIn;
@@ -133,9 +143,7 @@ namespace Shredsquatch.Modes
 
         public void Reset()
         {
-            _boulders.Clear();
-            _events.Clear();
-            _spawned.Clear();
+            Clear();
             _rng = unchecked((uint)_seed * 2654435761u) | 1u;
             _nextWaveIn = FirstWaveDelay;
             _started = false;
@@ -151,6 +159,7 @@ namespace Shredsquatch.Modes
             _boulders.Clear();
             _events.Clear();
             _spawned.Clear();
+            _broken.Clear();
         }
 
         /// <summary>0 at the start of the avalanche, 1 from FullDifficultyKm on.</summary>
@@ -170,6 +179,7 @@ namespace Shredsquatch.Modes
         {
             _events.Clear();
             _spawned.Clear();
+            _broken.Clear();
             if (dt <= 0f) return;
 
             if (distanceKm >= StartDistanceKm)
@@ -210,6 +220,14 @@ namespace Shredsquatch.Modes
                 b.Z += b.Speed * dt;
                 b.Roll += b.Speed * dt / b.Radius;
                 b.Age += dt;
+
+                // Rock in its way shelters whoever is below it
+                if (Blocked != null && Blocked(b.X, b.Z, b.Radius))
+                {
+                    _broken.Add(b);
+                    _boulders.RemoveAt(i);
+                    continue;
+                }
 
                 if (!b.Resolved)
                 {

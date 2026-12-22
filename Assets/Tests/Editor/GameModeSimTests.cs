@@ -101,6 +101,46 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void Avalanche_ABoulderThatMeetsRock_BreaksThereAndNeverReachesTheRider()
+        {
+            // Rock right across the way: 40 m above the rider, then 40 m below
+            foreach (float at in new[] { -40f, 40f })
+            {
+                var sim = new AvalancheSim(5);
+                var open = new AvalancheSim(5);
+                var broken = new HashSet<int>();
+                int sent = 0, events = 0, openEvents = 0;
+                sim.Blocked = (x, z, radius) =>
+                {
+                    Assert.That(radius, Is.InRange(AvalancheSim.MinRadius, AvalancheSim.MaxRadius));
+                    return z > at && z < at + 20f;
+                };
+
+                for (float t = 0f; t < 60f; t += Dt)
+                {
+                    sim.Step(Dt, Rider(0f, 0f, 0f), 5f);
+                    open.Step(Dt, Rider(0f, 0f, 0f), 5f);
+                    sent += sim.Spawned.Count;
+                    events += sim.Events.Count;
+                    openEvents += open.Events.Count;
+                    foreach (Boulder b in sim.Boulders) Assert.That(b.Z, Is.LessThanOrEqualTo(at), "rolled on through the rock");
+                    foreach (Boulder b in sim.Broken)
+                    {
+                        Assert.That(b.Z, Is.InRange(at, at + 1f), "breaks where it meets the rock");
+                        Assert.That(broken.Add(b.Id), "each breaks once");
+                    }
+                }
+
+                Assert.That(sent, Is.GreaterThan(3));
+                Assert.That(broken.Count, Is.InRange(sent - sim.Boulders.Count, sent));
+                Assert.That(openEvents, Is.GreaterThan(0), "without the rock some reach the rider");
+                Assert.That(events, at < 0f ? Is.Zero : Is.EqualTo(openEvents), "sheltered below the rock, and only there");
+                sim.Clear();
+                Assert.That(sim.Broken, Is.Empty);
+            }
+        }
+
+        [Test]
         public void Avalanche_BouldersComeFromBehindAndOvertake()
         {
             foreach (float speed in new[] { 0f, 14f, 25f, 33f })

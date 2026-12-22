@@ -5,6 +5,8 @@ using Shredsquatch.Audio.Synth;
 using Shredsquatch.Core;
 using Shredsquatch.Player;
 using Shredsquatch.Procedural;
+using Shredsquatch.Terrain;
+using Shredsquatch.Tracks;
 using Shredsquatch.UI;
 
 namespace Shredsquatch.Modes
@@ -12,7 +14,7 @@ namespace Shredsquatch.Modes
     /// <summary>
     /// Avalanche Mode. Boulders roll down from behind the rider in waves: each wave is announced
     /// by an alarm and a warning on the side of the screen it will pass, rumbles louder as it
-    /// closes, flattens the trees in its path, and wipes the rider out if it catches them.
+    /// closes, flattens the trees in its path, breaks on a crag, and wipes the rider out if it catches them.
     /// AvalancheSim decides everything; this gives the boulders bodies and acts on what happens.
     /// </summary>
     public class AvalancheDirector : MonoBehaviour
@@ -30,6 +32,8 @@ namespace Shredsquatch.Modes
         private const float GroundProbeHeight = 60f;
         private const float GroundProbeDepth = 200f;
         private const float SmashSoundRange = 70f;
+        private const float CragShare = 0.5f;           // of its radius: how near a boulder's middle comes to a crag before it breaks on it
+        private const int BurstPuffs = 10;
         private const float FadeDistance = 25f;         // shrinks away over the last metres before it is removed
 
         private AvalancheSim _sim;
@@ -39,6 +43,7 @@ namespace Shredsquatch.Modes
         private readonly List<int> _stale = new List<int>();
         private readonly Collider[] _overlaps = new Collider[16];
 
+        private TerrainGenerator _terrain;
         private Transform _rider;
         private SnowboardPhysics _physics;
         private CrashHandler _crash;
@@ -50,7 +55,7 @@ namespace Shredsquatch.Modes
 
         private void Awake()
         {
-            _sim = new AvalancheSim(_seed);
+            _sim = new AvalancheSim(_seed) { Blocked = OnCrag };
             _groundMask = LayerMask.GetMask("Ground");
             if (_groundMask == 0) _groundMask = ~0;
             CourseOrigin.Shifted += HandleShifted;
@@ -94,6 +99,17 @@ namespace Shredsquatch.Modes
             _rider = player != null ? player.transform : null;
             _physics = player != null ? player.GetComponent<SnowboardPhysics>() : null;
             _crash = player != null ? player.GetComponent<CrashHandler>() : null;
+        }
+
+        /// <summary>The terrain whose crags the boulders break on.</summary>
+        public void SetTerrain(TerrainGenerator terrain)
+        {
+            _terrain = terrain;
+        }
+
+        private bool OnCrag(float x, float z, float radius)
+        {
+            return _terrain != null && CragLayout.Blocks(_terrain.Seed, _terrain.Features, x, CourseOrigin.CourseZ(z), radius * CragShare);
         }
 
         private void HandleRunStarted()
@@ -149,6 +165,7 @@ namespace Shredsquatch.Modes
 
             if (_sim.Spawned.Count > 0) Play(SoundId.BoulderWarning, WarningVolume);
             HandleEvents(riderPosition);
+            BreakOnCrags(riderPosition);
             SyncBodies(riderPosition);
             Warn(rider);
         }
@@ -180,6 +197,22 @@ namespace Shredsquatch.Modes
                         Score("Boulder Hop", _hopPoints, ScoreSource.BoulderHop);
                         break;
                 }
+            }
+        }
+
+        // Those that rolled into a crag: a crack and a burst of powder where each was. SyncBodies takes the bodies away
+        private void BreakOnCrags(Vector3 riderPosition)
+        {
+            IReadOnlyList<Boulder> broken = _sim.Broken;
+            for (int i = 0; i < broken.Count; i++)
+            {
+                // No body yet: sent this very frame, far up the hill
+                if (!_bodies.TryGetValue(broken[i].Id, out Transform body) || body == null) continue;
+
+                Vector3 at = body.position;
+                float distance = Vector3.Distance(at, riderPosition);
+                if (distance < SmashSoundRange) Play(SoundId.BoulderImpact, Mathf.InverseLerp(SmashSoundRange, 10f, distance));
+                if (SnowDust.Instance != null) SnowDust.Instance.Puff(at, Vector3.zero, BurstPuffs, 2f * broken[i].Radius, 5f);
             }
         }
 

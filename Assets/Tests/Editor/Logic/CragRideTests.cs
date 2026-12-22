@@ -29,7 +29,7 @@ namespace Shredsquatch.Tests.Editor
             // one (WallRules): here every one that looks up the hill, however high, since a rider who meets the point dead
             // centre runs up its keel onto the roof
             var scene = new CliffScene(Seed);
-            double steepest = 0;
+            double steepest = 0, upright = 0;
             foreach (Crag c in Crags(scene, 40))
             {
                 double lift = scene.Snow(c.X, c.Z);
@@ -40,12 +40,19 @@ namespace Shredsquatch.Tests.Editor
                     double flat = Math.Sqrt(n.X * n.X + n.Z * n.Z);
                     if (n.Z >= 0 || Math.Abs(n.Y) > WallRules.FaceUp) continue;
                     steepest = Math.Max(steepest, -n.Z / flat);
+                    if (Math.Abs(n.Y) < 0.05) upright = Math.Max(upright, -n.Z / flat);
                 }
             }
             double into = 100 * steepest;
             TestContext.WriteLine("At 100 km/h straight down: " + into.ToString("F1") + " km/h into the rock");
             Assert.That(steepest, Is.GreaterThan(0.2), "found the slanting faces");
             Assert.That(into, Is.LessThan(WallRules.CrashKmh));
+
+            // The walls themselves, which are what a rider heading straight down brushes, at the most any board does
+            double fastest = Shredsquatch.Core.Constants.Speed.TuckMax * BoardSpeed.MaxScale;
+            TestContext.WriteLine("Into its walls at " + fastest.ToString("F0") + " km/h: " + (fastest * upright).ToString("F1") + " km/h");
+            Assert.That(upright, Is.GreaterThan(0.2), "found the walls");
+            Assert.That(fastest * upright, Is.LessThan(WallRules.CrashKmh));
         }
 
         [Test]
