@@ -23,8 +23,6 @@ namespace Shredsquatch.Player
         [Header("Visual")]
         [SerializeField] private RiderAnimator _riderAnimator;
         [SerializeField] private GameObject _boardModel;
-        [SerializeField] private ParticleSystem _snowSpray;
-        [SerializeField] private ParticleSystem _boardTrail;
 
         [Header("Audio")]
         [SerializeField] private AudioSource _carveAudio;
@@ -145,7 +143,7 @@ namespace Shredsquatch.Player
 
             if (!_isActive) return;
 
-            UpdateEffects();
+            UpdateAudio();
             UpdateSafePosition();
             CheckFellThroughWorld();
             UpdateOpenSnow();
@@ -204,34 +202,6 @@ namespace Shredsquatch.Player
                     GameManager.Instance.ResumeGame();
                 }
             }
-        }
-
-        private void UpdateEffects()
-        {
-            // Snow spray based on speed and ground contact; bare glacier ice throws none up
-            if (_snowSpray != null)
-            {
-                var emission = _snowSpray.emission;
-                if (_physics.IsGrounded && _physics.CurrentSpeedKmh > 20f && _physics.IceAmount < 0.5f)
-                {
-                    emission.enabled = true;
-                    emission.rateOverTime = Mathf.Lerp(10f, 100f, _physics.CurrentSpeedKmh / 120f);
-                }
-                else
-                {
-                    emission.enabled = false;
-                }
-            }
-
-            // Board trail
-            if (_boardTrail != null)
-            {
-                var emission = _boardTrail.emission;
-                emission.enabled = _physics.IsGrounded;
-            }
-
-            // Audio
-            UpdateAudio();
         }
 
         private void UpdateAudio()
@@ -362,8 +332,6 @@ namespace Shredsquatch.Player
             _lastOpenSnow += delta;
             _heldUpFrom += delta;
             _outdoorRescue.Shift(delta.x, delta.z);
-            WorldShift.Move(_snowSpray, delta);
-            WorldShift.Move(_boardTrail, delta);
         }
 
         /// <summary>

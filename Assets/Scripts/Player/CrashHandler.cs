@@ -2,6 +2,7 @@ using UnityEngine;
 using Shredsquatch.Core;
 using Shredsquatch.Procedural;
 using Shredsquatch.Terrain;
+using Shredsquatch.Tracks;
 using Shredsquatch.Tricks;
 
 namespace Shredsquatch.Player
@@ -21,15 +22,11 @@ namespace Shredsquatch.Player
         [Header("References")]
         [SerializeField] private SnowboardPhysics _physics;
 
-        [Header("Effects")]
-        [SerializeField] private ParticleSystem _powderSprayPrefab;
-
         private PlayerController _player;   // finds open snow for the slide's end, and puts the rider there if it fell short
 
         private readonly WipeoutTimeline _timeline = new WipeoutTimeline();
         private WipeoutCause _cause;
         private Vector3 _slideFrom;          // where the slide started (world; y unused)
-        private ParticleSystem _lastSpray;   // the last puff thrown up, while it lasts
         private Vector3 _slideTo;            // where it is planned to stop (world; y unused)
         private Vector3 _slideDirection;     // flat, unit: the way the body slid
         private bool _sliding;               // the planned slide is being followed
@@ -150,11 +147,6 @@ namespace Shredsquatch.Player
         // The world moved mid-wipeout: the slide's plan goes with it
         private void HandleShifted(Vector3 delta)
         {
-            if (_lastSpray != null)
-            {
-                _lastSpray.transform.position += delta;
-                WorldShift.Move(_lastSpray, delta);
-            }
             _slideFrom += delta;
             _slideTo += delta;
         }
@@ -550,7 +542,8 @@ namespace Shredsquatch.Player
                 _physics.SetWipeoutSlide(direction, _slideSpeed);
             }
 
-            SpawnSpray(contact);
+            ThrowSnow(contact, _slideDirection * (_slideSpeed * 0.7f),
+                SnowDustRules.CrashPuffs(riderKmh, SnowDust.Instance != null && SnowDust.Instance.IsLight), 1.3f);
         }
 
         /// <summary>
@@ -583,7 +576,8 @@ namespace Shredsquatch.Player
 
         private void TriggerPowderSpray(Vector3 position)
         {
-            SpawnSpray(position);
+            Vector3 velocity = _physics != null ? _physics.Velocity : Vector3.zero;
+            ThrowSnow(position, velocity * 0.6f, SnowDustRules.GrazePuffs, 0.8f);
 
             // Trigger near-miss feedback (screen shake + haptics)
             if (GameFeedback.Instance != null)
@@ -592,13 +586,13 @@ namespace Shredsquatch.Player
             }
         }
 
-        private void SpawnSpray(Vector3 position)
+        // Snow shaken loose or thrown up where the rider hit: a ring of dust, each puff opening to size
+        // metres. None on bare ice, on a floor or where there is no snow
+        private static void ThrowSnow(Vector3 at, Vector3 push, int count, float size)
         {
-            if (_powderSprayPrefab == null) return;
-            ParticleSystem spray = Instantiate(_powderSprayPrefab, position, Quaternion.identity);
-            _lastSpray = spray;
-            spray.Play();
-            Destroy(spray.gameObject, spray.main.duration + spray.main.startLifetime.constantMax);
+            SnowDust dust = SnowDust.Instance;
+            if (dust == null || !(SnowDustRules.SurfaceShare(SnowDust.SurfaceAt(at)) > 0f)) return;
+            dust.Puff(at, push, count, size, 3f);
         }
 
         private void OnCollisionEnter(Collision collision)

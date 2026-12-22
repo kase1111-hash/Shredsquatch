@@ -26,11 +26,6 @@ namespace Shredsquatch.Rendering
         [SerializeField] private float _frostAmount = 0f;
         [SerializeField] private bool _isBlizzard = false;
 
-        [Header("Trail Materials")]
-        [SerializeField] private Material _trailFireMaterial;
-        [SerializeField] private Material _trailRainbowMaterial;
-        [SerializeField] private Material _trailLightningMaterial;
-
         [Header("Aurora")]
         [SerializeField] private Material _auroraMaterial;
         [SerializeField] private bool _auroraEnabled = false;
@@ -61,9 +56,6 @@ namespace Shredsquatch.Rendering
         {
             if (_snowMaterial != null) _allManagedMaterials.Add(_snowMaterial);
             if (_sasquatchMaterial != null) _allManagedMaterials.Add(_sasquatchMaterial);
-            if (_trailFireMaterial != null) _allManagedMaterials.Add(_trailFireMaterial);
-            if (_trailRainbowMaterial != null) _allManagedMaterials.Add(_trailRainbowMaterial);
-            if (_trailLightningMaterial != null) _allManagedMaterials.Add(_trailLightningMaterial);
             if (_auroraMaterial != null) _allManagedMaterials.Add(_auroraMaterial);
         }
 
@@ -146,24 +138,6 @@ namespace Shredsquatch.Rendering
         }
 
         /// <summary>
-        /// Get the material for a specific trail type.
-        /// </summary>
-        public Material GetTrailMaterial(TrailType type)
-        {
-            switch (type)
-            {
-                case TrailType.Fire:
-                    return _trailFireMaterial;
-                case TrailType.Rainbow:
-                    return _trailRainbowMaterial;
-                case TrailType.Lightning:
-                    return _trailLightningMaterial;
-                default:
-                    return null;
-            }
-        }
-
-        /// <summary>
         /// Pulse Sasquatch eyes (call this when Sasquatch spots player).
         /// </summary>
         public void PulseSasquatchEyes(float duration = 0.5f, float intensity = 3f)
@@ -219,13 +193,5 @@ namespace Shredsquatch.Rendering
         }
 
         #endregion
-    }
-
-    public enum TrailType
-    {
-        Default,
-        Fire,
-        Rainbow,
-        Lightning
     }
 }

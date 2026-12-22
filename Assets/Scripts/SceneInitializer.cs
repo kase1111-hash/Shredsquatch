@@ -300,6 +300,12 @@ namespace Shredsquatch.Core
                 _tracks = new GameObject("SnowTracks").AddComponent<Tracks.SnowTrackSystem>();
             }
 
+            // The snow dust in the air: its own object, not a part of the marks'
+            if (Tracks.SnowDust.Instance == null)
+            {
+                new GameObject("SnowDust").AddComponent<Tracks.SnowDust>();
+            }
+
             // The ski lifts: towers, cables, chairs and gondola cabins near the rider
             _lifts = Lifts.LiftDirector.Instance;
             if (_lifts == null)

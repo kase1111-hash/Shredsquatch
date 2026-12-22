@@ -4,6 +4,7 @@ using UnityEngine;
 using UnityEngine.TestTools;
 using Shredsquatch.Core;
 using Shredsquatch.Player;
+using Shredsquatch.Rendering;
 using Shredsquatch.Sasquatch;
 
 namespace Shredsquatch.Tests.PlayMode
@@ -123,27 +124,46 @@ namespace Shredsquatch.Tests.PlayMode
             yield return null;
 
             Assert.AreEqual(BoardTrailType.None, trail.CurrentTrail);
-            Assert.AreEqual(0, _riderObj.GetComponentsInChildren<TrailRenderer>(true).Length, "no trail, no ribbons");
+            Assert.IsNull(trail.Fx, "no trail, nothing made to draw one");
 
             GameSettings.BoardTrail = BoardTrailType.Lightning;
             Assert.AreEqual(BoardTrailType.Lightning, trail.CurrentTrail);
+            Assert.IsNotNull(trail.Fx);
 
-            TrailRenderer[] ribbons = _riderObj.GetComponentsInChildren<TrailRenderer>(true);
-            Assert.AreEqual(2, ribbons.Length);
+            // One mesh, drawn after the marks in the snow and before the falling snow
+            MeshRenderer ribbon = TrailRenderers()[0];
+            Assert.AreEqual(1, TrailRenderers().Length);
+            Assert.AreEqual(SoftTrailMaterial.TrailQueue, ribbon.sharedMaterial.renderQueue);
+            Assert.AreSame(SoftTrailMaterial.Atlas, ribbon.sharedMaterial.mainTexture);
+            Assert.IsTrue(SoftTrailMaterial.HasAdd, "the trail's own shader is there");
             yield return null;
             yield return null;
 
             // On the title screen the board leaves nothing
             Assert.AreEqual(GameState.MainMenu, _gameManager.CurrentState);
-            foreach (TrailRenderer ribbon in ribbons)
-            {
-                Assert.IsFalse(ribbon.emitting);
-                Assert.AreEqual(Cosmetics.Trail(BoardTrailType.Lightning).Width, ribbon.widthMultiplier, 0.0001f);
-                Assert.AreEqual(Cosmetics.Trail(BoardTrailType.Lightning).Seconds, ribbon.time, 0.0001f);
-            }
+            Assert.IsFalse(trail.IsLaying);
+            Assert.AreEqual(0, trail.Fx.Triangles);
+            Assert.IsFalse(ribbon.enabled);
+
+            // Another one is drawn by the same mesh
+            GameSettings.BoardTrail = BoardTrailType.Rainbow;
+            Assert.AreEqual(BoardTrailType.Rainbow, trail.CurrentTrail);
+            Assert.AreEqual(1, TrailRenderers().Length);
 
             GameSettings.BoardTrail = BoardTrailType.None;
             Assert.AreEqual(BoardTrailType.None, trail.CurrentTrail);
+
+            // And goes with the rider
+            Object.Destroy(_riderObj);
+            yield return null;
+            yield return null;
+            Assert.AreEqual(0, TrailRenderers().Length);
+        }
+
+        private static MeshRenderer[] TrailRenderers()
+        {
+            return System.Array.FindAll(Object.FindObjectsByType<MeshRenderer>(FindObjectsInactive.Include, FindObjectsSortMode.None),
+                r => r.name == "BoardTrail");
         }
 
         [UnityTest]
@@ -156,7 +176,7 @@ namespace Shredsquatch.Tests.PlayMode
 
             GameSettings.BoardTrail = BoardTrailType.Fire;
             Assert.AreEqual(BoardTrailType.None, trail.CurrentTrail);
-            Assert.AreEqual(0, _riderObj.GetComponentsInChildren<TrailRenderer>(true).Length);
+            Assert.IsNull(trail.Fx);
 
             // A run that unlocked it: the saved choice shows from the next run start
             _gameManager.Progress.BestDistance = 15f;

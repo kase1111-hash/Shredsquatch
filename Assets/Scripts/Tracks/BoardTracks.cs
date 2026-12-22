@@ -12,8 +12,9 @@ namespace Shredsquatch.Tracks
     /// across, a thin scratch on the glacier's ice, the smear of a body sliding in a wipeout and a
     /// sitzmark where the slide came to rest (CrashHandler.OnSlideStopped). The line breaks in the
     /// air, on boxes, rails and kickers and on a teleport, and starts afresh on landing. A carving
-    /// or braking board also throws snow (CarveSpray). Added to the player by
-    /// SnowTrackSystem.SetPlayer. Runs after the board's physics.
+    /// or braking board also throws snow (CarveSpray), and any board on loose snow raises dust, as a
+    /// landing, a sliding body and its coming to rest do (SnowDust, SnowDustRules). Added to the
+    /// player by SnowTrackSystem.SetPlayer. Runs after the board's physics.
     /// </summary>
     [DefaultExecutionOrder(60)]
     public class BoardTracks : MonoBehaviour
@@ -29,13 +30,44 @@ namespace Shredsquatch.Tracks
 
         private const float SitzmarkStrength = 0.9f;
 
+        /// <summary>How far off the board's middle its dust leaves it: at an edge, at the ends of a board skidding across, round a body.</summary>
+        private const float EdgeReach = 0.15f;
+        private const float SkidReach = 0.5f;
+        private const float BodyReach = 0.3f;
+
+        /// <summary>A landing's ring of dust, and that of a body coming to rest: metres a puff opens to, m/s it spreads at.</summary>
+        private const float RingSize = 1.3f;
+        private const float RingSpread = 3f;
+
+        /// <summary>Frames a landing waits for the physics to say what it was on.</summary>
+        private const int LandingFrames = 3;
+
+        /// <summary>Further than this (m) in one frame, the rider was put down somewhere else.</summary>
+        private const float Teleport = 30f;
+
         private SnowboardPhysics _physics;
         private PlayerInput _input;
         private CrashHandler _crash;
         private RailGrindController _rails;
+        private JumpController _jump;
+        private TrickController _tricks;
 
         private SnowboardPhysics _heardPhysics;
         private CrashHandler _heardCrash;
+        private JumpController _heardJump;
+        private TrickController _heardTricks;
+
+        // The board trail, looked up as a run sets off
+        private BoardTrail _trail;
+
+        // A landing still to raise its dust: the air it ended, the frames it has left, a stomp or not
+        private float _landedAir;
+        private int _landing;
+        private bool _stomped;
+
+        // Where the rider was last frame
+        private Vector3 _was;
+        private bool _hasBeen;
 
         // The snow thrown up, made on the first frame of play; the camera it faces
         private CarveSpray _spray;
@@ -78,11 +110,13 @@ namespace Shredsquatch.Tracks
             if (_input == null) _input = GetComponent<PlayerInput>();
             if (_crash == null) _crash = GetComponent<CrashHandler>();
             if (_rails == null) _rails = GetComponent<RailGrindController>();
+            if (_jump == null) _jump = GetComponent<JumpController>();
+            if (_tricks == null) _tricks = GetComponent<TrickController>();
         }
 
         private void Listen()
         {
-            if (_heardPhysics == _physics && _heardCrash == _crash) return;
+            if (_heardPhysics == _physics && _heardCrash == _crash && _heardJump == _jump && _heardTricks == _tricks) return;
 
             StopListening();
             _heardPhysics = _physics;
@@ -93,6 +127,10 @@ namespace Shredsquatch.Tracks
             }
             _heardCrash = _crash;
             if (_heardCrash != null) _heardCrash.OnSlideStopped += HandleSlideStopped;
+            _heardJump = _jump;
+            if (_heardJump != null) _heardJump.OnLand += HandleLand;
+            _heardTricks = _tricks;
+            if (_heardTricks != null) _heardTricks.OnLanded += HandleLanded;
         }
 
         private void StopListening()
@@ -105,6 +143,10 @@ namespace Shredsquatch.Tracks
             _heardPhysics = null;
             if (_heardCrash != null) _heardCrash.OnSlideStopped -= HandleSlideStopped;
             _heardCrash = null;
+            if (_heardJump != null) _heardJump.OnLand -= HandleLand;
+            _heardJump = null;
+            if (_heardTricks != null) _heardTricks.OnLanded -= HandleLanded;
+            _heardTricks = null;
         }
 
         private void Update()
@@ -118,6 +160,9 @@ namespace Shredsquatch.Tracks
             {
                 system.Lift(_stroke);
                 _spray?.Clear();
+                _landing = 0;
+                _stomped = false;
+                _hasBeen = false;
                 return;
             }
 
@@ -149,6 +194,72 @@ namespace Shredsquatch.Tracks
 
             system.Mark(_stroke, mark, heading, look, contact);
             StepSpray(travel, contact && !down, braking, ice);
+            StepDust(travel, contact, down, braking);
+        }
+
+        /// <summary>
+        /// The dust: beside a board running over loose snow, to the outside of its turn when it carves,
+        /// round a body sliding down, and a ring round a landing. None on ice, off the snow or in the air.
+        /// </summary>
+        private void StepDust(Vector3 travel, bool contact, bool down, bool braking)
+        {
+            SnowDust dust = SnowDust.Instance;
+            if (dust == null) return;
+
+            Vector3 feet = transform.position;
+            if (!_hasBeen && _trail == null) _trail = GetComponent<BoardTrail>();
+            if (_hasBeen && (feet - _was).sqrMagnitude > Teleport * Teleport) dust.ClearAll();
+            _was = feet;
+            _hasBeen = true;
+
+            bool onTheSnow = contact || _landing > 0 && OnTheSnow();
+            DustSurface surface = onTheSnow ? SnowDust.SurfaceAt(feet) : DustSurface.None;
+            if (_landing > 0) Land(dust, feet, onTheSnow, surface, down);
+
+            float kmh = _physics.CurrentSpeedKmh;
+            if (!contact) surface = DustSurface.None;
+            if (down)
+            {
+                dust.Plume(feet, travel, _physics.Velocity, SnowDustRules.SlideRate(_physics.CurrentSpeed, surface),
+                    0f, BodyReach, SnowDustRules.SlideStrength);
+                return;
+            }
+
+            float lean = _physics.LeanAngle, deep = _physics.CarveDepth;
+            float rate = SnowDustRules.Rate(kmh, lean, deep, braking, surface);
+            if (_trail != null && _trail.IsLaying) rate *= SnowDustRules.TrailShare;
+            dust.Plume(feet, travel, _physics.Velocity, rate,
+                braking ? 0f : SnowDustRules.Side(lean), braking ? SkidReach : EdgeReach,
+                SnowDustRules.Strength(kmh, lean, deep, braking));
+        }
+
+        // A landing's ring, once the physics knows what the board is on; a rider who went down with it raises the fall's instead
+        private void Land(SnowDust dust, Vector3 feet, bool onTheSnow, DustSurface surface, bool down)
+        {
+            if (onTheSnow && !down)
+            {
+                int count = SnowDustRules.LandingPuffs(_landedAir, surface, dust.IsLight);
+                if (count > 0 && _stomped) count += SnowDustRules.StompPuffs;
+                dust.Puff(feet, _physics.Velocity * SnowDustRules.Carry, count, RingSize, RingSpread);
+                _landing = 0;
+            }
+            else
+            {
+                _landing--;
+            }
+            if (_landing <= 0) _stomped = false;
+        }
+
+        // The board touched down after airTime seconds: the dust waits for this frame's Update
+        private void HandleLand(float airTime, bool clean)
+        {
+            _landedAir = airTime;
+            _landing = LandingFrames;
+        }
+
+        private void HandleLanded(LandingResult result)
+        {
+            _stomped = result.Grade == LandingGrade.Stomp;
         }
 
         /// <summary>
@@ -207,6 +318,7 @@ namespace Shredsquatch.Tracks
         private void HandleShifted(Vector3 delta)
         {
             _spray?.Shift(delta);
+            _was += delta;
         }
 
         // A teleport (run start, recovery, the capture's hold): break the line, keep what it laid
@@ -235,6 +347,11 @@ namespace Shredsquatch.Tracks
             float yaw = Mathf.Atan2(flat.x, flat.z);
             system.Stamp(at, yaw, TrackProfile.SitzmarkLength, TrackProfile.SitzmarkWidth,
                 TrackKind.Slide, SitzmarkStrength, TrackProfile.SlideLife);
+
+            if (SnowDust.Instance != null && SnowDustRules.SurfaceShare(SnowDust.SurfaceAt(at)) > 0f)
+            {
+                SnowDust.Instance.Puff(at, Vector3.zero, SnowDustRules.RestPuffs, RingSize, RingSpread * 0.6f);
+            }
         }
     }
 }
