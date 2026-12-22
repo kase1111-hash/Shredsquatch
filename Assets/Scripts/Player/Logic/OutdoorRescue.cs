@@ -57,6 +57,7 @@ namespace Shredsquatch.Player
         }
 
         private Watch _near, _wide;
+        private PacingWatch _pacing;
         private float _sinceRescue = float.MaxValue;
 
         /// <summary>The last rescue was a moment ago: it did not help.</summary>
@@ -73,15 +74,15 @@ namespace Shredsquatch.Player
             if (_sinceRescue < float.MaxValue) _sinceRescue += dt;
             if (!watching)
             {
-                _near.Clear();
-                _wide.Clear();
+                TryLater();
                 return false;
             }
 
             float shown = speed > 0f ? speed : 0f;
             bool held = _near.Tick(x, z, shown, pushing, dt, Metres, Seconds, ShownMetres, PushedShare);
             bool round = _wide.Tick(x, z, shown, false, dt, WideMetres, WideSeconds, WideShown, 2f);
-            return held || round;
+            bool pacing = _pacing.Tick(x, z, dt);   // wider pockets than that
+            return held || round || pacing;
         }
 
         /// <summary>No spot would do just now: look again after a while, not every frame.</summary>
@@ -89,6 +90,7 @@ namespace Shredsquatch.Player
         {
             _near.Clear();
             _wide.Clear();
+            _pacing.Clear();
         }
 
         /// <summary>The rider was put further down.</summary>
@@ -109,6 +111,7 @@ namespace Shredsquatch.Player
         {
             _near.Shift(dx, dz);
             _wide.Shift(dx, dz);
+            _pacing.Shift(dx, dz);
         }
 
         /// <summary>The offset (dx across, dz downhill, always ahead) of a spot, nearest row first.</summary>

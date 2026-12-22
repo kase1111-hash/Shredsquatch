@@ -154,5 +154,22 @@ namespace Shredsquatch.Tests.Editor
             double a = degrees * Math.PI / 180.0;
             return WallRules.Into(speed * (float)Math.Sin(a), speed * (float)Math.Cos(a), -1f, 0f);
         }
+
+        [Test]
+        public void AStepLostAgainstAFace_IsTakenAlongIt()
+        {
+            // At 80 degrees across a face square to the slope: a tenth into it, the rest along it
+            Assert.That(WallRules.Swallowed(-0.2f, 0.035f, 0f, 0f, 0f, -1f, out float x, out float z), Is.True, "stopped dead");
+            Assert.That(x, Is.EqualTo(-0.2f).Within(1e-4f), "all of the way along it");
+            Assert.That(z, Is.InRange(-0.02f, 0f), "and none into it");
+
+            Assert.That(WallRules.Swallowed(-0.2f, 0.035f, -0.05f, 0f, 0f, -1f, out x, out z), Is.True);
+            Assert.That(x, Is.EqualTo(-0.15f).Within(1e-4f), "only what was lost");
+
+            Assert.That(WallRules.Swallowed(-0.2f, 0.035f, -0.19f, 0f, 0f, -1f, out x, out z), Is.False, "it slid along by itself");
+            Assert.That(WallRules.Swallowed(0f, 0.2f, 0f, 0f, 0f, -1f, out x, out z), Is.False, "square on: no way along");
+            Assert.That(WallRules.Swallowed(-0.2f, -0.03f, 0f, 0f, 0f, -1f, out x, out z), Is.False, "on the way off it");
+            Assert.That(x, Is.EqualTo(0f));
+        }
     }
 }

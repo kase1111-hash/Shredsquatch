@@ -30,6 +30,8 @@ namespace Shredsquatch.Player
 
         // State (speeds are metres per second; Constants.Speed values are km/h)
         private Vector3 _velocity;
+        private Vector3 _face;              // the last upright face the board turned along (flat, toward the rider)...
+        private int _faceFrame = -1;        // ...and when
         private float _currentSpeed;
         private float _currentLeanAngle;
         private bool _isGrounded;
@@ -1093,7 +1095,14 @@ namespace Shredsquatch.Player
             Vector3 motion = (_velocity + ExternalVelocity) * Time.deltaTime;
             if (_controller != null && _controller.enabled)
             {
+                Vector3 from = transform.position;
                 CollisionFlags touched = _controller.Move(motion);
+                if (_faceFrame == Time.frameCount && WallRules.Swallowed(motion.x, motion.z,
+                    transform.position.x - from.x, transform.position.z - from.z, _face.x, _face.z, out float alongX, out float alongZ))
+                {
+                    // Pressed into the crease between a face and the snow, the controller stops dead: once more, along it
+                    touched |= _controller.Move(new Vector3(alongX, 0f, alongZ));
+                }
                 _supported = (touched & CollisionFlags.Below) != 0;
 
                 // Head against a ceiling: the rise ends there, or the rider would hang under it until it ran out
@@ -1193,6 +1202,8 @@ namespace Shredsquatch.Player
         // Turns the nose by turn, or out of the corner when a second face shuts that way (CornerSwing)
         private void TurnAlongFace(float heading, Vector3 n, float turn)
         {
+            _face = n;
+            _faceFrame = Time.frameCount;
             if (_corner.Touch(heading, n.x, n.z, Time.time)) turn = _corner.Turn(heading, WallRules.SwingRate, Time.deltaTime);
             if (turn != 0f) transform.Rotate(0f, turn, 0f, Space.World);
 

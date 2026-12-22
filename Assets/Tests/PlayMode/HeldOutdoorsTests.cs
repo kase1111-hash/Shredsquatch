@@ -73,9 +73,10 @@ namespace Shredsquatch.Tests.PlayMode
         {
             Mountain();
 
-            // As in the town: 6.5 m wide, 0.8 m high at its uphill end, a shop along its far side
+            // As in the town: 6.5 m wide, a shop along its far side. The slope rises across it, so it is made high
+            // enough at the middle to stand clear of the snow by more than a step at its open side too
             const float face = StartZ + 12f;
-            Box("Terrace", -3.25f, 3.25f, 0.8f, face, face + 20f, Ground, false);
+            Box("Terrace", -3.25f, 3.25f, 1.6f, face, face + 20f, Ground, false);
             Box("Shop", 3.25f, 17f, 7f, face, face + 20f, Obstacles, true);
             yield return SetOff(across);
             _physics.ApplyBoost(60f / 3.6f);

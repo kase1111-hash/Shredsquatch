@@ -26,6 +26,9 @@ namespace Shredsquatch.Player
         // A normal flatter than this is off an upright side, not off the top edge of something low
         private const float Upright = 0.1f;
 
+        // m off a face for a step along it, so that the face does not catch it again
+        private const float OffFace = 0.005f;
+
         // Within this share (sine) of square on, the open end decides the side, not the lean
         private const float Square = 0.26f;
 
@@ -63,6 +66,27 @@ namespace Shredsquatch.Player
             float cost = Math.Min(intoKmh, CrashKmh) - FreeKmh;
             if (!(cost > 0f)) return kmh;
             return Math.Max(kmh - cost, Math.Min(kmh, KeepKmh));
+        }
+
+        /// <summary>
+        /// True when most of a step along a face was lost: a step of moveX, moveZ that got gotX, gotZ, beside a
+        /// face with the normal nx, nz (length 1, toward the rider). alongX, alongZ: what is left of the step's
+        /// share along the face, and a hair off it.
+        /// </summary>
+        public static bool Swallowed(float moveX, float moveZ, float gotX, float gotZ, float nx, float nz, out float alongX, out float alongZ)
+        {
+            alongX = alongZ = 0f;
+            float into = moveX * nx + moveZ * nz;
+            if (!(into < 0f)) return false;     // off the face, not on it
+            float x = moveX - into * nx, z = moveZ - into * nz;
+            float along = x * x + z * z;
+            if (!(along > 1e-8f)) return false; // square on: nothing goes along it
+            float got = (gotX * x + gotZ * z) / along;
+            if (!(got < 0.5f)) return false;
+            float left = 1f - Math.Max(0f, got);
+            alongX = x * left + nx * OffFace;
+            alongZ = z * left + nz * OffFace;
+            return true;
         }
 
         /// <summary>

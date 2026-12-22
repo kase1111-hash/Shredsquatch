@@ -90,6 +90,29 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void ARiderPacingAClosedCorner_IsRescued_ButNotOneOnTheirWay()
+        {
+            // To and fro along a wall 5 m wide at 2 m/s, as the nose swings at each end
+            float Paces(float half, float speed, float down)
+            {
+                var rescue = new IndoorRescue();
+                for (float t = 0f; t < 30f; t += Dt)
+                {
+                    float along = (t * speed) % (4f * half);
+                    float x = along < 2f * half ? along - half : 3f * half - along;
+                    if (rescue.Tick(true, x, 200f + down * t, Dt)) return t;
+                }
+                return float.MaxValue;
+            }
+            Assert.That(Paces(2.4f, 2f, 0f), Is.EqualTo(PacingWatch.Seconds).Within(1.5f));
+            Assert.That(Paces(4.5f, 4f, 0f), Is.LessThan(2f * PacingWatch.Seconds), "a wider pocket, faster");
+            Assert.That(Paces(2.4f, 2f, 0.35f), Is.EqualTo(float.MaxValue), "turns down a hall, still getting down it");
+
+            var along12 = new IndoorRescue();
+            for (float t = 0f; t < 12f; t += Dt) Assert.That(along12.Tick(true, 2f * t, 0f, Dt), Is.False, "one way along a wall 24 m long");
+        }
+
+        [Test]
         public void ARiderWhoMoves_OrBrakes_IsLeftAlone()
         {
             var rescue = new IndoorRescue();

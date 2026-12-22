@@ -4,7 +4,8 @@ namespace Shredsquatch.Player
 {
     /// <summary>
     /// The watchdog for a rider held up in a building, engine-free: less than Metres across the floor in
-    /// Seconds without braking, on the snow or not, and they are put on open floor ahead. The heading
+    /// Seconds without braking, on the snow or not, or pacing to and fro and getting no further down
+    /// (PacingWatch), and they are put on open floor ahead. The heading
     /// never turns back uphill, so a corner closed on its downhill side would hold them for good.
     /// Also the spots ahead that are tried, nearest first.
     /// </summary>
@@ -25,6 +26,7 @@ namespace Shredsquatch.Player
 
         private float _still;
         private float _fromX, _fromZ;
+        private PacingWatch _pacing;
         private float _sinceRescue = float.MaxValue;
 
         /// <summary>The last rescue was a moment ago: it did not help.</summary>
@@ -36,7 +38,7 @@ namespace Shredsquatch.Player
             if (dt > 0f && _sinceRescue < float.MaxValue) _sinceRescue += dt;
             if (!watching)
             {
-                _still = 0f;
+                Clear();
                 return false;
             }
 
@@ -48,21 +50,28 @@ namespace Shredsquatch.Player
                 _still = 0f;
             }
             if (dt > 0f) _still += dt;
-            if (_still < Seconds) return false;
-            _still = 0f;
+            bool pacing = _pacing.Tick(x, z, dt);
+            if (_still < Seconds && !pacing) return false;
+            Clear();
             return true;
+        }
+
+        private void Clear()
+        {
+            _still = 0f;
+            _pacing.Clear();
         }
 
         /// <summary>The rider was put ahead.</summary>
         public void Rescued()
         {
-            _still = 0f;
+            Clear();
             _sinceRescue = 0f;
         }
 
         public void Reset()
         {
-            _still = 0f;
+            Clear();
             _sinceRescue = float.MaxValue;
         }
 
