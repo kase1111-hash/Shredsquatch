@@ -618,7 +618,7 @@ namespace Shredsquatch.Terrain
             return Smooth01((u - (start - fade)) / fade) * (1 - Smooth01((u - end) / fade));
         }
 
-        /// <summary>The base noise has settled to its middle this far outside the lodge section, up and down the slope (m).</summary>
+        /// <summary>The base noise is back to all it was this far below the lodge section (m).</summary>
         public const double NoiseFade = 150;
 
         /// <summary>The middle of the base noise's 0 to 1: the plane it settles to where NoiseRoom is 0 (25 m on the scene's 50 m noise).</summary>
@@ -627,13 +627,15 @@ namespace Shredsquatch.Terrain
         /// <summary>
         /// How much of the base noise's own hills the ground keeps at (x, z): 1 (all) everywhere but
         /// round the main lodge, whose floor is a plane that falls at the section's grade alone. 0
-        /// through the lodge section, easing over NoiseFade metres above and below it.
+        /// through the lodge section, easing over NoiseFade metres below it and over the first
+        /// ParkNoiseFade metres of the trick park above it, which is built on the settled ground.
         /// </summary>
         public static double NoiseRoom(double x, double z)
         {
             if (z < HighCountryZ) return 1;
             double u = z - CycleStart(CycleOf(z));
-            if (u <= LodgeOffset - NoiseFade || u >= LodgeOffset + LodgeLength + NoiseFade) return 1;
+            if (u <= TrickParkOffset || u >= LodgeOffset + LodgeLength + NoiseFade) return 1;
+            if (u < LodgeOffset) return 1 - Smooth01((u - TrickParkOffset) / ParkNoiseFade);
             return 1 - Covered(u, LodgeOffset, LodgeOffset + LodgeLength, NoiseFade);
         }
 

@@ -85,20 +85,21 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
-        public void Crevasses_AreLongNarrowCracks_OnFullIce()
+        public void Crevasses_AreLongAndWide_OnFullIce()
         {
             var s = DefaultSettings();
             foreach (int seed in Seeds)
             {
                 List<Crevasse> list = CrevassesIn(seed, s, -1500, 1500, CourseMap.CycleLength + 3000);
-                Assert.Greater(list.Count, 150, $"seed {seed}: the glacier needs crevasses to dodge");
+                Assert.Greater(list.Count, 130, $"seed {seed}: the glacier needs crevasses to dodge");
 
                 foreach (Crevasse c in list)
                 {
-                    Assert.IsTrue(c.Width == 2 || c.Width == 3, "width " + c.Width);
+                    Assert.GreaterOrEqual(c.Width, GlacierLayout.MinWidth - 1, "at least 8 m at its widest: an edge may be pinched all the way");
+                    Assert.LessOrEqual(c.Width, GlacierLayout.MaxWidth);
                     double length = c.MaxZ - c.MinZ;
-                    Assert.GreaterOrEqual(length, 104.0);
-                    Assert.LessOrEqual(length, 128.0);
+                    Assert.GreaterOrEqual(length, 152.0);
+                    Assert.LessOrEqual(length, 208.0);
 
                     int band = GlacierLayout.BandOf(c.MinZ);
                     Assert.AreEqual(band, GlacierLayout.BandOf(c.MaxZ - 0.01), "one crevasse, one field");
@@ -127,6 +128,7 @@ namespace Shredsquatch.Tests.Editor
                     {
                         Crevasse a = list[i];
                         Crevasse b = list[j];
+                        // The outermost quads of the whole length: between two rows there is only ever more
                         double gapX = Math.Max(b.MinX - a.MaxX, a.MinX - b.MaxX);
                         double gapZ = Math.Max(b.MinZ - a.MaxZ, a.MinZ - b.MaxZ);
                         Assert.IsTrue(gapX >= 24 - 1e-9 || gapZ >= 32 - 1e-9,
@@ -144,10 +146,11 @@ namespace Shredsquatch.Tests.Editor
             {
                 foreach (Crevasse c in CrevassesIn(seed, s, -600, 600, 3000))
                 {
+                    int before = 0, after = 0;
                     for (int qb = c.Top - 1; qb <= c.Bottom; qb++)
                     {
                         int open = 0;
-                        for (int qa = c.Left - 1; qa <= c.Left + c.Width; qa++)
+                        for (int qa = c.Left - 1; qa <= c.Right; qa++)
                         {
                             bool inside = c.ContainsQuad(qa, qb);
                             if (inside) open++;
@@ -155,10 +158,136 @@ namespace Shredsquatch.Tests.Editor
                             Assert.AreEqual(inside, GlacierLayout.IsCrevasse(seed, s, qa * 4 + 2, qb * 4 + 2), $"point in quad ({qa}, {qb})");
                         }
 
-                        // Closed above and below, narrower at the tips, full width in between
-                        if (qb < c.Top || qb >= c.Bottom) Assert.AreEqual(0, open);
-                        else if (qb < c.Top + 2 || qb >= c.Bottom - 2) Assert.AreEqual(Math.Max(1, c.Width - 1), open);
-                        else Assert.AreEqual(c.Width, open);
+                        // Closed above and below, a crack at the tips, never wider than it says
+                        bool any = c.TryGetSpan(qb, out int first, out int end);
+                        Assert.AreEqual(qb >= c.Top && qb < c.Bottom, any);
+                        Assert.AreEqual(any ? end - first : 0, open);
+                        if (qb == c.Top || qb == c.Bottom - 1) Assert.LessOrEqual(open, 2, "it closes like a crack");
+                        Assert.LessOrEqual(open, c.Width);
+                        if (!any) continue;
+
+                        // Each row shares a quad with the last, so no two only meet at a corner
+                        if (qb > c.Top) Assert.Greater(Math.Min(end, after) - Math.Max(first, before), 0, $"row {qb}");
+                        before = first;
+                        after = end;
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public void Crevasses_FillEveryField_AndNoTwoAreAlike()
+        {
+            // Critique 17: at least 24 to every 1024 m of slope in a field, four rows 240 m apart
+            var s = DefaultSettings();
+            foreach (int seed in Seeds)
+            {
+                for (int band = 0; band < 4; band++)
+                {
+                    var list = new List<Crevasse>();
+                    double start = GlacierLayout.FieldStart(band);
+                    GlacierLayout.CrevassesInRect(seed, s, -4096, start, 4096, start + GlacierLayout.BandLength, list);
+                    Assert.GreaterOrEqual(list.Count, 24 * 8, $"seed {seed} band {band}");
+
+                    int wide = 0, raised = 0, wandering = 0, left = 0;
+                    var rows = new HashSet<int>();
+                    foreach (Crevasse c in list)
+                    {
+                        rows.Add(c.Row);
+                        Assert.AreEqual(band, c.Row / GlacierLayout.RowsPerField);
+                        Assert.GreaterOrEqual(c.MinZ, GlacierLayout.RowTop(c.Row) + 16);
+                        Assert.LessOrEqual(c.MaxZ, GlacierLayout.RowTop(c.Row) + 240 - 16);
+                        if (c.Width >= 4) wide++;
+                        if (c.Right - c.Left >= c.Width + 2) wandering++;
+                        if (c.LipRise <= 0)
+                        {
+                            Assert.AreEqual(0, c.HighSide);
+                            continue;
+                        }
+                        raised++;
+                        if (c.HighSide < 0) left++;
+                        Assert.That(c.LipRise, Is.InRange(1.5, 4.0));
+                        Assert.AreEqual(1, Math.Abs(c.HighSide));
+                    }
+                    Assert.AreEqual(GlacierLayout.RowsPerField, rows.Count, $"seed {seed} band {band}: rows used");
+                    Assert.Greater(wide, list.Count * 0.45, "many are 16 m across or more");
+                    Assert.Greater(wandering, list.Count * 0.5, "most bend by two quads or more");
+                    Assert.That(raised / (double)list.Count, Is.InRange(0.28, 0.52), "four in ten have a raised lip");
+                    Assert.That(left / (double)raised, Is.InRange(0.25, 0.75), "on either side");
+                }
+            }
+        }
+
+        [Test]
+        public void ARaisedLip_StandsAllAlongOneSide_AndEasesBackIntoTheIce()
+        {
+            var s = DefaultSettings();
+            foreach (int seed in Seeds)
+            {
+                int checkedRaised = 0;
+                foreach (Crevasse c in CrevassesIn(seed, s, -900, 900, 1440))
+                {
+                    int middle = (c.Top + c.Bottom) / 2;
+                    if (c.LipRise <= 0)
+                    {
+                        for (double x = c.MinX - 40; x <= c.MaxX + 40; x += 3.7) Assert.AreEqual(0, c.LipRiseAt(x, middle * 4 + 1));
+                        continue;
+                    }
+                    checkedRaised++;
+                    for (int qb = c.Top; qb <= c.Bottom; qb++)
+                    {
+                        // Corners of the rim, as the ground's grid has them: the whole rise on one side, none on the other
+                        double z = qb * 4.0;
+                        bool above = c.TryGetSpan(qb - 1, out int f0, out int e0), below = c.TryGetSpan(qb, out int f1, out int e1);
+                        if (!above) { f0 = f1; e0 = e1; }
+                        if (!below) { f1 = f0; e1 = e0; }
+                        foreach (int f in new[] { f0, f1 })
+                        {
+                            double low = c.LipRiseAt((c.HighSide > 0 ? f : (f == f0 ? e0 : e1)) * 4.0, z);
+                            Assert.AreEqual(0, low, 1e-12, "the low lip stays level with the ice");
+                        }
+                        if (z < c.MinZ + 60 || z > c.MaxZ - 60) continue;
+                        foreach (int rim in c.HighSide > 0 ? new[] { e0, e1 } : new[] { f0, f1 })
+                        {
+                            Assert.That(c.LipRiseAt(rim * 4.0, z), Is.InRange(0.85 * c.LipRise, c.LipRise + 1e-9), $"seed {seed} row {qb}: the high lip");
+                        }
+                    }
+
+                    // Nothing left of it 32 m past the shelf, nor beyond either end
+                    double far = c.HighSide > 0 ? c.MaxX + 36.01 : c.MinX - 36.01;
+                    double edge = c.HighSide > 0 ? c.MaxX : c.MinX;
+                    for (double z = c.MinZ; z <= c.MaxZ; z += 5) Assert.AreEqual(0, c.LipRiseAt(far, z));
+                    Assert.AreEqual(0, c.LipRiseAt(edge, c.MinZ));
+                    Assert.AreEqual(0, c.LipRiseAt(edge, c.MaxZ));
+
+                    // The terrain has it: the feature height with the glacier less the one without
+                    double hx = edge + c.HighSide * 1.0, hz = (c.MinZ + c.MaxZ) * 0.5;
+                    Assert.GreaterOrEqual(GlacierLayout.LipRise(seed, s, hx, hz), c.LipRiseAt(hx, hz) - 1e-12);
+                }
+                Assert.Greater(checkedRaised, 5, $"seed {seed}");
+            }
+        }
+
+        [Test]
+        public void TheIceRoundACrevasse_NeverSteps_AndAlwaysRunsDownhill()
+        {
+            // Metre by metre over the snow (never over a hole): no step where a lip's rise, a column or a
+            // row ends, and with the mountain's own fall it always goes down the slope by 0.04 or more
+            var s = DefaultSettings();
+            foreach (int seed in Seeds)
+            {
+                for (double x = -300; x < 300; x += 3)
+                {
+                    for (double z = GlacierLayout.FieldStart(0); z < GlacierLayout.FieldStart(0) + 1150; z += 3)
+                    {
+                        double h = GlacierLayout.LipRise(seed, s, x, z);
+                        Assert.GreaterOrEqual(h, 0);
+                        bool open = GlacierLayout.NearCrevasse(seed, s, x, z, 1.1);
+                        double down = GlacierLayout.LipRise(seed, s, x, z + 1) - h;
+                        double across = GlacierLayout.LipRise(seed, s, x + 1, z) - h;
+                        if (open) continue;
+                        if (Math.Abs(across) > 0.21) Assert.Fail($"seed {seed}: {across} across at ({x}, {z})");
+                        if (down - CourseMap.Grade(z) > -0.04) Assert.Fail($"seed {seed}: a rise of {down} a metre at ({x}, {z})");
                     }
                 }
             }
@@ -171,15 +300,41 @@ namespace Shredsquatch.Tests.Editor
             double margin = GlacierLayout.KeepOut;
             foreach (Crevasse c in CrevassesIn(42, s, -600, 600, 3000))
             {
-                double midZ = (c.MinZ + c.MaxZ) * 0.5;
-                Assert.IsTrue(GlacierLayout.NearCrevasse(42, s, c.MinX + 1, midZ, margin));
-                Assert.IsTrue(GlacierLayout.NearCrevasse(42, s, c.MinX - margin + 0.5, midZ, margin));
-                Assert.IsTrue(GlacierLayout.NearCrevasse(42, s, c.MaxX + margin - 0.5, midZ, margin));
-                Assert.IsFalse(GlacierLayout.NearCrevasse(42, s, c.MinX - margin - 0.5, midZ, margin));
-                Assert.IsFalse(GlacierLayout.NearCrevasse(42, s, c.MaxX + margin + 0.5, midZ, margin));
+                // The hole wanders, so the margin is kept from the edge beside the point, row by row
+                for (int qb = c.Top; qb < c.Bottom; qb += 5)
+                {
+                    double z = qb * 4 + 2;
+                    Assert.IsTrue(c.TryGetSpan(qb, out int first, out int end));
+                    double left = first * 4, right = end * 4;
+                    Assert.IsTrue(GlacierLayout.NearCrevasse(42, s, left + 1, z, margin));
+                    Assert.IsTrue(GlacierLayout.NearCrevasse(42, s, left - margin + 0.5, z, margin));
+                    Assert.IsTrue(GlacierLayout.NearCrevasse(42, s, right + margin - 0.5, z, margin));
 
-                // Nothing is scattered at a crevasse's edge
-                Assert.IsTrue(TerrainFeatures.IsReserved(42, s, c.MinX - 2, midZ));
+                    // Clear of every row within the margin's reach
+                    double outLeft = c.EdgeX(-1, z, margin) - margin, outRight = c.EdgeX(1, z, margin) + margin;
+                    Assert.IsFalse(GlacierLayout.NearCrevasse(42, s, outLeft - 0.5, z, margin));
+                    Assert.IsFalse(GlacierLayout.NearCrevasse(42, s, outRight + 0.5, z, margin));
+
+                    // Nothing is scattered at a crevasse's edge
+                    Assert.IsTrue(TerrainFeatures.IsReserved(42, s, left - 2, z));
+                }
+
+                // The distance is the one to its nearest open quad
+                for (double x = c.MinX - 12; x < c.MaxX + 12; x += 3.1)
+                {
+                    for (double z = c.MinZ - 12; z < c.MaxZ + 12; z += 9.3)
+                    {
+                        double best = double.MaxValue;
+                        for (int qb = c.Top; qb < c.Bottom; qb++)
+                        {
+                            c.TryGetSpan(qb, out int first, out int end);
+                            double dx = Math.Max(0, Math.Max(first * 4 - x, x - end * 4)), dz = Math.Max(0, Math.Max(qb * 4 - z, z - (qb + 1) * 4));
+                            best = Math.Min(best, Math.Sqrt(dx * dx + dz * dz));
+                        }
+                        Assert.AreEqual(best, c.Distance(x, z), 1e-9);
+                        Assert.LessOrEqual(c.BoxDistance(x, z), best + 1e-9);
+                    }
+                }
             }
         }
 

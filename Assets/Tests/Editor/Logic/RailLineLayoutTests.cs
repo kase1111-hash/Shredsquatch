@@ -157,7 +157,9 @@ namespace Shredsquatch.Tests.Editor
                         Assert.IsTrue(TerrainFeatures.IsReserved(seed, s, x + 2, z), at + " is kept beside it");
                         Assert.IsTrue(TerrainFeatures.BlocksPark(seed, s, x + 7, z), at + " keeps park lines off");
                     }
-                    Assert.IsTrue(RailLineLayout.IsReserved(seed, s, line.X[0], z0 - 8), "the way onto it is kept");
+                    // (back along the line's first metres: a cable down the couloir starts on a bend)
+                    double wayOn = line.X[0] - 8 * (line.X[1] - line.X[0]) / (line.Z[1] - line.Z[0]);
+                    Assert.IsTrue(RailLineLayout.IsReserved(seed, s, wayOn, z0 - 8), "the way onto it is kept");
                     Assert.IsFalse(RailLineLayout.IsReserved(seed, s, line.X[0] + 8, z0), "and no more than its strip");
                 }
             }

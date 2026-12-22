@@ -4,6 +4,7 @@ using Shredsquatch.Audio.Synth;
 using Shredsquatch.Core;
 using Shredsquatch.Player;
 using Shredsquatch.Rendering;
+using Shredsquatch.Terrain;
 using Shredsquatch.Tricks;
 using Shredsquatch.UI;
 
@@ -25,6 +26,8 @@ namespace Shredsquatch.Modes
         private RailGrindController _rails;
         private bool _active;
         private readonly WindShelter _shelter = new WindShelter();   // no gusts in the lodge
+        private readonly CliffLull _lull = new CliffLull();             // nor at a cliff's lip
+        private TerrainGenerator _terrain;
 
         private void Awake()
         {
@@ -58,6 +61,17 @@ namespace Shredsquatch.Modes
         {
             if (_wind != null) _wind.Reset();
             _shelter.Reset();
+            _lull.Reset();
+        }
+
+        // Above or under a lip of the cliff section, where the rider lines up a landing
+        private bool NearLip()
+        {
+            Vector3 at = _physics.transform.position;
+            double z = CourseOrigin.CourseZ(at.z);
+            if (CourseMap.SectionAt(z) != CourseSection.Cliffs) return false;
+            if (_terrain == null) _terrain = FindAnyObjectByType<TerrainGenerator>();
+            return _terrain != null && CliffSectionLayout.NearLip(_terrain.Seed, _terrain.Features, at.x, z);
         }
 
         private void Update()
@@ -90,9 +104,11 @@ namespace Shredsquatch.Modes
             // Indoors the wind dies away at once and waits; back outside it starts with a calm spell,
             // so no gust arrives unannounced
             float share = _shelter.Step(IndoorZone.Current != null, Time.deltaTime);
-            if (share > 0f) _wind.Step(Time.deltaTime, gm.CurrentRun.Distance, exposure);
+            float calm = _lull.Step(NearLip(), _physics.IsGrounded, Time.deltaTime);
+            bool blowing = _wind.Phase == GustPhase.Blowing;
+            if (share > 0f && (blowing || !_lull.Held)) _wind.Step(Time.deltaTime, gm.CurrentRun.Distance, exposure);
             else _wind.Lull();
-            _physics.ExternalVelocity = new Vector3(_wind.Push() * share, 0f, 0f);
+            _physics.ExternalVelocity = new Vector3(_wind.Push() * share * calm, 0f, 0f);
 
             if (EnvironmentController.Instance != null)
             {

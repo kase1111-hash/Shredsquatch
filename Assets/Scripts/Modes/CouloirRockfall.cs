@@ -274,7 +274,7 @@ namespace Shredsquatch.Modes
                 _ground[b.Id] = ground;
 
                 float hop = Mathf.Abs(Mathf.Sin(b.Roll * 0.35f)) * 0.3f * b.Radius;
-                var position = new Vector3(b.X, ground + b.Radius + hop, b.Z);
+                var position = new Vector3(b.X, ground + b.Radius + hop + b.Fall, b.Z);
                 var heading = new Vector3(b.VX, 0f, b.VZ);
                 Vector3 axis = heading.sqrMagnitude > 1e-4f ? Vector3.Cross(Vector3.up, heading).normalized : Vector3.right;
                 body.SetPositionAndRotation(position, Quaternion.AngleAxis(b.Roll * Mathf.Rad2Deg, axis));
@@ -319,13 +319,9 @@ namespace Shredsquatch.Modes
                 RockfallBoulder b = boulders[i];
                 if (b.Resolved) continue;
 
-                // Only one the rider and it are closing on, along the slope
-                float along = b.Z - rider.Z;
-                float gain = b.VZ - rider.Speed;
-                if (Mathf.Abs(along) >= WarnRange || along * gain >= 0f) continue;
-
-                // Where it will be across the slope when the two draw level
-                float offset = b.X + b.VX * (-along / gain) - rider.X;
+                // Only one the rider and it are closing on, along the slope, and where it will be across
+                // the gully when the two draw level
+                if (!_sim.Meets(b, rider, out float along, out float offset) || Mathf.Abs(along) >= WarnRange) continue;
                 if (Mathf.Abs(offset) >= WarnLateralRange) continue;
 
                 if (Mathf.Abs(offset) < b.Radius + AvalancheSim.RiderRadius + OnLineMargin) onLine = true;

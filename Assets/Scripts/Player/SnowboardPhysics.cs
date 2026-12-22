@@ -49,6 +49,7 @@ namespace Shredsquatch.Player
         private bool _terrainSought;
         private bool _groundIsTerrain;         // the collider under the ground ray is a terrain chunk
         private bool _groundIsSigned;          // ...or a built deck that pulls like snow (SignedDeck)
+        private bool _groundIsIceDeck;         // ...or a built deck of ice (IceDeck)
         private float _grip = 1f;
         private Vector3 _travel = Vector3.forward;   // flat, one long
 
@@ -575,6 +576,7 @@ namespace Shredsquatch.Player
                     _groundSurface = hit.collider.GetComponentInParent<GrindSurface>();
                     _groundIsTerrain = hit.collider.GetComponent<TerrainChunk>() != null;
                     _groundIsSigned = !_groundIsTerrain && hit.collider.GetComponentInParent<SignedDeck>() != null;
+                    _groundIsIceDeck = !_groundIsTerrain && hit.collider.GetComponentInParent<IceDeck>() != null;
                 }
 
                 // A crest whose far side falls away faster than the board can follow throws it off
@@ -645,17 +647,20 @@ namespace Shredsquatch.Player
             _groundSurface = null;
             _groundIsTerrain = false;
             _groundIsSigned = false;
+            _groundIsIceDeck = false;
             _boxLocked = false;
             _lockedSurface = null;
         }
 
         /// <summary>
-        /// How icy it is underfoot. Only the mountain itself is ice: a box, a ramp or the air is
-        /// not, so the board grips as on snow there.
+        /// How icy it is underfoot: the mountain's own ice, or a built deck marked as ice (IceDeck). Any other
+        /// box or ramp and the air are not, so the board grips as on snow there.
         /// </summary>
         private void UpdateGrip()
         {
-            IceAmount = _isGrounded && _groundIsTerrain ? SampleIce() : 0f;
+            if (!_isGrounded) IceAmount = 0f;
+            else if (_groundIsIceDeck) IceAmount = 1f;
+            else IceAmount = _groundIsTerrain ? SampleIce() : 0f;
             _grip = IceGrip.Grip(IceAmount);
         }
 

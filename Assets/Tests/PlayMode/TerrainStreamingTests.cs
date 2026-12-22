@@ -290,18 +290,28 @@ namespace Shredsquatch.Tests.PlayMode
                 }
                 AssertCoinsOnTheSnow(trail);
 
-                // The ridge right of the gully at x 0 over the gully's floor...
+                // The ledge over the wall right of the gully at x 0, over the gully's floor (at a vertex of the
+                // snow's grid with only ledge either side of it)...
                 Assert.IsTrue(CourseMap.TryGetGully(seed, 0, 13360, out CouloirGully gully), "x 0, z 13360 is in the couloir");
                 float floorWith = Surface((float)gully.CentreX, 13360f);
-                float ridgeWith = Surface((float)gully.RightRidgeX, 13360f);
+                float ledge = 0f;
+                for (float x = Mathf.Ceil((float)gully.RockRightX / 4f) * 4f; x < gully.RightRidgeX - 8 && ledge == 0f; x += 4f)
+                {
+                    if (CourseMap.CouloirRock(seed, x - 4f, 13360) > 0 || CourseMap.CouloirRock(seed, x, 13360) > 0) continue;
+                    ledge = x;
+                }
+                Assert.Greater(ledge, 0f, "a ledge over the right wall");
+                float wall = (float)CourseMap.CouloirWall(seed, ledge, 13360);
+                Assert.Greater(wall, 12f, "over the whole first face");
+                float ledgeWith = Surface(ledge, 13360f);
 
                 // ...less the same two points built without the course, which takes away the mountain's
                 // own noise between them (75 m apart, it often differs by more than 8 m)
                 SetCourse(features, false);
                 _terrainGenerator.RebuildForNewRun();
                 yield return null;
-                float plain = Surface((float)gully.RightRidgeX, 13360f) - Surface((float)gully.CentreX, 13360f);
-                Assert.AreEqual(gully.RightRidgeHeight, (ridgeWith - floorWith) - plain, 1.0, "the couloir's ridge over its floor at z 13360");
+                float plain = Surface(ledge, 13360f) - Surface((float)gully.CentreX, 13360f);
+                Assert.AreEqual(wall, (ledgeWith - floorWith) - plain, 1.0, "the couloir's ledge over its floor at z 13360");
 
                 // The mogul field: chunks (0, 73) and (0, 74) either side of the rider, and their neighbours
                 _playerObj.transform.position = new Vector3(0f, 0f, 73.5f * 256f);

@@ -184,7 +184,8 @@ namespace Shredsquatch.Tests.Editor
                     foreach (double dz in new[] { -TerrainFeatures.CoinTrailSpacing, TerrainFeatures.CoinTrailSpacing })
                     {
                         if (!byZ.TryGetValue((long)Math.Round((c.Z + dz) * 1000), out List<TerrainFeatures.TrailCoin> near)) continue;
-                        if (near.Exists(o => Math.Abs(o.X - c.X) < 2)) found = true;
+                        double line = CourseMap.AlongGully(seed, c.X, c.Z, c.Z + dz);     // round the couloir's bends
+                        if (near.Exists(o => Math.Abs(o.X - line) < 2)) found = true;
                     }
                     if (found) partnered++;
                 }
@@ -198,7 +199,7 @@ namespace Shredsquatch.Tests.Editor
                 {
                     int run = 1;
                     while (byZ.TryGetValue((long)Math.Round((c.Z + run * TerrainFeatures.CoinTrailSpacing) * 1000), out List<TerrainFeatures.TrailCoin> next)
-                        && next.Exists(o => Math.Abs(o.X - c.X) < 2 * run))
+                        && next.Exists(o => Math.Abs(o.X - CourseMap.AlongGully(seed, c.X, c.Z, c.Z + run * TerrainFeatures.CoinTrailSpacing)) < 2 * run))
                     {
                         run++;
                     }

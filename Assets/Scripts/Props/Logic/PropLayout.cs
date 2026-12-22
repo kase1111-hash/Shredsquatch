@@ -728,12 +728,13 @@ namespace Shredsquatch.Props
                     int side = turn == 0 ? first : -first;
                     for (int step = 0; step < 2 && !placed; step++)
                     {
-                        double reach = 7 + half + step * 4;
+                        // Out from the edge beside the board, not from the widest place of a hole that wanders
+                        double reach = 7 + half + step * 4, z = c.MinZ + 6;
                         var sign = new PropPlan
                         {
                             Kind = PropKind.WarningSign, Count = 1, Text = CrevasseWord,
-                            X = side < 0 ? c.MinX - reach : c.MaxX + reach,
-                            Z = c.MinZ + 6,
+                            X = c.EdgeX(side, z, 12) + side * reach,
+                            Z = z,
                             Yaw = side * 8f
                         };
 

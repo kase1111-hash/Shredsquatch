@@ -157,19 +157,21 @@ namespace Shredsquatch.Tests.Editor
             {
                 double room = CourseMap.NoiseRoom(37, z);
                 Assert.AreEqual(room, CourseMap.NoiseRoom(-900, z), "the same right across");
-                double lodge = double.PositiveInfinity;      // m outside the nearest lodge section
+                double above = double.PositiveInfinity, below = double.PositiveInfinity;      // m outside the nearest settled ground
                 for (int cycle = 0; cycle < 4; cycle++)
                 {
-                    double from = CourseMap.SectionStart(CourseSection.Lodge, cycle), to = CourseMap.SectionEnd(CourseSection.Lodge, cycle);
-                    lodge = Math.Min(lodge, Math.Max(0, Math.Max(from - z, z - to)));
+                    // The trick park is built on settled ground too: the noise eases out over its first metres
+                    double from = CourseMap.SectionStart(CourseSection.TrickPark, cycle) + CourseMap.ParkNoiseFade, to = CourseMap.SectionEnd(CourseSection.Lodge, cycle);
+                    if (z <= to) above = Math.Min(above, Math.Max(0, from - z));
+                    if (z >= from) below = Math.Min(below, Math.Max(0, z - to));
                 }
-                if (lodge <= 0) Assert.AreEqual(0.0, room, 1e-12, $"z {z}");
-                else if (lodge >= 150) Assert.AreEqual(1.0, room, $"z {z}: exactly all of it");
+                if (above <= 0 || below <= 0) Assert.AreEqual(0.0, room, 1e-12, $"z {z}");
+                else if (above >= CourseMap.ParkNoiseFade && below >= 150) Assert.AreEqual(1.0, room, $"z {z}: exactly all of it");
                 else Assert.That(room, Is.InRange(0.0, 1.0), $"z {z}");
                 Assert.Less(Math.Abs(CourseMap.NoiseRoom(0, z + 1) - room), 0.0101, $"no step at {z}");
             }
-            double end = CourseMap.SectionEnd(CourseSection.Lodge, 0), start = CourseMap.SectionStart(CourseSection.Lodge, 0);
-            Assert.AreEqual(0.5, CourseMap.NoiseRoom(0, start - 75), 1e-12);
+            double end = CourseMap.SectionEnd(CourseSection.Lodge, 0), start = CourseMap.SectionStart(CourseSection.TrickPark, 0);
+            Assert.AreEqual(0.5, CourseMap.NoiseRoom(0, start + 0.5 * CourseMap.ParkNoiseFade), 1e-12);
             Assert.AreEqual(0.5, CourseMap.NoiseRoom(0, end + 75), 1e-12);
         }
 
@@ -182,7 +184,7 @@ namespace Shredsquatch.Tests.Editor
             double lodge = CourseMap.SectionStart(CourseSection.Lodge, 0) + 300;
             for (float shaped = 0; shaped <= 1; shaped += 0.0137f)
             {
-                for (double z = -300; z < CourseMap.SectionStart(CourseSection.Lodge, 0) - 150; z += 97.7)
+                for (double z = -300; z < CourseMap.SectionStart(CourseSection.TrickPark, 0); z += 97.7)
                 {
                     if (BitConverter.SingleToInt32Bits(shaped) != BitConverter.SingleToInt32Bits(CourseMap.SettleNoise(s, shaped, 12, z)))
                     {
@@ -190,7 +192,7 @@ namespace Shredsquatch.Tests.Editor
                     }
                 }
                 Assert.AreEqual(0.5f, CourseMap.SettleNoise(s, shaped, 12, lodge), "the middle of the noise, not its foot, all through the lodge");
-                Assert.AreEqual(0.5f + 0.5f * (shaped - 0.5f), CourseMap.SettleNoise(s, shaped, 12, CourseMap.SectionStart(CourseSection.Lodge, 0) - 75), 1e-6f);
+                Assert.AreEqual(0.5f + 0.5f * (shaped - 0.5f), CourseMap.SettleNoise(s, shaped, 12, CourseMap.SectionStart(CourseSection.TrickPark, 0) + 0.5 * CourseMap.ParkNoiseFade), 1e-6f);
                 Assert.AreEqual(shaped, CourseMap.SettleNoise(off, shaped, 12, lodge), "no sections, no lodge");
                 Assert.AreEqual(shaped, CourseMap.SettleNoise(disabled, shaped, 12, lodge));
                 Assert.AreEqual(shaped, CourseMap.SettleNoise(null, shaped, 12, lodge));
@@ -201,8 +203,9 @@ namespace Shredsquatch.Tests.Editor
         public void TheNoiseSettling_KeepsTheWayInAndOutFalling()
         {
             // The scene's noise (NoiseGenerator: seed 42, scale 200, 4 octaves, half amplitude and
-            // twice the frequency each) at 50 m: over the 150 m it settles in, above and below each of
-            // the first ten lodges, no line across the lane falls by less than 0.04 a metre
+            // twice the frequency each) at 50 m: over the trick park's first metres, where it settles, and
+            // over the 150 m above and below each of the first ten lodges, no line across the lane
+            // falls by less than 0.04 a metre
             const int seed = 42;
             var s = new TerrainFeatureSettings();
             var noise = new SceneNoise(seed);
@@ -217,9 +220,10 @@ namespace Shredsquatch.Tests.Editor
                 double start = CourseMap.SectionStart(CourseSection.Lodge, cycle), end = CourseMap.SectionEnd(CourseSection.Lodge, cycle);
                 for (double x = -256; x <= 256; x += 16)
                 {
-                    foreach (double from in new[] { start - CourseMap.NoiseFade, end })
+                    double park = CourseMap.SectionStart(CourseSection.TrickPark, cycle);
+                    foreach (var (from, over) in new[] { (park, CourseMap.ParkNoiseFade), (start - CourseMap.NoiseFade, CourseMap.NoiseFade), (end, CourseMap.NoiseFade) })
                     {
-                        double grade = (Height(x, from) - Height(x, from + CourseMap.NoiseFade)) / CourseMap.NoiseFade;
+                        double grade = (Height(x, from) - Height(x, from + over)) / over;
                         Assert.GreaterOrEqual(grade, 0.04, $"lodge {cycle}, x {x}, from z {from}");
                         gentlest = Math.Min(gentlest, grade);
                     }
@@ -382,7 +386,7 @@ namespace Shredsquatch.Tests.Editor
 
         // NoiseGenerator's sum of octaves at a course position, with the classic Perlin noise that
         // Unity's is scaled from, in place of Mathf.PerlinNoise
-        private sealed class SceneNoise
+        internal sealed class SceneNoise
         {
             private const double Spacing = 4, Scale = 200, Centre = 32.5;
             private readonly double[] _x = new double[4], _y = new double[4];

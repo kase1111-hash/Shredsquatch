@@ -588,6 +588,12 @@ namespace Shredsquatch.Art
             float dx = b.X - a.X, dz = b.Z - a.Z;
             if (dx * dx + dz * dz < 0.5f) return;
             Vec3 outward = Outward(w, q);
+            if (w.Spec.DrawnBlock >= 6f)
+            {
+                PutTeeth(w, slice, a, b, outward, MathF.Sqrt(dx * dx + dz * dz), ref random);
+                return;
+            }
+
             float tall = slice.Crest * random.Range(0.35f, 1f);
             float front = slice.Rim - random.Range(0f, 0.12f), back = slice.Rim - random.Range(1.5f, 3f);
             float left = random.Range(-0.12f, 0.1f), right = random.Range(0.9f, 1.12f);
@@ -600,6 +606,22 @@ namespace Shredsquatch.Art
             float shift = random.Range(-0.35f, 0.35f);
             Block(w, a, b, outward, left + shift, left + shift + random.Range(0.5f, 0.8f), back - random.Range(0.5f, 1.4f),
                 back + 0.6f, -CapThickness - 0.4f, low, ref random);
+        }
+
+        // On wide blocks one horn as wide as the block would be a cube: a broken row of narrow ones instead, high and low by turns
+        private static void PutTeeth(Work w, in Slice slice, in Station a, in Station b, Vec3 outward, float length, ref ArtRandom random)
+        {
+            int teeth = Math.Max(1, (int)MathF.Round(length / (w.Spec.Light ? 3.6f : 2.4f)));
+            bool high = random.Next() < 0.5f;
+            for (int k = 0; k < teeth; k++)
+            {
+                high = !high;
+                float tall = slice.Crest * (high ? random.Range(0.7f, 1f) : random.Range(0.2f, 0.5f));
+                if (tall < 0.5f) continue;
+                float from = (k + random.Range(-0.15f, 0.12f)) / teeth, to = (k + random.Range(0.85f, 1.2f)) / teeth;
+                float front = slice.Rim - random.Range(0f, 0.3f), back = front - random.Range(1.2f, 2.6f);
+                Block(w, a, b, outward, from, to, back, front, -CapThickness - 0.25f, tall, ref random);
+            }
         }
 
         // An upright block over part of a slice: leaning sides, a tilted broken top and snow lying on it
@@ -621,7 +643,7 @@ namespace Shredsquatch.Art
                 float ground = lip - rise * depth;
                 low[c] = new Vec3(x, ground + foot, z);
 
-                float inT = random.Range(0.02f, 0.2f) * (c == 0 || c == 3 ? 1f : -1f);
+                float inT = random.Range(0.02f, 0.2f) * Math.Min(1f, 1.6f * (to - from)) * (c == 0 || c == 3 ? 1f : -1f);
                 float inD = random.Range(0.02f, 0.3f) * (c < 2 ? -1f : 1f);
                 high[c] = new Vec3(x + (b.X - a.X) * inT + outward.X * inD, ground + tall * random.Range(0.66f, 1.08f),
                     z + (b.Z - a.Z) * inT + outward.Z * inD);
@@ -664,6 +686,7 @@ namespace Shredsquatch.Art
             var random = RandomAt(w, a, SaltRubble);
             int count = random.Range(0, slice.Clear ? 2 : 4);
             if (w.Spec.Light) count = (count + 1) / 2;
+            if (w.Spec.Rubble < 1f && random.Next() >= w.Spec.Rubble) count = 0;
             for (int k = 0; k < count; k++)
             {
                 float t = random.Range(0f, 1f);

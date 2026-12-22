@@ -4,54 +4,6 @@ using System.Collections.Generic;
 namespace Shredsquatch.Terrain
 {
     /// <summary>
-    /// One crevasse: a long hole in the ice, lined up with the fall line, on the world grid of
-    /// 4 m quads. Quad (qa, qb) covers x in [4 qa, 4 qa + 4) and z in [4 qb, 4 qb + 4).
-    /// The two rows at each end are one quad narrower, so a crevasse closes to a point like a crack.
-    /// </summary>
-    public struct Crevasse
-    {
-        public int Column;      // 64 m column of the grid it belongs to
-        public int Row;         // 160 m row of the grid it belongs to
-        public int Left;        // first quad across (x)
-        public int Width;       // quads across: 2 or 3 (8 or 12 m)
-        public int Top;         // first quad down the slope (z)
-        public int Bottom;      // one past the last quad down the slope
-
-        public double MinX => Left * GlacierLayout.Quad;
-        public double MaxX => (Left + Width) * GlacierLayout.Quad;
-        public double MinZ => Top * GlacierLayout.Quad;
-        public double MaxZ => Bottom * GlacierLayout.Quad;
-
-        /// <summary>The quads [first, end) across that are open in row qb; false when row qb is not in it.</summary>
-        public bool TryGetSpan(int qb, out int first, out int end)
-        {
-            first = end = 0;
-            if (qb < Top || qb >= Bottom) return false;
-
-            bool tip = qb < Top + 2 || qb >= Bottom - 2;
-            int width = tip ? Math.Max(1, Width - 1) : Width;
-
-            // The top tip hangs to the left, the bottom one to the right: a crack, not a slot
-            first = tip && qb >= Bottom - 2 ? Left + Width - width : Left;
-            end = first + width;
-            return true;
-        }
-
-        public bool ContainsQuad(int qa, int qb)
-        {
-            return TryGetSpan(qb, out int first, out int end) && qa >= first && qa < end;
-        }
-
-        /// <summary>Distance from a point to the crevasse's bounding box (0 inside it), metres.</summary>
-        public double Distance(double x, double z)
-        {
-            double dx = x < MinX ? MinX - x : (x > MaxX ? x - MaxX : 0);
-            double dz = z < MinZ ? MinZ - z : (z > MaxZ ? z - MaxZ : 0);
-            return Math.Sqrt(dx * dx + dz * dz);
-        }
-    }
-
-    /// <summary>
     /// The glacier at the bottom of the mountain, as pure functions of world position (plus the
     /// seed and settings), like TerrainFeatures: every chunk agrees on where the ice and the
     /// crevasses are, and a rebuilt chunk gets the same ones.
@@ -59,10 +11,12 @@ namespace Shredsquatch.Terrain
     /// One band of ice and snow at the head of every course cycle (CourseMap): the glacier
     /// section's first 1160-1300 m are ice, then snow until the boulder field. BandOf and FieldStart
     /// follow CourseMap's cycle. Ice fades in and out over Edge metres at each end of a field.
-    /// Crevasses open only well inside a field: long holes on the 4 m quad grid, 8-12 m across
-    /// and 104-128 m down the slope, in 64 m columns, so between them there is always at least
-    /// 24 m of solid ice to ride down, and at least 32 m of ice bridges each one from the next in
-    /// its column.
+    /// Crevasses (Crevasse) open only well inside a field: long holes on the 4 m quad grid, 12-24 m
+    /// across and 152-208 m down the slope, that wander by whole quads as they go. They stand in 96 m
+    /// columns and in four rows 240 m apart, counted from the head of the field, so every field has the
+    /// same room for them. Between two side by side there is always at least 24 m of solid ice to ride
+    /// down, and at least 32 m of ice bridges each one from the next in its column. Four in ten have
+    /// one lip 1.5-4 m higher than the other (LipRise, which the terrain adds to its height).
     /// </summary>
     public static class GlacierLayout
     {
@@ -79,8 +33,30 @@ namespace Shredsquatch.Terrain
 
         /// <summary>The world quad grid crevasses are cut on (a multiple of every vertex spacing used).</summary>
         public const double Quad = 4;
-        public const int ColumnQuads = 16;      // 64 m
-        public const int RowQuads = 40;         // 160 m
+        public const int ColumnQuads = 24;      // 96 m
+        public const int RowQuads = 60;         // 240 m
+
+        /// <summary>Rows of crevasses in every ice field: the shortest field (MinIce) has room for all of them.</summary>
+        public const int RowsPerField = 4;
+
+        /// <summary>Quads of solid ice a crevasse keeps on each side within its column, and at each end within its row.</summary>
+        public const int SideQuads = 3;
+        public const int EndQuads = 4;
+
+        /// <summary>A crevasse's length and its widest place, in quads.</summary>
+        public const int MinLength = 38;
+        public const int MaxLength = RowQuads - 2 * EndQuads;
+        public const int MinWidth = 3;
+        public const int MaxWidth = 6;
+
+        /// <summary>The share of the grid's cells that hold a crevasse: at the top of a field, and at its foot.</summary>
+        public const double TopChance = 0.64;
+        public const double FootChance = 0.76;
+
+        /// <summary>The share of crevasses with one lip higher than the other, and by how much (m).</summary>
+        public const double RaisedShare = 0.4;
+        public const double MinLipRise = 1.5;
+        public const double MaxLipRise = 4;
 
         /// <summary>Crevasses keep this far inside the ends of an ice field.</summary>
         public const double CrevasseInset = 96;
@@ -88,12 +64,42 @@ namespace Shredsquatch.Terrain
         /// <summary>Nothing is scattered (rocks, coins, props) within this distance of a crevasse.</summary>
         public const double KeepOut = 6;
 
+        /// <summary>
+        /// How much of their height the rollers keep over the crevassed ice, and how far from its first and
+        /// last crevasse row they give the rest up (m). At their full height a roller's back and the
+        /// end of a raised lip together would climb the slope.
+        /// </summary>
+        public const double RollersKept = 0.35;
+        public const double RollerEase = 90;
+
         public const int SaltBand = 61;
         public const int SaltOn = 62;
         public const int SaltWidth = 63;
         public const int SaltLeft = 64;
         public const int SaltTop = 65;
         public const int SaltBottom = 66;
+        public const int SaltBend = 290;
+        public const int SaltEdge = 291;
+        public const int SaltRise = 292;
+
+        // Its middle line is bent at a knot every this many rows, by up to this many quads either way
+        private const int BendRows = 11;
+        private const double MaxBend = 3;
+
+        // Rows over which it opens from its tips to its full width
+        private const double TipRows = 9;
+
+        // Crevasses worked out lately, whoever asked: an entry never changes once it is made, so no lock is needed
+        private const int KeptCells = 512;
+        private static readonly Kept[] Lately = new Kept[KeptCells];
+
+        /// <summary>One cell of the crevasse grid: its crevasse, or that it has none.</summary>
+        private sealed class Kept
+        {
+            public int Seed, Column, Row;
+            public bool Has;
+            public Crevasse Crevasse;
+        }
 
         public static bool Enabled(TerrainFeatureSettings s)
         {
@@ -200,44 +206,144 @@ namespace Shredsquatch.Terrain
             return 1 - TerrainFeatures.Smooth(StartZ - 400, StartZ - 100, z);
         }
 
-        /// <summary>The crevasse of grid cell (column, row), if it has one.</summary>
+        /// <summary>
+        /// The crevasse of grid cell (column, row), if it has one. Rows are counted down the fields one
+        /// after the other, RowsPerField to each: row 4 b + r is band b's r-th, and its first metre is RowTop.
+        /// </summary>
         public static bool TryGetCrevasse(int seed, TerrainFeatureSettings s, int column, int row, out Crevasse c)
         {
             c = default;
-            if (!Enabled(s)) return false;
+            if (!Enabled(s) || row < 0) return false;
 
-            double rowTop = row * (double)RowQuads * Quad;
-            if (rowTop < StartZ + CrevasseInset) return false;
+            int slot = unchecked((int)(((uint)column * 73856093u) ^ ((uint)row * 19349663u)) & (KeptCells - 1));
+            Kept kept = Lately[slot];
+            if (kept == null || kept.Column != column || kept.Row != row || kept.Seed != seed)
+            {
+                kept = new Kept { Seed = seed, Column = column, Row = row };
+                kept.Has = Open(seed, column, row, out kept.Crevasse);
+                Lately[slot] = kept;
+            }
+            c = kept.Crevasse;
+            return kept.Has;
+        }
 
-            // Rarer near the top of the glacier, commoner the further down it goes
-            double p = 0.35 + 0.25 * TerrainFeatures.Smooth(StartZ, StartZ + 4000, rowTop);
-            if (TerrainFeatures.U01(seed, column, row, SaltOn) >= p) return false;
+        /// <summary>World z where a row of the crevasse grid begins.</summary>
+        public static double RowTop(int row)
+        {
+            int band = FloorDiv(row, RowsPerField);
+            return FieldStart(band) + CrevasseInset + (row - band * RowsPerField) * (RowQuads * Quad);
+        }
 
-            c.Column = column;
-            c.Row = row;
-            c.Width = TerrainFeatures.U01(seed, column, row, SaltWidth) < 0.5 ? 2 : 3;
+        // The row of the crevasse grid z falls in; false between the fields' rows
+        private static bool TryGetRow(double z, out int row)
+        {
+            row = 0;
+            int band = BandOf(z);
+            if (band < 0) return false;
+            double into = z - FieldStart(band) - CrevasseInset;
+            if (into < 0 || into >= RowsPerField * RowQuads * Quad) return false;
+            row = band * RowsPerField + (int)Math.Floor(into / (RowQuads * Quad));
+            return true;
+        }
 
-            // At least 3 quads (12 m) of ice either side within the column: 24 m between columns
-            int slack = ColumnQuads - 6 - c.Width + 1;
-            c.Left = column * ColumnQuads + 3 + (int)Math.Floor(TerrainFeatures.U01(seed, column, row, SaltLeft) * slack);
+        // Tears open the crevasse of a grid cell, or leaves it whole
+        private static bool Open(int seed, int column, int row, out Crevasse c)
+        {
+            c = default;
+            int place = row - FloorDiv(row, RowsPerField) * RowsPerField;
+            double chance = TopChance + (FootChance - TopChance) * place / (RowsPerField - 1);
+            if (TerrainFeatures.U01(seed, column, row, SaltOn) >= chance) return false;
 
-            // 4-7 quads of ice at each end of the row: at least 32 m bridges between crevasses
-            c.Top = row * RowQuads + 4 + (int)Math.Floor(TerrainFeatures.U01(seed, column, row, SaltTop) * 4);
-            c.Bottom = row * RowQuads + RowQuads - 4 - (int)Math.Floor(TerrainFeatures.U01(seed, column, row, SaltBottom) * 4);
+            int width = MinWidth + (int)Math.Floor(TerrainFeatures.U01(seed, column, row, SaltWidth) * (MaxWidth - MinWidth + 1));
+            int length = MinLength + (int)Math.Floor(TerrainFeatures.U01(seed, column, row, SaltBottom) * (MaxLength - MinLength + 1));
+            int top = (int)Math.Round(RowTop(row) / Quad) + EndQuads
+                + (int)Math.Floor(TerrainFeatures.U01(seed, column, row, SaltTop) * (MaxLength - length + 1));
 
-            // The whole crevasse lies on full ice, well inside one field
-            int band = BandOf(rowTop);
-            double fieldStart = FieldStart(band);
-            double fieldEnd = FieldEnd(seed, band);
-            return c.MinZ >= fieldStart + CrevasseInset && c.MaxZ <= fieldEnd - CrevasseInset;
+            // The middle line stands anywhere its bends and its width leave it room for
+            int left = column * ColumnQuads + SideQuads, right = (column + 1) * ColumnQuads - SideQuads;
+            double reach = width * 0.5 + MaxBend;
+            double middle = left + reach + TerrainFeatures.U01(seed, column, row, SaltLeft) * (right - left - 2 * reach);
+
+            var spans = new int[2 * length];
+            for (int k = 0; k < length; k++)
+            {
+                double centre = middle + MaxBend * Wave(seed, column, row, k, BendRows, SaltBend, 0);
+
+                // Closing toward both tips, and pinched a little here and there
+                double tip = Math.Min(1, (Math.Min(k, length - 1 - k) + 1.5) / TipRows);
+                double open = width * tip - 0.6 * (1 + Wave(seed, column, row, k, 6, SaltEdge, 1)) * tip;
+                int first = (int)Math.Floor(centre - open * 0.5 + 0.5);
+                int end = Math.Max(first + 1, (int)Math.Floor(centre + open * 0.5 + 0.5));
+
+                first = Math.Max(left, Math.Min(right - 1, first));
+                end = Math.Max(first + 1, Math.Min(right, end));
+                if (k > 0)
+                {
+                    // Never two holes that only touch at a corner: each row shares a quad with the last
+                    if (first >= spans[2 * k - 1]) first = spans[2 * k - 1] - 1;
+                    if (end <= spans[2 * k - 2]) end = spans[2 * k - 2] + 1;
+                }
+                spans[2 * k] = first;
+                spans[2 * k + 1] = end;
+            }
+
+            double rise = 0;
+            int high = 0;
+            double raised = TerrainFeatures.U01(seed, column, row, SaltRise);
+            if (raised < RaisedShare)
+            {
+                rise = MinLipRise + (MaxLipRise - MinLipRise) * raised / RaisedShare;
+                high = (TerrainFeatures.Hash(seed, column, ~row, SaltRise) & 1) == 0 ? -1 : 1;
+            }
+
+            c = new Crevasse(column, row, top, spans, rise, high);
+            return true;
+        }
+
+        /// <summary>The share of their height the rollers keep at z: 1 off the crevassed ice, RollersKept on it.</summary>
+        public static double RollerRoom(TerrainFeatureSettings s, double z)
+        {
+            int band = BandOf(z);
+            if (band < 0 || !Enabled(s)) return 1;
+            double top = FieldStart(band) + CrevasseInset, bottom = top + RowsPerField * RowQuads * Quad;
+            double here = TerrainFeatures.Smooth(top - RollerEase, top, z) * (1 - TerrainFeatures.Smooth(bottom, bottom + RollerEase, z));
+            return 1 - (1 - RollersKept) * here;
+        }
+
+        // -1 to 1, easing from one hashed knot to the next every so many rows down a crevasse
+        private static double Wave(int seed, int column, int row, int k, int every, int salt, int set)
+        {
+            int knot = k / every;
+            double t = (k - knot * every) / (double)every;
+            t = t * t * (3 - 2 * t);
+            double a = TerrainFeatures.U01(seed, column, row * 64 + knot * 2 + set, salt), b = TerrainFeatures.U01(seed, column, row * 64 + (knot + 1) * 2 + set, salt);
+            return 2 * (a + (b - a) * t) - 1;
+        }
+
+        /// <summary>
+        /// How much the raised lips of the crevasses about lift the ice at (x, z), metres
+        /// (Crevasse.LipRiseAt). TerrainFeatures.HeightOffset adds it, so the snow, everything
+        /// that stands on it and the crevasse's walls all follow. 0 off the ice fields.
+        /// </summary>
+        public static double LipRise(int seed, TerrainFeatureSettings s, double x, double z)
+        {
+            if (z < StartZ + CrevasseInset || !Enabled(s) || !TryGetRow(z, out int row)) return 0;
+
+            const double reach = Crevasse.LipShelf + Crevasse.LipEaseAcross;
+            int c0 = (int)Math.Floor((x - reach) / (ColumnQuads * Quad)), c1 = (int)Math.Floor((x + reach) / (ColumnQuads * Quad));
+            double rise = 0;
+            for (int column = c0; column <= c1; column++)
+            {
+                if (TryGetCrevasse(seed, s, column, row, out Crevasse c)) rise += c.LipRiseAt(x, z);
+            }
+            return rise;
         }
 
         /// <summary>True when the 4 m quad (qa, qb) is open: part of a crevasse.</summary>
         public static bool IsCrevasseQuad(int seed, TerrainFeatureSettings s, int qa, int qb)
         {
-            if (!Enabled(s) || (qb + 1) * Quad < StartZ + CrevasseInset) return false;
-            return TryGetCrevasse(seed, s, FloorDiv(qa, ColumnQuads), FloorDiv(qb, RowQuads), out Crevasse c)
-                && c.ContainsQuad(qa, qb);
+            if (!Enabled(s) || !TryGetRow((qb + 0.5) * Quad, out int row)) return false;
+            return TryGetCrevasse(seed, s, FloorDiv(qa, ColumnQuads), row, out Crevasse c) && c.ContainsQuad(qa, qb);
         }
 
         /// <summary>True when world (x, z) is over a crevasse (the quad it is in is open).</summary>
@@ -247,26 +353,41 @@ namespace Shredsquatch.Terrain
             return IsCrevasseQuad(seed, s, (int)Math.Floor(x / Quad), (int)Math.Floor(z / Quad));
         }
 
-        /// <summary>True within margin metres of a crevasse's bounding box (inside it too).</summary>
+        /// <summary>True within margin metres of an open crevasse (and over one).</summary>
         public static bool NearCrevasse(int seed, TerrainFeatureSettings s, double x, double z, double margin)
         {
             if (!Enabled(s) || z < StartZ + CrevasseInset - margin) return false;
 
             double columnWidth = ColumnQuads * Quad;
-            double rowLength = RowQuads * Quad;
             int c0 = (int)Math.Floor((x - margin) / columnWidth);
             int c1 = (int)Math.Floor((x + margin) / columnWidth);
-            int r0 = (int)Math.Floor((z - margin) / rowLength);
-            int r1 = (int)Math.Floor((z + margin) / rowLength);
+            if (!RowsBetween(z - margin, z + margin, out int r0, out int r1)) return false;
 
-            for (int column = c0; column <= c1; column++)
+            for (int row = r0; row <= r1; row++)
             {
-                for (int row = r0; row <= r1; row++)
+                for (int column = c0; column <= c1; column++)
                 {
-                    if (TryGetCrevasse(seed, s, column, row, out Crevasse c) && c.Distance(x, z) < margin) return true;
+                    if (TryGetCrevasse(seed, s, column, row, out Crevasse c) && c.BoxDistance(x, z) < margin
+                        && c.Distance(x, z) < margin) return true;
                 }
             }
             return false;
+        }
+
+        // The rows of the crevasse grid that reach into [minZ, maxZ], first and last; false when none does
+        private static bool RowsBetween(double minZ, double maxZ, out int first, out int last)
+        {
+            const double length = RowQuads * Quad;
+            int b0 = Math.Max(0, BandOf(minZ)), b1 = BandOf(maxZ);
+            first = b0 * RowsPerField + Math.Max(0, (int)Math.Floor((Math.Max(minZ, StartZ) - FieldStart(b0) - CrevasseInset) / length));
+            last = -1;
+            if (b1 < 0) return false;
+            last = b1 * RowsPerField + Math.Min(RowsPerField - 1, (int)Math.Floor((maxZ - FieldStart(b1) - CrevasseInset) / length));
+
+            // Past a field's last row the next is the next field's first, and before its first the last of the one before
+            first = Math.Min(first, (b0 + 1) * RowsPerField);
+            last = Math.Max(last, b1 * RowsPerField - 1);
+            return last >= first;
         }
 
         /// <summary>
@@ -280,11 +401,9 @@ namespace Shredsquatch.Terrain
             if (!Enabled(s) || maxZ < StartZ + CrevasseInset) return 0;
 
             double columnWidth = ColumnQuads * Quad;
-            double rowLength = RowQuads * Quad;
             int c0 = (int)Math.Floor(minX / columnWidth);
             int c1 = (int)Math.Floor(maxX / columnWidth);
-            int r0 = (int)Math.Floor(minZ / rowLength);
-            int r1 = (int)Math.Floor(maxZ / rowLength);
+            if (!RowsBetween(minZ, maxZ, out int r0, out int r1)) return 0;
 
             int added = 0;
             for (int row = r0; row <= r1; row++)

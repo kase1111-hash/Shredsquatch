@@ -78,10 +78,19 @@ namespace Shredsquatch.Sasquatch
             return (float)_lodge.RoundX(x, CourseOrigin.CourseZ(z));
         }
 
-        /// <summary>Where it runs to from a position: the rider, or down past the side of the building it is beside.</summary>
+        // Whether the mountain has the course's couloir, whose bends the chase follows
+        private bool FollowsGullies => _terrain != null && _terrain.Features != null && _terrain.Features.Enabled && _terrain.Features.Sections;
+
+        /// <summary>Where it runs to from a position: the rider, or down the rider's gully (GullyChase), or down past the side of the building it is beside.</summary>
         private Vector3 RunTo(Vector3 from)
         {
-            if (!_lodge.Beside(CourseOrigin.CourseZ(from.z))) return _player.position;
+            if (!_lodge.Beside(CourseOrigin.CourseZ(from.z)))
+            {
+                Vector3 rider = _player.position;
+                if (!FollowsGullies || !GullyChase.TrySteer(_terrain.Seed, from.x, CourseOrigin.CourseZ(from.z), rider.x,
+                    CourseOrigin.CourseZ(rider.z), out double toX, out double toZ)) return rider;
+                return new Vector3((float)toX, from.y, CourseOrigin.WorldZ(toZ));
+            }
             return new Vector3(RoundTheLodge(from.x, from.z), from.y, from.z + RoundLookAhead);
         }
     }

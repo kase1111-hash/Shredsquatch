@@ -245,6 +245,7 @@ namespace Shredsquatch.Tests.Editor
                     for (double z = 0; z < 12000; z += 10)
                     {
                         if (CourseMap.CouloirWall(seed, x, z) > 0) continue;   // steep by design: CourseMapTests
+                        if (GlacierLayout.NearCrevasse(seed, s, x, z, 0.6)) continue;     // over a hole there is no snow to ride
                         // A drop's own step is an edge under its cap, not a slope: CliffStepTests checks it
                         if (CliffStep.InStep(seed, s, x, z, 0.5)) continue;
 

@@ -169,12 +169,13 @@ namespace Shredsquatch.Tests.Editor
                     }
                 }
 
-                // The snow between two ice fields too
+                // The snow between two ice fields too, but for the boulder field, whose creeks are ice
                 double gapStart = GlacierLayout.FieldEnd(seed, 0) + 1;
                 double gapEnd = GlacierLayout.FieldStart(1) - 1;
                 for (int cz = (int)Math.Ceiling((gapStart + ChunkSize / 2) / ChunkSize);
                      (cz + 0.5) * ChunkSize <= gapEnd; cz++)
                 {
+                    if (BoulderFieldLayout.Reaches((cz - 0.5) * ChunkSize, (cz + 0.5) * ChunkSize)) continue;
                     Assert.IsNull(GlacierMesh.Plan(seed, s, 0, cz, ChunkSize, 65), $"chunk (0,{cz}) between fields");
                 }
             }
@@ -271,10 +272,10 @@ namespace Shredsquatch.Tests.Editor
                         for (int j = 0; j < n; j++)
                         {
                             double z = GlacierMesh.CellCentre(cz, ChunkSize, resolution, j);
-                            double amount = GlacierLayout.IceAmount(seed, s, 0, z);
                             for (int i = 0; i < n; i++)
                             {
                                 double x = GlacierMesh.CellCentre(1, ChunkSize, resolution, i);
+                                double amount = GlacierLayout.IceAmount(seed, s, x, z);     // creek by creek in the boulder field
                                 GlacierCell cell = plan == null ? GlacierCell.Snow : plan[j * n + i];
 
                                 if (cell == GlacierCell.Hole)

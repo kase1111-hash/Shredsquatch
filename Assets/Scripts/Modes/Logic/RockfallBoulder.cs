@@ -6,6 +6,9 @@ namespace Shredsquatch.Modes
         public int Id;
         public float X, Z;
         public float VX, VZ;
+        public float Across;        // m/s across its gully, the gully's own bends apart (VX has both)
+        public float Fall;          // m over the snow: off the edge of a wall, on its way down
+        public float FallSpeed;     // m/s down
         public float Radius;        // m
         public float Roll;          // radians turned so far, for the visual
         public float Age;           // s since it broke loose

@@ -7,9 +7,10 @@ using Shredsquatch.Terrain;
 namespace Shredsquatch.Tests.Editor
 {
     /// <summary>
-    /// The crevasses drawn (CrevasseArt): walls on every edge of every hole and nowhere else,
-    /// facing into it and meeting the rim with no gap; marker wands outside the slots, each
-    /// built once by the chunk its foot is in; nothing off the glacier.
+    /// The crevasses drawn (CrevasseArt): torn walls on every edge of every hole and nowhere else,
+    /// facing into it and meeting the rim with no gap; collapsed bridges that nobody could take for a
+    /// way across; marker wands outside the slots, each built once by the chunk its foot is in;
+    /// nothing off the glacier.
     /// </summary>
     [TestFixture]
     public class CrevasseArtTests
@@ -56,14 +57,13 @@ namespace Shredsquatch.Tests.Editor
             return part == null ? 0 : part.TriangleCount;
         }
 
-        private static bool IsHorizontal(Vec3 n) => Math.Abs(n.Y) < 1e-4f && (Math.Abs(Math.Abs(n.X) - 1f) < 1e-4f || Math.Abs(Math.Abs(n.Z) - 1f) < 1e-4f);
+        /// <summary>The triangles that are a wall's: steep, in the ice surfaces that hold nothing else.</summary>
+        private static readonly string[] WallOnly = { CrevasseArt.WallPart, CrevasseArt.DeepPart };
 
         [Test]
         public void Walls_LineEveryEdgeOfEveryHole_AndFaceIntoIt()
         {
             var s = DefaultSettings();
-            string[] bands = { CrevasseArt.LipPart, CrevasseArt.WallPart, CrevasseArt.DeepPart, CrevasseArt.AbyssPart };
-
             foreach (int seed in Seeds)
             {
                 foreach (int resolution in Resolutions)
@@ -76,14 +76,18 @@ namespace Shredsquatch.Tests.Editor
                         // Count the hole edges independently: an open cell beside a solid one
                         int n = resolution - 1;
                         double spacing = ChunkSize / (double)n;
-                        int openCells = 0, edges = 0;
+                        int openCells = 0, edges = 0, floors = 0;
                         for (int j = 0; j < n; j++)
                         {
+                            bool before = false;
                             double z = GlacierMesh.CellCentre(cz, ChunkSize, resolution, j);
                             for (int i = 0; i < n; i++)
                             {
                                 double x = GlacierMesh.CellCentre(cx, ChunkSize, resolution, i);
-                                if (!GlacierLayout.IsCrevasse(seed, s, x, z)) continue;
+                                bool open = GlacierLayout.IsCrevasse(seed, s, x, z);
+                                if (open && !before) floors++;
+                                before = open;
+                                if (!open) continue;
                                 openCells++;
                                 if (!GlacierLayout.IsCrevasse(seed, s, x - spacing, z)) edges++;
                                 if (!GlacierLayout.IsCrevasse(seed, s, x + spacing, z)) edges++;
@@ -94,26 +98,33 @@ namespace Shredsquatch.Tests.Editor
 
                         string where = $"seed {seed} res {resolution} chunk ({cx},{cz})";
                         Assert.Greater(openCells, 0, where);
-                        Assert.AreEqual(2 * edges, Triangles(model, CrevasseArt.WallPart), $"{where}: one wall per hole edge");
-                        Assert.AreEqual(2 * edges, Triangles(model, CrevasseArt.DeepPart), where);
-                        Assert.AreEqual(2 * edges + 2 * openCells, Triangles(model, CrevasseArt.AbyssPart), $"{where}: the deepest band and the floor");
+                        Assert.AreEqual(2 * CrevasseArt.WallBands * edges, Triangles(model, CrevasseArt.WallPart), $"{where}: a wall at every hole edge");
+                        Assert.AreEqual(2 * CrevasseArt.DeepBands * edges, Triangles(model, CrevasseArt.DeepPart), where);
+                        Assert.AreEqual(2 * CrevasseArt.AbyssBands * edges + 2 * floors, Triangles(model, CrevasseArt.AbyssPart), $"{where}: the deepest band and the floor");
+                        Assert.GreaterOrEqual(Triangles(model, CrevasseArt.LipPart), 2 * CrevasseArt.LipBands * edges, where);
 
-                        // Every wall faces into the hole, with solid ice behind it
-                        foreach (string band in bands)
+                        // Every wall hangs in the hole, faces into it and has solid ice close behind it
+                        foreach (string band in WallOnly)
                         {
                             ArtPart part = Part(model, band);
-                            Assert.IsNotNull(part, $"{where}: no {band}");
                             for (int t = 0; t < part.Vertices.Count; t += 3)
                             {
                                 Vec3 normal = part.Normals[t];
-                                if (!IsHorizontal(normal)) continue;     // the floor, and icicles
-
+                                double flat = Math.Sqrt(normal.X * normal.X + normal.Z * normal.Z);
                                 Vec3 a = part.Vertices[t], b = part.Vertices[t + 1], c = part.Vertices[t + 2];
                                 double mx = (a.X + b.X + c.X) / 3.0 + ox, mz = (a.Z + b.Z + c.Z) / 3.0 + oz;
-                                Assert.IsTrue(GlacierLayout.IsCrevasse(seed, s, mx + normal.X * 0.6, mz + normal.Z * 0.6),
-                                    $"{where}: a {band} wall at ({mx},{mz}) faces away from the hole");
-                                Assert.IsFalse(GlacierLayout.IsCrevasse(seed, s, mx - normal.X * 0.6, mz - normal.Z * 0.6),
-                                    $"{where}: a {band} wall at ({mx},{mz}) with a hole behind it");
+                                Assert.IsTrue(GlacierLayout.NearCrevasse(seed, s, mx, mz, 0.05), $"{where}: a {band} wall at ({mx},{mz}) in the ice");
+                                Assert.Greater(flat, 0.1, $"{where}: a {band} wall at ({mx},{mz}) lies flat");     // a ledge may nearly
+
+                                // Behind it, or a little aside of behind where the torn face turns along the edge
+                                bool ice = false;
+                                for (int turn = -3; turn <= 3 && !ice; turn++)
+                                {
+                                    double cos = Math.Cos(turn * 0.35), sin = Math.Sin(turn * 0.35);
+                                    double dx = -(normal.X * cos - normal.Z * sin) / flat, dz = -(normal.X * sin + normal.Z * cos) / flat;
+                                    for (double d = 0; d < 3.2 && !ice; d += 0.2) ice = !GlacierLayout.IsCrevasse(seed, s, mx + dx * d, mz + dz * d);
+                                }
+                                Assert.IsTrue(ice, $"{where}: a {band} wall at ({mx},{mz}) with a hole behind it");
                             }
                         }
                     }
@@ -130,38 +141,108 @@ namespace Shredsquatch.Tests.Editor
                 foreach ((int cx, int cz) in ChunksWithCrevasses(seed, s, 3))
                 {
                     ArtModel model = CrevasseArt.Build(seed, s, cx, cz, ChunkSize, 65, Height);
+                    double ox = cx * (double)ChunkSize, oz = cz * (double)ChunkSize;
 
-                    // The lip band runs from the rim (the surface's own height) down LipDepth
-                    ArtPart lip = Part(model, CrevasseArt.LipPart);
-                    int walls = 0;
-                    for (int t = 0; t < lip.Vertices.Count; t += 3)
+                    // Every rim corner has a wall that starts at the snow's own height within a hand's
+                    // breadth of it, under a cornice that covers the gap between
+                    var tops = new List<Vec3>();
+                    foreach (Vec3 v in Part(model, CrevasseArt.LipPart).Vertices) tops.Add(v);
+                    var snow = Part(model, CrevasseArt.SnowPart).Vertices;
+                    int rims = 0;
+                    for (int j = 1; j < 64; j++)
                     {
-                        if (!IsHorizontal(lip.Normals[t])) continue;
-                        walls++;
-
-                        bool touchesRim = false;
-                        for (int k = 0; k < 3; k++)
+                        for (int i = 1; i < 64; i++)
                         {
-                            Vec3 v = lip.Vertices[t + k];
-                            float rim = Height(v.X, v.Z);
-                            bool atRim = Math.Abs(v.Y - rim) < 1e-3f;
-                            bool atBand = Math.Abs(v.Y - (rim - CrevasseArt.LipDepth)) < 1e-3f;
-                            Assert.IsTrue(atRim || atBand, $"a lip vertex at {v.Y}, rim {rim}");
-                            touchesRim |= atRim;
+                            float x = i * 4f - 128f, z = j * 4f - 128f;
+                            int open = 0;
+                            for (int k = 0; k < 4; k++)
+                            {
+                                if (GlacierLayout.IsCrevasse(seed, s, x + ox + (k < 2 ? -2 : 2), z + oz + (k % 2 == 0 ? -2 : 2))) open++;
+                            }
+                            if (open == 0 || open == 4) continue;
+                            rims++;
+                            float rim = Height(x, z);
+                            Assert.IsTrue(tops.Exists(v => Math.Abs(v.X - x) <= 0.35f && Math.Abs(v.Z - z) <= 0.35f && Math.Abs(v.Y - rim) < 1e-3f),
+                                $"seed {seed} chunk ({cx},{cz}): no wall from the rim at ({x},{z})");
+                            Assert.IsTrue(snow.Exists(v => Math.Abs(v.X - x) <= 0.21f && Math.Abs(v.Z - z) <= 0.21f && v.Y > rim + 0.1f),
+                                $"seed {seed} chunk ({cx},{cz}): no cornice over the rim at ({x},{z})");
                         }
-                        Assert.IsTrue(touchesRim, "a lip triangle off the rim");
                     }
-                    Assert.Greater(walls, 0);
+                    Assert.Greater(rims, 0);
 
-                    // The deepest band reaches the floor
-                    ArtPart abyss = Part(model, CrevasseArt.AbyssPart);
+                    // The deepest band and the floor reach down as far as the abyss does, and nothing goes further
                     float deepest = float.MaxValue;
-                    foreach (Vec3 v in abyss.Vertices)
-                    {
-                        deepest = Math.Min(deepest, v.Y - Height(v.X, v.Z));
-                    }
+                    foreach (Vec3 v in Part(model, CrevasseArt.AbyssPart).Vertices) deepest = Math.Min(deepest, v.Y - Height(v.X, v.Z));
                     Assert.AreEqual(-CrevasseArt.FloorDepth, deepest, 1e-3f);
+                    foreach (string band in WallOnly)
+                    {
+                        foreach (Vec3 v in Part(model, band).Vertices) Assert.Greater(v.Y - Height(v.X, v.Z), -CrevasseArt.DeepDepth * 1.2f);
+                    }
                 }
+            }
+        }
+
+        [Test]
+        public void TornFaces_ReachIntoTheHole_ButNeverAcrossIt()
+        {
+            // Jagged: the walls stand out by different amounts from corner to corner. Yet the snow over the
+            // lip never hides the hole: no more than MostReach of it, so a slot of two quads still shows 4 m
+            var s = DefaultSettings();
+            foreach (int seed in Seeds)
+            {
+                foreach ((int cx, int cz) in ChunksWithCrevasses(seed, s, 4))
+                {
+                    ArtModel model = CrevasseArt.Build(seed, s, cx, cz, ChunkSize, 65, Height);
+                    double ox = cx * (double)ChunkSize, oz = cz * (double)ChunkSize;
+                    int near = 0, far = 0;
+                    foreach (Vec3 v in Part(model, CrevasseArt.SnowPart).Vertices)
+                    {
+                        double x = v.X + ox, z = v.Z + oz;
+                        if (!GlacierLayout.IsCrevasse(seed, s, x, z) || v.Y < Height(v.X, v.Z) - 0.05f) continue;
+                        double rim = double.MaxValue;
+                        for (int k = 0; k < 16; k++)
+                        {
+                            double angle = k * Math.PI / 8;
+                            for (double d = 0; d < 4; d += 0.05)
+                            {
+                                if (GlacierLayout.IsCrevasse(seed, s, x + Math.Cos(angle) * d, z + Math.Sin(angle) * d)) continue;
+                                rim = Math.Min(rim, d);
+                                break;
+                            }
+                        }
+                        Assert.LessOrEqual(rim, CrevasseArt.MostReach + 0.06, $"seed {seed} chunk ({cx},{cz}): snow {rim} m out over the hole");
+                        if (rim < 0.6) near++;
+                        if (rim > 1.0) far++;
+                    }
+                    Assert.Greater(near, 10, "it has broken away in places");
+                    Assert.Greater(far, 10, "and is built out in others");
+                }
+            }
+        }
+
+        [Test]
+        public void CollapsedBridges_StandOnSomeCrevasses_WellInsideThem()
+        {
+            var s = DefaultSettings();
+            var rows = new int[2];
+            foreach (int seed in Seeds)
+            {
+                var crevasses = new List<Crevasse>();
+                GlacierLayout.CrevassesInRect(seed, s, -3000, GlacierLayout.StartZ, 3000, GlacierLayout.StartZ + 2700, crevasses);
+                int with = 0;
+                foreach (Crevasse c in crevasses)
+                {
+                    int count = CrevasseArt.BridgeRows(seed, c, rows);
+                    Assert.LessOrEqual(count, 2);
+                    if (count > 0) with++;
+                    for (int k = 0; k < count; k++)
+                    {
+                        Assert.GreaterOrEqual(rows[k], c.Top + 10);
+                        Assert.LessOrEqual(rows[k], c.Bottom - 10);
+                    }
+                    if (count == 2) Assert.GreaterOrEqual(rows[1] - rows[0], 3, "room between the two");
+                }
+                Assert.That(with / (double)crevasses.Count, Is.InRange(0.4, 0.7));
             }
         }
 
@@ -185,7 +266,7 @@ namespace Shredsquatch.Tests.Editor
                             double x = v.X + ox, z = v.Z + oz;
                             Assert.IsFalse(GlacierLayout.NearCrevasse(seed, s, x, z, 2.0),
                                 $"seed {seed} chunk ({cx},{cz}): a wand at ({x},{z}) within 2 m of a crevasse");
-                            Assert.IsTrue(GlacierLayout.NearCrevasse(seed, s, x, z, 4.5),
+                            Assert.IsTrue(GlacierLayout.NearCrevasse(seed, s, x, z, 4.9),
                                 $"seed {seed} chunk ({cx},{cz}): a wand at ({x},{z}) far from any crevasse");
                         }
                     }
@@ -214,7 +295,10 @@ namespace Shredsquatch.Tests.Editor
                     Assert.GreaterOrEqual(perSide, 2);
                     for (int k = 0; k < xs.Count; k++)
                     {
-                        Assert.AreEqual(k < perSide ? c.MinX - CrevasseArt.WandOffset : c.MaxX + CrevasseArt.WandOffset, xs[k], 1e-9);
+                        // Out from the edge beside it, which wanders
+                        int side = k < perSide ? -1 : 1;
+                        Assert.AreEqual(c.EdgeX(side, zs[k], 2.4) + side * CrevasseArt.WandOffset, xs[k], 1e-9);
+                        Assert.That(c.Distance(xs[k], zs[k]), Is.InRange(CrevasseArt.WandOffset - 1e-9, 4.0));
                         Assert.GreaterOrEqual(zs[k], c.MinZ);
                         Assert.LessOrEqual(zs[k], c.MaxZ);
                         if (k % perSide > 0) Assert.AreEqual(CrevasseArt.WandSpacing, zs[k] - zs[k - 1], 1e-9);

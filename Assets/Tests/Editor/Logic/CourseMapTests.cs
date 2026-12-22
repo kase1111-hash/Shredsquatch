@@ -502,8 +502,8 @@ namespace Shredsquatch.Tests.Editor
                         {
                             CouloirGully g = gullies[i];
                             Assert.That(g.FloorRightX - g.FloorLeftX, Is.InRange(30.0, 40.0), "floors are 30-40 m wide");
-                            Assert.That(g.LeftRidgeHeight, Is.InRange(25.0, 40.0), "ridges stand 25-40 m");
-                            Assert.That(g.RightRidgeHeight, Is.InRange(25.0, 40.0), "ridges stand 25-40 m");
+                            Assert.That(g.LeftRidgeHeight, Is.InRange(35.0, 90.0), "ridges stand 35-90 m");
+                            Assert.That(g.RightRidgeHeight, Is.InRange(35.0, 90.0), "ridges stand 35-90 m");
                             Assert.Less(g.LeftRidgeX, g.FloorLeftX);
                             Assert.Less(g.FloorLeftX, g.CentreX);
                             Assert.Less(g.CentreX, g.FloorRightX);
@@ -538,19 +538,19 @@ namespace Shredsquatch.Tests.Editor
                     }
 
                     double last = 0;
-                    for (double x = g.FloorRightX; x <= g.RightRidgeX; x += 0.5)
+                    for (double x = g.FloorRightX; x < g.RightRidgeX; x += 0.5)
                     {
                         double h = CourseMap.CouloirWall(seed, x, z);
                         Assert.GreaterOrEqual(h, last - 1e-12, $"the wall only rises toward the ridge ({x})");
                         last = h;
                     }
-                    Assert.AreEqual(g.RightRidgeHeight, CourseMap.CouloirWall(seed, g.RightRidgeX, z), 1e-9, "the ridge's full height on its line");
+                    Assert.Less(last, g.RightRidgeHeight - CourseMap.CouloirFinMin, "the ridge's fin of rock stands on top of the snow");
                 }
             }
         }
 
         [Test]
-        public void Couloir_LowerWallsAreSnow_UpperWallsAndRidgesAreRock()
+        public void Couloir_FloorsAndLedgesAreSnow_TheStepsBetweenThemAreRock()
         {
             foreach (int seed in Seeds)
             {
@@ -560,27 +560,24 @@ namespace Shredsquatch.Tests.Editor
                     foreach (CouloirGully g in Gullies(seed, z).Values)
                     {
                         if (g.CentreX < -1500 || g.CentreX > 1500) continue;
-                        double snowTo = double.NaN;
-                        for (double x = g.FloorRightX; x <= g.RightRidgeX; x += 0.25)
+                        double ledges = 0;
+                        for (double x = g.FloorRightX; x < g.RightRidgeX - 0.25; x += 0.25)
                         {
-                            double h = CourseMap.CouloirWall(seed, x, z);
                             double rock = CourseMap.CouloirRock(seed, x, z);
-                            double slope = Math.Abs(CourseMap.CouloirWall(seed, x + 0.25, z) - CourseMap.CouloirWall(seed, x - 0.25, z)) / 0.5;
-                            if (h < CourseMap.RockHeightFrom) Assert.AreEqual(0.0, rock, $"no rock low on the wall ({x}, {z})");
-                            if (rock < 0.5)
+                            if (x < g.RockRightX) Assert.AreEqual(0.0, rock, $"the bank below the rock is snow ({x}, {z})");
+                            if (rock >= 0.5) continue;
+
+                            double slope = Math.Abs(CourseMap.CouloirWall(seed, x + 0.25, z) - CourseMap.CouloirWall(seed, x, z)) / 0.25;
+                            Assert.Less(slope, 1.0, $"snow is under 45 degrees ({x}, {z}): carvable");
+                            if (x > g.RockRightX)
                             {
-                                Assert.Less(slope, 1.0, $"snow is under 45 degrees ({x}, {z}): carvable");
-                                snowTo = x;
-                            }
-                            else
-                            {
-                                Assert.Greater(h / g.RightRidgeHeight, 0.42, $"rock only on the upper wall ({x}, {z})");
+                                Assert.GreaterOrEqual(slope, 0.4, $"a ledge tilts toward the gully ({x}, {z})");
+                                ledges += 0.25;
                             }
                         }
 
-                        Assert.Greater(snowTo - g.FloorRightX, 25.0, "a band of carvable snow above the floor");
-                        Assert.Less(snowTo, g.RightRidgeX - 8, "rock below the ridge");
-                        Assert.GreaterOrEqual(CourseMap.CouloirRock(seed, g.RightRidgeX, z), 0.99, "the ridge top is rock");
+                        Assert.Greater(ledges, 12.0, "ledges of snow over the first face");
+                        Assert.AreEqual(1.0, CourseMap.CouloirRock(seed, g.RightRidgeX, z), "the ridge's crest is rock");
                         Assert.AreEqual(0.0, CourseMap.CouloirRock(seed, g.CentreX, z), "the floor is snow");
                     }
                 }
@@ -590,7 +587,7 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void Couloir_FloorsAndSnowNeverClimb()
         {
-            // The floors and the snow walls (with the grade) fall all the way down the couloir, the ramps included
+            // The floors (with the grade) fall all the way down the couloir, the funnel and the exit included
             foreach (int seed in Seeds)
             {
                 for (int cycle = 0; cycle < 2; cycle++)
@@ -602,7 +599,7 @@ namespace Shredsquatch.Tests.Editor
                         double fall = CourseMap.Drop(z + 0.5) - CourseMap.Drop(z - 0.5);
                         for (double x = -600; x < 600; x += 3)
                         {
-                            if (CourseMap.CouloirRock(seed, x, z) >= 0.5) continue;
+                            if (CourseMap.CouloirWall(seed, x, z - 0.5) > 0 || CourseMap.CouloirWall(seed, x, z + 0.5) > 0) continue;
                             double climb = CourseMap.CouloirWall(seed, x, z + 0.5) - CourseMap.CouloirWall(seed, x, z - 0.5) - fall;
                             Assert.Less(climb, -0.05, $"seed {seed}: the snow climbs at ({x}, {z})");
                         }
@@ -627,10 +624,10 @@ namespace Shredsquatch.Tests.Editor
 
                 Assert.AreEqual(0.0, Highest(start), "no walls where the couloir starts");
                 Assert.AreEqual(0.0, Highest(start - 1), "nor before it");
-                Assert.That(Highest(start + 100), Is.InRange(12.5, 20.0), "half height half way up the entry");
-                Assert.That(Highest(start + 200), Is.InRange(25.0, 40.0), "full height after the entry");
-                Assert.That(Highest(end - 80), Is.InRange(12.5, 20.0), "half height half way down the exit");
-                Assert.Less(Highest(end - 1), 0.01, "the walls are gone where the tree line starts");
+                Assert.That(Highest(start + 100), Is.InRange(15.0, 60.0), "the first face and its ledge half way down the funnel");
+                Assert.That(Highest(start + 300), Is.InRange(30.0, 75.0), "every ledge after the entry");
+                Assert.That(Highest(end - 60), Is.InRange(12.0, 60.0), "the first face still at its full height as it draws back");
+                Assert.Less(Highest(end - 1), 0.1, "the walls are gone where the tree line starts");
                 Assert.AreEqual(0.0, Highest(end));
             }
         }
@@ -678,7 +675,7 @@ namespace Shredsquatch.Tests.Editor
                         Assert.AreEqual(g.CentreX, CourseMap.GullyCentreX(seed, g.Cycle, g.Index, z), 1e-9);
                         double ahead = CourseMap.GullyCentreX(seed, g.Cycle, g.Index, z + 10);
                         Assert.LessOrEqual(Math.Abs(ahead - g.CentreX), 10 * 2 * Math.PI * CourseMap.CouloirSway / CourseMap.CouloirSwayWavelength + 1e-9,
-                            "the gullies sway gently");
+                            "no bend is steeper than the swing's own");
                     }
                 }
             }
@@ -995,7 +992,7 @@ namespace Shredsquatch.Tests.Editor
                     ours.Add((int)field.GetRawConstantValue());
                 }
             }
-            Assert.AreEqual(16, ours.Count);
+            Assert.AreEqual(21, ours.Count);
 
             var others = new List<int>();
             foreach (Type type in new[] { typeof(TerrainFeatures), typeof(RunLayout), typeof(GlacierLayout), typeof(GlacierMesh), typeof(StructureLayout) })
@@ -1011,7 +1008,7 @@ namespace Shredsquatch.Tests.Editor
 
             foreach (int salt in ours)
             {
-                Assert.That(salt, Is.InRange(141, 159), "CourseMap's block");
+                Assert.That(salt, Is.InRange(141, 159).Or.InRange(310, 319), "CourseMap's blocks (the couloir's walls have their own)");
                 Assert.AreEqual(1, ours.FindAll(other => other == salt).Count, $"salt {salt} is used more than once");
                 Assert.IsFalse(others.Contains(salt), $"salt {salt} is another layout's");
             }

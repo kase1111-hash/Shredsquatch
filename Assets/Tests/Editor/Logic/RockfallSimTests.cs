@@ -45,18 +45,16 @@ namespace Shredsquatch.Tests.Editor
         private static double CouloirStart => CourseMap.SectionStart(CourseSection.Couloir, 0);
 
         // A rider at RiderSpeed down the middle of the first cycle's gully number index, from
-        // 300 m above the couloir for 60 s (into the tree line). Straight, the rider keeps the x
-        // where boulders start to fall instead of following the gully's sway
-        private static Ride RideGully(RockfallSim sim, int index, bool straight = false)
+        // 300 m above the couloir for 60 s (into the tree line).
+        private static Ride RideGully(RockfallSim sim, int index)
         {
             var ride = new Ride();
             double z = CouloirStart - 300;
-            double line = CourseMap.GullyCentreX(CourseSeed, 0, index, CouloirStart + RockfallSim.StartInto);
             for (int step = 0; step < 3600; step++)
             {
                 float time = step * Dt;
-                double x = straight ? line : CourseMap.GullyCentreX(CourseSeed, 0, index, z);
-                double ahead = straight ? line : CourseMap.GullyCentreX(CourseSeed, 0, index, z + RiderSpeed * Dt);
+                double x = CourseMap.GullyCentreX(CourseSeed, 0, index, z);
+                double ahead = CourseMap.GullyCentreX(CourseSeed, 0, index, z + RiderSpeed * Dt);
                 var rider = new AvalancheRider
                 {
                     X = (float)x,
@@ -164,7 +162,8 @@ namespace Shredsquatch.Tests.Editor
                             rolling++;
                             Assert.That(ahead, Is.InRange(RockfallSim.AheadMin - Tiny, RockfallSim.AheadMax + Tiny), at);
                             Assert.That(s.X, Is.InRange(g.FloorLeftX, g.FloorRightX), at + " off the floor");
-                            Assert.AreEqual(0f, b.VX, at);
+                            Assert.AreEqual(0f, b.Across, at);
+                            Assert.AreEqual(0f, b.Fall, at);
                         }
                         else
                         {
@@ -173,8 +172,10 @@ namespace Shredsquatch.Tests.Editor
                             bool left = s.X >= g.LeftRidgeX - Tiny && s.X <= g.FloorLeftX + Tiny;
                             bool right = s.X >= g.FloorRightX - Tiny && s.X <= g.RightRidgeX + Tiny;
                             Assert.IsTrue(left || right, at + $" not on a wall ({g.LeftRidgeX:F1} | {g.FloorLeftX:F1} - {g.FloorRightX:F1} | {g.RightRidgeX:F1})");
-                            Assert.AreEqual(left ? 1 : -1, Math.Sign(b.VX), at + " not moving onto the floor");
-                            Assert.LessOrEqual(Math.Abs(b.VX), RockfallSim.MaxAcross + Tiny, at);
+                            Assert.IsTrue(s.X > g.RockLeftX && s.X < g.RockRightX, at + " in the rock");
+                            Assert.Greater(b.Fall, 10f, at + " drops off the edge of the wall");
+                            Assert.AreEqual(left ? 1 : -1, Math.Sign(b.Across), at + " not moving onto the floor");
+                            Assert.LessOrEqual(Math.Abs(b.Across), RockfallSim.MaxAcross + Tiny, at);
                         }
                     }
                 }
@@ -189,7 +190,7 @@ namespace Shredsquatch.Tests.Editor
             int spawns = 0, hits = 0, met = 0;
             for (int seed = 40; seed < 52; seed++)
             {
-                Ride ride = RideGully(new RockfallSim(seed, CourseSeed), 0, true);
+                Ride ride = RideGully(new RockfallSim(seed, CourseSeed), 0);
                 spawns += ride.Spawns.Count;
                 var seen = new HashSet<int>();
                 foreach (BoulderEvent e in ride.Events)
@@ -201,11 +202,65 @@ namespace Shredsquatch.Tests.Editor
                 }
             }
 
-            // A rider who holds a straight line meets nearly every boulder, aimed within AimSpread of
+            // A rider who holds one line down the gully meets nearly every boulder, aimed within AimSpread of
             // them, and a good share of them square on (a rider who drifts is led by only part of it)
             Assert.Greater(spawns, 30);
             Assert.GreaterOrEqual(met, 0.8 * spawns, $"{met} of {spawns} met the rider");
             Assert.GreaterOrEqual(hits, 0.25 * spawns, $"{hits} of {spawns} hit");
+        }
+
+        [Test]
+        public void Boulders_FollowTheGullysBends()
+        {
+            // Launched rolling anywhere past the entry, a boulder is as far from the gully's middle at the end
+            // of its life as at the start, and never on a wall; so is where Meets says it will be
+            for (int v = 260; v < 900; v += 45)
+            {
+                var sim = new RockfallSim(40, CourseSeed);
+                double z = CouloirStart + v;
+                float x = (float)CourseMap.GullyCentreX(CourseSeed, 0, 0, z) + 6f;
+                sim.Launch(x, (float)z, 0f, 12f, 0.8f);
+                var rider = new AvalancheRider { X = (float)CourseMap.GullyCentreX(CourseSeed, 0, 0, z - 70), Z = (float)z - 70f, Speed = 20f, Vulnerable = true };
+                rider.LateralSpeed = (float)(CourseMap.GullyCentreX(CourseSeed, 0, 0, z - 69) - rider.X) * rider.Speed;
+                Assert.IsTrue(sim.Meets(sim.Boulders[0], rider, out float along, out float offset));
+                Assert.AreEqual(70f, along, 0.01f);
+                Assert.AreEqual(6f, offset, 0.2f, "6 m to the right of a rider in the middle, whatever the bend");
+
+                rider.Z = (float)z - 20f;
+                for (int step = 0; step < 300; step++)
+                {
+                    rider.Z += 12f * Dt;
+                    sim.Step(Dt, rider);
+                    RockfallBoulder b = sim.Boulders[0];
+                    Assert.IsTrue(CourseMap.TryGetGully(CourseSeed, b.X, b.Z, out CouloirGully g) && g.OnFloor, $"v {v}: on a wall");
+                    Assert.AreEqual(6.0, b.X - g.CentreX, 0.15, $"v {v}: across the gully after {step * Dt:F1} s");
+                }
+            }
+        }
+
+        [Test]
+        public void ABoulderOffAWall_IsDownBeforeItReachesTheRider()
+        {
+            int walls = 0;
+            for (int seed = 40; seed < 60; seed++)
+            {
+                var sim = new RockfallSim(seed, CourseSeed);
+                double z = CouloirStart;
+                for (int step = 0; step < 3000; step++)
+                {
+                    double x = CourseMap.GullyCentreX(CourseSeed, 0, 0, z);
+                    sim.Step(Dt, new AvalancheRider { X = (float)x, Z = (float)z, Speed = RiderSpeed, Vulnerable = true,
+                        LateralSpeed = (float)((CourseMap.GullyCentreX(CourseSeed, 0, 0, z + RiderSpeed * Dt) - x) / Dt) });
+                    foreach (RockfallBoulder b in sim.Boulders)
+                    {
+                        if (!b.FromWall) continue;
+                        if (b.Z > z && b.Z - z < 10) Assert.AreEqual(0f, b.Fall, $"seed {seed}: still in the air {b.Z - z:F0} m ahead");
+                        if (b.Age < 1.5f * Dt) walls++;
+                    }
+                    z += RiderSpeed * Dt;
+                }
+            }
+            Assert.Greater(walls, 20);
         }
 
         // A rider standing still 100 m into the first couloir (before any boulder falls) and one

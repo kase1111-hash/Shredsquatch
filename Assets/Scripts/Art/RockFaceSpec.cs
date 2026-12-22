@@ -76,6 +76,9 @@ namespace Shredsquatch.Art
         /// <summary>Snow lies on the ledges.</summary>
         public bool SnowLedges = true;
 
+        /// <summary>The share of the usual rubble at the foot, 0 to 1. A long wall with many corners has plenty with less.</summary>
+        public float Rubble = 1f;
+
         /// <summary>The rock's colour; the thin layers, the cracks and the overhangs are a darker one of it.</summary>
         public ArtColor Rock = new ArtColor(0.53f, 0.54f, 0.59f);
 

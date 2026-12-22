@@ -54,11 +54,12 @@ namespace Shredsquatch.Terrain
         /// cycle, v metres into the section (0 to LodgeLength): its floors' treads and banks. A pure
         /// function of its arguments, called for every vertex, and exactly 0 at both ends of the section.
         /// The base noise is settled here (NoiseRoom), and the grade is LodgeGrade alone from v LodgeEntry
-        /// to LodgeLength - LodgeExit. Flat until the lodge is laid out.
+        /// to LodgeLength - LodgeExit. The shape itself is LodgeFloor's.
         /// </summary>
         public static double LodgeFloorHeight(int seed, int cycle, double x, double v)
         {
-            return 0;
+            double share = LodgeFloor.Share(x - LodgeLane(x));
+            return share > 0 ? share * LodgeFloor.Offset(v) : 0;
         }
     }
 }

@@ -333,7 +333,8 @@ namespace Shredsquatch.Terrain
 
         /// <summary>
         /// Feature height in metres to add to the base terrain at world (wx, wz), plus the course's
-        /// sections (CourseMap.SectionHeight: the couloir's walls and the moguls) when s.Sections.
+        /// sections (CourseMap.SectionHeight: the couloir's walls and the moguls) when s.Sections, and
+        /// the higher lips of the glacier's crevasses (GlacierLayout.LipRise).
         /// </summary>
         public static double HeightOffset(int seed, TerrainFeatureSettings s, double wx, double wz)
         {
@@ -383,7 +384,7 @@ namespace Shredsquatch.Terrain
             {
                 double amplitude = 1.0 + 0.25 * ForestBlend(wz) + 0.35 * ExtremeBlend(wz);
                 double weight = Smooth(0.55, 0.72, ValueNoise(seed, wx / RollerNoiseScale + 0.37, wz / RollerNoiseScale + 0.61, SaltRoller));
-                double room = s.Sections ? CourseMap.RollerRoom(wz) : 1;
+                double room = (s.Sections ? CourseMap.RollerRoom(wz) : 1) * GlacierLayout.RollerRoom(s, wz);
                 double growth = weight > 0 && room > 0 ? RollerGrowth(seed, s, wx, wz) : 1;
                 double phaseZ = wz + RollerBend * Math.Sin(2 * Math.PI * wx / RollerBendWavelength);
                 roll = amplitude * growth * room * g * weight * (1 - chuteMask) * (1 - dropMask) * Math.Sin(2 * Math.PI * phaseZ / RollerWavelength);
@@ -391,7 +392,8 @@ namespace Shredsquatch.Terrain
 
             double relief = s.Relief ? Relief(seed, s, wx, wz) : 0;
             double section = s.Sections ? CourseMap.SectionHeight(seed, wx, wz) : 0;
-            return roll + chute + drop + relief + section;
+            double lip = s.Glacier ? GlacierLayout.LipRise(seed, s, wx, wz) : 0;
+            return roll + chute + drop + relief + section + lip;
         }
 
         /// <summary>

@@ -281,6 +281,7 @@ namespace Shredsquatch.Sasquatch
             Vector3 rider = _player.position;
             float z = rider.z - gap;
             float x = RoundTheLodge(rider.x, z);
+            if (FollowsGullies) x = (float)GullyChase.SpawnX(_terrain.Seed, x, CourseOrigin.CourseZ(rider.z), CourseOrigin.CourseZ(z));
             PlaceAt(x, GroundY(x, z, rider.y), CourseOrigin.CourseZ(rider.z) - gap);
             LookAtPlayerHorizontally();
 
@@ -380,6 +381,7 @@ namespace Shredsquatch.Sasquatch
             Vector3 rider = _player.position;
             float z = rider.z - gap;
             float x = RoundTheLodge(rider.x, z);
+            if (FollowsGullies) x = (float)GullyChase.SpawnX(_terrain.Seed, x, CourseOrigin.CourseZ(rider.z), CourseOrigin.CourseZ(z));
             PlaceAt(x, GroundY(x, z, rider.y), CourseOrigin.CourseZ(rider.z) - gap);
             LookAtPlayerHorizontally();
             _gap = gap;

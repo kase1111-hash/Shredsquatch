@@ -102,7 +102,7 @@ namespace Shredsquatch.Player
                     double pz = z + dirZ * d;
 
                     // Too far from this one for anything across the line to reach it
-                    if (c.Distance(px, pz) > SideReach) continue;
+                    if (c.BoxDistance(px, pz) > SideReach) continue;
 
                     for (double o = -LineHalfWidth; o <= LineHalfWidth + 1e-9; o += LineHalfWidth)
                     {
@@ -192,8 +192,7 @@ namespace Shredsquatch.Player
         private static void SetNearest(ref CrevasseWarning warning, Crevasse c, double x, double z)
         {
             warning.Crevasse = c;
-            warning.NearestX = x < c.MinX ? c.MinX : (x > c.MaxX ? c.MaxX : x);
-            warning.NearestZ = z < c.MinZ ? c.MinZ : (z > c.MaxZ ? c.MaxZ : z);
+            c.Nearest(x, z, out warning.NearestX, out warning.NearestZ);
         }
     }
 }

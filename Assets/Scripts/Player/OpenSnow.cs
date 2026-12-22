@@ -78,7 +78,8 @@ namespace Shredsquatch.Player
         /// The nearest open snow to from, downhill or beside it (RiderRelocation.Spot order): in the
         /// couloir round the nearest floor x (CourseMap.NearestFloorX, margin 3), in the tree line round
         /// the nearest clear line (CourseMap.NearestClearX), in town round the nearest safe x
-    /// (TownLayout.NearestSafeX: a sidewalk). feet is where the rider's feet go (the rest
+        /// (TownLayout.NearestSafeX: a sidewalk), in the boulder field round the nearest creek that runs right
+        /// through (BoulderFieldLayout.NearestCreekX). feet is where the rider's feet go (the rest
         /// gap plus RiderRelocation.Lift over the snow). False when none of the 50 spots will do.
         /// </summary>
         public static bool TryFind(SnowboardPhysics physics, Vector3 from, Transform rider, Collider[] buffer,
@@ -87,20 +88,24 @@ namespace Shredsquatch.Player
             feet = from;
             TerrainGenerator terrain = physics.Terrain;
             double centreX = from.x;
+            double courseZ = CourseOrigin.CourseZ(from.z);
             if (terrain != null)
             {
-                double courseZ = CourseOrigin.CourseZ(from.z);
                 CourseSection section = CourseMap.SectionAt(courseZ);
                 if (section == CourseSection.Couloir) centreX = CourseMap.NearestFloorX(terrain.Seed, from.x, courseZ, RiderRelocation.GullyMargin);
                 else if (section == CourseSection.TreeLine) centreX = CourseMap.NearestClearX(terrain.Seed, from.x, courseZ);
                 else if (section == CourseSection.Town) centreX = TownLayout.NearestSafeX(terrain.Seed, from.x, courseZ);
+                else if (section == CourseSection.Boulders && terrain.Features != null && terrain.Features.Sections)
+                    centreX = BoulderFieldLayout.NearestCreekX(terrain.Seed, from.x, courseZ);
             }
 
             int groundMask = physics.GroundMask;
             for (int i = 0; i < RiderRelocation.Count; i++)
             {
                 RiderRelocation.Spot(i, out float dx, out float dz);
-                float x = (float)centreX + dx;
+                // Down the couloir the spots follow the gully round its bends (a straight line meets the wall)
+                double lineX = terrain != null && dz > 0f ? CourseMap.AlongGully(terrain.Seed, centreX, courseZ, courseZ + dz) : centreX;
+                float x = (float)lineX + dx;
                 float z = from.z + dz;
                 if (!TrySnowAt(x, z, from.y, groundMask, out RaycastHit hit)) continue;
                 if (!IsOpen(terrain, hit.point, rider, buffer, trees, true)) continue;

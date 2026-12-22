@@ -379,7 +379,6 @@ namespace Shredsquatch.Tests.Editor
         private static bool StepRow(int seed, TerrainFeatureSettings s, double wx, double wz, double left, double right,
             double back, double front, double here, double spacing)
         {
-            if (CourseMap.SectionAt(wz) == CourseSection.Couloir) return false;
             return CliffStep.InStep(seed, s, wx, wz, 0.1)
                 || SnowEdge.IsBreak(left * HeightMultiplier, here * HeightMultiplier, right * HeightMultiplier, spacing)
                 || SnowEdge.IsBreak(back * HeightMultiplier, here * HeightMultiplier, front * HeightMultiplier, spacing);

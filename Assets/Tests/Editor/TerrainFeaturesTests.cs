@@ -78,6 +78,8 @@ namespace Shredsquatch.Tests.Editor
                         if (CourseMap.CouloirWall(seed, x, z) > 0) continue;
                         // A drop's own step is an edge under its cap, not a slope: CliffStepTests checks it
                         if (CliffStep.InStep(seed, s, x, z, 0.5)) continue;
+                        // Over a crevasse there is no snow to ride
+                        if (GlacierLayout.NearCrevasse(seed, s, x, z, 0.6)) continue;
 
                         double gx = (TerrainFeatures.HeightOffset(seed, s, x + 0.5, z) - TerrainFeatures.HeightOffset(seed, s, x - 0.5, z));
                         double gz = (TerrainFeatures.HeightOffset(seed, s, x, z + 0.5) - TerrainFeatures.HeightOffset(seed, s, x, z - 0.5));

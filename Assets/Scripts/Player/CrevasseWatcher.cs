@@ -225,12 +225,15 @@ namespace Shredsquatch.Player
         {
             bool over = GlacierLayout.IsCrevasse(seed, features, p.x, CourseOrigin.CourseZ(p.z));
 
-            // The ground's height here: over a hole, the height of its rim
+            // The ground's height here: over a hole, the height of its rim. Where one lip stands higher
+            // than the other that is the lower one, so a jump up to the high bank or down from it is
+            // not taken for a drop until it is under both
             if (!terrain.TryGetGroundHeight(p.x, p.z, out float rim))
             {
                 _overHoleTime = 0f;
                 return false;
             }
+            if (over) rim -= (float)GlacierLayout.LipRise(seed, features, p.x, CourseOrigin.CourseZ(p.z));
             float depth = rim - p.y;
 
             bool drop;

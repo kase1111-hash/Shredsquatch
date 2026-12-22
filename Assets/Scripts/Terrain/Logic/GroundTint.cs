@@ -276,11 +276,13 @@ namespace Shredsquatch.Terrain
             return 1 - TerrainFeatures.Smooth(RunLayout.HalfWidth - GroomedInside, RunLayout.HalfWidth + GroomedOutside, distance);
         }
 
-        /// <summary>How groomed the snow at world (x, z) is, 0 to 1: packed on an open, fenced or lit run.</summary>
+        /// <summary>How groomed the snow at world (x, z) is, 0 to 1: packed on an open, fenced or lit run, along a town's streets and between the trick park's fences.</summary>
         public static double Groomed(int seed, TerrainFeatureSettings s, double x, double z)
         {
             double groomed = TrackRow.At(seed, s, RunLayout.TrackOf(x), z).GroomedAt(x);
-            return CourseMap.SectionAt(z) == CourseSection.Town ? Math.Max(groomed, TownLayout.Packed(seed, x, z)) : groomed;
+            CourseSection section = CourseMap.SectionAt(z);
+            if (section == CourseSection.TrickPark) groomed = Math.Max(groomed, TrickParkLayout.Packed(x, z));
+            return section == CourseSection.Town ? Math.Max(groomed, TownLayout.Packed(seed, x, z)) : groomed;
         }
 
         /// <summary>How much of world (x, z) is the ground of a groomed run's forest bands, 0 to 1.</summary>
@@ -358,6 +360,7 @@ namespace Shredsquatch.Terrain
                 CourseSection section = CourseMap.SectionAt(wz);
                 bool couloir = section == CourseSection.Couloir;
                 bool town = section == CourseSection.Town;
+                bool park = section == CourseSection.TrickPark;
                 bool treeless = iced || CourseMap.HasFlag(section, SectionFlags.Treeless);
                 for (int t = 0; t < tracks.Length; t++)
                 {
@@ -384,8 +387,7 @@ namespace Shredsquatch.Terrain
                     double laplacian = (left + right + back + front - 4 * here) * curveScale;
 
                     // The lip and foot rows of a vertical step stand under its cap and its rock face: the
-                    // step is not a steep slope of earth, and its snow is plain up to the edge. The
-                    // couloir's walls keep their own colours
+                    // step is not a steep slope of earth, and its snow is plain up to the edge
                     int di = (int)Math.Floor(wx / TerrainFeatures.DropCellX);
                     int dj = (int)Math.Floor(wz / TerrainFeatures.DropCellZ);
                     if (di != dropI || dj != dropJ)
@@ -394,9 +396,9 @@ namespace Shredsquatch.Terrain
                         dropJ = dj;
                         hasDrop = TerrainFeatures.TryGetDrop(seed, s, di, dj, out drop);
                     }
-                    if (!couloir && ((hasDrop && CliffStep.InStep(seed, in drop, wx, wz, EdgeReach))
+                    if ((hasDrop && CliffStep.InStep(seed, in drop, wx, wz, EdgeReach))
                         || SnowEdge.IsBreak(left * heightMultiplier, here * heightMultiplier, right * heightMultiplier, spacing)
-                        || SnowEdge.IsBreak(back * heightMultiplier, here * heightMultiplier, front * heightMultiplier, spacing)))
+                        || SnowEdge.IsBreak(back * heightMultiplier, here * heightMultiplier, front * heightMultiplier, spacing))
                     {
                         slope = 0;
                         laplacian = 0;
@@ -428,13 +430,14 @@ namespace Shredsquatch.Terrain
                     }
                     forest = Math.Max(forest, bandCover * run.BandAt(wx));
 
-                    // The couloir's rock shows through the snow as the litter does
+                    // Broken rock shows through the snow round the foot of the couloir's faces, as the litter does
                     if (couloir) litter = Math.Max(litter, CouloirRockShare(seed, wx, wz));
 
                     if (iceVaries) ice = Clamp01(GlacierLayout.IceAmount(seed, s, wx, wz));
 
                     double groomed = run.GroomedAt(wx);
                     if (town) groomed = Math.Max(groomed, TownLayout.Packed(seed, wx, wz));
+                    if (park) groomed = Math.Max(groomed, TrickParkLayout.Packed(wx, wz));
                     uv[2 * i] = U(ExposureWith(slope, laplacian, rock, groomed, ice, litter, shift));
                     uv[2 * i + 1] = V(Tone(forest, laplacian, groomed));
                 }

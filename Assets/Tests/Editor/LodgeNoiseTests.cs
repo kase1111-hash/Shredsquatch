@@ -75,10 +75,12 @@ namespace Shredsquatch.Tests.Editor
                 double start = CourseMap.SectionStart(CourseSection.Lodge, cycle), end = CourseMap.SectionEnd(CourseSection.Lodge, cycle);
                 for (float x = -256f; x <= 256f; x += 16f)
                 {
-                    foreach (double from in new[] { start - CourseMap.NoiseFade, end })
+                    // The noise settles over the first metres of the trick park above, and comes back below
+                    double park = CourseMap.SectionStart(CourseSection.TrickPark, cycle);
+                    foreach (var (from, over) in new[] { (park, CourseMap.ParkNoiseFade), (start - CourseMap.NoiseFade, CourseMap.NoiseFade), (end, CourseMap.NoiseFade) })
                     {
-                        double to = from + CourseMap.NoiseFade;
-                        double grade = (Plain(x, from) + CourseMap.LodgeValley(x, from) - Plain(x, to) - CourseMap.LodgeValley(x, to)) / CourseMap.NoiseFade;
+                        double to = from + over;
+                        double grade = (Plain(x, from) + CourseMap.LodgeValley(x, from) - Plain(x, to) - CourseMap.LodgeValley(x, to)) / over;
                         gentlest = System.Math.Min(gentlest, grade);
                         Assert.GreaterOrEqual(grade, 0.04, $"lodge {cycle}, x {x}, from z {from}");
                     }
