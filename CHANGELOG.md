@@ -247,6 +247,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The game tells the web page around it what it is doing every two seconds, for
+  a crash report (`SessionNotes`)
 - **MY GEAR**, a page beside Settings on the title and pause pages, where the
   player puts the board together. Everything on it is free from the start, is
   saved, and shows at once on a turning picture of the rider that goes to the
