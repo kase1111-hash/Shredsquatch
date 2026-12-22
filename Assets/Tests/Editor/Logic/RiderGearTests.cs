@@ -139,19 +139,25 @@ namespace Shredsquatch.Tests.Editor
                         Assert.Greater(part.TriangleCount, 0, where);
                         Assert.AreEqual(0, part.Vertices.Count % 3, where);
                         Assert.AreEqual(part.Vertices.Count, part.Normals.Count, where);
+                        if (part.Uvs.Count > 0) Assert.AreEqual(part.Vertices.Count, part.Uvs.Count, where + " UVs");
 
                         for (int i = 0; i < part.Vertices.Count; i += 3)
                         {
                             Vec3 a = part.Vertices[i], b = part.Vertices[i + 1], c = part.Vertices[i + 2];
-                            Vec3 n = part.Normals[i];
                             Assert.IsFalse(float.IsNaN(a.X + a.Y + a.Z + b.X + b.Y + b.Z + c.X + c.Y + c.Z), where);
-                            Assert.AreEqual(1f, n.Length, 0.001f, where + " normal length");
 
-                            // Unity draws the side cross(b - a, c - a) points to: the stored normal
-                            // has to be that side, or the face is lit from behind
+                            // Unity draws the side cross(b - a, c - a) points to: the stored normals
+                            // have to be on that side, or the face is lit from behind. A soft part's
+                            // lean towards its neighbours', by no more than 60 degrees.
                             Vec3 face = Vec3.Cross(b - a, c - a);
                             Assert.Greater(face.Length, 0f, where + " has a degenerate triangle");
-                            Assert.Greater(Vec3.Dot(face.Normalized(), n), 0.999f, where + " winding");
+                            float least = part.CreaseDegrees > 0f ? 0.5f : 0.999f;
+                            for (int k = 0; k < 3; k++)
+                            {
+                                Vec3 n = part.Normals[i + k];
+                                Assert.AreEqual(1f, n.Length, 0.001f, where + " normal length");
+                                Assert.Greater(Vec3.Dot(face.Normalized(), n), least, where + " winding");
+                            }
 
                             // Worn on the body: nothing reaches more than a metre from its socket
                             Assert.Less(Math.Max(a.Length, Math.Max(b.Length, c.Length)), 1.1f, where + " size");
@@ -172,11 +178,17 @@ namespace Shredsquatch.Tests.Editor
         {
             foreach (RiderOutfitArt outfit in AllOutfits())
             {
-                // Both of a pair are drawn, so both count
-                int triangles = 0;
-                foreach (RiderGear gear in outfit.Gear) triangles += gear.Build().TriangleCount;
+                // Both of a pair are drawn, so both count. The hat has a budget of its own, as the one
+                // the player picks in its place has.
+                int triangles = 0, hat = 0;
+                foreach (RiderGear gear in outfit.Gear)
+                {
+                    if (gear.Layer == RiderLayer.Hat) hat += gear.Build().TriangleCount;
+                    else triangles += gear.Build().TriangleCount;
+                }
                 Assert.LessOrEqual(triangles, RiderGearArt.TriangleBudget, outfit.Look + " has " + triangles + " triangles");
-                Assert.Greater(triangles, 300, outfit.Look + " is more than a recolour");
+                Assert.LessOrEqual(hat, HatArt.TriangleBudget, outfit.Look + "'s hat has " + hat + " triangles");
+                Assert.Greater(triangles + hat, 300, outfit.Look + " is more than a recolour");
             }
         }
 
@@ -228,13 +240,16 @@ namespace Shredsquatch.Tests.Editor
                 }
                 torsos.Add(torso);
 
-                // Every look changes the silhouette at the head
-                Assert.AreEqual(1, GearOn(outfit, RiderSocket.Head).Count, look + " head");
+                // Every look has a face of its own and changes the silhouette at the head
+                List<RiderGear> head = GearOn(outfit, RiderSocket.Head);
+                Assert.AreEqual(1, head.FindAll(g => g.Layer == RiderLayer.Face).Count, look + " face");
+                Assert.AreEqual(1, head.FindAll(g => g.Layer == RiderLayer.Hat).Count, look + " hat");
+                Assert.AreEqual(2, head.Count, look + " head");
             }
         }
 
         [Test]
-        public void Classic_IsTheOrangeJacketRiderInAHelmetAndGoggles()
+        public void Classic_IsTheOrangeJacketRiderInABobbleHatAndGoggles()
         {
             RiderOutfitArt classic = RiderGearArt.Outfit(RiderLook.Classic, Green, GreenShade);
             var jacket = new ArtColor(0.95f, 0.4f, 0.1f);
@@ -243,7 +258,7 @@ namespace Shredsquatch.Tests.Editor
             Assert.IsTrue(Same(jacket, classic.Surface(RiderSlot.Torso).Color));
             Assert.IsTrue(Same(jacket, classic.Surface(RiderSlot.UpperArm).Color));
             Assert.IsTrue(Same(jacket, classic.Surface(RiderSlot.Forearm).Color));
-            Assert.IsTrue(Same(new ArtColor(0.94f, 0.75f, 0.6f), classic.Surface(RiderSlot.Head).Color), "a face under the helmet");
+            Assert.IsTrue(Same(new ArtColor(0.94f, 0.75f, 0.6f), classic.Surface(RiderSlot.Head).Color), "a face under the hat");
             Assert.IsTrue(Same(new ArtColor(0.08f, 0.08f, 0.1f), classic.Surface(RiderSlot.Hand).Color));
             Assert.IsTrue(Same(pants, classic.Surface(RiderSlot.Thigh).Color));
             Assert.IsTrue(Same(pants, classic.Surface(RiderSlot.Shin).Color));
@@ -267,10 +282,19 @@ namespace Shredsquatch.Tests.Editor
             Assert.IsFalse(classic.ModelledBoots);
             Assert.IsFalse(classic.CoveredBoard);
 
-            // The helmet and goggles, the jacket's collar, hem and zip, its cuffs, and the snowball
+            // Knitted from the neck to the fingers, and nothing knitted about the head or the feet
+            foreach (RiderSlot slot in Enum.GetValues(typeof(RiderSlot)))
+            {
+                bool knit = slot == RiderSlot.Torso || slot == RiderSlot.UpperArm || slot == RiderSlot.Forearm || slot == RiderSlot.Hand;
+                bool woven = slot == RiderSlot.Thigh || slot == RiderSlot.Shin;
+                Assert.AreEqual(knit ? ArtTexture.Knit : woven ? ArtTexture.Weave : ArtTexture.None, classic.Fabric(slot), slot.ToString());
+            }
+
+            // The face under its goggles and the hat, the jacket's collar, hem and zip, its cuffs, and the snowball
             var expected = new (string Key, RiderSocket Socket, RiderGearShow Show)[]
             {
-                ("Rider/Classic/Head", RiderSocket.Head, RiderGearShow.Always),
+                ("Rider/Classic/Face", RiderSocket.Head, RiderGearShow.Always),
+                ("Rider/Classic/Hat", RiderSocket.Head, RiderGearShow.Always),
                 ("Rider/Classic/Jacket", RiderSocket.Torso, RiderGearShow.Always),
                 ("Rider/Classic/Cuff", RiderSocket.ForearmLeft, RiderGearShow.Always),
                 ("Rider/Classic/Cuff", RiderSocket.ForearmRight, RiderGearShow.Always),
@@ -286,7 +310,11 @@ namespace Shredsquatch.Tests.Editor
 
             var parts = new HashSet<string>();
             foreach (ArtPart part in classic.Gear[0].Build().Parts) parts.Add(part.Name);
-            Assert.IsTrue(parts.SetEquals(new[] { "Helmet", "Frame", "Lens", "Strap", "Skin" }), string.Join(", ", parts));
+            Assert.IsTrue(parts.SetEquals(new[] { "Frame", "Lens", "Skin", "Mouth", "Hair", "Gaiter" }), string.Join(", ", parts));
+
+            parts.Clear();
+            foreach (ArtPart part in classic.Gear[1].Build().Parts) parts.Add(part.Name);
+            Assert.IsTrue(parts.SetEquals(new[] { "OwnHat", "OwnHatTrim", "OwnHatPom" }), string.Join(", ", parts));
         }
 
         [Test]
@@ -328,7 +356,7 @@ namespace Shredsquatch.Tests.Editor
                 Assert.IsTrue(soldier.ModelledBoots, "sculpted boots");
                 Assert.IsTrue(soldier.CoveredBoard, "the base is the board");
                 Assert.AreEqual(1, GearOn(soldier, RiderSocket.Board).Count, "the base");
-                Assert.AreEqual(1, GearOn(soldier, RiderSocket.Head).Count, "the helmet");
+                Assert.AreEqual(2, GearOn(soldier, RiderSocket.Head).Count, "the face and the helmet");
                 Assert.AreEqual(2, GearOn(soldier, RiderSocket.FootLeft).Count + GearOn(soldier, RiderSocket.FootRight).Count, "boots");
             }
         }
@@ -372,6 +400,25 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void OnlyTheToySoldier_HasBootsAndABoardOfHisOwn()
+        {
+            // Everybody else rides the board, the bindings and the boots that the player has picked
+            foreach (RiderLook look in Looks())
+            {
+                RiderOutfitArt outfit = RiderGearArt.Outfit(look, Green, GreenShade);
+                bool toy = look == RiderLook.ToySoldier;
+                Assert.AreEqual(toy, outfit.ModelledBoots, look + " boots");
+                Assert.AreEqual(toy, outfit.CoveredBoard, look + " board");
+                Assert.AreEqual(toy ? 1 : 0, GearOn(outfit, RiderSocket.Board).Count, look + " board models");
+                Assert.AreEqual(toy ? 2 : 0, GearOn(outfit, RiderSocket.FootLeft).Count + GearOn(outfit, RiderSocket.FootRight).Count, look + " boot models");
+                foreach (RiderSlot slot in Enum.GetValues(typeof(RiderSlot)))
+                {
+                    if (toy) Assert.AreEqual(ArtTexture.None, outfit.Fabric(slot), "moulded plastic is no cloth");
+                }
+            }
+        }
+
+        [Test]
         public void EveryThrower_HoldsItsSnowballInTheThrowingHand()
         {
             foreach (RiderLook look in Looks())
@@ -400,8 +447,18 @@ namespace Shredsquatch.Tests.Editor
                     gear.Build().Bounds(out Vec3 min, out Vec3 max);
                     string where = look + " " + gear.Key;
 
-                    // Centred on the head, round it, and not hanging far below the chin
+                    // Centred on the head, and not hanging far below the chin
                     Assert.AreEqual(0f, min.X + max.X, 0.03f, where + " is symmetric");
+                    if (gear.Layer == RiderLayer.Face)
+                    {
+                        // In front of the head and round it, and under any hat
+                        Assert.Greater(max.Z, RiderProportions.HeadRadius, where + " is in front");
+                        Assert.Less(max.Z, 0.2f, where);
+                        Assert.Greater(min.Y, -0.2f, where);
+                        Assert.Less(max.Y, RiderProportions.HeadRadius, where + " leaves the top of the head to the hat");
+                        continue;
+                    }
+
                     Assert.Greater(max.X, RiderProportions.HeadRadius * 0.9f, where + " reaches round the head");
                     Assert.Greater(min.Y, -0.2f, where);
                     Assert.Greater(max.Y, RiderProportions.HeadRadius, where + " sits over the top of the head");
