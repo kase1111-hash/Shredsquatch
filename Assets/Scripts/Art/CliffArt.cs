@@ -5,17 +5,17 @@ using Shredsquatch.Terrain;
 namespace Shredsquatch.Art
 {
     /// <summary>
-    /// What makes a cliff jump look like a cliff: a ridge of snow-capped rock either side of the
-    /// lip, two shorter bands of it on the sides of the table above, rounded outcrops beside the
-    /// lip and boulders out on the table's shoulders (all faceted and grey like the mountain's
-    /// other boulders, with snow on top), strata of rock lying in the snow of the face below the
-    /// lip, and the orange-and-black hazard poles that mark the lip.
+    /// The loose rock round a cliff jump, whose face is RockFaceArt's: two short bands of broken
+    /// ledges on the sides of the table above, outcrops beside the lip and boulders out on the
+    /// table's shoulders (upright, fractured blocks of the face's own grey with snow on top),
+    /// slabs fallen from the face lying in the snow below it, and the orange-and-black hazard
+    /// poles that mark the lip.
     ///
     /// The cliff's own lane (its core, where riders go over and land) stays clean snow. The rock
     /// above the lip is solid: BuildRocks hands back a box for each piece (RockCollider), which
     /// the generator turns into a collider tagged Rock, so riding into it beside the lane is
-    /// riding into rock. Nothing solid stands on the face below the lip, where riders launched at
-    /// up to 45 degrees off the lane come down: the strata there lie flush with the snow
+    /// riding into rock. Nothing solid of it stands below the lip, where riders launched at up to
+    /// 45 degrees off the lane come down: the fallen slabs there lie flush with the snow
     /// (FlushHeight) and the board rides over them. The rock of one chunk is one model in the
     /// chunk's own space, a piece belonging to the chunk its centre stands in, and every piece
     /// depends only on the seed and its cliff, so a cliff split between chunks is built the same
@@ -34,7 +34,7 @@ namespace Shredsquatch.Art
         /// <summary>Solid rock (and its collider) ends at least this far above the lip, so the landing stays clear.</summary>
         public const float LipClearance = 0.8f;
 
-        /// <summary>The strata on the face below the lip stand no higher than this above the snow.</summary>
+        /// <summary>The fallen slabs below the lip stand no higher than this above the snow.</summary>
         public const float FlushHeight = 0.3f;
 
         /// <summary>Hazard pole height above the snow.</summary>
@@ -43,13 +43,11 @@ namespace Shredsquatch.Art
         public const int SaltRocks = 0x5A1B;
 
         private const float Sink = 0.4f;            // rock reaches this far into the snow
-        private const float MinExposed = 0.22f;     // a solid slab's top never sits lower than this above the snow under it
-        private const float RockFollow = 0.8f;      // a solid slab's top follows the slope this much; the rest is level
         private const int SlabCorners = 6;
         private const float RockSmoothness = 0.12f;
 
         // A collider is the piece's bounding box on the snow, pulled in a little at the sides
-        // (rock is rounder than a box) and reaching no deeper than this into the snow
+        // (rock is more ragged than a box) and reaching no deeper than this into the snow
         private const float ColliderShrink = 0.85f;
         private const float ColliderSink = 0.4f;
 
@@ -61,10 +59,10 @@ namespace Shredsquatch.Art
 
         public enum RockKind
         {
-            Ledge,      // a slab of the ridge at the lip or of a band on the table, snow on most tops (solid)
-            Outcrop,    // a big rounded rock beside the lip, snow on its top (solid)
-            Boulder,    // a rounded rock out on the table's shoulders, snow on its top (solid)
-            Stratum     // a slab of rock lying flush in the snow of the face below the lip (not solid)
+            Ledge,      // a broken slab of a band on the table, snow on most tops (solid)
+            Outcrop,    // a big stack of blocks beside the lip, snow on its top (solid)
+            Boulder,    // a stack of blocks out on the table's shoulders, snow on its top (solid)
+            Stratum     // a slab fallen from the face, lying flush in the snow below it (not solid)
         }
 
         /// <summary>One piece of a cliff's rock, in world space.</summary>
@@ -74,11 +72,11 @@ namespace Shredsquatch.Art
             public double X;
             public double Z;
 
-            /// <summary>Slabs: half size across and along the slope (before Yaw). Rounded rocks: radius in HalfWidth.</summary>
+            /// <summary>Slabs: half size across and along the slope (before Yaw). Stacks: radius in HalfWidth.</summary>
             public float HalfWidth;
             public float HalfDepth;
 
-            /// <summary>Slabs: how far the top stands above the snow. Rounded rocks: height squash.</summary>
+            /// <summary>Slabs: how far the top stands above the snow. Stacks: height squash.</summary>
             public float Thickness;
 
             public float Yaw;
@@ -104,7 +102,7 @@ namespace Shredsquatch.Art
 
             /// <summary>
             /// How far the piece and its collider reach from its centre down the slope (z),
-            /// whatever its turn: a rounded rock's box reaches further than the rock at its corners.
+            /// whatever its turn: a stack's box reaches further than its blocks at the corners.
             /// </summary>
             public float ReachZ
             {
@@ -141,7 +139,7 @@ namespace Shredsquatch.Art
             }
         }
 
-        // Rounded rocks are stretched this much across and roughened this much
+        // A stack's blocks reach no further than its radius stretched this much across and roughened this much
         private const float RoundStretch = 1.3f;
         private const float RoundRoughness = 0.28f;
 
@@ -159,23 +157,9 @@ namespace Shredsquatch.Art
             public float YawMax;
             public float GapMin, GapMax;    // edge to edge across the slope; below zero the slabs overlap
             public float SnowChance;
-            public bool EndAbove;           // the row ends above u (the lip) rather than standing on it
         }
 
-        // The ridge at the lip: big snow-capped slabs shoulder to shoulder, overlapping
-        private static readonly RowStyle LipRidge = new RowStyle
-        {
-            Kind = RockKind.Ledge,
-            HalfWidthMin = 2.0f, HalfWidthMax = 3.2f,
-            HalfDepthMin = 1.6f, HalfDepthMax = 2.5f,
-            ThicknessMin = 1.1f, ThicknessMax = 1.9f,
-            YawMax = 10f,
-            GapMin = -1.4f, GapMax = -0.3f,
-            SnowChance = 0.85f,
-            EndAbove = true
-        };
-
-        // The shorter bands on the table's sides
+        // The short bands on the table's sides
         private static readonly RowStyle TableBand = new RowStyle
         {
             Kind = RockKind.Ledge,
@@ -187,22 +171,22 @@ namespace Shredsquatch.Art
             SnowChance = 0.75f
         };
 
-        // Strata on the face below the lip: flush with the snow, rock showing through in bands
-        private static readonly RowStyle Strata = new RowStyle
+        // Slabs fallen from the face: broken small, turned every way, sparser than the rubble above them
+        private static readonly RowStyle Fallen = new RowStyle
         {
             Kind = RockKind.Stratum,
-            HalfWidthMin = 2.2f, HalfWidthMax = 3.8f,
-            HalfDepthMin = 1.2f, HalfDepthMax = 2.2f,
-            ThicknessMin = 0.12f, ThicknessMax = 0.24f,
-            YawMax = 7f,
-            GapMin = -0.8f, GapMax = 0.5f,
-            SnowChance = 0f
+            HalfWidthMin = 0.5f, HalfWidthMax = 1.5f,
+            HalfDepthMin = 0.4f, HalfDepthMax = 1.0f,
+            ThicknessMin = 0.12f, ThicknessMax = 0.26f,
+            YawMax = 80f,
+            GapMin = 0.2f, GapMax = 4.5f,
+            SnowChance = 0.35f
         };
 
         /// <summary>
         /// Adds the rock pieces of cliff (i, j) to output and returns how many. Always the same
         /// pieces for the same seed and cliff. Solid pieces (Rock.Solid) all end LipClearance or
-        /// more above the lip, colliders included (ReachZ); strata stand below it. Pieces that
+        /// more above the lip, colliders included (ReachZ); fallen slabs lie below its foot. Pieces that
         /// would stand on a run or the strip kept clear beside it (RunLayout.ClearsTrees) are
         /// left out, as scattered rocks are: a rider on the run would pass through them.
         /// </summary>
@@ -218,14 +202,7 @@ namespace Shredsquatch.Art
             float landing = (float)cliff.Landing;
             bool big = cliff.Height >= 12;
 
-            // The ridge either side of the lip, ending just above it
-            for (int side = -1; side <= 1; side += 2)
-            {
-                AddRow(ref random, cliff, side, -LipClearance, core + LaneMargin + random.Range(0f, 0.6f),
-                    core + shoulder * 0.66f, 7, LipRidge, pieces);
-            }
-
-            // Two shorter bands on the sides of the table, so the lip reads as a rock step from the run-up
+            // Two short bands on the sides of the table, so the lip reads as a rock step from the run-up
             for (int r = 0; r < 2; r++)
             {
                 float u = -9.5f - 9f * r + random.Range(-1.5f, 1.5f);
@@ -236,21 +213,21 @@ namespace Shredsquatch.Art
                 }
             }
 
-            // Strata down the face, from just below the lip to most of the way down the landing
-            int rows = big ? 6 : 5;
-            float uTop = 4.5f;
-            float uBottom = 0.85f * landing;
+            // Slabs that rolled out past the rubble, thinning down the landing
+            int rows = big ? 5 : 4;
+            float uTop = 14f;
+            float uBottom = 0.7f * landing;
             for (int r = 0; r < rows; r++)
             {
-                float u = uTop + (uBottom - uTop) * r / (rows - 1) + random.Range(-1f, 1f);
+                float u = uTop + (uBottom - uTop) * r * r / ((rows - 1) * (rows - 1)) + random.Range(-1f, 1f);
                 for (int side = -1; side <= 1; side += 2)
                 {
-                    AddRow(ref random, cliff, side, u, core + LaneMargin + random.Range(0f, 0.8f),
-                        core + shoulder * 0.72f, 6, Strata, pieces);
+                    AddRow(ref random, cliff, side, u, core + LaneMargin + random.Range(0f, 4f),
+                        core + shoulder * 0.72f, 6 - r, Fallen, pieces);
                 }
             }
 
-            // Outcrops either side of the lip, among the ridge's slabs
+            // Outcrops either side of the lip, behind the face's horns
             for (int side = -1; side <= 1; side += 2)
             {
                 int count = random.Range(1, 3);
@@ -342,10 +319,8 @@ namespace Shredsquatch.Art
                 float reach = rock.ReachX;
                 if (edge + 2f * reach > outer) break;
 
-                // A ridge slab's downhill edge ends at u less up to 1.4 m more; others stand on u
-                float centre = style.EndAbove ? u - rock.ReachZ - (along + 0.7f) : u + along;
                 rock.X = cliff.LipX + side * (edge + reach);
-                rock.Z = cliff.LipZ + centre;
+                rock.Z = cliff.LipZ + u + along;
                 output.Add(rock);
                 edge += 2f * reach + gap;
             }
@@ -400,8 +375,9 @@ namespace Shredsquatch.Art
                         int rockStart = VertexCount(model, RockPart);
                         int snowStart = VertexCount(model, GroundScatter.SnowPart);
 
-                        if (IsSlab(rock.Kind)) Slab(b, rock, x, z, height);
-                        else Rounded(b, rock, x, z, height);
+                        if (rock.Kind == RockKind.Stratum) Slab(b, rock, x, z, height);
+                        else if (rock.Kind == RockKind.Ledge) Ledge(b, rock, x, z, height);
+                        else Stack(b, rock, x, z, height);
 
                         if (colliders != null && rock.Solid) AddCollider(model, rockStart, snowStart, rock, x, z, height, colliders);
                     }
@@ -412,73 +388,43 @@ namespace Shredsquatch.Art
         }
 
         /// <summary>
-        /// A slab of rock: an irregular six-sided block whose foot follows the snow, sunk into it.
-        /// A solid slab bulges out above the snow and narrows to a low-peaked top (snow-capped
-        /// on most), so every face is a few facets at different angles. A stratum lies flush:
-        /// its top only a hand's breadth above the snow, a little higher on its downhill edge.
+        /// A slab fallen in the snow: an irregular six-sided block whose foot follows the snow, sunk
+        /// into it, its top only a hand's breadth above the snow and a little higher on one edge.
         /// </summary>
         private static void Slab(ModelBuilder b, Rock rock, float x, float z, Func<float, float, float> height)
         {
             float centreY = height(x, z);
             if (!Finite(centreY)) return;
 
-            bool flush = rock.Kind == RockKind.Stratum;
             float yaw = rock.Yaw * (MathF.PI / 180f);
             float acrossX = MathF.Cos(yaw), acrossZ = -MathF.Sin(yaw);
             float alongX = MathF.Sin(yaw), alongZ = MathF.Cos(yaw);
             var random = new ArtRandom(rock.Seed);
 
             var foot = new Vec3[SlabCorners];
-            var mid = new Vec3[SlabCorners];
             var top = new Vec3[SlabCorners];
             float step = 2f * MathF.PI / SlabCorners;
             float turn = random.Range(0f, step);
-            float jitter = flush ? 0.42f : 0.3f;        // a stratum's outline is the more ragged
-            float inset = flush ? 0.68f : 0.86f;
-            float sum = 0f, highest = float.MinValue;
+            float sum = 0f;
             for (int c = 0; c < SlabCorners; c++)
             {
-                // Corners round the slab, each a little in from its half size
-                float angle = turn + (c + random.Range(-jitter, jitter)) * step;
-                float reach = random.Range(inset, 1f);
+                // Corners round the slab, each a little in from its half size, so its outline is ragged
+                float angle = turn + (c + random.Range(-0.42f, 0.42f)) * step;
+                float reach = random.Range(0.68f, 1f);
                 float a = MathF.Cos(angle) * rock.HalfWidth * reach;
                 float f = MathF.Sin(angle) * rock.HalfDepth * reach;
-                float lift = rock.Thickness * random.Range(0.72f, 1f);
 
                 float fx = x + (acrossX * a + alongX * f) * 0.9f;
                 float fz = z + (acrossZ * a + alongZ * f) * 0.9f;
                 foot[c] = new Vec3(fx, SnowAt(height, fx, fz, centreY) - Sink, fz);
 
-                if (flush)
-                {
-                    // Prouder on the downhill edge, like a step in the face
-                    lift = rock.Thickness * (0.8f + 0.2f * f / rock.HalfDepth);
-                    float tx = x + (acrossX * a + alongX * f) * 0.86f;
-                    float tz = z + (acrossZ * a + alongZ * f) * 0.86f;
-                    top[c] = new Vec3(tx, SnowAt(height, tx, tz, centreY) + lift, tz);
-                }
-                else
-                {
-                    float mx = x + acrossX * a + alongX * f;
-                    float mz = z + acrossZ * a + alongZ * f;
-                    mid[c] = new Vec3(mx, Level(SnowAt(height, mx, mz, centreY), centreY) + lift * 0.55f, mz);
-
-                    float shrink = random.Range(0.55f, 0.7f);
-                    float tx = x + (acrossX * a + alongX * f) * shrink;
-                    float tz = z + (acrossZ * a + alongZ * f) * shrink;
-                    float under = SnowAt(height, tx, tz, centreY);
-                    float y = Math.Max(Level(under, centreY) + lift, under + MinExposed);
-                    top[c] = new Vec3(tx, Math.Max(y, mid[c].Y + 0.1f * lift), tz);
-                }
-
+                float tx = x + (acrossX * a + alongX * f) * 0.86f;
+                float tz = z + (acrossZ * a + alongZ * f) * 0.86f;
+                top[c] = new Vec3(tx, SnowAt(height, tx, tz, centreY) + rock.Thickness * (0.8f + 0.2f * f / rock.HalfDepth), tz);
                 sum += top[c].Y;
-                highest = Math.Max(highest, top[c].Y);
             }
 
-            // The top's middle: a low peak on a solid slab, all but level on a stratum
-            float peakY = flush
-                ? centreY + Math.Min(Math.Max(sum / SlabCorners - centreY, 0.6f * rock.Thickness), rock.Thickness) + 0.02f
-                : Math.Max(sum / SlabCorners + 0.18f * rock.Thickness, highest + 0.02f);
+            float peakY = centreY + Math.Min(Math.Max(sum / SlabCorners - centreY, 0.6f * rock.Thickness), rock.Thickness) + 0.02f;
             var peak = new Vec3(x, peakY, z);
 
             b.Paint(RockPart, RockColor, RockSmoothness);
@@ -487,19 +433,8 @@ namespace Shredsquatch.Art
             {
                 int n = (c + 1) % SlabCorners;
                 Vec3 outward = Outward(foot[c], foot[n], centre);
-                if (flush)
-                {
-                    b.Triangle(foot[c], foot[n], top[n], outward);
-                    b.Triangle(foot[c], top[n], top[c], outward);
-                }
-                else
-                {
-                    b.Triangle(foot[c], foot[n], mid[n], outward);
-                    b.Triangle(foot[c], mid[n], mid[c], outward);
-                    Vec3 upper = outward + Vec3.Up * 0.5f;
-                    b.Triangle(mid[c], mid[n], top[n], upper);
-                    b.Triangle(mid[c], top[n], top[c], upper);
-                }
+                b.Triangle(foot[c], foot[n], top[n], outward);
+                b.Triangle(foot[c], top[n], top[c], outward);
             }
 
             if (rock.SnowTop) b.Paint(GroundScatter.SnowPart, SnowColor, 0.3f);
@@ -509,10 +444,69 @@ namespace Shredsquatch.Art
             }
         }
 
-        // A solid slab's height over snow at under: mostly following the slope, a little level
-        private static float Level(float under, float centreY)
+        /// <summary>
+        /// A broken ledge: three upright blocks shoulder to shoulder across the slope, each with its own
+        /// height, depth and tilted top, standing up out of the snow under it.
+        /// </summary>
+        private static void Ledge(ModelBuilder b, Rock rock, float x, float z, Func<float, float, float> height)
         {
-            return centreY + (under - centreY) * RockFollow;
+            float centreY = height(x, z);
+            if (!Finite(centreY)) return;
+
+            float yaw = rock.Yaw * (MathF.PI / 180f);
+            float acrossX = MathF.Cos(yaw), acrossZ = -MathF.Sin(yaw);
+            float alongX = MathF.Sin(yaw), alongZ = MathF.Cos(yaw);
+            var random = new ArtRandom(rock.Seed);
+            float cutA = random.Range(-0.45f, -0.1f), cutB = random.Range(0.1f, 0.5f);
+            for (int k = 0; k < 3; k++)
+            {
+                float from = k == 0 ? -1f : k == 1 ? cutA : cutB, to = k == 0 ? cutA : k == 1 ? cutB : 1f;
+                float half = 0.5f * (to - from) * rock.HalfWidth;
+                float deep = Math.Min(rock.HalfDepth, half * 1.7f) * random.Range(0.75f, 1f);
+                float across = 0.5f * (from + to) * rock.HalfWidth;
+                float along = (rock.HalfDepth - deep) * random.Range(-1f, 1f);
+                float cx = x + acrossX * across + alongX * along, cz = z + acrossZ * across + alongZ * along;
+                float under = SnowAt(height, cx, cz, centreY);
+                float top = under + rock.Thickness * random.Range(0.6f, 1.15f);
+                LedgeBlock(b, rock, cx, cz, half * 1.08f, deep, yaw, under - 0.5f * rock.Thickness, top, ref random);
+            }
+        }
+
+        // One four-sided block of a ledge, its corners knocked about and its top tilted
+        private static void LedgeBlock(ModelBuilder b, Rock rock, float x, float z, float half, float deep, float yaw, float low, float top, ref ArtRandom random)
+        {
+            float acrossX = MathF.Cos(yaw), acrossZ = -MathF.Sin(yaw);
+            float alongX = MathF.Sin(yaw), alongZ = MathF.Cos(yaw);
+            float tiltA = random.Range(-0.16f, 0.16f), tiltF = random.Range(-0.2f, 0.2f);
+            var foot = new Vec3[4];
+            var head = new Vec3[4];
+            float sum = 0f;
+            for (int c = 0; c < 4; c++)
+            {
+                float a = (c == 0 || c == 3 ? -1f : 1f) * half * random.Range(0.8f, 1f);
+                float f = (c < 2 ? 1f : -1f) * deep * random.Range(0.75f, 1f);
+                float lean = random.Range(0.84f, 1f);
+                foot[c] = new Vec3(x + acrossX * a + alongX * f, low - Sink, z + acrossZ * a + alongZ * f);
+                head[c] = new Vec3(x + (acrossX * a + alongX * f) * lean, top + tiltA * a + tiltF * f, z + (acrossZ * a + alongZ * f) * lean);
+                sum += head[c].Y;
+            }
+            Upright(b, rock, foot, head, new Vec3(x, sum / 4f + (rock.SnowTop ? 0.12f : 0.02f), z));
+        }
+
+        // The sides of an upright block from its foot to its head, and its top rising to peak
+        private static void Upright(ModelBuilder b, Rock rock, Vec3[] foot, Vec3[] head, Vec3 peak)
+        {
+            b.Paint(RockPart, RockColor, RockSmoothness);
+            for (int c = 0; c < foot.Length; c++)
+            {
+                int n = (c + 1) % foot.Length;
+                Vec3 outward = Outward(foot[c], foot[n], peak);
+                b.Triangle(foot[c], foot[n], head[n], outward);
+                b.Triangle(foot[c], head[n], head[c], outward);
+            }
+
+            if (rock.SnowTop) b.Paint(GroundScatter.SnowPart, SnowColor, 0.3f);
+            for (int c = 0; c < foot.Length; c++) b.Triangle(head[c], head[(c + 1) % foot.Length], peak, Vec3.Up);
         }
 
         private static Vec3 Outward(Vec3 a, Vec3 b, Vec3 centre)
@@ -522,17 +516,17 @@ namespace Shredsquatch.Art
         }
 
         /// <summary>
-        /// An outcrop or a boulder: a faceted, roughened ball (as the mountain's boulders are) with
-        /// a cap of snow. On a slope it settles into the snow, so its lowest side meets the snow
-        /// as it would on the flat.
+        /// An outcrop or a boulder: a tall upright block with two lower ones broken from its sides,
+        /// each with a tilted top that snow lies on. On a slope it settles into the snow, so its
+        /// lowest side meets the snow as it would on the flat.
         /// </summary>
-        private static void Rounded(ModelBuilder b, Rock rock, float x, float z, Func<float, float, float> height)
+        private static void Stack(ModelBuilder b, Rock rock, float x, float z, Func<float, float, float> height)
         {
             float y = height(x, z);
             if (!Finite(y)) return;
 
             float radius = rock.HalfWidth;
-            float squash = rock.Thickness;
+            float tall = radius * rock.Thickness * 1.35f;
             float reach = radius * RoundStretch;
             float low = y;
             for (int k = 0; k < 8; k++)
@@ -540,26 +534,39 @@ namespace Shredsquatch.Art
                 float angle = k * (MathF.PI / 4f);
                 low = Math.Min(low, SnowAt(height, x + MathF.Cos(angle) * reach, z + MathF.Sin(angle) * reach, y));
             }
-            float rise = radius * squash * 0.35f - (y - low);
+            low = Math.Max(low, y - 0.6f * tall);
 
-            b.Paint(RockPart, RockColor, RockSmoothness);
-            b.Push()
-                .Translate(x, y + rise, z)
-                .RotateY(rock.Yaw)
-                .Scale(RoundStretch, squash, 1f)
-                .Ball(radius, 1, RoundRoughness, rock.Seed)
-                .Pop();
+            var random = new ArtRandom(rock.Seed);
+            float yaw = rock.Yaw * (MathF.PI / 180f);
+            float acrossX = MathF.Cos(yaw), acrossZ = -MathF.Sin(yaw);
+            float side = random.Next() < 0.5f ? -1f : 1f;
+            Column(b, rock, x - acrossX * side * 0.15f * radius, z - acrossZ * side * 0.15f * radius, low, y + tall, 0.72f * radius, ref random);
+            Column(b, rock, x + acrossX * side * 0.62f * radius, z + acrossZ * side * 0.62f * radius, low, y + tall * random.Range(0.5f, 0.72f),
+                0.58f * radius, ref random);
+            Column(b, rock, x + acrossZ * side * 0.45f * radius, z - acrossX * side * 0.45f * radius, low, y + tall * random.Range(0.3f, 0.5f),
+                0.6f * radius, ref random);
+        }
 
-            if (!rock.SnowTop) return;
-
-            // A hat of snow, as the mountain's boulders wear
-            b.Paint(GroundScatter.SnowPart, SnowColor, 0.3f);
-            b.Push()
-                .Translate(x, y + rise + radius * squash * 0.6f, z)
-                .RotateY(rock.Yaw + 20f)
-                .Scale(RoundStretch * 0.8f, 0.4f, 0.85f)
-                .Ball(radius * 0.92f, 0, 0.12f, rock.Seed + 1)
-                .Pop();
+        // One upright, five-sided block of a stack, from under the snow at low to its broken top
+        private static void Column(ModelBuilder b, Rock rock, float x, float z, float low, float top, float radius, ref ArtRandom random)
+        {
+            const int corners = 5;
+            var foot = new Vec3[corners];
+            var head = new Vec3[corners];
+            float turn = random.Range(0f, 2f * MathF.PI);
+            float tiltX = random.Range(-0.22f, 0.22f), tiltZ = random.Range(-0.22f, 0.22f);
+            float sum = 0f;
+            for (int c = 0; c < corners; c++)
+            {
+                float angle = turn + (c + random.Range(-0.28f, 0.28f)) * (2f * MathF.PI / corners);
+                float reach = radius * random.Range(0.82f, 1.05f);
+                float dx = MathF.Cos(angle) * reach, dz = MathF.Sin(angle) * reach;
+                float lean = random.Range(0.8f, 0.97f);
+                foot[c] = new Vec3(x + dx, low - Sink, z + dz);
+                head[c] = new Vec3(x + dx * lean, top - 0.2f * radius + dx * tiltX + dz * tiltZ + random.Range(-0.08f, 0.08f) * radius, z + dz * lean);
+                sum += head[c].Y;
+            }
+            Upright(b, rock, foot, head, new Vec3(x, sum / corners + (rock.SnowTop ? 0.16f : 0.05f) * radius, z));
         }
 
         /// <summary>

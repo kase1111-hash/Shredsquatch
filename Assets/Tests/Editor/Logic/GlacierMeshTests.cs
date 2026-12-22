@@ -271,7 +271,7 @@ namespace Shredsquatch.Tests.Editor
                         for (int j = 0; j < n; j++)
                         {
                             double z = GlacierMesh.CellCentre(cz, ChunkSize, resolution, j);
-                            double amount = GlacierLayout.IceAmount(seed, s, z);
+                            double amount = GlacierLayout.IceAmount(seed, s, 0, z);
                             for (int i = 0; i < n; i++)
                             {
                                 double x = GlacierMesh.CellCentre(1, ChunkSize, resolution, i);
@@ -305,7 +305,7 @@ namespace Shredsquatch.Tests.Editor
                 double start = GlacierLayout.FieldStart(0);
                 for (double z = start + 0.5; z < start + GlacierLayout.Edge; z += 1)
                 {
-                    double amount = GlacierLayout.IceAmount(seed, s, z);
+                    double amount = GlacierLayout.IceAmount(seed, s, 0, z);
                     int bin = amount < 0.15 ? 0 : (amount > 0.4 && amount < 0.6 ? 1 : (amount > 0.85 ? 2 : -1));
                     if (bin < 0) continue;
 

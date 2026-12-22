@@ -52,7 +52,7 @@ namespace Shredsquatch.UI
             HUDController hud = HUDController.Instance;
             if (hud == null || hud.IsAnnouncing) return;
 
-            if (CourseBanner.TryGetDue(_rider.position.z, _lastShown, out CourseSection section, out int key)
+            if (CourseBanner.TryGetDue(CourseOrigin.CourseZ(_rider.position.z), _lastShown, out CourseSection section, out int key)
                 && hud.AnnounceAs(AnnounceSource.Course, CourseMap.Title(section), CourseBanner.Subtitle(section),
                     CourseBanner.Seconds, Color.white))
             {

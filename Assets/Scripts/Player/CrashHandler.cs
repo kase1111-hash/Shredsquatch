@@ -11,7 +11,8 @@ namespace Shredsquatch.Player
     /// a press. During the tumble the body slides down the slope on a path planned at the impact,
     /// steered to end on open snow (PlayerController.TryFindOpenSnow), and the sitzmark goes where it
     /// stops (OnSlideStopped). Obstacle crashes, knockdowns (boulders, traffic, lift chairs) and
-    /// landing crashes all come through here. Below crash speed an obstacle is only a graze.
+    /// landing crashes all come through here. Below crash speed an obstacle is only a graze; a wall in
+    /// a building or a park (LodgeWall) is judged by the speed into it alone.
     /// </summary>
     public class CrashHandler : MonoBehaviour
     {
@@ -26,6 +27,7 @@ namespace Shredsquatch.Player
         private readonly WipeoutTimeline _timeline = new WipeoutTimeline();
         private WipeoutCause _cause;
         private Vector3 _slideFrom;          // where the slide started (world; y unused)
+        private ParticleSystem _lastSpray;   // the last puff thrown up, while it lasts
         private Vector3 _slideTo;            // where it is planned to stop (world; y unused)
         private Vector3 _slideDirection;     // flat, unit: the way the body slid
         private bool _sliding;               // the planned slide is being followed
@@ -34,6 +36,11 @@ namespace Shredsquatch.Player
         private float _lastGrazeTime = -10f;
 
         private const float GrazeCooldown = 0.75f;
+
+        // The last solid whose side was touched, and whether it is a LodgeWall (looked up once, not every frame along it)
+        private Collider _touched;
+        private bool _touchedIsWall;
+        private CharacterController _controller;
 
         // Falling into a crevasse: nothing to hit and nothing to land on, only the end of the run
         private bool InCrevasse => _physics != null && _physics.InCrevasse;
@@ -96,6 +103,8 @@ namespace Shredsquatch.Player
         {
             if (_physics == null) _physics = GetComponent<SnowboardPhysics>();
             _player = GetComponent<PlayerController>();
+            _controller = GetComponent<CharacterController>();
+            CourseOrigin.Shifted += HandleShifted;
         }
 
         private void Start()
@@ -111,6 +120,8 @@ namespace Shredsquatch.Player
 
         private void OnDestroy()
         {
+            CourseOrigin.Shifted -= HandleShifted;
+
             if (_physics != null)
             {
                 _physics.OnCrash -= HandleCrash;
@@ -118,6 +129,18 @@ namespace Shredsquatch.Player
                 _physics.OnMotionReset -= HandleMotionReset;
                 _physics.OnRelocated -= HandleRelocated;
             }
+        }
+
+        // The world moved mid-wipeout: the slide's plan goes with it
+        private void HandleShifted(Vector3 delta)
+        {
+            if (_lastSpray != null)
+            {
+                _lastSpray.transform.position += delta;
+                WorldShift.Move(_lastSpray, delta);
+            }
+            _slideFrom += delta;
+            _slideTo += delta;
         }
 
         private void Update()
@@ -223,7 +246,55 @@ namespace Shredsquatch.Player
         public void HandleCollision(Collision collision, float currentSpeed)
         {
             if (collision == null || collision.contactCount == 0) return;
-            HandleObstacleHit(collision.gameObject, collision.GetContact(0).point, currentSpeed);
+            ContactPoint contact = collision.GetContact(0);
+            if (HitWall(collision.collider, contact.point, contact.normal)) return;
+            HandleObstacleHit(collision.gameObject, contact.point, currentSpeed);
+        }
+
+        /// <summary>
+        /// A LodgeWall is judged by the speed into it, not along it (WallRules): over 40 km/h into it is a
+        /// wipeout, else the rider slides along, losing a little speed from 20 up and none below. True when
+        /// the thing was a LodgeWall, whatever came of it: its top is only something to stand on, and the
+        /// obstacle rule never sees it.
+        /// </summary>
+        private bool HitWall(Collider solid, Vector3 point, Vector3 normal)
+        {
+            if (_physics == null || solid == null) return false;
+
+            // Ground underfoot: nothing to look up (a tagged top still is, or landing on a ledge would be a crash)
+            bool face = WallRules.IsFace(normal.y, point.y - transform.position.y, _controller != null ? _controller.stepOffset : 0f);
+            if (!face && !IsObstacle(solid.gameObject)) return false;
+
+            if (solid != _touched)
+            {
+                _touched = solid;
+                _touchedIsWall = solid.GetComponentInParent<LodgeWall>() != null;
+            }
+            if (!_touchedIsWall) return false;
+            if (!face || IsDown || InCrevasse) return true;
+
+            Vector3 v = _physics.Velocity;
+            float intoKmh = WallRules.Into(v.x, v.z, normal.x, normal.z) * 3.6f;
+            float speedKmh = _physics.CurrentSpeedKmh;
+
+            if (Vulnerable && WallRules.Crashes(intoKmh))
+            {
+                Vector3 push = Flat(normal).normalized;
+                Vector3 local = transform.InverseTransformDirection(push);
+                Begin(WipeoutCause.Obstacle, point, WipeoutRules.PlanKnockdown(speedKmh, local.x, local.z),
+                    push, speedKmh, Vector3.zero, true);
+                return true;
+            }
+
+            _physics.SlideAlongWall(normal, Flat(point - solid.bounds.center));
+
+            // Flashing after a fall costs nothing; a firm knock costs once, not every frame it lasts
+            if (!Vulnerable || intoKmh <= WallRules.FreeKmh || Time.time - _lastGrazeTime < GrazeCooldown) return true;
+            _lastGrazeTime = Time.time;
+            TriggerPowderSpray(point);
+            _physics.ApplyBoost((WallRules.SpeedAfter(speedKmh, intoKmh) - speedKmh) / 3.6f);
+            OnGraze?.Invoke();
+            return true;
         }
 
         /// <summary>
@@ -261,6 +332,8 @@ namespace Shredsquatch.Player
 
                 TriggerPowderSpray(contactPoint);
                 _physics.ApplyBoost((TreeBump.SpeedAfter(speedKmh) - speedKmh) / 3.6f);
+                RunStats run = GameManager.Instance != null ? GameManager.Instance.LiveRun : null;
+                if (run != null) run.NearMisses++;
                 OnGraze?.Invoke();
             }
         }
@@ -423,6 +496,7 @@ namespace Shredsquatch.Player
         {
             if (_powderSprayPrefab == null) return;
             ParticleSystem spray = Instantiate(_powderSprayPrefab, position, Quaternion.identity);
+            _lastSpray = spray;
             spray.Play();
             Destroy(spray.gameObject, spray.main.duration + spray.main.startLifetime.constantMax);
         }
@@ -437,6 +511,7 @@ namespace Shredsquatch.Player
         private void OnControllerColliderHit(ControllerColliderHit hit)
         {
             if (_physics == null || hit.gameObject == null) return;
+            if (HitWall(hit.collider, hit.point, hit.normal)) return;
             HandleObstacleHit(hit.gameObject, hit.point, _physics.CurrentSpeed);
         }
     }

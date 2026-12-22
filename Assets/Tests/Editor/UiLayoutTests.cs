@@ -34,7 +34,10 @@ namespace Shredsquatch.Tests.Editor
                 MenuLayout.BuildTitle(),
                 MenuLayout.BuildPause(),
                 MenuLayout.BuildGameOver(),
-                MenuLayout.BuildSettings()
+                MenuLayout.BuildSettings(),
+                MenuLayout.BuildDisplay(),
+                MenuLayout.BuildReceipt(),
+                MenuLayout.BuildCredits()
             };
         }
 
@@ -414,6 +417,9 @@ namespace Shredsquatch.Tests.Editor
             AssertMenuItems(MenuLayout.BuildPause(), MenuLayout.PauseItems);
             AssertMenuItems(MenuLayout.BuildGameOver(), MenuLayout.OverItems);
             AssertMenuItems(MenuLayout.BuildSettings(), MenuLayout.SettingsItems);
+            AssertMenuItems(MenuLayout.BuildDisplay(), MenuLayout.DisplayItems);
+            AssertMenuItems(MenuLayout.BuildReceipt(), MenuLayout.ReceiptItems);
+            AssertMenuItems(MenuLayout.BuildCredits(), MenuLayout.CreditsItems);
         }
 
         private static void AssertMenuItems(UiScreen screen, string[] items)
@@ -445,6 +451,9 @@ namespace Shredsquatch.Tests.Editor
             AssertTextsClearOfItems(MenuLayout.BuildPause(), MenuLayout.PauseItems);
             AssertTextsClearOfItems(MenuLayout.BuildGameOver(), MenuLayout.OverItems);
             AssertTextsClearOfItems(MenuLayout.BuildSettings(), MenuLayout.SettingsItems);
+            AssertTextsClearOfItems(MenuLayout.BuildDisplay(), MenuLayout.DisplayItems);
+            AssertTextsClearOfItems(MenuLayout.BuildReceipt(), MenuLayout.ReceiptItems);
+            AssertTextsClearOfItems(MenuLayout.BuildCredits(), MenuLayout.CreditsItems);
         }
 
         /// <summary>

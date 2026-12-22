@@ -19,7 +19,8 @@ namespace Shredsquatch.Terrain
         private bool _glacierArtFailed;
 
         /// <summary>
-        /// The chunk's mesh: on the glacier with its ice and its crevasse holes. paletteUVs, when
+        /// The chunk's mesh: with the glacier's ice and crevasse holes, the boulder field's icy creeks
+        /// and the cells a course section leaves out (CourseMap.CellHole). paletteUVs, when
         /// given, are the ground tint's palette coordinates, one per vertex.
         /// </summary>
         private void GenerateChunkMesh(TerrainChunk chunk, Vector2Int coord, float[,] heightMap, float[,] apronMap,
@@ -29,10 +30,10 @@ namespace Shredsquatch.Terrain
             chunk.GenerateMesh(heightMap, _heightMultiplier, null, apronMap, glacier, glacier != null ? IceMaterial : null, paletteUVs);
         }
 
-        /// <summary>Ice and holes for a chunk's cells; null off the glacier (the chunk is then built as ever).</summary>
+        /// <summary>Ice and holes for a chunk's cells; null where there are neither (the chunk is then built as ever).</summary>
         private GlacierCell[] PlanGlacier(Vector2Int coord, int resolution)
         {
-            if (_glacierMeshFailed || !GlacierLayout.Enabled(_features)) return null;
+            if (_glacierMeshFailed || _features == null || !_features.Enabled) return null;
 
             try
             {
@@ -99,13 +100,13 @@ namespace Shredsquatch.Terrain
         /// <summary>True on the ice, where no trees or rocks stand.</summary>
         private bool GlacierClearsTrees(double wx, double wz)
         {
-            return _features != null && GlacierLayout.IceAmount(_seed, _features, wz) > 0;
+            return _features != null && GlacierLayout.IceAmount(_seed, _features, wx, wz) > 0;
         }
 
         /// <summary>True where the ground scatter must not go because of the ice.</summary>
         private bool GlacierBlocksScatter(double wx, double wz)
         {
-            return _features != null && GlacierLayout.IceAmount(_seed, _features, wz) > 0;
+            return _features != null && GlacierLayout.IceAmount(_seed, _features, wx, wz) > 0;
         }
     }
 }

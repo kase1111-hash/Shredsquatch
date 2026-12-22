@@ -1,0 +1,158 @@
+using System;
+using NUnit.Framework;
+using Shredsquatch.Player;
+
+namespace Shredsquatch.Tests.Editor
+{
+    /// <summary>
+    /// A LodgeWall by the speed into it (WallRules): the wipeout and the free knock, what counts as a
+    /// face, and the nose swinging round to run along the wall, the way that leads on down the mountain.
+    /// </summary>
+    [TestFixture]
+    public class WallRulesTests
+    {
+        private const float Dt = 1f / 60f;
+
+        [Test]
+        public void OnlyTheSpeedIntoTheWall_Counts()
+        {
+            // Straight down at 30 m/s past a wall on the right (its normal toward -x): nothing into it
+            Assert.That(WallRules.Into(0f, 30f, -1f, 0f), Is.EqualTo(0f));
+
+            // 15 degrees into it at 100 km/h is 26 km/h, 30 degrees is 50
+            float ms = 100f / 3.6f;
+            Assert.That(Into(ms, 15f) * 3.6f, Is.EqualTo(25.9f).Within(0.1f));
+            Assert.That(Into(ms, 30f) * 3.6f, Is.EqualTo(50f).Within(0.1f));
+
+            Assert.That(WallRules.Into(-5f, 10f, -1f, 0f), Is.EqualTo(0f), "moving away");
+            Assert.That(WallRules.Into(5f, 0f, -3f, 0f), Is.EqualTo(5f).Within(1e-4f), "any length of normal");
+            Assert.That(WallRules.Into(5f, 5f, 0f, 0f), Is.EqualTo(0f), "a normal straight up has no side");
+        }
+
+        [Test]
+        public void TheWipeout_ComesOver40Into_WhateverTheSpeedAlong()
+        {
+            Assert.That(WallRules.Crashes(40f), Is.False);
+            Assert.That(WallRules.Crashes(40.1f), Is.True);
+
+            // The untucked cruise indoors, brushing a wall at 45 degrees: no wipeout
+            Assert.That(WallRules.Crashes(Into(55f / 3.6f, 45f) * 3.6f), Is.False);
+            // ...straight into one: a wipeout
+            Assert.That(WallRules.Crashes(Into(55f / 3.6f, 90f) * 3.6f), Is.True);
+        }
+
+        [Test]
+        public void AKnock_IsFreeTo20_AndNeverStopsTheBoard()
+        {
+            for (float into = 0f; into <= 20f; into += 1f) Assert.That(WallRules.SpeedAfter(90f, into), Is.EqualTo(90f));
+
+            float last = 90f;
+            for (float into = 21f; into <= 40f; into += 1f)
+            {
+                float after = WallRules.SpeedAfter(90f, into);
+                Assert.That(after, Is.LessThan(last), "a harder knock costs more");
+                Assert.That(after, Is.GreaterThanOrEqualTo(70f), "never more than 20 km/h");
+                last = after;
+            }
+            Assert.That(WallRules.SpeedAfter(25f, 40f), Is.EqualTo(WallRules.KeepKmh));
+            Assert.That(WallRules.SpeedAfter(10f, 40f), Is.EqualTo(10f));
+        }
+
+        [Test]
+        public void Tops_Ceilings_AndSteps_AreNoFaces()
+        {
+            Assert.That(WallRules.IsFace(0f, 0.9f, 0.3f), Is.True, "a wall at chest height");
+            Assert.That(WallRules.IsFace(0f, 0.1f, 0.3f), Is.True, "a wall touched low down is still a wall");
+            Assert.That(WallRules.IsFace(1f, 0f, 0.3f), Is.False, "a ledge's top");
+            Assert.That(WallRules.IsFace(-1f, 1.8f, 0.3f), Is.False, "a ceiling");
+            Assert.That(WallRules.IsFace(0.4f, 0.3f, 0.3f), Is.False, "the edge of a step the controller climbs");
+            Assert.That(WallRules.IsFace(0.2f, 0.4f, 0.3f), Is.True, "the edge of a ledge it does not");
+        }
+
+        [Test]
+        public void TheNose_ComesRoundToTheWall_WithinATenthOfASecond_AndStays()
+        {
+            // A wall down the right side, its normal toward -x
+            float heading = 30f;
+            float seconds = 0f;
+            while (seconds < 1f)
+            {
+                float turn = WallRules.Turn(heading, -1f, 0f, 0f, 0f, Dt);
+                Assert.That(turn, Is.LessThanOrEqualTo(0f), "only ever off the wall");
+                if (turn == 0f) break;
+                heading += turn;
+                seconds += Dt;
+            }
+            Assert.That(heading, Is.EqualTo(0f).Within(0.05f), "straight along it");
+            Assert.That(seconds, Is.LessThan(0.11f));
+            Assert.That(WallRules.Turn(-10f, -1f, 0f, 0f, 0f, Dt), Is.EqualTo(0f), "riding off it: left alone");
+        }
+
+        [Test]
+        public void SquareOn_TheNearerEnd_DecidesTheSide()
+        {
+            // A wall across the way down (normal uphill)
+            Assert.That(WallRules.Turn(5f, 0f, -1f, -2f, 0f, Dt), Is.LessThan(0f), "hit on its left half: round the left end");
+            Assert.That(WallRules.Turn(-5f, 0f, -1f, 2f, 0f, Dt), Is.GreaterThan(0f), "hit on its right half: round the right end");
+            Assert.That(WallRules.Turn(0f, 0f, -1f, 0f, 0f, Dt), Is.GreaterThan(0f), "dead in the middle: one side all the same");
+            Assert.That(WallRules.Turn(40f, 0f, -1f, -2f, 0f, Dt), Is.GreaterThan(0f), "leaning well to one side: that side");
+        }
+
+        [Test]
+        public void ASplayedWall_LeadsDownhill_NeverBackUp()
+        {
+            // Facing uphill and to the right (30 degrees of splay): the way on is down to the right
+            float nx = 0.5f, nz = -0.8660254f;
+            for (float from = -80f; from <= 55f; from += 5f)
+            {
+                float heading = from;
+                for (int i = 0; i < 60; i++) heading += WallRules.Turn(heading, nx, nz, -5f, 0f, Dt);
+                Assert.That(heading, Is.EqualTo(60f).Within(0.1f), "from " + from);
+            }
+        }
+
+        [Test]
+        public void AnyWall_FromAnyHeading_LetsTheRiderSlideOff()
+        {
+            // The rider a point against a 6 m wall, pushed along it as a controller slides: off its end within 1.5 s at 20 km/h
+            const float speed = 20f / 3.6f;
+            for (float splay = -40f; splay <= 40f; splay += 10f)
+            {
+                double a = splay * Math.PI / 180.0;
+                float nx = (float)Math.Sin(a), nz = -(float)Math.Cos(a);
+                float tx = -nz, tz = nx;
+                for (float from = -80f; from <= 80f; from += 8f)
+                {
+                    float heading = from, at = 0.5f, seconds = 0f;
+                    while (Math.Abs(at) < 3f && seconds < 5f)
+                    {
+                        double yaw = heading * Math.PI / 180.0;
+                        float fx = (float)Math.Sin(yaw), fz = (float)Math.Cos(yaw);
+                        if (fx * nx + fz * nz > 0.01f) break;    // pointing off it already
+                        at += (fx * tx + fz * tz) * speed * Dt;
+                        heading += WallRules.Turn(heading, nx, nz, tx * at, tz * at, Dt);
+                        Assert.That(Math.Abs(heading), Is.LessThanOrEqualTo(WallRules.MaxHeading + 1e-3f));
+                        seconds += Dt;
+                    }
+                    Assert.That(seconds, Is.LessThan(1.5f), "splay " + splay + ", heading " + from);
+                }
+            }
+        }
+
+        [Test]
+        public void BadNumbers_DoNothing()
+        {
+            Assert.That(WallRules.Turn(10f, 0f, 0f, 0f, 0f, Dt), Is.EqualTo(0f));
+            Assert.That(WallRules.Turn(10f, -1f, 0f, 0f, 0f, 0f), Is.EqualTo(0f));
+            Assert.That(WallRules.Turn(10f, float.NaN, 0f, 0f, 0f, Dt), Is.EqualTo(0f));
+            Assert.That(WallRules.Into(1f, 1f, float.NaN, 0f), Is.EqualTo(0f));
+        }
+
+        // The speed into a wall on the right, riding degrees into it
+        private static float Into(float speed, float degrees)
+        {
+            double a = degrees * Math.PI / 180.0;
+            return WallRules.Into(speed * (float)Math.Sin(a), speed * (float)Math.Cos(a), -1f, 0f);
+        }
+    }
+}

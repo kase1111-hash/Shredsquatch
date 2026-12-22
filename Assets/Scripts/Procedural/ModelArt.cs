@@ -1,5 +1,6 @@
 using UnityEngine;
 using Shredsquatch.Art;
+using Shredsquatch.Core;
 
 namespace Shredsquatch.Procedural
 {
@@ -15,8 +16,18 @@ namespace Shredsquatch.Procedural
 
         private static bool _warned;
         private Transform _art;
+        private int _variant = -1;
 
         public ArtKind Kind => _kind;
+
+        /// <summary>Which variant of its kind it wears: from where it stands on the course, and kept from then on.</summary>
+        public int Variant => _variant >= 0 ? _variant : VariantHere();
+
+        private int VariantHere()
+        {
+            Vector3 position = transform.position;
+            return ArtLibrary.VariantAt(_kind, position.x, (float)CourseOrigin.CourseZ(position.z));
+        }
 
         // Start, not Awake: spawners position an object after instantiating it, and the variant
         // depends on where it ends up
@@ -34,8 +45,8 @@ namespace Shredsquatch.Procedural
                     template = standIns[i].sharedMaterial;
                 }
 
-                Vector3 position = transform.position;
-                _art = ArtMeshFactory.Attach(_kind, ArtLibrary.VariantAt(_kind, position.x, position.z), transform, template);
+                _variant = VariantHere();
+                _art = ArtMeshFactory.Attach(_kind, _variant, transform, template);
 
                 for (int i = 0; i < standIns.Length; i++)
                 {

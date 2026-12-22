@@ -385,7 +385,7 @@ namespace Shredsquatch.Player
             if (_view != null)
             {
                 Vector3 seen = _rig.InverseTransformDirection(_view.AimRay.direction);
-                state.LookFromView = !_view.ThirdPerson;
+                state.LookFromView = !_view.ShowsChase;
                 state.AimDirection = state.LookFromView
                     ? Quaternion.Euler(0f, -_solver.Pose.ViewYaw, 0f) * seen
                     : seen;

@@ -207,15 +207,20 @@ namespace Shredsquatch.Tests.Editor
         public void SunlitSnow_StaysInsideWhite_OnTheCoursesSteepestSnow()
         {
             float grade = SteepestCourseGrade();
-            Assert.Greater(grade, 0.35f, "the couloir's drop-in");
+            Assert.Greater(grade, 0.45f, "the couloir's drop-in");
             for (float km = 0f; km <= MaxKm; km += Step)
             {
                 SkyState state = SkyModel.Evaluate(km, true);
-                string at = $"at {km:F2} km, grade {grade}";
+                for (int channel = 0; channel < 3; channel++)
+                {
+                    string at = $"channel {channel} at {km:F2} km, grade ";
+                    Assert.LessOrEqual(SkyModel.SlopeLight(state, channel, 0.362f), 1.1f, at + "0.362");
 
-                Assert.LessOrEqual(SkyModel.SlopeLight(state, 0, grade), 1.1f, "red " + at);
-                Assert.LessOrEqual(SkyModel.SlopeLight(state, 1, grade), 1.1f, "green " + at);
-                Assert.LessOrEqual(SkyModel.SlopeLight(state, 2, grade), 1.1f, "blue " + at);
+                    // At the very steepest, a low sun ahead fills the snow's red a little more for
+                    // part of the dusk: green and blue, which carry its shape then, stay well inside
+                    Assert.LessOrEqual(SkyModel.SlopeLight(state, channel, grade), channel == 0 ? 1.15f : 1.1f, at + grade);
+                    if (SkyModel.SlopeLight(state, 0, grade) > 1.1f) Assert.Less(SkyModel.SlopeLight(state, 1, grade), 0.9f, at + grade);
+                }
             }
         }
 

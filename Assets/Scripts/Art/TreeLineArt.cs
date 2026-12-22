@@ -112,6 +112,19 @@ namespace Shredsquatch.Art
         private static readonly ArtModel[] Models = new ArtModel[ShapeCount * Variants];
 
         /// <summary>
+        /// The second tier of a glade tree height metres tall, in its lighter shape when light: its base
+        /// above the tree's foot, the height of its point above that base, and the radius of the base
+        /// (m). Where birds sit.
+        /// </summary>
+        public static void GladeSecondTier(float height, bool light, out float baseY, out float apex, out float radius)
+        {
+            float scale = height / ReferenceHeight;
+            baseY = (light ? FarBase : TierBase)[1] * scale;
+            apex = (light ? FarApex : TierApex)[1] * scale;
+            radius = (light ? FarRadius : GladeRadius)[1] * scale;
+        }
+
+        /// <summary>
         /// The model of a role's variant (any variant number wraps round), built once at
         /// ReferenceHeight; light gives the lighter shape the Low quality level draws it with.
         /// </summary>

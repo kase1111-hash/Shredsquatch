@@ -26,6 +26,18 @@ namespace Shredsquatch.Core
         public RunEndReason LastEndReason { get; private set; } = RunEndReason.Caught;
 
         /// <summary>
+        /// The run being ridden, null while nobody is riding (menus, a paused run, the results).
+        /// What the rider does is counted through this, so nothing lands on a run that is over.
+        /// </summary>
+        public RunStats LiveRun => _currentState == GameState.Playing ? CurrentRun : null;
+
+        /// <summary>
+        /// How the last BuyCoffee of this run went. It keeps a sale that finished the game apart from
+        /// one that did not while the receipt is up, so nothing the player sees may be read from it then.
+        /// </summary>
+        public CoffeeSale LastSale { get; private set; } = CoffeeSale.None;
+
+        /// <summary>
         /// Set by the menu UI while it exists: it reads the pause key itself (Esc also means
         /// "back" in its sub-pages), so the rider must not toggle pause on the same press.
         /// </summary>
@@ -64,6 +76,15 @@ namespace Shredsquatch.Core
         /// </summary>
         public event Action<TargetScore> OnTargetScored;
 
+        /// <summary>
+        /// The rider asked for a coffee: TooPoor, or a sale. Raised before a sale pauses the run, so
+        /// the menu knows to put the receipt up in place of the pause page.
+        /// </summary>
+        public event Action<CoffeeSale> OnCoffeeSale;
+
+        // The animals and the slaloms report on static events: this keeps the run's counts of them
+        private readonly RunCounter _counter = new RunCounter();
+
         // A first best of a few metres is not worth a fanfare
         private const float MinBestToCelebrateKm = 0.5f;
 
@@ -75,7 +96,7 @@ namespace Shredsquatch.Core
         private bool _runRecorded = true;   // nothing to record until a run starts
 
         // Distance tracking
-        private Vector3 _startPosition;
+        private double _startCourseZ;   // course z of the rider as the run starts, wherever the world has moved to since
         private float _lastDistanceUpdate;
 
         private void Awake()
@@ -89,6 +110,7 @@ namespace Shredsquatch.Core
             DontDestroyOnLoad(gameObject);
 
             LoadProgress();
+            _counter.Listen(this);
         }
 
         private void Start()
@@ -102,6 +124,8 @@ namespace Shredsquatch.Core
 
         private void OnDestroy()
         {
+            _counter.Stop();
+
             if (ErrorRecoveryManager.Instance != null)
             {
                 ErrorRecoveryManager.Instance.UnregisterRecoverable(this);
@@ -132,6 +156,10 @@ namespace Shredsquatch.Core
             _lastDistanceUpdate = 0f;
             _runRecorded = false;
             _bestBeaten = false;
+            LastSale = CoffeeSale.None;
+
+            // Every run starts where the world began, before anyone hears that one has started
+            CourseOrigin.Reset();
 
             SetState(GameState.Playing);
             SafeExecution.TryInvoke(OnRunStarted, "OnRunStarted");
@@ -139,7 +167,7 @@ namespace Shredsquatch.Core
             // OnRunStarted handlers move the rider back to the spawn point, so measure from there
             if (_player != null)
             {
-                _startPosition = _player.position;
+                _startCourseZ = CourseOrigin.CourseZ(_player.position.z);
             }
         }
 
@@ -159,6 +187,25 @@ namespace Shredsquatch.Core
                 SetState(GameState.Playing);
                 Time.timeScale = 1f;
             }
+        }
+
+        /// <summary>
+        /// The rider reached the coffee bar. Only while riding (None otherwise). With too few coins
+        /// nothing is sold and the ride goes on. A sale takes the coins, raises OnCoffeeSale and then
+        /// pauses for the receipt. The sale that finishes the game (SoldAndDone) saves the run here
+        /// and now, so closing the page on the receipt loses nothing; the menu then ends the run
+        /// with RunEndReason.Coffee. Call it once per visit; the caller can ignore the answer.
+        /// </summary>
+        public CoffeeSale BuyCoffee()
+        {
+            if (_currentState != GameState.Playing) return CoffeeSale.None;
+
+            LastSale = CurrentRun.BuyCoffee();
+            if (LastSale == CoffeeSale.SoldAndDone) RecordRun(RunEndReason.Coffee);
+
+            SafeExecution.TryInvoke(OnCoffeeSale, LastSale, "OnCoffeeSale");
+            if (LastSale != CoffeeSale.TooPoor) PauseGame();
+            return LastSale;
         }
 
         public void EndRun()
@@ -234,6 +281,9 @@ namespace Shredsquatch.Core
                 RecordRun(RunEndReason.Quit);
             }
 
+            // The title sits over the start, so the world goes back to where it began
+            CourseOrigin.Reset();
+
             Time.timeScale = 1f;
             SetState(GameState.MainMenu);
 
@@ -256,8 +306,9 @@ namespace Shredsquatch.Core
             // Calculate distance in kilometers using Z-axis (downhill direction)
             // This accurately tracks how far down the mountain the player has traveled
             // Using Max ensures we only count forward progress (can't go backwards)
-            float downhillDistance = Mathf.Max(0f, _player.position.z - _startPosition.z);
-            CurrentRun.Distance = downhillDistance / 1000f; // Convert to km
+            // On the course, not in the world: the world moves back under a long run (CourseOrigin)
+            double downhillDistance = Math.Max(0.0, CourseOrigin.CourseZ(_player.position.z) - _startCourseZ);
+            CurrentRun.Distance = (float)(downhillDistance / 1000.0); // Convert to km
 
             if (!_bestBeaten && Progress.BestDistance >= MinBestToCelebrateKm && CurrentRun.Distance > Progress.BestDistance)
             {
@@ -277,6 +328,7 @@ namespace Shredsquatch.Core
         {
             CurrentRun.AddPoints(source, points);
             CurrentRun.TrickCount++;
+            if (source == ScoreSource.Trick && points > CurrentRun.BestTrick) CurrentRun.BestTrick = points;
 
             if (comboLength > CurrentRun.MaxCombo)
             {
@@ -405,6 +457,9 @@ namespace Shredsquatch.Core
                 // Bank whatever the interrupted run achieved (this also saves)
                 SafeExecution.Try(() => RecordRun(RunEndReason.Quit), "RecoveryRecord");
 
+                // The world goes back to where it began before anyone hears of the title
+                CourseOrigin.Reset();
+
                 // Return to menu, and to the top of the mountain like any other way back to it
                 _currentState = GameState.MainMenu;
                 SafeExecution.TryInvoke(OnStateChanged, _currentState, "RecoveryStateChange");
@@ -415,6 +470,7 @@ namespace Shredsquatch.Core
             CurrentRun.Reset();
             _lastDistanceUpdate = 0f;
             _runRecorded = true;
+            LastSale = CoffeeSale.None;
 
             Debug.Log("[GameManager] Recovery complete - returned to safe state");
         }

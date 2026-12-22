@@ -69,7 +69,7 @@ namespace Shredsquatch.Tests.Editor
             foreach (int seed in Seeds)
             {
                 // The couloir and the tree line of the first two cycles, and the hand-overs between them
-                foreach (double z0 in new[] { 10240.0, 10752, 11264, 11776, 12288, 12800, 15360, 16384, 16896, 17408 })
+                foreach (double z0 in new[] { 12544.0, 13056, 13568, 14080, 14592, 15104, 22912, 23936, 24448, 24960 })
                 {
                     List<TerrainFeatures.TrailCoin> whole = Coins(seed, -640, z0, 640, z0 + 512);
                     List<TerrainFeatures.TrailCoin> again = Coins(seed, -640, z0, 640, z0 + 512);
@@ -214,11 +214,11 @@ namespace Shredsquatch.Tests.Editor
             {
                 // Nothing above the high country, whatever the rectangle
                 Assert.AreEqual(0, Coins(seed, -2000, -500, 2000, CourseMap.HighCountryZ).Count);
-                Assert.AreEqual(0, Coins(seed, 100, 12000, 100, 13000).Count, "an empty rectangle");
-                Assert.AreEqual(0, TerrainFeatures.CoinTrailsInRect(seed, -100, 11000, 100, 11500, null), "nowhere to put them");
+                Assert.AreEqual(0, Coins(seed, 100, 13000, 100, 14000).Count, "an empty rectangle");
+                Assert.AreEqual(0, TerrainFeatures.CoinTrailsInRect(seed, -100, 13000, 100, 13500, null), "nowhere to put them");
 
                 int couloir = 0, treeLine = 0;
-                foreach (TerrainFeatures.TrailCoin c in Coins(seed, -1000, 0, 1000, 35000))
+                foreach (TerrainFeatures.TrailCoin c in Coins(seed, -1000, 0, 1000, 40000))
                 {
                     CourseSection section = CourseMap.SectionAt(c.Z);
                     if (section == CourseSection.Couloir) couloir++;

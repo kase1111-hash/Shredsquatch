@@ -54,6 +54,15 @@ namespace Shredsquatch.Tricks
         /// <summary>The longest hop (s) off a grouped line that may still land back on it and carry the grind on.</summary>
         public const float HopTime = 1.5f;
 
+        /// <summary>A grouped line longer than this in all (m) is a long line: GrindBalance's slow lean, and a fall pays its metres.</summary>
+        public const float LongLine = 40f;
+
+        /// <summary>Whether a line is a long one: grouped (GrindSurface.LineGroup) and more than LongLine in all (GrindSurface.GroupLength).</summary>
+        public static bool IsLong(int lineGroup, float groupLength)
+        {
+            return lineGroup != 0 && groupLength > LongLine;
+        }
+
         /// <summary>Points a metre of grinding pays on this type: FallenPine 30, FenceRail 40, LogPile 35, MetalBarrier 45, CabinRidge 45, PipeRail 50, ChairliftCable 30, Bench 60, Ledge 45, Cable 30, else 40.</summary>
         public static float PointsPerMetre(RailType t)
         {

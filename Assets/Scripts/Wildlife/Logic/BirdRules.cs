@@ -54,6 +54,9 @@ namespace Shredsquatch.Wildlife
         public const double ForestChance = 0.12;
         public const double ExtremeChance = 0.10;
 
+        /// <summary>The high country's tree line has a tall tree every few metres, so far fewer of them hold birds.</summary>
+        public const double TreeLineChance = 0.03;
+
         /// <summary>Where the zones start down the slope, metres (the terrain's own Forest and Extreme lines).</summary>
         public const double ForestStartZ = 2000;
         public const double ExtremeStartZ = 5000;
@@ -91,17 +94,18 @@ namespace Shredsquatch.Wildlife
         {
             if (z < ForestStartZ) return TutorialChance;
             if (z < ExtremeStartZ) return ForestChance;
+            if (z > WildlifeRules.LimitZ && WildlifeRange.Contains(z)) return TreeLineChance;
             return ExtremeChance;
         }
 
         /// <summary>
         /// Does the tree at z hold a flock? roll is the tree's own roll (Roll of its cells, salt
         /// WildlifeRules.SaltBirdTree), so a tree is the same all run. Birds keep to the same
-        /// stretch of the mountain as every animal.
+        /// stretches of the course as every animal.
         /// </summary>
         public static bool TreeHasFlock(double roll, double z)
         {
-            if (z < WildlifeRules.StartZ || z > WildlifeRules.LimitZ) return false;
+            if (!WildlifeRange.Contains(z)) return false;
             return roll < TreeChance(z);
         }
 

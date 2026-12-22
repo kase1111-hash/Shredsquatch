@@ -684,8 +684,9 @@ namespace Shredsquatch.Art
                 Slab(Solids, LX(Math.Min(da, db)), LX(Math.Max(da, db)), lz0, lz1, top0 - 0.25f, top0, top1 - 0.25f, top1);
             }
 
-            private void Ledge(in TownItem ledge)
+            private void Ledge(in TownItem item)
             {
+                TownItem ledge = TownLayout.Coping(item);
                 double z0 = ledge.Z - ledge.Length * 0.5, z1 = ledge.Z + ledge.Length * 0.5;
                 LedgeTop(ledge, _ground, out float y0, out float y1);
                 P(Solids, "Trim");

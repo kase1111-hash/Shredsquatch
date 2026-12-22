@@ -107,6 +107,7 @@ namespace Shredsquatch.Terrain
             _initialized = true;
 
             _chunkContainer = new GameObject("TerrainChunks").transform;
+            CourseOrigin.Shifted += HandleShifted;
 
             // Create default snow material if none assigned
             if (_terrainMaterial == null)
@@ -134,6 +135,8 @@ namespace Shredsquatch.Terrain
 
         private void OnDestroy()
         {
+            CourseOrigin.Shifted -= HandleShifted;
+
             if (ErrorRecoveryManager.Instance != null)
             {
                 ErrorRecoveryManager.Instance.UnregisterRecoverable(this);
@@ -184,7 +187,10 @@ namespace Shredsquatch.Terrain
                 {
                     PlantEdgeTrees(EdgeTreesPerFrame);
                     ContinueCourseDressing();
+                    RockFaces_Continue();
                     Ws0_ContinueTown();
+                    Sections_Continue();
+                    RailLines_Continue();
                 }
             }
         }
@@ -355,6 +361,10 @@ namespace Shredsquatch.Terrain
                 Ws0_AddTown(chunk, coord);
                 Ws0_AddLifts(chunk, coord);
                 Ws0_AddSlalom(chunk, coord);
+
+                // The boulder field, the cliffs, the trick park and the main lodge
+                Sections_Add(chunk, coord);
+                RailLines_AddChunk(chunk, coord);
             }
             finally
             {
@@ -514,6 +524,7 @@ namespace Shredsquatch.Terrain
                 {
                     int x = xa - 1;
                     float shaped = useCurve ? _heightCurve.Evaluate(heightMap[xa, ya]) : heightMap[xa, ya];
+                    if (useFeatures) shaped = CourseMap.SettleNoise(_features, shaped, (baseX + x) * spacing - half, wz);
                     float feature = useFeatures
                         ? (float)(TerrainFeatures.HeightOffset(_seed, _features, (baseX + x) * spacing - half, wz) / _heightMultiplier)
                         : 0f;
@@ -705,26 +716,23 @@ namespace Shredsquatch.Terrain
 
         /// <summary>
         /// True where the scattered trees and rocks must not stand: runs, the glacier's ice, and the
-        /// couloir, the tree line and the mogul field (SectionClearsScatter).
+        /// course sections that dress themselves (SectionClearsScatter).
         /// </summary>
         private bool IsTreeCleared(double wx, double wz)
         {
             return RunClearsTrees(wx, wz) || GlacierClearsTrees(wx, wz) || SectionClearsScatter(wz);
         }
 
-        // The town, the couloir, the tree line and the mogul field are dressed by the course (no scattered trees, rocks, ramps or rails)
+        // Most sections past the first town are dressed by the course (no scattered trees, rocks, ramps or rails)
         private static bool SectionClearsScatter(double worldZ)
         {
-            CourseSection section = CourseMap.SectionAt(worldZ);
-            return section == CourseSection.Town || section == CourseSection.Couloir
-                || section == CourseSection.TreeLine || section == CourseSection.Moguls;
+            return CourseMap.HasFlagAt(worldZ, SectionFlags.NoScatter);
         }
 
-        // The seeded coin lines would cross the town's streets, the couloir's walls and the tree line's trunks: those sections have their own trails
+        // The seeded coin lines would cross the town's streets, the couloir's walls and the tree line's trunks: such sections have their own trails
         private static bool SectionKeepsCoinsOff(double worldZ)
         {
-            CourseSection section = CourseMap.SectionAt(worldZ);
-            return section == CourseSection.Town || section == CourseSection.Couloir || section == CourseSection.TreeLine;
+            return CourseMap.HasFlagAt(worldZ, SectionFlags.NoCoins);
         }
 
         /// <summary>The park materials (tinted copies of the terrain material), created on first use; for the town, lifts and kickers built outside this class.</summary>
@@ -1020,28 +1028,50 @@ namespace Shredsquatch.Terrain
                 Ws0_ForgetTown(chunk);
                 Ws0_ForgetLifts(chunk);
                 Ws0_ForgetSlalom(chunk);
+                Sections_Forget(chunk);
+                RailLines_ForgetChunk(chunk);
                 chunk.Clear();
                 Destroy(chunk.gameObject);
                 _chunks.Remove(coord);
             }
         }
 
+        // The world moved (CourseOrigin): the chunks go with it, and everything on them as their children
+        private void HandleShifted(Vector3 delta)
+        {
+            if (this == null) return;
+            foreach (KeyValuePair<Vector2Int, TerrainChunk> loaded in _chunks)
+            {
+                if (loaded.Value != null) loaded.Value.transform.position = GetChunkWorldPosition(loaded.Key);
+            }
+        }
+
+        // The chunk under a world position. Chunk coordinates count along the course, wherever the
+        // world has moved to.
         private Vector2Int GetChunkCoord(Vector3 position)
         {
             // Chunks are centred on coord * size, so round (not floor) to find the one underfoot
             return new Vector2Int(
                 Mathf.RoundToInt(position.x / _chunkSize),
-                Mathf.RoundToInt(position.z / _chunkSize)
+                (int)System.Math.Round(CourseOrigin.CourseZ(position.z) / _chunkSize)
             );
         }
 
+        // Where a chunk stands in the world. Its vertices keep the course's own heights, so the
+        // chunk stands as far above them as the world has been raised.
         private Vector3 GetChunkWorldPosition(Vector2Int coord)
         {
             return new Vector3(
                 coord.x * _chunkSize,
-                0,
-                coord.y * _chunkSize
+                CourseOrigin.WorldY(0.0),
+                CourseOrigin.WorldZ(coord.y * (double)_chunkSize)
             );
+        }
+
+        // A world z measured from the middle of the chunk at row
+        private float ChunkLocalZ(float worldZ, int row)
+        {
+            return (float)(CourseOrigin.CourseZ(worldZ) - row * (double)_chunkSize);
         }
 
         private enum TerrainZone
@@ -1124,7 +1154,7 @@ namespace Shredsquatch.Terrain
                 return false;
             }
 
-            height = chunk.SampleHeight(worldX - coord.x * _chunkSize, worldZ - coord.y * _chunkSize);
+            height = CourseOrigin.WorldY(chunk.SampleHeight(worldX - coord.x * _chunkSize, ChunkLocalZ(worldZ, coord.y)));
             return true;
         }
 
@@ -1163,6 +1193,9 @@ namespace Shredsquatch.Terrain
             {
                 Vector2Int coord = _chunksToGenerate.Dequeue();
                 _queuedChunks.Remove(coord);
+
+                // Left over from where the rider was before being put here
+                if (HorizontalDistanceToChunk(coord) > UnloadRadius) continue;
 
                 if (!_chunks.ContainsKey(coord))
                 {

@@ -245,6 +245,8 @@ namespace Shredsquatch.Tests.Editor
                     for (double z = 0; z < 12000; z += 10)
                     {
                         if (CourseMap.CouloirWall(seed, x, z) > 0) continue;   // steep by design: CourseMapTests
+                        // A drop's own step is an edge under its cap, not a slope: CliffStepTests checks it
+                        if (CliffStep.InStep(seed, s, x, z, 0.5)) continue;
 
                         double gx = TerrainFeatures.HeightOffset(seed, s, x + 0.5, z) - TerrainFeatures.HeightOffset(seed, s, x - 0.5, z);
                         double gz = TerrainFeatures.HeightOffset(seed, s, x, z + 0.5) - TerrainFeatures.HeightOffset(seed, s, x, z - 0.5);

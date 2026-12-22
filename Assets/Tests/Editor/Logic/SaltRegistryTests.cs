@@ -10,7 +10,7 @@ namespace Shredsquatch.Tests.Editor
     /// <summary>
     /// The placement salts: every int constant named Salt* in the game's code. Two placements
     /// sharing a salt would roll the same dice and line up with each other, so every salt is used
-    /// once. The old salts keep their ranges; new ones come from 180-255, in the block of the
+    /// once. The old salts keep their ranges; new ones come from 180 up to NewLast, in the block of the
     /// feature that owns them.
     /// </summary>
     [TestFixture]
@@ -33,15 +33,21 @@ namespace Shredsquatch.Tests.Editor
         };
 
         private const int NewFirst = 180;
-        private const int NewLast = 255;
+        private const int NewLast = 379;
 
         /// <summary>
         /// Who owns a type's salts, by the type's namespace and name, and the owner's block
         /// (inclusive). The first match wins; a type that matches none salts from the shared block
-        /// (250-255).
+        /// (250-255). From 256 on the blocks are the lodge and cliffs batch's.
         /// </summary>
         private static readonly (string Owner, Func<Type, bool> Match, int First, int Last)[] Blocks =
         {
+            ("rock faces", t => Starts(t, "RockFace", "CliffStep"), 260, 269),
+            ("glacier and boulder field", t => Starts(t, "Glacier", "Crevasse", "Boulder", "Creek"), 290, 309),
+            ("couloir", t => Starts(t, "CourseMap", "Couloir", "Gully"), 310, 319),
+            ("cliff section", t => Starts(t, "Cliff"), 320, 339),
+            ("trick park", t => Starts(t, "TrickPark"), 340, 354),
+            ("main lodge", t => Starts(t, "Lodge"), 355, 379),
             ("town", t => InNamespace(t, "Shredsquatch.Town") || Starts(t, "Town", "Car", "Traffic", "Vehicle") && !Starts(t, "Carve"), 180, 199),
             ("lifts", t => InNamespace(t, "Shredsquatch.Lifts") || Starts(t, "Lift"), 200, 209),
             ("slalom", t => InNamespace(t, "Shredsquatch.Slalom") || Starts(t, "Slalom", "Flag"), 210, 219),
@@ -51,6 +57,7 @@ namespace Shredsquatch.Tests.Editor
             ("crash", t => Starts(t, "Wipeout", "Tumble", "Crash", "RiderRelocation"), 230, 234),
             ("carving", t => Starts(t, "Carve", "Track", "Snowboard"), 240, 244),
             ("input", t => Starts(t, "Control", "Trigger", "Touch", "Input"), 245, 249),
+            ("animals", t => InNamespace(t, "Shredsquatch.Wildlife"), 280, 284),
             ("shared", t => true, 250, 255)
         };
 
@@ -116,7 +123,7 @@ namespace Shredsquatch.Tests.Editor
         {
             var stray = AllSalts().Where(s => !(s.Value >= NewFirst && s.Value <= NewLast)
                 && !OldRanges.Any(r => s.Value >= r[0] && s.Value <= r[1])).Select(s => s.ToString()).ToList();
-            Assert.That(stray, Is.Empty, "Salts outside the old ranges and 180-255:\n" + string.Join("\n", stray));
+            Assert.That(stray, Is.Empty, "Salts outside the old ranges and 180-379:\n" + string.Join("\n", stray));
         }
 
         [Test]

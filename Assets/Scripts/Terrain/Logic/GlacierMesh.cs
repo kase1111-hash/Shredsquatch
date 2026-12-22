@@ -12,9 +12,10 @@ namespace Shredsquatch.Terrain
     }
 
     /// <summary>
-    /// How the glacier changes a chunk's mesh, as pure functions of world position: which cells
-    /// are drawn as ice, which are left out altogether (the crevasses), and the triangle lists
-    /// that follow. Every cell is judged at its world centre, so the two chunks either side of an
+    /// How the glacier, and the course sections past it, change a chunk's mesh, as pure functions
+    /// of world position: which cells are drawn as ice (the glacier and the boulder field's creeks),
+    /// which are left out altogether (the crevasses, and CourseMap.CellHole's), and the triangle
+    /// lists that follow. Every cell is judged at its world centre, so the two chunks either side of an
     /// edge always agree and a rebuilt chunk gets the same mesh. Crevasse edges lie on the 4 m
     /// quad grid, so at 4 m and 2 m vertex spacing the holes are exactly GlacierLayout's crevasse
     /// quads.
@@ -61,7 +62,10 @@ namespace Shredsquatch.Terrain
             return (cell + 0.5) * spacing - chunkSize * 0.5;
         }
 
-        /// <summary>True when some ice lies between minZ and maxZ (so the chunk there needs a plan).</summary>
+        /// <summary>
+        /// True when some ice may lie between minZ and maxZ (so the chunk there needs a plan): an ice
+        /// field, or the boulder field, whose creeks are ice.
+        /// </summary>
         public static bool MayHoldIce(int seed, TerrainFeatureSettings s, double minZ, double maxZ)
         {
             if (!GlacierLayout.Enabled(s) || maxZ <= GlacierLayout.StartZ) return false;
@@ -73,8 +77,21 @@ namespace Shredsquatch.Terrain
                 double start = GlacierLayout.FieldStart(band);
                 double end = GlacierLayout.FieldEnd(seed, band);
                 if (start < maxZ && end > minZ) return true;
+
+                if (!s.Sections) continue;
+                CourseSpan boulders = CourseMap.Span(CourseSection.Boulders, band);
+                if (boulders.Start < maxZ && boulders.End > minZ) return true;
             }
             return false;
+        }
+
+        /// <summary>
+        /// True when some cells between minZ and maxZ may be left out by a course section
+        /// (CourseMap.CellHole): wherever a section shapes its own ground.
+        /// </summary>
+        public static bool MayHoldHoles(TerrainFeatureSettings s, double minZ, double maxZ)
+        {
+            return s != null && s.Enabled && s.Sections && CourseMap.AnyHasFlag(minZ, maxZ, SectionFlags.OwnGround);
         }
 
         /// <summary>
@@ -82,10 +99,11 @@ namespace Shredsquatch.Terrain
         /// there is none, that is IceAmount alone. Across the fades at the ends of a field the
         /// edge is a ragged line: it wanders across the slope in long waves around IceAmount 0.5,
         /// and is decided quad by quad, so the snow gives way to the ice in bites, not along a ruler.
+        /// A creek has no fade: its cells are ice or they are not.
         /// </summary>
         public static bool IsIce(int seed, TerrainFeatureSettings s, double x, double z)
         {
-            double ice = GlacierLayout.IceAmount(seed, s, z);
+            double ice = GlacierLayout.IceAmount(seed, s, x, z);
             if (ice <= 0) return false;
             if (ice >= 1) return true;
             return ice >= EdgeThreshold(seed, x, z);
@@ -127,7 +145,7 @@ namespace Shredsquatch.Terrain
         }
 
         /// <summary>
-        /// The glacier plan for a chunk's mesh of resolution x resolution vertices: one cell per
+        /// The plan for a chunk's mesh of resolution x resolution vertices: one cell per
         /// quad between vertices, row by row from the uphill edge (cells[j * (resolution - 1) + i]).
         /// Null when the chunk has no ice and no holes, which then is built exactly as before.
         /// </summary>
@@ -139,7 +157,9 @@ namespace Shredsquatch.Terrain
             int n = resolution - 1;
             double minZ = VertexCoord(coordZ, chunkSize, resolution, 0);
             double maxZ = VertexCoord(coordZ, chunkSize, resolution, n);
-            if (!MayHoldIce(seed, s, minZ, maxZ)) return null;
+            bool mayIce = MayHoldIce(seed, s, minZ, maxZ);
+            bool mayHoles = MayHoldHoles(s, minZ, maxZ);
+            if (!mayIce && !mayHoles) return null;
 
             double minX = VertexCoord(coordX, chunkSize, resolution, 0);
             double maxX = VertexCoord(coordX, chunkSize, resolution, n);
@@ -152,15 +172,22 @@ namespace Shredsquatch.Terrain
             for (int j = 0; j < n; j++)
             {
                 double z = CellCentre(coordZ, chunkSize, resolution, j);
-                double ice = GlacierLayout.IceAmount(seed, s, z);
                 int qb = (int)Math.Floor(z / GlacierLayout.Quad);
+
+                // On the glacier the ice is the same right along the row; in the boulder field each
+                // cell has its own
+                bool across = GlacierLayout.IceVariesAcross(s, z);
+                double rowIce = across ? 0 : GlacierLayout.IceAmount(seed, s, minX, z);
+                bool holes = mayHoles && CourseMap.HasFlagAt(z, SectionFlags.OwnGround);
 
                 for (int i = 0; i < n; i++)
                 {
                     double x = CellCentre(coordX, chunkSize, resolution, i);
+                    int qa = (int)Math.Floor(x / GlacierLayout.Quad);
+                    double ice = across ? GlacierLayout.IceAmount(seed, s, x, z) : rowIce;
                     GlacierCell cell = GlacierCell.Snow;
 
-                    if (crevasses.Count > 0 && InAny(crevasses, (int)Math.Floor(x / GlacierLayout.Quad), qb))
+                    if ((crevasses.Count > 0 && InAny(crevasses, qa, qb)) || (holes && CourseMap.CellHole(seed, qa, qb)))
                     {
                         cell = GlacierCell.Hole;
                     }

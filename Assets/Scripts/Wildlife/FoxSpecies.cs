@@ -1,4 +1,5 @@
 using UnityEngine;
+using Shredsquatch.Core;
 
 namespace Shredsquatch.Wildlife
 {
@@ -117,6 +118,15 @@ namespace Shredsquatch.Wildlife
             return _warmStep - 1 >= _foxes.Length;
         }
 
+        internal override void Shift(Vector3 delta)
+        {
+            for (int i = 0; i < _foxes.Length; i++)
+            {
+                SnowFox fox = _foxes[i];
+                if (fox != null && fox.IsActive) fox.Shift(delta);
+            }
+        }
+
         private void TickFoxes(float dt, bool coasting)
         {
             for (int i = 0; i < _foxes.Length; i++)
@@ -131,7 +141,7 @@ namespace Shredsquatch.Wildlife
         private void Schedule()
         {
             WildlifeDirector director = Director;
-            float riderZ = director.RiderPosition.z;
+            var riderZ = (float)CourseOrigin.CourseZ(director.RiderPosition.z);
             if (!_scheduled)
             {
                 _schedule.Start(director.Seed);
@@ -193,7 +203,7 @@ namespace Shredsquatch.Wildlife
         private bool CanStand(float x, float z, float ahead, out Vector3 ground)
         {
             ground = default;
-            if (!FoxRules.MayPlaceAt(z)) return false;
+            if (!FoxRules.MayPlaceAt(CourseOrigin.CourseZ(z))) return false;
 
             WildlifeDirector director = Director;
             if (!director.IsOpenSnow(x, z, true)) return false;

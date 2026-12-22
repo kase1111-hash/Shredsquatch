@@ -161,8 +161,8 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(new[] { 0, 1, 2, 3, 4 }, Values<SlalomMoment>());
             Assert.AreEqual(new[] { "ChairHop", "CabinHop", "KnockOff" }, Enum.GetNames(typeof(LiftMoment)));
             Assert.AreEqual(new[] { 0, 1, 2 }, Values<LiftMoment>());
-            Assert.AreEqual(new[] { "None", "Escaped", "GaveUp", "Respawned", "Spawned" }, Enum.GetNames(typeof(ChaseMoment)));
-            Assert.AreEqual(new[] { 0, 1, 2, 3, 4 }, Values<ChaseMoment>());
+            Assert.AreEqual(new[] { "None", "Escaped", "GaveUp", "Respawned", "Spawned", "SteppedUp" }, Enum.GetNames(typeof(ChaseMoment)));
+            Assert.AreEqual(new[] { 0, 1, 2, 3, 4, 5 }, Values<ChaseMoment>());
             Assert.AreEqual(new[] { "Waiting", "Hunting", "Gone" }, Enum.GetNames(typeof(ChasePhase)));
         }
 

@@ -4,7 +4,7 @@ namespace Shredsquatch.Terrain
 {
     public static partial class TerrainFeatures
     {
-        // Cliff jumps: the drop's shape, bigger, with rock bands on the face beside the landing
+        // Cliff jumps: the drop's shape, bigger, falling most of its height down a vertical face of rock (CliffStep)
         public const double CliffCore = 14;
         public const double CliffShoulder = 32;
         public const double CliffTable = 12;
@@ -39,8 +39,9 @@ namespace Shredsquatch.Terrain
         ///
         /// Forest cliffs (from 2 km) stand 10 m, Extreme ones (from 5 km) 13 m on wider shoulders.
         /// The run-up is long enough (more than 7 times the height) that it never climbs more than
-        /// 3% against the mountain's grade, the landing stays under 0.56 with it, and nothing
-        /// beside the lip passes 0.72.
+        /// 3% against the mountain's grade, and nothing beside the lip passes 0.72 but the step itself:
+        /// CliffStep.CliffShare of the height falls in the one 4 m cell below the lip row, behind the rock
+        /// face, and the rest is the landing's gentle slope. LipZ is a grid row (a multiple of 4 m).
         /// </summary>
         private static bool TryGetCliff(int seed, TerrainFeatureSettings s, int i, int j, out DropFeature d)
         {
@@ -62,13 +63,14 @@ namespace Shredsquatch.Terrain
             d.Runout = CliffClearEnd - d.Landing;
             d.Core = CliffCore;
             d.Shoulder = big ? CliffShoulderExtreme : CliffShoulder;
+            d.StepShare = CliffStep.CliffShare;
 
             d.LipX = (i + 0.5) * DropCellX + (2 * U01(seed, i, j, SaltCliffX) - 1) * CliffSpreadX;
 
             // The same placement down the cell as a drop's
             double zMin = j * DropCellZ + 8 + d.RunUp + d.Table + 16;
             double zMax = (j + 1) * DropCellZ - 8 - d.Landing - 16;
-            d.LipZ = zMin + U01(seed, i, j, SaltCliffZ) * (zMax - zMin);
+            d.LipZ = OnGrid(zMin + U01(seed, i, j, SaltCliffZ) * (zMax - zMin), zMin, zMax);
 
             if (d.LipZ - d.RunUp - d.Table < FullZ) return false;
 

@@ -45,6 +45,7 @@ namespace Shredsquatch.Modes
         private Material _rockMaterial;
         private int _groundMask;
         private bool _active;
+        private readonly IndoorHold _indoors = new IndoorHold(WindShelter.AfterSeconds);   // no boulders in the lodge
         private float _lastSmashSound = -10f;
 
         private void Awake()
@@ -52,6 +53,21 @@ namespace Shredsquatch.Modes
             _sim = new AvalancheSim(_seed);
             _groundMask = LayerMask.GetMask("Ground");
             if (_groundMask == 0) _groundMask = ~0;
+            CourseOrigin.Shifted += HandleShifted;
+        }
+
+        // The world moved: the boulders, and the snow under them, go with it
+        private void HandleShifted(Vector3 delta)
+        {
+            _sim.Shift(delta.z);
+            _stale.Clear();
+            foreach (KeyValuePair<int, Transform> pair in _bodies)
+            {
+                if (pair.Value != null) pair.Value.position += delta;
+                _stale.Add(pair.Key);
+            }
+            for (int i = 0; i < _stale.Count; i++) _ground[_stale[i]] += delta.y;
+            _stale.Clear();
         }
 
         private void Start()
@@ -64,6 +80,7 @@ namespace Shredsquatch.Modes
 
         private void OnDestroy()
         {
+            CourseOrigin.Shifted -= HandleShifted;
             if (GameManager.Instance != null)
             {
                 GameManager.Instance.OnRunStarted -= HandleRunStarted;
@@ -82,6 +99,7 @@ namespace Shredsquatch.Modes
         private void HandleRunStarted()
         {
             if (_sim != null) _sim.Reset();
+            _indoors.Reset();
             ReleaseAllBodies();
         }
 
@@ -103,6 +121,15 @@ namespace Shredsquatch.Modes
             // Paused or on the results screen: leave the boulders where they are
             if (gm.CurrentState != GameState.Playing) return;
             _active = true;
+
+            // In a building, and for a moment after: none is sent, and those on their way are gone
+            // (they know nothing of walls and would roll straight through the halls)
+            if (_indoors.Step(IndoorZone.Current != null, Time.deltaTime))
+            {
+                _sim.Clear();
+                if (_bodies.Count > 0) ReleaseAllBodies();
+                return;
+            }
 
             Vector3 riderPosition = _rider.position;
             Vector3 velocity = _physics.Velocity;

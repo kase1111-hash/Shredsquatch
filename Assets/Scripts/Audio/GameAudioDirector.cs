@@ -38,6 +38,7 @@ namespace Shredsquatch.Audio
         private const float DazedGrowlDelay = 2.5f;      // no snarl over its birdies; it wakes up cross
         private const float SasquatchMinDistance = 25f;  // full volume inside this range
         private const float SasquatchMaxDistance = 420f;
+        private const float CreditsMusicDuck = 0.6f;
         private const float FallMusicDuck = 0.15f;       // the music sinks away down a crevasse
 
         // Player
@@ -415,8 +416,8 @@ namespace Shredsquatch.Audio
             // The rider's nerves: a gasp at its first close approach, yelps while it is right behind
             Say(_mood.UpdateChase(Time.time, active, distance, stunned));
 
-            // Nothing of the chase reaches the bottom of a crevasse
-            if (!active || _falling) return;
+            // Nothing of the chase reaches the bottom of a crevasse, or comes indoors
+            if (!active || _falling || _sasquatch.IsWaitingOutside) return;
 
             // Heartbeat: faster and louder as it closes in
             if (distance < HeartbeatDistance)
@@ -499,6 +500,14 @@ namespace Shredsquatch.Audio
                     audio.SetMusicDuck(0.4f);
                     break;
                 case GameState.GameOver:
+                    // The credits, and the results after them, have the menu theme, turned down
+                    if (gm.LastEndReason == RunEndReason.Coffee)
+                    {
+                        AskForMusic(audio, MusicTrack.Menu);
+                        audio.SetMusicDuck(CreditsMusicDuck);
+                        break;
+                    }
+
                     // Silence makes the results land; the menu theme returns with the menu
                     if (_lastState != GameState.GameOver)
                     {
@@ -633,6 +642,9 @@ namespace Shredsquatch.Audio
             // The crevasse has had its fall and its squash; the dark stays silent
             if (reason == RunEndReason.Crevasse) return;
 
+            // The credits have music of their own
+            if (reason == RunEndReason.Coffee) return;
+
             // Let the catch roar ring before the sting
             if (reason == RunEndReason.Caught) Invoke(nameof(PlayGameOverSting), 1.1f);
             else PlayGameOverSting();
@@ -679,6 +691,11 @@ namespace Shredsquatch.Audio
 
         private void HandleAchievement(Achievement achievement)
         {
+            // The coffee that finishes the game saves the run while its receipt comes up: a sound
+            // there would tell it from any other coffee. The results page lists what it unlocked
+            GameManager gm = GameManager.Instance;
+            if (gm != null && gm.LastSale == CoffeeSale.SoldAndDone) return;
+
             // Several can unlock in the same frame (a run that ends on two milestones)
             float now = Time.unscaledTime;
             if (now - _lastAchievementTime < AchievementGap) return;

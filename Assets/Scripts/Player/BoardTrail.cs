@@ -49,6 +49,7 @@ namespace Shredsquatch.Player
             _physics = GetComponent<SnowboardPhysics>();
             _crash = GetComponent<CrashHandler>();
             _rails = GetComponent<RailGrindController>();
+            CourseOrigin.Shifted += HandleShifted;
         }
 
         private void Start()
@@ -62,11 +63,18 @@ namespace Shredsquatch.Player
 
         private void OnDestroy()
         {
+            CourseOrigin.Shifted -= HandleShifted;
             if (_physics != null) _physics.OnMotionReset -= HandleMotionReset;
             if (GameManager.Instance != null) GameManager.Instance.OnRunStarted -= HandleRunStarted;
             GameSettings.Changed -= Refresh;
 
             if (_material != null) Destroy(_material);
+        }
+
+        // The world moved, the rider and the ribbons' ends with it: what is already laid goes too
+        private void HandleShifted(Vector3 delta)
+        {
+            for (int i = 0; i < _ribbons.Length; i++) WorldShift.Move(_ribbons[i], delta);
         }
 
         private void HandleRunStarted()

@@ -120,6 +120,17 @@ namespace Shredsquatch.Modes
             return (rider.Z - boulder.Z) / closing;
         }
 
+        /// <summary>The world has moved by dz along the slope: every boulder with it.</summary>
+        public void Shift(float dz)
+        {
+            for (int i = 0; i < _boulders.Count; i++)
+            {
+                Boulder b = _boulders[i];
+                b.Z += dz;
+                _boulders[i] = b;
+            }
+        }
+
         public void Reset()
         {
             _boulders.Clear();
@@ -129,6 +140,17 @@ namespace Shredsquatch.Modes
             _nextWaveIn = FirstWaveDelay;
             _started = false;
             _nextId = 1;
+        }
+
+        /// <summary>
+        /// The rider is in a building: every boulder out is gone, with nothing to pay, and the clock of
+        /// the next wave stands still until Step is called again.
+        /// </summary>
+        public void Clear()
+        {
+            _boulders.Clear();
+            _events.Clear();
+            _spawned.Clear();
         }
 
         /// <summary>0 at the start of the avalanche, 1 from FullDifficultyKm on.</summary>

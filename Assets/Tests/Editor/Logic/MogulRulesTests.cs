@@ -13,8 +13,8 @@ namespace Shredsquatch.Tests.Editor
     [TestFixture]
     public class MogulRulesTests
     {
-        private const float Start = 12880f;
-        private const float End = 14080f;
+        private const float Start = 18160f;
+        private const float End = 19360f;
 
         [Test]
         public void EveryMogulSection_OfTheCourse_IsFound_WithItsCycle()
@@ -22,7 +22,7 @@ namespace Shredsquatch.Tests.Editor
             // Walk the course: each mogul section is found once, in order, a cycle apart
             int found = 0;
             float lastStart = float.NaN;
-            for (float z = 0f; z < 40000f; z += 10f)
+            for (float z = 0f; z < 61000f; z += 10f)
             {
                 if (!MogulRules.TryGetSection(z, out float start, out float end, out int cycle)) continue;
                 Assert.That(z, Is.InRange(start, end), "z is inside its section");
@@ -50,7 +50,7 @@ namespace Shredsquatch.Tests.Editor
 
             Assert.IsFalse(MogulRules.Due(Start + 10f, Start, End, 0, 0), "this section has had him");
             Assert.IsFalse(MogulRules.Due(Start + 10f, Start, End, 0, 3), "a teleport back does not bring him again");
-            Assert.IsTrue(MogulRules.Due(Start + 5080f + 10f, Start + 5080f, End + 5080f, 1, 0), "the next section does");
+            Assert.IsTrue(MogulRules.Due(Start + 10360f + 10f, Start + 10360f, End + 10360f, 1, 0), "the next section does");
             Assert.IsFalse(MogulRules.Due(float.NaN, Start, End, 0, -1));
         }
 

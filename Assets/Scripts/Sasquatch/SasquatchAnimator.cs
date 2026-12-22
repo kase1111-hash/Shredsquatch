@@ -15,7 +15,8 @@ namespace Shredsquatch.Sasquatch
     /// while repelled and a lunge when it catches the rider. The body's parts carry the models
     /// of SasquatchArt (a face, a crest and mane, claws), which move with them. A snowball stun
     /// leaves it reeling on top of that: swaying on sagging knees, head lolling round, arms hanging
-    /// limp, with a ring of gold stars circling over its head.
+    /// limp, with a ring of gold stars circling over its head. Off a cliff's edge it opens its arms and
+    /// legs for the fall, and up a wall it reaches overhead.
     /// </summary>
     public class SasquatchAnimator : MonoBehaviour
     {
@@ -74,9 +75,15 @@ namespace Shredsquatch.Sasquatch
         private bool _starsFailed;
         private float _starSpin;
 
+        // In the air off a cliff (or up a wall): how far into the leap's pose it is, and how much of that is a climb
+        private const float LeapFollowRate = 12f;
+        private float _leap;
+        private float _leapUp;
+
         private void Awake()
         {
             _ai = GetComponent<SasquatchAI>();
+            CourseOrigin.Shifted += HandleShifted;
             EnsureModel();
             ApplyPose(_gait.Pose);
 
@@ -88,8 +95,15 @@ namespace Shredsquatch.Sasquatch
             }
         }
 
+        // The world moved: how far it has come since the last frame is measured from the moved place
+        private void HandleShifted(Vector3 delta)
+        {
+            _lastPosition += delta;
+        }
+
         private void OnDestroy()
         {
+            CourseOrigin.Shifted -= HandleShifted;
             if (_ai != null)
             {
                 _ai.OnSpawn -= HandleSpawn;
@@ -171,6 +185,10 @@ namespace Shredsquatch.Sasquatch
             SasquatchPose pose = _gait.Step(_speed, repelled, dt);
             LeavePrints(phase, _gait.Phase, pose);
 
+            _leap = ProceduralAnimation.Damp(_leap, _ai != null && _ai.IsLeaping ? 1f : 0f, LeapFollowRate, dt);
+            _leapUp = ProceduralAnimation.Damp(_leapUp, _ai != null && _ai.IsLeapingUp ? 1f : 0f, LeapFollowRate, dt);
+            if (_leap > 0.001f) pose = Leaping(pose, _leap, _leapUp);
+
             UpdateDaze(dt);
             if (_daze > 0.001f) pose = Dazed(pose, _daze, _dazeTime);
 
@@ -185,7 +203,7 @@ namespace Shredsquatch.Sasquatch
             if (!left && !right) return;
 
             SnowTrackSystem tracks = SnowTrackSystem.Instance;
-            if (tracks == null || _model == null || _ai == null || !_ai.IsActive || _ai.IsStunned) return;
+            if (tracks == null || _model == null || _ai == null || !_ai.IsActive || _ai.IsStunned || _ai.IsLeaping) return;
 
             GameManager manager = GameManager.Instance;
             if (manager == null || manager.CurrentState != GameState.Playing) return;
@@ -265,6 +283,34 @@ namespace Shredsquatch.Sasquatch
             return pose;
         }
 
+        /// <summary>
+        /// Layer a leap over the gait's pose, weighted by amount. Falling, it opens out: arms up and wide,
+        /// legs apart, one ahead of the other to land on. Climbing (up toward 1), it reaches overhead with
+        /// both arms, its knees drawn up under it.
+        /// </summary>
+        private static SasquatchPose Leaping(SasquatchPose pose, float amount, float up)
+        {
+            Quaternion body = pose.BodyRotation;
+            Vector3 armLeft = Vector3.Lerp(new Vector3(-0.85f, 0.75f, 0.3f), new Vector3(-0.2f, 1.2f, 0.75f), up);
+            Vector3 armRight = Vector3.Lerp(new Vector3(0.85f, 0.75f, 0.3f), new Vector3(0.2f, 1.35f, 0.6f), up);
+            pose.ElbowLeft = ProceduralAnimation.SolveTwoBone(pose.ShoulderLeft,
+                Vector3.Lerp(pose.HandLeft, pose.ShoulderLeft + armLeft, amount), SasquatchGait.UpperArmLength,
+                SasquatchGait.ForearmLength, body * new Vector3(-0.6f, -0.2f, -1f), out pose.HandLeft);
+            pose.ElbowRight = ProceduralAnimation.SolveTwoBone(pose.ShoulderRight,
+                Vector3.Lerp(pose.HandRight, pose.ShoulderRight + armRight, amount), SasquatchGait.UpperArmLength,
+                SasquatchGait.ForearmLength, body * new Vector3(0.6f, -0.2f, -1f), out pose.HandRight);
+
+            Vector3 legLeft = Vector3.Lerp(new Vector3(-0.12f, -1.15f, 0.65f), new Vector3(-0.05f, -0.75f, 0.45f), up);
+            Vector3 legRight = Vector3.Lerp(new Vector3(0.12f, -1.05f, -0.45f), new Vector3(0.05f, -1.15f, -0.35f), up);
+            pose.KneeLeft = ProceduralAnimation.SolveTwoBone(pose.HipLeft,
+                Vector3.Lerp(pose.FootLeft, pose.HipLeft + legLeft, amount), SasquatchGait.ThighLength,
+                SasquatchGait.ShinLength, Vector3.forward, out pose.FootLeft);
+            pose.KneeRight = ProceduralAnimation.SolveTwoBone(pose.HipRight,
+                Vector3.Lerp(pose.FootRight, pose.HipRight + legRight, amount), SasquatchGait.ThighLength,
+                SasquatchGait.ShinLength, Vector3.forward, out pose.FootRight);
+            return pose;
+        }
+
         private static Vector3 LimpArm(Vector3 shoulder, Vector3 gaitHand, float side, Quaternion body, float amount,
             float time, out Vector3 hand)
         {
@@ -333,6 +379,8 @@ namespace Shredsquatch.Sasquatch
             _speed = 0f;
             _daze = 0f;
             _dazeTime = 0f;
+            _leap = 0f;
+            _leapUp = 0f;
             _gait.Reset();
             _gait.Roar();
         }

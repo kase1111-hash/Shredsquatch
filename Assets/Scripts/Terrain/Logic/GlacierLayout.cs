@@ -57,7 +57,7 @@ namespace Shredsquatch.Terrain
     /// crevasses are, and a rebuilt chunk gets the same ones.
     ///
     /// One band of ice and snow at the head of every course cycle (CourseMap): the glacier
-    /// section's first 900-1150 m are ice, then snow until the couloir. BandOf and FieldStart
+    /// section's first 1160-1300 m are ice, then snow until the boulder field. BandOf and FieldStart
     /// follow CourseMap's cycle. Ice fades in and out over Edge metres at each end of a field.
     /// Crevasses open only well inside a field: long holes on the 4 m quad grid, 8-12 m across
     /// and 104-128 m down the slope, in 64 m columns, so between them there is always at least
@@ -69,9 +69,9 @@ namespace Shredsquatch.Terrain
         /// <summary>Where the first ice field begins: late in a run, at dusk.</summary>
         public const double StartZ = 9000;
 
-        public const double BandLength = 1280;  // the glacier section's length (CourseMap.GlacierLength)
-        public const double MinIce = 900;
-        public const double MaxIce = 1150;
+        public const double BandLength = CourseMap.GlacierLength;
+        public const double MinIce = 1160;
+        public const double MaxIce = 1300;
         public const double Edge = 64;
 
         /// <summary>Drops, cliffs, park lines and runs keep this far uphill of the first ice.</summary>
@@ -118,10 +118,15 @@ namespace Shredsquatch.Terrain
             return FieldStart(band) + MinIce + (MaxIce - MinIce) * TerrainFeatures.U01(seed, band, 0, SaltBand);
         }
 
-        /// <summary>How icy the slope is at z: 0 (snow) to 1 (bare ice). The same all the way across.</summary>
-        public static double IceAmount(int seed, TerrainFeatureSettings s, double z)
+        /// <summary>
+        /// How icy the slope is at (x, z): 0 (snow) to 1 (bare ice). The same all the way across on the
+        /// glacier's own ice field; in the boulder field, whatever its creeks say (BoulderFieldLayout.IceAt:
+        /// 0 or 1, cell by cell). 0 everywhere else, and when the glacier is off.
+        /// </summary>
+        public static double IceAmount(int seed, TerrainFeatureSettings s, double x, double z)
         {
             if (!Enabled(s) || z < StartZ) return 0;
+            if (IceVariesAcross(s, z)) return BoulderFieldLayout.IceAt(seed, x, z);
 
             int band = BandOf(z);
             double start = FieldStart(band);
@@ -131,10 +136,19 @@ namespace Shredsquatch.Terrain
             return TerrainFeatures.Smooth(start, start + Edge, z) * (1 - TerrainFeatures.Smooth(end - Edge, end, z));
         }
 
-        /// <summary>True where the surface is ice rather than snow (drawn as ice, slippery to ride).</summary>
-        public static bool IceAt(int seed, TerrainFeatureSettings s, double z)
+        /// <summary>
+        /// True where the ice at z depends on x (the boulder field, whose creeks are ice). Elsewhere
+        /// IceAmount is the same for every x, so a row of points need ask it only once.
+        /// </summary>
+        public static bool IceVariesAcross(TerrainFeatureSettings s, double z)
         {
-            return IceAmount(seed, s, z) >= 0.5;
+            return s != null && s.Sections && CourseMap.SectionAt(z) == CourseSection.Boulders;
+        }
+
+        /// <summary>True where the surface is ice rather than snow (drawn as ice, slippery to ride).</summary>
+        public static bool IceAt(int seed, TerrainFeatureSettings s, double x, double z)
+        {
+            return IceAmount(seed, s, x, z) >= 0.5;
         }
 
         /// <summary>

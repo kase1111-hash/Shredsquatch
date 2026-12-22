@@ -135,8 +135,11 @@ namespace Shredsquatch.Wildlife
         /// <summary>A new fox this far ahead may be placed in view (it is a speck); a nearer one only out of sight.</summary>
         public const float UnseenAhead = 120f;
 
-        /// <summary>No fox is placed further down than this, and a running fox turns across the slope there.</summary>
-        public const float LastZ = WildlifeRules.LimitZ - 100f;
+        /// <summary>No fox is placed this close to the end of its stretch of snow, and a running fox turns across the slope there.</summary>
+        public const float EndMargin = 100f;
+
+        /// <summary>Where that is on the mountain.</summary>
+        public const float LastZ = WildlifeRules.LimitZ - EndMargin;
 
         #endregion
 
@@ -152,10 +155,16 @@ namespace Shredsquatch.Wildlife
             return dx * dx + dy * dy + dz * dz <= NearMissRange * NearMissRange;
         }
 
-        /// <summary>A fox may be placed this far down the slope: past the start, short of the glacier.</summary>
-        public static bool MayPlaceAt(float z)
+        /// <summary>A fox may be placed this far down the course: on one of the animals' stretches, short of its end.</summary>
+        public static bool MayPlaceAt(double z)
         {
-            return z >= WildlifeRules.StartZ && z <= LastZ;
+            return WildlifeRange.Contains(z) && !NearTheEnd(z);
+        }
+
+        /// <summary>The fox's snow is about to end.</summary>
+        public static bool NearTheEnd(double z)
+        {
+            return WildlifeRange.SnowLeft(z) < EndMargin;
         }
 
         /// <summary>

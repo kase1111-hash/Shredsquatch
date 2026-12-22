@@ -336,6 +336,8 @@ namespace Shredsquatch.Tricks
                 // Start grab
                 _currentTrick.Grab = (GrabType)grabInput;
                 _currentTrick.GrabStartTime = Time.time - _airStartTime;
+                RunStats run = GameManager.Instance != null ? GameManager.Instance.LiveRun : null;
+                if (run != null) run.Grabs++;
                 OnGrabStarted?.Invoke(_currentTrick.Grab);
             }
             else if (grabInput > 0 && _currentTrick.Grab == (GrabType)grabInput)
@@ -397,6 +399,8 @@ namespace Shredsquatch.Tricks
 
             LandingResult result = LandingJudge.Judge(_currentTrick.Rotation, _flip.Pitch, _fullSpinSeen, ontoGrind, isTrick);
             result.AirTime = airTime;
+            RunStats run = GameManager.Instance != null ? GameManager.Instance.LiveRun : null;
+            run?.RecordAir(airTime);
 
             if (result.Grade == LandingGrade.Crash)
             {

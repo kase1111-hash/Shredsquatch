@@ -1,0 +1,257 @@
+using System.Collections;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.TestTools;
+using UnityEngine.UI;
+using Shredsquatch.Core;
+using Shredsquatch.UI;
+using Shredsquatch.UI.Layout;
+using Shredsquatch.Wildlife;
+
+namespace Shredsquatch.Tests.PlayMode
+{
+    /// <summary>
+    /// A coffee, from the counter to the way out, with the menus up: no sale to a rider short of
+    /// coins; a sale pauses the run on the receipt in place of the pause page, which prints line by
+    /// line with the clock stopped; CONTINUE goes back to the ride, or, after the coffee that
+    /// finishes the game, on to the credits, the results and the title. That run is saved once, at
+    /// the counter.
+    /// </summary>
+    [TestFixture]
+    public class CoffeeSaleTests
+    {
+        private const string ProgressKey = "PlayerProgress";
+
+        private GameObject _gameManagerObj;
+        private GameObject _menusObj;
+        private GameManager _gameManager;
+        private GameFlowUI _menus;
+        private GameObject _eventSystemObj;
+        private string _savedProgress;
+        private int _runsRecorded;
+        private int _sales;
+
+        [UnitySetUp]
+        public IEnumerator SetUp()
+        {
+            // A hundred kilometres here must not become the machine's best run
+            _savedProgress = PlayerPrefs.HasKey(ProgressKey) ? PlayerPrefs.GetString(ProgressKey) : null;
+            ControlScheme.SetTouch(false);
+
+            bool hadEventSystem = Object.FindAnyObjectByType<EventSystem>() != null;
+            _gameManagerObj = new GameObject("GameManager");
+            _gameManager = _gameManagerObj.AddComponent<GameManager>();
+            _menusObj = new GameObject("GameFlowUI");
+            _menus = _menusObj.AddComponent<GameFlowUI>();
+            EventSystem made = hadEventSystem ? null : Object.FindAnyObjectByType<EventSystem>();
+            _eventSystemObj = made != null ? made.gameObject : null;
+
+            _runsRecorded = 0;
+            _sales = 0;
+            _gameManager.OnRunRecorded += () => _runsRecorded++;
+            _gameManager.OnCoffeeSale += _ => _sales++;
+
+            yield return null;
+            _gameManager.StartRun(GameMode.Standard);
+            yield return null;
+        }
+
+        [UnityTearDown]
+        public IEnumerator TearDown()
+        {
+            Time.timeScale = 1f;
+            if (_menusObj != null) Object.Destroy(_menusObj);
+            if (_gameManagerObj != null) Object.Destroy(_gameManagerObj);
+            if (_eventSystemObj != null) Object.Destroy(_eventSystemObj);
+            yield return null;
+
+            if (_savedProgress != null) PlayerPrefs.SetString(ProgressKey, _savedProgress);
+            else PlayerPrefs.DeleteKey(ProgressKey);
+            PlayerPrefs.Save();
+        }
+
+        [UnityTest]
+        public IEnumerator ShortOfCoins_NothingIsSold_AndTheRideGoesOn()
+        {
+            Has(99, 5f, 1000);
+
+            Assert.AreEqual(CoffeeSale.TooPoor, _gameManager.BuyCoffee());
+            yield return null;
+
+            Assert.AreEqual(1, _sales, "the HUD hears of it");
+            Assert.AreEqual(GameState.Playing, _gameManager.CurrentState);
+            Assert.AreEqual(1f, Time.timeScale);
+            Assert.IsFalse(_menus.IsMenuUp);
+            Assert.AreEqual(99, _gameManager.CurrentRun.CoinsHeld);
+
+            // The next pause is a pause
+            _gameManager.PauseGame();
+            Assert.IsTrue(IsUp(MenuLayout.PauseResume));
+            Assert.IsFalse(IsUp(MenuLayout.ReceiptPaper));
+        }
+
+        [UnityTest]
+        public IEnumerator AnOrdinaryCoffee_PrintsAReceipt_AndTheRideGoesOn()
+        {
+            Has(130, 12f, 5000);
+
+            Assert.AreEqual(CoffeeSale.Sold, _gameManager.BuyCoffee());
+            Assert.AreEqual(GameState.Paused, _gameManager.CurrentState);
+            Assert.AreEqual(0f, Time.timeScale);
+            Assert.IsTrue(IsUp(MenuLayout.ReceiptPaper), "the receipt");
+            Assert.IsFalse(IsUp(MenuLayout.PauseResume), "in place of the pause page");
+            Assert.AreEqual(30, _gameManager.CurrentRun.CoinsHeld);
+            Assert.AreEqual(130, _gameManager.CurrentRun.CoinsCollected);
+            Assert.AreEqual(string.Empty, Label(MenuLayout.ReceiptLabels).text, "nothing printed yet");
+
+            // Printing, with the clock stopped: more lines and a longer paper as it goes
+            yield return new WaitForSecondsRealtime(0.8f);
+            int lines = Lines(MenuLayout.ReceiptLabels);
+            float height = ((RectTransform)Node(MenuLayout.ReceiptPaper)).sizeDelta.y;
+            Assert.Greater(lines, 0);
+            yield return new WaitForSecondsRealtime(0.8f);
+            Assert.Greater(Lines(MenuLayout.ReceiptLabels), lines);
+            Assert.Greater(((RectTransform)Node(MenuLayout.ReceiptPaper)).sizeDelta.y, height);
+
+            // The first press prints the rest, the next one goes on
+            Click(MenuLayout.ReceiptContinue);
+            StringAssert.Contains(ReceiptText.Foot, Label(MenuLayout.ReceiptFoot).text);
+            Assert.AreEqual(GameState.Paused, _gameManager.CurrentState);
+            yield return new WaitForSecondsRealtime(0.5f);
+            Click(MenuLayout.ReceiptContinue);
+
+            Assert.AreEqual(GameState.Playing, _gameManager.CurrentState);
+            Assert.AreEqual(1f, Time.timeScale);
+            Assert.IsFalse(_menus.IsMenuUp);
+            Assert.AreEqual(0, _runsRecorded, "the run is not over");
+
+            // And the next pause is a pause again
+            _gameManager.PauseGame();
+            Assert.IsTrue(IsUp(MenuLayout.PauseResume));
+        }
+
+        [UnityTest]
+        public IEnumerator TheLastCoffee_SavesTheRunOnce_ThenCredits_Results_AndTheTitle()
+        {
+            Has(100, 100.5f, CoffeeRules.FinishScore);
+
+            Assert.AreEqual(CoffeeSale.SoldAndDone, _gameManager.BuyCoffee());
+            Assert.AreEqual(1, _runsRecorded, "saved at the counter");
+            Assert.AreEqual(GameState.Paused, _gameManager.CurrentState);
+            Assert.IsTrue(IsUp(MenuLayout.ReceiptPaper), "the same receipt");
+
+            yield return new WaitForSecondsRealtime(0.7f);
+            Click(MenuLayout.ReceiptContinue);
+            yield return new WaitForSecondsRealtime(0.5f);
+            Click(MenuLayout.ReceiptContinue);
+
+            Assert.AreEqual(GameState.GameOver, _gameManager.CurrentState);
+            Assert.AreEqual(RunEndReason.Coffee, _gameManager.LastEndReason);
+            Assert.IsTrue(IsUp(MenuLayout.CreditsRoll), "the credits first");
+            Assert.IsFalse(IsUp(MenuLayout.OverAgain));
+
+            // They roll by themselves
+            yield return new WaitForSecondsRealtime(1.5f);
+            float y = ((RectTransform)Node(MenuLayout.CreditsPage)).anchoredPosition.y;
+            yield return new WaitForSecondsRealtime(0.4f);
+            Assert.Greater(((RectTransform)Node(MenuLayout.CreditsPage)).anchoredPosition.y, y);
+
+            // SKIP goes to the end, and the button there on to the results
+            Click(MenuLayout.CreditsSkip);
+            Assert.IsTrue(IsUp(MenuLayout.CreditsRoll));
+            Assert.AreEqual(MenuLayout.CreditsDoneLabel, Node(MenuLayout.CreditsSkip).GetComponentInChildren<Text>().text);
+            yield return new WaitForSecondsRealtime(0.5f);
+            Click(MenuLayout.CreditsSkip);
+            Assert.IsTrue(IsUp(MenuLayout.OverAgain), "the results");
+            Assert.IsFalse(IsUp(MenuLayout.CreditsRoll));
+
+            yield return new WaitForSecondsRealtime(1.2f);
+            Click(MenuLayout.OverMenu);
+            Assert.AreEqual(GameState.MainMenu, _gameManager.CurrentState);
+            Assert.AreEqual(1, _runsRecorded, "and never saved again");
+        }
+
+        [UnityTest]
+        public IEnumerator ACoffeeNeedsARider()
+        {
+            Has(500, 5f, 1000);
+            _gameManager.PauseGame();
+            Assert.AreEqual(CoffeeSale.None, _gameManager.BuyCoffee());
+            yield return null;
+            Assert.AreEqual(0, _sales);
+            Assert.AreEqual(500, _gameManager.CurrentRun.CoinsHeld);
+            Assert.IsTrue(IsUp(MenuLayout.PauseResume));
+        }
+
+        [UnityTest]
+        public IEnumerator TheAnimalsMet_AreCountedOnTheRunBeingRidden_AndOnNoOther()
+        {
+            RunStats run = _gameManager.CurrentRun;
+            WildlifeEvents.Raise(new WildlifeNews(WildlifeMoment.FlockFlushed, Vector3.zero, null, 6));
+            WildlifeEvents.Raise(new WildlifeNews(WildlifeMoment.HerdScattered, Vector3.zero, null, 4));
+            WildlifeEvents.Raise(new WildlifeNews(WildlifeMoment.FoxBolted, Vector3.zero, null));
+            Assert.AreEqual(1, run.Flocks);
+            Assert.AreEqual(1, run.Herds);
+            Assert.AreEqual(1, run.Foxes);
+
+            _gameManager.PauseGame();
+            WildlifeEvents.Raise(new WildlifeNews(WildlifeMoment.FoxBolted, Vector3.zero, null));
+            Assert.AreEqual(1, run.Foxes, "nobody is riding");
+
+            // And nothing is left listening once the manager is gone
+            _gameManager.ResumeGame();
+            Object.Destroy(_menusObj);
+            Object.Destroy(_gameManagerObj);
+            yield return null;
+            WildlifeEvents.Raise(new WildlifeNews(WildlifeMoment.FoxBolted, Vector3.zero, null));
+            Assert.AreEqual(1, run.Foxes);
+        }
+
+        private void Has(int coins, float km, int score)
+        {
+            RunStats run = _gameManager.CurrentRun;
+            run.CoinsCollected = coins;
+            run.Distance = km;
+            run.TrickScore = score;
+        }
+
+        private static void Click(string id)
+        {
+            UiClickable clickable = Node(id).GetComponent<UiClickable>();
+            Assert.IsNotNull(clickable, id + " takes clicks");
+            clickable.OnPointerClick(new PointerEventData(EventSystem.current));
+        }
+
+        private static int Lines(string id)
+        {
+            string text = Label(id).text;
+            return text.Length == 0 ? 0 : text.Split('\n').Length;
+        }
+
+        private static Text Label(string id)
+        {
+            Text text = Node(id).GetComponent<Text>();
+            Assert.IsNotNull(text, id + " is a text");
+            return text;
+        }
+
+        private static bool IsUp(string id)
+        {
+            return Node(id).gameObject.activeInHierarchy;
+        }
+
+        /// <summary>A node of the menus by its id, on a page that is showing or not.</summary>
+        private static Transform Node(string id)
+        {
+            GameObject canvas = GameObject.Find("Menu Canvas");
+            Assert.IsNotNull(canvas, "the menus' canvas");
+            foreach (Transform node in canvas.GetComponentsInChildren<Transform>(true))
+            {
+                if (node.name == id) return node;
+            }
+            Assert.Fail(id + " is not on any page");
+            return null;
+        }
+    }
+}

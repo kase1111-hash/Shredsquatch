@@ -68,7 +68,7 @@ namespace Shredsquatch.Terrain
         private bool _runLiningFailed;
 
         /// <summary>
-        /// The trees that line this chunk's tree runs and the rock faces of its cliff jumps. It runs
+        /// The trees that line this chunk's tree runs and the rock of its drops and cliff jumps. It runs
         /// after everything that draws from _seededRandom and never draws from it itself. It reads
         /// the coin spots and rail reservations that SpawnCoins and SpawnRails leave behind, so the
         /// edge trees stand clear of them.
@@ -80,6 +80,7 @@ namespace Shredsquatch.Terrain
             if (chunk == null || _features == null || !_features.Enabled) return;
 
             SpawnTreeRunEdges(chunk, coord);
+            RockFaces_AddDrops(chunk, coord);
             AddCliffFaces(chunk, coord);
         }
 
@@ -280,11 +281,11 @@ namespace Shredsquatch.Terrain
         }
 
         /// <summary>
-        /// The rock of the cliff jumps on this chunk (CliffArt): a snow-capped ridge either side
-        /// of each lip, bands and boulders on the table above it and strata flush in the face
-        /// below. One object for the looks, and a box collider for each solid piece, tagged Rock
-        /// on the Obstacles layer like the mountain's other rocks, so riding into one is riding
-        /// into rock. Nothing solid stands below a lip, where riders land.
+        /// The loose rock round the cliff jumps on this chunk (CliffArt): broken bands and outcrops on
+        /// the table above each lip and fallen slabs flush in the snow below its face (the face itself
+        /// is TerrainGenerator.RockFaces.cs). One object for the looks, and a box collider for each solid
+        /// piece, tagged Rock on the Obstacles layer like the mountain's other rocks, so riding into one
+        /// is riding into rock. Nothing solid of it stands below a lip, where riders land.
         /// </summary>
         private const float CliffRockShowDistance = 400f;
 

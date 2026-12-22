@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Shredsquatch.Terrain
 {
@@ -127,6 +128,18 @@ namespace Shredsquatch.Terrain
             gully.WallHeight = height;
             gully.OnFloor = height <= 0;
             return true;
+        }
+
+        /// <summary>
+        /// Adds the couloir's long grind lines (a steel cable down a gully) to output (not cleared first):
+        /// those whose top end stands in the course rectangle [minX, maxX) x [minZ, maxZ), so neighbouring
+        /// chunks never both have one. Adds nothing when the settings switch the sections off. As the
+        /// section layouts' RailLines, it asks nothing of TerrainFeatures.IsReserved, LiftLayout or
+        /// the long rails' layout. None are laid out yet.
+        /// </summary>
+        public static void CouloirRailLines(int seed, TerrainFeatureSettings s, double minX, double minZ, double maxX, double maxZ,
+            List<RailLineSpec> output)
+        {
         }
 
         /// <summary>

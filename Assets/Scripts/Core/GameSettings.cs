@@ -20,6 +20,8 @@ namespace Shredsquatch.Core
         private const string RiderSkinKey = "RiderSkin";
         private const string RiderColorKey = "RiderColor";
         private const string CameraViewKey = "CameraView";
+        private const string FrameRateLimitKey = "FrameRateLimit";
+        private const string ShowFpsKey = "ShowFps";
 
         public const float MinLookSensitivity = 0.2f;
         public const float MaxLookSensitivity = 3f;
@@ -35,6 +37,8 @@ namespace Shredsquatch.Core
         private static RiderSkinType _riderSkin = RiderSkinType.Classic;
         private static ToyColor _riderColor = ToyColor.Green;
         private static bool _thirdPerson;
+        private static int _frameRateLimit = FrameRateRules.Default;
+        private static bool _showFps;
 
         /// <summary>Raised after any setting changes.</summary>
         public static event Action Changed;
@@ -156,6 +160,35 @@ namespace Shredsquatch.Core
             }
         }
 
+        /// <summary>The most frames drawn a second: 60, 120 or 240 (FrameRateRules.Limits). FrameRateLimiter keeps to it.</summary>
+        public static int FrameRateLimit
+        {
+            get { EnsureLoaded(); return _frameRateLimit; }
+            set
+            {
+                EnsureLoaded();
+                int limit = FrameRateRules.Resolve(value);
+                if (_frameRateLimit == limit) return;
+                _frameRateLimit = limit;
+                PlayerPrefs.SetInt(FrameRateLimitKey, limit);
+                Changed?.Invoke();
+            }
+        }
+
+        /// <summary>Show the frames drawn a second on the screen (FpsCounter).</summary>
+        public static bool ShowFps
+        {
+            get { EnsureLoaded(); return _showFps; }
+            set
+            {
+                EnsureLoaded();
+                if (_showFps == value) return;
+                _showFps = value;
+                PlayerPrefs.SetInt(ShowFpsKey, value ? 1 : 0);
+                Changed?.Invoke();
+            }
+        }
+
         /// <summary>Write pending changes to disk (call when leaving the settings screen).</summary>
         public static void Save()
         {
@@ -185,6 +218,8 @@ namespace Shredsquatch.Core
             _riderSkin = (RiderSkinType)PlayerPrefs.GetInt(RiderSkinKey, (int)RiderSkinType.Classic);
             _riderColor = (ToyColor)PlayerPrefs.GetInt(RiderColorKey, (int)ToyColor.Green);
             _thirdPerson = PlayerPrefs.GetInt(CameraViewKey, 0) != 0;
+            _frameRateLimit = FrameRateRules.Resolve(PlayerPrefs.GetInt(FrameRateLimitKey, FrameRateRules.Default));
+            _showFps = PlayerPrefs.GetInt(ShowFpsKey, 0) != 0;
         }
     }
 }

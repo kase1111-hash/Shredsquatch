@@ -16,14 +16,15 @@ using RiderPreview = Shredsquatch.Player.RiderPreview;
 namespace Shredsquatch.UI
 {
     /// <summary>
-    /// The screens around a run: title, pause, game over and settings. Built in code from
+    /// The screens around a run: title, pause, game over, settings, and the receipt and credits of
+    /// a coffee (GameFlowUI.Ending). Built in code from
     /// MenuLayout on its own canvas and driven by the game state, so the scene needs no menu
     /// objects. Works with keyboard, gamepad and mouse, and owns the pause key while it exists.
     /// The settings page shows the chosen rider turning beside its rows (RiderPreview renders
     /// only while the page is open).
     /// </summary>
     [DefaultExecutionOrder(100)]   // after gameplay: a key that closes a menu is not also read as a jump
-    public class GameFlowUI : MonoBehaviour
+    public partial class GameFlowUI : MonoBehaviour
     {
         public static GameFlowUI Instance { get; private set; }
 
@@ -33,7 +34,10 @@ namespace Shredsquatch.UI
             Title,
             Pause,
             GameOver,
-            Settings
+            Settings,
+            Display,
+            Receipt,
+            Credits
         }
 
         private const int SortingOrder = 20;
@@ -123,6 +127,7 @@ namespace Shredsquatch.UI
                 gm.OnRunStarted += HandleRunStarted;
                 gm.OnReturnedToMenu += HandleReturnedToMenu;
                 gm.OnTargetScored += HandleTargetScored;
+                gm.OnCoffeeSale += HandleCoffeeSale;
                 gm.MenuOwnsPause = true;
 
                 int saved = PlayerPrefs.GetInt(LastModeKey, 0);
@@ -163,6 +168,7 @@ namespace Shredsquatch.UI
                 gm.OnRunStarted -= HandleRunStarted;
                 gm.OnReturnedToMenu -= HandleReturnedToMenu;
                 gm.OnTargetScored -= HandleTargetScored;
+                gm.OnCoffeeSale -= HandleCoffeeSale;
                 gm.MenuOwnsPause = false;
             }
 
@@ -254,6 +260,10 @@ namespace Shredsquatch.UI
             AddScreen(Page.Pause, PageLayout(Page.Pause, _format, _phone), MenuLayout.PauseItems);
             AddScreen(Page.GameOver, PageLayout(Page.GameOver, _format, _phone), MenuLayout.OverItems);
             AddScreen(Page.Settings, PageLayout(Page.Settings, _format, _phone), MenuLayout.SettingsItems);
+            AddScreen(Page.Display, PageLayout(Page.Display, _format, _phone), MenuLayout.DisplayItems);
+            AddScreen(Page.Receipt, PageLayout(Page.Receipt, _format, _phone), MenuLayout.ReceiptItems);
+            AddScreen(Page.Credits, PageLayout(Page.Credits, _format, _phone), MenuLayout.CreditsItems);
+            PlaceEndingPages();
 
             _views[Page.Title].SetText(MenuLayout.TitleVersion, "v" + Constants.Version.Number);
             BuildPreview(_views[Page.Settings]);
@@ -369,6 +379,7 @@ namespace Shredsquatch.UI
                 PlaceChip(settings, MenuLayout.SetColour + MenuLayout.ValueSuffix);
             }
             FitPreview();
+            PlaceEndingPages();
         }
 
         private static UiScreen PageLayout(Page page, UiFormat format, bool phone)
@@ -379,6 +390,9 @@ namespace Shredsquatch.UI
                 case Page.Pause: return MenuLayout.BuildPause(format, phone);
                 case Page.GameOver: return MenuLayout.BuildGameOver(format, phone);
                 case Page.Settings: return MenuLayout.BuildSettings(format, phone);
+                case Page.Display: return MenuLayout.BuildDisplay(format, phone);
+                case Page.Receipt: return MenuLayout.BuildReceipt(format, phone);
+                case Page.Credits: return MenuLayout.BuildCredits(format, phone);
                 default: return null;
             }
         }
@@ -395,10 +409,10 @@ namespace Shredsquatch.UI
                     Show(Page.Title);
                     break;
                 case GameState.Paused:
-                    Show(Page.Pause);
+                    Show(PausedPage());
                     break;
                 case GameState.GameOver:
-                    Show(Page.GameOver);
+                    Show(EndPage());
                     break;
                 default:
                     Show(Page.None);
@@ -409,7 +423,7 @@ namespace Shredsquatch.UI
         private void Show(Page screen, string selectedItem = null)
         {
             // Leaving settings is the moment its changes are worth a disk write
-            if (_screen == Page.Settings && screen != Page.Settings) GameSettings.Save();
+            if ((_screen == Page.Settings || _screen == Page.Display) && screen != _screen) GameSettings.Save();
 
             // A row armed by a tap waits on its own page only
             Disarm();
@@ -433,9 +447,11 @@ namespace Shredsquatch.UI
 
             if (selectedItem != null) _selected = Mathf.Max(0, _items[screen].IndexOf(selectedItem));
 
-            _fadeDuration = screen == Page.GameOver ? GameOverFadeTime : FadeTime;
+            bool ending = screen == Page.GameOver || screen == Page.Credits;
+            _fadeDuration = ending ? GameOverFadeTime : FadeTime;
             _groups[screen].alpha = 0f;
-            _inputLockedUntil = screen == Page.GameOver ? Time.unscaledTime + GameOverInputDelay : 0f;
+            _inputLockedUntil = ending ? Time.unscaledTime + GameOverInputDelay
+                : screen == Page.Receipt ? Time.unscaledTime + ReceiptInputDelay : 0f;
 
             switch (screen)
             {
@@ -450,6 +466,15 @@ namespace Shredsquatch.UI
                     break;
                 case Page.Settings:
                     RefreshSettings();
+                    break;
+                case Page.Display:
+                    RefreshDisplay();
+                    break;
+                case Page.Receipt:
+                    RefreshReceipt();
+                    break;
+                case Page.Credits:
+                    RefreshCredits();
                     break;
             }
 
@@ -476,6 +501,10 @@ namespace Shredsquatch.UI
             {
                 _hintFlash = 0f;
                 RefreshSettingsHint();
+            }
+            else if (_screen == Page.Display)
+            {
+                RefreshDisplayHint();
             }
         }
 
@@ -822,7 +851,7 @@ namespace Shredsquatch.UI
 
         /// <summary>
         /// Under the settings rows: for the skin and trail rows, how many are unlocked and where
-        /// the next one is. Locked ones are skipped when stepping, so this is where they show.
+        /// the next one is; for DISPLAY, what its page holds. Locked ones are skipped when stepping, so this is where they show.
         /// </summary>
         private void RefreshSettingsHint()
         {
@@ -844,6 +873,9 @@ namespace Shredsquatch.UI
                 case MenuLayout.SetTrail:
                     // "None" is not a trail to unlock
                     hint = UnlockHint("trails", Cosmetics.Trails, 1, best);
+                    break;
+                case MenuLayout.SetDisplay:
+                    hint = DisplayText.PageHint;
                     break;
             }
 
@@ -1009,6 +1041,9 @@ namespace Shredsquatch.UI
             SetControlHint(Page.Pause, PauseNavHint, TouchText.PauseNav, touch);
             SetControlHint(Page.GameOver, OverNavHint, TouchText.ResultsNav, touch);
             SetControlHint(Page.Settings, MenuLayout.SetNavHint, TouchText.SettingsNav, touch);
+            SetControlHint(Page.Display, MenuLayout.DispNavHint, TouchText.SettingsNav, touch);
+            SetControlHint(Page.Receipt, MenuLayout.ReceiptNavHint, TouchText.ReceiptNav, touch);
+            SetControlHint(Page.Credits, MenuLayout.CreditsNavHint, TouchText.CreditsNav, touch);
         }
 
         private void SetControlHint(Page page, string id, string touchText, bool touch)
@@ -1126,7 +1161,8 @@ namespace Shredsquatch.UI
         private static bool StepsByTap(Page screen, string id)
         {
             if (screen == Page.Title) return id == MenuLayout.TitleMode;
-            return screen == Page.Settings && id != MenuLayout.SetBack;
+            if (screen == Page.Display) return id != MenuLayout.DispBack;
+            return screen == Page.Settings && id != MenuLayout.SetDisplay && id != MenuLayout.SetBack;
         }
 
         /// <summary>-1 for a click left of the middle of the row's value, +1 anywhere else (and when it cannot tell).</summary>
@@ -1224,6 +1260,7 @@ namespace Shredsquatch.UI
             }
 
             if (_screen == Page.Settings) UpdatePreview();
+            UpdateEndingPages(dt);
 
             Keyboard keyboard = Keyboard.current;
             Gamepad gamepad = Gamepad.current;
@@ -1275,6 +1312,13 @@ namespace Shredsquatch.UI
             if (up || down || leftHeld || rightHeld || confirm) Disarm();
 
             int horizontal = HorizontalStep(leftHeld, rightHeld, now);
+            if (_screen == Page.Receipt || _screen == Page.Credits)
+            {
+                // One button each, and nothing to step through
+                if (confirm) Activate(CurrentItem());
+                return;
+            }
+
             if (_screen == Page.GameOver)
             {
                 // Its two buttons sit side by side, so any direction steps between them. No key
@@ -1470,6 +1514,9 @@ namespace Shredsquatch.UI
                     PlayUi(SoundId.UiBack);
                     LeaveSettings();
                     break;
+                case Page.Display:
+                    LeaveDisplay();
+                    break;
                 case Page.Pause:
                     PlayUi(SoundId.UiPause);
                     gm.ResumeGame();
@@ -1477,6 +1524,13 @@ namespace Shredsquatch.UI
                 case Page.GameOver:
                     PlayUi(SoundId.UiBack);
                     gm.ReturnToMenu();
+                    break;
+                case Page.Receipt:
+                    ContinueFromReceipt(gm);
+                    break;
+                case Page.Credits:
+                    PlayUi(SoundId.UiBack);
+                    Show(Page.GameOver);
                     break;
             }
         }
@@ -1528,9 +1582,23 @@ namespace Shredsquatch.UI
                     gm.ReturnToMenu();
                     break;
 
+                case MenuLayout.SetDisplay:
+                    PlayUi(SoundId.UiSelect);
+                    Show(Page.Display);
+                    break;
+                case MenuLayout.ReceiptContinue:
+                    ContinueFromReceipt(gm);
+                    break;
+                case MenuLayout.CreditsSkip:
+                    SkipCredits();
+                    break;
+
                 case MenuLayout.SetBack:
                     PlayUi(SoundId.UiBack);
                     LeaveSettings();
+                    break;
+                case MenuLayout.DispBack:
+                    LeaveDisplay();
                     break;
                 default:
                     // A settings row: confirming nudges it up, wrapping at the top
@@ -1562,7 +1630,7 @@ namespace Shredsquatch.UI
 
         /// <summary>
         /// Change the value of the row under the cursor: the mode on the title, a slider, toggle
-        /// or choice (rider, colour, skin, trail) in settings.
+        /// or choice (rider, colour, skin, trail) in settings, a choice on the display page.
         /// </summary>
         private void Adjust(string id, int direction, bool wrap = false, bool repeat = false)
         {
@@ -1686,6 +1754,17 @@ namespace Shredsquatch.UI
                     AfterSettingChanged();
                     break;
                 }
+
+                case MenuLayout.SetDisplay:
+                case MenuLayout.SetBack:
+                    // Side by side in one row: across goes from the one to the other
+                    if (!repeat) MoveSelection(id == MenuLayout.SetDisplay ? 1 : -1);
+                    break;
+
+                case MenuLayout.DispLimit:
+                case MenuLayout.DispFps:
+                    if (!repeat) AdjustDisplay(id, direction);
+                    break;
             }
         }
 
@@ -1710,6 +1789,7 @@ namespace Shredsquatch.UI
         private void AfterSettingChanged()
         {
             if (_screen == Page.Settings) RefreshSettings();
+            else if (_screen == Page.Display) RefreshDisplay();
             PlayUi(SoundId.UiMove);
         }
 

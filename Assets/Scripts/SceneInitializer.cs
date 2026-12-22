@@ -43,6 +43,7 @@ namespace Shredsquatch.Core
         private GameAudioDirector _audioDirector;
         private GameFlowUI _flowUI;
         private TutorialPrompts _tutorial;
+        private CourseOriginShifter _originShifter;
         private AvalancheDirector _avalanche;
         private StormDirector _storm;
         private CouloirRockfall _rockfall;
@@ -54,6 +55,7 @@ namespace Shredsquatch.Core
         private Modes.TownTraffic _townTraffic;
         private Lifts.LiftDirector _lifts;
         private Slalom.SlalomDirector _slalom;
+        private SweatBonus _sweat;
 
         private void Awake()
         {
@@ -233,6 +235,13 @@ namespace Shredsquatch.Core
                 new GameObject("TouchControls").AddComponent<TouchControls>();
             }
 
+            // Moves the world back under the rider on a long run
+            _originShifter = CourseOriginShifter.Instance;
+            if (_originShifter == null)
+            {
+                _originShifter = new GameObject("CourseOriginShifter").AddComponent<CourseOriginShifter>();
+            }
+
             _tutorial = new GameObject("TutorialPrompts").AddComponent<TutorialPrompts>();
 
             if (EnvironmentController.Instance == null)
@@ -247,6 +256,12 @@ namespace Shredsquatch.Core
             _rockfall = modes.AddComponent<CouloirRockfall>();
             _courseAnnouncer = modes.AddComponent<CourseAnnouncer>();      // the course's section banners, in every mode
             _townTraffic = modes.AddComponent<TownTraffic>();              // Hollypine's cars and plows, in every mode
+            _sweat = modes.AddComponent<SweatBonus>();                     // the bonus every ten kilometres, in every mode
+
+            // The frame rate limit from the settings, and the counter that shows what comes of it
+            var display = new GameObject("Display");
+            display.AddComponent<FrameRateLimiter>();
+            display.AddComponent<FpsCounter>();
 
             // Points over hit targets and speech bubbles over shouting riders
             if (WorldLabels.Instance == null)
@@ -486,6 +501,12 @@ namespace Shredsquatch.Core
                 achievementManager.SetSasquatch(sasquatchAI);
             }
 
+            // The bonus every ten kilometres names the Sasquatch that got faster
+            if (_sweat != null && sasquatchAI != null)
+            {
+                _sweat.SetSasquatch(sasquatchAI);
+            }
+
             // Give it its voice
             if (_audioDirector != null && sasquatchAI != null)
             {
@@ -562,6 +583,7 @@ namespace Shredsquatch.Core
 
             if (_playerInstance != null)
             {
+                if (_originShifter != null) _originShifter.SetPlayer(_playerInstance);
                 if (_audioDirector != null) _audioDirector.SetPlayer(_playerInstance);
                 if (_tutorial != null) _tutorial.SetPlayer(_playerInstance);
                 if (_avalanche != null) _avalanche.SetPlayer(_playerInstance);
@@ -577,6 +599,7 @@ namespace Shredsquatch.Core
                 if (_slalom != null) _slalom.SetPlayer(_playerInstance);
             }
 
+            if (_originShifter != null) _originShifter.SetTerrain(_terrainGenerator);
             if (_npcs != null) _npcs.SetTerrain(_terrainGenerator);
             if (_wildlife != null) _wildlife.SetTerrain(_terrainGenerator);
             if (_tracks != null) _tracks.SetTerrain(_terrainGenerator);

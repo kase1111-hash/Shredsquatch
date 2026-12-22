@@ -35,7 +35,8 @@ namespace Shredsquatch.Tests.Editor
             return new Func<UiFormat, UiScreen>[]
             {
                 HudLayout.Build, MenuLayout.BuildTitle, MenuLayout.BuildPause,
-                MenuLayout.BuildGameOver, MenuLayout.BuildSettings, TouchLayout.Build
+                MenuLayout.BuildGameOver, MenuLayout.BuildSettings, MenuLayout.BuildDisplay, TouchLayout.Build,
+                MenuLayout.BuildReceipt, MenuLayout.BuildCredits
             };
         }
 
@@ -45,7 +46,8 @@ namespace Shredsquatch.Tests.Editor
             return new Func<UiFormat, bool, UiScreen>[]
             {
                 HudLayout.Build, MenuLayout.BuildTitle, MenuLayout.BuildPause,
-                MenuLayout.BuildGameOver, MenuLayout.BuildSettings
+                MenuLayout.BuildGameOver, MenuLayout.BuildSettings, MenuLayout.BuildDisplay,
+                MenuLayout.BuildReceipt, MenuLayout.BuildCredits
             };
         }
 

@@ -23,6 +23,10 @@ namespace Shredsquatch.UI.Layout
         public const uint DangerZone = 0xFF3B3066;
         public const uint Button = 0x1D2B3DE6;
         public const uint ButtonSelected = 0xFF7A1AFF;
+        public const uint Paper = 0xF6F1E3FF;         // a till receipt
+        public const uint PaperEdge = 0x1B1712FF;     // the printer's slot it comes out of
+        public const uint Ink = 0x2B2620FF;           // what is printed on it
+        public const uint Night = 0x0B1420FF;         // the credits' backdrop, nothing showing through
         public const uint Clear = 0x00000000;
         public const uint Glow = 0x6FD3FF40;          // ice, 25%: a soft spotlight
     }

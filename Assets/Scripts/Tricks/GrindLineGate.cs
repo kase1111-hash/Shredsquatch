@@ -21,6 +21,7 @@ namespace Shredsquatch.Tricks
         private SnowboardPhysics _physics;
         private RailGrindController _rails;
         private GrindSurface _dropped;
+        private int _droppedGroup;           // The dropped line's LineGroup, closed whole for the drop time
         private float _droppedAt;
 
         /// <summary>The line dropped last, kept closed until GrindLineRules.DropOver.</summary>
@@ -32,14 +33,28 @@ namespace Shredsquatch.Tricks
             _rails = GetComponent<RailGrindController>();
         }
 
-        /// <summary>Closes the line now; it stays closed until GrindLineRules.DropOver.</summary>
+        /// <summary>
+        /// Closes the line now; it stays closed until GrindLineRules.DropOver. Every other line of its
+        /// LineGroup closes with it, for the whole drop time: the next piece of a long line does not
+        /// catch the rider who has just fallen off this one.
+        /// </summary>
         public void Drop(GrindSurface line)
         {
             if (line == null) return;
             _dropped = line;
+            _droppedGroup = line.IsLine ? line.LineGroup : 0;
             _droppedAt = Time.time;
             line.SetDeckOpen(false);
             _open.Remove(line);
+
+            if (_droppedGroup == 0) return;
+            for (int i = _open.Count - 1; i >= 0; i--)
+            {
+                GrindSurface other = _open[i];
+                if (other == null || other.LineGroup != _droppedGroup) continue;
+                other.SetDeckOpen(false);
+                _open.RemoveAt(i);
+            }
         }
 
         private void Update()
@@ -62,6 +77,7 @@ namespace Shredsquatch.Tricks
             // A dropped line that was unloaded reads null: forget it
             if (_dropped == null) _dropped = null;
 
+            float sinceDrop = Time.time - _droppedAt;
             GrindSurface grinding = _rails.CurrentSurface;
             GrindSurface locked = _physics.CurrentGrindSurface;
             float yaw = transform.eulerAngles.y;
@@ -73,16 +89,26 @@ namespace Shredsquatch.Tricks
                 float above = feet.y - line.LineHeightAt(feet);
 
                 bool dropped = line == _dropped;
-                if (dropped && GrindLineRules.DropOver(above, Time.time - _droppedAt, line.High))
+                if (dropped && GrindLineRules.DropOver(above, sinceDrop, line.High))
                 {
                     _dropped = null;
                     dropped = false;
                 }
+                // The rest of its group waits out the time, however far below it the rider is
+                if (_droppedGroup != 0 && line != _dropped && line.LineGroup == _droppedGroup
+                    && !GrindLineRules.DropOver(0f, sinceDrop, line.High))
+                {
+                    dropped = true;
+                }
 
                 Vector3 local = line.transform.InverseTransformPoint(feet);
                 bool lockedElsewhere = locked != null && locked != line && !locked.CarriesOnTo(line);
+
+                // The pieces a grind carries on to open with the one ridden, so a fast rider meets the
+                // next deck already there rather than falling onto it a frame late
+                bool ridden = line == grinding || (grinding != null && grinding.CarriesOnTo(line));
                 bool open = !down && GrindLineRules.Open(local.z, line.LineLength, local.x, above, _physics.IsGrounded,
-                    Mathf.DeltaAngle(yaw, line.AxisYaw), lockedElsewhere, line == grinding, dropped);
+                    Mathf.DeltaAngle(yaw, line.AxisYaw), lockedElsewhere, ridden, dropped);
 
                 line.SetDeckOpen(open);
                 if (open)

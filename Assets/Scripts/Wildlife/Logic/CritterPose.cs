@@ -494,7 +494,6 @@ namespace Shredsquatch.Wildlife
             SolveLegs(hips, chest, stepping, lie, rear, stumble, slide, air);
             SolveHead(chest, chestYaw, pitch + chestPitch, graze, alert, lie, rear, stumble, slide, air, gallop);
             SolveTail(hips, graze, alert, lie, slide, gallop, stepping);
-            SolveScarf();
         }
 
         /// <summary>Where the trunk's origin goes so that a point of the trunk (local, in frame's turn) lands on a spot.</summary>
@@ -771,30 +770,6 @@ namespace Shredsquatch.Wildlife
             Vec3 flat = NpcMath.Normalize(new Vec3(axis.X, 0f, axis.Z), new Vec3(-trunkFront.X, 0f, -trunkFront.Z));
             flat = NpcMath.Normalize(flat, Back);
             return NpcMath.Normalize(flat * MathF.Sqrt(1f - y * y) + Up * y, axis);
-        }
-
-        private void SolveScarf()
-        {
-            int neck = (int)CritterBone.Neck;
-            Vec3 axis = Axis[neck];
-            Vec3 throat = Front[neck];
-            Vec3 knot = Position[neck] + Vec3.Cross(axis, throat) * CritterRig.ScarfKnot.X
-                + axis * CritterRig.ScarfKnot.Y + throat * CritterRig.ScarfKnot.Z;
-
-            // Hanging when still; streaming back and flapping the faster the bear goes
-            float wind = Clamp01(Speed / 10f + Ease01(Slide) * 0.5f);
-            float rate = Lerp(5f, 16f, wind);
-            for (int i = 0; i < 2; i++)
-            {
-                float phase = i == 0 ? 0f : 1.9f;
-                float flap = (6f + 22f * wind) * MathF.Sin(Time * rate + phase);
-                float lift = Lerp(12f, 78f, wind) + 10f * wind * MathF.Sin(Time * rate * 1.7f + phase * 2f);
-                Vec3 hang = NpcMath.PitchX(Down, lift * Deg);
-                hang = NpcMath.YawY(hang, ((i == 0 ? 10f : -6f) + flap) * Deg);
-                hang = NpcMath.Normalize(hang + Right * 0.12f, Down);
-                Vec3 front = NpcMath.Normalize(Vec3.Cross(hang, Right), Fwd);
-                Set(i == 0 ? CritterBone.ScarfLong : CritterBone.ScarfShort, knot, hang, front);
-            }
         }
 
         private void SetLeg(CritterBone bone, Vec3 from, Vec3 to, Vec3 right)

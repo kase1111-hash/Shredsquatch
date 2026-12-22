@@ -74,6 +74,23 @@ namespace Shredsquatch.Modes
         /// <summary>Ids of boulders that broke loose during the last Step.</summary>
         public IReadOnlyList<int> Spawned => _spawned;
 
+        /// <summary>The course z of the sim's z 0: its boulders and its rider are in the world, the couloir is on the course.</summary>
+        public double OriginZ { get; private set; }
+
+        /// <summary>The world's origin is at originZ on the course now (it moves on a long run): every boulder keeps its place on the course.</summary>
+        public void SetOrigin(double originZ)
+        {
+            float dz = (float)(OriginZ - originZ);
+            OriginZ = originZ;
+            if (dz == 0f) return;
+            for (int i = 0; i < _boulders.Count; i++)
+            {
+                RockfallBoulder b = _boulders[i];
+                b.Z += dz;
+                _boulders[i] = b;
+            }
+        }
+
         public void Reset()
         {
             _boulders.Clear();
@@ -151,7 +168,7 @@ namespace Shredsquatch.Modes
 
                 if (!b.Resolved) Resolve(ref b, rider, dx, dz, wx, wz, dt);
 
-                if (b.Z < rider.Z - DespawnBehind || b.Age > MaxAge || CourseMap.SectionAt(b.Z) != CourseSection.Couloir)
+                if (b.Z < rider.Z - DespawnBehind || b.Age > MaxAge || CourseMap.SectionAt(b.Z + OriginZ) != CourseSection.Couloir)
                 {
                     _boulders.RemoveAt(i);
                 }
@@ -165,7 +182,7 @@ namespace Shredsquatch.Modes
         // The clock for the next boulder runs while the rider is where boulders fall
         private void Schedule(float dt, AvalancheRider rider)
         {
-            if (!InRockfall(rider.X, rider.Z, out int cycle, out CouloirGully gully)) return;
+            if (!InRockfall(rider.X, rider.Z + OriginZ, out int cycle, out CouloirGully gully)) return;
 
             // A couloir's first boulder comes FirstDelay after the rider first gets far enough in
             if (cycle != _timedCycle)
@@ -199,7 +216,7 @@ namespace Shredsquatch.Modes
 
             // Aimed where the rider's drift will have taken them when they meet it, on the floor
             float z = rider.Z + ahead;
-            if (!FloorAt(gully, z, out CouloirGully floor)) return false;
+            if (!FloorAt(gully, z + OriginZ, out CouloirGully floor)) return false;
             float arrival = ahead / Math.Max(MinClosing, rider.Speed - vz);
             float target = rider.X + rider.LateralSpeed * arrival * LeadFactor + aim;
             target = Clamp(target, (float)floor.FloorLeftX + FloorMargin, (float)floor.FloorRightX - FloorMargin);

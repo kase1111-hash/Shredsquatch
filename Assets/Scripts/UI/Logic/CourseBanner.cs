@@ -3,8 +3,8 @@ using Shredsquatch.Terrain;
 namespace Shredsquatch.UI
 {
     /// <summary>
-    /// When a course section's banner is due: once per section per cycle for the couloir, the
-    /// tree line and the mogul field, from the point the section is a quarter there
+    /// When a course section's banner is due: once per section per cycle for every section that is
+    /// announced (SectionFlags.Banner), from the point the section is a quarter there
     /// (CourseMap.Presence at least AnnounceAt: 67 m into the couloir, 41 m into the tree line,
     /// 27 m into the moguls) until GiveUpAfter metres in. A banner the HUD could not show (the
     /// Sasquatch's line was up) stays due, so the announcer tries again. No UnityEngine.
@@ -21,13 +21,17 @@ namespace Shredsquatch.UI
         public const float Seconds = 2.5f;
 
         /// <summary>
-        /// The key of a section in a cycle (cycle * 8 + section). Keys grow down the course, so a
-        /// banner whose key is at or below the last one shown has been passed.
+        /// The key of a section in a cycle: KeysPerCycle to a cycle, in ride order (CourseMap.OrderOf).
+        /// Keys grow down the course, so a banner whose key is at or below the last one shown has
+        /// been passed.
         /// </summary>
         public static int Key(CourseSection section, int cycle)
         {
-            return cycle * 8 + (section == CourseSection.Town ? 0 : (int)section);
+            return cycle * KeysPerCycle + CourseMap.OrderOf(section);
         }
+
+        /// <summary>The step from one cycle's keys to the next's: more than a cycle has sections.</summary>
+        public const int KeysPerCycle = 16;
 
         /// <summary>
         /// True when the banner of the section at z is due, given the key of the last banner shown
@@ -40,7 +44,7 @@ namespace Shredsquatch.UI
             CourseSpan span = CourseMap.SpanAt(z);
             section = span.Section;
             key = -1;
-            if (section != CourseSection.Town && section != CourseSection.Couloir && section != CourseSection.TreeLine && section != CourseSection.Moguls) return false;
+            if (!CourseMap.HasFlag(section, SectionFlags.Banner)) return false;
 
             key = Key(section, span.Cycle);
             return key > lastShownKey
@@ -54,8 +58,12 @@ namespace Shredsquatch.UI
             switch (section)
             {
                 case CourseSection.Town: return "Mind the traffic.";
+                case CourseSection.Boulders: return "Follow the icy creeks.";
                 case CourseSection.Couloir: return "Pick a gully and hold it.";
                 case CourseSection.TreeLine: return "Stay in the lanes.";
+                case CourseSection.Cliffs: return "Line up your landing.";
+                case CourseSection.TrickPark: return "Show off a little.";
+                case CourseSection.Lodge: return "Ride right on in.";
                 case CourseSection.Moguls: return "Soak up the bumps.";
                 default: return "";
             }

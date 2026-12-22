@@ -191,6 +191,20 @@ namespace Shredsquatch.Tracks
         }
 
         /// <summary>
+        /// The world the positions are in has moved by (dx, dz): everything the pen remembers of the
+        /// line moves with it, so the next Move goes on from the same place in the snow.
+        /// </summary>
+        public void Shift(float dx, float dz)
+        {
+            _x += dx;
+            _z += dz;
+            _fromX += dx;
+            _fromZ += dz;
+            _toX += dx;
+            _toZ += dz;
+        }
+
+        /// <summary>
         /// The index-th section the last call asks for: where it goes, the heading there and how
         /// far along the line it is (metres from the line's start).
         /// </summary>

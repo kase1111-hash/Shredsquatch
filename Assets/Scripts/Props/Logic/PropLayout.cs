@@ -84,8 +84,12 @@ namespace Shredsquatch.Props
 
         // The rows of signs before the course's sections (SectionRowZ), spaced as the GLACIER rows
         public const double TownSignBefore = 60;       // HOLLYPINE row: this far above the town's first street
-        public const double CouloirWarning = 150;      // THE COULOIR row: this far above the couloir (never on the ice)
+        public const double BouldersSignBefore = 60;   // BOULDER FIELD row: on the glacier's snow tail, past the end of its ice
+        public const double CouloirWarning = 60;       // THE COULOIR row: where the boulder field thins out (its last 80 m)
         public const double TreeLineSignBefore = 30;   // TREE LINE row: on the couloir's last, lowest walls
+        public const double CliffsSignAfter = 10;      // THE CLIFFS row: just below the tree line's last trunks, well above the first lip
+        public const double TrickParkSignBefore = 30;  // TRICK PARK row: where the cliff section runs out
+        public const double LodgeSignBefore = 30;      // MAIN LODGE row: at the park's foot
         public const double MogulsSignAfter = 10;      // MOGULS row: where the first bumps are 4 % high
         public const double SignWallLimit = 2;         // m of couloir wall a sign may stand on
         public const double SignTrunkClear = 4;        // m from any tree-line trunk
@@ -203,7 +207,7 @@ namespace Shredsquatch.Props
 
         #region Scattered props
 
-        /// <summary>The chance that a cell holds a spot, by where it is on the mountain (none in the couloir or the tree line).</summary>
+        /// <summary>The chance that a cell holds a spot, by where it is on the mountain (none in the sections that keep props off, SectionFlags.NoProps).</summary>
         public static double CellChance(double z)
         {
             if (NoScatter(z)) return 0;
@@ -213,11 +217,10 @@ namespace Shredsquatch.Props
             return 0.22;    // the snow between the ice fields (spots on the ice itself are refused)
         }
 
-        // The couloir's walls and the tree line's trunks leave no room for scattered props
+        // Walls, trunks, lips and buildings leave no room for scattered props
         private static bool NoScatter(double z)
         {
-            CourseSection section = CourseMap.SectionAt(z);
-            return section == CourseSection.Town || section == CourseSection.Couloir || section == CourseSection.TreeLine;
+            return CourseMap.HasFlagAt(z, SectionFlags.NoProps);
         }
 
         private static void PlanCell(int seed, TerrainFeatureSettings s, int cx, int cz,
@@ -384,14 +387,14 @@ namespace Shredsquatch.Props
         /// <summary>
         /// True where a scattered prop of this radius may stand: past the spawn and off the start
         /// lane, off reserved ground, runs and the strip cleared beside them, off the ice, out of
-        /// the couloir and the tree line, off the caller's ground and clear of every sign.
+        /// the sections that keep props off, off the caller's ground and clear of every sign.
         /// </summary>
         private static bool ScatterClear(int seed, TerrainFeatureSettings s, double x, double z, double r,
             List<PropPlan> signs, Func<double, double, bool> blocked)
         {
             if (z - r < SpawnZ) return false;
             if (z - r < StartLaneZ && Math.Abs(x) < StartLaneHalfWidth + r) return false;
-            if (GlacierLayout.IceAmount(seed, s, z - r) > 0 || GlacierLayout.IceAmount(seed, s, z + r) > 0) return false;
+            if (GlacierLayout.IceAmount(seed, s, x, z - r) > 0 || GlacierLayout.IceAmount(seed, s, x, z + r) > 0) return false;
             if (NoScatter(z - r) || NoScatter(z + r)) return false;
 
             for (int k = 0; k < 5; k++)
@@ -626,13 +629,11 @@ namespace Shredsquatch.Props
             return GlacierLayout.FieldStart(band) - GlacierWarningLater;
         }
 
-        // The sections that get a row of signs before them, in the order a run meets them
-        private static readonly CourseSection[] SignedSections = { CourseSection.Town, CourseSection.Couloir, CourseSection.TreeLine, CourseSection.Moguls };
-
-        // A row of signs across the slope before each of the course's sections, spaced and jittered
-        // as the GLACIER rows: HOLLYPINE above the town, THE COULOIR on the glacier's snow tail,
-        // TREE LINE on the couloir's last, lowest walls and MOGULS where the first bumps rise. A
-        // sign keeps off the higher walls and away from the tree line's trunks.
+        // A row of signs across the slope before each of the course's sections that is announced
+        // (SectionFlags.Banner; SectionRowZ says where), spaced and jittered as the GLACIER rows:
+        // HOLLYPINE above the town, BOULDER FIELD on the glacier's snow tail, TREE LINE on the
+        // couloir's last, lowest walls, MOGULS where the first bumps rise and so on. A sign keeps off
+        // the higher walls and away from the tree line's trunks.
         private static void AddSectionSigns(int seed, TerrainFeatureSettings s, double minX, double minZ, double maxX, double maxZ,
             List<PropPlan> signs)
         {
@@ -646,14 +647,20 @@ namespace Shredsquatch.Props
 
             for (int c = c0; c <= c1; c++)
             {
-                foreach (CourseSection section in SignedSections)
+                for (int order = 0; order < CourseMap.SectionsPerCycle; order++)
                 {
+                    CourseSection section = CourseMap.SectionInOrder(order);
+                    if (!CourseMap.HasFlag(section, SectionFlags.Banner)) continue;
+
                     double z = SectionRowZ(seed, section, c);
                     if (z + 20 < minZ || z - 20 >= maxZ) continue;
 
                     string text = CourseMap.Title(section);
                     double half = PropArt.WarningSignWidth(text) * 0.5;
-                    int row = unchecked(4096 + c * 4 + (int)section);
+
+                    // One row number to every section of every cycle (the section's number is under 16);
+                    // the first town keeps the row it has always had
+                    int row = unchecked(4096 + c * 16 + (int)section);
                     for (int k = k0; k <= k1; k++)
                     {
                         var sign = new PropPlan
@@ -674,17 +681,25 @@ namespace Shredsquatch.Props
             }
         }
 
-        /// <summary>World z of the row of signs before a section of a cycle (Town, Couloir, TreeLine or Moguls).</summary>
+        /// <summary>World z of the row of signs of a section of a cycle, for the sections with SectionFlags.Banner.</summary>
         public static double SectionRowZ(int seed, CourseSection section, int cycle)
         {
             switch (section)
             {
                 case CourseSection.Town:
                     return CourseMap.SectionStart(section, cycle) - TownSignBefore;
+                case CourseSection.Boulders:
+                    return Math.Max(CourseMap.SectionStart(section, cycle) - BouldersSignBefore, GlacierLayout.FieldEnd(seed, cycle) + 16);
                 case CourseSection.Couloir:
-                    return Math.Max(CourseMap.SectionStart(section, cycle) - CouloirWarning, GlacierLayout.FieldEnd(seed, cycle) + 16);
+                    return CourseMap.SectionStart(section, cycle) - CouloirWarning;
                 case CourseSection.TreeLine:
                     return CourseMap.SectionStart(section, cycle) - TreeLineSignBefore;
+                case CourseSection.Cliffs:
+                    return CourseMap.SectionStart(section, cycle) + CliffsSignAfter;
+                case CourseSection.TrickPark:
+                    return CourseMap.SectionStart(section, cycle) - TrickParkSignBefore;
+                case CourseSection.Lodge:
+                    return CourseMap.SectionStart(section, cycle) - LodgeSignBefore;
                 case CourseSection.Moguls:
                     return CourseMap.SectionStart(section, cycle) + MogulsSignAfter;
                 default:

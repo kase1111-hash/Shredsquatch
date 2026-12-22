@@ -240,6 +240,7 @@ namespace Shredsquatch.Terrain
                     float right = apron[x + 2, y + 1];
                     float back = apron[x + 1, y];
                     float front = apron[x + 1, y + 2];
+                    float here = apron[x + 1, y + 1];
 
                     if (useCurve)
                     {
@@ -247,13 +248,24 @@ namespace Shredsquatch.Terrain
                         right = heightCurve.Evaluate(right);
                         back = heightCurve.Evaluate(back);
                         front = heightCurve.Evaluate(front);
+                        here = heightCurve.Evaluate(here);
+                    }
+
+                    float dx = (left - right) * heightMultiplier;
+                    float dz = (back - front) * heightMultiplier;
+
+                    // By the edge of a vertical step the snow shades as its own side of it (SnowEdge)
+                    if (SnowEdge.IsBreak(left * heightMultiplier, here * heightMultiplier, right * heightMultiplier, _vertexSpacing))
+                    {
+                        dx = -twoSpacing * (float)SnowEdge.Slope(left * heightMultiplier, here * heightMultiplier, right * heightMultiplier, _vertexSpacing);
+                    }
+                    if (SnowEdge.IsBreak(back * heightMultiplier, here * heightMultiplier, front * heightMultiplier, _vertexSpacing))
+                    {
+                        dz = -twoSpacing * (float)SnowEdge.Slope(back * heightMultiplier, here * heightMultiplier, front * heightMultiplier, _vertexSpacing);
                     }
 
                     // Surface y = h(x, z): normal is (-dh/dx, 1, -dh/dz), scaled by 2 * spacing
-                    normals[i++] = new Vector3(
-                        (left - right) * heightMultiplier,
-                        twoSpacing,
-                        (back - front) * heightMultiplier).normalized;
+                    normals[i++] = new Vector3(dx, twoSpacing, dz).normalized;
                 }
             }
 

@@ -50,6 +50,9 @@ namespace Shredsquatch.Wildlife
         private const int ConeAngles = 12;
         private static readonly float[] ConeRows = { 0.5f, 0.62f, 0.74f, 0.86f };
 
+        // How far up a tall tree's second tier the birds sit
+        private static readonly float[] TallRows = { 0.06f, 0.2f, 0.36f };
+
         // A birch's or snag's faces no steeper than this (the up part of their normal) take a
         // bird; its centre keeps Clearance from every face of the tree (its own face is
         // PerchHeight times at least MinUp below it), so none is sat inside a fork or a limb;
@@ -389,6 +392,29 @@ namespace Shredsquatch.Wildlife
                 float f = ConeRows[row];
                 float r = 0.3f * height * (0.97f - f) + 0.12f + BirdRig.PerchHeight;
                 float y = height * f + BirdRig.PerchHeight;
+                for (int k = 0; k < ConeAngles && count < output.Length; k++)
+                {
+                    float angle = (k + 0.5f * row) * (2f * MathF.PI / ConeAngles);
+                    output[count++] = new BirdPerchSpot(MathF.Sin(angle) * r, y, MathF.Cos(angle) * r, angle);
+                }
+            }
+            return count;
+        }
+
+        /// <summary>
+        /// The spots on one of the tree line's glade trees height metres tall, round its second tier
+        /// (light: as the Low quality level draws it). Returns how many were written.
+        /// </summary>
+        public static int TallCandidates(float height, bool light, BirdPerchSpot[] output)
+        {
+            TreeLineArt.GladeSecondTier(height, light, out float baseY, out float apex, out float radius);
+            int count = 0;
+            for (int row = 0; row < TallRows.Length; row++)
+            {
+                // A little inside the round cone: the tier's faces are flat between its ridges
+                float f = TallRows[row];
+                float r = radius * (1f - f) * 0.94f;
+                float y = baseY + apex * f + BirdRig.PerchHeight;
                 for (int k = 0; k < ConeAngles && count < output.Length; k++)
                 {
                     float angle = (k + 0.5f * row) * (2f * MathF.PI / ConeAngles);

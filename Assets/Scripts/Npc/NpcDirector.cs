@@ -165,6 +165,7 @@ namespace Shredsquatch.Npc
 
             // A rise in the snow hides a new rider from the camera (no Ground layer: never)
             _sightMask = LayerMask.GetMask("Ground");
+            CourseOrigin.Shifted += HandleShifted;
         }
 
         private void Start()
@@ -172,8 +173,22 @@ namespace Shredsquatch.Npc
             EnsureSubscribed();
         }
 
+        // The world moved: the riders, and where the player and the Sasquatch were last seen, go with it
+        private void HandleShifted(Vector3 delta)
+        {
+            _playerPosition += delta;
+            _lastPlayerPosition += delta;
+            _sasquatchPosition += delta;
+            for (int i = 0; i < _riders.Length; i++)
+            {
+                if (_riders[i] != null && _riders[i].IsActive) _riders[i].Shift(delta);
+            }
+        }
+
         private void OnDestroy()
         {
+            CourseOrigin.Shifted -= HandleShifted;
+
             if (_manager != null)
             {
                 _manager.OnRunStarted -= HandleRunStarted;
@@ -331,7 +346,7 @@ namespace Shredsquatch.Npc
             // behind the results rather than freezing mid-turn, and no new ones join
             GameState state = manager.CurrentState;
             bool playing = state == GameState.Playing;
-            if (_warmed < WarmSteps && NpcSpawnRules.CanWarmUp(playing, _playerTransform.position.z)) WarmUp();
+            if (_warmed < WarmSteps && NpcSpawnRules.CanWarmUp(playing, (float)CourseOrigin.CourseZ(_playerTransform.position.z))) WarmUp();
             if (!playing && state != GameState.GameOver) return;
             _quiet = !playing;
 
@@ -515,7 +530,7 @@ namespace Shredsquatch.Npc
             centre = x;
             if (_terrain == null) return false;
 
-            RunKind kind = RunLayout.KindAt(Seed, _terrain.Features, x, z, out _, out double centreX);
+            RunKind kind = RunLayout.KindAt(Seed, _terrain.Features, x, CourseOrigin.CourseZ(z), out _, out double centreX);
             if (kind != RunKind.Open && kind != RunKind.Fenced && kind != RunKind.Lit) return false;
 
             centre = (float)centreX;
@@ -612,7 +627,7 @@ namespace Shredsquatch.Npc
             if (_terrain == null) return;
 
             float playerZ = _playerPosition.z;
-            int wanted = NpcSpawnRules.DesiredCount(playerZ);
+            int wanted = NpcSpawnRules.DesiredCount((float)CourseOrigin.CourseZ(playerZ));
             int active = 0;
             int busy = 0;
             int freeIndex = -1;
@@ -651,7 +666,7 @@ namespace Shredsquatch.Npc
                 bool behind = attempt < SpawnAttempts / 2 ? behindFirst : !behindFirst;
                 float z = NpcSpawnRules.SpawnZ(playerZ, behind, aheadMin, aheadMax,
                     TerrainFeatures.U01(seed, serial, attempt, SaltDistance));
-                if (!NpcSpawnRules.IsValidSpawnZ(z, behind)) continue;
+                if (!NpcSpawnRules.IsValidSpawnZ((float)CourseOrigin.CourseZ(z), behind)) continue;
 
                 float x = SpawnX(seed, serial, attempt, behind, z);
                 if (!_terrain.TryGetGroundHeight(x, z, out float ground)) continue;
@@ -865,12 +880,13 @@ namespace Shredsquatch.Npc
             }
 
             float playerZ = _playerPosition.z;
-            if (!MogulRules.TryGetSection(playerZ, out float start, out float end, out int cycle))
+            float courseZ = (float)CourseOrigin.CourseZ(playerZ);
+            if (!MogulRules.TryGetSection(courseZ, out float start, out float end, out int cycle))
             {
                 _mogulWaitSince = -1f;
                 return;
             }
-            if (!MogulRules.Due(playerZ, start, end, cycle, _mogulCycle) || now < _nextMogulTry) return;
+            if (!MogulRules.Due(courseZ, start, end, cycle, _mogulCycle) || now < _nextMogulTry) return;
             _nextMogulTry = now + MogulRetry;
 
             int free = FreeSlot();

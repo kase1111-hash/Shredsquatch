@@ -71,6 +71,25 @@ namespace Shredsquatch.UI.Layout
             return (whole / 60).ToString(Culture) + ":" + (whole % 60).ToString("00", Culture);
         }
 
+        /// <summary>
+        /// "71:04.382": minutes, seconds and milliseconds from seconds, rounded down like Clock.
+        /// Counted in whole milliseconds, so the parts never disagree ("0:59.1000").
+        /// </summary>
+        public static string ClockMs(double seconds)
+        {
+            // The nudge keeps a sum of frames that is a hair short of a millisecond from losing it
+            long ms = double.IsNaN(seconds) || seconds <= 0.0 ? 0L : (long)Math.Floor(Math.Min(seconds, 359999.999) * 1000.0 + 1e-3);
+            return (ms / 60000L).ToString(Culture) + ":" + (ms / 1000L % 60L).ToString("00", Culture)
+                + "." + (ms % 1000L).ToString("000", Culture);
+        }
+
+        /// <summary>"3.42 s".</summary>
+        public static string Seconds(float seconds)
+        {
+            if (float.IsNaN(seconds) || seconds < 0f) seconds = 0f;
+            return Math.Round(seconds, 2, MidpointRounding.AwayFromZero).ToString("0.00", Culture) + " s";
+        }
+
         /// <summary>"70%" from a 0-1 value.</summary>
         public static string Percent(float value01)
         {

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using Shredsquatch.Core;
 
 namespace Shredsquatch.Tricks
 {
@@ -50,7 +51,7 @@ namespace Shredsquatch.Tricks
             }
 
             float pad = GrindLineRules.CaptureHalfWidth;
-            int x0 = Cell(minX - pad), x1 = Cell(maxX + pad), z0 = Cell(minZ - pad), z1 = Cell(maxZ + pad);
+            int x0 = Cell(minX - pad), x1 = Cell(maxX + pad), z0 = Cell(CourseOrigin.CourseZ(minZ - pad)), z1 = Cell(CourseOrigin.CourseZ(maxZ + pad));
             List<long> keys = _spareKeyLists.Count > 0 ? _spareKeyLists.Pop() : new List<long>();
             for (int cx = x0; cx <= x1; cx++)
             {
@@ -97,7 +98,7 @@ namespace Shredsquatch.Tricks
             if (_cells.Count == 0) return;
 
             int x0 = Cell(world.x - radius), x1 = Cell(world.x + radius);
-            int z0 = Cell(world.z - radius), z1 = Cell(world.z + radius);
+            int z0 = Cell(CourseOrigin.CourseZ(world.z - radius)), z1 = Cell(CourseOrigin.CourseZ(world.z + radius));
             for (int cx = x0; cx <= x1; cx++)
             {
                 for (int cz = z0; cz <= z1; cz++)
@@ -114,9 +115,11 @@ namespace Shredsquatch.Tricks
             }
         }
 
-        private static int Cell(float v)
+        // Cells count along the course (z through CourseOrigin), so a line keeps its cells when the
+        // world moves under it
+        private static int Cell(double v)
         {
-            return Mathf.FloorToInt(v / GrindLineRules.CellSize);
+            return (int)System.Math.Floor(v / GrindLineRules.CellSize);
         }
     }
 }

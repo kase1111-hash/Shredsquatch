@@ -1,3 +1,5 @@
+using UnityEngine;
+
 namespace Shredsquatch.Wildlife
 {
     /// <summary>
@@ -36,6 +38,9 @@ namespace Shredsquatch.Wildlife
         internal virtual void Coast(float dt)
         {
         }
+
+        /// <summary>The world moved by delta (CourseOrigin): every animal out, and every place remembered, goes with it.</summary>
+        internal abstract void Shift(Vector3 delta);
 
         /// <summary>Every animal gone at once (ClearAll, a failure).</summary>
         internal abstract void DespawnAll();

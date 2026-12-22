@@ -44,6 +44,18 @@ namespace Shredsquatch.Tricks
         /// </summary>
         public GrindSurface Next;
 
+        /// <summary>
+        /// The whole length (m) of the line this one is a piece of (its LineGroup): over
+        /// GrindLineRules.LongLine it rides as a long line. 0 = not known, a short one.
+        /// </summary>
+        public float GroupLength;
+
+        /// <summary>What the HUD calls a grind that starts here; null = the type's own name.</summary>
+        public string DisplayName;
+
+        /// <summary>A piece of a long line (GrindLineRules.IsLong).</summary>
+        public bool IsLongLine => IsLine && GrindLineRules.IsLong(LineGroup, GroupLength);
+
         // The line's points along its axis and their heights, for LineHeightAt (built on first use)
         private float[] _along;
         private float[] _height;

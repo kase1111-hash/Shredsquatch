@@ -20,8 +20,15 @@ namespace Shredsquatch.Art
         /// <summary>Eyes, nose, hooves and claws: dark and glossy, so they read at night.</summary>
         public const string DarkPart = "Dark";
 
-        /// <summary>The bear's knitted scarf: the one thing on an animal that glows a little.</summary>
-        public const string ScarfPart = "Scarf";
+        /// <summary>The band and the light of the tracking collar a tagged bear wears: the one thing on an animal that glows a little.</summary>
+        public const string CollarPart = "Collar";
+
+        /// <summary>The collar's box and aerial.</summary>
+        public const string TrackerPart = "Tracker";
+
+        /// <summary>The bear's looks: as it is met, its neck bare, and with the tracking collar a tag puts on it.</summary>
+        public const int BareBear = 0;
+        public const int CollaredBear = 1;
 
         /// <summary>The bear's pale snout.</summary>
         public const string MuzzlePart = "Muzzle";
@@ -55,20 +62,22 @@ namespace Shredsquatch.Art
         private static readonly Finish ElkAntler = F(AntlerPart, 0.9f, 0.82f, 0.62f, 0.45f);
         private static readonly Finish ElkDark = F(DarkPart, 0.08f, 0.06f, 0.05f, 0.7f);
 
-        // Bear: brown and round, a pale muzzle, a red knitted scarf that glows a little at dusk
+        // Bear: brown and round, a pale muzzle; once tagged an orange tracking collar that glows a little at dusk
         private static readonly Finish BearFur = F("Fur", 0.4f, 0.25f, 0.14f, 0.36f);
         private static readonly Finish BearMuzzle = F(MuzzlePart, 0.74f, 0.57f, 0.4f, 0.4f);
         private static readonly Finish BearDark = F(DarkPart, 0.07f, 0.05f, 0.05f, 0.7f);
-        private static readonly Finish BearScarf = F(ScarfPart, 0.92f, 0.16f, 0.12f, 0.42f, 0.2f);
+        private static readonly Finish BearCollar = F(CollarPart, 1f, 0.46f, 0.06f, 0.42f, 0.3f);
+        private static readonly Finish BearTracker = F(TrackerPart, 0.2f, 0.21f, 0.24f, 0.55f);
 
         // Fox: a white winter coat a touch warmer than the snow (0.95, 0.97, 1.00); no glow, ever
         private static readonly Finish FoxFur = F("Fur", 0.97f, 0.955f, 0.92f, 0.4f);
         private static readonly Finish FoxDark = F(DarkPart, 0.06f, 0.05f, 0.06f, 0.8f);
 
-        /// <summary>How many looks a kind comes in (antler sets for a bull; one for the rest).</summary>
+        /// <summary>How many looks a kind comes in (antler sets for a bull, a bare or a collared neck for a bear; one for the rest).</summary>
         public static int VariantCount(CritterKind kind)
         {
-            return kind == CritterKind.ElkBull ? AntlerSets : 1;
+            if (kind == CritterKind.ElkBull) return AntlerSets;
+            return kind == CritterKind.Bear ? 2 : 1;
         }
 
         /// <summary>The look a seed picks (any int, negative ones included).</summary>
@@ -87,7 +96,7 @@ namespace Shredsquatch.Art
         /// <summary>
         /// Whether a surface takes on the snow along with the coat as the animal hides or fades away
         /// (CritterBody.SetCamouflage): all but the dark eyes, nose, hooves and claws, so a bear
-        /// going white keeps no tan snout or red scarf to give it away.
+        /// going white keeps no tan snout or orange collar to give it away.
         /// </summary>
         public static bool TakesOnSnow(string part)
         {
@@ -110,6 +119,7 @@ namespace Shredsquatch.Art
             variant = Variant(kind, variant);
             string name = "Wild/" + kind + "/" + bone;
             if (kind == CritterKind.ElkBull && bone == CritterBone.Head) name += "/" + variant;
+            if (kind == CritterKind.Bear && bone == CritterBone.Neck) name += "/" + variant;
 
             var b = new ModelBuilder(name);
             switch (kind)
@@ -119,7 +129,7 @@ namespace Shredsquatch.Art
                     Elk(b, kind, variant, bone);
                     break;
                 case CritterKind.Bear:
-                    Bear(b, bone);
+                    Bear(b, variant, bone);
                     break;
                 default:
                     Fox(b, bone);
@@ -307,7 +317,7 @@ namespace Shredsquatch.Art
 
         #region Bear
 
-        private static void Bear(ModelBuilder b, CritterBone bone)
+        private static void Bear(ModelBuilder b, int variant, CritterBone bone)
         {
             CritterShape u = CritterRig.Shape(CritterKind.Bear);
             switch (bone)
@@ -326,11 +336,7 @@ namespace Shredsquatch.Art
                 case CritterBone.Neck:
                     Paint(b, BearFur);
                     b.Tube(P(0f, 0f, 0f), P(0f, u.NeckLength, 0f), 0.26f, 0.21f, 7);
-                    // The scarf: a twisted knitted band round the neck and the knot its ends hang from
-                    Paint(b, BearScarf);
-                    b.Tube(P(0f, 0.05f, 0f), P(0f, 0.13f, 0f), 0.275f, 0.255f, 8, true, true, 22f);
-                    Vec3 knot = CritterRig.ScarfKnot;
-                    b.Push().Translate(knot.X, knot.Y, knot.Z).Scale(1f, 0.8f, 1f).Ball(0.065f, 0).Pop();
+                    if (variant == CollaredBear) Collar(b);
                     break;
 
                 case CritterBone.Head:
@@ -384,13 +390,6 @@ namespace Shredsquatch.Art
                         b.Push().Translate(s * 0.065f, -0.03f, 0.19f).RotateX(90f).Cone(0.022f, 0f, 0.06f, 3).Pop();
                     }
                     break;
-
-                case CritterBone.ScarfLong:
-                    ScarfEnd(b, CritterRig.ScarfLongLength);
-                    break;
-                case CritterBone.ScarfShort:
-                    ScarfEnd(b, CritterRig.ScarfShortLength);
-                    break;
             }
         }
 
@@ -409,15 +408,18 @@ namespace Shredsquatch.Art
             b.Tube(P(0f, 0f, 0f), P(0f, length - 0.11f, 0f), 0.115f, 0.09f, 6);
         }
 
-        // A flat knitted end hanging from the knot along +Y, a short fringe at its end
-        private static void ScarfEnd(ModelBuilder b, float length)
+        // The tracking collar in the neck's space: a band round it, a box with a light at the throat and
+        // a stub of aerial at the back, where the rider behind sees it
+        private static void Collar(ModelBuilder b)
         {
-            Paint(b, BearScarf);
-            b.Push().Translate(0f, length * 0.5f, 0f).Box(0.11f, length, 0.035f).Pop();
-            for (int s = -1; s <= 1; s += 2)
-            {
-                b.Push().Translate(s * 0.03f, length + 0.03f, 0f).Box(0.03f, 0.06f, 0.025f).Pop();
-            }
+            Paint(b, BearCollar);
+            b.Tube(P(0f, 0.05f, 0f), P(0f, 0.125f, 0f), 0.275f, 0.258f, 8, true, true);
+            b.Push().Translate(0f, 0.06f, 0.36f).Box(0.05f, 0.05f, 0.03f).Pop();
+
+            Paint(b, BearTracker);
+            b.Push().Translate(0f, 0.08f, 0.295f).Box(0.15f, 0.13f, 0.1f).Pop();
+            b.Push().Translate(0f, 0.09f, -0.275f).Box(0.09f, 0.09f, 0.05f).Pop();
+            b.Tube(P(0f, 0.12f, -0.285f), P(0f, 0.3f, -0.34f), 0.018f, 0.012f, 4);
         }
 
         #endregion

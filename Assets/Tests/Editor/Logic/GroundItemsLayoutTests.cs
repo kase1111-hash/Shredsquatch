@@ -445,14 +445,14 @@ namespace Shredsquatch.Tests.Editor
                             }
 
                             double r = Math.Max(item.HalfLength, item.HalfWidth);
-                            Assert.AreEqual(0.0, GlacierLayout.IceAmount(seed, s, item.Z - r), at + " on the ice");
-                            Assert.AreEqual(0.0, GlacierLayout.IceAmount(seed, s, item.Z + r), at + " on the ice");
+                            Assert.AreEqual(0.0, GlacierLayout.IceAmount(seed, s, item.X, item.Z - r), at + " on the ice");
+                            Assert.AreEqual(0.0, GlacierLayout.IceAmount(seed, s, item.X, item.Z + r), at + " on the ice");
                             if (item.Z > GlacierLayout.StartZ - 600) onGlacierRows++;
 
                             if (!item.Spans) continue;
                             Assert.IsFalse(TerrainFeatures.IsReserved(seed, s, item.NextX, item.NextZ), at + " next post");
                             Assert.IsFalse(TerrainFeatures.IsReserved(seed, s, (item.X + item.NextX) * 0.5, (item.Z + item.NextZ) * 0.5), at + " span");
-                            Assert.AreEqual(0.0, GlacierLayout.IceAmount(seed, s, item.NextZ), at + " next post on the ice");
+                            Assert.AreEqual(0.0, GlacierLayout.IceAmount(seed, s, item.NextX, item.NextZ), at + " next post on the ice");
                         }
                     }
                 }
@@ -797,7 +797,7 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
-        public void NoItems_InTheTreeLineOrTheMoguls_OnlyBouldersInTheCouloir()
+        public void NoItems_InTheSectionsPastTheGlacier_OnlyBouldersInTheCouloir()
         {
             var s = DefaultSettings();
             int couloir = 0;
@@ -805,7 +805,7 @@ namespace Shredsquatch.Tests.Editor
             {
                 for (int cx = -4; cx <= 4; cx++)
                 {
-                    for (int cz = 40; cz <= 54; cz++)
+                    for (int cz = 40; cz <= 75; cz++)
                     {
                         foreach (GroundItemsLayout.Item item in PlanChunk(seed, s, cx, cz))
                         {
@@ -813,8 +813,7 @@ namespace Shredsquatch.Tests.Editor
                             foreach ((double x, double z) in Footprint(item))
                             {
                                 CourseSection section = CourseMap.SectionAt(z);
-                                Assert.AreNotEqual(CourseSection.TreeLine, section, at);
-                                Assert.AreNotEqual(CourseSection.Moguls, section, at);
+                                Assert.IsTrue(section == CourseSection.Glacier || section == CourseSection.Couloir, at + " in the " + section);
                             }
 
                             if (CourseMap.SectionAt(item.Z) != CourseSection.Couloir) continue;
@@ -840,7 +839,7 @@ namespace Shredsquatch.Tests.Editor
                 var seen = new HashSet<string>();
                 for (int cx = -4; cx <= 4; cx++)
                 {
-                    for (int cz = 45; cz <= 49; cz++)
+                    for (int cz = 49; cz <= 55; cz++)
                     {
                         double minX = (cx - 0.5) * ChunkSize, maxX = (cx + 0.5) * ChunkSize;
                         double minZ = (cz - 0.5) * ChunkSize, maxZ = (cz + 0.5) * ChunkSize;

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using Shredsquatch.Core;
 
 namespace Shredsquatch.Wildlife
 {
@@ -163,6 +164,14 @@ namespace Shredsquatch.Wildlife
             }
         }
 
+        internal override void Shift(Vector3 delta)
+        {
+            for (int i = 0; i < _active.Count; i++)
+            {
+                if (_active[i] != null) _active[i].Shift(delta);
+            }
+        }
+
         #region Natural herds
 
         private void TrySpawn()
@@ -170,14 +179,16 @@ namespace Shredsquatch.Wildlife
             if (_active.Count >= ElkRules.MaxAlive) return;
 
             Vector3 rider = Director.RiderPosition;
-            if (!_schedule.IsDue(rider.z)) return;
-
             int seed = Director.Seed;
-            ElkSpot spot = _schedule.Spot(seed, rider.x, rider.z);
+            var riderZ = (float)CourseOrigin.CourseZ(rider.z);
+            _schedule.Reach(seed, riderZ);
+            if (!_schedule.IsDue(riderZ)) return;
+
+            ElkSpot spot = _schedule.Spot(seed, rider.x, riderZ);
 
             // In clear air (midday most of all) the fog would not hide a herd appearing where it
-            // was rolled: it stands just past the fog line instead
-            spot.Z = ElkSchedule.PastFog(spot.Z, rider.z, Director.FogHidden);
+            // was rolled: it stands just past the fog line instead. The spot is a world one from here
+            spot.Z = CourseOrigin.WorldZ(ElkSchedule.PastFog(spot.Z, riderZ, Director.FogHidden));
             int count = Layout(spot, seed);
             if (count < ElkRules.MinHerd)
             {
@@ -188,7 +199,7 @@ namespace Shredsquatch.Wildlife
             ElkHerd herd = Take();
             herd.Place(count, _spots, _yaws, spot.Key);
             _active.Add(herd);
-            _schedule.Place(seed, rider.z);
+            _schedule.Place(seed, riderZ);
         }
 
         // The elk of a herd at spot that have room to stand, into _spots and _yaws; 0 when the
@@ -272,7 +283,7 @@ namespace Shredsquatch.Wildlife
         // A scripted herd's own rolls, from where it stands
         private static int ScriptKey(Vector3 at)
         {
-            return Mathf.FloorToInt(at.x) * 7919 + Mathf.FloorToInt(at.z);
+            return Mathf.FloorToInt(at.x) * 7919 + (int)System.Math.Floor(CourseOrigin.CourseZ(at.z));
         }
 
         #endregion

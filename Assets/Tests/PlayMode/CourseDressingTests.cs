@@ -130,7 +130,7 @@ namespace Shredsquatch.Tests.PlayMode
         [UnityTest]
         public IEnumerator TreeLine_ChunkGetsItsTrunksOverFrames()
         {
-            TerrainChunk chunk = Generate(0, 51);
+            TerrainChunk chunk = Generate(0, 57);
             Assert.IsNull(Child(chunk, "TreeLineCanopy"), "the tree line is drawn on a frame of its own");
             Assert.IsNull(Child(chunk, "TreeLineTrunks"), "the trunks come on frames of their own");
 
@@ -197,7 +197,7 @@ namespace Shredsquatch.Tests.PlayMode
         [UnityTest]
         public IEnumerator Couloir_ChunkGetsItsRock()
         {
-            TerrainChunk chunk = Generate(0, 47);
+            TerrainChunk chunk = Generate(0, 52);
             Assert.IsNull(Child(chunk, "CouloirRock"), "the rock is built on a frame of its own");
 
             Transform rock = null;

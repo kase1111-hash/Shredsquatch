@@ -32,7 +32,7 @@ namespace Shredsquatch.Wildlife
         /// <summary>The gap at which it gets away (0 or less: the widest, BearChase.MaxEscapeGap).</summary>
         public float EscapeGap;
 
-        /// <summary>The bear's own z (it stops at the end of the snow).</summary>
+        /// <summary>The bear's own z, as WildlifeRange.MountainZ gives it (it stops at the end of its stretch of snow).</summary>
         public float Z;
 
         /// <summary>The rider gap metres up the slope from the bear and planar metres from it, rise metres above it.</summary>

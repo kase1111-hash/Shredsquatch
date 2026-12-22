@@ -103,6 +103,23 @@ namespace Shredsquatch.Modes
             _terrain = terrain;
         }
 
+        private void Awake()
+        {
+            CourseOrigin.Shifted += HandleShifted;
+        }
+
+        // The world moved: the vehicles, and the snow under them, go with it
+        private void HandleShifted(Vector3 delta)
+        {
+            _sim?.SetOrigin(CourseOrigin.OffsetZ);
+            foreach (KeyValuePair<int, Body> pair in _bodies)
+            {
+                Body body = pair.Value;
+                body.Ground += delta.y;
+                if (body.Root != null) body.Root.position += delta;
+            }
+        }
+
         private void Start()
         {
             if (GameManager.Instance != null) GameManager.Instance.OnRunStarted += HandleRunStarted;
@@ -110,6 +127,7 @@ namespace Shredsquatch.Modes
 
         private void OnDestroy()
         {
+            CourseOrigin.Shifted -= HandleShifted;
             if (GameManager.Instance != null) GameManager.Instance.OnRunStarted -= HandleRunStarted;
             _riderInTown = false;
         }
@@ -132,6 +150,7 @@ namespace Shredsquatch.Modes
             if (_sim == null || _sim.TownSeed != courseSeed)
             {
                 _sim = new TrafficSim((int)TerrainFeatures.Hash(courseSeed, 0, 0, SaltTraffic), courseSeed);
+                _sim.SetOrigin(CourseOrigin.OffsetZ);
                 ReleaseAllBodies();
             }
             return true;
@@ -168,7 +187,7 @@ namespace Shredsquatch.Modes
             Vector3 position = _rider.position;
             TerrainFeatureSettings features = _terrain.Features;
             bool sections = features == null || (features.Enabled && features.Sections);
-            if (!sections || !TownLayout.TryGetTown(position.z, out _, out _))
+            if (!sections || !TownLayout.TryGetTown(CourseOrigin.CourseZ(position.z), out _, out _))
             {
                 if (_inTown)
                 {

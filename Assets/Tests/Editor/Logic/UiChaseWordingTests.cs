@@ -28,6 +28,8 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual("+10,500  It has lost your trail", ChaseText.EscapedSubtitle(10500));
             Assert.AreEqual("+2,000  You outlasted it", ChaseText.GaveUpSubtitle(2000));
             Assert.AreEqual("It has lost your trail", ChaseText.EscapedSubtitle(0));
+            Assert.AreEqual("YOU'VE WORKED UP A SWEAT", ChaseText.SweatTitle);
+            Assert.AreEqual("Here's some points. Success is attractive.", ChaseText.SweatSubtitle);
         }
 
         [Test]
@@ -70,6 +72,8 @@ namespace Shredsquatch.Tests.Editor
             {
                 ChaseText.SpawnTitle, ChaseText.FirstSubtitle, ChaseText.NextSubtitle, ChaseText.EscapedTitle,
                 ChaseText.GaveUpTitle, ChaseText.WipeoutSubtitle, ChaseText.EscapedSubtitle(3000), ChaseText.GaveUpSubtitle(2000),
+                ChaseText.SweatTitle, ChaseText.SweatSubtitle,
+                DisplayText.PageHint, DisplayText.DefaultLimitHint, DisplayText.BrowserHint, DisplayText.FastHint, DisplayText.CounterHint,
                 ChaseText.News(1, 0), ChaseText.News(0, 2), ChaseText.News(2, 2),
                 LandingText.Stomped, LandingText.Sketchy, LandingText.Bail, LandingText.PerfectPop, LandingText.CarHop,
                 LandingText.PlowHop, LandingText.CloseCall, LandingText.ChairHop, LandingText.CabinHop,

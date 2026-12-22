@@ -1,4 +1,5 @@
 using UnityEngine;
+using Shredsquatch.Core;
 
 namespace Shredsquatch.Terrain
 {
@@ -17,7 +18,7 @@ namespace Shredsquatch.Terrain
         private float _noiseMax;
 
         /// <summary>
-        /// Height (m) of the snow at world (x, z): the loaded chunk's mesh where one is loaded
+        /// World height (m) of the snow at world (x, z): the loaded chunk's mesh where one is loaded
         /// (TryGetGroundHeight), else ModelledGroundHeight. Valid for any x, z; never NaN.
         /// </summary>
         public float GroundHeightAt(float x, float z)
@@ -27,8 +28,9 @@ namespace Shredsquatch.Terrain
         }
 
         /// <summary>
-        /// The height the chunk build would give at (x, z), worked out from the generator's own
-        /// formula without a chunk: curve(noise) * height multiplier - CourseMap.Drop(z) +
+        /// The world height the chunk build would give at world (x, z), worked out from the generator's own
+        /// formula without a chunk: curve(noise), settled round the lodge (CourseMap.SettleNoise),
+        /// * height multiplier - CourseMap.Drop(z) +
         /// TerrainFeatures.HeightOffset(seed, features, x, z). Between vertices it follows the
         /// smooth noise where the mesh is flat between them (within about half a metre on the
         /// noise); the glacier's ice cuts and anything a chunk adds after its height map are not
@@ -37,6 +39,7 @@ namespace Shredsquatch.Terrain
         public float ModelledGroundHeight(float x, float z)
         {
             if (float.IsNaN(x) || float.IsNaN(z)) return 0f;
+            double courseZ = CourseOrigin.CourseZ(z);
             EnsureOctaves();
 
             int span = Mathf.Max(1, _chunkResolution - 1);
@@ -47,7 +50,7 @@ namespace Shredsquatch.Terrain
             // sample xa of chunk c is read at xa - (res + 2) / 2 + offset + c * span, and the
             // global vertex is c * span + xa - 1
             float gx = (x + _chunkSize * 0.5f) / spacing;
-            float gz = (z + _chunkSize * 0.5f) / spacing;
+            float gz = (float)((courseZ + _chunkSize * 0.5) / spacing);
             float centre = (_chunkResolution + 2) * 0.5f - 1f;
             float scale = _noiseScale <= 0f ? 0.0001f : _noiseScale;
 
@@ -65,11 +68,12 @@ namespace Shredsquatch.Terrain
 
             float noise = Mathf.InverseLerp(-_noiseMax, _noiseMax, n);
             float shaped = _heightCurve != null && _heightCurve.length > 0 ? _heightCurve.Evaluate(noise) : noise;
-            double height = (double)shaped * _heightMultiplier - CourseMap.Drop(z);
+            shaped = CourseMap.SettleNoise(_features, shaped, x, courseZ);
+            double height = (double)shaped * _heightMultiplier - CourseMap.Drop(courseZ);
             if (_features != null && _features.Enabled && _heightMultiplier > 0f)
-                height += TerrainFeatures.HeightOffset(_seed, _features, x, z);
+                height += TerrainFeatures.HeightOffset(_seed, _features, x, courseZ);
 
-            float result = (float)height;
+            float result = CourseOrigin.WorldY(height);
             return float.IsNaN(result) || float.IsInfinity(result) ? 0f : result;
         }
 

@@ -1,4 +1,5 @@
 using UnityEngine;
+using Shredsquatch.Core;
 using Shredsquatch.Audio.Synth;
 using Shredsquatch.Lifts;
 using Shredsquatch.Sasquatch;
@@ -57,6 +58,9 @@ namespace Shredsquatch.Audio
             // It is far behind: heard at the listener, not from where it stands. Its roar on a
             // spawn comes from OnSpawn (HandleSasquatchSpawn)
             if (news.Moment == ChaseMoment.Escaped || news.Moment == ChaseMoment.GaveUp) Play(SoundId.EscapeRoar, 0.8f);
+
+            // Ten more kilometres, paid
+            else if (news.Moment == ChaseMoment.SteppedUp) Play(SoundId.NewBest);
         }
 
         private void HandleSlalomNews(SlalomNews news)
@@ -121,7 +125,7 @@ namespace Shredsquatch.Audio
         {
             if (_physics == null || _falling) return;
 
-            float z = _physics.transform.position.z;
+            double z = CourseOrigin.CourseZ(_physics.transform.position.z);
             if (CourseMap.SectionAt(z) != CourseSection.Town)
             {
                 _bellTimer = TownSounds.FirstBell;

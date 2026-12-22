@@ -29,6 +29,23 @@ namespace Shredsquatch.Player
         /// <summary>The underside of the roof in world space.</summary>
         public float WorldCeilingY => transform.TransformPoint(new Vector3(Center.x, CeilingY, Center.z)).y;
 
+        /// <summary>The underside of the roof in world space, or +infinity in the open air.</summary>
+        public float RoofOver => Kind == IndoorKind.OpenAir ? float.PositiveInfinity : WorldCeilingY;
+
+        /// <summary>The world z of the box's furthest point down the mountain.</summary>
+        public float WorldEndZ
+        {
+            get
+            {
+                Transform t = transform;
+                Vector3 half = Size * 0.5f;
+                return t.TransformPoint(Center).z
+                    + Mathf.Abs(t.TransformVector(new Vector3(half.x, 0f, 0f)).z)
+                    + Mathf.Abs(t.TransformVector(new Vector3(0f, half.y, 0f)).z)
+                    + Mathf.Abs(t.TransformVector(new Vector3(0f, 0f, half.z)).z);
+            }
+        }
+
         private void OnEnable()
         {
             if (!s_zones.Contains(this)) s_zones.Add(this);
@@ -66,6 +83,12 @@ namespace Shredsquatch.Player
         public static void Refresh(Vector3 rider)
         {
             Current = At(rider);
+        }
+
+        /// <summary>No rider to look for (it was switched off): in no zone.</summary>
+        public static void Forget()
+        {
+            Current = null;
         }
 
         // With domain reload off in the editor, statics outlive the objects they point at

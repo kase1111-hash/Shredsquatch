@@ -478,6 +478,18 @@ namespace Shredsquatch.Wildlife
 
         #endregion
 
+        /// <summary>The world moved by delta (CourseOrigin): the flock, its perches and its tree's place go with it.</summary>
+        internal void Shift(Vector3 delta)
+        {
+            if (_state == BirdState.Flown) return;
+            transform.position += delta;
+            _treeBase += delta;
+            _crown += delta;
+            _centre += delta;
+            _shotPoint += delta;
+            for (int i = 0; i < _count; i++) _perches[i] += delta;
+        }
+
         /// <summary>Gone: off the screen and back in the pool, with nothing left to say.</summary>
         internal void Retire()
         {

@@ -21,8 +21,8 @@ namespace Shredsquatch.Terrain
     /// town when there is no lot. Terminals and towers are seated on clear ground; lift kickers sit
     /// under the up-going cable. Lines are built once per (seed, settings) and shared (a locked memo).
     /// Neither query ever calls TerrainFeatures.IsReserved or BlocksPark (they are part of them):
-    /// lifts place themselves with IsReservedByTerrain, StructureLayout, TownLayout and
-    /// SlalomLayout.BlocksPark only.
+    /// lifts place themselves with IsReservedByTerrain, StructureLayout, TownLayout,
+    /// SectionLayouts and SlalomLayout.BlocksPark only.
     /// </summary>
     public static class LiftLayout
     {
@@ -555,7 +555,8 @@ namespace Shredsquatch.Terrain
 
         private static bool Clear(int seed, TerrainFeatureSettings s, bool keepOutOfTown, double x, double z)
         {
-            if (TerrainFeatures.IsReservedByTerrain(seed, s, x, z) || StructureLayout.IsReserved(seed, s, x, z)) return false;
+            if (TerrainFeatures.IsReservedByTerrain(seed, s, x, z) || StructureLayout.IsReserved(seed, s, x, z)
+                || SectionLayouts.IsReserved(seed, s, x, z)) return false;
             return !keepOutOfTown || !TownLayout.IsReserved(seed, s, x, z);
         }
 

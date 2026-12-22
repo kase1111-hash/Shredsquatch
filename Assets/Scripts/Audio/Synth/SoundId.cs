@@ -122,6 +122,10 @@ namespace Shredsquatch.Audio.Synth
         PlowScrape,         // a plow's blade grinding the road, heard where it is
         TownBells,          // sleigh and church bells drifting over the town
 
+        // The coffee bar's till
+        TillPrint,          // one line of a receipt
+        TillRing,           // the receipt is done: the bell and the drawer
+
         // Loops (seamless)
         WindLoop,
         SnowLoop,

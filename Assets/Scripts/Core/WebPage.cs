@@ -15,6 +15,9 @@ namespace Shredsquatch.Core
 
         [System.Runtime.InteropServices.DllImport("__Internal")]
         private static extern float CanvasPixelRatio();
+
+        [System.Runtime.InteropServices.DllImport("__Internal")]
+        private static extern void SetFrameLimit(int framesPerSecond);
 #endif
 
         /// <summary>
@@ -53,6 +56,19 @@ namespace Shredsquatch.Core
                 return 1f;
 #endif
             }
+        }
+
+        /// <summary>
+        /// Have the page let the game draw at most this many frames a second, 0 for as many as the
+        /// screen shows. A browser calls the game once for each frame of the screen and takes no
+        /// notice of a frame rate asked for in the game, so on a fast screen the page passes some of
+        /// them over. Outside a web build it does nothing.
+        /// </summary>
+        public static void LimitFrames(int framesPerSecond)
+        {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            SetFrameLimit(framesPerSecond);
+#endif
         }
 
         /// <summary>

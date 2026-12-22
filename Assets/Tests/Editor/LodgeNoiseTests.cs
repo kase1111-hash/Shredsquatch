@@ -1,0 +1,103 @@
+using System.Reflection;
+using NUnit.Framework;
+using UnityEngine;
+using Shredsquatch.Terrain;
+
+namespace Shredsquatch.Tests.Editor
+{
+    /// <summary>
+    /// The base noise settling round the main lodges, on the terrain generator itself with the game
+    /// scene's numbers and Unity's own noise: the lodge's floor is the plane of its grade, the way in
+    /// and out always falls, and everywhere else the ground is what it was.
+    /// </summary>
+    [TestFixture]
+    public class LodgeNoiseTests
+    {
+        private const float HeightMultiplier = 50f;
+
+        private GameObject _object;
+        private TerrainGenerator _terrain;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _object = new GameObject("TerrainGenerator");
+            _terrain = _object.AddComponent<TerrainGenerator>();
+            Set("_chunkSize", 256f);
+            Set("_chunkResolution", 65);
+            Set("_heightMultiplier", HeightMultiplier);
+            Set("_heightCurve", AnimationCurve.Linear(0f, 0f, 1f, 1f));
+            Set("_noiseScale", 200f);
+            Set("_octaves", 4);
+            Set("_persistence", 0.5f);
+            Set("_lacunarity", 2f);
+            _terrain.SetSeed(42);
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            Object.DestroyImmediate(_object);
+        }
+
+        private void Set(string field, object value)
+        {
+            FieldInfo info = typeof(TerrainGenerator).GetField(field, BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.IsNotNull(info, field);
+            info.SetValue(_terrain, value);
+        }
+
+        // The ground less every shape the features add: the base noise on the base slope
+        private double Plain(float x, double z)
+        {
+            return _terrain.ModelledGroundHeight(x, (float)z) - TerrainFeatures.HeightOffset(42, _terrain.Features, x, (float)z);
+        }
+
+        [Test]
+        public void TheLodgesFloor_IsThePlaneOfItsGrade()
+        {
+            double start = CourseMap.SectionStart(CourseSection.Lodge, 0), end = CourseMap.SectionEnd(CourseSection.Lodge, 0);
+            for (double z = start; z < end; z += 24)
+            {
+                for (float x = -256f; x <= 256f; x += 32f)
+                {
+                    Assert.AreEqual(0.5 * HeightMultiplier - CourseMap.Drop((float)z), Plain(x, z), 0.002, $"({x}, {z})");
+                }
+            }
+        }
+
+        [Test]
+        public void TheWayInAndOut_OfEveryLodge_Falls()
+        {
+            double gentlest = double.MaxValue;
+            for (int cycle = 0; cycle < 10; cycle++)
+            {
+                double start = CourseMap.SectionStart(CourseSection.Lodge, cycle), end = CourseMap.SectionEnd(CourseSection.Lodge, cycle);
+                for (float x = -256f; x <= 256f; x += 16f)
+                {
+                    foreach (double from in new[] { start - CourseMap.NoiseFade, end })
+                    {
+                        double to = from + CourseMap.NoiseFade;
+                        double grade = (Plain(x, from) + CourseMap.LodgeValley(x, from) - Plain(x, to) - CourseMap.LodgeValley(x, to)) / CourseMap.NoiseFade;
+                        gentlest = System.Math.Min(gentlest, grade);
+                        Assert.GreaterOrEqual(grade, 0.04, $"lodge {cycle}, x {x}, from z {from}");
+                    }
+                }
+            }
+            TestContext.WriteLine($"the gentlest way in or out of lodges 0 to 9 falls {gentlest:F3} a metre");
+        }
+
+        [Test]
+        public void TheRestOfTheMountain_KeepsItsNoise()
+        {
+            // With the sections switched off the noise never settles: elsewhere the two agree to the bit
+            var with = new float[400];
+            for (int i = 0; i < with.Length; i++) with[i] = _terrain.ModelledGroundHeight(i * 1.7f - 300f, i * 22f);
+            _terrain.Features.Sections = false;
+            for (int i = 0; i < with.Length; i++)
+            {
+                Assert.AreEqual(_terrain.ModelledGroundHeight(i * 1.7f - 300f, i * 22f), with[i], 0f, "z " + i * 22f);
+            }
+        }
+    }
+}

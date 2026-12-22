@@ -14,7 +14,7 @@ namespace Shredsquatch.UI.Layout
     /// under 10 px on the smallest phone listed for that way up. Four versions in all: Wide,
     /// Tall, Wide phone and Tall phone.
     /// </summary>
-    public static class MenuLayout
+    public static partial class MenuLayout
     {
         // Title
         public const string TitlePlay = "titlePlay";
@@ -80,7 +80,8 @@ namespace Shredsquatch.UI.Layout
         public const string SetNavHint = "setNavHint";
         public static readonly string[] SettingsItems =
         {
-            SetMaster, SetMusic, SetSfx, SetLook, SetHaptics, SetRider, SetColour, SetSkin, SetTrail, SetBack
+            SetMaster, SetMusic, SetSfx, SetLook, SetHaptics, SetRider, SetColour, SetSkin, SetTrail,
+            SetDisplay, SetBack
         };
 
         /// <summary>The swatch beside the colour's name: a chip of the plastic, its darker edge and a glint.</summary>
@@ -122,7 +123,10 @@ namespace Shredsquatch.UI.Layout
         private const float SettingsTitleInset = 60f;
         private const float SettingsHintGap = 20f;
         private const float ChoiceValueWidth = 420f;
-        private static float SettingsMenuHeight => (SettingsItems.Length - 1) * SettingPitch + SettingHeight;
+
+        // Rows, of which the last holds two buttons, DISPLAY and BACK (HalfRow)
+        private static int SettingsRowCount => SettingsItems.Length - 1;
+        private static float SettingsMenuHeight => (SettingsRowCount - 1) * SettingPitch + SettingHeight;
 
         // The settings rows by kind: the levels (a number, and a bar but for the rumble, which is
         // on or off) and the choices (a name to step through)
@@ -614,7 +618,11 @@ namespace Shredsquatch.UI.Layout
             SettingRow(s, SetColour, 6, "COLOUR", false, ChoiceValueWidth);
             SettingRow(s, SetSkin, 7, "SASQUATCH", false, ChoiceValueWidth);
             SettingRow(s, SetTrail, 8, "BOARD TRAIL", false, ChoiceValueWidth);
-            s.Button(SetBack, "setMenu", UiPlace.TopStretch(0f, 9f * SettingPitch, SettingHeight), "BACK", ItemFont, UiColors.Button, UiColors.White);
+
+            // The last row's two halves: on to the display page, and back
+            UiPlace last = UiPlace.TopStretch(0f, (SettingsRowCount - 1) * SettingPitch, SettingHeight);
+            s.Button(SetDisplay, "setMenu", HalfRow(last, false, SettingPitch - SettingHeight), "DISPLAY", ItemFont, UiColors.Button, UiColors.White);
+            s.Button(SetBack, "setMenu", HalfRow(last, true, SettingPitch - SettingHeight), "BACK", ItemFont, UiColors.Button, UiColors.White);
 
             // The colour's swatch: GameFlowUI moves it to sit just left of the colour's name
             s.Image(SetColourChip, SetColour, UiPlace.RightCenter(200f, 0f, ChipSize, ChipSize), ToySprites.Chip, UiColors.White);
@@ -661,8 +669,8 @@ namespace Shredsquatch.UI.Layout
 
         /// <summary>
         /// A phone held sideways: ten rows a fingertip tall do not fit one column, so they make two
-        /// beside the rider, the five levels at the left and the four choices and BACK at the
-        /// right. A level's bar runs along the bottom of its row, under its name and number, so a
+        /// beside the rider, the five levels at the left and the four choices, and DISPLAY and BACK
+        /// side by side under them, at the right. A level's bar runs along the bottom of its row, under its name and number, so a
         /// tap left of the row's middle turns it down and one right of it turns it up.
         /// </summary>
         private static void PlaceWidePhoneSettings(UiScreen s)
@@ -687,7 +695,9 @@ namespace Shredsquatch.UI.Layout
                 s.Move(ChoiceRows[i], UiPlace.TopRight(0f, i * WidePhonePitch, 620f, WidePhoneRow)).Sized(WidePhoneSettingFont);
                 s.Move(ChoiceRows[i] + ValueSuffix, UiPlace.RightCenter(ValueInset, 0f, ChoiceValueWidth, 44f)).Sized(WidePhoneSettingFont);
             }
-            s.Move(SetBack, UiPlace.TopRight(0f, ChoiceRows.Length * WidePhonePitch, 620f, WidePhoneRow)).Sized(WidePhoneRowFont);
+            float lastRow = ChoiceRows.Length * WidePhonePitch;
+            s.Move(SetDisplay, UiPlace.TopRight(316f, lastRow, 304f, WidePhoneRow)).Sized(WidePhoneRowFont);
+            s.Move(SetBack, UiPlace.TopRight(0f, lastRow, 304f, WidePhoneRow)).Sized(WidePhoneRowFont);
 
             // The rider as tall as the rows, its 3:4 picture over its caption
             s.Move(SetPreviewPanel, UiPlace.Center(586f, 12f, 386f, WidePhoneSettingsHeight));
@@ -719,11 +729,13 @@ namespace Shredsquatch.UI.Layout
             // From 290 units under the top (the rider's panel ends at 280) to 170 over the bottom
             // (the hint's top is at 160)
             s.Move("setMenu", Band(0f, 852f, 0f, 170f, 1f, -290f));
-            for (int i = 0; i < SettingsItems.Length; i++)
+            int last = SettingsRowCount - 1;
+            for (int i = 0; i < last; i++)
             {
-                int fontSize = SettingsItems[i] == SetBack ? TallPhoneBackFont : TallPhoneSettingFont;
-                s.Move(SettingsItems[i], ShareRow(i, SettingsItems.Length)).Sized(fontSize);
+                s.Move(SettingsItems[i], ShareRow(i, SettingsRowCount)).Sized(TallPhoneSettingFont);
             }
+            s.Move(SetDisplay, HalfRow(ShareRow(last, SettingsRowCount), false, TallPhoneGap)).Sized(TallPhoneBackFont);
+            s.Move(SetBack, HalfRow(ShareRow(last, SettingsRowCount), true, TallPhoneGap)).Sized(TallPhoneBackFont);
             foreach (string id in LevelRows)
             {
                 s.Move(id + ValueSuffix, UiPlace.RightCenter(ValueInset, 0f, 160f, 44f)).Sized(TallPhoneSettingFont);

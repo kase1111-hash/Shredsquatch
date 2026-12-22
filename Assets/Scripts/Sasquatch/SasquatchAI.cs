@@ -6,7 +6,7 @@ using Shredsquatch.Throwing;
 
 namespace Shredsquatch.Sasquatch
 {
-    public class SasquatchAI : MonoBehaviour
+    public partial class SasquatchAI : MonoBehaviour
     {
         [Header("References")]
         [SerializeField] private Transform _player;
@@ -47,11 +47,18 @@ namespace Shredsquatch.Sasquatch
         // watch that puts it back on the snow when it is stuck or off the ground
         private ChaseCycle _cycle = new ChaseCycle(1);
         private readonly StuckWatch _stuck = new StuckWatch();
+        private readonly SasquatchLeap _leap = new SasquatchLeap();    // off a cliff, or up a wall
         private SasquatchClock _clock;
         private TerrainGenerator _terrain;
         private float _gap;          // course gap: the rider's z minus its z
         private float _targetPace;   // m/s it heads for this frame (ChaseRules.Pace)
         private int _seed = 1;
+
+        // Where it stands down the course, in double: a chase can last hundreds of kilometres, and a
+        // step of a few centimetres must not be rounded away. The transform is written from it;
+        // _placedZ is the world z last written, so a move made by anything else is noticed.
+        private double _courseZ;
+        private float _placedZ = float.NaN;
 
         // Ground following for the direct-movement fallback (no NavMesh on procedural terrain)
         private int _groundMask;
@@ -70,9 +77,19 @@ namespace Shredsquatch.Sasquatch
         public bool IsActive => _isActive;
         public bool IsRepelled => _isRepelled;
         public float DistanceToPlayer => _currentDistance;
+
+        /// <summary>Its feet are off the snow: falling from a cliff's edge or leaping up a wall.</summary>
+        public bool IsLeaping => _isActive && _leap.InAir;
+
+        /// <summary>Of a leap: up a wall, rather than down.</summary>
+        public bool IsLeapingUp => IsLeaping && _leap.Rising;
+
         public float CurrentSpeed => _currentSpeed * 3.6f; // km/h
 
-        /// <summary>How it is moving right now, m/s (zero unless it is on the hunt): throws lead it by this.</summary>
+        /// <summary>
+        /// How it is moving over the ground, m/s (zero unless it is on the hunt): throws lead it by this. In
+        /// a leap it keeps the rise or fall it last ran with, so an aim at it does not swing about.
+        /// </summary>
         public Vector3 Velocity => _isActive ? _velocity : Vector3.zero;
 
         /// <summary>A point just above its head, where the points for a stun pop up.</summary>
@@ -152,6 +169,8 @@ namespace Shredsquatch.Sasquatch
                 _proximityAudio.spatialBlend = 1f;
                 _proximityAudio.volume = 0f;
             }
+
+            CourseOrigin.Shifted += HandleShifted;
         }
 
         private void Start()
@@ -169,6 +188,7 @@ namespace Shredsquatch.Sasquatch
 
         private void OnDestroy()
         {
+            CourseOrigin.Shifted -= HandleShifted;
             if (_clock != null) Destroy(_clock.gameObject);
             _clock = null;
 
@@ -215,8 +235,9 @@ namespace Shredsquatch.Sasquatch
             if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameState.Playing) return;
 
             float dt = Time.deltaTime;
+            if (WaitsForTheLodge(dt)) return;
             UpdateDistance();
-            if (_player != null) _gap = _player.position.z - transform.position.z;
+            if (_player != null) _gap = (float)(CourseOrigin.CourseZ(_player.position.z) - CourseZHere());
             UpdatePace();
             float startZ = transform.position.z;
             UpdateMovement();
@@ -232,7 +253,7 @@ namespace Shredsquatch.Sasquatch
 
         private void CheckSpawnCondition(float distanceKm)
         {
-            if (_hasSpawned) return;
+            if (_hasSpawned || _lodge.Held || Player.IndoorZone.Current != null) return;
 
             if (distanceKm >= ChaseRules.SpawnKm)
             {
@@ -259,7 +280,8 @@ namespace Shredsquatch.Sasquatch
             // the rider's facing, so it never appears beside or ahead of a rider mid-carve
             Vector3 rider = _player.position;
             float z = rider.z - gap;
-            transform.position = new Vector3(rider.x, GroundY(rider.x, z, rider.y), z);
+            float x = RoundTheLodge(rider.x, z);
+            PlaceAt(x, GroundY(x, z, rider.y), CourseOrigin.CourseZ(rider.z) - gap);
             LookAtPlayerHorizontally();
 
             _gap = gap;
@@ -267,6 +289,7 @@ namespace Shredsquatch.Sasquatch
             _repelTimer = 0f;
             _stun.Reset();
             _stuck.Restart();
+            _leap.Reset();
             _velocity = Vector3.zero;
             _currentSpeed = ChaseRules.Pace(RunKm(), _cycle.Generation, gap, false, GradeHere());
             _targetPace = _currentSpeed;
@@ -288,13 +311,15 @@ namespace Shredsquatch.Sasquatch
 
         /// <summary>
         /// Count the gone spell on (SasquatchClock calls it every frame while the Sasquatch is
-        /// switched off). Does nothing unless gone and the game is Playing. A respawn happens inside it.
+        /// switched off). Does nothing unless gone and the game is Playing, nor while the rider is in a
+        /// building. A respawn happens inside it.
         /// </summary>
         public void TickGone(float dt)
         {
-            if (_cycle.Phase != ChasePhase.Gone || _player == null) return;
             GameManager gm = GameManager.Instance;
             if (gm == null || gm.CurrentState != GameState.Playing) return;
+            if (WaitsForTheLodge(dt)) return;
+            if (_cycle.Phase != ChasePhase.Gone || _player == null) return;
 
             if (_cycle.Tick(dt, 0f, RiderDown()) == ChaseMoment.Respawned)
             {
@@ -347,12 +372,15 @@ namespace Shredsquatch.Sasquatch
             if (_player == null) return;
             Vector3 p = transform.position;
             float pace = _stun.IsStunned ? 0f : _targetPace * (_isRepelled ? Constants.Powerup.RepellentSlowdown : 1f);
-            if (!_stuck.Tick(dt, p.x, p.y, p.z, GroundY(p.x, p.z, p.y), movedZ, pace)) return;
+            float snow = _leap.WatchedSnow(p.y, GroundY(p.x, p.z, p.y));
+            if (!_stuck.Tick(dt, p.x, p.y, p.z, snow, movedZ, pace)) return;
+            _leap.Reset();
 
             float gap = StuckWatch.PutBackGap(_gap);
             Vector3 rider = _player.position;
             float z = rider.z - gap;
-            transform.position = new Vector3(rider.x, GroundY(rider.x, z, rider.y), z);
+            float x = RoundTheLodge(rider.x, z);
+            PlaceAt(x, GroundY(x, z, rider.y), CourseOrigin.CourseZ(rider.z) - gap);
             LookAtPlayerHorizontally();
             _gap = gap;
             _currentSpeed = _targetPace;
@@ -376,7 +404,37 @@ namespace Shredsquatch.Sasquatch
 
         private float GradeHere()
         {
-            return (float)CourseMap.Grade(transform.position.z);
+            return (float)CourseMap.Grade(CourseZHere());
+        }
+
+        /// <summary>Its z down the course: what the last step left, or where something else has put it since.</summary>
+        private double CourseZHere()
+        {
+            float z = transform.position.z;
+            if (z != _placedZ)
+            {
+                _placedZ = z;
+                _courseZ = CourseOrigin.CourseZ(z);
+            }
+            return _courseZ;
+        }
+
+        private void PlaceAt(float x, float y, double courseZ)
+        {
+            _courseZ = courseZ;
+            transform.position = new Vector3(x, y, CourseOrigin.WorldZ(courseZ));
+            _placedZ = transform.position.z;
+        }
+
+        // The world moved: it stands where it stood on the course (its trail in the air goes with it)
+        private void HandleShifted(Vector3 delta)
+        {
+            Vector3 stood = transform.position;
+            double courseZ = stood.z == _placedZ ? _courseZ : CourseOrigin.CourseZ(stood.z) + delta.z;
+            Vector3 moved = stood + delta;
+            if (_agent != null && _agent.isActiveAndEnabled && _agent.isOnNavMesh) _agent.Warp(moved);
+            PlaceAt(moved.x, moved.y, courseZ);
+            WorldShift.Move(_snowTrail, delta);
         }
 
         private void FindTerrain()
@@ -422,15 +480,20 @@ namespace Shredsquatch.Sasquatch
             {
                 // Fallback: direct movement along the ground toward the player
                 Vector3 from = transform.position;
-                Vector3 toPlayer = _player.position - from;
+                Vector3 toPlayer = RunTo(from) - from;
                 toPlayer.y = 0f;
                 Vector3 direction = toPlayer.sqrMagnitude > 0.0001f ? toPlayer.normalized : Vector3.forward;
-                Vector3 next = from + direction * _currentSpeed * Time.deltaTime;
-                next.y = GroundY(next.x, next.z, from.y);
-                transform.position = next;
+                float dt = Time.deltaTime;
+                double courseZ = CourseZHere() + (double)direction.z * _currentSpeed * dt;
+                Vector3 next = from + direction * _currentSpeed * dt;
+                next.z = CourseOrigin.WorldZ(courseZ);
+                Vector3 look = from + direction * SasquatchLeap.Look;
+                next.y = _leap.Tick(dt, from.y, GroundY(from.x, from.z, from.y), GroundY(next.x, next.z, from.y),
+                    GroundY(look.x, look.z, from.y), _currentSpeed * dt);
+                PlaceAt(next.x, next.y, courseZ);
                 LookAtPlayerHorizontally();
 
-                if (Time.deltaTime > 0f) _velocity = (next - from) / Time.deltaTime;
+                if (dt > 0f) _velocity = new Vector3((next.x - from.x) / dt, _leap.GroundRate, (next.z - from.z) / dt);
             }
 
             // Animation
@@ -596,6 +659,8 @@ namespace Shredsquatch.Sasquatch
             _velocity = Vector3.zero;
             _stun.Reset();
             _stuck.Restart();
+            _leap.Reset();
+            _lodge.Reset();
             _gap = 0f;
             _targetPace = 0f;
             _repelTimer = 0f;

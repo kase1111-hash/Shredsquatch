@@ -35,6 +35,8 @@ namespace Shredsquatch.UI
         public const string TitleNav = "Tap to choose      Tap < or > to change the mode";
         public const string PauseNav = "Tap RESUME to ride on      RESTART and END RUN take two taps";
         public const string ResultsNav = "Tap RIDE AGAIN or MENU";
+        public const string ReceiptNav = "Tap CONTINUE to ride on";
+        public const string CreditsNav = "Hold the screen to go faster";
         public const string SettingsNav = "Tap < or > to change a setting, or a bar's left or right side";
 
         // The rows that end something take two taps (GameFlowUI): the first arms the row and it
@@ -51,7 +53,7 @@ namespace Shredsquatch.UI
 
         public static readonly string[] Footers =
         {
-            TitleControls, TitleToyControls, TitleNav, PauseNav, ResultsNav, SettingsNav
+            TitleControls, TitleToyControls, TitleNav, PauseNav, ResultsNav, SettingsNav, ReceiptNav, CreditsNav
         };
 
         /// <summary>What the rows that take two taps say after the first, for checks on them.</summary>

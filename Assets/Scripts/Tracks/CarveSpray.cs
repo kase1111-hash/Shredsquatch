@@ -85,6 +85,24 @@ namespace Shredsquatch.Tracks
             }
         }
 
+        /// <summary>The world moved by delta (CourseOrigin): the bits in the air, and where the dead ones lie folded, go with it.</summary>
+        public void Shift(Vector3 delta)
+        {
+            if (_alive == 0 && _collapsed) return;
+            for (int i = 0; i < _bits.Length; i++) _bits[i].Position += delta;
+            for (int i = 0; i < _vertices.Length; i++) _vertices[i] += delta;
+            if (_failed || _mesh == null) return;
+            try
+            {
+                _mesh.SetVertices(_vertices);
+                _mesh.RecalculateBounds();
+            }
+            catch (System.Exception e)
+            {
+                Fail(e);
+            }
+        }
+
         /// <summary>Destroys the mesh and the object (not the shared material).</summary>
         public void Dispose()
         {

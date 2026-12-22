@@ -1,4 +1,5 @@
 using UnityEngine;
+using Shredsquatch.Core;
 
 namespace Shredsquatch.Player
 {
@@ -36,6 +37,21 @@ namespace Shredsquatch.Player
         private void Awake()
         {
             _physics = GetComponentInParent<SnowboardPhysics>();
+            CourseOrigin.Shifted += HandleShifted;
+        }
+
+        private void OnDestroy()
+        {
+            CourseOrigin.Shifted -= HandleShifted;
+        }
+
+        // The world moved: what the board has left behind in it goes too
+        private void HandleShifted(Vector3 delta)
+        {
+            WorldShift.Move(_leftTrail, delta);
+            WorldShift.Move(_rightTrail, delta);
+            WorldShift.Move(_snowSpray, delta);
+            WorldShift.Move(_powderBurst, delta);
         }
 
         private void Update()

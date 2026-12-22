@@ -9,8 +9,8 @@ namespace Shredsquatch.Tests.Editor
     /// <summary>
     /// The elk, the bear and the fox as toys: one model per bone built in that bone's own space,
     /// a few flat-shaded surfaces with one finish each, legs that run joint to joint down to
-    /// paws that stand on their soles, the colours each animal is known by (a pale rump, a red
-    /// scarf that glows a little, a white coat with dark eyes and nose), only those dark bits
+    /// paws that stand on their soles, the colours each animal is known by (a pale rump, a
+    /// tagged bear's orange collar that glows a little, a white coat with dark eyes and nose), only those dark bits
     /// left when it takes on the snow, a bull's antler sets, and the same models every time.
     /// </summary>
     [TestFixture]
@@ -131,7 +131,7 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
-        public void TheBearsScarf_IsTheOnlyThingThatGlows()
+        public void ATaggedBearsCollar_IsTheOnlyThingThatGlows()
         {
             foreach (CritterKind kind in Kinds)
             {
@@ -144,11 +144,12 @@ namespace Shredsquatch.Tests.Editor
                             float glow = Math.Max(part.Emission.R, Math.Max(part.Emission.G, part.Emission.B));
                             string where = model.Name + "/" + part.Name;
                             Assert.That(glow, Is.InRange(0f, 0.35f), where + ": a soft glow at most (no HDR on WebGL)");
-                            if (kind == CritterKind.Bear && part.Name == WildlifeArt.ScarfPart)
+                            if (kind == CritterKind.Bear && part.Name == WildlifeArt.CollarPart)
                             {
-                                // Emission 0.2 of its colour: red, so it reads at dusk
-                                Assert.AreEqual(0.2f * part.Color.R, part.Emission.R, 1e-4f, where);
-                                Assert.Greater(part.Color.R, 2f * part.Color.G, where + " is red");
+                                // Emission 0.3 of its colour: orange, so it reads at dusk
+                                Assert.AreEqual(0.3f * part.Color.R, part.Emission.R, 1e-4f, where);
+                                Assert.Greater(part.Color.R, 2f * part.Color.G, where + " is orange");
+                                Assert.Greater(part.Color.G, 2f * part.Color.B, where + " is orange");
                             }
                             else
                             {
@@ -158,26 +159,49 @@ namespace Shredsquatch.Tests.Editor
                     }
                 }
             }
+        }
 
-            ArtModel[] bear = WildlifeArt.BuildBody(CritterKind.Bear);
-            Assert.Greater(Parts(bear, WildlifeArt.ScarfPart).Count, 0, "the bear wears its scarf");
-            foreach (CritterBone end in new[] { CritterBone.ScarfLong, CritterBone.ScarfShort })
+        [Test]
+        public void ABear_WearsNothingOnItsNeck_UntilItIsCollared()
+        {
+            Assert.AreEqual(2, WildlifeArt.VariantCount(CritterKind.Bear));
+            ArtModel[] bare = WildlifeArt.BuildBody(CritterKind.Bear, WildlifeArt.BareBear);
+            ArtModel[] tagged = WildlifeArt.BuildBody(CritterKind.Bear, WildlifeArt.CollaredBear);
+
+            // As it is met: fur and nothing else round the neck, and no collar or box anywhere
+            ArtModel neck = bare[(int)CritterBone.Neck];
+            foreach (ArtPart part in neck.Parts)
             {
-                ArtModel model = bear[(int)end];
-                Assert.Greater(model.TriangleCount, 0, end.ToString());
-                Assert.IsTrue(model.Bounds(out Vec3 min, out Vec3 max), end.ToString());
-                float length = end == CritterBone.ScarfLong ? CritterRig.ScarfLongLength : CritterRig.ScarfShortLength;
-                Assert.AreEqual(0f, min.Y, 0.01f, end + " hangs from the knot");
-                Assert.That(max.Y, Is.InRange(length, length + 0.1f), end + " is as long as the rig says");
+                if (part.Vertices.Count > 0) Assert.AreEqual("Fur", part.Name, "a bare neck");
+            }
+            Assert.AreEqual(0, Parts(bare, WildlifeArt.CollarPart).Count);
+            Assert.AreEqual(0, Parts(bare, WildlifeArt.TrackerPart).Count);
+
+            // Tagged: the band and the box, on the neck alone, and nothing else about it changes
+            Assert.IsTrue(HasPart(tagged[(int)CritterBone.Neck], WildlifeArt.CollarPart));
+            Assert.IsTrue(HasPart(tagged[(int)CritterBone.Neck], WildlifeArt.TrackerPart));
+            Assert.AreNotEqual(neck.Name, tagged[(int)CritterBone.Neck].Name, "two necks, two names");
+            for (int bone = 0; bone < tagged.Length; bone++)
+            {
+                if (bone == (int)CritterBone.Neck) continue;
+                Assert.AreEqual(bare[bone].Name, tagged[bone].Name);
+                Assert.AreEqual(bare[bone].TriangleCount, tagged[bone].TriangleCount, tagged[bone].Name);
             }
 
-            // Nobody else has scarf bones
-            foreach (CritterKind kind in new[] { CritterKind.ElkBull, CritterKind.ElkCow, CritterKind.Fox })
+            // The band goes right round, proud of the fur it sits on
+            float left = 0f, right = 0f, front = 0f, back = 0f;
+            foreach (ArtPart part in tagged[(int)CritterBone.Neck].Parts)
             {
-                ArtModel[] body = WildlifeArt.BuildBody(kind);
-                Assert.AreEqual(0, body[(int)CritterBone.ScarfLong].TriangleCount, kind.ToString());
-                Assert.AreEqual(0, body[(int)CritterBone.ScarfShort].TriangleCount, kind.ToString());
+                if (part.Name != WildlifeArt.CollarPart) continue;
+                foreach (Vec3 v in part.Vertices)
+                {
+                    left = Math.Min(left, v.X);
+                    right = Math.Max(right, v.X);
+                    front = Math.Max(front, v.Z);
+                    back = Math.Min(back, v.Z);
+                }
             }
+            foreach (float reach in new[] { -left, right, front, -back }) Assert.Greater(reach, 0.25f);
         }
 
         [Test]
@@ -251,10 +275,10 @@ namespace Shredsquatch.Tests.Editor
                 }
             }
 
-            // A bear going white takes its pale muzzle and red scarf with it: no tan snout or red band left on the snow
-            CritterSkin bear = CritterSkin.Build(WildlifeArt.BuildBody(CritterKind.Bear));
+            // A bear going white takes its pale muzzle and its collar with it: no tan snout or orange band left on the snow
+            CritterSkin bear = CritterSkin.Build(WildlifeArt.BuildBody(CritterKind.Bear, WildlifeArt.CollaredBear));
             var bearSnowy = new List<int>(bear.SnowSurfaces());
-            foreach (string part in new[] { WildlifeArt.MuzzlePart, WildlifeArt.ScarfPart })
+            foreach (string part in new[] { WildlifeArt.MuzzlePart, WildlifeArt.CollarPart, WildlifeArt.TrackerPart })
             {
                 int index = bear.SurfaceIndex(part);
                 Assert.GreaterOrEqual(index, 0, "the bear has its " + part);
@@ -301,7 +325,7 @@ namespace Shredsquatch.Tests.Editor
         {
             Assert.AreEqual(WildlifeArt.AntlerSets, WildlifeArt.VariantCount(CritterKind.ElkBull));
             Assert.That(WildlifeArt.AntlerSets, Is.InRange(2, 3));
-            foreach (CritterKind kind in new[] { CritterKind.ElkCow, CritterKind.Bear, CritterKind.Fox })
+            foreach (CritterKind kind in new[] { CritterKind.ElkCow, CritterKind.Fox })
             {
                 Assert.AreEqual(1, WildlifeArt.VariantCount(kind), kind.ToString());
                 Assert.AreEqual(0, WildlifeArt.Variant(kind, 12345), kind.ToString());

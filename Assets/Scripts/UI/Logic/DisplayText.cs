@@ -1,0 +1,37 @@
+using Shredsquatch.Core;
+
+namespace Shredsquatch.UI
+{
+    /// <summary>The display page's words: what its rows show and the line under them. No UnityEngine.</summary>
+    public static class DisplayText
+    {
+        /// <summary>The limit row's value: "&lt;  60  &gt;".</summary>
+        public static string Limit(int limit) => SettingsText.Choice(limit.ToString(), FrameRateRules.Limits.Length > 1);
+
+        /// <summary>The counter row's value.</summary>
+        public static string Counter(bool shown) => shown ? "ON" : "OFF";
+
+        /// <summary>The line on the settings page while the cursor is on DISPLAY.</summary>
+        public const string PageHint = "The frame rate limit and the FPS counter";
+
+        public const string DefaultLimitHint = "The easiest on the battery and the fans";
+        public const string BrowserHint = "A browser draws no more than your screen shows";
+        public const string FastHint = "Smoother, on a screen and a computer that keep up";
+        public const string CounterHint = "Shows how many frames are drawn each second";
+
+        /// <summary>
+        /// The line while the cursor is on the limit row, for a screen of this rate (frames a second,
+        /// 0 when it is not known, as in a browser).
+        /// </summary>
+        public static string LimitHint(int limit, double screenRate, bool inBrowser)
+        {
+            if (limit <= FrameRateRules.Default) return DefaultLimitHint;
+            if (inBrowser) return BrowserHint;
+            if (screenRate >= 1.0 && screenRate < 10000.0 && limit > screenRate * (1.0 + FrameRateRules.Tolerance))
+            {
+                return "Your screen shows " + (int)System.Math.Round(screenRate) + " a second, so you will see no more";
+            }
+            return FastHint;
+        }
+    }
+}

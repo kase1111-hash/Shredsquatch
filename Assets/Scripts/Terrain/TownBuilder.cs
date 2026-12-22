@@ -19,7 +19,8 @@ namespace Shredsquatch.Terrain
     ///   roof slab and every ramp car's drift, so a landing on a car or a ride up its drift is snow.
     /// - A pitched "ParkedCar" body per car (Rock, Obstacles), 0.05 m inside its roof slab and under it.
     /// - A pitched "Terrace" box per terrace (Ground), its wall and its deck.
-    /// - A grind line per bench row and per ledge (GrindLineBuilder: Bench, Ledge).
+    /// - A grind line per bench row and per ledge (GrindLineBuilder: Bench, Ledge). The ledges of a
+    ///   block's long ledge share a line group, so a ride along them is one grind of a long line.
     /// - A "CarZone" per ramp car, on its lip, with the car drift's takeoff zone (the lip stripe
     ///   and the lime band are drawn in the town's own art).
     /// Lamps, benches' legs, garden sets, snowmen, bulbs and the bandstand have no collider.
@@ -234,8 +235,9 @@ namespace Shredsquatch.Terrain
 
                 case TownItemKind.Ledge:
                 {
-                    TownArt.LedgeTop(item, h, out float y0, out float y1);
-                    AddLine(s, item, RailType.Ledge, y0, y1, LedgeHalfWidth, LedgeCap, LedgeName);
+                    TownItem coping = TownLayout.Coping(item);
+                    TownArt.LedgeTop(coping, h, out float y0, out float y1);
+                    AddLine(s, coping, RailType.Ledge, y0, y1, LedgeHalfWidth, item.RailGroup != 0 ? RailLineLooks.Cap : LedgeCap, LedgeName);
                     break;
                 }
             }
@@ -333,7 +335,10 @@ namespace Shredsquatch.Terrain
                 HalfWidth = halfWidth,
                 High = false,
                 PointsCap = cap,
-                Name = name
+                Name = name,
+                LineGroup = item.RailGroup,
+                GroupLength = (float)item.RailLength,
+                DisplayName = item.RailGroup != 0 ? "Long Ledge" : null
             };
             GrindLineBuilder.Build(s.Ground.transform, spec);
         }

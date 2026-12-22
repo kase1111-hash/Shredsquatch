@@ -12,7 +12,7 @@ namespace Shredsquatch.Terrain
     /// clearing and the forest bands' first row), and split-rail fences along the open runs.
     /// Brown wood and warm grey rock, so the slopes are not all white. In the course's couloir the
     /// outcrops give way to fallen boulders on the gully floors, clear of each gully's centre line;
-    /// the tree line and the mogul field hold none of either.
+    /// the other sections marked NoScatter (CourseMap) hold none of either.
     ///
     /// Placement is a pure function of the seed and world position (TerrainFeatures.Hash with
     /// salts 131-139, and 160-163 for the couloir's boulders, never the generator's seeded
@@ -392,7 +392,7 @@ namespace Shredsquatch.Terrain
         private static bool OutcropClear(int seed, TerrainFeatureSettings s, double x, double z, double reach,
             Func<double, double, bool> blocked)
         {
-            if (!ClearOfStart(x, z, reach) || OnIce(seed, s, z, reach)) return false;
+            if (!ClearOfStart(x, z, reach) || OnIce(seed, s, x, z, reach)) return false;
             if (ForestLayout.InCourseSection(z - reach) || ForestLayout.InCourseSection(z + reach)) return false;
             return FootprintClear(seed, s, x, z, reach, blocked);
         }
@@ -583,9 +583,9 @@ namespace Shredsquatch.Terrain
             return !(z - r < PropLayout.StartLaneZ && Math.Abs(x) < PropLayout.StartLaneHalfWidth + r);
         }
 
-        private static bool OnIce(int seed, TerrainFeatureSettings s, double z, double r)
+        private static bool OnIce(int seed, TerrainFeatureSettings s, double x, double z, double r)
         {
-            return GlacierLayout.IceAmount(seed, s, z - r) > 0 || GlacierLayout.IceAmount(seed, s, z + r) > 0;
+            return GlacierLayout.IceAmount(seed, s, x, z - r) > 0 || GlacierLayout.IceAmount(seed, s, x, z + r) > 0;
         }
 
         /// <summary>
@@ -745,7 +745,7 @@ namespace Shredsquatch.Terrain
         private static bool WoodClear(int seed, TerrainFeatureSettings s, in Item item, Func<double, double, bool> blocked)
         {
             double r = Math.Max(item.HalfLength, item.HalfWidth);
-            if (!ClearOfStart(item.X, item.Z, r) || OnIce(seed, s, item.Z, r)) return false;
+            if (!ClearOfStart(item.X, item.Z, r) || OnIce(seed, s, item.X, item.Z, r)) return false;
 
             for (int k = 0; k < 9; k++)
             {
@@ -838,7 +838,7 @@ namespace Shredsquatch.Terrain
 
         private static bool PostBlocked(int seed, TerrainFeatureSettings s, double x, double z, Func<double, double, bool> blocked)
         {
-            if (TerrainFeatures.IsReserved(seed, s, x, z) || GlacierLayout.IceAmount(seed, s, z) > 0) return true;
+            if (TerrainFeatures.IsReserved(seed, s, x, z) || GlacierLayout.IceAmount(seed, s, x, z) > 0) return true;
             return blocked != null && blocked(x, z);
         }
 

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using Shredsquatch.Core;
 using Shredsquatch.Terrain;
 
 namespace Shredsquatch.Player
@@ -36,24 +37,26 @@ namespace Shredsquatch.Player
             if (terrain != null)
             {
                 int seed = terrain.Seed;
-                if (StructureLayout.Blocks(seed, terrain.Features, snow.x, snow.z)) return false;
+                double z = CourseOrigin.CourseZ(snow.z);
+                if (StructureLayout.Blocks(seed, terrain.Features, snow.x, z)) return false;
+                if (SectionLayouts.Blocks(seed, terrain.Features, snow.x, z)) return false;
 
                 // In town: never in a traffic lane, a shop or a parked car's slot (sidewalks and back lanes are fine)
-                if (!TownLayout.IsOpenGround(seed, snow.x, snow.z)) return false;
+                if (!TownLayout.IsOpenGround(seed, snow.x, z)) return false;
 
                 // As PowerupSpawner.MayNearCrevasse: no crevasse comes near anything above the glacier
-                if (snow.z >= GlacierLayout.StartZ + GlacierLayout.CrevasseInset - GlacierLayout.KeepOut
-                    && GlacierLayout.NearCrevasse(seed, terrain.Features, snow.x, snow.z, GlacierLayout.KeepOut)) return false;
+                if (z >= GlacierLayout.StartZ + GlacierLayout.CrevasseInset - GlacierLayout.KeepOut
+                    && GlacierLayout.NearCrevasse(seed, terrain.Features, snow.x, z, GlacierLayout.KeepOut)) return false;
 
-                switch (CourseMap.SectionAt(snow.z))
+                switch (CourseMap.SectionAt(z))
                 {
                     case CourseSection.Couloir:
-                        if (!CourseMap.TryGetGully(seed, snow.x, snow.z, out CouloirGully g) || !g.OnFloor) return false;
+                        if (!CourseMap.TryGetGully(seed, snow.x, z, out CouloirGully g) || !g.OnFloor) return false;
                         if (onFloorOnly && (snow.x < g.FloorLeftX + RiderRelocation.GullyMargin
                             || snow.x > g.FloorRightX - RiderRelocation.GullyMargin)) return false;
                         break;
                     case CourseSection.TreeLine:
-                        if (CourseMap.NearestTree(seed, snow.x, snow.z, RiderRelocation.TreeClear, trees) < RiderRelocation.TreeClear) return false;
+                        if (CourseMap.NearestTree(seed, snow.x, z, RiderRelocation.TreeClear, trees) < RiderRelocation.TreeClear) return false;
                         break;
                 }
             }
@@ -86,10 +89,11 @@ namespace Shredsquatch.Player
             double centreX = from.x;
             if (terrain != null)
             {
-                CourseSection section = CourseMap.SectionAt(from.z);
-                if (section == CourseSection.Couloir) centreX = CourseMap.NearestFloorX(terrain.Seed, from.x, from.z, RiderRelocation.GullyMargin);
-                else if (section == CourseSection.TreeLine) centreX = CourseMap.NearestClearX(terrain.Seed, from.x, from.z);
-                else if (section == CourseSection.Town) centreX = TownLayout.NearestSafeX(terrain.Seed, from.x, from.z);
+                double courseZ = CourseOrigin.CourseZ(from.z);
+                CourseSection section = CourseMap.SectionAt(courseZ);
+                if (section == CourseSection.Couloir) centreX = CourseMap.NearestFloorX(terrain.Seed, from.x, courseZ, RiderRelocation.GullyMargin);
+                else if (section == CourseSection.TreeLine) centreX = CourseMap.NearestClearX(terrain.Seed, from.x, courseZ);
+                else if (section == CourseSection.Town) centreX = TownLayout.NearestSafeX(terrain.Seed, from.x, courseZ);
             }
 
             int groundMask = physics.GroundMask;

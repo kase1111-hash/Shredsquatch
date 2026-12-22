@@ -31,8 +31,8 @@ namespace Shredsquatch.Tests.Editor
             {
                 for (double z = -500; z < GlacierLayout.StartZ; z += 13)
                 {
-                    Assert.AreEqual(0.0, GlacierLayout.IceAmount(seed, s, z), $"seed {seed} z {z}");
-                    Assert.IsFalse(GlacierLayout.IceAt(seed, s, z));
+                    Assert.AreEqual(0.0, GlacierLayout.IceAmount(seed, s, 0, z), $"seed {seed} z {z}");
+                    Assert.IsFalse(GlacierLayout.IceAt(seed, s, 0, z));
                     Assert.IsFalse(GlacierLayout.IsCrevasse(seed, s, 100, z));
                 }
             }
@@ -51,11 +51,11 @@ namespace Shredsquatch.Tests.Editor
                     Assert.GreaterOrEqual(end - start, GlacierLayout.MinIce);
                     Assert.LessOrEqual(end - start, GlacierLayout.MaxIce);
 
-                    Assert.AreEqual(1.0, GlacierLayout.IceAmount(seed, s, start + GlacierLayout.Edge + 1), 1e-9);
-                    Assert.AreEqual(1.0, GlacierLayout.IceAmount(seed, s, (start + end) * 0.5), 1e-9);
-                    Assert.AreEqual(1.0, GlacierLayout.IceAmount(seed, s, end - GlacierLayout.Edge - 1), 1e-9);
-                    Assert.AreEqual(0.0, GlacierLayout.IceAmount(seed, s, end + 1));
-                    Assert.AreEqual(0.0, GlacierLayout.IceAmount(seed, s, GlacierLayout.FieldStart(band + 1) - 1));
+                    Assert.AreEqual(1.0, GlacierLayout.IceAmount(seed, s, 0, start + GlacierLayout.Edge + 1), 1e-9);
+                    Assert.AreEqual(1.0, GlacierLayout.IceAmount(seed, s, 0, (start + end) * 0.5), 1e-9);
+                    Assert.AreEqual(1.0, GlacierLayout.IceAmount(seed, s, 0, end - GlacierLayout.Edge - 1), 1e-9);
+                    Assert.AreEqual(0.0, GlacierLayout.IceAmount(seed, s, 0, end + 1));
+                    Assert.AreEqual(0.0, GlacierLayout.IceAmount(seed, s, 0, GlacierLayout.FieldStart(band + 1) - 1));
 
                     Assert.IsTrue(GlacierLayout.TryGetField(seed, s, start + 10, out double fs, out double fe));
                     Assert.AreEqual(start, fs);
@@ -74,9 +74,11 @@ namespace Shredsquatch.Tests.Editor
             var s = DefaultSettings();
             foreach (int seed in Seeds)
             {
-                for (double z = GlacierLayout.StartZ - 100; z < GlacierLayout.StartZ + 8000; z += 1)
+                for (double z = GlacierLayout.StartZ - 100; z < GlacierLayout.StartZ + CourseMap.CycleLength + 3000; z += 1)
                 {
-                    double step = Math.Abs(GlacierLayout.IceAmount(seed, s, z + 0.5) - GlacierLayout.IceAmount(seed, s, z - 0.5));
+                    // A creek's ice begins at its bank, cell by cell
+                    if (GlacierLayout.IceVariesAcross(s, z + 0.5) || GlacierLayout.IceVariesAcross(s, z - 0.5)) continue;
+                    double step = Math.Abs(GlacierLayout.IceAmount(seed, s, 0, z + 0.5) - GlacierLayout.IceAmount(seed, s, 0, z - 0.5));
                     Assert.Less(step, 0.05, $"seed {seed} z {z}");
                 }
             }
@@ -88,7 +90,7 @@ namespace Shredsquatch.Tests.Editor
             var s = DefaultSettings();
             foreach (int seed in Seeds)
             {
-                List<Crevasse> list = CrevassesIn(seed, s, -1500, 1500, 8000);
+                List<Crevasse> list = CrevassesIn(seed, s, -1500, 1500, CourseMap.CycleLength + 3000);
                 Assert.Greater(list.Count, 150, $"seed {seed}: the glacier needs crevasses to dodge");
 
                 foreach (Crevasse c in list)
@@ -105,7 +107,7 @@ namespace Shredsquatch.Tests.Editor
 
                     for (double z = c.MinZ; z <= c.MaxZ; z += 4)
                     {
-                        Assert.AreEqual(1.0, GlacierLayout.IceAmount(seed, s, z), 1e-9, $"ice at z {z}");
+                        Assert.AreEqual(1.0, GlacierLayout.IceAmount(seed, s, 0, z), 1e-9, $"ice at z {z}");
                     }
                 }
             }
@@ -236,7 +238,7 @@ namespace Shredsquatch.Tests.Editor
             {
                 for (double z = GlacierLayout.StartZ - 500; z < GlacierLayout.StartZ + 5000; z += 7)
                 {
-                    Assert.AreEqual(0.0, GlacierLayout.IceAmount(42, s, z));
+                    Assert.AreEqual(0.0, GlacierLayout.IceAmount(42, s, 0, z));
                     Assert.AreEqual(1.0, GlacierLayout.ChuteFade(s, z));
                     Assert.IsFalse(GlacierLayout.BlocksFeatures(s, z));
                     Assert.IsFalse(GlacierLayout.IsCrevasse(42, s, 50, z));
@@ -269,14 +271,18 @@ namespace Shredsquatch.Tests.Editor
             {
                 for (int cycle = 0; cycle <= 3; cycle++)
                 {
-                    Assert.LessOrEqual(GlacierLayout.FieldEnd(seed, cycle), CourseMap.SectionStart(CourseSection.Couloir, cycle) - 100,
-                        $"seed {seed}: cycle {cycle}'s ice ends well before its couloir");
+                    Assert.LessOrEqual(GlacierLayout.FieldEnd(seed, cycle), CourseMap.SectionStart(CourseSection.Boulders, cycle) - 100,
+                        $"seed {seed}: cycle {cycle}'s ice ends well before its boulder field");
 
-                    foreach (CourseSection section in new[] { CourseSection.Couloir, CourseSection.TreeLine, CourseSection.Moguls })
+                    foreach (CourseSection section in new[]
+                    {
+                        CourseSection.Town, CourseSection.Couloir, CourseSection.TreeLine, CourseSection.Cliffs, CourseSection.TrickPark,
+                        CourseSection.Lodge, CourseSection.Moguls
+                    })
                     {
                         for (double z = CourseMap.SectionStart(section, cycle); z < CourseMap.SectionEnd(section, cycle); z += 7)
                         {
-                            if (GlacierLayout.IceAmount(seed, s, z) != 0) Assert.Fail($"seed {seed}: ice in the {section} at z {z}");
+                            if (GlacierLayout.IceAmount(seed, s, 0, z) != 0) Assert.Fail($"seed {seed}: ice in the {section} at z {z}");
                         }
                     }
                 }
@@ -287,7 +293,7 @@ namespace Shredsquatch.Tests.Editor
         public void CrevasseRows_OnlyNearTheFields()
         {
             // CrevassesNear (CrevasseWatcher's every-frame check) says yes wherever a crevasse lies
-            // within reach down or up the slope, and no in the couloir, the tree line and the moguls
+            // within reach down or up the slope, and no in the sections past the glacier
             const double reach = 35;
             var s = DefaultSettings();
             var found = new List<Crevasse>();
@@ -310,7 +316,7 @@ namespace Shredsquatch.Tests.Editor
                     }
 
                     CourseSection section = CourseMap.SectionAt(z);
-                    bool between = section == CourseSection.Couloir || section == CourseSection.TreeLine || section == CourseSection.Moguls;
+                    bool between = section != CourseSection.Mountain && section != CourseSection.Town && section != CourseSection.Glacier;
                     if (between && z < CourseMap.SectionEnd(section, CourseMap.CycleOf(z)) - reach && said)
                     {
                         Assert.Fail($"seed {seed}: crevasses near z {z}, in the {section}");

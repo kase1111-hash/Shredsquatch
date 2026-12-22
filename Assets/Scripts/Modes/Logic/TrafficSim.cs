@@ -105,6 +105,7 @@ namespace Shredsquatch.Modes
         private readonly List<TownVehicle> _vehicles = new List<TownVehicle>();
         private readonly List<VehicleEvent> _events = new List<VehicleEvent>();
         private readonly Dictionary<long, float> _laneNext = new Dictionary<long, float>();
+        private readonly List<long> _laneKeys = new List<long>();
         private readonly int _seed, _townSeed;
         private uint _rng;
         private int _nextId;
@@ -133,6 +134,28 @@ namespace Shredsquatch.Modes
         /// <summary>Vehicles that met the rider during the last Step.</summary>
         public IReadOnlyList<VehicleEvent> Events => _events;
 
+        /// <summary>The course z of the sim's z 0: its vehicles and its rider are in the world, the town is on the course.</summary>
+        public double OriginZ { get; private set; }
+
+        /// <summary>The world's origin is at originZ on the course now (it moves on a long run): everything keeps its place on the course.</summary>
+        public void SetOrigin(double originZ)
+        {
+            float dz = (float)(OriginZ - originZ);
+            OriginZ = originZ;
+            if (dz == 0f) return;
+
+            for (int i = 0; i < _vehicles.Count; i++)
+            {
+                TownVehicle b = _vehicles[i];
+                b.Z += dz;
+                _vehicles[i] = b;
+            }
+            _horizon += dz;
+            _laneKeys.Clear();
+            foreach (long key in _laneNext.Keys) _laneKeys.Add(key);
+            for (int i = 0; i < _laneKeys.Count; i++) _laneNext[_laneKeys[i]] += dz;
+        }
+
         /// <summary>No vehicles, the dice back at their start.</summary>
         public void Reset()
         {
@@ -152,7 +175,7 @@ namespace Shredsquatch.Modes
         {
             _events.Clear();
             if (!(dt > 0f)) return;
-            if (TownLayout.TryGetTown(rider.Z, out int cycle, out _)) Schedule(dt, rider, cycle);
+            if (TownLayout.TryGetTown(rider.Z + OriginZ, out int cycle, out _)) Schedule(dt, rider, cycle);
 
             float ahead = SpawnAhead;
             for (int i = _vehicles.Count - 1; i >= 0; i--)
@@ -164,7 +187,7 @@ namespace Shredsquatch.Modes
                 b.Age += dt;
                 Resolve(ref b, rider, dx, dz, wx, wz, dt);
 
-                double bv = b.Z - TownLayout.TownStart(b.Cycle);
+                double bv = b.Z + OriginZ - TownLayout.TownStart(b.Cycle);
                 bool gone = b.Z < rider.Z - DespawnBehind || b.Z > rider.Z + ahead + 60f || b.Age > MaxAge
                     || bv < -5 || bv > TownLayout.RoadEnd + 5 || Math.Abs(b.X - rider.X) > LiveReach + 60f;
                 if (gone) _vehicles.RemoveAt(i);
@@ -221,7 +244,7 @@ namespace Shredsquatch.Modes
 
         private void Spawn(int cycle, int k, int lane, float cx, float z)
         {
-            double v = z - TownLayout.TownStart(cycle);
+            double v = z + OriginZ - TownLayout.TownStart(cycle);
             if (v < 0 || v > TownLayout.RoadEnd) return;
 
             VehicleKind kind = VehicleKind.Car;

@@ -22,7 +22,8 @@ namespace Shredsquatch.Core
     {
         Caught,   // the Sasquatch got the rider
         Quit,     // ended, restarted or abandoned from the pause menu
-        Crevasse  // fell into a crevasse on the glacier and was squashed in the dark
+        Crevasse, // fell into a crevasse on the glacier and was squashed in the dark
+        Coffee    // bought the coffee that finishes the game (CoffeeRules): the credits follow
     }
 
     /// <summary>
@@ -98,6 +99,23 @@ namespace Shredsquatch.Core
         public float BestCleanStretch;   // km: the longest stretch a wipeout has ended so far
         public int TargetsHit;           // snowmen, signs, balloons, tree lights and stuns that paid points
         public int TargetPoints;         // what they paid (already inside TrickScore)
+        public int CoinsSpent;           // on coffees; CoinsCollected never goes down
+        public int Coffees;
+        public int Throws;               // snowballs and pellets thrown
+        public int Hits;                 // ...of them, the ones something reacted to
+        public float BestAir;            // seconds: the longest time in the air
+        public int Grabs;
+        public int BestTrick;            // points: the best single trick
+        public int Grinds;               // grinds landed
+        public float GrindMetres;
+        public float LongestGrind;       // metres
+        public int NearMisses;           // brushed past a tree or a rock and rode on
+        public int Slaloms;              // courses finished
+        public int CleanSlaloms;         // ...of them, the ones with no gate missed
+        public int Flocks;               // birds put up out of a tree
+        public int Herds;                // elk herds scattered
+        public int Foxes;                // foxes that broke cover
+        public int Powerups;             // golden boards, nitros and repellents picked up
 
         // Points and how often they came, by ScoreSource
         private readonly int[] _points = new int[SourceCount];
@@ -126,6 +144,23 @@ namespace Shredsquatch.Core
             BestCleanStretch = 0f;
             TargetsHit = 0;
             TargetPoints = 0;
+            CoinsSpent = 0;
+            Coffees = 0;
+            Throws = 0;
+            Hits = 0;
+            BestAir = 0f;
+            Grabs = 0;
+            BestTrick = 0;
+            Grinds = 0;
+            GrindMetres = 0f;
+            LongestGrind = 0f;
+            NearMisses = 0;
+            Slaloms = 0;
+            CleanSlaloms = 0;
+            Flocks = 0;
+            Herds = 0;
+            Foxes = 0;
+            Powerups = 0;
             System.Array.Clear(_points, 0, _points.Length);
             System.Array.Clear(_times, 0, _times.Length);
         }
@@ -162,6 +197,42 @@ namespace Shredsquatch.Core
             if (TargetsHit < int.MaxValue) TargetsHit++;
             if (points <= 0) return;
             TargetPoints = TargetPoints <= int.MaxValue - points ? TargetPoints + points : int.MaxValue;
+        }
+
+        /// <summary>The coins still in the rider's pocket: what a coffee is paid from.</summary>
+        public int CoinsHeld => CoinsCollected - CoinsSpent;
+
+        /// <summary>
+        /// Ask for a coffee: judged on the run as it stands (CoffeeRules.Judge) and, if it is sold,
+        /// paid for. The coin bonus and the lifetime coins go by CoinsCollected and lose nothing.
+        /// </summary>
+        public CoffeeSale BuyCoffee()
+        {
+            CoffeeSale sale = CoffeeRules.Judge(CoinsHeld, Distance, TrickScore);
+            if (sale == CoffeeSale.Sold || sale == CoffeeSale.SoldAndDone)
+            {
+                CoinsSpent += CoffeeRules.Price;
+                Coffees++;
+            }
+            return sale;
+        }
+
+        /// <summary>The share of the throws that hit something, 0..1 (0 with nothing thrown).</summary>
+        public float HitRate => Throws <= 0 ? 0f : Hits >= Throws ? 1f : (float)Hits / Throws;
+
+        /// <summary>The rider was in the air this long (seconds).</summary>
+        public void RecordAir(float seconds)
+        {
+            if (seconds > BestAir) BestAir = seconds;
+        }
+
+        /// <summary>A grind of this length (metres) was landed.</summary>
+        public void RecordGrind(float metres)
+        {
+            Grinds++;
+            if (!(metres > 0f)) return;
+            GrindMetres += metres;
+            if (metres > LongestGrind) LongestGrind = metres;
         }
 
         /// <summary>

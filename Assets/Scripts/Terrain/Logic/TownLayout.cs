@@ -88,6 +88,14 @@ namespace Shredsquatch.Terrain
         public int Cycle;
         /// <summary>A parked car or van with its snow drift behind it, a kicker up to the roof (only when the slot uphill is empty).</summary>
         public bool Ramp;
+        /// <summary>
+        /// Ledges only: the line group (RailLineLooks.GroupOf) of the block's long ledge this one is
+        /// part of, or 0 for a ledge on its own; the long ledge's whole length (m); and whether the
+        /// coping carries on over the gap to the next ledge down (TownLayout.Coping).
+        /// </summary>
+        public int RailGroup;
+        public double RailLength;
+        public bool RailOn;
     }
 
     /// <summary>A coin the town places: world x and z, and Lift metres above the ground (on top of Constants.Powerup.CoinLift).</summary>
@@ -183,6 +191,8 @@ namespace Shredsquatch.Terrain
         public const double MinFrontage = 12, MaxFrontage = 20;
         /// <summary>The gate and steps at the downhill end of each terrace: the ledge stops this short.</summary>
         public const double LedgeGap = 2.0;
+        /// <summary>A long ledge takes in as many of a block's first shops as fit in this (m): it comes out 80 to 118 m long.</summary>
+        public const double LongLedgeMost = 120;
         /// <summary>Parked cars keep this far inside a block's ends.</summary>
         public const double BlockInset = 3.0;
         public const double GardenChance = 0.7;
@@ -635,16 +645,28 @@ namespace Shredsquatch.Terrain
                     // Shops, frontages MinFrontage to MaxFrontage, contiguous; the last takes what is left
                     double s0 = b0 + 1;
                     int n = 0;
+
+                    // One side of the street, turn about, has its first shops' ledges joined into one
+                    // long rail, as many whole shops as fit in LongLedgeMost
+                    bool joined = side == LongLedgeSide(c, k, b);
+                    double railEnd = joined ? s0 : 0;
+                    for (int j = 0; joined; j++)
+                    {
+                        double next = FrontageEnd(seed, key, j, railEnd, b1 - 1);
+                        if (next > s0 + LongLedgeMost || railEnd >= b1 - 1 - 1e-9) break;
+                        railEnd = next;
+                    }
+                    double railLength = joined ? railEnd - s0 - LedgeGap : 0;
+                    int railGroup = joined ? RailLineLooks.GroupOf(cx + side * LedgeD, start + s0) : 0;
                     while (s0 < b1 - 1 - 1e-9)
                     {
-                        double w = MinFrontage + (MaxFrontage - MinFrontage) * TerrainFeatures.U01(seed, key, n, SaltShopWidth);
-                        double s1 = s0 + w;
-                        if (b1 - 1 - s1 < MinFrontage) s1 = b1 - 1;
+                        double s1 = FrontageEnd(seed, key, n, s0, b1 - 1);
+                        bool inRail = joined && s1 <= railEnd + 1e-9;
                         double mid = start + (s0 + s1) * 0.5, len = s1 - s0;
                         int look = (int)(TerrainFeatures.U01(seed, key, n, SaltShopLook) * 1024);
                         Add(output, new TownItem { Kind = TownItemKind.Shop, X = cx + side * (TerraceOuter + ShopOuter) * 0.5, Z = mid, Length = len, Width = ShopOuter - TerraceOuter, Street = k, Side = side, Cycle = c, Variant = look }, minX, minZ, maxX, maxZ);
                         Add(output, new TownItem { Kind = TownItemKind.Terrace, X = cx + side * (WallOuter + TerraceOuter) * 0.5, Z = mid, Length = len, Width = TerraceOuter - WallOuter, Street = k, Side = side, Cycle = c, Variant = look }, minX, minZ, maxX, maxZ);
-                        Add(output, new TownItem { Kind = TownItemKind.Ledge, X = cx + side * LedgeD, Z = mid - LedgeGap * 0.5, Length = len - LedgeGap, Width = WallOuter - SidewalkOuter, Street = k, Side = side, Cycle = c }, minX, minZ, maxX, maxZ);
+                        Add(output, new TownItem { Kind = TownItemKind.Ledge, X = cx + side * LedgeD, Z = mid - LedgeGap * 0.5, Length = len - LedgeGap, Width = WallOuter - SidewalkOuter, Street = k, Side = side, Cycle = c, RailGroup = inRail ? railGroup : 0, RailLength = inRail ? railLength : 0, RailOn = inRail && s1 < railEnd - 1e-9 }, minX, minZ, maxX, maxZ);
                         if (TerrainFeatures.U01(seed, key, n, SaltGarden) < GardenChance)
                         {
                             Add(output, new TownItem { Kind = TownItemKind.GardenSet, X = cx + side * (WallOuter + TerraceOuter) * 0.5, Z = mid, Length = len - 3, Width = 4, Street = k, Side = side, Cycle = c, Variant = look }, minX, minZ, maxX, maxZ);
@@ -663,6 +685,32 @@ namespace Shredsquatch.Terrain
                     }
                 }
             }
+        }
+
+        // Where the frontage that starts at s0 ends: its hashed width on, or at end when what would be left is too narrow for a shop
+        private static double FrontageEnd(int seed, int key, int n, double s0, double end)
+        {
+            double s1 = s0 + MinFrontage + (MaxFrontage - MinFrontage) * TerrainFeatures.U01(seed, key, n, SaltShopWidth);
+            return end - s1 < MinFrontage ? end : s1;
+        }
+
+        /// <summary>The side of a street whose ledges are joined into a long rail in this block: the other side from the block above and from the next street's.</summary>
+        public static int LongLedgeSide(int cycle, int street, int block)
+        {
+            return ((cycle + street + block) & 1) == 0 ? 1 : -1;
+        }
+
+        /// <summary>
+        /// A ledge as its coping is drawn and ridden: in a long ledge it reaches over the gap to the
+        /// next one's start (RailOn), anywhere else it is the ledge itself.
+        /// </summary>
+        public static TownItem Coping(in TownItem ledge)
+        {
+            TownItem coping = ledge;
+            if (!ledge.RailOn) return coping;
+            coping.Z += LedgeGap * 0.5;
+            coping.Length += LedgeGap;
+            return coping;
         }
 
         /// <summary>

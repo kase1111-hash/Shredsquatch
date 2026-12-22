@@ -61,7 +61,7 @@ namespace Shredsquatch.Tests.Editor
             return chunk;
         }
 
-        // A chunk row whose whole length the course leaves to the scatter (no town, couloir, tree line or mogul field)
+        // A chunk row whose whole length the course leaves to the scatter (SectionFlags.NoScatter nowhere in it)
         private static int ScatterRow()
         {
             for (int row = 2; row < 200; row++)
@@ -69,8 +69,7 @@ namespace Shredsquatch.Tests.Editor
                 bool clear = true;
                 for (double z = row * ChunkSize - ChunkSize * 0.5; z <= row * ChunkSize + ChunkSize * 0.5; z += 8.0)
                 {
-                    CourseSection s = CourseMap.SectionAt(z);
-                    if (s == CourseSection.Town || s == CourseSection.Couloir || s == CourseSection.TreeLine || s == CourseSection.Moguls)
+                    if (CourseMap.HasFlagAt(z, SectionFlags.NoScatter))
                     {
                         clear = false;
                         break;

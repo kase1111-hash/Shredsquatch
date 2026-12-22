@@ -91,6 +91,20 @@ namespace Shredsquatch.Player
         /// <summary>How far through the takeoff zone: 0 at its entry, 1 at the lip (from TakeoffTimeToLip / TakeoffRules.Window); -1 when not in a zone. The HUD's takeoff cue.</summary>
         public float TakeoffZoneShare => InTakeoffZone ? TakeoffRules.ZoneShare(TakeoffTimeToLip) : -1f;
 
+        /// <summary>In the trigger of a kicker, a lip or any other ramp that is still there.</summary>
+        public bool IsInRampZone
+        {
+            get
+            {
+                for (int i = 0; i < _rampColliders.Count; i++)
+                {
+                    Collider ramp = _rampColliders[i];
+                    if (ramp != null && ramp.enabled && ramp.gameObject.activeInHierarchy) return true;
+                }
+                return false;
+            }
+        }
+
         /// <summary>A jump was released in the zone and will pop at the lip.</summary>
         public bool TakeoffArmed => _armedZone != null;
 

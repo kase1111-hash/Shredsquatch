@@ -197,6 +197,10 @@ namespace Shredsquatch.Tests.Editor
                 {
                     double x = d.LipX + dx;
                     double z = d.LipZ + u;
+
+                    // The step itself is an edge under its cap, not a slope: CliffStepTests checks it
+                    if (CliffStep.InStep(seed, in d, x, z, 0.5)) continue;
+
                     double gx = TerrainFeatures.HeightOffset(seed, s, x + 0.5, z) - TerrainFeatures.HeightOffset(seed, s, x - 0.5, z);
                     double gz = TerrainFeatures.HeightOffset(seed, s, x, z + 0.5) - TerrainFeatures.HeightOffset(seed, s, x, z - 0.5);
                     double downhillGz = gz - Fall(z);

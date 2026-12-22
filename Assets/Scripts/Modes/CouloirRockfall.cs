@@ -69,6 +69,21 @@ namespace Shredsquatch.Modes
         {
             _groundMask = LayerMask.GetMask("Ground");
             if (_groundMask == 0) _groundMask = ~0;
+            CourseOrigin.Shifted += HandleShifted;
+        }
+
+        // The world moved: the boulders, and the snow under them, go with it
+        private void HandleShifted(Vector3 delta)
+        {
+            _sim?.SetOrigin(CourseOrigin.OffsetZ);
+            _stale.Clear();
+            foreach (KeyValuePair<int, Transform> pair in _bodies)
+            {
+                if (pair.Value != null) pair.Value.position += delta;
+                _stale.Add(pair.Key);
+            }
+            for (int i = 0; i < _stale.Count; i++) _ground[_stale[i]] += delta.y;
+            _stale.Clear();
         }
 
         private void Start()
@@ -81,6 +96,7 @@ namespace Shredsquatch.Modes
 
         private void OnDestroy()
         {
+            CourseOrigin.Shifted -= HandleShifted;
             // The materials are the art cache's, shared: they stay
             if (GameManager.Instance != null)
             {
@@ -123,6 +139,7 @@ namespace Shredsquatch.Modes
             if (_sim == null || _sim.CourseSeed != courseSeed)
             {
                 _sim = new RockfallSim(_seed, courseSeed);
+                _sim.SetOrigin(CourseOrigin.OffsetZ);
                 ReleaseAllBodies();
             }
             return true;

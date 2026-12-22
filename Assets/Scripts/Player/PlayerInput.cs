@@ -677,8 +677,10 @@ namespace Shredsquatch.Player
             BumperHeld = ControlRules.BumperHeld(EdgeLeftHeld, EdgeRightHeld, _lastBumper);
         }
 
+        private float _spinCarried;     // mouse pixels past a frame's full speed, for the next (MouseSpin.Take)
+
         /// <summary>
-        /// Spin from the mouse in the air (MouseSpinning), as a rate per second (MouseSpin.Rate); on
+        /// Spin from the mouse in the air (MouseSpinning), as a rate per second (MouseSpin.Take); on
         /// the ground it only looks. An asset's Spin action, if it has one, is still read, and the
         /// mouse wins when it is pushed harder (as one action with both bindings would).
         /// While aiming the mouse only aims: sweeping the crosshair across the sky in the air must
@@ -692,7 +694,8 @@ namespace Shredsquatch.Player
 
             if (_spinMouseAction != null)
             {
-                float mouse = MouseSpinning ? MouseSpin.Rate(_spinMouseAction.ReadValue<float>(), Time.deltaTime) : 0f;
+                if (!MouseSpinning) _spinCarried = 0f;
+                float mouse = MouseSpinning ? MouseSpin.Take(ref _spinCarried, _spinMouseAction.ReadValue<float>(), Time.deltaTime) : 0f;
                 if (Mathf.Abs(mouse) > Mathf.Abs(spin)) spin = mouse;
             }
             else if (!MouseSpinning && IsFromMouse(_spinAction))

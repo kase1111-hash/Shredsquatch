@@ -26,8 +26,7 @@ namespace Shredsquatch.Tricks
         private RailType _currentRailType;
         private float _grindDuration;
         private float _grindDistance;        // Meters traveled on rail
-        private float _balance;              // -1 to 1
-        private float _wobbleTimer;
+        private readonly GrindBalance _balance = new GrindBalance();
         private int _grindScore;
         private float _entryRotation;        // For spin-on bonus
         private bool _isHoldingGrab;
@@ -63,12 +62,18 @@ namespace Shredsquatch.Tricks
         // Properties
         public bool IsGrinding => _isGrinding;
         public bool IsBoxGrinding => _isGrinding && _isBoxGrind;
-        public float Balance => _balance;
+        public float Balance => _balance.Value;
         public float GrindDuration => _grindDuration;
         public RailType CurrentRailType => _currentRailType;
 
-        /// <summary>0 while the rider keeps correcting; 1 at the moment they fall off for not doing so.</summary>
-        public float IdleFallProgress => _isGrinding ? Mathf.Clamp01(_wobbleTimer / Constants.Rail.BalanceDecayTime) : 0f;
+        /// <summary>0 while the rider keeps correcting; 1 at the moment they fall off for not doing so (GrindBalance.Risk).</summary>
+        public float IdleFallProgress => _isGrinding ? _balance.Risk(Constants.Rail.BalanceDecayTime) : 0f;
+
+        /// <summary>
+        /// What the last failed grind paid: the metres ridden of a long line (GrindSurface.IsLongLine),
+        /// without its bonuses or any multiplier; 0 for anything shorter. Set before OnGrindFail.
+        /// </summary>
+        public int LastFailPoints { get; private set; }
 
         // Events
         public event System.Action<int> OnGrindComplete;         // points
@@ -118,8 +123,8 @@ namespace Shredsquatch.Tricks
 
         /// <summary>
         /// Knock the rider off the grind line they are on (a lift chair, a car): the grind fails
-        /// (OnGrindFail, no points), the deck closes and the rider drops to the snow. False, doing
-        /// nothing, when not on a line.
+        /// (OnGrindFail, no points but the metres ridden of a long line), the deck closes and the
+        /// rider drops to the snow. False, doing nothing, when not on a line.
         /// </summary>
         public bool KnockOff()
         {
@@ -189,6 +194,12 @@ namespace Shredsquatch.Tricks
 
         public void StartGrind(Transform rail, RailType type, float entryRotation = 0f)
         {
+            StartGrind(rail, type, entryRotation, null);
+        }
+
+        // line: the box or line ridden on top of, null for a tag rail
+        private void StartGrind(Transform rail, RailType type, float entryRotation, GrindSurface line)
+        {
             // A held hop that ends on something else pays out first
             if (_hopHeld) ResolveHeldHop();
 
@@ -198,8 +209,7 @@ namespace Shredsquatch.Tricks
             _grindDuration = 0f;
             _grindDistance = 0f;
             _grindScore = 0;
-            _balance = 0f;
-            _wobbleTimer = 0f;
+            _balance.Start(line != null && line.IsLongLine);
             _entryRotation = entryRotation;
             _railProgress = 0f;
             _isBoxGrind = false;
@@ -217,7 +227,7 @@ namespace Shredsquatch.Tricks
                 _grindScore += Constants.Score.RailSpinEntry;
             }
 
-            OnGrindStart?.Invoke(GetRailName(type));
+            OnGrindStart?.Invoke(line != null && !string.IsNullOrEmpty(line.DisplayName) ? line.DisplayName : GetRailName(type));
         }
 
         /// <summary>
@@ -247,7 +257,7 @@ namespace Shredsquatch.Tricks
                         return;
                     }
 
-                    StartGrind(surface.transform, surface.Type);
+                    StartGrind(surface.transform, surface.Type, 0f, surface);
                     _isBoxGrind = true;
                     _boxSurface = surface;
                     _boxEntryProgress = surface.GetProgress(transform.position);
@@ -396,33 +406,9 @@ namespace Shredsquatch.Tricks
                 ? Constants.Box.BalanceSensitivity
                 : _balanceSensitivity;
 
-            if (Mathf.Abs(balanceInput) > 0.1f)
-            {
-                // Counteract wobble with input
-                _balance -= balanceInput * sensitivity * Time.deltaTime;
-                _wobbleTimer = 0f;
-            }
-            else
-            {
-                // No input = gradual wobble increase
-                _wobbleTimer += Time.deltaTime;
-
-                if (_wobbleTimer > Constants.Rail.BalanceDecayTime)
-                {
-                    // Fall off
-                    EndGrind(false);
-                    return;
-                }
-
-                // Wobble back and forth
-                float wobbleSpeed = 1f + _wobbleTimer;
-                _balance += Mathf.Sin(Time.time * wobbleSpeed) * _balanceDecayRate * Time.deltaTime;
-            }
-
-            _balance = Mathf.Clamp(_balance, -_maxWobble, _maxWobble);
-
-            // Fall off if too unbalanced
-            if (Mathf.Abs(_balance) >= _maxWobble)
+            // The rules, a long line's slow lean included, are GrindBalance's
+            if (_balance.Step(balanceInput, Time.deltaTime, sensitivity, _balanceDecayRate, Time.time,
+                Constants.Rail.BalanceDecayTime, _maxWobble))
             {
                 EndGrind(false);
             }
@@ -610,6 +596,7 @@ namespace Shredsquatch.Tricks
 
                 OnGrindComplete?.Invoke(_grindScore);
                 OnGrindDistanceComplete?.Invoke(_grindDistance);
+                GameManager.Instance?.LiveRun?.RecordGrind(_grindDistance);
 
                 // Add to game score
                 GameManager.Instance?.AddTrickScore(_grindScore, 1, ScoreSource.Grind);
@@ -621,6 +608,15 @@ namespace Shredsquatch.Tricks
                 {
                     _lineGate.Drop(line);
                     OnLineDropped?.Invoke(line);
+                }
+
+                // The metres of a long line are kept, without its bonuses or any multiplier, and
+                // without counting as a trick landed
+                LastFailPoints = onLine && line.IsLongLine ? _lineEarned : 0;
+                if (LastFailPoints > 0)
+                {
+                    OnGrindDistanceComplete?.Invoke(_grindDistance);
+                    GameManager.Instance?.AddBonusScore(LastFailPoints, ScoreSource.Grind);
                 }
                 OnGrindFail?.Invoke();
             }

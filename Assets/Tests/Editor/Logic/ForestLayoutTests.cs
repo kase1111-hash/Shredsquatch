@@ -305,7 +305,7 @@ namespace Shredsquatch.Tests.Editor
                             Assert.GreaterOrEqual(GroomedDistance(seed, s, tree.X, tree.Z), ForestLayout.RunClear, Where(tree) + " is too near a groomed run");
                             Assert.IsFalse(RunLayout.ClearsTrees(seed, s, tree.X, tree.Z), Where(tree) + " is on a run's cleared ground");
                             Assert.IsFalse(RunLayout.IsOnRun(seed, s, tree.X, tree.Z), Where(tree) + " is on a run");
-                            Assert.IsFalse(GlacierLayout.IceAmount(seed, s, tree.Z) > 0, Where(tree) + " is on the ice");
+                            Assert.IsFalse(GlacierLayout.IceAmount(seed, s, tree.X, tree.Z) > 0, Where(tree) + " is on the ice");
 
                             // The trunk and a metre round it
                             Assert.IsFalse(Blocked(tree.X, tree.Z), Where(tree) + " is on blocked ground");
@@ -473,20 +473,24 @@ namespace Shredsquatch.Tests.Editor
         {
             Assert.IsTrue(ForestLayout.InCourseSection(9500), "the town");
             Assert.IsFalse(ForestLayout.InCourseSection(10700), "the glacier");
-            Assert.IsTrue(ForestLayout.InCourseSection(11500), "the couloir");
-            Assert.IsTrue(ForestLayout.InCourseSection(13200), "the tree line");
-            Assert.IsTrue(ForestLayout.InCourseSection(14200), "the moguls");
-            Assert.IsTrue(ForestLayout.InCourseSection(15300), "the next cycle's town");
-            Assert.IsFalse(ForestLayout.InCourseSection(16500), "the next cycle's glacier");
+            Assert.IsTrue(ForestLayout.InCourseSection(11700), "the boulder field");
+            Assert.IsTrue(ForestLayout.InCourseSection(12700), "the couloir");
+            Assert.IsTrue(ForestLayout.InCourseSection(14600), "the tree line");
+            Assert.IsTrue(ForestLayout.InCourseSection(16000), "the cliffs");
+            Assert.IsTrue(ForestLayout.InCourseSection(17000), "the trick park");
+            Assert.IsTrue(ForestLayout.InCourseSection(17800), "the main lodge");
+            Assert.IsTrue(ForestLayout.InCourseSection(18300), "the moguls");
+            Assert.IsTrue(ForestLayout.InCourseSection(19400), "the next cycle's town");
+            Assert.IsFalse(ForestLayout.InCourseSection(20600), "the next cycle's glacier");
             Assert.IsFalse(ForestLayout.InCourseSection(5000), "the mountain");
 
             // Thick groves everywhere, from the extreme slopes down through the first cycle: not a
-            // crown reaches into the couloir, the tree line or the moguls
+            // crown reaches into a section the course dresses itself
             var s = DefaultSettings();
             int above = 0;
             foreach (int seed in Seeds)
             {
-                for (int cz = 31; cz <= 55; cz++)
+                for (int cz = 31; cz <= 76; cz++)
                 {
                     for (int cx = -4; cx <= 4; cx++)
                     {
@@ -495,7 +499,7 @@ namespace Shredsquatch.Tests.Editor
                             double r = ForestLayout.Reach(tree.Species) * tree.Scale;
                             Assert.IsFalse(ForestLayout.InCourseSection(tree.Z - r) || ForestLayout.InCourseSection(tree.Z + r),
                                 $"seed {seed}: {Where(tree)}");
-                            if (tree.Z < CourseMap.SectionStart(CourseSection.Couloir, 0)) above++;
+                            if (tree.Z < CourseMap.HighCountryZ) above++;
                         }
                     }
                 }

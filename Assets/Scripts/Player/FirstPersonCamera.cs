@@ -119,6 +119,7 @@ namespace Shredsquatch.Player
         private SnowboardPhysics _physics;
         private CrashHandler _crash;
         private bool _crashCam;
+        private readonly IndoorView _indoorView = new IndoorView();   // eyes only under a low roof (IndoorZone)
         private Transform _root;
         private float _xRotation;
         private float _yRotation;
@@ -194,6 +195,8 @@ namespace Shredsquatch.Player
             _groundMask = ground != 0 ? ground : 1 << 8;
             _boomMask = _groundMask | (obstacles != 0 ? obstacles : 1 << 10) | DefaultLayerMask;
 
+            CourseOrigin.Shifted += HandleShifted;
+
             _targetFOV = _baseFOV;
             _speedFOV = _baseFOV;
             if (_camera != null)
@@ -230,8 +233,16 @@ namespace Shredsquatch.Player
             _viewBlend = 1f;
         }
 
+        // The world moved, the rider and this view with it: that is no jump for the chase view to snap over
+        private void HandleShifted(Vector3 delta)
+        {
+            _lastRootPosition += delta;
+        }
+
         private void OnDestroy()
         {
+            CourseOrigin.Shifted -= HandleShifted;
+
             if (GameManager.Instance != null)
             {
                 GameManager.Instance.OnStateChanged -= HandleStateChanged;
@@ -265,10 +276,11 @@ namespace Shredsquatch.Player
             UpdateAimAndKick(dt);
             AdoptCameraLights();
 
+            UpdateIndoorView(dt);
             UpdateCrashCamera();
 
             // A camera on the holder itself (the fallback rider) can only see through the eyes
-            if ((ThirdPerson || _crashCam) && _cameraIsChild) ApplyChaseView(dt, _crashCam);
+            if ((ShowsChase || _crashCam) && _cameraIsChild) ApplyChaseView(dt, _crashCam);
             else ApplyCameraTransform();
 
             ApplyViewBlend();
@@ -281,6 +293,9 @@ namespace Shredsquatch.Player
         private void HandleViewToggle()
         {
             if (_input == null || !_input.ViewToggled) return;
+
+            // Under a low roof there is only one view: a press that shows nothing must not change the setting
+            if (_indoorView.Forced) return;
 
             // Remembered for the next run (and the next visit: browsers only keep what is saved)
             GameSettings.ThirdPerson = !ThirdPerson;
@@ -342,8 +357,8 @@ namespace Shredsquatch.Player
                 _xRotation -= touch.y * GameSettings.LookSensitivity;
             }
 
-            float lowest = ThirdPerson ? ChasePitchMin : -_maxLookUp;
-            float highest = ThirdPerson ? ChasePitchMax : _maxLookDown;
+            float lowest = ShowsChase ? ChasePitchMin : -_maxLookUp;
+            float highest = ShowsChase ? ChasePitchMax : _maxLookDown;
             float inside = Mathf.Clamp(_xRotation, lowest, highest);
             if (_settlePitch)
             {
@@ -359,7 +374,7 @@ namespace Shredsquatch.Player
             // Left alone, the look drifts back to straight ahead (in the chase view, round behind
             // the rider): sooner on the touch controls, once the finger lets go
             float delay = ControlScheme.Touch ? TouchRecentreDelay
-                : ThirdPerson ? ChaseRecentreDelay : FirstPersonRecentreDelay;
+                : ShowsChase ? ChaseRecentreDelay : FirstPersonRecentreDelay;
             if (_lookIdle > delay && !_aimZoom && !_settlePitch)
             {
                 float k = 1f - Mathf.Exp(-ChaseRecentreRate * Time.deltaTime);
@@ -540,12 +555,24 @@ namespace Shredsquatch.Player
         }
 
         /// <summary>
+        /// Under a low roof the chase view goes into the rider's eyes, and out again past it. The player's
+        /// own choice (ThirdPerson, GameSettings) is untouched. A view just changed stays for a moment.
+        /// </summary>
+        private void UpdateIndoorView(float dt)
+        {
+            IndoorZone zone = IndoorZone.Current;
+            bool chase = ShowsChase;
+            _indoorView.Step(zone != null && zone.Kind == IndoorKind.LowRoof, dt);
+            if (ShowsChase != chase) GlideToView();
+        }
+
+        /// <summary>
         /// In first person, step out into the crash camera as the rider goes down and glide back
         /// into the eyes as they start to get up.
         /// </summary>
         private void UpdateCrashCamera()
         {
-            bool want = !ThirdPerson && _cameraIsChild && _crash != null && _crash.IsInRagdoll;
+            bool want = !ShowsChase && _cameraIsChild && _crash != null && _crash.IsInRagdoll;
             if (want && !_crashCam)
             {
                 BeginViewBlend(CrashBlendIn);
@@ -602,7 +629,8 @@ namespace Shredsquatch.Player
         /// <summary>
         /// Pull the camera in towards the anchor if a tree or the slope is in the way (at once,
         /// so it never shows the inside of anything), let it back out smoothly, and keep it above
-        /// the snow under it.
+        /// the snow under it. In a building, under the ceiling too, and the floor is looked for from
+        /// just over the lens: from high above, the ray would find the roof and put the view on it.
         /// </summary>
         private Vector3 KeepClear(Vector3 anchor, Vector3 desired, float dt)
         {
@@ -622,14 +650,32 @@ namespace Shredsquatch.Player
 
             Vector3 position = anchor + direction * Mathf.Min(_boomLength, length);
 
-            Vector3 probe = new Vector3(position.x, Mathf.Max(position.y, anchor.y) + 30f, position.z);
+            float ceiling = CeilingOver(position, anchor.y, out bool indoors);
+            position.y = IndoorView.UnderCeiling(position.y, ceiling);
+
+            float top = IndoorView.ProbeTop(Mathf.Max(position.y, anchor.y), indoors, ceiling);
+            Vector3 probe = new Vector3(position.x, top, position.z);
             if (Physics.Raycast(probe, Vector3.down, out RaycastHit ground, 80f, _groundMask, QueryTriggerInteraction.Ignore))
             {
                 float floor = ground.point.y + ChaseClearance;
                 if (position.y < floor) position.y = floor;
             }
 
+            position.y = IndoorView.UnderCeiling(position.y, ceiling);
             return position;
+        }
+
+        /// <summary>
+        /// The lowest ceiling the lens must stay under: the one over the rider, and the one over the lens
+        /// itself, which trails a few metres behind through a doorway. +infinity under the open sky.
+        /// </summary>
+        private static float CeilingOver(Vector3 lens, float chestY, out bool indoors)
+        {
+            IndoorZone rider = IndoorZone.Current;
+            IndoorZone behind = IndoorZone.At(new Vector3(lens.x, chestY, lens.z));
+            indoors = rider != null || behind != null;
+            float ceiling = rider != null ? rider.RoofOver : float.PositiveInfinity;
+            return behind != null ? Mathf.Min(ceiling, behind.RoofOver) : ceiling;
         }
 
         /// <summary>
@@ -677,6 +723,7 @@ namespace Shredsquatch.Player
             _chaseSnap = true;
             _viewBlend = 1f;
             _crashCam = false;
+            _indoorView.Reset();
         }
 
         #endregion
@@ -715,7 +762,7 @@ namespace Shredsquatch.Player
 
             Vector3 targetPosition;
             Quaternion targetRotation;
-            if (ThirdPerson || _crashCam)
+            if (ShowsChase || _crashCam)
             {
                 targetPosition = _cameraTransform.position;
                 targetRotation = _cameraTransform.rotation;
@@ -730,7 +777,7 @@ namespace Shredsquatch.Player
 
             if (_viewBlend >= 1f)
             {
-                if (!ThirdPerson && !_crashCam)
+                if (!ShowsChase && !_crashCam)
                 {
                     _cameraTransform.localPosition = _cameraRestPosition;
                     _cameraTransform.localRotation = _cameraRestRotation;
@@ -739,8 +786,11 @@ namespace Shredsquatch.Player
             }
 
             float t = ProceduralAnimation.EaseInOutCubic(_viewBlend);
-            _cameraTransform.SetPositionAndRotation(
-                Vector3.Lerp(RootPosition() + _blendFromPosition, targetPosition, t),
+            Vector3 position = Vector3.Lerp(RootPosition() + _blendFromPosition, targetPosition, t);
+
+            // The way in or out of a view must not pass through a ceiling either
+            position.y = IndoorView.UnderCeiling(position.y, CeilingOver(position, RootPosition().y + ChaseAnchorHeight, out _));
+            _cameraTransform.SetPositionAndRotation(position,
                 Quaternion.Slerp(_blendFromRotation, targetRotation, t));
         }
 
@@ -798,8 +848,14 @@ namespace Shredsquatch.Player
         /// <summary>Raised when the view changes: true for the chase view behind the rider, false for first person.</summary>
         public event System.Action<bool> OnViewChanged;
 
-        /// <summary>True while the camera rides behind the rider instead of at their eyes.</summary>
+        /// <summary>The view the player has chosen: behind the rider instead of at their eyes. What is shown is ShowsChase.</summary>
         public bool ThirdPerson { get; private set; }
+
+        /// <summary>
+        /// True while the chase view is shown: the player's choice, except under a low roof
+        /// (IndoorKind.LowRoof), where only the rider's eyes fit.
+        /// </summary>
+        public bool ShowsChase => ThirdPerson && !_indoorView.Forced;
 
         /// <summary>
         /// True while the camera is in or right by the rider's head, where their own head and
@@ -842,7 +898,7 @@ namespace Shredsquatch.Player
         {
             if (float.IsNaN(yawDegrees) || float.IsNaN(pitchDegrees)) return;
             _yRotation = Mathf.DeltaAngle(0f, yawDegrees);
-            _xRotation = ThirdPerson ? Mathf.Clamp(pitchDegrees, ChasePitchMin, ChasePitchMax)
+            _xRotation = ShowsChase ? Mathf.Clamp(pitchDegrees, ChasePitchMin, ChasePitchMax)
                 : Mathf.Clamp(pitchDegrees, -_maxLookUp, _maxLookDown);
             _smoothedInput = Vector2.zero;
             _inputVelocity = Vector2.zero;
@@ -855,18 +911,25 @@ namespace Shredsquatch.Player
         {
             if (ThirdPerson == thirdPerson) return;
 
-            BeginViewBlend();
+            bool chase = ShowsChase;
             ThirdPerson = thirdPerson;
+            if (ShowsChase != chase) GlideToView();
+
+            OnViewChanged?.Invoke(thirdPerson);
+        }
+
+        /// <summary>The view shown has just changed: glide into it from where the camera is.</summary>
+        private void GlideToView()
+        {
+            BeginViewBlend();
             _chaseSnap = true;
             _boomLength = -1f;
             _hasLastRootPosition = false;
 
             // Each view has its own range of pitch
-            _xRotation = thirdPerson
+            _xRotation = ShowsChase
                 ? Mathf.Clamp(_xRotation, ChasePitchMin, ChasePitchMax)
                 : Mathf.Clamp(_xRotation, -_maxLookUp, _maxLookDown);
-
-            OnViewChanged?.Invoke(thirdPerson);
         }
 
         /// <summary>Narrow the view while the rider holds aim (and slow the look for a steady hand).</summary>
@@ -966,6 +1029,7 @@ namespace Shredsquatch.Player
             _hasLastRootPosition = false;
             _viewBlend = 1f;
             _crashCam = false;
+            _indoorView.Reset();
         }
     }
 }

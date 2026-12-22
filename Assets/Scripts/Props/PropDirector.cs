@@ -46,6 +46,13 @@ namespace Shredsquatch.Props
                 return;
             }
             Instance = this;
+            CourseOrigin.Shifted += HandleShifted;
+        }
+
+        // The world moved: the bits in the air go with it (the props are their chunks')
+        private void HandleShifted(Vector3 delta)
+        {
+            _bits.Shift(delta);
         }
 
         private void Start()
@@ -62,6 +69,7 @@ namespace Shredsquatch.Props
 
         private void OnDestroy()
         {
+            CourseOrigin.Shifted -= HandleShifted;
             if (_gameManager != null)
             {
                 _gameManager.OnRunStarted -= HandleRunChanged;

@@ -435,8 +435,8 @@ namespace Shredsquatch.Terrain
             double r = Reach(tree.Species) * tree.Scale;
             if (!KeepsStartLane(x, z, r)) return false;
             if (InCourseSection(z - r) || InCourseSection(z + r)) return false;
-            if (GlacierLayout.IceAmount(seed, s, z - r) > 0 || GlacierLayout.IceAmount(seed, s, z) > 0
-                || GlacierLayout.IceAmount(seed, s, z + r) > 0)
+            if (GlacierLayout.IceAmount(seed, s, x, z - r) > 0 || GlacierLayout.IceAmount(seed, s, x, z) > 0
+                || GlacierLayout.IceAmount(seed, s, x, z + r) > 0)
             {
                 return false;
             }
@@ -453,13 +453,12 @@ namespace Shredsquatch.Terrain
         }
 
         /// <summary>
-        /// True in the course's couloir, tree line and mogul field, which the course dresses itself:
+        /// True in the sections the course dresses itself (SectionFlags.NoForest: all but the glacier):
         /// no band, thicket or outcrop stands there.
         /// </summary>
         public static bool InCourseSection(double z)
         {
-            CourseSection section = CourseMap.SectionAt(z);
-            return section == CourseSection.Town || section == CourseSection.Couloir || section == CourseSection.TreeLine || section == CourseSection.Moguls;
+            return CourseMap.HasFlagAt(z, SectionFlags.NoForest);
         }
 
         /// <summary>

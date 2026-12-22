@@ -47,6 +47,7 @@ namespace Shredsquatch.Tracks
         private void Awake()
         {
             FindParts();
+            CourseOrigin.Shifted += HandleShifted;
         }
 
         private void OnEnable()
@@ -63,6 +64,7 @@ namespace Shredsquatch.Tracks
 
         private void OnDestroy()
         {
+            CourseOrigin.Shifted -= HandleShifted;
             StopListening();
             if (_system != null && _stroke >= 0) _system.CloseStroke(_stroke);
             _stroke = -1;
@@ -139,7 +141,7 @@ namespace Shredsquatch.Tracks
             else
             {
                 // Scratch where the snow under the mark is drawn as ice. The ice's edge is ragged,
-                // cell by cell, while the physics' IceAmount is the same right across the slope:
+                // cell by cell, while the physics' IceAmount fades evenly down the slope at its ends:
                 // by that, the board would cut grooves into drawn ice and scratch drawn snow.
                 // A deep carve cuts deeper and darker, its berm thrown further out (TrackLook.Deep)
                 look = TrackProfile.Board(_physics.LeanAngle, braking, ice, _physics.CarveDepth);
@@ -199,6 +201,12 @@ namespace Shredsquatch.Tracks
                 if (travel.sqrMagnitude < 1e-6f) travel = Vector3.forward;
             }
             return travel.normalized;
+        }
+
+        // The world moved: the snow in the air goes with it. The line in the snow is SnowTrackSystem's to move.
+        private void HandleShifted(Vector3 delta)
+        {
+            _spray?.Shift(delta);
         }
 
         // A teleport (run start, recovery, the capture's hold): break the line, keep what it laid

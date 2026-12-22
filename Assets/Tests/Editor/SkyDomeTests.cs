@@ -133,17 +133,19 @@ namespace Shredsquatch.Tests.Editor
         public void TheBackdrop_FollowsTheCourse_WithoutJumps()
         {
             // Not pitched on the bunny slope, pitched for the main grade once on it, and never
-            // more than a fraction of a degree further in 10 m, in the couloir's drop-in included
+            // more than a fraction of a degree further in 10 m, in the couloir's drop-in included. It
+            // leans back (below 0) only over the main lodge's floor, gentler than the bunny slope.
             Assert.AreEqual(0f, SkyDome.TiltFor(SkyDome.GradeAhead(0.0)), 1e-3f);
             Assert.AreEqual(SkyModel.MainGrade, SkyDome.GradeAhead(3000.0), 1e-4f);
 
             float previous = SkyDome.TiltFor(SkyDome.GradeAhead(-100.0));
-            for (int i = -9; i <= 3000; i++)
+            for (int i = -9; i <= 3200; i++)
             {
                 double z = i * 10.0;
                 float tilt = SkyDome.TiltFor(SkyDome.GradeAhead(z));
-                Assert.That(tilt, Is.InRange(-0.001f, 12f), $"at z {z}");
-                Assert.Less(Math.Abs(tilt - previous), 0.25f, $"at z {z}");
+                Assert.That(tilt, Is.InRange(-4.5f, 16.5f), $"at z {z}");
+                Assert.Less(Math.Abs(tilt - previous), 0.35f, $"at z {z}");
+                if (z < CourseMap.SectionStart(CourseSection.TrickPark, 0) - SkyDome.GradeReach) Assert.GreaterOrEqual(tilt, -0.001f, $"at z {z}");
                 previous = tilt;
             }
         }

@@ -1,4 +1,5 @@
 using UnityEngine;
+using Shredsquatch.Core;
 
 namespace Shredsquatch.Terrain
 {
@@ -22,7 +23,7 @@ namespace Shredsquatch.Terrain
                 return false;
             }
 
-            height = chunk.SampleSurfaceHeight(worldX - coord.x * _chunkSize, worldZ - coord.y * _chunkSize);
+            height = CourseOrigin.WorldY(chunk.SampleSurfaceHeight(worldX - coord.x * _chunkSize, ChunkLocalZ(worldZ, coord.y)));
             return true;
         }
 
@@ -37,7 +38,7 @@ namespace Shredsquatch.Terrain
         public bool IsDrawnAsIce(float worldX, float worldZ)
         {
             if (_glacierMeshFailed) return false;
-            return GlacierMesh.IsIceUnder(Seed, _features, worldX, worldZ, _chunkSize, _chunkResolution);
+            return GlacierMesh.IsIceUnder(Seed, _features, worldX, CourseOrigin.CourseZ(worldZ), _chunkSize, _chunkResolution);
         }
     }
 }

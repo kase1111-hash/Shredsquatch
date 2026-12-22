@@ -158,7 +158,7 @@ namespace Shredsquatch.Rendering
             new Key(5.5f, 40f, 110f, new SkyColor(1.00f, 0.93f, 0.70f), 1.10f, new SkyColor(0.54f, 0.64f, 0.84f), new SkyColor(0.70f, 0.82f, 0.95f), new SkyColor(0.20f, 0.46f, 0.88f),
                 new SkyColor(0.65f, 0.73f, 0.84f), new SkyColor(0.73f, 0.75f, 0.78f)),
             // ...and the afternoon hands over to dusk the same way
-            // (The dusk keys' light keeps sunlit snow inside white even on the couloir's 0.36 drop-in)
+            // (The dusk keys' light keeps sunlit snow inside white up to a grade of 0.36, and all but its red on the couloir's 0.46 drop-in)
             new Key(6.25f, 31f, 122.5f, new SkyColor(1.00f, 0.88f, 0.64f), 1.35f, new SkyColor(0.48f, 0.55f, 0.77f), new SkyColor(0.82f, 0.76f, 0.88f), new SkyColor(0.23f, 0.38f, 0.76f),
                 new SkyColor(0.65f, 0.65f, 0.72f), new SkyColor(0.74f, 0.68f, 0.68f)),
             new Key(7.0f, 22f, 135f, new SkyColor(1.00f, 0.72f, 0.30f), 1.62f, new SkyColor(0.42f, 0.46f, 0.70f), new SkyColor(0.94f, 0.66f, 0.48f), new SkyColor(0.26f, 0.30f, 0.64f),
