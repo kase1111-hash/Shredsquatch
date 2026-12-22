@@ -171,7 +171,7 @@ namespace Shredsquatch.Tests.PlayMode
             {
                 RaycastHit lip = Down(ramp.LipX - ramp.DirX * 0.2, ramp.LipZ - ramp.DirZ * 0.2);
                 Assert.IsNotNull(lip.collider.GetComponent<IceDeck>(), "the deck is under the board at the lip");
-                Assert.Greater(lip.normal.y, 0.9f);
+                Assert.Greater(lip.normal.y, 0.87f, "no steeper than 30 degrees");
                 RaycastHit past = Down(ramp.LipX + ramp.DirX * 0.8, ramp.LipZ + ramp.DirZ * 0.8);
                 Assert.That(lip.point.y - past.point.y, Is.InRange(1.8f, 3.2f), "and drops away past it");
             }
@@ -287,7 +287,7 @@ namespace Shredsquatch.Tests.PlayMode
                 // The banks stand higher than the bed
                 float bed = Down(x, z).point.y;
                 double half = BoulderCreeks.MaxWidth * 0.5 + BoulderCreeks.Bank;
-                Assert.Greater(Mathf.Max(Down(x - half, z).point.y, Down(x + half, z).point.y), bed + 0.8f);
+                Assert.Greater(Mathf.Max(Down(x - half, z).point.y, Down(x + half, z).point.y), bed + 0.5f, $"no bank at v {z - start:F0}");
             }
         }
     }

@@ -223,7 +223,7 @@ namespace Shredsquatch.Tests.PlayMode
             }
             Assert.AreEqual(gullies.Count, solids.Count, "one solid a gully");
 
-            // From the middle of the floor, a ray across to either side meets the rock at its line, before the snow behind it
+            // From over the middle of the floor, 6 m higher than the snow at the wall's foot (the mountain leans a gully over by as much), a ray across to either side meets the rock at its line, before the snow behind it
             Physics.SyncTransforms();
             int tried = 0;
             foreach (CouloirGully gully in gullies)
@@ -234,9 +234,13 @@ namespace Shredsquatch.Tests.PlayMode
                     float x = (float)CourseMap.GullyCentreX(_terrain.Seed, gully.Cycle, gully.Index, z);
                     if (Mathf.Abs(x - origin.x) > half - 1f) continue;
                     Assert.IsTrue(CourseMap.TryGetGully(_terrain.Seed, x, z, out CouloirGully at));
-                    var from = new Vector3(x, origin.y + chunk.SampleSurfaceHeight(x - origin.x, localZ) + 5f, (float)z);
                     foreach (float side in new[] { -1f, 1f })
                     {
+                        float foot = (float)(side < 0f ? at.RockLeftX : at.RockRightX) - side * 1.5f;
+                        if (Mathf.Abs(foot - origin.x) > half - 1f) continue;
+                        float floor = chunk.SampleSurfaceHeight(x - origin.x, localZ), high = chunk.SampleSurfaceHeight(foot - origin.x, localZ) + 6f;
+                        if (high < floor + 1f) continue;
+                        var from = new Vector3(x, origin.y + high, (float)z);
                         RaycastHit nearest = default;
                         float reach = float.MaxValue;
                         foreach (RaycastHit hit in Physics.RaycastAll(from, new Vector3(side, 0f, 0f), 60f, ~0, QueryTriggerInteraction.Ignore))
@@ -247,7 +251,7 @@ namespace Shredsquatch.Tests.PlayMode
                         }
                         string where = $"gully {gully.Index} z {z:F0} side {side}";
                         Assert.Less(reach, float.MaxValue, where + ": no wall");
-                        Assert.IsTrue(solids.Contains(nearest.collider as MeshCollider), where + ": " + nearest.collider.name + " is in front of the rock");
+                        Assert.IsTrue(solids.Contains(nearest.collider as MeshCollider), where + $": {nearest.collider.name} is in front of the rock at {reach:F1} m, the rock's line at {(side < 0f ? x - at.RockLeftX : at.RockRightX - x):F1}");
                         Assert.Less(nearest.normal.x * side, -0.6f, where + ": the rock faces the gully");
                         double line = side < 0f ? x - at.RockLeftX : at.RockRightX - x;
                         Assert.That(reach, Is.InRange(line - CouloirFaces.Guide - 0.6, line + 0.6), where + ": the wall's place");

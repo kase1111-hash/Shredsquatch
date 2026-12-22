@@ -59,6 +59,7 @@ namespace Shredsquatch.Terrain
             spec.BandHeight = light ? 11.2f : 5.9f;
             spec.Relief = 1.1f;
             spec.SnowLedges = !light;
+            spec.Rubble = 0.35f;                   // less of it: the floor below is where the rider rides
 
             int ridge = side < 0 ? gully - 1 : gully;
             var wall = new Wall(seed, cycle, ridge, -side, tier, start, snow);

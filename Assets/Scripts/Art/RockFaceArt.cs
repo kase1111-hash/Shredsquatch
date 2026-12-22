@@ -611,7 +611,7 @@ namespace Shredsquatch.Art
         // On wide blocks one horn as wide as the block would be a cube: a broken row of narrow ones instead, high and low by turns
         private static void PutTeeth(Work w, in Slice slice, in Station a, in Station b, Vec3 outward, float length, ref ArtRandom random)
         {
-            int teeth = Math.Max(1, (int)MathF.Round(length / (w.Spec.Light ? 3.6f : 2.4f)));
+            int teeth = Math.Max(1, (int)MathF.Round(length / (w.Spec.Light ? 3.6f : 2.8f)));
             bool high = random.Next() < 0.5f;
             for (int k = 0; k < teeth; k++)
             {

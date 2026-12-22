@@ -75,7 +75,18 @@ namespace Shredsquatch.Tests.PlayMode
             return method;
         }
 
-        // The chunk of the first lip's jump lane nearest the middle of the mountain, dressed to the last trunk
+        // Whether the chunk of the way's lip has boulders or cabins (some have only trees)
+        private bool HasSolid(CliffWay way)
+        {
+            double x = Mathf.RoundToInt((float)way.X / ChunkSize) * (double)ChunkSize, z = Mathf.RoundToInt((float)way.LipZ / ChunkSize) * (double)ChunkSize;
+            double half = ChunkSize * 0.5;
+            var boulders = new List<CliffBoulder>();
+            var cabins = new List<CliffCabin>();
+            CliffSectionLayout.PiecesInRect(Seed, _terrain.Features, x - half, z - half, x + half, z + half, new List<TreeLineTree>(), boulders, cabins);
+            return cabins.Count > 0;
+        }
+
+        // The chunk of a first lip's jump lane near the middle of its chunk, dressed to the last trunk
         private IEnumerator Build()
         {
             _terrain = Make("TerrainGenerator").AddComponent<TerrainGenerator>();
@@ -90,7 +101,7 @@ namespace Shredsquatch.Tests.PlayMode
             {
                 CliffWay way = CliffTerraces.Way(Seed, 0, 0, i);
                 float across = Mathf.Abs((float)way.X - Mathf.Round((float)way.X / ChunkSize) * ChunkSize);
-                if (across >= best) continue;
+                if (across >= best || !HasSolid(way)) continue;
                 best = across;
                 _way = way;
             }

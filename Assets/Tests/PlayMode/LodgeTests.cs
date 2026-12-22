@@ -216,7 +216,6 @@ namespace Shredsquatch.Tests.PlayMode
             controller.stepOffset = 0.3f;
             _rider.AddComponent<PlayerInput>();
             _physics = _rider.AddComponent<SnowboardPhysics>();
-            _physics.GroundMask = LayerMask.GetMask("Ground");
             _rider.SetActive(true);
             yield return null;
 

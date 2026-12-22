@@ -294,13 +294,13 @@ namespace Shredsquatch.Tests.PlayMode
                 // snow's grid with only ledge either side of it)...
                 Assert.IsTrue(CourseMap.TryGetGully(seed, 0, 13360, out CouloirGully gully), "x 0, z 13360 is in the couloir");
                 float floorWith = Surface((float)gully.CentreX, 13360f);
-                float ledge = 0f;
-                for (float x = Mathf.Ceil((float)gully.RockRightX / 4f) * 4f; x < gully.RightRidgeX - 8 && ledge == 0f; x += 4f)
+                float ledge = float.NaN;
+                for (float x = Mathf.Ceil((float)gully.RockRightX / 4f) * 4f; x < gully.RightRidgeX - 8 && float.IsNaN(ledge); x += 4f)
                 {
                     if (CourseMap.CouloirRock(seed, x - 4f, 13360) > 0 || CourseMap.CouloirRock(seed, x, 13360) > 0) continue;
                     ledge = x;
                 }
-                Assert.Greater(ledge, 0f, "a ledge over the right wall");
+                Assert.IsFalse(float.IsNaN(ledge), "a ledge over the right wall");
                 float wall = (float)CourseMap.CouloirWall(seed, ledge, 13360);
                 Assert.Greater(wall, 12f, "over the whole first face");
                 float ledgeWith = Surface(ledge, 13360f);
