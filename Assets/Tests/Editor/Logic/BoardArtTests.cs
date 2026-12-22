@@ -77,6 +77,62 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void Board_IsSoundAllRound()
+        {
+            ArtProbe.AssertSound(BoardArt.Build());
+        }
+
+        [Test]
+        public void Board_IsDrawnInAtTheWaist_AndRoundAtItsEnds()
+        {
+            float waist = BoardArt.HalfWidth(0f), widest = BoardArt.HalfWidth(0.6f);
+            Assert.AreEqual(RiderProportions.BoardWidth * 0.5f, widest, 1e-4f);
+            Assert.That(widest - waist, Is.InRange(0.012f, 0.035f), "a sidecut to be seen");
+
+            for (float z = 0f; z < 0.59f; z += 0.01f) Assert.GreaterOrEqual(BoardArt.HalfWidth(z + 0.01f), BoardArt.HalfWidth(z) - 1e-5f, "wider and wider, at " + z);
+            for (float z = 0.6f; z < 0.75f; z += 0.01f) Assert.Less(BoardArt.HalfWidth(z + 0.01f), BoardArt.HalfWidth(z), "and then round, at " + z);
+            Assert.AreEqual(BoardArt.HalfWidth(0.4f), BoardArt.HalfWidth(-0.4f), 1e-6f, "the same behind");
+            Assert.AreEqual(0f, BoardArt.HalfWidth(BoardArt.HalfLength));
+        }
+
+        [Test]
+        public void Board_LiesWhereTheBlockDid_UntilItsEndsBendUp()
+        {
+            foreach (Vec3 v in Part("Base").Vertices)
+            {
+                if (Math.Abs(v.Z) < 0.55f) Assert.AreEqual(-BoardArt.HalfThickness, v.Y, 1e-4f);
+                else Assert.GreaterOrEqual(v.Y, -BoardArt.HalfThickness - 1e-4f);
+            }
+
+            float nose = 0f, tail = 0f, top = float.MinValue;
+            foreach (Vec3 v in Part("Top").Vertices)
+            {
+                if (Math.Abs(v.Z) < 0.55f) top = Math.Max(top, v.Y);
+                if (v.Z > 0.74f) nose = Math.Max(nose, v.Y);
+                if (v.Z < -0.74f) tail = Math.Max(tail, v.Y);
+            }
+            Assert.AreEqual(BoardArt.HalfThickness, top, 1e-4f, "where the bindings stand");
+            Assert.Greater(nose, 0.045f, "the nose is up");
+            Assert.AreEqual(nose, tail, 1e-4f, "and so is the tail");
+        }
+
+        [Test]
+        public void TheSteel_IsAThinLineAllRoundTheBase()
+        {
+            ArtPart edge = Part("Edge");
+            float wide = 0f, far = 0f;
+            foreach (Vec3 v in edge.Vertices)
+            {
+                float over = v.Y - (BoardArt.Kick(v.Z) - BoardArt.HalfThickness);
+                Assert.That(over, Is.InRange(-0.001f, 0.007f), "low on the side");
+                wide = Math.Max(wide, Math.Abs(v.X));
+                far = Math.Max(far, Math.Abs(v.Z));
+            }
+            Assert.AreEqual(RiderProportions.BoardWidth * 0.5f, wide, 1e-3f);
+            Assert.AreEqual(BoardArt.HalfLength, far, 1e-3f);
+        }
+
+        [Test]
         public void BootsAndBindings_HaveTheirParts()
         {
             CollectionAssert.AreEquivalent(new[] { "Binding", "Strap", "Metal" }, Names(BindingArt.Build()));

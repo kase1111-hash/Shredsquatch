@@ -171,14 +171,36 @@ namespace Shredsquatch.Player
             }
         }
 
-        /// <summary>Show or hide the boots (hidden when the outfit models its own).</summary>
+        /// <summary>
+        /// Whether a slot's pieces have the UVs a cloth is laid by. On one without them a texture would
+        /// be a single flat, darker shade.
+        /// </summary>
+        public bool TakesCloth(RiderSlot slot)
+        {
+            RiderBodyPiece piece;
+            switch (slot)
+            {
+                case RiderSlot.Torso: piece = RiderBodyPiece.Torso; break;
+                case RiderSlot.Head: piece = RiderBodyPiece.Head; break;
+                case RiderSlot.UpperArm: piece = RiderBodyPiece.UpperArm; break;
+                case RiderSlot.Forearm: piece = RiderBodyPiece.Forearm; break;
+                case RiderSlot.Hand: piece = RiderBodyPiece.Hand; break;
+                case RiderSlot.Thigh: piece = RiderBodyPiece.Thigh; break;
+                case RiderSlot.Shin: piece = RiderBodyPiece.Shin; break;
+                case RiderSlot.Foot: piece = RiderBodyPiece.Foot; break;
+                default: return false;
+            }
+            return PieceMesh(piece).HasVertexAttribute(VertexAttribute.TexCoord0);
+        }
+
+        /// <summary>Show or hide the body's own boots (hidden under modelled ones).</summary>
         public void SetBootsVisible(bool visible)
         {
             SetVisible(_bootLeft, visible);
             SetVisible(_bootRight, visible);
         }
 
-        /// <summary>Show or hide the board block (hidden under the toy soldier's base).</summary>
+        /// <summary>Show or hide the board block (hidden when a modelled board or the toy soldier's base is there).</summary>
         public void SetBoardVisible(bool visible)
         {
             if (_boardRenderer != null) _boardRenderer.enabled = visible;
@@ -219,6 +241,12 @@ namespace Shredsquatch.Player
             mesh = new Mesh { name = "RiderBody_" + piece };
             mesh.SetVertices(vertices);
             mesh.SetNormals(normals);
+            if (body.Uvs.Count > 0 && body.Uvs.Count == body.Vertices.Count)
+            {
+                var uvs = new List<Vector2>(body.Uvs.Count);
+                for (int i = 0; i < body.Uvs.Count; i++) uvs.Add(new Vector2(body.Uvs[i].X, body.Uvs[i].Y));
+                mesh.SetUVs(0, uvs);
+            }
             mesh.SetTriangles(body.Triangles, 0);
             mesh.RecalculateBounds();
             mesh.UploadMeshData(true);
