@@ -7,7 +7,7 @@ using Shredsquatch.Tricks;
 namespace Shredsquatch.Terrain
 {
     /// <summary>
-    /// A chunk's share of the main lodge's solids and ridden surfaces (LodgePlan, LodgeBoxes), added a few at a
+    /// A chunk's share of the Alpine Lodge's solids and ridden surfaces (LodgePlan, LodgeBoxes), added a few at a
     /// time on frames that built no chunk:
     /// - "LodgeWalls" (tag Rock, Obstacles layer, LodgeWall): the walls, rooms, ledges, planters, posts, fences
     ///   and canopies. The square ones share the holder; each pitched or turned one is a child.

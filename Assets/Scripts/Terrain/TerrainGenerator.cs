@@ -356,7 +356,7 @@ namespace Shredsquatch.Terrain
                 Ws0_AddLifts(chunk, coord);
                 Ws0_AddSlalom(chunk, coord);
 
-                // The boulder field, the cliffs, the trick park and the main lodge
+                // The boulder field, the cliffs, the trick park and the Alpine Lodge
                 Sections_Add(chunk, coord);
                 RailLines_AddChunk(chunk, coord);
             }

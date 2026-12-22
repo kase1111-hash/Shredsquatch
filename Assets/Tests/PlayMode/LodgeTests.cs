@@ -15,7 +15,7 @@ using PlayerInput = Shredsquatch.Player.PlayerInput;
 namespace Shredsquatch.Tests.PlayMode
 {
     /// <summary>
-    /// The first main lodge on real chunks: its floor, roofs and walls where the plan has them, the right
+    /// The first Alpine Lodge on real chunks: its floor, roofs and walls where the plan has them, the right
     /// kind of zone in every room, a coffee sold once a visit to a board on the mat, and a rider let loose at the
     /// front doors who comes out at the far end. A generator that builds only the chunks it is asked for; every
     /// frame is 1/60 s and nothing is pressed.

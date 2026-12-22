@@ -8,7 +8,7 @@ using Shredsquatch.Tricks;
 namespace Shredsquatch.Art
 {
     /// <summary>
-    /// A chunk's share of the main lodge (LodgePlan) as one merged model in the chunk's space: warm
+    /// A chunk's share of the Alpine Lodge (LodgePlan) as one merged model in the chunk's space: warm
     /// timber and stone under snow, glowing windows, a strip of shops each with its own awning, sign and window,
     /// and the trees on the crest beside it. Every piece belongs to the chunk its middle stands on.
     /// One renderer per part, so a chunk costs under two dozen draws; the Light look (Low quality and phones)
@@ -31,7 +31,11 @@ namespace Shredsquatch.Art
         public const float CrestShowDistance = 380f, LightCrestShowDistance = 280f;
 
         /// <summary>Over the doors.</summary>
-        public const string LodgeWords = "MAIN LODGE";
+        public const string LodgeWords = "ALPINE LODGE";
+
+        /// <summary>The size of a dot of the name over the doors, and half the board it is written on (m).</summary>
+        public const float LodgeWordsCell = 0.34f;
+        public const double LodgeWordsHalf = 9.1;
         /// <summary>Over the coffee bar.</summary>
         public const string CoffeeWord = "COFFEE";
         public const string ExitWords = "TO THE SLOPES";
@@ -964,9 +968,9 @@ namespace Shredsquatch.Art
                 Use(Tone.Cream);
                 Box(-9.3, 9.3, v - 1.12, v - 1.0, floor + 4.95, floor + 7.35, Up | Top);
                 Use(Tone.Roof);
-                Facing(v - 1.18, -9.1, 9.1, floor + 5.1, floor + 7.2);
+                Facing(v - 1.18, -LodgeWordsHalf, LodgeWordsHalf, floor + 5.1, floor + 7.2);
                 Use(Tone.Lamp);
-                Words(LodgeWords, 0.34f, 0, floor + 6.15, v - 1.26, 0);
+                Words(LodgeWords, LodgeWordsCell, 0, floor + 6.15, v - 1.26, 0);
 
                 // The gable: glass between its timbers up to the rafters
                 Use(Tone.Plank);

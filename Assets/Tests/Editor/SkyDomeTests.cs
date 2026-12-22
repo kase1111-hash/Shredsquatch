@@ -134,7 +134,7 @@ namespace Shredsquatch.Tests.Editor
         {
             // Not pitched on the bunny slope, pitched for the main grade once on it, and never
             // more than a fraction of a degree further in 10 m, in the couloir's drop-in included. It
-            // leans back (below 0) only over the main lodge's floor, gentler than the bunny slope.
+            // leans back (below 0) only over the Alpine Lodge's floor, gentler than the bunny slope.
             Assert.AreEqual(0f, SkyDome.TiltFor(SkyDome.GradeAhead(0.0)), 1e-3f);
             Assert.AreEqual(SkyModel.MainGrade, SkyDome.GradeAhead(3000.0), 1e-4f);
 

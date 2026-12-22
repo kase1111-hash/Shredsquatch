@@ -7,7 +7,7 @@ using Shredsquatch.Terrain;
 namespace Shredsquatch.Tests.Editor
 {
     /// <summary>
-    /// The main lodge's plan: it stands where it may, no rider can be shut in anywhere in it, the ways in and
+    /// The Alpine Lodge's plan: it stands where it may, no rider can be shut in anywhere in it, the ways in and
     /// the coffee are in reach of everybody, and nobody sees two lodges.
     /// </summary>
     [TestFixture]

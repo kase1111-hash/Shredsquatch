@@ -14,7 +14,7 @@ namespace Shredsquatch.Core
     }
 
     /// <summary>
-    /// The coffee at the main lodge. Buying one after riding far enough with enough points finishes
+    /// The coffee at the Alpine Lodge. Buying one after riding far enough with enough points finishes
     /// the game. Nothing the player can see says so: keep it out of every text, sign and document
     /// that a player reads. No UnityEngine.
     /// </summary>

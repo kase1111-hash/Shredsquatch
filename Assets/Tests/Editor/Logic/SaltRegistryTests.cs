@@ -47,7 +47,7 @@ namespace Shredsquatch.Tests.Editor
             ("couloir", t => Starts(t, "CourseMap", "Couloir", "Gully"), 310, 319),
             ("cliff section", t => Starts(t, "Cliff"), 320, 339),
             ("trick park", t => Starts(t, "TrickPark"), 340, 354),
-            ("main lodge", t => Starts(t, "Lodge"), 355, 379),
+            ("Alpine Lodge", t => Starts(t, "Lodge"), 355, 379),
             ("town", t => InNamespace(t, "Shredsquatch.Town") || Starts(t, "Town", "Car", "Traffic", "Vehicle") && !Starts(t, "Carve"), 180, 199),
             ("lifts", t => InNamespace(t, "Shredsquatch.Lifts") || Starts(t, "Lift"), 200, 209),
             ("slalom", t => InNamespace(t, "Shredsquatch.Slalom") || Starts(t, "Slalom", "Flag"), 210, 219),

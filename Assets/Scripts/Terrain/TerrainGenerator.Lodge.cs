@@ -8,7 +8,7 @@ using Shredsquatch.Procedural;
 namespace Shredsquatch.Terrain
 {
     /// <summary>
-    /// The share of the main lodge (CourseSection.Lodge, LodgeLayout) in building a chunk. TerrainGenerator.Sections.cs
+    /// The share of the Alpine Lodge (CourseSection.Lodge, LodgeLayout) in building a chunk. TerrainGenerator.Sections.cs
     /// calls these three and says when. They run for every chunk of the mountain, so each first turns
     /// away a chunk that does not reach the section. A chunk's own frame only plans and places the coins. The rest
     /// waits for frames that built no chunk: the solids and zones first (LodgeColliderBudget a frame), so

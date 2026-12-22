@@ -478,7 +478,7 @@ namespace Shredsquatch.Tests.Editor
             Assert.IsTrue(ForestLayout.InCourseSection(14600), "the tree line");
             Assert.IsTrue(ForestLayout.InCourseSection(16000), "the cliffs");
             Assert.IsTrue(ForestLayout.InCourseSection(17000), "the trick park");
-            Assert.IsTrue(ForestLayout.InCourseSection(17800), "the main lodge");
+            Assert.IsTrue(ForestLayout.InCourseSection(17800), "the Alpine Lodge");
             Assert.IsTrue(ForestLayout.InCourseSection(18300), "the moguls");
             Assert.IsTrue(ForestLayout.InCourseSection(19400), "the next cycle's town");
             Assert.IsFalse(ForestLayout.InCourseSection(20600), "the next cycle's glacier");

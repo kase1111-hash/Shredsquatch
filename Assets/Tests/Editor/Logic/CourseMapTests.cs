@@ -68,7 +68,7 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
-        public void AMainLodge_StandsJustPastAHundredKilometres()
+        public void AnAlpineLodge_StandsJustPastAHundredKilometres()
         {
             // The run starts at z 0. Lodges: the first at 17,440 m, then one every cycle
             Assert.AreEqual(17440.0, CourseMap.SectionStart(CourseSection.Lodge, 0));
@@ -276,6 +276,7 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual("THE COULOIR", CourseMap.Title(CourseSection.Couloir));
             Assert.AreEqual("TREE LINE", CourseMap.Title(CourseSection.TreeLine));
             Assert.AreEqual("MOGULS", CourseMap.Title(CourseSection.Moguls));
+            Assert.AreEqual("ALPINE LODGE", CourseMap.Title(CourseSection.Lodge));
             Assert.AreEqual("", CourseMap.Title(CourseSection.Mountain));
 
             var titles = new HashSet<string>();
@@ -321,7 +322,7 @@ namespace Shredsquatch.Tests.Editor
                 lowest = Math.Min(lowest, g);
                 highest = Math.Max(highest, g);
             }
-            Assert.AreEqual(0.08, lowest, 1e-12, "never gentler than the main lodge's floor");
+            Assert.AreEqual(0.08, lowest, 1e-12, "never gentler than the Alpine Lodge's floor");
             Assert.That(highest, Is.InRange(0.45, 0.47), "the couloir's entry is the steepest base slope (0.458)");
             for (double z = -1000; z < CourseMap.SectionStart(CourseSection.TrickPark, 0); z += 0.5)
             {
