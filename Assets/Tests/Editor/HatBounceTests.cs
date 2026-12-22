@@ -121,6 +121,17 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void PutDownAFewMetresOff_NothingSwings_OnceReset()
+        {
+            Ride(60, new Vector3(0f, 0f, 10f));
+            _head.transform.position += new Vector3(3f, 0f, 2f);
+            _bounce.Reset();
+            Ride(1, Vector3.zero);
+            Assert.Less((_pom.localPosition - _pomRest).magnitude, 0.001f);
+            Assert.Less(Quaternion.Angle(Quaternion.identity, _ties.localRotation), 1f);
+        }
+
+        [Test]
         public void AHatWithNothingLoose_IsLeftAlone()
         {
             var still = new HatBounce(null, null);

@@ -102,22 +102,38 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void AHat_IsPutOnInPlaceOfTheOutfits_AndTakenOffAgain()
         {
-            Wear(RiderLook.Classic);
+            Wear(RiderLook.NeonRad);
             int own = _rig.Find("Socket_Head").GetComponentsInChildren<Renderer>(false).Length;
             Assert.AreEqual(0, Wearing(GearSurface.Hat));
 
             GearSettings.Hat = HatStyle.Bobble;
             Assert.IsTrue(_outfit.HatChanged);
-            Assert.IsTrue(Wear(RiderLook.Classic), "another hat is something to put on");
+            Assert.IsTrue(Wear(RiderLook.NeonRad), "another hat is something to put on");
             Assert.IsFalse(_outfit.HatChanged);
             Assert.AreEqual(1, Wearing(GearSurface.Hat));
             Assert.AreEqual(1, Wearing(GearSurface.HatPom));
-            Assert.IsFalse(Wear(RiderLook.Classic), "nothing more to do");
+            Assert.IsFalse(Wear(RiderLook.NeonRad), "nothing more to do");
 
             GearSettings.Hat = HatStyle.OutfitsOwn;
-            Assert.IsTrue(Wear(RiderLook.Classic));
+            Assert.IsTrue(Wear(RiderLook.NeonRad));
             Assert.AreEqual(0, Wearing(GearSurface.Hat));
             Assert.AreEqual(own, _rig.Find("Socket_Head").GetComponentsInChildren<Renderer>(false).Length);
+        }
+
+        [Test]
+        public void TheClassicRidersOwnHat_IsTheBobbleHat()
+        {
+            Wear(RiderLook.Classic);
+            Assert.AreEqual(1, Wearing(GearSurface.Hat));
+            Assert.AreEqual(1, Wearing(GearSurface.HatPom));
+
+            GearSettings.Hat = HatStyle.Bobble;
+            Assert.IsFalse(_outfit.HatChanged, "he has it on");
+            Assert.IsFalse(Wear(RiderLook.Classic));
+
+            GearSettings.Hat = HatStyle.EarFlap;
+            Assert.IsTrue(_outfit.HatChanged);
+            Assert.IsTrue(Wear(RiderLook.Classic));
         }
 
         [Test]
@@ -191,11 +207,29 @@ namespace Shredsquatch.Tests.Editor
         {
             GearSettings.Hat = HatStyle.Bobble;
             Wear(RiderLook.Classic);
-            Assert.LessOrEqual(Drawn().Count, 36);
+            // Thirty-seven of them since the pants' seat became a part of its own
+            AssertDraws(37, 10000, "the classic rider as he comes");
+
+            // The most today, both with ear flaps: 42 renderers on the lost hiker, 10,076 triangles on the classic rider
+            foreach (RiderLook look in Riders)
+            {
+                foreach (HatStyle hat in System.Enum.GetValues(typeof(HatStyle)))
+                {
+                    GearSettings.Hat = hat;
+                    Wear(look);
+                    AssertDraws(43, 10200, look + " in " + hat);
+                }
+            }
+        }
+
+        private void AssertDraws(int renderers, int triangles, string who)
+        {
+            List<Renderer> drawn = Drawn();
+            Assert.LessOrEqual(drawn.Count, renderers, who);
 
             long corners = 0;
-            foreach (Renderer renderer in Drawn()) corners += (long)renderer.GetComponent<MeshFilter>().sharedMesh.GetIndexCount(0);
-            Assert.LessOrEqual(corners / 3, 10000);
+            foreach (Renderer renderer in drawn) corners += (long)renderer.GetComponent<MeshFilter>().sharedMesh.GetIndexCount(0);
+            Assert.LessOrEqual(corners / 3, triangles, who);
         }
     }
 }

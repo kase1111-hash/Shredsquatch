@@ -115,6 +115,7 @@ namespace Shredsquatch.Player
                 _physics.OnHeadingCorrected += HandleHeadingCorrected;
                 _physics.OnEdgeCatch += HandleEdgeCatch;
                 _physics.OnMotionReset += HandleMotionReset;
+                _physics.OnRelocated += HandleRelocated;
             }
 
             // Added to the rider after it was built
@@ -157,6 +158,7 @@ namespace Shredsquatch.Player
                 _physics.OnHeadingCorrected -= HandleHeadingCorrected;
                 _physics.OnEdgeCatch -= HandleEdgeCatch;
                 _physics.OnMotionReset -= HandleMotionReset;
+                _physics.OnRelocated -= HandleRelocated;
             }
 
             if (_powerups != null) _powerups.OnGoldSkis -= HandleGoldSkis;
@@ -298,6 +300,13 @@ namespace Shredsquatch.Player
             if (_solver == null || _body == null) return;
             _solver.Reset(RidingSwitch);
             ApplyPose(_solver.Pose);
+            if (_outfit != null) _outfit.ResetHat();
+        }
+
+        // Put down a few metres off, which the hat would swing from as from a hard knock. The pose
+        // carries on: a wipeout may still be getting up
+        private void HandleRelocated()
+        {
             if (_outfit != null) _outfit.ResetHat();
         }
 
