@@ -88,7 +88,7 @@ namespace Shredsquatch.UI
                 Tally("Trees and rocks brushed", run.NearMisses);
                 Tally("Power-ups", run.Powerups);
                 Tally("Wipeouts", run.Wipeouts);
-                Row("Longest without one", UiText.Km(run.LongestCleanStretch));
+                Row("Longest without a wipeout", UiText.Km(run.LongestCleanStretch));
                 Tally("Coins collected", run.CoinsCollected);
                 Tally("Coins spent on coffee", run.CoinsSpent);
                 Row("Total score", UiText.Tenths(run.CalculateTotalScore()));
