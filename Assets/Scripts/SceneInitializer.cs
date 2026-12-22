@@ -615,6 +615,7 @@ namespace Shredsquatch.Core
             }
 
             if (_originShifter != null) _originShifter.SetTerrain(_terrainGenerator);
+            if (_avalanche != null) _avalanche.SetTerrain(_terrainGenerator);
             if (_npcs != null) _npcs.SetTerrain(_terrainGenerator);
             if (_wildlife != null) _wildlife.SetTerrain(_terrainGenerator);
             if (_tracks != null) _tracks.SetTerrain(_terrainGenerator);
