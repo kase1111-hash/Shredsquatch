@@ -148,6 +148,7 @@ namespace Shredsquatch.UI
             // The on-screen pause button, and the footers' words for the controls in use
             ControlScheme.PauseRequested += HandlePauseRequested;
             ControlScheme.Changed += HandleSchemeChanged;
+            GearSettings.Changed += HandleGearChanged;
             RefreshControlHints();
 
             // Asked once and kept, so the pages cannot flip between versions as the player
@@ -177,6 +178,7 @@ namespace Shredsquatch.UI
             SlalomEvents.OnNews -= HandleSlalom;
             ControlScheme.PauseRequested -= HandlePauseRequested;
             ControlScheme.Changed -= HandleSchemeChanged;
+            GearSettings.Changed -= HandleGearChanged;
 
             SetAchievementManager(null);
             SetPreviewActive(false);
@@ -430,7 +432,7 @@ namespace Shredsquatch.UI
         {
             // Leaving settings is the moment its changes are worth a disk write
             if ((_screen == Page.Settings || _screen == Page.Display) && screen != _screen) GameSettings.Save();
-            if (IsGearPage(_screen) && screen != _screen) GearSettings.Save();
+            if (IsGearPage(_screen) && screen != _screen) SaveGear();
             if (_screen == Page.Picture && screen != Page.Picture) EndPicture();
 
             // A row armed by a tap waits on its own page only
@@ -1259,6 +1261,7 @@ namespace Shredsquatch.UI
             if (PreviewBoxOf(_screen) != null) UpdatePreview();
             if (_screen == Page.Picture) UpdatePicture();
             LoadPicturesOnce();
+            UpdateGearSave(dt);
             UpdateEndingPages(dt);
 
             Keyboard keyboard = Keyboard.current;
@@ -1431,6 +1434,9 @@ namespace Shredsquatch.UI
         private void OnApplicationFocus(bool hasFocus)
         {
             if (hasFocus || Instance != this) return;
+
+            // The tab may be closed next, and a hidden page draws no more frames to count down in
+            if (_gearSaveIn > 0f) SaveGear();
 
             GameManager gm = GameManager.Instance;
             if (gm != null && _screen == Page.None && gm.CurrentState == GameState.Playing) PauseRun(gm);

@@ -13,11 +13,18 @@ namespace Shredsquatch.Player
         // A file that turned out to be none is not read again and again
         private static bool _badTop, _badBase;
 
+        // A picture that could not be kept, and how it was fitted: ridden until the game ends. The file
+        // may still hold the one before it, whose fit the settings go on naming
+        private static BoardPicture _unkeptTop, _unkeptBase;
+        private static BoardFit _unkeptTopFit, _unkeptBaseFit;
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()
         {
             _badTop = false;
             _badBase = false;
+            _unkeptTop = null;
+            _unkeptBase = null;
         }
 
         /// <summary>Whether there is a picture for the top (or the base) to choose.</summary>
@@ -37,9 +44,12 @@ namespace Shredsquatch.Player
             return true;
         }
 
-        /// <summary>The kept picture as it is, to fit it again; null when there is none.</summary>
+        /// <summary>The picture as it is, to fit it again: the one that could not be kept, or the kept one; null when there is none.</summary>
         public static BoardPicture Open(bool top)
         {
+            BoardPicture unkept = top ? _unkeptTop : _unkeptBase;
+            if (unkept != null) return unkept;
+
             if (!Has(top)) return null;
             byte[] file = GearFiles.Read(top);
             BoardPicture picture = BoardPicture.Read(file, true, out _);
@@ -47,9 +57,10 @@ namespace Shredsquatch.Player
             return picture;
         }
 
-        /// <summary>How the kept picture was fitted.</summary>
+        /// <summary>How the picture that Open gave was fitted.</summary>
         public static BoardFit Fit(bool top, BoardPicture picture)
         {
+            if (picture == (top ? _unkeptTop : _unkeptBase)) return top ? _unkeptTopFit : _unkeptBaseFit;
             return BoardFit.Load(top ? GearSettings.TopFit : GearSettings.BaseFit, picture.Width, picture.Height);
         }
 
@@ -61,9 +72,13 @@ namespace Shredsquatch.Player
         {
             bool kept = GearFiles.Write(top, picture.File);
             Mark(top, false);
-            string line = fit.Save();
-            if (top) GearSettings.TopFit = line;
-            else GearSettings.BaseFit = line;
+            SetUnkept(top, kept ? null : picture, fit);
+            if (kept)
+            {
+                string line = fit.Save();
+                if (top) GearSettings.TopFit = line;
+                else GearSettings.BaseFit = line;
+            }
 
             // The picture first and the choice after it, so that the face is drawn once
             Lay(top, picture, fit);
@@ -78,6 +93,20 @@ namespace Shredsquatch.Player
             var face = new byte[GearLook.FaceWidth * GearLook.FaceHeight * 4];
             fit.Render(picture.Pixels, picture.Width, picture.Height, face, GearLook.FaceWidth, GearLook.FaceHeight);
             GearLook.SetPicture(top, face);
+        }
+
+        private static void SetUnkept(bool top, BoardPicture picture, BoardFit fit)
+        {
+            if (top)
+            {
+                _unkeptTop = picture;
+                _unkeptTopFit = fit;
+            }
+            else
+            {
+                _unkeptBase = picture;
+                _unkeptBaseFit = fit;
+            }
         }
 
         private static void Mark(bool top, bool bad)

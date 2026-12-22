@@ -150,6 +150,36 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void APictureThatCannotBeKept_IsRiddenAsItWasFitted_AndTheKeptOneStaysAsItWas()
+        {
+            BoardPicture old = BoardPicture.Read(File(300, 600, false), false, out _);
+            Assert.IsTrue(GearPictures.Use(true, old, BoardFit.Default(old.Width, old.Height)));
+            string oldFit = GearSettings.TopFit;
+
+            // No folder can be made below a file
+            string blocked = Path.Combine(_folder, "blocked");
+            System.IO.File.WriteAllText(blocked, "no");
+            GearFiles.Root = Path.Combine(blocked, "below");
+            BoardPicture fresh = BoardPicture.Read(File(500, 400, false), false, out _);
+            BoardFit fit = BoardFit.Default(fresh.Width, fresh.Height).WithZoomShare(fresh.Width, fresh.Height, 0.5f).WithAcrossShare(fresh.Width, fresh.Height, 1f);
+            Assert.IsFalse(GearPictures.Use(true, fresh, fit));
+            Assert.AreEqual(BoardTop.Picture, GearSettings.Top);
+            Assert.AreEqual(oldFit, GearSettings.TopFit, "the fit on record is the kept picture's");
+
+            // Opened again, with the old file in sight, it is the one on the board
+            GearFiles.Root = _folder;
+            Assert.AreSame(fresh, GearPictures.Open(true));
+            Assert.AreEqual(fit.Save(), GearPictures.Fit(true, fresh).Save());
+
+            // Kept after all, it is the file's from then on
+            Assert.IsTrue(GearPictures.Use(true, fresh, fit));
+            Assert.AreEqual(fit.Save(), GearSettings.TopFit);
+            BoardPicture kept = GearPictures.Open(true);
+            Assert.AreNotSame(fresh, kept);
+            Assert.AreEqual(fresh.Width, kept.Width);
+        }
+
+        [Test]
         public void ASpoiledFile_IsNoPictureToChoose()
         {
             GearFiles.Write(false, new byte[] { 9, 9, 9 });

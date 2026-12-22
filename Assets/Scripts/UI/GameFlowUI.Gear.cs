@@ -27,9 +27,32 @@ namespace Shredsquatch.UI
         private string _gearNote;
         private bool _gearNoteBad;
 
+        // A browser keeps what is saved and loses the rest when its tab closes, and a dragged colour
+        // changes every frame: so a change is saved once nothing has changed for this long
+        private const float GearSaveSeconds = 0.5f;
+        private float _gearSaveIn;      // 0 when nothing waits
+
         private static bool IsGearPage(Page page)
         {
             return page == Page.Gear || page == Page.Hat || page == Page.Tint || page == Page.Picture;
+        }
+
+        private void HandleGearChanged()
+        {
+            if (IsGearPage(_screen)) _gearSaveIn = GearSaveSeconds;
+        }
+
+        private void UpdateGearSave(float dt)
+        {
+            if (_gearSaveIn <= 0f) return;
+            _gearSaveIn -= dt;
+            if (_gearSaveIn <= 0f) SaveGear();
+        }
+
+        private void SaveGear()
+        {
+            _gearSaveIn = 0f;
+            GearSettings.Save();
         }
 
         #region Building

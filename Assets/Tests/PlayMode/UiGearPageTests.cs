@@ -441,6 +441,33 @@ namespace Shredsquatch.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator FingersLostWithTheFocus_AreNotStillDown()
+        {
+            yield return null;
+            ControlScheme.SetTouch(true);
+            yield return OpenPictureWithOne(false);
+            Canvas.ForceUpdateCanvases();
+            Vector2 middle = Middle(Node(MenuLayout.PicStage).GetComponent<RectTransform>());
+
+            // Two fingers, and neither is ever said to lift
+            Down(MenuLayout.PicStage, middle - new Vector2(20f, 0f), 0);
+            Down(MenuLayout.PicStage, middle + new Vector2(20f, 0f), 1);
+            Node(MenuLayout.PicStage).SendMessage("OnApplicationFocus", false);
+            Down(MenuLayout.PicStage, middle, 1);
+            Drag(MenuLayout.PicStage, middle + new Vector2(0f, 30f), 1);
+            Assert.AreEqual("1.0x", Words(MenuLayout.PicZoom + MenuLayout.ValueSuffix), "one finger only moves it");
+            Up(MenuLayout.PicStage, 1);
+
+            // The same with the focus never lost: a finger down again was let go
+            Down(MenuLayout.PicStage, middle - new Vector2(20f, 0f), 0);
+            Down(MenuLayout.PicStage, middle + new Vector2(20f, 0f), 1);
+            Down(MenuLayout.PicStage, middle, 0);
+            Drag(MenuLayout.PicStage, middle + new Vector2(0f, 30f), 0);
+            Assert.AreEqual("1.0x", Words(MenuLayout.PicZoom + MenuLayout.ValueSuffix));
+            Up(MenuLayout.PicStage, 0);
+        }
+
+        [UnityTest]
         public IEnumerator EveryRoadOut_GivesTheBoardBack_AndTakesTheButtonAway()
         {
             yield return null;

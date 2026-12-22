@@ -25,6 +25,7 @@ mergeInto(LibraryManager.library, {
     request: 0,           // each press's own number: what an earlier one still brings is dropped
     openedAt: -1e9,
     touch: null,
+    pressed: false,       // the mouse's button went down on the game's button
     bytes: null,
 
     listen: function () {
@@ -44,8 +45,15 @@ mergeInto(LibraryManager.library, {
         PicturePicker.open();
       }, { capture: true, passive: true });
       window.addEventListener('touchcancel', function () { PicturePicker.touch = null; }, { capture: true, passive: true });
+      // The whole game is one canvas, so a drag that ends on the button is a click there too. How far
+      // the mouse moved in between does not matter: the game counts that as a click as well
+      window.addEventListener('mousedown', function (e) {
+        if (e.button === 0) PicturePicker.pressed = PicturePicker.hits(e, e);
+      }, true);
       window.addEventListener('click', function (e) {
-        if (e.button === 0 && PicturePicker.hits(e, e)) PicturePicker.open();
+        var pressed = PicturePicker.pressed;
+        PicturePicker.pressed = false;
+        if (pressed && e.button === 0 && PicturePicker.hits(e, e)) PicturePicker.open();
       }, true);
       window.addEventListener('keydown', function (e) {
         if (!PicturePicker.byKey || !PicturePicker.box || e.repeat) return;
@@ -262,6 +270,7 @@ mergeInto(LibraryManager.library, {
     PicturePicker.box = null;
     PicturePicker.byKey = false;
     PicturePicker.touch = null;
+    PicturePicker.pressed = false;
     PicturePicker.bytes = null;
     PicturePicker.state = PicturePicker.IDLE;
     PicturePicker.discardInput();

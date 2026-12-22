@@ -34,6 +34,9 @@ namespace Shredsquatch.UI
 
         public void OnPointerDown(PointerEventData eventData)
         {
+            // A pointer that goes down again cannot still be down: its letting go was never heard of
+            if (eventData.pointerId == _first || eventData.pointerId == _second) Forget();
+
             Vector2 at = eventData.position;
             if (_first == None)
             {
@@ -101,7 +104,15 @@ namespace Shredsquatch.UI
             if (notches != 0f) Scrolled?.Invoke(eventData.position, notches);
         }
 
-        private void OnDisable()
+        // Without the focus the game is not told of a finger that lifts, so none counts as down
+        private void OnApplicationFocus(bool hasFocus)
+        {
+            if (!hasFocus) Forget();
+        }
+
+        private void OnDisable() => Forget();
+
+        private void Forget()
         {
             _first = None;
             _second = None;
