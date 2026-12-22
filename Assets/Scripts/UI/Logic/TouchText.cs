@@ -37,6 +37,10 @@ namespace Shredsquatch.UI
         public const string ResultsNav = "Tap RIDE AGAIN or MENU";
         public const string ReceiptNav = "Drag a long slip to read it      Tap CONTINUE to ride on";
         public const string CreditsNav = "Hold the screen to go faster";
+        public const string GearNav = "Tap < or > to change a design, a colour to mix your own";
+        public const string HatNav = "Tap < or > to change the hat, a colour to mix your own";
+        public const string TintNav = "Drag on the wheel and along the bars";
+        public const string PictureNav = "USE IT keeps the picture      CANCEL leaves the board as it was";
         public const string SettingsNav = "Tap < or > to change a setting, or a bar's left or right side";
 
         // The rows that end something take two taps (GameFlowUI): the first arms the row and it
@@ -44,6 +48,9 @@ namespace Shredsquatch.UI
         public const string ConfirmRestart = "TAP AGAIN TO RESTART";
         public const string ConfirmEnd = "TAP AGAIN TO END RUN";
         public const string ConfirmQuit = "TAP AGAIN TO QUIT";
+
+        /// <summary>RESET shares its row with BACK, which leaves it no room to say what for.</summary>
+        public const string ConfirmReset = "TAP AGAIN";
 
         /// <summary>The lines above, for checks that every one of them fits.</summary>
         public static readonly string[] Prompts =
@@ -53,11 +60,12 @@ namespace Shredsquatch.UI
 
         public static readonly string[] Footers =
         {
-            TitleControls, TitleToyControls, TitleNav, PauseNav, ResultsNav, SettingsNav, ReceiptNav, CreditsNav
+            TitleControls, TitleToyControls, TitleNav, PauseNav, ResultsNav, SettingsNav, ReceiptNav, CreditsNav,
+            GearNav, HatNav, TintNav, PictureNav
         };
 
         /// <summary>What the rows that take two taps say after the first, for checks on them.</summary>
-        public static readonly string[] Confirms = { ConfirmRestart, ConfirmEnd, ConfirmQuit };
+        public static readonly string[] Confirms = { ConfirmRestart, ConfirmEnd, ConfirmQuit, ConfirmReset };
 
         /// <summary>A line as the keys and gamepad say it, or as touch does.</summary>
         public static string Pick(bool touch, string keys, string touchLine)

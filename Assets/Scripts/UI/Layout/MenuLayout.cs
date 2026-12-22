@@ -1,7 +1,8 @@
 namespace Shredsquatch.UI.Layout
 {
     /// <summary>
-    /// The menu screens on a 1920x1080 reference canvas: title, pause, game over and settings.
+    /// The menu screens on a 1920x1080 reference canvas: title, pause, game over and settings here,
+    /// the display, gear and ending pages in this class's other files.
     /// Every selectable row is a Button node; the lists below give their order for navigation.
     ///
     /// Each page also comes upright (UiFormat.Tall, canvases 900 to 1610 wide): the same nodes
@@ -30,7 +31,7 @@ namespace Shredsquatch.UI.Layout
         public const string TitleControls = "titleControls";
         public const string TitleToyControls = "titleToyControls";
         public const string TitleNavHint = "titleNavHint";
-        public static readonly string[] TitleItems = { TitlePlay, TitleMode, TitleSettings, TitleQuit };
+        public static readonly string[] TitleItems = { TitlePlay, TitleMode, TitleGear, TitleSettings, TitleQuit };
 
         // Pause
         public const string PauseResume = "pauseResume";
@@ -38,7 +39,7 @@ namespace Shredsquatch.UI.Layout
         public const string PauseSettings = "pauseSettings";
         public const string PauseEnd = "pauseEnd";
         public const string PauseStats = "pauseStats";
-        public static readonly string[] PauseItems = { PauseResume, PauseRestart, PauseSettings, PauseEnd };
+        public static readonly string[] PauseItems = { PauseResume, PauseRestart, PauseGear, PauseSettings, PauseEnd };
 
         // Game over
         public const string OverTitle = "overTitle";
@@ -224,7 +225,10 @@ namespace Shredsquatch.UI.Layout
             s.Group("titleMenu", null, UiPlace.Center(0f, -80f, 560f, MenuHeight));
             s.Button(TitlePlay, "titleMenu", UiPlace.TopStretch(0f, 0f, ItemHeight), "DROP IN", ItemFont, UiColors.Button, UiColors.White);
             s.Button(TitleMode, "titleMenu", UiPlace.TopStretch(0f, ItemPitch, ItemHeight), "<  STANDARD  >", ItemFont, UiColors.Button, UiColors.White);
-            s.Button(TitleSettings, "titleMenu", UiPlace.TopStretch(0f, 2f * ItemPitch, ItemHeight), "SETTINGS", ItemFont, UiColors.Button, UiColors.White);
+            // One row for the two: a fifth would not fit a phone
+            UiPlace shared = UiPlace.TopStretch(0f, 2f * ItemPitch, ItemHeight);
+            s.Button(TitleGear, "titleMenu", HalfRow(shared, false, ItemPitch - ItemHeight), "MY GEAR", ItemFont, UiColors.Button, UiColors.White);
+            s.Button(TitleSettings, "titleMenu", HalfRow(shared, true, ItemPitch - ItemHeight), "SETTINGS", ItemFont, UiColors.Button, UiColors.White);
             s.Button(TitleQuit, "titleMenu", UiPlace.TopStretch(0f, 3f * ItemPitch, ItemHeight), "QUIT", ItemFont, UiColors.Button, UiColors.White);
             s.Text(TitleModeHint, null, UiPlace.Center(0f, -272f, 900f, 36f), "", 24, UiColors.Dim, UiAlign.Center);
 
@@ -287,7 +291,7 @@ namespace Shredsquatch.UI.Layout
             // from the top) and the footer (144 from the bottom). The rows are wider than on a
             // desktop: "<  AVALANCHE  (LOCKED)  >" in 40 px capitals is about 620 across
             s.Move("titleMenu", UiPlace.Center(0f, 7f, 640f, WidePhoneMenuHeight));
-            PhoneRows(s, TitleItems, WidePhonePitch, WidePhoneRow, WidePhoneRowFont);
+            PlaceRows(s, TitleRows, WidePhonePitch, WidePhoneRow, WidePhoneRowFont);
             s.Move(TitleModeHint, UiPlace.Center(0f, -272f, 1500f, 38f)).Sized(WidePhoneText);
 
             // The records and the top runs level with the menu, at the sides: on the narrowest
@@ -320,10 +324,7 @@ namespace Shredsquatch.UI.Layout
             s.Move(TitleNextUnlock, UiPlace.TopStretch(TallSide, 140f, 72f)).Sized(TallPhoneText);
 
             s.Move("titleMenu", Band(0f, 820f, 0.46f, 80f, 0.75f, 100f));
-            for (int i = 0; i < TitleItems.Length; i++)
-            {
-                s.Move(TitleItems[i], ShareRow(i, TitleItems.Length)).Sized(TallPhoneRowFont);
-            }
+            ShareRows(s, TitleRows, TallPhoneRowFont);
             s.Move(TitleModeHint, Band(0f, 820f, 0.46f, 0f, 0.46f, 72f)).Sized(TallPhoneText);
 
             // A little wider than the desktop's panels, for the numbers at the larger size
@@ -391,7 +392,9 @@ namespace Shredsquatch.UI.Layout
             s.Group("pauseMenu", null, UiPlace.Center(0f, -90f, 560f, MenuHeight));
             s.Button(PauseResume, "pauseMenu", UiPlace.TopStretch(0f, 0f, ItemHeight), "RESUME", ItemFont, UiColors.Button, UiColors.White);
             s.Button(PauseRestart, "pauseMenu", UiPlace.TopStretch(0f, ItemPitch, ItemHeight), "RESTART", ItemFont, UiColors.Button, UiColors.White);
-            s.Button(PauseSettings, "pauseMenu", UiPlace.TopStretch(0f, 2f * ItemPitch, ItemHeight), "SETTINGS", ItemFont, UiColors.Button, UiColors.White);
+            UiPlace shared = UiPlace.TopStretch(0f, 2f * ItemPitch, ItemHeight);
+            s.Button(PauseGear, "pauseMenu", HalfRow(shared, false, ItemPitch - ItemHeight), "MY GEAR", ItemFont, UiColors.Button, UiColors.White);
+            s.Button(PauseSettings, "pauseMenu", HalfRow(shared, true, ItemPitch - ItemHeight), "SETTINGS", ItemFont, UiColors.Button, UiColors.White);
             s.Button(PauseEnd, "pauseMenu", UiPlace.TopStretch(0f, 3f * ItemPitch, ItemHeight), "END RUN", ItemFont, UiColors.Button, UiColors.White);
 
             s.Text("pauseNavHint", null, UiPlace.BottomStretch(40f, 60f, 30f),
@@ -420,7 +423,7 @@ namespace Shredsquatch.UI.Layout
 
             // Midway between the run so far (174 units from the top) and the footer (68 from the bottom)
             s.Move("pauseMenu", UiPlace.Center(0f, -53f, 640f, WidePhoneMenuHeight));
-            PhoneRows(s, PauseItems, WidePhonePitch, WidePhoneRow, WidePhoneRowFont);
+            PlaceRows(s, PauseRows, WidePhonePitch, WidePhoneRow, WidePhoneRowFont);
 
             s.Move("pauseNavHint", UiPlace.BottomStretch(40f, 30f, 38f)).Sized(WidePhoneText);
         }
@@ -434,7 +437,7 @@ namespace Shredsquatch.UI.Layout
             s.Move("pauseTitle", UiPlace.Center(0f, 380f, 820f, 120f));
             s.Move(PauseStats, UiPlace.Center(0f, 268f, 820f, 72f)).Sized(TallPhoneText);
             s.Move("pauseMenu", UiPlace.Center(0f, -60f, 820f, TallPhoneMenuHeight));
-            PhoneRows(s, PauseItems, TallPhonePitch, TallPhoneRow, TallPhoneRowFont);
+            PlaceRows(s, PauseRows, TallPhonePitch, TallPhoneRow, TallPhoneRowFont);
             s.Move("pauseNavHint", UiPlace.BottomStretch(TallSide, 40f, 72f)).Sized(TallPhoneText);
         }
 
