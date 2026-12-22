@@ -76,6 +76,16 @@ namespace Shredsquatch.Wildlife
             return BirdPerch.Choose(_scratch, candidates, count, seed, towardX, towardZ, output, _scores, _taken);
         }
 
+        /// <summary>
+        /// Seat count birds on one of the tree line's glade trees, height metres tall (light: as the Low
+        /// quality level draws it): spots are metres from the foot of the trunk, the world's way up.
+        /// </summary>
+        public int PerchTall(float height, bool light, int count, int seed, float towardX, float towardZ, BirdPerchSpot[] output)
+        {
+            int candidates = BirdPerch.TallCandidates(height, light, _scratch);
+            return BirdPerch.Choose(_scratch, candidates, count, seed, towardX, towardZ, output, _scores, _taken);
+        }
+
         // A kind's crown, worked out on first use (null: not a kind the Art kit builds as a tree)
         private BirdPerchSpot[] Crown(ArtKind kind, int variant)
         {

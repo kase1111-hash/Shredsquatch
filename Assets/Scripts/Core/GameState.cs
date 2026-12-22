@@ -10,11 +10,13 @@ namespace Shredsquatch.Core
         GameOver
     }
 
+    /// <summary>How the mountain is played. Saved by number: add new modes at the end.</summary>
     public enum GameMode
     {
         Standard,
         Avalanche,
-        Storm
+        Storm,
+        Ghost       // the mountain again, against the rider's own best run
     }
 
     /// <summary>How a run finished. Add new reasons at the end.</summary>
@@ -22,7 +24,8 @@ namespace Shredsquatch.Core
     {
         Caught,   // the Sasquatch got the rider
         Quit,     // ended, restarted or abandoned from the pause menu
-        Crevasse  // fell into a crevasse on the glacier and was squashed in the dark
+        Crevasse, // fell into a crevasse on the glacier and was squashed in the dark
+        Coffee    // bought the coffee that finishes the game (CoffeeRules): the credits follow
     }
 
     /// <summary>
@@ -42,6 +45,39 @@ namespace Shredsquatch.Core
         SlalomGate      // a slalom gate ridden through
     }
 
+    /// <summary>
+    /// Where a run's points came from. RunStats keeps a count and a total for each, and together
+    /// the totals are the trick score. Add new sources at the end.
+    /// </summary>
+    public enum ScoreSource
+    {
+        Other,            // anything without a source of its own
+        Trick,            // tricks landed
+        Grind,            // rails, cables, benches and ledges
+        Coin,             // coins picked up
+        PerfectPop,       // a jump timed on the lip
+        SlalomBonus,      // a clean or a fast slalom course
+        Escape,           // left the Sasquatch behind
+        GiveUp,           // wore the Sasquatch out
+        ChairHop,         // over a chairlift's chair
+        CabinHop,         // over a gondola's cabin
+        CarHop,           // over a car in town
+        PlowHop,          // over a snow plow
+        TrafficCloseCall, // a car passed very close
+        RockCloseCall,    // a boulder passed very close
+        BoulderHop,       // over a rolling boulder
+        Sweat,            // every 10 km
+        Snowman,          // from here on, one for each ScoreTargetKind, in its order
+        WarningSign,
+        InfoSign,
+        Balloon,
+        ChristmasTree,
+        SasquatchStun,
+        Bear,
+        Mogul,
+        SlalomGate
+    }
+
     public enum TimeOfDay
     {
         Dawn,      // 0-3 km of every 12 (DayCycle)
@@ -54,17 +90,47 @@ namespace Shredsquatch.Core
     public class RunStats
     {
         public float Distance;
-        public int TrickCount;
+        public int TrickCount;           // air tricks landed; grinds have a count of their own
         public int TrickScore;
         public float MaxSpeed;
         public int MaxCombo;
         public int CoinsCollected;
-        public float RunTime;
+        public double RunSeconds;        // the clock: a float loses whole seconds over an hour of frames
         public int Wipeouts;
         public float CleanSince;         // km: where the stretch being ridden without a wipeout began
         public float BestCleanStretch;   // km: the longest stretch a wipeout has ended so far
         public int TargetsHit;           // snowmen, signs, balloons, tree lights and stuns that paid points
         public int TargetPoints;         // what they paid (already inside TrickScore)
+        public int CoinsSpent;           // on coffees; CoinsCollected never goes down
+        public int Coffees;
+        public int Throws;               // snowballs and pellets thrown
+        public int Hits;                 // ...of them, the ones something reacted to
+        public float BestAir;            // seconds: the longest time in the air
+        public int Grabs;
+        public int BestTrick;            // points: the best single trick
+        public int Grinds;               // grinds landed
+        public float GrindMetres;        // paid for, landed or not
+        public float LongestGrind;       // metres, landed or not
+        public int NearMisses;           // brushed past a tree or a rock and rode on
+        public int Slaloms;              // courses finished
+        public int CleanSlaloms;         // ...of them, the ones with no gate missed
+        public int Flocks;               // birds put up out of a tree
+        public int Herds;                // elk herds scattered
+        public int Foxes;                // foxes that broke cover
+        public int Powerups;             // golden boards, nitros and repellents picked up
+
+        // Points and how often they came, by ScoreSource
+        private readonly int[] _points = new int[SourceCount];
+        private readonly int[] _times = new int[SourceCount];
+
+        private static readonly int SourceCount = System.Enum.GetValues(typeof(ScoreSource)).Length;
+
+        /// <summary>The run's clock in seconds, as a float.</summary>
+        public float RunTime
+        {
+            get => (float)RunSeconds;
+            set => RunSeconds = value;
+        }
 
         public void Reset()
         {
@@ -74,13 +140,55 @@ namespace Shredsquatch.Core
             MaxSpeed = 0f;
             MaxCombo = 0;
             CoinsCollected = 0;
-            RunTime = 0f;
+            RunSeconds = 0.0;
             Wipeouts = 0;
             CleanSince = 0f;
             BestCleanStretch = 0f;
             TargetsHit = 0;
             TargetPoints = 0;
+            CoinsSpent = 0;
+            Coffees = 0;
+            Throws = 0;
+            Hits = 0;
+            BestAir = 0f;
+            Grabs = 0;
+            BestTrick = 0;
+            Grinds = 0;
+            GrindMetres = 0f;
+            LongestGrind = 0f;
+            NearMisses = 0;
+            Slaloms = 0;
+            CleanSlaloms = 0;
+            Flocks = 0;
+            Herds = 0;
+            Foxes = 0;
+            Powerups = 0;
+            System.Array.Clear(_points, 0, _points.Length);
+            System.Array.Clear(_times, 0, _times.Length);
         }
+
+        /// <summary>
+        /// Points of any kind go into the trick score here, and are remembered under their source.
+        /// The score stops at int.MaxValue instead of wrapping.
+        /// </summary>
+        public void AddPoints(ScoreSource source, int points)
+        {
+            if (points <= 0) return;
+
+            int added = TrickScore <= int.MaxValue - points ? points : int.MaxValue - TrickScore;
+            TrickScore += added;
+            _points[(int)source] += added;
+            _times[(int)source]++;
+        }
+
+        /// <summary>The points one source has paid in this run.</summary>
+        public int PointsFrom(ScoreSource source) => _points[(int)source];
+
+        /// <summary>How many times one source has paid in this run.</summary>
+        public int TimesFrom(ScoreSource source) => _times[(int)source];
+
+        /// <summary>The source a target's points are kept under.</summary>
+        public static ScoreSource SourceOf(ScoreTargetKind kind) => ScoreSource.Snowman + (int)kind;
 
         /// <summary>
         /// A target paid points: count it. The points themselves go into TrickScore through
@@ -91,6 +199,51 @@ namespace Shredsquatch.Core
             if (TargetsHit < int.MaxValue) TargetsHit++;
             if (points <= 0) return;
             TargetPoints = TargetPoints <= int.MaxValue - points ? TargetPoints + points : int.MaxValue;
+        }
+
+        /// <summary>The coins still in the rider's pocket: what a coffee is paid from.</summary>
+        public int CoinsHeld => CoinsCollected - CoinsSpent;
+
+        /// <summary>
+        /// Ask for a coffee: judged on the run as it stands (CoffeeRules.Judge) and, if it is sold,
+        /// paid for. The coin bonus and the lifetime coins go by CoinsCollected and lose nothing.
+        /// </summary>
+        public CoffeeSale BuyCoffee()
+        {
+            CoffeeSale sale = CoffeeRules.Judge(CoinsHeld, Distance, TrickScore);
+            if (sale == CoffeeSale.Sold || sale == CoffeeSale.SoldAndDone)
+            {
+                CoinsSpent += CoffeeRules.Price;
+                Coffees++;
+            }
+            return sale;
+        }
+
+        /// <summary>The share of the throws that hit something, 0..1 (0 with nothing thrown).</summary>
+        public float HitRate => Throws <= 0 ? 0f : Hits >= Throws ? 1f : (float)Hits / Throws;
+
+        /// <summary>The rider was in the air this long (seconds).</summary>
+        public void RecordAir(float seconds)
+        {
+            if (seconds > BestAir) BestAir = seconds;
+        }
+
+        /// <summary>A grind of this length (metres) was landed.</summary>
+        public void RecordGrind(float metres)
+        {
+            Grinds++;
+            RecordGrindMetres(metres);
+        }
+
+        /// <summary>
+        /// Metres ground that count without a grind landed: the part of a long line ridden before
+        /// falling off it, which is paid for too.
+        /// </summary>
+        public void RecordGrindMetres(float metres)
+        {
+            if (!(metres > 0f)) return;
+            GrindMetres += metres;
+            if (metres > LongestGrind) LongestGrind = metres;
         }
 
         /// <summary>
@@ -213,6 +366,9 @@ namespace Shredsquatch.Core
             new DistanceUnlock(30f, "Golden Sasquatch")
         };
 
+        /// <summary>What the results say of the run that opened the ghost's mode. Said nowhere before that.</summary>
+        public const string GhostUnlock = "Ghost Mode. Race your best run.";
+
         public float BestDistance;
         public int BestTrickScore;
         public int BestCombo;
@@ -223,6 +379,7 @@ namespace Shredsquatch.Core
         public bool AvalancheModeUnlocked;  // 15km
         public bool StormModeUnlocked;      // 20km
         public bool GoldenSasquatchUnlocked; // 30km
+        public bool GhostModeUnlocked;      // not by distance: a run ended by the coffee opens it
         public string[] UnlockedSkins = System.Array.Empty<string>();
         public string[] UnlockedTrails = System.Array.Empty<string>();
 
@@ -253,11 +410,13 @@ namespace Shredsquatch.Core
             {
                 GameMode.Avalanche => AvalancheModeUnlocked,
                 GameMode.Storm => StormModeUnlocked,
-                _ => true
+                GameMode.Ghost => GhostModeUnlocked,
+                GameMode.Standard => true,
+                _ => false
             };
         }
 
-        /// <summary>The distance a mode unlocks at, or 0 when it is always available.</summary>
+        /// <summary>The distance a mode unlocks at, or 0 when it is not distance that unlocks it.</summary>
         public static float ModeUnlockDistance(GameMode mode)
         {
             return mode switch
@@ -285,9 +444,10 @@ namespace Shredsquatch.Core
         }
 
         /// <summary>
-        /// Fold a finished run into the saved bests and totals, and report what it changed.
+        /// Fold a finished run into the saved bests and totals, and report what it changed. A run that
+        /// ended with the coffee opens the race against the ghost.
         /// </summary>
-        public RunResult RecordRun(RunStats run)
+        public RunResult RecordRun(RunStats run, RunEndReason reason = RunEndReason.Caught)
         {
             var result = new RunResult
             {
@@ -307,6 +467,12 @@ namespace Shredsquatch.Core
                 {
                     result.Unlocks.Add(Unlocks[i].Description);
                 }
+            }
+
+            if (reason == RunEndReason.Coffee && !GhostModeUnlocked)
+            {
+                GhostModeUnlocked = true;
+                result.Unlocks.Insert(0, GhostUnlock);     // first: the panel shows only so many
             }
 
             CheckUnlocks(run.Distance);

@@ -1,0 +1,232 @@
+using System;
+using UnityEngine;
+
+namespace Shredsquatch.Core
+{
+    /// <summary>
+    /// The gear the player picked, persisted with PlayerPrefs: the board's two faces, the hat, and
+    /// the colours. Nothing here is unlocked by anything. It has an event of its own, because a
+    /// dragged colour raises it every frame, and GameSettings.Changed reaches half the game.
+    /// </summary>
+    public static class GearSettings
+    {
+        private const string TopKey = "GearTop";
+        private const string BaseKey = "GearBase";
+        private const string HatKey = "GearHat";
+        private const string TopFitKey = "GearTopFit";
+        private const string BaseFitKey = "GearBaseFit";
+
+        // By GearSlot. A slot with no key has not been picked
+        private static readonly string[] ColorKeys = { "GearBoots", "GearBindings", "GearStraps", "GearHatColor", "GearHatTrim" };
+
+        private static bool _loaded;
+        private static BoardTop _top;
+        private static BoardBase _base;
+        private static HatStyle _hat;
+        private static string _topFit = string.Empty;
+        private static string _baseFit = string.Empty;
+        private static readonly bool[] _picked = new bool[ColorKeys.Length];
+        private static readonly uint[] _colors = new uint[ColorKeys.Length];
+
+        /// <summary>Raised after any choice changes, every frame while a colour is being dragged.</summary>
+        public static event Action Changed;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics()
+        {
+            _loaded = false;
+            Changed = null;
+        }
+
+        /// <summary>
+        /// The design on the board's top; Picture for the player's own. As chosen: until the picture is
+        /// there GearLook shows ALIBI, and the choice stays.
+        /// </summary>
+        public static BoardTop Top
+        {
+            get { EnsureLoaded(); return _top; }
+            set
+            {
+                EnsureLoaded();
+                value = Gear.Resolve(value);
+                if (_top == value) return;
+                _top = value;
+                PlayerPrefs.SetInt(TopKey, (int)value);
+                Changed?.Invoke();
+            }
+        }
+
+        /// <summary>The design on the board's base; Picture for the player's own.</summary>
+        public static BoardBase Base
+        {
+            get { EnsureLoaded(); return _base; }
+            set
+            {
+                EnsureLoaded();
+                value = Gear.Resolve(value);
+                if (_base == value) return;
+                _base = value;
+                PlayerPrefs.SetInt(BaseKey, (int)value);
+                Changed?.Invoke();
+            }
+        }
+
+        /// <summary>The hat as chosen. An outfit whose headgear is part of it keeps that on, and the choice waits.</summary>
+        public static HatStyle Hat
+        {
+            get { EnsureLoaded(); return _hat; }
+            set
+            {
+                EnsureLoaded();
+                value = Gear.Resolve(value);
+                if (_hat == value) return;
+                _hat = value;
+                PlayerPrefs.SetInt(HatKey, (int)value);
+                Changed?.Invoke();
+            }
+        }
+
+        /// <summary>
+        /// How the player's picture lies on the top (zoom, place, turn), in BoardFit's own words; empty
+        /// when it lies as it comes. Kept here, not read here, and it raises nothing: the picture itself
+        /// is what changes the look.
+        /// </summary>
+        public static string TopFit
+        {
+            get { EnsureLoaded(); return _topFit; }
+            set { EnsureLoaded(); _topFit = SetText(TopFitKey, value); }
+        }
+
+        /// <summary>The same for the picture on the base.</summary>
+        public static string BaseFit
+        {
+            get { EnsureLoaded(); return _baseFit; }
+            set { EnsureLoaded(); _baseFit = SetText(BaseFitKey, value); }
+        }
+
+        /// <summary>Whether the player has picked a colour for the piece.</summary>
+        public static bool HasColor(GearSlot slot)
+        {
+            EnsureLoaded();
+            return IsSlot(slot) && _picked[(int)slot];
+        }
+
+        /// <summary>The colour picked for the piece as 0xRRGGBB, or fallback when none has been.</summary>
+        public static uint GetColor(GearSlot slot, uint fallback)
+        {
+            return HasColor(slot) ? _colors[(int)slot] : fallback;
+        }
+
+        /// <summary>The colour picked for the piece, or the one it has until then (Gear.DefaultColor).</summary>
+        public static uint GetColor(GearSlot slot)
+        {
+            return GetColor(slot, Gear.DefaultColor(slot));
+        }
+
+        /// <summary>Pick a colour, 0xRRGGBB.</summary>
+        public static void SetColor(GearSlot slot, uint rgb)
+        {
+            if (!IsSlot(slot)) return;
+            EnsureLoaded();
+            rgb &= 0xFFFFFF;
+            int i = (int)slot;
+            if (_picked[i] && _colors[i] == rgb) return;
+            Pick(i, rgb);
+            Changed?.Invoke();
+        }
+
+        /// <summary>Pick a hat's two colours at once (one of Gear.HatColors), raising Changed once.</summary>
+        public static void SetHatColors(uint main, uint trim)
+        {
+            EnsureLoaded();
+            main &= 0xFFFFFF;
+            trim &= 0xFFFFFF;
+            const int HatAt = (int)GearSlot.Hat, TrimAt = (int)GearSlot.HatTrim;
+            if (_picked[HatAt] && _picked[TrimAt] && _colors[HatAt] == main && _colors[TrimAt] == trim) return;
+            Pick(HatAt, main);
+            Pick(TrimAt, trim);
+            Changed?.Invoke();
+        }
+
+        /// <summary>Back to the colour the piece had before one was picked.</summary>
+        public static void ClearColor(GearSlot slot)
+        {
+            if (!HasColor(slot)) return;
+            _picked[(int)slot] = false;
+            PlayerPrefs.DeleteKey(ColorKeys[(int)slot]);
+            Changed?.Invoke();
+        }
+
+        /// <summary>
+        /// Every choice as it was at first. The fits stay: they belong to the player's pictures, which
+        /// are still there to be chosen again.
+        /// </summary>
+        public static void Reset()
+        {
+            EnsureLoaded();
+            bool same = _top == BoardTop.Alibi && _base == BoardBase.Alibi && _hat == HatStyle.OutfitsOwn;
+            for (int i = 0; i < _picked.Length; i++) same &= !_picked[i];
+            if (same) return;
+
+            _top = BoardTop.Alibi;
+            _base = BoardBase.Alibi;
+            _hat = HatStyle.OutfitsOwn;
+            PlayerPrefs.DeleteKey(TopKey);
+            PlayerPrefs.DeleteKey(BaseKey);
+            PlayerPrefs.DeleteKey(HatKey);
+            for (int i = 0; i < _picked.Length; i++)
+            {
+                _picked[i] = false;
+                PlayerPrefs.DeleteKey(ColorKeys[i]);
+            }
+            Changed?.Invoke();
+        }
+
+        /// <summary>Write pending changes to disk (on leaving the page: a drag changes them every frame).</summary>
+        public static void Save()
+        {
+            PlayerPrefs.Save();
+        }
+
+        /// <summary>Read everything again from PlayerPrefs, for whoever changed it there behind this class (tests do).</summary>
+        public static void Reload()
+        {
+            _loaded = false;
+            EnsureLoaded();
+            Changed?.Invoke();
+        }
+
+        private static void Pick(int i, uint rgb)
+        {
+            _picked[i] = true;
+            _colors[i] = rgb;
+            PlayerPrefs.SetInt(ColorKeys[i], (int)rgb);
+        }
+
+        private static string SetText(string key, string value)
+        {
+            value = value ?? string.Empty;
+            PlayerPrefs.SetString(key, value);
+            return value;
+        }
+
+        private static bool IsSlot(GearSlot slot) => (int)slot >= 0 && (int)slot < ColorKeys.Length;
+
+        private static void EnsureLoaded()
+        {
+            if (_loaded) return;
+            _loaded = true;
+
+            _top = Gear.Resolve((BoardTop)PlayerPrefs.GetInt(TopKey, (int)BoardTop.Alibi));
+            _base = Gear.Resolve((BoardBase)PlayerPrefs.GetInt(BaseKey, (int)BoardBase.Alibi));
+            _hat = Gear.Resolve((HatStyle)PlayerPrefs.GetInt(HatKey, (int)HatStyle.OutfitsOwn));
+            _topFit = PlayerPrefs.GetString(TopFitKey, string.Empty);
+            _baseFit = PlayerPrefs.GetString(BaseFitKey, string.Empty);
+            for (int i = 0; i < ColorKeys.Length; i++)
+            {
+                _picked[i] = PlayerPrefs.HasKey(ColorKeys[i]);
+                _colors[i] = _picked[i] ? (uint)PlayerPrefs.GetInt(ColorKeys[i]) & 0xFFFFFF : 0;
+            }
+        }
+    }
+}

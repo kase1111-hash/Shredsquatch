@@ -132,13 +132,14 @@ namespace Shredsquatch.Rendering
         // orange sun adds up to one pink over the whole frame. The haze never goes grey either:
         // blended straight from blue to orange it would pass through grey, so dawn hands over
         // to the morning, and the afternoon to dusk, through a lilac haze (the keys at 1 and
-        // 6.25 km; their other values are the midpoints of their neighbours, but for the sun's
-        // colour, which is whiter than that).
+        // 6.25 km; their light and their ambient light are the midpoints of their neighbours, but for
+        // the sun's colour, which is whiter than that). The sky and the haze are a good deal more
+        // colourful than the snow: they fill half the frame, and pale ones made all of it look washed.
         //
         // The ambient light is three colours, one per direction (EnvironmentController writes
         // them into the ambient probe, AmbientGradient), on each key's second line. Ambient is
         // the light from above, the snow's shade. Equator, from the side, lights tree sides,
-        // trunks and the rider: the mean of Ambient and the haze, moved a third of the way to
+        // trunks and the rider: the mean of Ambient and a paler haze than is drawn, moved a third of the way to
         // a grey as bright, so an upright face is not washed sky blue. Ground, from below, is
         // the bounce off the sunlit snow, 0.8 of its colour; at sunset and under the moon it is
         // set by hand, a little darker than the light from above, so the night stays dark.
@@ -146,22 +147,22 @@ namespace Shredsquatch.Rendering
         // neighbours for these too.
         private static readonly Key[] SunKeys =
         {
-            new Key(0.0f, 24f, 85f, new SkyColor(1.00f, 0.74f, 0.32f), 2.15f, new SkyColor(0.43f, 0.49f, 0.69f), new SkyColor(0.93f, 0.70f, 0.60f), new SkyColor(0.32f, 0.42f, 0.78f),
+            new Key(0.0f, 24f, 85f, new SkyColor(1.00f, 0.74f, 0.32f), 2.15f, new SkyColor(0.43f, 0.49f, 0.69f), new SkyColor(0.96f, 0.66f, 0.50f), new SkyColor(0.22f, 0.36f, 0.78f),
                 new SkyColor(0.66f, 0.60f, 0.64f), new SkyColor(0.74f, 0.62f, 0.58f)),
             // Dawn hands over to the morning through a lilac haze, not through grey
-            new Key(1.0f, 29f, 88f, new SkyColor(1.00f, 0.86f, 0.60f), 1.83f, new SkyColor(0.47f, 0.54f, 0.74f), new SkyColor(0.86f, 0.74f, 0.84f), new SkyColor(0.31f, 0.47f, 0.83f),
+            new Key(1.0f, 29f, 88f, new SkyColor(1.00f, 0.86f, 0.60f), 1.83f, new SkyColor(0.47f, 0.54f, 0.74f), new SkyColor(0.88f, 0.67f, 0.86f), new SkyColor(0.22f, 0.41f, 0.84f),
                 new SkyColor(0.66f, 0.66f, 0.73f), new SkyColor(0.75f, 0.67f, 0.65f)),
-            new Key(2.0f, 34f, 90f, new SkyColor(1.00f, 0.90f, 0.68f), 1.50f, new SkyColor(0.50f, 0.58f, 0.79f), new SkyColor(0.78f, 0.84f, 0.93f), new SkyColor(0.30f, 0.52f, 0.88f),
+            new Key(2.0f, 34f, 90f, new SkyColor(1.00f, 0.90f, 0.68f), 1.50f, new SkyColor(0.50f, 0.58f, 0.79f), new SkyColor(0.70f, 0.80f, 0.95f), new SkyColor(0.21f, 0.47f, 0.88f),
                 new SkyColor(0.66f, 0.71f, 0.81f), new SkyColor(0.76f, 0.72f, 0.71f)),
-            new Key(3.5f, 40f, 95f, new SkyColor(1.00f, 0.93f, 0.70f), 1.10f, new SkyColor(0.54f, 0.64f, 0.84f), new SkyColor(0.70f, 0.82f, 0.95f), new SkyColor(0.20f, 0.46f, 0.88f),
+            new Key(3.5f, 40f, 95f, new SkyColor(1.00f, 0.93f, 0.70f), 1.10f, new SkyColor(0.54f, 0.64f, 0.84f), new SkyColor(0.62f, 0.78f, 0.95f), new SkyColor(0.16f, 0.42f, 0.88f),
                 new SkyColor(0.65f, 0.73f, 0.84f), new SkyColor(0.73f, 0.75f, 0.78f)),
-            new Key(5.5f, 40f, 110f, new SkyColor(1.00f, 0.93f, 0.70f), 1.10f, new SkyColor(0.54f, 0.64f, 0.84f), new SkyColor(0.70f, 0.82f, 0.95f), new SkyColor(0.20f, 0.46f, 0.88f),
+            new Key(5.5f, 40f, 110f, new SkyColor(1.00f, 0.93f, 0.70f), 1.10f, new SkyColor(0.54f, 0.64f, 0.84f), new SkyColor(0.62f, 0.78f, 0.95f), new SkyColor(0.16f, 0.42f, 0.88f),
                 new SkyColor(0.65f, 0.73f, 0.84f), new SkyColor(0.73f, 0.75f, 0.78f)),
             // ...and the afternoon hands over to dusk the same way
-            // (The dusk keys' light keeps sunlit snow inside white even on the couloir's 0.36 drop-in)
-            new Key(6.25f, 31f, 122.5f, new SkyColor(1.00f, 0.88f, 0.64f), 1.35f, new SkyColor(0.48f, 0.55f, 0.77f), new SkyColor(0.82f, 0.76f, 0.88f), new SkyColor(0.23f, 0.38f, 0.76f),
+            // (The dusk keys' light keeps sunlit snow inside white up to a grade of 0.36, and all but its red on the couloir's 0.46 drop-in)
+            new Key(6.25f, 31f, 122.5f, new SkyColor(1.00f, 0.88f, 0.64f), 1.35f, new SkyColor(0.48f, 0.55f, 0.77f), new SkyColor(0.82f, 0.70f, 0.89f), new SkyColor(0.17f, 0.32f, 0.76f),
                 new SkyColor(0.65f, 0.65f, 0.72f), new SkyColor(0.74f, 0.68f, 0.68f)),
-            new Key(7.0f, 22f, 135f, new SkyColor(1.00f, 0.72f, 0.30f), 1.62f, new SkyColor(0.42f, 0.46f, 0.70f), new SkyColor(0.94f, 0.66f, 0.48f), new SkyColor(0.26f, 0.30f, 0.64f),
+            new Key(7.0f, 22f, 135f, new SkyColor(1.00f, 0.72f, 0.30f), 1.62f, new SkyColor(0.42f, 0.46f, 0.70f), new SkyColor(0.95f, 0.64f, 0.42f), new SkyColor(0.19f, 0.24f, 0.64f),
                 new SkyColor(0.65f, 0.57f, 0.59f), new SkyColor(0.75f, 0.60f, 0.58f)),
             new Key(9.2f, 6f, 155f, new SkyColor(1.00f, 0.42f, 0.22f), 0.95f, new SkyColor(0.30f, 0.30f, 0.52f), new SkyColor(0.76f, 0.42f, 0.40f), new SkyColor(0.14f, 0.14f, 0.38f),
                 new SkyColor(0.49f, 0.37f, 0.44f), new SkyColor(0.43f, 0.27f, 0.42f)),

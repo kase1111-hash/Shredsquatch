@@ -59,7 +59,7 @@ namespace Shredsquatch.Terrain
                 float x = (float)(plan.X - originX);
                 float z = (float)(plan.Z - originZ);
 
-                GameObject prop = PropFactory.Build(plan, _terrainMaterial);
+                GameObject prop = PropFactory.Build(plan, PlainMaterial);
                 if (prop == null) continue;
 
                 float y = PropFactory.BaseHeight(plan, chunk, x, z);

@@ -105,6 +105,36 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(expected, UiText.Clock(seconds));
         }
 
+        [TestCase(0.0, "0:00.000")]
+        [TestCase(-3.0, "0:00.000")]
+        [TestCase(59.9999, "0:59.999")]
+        [TestCase(60.0, "1:00.000")]
+        [TestCase(4264.3829, "71:04.382")]
+        [TestCase(7200.0005, "120:00.000")]
+        [TestCase(double.NaN, "0:00.000")]
+        public void ClockMs_WritesMinutesSecondsAndMilliseconds(double seconds, string expected)
+        {
+            Assert.AreEqual(expected, UiText.ClockMs(seconds));
+        }
+
+        [Test]
+        public void ClockMs_KeepsItsMilliseconds_AfterHoursOfFrames()
+        {
+            // An hour and a half of a fast screen's frames, summed as GameManager sums it
+            double seconds = 0.0;
+            float frame = 1f / 256f;
+            for (int i = 0; i < 5400 * 256; i++) seconds += frame;
+            Assert.AreEqual("90:00.000", UiText.ClockMs(seconds));
+        }
+
+        [TestCase(3.4159f, "3.42 s")]
+        [TestCase(0f, "0.00 s")]
+        [TestCase(-1f, "0.00 s")]
+        public void Seconds_WritesHundredths(float seconds, string expected)
+        {
+            Assert.AreEqual(expected, UiText.Seconds(seconds));
+        }
+
         [TestCase(0f, "0%")]
         [TestCase(0.7f, "70%")]
         [TestCase(0.05f, "5%")]

@@ -64,6 +64,7 @@ namespace Shredsquatch.Powerups
         private void Awake()
         {
             if (_physics == null) _physics = GetComponent<SnowboardPhysics>();
+            CourseOrigin.Shifted += HandleShifted;
         }
 
         private void Start()
@@ -80,8 +81,17 @@ namespace Shredsquatch.Powerups
             }
         }
 
+        // The world moved: what the effects have left behind in it goes too
+        private void HandleShifted(Vector3 delta)
+        {
+            WorldShift.Move(_goldenBoardEffect, delta);
+            WorldShift.Move(_nitroEffect, delta);
+            WorldShift.Move(_repellentEffect, delta);
+        }
+
         private void OnDestroy()
         {
+            CourseOrigin.Shifted -= HandleShifted;
             if (GameManager.Instance != null)
             {
                 GameManager.Instance.OnRunStarted -= ClearAllPowerups;
@@ -118,6 +128,7 @@ namespace Shredsquatch.Powerups
             }
 
             OnPowerupActivated?.Invoke(PowerupType.GoldenBoard);
+            CountPickup();
         }
 
         public void ActivateNitro()
@@ -145,6 +156,7 @@ namespace Shredsquatch.Powerups
             }
 
             OnPowerupActivated?.Invoke(PowerupType.NitroTuck);
+            CountPickup();
         }
 
         public void ActivateRepellent()
@@ -169,6 +181,13 @@ namespace Shredsquatch.Powerups
             {
                 OnPowerupActivated?.Invoke(PowerupType.Repellent);
             }
+            CountPickup();
+        }
+
+        private static void CountPickup()
+        {
+            RunStats run = GameManager.Instance != null ? GameManager.Instance.LiveRun : null;
+            if (run != null) run.Powerups++;
         }
 
         /// <summary>

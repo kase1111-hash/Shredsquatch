@@ -7,12 +7,12 @@ using Shredsquatch.Procedural;
 namespace Shredsquatch.Terrain
 {
     /// <summary>
-    /// The course sections' share of building a chunk (CourseMap): the couloir's rock, solid where
-    /// the snow gives way to it, and the tree line's tall forest (TreeLineArt) with a trunk to hit
-    /// under every tree. A chunk's own frame only plans: which of its trees stand (they keep off
-    /// its reserved ground and its coins, which are in place only then) and whether it needs rock.
+    /// The course sections' share of building a chunk (CourseMap): the couloir's rock (planned here,
+    /// built in TerrainGenerator.Couloir) and the tree line's tall forest (TreeLineArt) with a trunk to
+    /// hit under every tree. A chunk's own frame only plans: which of its trees stand (they keep off
+    /// its reserved ground and its coins, which are in place only then) and which gullies' rock it needs.
     /// The rest waits for frames that built no chunk (ContinueCourseDressing), one piece a frame:
-    /// a chunk's tree models, then drawing them, then a rock solid, and otherwise
+    /// the couloir's rock, then a chunk's tree models, then drawing them, and otherwise
     /// CourseTrunksPerFrame trunk capsules. Chunks are built well ahead of the rider, so all of it
     /// is in place long before they get there. Nothing here draws from the shared seeded stream.
     /// </summary>
@@ -21,12 +21,6 @@ namespace Shredsquatch.Terrain
         /// <summary>Trunk capsules added on a frame that built no chunk.</summary>
         private const int CourseTrunksPerFrame = 48;
 
-        /// <summary>How far the rock solid stands proud of the drawn snow (m), so a board meets the rock first.</summary>
-        private const float CourseRockLift = 0.08f;
-
-        /// <summary>Where the couloir shows this much rock (CourseMap.CouloirRock) or more, the rock is solid.</summary>
-        private const double CourseRockSolid = 0.5;
-
         /// <summary>A chunk is looked at for a section every this far down it (m), and at its last metre.</summary>
         private const double CourseLook = 32;
 
@@ -34,16 +28,9 @@ namespace Shredsquatch.Terrain
         private readonly List<TreeLineTree> _courseTrees = new List<TreeLineTree>();
 
         // Chunks whose tree line is still to be built and drawn, then those still being given
-        // trunks, and those whose rock solid is still to be built: each first come, first served
+        // trunks: each first come, first served
         private readonly List<CourseTreeWork> _courseTreeWork = new List<CourseTreeWork>();
         private readonly List<CourseTreeWork> _courseTrunkWork = new List<CourseTreeWork>();
-        private readonly List<TerrainChunk> _courseRockWork = new List<TerrainChunk>();
-
-        // The rock solids' meshes, which go when their chunk does, and the room they are built in
-        private readonly Dictionary<TerrainChunk, Mesh> _courseRockMeshes = new Dictionary<TerrainChunk, Mesh>();
-        private readonly List<Vector3> _courseRockVertices = new List<Vector3>();
-        private readonly List<int> _courseRockTriangles = new List<int>();
-        private int[] _courseRockIndex;
 
         // Switches the dressing off with one warning if it ever throws (as AddForest)
         private bool _courseFailed;
@@ -62,7 +49,7 @@ namespace Shredsquatch.Terrain
         /// <summary>
         /// Plans the chunk's share of the course sections while its reservations and coin spots
         /// are in place: its tree-line trees that stand (none on reserved ground or by a coin) and
-        /// whether it reaches the couloir, whose rock solid it will need. Builds nothing.
+        /// the couloir's gullies whose rock it will build. Builds nothing.
         /// </summary>
         partial void AddCourseDressing(TerrainChunk chunk, Vector2Int coord)
         {
@@ -74,7 +61,7 @@ namespace Shredsquatch.Terrain
                 double originZ = coord.y * (double)_chunkSize;
                 double half = _chunkSize * 0.5;
 
-                if (CourseReaches(CourseSection.Couloir, originZ - half, originZ + half)) _courseRockWork.Add(chunk);
+                Couloir_Plan(chunk, originX, originZ);
                 if (!CourseReaches(CourseSection.TreeLine, originZ - half, originZ + half)) return;
 
                 _courseTrees.Clear();
@@ -104,8 +91,8 @@ namespace Shredsquatch.Terrain
         }
 
         /// <summary>
-        /// One piece of the dressing still to do, on a frame that built no chunk: a chunk's tree
-        /// models, or drawing them, or a rock solid, or else up to CourseTrunksPerFrame trunk capsules.
+        /// One piece of the dressing still to do, on a frame that built no chunk: a piece of the couloir's
+        /// rock, or a chunk's tree models, or drawing them, or else up to CourseTrunksPerFrame trunk capsules.
         /// </summary>
         partial void ContinueCourseDressing()
         {
@@ -113,8 +100,7 @@ namespace Shredsquatch.Terrain
 
             try
             {
-                if (CourseNextTrees()) return;
-                if (CourseNextRock()) return;
+                if (Couloir_Continue() || CourseNextTrees()) return;
                 CourseAddTrunks(CourseTrunksPerFrame);
             }
             catch (Exception ex)
@@ -124,8 +110,8 @@ namespace Shredsquatch.Terrain
         }
 
         /// <summary>
-        /// Forgets what was still to do for a chunk that is going away, and lets its rock solid's
-        /// mesh go with it (the chunk destroys the objects it adopted).
+        /// Forgets what was still to do for a chunk that is going away (the chunk destroys the objects it
+        /// adopted).
         /// </summary>
         partial void ForgetCourseDressing(TerrainChunk chunk)
         {
@@ -133,16 +119,7 @@ namespace Shredsquatch.Terrain
             {
                 CourseForget(_courseTreeWork, chunk);
                 CourseForget(_courseTrunkWork, chunk);
-                for (int i = _courseRockWork.Count - 1; i >= 0; i--)
-                {
-                    if (_courseRockWork[i] == chunk || _courseRockWork[i] == null) _courseRockWork.RemoveAt(i);
-                }
-
-                if (chunk != null && _courseRockMeshes.TryGetValue(chunk, out Mesh mesh))
-                {
-                    _courseRockMeshes.Remove(chunk);
-                    if (mesh != null) Destroy(mesh);
-                }
+                Couloir_Forget(chunk);
             }
             catch (Exception ex)
             {
@@ -163,7 +140,6 @@ namespace Shredsquatch.Terrain
             _courseFailed = true;
             _courseTreeWork.Clear();
             _courseTrunkWork.Clear();
-            _courseRockWork.Clear();
             Debug.LogWarning("[TerrainGenerator] Course dressing switched off: " + ex.Message);
         }
 
@@ -277,7 +253,7 @@ namespace Shredsquatch.Terrain
         // One of the tree line's merged objects, named after its model; null when it is empty
         private GameObject CourseDetail(ArtModel model, int layer, float showDistance, bool castShadows)
         {
-            GroundDetail detail = GroundDetail.Build(model, _terrainMaterial, layer, showDistance, castShadows);
+            GroundDetail detail = GroundDetail.Build(model, SnowMaterial, PlainMaterial, layer, showDistance, castShadows);
             if (detail == null) return null;
 
             detail.gameObject.name = model.Name;
@@ -306,112 +282,6 @@ namespace Shredsquatch.Terrain
 
                 if (work.Next >= work.Trunks.Count) _courseTrunkWork.RemoveAt(0);
             }
-        }
-
-        #endregion
-
-        #region Couloir rock
-
-        // The first waiting chunk's rock solid. False when there is none to build
-        private bool CourseNextRock()
-        {
-            while (_courseRockWork.Count > 0)
-            {
-                TerrainChunk chunk = _courseRockWork[0];
-                _courseRockWork.RemoveAt(0);
-                if (chunk == null) continue;
-
-                CourseBuildRock(chunk);
-                return true;
-            }
-            return false;
-        }
-
-        /// <summary>
-        /// The chunk's rock solid: every cell of its grid whose middle shows solid rock
-        /// (CourseMap.CouloirRock), its corners CourseRockLift over the drawn snow and its two
-        /// triangles split as the chunk's own are, as one mesh collider with no renderer (the look
-        /// is the ground tint's). Tagged Rock on the Obstacles layer, so riding into it crashes.
-        /// Nothing when no cell is rock.
-        /// </summary>
-        private void CourseBuildRock(TerrainChunk chunk)
-        {
-            int width = Mathf.Max(2, _chunkResolution);
-            float spacing = VertexSpacing;
-            float half = _chunkSize * 0.5f;
-            double cornerX = chunk.ChunkCoord.x * (double)_chunkSize - half;
-            double cornerZ = chunk.ChunkCoord.y * (double)_chunkSize - half;
-
-            if (_courseRockIndex == null || _courseRockIndex.Length != width * width) _courseRockIndex = new int[width * width];
-            for (int i = 0; i < _courseRockIndex.Length; i++) _courseRockIndex[i] = -1;
-            _courseRockVertices.Clear();
-            _courseRockTriangles.Clear();
-
-            for (int row = 0; row < width - 1; row++)
-            {
-                for (int column = 0; column < width - 1; column++)
-                {
-                    double x = cornerX + (column + 0.5) * spacing;
-                    double z = cornerZ + (row + 0.5) * spacing;
-                    if (CourseMap.CouloirRock(_seed, x, z) < CourseRockSolid) continue;
-
-                    // As TerrainChunk: v = column + row * width, (v, v+w, v+w+1) and (v+w+1, v+1, v)
-                    int v = CourseRockVertex(chunk, column, row, width, spacing, half);
-                    int vUp = CourseRockVertex(chunk, column, row + 1, width, spacing, half);
-                    int vUpRight = CourseRockVertex(chunk, column + 1, row + 1, width, spacing, half);
-                    int vRight = CourseRockVertex(chunk, column + 1, row, width, spacing, half);
-                    _courseRockTriangles.Add(v);
-                    _courseRockTriangles.Add(vUp);
-                    _courseRockTriangles.Add(vUpRight);
-                    _courseRockTriangles.Add(vUpRight);
-                    _courseRockTriangles.Add(vRight);
-                    _courseRockTriangles.Add(v);
-                }
-            }
-
-            if (_courseRockTriangles.Count == 0) return;
-
-            var mesh = new Mesh { name = "CouloirRock_" + chunk.ChunkCoord.x + "_" + chunk.ChunkCoord.y };
-            if (_courseRockVertices.Count > 65535) mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
-            mesh.SetVertices(_courseRockVertices);
-            mesh.SetTriangles(_courseRockTriangles, 0);
-            mesh.RecalculateBounds();
-
-            GameObject solid = null;
-            try
-            {
-                solid = new GameObject("CouloirRock");
-                int obstacles = LayerMask.NameToLayer("Obstacles");
-                if (obstacles >= 0) solid.layer = obstacles;
-                solid.tag = "Rock";
-                solid.AddComponent<MeshCollider>().sharedMesh = mesh;
-                chunk.AdoptObject(solid, Vector3.zero, Quaternion.identity);
-            }
-            catch
-            {
-                if (solid != null) Destroy(solid);
-                Destroy(mesh);
-                throw;
-            }
-
-            // A chunk is built once, but its mesh must never be lost if it were built again
-            if (_courseRockMeshes.TryGetValue(chunk, out Mesh old) && old != null) Destroy(old);
-            _courseRockMeshes[chunk] = mesh;
-        }
-
-        // The rock solid's vertex at grid point (column, row), made the first time a cell asks for it
-        private int CourseRockVertex(TerrainChunk chunk, int column, int row, int width, float spacing, float half)
-        {
-            int key = column + row * width;
-            int index = _courseRockIndex[key];
-            if (index >= 0) return index;
-
-            float x = column * spacing - half;
-            float z = row * spacing - half;
-            index = _courseRockVertices.Count;
-            _courseRockVertices.Add(new Vector3(x, chunk.SampleSurfaceHeight(x, z) + CourseRockLift, z));
-            _courseRockIndex[key] = index;
-            return index;
         }
 
         #endregion

@@ -121,10 +121,26 @@ namespace Shredsquatch.Slalom
             _obstacleLayer = LayerMask.NameToLayer("Obstacles");
             _terrainGround = TerrainGround;
             _block = new MaterialPropertyBlock();
+            CourseOrigin.Shifted += HandleShifted;
+        }
+
+        // The world moved: the poles and arches go with the snow they stand on (the judge counts
+        // along the course, and does not notice)
+        private void HandleShifted(Vector3 delta)
+        {
+            _lastRider += delta;
+            for (int i = 0; i < _sets.Length; i++)
+            {
+                CourseSet set = _sets[i];
+                if (set == null) continue;
+                if (set.Root != null) set.Root.transform.position += delta;
+                for (int p = 0; p < set.Feet.Length; p++) set.Feet[p] += delta;
+            }
         }
 
         private void OnDestroy()
         {
+            CourseOrigin.Shifted -= HandleShifted;
             Unhook();
             if (Instance == this) Instance = null;
         }
@@ -282,11 +298,12 @@ namespace Shredsquatch.Slalom
             return true;
         }
 
+        // The snow by course z and course height, as the course's own layout has them
         private bool TerrainGround(double x, double z, out double y)
         {
             y = 0;
-            if (_terrain == null || !_terrain.TryGetSurfaceHeight((float)x, (float)z, out float h)) return false;
-            y = h;
+            if (_terrain == null || !_terrain.TryGetSurfaceHeight((float)x, CourseOrigin.WorldZ(z), out float h)) return false;
+            y = CourseOrigin.CourseY(h);
             return true;
         }
 
@@ -325,7 +342,8 @@ namespace Shredsquatch.Slalom
         private void Scan(Vector3 rider)
         {
             _found.Clear();
-            SlalomLayout.CoursesInRect(_seed, _settings, rider.x - ScanSide, rider.z - ScanBehind, rider.x + ScanSide, rider.z + ScanAhead, _found);
+            double riderZ = CourseOrigin.CourseZ(rider.z);
+            SlalomLayout.CoursesInRect(_seed, _settings, rider.x - ScanSide, riderZ - ScanBehind, rider.x + ScanSide, riderZ + ScanAhead, _found);
 
             // Let go of the courses out of reach (never the one being ridden)
             for (int i = 0; i < _sets.Length; i++)
@@ -350,7 +368,7 @@ namespace Shredsquatch.Slalom
                     _locked[i] = set != null && set == _judged && _judge.State == SlalomState.Running;
                 }
 
-                int index = SlalomLayout.NextShown(rider.x, rider.z, _found, _shown, _locked, out SlalomCourse best);
+                int index = SlalomLayout.NextShown(rider.x, riderZ, _found, _shown, _locked, out SlalomCourse best);
                 if (index < 0) return;
 
                 if (_sets[index] == null) _sets[index] = CreateSet(index);
@@ -363,7 +381,7 @@ namespace Shredsquatch.Slalom
         {
             var set = new CourseSet { Root = new GameObject("SlalomCourse" + index) };
             set.Root.transform.SetParent(transform, false);
-            Material template = _terrain != null ? _terrain.SnowMaterial : null;
+            Material template = _terrain != null ? _terrain.PlainMaterial : null;
 
             for (int p = 0; p < PolesPerSet; p++)
             {
@@ -458,13 +476,15 @@ namespace Shredsquatch.Slalom
                 if (set == null || set.Course == null || set.Seated) continue;
                 SlalomCourse course = set.Course;
 
+                // (from the origin as it is now: the root has gone with every move of the world since)
+                set.Root.transform.position = Vector3.zero;
                 bool ready = true;
                 for (int p = 0; p < PolesPerSet && ready; p++)
                 {
                     int gate = p / 2;
                     double x = course.GateX(gate) + ((p & 1) == 0 ? -1 : 1) * SlalomLayout.GateHalfWidth;
                     double z = course.GateZ(gate);
-                    if (_ground(x, z, out double y)) set.Feet[p] = new Vector3((float)x, (float)y, (float)z);
+                    if (_ground(x, z, out double y)) set.Feet[p] = new Vector3((float)x, CourseOrigin.WorldY(y), CourseOrigin.WorldZ(z));
                     else ready = false;
                 }
                 if (!ready || !SeatArch(set.Start, course, course.StartZ) || !SeatArch(set.Finish, course, course.FinishZ)) continue;
@@ -483,7 +503,7 @@ namespace Shredsquatch.Slalom
             // The lower post's snow: the other post sinks a little rather than float
             if (_ground(x - SlalomArt.PostSpread, z, out double left)) y = Math.Min(y, left);
             if (_ground(x + SlalomArt.PostSpread, z, out double right)) y = Math.Min(y, right);
-            arch.SetPositionAndRotation(new Vector3((float)x, (float)y, (float)z), Quaternion.identity);
+            arch.SetPositionAndRotation(new Vector3((float)x, CourseOrigin.WorldY(y), CourseOrigin.WorldZ(z)), Quaternion.identity);
             return true;
         }
 
@@ -500,7 +520,7 @@ namespace Shredsquatch.Slalom
             if (_judged == null || _judge.Course == null) return;
 
             _events.Clear();
-            _judge.Step(_lastRider.x, _lastRider.z, rider.x, rider.z, Time.deltaTime, _events);
+            _judge.Step(_lastRider.x, CourseOrigin.CourseZ(_lastRider.z), rider.x, CourseOrigin.CourseZ(rider.z), Time.deltaTime, _events);
             for (int i = 0; i < _events.Count; i++) Report(_events[i]);
         }
 
@@ -512,7 +532,7 @@ namespace Shredsquatch.Slalom
                 CourseSet set = _sets[i];
                 if (set == null || set.Course == null || !set.Seated) continue;
                 SlalomCourse course = set.Course;
-                double above = course.StartZ - rider.z;
+                double above = course.StartZ - CourseOrigin.CourseZ(rider.z);
                 if (above <= 0 || above > ArmAbove || Math.Abs(rider.x - course.CentreX(course.StartZ)) > ArmSide) continue;
 
                 // Armed for it already: wait at the line
@@ -561,7 +581,7 @@ namespace Shredsquatch.Slalom
                 {
                     SlalomResult result = _judge.Result;
                     int bonus = result.CleanBonus + result.TimeBonus;
-                    if (_gameManager != null && bonus > 0) _gameManager.AddBonusScore(bonus);
+                    if (_gameManager != null && bonus > 0) _gameManager.AddBonusScore(bonus, ScoreSource.SlalomBonus);
                     SlalomEvents.Raise(new SlalomNews(SlalomMoment.Finished, index, SlalomCourse.Gates, SlalomCourse.Gates, _judge.Streak,
                         result.Total, (float)result.Seconds, result.Clean));
                     break;
@@ -621,7 +641,8 @@ namespace Shredsquatch.Slalom
                     }
                 }
 
-                bool near = rider.z > set.Course.StartZ - BrushNear && rider.z < set.Course.FinishZ + BrushNear;
+                double riderZ = CourseOrigin.CourseZ(rider.z);
+                bool near = riderZ > set.Course.StartZ - BrushNear && riderZ < set.Course.FinishZ + BrushNear;
                 if (!near && !set.Moving) continue;
 
                 bool moving = false;

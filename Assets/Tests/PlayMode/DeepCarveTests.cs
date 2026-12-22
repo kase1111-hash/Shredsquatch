@@ -209,7 +209,7 @@ namespace Shredsquatch.Tests.PlayMode
                 bool bare = true;
                 for (double dz = 0.0; dz <= 80.0; dz += 5.0)
                 {
-                    if (GlacierLayout.IceAmount(seed, settings, z + dz) < 0.999) { bare = false; break; }
+                    if (GlacierLayout.IceAmount(seed, settings, 0.0, z + dz) < 0.999) { bare = false; break; }
                 }
                 if (!bare) continue;
                 crevasses.Clear();

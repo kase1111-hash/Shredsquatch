@@ -1,7 +1,8 @@
 namespace Shredsquatch.UI.Layout
 {
     /// <summary>
-    /// The menu screens on a 1920x1080 reference canvas: title, pause, game over and settings.
+    /// The menu screens on a 1920x1080 reference canvas: title, pause, game over and settings here,
+    /// the display, gear and ending pages in this class's other files.
     /// Every selectable row is a Button node; the lists below give their order for navigation.
     ///
     /// Each page also comes upright (UiFormat.Tall, canvases 900 to 1610 wide): the same nodes
@@ -14,7 +15,7 @@ namespace Shredsquatch.UI.Layout
     /// under 10 px on the smallest phone listed for that way up. Four versions in all: Wide,
     /// Tall, Wide phone and Tall phone.
     /// </summary>
-    public static class MenuLayout
+    public static partial class MenuLayout
     {
         // Title
         public const string TitlePlay = "titlePlay";
@@ -30,7 +31,7 @@ namespace Shredsquatch.UI.Layout
         public const string TitleControls = "titleControls";
         public const string TitleToyControls = "titleToyControls";
         public const string TitleNavHint = "titleNavHint";
-        public static readonly string[] TitleItems = { TitlePlay, TitleMode, TitleSettings, TitleQuit };
+        public static readonly string[] TitleItems = { TitlePlay, TitleMode, TitleGear, TitleSettings, TitleQuit };
 
         // Pause
         public const string PauseResume = "pauseResume";
@@ -38,7 +39,7 @@ namespace Shredsquatch.UI.Layout
         public const string PauseSettings = "pauseSettings";
         public const string PauseEnd = "pauseEnd";
         public const string PauseStats = "pauseStats";
-        public static readonly string[] PauseItems = { PauseResume, PauseRestart, PauseSettings, PauseEnd };
+        public static readonly string[] PauseItems = { PauseResume, PauseRestart, PauseGear, PauseSettings, PauseEnd };
 
         // Game over
         public const string OverTitle = "overTitle";
@@ -54,15 +55,15 @@ namespace Shredsquatch.UI.Layout
         public static readonly string[] OverItems = { OverAgain, OverMenu };
 
         /// <summary>
-        /// The results rows, top to bottom. GameFlowUI writes a value for each, and leaves out
+        /// The results rows, top to bottom. ResultsText writes a value for each, and leaves out
         /// the targets row (and its value) for a run that hit nothing.
         /// </summary>
         public static readonly string[] OverRows =
         {
-            "Distance", "Trick score", "Tricks landed", "Best combo", "Targets hit",
+            "Distance", "Trick score", "Tricks landed", "Grinds", "Best combo", "Targets hit",
             "Top speed", "Coins", "Time", "Bonus", "Total score"
         };
-        public const int OverTargetsRow = 4;
+        public const int OverTargetsRow = 5;
 
         // Settings
         public const string SetMaster = "setMaster";
@@ -80,7 +81,8 @@ namespace Shredsquatch.UI.Layout
         public const string SetNavHint = "setNavHint";
         public static readonly string[] SettingsItems =
         {
-            SetMaster, SetMusic, SetSfx, SetLook, SetHaptics, SetRider, SetColour, SetSkin, SetTrail, SetBack
+            SetMaster, SetMusic, SetSfx, SetLook, SetHaptics, SetRider, SetColour, SetSkin, SetTrail,
+            SetDisplay, SetBack
         };
 
         /// <summary>The swatch beside the colour's name: a chip of the plastic, its darker edge and a glint.</summary>
@@ -122,7 +124,10 @@ namespace Shredsquatch.UI.Layout
         private const float SettingsTitleInset = 60f;
         private const float SettingsHintGap = 20f;
         private const float ChoiceValueWidth = 420f;
-        private static float SettingsMenuHeight => (SettingsItems.Length - 1) * SettingPitch + SettingHeight;
+
+        // Rows, of which the last holds two buttons, DISPLAY and BACK (HalfRow)
+        private static int SettingsRowCount => SettingsItems.Length - 1;
+        private static float SettingsMenuHeight => (SettingsRowCount - 1) * SettingPitch + SettingHeight;
 
         // The settings rows by kind: the levels (a number, and a bar but for the rumble, which is
         // on or off) and the choices (a name to step through)
@@ -165,6 +170,7 @@ namespace Shredsquatch.UI.Layout
         private const float TallPhonePitch = TallPhoneRow + TallPhoneGap;
         private const int TallPhoneRowFont = 48;
         private const int TallPhoneText = 31;
+        private const int TallPhoneNumbers = 30;    // the results' eleven rows, still 10 px on the smallest phone
         private const int TallPhoneSettingFont = 32;
         private const float TallPhoneMenuHeight = 3f * TallPhonePitch + TallPhoneRow;
 
@@ -219,7 +225,10 @@ namespace Shredsquatch.UI.Layout
             s.Group("titleMenu", null, UiPlace.Center(0f, -80f, 560f, MenuHeight));
             s.Button(TitlePlay, "titleMenu", UiPlace.TopStretch(0f, 0f, ItemHeight), "DROP IN", ItemFont, UiColors.Button, UiColors.White);
             s.Button(TitleMode, "titleMenu", UiPlace.TopStretch(0f, ItemPitch, ItemHeight), "<  STANDARD  >", ItemFont, UiColors.Button, UiColors.White);
-            s.Button(TitleSettings, "titleMenu", UiPlace.TopStretch(0f, 2f * ItemPitch, ItemHeight), "SETTINGS", ItemFont, UiColors.Button, UiColors.White);
+            // One row for the two: a fifth would not fit a phone
+            UiPlace shared = UiPlace.TopStretch(0f, 2f * ItemPitch, ItemHeight);
+            s.Button(TitleGear, "titleMenu", HalfRow(shared, false, ItemPitch - ItemHeight), "MY GEAR", ItemFont, UiColors.Button, UiColors.White);
+            s.Button(TitleSettings, "titleMenu", HalfRow(shared, true, ItemPitch - ItemHeight), "SETTINGS", ItemFont, UiColors.Button, UiColors.White);
             s.Button(TitleQuit, "titleMenu", UiPlace.TopStretch(0f, 3f * ItemPitch, ItemHeight), "QUIT", ItemFont, UiColors.Button, UiColors.White);
             s.Text(TitleModeHint, null, UiPlace.Center(0f, -272f, 900f, 36f), "", 24, UiColors.Dim, UiAlign.Center);
 
@@ -282,7 +291,7 @@ namespace Shredsquatch.UI.Layout
             // from the top) and the footer (144 from the bottom). The rows are wider than on a
             // desktop: "<  AVALANCHE  (LOCKED)  >" in 40 px capitals is about 620 across
             s.Move("titleMenu", UiPlace.Center(0f, 7f, 640f, WidePhoneMenuHeight));
-            PhoneRows(s, TitleItems, WidePhonePitch, WidePhoneRow, WidePhoneRowFont);
+            PlaceRows(s, TitleRows, WidePhonePitch, WidePhoneRow, WidePhoneRowFont);
             s.Move(TitleModeHint, UiPlace.Center(0f, -272f, 1500f, 38f)).Sized(WidePhoneText);
 
             // The records and the top runs level with the menu, at the sides: on the narrowest
@@ -315,10 +324,7 @@ namespace Shredsquatch.UI.Layout
             s.Move(TitleNextUnlock, UiPlace.TopStretch(TallSide, 140f, 72f)).Sized(TallPhoneText);
 
             s.Move("titleMenu", Band(0f, 820f, 0.46f, 80f, 0.75f, 100f));
-            for (int i = 0; i < TitleItems.Length; i++)
-            {
-                s.Move(TitleItems[i], ShareRow(i, TitleItems.Length)).Sized(TallPhoneRowFont);
-            }
+            ShareRows(s, TitleRows, TallPhoneRowFont);
             s.Move(TitleModeHint, Band(0f, 820f, 0.46f, 0f, 0.46f, 72f)).Sized(TallPhoneText);
 
             // A little wider than the desktop's panels, for the numbers at the larger size
@@ -386,7 +392,9 @@ namespace Shredsquatch.UI.Layout
             s.Group("pauseMenu", null, UiPlace.Center(0f, -90f, 560f, MenuHeight));
             s.Button(PauseResume, "pauseMenu", UiPlace.TopStretch(0f, 0f, ItemHeight), "RESUME", ItemFont, UiColors.Button, UiColors.White);
             s.Button(PauseRestart, "pauseMenu", UiPlace.TopStretch(0f, ItemPitch, ItemHeight), "RESTART", ItemFont, UiColors.Button, UiColors.White);
-            s.Button(PauseSettings, "pauseMenu", UiPlace.TopStretch(0f, 2f * ItemPitch, ItemHeight), "SETTINGS", ItemFont, UiColors.Button, UiColors.White);
+            UiPlace shared = UiPlace.TopStretch(0f, 2f * ItemPitch, ItemHeight);
+            s.Button(PauseGear, "pauseMenu", HalfRow(shared, false, ItemPitch - ItemHeight), "MY GEAR", ItemFont, UiColors.Button, UiColors.White);
+            s.Button(PauseSettings, "pauseMenu", HalfRow(shared, true, ItemPitch - ItemHeight), "SETTINGS", ItemFont, UiColors.Button, UiColors.White);
             s.Button(PauseEnd, "pauseMenu", UiPlace.TopStretch(0f, 3f * ItemPitch, ItemHeight), "END RUN", ItemFont, UiColors.Button, UiColors.White);
 
             s.Text("pauseNavHint", null, UiPlace.BottomStretch(40f, 60f, 30f),
@@ -415,7 +423,7 @@ namespace Shredsquatch.UI.Layout
 
             // Midway between the run so far (174 units from the top) and the footer (68 from the bottom)
             s.Move("pauseMenu", UiPlace.Center(0f, -53f, 640f, WidePhoneMenuHeight));
-            PhoneRows(s, PauseItems, WidePhonePitch, WidePhoneRow, WidePhoneRowFont);
+            PlaceRows(s, PauseRows, WidePhonePitch, WidePhoneRow, WidePhoneRowFont);
 
             s.Move("pauseNavHint", UiPlace.BottomStretch(40f, 30f, 38f)).Sized(WidePhoneText);
         }
@@ -429,7 +437,7 @@ namespace Shredsquatch.UI.Layout
             s.Move("pauseTitle", UiPlace.Center(0f, 380f, 820f, 120f));
             s.Move(PauseStats, UiPlace.Center(0f, 268f, 820f, 72f)).Sized(TallPhoneText);
             s.Move("pauseMenu", UiPlace.Center(0f, -60f, 820f, TallPhoneMenuHeight));
-            PhoneRows(s, PauseItems, TallPhonePitch, TallPhoneRow, TallPhoneRowFont);
+            PlaceRows(s, PauseRows, TallPhonePitch, TallPhoneRow, TallPhoneRowFont);
             s.Move("pauseNavHint", UiPlace.BottomStretch(TallSide, 40f, 72f)).Sized(TallPhoneText);
         }
 
@@ -477,16 +485,16 @@ namespace Shredsquatch.UI.Layout
             s.Text(OverTitle, null, UiPlace.TopStretch(40f, 70f, 150f), "SQUATCHED!", 128, UiColors.White, UiAlign.Center, true);
             s.Text(OverSubtitle, null, UiPlace.TopStretch(60f, 226f, 44f), "", 32, UiColors.Ice, UiAlign.Center);
 
-            // Left: the run's numbers, labels and values as two aligned columns. Ten lines of
-            // 30 px text are about 345 px, which is what the panel has under its title.
-            s.Panel(OverStatsPanel, null, UiPlace.Center(-320f, -42f, 600f, 440f), UiColors.Panel);
+            // Left: the run's numbers, labels and values as two aligned columns. Eleven lines
+            // of 30 px text are about 380 px, which is what the panel has under its title.
+            s.Panel(OverStatsPanel, null, UiPlace.Center(-320f, -42f, 600f, 466f), UiColors.Panel);
             s.Text("overStatsTitle", OverStatsPanel, UiPlace.TopStretch(28f, 16f, 36f), "THIS RUN", 26, UiColors.Ice, UiAlign.Left, true);
             s.Text(OverLabels, OverStatsPanel, UiPlace.Stretch(28f, 20f, 28f, 64f),
                 string.Join("\n", OverRows), 30, UiColors.Dim, UiAlign.TopLeft);
             s.Text(OverValues, OverStatsPanel, UiPlace.Stretch(28f, 20f, 28f, 64f), "", 30, UiColors.White, UiAlign.TopRight, true);
 
             // Right: what the run earned
-            s.Panel(OverNewsPanel, null, UiPlace.Center(320f, -42f, 600f, 440f), UiColors.Panel);
+            s.Panel(OverNewsPanel, null, UiPlace.Center(320f, -42f, 600f, 466f), UiColors.Panel);
             s.Text(OverBadge, OverNewsPanel, UiPlace.TopStretch(28f, 16f, 44f), "", 34, UiColors.Gold, UiAlign.Left, true);
             s.Text(OverNews, OverNewsPanel, UiPlace.Stretch(28f, 20f, 28f, 72f), "", 26, UiColors.White, UiAlign.TopLeft);
 
@@ -500,7 +508,7 @@ namespace Shredsquatch.UI.Layout
 
         /// <summary>
         /// Upright: the title over the run's numbers over what it earned, as one block about the
-        /// middle (each panel a little shorter than side by side; ten rows of 28 px still fit),
+        /// middle (each panel a little shorter than side by side; eleven rows of 28 px still fit),
         /// and the two buttons at the bottom, under the thumbs.
         /// </summary>
         private static void PlaceTallGameOver(UiScreen s)
@@ -508,7 +516,7 @@ namespace Shredsquatch.UI.Layout
             s.Move(OverTitle, UiPlace.Center(0f, 552f, 820f, 104f)).Sized(88);
             s.Move(OverSubtitle, UiPlace.Center(0f, 463f, 820f, 66f)).Sized(28).Wrapped();
 
-            s.Move(OverStatsPanel, UiPlace.Center(0f, 208f, 600f, 420f));
+            s.Move(OverStatsPanel, UiPlace.Center(0f, 208f, 600f, 432f));
             s.Move(OverLabels, UiPlace.Stretch(28f, 16f, 28f, 60f)).Sized(28);
             s.Move(OverValues, UiPlace.Stretch(28f, 16f, 28f, 60f)).Sized(28);
             s.Move(OverNewsPanel, UiPlace.Center(0f, -224f, 600f, 420f));
@@ -520,8 +528,8 @@ namespace Shredsquatch.UI.Layout
 
         /// <summary>
         /// A phone held sideways: the title higher and smaller, the two panels centred between the
-        /// subtitle and the buttons, and the buttons a fingertip tall over the footer. Ten lines
-        /// of 30 units fill 345 of the 406 the numbers have, and what the run earned has room for
+        /// subtitle and the buttons, and the buttons a fingertip tall over the footer. Eleven lines
+        /// of 30 units fill 380 of the 406 the numbers have, and what the run earned has room for
         /// eleven, as on a desktop. The panels are wider than a desktop's so that the longest line
         /// of news ("Unlocked: Classic Yeti and Abominable skins", which never wraps) fits at 30.
         /// </summary>
@@ -547,7 +555,8 @@ namespace Shredsquatch.UI.Layout
         /// what it earned, and the two buttons over the footer, under the thumbs. The block is
         /// centred between the canvas's top and the buttons, which is 112 units over the middle
         /// whatever the height: on the squarest upright canvas (1290 tall) it fills that space to
-        /// within 7 units of either end. Each panel holds ten lines of 31 units, and is wide enough
+        /// within 7 units of either end. The numbers are eleven lines of 30 units and what the run
+        /// earned has room for ten of 31, and each panel is wide enough
         /// for the longest line of news, which never wraps.
         /// </summary>
         private static void PlaceTallPhoneGameOver(UiScreen s)
@@ -555,10 +564,10 @@ namespace Shredsquatch.UI.Layout
             s.Move(OverTitle, UiPlace.Center(0f, 596f, 820f, 84f)).Sized(72);
             s.Move(OverSubtitle, UiPlace.Center(0f, 516f, 820f, 72f)).Sized(TallPhoneText);
 
-            s.Move(OverStatsPanel, UiPlace.Center(0f, 253f, TallPhoneOverPanel, 434f));
-            s.Move("overStatsTitle", UiPlace.TopStretch(PhoneOverPadding, 16f, 36f)).Sized(TallPhoneText);
-            s.Move(OverLabels, UiPlace.Stretch(PhoneOverPadding, 16f, PhoneOverPadding, 60f)).Sized(TallPhoneText);
-            s.Move(OverValues, UiPlace.Stretch(PhoneOverPadding, 16f, PhoneOverPadding, 60f)).Sized(TallPhoneText);
+            s.Move(OverStatsPanel, UiPlace.Center(0f, 256f, TallPhoneOverPanel, 444f));
+            s.Move("overStatsTitle", UiPlace.TopStretch(PhoneOverPadding, 12f, 36f)).Sized(TallPhoneText);
+            s.Move(OverLabels, UiPlace.Stretch(PhoneOverPadding, 10f, PhoneOverPadding, 54f)).Sized(TallPhoneNumbers);
+            s.Move(OverValues, UiPlace.Stretch(PhoneOverPadding, 10f, PhoneOverPadding, 54f)).Sized(TallPhoneNumbers);
             s.Move(OverNewsPanel, UiPlace.Center(0f, -193f, TallPhoneOverPanel, 442f));
             s.Move(OverNews, UiPlace.Stretch(PhoneOverPadding, 16f, PhoneOverPadding, 68f)).Sized(TallPhoneText);
 
@@ -614,7 +623,11 @@ namespace Shredsquatch.UI.Layout
             SettingRow(s, SetColour, 6, "COLOUR", false, ChoiceValueWidth);
             SettingRow(s, SetSkin, 7, "SASQUATCH", false, ChoiceValueWidth);
             SettingRow(s, SetTrail, 8, "BOARD TRAIL", false, ChoiceValueWidth);
-            s.Button(SetBack, "setMenu", UiPlace.TopStretch(0f, 9f * SettingPitch, SettingHeight), "BACK", ItemFont, UiColors.Button, UiColors.White);
+
+            // The last row's two halves: on to the display page, and back
+            UiPlace last = UiPlace.TopStretch(0f, (SettingsRowCount - 1) * SettingPitch, SettingHeight);
+            s.Button(SetDisplay, "setMenu", HalfRow(last, false, SettingPitch - SettingHeight), "DISPLAY", ItemFont, UiColors.Button, UiColors.White);
+            s.Button(SetBack, "setMenu", HalfRow(last, true, SettingPitch - SettingHeight), "BACK", ItemFont, UiColors.Button, UiColors.White);
 
             // The colour's swatch: GameFlowUI moves it to sit just left of the colour's name
             s.Image(SetColourChip, SetColour, UiPlace.RightCenter(200f, 0f, ChipSize, ChipSize), ToySprites.Chip, UiColors.White);
@@ -661,8 +674,8 @@ namespace Shredsquatch.UI.Layout
 
         /// <summary>
         /// A phone held sideways: ten rows a fingertip tall do not fit one column, so they make two
-        /// beside the rider, the five levels at the left and the four choices and BACK at the
-        /// right. A level's bar runs along the bottom of its row, under its name and number, so a
+        /// beside the rider, the five levels at the left and the four choices, and DISPLAY and BACK
+        /// side by side under them, at the right. A level's bar runs along the bottom of its row, under its name and number, so a
         /// tap left of the row's middle turns it down and one right of it turns it up.
         /// </summary>
         private static void PlaceWidePhoneSettings(UiScreen s)
@@ -687,7 +700,9 @@ namespace Shredsquatch.UI.Layout
                 s.Move(ChoiceRows[i], UiPlace.TopRight(0f, i * WidePhonePitch, 620f, WidePhoneRow)).Sized(WidePhoneSettingFont);
                 s.Move(ChoiceRows[i] + ValueSuffix, UiPlace.RightCenter(ValueInset, 0f, ChoiceValueWidth, 44f)).Sized(WidePhoneSettingFont);
             }
-            s.Move(SetBack, UiPlace.TopRight(0f, ChoiceRows.Length * WidePhonePitch, 620f, WidePhoneRow)).Sized(WidePhoneRowFont);
+            float lastRow = ChoiceRows.Length * WidePhonePitch;
+            s.Move(SetDisplay, UiPlace.TopRight(316f, lastRow, 304f, WidePhoneRow)).Sized(WidePhoneRowFont);
+            s.Move(SetBack, UiPlace.TopRight(0f, lastRow, 304f, WidePhoneRow)).Sized(WidePhoneRowFont);
 
             // The rider as tall as the rows, its 3:4 picture over its caption
             s.Move(SetPreviewPanel, UiPlace.Center(586f, 12f, 386f, WidePhoneSettingsHeight));
@@ -719,11 +734,13 @@ namespace Shredsquatch.UI.Layout
             // From 290 units under the top (the rider's panel ends at 280) to 170 over the bottom
             // (the hint's top is at 160)
             s.Move("setMenu", Band(0f, 852f, 0f, 170f, 1f, -290f));
-            for (int i = 0; i < SettingsItems.Length; i++)
+            int last = SettingsRowCount - 1;
+            for (int i = 0; i < last; i++)
             {
-                int fontSize = SettingsItems[i] == SetBack ? TallPhoneBackFont : TallPhoneSettingFont;
-                s.Move(SettingsItems[i], ShareRow(i, SettingsItems.Length)).Sized(fontSize);
+                s.Move(SettingsItems[i], ShareRow(i, SettingsRowCount)).Sized(TallPhoneSettingFont);
             }
+            s.Move(SetDisplay, HalfRow(ShareRow(last, SettingsRowCount), false, TallPhoneGap)).Sized(TallPhoneBackFont);
+            s.Move(SetBack, HalfRow(ShareRow(last, SettingsRowCount), true, TallPhoneGap)).Sized(TallPhoneBackFont);
             foreach (string id in LevelRows)
             {
                 s.Move(id + ValueSuffix, UiPlace.RightCenter(ValueInset, 0f, 160f, 44f)).Sized(TallPhoneSettingFont);

@@ -1,0 +1,228 @@
+using System.Collections;
+using System.Collections.Generic;
+using System.Reflection;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.TestTools;
+using Shredsquatch.Core;
+using Shredsquatch.Npc;
+using Shredsquatch.Player;
+using Shredsquatch.Terrain;
+using Shredsquatch.Wildlife;
+using PlayerInput = Shredsquatch.Player.PlayerInput;
+
+namespace Shredsquatch.Tests.PlayMode
+{
+    /// <summary>
+    /// The crags on real chunks: rock to crash into and nothing to ride on, drawn in no more than three
+    /// parts, gone with their chunk; and a rider at 100 km/h who runs onto one's uphill point slides past
+    /// it on their feet. A generator that builds only the chunks it is asked for; every frame is 1/60 s.
+    /// </summary>
+    [TestFixture]
+    public class CragTests : InputTestFixture
+    {
+        private const int Seed = 42;
+        private const float ChunkSize = 256f;
+
+        private readonly List<GameObject> _made = new List<GameObject>();
+        private float _savedCaptureDeltaTime;
+        private GameManager _manager;
+        private TerrainGenerator _terrain;
+
+        [SetUp]
+        public override void Setup()
+        {
+            base.Setup();
+            InputClock.PastPlayModeEntry(this);
+            InputSystem.AddDevice<Keyboard>();
+            ControlScheme.SetTouch(false);
+
+            _savedCaptureDeltaTime = Time.captureDeltaTime;
+            Time.captureDeltaTime = 1f / 60f;
+            _manager = Make("GameManager").AddComponent<GameManager>();
+        }
+
+        [TearDown]
+        public override void TearDown()
+        {
+            for (int i = _made.Count - 1; i >= 0; i--)
+            {
+                if (_made[i] != null) Object.DestroyImmediate(_made[i]);
+            }
+            _made.Clear();
+            Time.captureDeltaTime = _savedCaptureDeltaTime;
+            Time.timeScale = 1f;
+            ControlScheme.SetTouch(false);
+            base.TearDown();
+        }
+
+        private GameObject Make(string name)
+        {
+            var obj = new GameObject(name);
+            _made.Add(obj);
+            return obj;
+        }
+
+        // How far down it a crag comes to its full width, and where it begins to close again
+        private static double Shoulder(Crag c) => c.HalfWidth / Crag.NoseSpread;
+        private static double Hip(Crag c) => c.Length - c.HalfWidth / Crag.TailSpread;
+
+        // A crag of the open mountain, in the middle of a chunk's width so that one column of chunks holds the ride past it,
+        // and at its full width for two of its solid's steps (4 m) or more
+        private static Crag OneCrag()
+        {
+            var found = new List<Crag>();
+            CragLayout.InRect(Seed, new TerrainFeatureSettings(), -1500, 2000, 1500, 8000, found);
+            foreach (Crag c in found)
+            {
+                if (System.Math.Abs(c.X - System.Math.Round(c.X / ChunkSize) * ChunkSize) < 70 && Hip(c) - Shoulder(c) > 8) return c;
+            }
+            Assert.Fail("no crag to test on");
+            return default;
+        }
+
+        private MethodInfo Hidden(string name, params System.Type[] takes)
+        {
+            MethodInfo method = typeof(TerrainGenerator).GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic, null, takes, null);
+            Assert.IsNotNull(method, "TerrainGenerator." + name);
+            return method;
+        }
+
+        // The chunks from 90 m above the crag to 40 m below it, and their crags finished
+        private IEnumerator Build(Crag c)
+        {
+            _terrain = Make("TerrainGenerator").AddComponent<TerrainGenerator>();
+            _terrain.SetSeed(Seed);
+            yield return null;
+
+            MethodInfo generate = Hidden("GenerateChunk", typeof(Vector2Int));
+            int cx = Mathf.RoundToInt((float)c.X / ChunkSize);
+            int first = Mathf.RoundToInt(((float)c.Z - 90f) / ChunkSize), last = Mathf.RoundToInt((float)(c.Z + c.Length + 40) / ChunkSize);
+            for (int cz = first; cz <= last; cz++) generate.Invoke(_terrain, new object[] { new Vector2Int(cx, cz) });
+            yield return Finish();
+        }
+
+        private IEnumerator Finish()
+        {
+            MethodInfo carryOn = Hidden("Crags_Continue");
+            for (int i = 0; i < 24; i++) carryOn.Invoke(_terrain, null);
+            yield return null;
+            Physics.SyncTransforms();
+        }
+
+        private RaycastHit Across(Crag c, int side)
+        {
+            float z = (float)(c.Z + 0.5 * (Shoulder(c) + Hip(c))), x = (float)c.X + side * ((float)c.HalfWidth + 6f);
+            Assert.IsTrue(_terrain.TryGetGroundHeight(x, z, out float y));
+            Assert.IsTrue(Physics.Raycast(new Vector3(x, y + 1f, z), new Vector3(-side, 0f, 0f), out RaycastHit hit, 12f, ~0, QueryTriggerInteraction.Ignore),
+                "nothing solid where the crag should be");
+            return hit;
+        }
+
+        [UnityTest]
+        public IEnumerator ACrag_IsRockToHit_DrawnInThreeParts_AndGoesWithItsChunk()
+        {
+            Crag c = OneCrag();
+            yield return Build(c);
+
+            RaycastHit hit = Across(c, 1);
+            Assert.AreEqual(RockFaceBuilder.SolidName, hit.collider.name);
+            Assert.IsTrue(hit.collider.CompareTag("Rock"));
+            Assert.AreEqual(LayerMask.NameToLayer("Obstacles"), hit.collider.gameObject.layer);
+            Assert.Less(Mathf.Abs(hit.normal.y), 0.1f, "upright at a rider's height");
+            Assert.AreEqual((float)(c.X + c.HalfWidth), hit.point.x, 0.05f, "where the layout says");
+            Assert.AreEqual((float)(c.X - c.HalfWidth), Across(c, -1).point.x, 0.05f);
+            Assert.IsNotNull(hit.collider.GetComponentInParent<LodgeWall>(), "judged by the speed into it");
+
+            RockFaceBuilder crag = hit.collider.GetComponentInParent<RockFaceBuilder>();
+            Assert.AreEqual(1, crag.GetComponentsInChildren<Collider>(true).Length, "nothing on it to ride on");
+            MeshRenderer[] parts = crag.GetComponentsInChildren<MeshRenderer>(true);
+            Assert.That(parts.Length, Is.InRange(2, 3), "rock, dark rock and snow");
+            foreach (MeshRenderer part in parts)
+            {
+                Assert.LessOrEqual(part.bounds.max.x, (float)(c.X + c.HalfWidth) + 0.2f, part.name + " stands out of the solid");
+                Assert.GreaterOrEqual(part.bounds.min.x, (float)(c.X - c.HalfWidth) - 0.2f, part.name + " stands out of the solid");
+            }
+
+            // Gone with its chunk, and there again with it
+            Mesh solid = ((MeshCollider)hit.collider).sharedMesh;
+            var coord = new Vector2Int(Mathf.RoundToInt((float)c.X / ChunkSize), Mathf.FloorToInt((float)(c.Z / ChunkSize) + 0.5f));
+            Hidden("UnloadChunk", typeof(Vector2Int)).Invoke(_terrain, new object[] { coord });
+            yield return null;
+            yield return null;
+            Assert.IsTrue(crag == null, "the crag goes with its chunk");
+            Assert.IsTrue(solid == null, "and so does its collider's mesh");
+            Hidden("GenerateChunk", typeof(Vector2Int)).Invoke(_terrain, new object[] { coord });
+            yield return Finish();
+            Assert.AreEqual((float)(c.X + c.HalfWidth), Across(c, 1).point.x, 0.05f, "built the same again");
+        }
+
+        [UnityTest]
+        public IEnumerator InsideTheRock_IsNoRoomForAnAnimalOrARider()
+        {
+            Crag c = OneCrag();
+            yield return Build(c);
+
+            var wildlife = Make("Wildlife").AddComponent<WildlifeDirector>();
+            wildlife.Spawning = false;
+            wildlife.SetTerrain(_terrain);
+            var riders = Make("NpcRiders").AddComponent<NpcDirector>();
+            riders.SetTerrain(_terrain);
+            const BindingFlags hidden = BindingFlags.Instance | BindingFlags.NonPublic;
+            MethodInfo isClear = typeof(WildlifeDirector).GetMethod("IsClear", hidden), blocked = typeof(NpcDirector).GetMethod("Blocked", hidden);
+            Assert.IsNotNull(isClear, "WildlifeDirector.IsClear");
+            Assert.IsNotNull(blocked, "NpcDirector.Blocked");
+
+            // Far enough in that a sphere there touches none of the solid's skin
+            float x = (float)c.X, z = (float)(c.Z + 0.5 * (Shoulder(c) + Hip(c)));
+            Assert.IsTrue(_terrain.TryGetGroundHeight(x, z, out float y));
+            var inside = new Vector3(x, y, z);
+            Assert.IsFalse(Physics.CheckSphere(inside + Vector3.up * 1.2f, 1f, LayerMask.GetMask("Obstacles"), QueryTriggerInteraction.Ignore),
+                "the skin is hollow, or this proves nothing");
+            Assert.IsFalse((bool)isClear.Invoke(wildlife, new object[] { inside, 1f }), "an animal has no room in the rock");
+            Assert.IsTrue((bool)blocked.Invoke(riders, new object[] { inside }), "nor has a rider");
+        }
+
+        [UnityTest]
+        public IEnumerator At100Kmh_OntoItsPoint_TheRiderSlidesPast([Values(-1.5f, 0f, 0.8f, 2f)] float beside)
+        {
+            Crag c = OneCrag();
+            yield return Build(c);
+
+            GameObject rider = Make("Player");
+            rider.SetActive(false);
+            rider.tag = "Player";
+            float startX = (float)c.X + beside, startZ = (float)c.Z - 22f;
+            Assert.IsTrue(_terrain.TryGetGroundHeight(startX, startZ, out float ground));
+            rider.transform.SetPositionAndRotation(new Vector3(startX, ground + 0.1f, startZ), Quaternion.identity);
+            var controller = rider.AddComponent<CharacterController>();
+            controller.height = 1.8f;
+            controller.radius = 0.3f;
+            controller.center = new Vector3(0f, 0.9f, 0f);
+            rider.AddComponent<PlayerInput>();
+            var physics = rider.AddComponent<SnowboardPhysics>();
+            rider.AddComponent<JumpController>();
+            var crash = rider.AddComponent<CrashHandler>();
+            rider.AddComponent<PlayerController>();
+            rider.SetActive(true);
+            _manager.SetPlayerReference(rider.transform);
+            Physics.SyncTransforms();
+            yield return null;
+
+            _manager.StartRun(GameMode.Standard);
+            for (int i = 0; i < 3; i++) yield return null;
+            bool fell = false;
+            crash.OnRagdollStart += () => fell = true;
+            controller.enabled = false;
+            rider.transform.SetPositionAndRotation(new Vector3(startX, ground + 0.1f, startZ), Quaternion.identity);
+            controller.enabled = true;
+            physics.SetSpeedAfterRecovery(100f);
+
+            float past = (float)(c.Z + c.Length) + 5f;
+            for (int i = 0; i < 600 && rider.transform.position.z < past && !fell; i++) yield return null;
+            Assert.IsFalse(fell, "a wipeout on the point, at " + (rider.transform.position.z - (float)c.Z) + " m down it");
+            Assert.GreaterOrEqual(rider.transform.position.z, past, "held at " + (rider.transform.position - new Vector3((float)c.X, 0f, (float)c.Z)));
+        }
+    }
+}

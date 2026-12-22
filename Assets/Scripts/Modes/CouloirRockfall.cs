@@ -12,7 +12,7 @@ using Shredsquatch.UI;
 namespace Shredsquatch.Modes
 {
     /// <summary>
-    /// The couloir's rockfall in Standard runs. Boulders break loose ahead of the rider and roll
+    /// The couloir's rockfall, where the mountain is ridden for itself (GameModes.IsMountain). Boulders break loose ahead of the rider and roll
     /// down their gully, or come off its walls: each is announced by an alarm and a ROCKFALL
     /// warning, rumbles louder as the rider closes on it, and knocks the rider down if they meet
     /// it. RockfallSim decides everything; this gives the boulders bodies (pale, snow-dusted rock
@@ -69,6 +69,21 @@ namespace Shredsquatch.Modes
         {
             _groundMask = LayerMask.GetMask("Ground");
             if (_groundMask == 0) _groundMask = ~0;
+            CourseOrigin.Shifted += HandleShifted;
+        }
+
+        // The world moved: the boulders, and the snow under them, go with it
+        private void HandleShifted(Vector3 delta)
+        {
+            _sim?.SetOrigin(CourseOrigin.OffsetZ);
+            _stale.Clear();
+            foreach (KeyValuePair<int, Transform> pair in _bodies)
+            {
+                if (pair.Value != null) pair.Value.position += delta;
+                _stale.Add(pair.Key);
+            }
+            for (int i = 0; i < _stale.Count; i++) _ground[_stale[i]] += delta.y;
+            _stale.Clear();
         }
 
         private void Start()
@@ -81,6 +96,7 @@ namespace Shredsquatch.Modes
 
         private void OnDestroy()
         {
+            CourseOrigin.Shifted -= HandleShifted;
             // The materials are the art cache's, shared: they stay
             if (GameManager.Instance != null)
             {
@@ -123,6 +139,7 @@ namespace Shredsquatch.Modes
             if (_sim == null || _sim.CourseSeed != courseSeed)
             {
                 _sim = new RockfallSim(_seed, courseSeed);
+                _sim.SetOrigin(CourseOrigin.OffsetZ);
                 ReleaseAllBodies();
             }
             return true;
@@ -131,7 +148,7 @@ namespace Shredsquatch.Modes
         private void Update()
         {
             GameManager gm = GameManager.Instance;
-            bool run = gm != null && gm.CurrentMode == GameMode.Standard && _rider != null && _physics != null && EnsureSim();
+            bool run = gm != null && GameModes.IsMountain(gm.CurrentMode) && _rider != null && _physics != null && EnsureSim();
 
             if (!run || gm.CurrentState == GameState.MainMenu)
             {
@@ -191,11 +208,11 @@ namespace Shredsquatch.Modes
 
                     case BoulderOutcome.NearMiss:
                         Shake(1.5f);
-                        Score("Close Call", _closeCallPoints);
+                        Score("Close Call", _closeCallPoints, ScoreSource.RockCloseCall);
                         break;
 
                     case BoulderOutcome.Hopped:
-                        Score("Boulder Hop", _hopPoints);
+                        Score("Boulder Hop", _hopPoints, ScoreSource.BoulderHop);
                         break;
                 }
             }
@@ -215,10 +232,10 @@ namespace Shredsquatch.Modes
             return rider.Speed;
         }
 
-        private void Score(string bonusName, int points)
+        private void Score(string bonusName, int points, ScoreSource source)
         {
             // A bonus, not a trick: it must not raise "tricks landed" on the results screen
-            GameManager.Instance?.AddBonusScore(points);
+            GameManager.Instance?.AddBonusScore(points, source);
             if (HUDController.Instance != null) HUDController.Instance.ShowBonus(bonusName, points);
             Play(SoundId.TrickSmall);
         }
@@ -257,7 +274,7 @@ namespace Shredsquatch.Modes
                 _ground[b.Id] = ground;
 
                 float hop = Mathf.Abs(Mathf.Sin(b.Roll * 0.35f)) * 0.3f * b.Radius;
-                var position = new Vector3(b.X, ground + b.Radius + hop, b.Z);
+                var position = new Vector3(b.X, ground + b.Radius + hop + b.Fall, b.Z);
                 var heading = new Vector3(b.VX, 0f, b.VZ);
                 Vector3 axis = heading.sqrMagnitude > 1e-4f ? Vector3.Cross(Vector3.up, heading).normalized : Vector3.right;
                 body.SetPositionAndRotation(position, Quaternion.AngleAxis(b.Roll * Mathf.Rad2Deg, axis));
@@ -302,13 +319,9 @@ namespace Shredsquatch.Modes
                 RockfallBoulder b = boulders[i];
                 if (b.Resolved) continue;
 
-                // Only one the rider and it are closing on, along the slope
-                float along = b.Z - rider.Z;
-                float gain = b.VZ - rider.Speed;
-                if (Mathf.Abs(along) >= WarnRange || along * gain >= 0f) continue;
-
-                // Where it will be across the slope when the two draw level
-                float offset = b.X + b.VX * (-along / gain) - rider.X;
+                // Only one the rider and it are closing on, along the slope, and where it will be across
+                // the gully when the two draw level
+                if (!_sim.Meets(b, rider, out float along, out float offset) || Mathf.Abs(along) >= WarnRange) continue;
                 if (Mathf.Abs(offset) >= WarnLateralRange) continue;
 
                 if (Mathf.Abs(offset) < b.Radius + AvalancheSim.RiderRadius + OnLineMargin) onLine = true;

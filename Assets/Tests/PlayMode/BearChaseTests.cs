@@ -2,6 +2,7 @@ using System.Collections;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
+using Shredsquatch.Art;
 using Shredsquatch.Core;
 using Shredsquatch.Player;
 using Shredsquatch.Terrain;
@@ -182,11 +183,14 @@ namespace Shredsquatch.Tests.PlayMode
             yield return RunFor(BearChase.StartleSeconds + 0.3f, bear, 40f);
             Assert.AreEqual(BearState.Running, bear.State, "the chase is on");
             Assert.AreEqual(0, _game.CurrentRun.TargetPoints, "nothing paid yet");
+            Assert.AreEqual(WildlifeArt.BareBear, bear.Body.Variant, "nothing on its neck");
 
             // Close right in on its tail and stay there a while
             yield return RunFor(1.5f, bear, 1f);
 
             Assert.AreEqual(BearEnd.Tagged, bear.End, "the chase ends as a tag");
+            Assert.AreEqual(WildlifeArt.CollaredBear, bear.Body.Variant, "it wears the tracking collar now");
+            Assert.AreEqual(1, _game.CurrentRun.TimesFrom(ScoreSource.Bear), "one bear tagged on the receipt");
             Assert.IsFalse(bear.IsChasing, "and is over");
             Assert.IsFalse(bear.Body.GoesLikeABoard, "tagged, it tumbles on at its pace across the ground, and a throw leads it so");
             Assert.IsFalse(_wildlife.Bear.Active, "the HUD lets it go");

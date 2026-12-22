@@ -1,4 +1,5 @@
 using UnityEngine;
+using Shredsquatch.Art;
 using Shredsquatch.Core;
 using Shredsquatch.Terrain;
 using Shredsquatch.Toys;
@@ -11,8 +12,9 @@ namespace Shredsquatch.Wildlife
     /// the rider comes it rears with a huff and races off down the fall line, weaving, keeping
     /// to a groomed run when one is near, finding its way round trees, flying off lips and
     /// tobogganing on its belly at speed. A throw trips it; riding into it tags it (points, once
-    /// a chase), and then it tumbles, sits up and lumbers off. Otherwise it gets away (left
-    /// behind, passed, too long, the Sasquatch, the end of the snow) and veers off out of sight.
+    /// a chase, and a tracking collar round its bare neck), and then it tumbles, sits up and
+    /// lumbers off. Otherwise it gets away (left behind, passed, too long, the Sasquatch, the end
+    /// of the snow) and veers off out of sight.
     ///
     /// BearChase decides; this moves the bear, poses its body, leaves its tracks and tells the
     /// game what happened (WildlifeEvents, through the director). One is kept and reused:
@@ -227,6 +229,7 @@ namespace Shredsquatch.Wildlife
                 _body.Velocity = Vector3.zero;
                 _body.GoesLikeABoard = false;
                 _body.SetCamouflage(0f);
+                _body.SetVariant(WildlifeArt.BareBear);
                 _body.SnapPose();
             }
         }
@@ -244,6 +247,14 @@ namespace Shredsquatch.Wildlife
                 _body.GoesLikeABoard = false;
             }
             gameObject.SetActive(false);
+        }
+
+        /// <summary>The world moved by delta (CourseOrigin): the bear goes with it.</summary>
+        internal void Shift(Vector3 delta)
+        {
+            transform.position += delta;
+            _height += delta.y;
+            _groundY += delta.y;
         }
 
         /// <summary>One frame of a run: see the rider, decide, move, pose, mark the snow; gone once done.</summary>
@@ -306,7 +317,7 @@ namespace Shredsquatch.Wildlife
             _view = BearView.At(_gap, _planar, rider.y - here.y);
             _view.RiderDown = _director.RiderDown;
             _view.EscapeGap = _escapeGap;
-            _view.Z = here.z;
+            _view.Z = WildlifeRange.MountainZ(CourseOrigin.CourseZ(here.z));
 
             if (_director.SasquatchActive)
             {
@@ -329,6 +340,7 @@ namespace Shredsquatch.Wildlife
         {
             Vector3 here = transform.position;
             int points = 0;
+            if (_body != null) _body.SetVariant(WildlifeArt.CollaredBear);
             if (!_paid)
             {
                 // Once a chase: ScoreTarget pays only while a run is on
@@ -480,7 +492,7 @@ namespace Shredsquatch.Wildlife
             if (features == null) return 0f;
 
             Vector3 here = transform.position;
-            RunKind kind = RunLayout.KindAt(_director.Seed, features, here.x, here.z + BearPath.RunLookAhead,
+            RunKind kind = RunLayout.KindAt(_director.Seed, features, here.x, CourseOrigin.CourseZ(here.z) + BearPath.RunLookAhead,
                 out _, out double centre);
             if (kind != RunKind.Open && kind != RunKind.Fenced && kind != RunKind.Lit) return 0f;
             return BearPath.TowardRun(here.x, centre);
@@ -743,7 +755,8 @@ namespace Shredsquatch.Wildlife
                     float fadeFrom = _chase.End == BearEnd.Tagged
                         ? BearChase.TumbleSeconds + BearChase.SitSeconds + TaggedFadeAfter
                         : LeaveMax;
-                    if (_chase.SinceEnd < fadeFrom && transform.position.z < WildlifeRules.LimitZ) return false;
+                    bool onSnow = WildlifeRange.SnowLeft(CourseOrigin.CourseZ(transform.position.z)) > 0.0;
+                    if (_chase.SinceEnd < fadeFrom && onSnow) return false;
 
                     _fade = Mathf.MoveTowards(_fade, 1f, dt / FadeSeconds);
                     if (_body != null) _body.SetCamouflage(_fade);

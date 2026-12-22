@@ -68,6 +68,7 @@ namespace Shredsquatch.Rendering
         private Light _headlamp;
         private SkyBackdrop _sky;
         private ParticleSystem _snow;
+        private ParticleSystemRenderer _snowRenderer;
         private Material _snowMaterial;
         private Texture2D _snowTexture;
         private Vector3 _lastCameraPosition;
@@ -100,6 +101,16 @@ namespace Shredsquatch.Rendering
         /// <summary>Sideways wind on the snowfall in m/s (+X = blowing right). Set by Storm mode.</summary>
         public float WindX { get; set; }
 
+        /// <summary>
+        /// The light on the snow ahead as it is this frame, storm and all, for snow dust and other
+        /// unlit snow (linear colours). A plain bright day until the first frame.
+        /// </summary>
+        public SnowLight SnowLightNow { get; private set; } = new SnowLight
+        {
+            Lit = new Color(0.95f, 0.95f, 0.95f, 1f),
+            Shade = new Color(0.4f, 0.45f, 0.55f, 1f)
+        };
+
         /// <summary>How far the rider can see right now, in metres (after storm and night).</summary>
         public float Visibility => _hasApplied ? _applied.Visibility : SkyModel.DawnVisibility;
 
@@ -111,6 +122,16 @@ namespace Shredsquatch.Rendering
                 return;
             }
             Instance = this;
+            CourseOrigin.Shifted += HandleShifted;
+        }
+
+        // The world moved: the air's snow goes with it, and so does what its wind is measured from
+        private void HandleShifted(Vector3 delta)
+        {
+            _lastCameraPosition += delta;
+            if (_snow == null) return;
+            _snow.transform.position += delta;
+            WorldShift.Move(_snow, delta);
         }
 
         private void Start()
@@ -146,6 +167,7 @@ namespace Shredsquatch.Rendering
 
         private void OnDestroy()
         {
+            CourseOrigin.Shifted -= HandleShifted;
             if (Instance == this) Instance = null;
 
             if (GameManager.Instance != null)
@@ -249,7 +271,7 @@ namespace Shredsquatch.Rendering
             GameManager gm = GameManager.Instance;
             if (gm != null && gm.CurrentState != GameState.MainMenu && _camera != null)
             {
-                double z = _camera.transform.position.z;
+                double z = CourseOrigin.CourseZ(_camera.transform.position.z);
                 sky = SkyDome.GradeAhead(z);
                 lamp = SkyDome.GradeAhead(z, HeadlampReach);
             }
@@ -326,6 +348,10 @@ namespace Shredsquatch.Rendering
             }
 
             ApplyAmbient(ambient, equator, ground);
+
+            float facing = SkyModel.SlopeFacing(_applied.LightElevation, _applied.LightAzimuth, _appliedGrade);
+            SnowLightNow = SnowLight.From(ambient, equator, _sun != null ? _sun.color : Color.black,
+                _sun != null ? _sun.intensity : 0f, facing);
 
             if (_driveFog)
             {
@@ -536,6 +562,7 @@ namespace Shredsquatch.Rendering
             snowRenderer.minParticleSize = 0.0016f;
             snowRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             snowRenderer.receiveShadows = false;
+            _snowRenderer = snowRenderer;
 
             _snow.Play();
         }
@@ -609,7 +636,13 @@ namespace Shredsquatch.Rendering
             // High enough that the flakes fall into view on the way to the rider
             _snow.transform.position = position + lead + Vector3.up * (SnowFallSpeed * SnowLeadSeconds + SnowBoxHeight * 0.5f);
 
+            // Under a roof it does not snow, and the flakes that came in with the rider are not drawn
+            Player.IndoorZone zone = Player.IndoorZone.Current;
+            bool roofed = zone != null && zone.Kind != Player.IndoorKind.OpenAir;
+            if (_snowRenderer != null && _snowRenderer.enabled == roofed) _snowRenderer.enabled = !roofed;
+
             ParticleSystem.EmissionModule emission = _snow.emission;
+            if (emission.enabled == roofed) emission.enabled = !roofed;
             emission.rateOverTime = Mathf.Lerp(_snowRate, _stormSnowRate, _appliedStorm);
 
             ParticleSystem.VelocityOverLifetimeModule drift = _snow.velocityOverLifetime;

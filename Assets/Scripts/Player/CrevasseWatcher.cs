@@ -94,6 +94,7 @@ namespace Shredsquatch.Player
         {
             _physics = GetComponent<SnowboardPhysics>();
             _trick = GetComponent<TrickController>();
+            CourseOrigin.Shifted += HandleShifted;
         }
 
         private void Start()
@@ -110,6 +111,8 @@ namespace Shredsquatch.Player
 
         private void OnDestroy()
         {
+            CourseOrigin.Shifted -= HandleShifted;
+
             if (_subscribed && GameManager.Instance != null)
             {
                 GameManager.Instance.OnRunStarted -= HandleRunStarted;
@@ -119,6 +122,12 @@ namespace Shredsquatch.Player
             if (_physics != null) _physics.OnMotionReset -= HandleMotionReset;
 
             if (_fadeCanvas != null) Destroy(_fadeCanvas.gameObject);
+        }
+
+        // The world moved: the rim is a world height. The slot is the layout's, on the course.
+        private void HandleShifted(Vector3 delta)
+        {
+            _rimY += delta.y;
         }
 
         private void HandleRunStarted()
@@ -177,7 +186,8 @@ namespace Shredsquatch.Player
 
             // Nothing to watch for until a crevasse could be in range
             Vector3 p = transform.position;
-            if (p.z < GlacierLayout.StartZ + GlacierLayout.CrevasseInset - CrevasseAhead.Range - 10.0) return;
+            double z = CourseOrigin.CourseZ(p.z);
+            if (z < GlacierLayout.StartZ + GlacierLayout.CrevasseInset - CrevasseAhead.Range - 10.0) return;
 
             TerrainGenerator terrain = FindTerrain();
             if (terrain == null) return;
@@ -188,7 +198,7 @@ namespace Shredsquatch.Player
 
             // Between the ice fields (the course's couloir, tree line and moguls) there is nothing to
             // watch for either: as above the glacier, no hang on a lip carries over
-            if (!GlacierLayout.CrevassesNear(seed, features, p.z, CrevasseAhead.Range + 10.0))
+            if (!GlacierLayout.CrevassesNear(seed, features, z, CrevasseAhead.Range + 10.0))
             {
                 _overHoleTime = 0f;
                 return;
@@ -213,14 +223,17 @@ namespace Shredsquatch.Player
         /// <summary>True when the rider has gone into a crevasse this frame (and the fall has begun).</summary>
         private bool CheckDrop(TerrainGenerator terrain, int seed, TerrainFeatureSettings features, Vector3 p)
         {
-            bool over = GlacierLayout.IsCrevasse(seed, features, p.x, p.z);
+            bool over = GlacierLayout.IsCrevasse(seed, features, p.x, CourseOrigin.CourseZ(p.z));
 
-            // The ground's height here: over a hole, the height of its rim
+            // The ground's height here: over a hole, the height of its rim. Where one lip stands higher
+            // than the other that is the lower one, so a jump up to the high bank or down from it is
+            // not taken for a drop until it is under both
             if (!terrain.TryGetGroundHeight(p.x, p.z, out float rim))
             {
                 _overHoleTime = 0f;
                 return false;
             }
+            if (over) rim -= (float)GlacierLayout.LipRise(seed, features, p.x, CourseOrigin.CourseZ(p.z));
             float depth = rim - p.y;
 
             bool drop;
@@ -234,7 +247,7 @@ namespace Shredsquatch.Player
             else
             {
                 _overHoleTime = 0f;
-                drop = depth > DropDepth && GlacierLayout.NearCrevasse(seed, features, p.x, p.z, UnderRimMargin);
+                drop = depth > DropDepth && GlacierLayout.NearCrevasse(seed, features, p.x, CourseOrigin.CourseZ(p.z), UnderRimMargin);
             }
 
             if (!drop) return false;
@@ -250,7 +263,7 @@ namespace Shredsquatch.Player
             _rimY = rim;
             _squashed = false;
             _endSent = false;
-            _haveSlot = FindSlot(seed, features, p.x, p.z, out _slot);
+            _haveSlot = FindSlot(seed, features, p.x, CourseOrigin.CourseZ(p.z), out _slot);
 
             // Keep some of the ride's own motion, but never so much that it carries the rider
             // through a wall: it dies away (CarryDecay) within the room there is
@@ -264,13 +277,15 @@ namespace Shredsquatch.Player
                 float right = maxX - WallMargin;
                 if (left > right) left = right = (minX + maxX) * 0.5f;
 
-                float top = (float)_slot.MinZ + EndMargin;
-                float bottom = (float)_slot.MaxZ - EndMargin;
-                if (top > bottom) top = bottom = (float)(_slot.MinZ + _slot.MaxZ) * 0.5f;
+                float slotTop = CourseOrigin.WorldZ(_slot.MinZ);
+                float slotBottom = CourseOrigin.WorldZ(_slot.MaxZ);
+                float top = slotTop + EndMargin;
+                float bottom = slotBottom - EndMargin;
+                if (top > bottom) top = bottom = (slotTop + slotBottom) * 0.5f;
 
                 // Carried in under the edge: back over the slot (the walls are only drawn inside it)
                 start.x = Mathf.Clamp(p.x, left, right);
-                start.z = Mathf.Clamp(p.z, (float)_slot.MinZ + WallMargin, (float)_slot.MaxZ - WallMargin);
+                start.z = Mathf.Clamp(p.z, slotTop + WallMargin, slotBottom - WallMargin);
 
                 _carry.x = Mathf.Clamp(_carry.x, (left - start.x) * CarryDecay, (right - start.x) * CarryDecay);
                 _carry.z = Mathf.Clamp(_carry.z, Mathf.Min(0f, (top - start.z) * CarryDecay),
@@ -295,7 +310,7 @@ namespace Shredsquatch.Player
             if (GameFeedback.Instance != null) GameFeedback.Instance.TriggerRumble(0.4f, 0.2f, 0.35f);
         }
 
-        /// <summary>The crevasse the rider went into: the one over (or nearest to) where they are.</summary>
+        /// <summary>The crevasse the rider went into: the one over (or nearest to) x and course z.</summary>
         private bool FindSlot(int seed, TerrainFeatureSettings features, double x, double z, out Crevasse slot)
         {
             slot = default;
@@ -316,10 +331,10 @@ namespace Shredsquatch.Player
             return best < double.MaxValue;
         }
 
-        /// <summary>The open span across the slot (world x) at the row of z, clamped to the slot's rows.</summary>
+        /// <summary>The open span across the slot (world x) at the row of world z, clamped to the slot's rows.</summary>
         private void SlotSpanAt(float z, out float minX, out float maxX)
         {
-            int row = Mathf.FloorToInt(z / (float)GlacierLayout.Quad);
+            int row = (int)System.Math.Floor(CourseOrigin.CourseZ(z) / GlacierLayout.Quad);
             if (row < _slot.Top) row = _slot.Top;
             else if (row >= _slot.Bottom) row = _slot.Bottom - 1;
 
@@ -376,8 +391,8 @@ namespace Shredsquatch.Player
                 float middle = (minX + maxX) * 0.5f;
                 drift.x += Mathf.Clamp((middle - p.x) * CentreGain, -MaxCentreSpeed, MaxCentreSpeed);
 
-                float top = (float)_slot.MinZ + WallMargin;
-                float bottom = (float)_slot.MaxZ - WallMargin;
+                float top = CourseOrigin.WorldZ(_slot.MinZ) + WallMargin;
+                float bottom = CourseOrigin.WorldZ(_slot.MaxZ) - WallMargin;
                 if (p.z < top) drift.z += Mathf.Min((top - p.z) * CentreGain, MaxCentreSpeed);
                 else if (p.z > bottom) drift.z -= Mathf.Min((p.z - bottom) * CentreGain, MaxCentreSpeed);
             }
@@ -427,7 +442,8 @@ namespace Shredsquatch.Player
                 dirZ = forward.z;
             }
 
-            CrevasseWarning warning = CrevasseAhead.Scan(seed, features, p.x, p.z, dirX, dirZ, _scratch);
+            double z = CourseOrigin.CourseZ(p.z);
+            CrevasseWarning warning = CrevasseAhead.Scan(seed, features, p.x, z, dirX, dirZ, _scratch);
             if (!warning.Found) return;
 
             HUDController hud = HUDController.Instance;
@@ -436,7 +452,7 @@ namespace Shredsquatch.Player
                 if (warning.OnLine)
                 {
                     // Dead ahead: point the quicker way round
-                    bool left = CrevasseAhead.WayOutLeft(warning.Crevasse, p.x, p.z, dirX, dirZ, warning.Distance);
+                    bool left = CrevasseAhead.WayOutLeft(warning.Crevasse, p.x, z, dirX, dirZ, warning.Distance);
                     hud.ShowHazard(left, !left, Label, true, WarningPriority);
                 }
                 else
@@ -449,7 +465,7 @@ namespace Shredsquatch.Player
             if (!HasCreaked(warning.Id))
             {
                 RememberCreak(warning.Id);
-                var from = new Vector3((float)warning.NearestX, p.y, (float)warning.NearestZ);
+                var from = new Vector3((float)warning.NearestX, p.y, CourseOrigin.WorldZ(warning.NearestZ));
                 ToyAudio.PlayAt(ToyCue.CrevasseCreak, from, CreakVolume);
             }
         }

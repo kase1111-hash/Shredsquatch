@@ -8,9 +8,9 @@ using Shredsquatch.Sasquatch;
 namespace Shredsquatch.Tests.Editor
 {
     /// <summary>
-    /// The Sasquatch's pace: its own speed rising with the distance ridden and each generation, the
-    /// rubber band on the course gap, and what that means for a rider who tucks clean, who crashes
-    /// about once a minute, and who stays down.
+    /// The Sasquatch's pace: its own speed rising with the distance ridden, a step faster every ten
+    /// kilometres and with each generation, the rubber band on the course gap, and what that means
+    /// for a rider who tucks clean, who crashes about once a minute, and who stays down.
     /// </summary>
     [TestFixture]
     public class SasquatchPaceTests
@@ -19,17 +19,122 @@ namespace Shredsquatch.Tests.Editor
         private const float KmhToMs = 1f / 3.6f;
         private const float Grade = 0.23f;
 
+        // The gentlest and the steepest snow a course is built with
+        private const float GentlestGrade = 0.08f;
+        private const float SteepestGrade = 0.4501f;
+
+        // How long the claims about a flawless tuck are made for: the whole way to the lodge, and
+        // the stretch where it also keeps the red line, and gold skis shake any Sasquatch off
+        private const float LongRunKm = 100f;
+        private const float RedLineKm = 80f;
+        private const float GoldKm = 40f;
+
         [Test]
-        public void Base_RisesWithTheDistanceToItsCap()
+        public void Base_RisesWithTheDistance_AndSevenPercentEveryStep()
         {
             Assert.AreEqual(25.5f, ChaseRules.Base(5f, 0), 1e-4f);
-            Assert.AreEqual(27.0f, ChaseRules.Base(10f, 0), 1e-4f);
-            Assert.AreEqual(30.0f, ChaseRules.Base(20f, 0), 1e-4f);
+            Assert.AreEqual(26.7f, ChaseRules.Base(9f, 0), 1e-4f, "the ramp to the first step");
+            Assert.AreEqual(28.89f, ChaseRules.Base(10f, 0), 1e-3f);
+            Assert.AreEqual(30.9123f, ChaseRules.Base(20f, 0), 1e-3f);
             Assert.AreEqual(25.5f, ChaseRules.Base(0f, 0), 1e-4f, "before it spawns it runs at its spawn pace");
-            for (float km = 21.7f; km < 200f; km += 0.7f)
+            for (float km = 5f; km < 200f; km += 0.7f)
             {
-                Assert.AreEqual(30.5f, ChaseRules.Base(km, 0), 1e-4f, km + " km");
+                float ramp = Math.Min(30.5f, 25.5f + 0.3f * (km - 5f));
+                Assert.GreaterOrEqual(ChaseRules.Base(km, 0), ramp - 1e-4f, km + " km: never slower than the ramp");
             }
+            for (int step = 2; step <= 12; step++)
+            {
+                Assert.AreEqual(1.07f, ChaseRules.Base(step * 10f, 0) / ChaseRules.Base(step * 10f - 10f, 0), 1e-4f, "step " + step);
+            }
+        }
+
+        [Test]
+        public void Steps_AreCountedAtEveryTenKilometres()
+        {
+            Assert.AreEqual(0, ChaseRules.Step(0f));
+            Assert.AreEqual(0, ChaseRules.Step(9.999f));
+            Assert.AreEqual(1, ChaseRules.Step(10f));
+            Assert.AreEqual(1, ChaseRules.Step(19.999f));
+            Assert.AreEqual(10, ChaseRules.Step(100f));
+            Assert.AreEqual(0, ChaseRules.Step(-30f));
+            Assert.AreEqual(0, ChaseRules.Step(float.NaN));
+        }
+
+        /// <summary>The pace before the steps came in, kept here to compare with.</summary>
+        private static float Before(float km, int generation, float gap, bool down, float grade)
+        {
+            float b = Math.Min(30.5f, 25.5f + 0.3f * Math.Max(0f, km - 5f)) * (float)Math.Pow(1.05, generation);
+            float run;
+            if (down)
+            {
+                run = b * ChaseRules.Band(gap, true);
+            }
+            else
+            {
+                run = Math.Min(b, 30.5f) * ChaseRules.Band(gap, false);
+                if (gap > 300f) run = Math.Min(run, Math.Min(32.9f, Math.Max(b, 32.25f * (float)Math.Pow(1.05, generation))));
+            }
+            return Math.Min(44f, run * BoardSpeed.ChasePace(grade));
+        }
+
+        private static readonly float[] Gaps = { 10f, 100f, 150f, 220f, 300f, 450f, 700f, 900f, 999f };
+
+        [Test]
+        public void BeforeTheFirstStep_TheChaseIsAsItWas()
+        {
+            for (float km = 5f; km < 9.995f; km += 0.0499f)
+            for (int gen = 0; gen <= 4; gen++)
+            foreach (float gap in Gaps)
+            foreach (bool down in new[] { false, true })
+            for (float g = 0f; g <= 0.2301f; g += 0.01f)
+            {
+                float grade = Math.Min(g, 0.23f);
+                Assert.AreEqual(Before(km, gen, gap, down, grade), ChaseRules.Pace(km, gen, gap, down, grade), 1e-3f,
+                    km + " km, generation " + gen + ", " + gap + " m, grade " + grade + (down ? ", down" : ""));
+            }
+        }
+
+        [Test]
+        public void TheChase_IsNeverSlowerThanItWas_AndFasterEveryStep()
+        {
+            for (int gen = 0; gen <= 6; gen++)
+            foreach (float gap in Gaps)
+            foreach (bool down in new[] { false, true })
+            {
+                string at = "generation " + gen + ", " + gap + " m" + (down ? ", down" : "");
+                for (float km = 5f; km <= LongRunKm; km += 0.5f)
+                {
+                    Assert.GreaterOrEqual(ChaseRules.Pace(km, gen, gap, down, Grade), Before(km, gen, gap, down, Grade) - 1e-3f, at + ", " + km + " km");
+                }
+
+                // Every step is felt behind a rider who is up, however little; behind one who is
+                // down until the top pace has grown as far as it does
+                for (int step = 1; step <= 10; step++)
+                {
+                    float last = ChaseRules.Pace(step * 10f - 0.01f, gen, gap, down, Grade);
+                    float next = ChaseRules.Pace(step * 10f, gen, gap, down, Grade);
+                    if (last >= ChaseRules.MaxPace) Assert.AreEqual(ChaseRules.MaxPace, next, 1e-4f, at);
+                    else if (down || gap <= ChaseRules.MatchGap || step < 8) Assert.Greater(next, last, at + ", step " + step);
+                    else Assert.GreaterOrEqual(next, last - 1e-4f, at + ", step " + step);
+                }
+            }
+        }
+
+        [Test]
+        public void ThePaces_AreTheOnesTheStepsWereTunedTo()
+        {
+            // The first Sasquatch on the main grade: at the red line behind a rider who is up...
+            Assert.AreEqual(28.3f, ChaseRules.Pace(9.9f, 0, 300f, false, Grade), 0.05f);
+            Assert.AreEqual(30.3f, ChaseRules.Pace(10f, 0, 300f, false, Grade), 0.05f, "7 % more at the first step");
+            Assert.AreEqual(32.3f, ChaseRules.Pace(20f, 0, 300f, false, Grade), 0.05f);
+            Assert.AreEqual(32.4f, ChaseRules.Pace(30f, 0, 300f, false, Grade), 0.05f);
+            Assert.AreEqual(33.6f, ChaseRules.Pace(100f, 0, 300f, false, Grade), 0.05f);
+
+            // ...and on one who is down
+            Assert.AreEqual(44.0f, ChaseRules.Pace(9.9f, 0, 200f, true, Grade), 0.05f);
+            Assert.AreEqual(46.2f, ChaseRules.Pace(10f, 0, 200f, true, Grade), 0.05f);
+            Assert.AreEqual(48.5f, ChaseRules.Pace(20f, 0, 200f, true, Grade), 0.05f);
+            Assert.AreEqual(50.9f, ChaseRules.Pace(30f, 0, 200f, true, Grade), 0.05f);
         }
 
         [Test]
@@ -93,12 +198,19 @@ namespace Shredsquatch.Tests.Editor
                         {
                             float up = ChaseRules.Pace(km, gen, gap, false, g);
                             float down = ChaseRules.Pace(km, gen, gap, true, g);
-                            Assert.That(up, Is.InRange(0f, ChaseRules.MaxPace));
-                            Assert.That(down, Is.InRange(0f, ChaseRules.MaxPace));
+                            Assert.That(up, Is.InRange(0f, ChaseRules.TopPace(km)));
+                            Assert.That(down, Is.InRange(0f, ChaseRules.TopPace(km)));
                         }
                     }
                 }
             }
+
+            // The top pace grows from today's 158 km/h with the steps, and stays under the 60 m/s
+            // past which the Sasquatch's legs take a move for a teleport
+            Assert.AreEqual(44f, ChaseRules.TopPace(9.9f), 1e-4f);
+            Assert.AreEqual(46.2f, ChaseRules.TopPace(10f), 1e-3f);
+            Assert.AreEqual(ChaseRules.MaxPace, ChaseRules.TopPace(500f), 1e-4f);
+            Assert.Less(ChaseRules.MaxPace, 60f);
             // Nonsense in never gives nonsense out
             float[] odd = { ChaseRules.Pace(float.NaN, 0, 300f, false, 0.2f), ChaseRules.Pace(10f, 0, float.NaN, false, 0.2f),
                 ChaseRules.Pace(10f, 0, 300f, false, float.NaN), ChaseRules.Pace(10f, 0, float.NaN, true, float.NaN) };
@@ -112,43 +224,82 @@ namespace Shredsquatch.Tests.Editor
             // real speed gets away from it; close in, or with the rider down, it is not held
             float g = 0.2f;
             float scale = BoardSpeed.ChasePace(g);
-            Assert.AreEqual(ChaseRules.FarPace * scale, ChaseRules.Pace(20f, 0, 700f, false, g), 1e-3f);
-            Assert.AreEqual(ChaseRules.FarPaceCap * scale, ChaseRules.Pace(30f, 3, 700f, false, g), 1e-3f,
+            Assert.AreEqual(ChaseRules.FarPace * scale, ChaseRules.Pace(9f, 0, 700f, false, g), 1e-3f);
+            Assert.AreEqual(ChaseRules.FarPace * 1.01f * 1.01f * scale, ChaseRules.Pace(20f, 0, 700f, false, g), 1e-3f, "two steps on");
+            Assert.AreEqual(ChaseRules.FarPaceCap * 1.01f * 1.01f * 1.01f * scale, ChaseRules.Pace(30f, 3, 700f, false, g), 1e-3f,
                 "a later, faster one closes faster from far back, up to the far cap");
-            Assert.Greater(ChaseRules.Pace(30f, 1, 700f, false, g), ChaseRules.Pace(30f, 0, 700f, false, g),
+            Assert.AreEqual(ChaseRules.FarPaceMost * scale, ChaseRules.Pace(100f, 3, 700f, false, g), 1e-3f, "and the cap stops growing");
+            Assert.Greater(ChaseRules.Pace(20f, 1, 700f, false, g), ChaseRules.Pace(20f, 0, 700f, false, g),
                 "the next one closes faster from far back");
-            Assert.AreEqual(Math.Min(ChaseRules.MaxPace, ChaseRules.Base(20f, 0) * ChaseRules.DownBand * scale),
+            Assert.AreEqual(Math.Min(ChaseRules.TopPace(20f), ChaseRules.Base(20f, 0) * ChaseRules.DownBand * scale),
                 ChaseRules.Pace(20f, 0, 700f, true, g), 1e-3f);
-            Assert.AreEqual(ChaseRules.Base(20f, 0) * ChaseRules.NearBand * scale, ChaseRules.Pace(20f, 0, 100f, false, g), 1e-3f);
+            Assert.AreEqual(ChaseRules.Ceiling(20f) * ChaseRules.NearBand * scale, ChaseRules.Pace(20f, 0, 100f, false, g), 1e-3f);
             Assert.Greater(ChaseRules.FarPace, ChaseRules.BaseCap, "far back it still closes on a rider at its own pace");
         }
 
         [Test]
         public void AFlawlessRider_HoldsTheRedLine()
         {
-            // Its own pace, banded 1 at the red zone's edge, never out-runs a rider tucked at top speed
-            for (float g = 0.15f; g <= 0.3001f; g += 0.01f)
+            // Its pace, banded 1 at the red zone's edge, never out-runs a rider tucked at top speed
+            // for the first 80 km. From there it hunts from inside the red...
+            for (float g = GentlestGrade; g <= SteepestGrade; g += 0.01f)
             {
-                float rider = BoardSpeed.Top(120f * KmhToMs, g, 1f) / (1f + g * g);
-                Assert.LessOrEqual(ChaseRules.Base(100f, 0) * BoardSpeed.ChasePace(g), rider + 1e-3f, "grade " + g);
+                float rider = TuckSpeed(g);
+                Assert.LessOrEqual(ChaseRules.Pace(RedLineKm - 0.01f, 0, ChaseRules.RedZone, false, g), rider + 1e-3f, "grade " + g);
             }
+            Assert.Greater(ChaseRules.Pace(LongRunKm, 0, ChaseRules.RedZone, false, Grade), TuckSpeed(Grade));
+        }
+
+        [Test]
+        public void AFlawlessTuck_IsNeverRunDown()
+        {
+            // ...but close by it eases off, and there no Sasquatch out-runs a flawless tuck the whole
+            // way to the lodge and on, on the gentlest snow of the course or the steepest
+            for (float km = 5f; km <= LongRunKm + 20f; km += 0.5f)
+            for (int gen = 0; gen <= 8; gen += 2)
+            for (float g = GentlestGrade; g <= SteepestGrade; g += 0.01f)
+            foreach (float gap in new[] { 0f, 75f, ChaseRules.NearGap })
+            {
+                Assert.Less(ChaseRules.Pace(km, gen, gap, false, g), TuckSpeed(g), km + " km, generation " + gen + ", grade " + g + ", " + gap + " m");
+            }
+
+            // At the steepest, late in a long run: 28.1 m/s against the tuck's 30.9 down the course
+            Assert.AreEqual(28.15f, ChaseRules.Pace(LongRunKm, 0, 100f, false, 0.45f), 0.05f);
+            Assert.AreEqual(30.9f, TuckSpeed(0.45f), 0.05f);
+        }
+
+        [Test]
+        public void SteepSnow_SlowsItOnlyBehindARiderWhoIsUp()
+        {
+            Assert.AreEqual(1f, ChaseRules.SlopeShare(0f), 1e-6f);
+            Assert.AreEqual(1f, ChaseRules.SlopeShare(0.23f), 1e-6f);
+            Assert.AreEqual(1f, ChaseRules.SlopeShare(float.NaN), 1e-6f);
+            Assert.AreEqual(1.0529f / 1.2025f, ChaseRules.SlopeShare(0.45f), 1e-4f);
+            Assert.AreEqual(ChaseRules.SlopeShare(0.45f), ChaseRules.SlopeShare(-0.45f), 1e-6f);
+
+            Assert.AreEqual(ChaseRules.Ceiling(50f) * ChaseRules.NearBand * BoardSpeed.ChasePace(0.45f) * ChaseRules.SlopeShare(0.45f),
+                ChaseRules.Pace(50f, 0, 100f, false, 0.45f), 1e-3f);
+            Assert.AreEqual(Math.Min(ChaseRules.TopPace(10f), ChaseRules.Base(10f, 0) * ChaseRules.DownBand * BoardSpeed.ChasePace(0.45f)),
+                ChaseRules.Pace(10f, 0, 100f, true, 0.45f), 1e-3f, "a fall costs as much on steep snow");
         }
 
         [Test]
         public void EveryGeneration_LetsAFlawlessTuckHoldTheRedLine_AndGoldSkisGetAway()
         {
             // However many Sasquatches came before, the one at the red zone's edge never out-runs a
-            // flawless tuck, and far back it never out-runs a gold-ski tuck, on every grade
+            // flawless tuck for the first 80 km, and far back it never out-runs a gold-ski tuck for
+            // the first 40 (after that it takes stomps or Nitro as well), on every grade
             for (int gen = 0; gen <= 6; gen++)
             {
-                for (float km = 5f; km <= 100f; km += 2.5f)
+                for (float km = 5f; km < RedLineKm; km += 2.5f)
                 {
-                    for (float g = 0.15f; g <= 0.3001f; g += 0.01f)
+                    for (float g = GentlestGrade; g <= SteepestGrade; g += 0.01f)
                     {
                         float flawless = TuckSpeed(g);
                         float gold = BoardSpeed.Top(120f * KmhToMs, g, SpeedPerks.GoldSkisScale) / (1f + g * g);
                         string at = "generation " + gen + ", " + km + " km, grade " + g;
                         Assert.LessOrEqual(ChaseRules.Pace(km, gen, ChaseRules.RedZone, false, g), flawless + 1e-3f, at);
+                        if (km >= GoldKm) continue;
                         foreach (float gap in new[] { 700f, 900f, 999f })
                         {
                             Assert.Less(ChaseRules.Pace(km, gen, gap, false, g), gold, at + ", " + gap + " m");

@@ -119,8 +119,10 @@ namespace Shredsquatch.Art
                 rim[k] = new Vec3(c * radius, top, s * radius);
             }
 
-            b.Paint(BarkPart, BarkColor);
+            b.Paint(BarkPart, BarkColor).Texture(ArtTexture.Bark);
+            b.Grain(0f, 1f, 0f);
             Band(b, foot, rim, Vec3.Zero, Vec3.Zero);
+            b.GrainAsDrawn();
 
             b.Paint(CutPart, CutColor);
             Fan(b, rim, Vec3.Up);
@@ -169,8 +171,10 @@ namespace Shredsquatch.Art
                 tip[k] = new Vec3(c * radius * LogTaper, axis + s * radius * LogTaper, half);
             }
 
-            b.Paint(BarkPart, BarkColor);
+            b.Paint(BarkPart, BarkColor).Texture(ArtTexture.Bark);
+            b.Grain(0f, 0f, 1f);
             Band(b, butt, tip, new Vec3(0f, axis, -half), new Vec3(0f, axis, half));
+            b.GrainAsDrawn();
 
             b.Paint(CutPart, CutColor);
             Fan(b, butt, new Vec3(0f, 0f, -1f));

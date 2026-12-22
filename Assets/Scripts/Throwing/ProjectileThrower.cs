@@ -244,6 +244,7 @@ namespace Shredsquatch.Throwing
 
             FindParts();
             ResolveAmmo();
+            CourseOrigin.Shifted += HandleShifted;
         }
 
         private void OnEnable()
@@ -270,9 +271,32 @@ namespace Shredsquatch.Throwing
 
         private void OnDestroy()
         {
+            CourseOrigin.Shifted -= HandleShifted;
             GameSettings.Changed -= HandleSettingsChanged;
             Hook(null);
             if (_pool != null) Destroy(_pool.gameObject);
+        }
+
+        // The world moved: what is in the air and what has just landed goes with it
+        private void HandleShifted(Vector3 delta)
+        {
+            ThrowRecord last = LastThrow;
+            last.Origin += delta;
+            last.Target += delta;
+            LastThrow = last;
+
+            for (int i = 0; i < _shots.Length; i++)
+            {
+                if (!_shots[i].Live) continue;
+                _shots[i].Position += delta;
+                _shots[i].Shooter += delta;
+                if (_shotViews[i] != null) _shotViews[i].position += delta;
+            }
+
+            for (int i = 0; i < _splats.Length; i++)
+            {
+                if (_splats[i].Live && _splatViews[i] != null) _splatViews[i].position += delta;
+            }
         }
 
         private void ExcludeLayer(string layerName, int fallback)
@@ -546,6 +570,8 @@ namespace Shredsquatch.Throwing
             record.Along = along;
             record.Speed = speed;
             LastThrow = record;
+            RunStats run = GameManager.Instance != null ? GameManager.Instance.LiveRun : null;
+            if (run != null) run.Throws++;
 
             if (_rider != null) _rider.PlayThrow();
 
@@ -1145,6 +1171,9 @@ namespace Shredsquatch.Throwing
                     reacted = Daze(sasquatch);  // its fur still gets the burst
                 }
             }
+
+            RunStats run = reacted && GameManager.Instance != null ? GameManager.Instance.LiveRun : null;
+            if (run != null) run.Hits++;
 
             if (splat) ShowSplat(shot.Ammo, point, normal);
             if (!reacted)

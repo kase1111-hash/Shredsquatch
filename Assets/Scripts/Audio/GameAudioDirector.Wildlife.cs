@@ -36,6 +36,7 @@ namespace Shredsquatch.Audio
             if (_hearingWildlife) return;
 
             WildlifeEvents.Happened += HandleWildlife;
+            CourseOrigin.Shifted += HandleShifted;
             _hearingWildlife = true;
         }
 
@@ -45,7 +46,15 @@ namespace Shredsquatch.Audio
             if (!_hearingWildlife) return;
 
             WildlifeEvents.Happened -= HandleWildlife;
+            CourseOrigin.Shifted -= HandleShifted;
             _hearingWildlife = false;
+        }
+
+        // The world moved: the call still waiting, and the bear's last words, go with their places
+        private void HandleShifted(Vector3 delta)
+        {
+            _extraPosition += delta;
+            if (_bearMouth != null) _bearMouth.position += delta;
         }
 
         private void HandleWildlife(WildlifeNews news)

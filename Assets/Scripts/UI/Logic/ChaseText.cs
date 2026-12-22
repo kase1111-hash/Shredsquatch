@@ -23,6 +23,14 @@ namespace Shredsquatch.UI
         /// <summary>How long an escape or a give-up is announced, seconds.</summary>
         public const float LostSeconds = 3f;
 
+        /// <summary>
+        /// Every ten kilometres: the bonus, and a faster Sasquatch from there. The title is longer
+        /// than the box at the announcements' size, so it is written smaller (AnnounceRules.TitleSize).
+        /// </summary>
+        public const string SweatTitle = "YOU'VE WORKED UP A SWEAT";
+        public const string SweatSubtitle = "Here's some points. Success is attractive.";
+        public const float SweatSeconds = 4.5f;
+
         /// <summary>Under "WIPEOUT!" while a Sasquatch hunts.</summary>
         public const string WipeoutSubtitle = "It's coming!";
 

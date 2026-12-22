@@ -12,7 +12,10 @@ namespace Shredsquatch.Wildlife
         /// <summary>No animal is placed before the rider has come this far down (test spots and the start line stay empty).</summary>
         public const float StartZ = 500f;
 
-        /// <summary>No animal is placed past this: the glacier's features start 200 m further down (the NPC riders' limit too).</summary>
+        /// <summary>
+        /// No animal is placed past this on the mountain: the glacier's features start 200 m further
+        /// down (the NPC riders' limit too). Further down they live on the stretches WildlifeRange gives.
+        /// </summary>
         public const float LimitZ = (float)(GlacierLayout.StartZ - GlacierLayout.FeatureMargin);
 
         /// <summary>Animals leave once they are this far from the rider (unless a species says otherwise, like the chased bear).</summary>
@@ -53,7 +56,7 @@ namespace Shredsquatch.Wildlife
         public const int SaltBearSide = 116;
         public const int SaltBearChance = 117;
 
-        /// <summary>Every salt above, for the test that keeps them unique.</summary>
+        /// <summary>Every salt from 101 to 119, for the test that keeps them unique.</summary>
         public static readonly int[] Salts =
         {
             SaltElkSchedule, SaltElkPlace, SaltElkSide, SaltElkHerd, SaltElkChance,
@@ -61,5 +64,9 @@ namespace Shredsquatch.Wildlife
             SaltBirdTree, SaltBirdFlock, SaltBirdChance,
             SaltBearSchedule, SaltBearPlace, SaltBearSide, SaltBearChance
         };
+
+        // The high country's own rolls: a stretch's first herd and a cycle's bear (280-284, 282 on are spare)
+        public const int SaltElkStretch = 280;
+        public const int SaltBearCycle = 281;
     }
 }

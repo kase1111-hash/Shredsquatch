@@ -31,6 +31,9 @@ namespace Shredsquatch.Wildlife
         public const float FirstMax = 1100f;
         public const float GapMin = 900f;
         public const float GapMax = 1600f;
+
+        /// <summary>A high-country stretch's first herd is due at most this far into it.</summary>
+        public const float FirstInStretch = 600f;
         public const float RetryStep = 50f;
         public const float AheadMin = 140f;
         public const float AheadMax = 260f;
@@ -83,10 +86,23 @@ namespace Shredsquatch.Wildlife
             return Lerp(GapMin, GapMax, TerrainFeatures.U01(seed, Key(triedZ), 1, WildlifeRules.SaltElkSchedule));
         }
 
-        /// <summary>The rider has come far enough for the next herd, and there is still room for one before the glacier.</summary>
+        /// <summary>
+        /// The rider is at riderZ. On coming onto a stretch of the high country the herds that were
+        /// due before it are let go and its first is rolled afresh, FirstInStretch into it at most.
+        /// </summary>
+        public void Reach(int seed, float riderZ)
+        {
+            if (riderZ < NextZ || !WildlifeRange.TryGetStretch(riderZ, out double start, out _) || NextZ >= start) return;
+
+            float from = (float)start;
+            _keyZ = from + Lerp(0f, FirstInStretch, TerrainFeatures.U01(seed, Key(from), 0, WildlifeRules.SaltElkStretch));
+            NextZ = _keyZ;
+        }
+
+        /// <summary>The rider has come far enough for the next herd, and there is still room for one before the end of its snow.</summary>
         public bool IsDue(float riderZ)
         {
-            return riderZ >= NextZ && riderZ + AheadMin <= WildlifeRules.LimitZ;
+            return riderZ >= NextZ && riderZ + AheadMin <= WildlifeRange.End(riderZ);
         }
 
         /// <summary>The spot for the herd tried now, with the rider at (riderX, riderZ).</summary>
@@ -98,8 +114,9 @@ namespace Shredsquatch.Wildlife
         /// <summary>The spot for the herd tried at key (the scheduled z in whole metres) with the rider at (riderX, riderZ).</summary>
         public static ElkSpot SpotAt(int seed, int key, float riderX, float riderZ)
         {
+            var end = (float)WildlifeRange.End(riderZ);
             float ahead = Lerp(AheadMin, AheadMax, TerrainFeatures.U01(seed, key, 0, WildlifeRules.SaltElkPlace));
-            ahead = Math.Min(ahead, Math.Max(AheadMin, WildlifeRules.LimitZ - riderZ));
+            ahead = Math.Min(ahead, Math.Max(AheadMin, end - riderZ));
 
             float side = TerrainFeatures.U01(seed, key, 0, WildlifeRules.SaltElkSide) < 0.5 ? -1f : 1f;
             float offset = Lerp(SideMin, SideMax, TerrainFeatures.U01(seed, key, 1, WildlifeRules.SaltElkSide));
@@ -111,7 +128,7 @@ namespace Shredsquatch.Wildlife
             return new ElkSpot
             {
                 X = riderX + side * offset,
-                Z = Math.Min(riderZ + ahead, WildlifeRules.LimitZ),
+                Z = Math.Min(riderZ + ahead, end),
                 Count = ElkRules.HerdSize(TerrainFeatures.U01(seed, key, 0, WildlifeRules.SaltElkHerd)),
                 Yaw = ElkRules.Wrap180(yaw),
                 Key = key
@@ -140,13 +157,13 @@ namespace Shredsquatch.Wildlife
         /// Where the middle of a herd rolled at spotZ stands, with the rider at riderZ and the fog
         /// hiding a new thing fogHidden metres along the view (MaxValue: no fog): where it was
         /// rolled when that is past the fog, else FogMargin past the fog line (taken as no further
-        /// than FogReach), so nobody sees it appear; never past WildlifeRules.LimitZ.
+        /// than FogReach), so nobody sees it appear; never past the end of the animals' snow there.
         /// </summary>
         public static float PastFog(float spotZ, float riderZ, float fogHidden)
         {
             float fog = float.IsNaN(fogHidden) ? FogReach : Math.Min(fogHidden, FogReach);
             float clear = riderZ + fog + FogMargin;
-            return spotZ >= clear ? spotZ : Math.Min(clear, WildlifeRules.LimitZ);
+            return spotZ >= clear ? spotZ : Math.Min(clear, (float)WildlifeRange.End(riderZ));
         }
 
         private static int Key(float z)

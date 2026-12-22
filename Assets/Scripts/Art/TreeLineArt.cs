@@ -112,6 +112,19 @@ namespace Shredsquatch.Art
         private static readonly ArtModel[] Models = new ArtModel[ShapeCount * Variants];
 
         /// <summary>
+        /// The second tier of a glade tree height metres tall, in its lighter shape when light: its base
+        /// above the tree's foot, the height of its point above that base, and the radius of the base
+        /// (m). Where birds sit.
+        /// </summary>
+        public static void GladeSecondTier(float height, bool light, out float baseY, out float apex, out float radius)
+        {
+            float scale = height / ReferenceHeight;
+            baseY = (light ? FarBase : TierBase)[1] * scale;
+            apex = (light ? FarApex : TierApex)[1] * scale;
+            radius = (light ? FarRadius : GladeRadius)[1] * scale;
+        }
+
+        /// <summary>
         /// The model of a role's variant (any variant number wraps round), built once at
         /// ReferenceHeight; light gives the lighter shape the Low quality level draws it with.
         /// </summary>
@@ -157,6 +170,7 @@ namespace Shredsquatch.Art
                 AddPart(result.Understorey, ForestArt.BarkPart, Bark, NeedleSmoothness),
                 AddPart(result.Understorey, GroundScatter.SnowPart, Snow, SnowSmoothness)
             };
+            parts[3].Texture = ArtTexture.Bark;
             if (trees == null || trees.Count == 0 || groundHeight == null) return result;
 
             // The trees kept first come first, in a fixed order
@@ -225,6 +239,7 @@ namespace Shredsquatch.Art
                     ArtPart from = model.Parts[p];
                     ArtPart to = parts[PartIndex(from.Name)];
 
+                    to.CarryUvs(from, 0, from.Vertices.Count);
                     for (int v = 0; v < from.Vertices.Count; v++)
                     {
                         Vec3 a = from.Vertices[v];
@@ -295,19 +310,19 @@ namespace Shredsquatch.Art
             {
                 case Shape.Tall:
                     // A tall dark spruce: every tier closed underneath, as the tunnels see them from below
-                    b.Paint(ForestArt.BarkPart, Bark).Tube(new Vec3(0f, -TrunkFoot, 0f), new Vec3(0f, TallTrunkTop, 0f), 0.45f, 0.28f, 5,
+                    b.Paint(ForestArt.BarkPart, Bark).Texture(ArtTexture.Bark).Tube(new Vec3(0f, -TrunkFoot, 0f), new Vec3(0f, TallTrunkTop, 0f), 0.45f, 0.28f, 5,
                         false, false);
                     Tiers(b, ref random, TierBase, TierApex, TallRadius, 6, 3, ForestArt.SprucePart, SpruceGreen, TallSnowFrom);
                     break;
                 case Shape.Glade:
                     // A lighter fir column: only its lowest tier closed underneath
-                    b.Paint(ForestArt.BarkPart, Bark).Tube(new Vec3(0f, -TrunkFoot, 0f), new Vec3(0f, GladeTrunkTop, 0f), 0.38f, 0.24f, 4,
+                    b.Paint(ForestArt.BarkPart, Bark).Texture(ArtTexture.Bark).Tube(new Vec3(0f, -TrunkFoot, 0f), new Vec3(0f, GladeTrunkTop, 0f), 0.38f, 0.24f, 4,
                         false, false);
                     Tiers(b, ref random, TierBase, TierApex, GladeRadius, 5, 1, ForestArt.FirPart, FirGreen, GladeSnowFrom);
                     break;
                 default:
                     // The rows behind: two open tiers, no snow
-                    b.Paint(ForestArt.BarkPart, Bark).Tube(new Vec3(0f, -TrunkFoot, 0f), new Vec3(0f, FarTrunkTop, 0f), 0.40f, 0.26f, 3,
+                    b.Paint(ForestArt.BarkPart, Bark).Texture(ArtTexture.Bark).Tube(new Vec3(0f, -TrunkFoot, 0f), new Vec3(0f, FarTrunkTop, 0f), 0.40f, 0.26f, 3,
                         false, false);
                     Tiers(b, ref random, FarBase, FarApex, FarRadius, 4, 0, ForestArt.PinePart, PineGreen, 0f);
                     break;

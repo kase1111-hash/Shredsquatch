@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using Shredsquatch.Core;
 using Shredsquatch.Terrain;
 
 namespace Shredsquatch.Player
@@ -36,24 +37,27 @@ namespace Shredsquatch.Player
             if (terrain != null)
             {
                 int seed = terrain.Seed;
-                if (StructureLayout.Blocks(seed, terrain.Features, snow.x, snow.z)) return false;
+                double z = CourseOrigin.CourseZ(snow.z);
+                if (StructureLayout.Blocks(seed, terrain.Features, snow.x, z)) return false;
+                if (SectionLayouts.BlocksRider(seed, terrain.Features, snow.x, z)) return false;
+                if (CragLayout.Blocks(seed, terrain.Features, snow.x, z, RiderRelocation.Reach + 1)) return false;
 
                 // In town: never in a traffic lane, a shop or a parked car's slot (sidewalks and back lanes are fine)
-                if (!TownLayout.IsOpenGround(seed, snow.x, snow.z)) return false;
+                if (!TownLayout.IsOpenGround(seed, snow.x, z)) return false;
 
                 // As PowerupSpawner.MayNearCrevasse: no crevasse comes near anything above the glacier
-                if (snow.z >= GlacierLayout.StartZ + GlacierLayout.CrevasseInset - GlacierLayout.KeepOut
-                    && GlacierLayout.NearCrevasse(seed, terrain.Features, snow.x, snow.z, GlacierLayout.KeepOut)) return false;
+                if (z >= GlacierLayout.StartZ + GlacierLayout.CrevasseInset - GlacierLayout.KeepOut
+                    && GlacierLayout.NearCrevasse(seed, terrain.Features, snow.x, z, GlacierLayout.KeepOut)) return false;
 
-                switch (CourseMap.SectionAt(snow.z))
+                switch (CourseMap.SectionAt(z))
                 {
                     case CourseSection.Couloir:
-                        if (!CourseMap.TryGetGully(seed, snow.x, snow.z, out CouloirGully g) || !g.OnFloor) return false;
+                        if (!CourseMap.TryGetGully(seed, snow.x, z, out CouloirGully g) || !g.OnFloor) return false;
                         if (onFloorOnly && (snow.x < g.FloorLeftX + RiderRelocation.GullyMargin
                             || snow.x > g.FloorRightX - RiderRelocation.GullyMargin)) return false;
                         break;
                     case CourseSection.TreeLine:
-                        if (CourseMap.NearestTree(seed, snow.x, snow.z, RiderRelocation.TreeClear, trees) < RiderRelocation.TreeClear) return false;
+                        if (CourseMap.NearestTree(seed, snow.x, z, RiderRelocation.TreeClear, trees) < RiderRelocation.TreeClear) return false;
                         break;
                 }
             }
@@ -75,8 +79,10 @@ namespace Shredsquatch.Player
         /// The nearest open snow to from, downhill or beside it (RiderRelocation.Spot order): in the
         /// couloir round the nearest floor x (CourseMap.NearestFloorX, margin 3), in the tree line round
         /// the nearest clear line (CourseMap.NearestClearX), in town round the nearest safe x
-    /// (TownLayout.NearestSafeX: a sidewalk). feet is where the rider's feet go (the rest
-        /// gap plus RiderRelocation.Lift over the snow). False when none of the 50 spots will do.
+        /// (TownLayout.NearestSafeX: a sidewalk), in the boulder field round the nearest creek that runs right
+        /// through (BoulderFieldLayout.NearestCreekX). feet is where the rider's feet go (the rest
+        /// gap plus RiderRelocation.Lift over the snow). A spot on the far side of a wall or a fence from the
+        /// rider (IndoorFloor.WallBetween) only when no other will do. False when none of the 50 spots will.
         /// </summary>
         public static bool TryFind(SnowboardPhysics physics, Vector3 from, Transform rider, Collider[] buffer,
             List<TreeLineTree> trees, float radius, float skin, out Vector3 feet)
@@ -84,26 +90,35 @@ namespace Shredsquatch.Player
             feet = from;
             TerrainGenerator terrain = physics.Terrain;
             double centreX = from.x;
+            double courseZ = CourseOrigin.CourseZ(from.z);
             if (terrain != null)
             {
-                CourseSection section = CourseMap.SectionAt(from.z);
-                if (section == CourseSection.Couloir) centreX = CourseMap.NearestFloorX(terrain.Seed, from.x, from.z, RiderRelocation.GullyMargin);
-                else if (section == CourseSection.TreeLine) centreX = CourseMap.NearestClearX(terrain.Seed, from.x, from.z);
-                else if (section == CourseSection.Town) centreX = TownLayout.NearestSafeX(terrain.Seed, from.x, from.z);
+                CourseSection section = CourseMap.SectionAt(courseZ);
+                if (section == CourseSection.Couloir) centreX = CourseMap.NearestFloorX(terrain.Seed, from.x, courseZ, RiderRelocation.GullyMargin);
+                else if (section == CourseSection.TreeLine) centreX = CourseMap.NearestClearX(terrain.Seed, from.x, courseZ);
+                else if (section == CourseSection.Town) centreX = TownLayout.NearestSafeX(terrain.Seed, from.x, courseZ);
+                else if (section == CourseSection.Boulders && terrain.Features != null && terrain.Features.Sections)
+                    centreX = BoulderFieldLayout.NearestCreekX(terrain.Seed, from.x, courseZ);
             }
 
             int groundMask = physics.GroundMask;
+            bool beyond = false;
             for (int i = 0; i < RiderRelocation.Count; i++)
             {
                 RiderRelocation.Spot(i, out float dx, out float dz);
-                float x = (float)centreX + dx;
+                // Down the couloir the spots follow the gully round its bends (a straight line meets the wall)
+                double lineX = terrain != null && dz > 0f ? CourseMap.AlongGully(terrain.Seed, centreX, courseZ, courseZ + dz) : centreX;
+                float x = (float)lineX + dx;
                 float z = from.z + dz;
                 if (!TrySnowAt(x, z, from.y, groundMask, out RaycastHit hit)) continue;
                 if (!IsOpen(terrain, hit.point, rider, buffer, trees, true)) continue;
+                bool walled = rider != null && IndoorFloor.WallBetween(rider.position, hit.point);
+                if (walled && beyond) continue;
                 feet = hit.point + Vector3.up * (CrestPop.RestGap(radius, skin, hit.normal.y) + RiderRelocation.Lift);
-                return true;
+                if (!walled) return true;
+                beyond = true;
             }
-            return false;
+            return beyond;
         }
     }
 }

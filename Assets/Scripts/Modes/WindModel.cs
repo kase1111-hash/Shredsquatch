@@ -71,6 +71,19 @@ namespace Shredsquatch.Modes
             GustStarted = false;
         }
 
+        /// <summary>
+        /// The rider is sheltered: no gust blows and none is on its way. The next is a whole calm spell
+        /// and its warning after the wind is stepped again.
+        /// </summary>
+        public void Lull()
+        {
+            Phase = GustPhase.Calm;
+            _timer = MinCalm;
+            Strength = 0f;
+            WarningStarted = false;
+            GustStarted = false;
+        }
+
         /// <summary>Peak sideways push (m/s) of a gust at a distance down the mountain.</summary>
         public static float PeakPush(float distanceKm)
         {

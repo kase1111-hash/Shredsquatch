@@ -5,6 +5,8 @@ using Shredsquatch.Audio.Synth;
 using Shredsquatch.Core;
 using Shredsquatch.Player;
 using Shredsquatch.Procedural;
+using Shredsquatch.Terrain;
+using Shredsquatch.Tracks;
 using Shredsquatch.UI;
 
 namespace Shredsquatch.Modes
@@ -12,7 +14,7 @@ namespace Shredsquatch.Modes
     /// <summary>
     /// Avalanche Mode. Boulders roll down from behind the rider in waves: each wave is announced
     /// by an alarm and a warning on the side of the screen it will pass, rumbles louder as it
-    /// closes, flattens the trees in its path, and wipes the rider out if it catches them.
+    /// closes, flattens the trees in its path, breaks on a crag, and wipes the rider out if it catches them.
     /// AvalancheSim decides everything; this gives the boulders bodies and acts on what happens.
     /// </summary>
     public class AvalancheDirector : MonoBehaviour
@@ -30,6 +32,8 @@ namespace Shredsquatch.Modes
         private const float GroundProbeHeight = 60f;
         private const float GroundProbeDepth = 200f;
         private const float SmashSoundRange = 70f;
+        private const float CragShare = 0.5f;           // of its radius: how near a boulder's middle comes to a crag before it breaks on it
+        private const int BurstPuffs = 10;
         private const float FadeDistance = 25f;         // shrinks away over the last metres before it is removed
 
         private AvalancheSim _sim;
@@ -39,19 +43,36 @@ namespace Shredsquatch.Modes
         private readonly List<int> _stale = new List<int>();
         private readonly Collider[] _overlaps = new Collider[16];
 
+        private TerrainGenerator _terrain;
         private Transform _rider;
         private SnowboardPhysics _physics;
         private CrashHandler _crash;
         private Material _rockMaterial;
         private int _groundMask;
         private bool _active;
+        private readonly IndoorHold _indoors = new IndoorHold(WindShelter.AfterSeconds);   // no boulders in the lodge
         private float _lastSmashSound = -10f;
 
         private void Awake()
         {
-            _sim = new AvalancheSim(_seed);
+            _sim = new AvalancheSim(_seed) { Blocked = OnCrag };
             _groundMask = LayerMask.GetMask("Ground");
             if (_groundMask == 0) _groundMask = ~0;
+            CourseOrigin.Shifted += HandleShifted;
+        }
+
+        // The world moved: the boulders, and the snow under them, go with it
+        private void HandleShifted(Vector3 delta)
+        {
+            _sim.Shift(delta.z);
+            _stale.Clear();
+            foreach (KeyValuePair<int, Transform> pair in _bodies)
+            {
+                if (pair.Value != null) pair.Value.position += delta;
+                _stale.Add(pair.Key);
+            }
+            for (int i = 0; i < _stale.Count; i++) _ground[_stale[i]] += delta.y;
+            _stale.Clear();
         }
 
         private void Start()
@@ -64,6 +85,7 @@ namespace Shredsquatch.Modes
 
         private void OnDestroy()
         {
+            CourseOrigin.Shifted -= HandleShifted;
             if (GameManager.Instance != null)
             {
                 GameManager.Instance.OnRunStarted -= HandleRunStarted;
@@ -79,9 +101,21 @@ namespace Shredsquatch.Modes
             _crash = player != null ? player.GetComponent<CrashHandler>() : null;
         }
 
+        /// <summary>The terrain whose crags the boulders break on.</summary>
+        public void SetTerrain(TerrainGenerator terrain)
+        {
+            _terrain = terrain;
+        }
+
+        private bool OnCrag(float x, float z, float radius)
+        {
+            return _terrain != null && CragLayout.Blocks(_terrain.Seed, _terrain.Features, x, CourseOrigin.CourseZ(z), radius * CragShare);
+        }
+
         private void HandleRunStarted()
         {
             if (_sim != null) _sim.Reset();
+            _indoors.Reset();
             ReleaseAllBodies();
         }
 
@@ -104,6 +138,15 @@ namespace Shredsquatch.Modes
             if (gm.CurrentState != GameState.Playing) return;
             _active = true;
 
+            // In a building, and for a moment after: none is sent, and those on their way are gone
+            // (they know nothing of walls and would roll straight through the halls)
+            if (_indoors.Step(IndoorZone.Current != null, Time.deltaTime))
+            {
+                _sim.Clear();
+                if (_bodies.Count > 0) ReleaseAllBodies();
+                return;
+            }
+
             Vector3 riderPosition = _rider.position;
             Vector3 velocity = _physics.Velocity;
             bool down = _crash != null && (_crash.IsInRagdoll || _crash.IsRecovering || _crash.IsInvincible);
@@ -122,6 +165,7 @@ namespace Shredsquatch.Modes
 
             if (_sim.Spawned.Count > 0) Play(SoundId.BoulderWarning, WarningVolume);
             HandleEvents(riderPosition);
+            BreakOnCrags(riderPosition);
             SyncBodies(riderPosition);
             Warn(rider);
         }
@@ -146,20 +190,36 @@ namespace Shredsquatch.Modes
 
                     case BoulderOutcome.NearMiss:
                         Shake(1.5f);
-                        Score("Close Call", _closeCallPoints);
+                        Score("Close Call", _closeCallPoints, ScoreSource.RockCloseCall);
                         break;
 
                     case BoulderOutcome.Hopped:
-                        Score("Boulder Hop", _hopPoints);
+                        Score("Boulder Hop", _hopPoints, ScoreSource.BoulderHop);
                         break;
                 }
             }
         }
 
-        private void Score(string bonusName, int points)
+        // Those that rolled into a crag: a crack and a burst of powder where each was. SyncBodies takes the bodies away
+        private void BreakOnCrags(Vector3 riderPosition)
+        {
+            IReadOnlyList<Boulder> broken = _sim.Broken;
+            for (int i = 0; i < broken.Count; i++)
+            {
+                // No body yet: sent this very frame, far up the hill
+                if (!_bodies.TryGetValue(broken[i].Id, out Transform body) || body == null) continue;
+
+                Vector3 at = body.position;
+                float distance = Vector3.Distance(at, riderPosition);
+                if (distance < SmashSoundRange) Play(SoundId.BoulderImpact, Mathf.InverseLerp(SmashSoundRange, 10f, distance));
+                if (SnowDust.Instance != null) SnowDust.Instance.Puff(at, Vector3.zero, BurstPuffs, 2f * broken[i].Radius, 5f);
+            }
+        }
+
+        private void Score(string bonusName, int points, ScoreSource source)
         {
             // A bonus, not a trick: it must not raise "tricks landed" on the results screen
-            GameManager.Instance?.AddBonusScore(points);
+            GameManager.Instance?.AddBonusScore(points, source);
             if (HUDController.Instance != null) HUDController.Instance.ShowBonus(bonusName, points);
             Play(SoundId.TrickSmall);
         }

@@ -103,6 +103,23 @@ namespace Shredsquatch.Modes
             _terrain = terrain;
         }
 
+        private void Awake()
+        {
+            CourseOrigin.Shifted += HandleShifted;
+        }
+
+        // The world moved: the vehicles, and the snow under them, go with it
+        private void HandleShifted(Vector3 delta)
+        {
+            _sim?.SetOrigin(CourseOrigin.OffsetZ);
+            foreach (KeyValuePair<int, Body> pair in _bodies)
+            {
+                Body body = pair.Value;
+                body.Ground += delta.y;
+                if (body.Root != null) body.Root.position += delta;
+            }
+        }
+
         private void Start()
         {
             if (GameManager.Instance != null) GameManager.Instance.OnRunStarted += HandleRunStarted;
@@ -110,6 +127,7 @@ namespace Shredsquatch.Modes
 
         private void OnDestroy()
         {
+            CourseOrigin.Shifted -= HandleShifted;
             if (GameManager.Instance != null) GameManager.Instance.OnRunStarted -= HandleRunStarted;
             _riderInTown = false;
         }
@@ -132,6 +150,7 @@ namespace Shredsquatch.Modes
             if (_sim == null || _sim.TownSeed != courseSeed)
             {
                 _sim = new TrafficSim((int)TerrainFeatures.Hash(courseSeed, 0, 0, SaltTraffic), courseSeed);
+                _sim.SetOrigin(CourseOrigin.OffsetZ);
                 ReleaseAllBodies();
             }
             return true;
@@ -168,7 +187,7 @@ namespace Shredsquatch.Modes
             Vector3 position = _rider.position;
             TerrainFeatureSettings features = _terrain.Features;
             bool sections = features == null || (features.Enabled && features.Sections);
-            if (!sections || !TownLayout.TryGetTown(position.z, out _, out _))
+            if (!sections || !TownLayout.TryGetTown(CourseOrigin.CourseZ(position.z), out _, out _))
             {
                 if (_inTown)
                 {
@@ -249,7 +268,7 @@ namespace Shredsquatch.Modes
                     case VehicleOutcome.Hopped:
                     {
                         int points = plow ? PlowHopPoints : CarHopPoints;
-                        GameManager.Instance?.AddBonusScore(points);
+                        GameManager.Instance?.AddBonusScore(points, plow ? ScoreSource.PlowHop : ScoreSource.CarHop);
                         TrafficEvents.Raise(new TrafficNews(plow ? TrafficMoment.PlowHop : TrafficMoment.CarHop, points, e.X, y, e.Z, plow));
                         break;
                     }
@@ -257,7 +276,7 @@ namespace Shredsquatch.Modes
                     case VehicleOutcome.CloseCall:
                         if (Time.time < _nextCloseCall) break;
                         _nextCloseCall = Time.time + CloseCallCooldown;
-                        GameManager.Instance?.AddBonusScore(CloseCallPoints);
+                        GameManager.Instance?.AddBonusScore(CloseCallPoints, ScoreSource.TrafficCloseCall);
                         TrafficEvents.Raise(new TrafficNews(TrafficMoment.CloseCall, CloseCallPoints, e.X, y, e.Z, plow));
                         break;
 
@@ -382,7 +401,7 @@ namespace Shredsquatch.Modes
             }
 
             // A new body: the vehicle's model, its glowing lights dimmed by day with the town's
-            Material template = _terrain != null ? _terrain.SnowMaterial : null;
+            Material template = _terrain != null ? _terrain.PlainMaterial : null;
             ArtModel model = look == PlowLook
                 ? CarArt.Build(VehicleKind.Plow, 0, 0)
                 : CarArt.Build(look / CarArt.Paints == 2 ? VehicleKind.Van : VehicleKind.Car, look / CarArt.Paints, look % CarArt.Paints);

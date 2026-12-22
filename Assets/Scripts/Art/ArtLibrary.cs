@@ -158,7 +158,7 @@ namespace Shredsquatch.Art
             b.RotateZ(lean);
 
             float trunkTop = height * 0.30f;
-            b.Paint("bark", Bark).Tube(Vec3.Zero, new Vec3(0f, trunkTop, 0f), 0.27f, 0.17f, 7, true, false);
+            b.Paint("bark", Bark).Texture(ArtTexture.Bark).Tube(Vec3.Zero, new Vec3(0f, trunkTop, 0f), 0.27f, 0.17f, 7, true, false);
 
             // Tiers overlap by nearly half, and the crown stops short of the full height so the
             // bare leader shows above the last of them
@@ -271,7 +271,7 @@ namespace Shredsquatch.Art
             float height = 3.5f + 0.4f * variant;
             Vec3 top = new Vec3(random.Range(-0.15f, 0.15f), height, random.Range(-0.1f, 0.1f));
 
-            b.Paint("wood", DeadWood).Tube(Vec3.Zero, top, 0.22f, 0.12f, 7, true, true);
+            b.Paint("wood", DeadWood).Texture(ArtTexture.Bark).Tube(Vec3.Zero, top, 0.22f, 0.12f, 7, true, true);
 
             // The splintered top
             for (int i = 0; i < 3; i++)
@@ -289,7 +289,7 @@ namespace Shredsquatch.Art
                 Vec3 elbow = from + Heading(yaw, random.Range(10f, 30f)) * random.Range(0.6f, 0.9f);
                 Vec3 tip = elbow + Heading(yaw + random.Range(-25f, 25f), random.Range(45f, 70f)) * random.Range(0.4f, 0.8f);
 
-                b.Paint("wood", DeadWood);
+                b.Paint("wood", DeadWood).Texture(ArtTexture.Bark);
                 b.Tube(from, elbow, 0.07f, 0.045f, 5, false, false);
                 b.Tube(elbow, tip, 0.045f, 0.012f, 5, false, true);
 
@@ -312,7 +312,7 @@ namespace Shredsquatch.Art
             float butt = 0.27f;
             float crown = 0.21f;
 
-            b.Paint("bark", Bark).Tube(new Vec3(0f, y, -half), new Vec3(0f, y, half), butt, crown, 9, false, false);
+            b.Paint("bark", Bark).Texture(ArtTexture.Bark).Tube(new Vec3(0f, y, -half), new Vec3(0f, y, half), butt, crown, 9, false, false);
             b.Paint("cut", CutWood)
                 .Tube(new Vec3(0f, y, -half - 0.01f), new Vec3(0f, y, -half), butt * 0.86f, butt, 9, true, false)
                 .Tube(new Vec3(0f, y, half), new Vec3(0f, y, half + 0.01f), crown, crown * 0.86f, 9, false, true);
@@ -325,7 +325,7 @@ namespace Shredsquatch.Art
                 float side = i % 2 == 0 ? 1f : -1f;
                 Vec3 from = new Vec3(side * 0.18f, y - 0.02f, z);
                 Vec3 tip = from + new Vec3(side * random.Range(0.3f, 0.55f), random.Range(-0.1f, 0.12f), random.Range(-0.15f, 0.15f));
-                b.Paint("bark", Bark).Tube(from, tip, 0.06f, 0.03f, 5, false, true);
+                b.Paint("bark", Bark).Texture(ArtTexture.Bark).Tube(from, tip, 0.06f, 0.03f, 5, false, true);
             }
 
             // Snow lying along the top
@@ -380,7 +380,7 @@ namespace Shredsquatch.Art
         private static void Boulder(ModelBuilder b, ArtColor grey, Vec3 centre, float radius, float tall, float wide, int seed, string name = "stone")
         {
             b.Push().Translate(centre.X, centre.Y, centre.Z).Scale(wide, tall, wide);
-            b.Paint(name, grey).Ball(radius, 1, 0.2f, seed);
+            b.Paint(name, grey).Texture(ArtTexture.Rock).Ball(radius, 1, 0.2f, seed);
 
             // A hat of snow, a little wider than the rock under its brim
             b.Paint("snow", Snow).Push().Translate(0f, radius * 0.62f, 0f).Scale(1f, 0.5f, 1f)
@@ -503,7 +503,7 @@ namespace Shredsquatch.Art
             ArtColor paint = new ArtColor(0.24f, 0.33f, 0.36f);
             float top = seat + 0.16f;       // the mast's top and the arm's centre
 
-            b.Paint("footing", Concrete).TaperedBox(1.3f, 1.3f, 0.5f, 1f, 1f);
+            b.Paint("footing", Concrete).Texture(ArtTexture.Asphalt).TaperedBox(1.3f, 1.3f, 0.5f, 1f, 1f);
             b.Paint("mast", paint, 0.4f, 0.3f).Tube(new Vec3(0f, 0.5f, 0f), new Vec3(0f, top, 0f), mastBase, mastTop, 8, false, true);
             b.Paint("marker", Marker, Marker.Scaled(0.15f), 0.4f)
                 .Tube(new Vec3(0f, 1.2f, 0f), new Vec3(0f, 1.8f, 0f), MarkerRadius(1.2f, top, mastBase, mastTop),

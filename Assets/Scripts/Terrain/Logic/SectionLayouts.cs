@@ -1,0 +1,72 @@
+using System.Collections.Generic;
+
+namespace Shredsquatch.Terrain
+{
+    /// <summary>
+    /// The layouts of the sections that dress their own ground (BoulderFieldLayout, CliffSectionLayout,
+    /// TrickParkLayout and LodgeLayout), asked all at once: what TerrainFeatures, LiftLayout, the pickups
+    /// and the places a rider is put back on need to know. False above the high country, and
+    /// when the settings are missing or switch the course's sections off. None of the four calls
+    /// back into any of those.
+    /// </summary>
+    public static class SectionLayouts
+    {
+        /// <summary>True where a section's own layout keeps scattered things off. Part of TerrainFeatures.IsReserved.</summary>
+        public static bool IsReserved(int seed, TerrainFeatureSettings s, double x, double z)
+        {
+            return Asked(s, z)
+                && (BoulderFieldLayout.IsReserved(seed, s, x, z) || CliffSectionLayout.IsReserved(seed, s, x, z)
+                    || TrickParkLayout.IsReserved(seed, s, x, z) || LodgeLayout.IsReserved(seed, s, x, z));
+        }
+
+        /// <summary>True where a section's own layout keeps the mountain's park lines off. Part of TerrainFeatures.BlocksPark.</summary>
+        public static bool BlocksPark(int seed, TerrainFeatureSettings s, double x, double z)
+        {
+            return Asked(s, z)
+                && (BoulderFieldLayout.BlocksPark(seed, s, x, z) || CliffSectionLayout.BlocksPark(seed, s, x, z)
+                    || TrickParkLayout.BlocksPark(seed, s, x, z) || LodgeLayout.BlocksPark(seed, s, x, z));
+        }
+
+        /// <summary>True where a section keeps pickups off: whatever it built is overhead, underfoot or in the way of a run-up or a landing.</summary>
+        public static bool Blocks(int seed, TerrainFeatureSettings s, double x, double z)
+        {
+            return Asked(s, z)
+                && (BoulderFieldLayout.Blocks(seed, s, x, z) || CliffSectionLayout.Blocks(seed, s, x, z)
+                    || TrickParkLayout.Blocks(seed, s, x, z) || LodgeLayout.Blocks(seed, s, x, z));
+        }
+
+        /// <summary>
+        /// True where nobody may be put back on their feet on the snow. In the park and the lodge only what really
+        /// stands there counts, not the room Blocks leaves for the riding: a rider who falls in the half pipe or
+        /// at the lodge's doors must be able to get up there, not at the last place far up the hill that Blocks allows.
+        /// </summary>
+        public static bool BlocksRider(int seed, TerrainFeatureSettings s, double x, double z)
+        {
+            return Asked(s, z)
+                && (BoulderFieldLayout.Blocks(seed, s, x, z) || CliffSectionLayout.Blocks(seed, s, x, z)
+                    || TrickParkLayout.BlocksRider(seed, s, x, z) || LodgeLayout.BlocksRider(seed, s, x, z));
+        }
+
+        /// <summary>
+        /// Adds every long grind line that a section's own layout places (the four here and the
+        /// couloir's) and whose top end stands in the course rectangle [minX, maxX) x [minZ, maxZ) to
+        /// output (not cleared first).
+        /// </summary>
+        public static void RailLines(int seed, TerrainFeatureSettings s, double minX, double minZ, double maxX, double maxZ,
+            List<RailLineSpec> output)
+        {
+            if (output == null || !(maxX > minX) || !(maxZ > minZ) || !Asked(s, maxZ)) return;
+
+            BoulderFieldLayout.RailLines(seed, s, minX, minZ, maxX, maxZ, output);
+            CourseMap.CouloirRailLines(seed, s, minX, minZ, maxX, maxZ, output);
+            CliffSectionLayout.RailLines(seed, s, minX, minZ, maxX, maxZ, output);
+            TrickParkLayout.RailLines(seed, s, minX, minZ, maxX, maxZ, output);
+            LodgeLayout.RailLines(seed, s, minX, minZ, maxX, maxZ, output);
+        }
+
+        private static bool Asked(TerrainFeatureSettings s, double z)
+        {
+            return s != null && s.Enabled && s.Sections && z >= CourseMap.HighCountryZ;
+        }
+    }
+}

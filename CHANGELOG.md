@@ -9,6 +9,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The mouse turns the view and spins the rider at the same speed however
+  finely a browser draws the page (`MouseTravel`, `WebPage.DrawingRatio`)
+- The clock and the distance of a run are taken after the rider has moved in
+  a frame, not before, so they are of the same moment as what is on the
+  screen (`GameManager`, execution order 5)
+- The gable ends of the log lodges and the cabins no longer show through
+  their roofs (`LodgeArt`, `CabinArt`)
+- The mountain no longer shakes far down a long run. Every 4,096 m the whole
+  world is moved back under the rider at a quiet moment on the snow, so
+  positions keep their precision however long a run lasts (`CourseOrigin`,
+  `CourseOriginShifter`)
+- The Sasquatch keeps after a rider over steep edges: it throws itself off a
+  cliff's lip, leaps up a step it cannot run up, and keeps to the
+  rider's gully in the couloir (`SasquatchLeap`, `GullyChase`)
+- A rider who gets nowhere for a few seconds without braking, or goes to and
+  fro in a closed corner, is put on open ground a little further down, indoors
+  or out, and one who has fallen under the snow is put back on top of it
+  (`IndoorRescue`, `OutdoorRescue`, `PacingWatch`, `FallGuard`)
+- Riding into the upright end of a terrace, a kerb too high to climb or the
+  side of a deck turns the board along it. Caught between two rocks, trees or
+  walls, the board picks one way out and keeps to it (`WallRules`,
+  `CornerSwing`)
+- Closing a page with SPACE or (A) no longer makes the rider jump
+  (`ReleaseFirst`)
+- Falling off a long rail still counts the metres ridden, and "Tricks landed"
+  on the results counts tricks in the air only: grinds have their own line
 - A car or plow drawing level with the rider between two frames now counts as
   a close call; about one pass in two hundred was missed
 - Riding into a tree or a rock too slowly for a wipeout no longer pins the
@@ -214,6 +240,89 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   clock past that window (`InputClock`)
 
 ### Added
+
+- **MY GEAR**, a page beside Settings on the title and pause pages, where the
+  player puts the board together. Everything on it is free from the start, is
+  saved, and shows at once on a turning picture of the rider that goes to the
+  board, the feet or the head as the cursor does (`GameFlowUI.Gear`, `Gear`,
+  `GearSettings`, `GearLook`)
+- Ten designs for the top of the board (ALIBI, SUNRISE, PINES, BIGFOOT, TOPO,
+  RETRO, SPLATTER, AURORA, WOODGRAIN, HEARTS) and ten for its base (ALIBI,
+  RACING, FLAMES, DOTS, WAVES, PAWS, PLAID, NIGHT, MELT, BOLT), all painted in
+  code (`BoardGraphics`)
+- **Your own picture** on the top, the base or both: a JPG or a PNG of up to
+  25 MB, or a WebP in a browser, dragged, zoomed, turned and flipped into
+  place under the board's outline. It never leaves the device
+  (`GearPictures`, `BoardFit`, `PicturePicker`)
+- A colour wheel, with bars for keys and gamepads, for the boots, the
+  bindings, the straps, the hat and its trim (`ColourWheel`)
+- **Hats**: a bobble hat, one with ear flaps and braids, a beanie, a slouch, a
+  striped one, a fur trapper and a helmet, in ten pairs of colours or any two
+  of your own. Pom-poms and braids swing with the ride (`HatArt`, `HatBounce`)
+- A modelled snowboard with a sidecut, turned-up ends and a steel edge,
+  bindings with high backs, straps and ratchets, and boots with laces, under
+  every outfit but the Toy Soldier's (`BoardArt`, `BindingArt`, `BootArt`)
+- **Snow with a surface**: grain and glinting crystals near the rider, wind
+  ripples and soft patches further off, and corduroy on the groomed runs. The
+  glacier's ice has pale cracks and grain (`SnowGround`, `SnowTile`)
+- **Snow dust** behind the board, more in a hard carve or a brake, round every
+  landing and over a fall. Powder gives the most, ice none (`SnowDust`,
+  `DustCloud`)
+- Quiet textures, made in code, for wood, bark, rock, brick, shingles and
+  concrete, and for knit, rib, fleece and weave on the clothes
+  (`ArtTextureArt`)
+- **Crags**: broken ridges of rock 9-22 m high on the mountain from 600 m
+  down, on the glacier, in the boulder field and the moguls, behind the trick
+  park's fences and beside the Alpine Lodge. They come to a point uphill, so a
+  rider heading straight down slides past; only steering into one at more than
+  40 km/h is a wipeout. Avalanche Mode's boulders break on them (`CragLayout`,
+  `CragArt`)
+- **SMOOTH EDGES** on the display page, on by default. In a browser it
+  smooths the edges of the view and draws up to two pixels for each CSS px. A
+  phone that falls under 28 frames a second steps down by itself
+  (`ViewSurface`, `ViewSharpness`, `ViewGuard`)
+
+- **The Alpine Lodge**, near the end of every course cycle: ride in at the
+  front doors, through a lobby with a fireplace and down an open hall of shops, and
+  out to the slopes on the far side. A garden lane and a lane past two floors
+  of guest rooms run beside the hall, and they meet in two courtyards. Ramps lead
+  up to roofs with gaps and ridge beams, three shops can be ridden through in
+  first person, and there are ledges, benches, stair rails and a 104 m
+  handrail to grind. The Sasquatch waits outside, and boulders and gusts stop
+  at the door (`LodgePlan`, `LodgeLayout`, `LodgeBuilder`, `IndoorZone`)
+- The lodge's coffee bar: ride over the mat with 100 coins to buy a coffee,
+  once a visit, and a receipt of all the run has counted so far prints
+  (`CoffeeMat`, `CoffeeVisit`, `ReceiptText`). The HUD's coins are the coins held; the coin bonus and the
+  lifetime total lose nothing by it
+- **A trick park** above the lodge, LOOSE ANTLER: a line of six kickers, a
+  rail line with a 100 m steel pipe, and a half pipe with a spine and two
+  wallrides, between fences that close in to the lodge's doors
+  (`TrickParkLayout`, `TrickParkBuilder`)
+- **A cliff section** below the tree line: four lips 15-25 m high, 240 m
+  apart, on a 0.45 grade. Marked jump lanes and channels lead between stands
+  of trees, cabins and boulders to landings kept clear (`CliffTerraces`,
+  `CliffSectionLayout`)
+- **A boulder field** below the glacier: creeks of ice 5-8 m wide wind through
+  packed boulders, and ramps of ice cross the rocks from one creek to the
+  next. There is always a way through without a jump (`BoulderCreeks`,
+  `BoulderFieldLayout`)
+- **Long rails** of 80-120 m in every section, paid by the metre up to 4,000:
+  fence lines on the open mountain and the cliffs, joined garden walls in
+  town, rope lines and fins of ice on the glacier, log lines over the
+  boulders, steel cables in the couloir, fallen trees in the tree line, the
+  park's steel pipe, the lodge's handrail and snow fences over the moguls
+  (`RailLineLayout`, `RailLineLooks`)
+- Every 10 km of a run pays 2,000 points: YOU'VE WORKED UP A SWEAT
+  (`SweatBonus`)
+- A display page in Settings with a frame rate limit of 60 (the default), 120
+  or 240 and an FPS counter, off by default (`FrameRateLimiter`, `FpsCounter`)
+- Rows of signs and a banner for the boulder field, the cliffs, the trick park
+  and the Alpine Lodge, as for the other sections
+- Animals live in the tree line and the mogul field of every course cycle as
+  well as on the mountain, with one bear a cycle in the tree line
+  (`WildlifeRange`)
+- A run counts far more of what it does, by where each point came from
+  (`RunStats`, `ScoreSource`)
 
 - **Hollypine**, a ski town that opens every course cycle from 9 km. Its
   streets run down the slope between painted shops with lit windows, wreaths
@@ -1188,6 +1297,61 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The lodge at the foot of the trick park is the Alpine Lodge, on its signs
+  and its banner too
+- The board trails are drawn anew. Fire licks up off both edges of the board
+  and throws embers, Rainbow is a floating ribbon of six soft bands, and
+  Lightning is two forked bolts over charged snow. They start under the
+  board, can be seen through, cover the snow by day and glow at night. What
+  unlocks them is as it was (`TrailFx`, `TrailPainter`)
+- The Classic rider wears a bobble hat in place of the white helmet, a gaiter,
+  and a jacket and gloves in knit, and has a nose and a smile. The Lost Hiker
+  is in knit too, and the Snow Bunny in fleece
+- Outfits no longer bring a board or boots of their own, the Toy Soldier
+  aside: the board is the player's, and the boots take the outfit's colour
+  until one is picked
+- The other riders' boards have the new board's outline
+- The log lodges have shingled roofs and brick chimneys
+- The foothills end in broken, pointed peaks, with the trees lower on them
+  (`SkyFoothills`), and the sky and its haze have stronger colours
+- Shadows have soft edges on the Medium quality level, which the web build
+  uses
+- The High quality level no longer makes a depth and an opaque texture that
+  nothing read
+
+- The course cycle is 10,360 m long with nine sections: town, glacier, boulder
+  field, couloir, tree line, cliffs, trick park, Alpine Lodge and moguls. The
+  first glacier is at 10.2 km, the first boulder field at 11.64 km, the
+  couloir at 12.64 km, the tree line at 14.04 km, the cliffs at 15.44 km, the
+  park at 16.64 km, the lodge at 17.44 km and the moguls at 18.16 km. All that
+  differs between sections stands in one table (`CourseMap`)
+- Crevasses are bigger and look torn: 152-208 m long and 12-24 m across at
+  their widest, with ragged edges, layered walls of ice, snow cornices and the
+  stumps of snow bridges. On about four in ten one lip stands 1.5-4 m higher
+  than the other. The glacier is 1,440 m long
+- The couloir is steeper (0.42, about 23°) and 1,400 m long, and its gullies
+  zig-zag up to 25 m either way between stepped walls of jagged rock with
+  crests some 55-70 m over the floor. Brushing a wall slides you along it;
+  only more than 40 km/h straight into it is a wipeout (`CouloirProfile`,
+  `WallRules`)
+- Cornice drops and cliffs end in a sheer step with a jagged rock face under a
+  broken edge, instead of a rounded slope (`CliffStep`, `StepOutline`,
+  `RockFaceArt`). They still launch you at the lip
+- The Sasquatch finds another gear every 10 km instead of topping out at 22
+  km. Each step makes it 7% faster while the rider is down and raises its top
+  pace, up to 209 km/h. Behind a rider who stays up the difference is felt at
+  10 and 20 km and is about half a percent a step after that (`ChaseRules`)
+- On long rails and lift cables the rider leans over slowly, and a short push
+  every few seconds holds the line. Falling off one still pays the metres
+  ridden (`GrindBalance`)
+- Storm Mode's gusts hold off on the approach to a lip in the cliff section
+  until the rider has landed (`CliffLull`)
+- Bears have a bare neck until they are tagged, and wear a tracking collar
+  from then on, in place of the red scarf
+- The frame rate is held to 60 by default. In a browser it used to follow the
+  screen's
+- Rail Rider asks for 1,000 metres of grinding, up from 100
+
 - Controls. In the air the left stick (A/D) spins and the bumpers (Q/E) do
   rodeos; on the snow the bumpers carve. The right trigger throws, and how far
   it is pulled sets how hard. Tuck is the stick forward (W), X, or holding
@@ -1474,6 +1638,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 
+- The Trail Fire, Trail Rainbow and Trail Lightning shaders and their
+  materials, which no object used, and `ShaderManager`'s fields for them
+- Particle fields of `CrashHandler` and `PlayerController` that nothing filled
 - The unused `SasquatchSkin` ScriptableObject, replaced by `Cosmetics`
 - `MainMenuController`, `PauseMenuController`, `GameOverScreen`,
   `TutorialController` and `AchievementNotification`: never in the scene,

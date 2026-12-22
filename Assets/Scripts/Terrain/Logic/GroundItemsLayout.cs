@@ -12,7 +12,7 @@ namespace Shredsquatch.Terrain
     /// clearing and the forest bands' first row), and split-rail fences along the open runs.
     /// Brown wood and warm grey rock, so the slopes are not all white. In the course's couloir the
     /// outcrops give way to fallen boulders on the gully floors, clear of each gully's centre line;
-    /// the tree line and the mogul field hold none of either.
+    /// the other sections marked NoScatter (CourseMap) hold none of either.
     ///
     /// Placement is a pure function of the seed and world position (TerrainFeatures.Hash with
     /// salts 131-139, and 160-163 for the couloir's boulders, never the generator's seeded
@@ -392,7 +392,7 @@ namespace Shredsquatch.Terrain
         private static bool OutcropClear(int seed, TerrainFeatureSettings s, double x, double z, double reach,
             Func<double, double, bool> blocked)
         {
-            if (!ClearOfStart(x, z, reach) || OnIce(seed, s, z, reach)) return false;
+            if (!ClearOfStart(x, z, reach) || OnIce(seed, s, x, z, reach)) return false;
             if (ForestLayout.InCourseSection(z - reach) || ForestLayout.InCourseSection(z + reach)) return false;
             return FootprintClear(seed, s, x, z, reach, blocked);
         }
@@ -583,9 +583,9 @@ namespace Shredsquatch.Terrain
             return !(z - r < PropLayout.StartLaneZ && Math.Abs(x) < PropLayout.StartLaneHalfWidth + r);
         }
 
-        private static bool OnIce(int seed, TerrainFeatureSettings s, double z, double r)
+        private static bool OnIce(int seed, TerrainFeatureSettings s, double x, double z, double r)
         {
-            return GlacierLayout.IceAmount(seed, s, z - r) > 0 || GlacierLayout.IceAmount(seed, s, z + r) > 0;
+            return GlacierLayout.IceAmount(seed, s, x, z - r) > 0 || GlacierLayout.IceAmount(seed, s, x, z + r) > 0;
         }
 
         /// <summary>
@@ -745,7 +745,7 @@ namespace Shredsquatch.Terrain
         private static bool WoodClear(int seed, TerrainFeatureSettings s, in Item item, Func<double, double, bool> blocked)
         {
             double r = Math.Max(item.HalfLength, item.HalfWidth);
-            if (!ClearOfStart(item.X, item.Z, r) || OnIce(seed, s, item.Z, r)) return false;
+            if (!ClearOfStart(item.X, item.Z, r) || OnIce(seed, s, item.X, item.Z, r)) return false;
 
             for (int k = 0; k < 9; k++)
             {
@@ -838,7 +838,7 @@ namespace Shredsquatch.Terrain
 
         private static bool PostBlocked(int seed, TerrainFeatureSettings s, double x, double z, Func<double, double, bool> blocked)
         {
-            if (TerrainFeatures.IsReserved(seed, s, x, z) || GlacierLayout.IceAmount(seed, s, z) > 0) return true;
+            if (TerrainFeatures.IsReserved(seed, s, x, z) || GlacierLayout.IceAmount(seed, s, x, z) > 0) return true;
             return blocked != null && blocked(x, z);
         }
 
@@ -943,8 +943,8 @@ namespace Shredsquatch.Terrain
                 }
             }
 
-            rocks.DropEmpty();
-            ground.DropEmpty();
+            rocks.Finish();
+            ground.Finish();
             return result;
         }
 
@@ -1163,14 +1163,7 @@ namespace Shredsquatch.Terrain
                     if (parts[i].Name == like.Name) return i;
                 }
 
-                parts.Add(new ArtPart
-                {
-                    Name = like.Name,
-                    Color = like.Color,
-                    Emission = like.Emission,
-                    Smoothness = like.Smoothness,
-                    Metallic = like.Metallic
-                });
+                parts.Add(like.CopyFinish());
                 _room.Add(0);
                 return parts.Count - 1;
             }
@@ -1221,7 +1214,7 @@ namespace Shredsquatch.Terrain
                         Vec3 a = Map(vertices[i], origin, right, up, forward);
                         Vec3 b = Map(vertices[i + 1], origin, right, up, forward);
                         Vec3 c = Map(vertices[i + 2], origin, right, up, forward);
-                        Add(to, a, b, c);
+                        Add(to, a, b, c, from, i);
                     }
                 }
             }
@@ -1245,15 +1238,20 @@ namespace Shredsquatch.Terrain
                         if (!Lay(vertices[i], x, z, cos, sin, height, originX, originZ, out Vec3 a)) continue;
                         if (!Lay(vertices[i + 1], x, z, cos, sin, height, originX, originZ, out Vec3 b)) continue;
                         if (!Lay(vertices[i + 2], x, z, cos, sin, height, originX, originZ, out Vec3 c)) continue;
-                        Add(to, a, b, c);
+                        Add(to, a, b, c, from, i);
                     }
                 }
             }
 
-            /// <summary>Takes out the parts nothing was copied into.</summary>
-            public void DropEmpty()
+            /// <summary>Once everything is copied: takes out the parts nothing went into, and rounds the soft ones.</summary>
+            public void Finish()
             {
                 _model.Parts.RemoveAll(part => part.Vertices.Count == 0);
+                for (int i = 0; i < _model.Parts.Count; i++)
+                {
+                    ArtPart part = _model.Parts[i];
+                    if (part.CreaseDegrees > 0f) ArtSmoothing.Apply(part, part.CreaseDegrees);
+                }
             }
 
             private static Vec3 Map(Vec3 p, Vec3 origin, Vec3 right, Vec3 up, Vec3 forward)
@@ -1271,13 +1269,15 @@ namespace Shredsquatch.Terrain
                 return Finite(y);
             }
 
-            private static void Add(ArtPart part, Vec3 a, Vec3 b, Vec3 c)
+            // from's triangle at its vertex i, moved to a, b, c
+            private static void Add(ArtPart part, Vec3 a, Vec3 b, Vec3 c, ArtPart from, int i)
             {
                 Vec3 normal = Vec3.Cross(b - a, c - a);
                 float length = normal.Length;
                 if (length < 1e-10f) return;
                 normal = normal * (1f / length);
 
+                part.CarryUvs(from, i, 3);
                 part.Vertices.Add(a);
                 part.Vertices.Add(b);
                 part.Vertices.Add(c);

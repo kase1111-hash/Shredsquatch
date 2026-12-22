@@ -153,6 +153,9 @@ namespace Shredsquatch.Wildlife
         /// <summary>The rider's position (its root).</summary>
         internal Vector3 RiderPosition => _riderPosition;
 
+        /// <summary>How far down the course the rider is (what the schedules count in).</summary>
+        internal float RiderCourseZ => (float)CourseOrigin.CourseZ(_riderPosition.z);
+
         /// <summary>The rider's velocity, smoothed, from how it moved (teleports ignored).</summary>
         internal Vector3 RiderVelocity => _riderVelocity;
 
@@ -206,6 +209,7 @@ namespace Shredsquatch.Wildlife
 
             // A rise in the snow hides a new animal from the camera (no Ground layer: never)
             _sightMask = LayerMask.GetMask("Ground");
+            CourseOrigin.Shifted += HandleShifted;
         }
 
         private void Start()
@@ -213,8 +217,30 @@ namespace Shredsquatch.Wildlife
             EnsureSubscribed();
         }
 
+        // The world moved: the animals, and where the rider and the Sasquatch were last seen, go with it
+        private void HandleShifted(Vector3 delta)
+        {
+            _riderPosition += delta;
+            _lastRiderPosition += delta;
+            _sasquatchPosition += delta;
+            for (int i = 0; i < _species.Length; i++)
+            {
+                if (_speciesOff[i]) continue;
+                try
+                {
+                    _species[i].Shift(delta);
+                }
+                catch (Exception e)
+                {
+                    SwitchOff(i, e);
+                }
+            }
+        }
+
         private void OnDestroy()
         {
+            CourseOrigin.Shifted -= HandleShifted;
+
             if (_manager != null)
             {
                 _manager.OnRunStarted -= HandleRunStarted;
@@ -379,7 +405,7 @@ namespace Shredsquatch.Wildlife
             // behind the results rather than freezing mid-stride, and none are placed
             GameState state = manager.CurrentState;
             bool playing = state == GameState.Playing;
-            if (_warmIndex < _species.Length && WildlifeRules.CanWarmUp(playing, _playerTransform.position.z)) WarmUp();
+            if (_warmIndex < _species.Length && WildlifeRules.CanWarmUp(playing, (float)CourseOrigin.CourseZ(_playerTransform.position.z))) WarmUp();
             if (!playing && state != GameState.GameOver) return;
             _playing = playing;
 
@@ -538,25 +564,30 @@ namespace Shredsquatch.Wildlife
         }
 
         /// <summary>
-        /// May an animal be placed at (x, z)? Between WildlifeRules.StartZ and LimitZ, on a loaded
+        /// May an animal be placed at (x, z), in the world? On one of WildlifeRange's stretches, on a loaded
         /// chunk, off the terrain's reserved ground (chute floors, drop and cliff run-ups and
         /// landings), and off the groomed runs unless allowRuns. Says nothing about trees: see IsClear.
         /// </summary>
         internal bool IsOpenSnow(float x, float z, bool allowRuns)
         {
             if (_terrain == null || float.IsNaN(x) || float.IsNaN(z)) return false;
-            if (z < WildlifeRules.StartZ || z > WildlifeRules.LimitZ) return false;
+
+            double courseZ = CourseOrigin.CourseZ(z);
+            if (!WildlifeRange.Contains(courseZ)) return false;
             if (!_terrain.TryGetGroundHeight(x, z, out _)) return false;
 
             int seed = Seed;
             TerrainFeatureSettings features = _terrain.Features;
-            if (TerrainFeatures.IsReserved(seed, features, x, z)) return false;
-            return allowRuns || !RunLayout.IsOnGroomedRun(seed, features, x, z);
+            if (TerrainFeatures.IsReserved(seed, features, x, courseZ)) return false;
+            return allowRuns || !RunLayout.IsOnGroomedRun(seed, features, x, courseZ);
         }
 
         /// <summary>Room to stand: no tree, rock or park piece within radius of a body on the ground there (the snow does not count).</summary>
         internal bool IsClear(Vector3 ground, float radius)
         {
+            // A crag's collider is only a skin: well inside the rock the sphere below touches nothing
+            if (_terrain != null && CragLayout.Blocks(Seed, _terrain.Features, ground.x, CourseOrigin.CourseZ(ground.z), radius)) return false;
+
             int count = Physics.OverlapSphereNonAlloc(ground + Vector3.up * (radius + 0.2f), radius, _overlaps,
                 ObstacleMask, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < count; i++)
@@ -739,12 +770,12 @@ namespace Shredsquatch.Wildlife
             return _template;
         }
 
-        /// <summary>The slope's own snow material (a hiding fox's coat takes it on); a snow-white copy of the template without terrain.</summary>
+        /// <summary>The slope's plain snow material (a hiding fox's coat takes it on, and it moves); a snow-white copy of the template without terrain.</summary>
         internal Material SnowMaterial()
         {
             if (_snowMaterial != null) return _snowMaterial;
 
-            _snowMaterial = _terrain != null ? _terrain.SnowMaterial : null;
+            _snowMaterial = _terrain != null ? _terrain.PlainMaterial : null;
             if (_snowMaterial == null)
             {
                 var snow = new ArtPart
@@ -764,7 +795,7 @@ namespace Shredsquatch.Wildlife
             if (_snowBits == null)
             {
                 ArtModel snowball = ProjectileArt.Snowball();
-                if (snowball.Parts.Count > 0) _snowBits = ArtMeshFactory.GetMaterial(snowball.Parts[0], Template());
+                if (snowball.Parts.Count > 0) _snowBits = ArtMeshFactory.GetPlainMaterial(snowball.Parts[0], Template());
             }
             return _snowBits;
         }

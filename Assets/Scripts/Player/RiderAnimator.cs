@@ -115,6 +115,7 @@ namespace Shredsquatch.Player
                 _physics.OnHeadingCorrected += HandleHeadingCorrected;
                 _physics.OnEdgeCatch += HandleEdgeCatch;
                 _physics.OnMotionReset += HandleMotionReset;
+                _physics.OnRelocated += HandleRelocated;
             }
 
             // Added to the rider after it was built
@@ -130,6 +131,7 @@ namespace Shredsquatch.Player
             }
 
             GameSettings.Changed += RefreshOutfit;
+            GearSettings.Changed += HandleGearChanged;
 
             // Head and torso hide by where the camera really is, not by which view was picked:
             // the switch glides, and the camera is still far off (or still in the head) at first
@@ -156,6 +158,7 @@ namespace Shredsquatch.Player
                 _physics.OnHeadingCorrected -= HandleHeadingCorrected;
                 _physics.OnEdgeCatch -= HandleEdgeCatch;
                 _physics.OnMotionReset -= HandleMotionReset;
+                _physics.OnRelocated -= HandleRelocated;
             }
 
             if (_powerups != null) _powerups.OnGoldSkis -= HandleGoldSkis;
@@ -167,6 +170,7 @@ namespace Shredsquatch.Player
             }
 
             GameSettings.Changed -= RefreshOutfit;
+            GearSettings.Changed -= HandleGearChanged;
             if (_view != null) _view.OnCameraAtHeadChanged -= HandleCameraAtHead;
 
             if (_outfit != null) _outfit.RemoveGear();
@@ -181,6 +185,7 @@ namespace Shredsquatch.Player
             RiderPose pose = _solver.Step(GatherInput(), Time.deltaTime);
             ApplyPose(pose);
             UpdateGear(pose);
+            if (_outfit != null) _outfit.StepHat(Time.deltaTime);
             UpdateFlash();
         }
 
@@ -222,7 +227,11 @@ namespace Shredsquatch.Player
             _aiming = false;
             _sinceThrow = SnowballRegrowSeconds;
             ApplyPose(_solver.Pose);
-            if (_outfit != null) _outfit.SetGearState(false, false);
+            if (_outfit != null)
+            {
+                _outfit.SetGearState(false, false);
+                _outfit.ResetHat();
+            }
         }
 
         /// <summary>
@@ -275,7 +284,10 @@ namespace Shredsquatch.Player
         public bool OutfitFailed => _outfitFailed;
 
         private void HandleJump(float estimatedAirtime) => _solver.Jump();
+
+        // The hat's pom-pom needs no knock of its own: it feels the head go down
         private void HandleLand(float airTime, bool wasClean) => _solver.Land(airTime);
+
         private void HandleHeadingCorrected(float deltaDegrees) => _solver.CorrectHeading(deltaDegrees);
         private void HandleEdgeCatch() => _solver.EdgeCatch();
 
@@ -288,6 +300,14 @@ namespace Shredsquatch.Player
             if (_solver == null || _body == null) return;
             _solver.Reset(RidingSwitch);
             ApplyPose(_solver.Pose);
+            if (_outfit != null) _outfit.ResetHat();
+        }
+
+        // Put down a few metres off, which the hat would swing from as from a hard knock. The pose
+        // carries on: a wipeout may still be getting up
+        private void HandleRelocated()
+        {
+            if (_outfit != null) _outfit.ResetHat();
         }
 
         private void HandleGoldSkis(bool has)
@@ -308,7 +328,17 @@ namespace Shredsquatch.Player
             _sinceThrow = SnowballRegrowSeconds;
             if (_crevasse == null) _crevasse = GetComponent<CrevasseWatcher>();
             RefreshOutfit();
-            if (_outfit != null) _outfit.SetGearState(false, false);
+            if (_outfit != null)
+            {
+                _outfit.SetGearState(false, false);
+                _outfit.ResetHat();
+            }
+        }
+
+        // Every frame while a colour is dragged: only another hat is something to put on
+        private void HandleGearChanged()
+        {
+            if (_outfit != null && _outfit.HatChanged) RefreshOutfit();
         }
 
         /// <summary>Wear what the settings say. Cheap when nothing changed.</summary>
@@ -385,7 +415,7 @@ namespace Shredsquatch.Player
             if (_view != null)
             {
                 Vector3 seen = _rig.InverseTransformDirection(_view.AimRay.direction);
-                state.LookFromView = !_view.ThirdPerson;
+                state.LookFromView = !_view.ShowsChase;
                 state.AimDirection = state.LookFromView
                     ? Quaternion.Euler(0f, -_solver.Pose.ViewYaw, 0f) * seen
                     : seen;
@@ -531,7 +561,11 @@ namespace Shredsquatch.Player
             var boardRenderer = _board.GetComponent<Renderer>();
             if (boardRenderer != null) boardMaterial = boardRenderer.sharedMaterial;
             _template = boardMaterial;
-            if (_template != null) OutfitTemplate = _template;
+            if (_template != null)
+            {
+                OutfitTemplate = _template;
+                GearLook.Template = _template;
+            }
 
             _body = new RiderBody(_rig, _board, boardMaterial);
             bool firstPerson = _view == null || _view.CameraAtHead;

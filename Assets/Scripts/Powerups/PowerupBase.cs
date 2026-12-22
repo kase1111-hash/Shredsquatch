@@ -25,14 +25,24 @@ namespace Shredsquatch.Powerups
         [SerializeField] protected AudioSource _collectSound;
         [SerializeField] protected GameObject _visual;
 
-        protected Vector3 _startPosition;
+        protected Vector3 _startPosition;     // in its parent's space: a pickup of a chunk moves with the chunk
         protected bool _collected;
 
         public PowerupType Type => _type;
 
         protected virtual void Start()
         {
-            _startPosition = transform.position;
+            _startPosition = transform.localPosition;
+        }
+
+        /// <summary>The world moved by delta (CourseOrigin): a pickup that hangs on nothing goes with it (PowerupSpawner tells it).</summary>
+        internal void Shift(Vector3 delta)
+        {
+            if (transform.parent != null) return;
+            transform.position += delta;
+            _startPosition += delta;
+            WorldShift.Move(_idleParticles, delta);
+            WorldShift.Move(_collectParticles, delta);
         }
 
         protected virtual void Update()
@@ -44,7 +54,7 @@ namespace Shredsquatch.Powerups
 
             // Bob up and down
             float yOffset = Mathf.Sin(Time.time * _bobSpeed) * _bobHeight;
-            transform.position = _startPosition + Vector3.up * yOffset;
+            transform.localPosition = _startPosition + Vector3.up * yOffset;
         }
 
         protected virtual void OnTriggerEnter(Collider other)

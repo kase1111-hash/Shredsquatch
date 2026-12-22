@@ -11,8 +11,7 @@ namespace Shredsquatch.Wildlife
     /// forward); the neck's +Z is its throat; the head's +Z is its snout; a leg's +Y runs down
     /// to the next joint, the lower leg's to the sole of the foot; a paw (or hoof) has its
     /// joint on the sole with +Y down through the sole and +Z toward the toes, so a foot that
-    /// bears weight stands flat on the snow; a tail bone's +Y runs away from the body. The
-    /// bear's scarf ends hang from the knot on its neck.
+    /// bears weight stands flat on the snow; a tail bone's +Y runs away from the body.
     /// </summary>
     public enum CritterBone
     {
@@ -31,8 +30,6 @@ namespace Shredsquatch.Wildlife
         HindUpperR,
         HindLowerL,
         HindLowerR,
-        ScarfLong,
-        ScarfShort,
         FrontPawL,
         FrontPawR,
         HindPawL,
@@ -307,7 +304,7 @@ namespace Shredsquatch.Wildlife
             return s;
         }
 
-        /// <summary>The bear: round and low, short strong legs, a short neck under the scarf.</summary>
+        /// <summary>The bear: round and low, short strong legs, a short neck.</summary>
         internal static CritterShape Bear()
         {
             var s = new CritterShape
@@ -423,18 +420,13 @@ namespace Shredsquatch.Wildlife
     /// <summary>The shared quadruped rig: its bones, its legs and each kind's shape.</summary>
     public static class CritterRig
     {
-        public const int BoneCount = 21;
+        public const int BoneCount = 19;
         public const int LegCount = 4;
         public const int TailBones = 3;
 
         /// <summary>An elk cow is a bull at this size, without antlers (her head tops out at her ears).</summary>
         public const float CowScale = 0.92f;
         private const float CowHeadTop = 0.25f;
-
-        /// <summary>The bear's scarf knot, in its Neck bone's space (back and to the right of the neck), and the two ends that hang from it.</summary>
-        public static readonly Vec3 ScarfKnot = new Vec3(0.13f, 0.09f, -0.21f);
-        public const float ScarfLongLength = 0.3f;
-        public const float ScarfShortLength = 0.22f;
 
         private static readonly CritterShape ElkBullShape = CritterShape.Elk();
         private static readonly CritterShape ElkCowShape = ElkBullShape.Scaled(CritterKind.ElkCow, CowScale, CowHeadTop);

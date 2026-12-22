@@ -1,6 +1,9 @@
+using System.Collections.Generic;
 using UnityEngine;
 using Shredsquatch.Art;
+using Shredsquatch.Core;
 using Shredsquatch.Procedural;
+using Shredsquatch.Terrain;
 
 namespace Shredsquatch.Wildlife
 {
@@ -29,6 +32,10 @@ namespace Shredsquatch.Wildlife
         private readonly BirdState[] _states = new BirdState[BirdRules.PoolSize];
         private readonly float[] _since = new float[BirdRules.PoolSize];
         private readonly Collider[] _hits = new Collider[64];
+
+        // The tree line's trees by one trunk
+        private const double TrunkReach = 0.3;
+        private readonly List<TreeLineTree> _tall = new List<TreeLineTree>(4);
         private readonly BirdTreeRing _trees = new BirdTreeRing();
         private readonly BirdCrowns _crowns = new BirdCrowns();
         private readonly BirdPerchSpot[] _spots = new BirdPerchSpot[BirdRig.MaxBirds];
@@ -111,6 +118,14 @@ namespace Shredsquatch.Wildlife
             {
                 BirdFlock flock = _flocks[i];
                 if (flock != null && flock.State == BirdState.Bursting) Fly(i, flock, dt);
+            }
+        }
+
+        internal override void Shift(Vector3 delta)
+        {
+            for (int i = 0; i < _flocks.Length; i++)
+            {
+                if (_flocks[i] != null) _flocks[i].Shift(delta);
             }
         }
 
@@ -262,8 +277,9 @@ namespace Shredsquatch.Wildlife
         private void Scan()
         {
             Vector3 rider = Director.RiderPosition;
-            if (rider.z + BirdRules.ProbeFar + BirdRules.ProbeRadius < WildlifeRules.StartZ) return;
-            if (rider.z - BirdRules.ProbeRadius > WildlifeRules.LimitZ) return;
+            double riderZ = CourseOrigin.CourseZ(rider.z);
+            if (!WildlifeRange.Contains(riderZ + BirdRules.ProbeFar + BirdRules.ProbeRadius)
+                && !WildlifeRange.Contains(riderZ - BirdRules.ProbeRadius)) return;
 
             EnsurePool();
             if (BirdRules.PickSlot(States(), _since, false) < 0) return;
@@ -279,19 +295,30 @@ namespace Shredsquatch.Wildlife
             {
                 Collider collider = _hits[i];
                 _hits[i] = null;
-                if (collider == null || !collider.CompareTag("Tree")) continue;
+                if (collider == null) continue;
 
-                // Only the Art kit's trees: props dressed as trees have their own tricks
-                ModelArt art = collider.GetComponentInParent<ModelArt>();
-                if (art == null || !BirdCrowns.IsTree(art.Kind)) continue;
+                // Only the Art kit's trees (props dressed as trees have their own tricks) and the
+                // tall ones of the high country's tree line
+                ModelArt art = collider.CompareTag("Tree") ? collider.GetComponentInParent<ModelArt>() : null;
+                bool dressed = art != null && BirdCrowns.IsTree(art.Kind);
+                Vector3 tree;
+                float height;
+                if (dressed)
+                {
+                    tree = art.transform.position;
+                    height = TreeHeight(art, collider);
+                }
+                else if (!TryGetTall(collider, out tree, out height))
+                {
+                    continue;
+                }
 
-                Vector3 tree = art.transform.position;
-                if (tree.z < WildlifeRules.StartZ || tree.z > WildlifeRules.LimitZ) continue;
-                if (_trees.Contains(BirdRules.TreeKey(tree.x, tree.z))) continue;
+                double treeZ = CourseOrigin.CourseZ(tree.z);
+                if (_trees.Contains(BirdRules.TreeKey(tree.x, treeZ))) continue;
 
-                double roll = Director.Roll(BirdRules.TreeCell(tree.x), BirdRules.TreeCell(tree.z),
+                double roll = Director.Roll(BirdRules.TreeCell(tree.x), BirdRules.TreeCell(treeZ),
                     WildlifeRules.SaltBirdTree);
-                if (!BirdRules.TreeHasFlock(roll, tree.z)) continue;
+                if (!BirdRules.TreeHasFlock(roll, treeZ)) continue;
 
                 // Ahead of the rider, not about to be flushed, and nobody to see the birds arrive
                 float dx = tree.x - rider.x;
@@ -299,7 +326,6 @@ namespace Shredsquatch.Wildlife
                 if (dx * forward.x + dz * forward.z < 0f) continue;
                 if (!BirdRules.CanPerch(dx, dz, velocity.x, velocity.z)) continue;
 
-                float height = TreeHeight(art, collider);
                 if (!Director.OutOfSight(tree, height)
                     && CameraDistance(tree + Vector3.up * (0.6f * height)) < BirdRules.QuietPerchDistance)
                 {
@@ -308,8 +334,45 @@ namespace Shredsquatch.Wildlife
 
                 int slot = BirdRules.PickSlot(States(), _since, false);
                 if (slot < 0) return;
-                Perch(slot, collider);
+                if (dressed) Perch(slot, collider);
+                else PerchTall(slot, collider, tree, height);
             }
+        }
+
+        // A glade tree of the high country's tree line, from its trunk (its crown is part of its
+        // chunk's one mesh): where its foot is and how tall it is. The tunnels' trees lean, and the
+        // rows behind them are drawn too plainly to sit on
+        private bool TryGetTall(Collider collider, out Vector3 foot, out float height)
+        {
+            foot = default;
+            height = 0f;
+            if (!(collider is CapsuleCollider)) return false;
+
+            Bounds bounds = collider.bounds;
+            Vector3 centre = bounds.center;
+            double courseZ = CourseOrigin.CourseZ(centre.z);
+            if (CourseMap.SectionAt(courseZ) != CourseSection.TreeLine) return false;
+
+            _tall.Clear();
+            CourseMap.TreesInRect(Director.Seed, centre.x - TrunkReach, courseZ - TrunkReach, centre.x + TrunkReach,
+                courseZ + TrunkReach, _tall);
+            for (int i = 0; i < _tall.Count; i++)
+            {
+                if (_tall[i].Role != TreeLineRole.Glade || _tall[i].Lean != 0.0) continue;
+                height = (float)_tall[i].Height;
+                foot = new Vector3(centre.x, bounds.min.y + TreeLineArt.CapsuleSink, centre.z);
+                return true;
+            }
+            return false;
+        }
+
+        private void PerchTall(int slot, Collider trunk, Vector3 foot, float height)
+        {
+            double courseZ = CourseOrigin.CourseZ(foot.z);
+            Rolls(foot.x, courseZ, out int size, out int seed);
+            Vector3 toward = Director.RiderPosition - foot;
+            Sit(slot, trunk, foot, courseZ, height, seed,
+                _crowns.PerchTall(height, TerrainGenerator.LightTreeLine, size, seed, toward.x, toward.z, _spots));
         }
 
         // Sit a flock on a tree: the Art kit's trees on their own crowns, anything else on a cone
@@ -321,53 +384,68 @@ namespace Shredsquatch.Wildlife
             Transform root = dressed ? art.transform : collider.transform;
             Bounds bounds = collider.bounds;
             Vector3 treeBase = dressed ? root.position : new Vector3(bounds.center.x, bounds.min.y, bounds.center.z);
+            double courseZ = CourseOrigin.CourseZ(treeBase.z);
             float height = TreeHeight(art, collider);
-
-            int cellX = BirdRules.TreeCell(treeBase.x);
-            int cellZ = BirdRules.TreeCell(treeBase.z);
-            int size = BirdRules.FlockSize(Director.Roll(cellX, cellZ, WildlifeRules.SaltBirdFlock));
-            int seed = BirdRules.FlockSeed(Director.Roll(cellX, cellZ, WildlifeRules.SaltBirdChance));
+            Rolls(treeBase.x, courseZ, out int size, out int seed);
 
             // More of them on the side the rider is coming from, where they can be seen
             Vector3 toward = Director.RiderPosition - treeBase;
             toward.y = 0f;
 
-            int placed;
-            if (dressed)
+            if (!dressed)
             {
-                Vector3 local = root.InverseTransformDirection(toward);
-                int variant = ArtLibrary.VariantAt(art.Kind, treeBase.x, treeBase.z);
-                placed = _crowns.Perch(art.Kind, variant, size, seed, local.x, local.z, _spots);
-                for (int i = 0; i < placed; i++)
-                {
-                    BirdPerchSpot spot = _spots[i];
-                    _positions[i] = root.TransformPoint(new Vector3(spot.X, spot.Y, spot.Z));
-                    Vector3 facing = root.TransformDirection(new Vector3(Mathf.Sin(spot.Yaw), 0f, Mathf.Cos(spot.Yaw)));
-                    _yaws[i] = Mathf.Atan2(facing.x, facing.z);
-                }
-            }
-            else
-            {
-                placed = _crowns.PerchCone(height, size, seed, toward.x, toward.z, _spots);
-                for (int i = 0; i < placed; i++)
-                {
-                    BirdPerchSpot spot = _spots[i];
-                    _positions[i] = treeBase + new Vector3(spot.X, spot.Y, spot.Z);
-                    _yaws[i] = spot.Yaw;
-                }
+                Sit(slot, collider, treeBase, courseZ, height, seed,
+                    _crowns.PerchCone(height, size, seed, toward.x, toward.z, _spots));
+                return;
             }
 
+            Vector3 local = root.InverseTransformDirection(toward);
+            int variant = art.Variant;
+            int placed = _crowns.Perch(art.Kind, variant, size, seed, local.x, local.z, _spots);
+            for (int i = 0; i < placed; i++)
+            {
+                BirdPerchSpot spot = _spots[i];
+                _positions[i] = root.TransformPoint(new Vector3(spot.X, spot.Y, spot.Z));
+                Vector3 facing = root.TransformDirection(new Vector3(Mathf.Sin(spot.Yaw), 0f, Mathf.Cos(spot.Yaw)));
+                _yaws[i] = Mathf.Atan2(facing.x, facing.z);
+            }
+            Settle(slot, collider, treeBase, courseZ, height, seed, placed);
+        }
+
+        // A tree's flock: how many birds and the seed of what they do
+        private void Rolls(float x, double courseZ, out int size, out int seed)
+        {
+            int cellX = BirdRules.TreeCell(x);
+            int cellZ = BirdRules.TreeCell(courseZ);
+            size = BirdRules.FlockSize(Director.Roll(cellX, cellZ, WildlifeRules.SaltBirdFlock));
+            seed = BirdRules.FlockSeed(Director.Roll(cellX, cellZ, WildlifeRules.SaltBirdChance));
+        }
+
+        // The first placed of _spots, metres from a tree's foot the world's way round, taken by a flock
+        private void Sit(int slot, Collider collider, Vector3 foot, double courseZ, float height, int seed, int placed)
+        {
+            for (int i = 0; i < placed; i++)
+            {
+                BirdPerchSpot spot = _spots[i];
+                _positions[i] = foot + new Vector3(spot.X, spot.Y, spot.Z);
+                _yaws[i] = spot.Yaw;
+            }
+            Settle(slot, collider, foot, courseZ, height, seed, placed);
+        }
+
+        private void Settle(int slot, Collider collider, Vector3 foot, double courseZ, float height, int seed, int placed)
+        {
             if (placed <= 0)
             {
                 // No crown to speak of: one bird on top
-                _positions[0] = treeBase + Vector3.up * (height + BirdRig.PerchHeight);
+                _positions[0] = foot + Vector3.up * (height + BirdRig.PerchHeight);
                 _yaws[0] = 0f;
                 placed = 1;
             }
 
-            _flocks[slot].Perch(collider, treeBase, height, seed, placed, _positions, _yaws);
+            _flocks[slot].Perch(collider, foot, height, seed, placed, _positions, _yaws);
             BirdRules.Stamp(_since, slot);
-            _trees.Add(BirdRules.TreeKey(treeBase.x, treeBase.z));
+            _trees.Add(BirdRules.TreeKey(foot.x, courseZ));
         }
 
         // How tall a tree stands: the Art kit's height for its kind and variant at its scale, or its collider's
@@ -376,10 +454,8 @@ namespace Shredsquatch.Wildlife
             if (art != null && BirdCrowns.IsTree(art.Kind))
             {
                 Transform root = art.transform;
-                Vector3 position = root.position;
-                int variant = ArtLibrary.VariantAt(art.Kind, position.x, position.z);
                 float scale = Mathf.Abs(root.lossyScale.y);
-                return BirdPerch.TreeHeight(art.Kind, variant) * (scale > 1e-3f ? scale : 1f);
+                return BirdPerch.TreeHeight(art.Kind, art.Variant) * (scale > 1e-3f ? scale : 1f);
             }
 
             Bounds bounds = collider.bounds;

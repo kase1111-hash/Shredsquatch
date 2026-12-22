@@ -126,9 +126,9 @@ namespace Shredsquatch.Progression
                 [AchievementId.RailRider] = new Achievement(
                     AchievementId.RailRider,
                     "Rail Rider",
-                    "Grind for 100 total meters",
+                    "Grind for 1,000 total meters",
                     AchievementType.Cumulative,
-                    100
+                    1000
                 ),
 
                 // Game mode achievements

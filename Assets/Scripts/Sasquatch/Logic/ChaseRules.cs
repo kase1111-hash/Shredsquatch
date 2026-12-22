@@ -21,15 +21,60 @@ namespace Shredsquatch.Sasquatch
         /// <summary>m/s gained per km the rider has come past SpawnKm.</summary>
         public const float BasePerKm = 0.3f;
 
-        /// <summary>m/s: the most the distance lifts the first Sasquatch's pace to (reached at about 21.7 km).
-        /// Chosen so a flawless tuck on every grade of the course stays outside the red zone.</summary>
+        /// <summary>
+        /// m/s: the most the ramp per km lifts the pace to, and before the first step the most it
+        /// hunts a rider who is up with (times the band). From there the steps carry on.
+        /// </summary>
         public const float BaseCap = 30.5f;
+
+        /// <summary>
+        /// km of the run to a step: every ten of them it finds another gear, and the rider is paid
+        /// for it (SweatPointsPerStep).
+        /// </summary>
+        public const float KmPerStep = 10f;
+
+        /// <summary>m/s: what the steps multiply, the ramp's own pace at the first of them (10 km).</summary>
+        public const float StepBase = 27f;
+
+        /// <summary>
+        /// Each step makes its own pace this much faster, never slower than the ramp. All of it is
+        /// felt by a rider who is down; one who is up feels the ceilings' steps below.
+        /// </summary>
+        public const float StepScale = 1.07f;
+
+        /// <summary>
+        /// Each step raises the ceiling on its pace behind a rider who is up (BaseCap at first) by
+        /// this. A flawless tuck has only about a tenth to spare over ten steps, so this is small:
+        /// it hunts from closer every step, and at NearGap never out-runs that tuck to 100 km.
+        /// </summary>
+        public const float CeilingStep = 1.005f;
+
+        /// <summary>Each step raises the pace it is held to far behind (FarPace and FarPaceCap) by this.</summary>
+        public const float FarStep = 1.01f;
+
+        /// <summary>
+        /// The slope the paces are tuned on (the main grade, 0.23). A rider on steeper snow covers
+        /// less course per metre of slope, so behind a rider who is up it slows by the same share.
+        /// </summary>
+        public const float SlopeGrade = 0.23f;
+
+        /// <summary>Points for each step passed (ScoreSource.Sweat), whether a Sasquatch is about or not.</summary>
+        public const int SweatPointsPerStep = 2000;
 
         /// <summary>Each Sasquatch after an escape or a give-up runs this much faster than the one before.</summary>
         public const float GenerationScale = 1.05f;
 
-        /// <summary>m/s: it never runs faster than this (158 km/h), whatever the band, grade or generation.</summary>
-        public const float MaxPace = 44f;
+        /// <summary>m/s: before the first step it never runs faster than this (158 km/h), whatever the band, grade or generation.</summary>
+        public const float FirstTopPace = 44f;
+
+        /// <summary>Each step raises that top pace by this, so a fall costs more the further the run goes.</summary>
+        public const float TopPaceStep = 1.05f;
+
+        /// <summary>
+        /// m/s: it never runs faster than this (209 km/h), however far the run goes. Under the
+        /// 60 m/s past which SasquatchAnimator takes a move for a teleport.
+        /// </summary>
+        public const float MaxPace = 58f;
 
         /// <summary>Band knots (metres of course gap).</summary>
         public const float NearGap = 150f;
@@ -44,20 +89,23 @@ namespace Shredsquatch.Sasquatch
 
         /// <summary>
         /// m/s: past MatchGap the band never lifts its pace above this (or above its own Base, when
-        /// that is higher). A flawless tuck on the gentlest grade of the course (0.20) is held at
-        /// 32.05 m/s by this measure, so it can never pull clear; gold skis (34.6), or stomps with
-        /// Nitro, can, and so escape. Without it the distance would lift the far band out of any
-        /// rider's reach within a few kilometres.
+        /// that is higher), times FarStep for each step. A flawless tuck on the main grade is held at
+        /// 31.66 m/s by this measure, so it can never pull clear; gold skis (34.2) can for the first
+        /// part of a run, and stomps with Nitro after it. Without it the distance would lift the far
+        /// band out of any rider's reach within a few kilometres.
         /// </summary>
         public const float FarPace = 32.25f;
 
         /// <summary>
         /// m/s: a later Sasquatch's far pace (FarPace, or its own Base if higher, times GenerationScale
-        /// for each one before it) is never more than this. It sits under a gold-ski tuck on every
-        /// grade of the course (33.0 m/s at 0.30, 34.6 at 0.20), so gold skis, or stomps with Nitro,
-        /// can still pull clear of any generation.
+        /// for each one before it) is never more than this, times FarStep for each step. It starts
+        /// under a gold-ski tuck on every grade of the course, so gold skis alone pull clear of any
+        /// generation for the first 40 km; past that they need stomps or Nitro as well.
         /// </summary>
         public const float FarPaceCap = 32.9f;
+
+        /// <summary>m/s: the most the steps lift FarPaceCap to.</summary>
+        public const float FarPaceMost = 36f;
 
         /// <summary>While the rider is down (tumbling, settling or getting up) the band is at least this.</summary>
         public const float DownBand = 1.6f;
@@ -94,8 +142,15 @@ namespace Shredsquatch.Sasquatch
         public const int SaltRespawn = 220;
 
         /// <summary>
+        /// The steps passed at this run distance (km): one every KmPerStep. 0 for a negative or NaN
+        /// distance.
+        /// </summary>
+        public static int Step(float km) => km > 0f ? (int)MathF.Floor(km / KmPerStep) : 0;
+
+        /// <summary>
         /// Its own pace (m/s) for the rider's run distance (km) and the generation (0 for the first
-        /// Sasquatch of the run, 1 for the one after the first escape or give-up, ...). NaN or
+        /// Sasquatch of the run, 1 for the one after the first escape or give-up, ...): the ramp to
+        /// the first step, then StepScale faster at each step, and never slower than the ramp. NaN or
         /// negative distance reads as SpawnKm; a negative generation reads as 0.
         /// </summary>
         public static float Base(float km, int generation)
@@ -103,8 +158,50 @@ namespace Shredsquatch.Sasquatch
             float past = km > SpawnKm ? km - SpawnKm : 0f;
             float b = BaseAtSpawn + BasePerKm * past;
             if (b > BaseCap) b = BaseCap;
+            int step = Step(km);
+            if (step > 0)
+            {
+                float stepped = StepBase * MathF.Pow(StepScale, step);
+                if (stepped > b) b = stepped;
+            }
             if (generation > 0) b *= MathF.Pow(GenerationScale, generation);
             return b;
+        }
+
+        /// <summary>The most it hunts a rider who is up with (m/s, before the band and the grade) at this run distance.</summary>
+        public static float Ceiling(float km) => BaseCap * MathF.Pow(CeilingStep, Step(km));
+
+        /// <summary>The fastest it runs at all (m/s) at this run distance: FirstTopPace, higher every step, at most MaxPace.</summary>
+        public static float TopPace(float km)
+        {
+            float top = FirstTopPace * MathF.Pow(TopPaceStep, Step(km));
+            return top < MaxPace ? top : MaxPace;
+        }
+
+        /// <summary>
+        /// The most it closes from far behind with (m/s, before the grade): its own pace or FarPace,
+        /// whichever is more, held to the far cap. Each grows with the steps.
+        /// </summary>
+        public static float FarLimit(float km, int generation)
+        {
+            float grown = MathF.Pow(FarStep, Step(km));
+            float most = FarPace * grown;
+            if (generation > 0) most *= MathF.Pow(GenerationScale, generation);
+            float own = Base(km, generation);
+            if (own > most) most = own;
+            float cap = FarPaceCap * grown;
+            if (cap > FarPaceMost) cap = FarPaceMost;
+            return most < cap ? most : cap;
+        }
+
+        /// <summary>
+        /// The share of its pace it keeps on a grade behind a rider who is up: 1 up to SlopeGrade,
+        /// less on steeper snow, as a rider's speed down the course falls there. A NaN grade gives 1.
+        /// </summary>
+        public static float SlopeShare(float grade)
+        {
+            float share = (1f + SlopeGrade * SlopeGrade) / (1f + grade * grade);
+            return share < 1f ? share : 1f;
         }
 
         /// <summary>
@@ -129,11 +226,10 @@ namespace Shredsquatch.Sasquatch
 
         /// <summary>
         /// The pace it heads for (m/s), times BoardSpeed.ChasePace of the grade under it; never more
-        /// than MaxPace and never below 0 (NaN gives 0). With the rider down: Base times Band. With the
-        /// rider up: Base held to BaseCap, times Band, so a later, faster Sasquatch still lets a
-        /// flawless tuck hold the red line on every grade; past MatchGap that is held to FarPace (or
-        /// Base, if higher) times GenerationScale for each earlier Sasquatch, at most FarPaceCap, so a
-        /// later one closes faster from far back while gold skis can still get away.
+        /// than TopPace and never below 0 (NaN gives 0). With the rider down: Base times Band. With the
+        /// rider up: Base held to Ceiling, times Band and SlopeShare, so even a later, faster
+        /// Sasquatch at NearGap lets a flawless tuck hold it off on every grade; past MatchGap that is
+        /// held to FarLimit, so a later one closes faster from far back but can still be left behind.
         /// </summary>
         public static float Pace(float km, int generation, float gap, bool riderDown, float grade)
         {
@@ -145,19 +241,19 @@ namespace Shredsquatch.Sasquatch
             }
             else
             {
-                float near = b < BaseCap ? b : BaseCap;
-                run = near * Band(gap, false);
+                float ceiling = Ceiling(km);
+                run = (b < ceiling ? b : ceiling) * Band(gap, false);
                 if (gap > MatchGap)
                 {
-                    float most = generation > 0 ? FarPace * MathF.Pow(GenerationScale, generation) : FarPace;
-                    if (b > most) most = b;
-                    if (most > FarPaceCap) most = FarPaceCap;
+                    float most = FarLimit(km, generation);
                     if (run > most) run = most;
                 }
+                run *= SlopeShare(grade);
             }
             float p = run * BoardSpeed.ChasePace(grade);
             if (!(p > 0f)) return 0f;
-            return p > MaxPace ? MaxPace : p;
+            float top = TopPace(km);
+            return p > top ? top : p;
         }
 
         /// <summary>Points for escaping the Sasquatch of this generation.</summary>

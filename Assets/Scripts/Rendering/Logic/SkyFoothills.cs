@@ -6,9 +6,9 @@ namespace Shredsquatch.Rendering
     /// <summary>
     /// A ring of wooded foothills between the rider and the far ridges. They rise out of the
     /// haze dark with conifers, end in a saw-tooth of tree tips at the tree line, and the higher
-    /// crests go on above it in bare rock and snow. The far ridges are made of the sky's own
+    /// ones go on above it as broken, pointed peaks of bare rock and snow. The far ridges are made of the sky's own
     /// colours; these hills are lit like the land, by the sky and a share of the sun, so they
-    /// keep green and brown in view after the fog has taken the snow: green by day, olive at
+    /// keep green and grey in view after the fog has taken the snow: green by day, olive at
     /// dusk, dark at night, and gone in a storm like the ridges.
     ///
     /// Shapes and colours only, as plain data, like SkyDome. SkyBackdrop draws them after the
@@ -18,8 +18,8 @@ namespace Shredsquatch.Rendering
     /// </summary>
     public static class SkyFoothills
     {
-        /// <summary>Columns round the ring, 1.25 degrees each. The mesh repeats the first at the seam.</summary>
-        public const int Segments = 288;
+        /// <summary>Columns round the ring, five eighths of a degree each: fine enough for a pointed peak. The mesh repeats the first at the seam.</summary>
+        public const int Segments = 576;
 
         /// <summary>Points up each column: foot, haze line, forest top, rock line, snow line, crest.</summary>
         public const int Rows = 6;
@@ -38,7 +38,7 @@ namespace Shredsquatch.Rendering
         public const float HazeLine = 0f;
 
         /// <summary>Degrees above the slope's horizon where the trees give out.</summary>
-        public const float TreeLine = 2.4f;
+        public const float TreeLine = 1.8f;
 
         /// <summary>Every other column's trees stand this much taller, so the tree line is a saw-tooth of tips.</summary>
         public const float TreeTip = 0.35f;
@@ -53,7 +53,10 @@ namespace Shredsquatch.Rendering
         // above them, or this far under the crest, whichever is higher (degrees)
         private const float RockAboveTrees = 0.05f;
         private const float SnowAboveTrees = 0.1f;
-        private const float SnowUnderCrest = 0.5f;
+        private const float SnowUnderCrest = 0.45f;
+
+        // ...and a rock wall runs up between two snow gullies to this much more under it, by the column (degrees)
+        private const float SnowGully = 1.3f;
 
         /// <summary>
         /// Conifers seen from afar: a dark, yellowish green, so the bluish light of midday leaves
@@ -68,8 +71,15 @@ namespace Shredsquatch.Rendering
         /// </summary>
         public const float ShadeSpread = 0.08f;
 
-        public static readonly SkyColor RockAlbedo = new SkyColor(0.50f, 0.42f, 0.34f);
+        /// <summary>Bare rock: the cool grey of the crags and cliffs on the mountain itself.</summary>
+        public static readonly SkyColor RockAlbedo = new SkyColor(0.32f, 0.33f, 0.39f);
         public static readonly SkyColor SnowAlbedo = new SkyColor(0.95f, 0.97f, 1.00f);
+
+        /// <summary>
+        /// A peak's two sides: the one that climbs to the right is lighter than its rock and snow by up to
+        /// this much, the one that falls away darker, so every peak has an edge down its middle.
+        /// </summary>
+        public const float SideShade = 0.3f;
 
         /// <summary>
         /// The share of the sun's (or moon's) light the hills get on average: they face every
@@ -114,12 +124,37 @@ namespace Shredsquatch.Rendering
 
         /// <summary>
         /// Degrees the hills' skyline stands above the slope's horizon at an azimuth (0 = downhill):
-        /// low, between 1.3 and 3.7, so the far ridges and the sky stay in view over them and the
-        /// setting sun stays well clear. The same all the way round and every time.
+        /// massifs of broken, pointed peaks with low wooded hills between them, 1.3 to 5.5 high, so the
+        /// far ridges and the sky stay in view over them and the setting sun and the moon stay well
+        /// clear. The same all the way round and every time.
         /// </summary>
         public static float Crest(float azimuthDegrees)
         {
-            return 1.2f + 3.0f * Peaks(azimuthDegrees * Deg, 6, 0.9f, 13, 2.6f, 21, 4.1f, 37, 1.9f);
+            float mass = Mass(azimuthDegrees * Deg);
+            float peaks = Math.Max(Tooth(azimuthDegrees, 53, 0.31f, 0.42f),
+                Math.Max(0.84f * Tooth(azimuthDegrees, 79, 0.77f, 0.60f), 0.60f * Tooth(azimuthDegrees, 127, 0.12f, 0.45f)));
+            return 1.3f + 4.0f * mass * (0.10f + 0.90f * peaks);
+        }
+
+        // Where the high ground is, 0-1: a few massifs round the ring
+        private static float Mass(float a)
+        {
+            float m = 0.62f - 0.40f * MathF.Cos(7f * a + 0.35f) + 0.25f * MathF.Sin(12f * a + 0.4f);
+            return Clamp01(m);
+        }
+
+        /// <summary>
+        /// One row of pointed peaks, 0 to 1: straight up over a share rise of its width and straight down over
+        /// the rest, each peak its own height. count of them close the ring.
+        /// </summary>
+        private static float Tooth(float azimuthDegrees, int count, float phase, float rise)
+        {
+            float t = azimuthDegrees * count / 360f + phase;
+            int k = (int)MathF.Floor(t);
+            float f = t - k;
+            k = ((k % count) + count) % count;
+            float up = f < rise ? f / rise : (1f - f) / (1f - rise);
+            return up * (0.45f + 0.55f * Unit(k, PeakStream + (uint)count));
         }
 
         /// <summary>A column whose crest is too low to clear the trees: wooded to the top, with no rock or snow.</summary>
@@ -168,7 +203,7 @@ namespace Shredsquatch.Rendering
                         h = wooded ? crest : forest + RockAboveTrees;
                         break;
                     case SnowLineRow:
-                        h = wooded ? crest : Math.Max(forest + SnowAboveTrees, crest - SnowUnderCrest);
+                        h = wooded ? crest : Math.Max(forest + SnowAboveTrees, crest - SnowUnderCrest - SnowGully * Unit(column, GullyStream));
                         break;
                     default:
                         h = crest;
@@ -179,20 +214,6 @@ namespace Shredsquatch.Rendering
             }
 
             return height;
-        }
-
-        /// <summary>
-        /// Pointed peaks, 0-1, the same sum as the far ridges': each term is a row of them
-        /// (1 - |sin|), so the skyline has sharp tops and round valleys. Whole-number
-        /// frequencies close the ring.
-        /// </summary>
-        private static float Peaks(float a, int f1, float p1, int f2, float p2, int f3, float p3, int f4, float p4)
-        {
-            float sum = 1.00f * (1f - Math.Abs(MathF.Sin(f1 * a * 0.5f + p1)))
-                      + 0.55f * (1f - Math.Abs(MathF.Sin(f2 * a * 0.5f + p2)))
-                      + 0.30f * (1f - Math.Abs(MathF.Sin(f3 * a * 0.5f + p3)))
-                      + 0.14f * (1f - Math.Abs(MathF.Sin(f4 * a * 0.5f + p4)));
-            return sum / 1.99f;
         }
 
         #endregion
@@ -248,6 +269,7 @@ namespace Shredsquatch.Rendering
         {
             public SkyColor Cover;    // the forest, shaded: the haze line to the forest top
             public bool Wooded;       // wooded to the top: the rock line, snow line and crest keep that cover
+            public float Side;        // how much lighter or darker its rock and snow are (SideShade)
         }
 
         private static Look[] _looks;
@@ -265,7 +287,8 @@ namespace Shredsquatch.Rendering
                         looks[c] = new Look
                         {
                             Cover = new SkyColor(ForestAlbedo.R * shade, ForestAlbedo.G * shade, ForestAlbedo.B * shade),
-                            Wooded = IsWoodedToTheTop(c)
+                            Wooded = IsWoodedToTheTop(c),
+                            Side = 1f + SideShade * Slant(c)
                         };
                     }
 
@@ -274,6 +297,13 @@ namespace Shredsquatch.Rendering
 
                 return _looks;
             }
+        }
+
+        // Which way a column's side of its peak faces, -1 (falling away to the right) to 1 (climbing)
+        private static float Slant(int column)
+        {
+            float climb = Crest(ColumnAzimuth(Wrap(column + 1))) - Crest(ColumnAzimuth(Wrap(column - 1)));
+            return Math.Max(-1f, Math.Min(1f, climb * 1.1f));
         }
 
         private static SkyColor Paint(SkyState sky, SkyColor light, int row, Look look, float clear)
@@ -290,7 +320,10 @@ namespace Shredsquatch.Rendering
             else
             {
                 albedo = row == RockRow ? RockAlbedo
-                    : (row == SnowLineRow ? SkyColor.Lerp(RockAlbedo, SnowAlbedo, 0.5f) : SnowAlbedo);
+                    : (row == SnowLineRow ? SkyColor.Lerp(RockAlbedo, SnowAlbedo, 0.12f) : SnowAlbedo);
+                // The snow on a crest less than the rock under it: it takes the light from all round
+                float side = row == CrestRow ? 1f + 0.4f * (look.Side - 1f) : look.Side;
+                albedo = new SkyColor(albedo.R * side, albedo.G * side, albedo.B * side);
                 haze = TopHaze;
             }
 
@@ -313,8 +346,8 @@ namespace Shredsquatch.Rendering
                 sky.Ambient.B + sky.LightColor.B * sun);
         }
 
-        // What a column's hash decides: its shade
-        private const uint ShadeStream = 1u;
+        // What a column's hash decides: its shade and how far down its snow reaches; and a peak's, its height
+        private const uint ShadeStream = 1u, GullyStream = 2u, PeakStream = 16u;
 
         /// <summary>A fixed hash of a column, 0 (inclusive) to 1 (exclusive).</summary>
         private static float Unit(int column, uint stream)

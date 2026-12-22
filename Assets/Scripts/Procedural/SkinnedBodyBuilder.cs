@@ -68,7 +68,7 @@ namespace Shredsquatch.Procedural
             mesh.bounds = bounds;
 
             materials = new Material[surfaces];
-            for (int s = 0; s < surfaces; s++) materials[s] = ArtMeshFactory.GetMaterial(skin.Surfaces[s], template);
+            for (int s = 0; s < surfaces; s++) materials[s] = ArtMeshFactory.GetPlainMaterial(skin.Surfaces[s], template);
             return true;
         }
 

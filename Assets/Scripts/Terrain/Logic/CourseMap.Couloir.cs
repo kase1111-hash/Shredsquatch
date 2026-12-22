@@ -1,10 +1,12 @@
 using System;
+using System.Collections.Generic;
 
 namespace Shredsquatch.Terrain
 {
     /// <summary>
-    /// One gully of the couloir at one z: its floor and the two ridges either side, in world x.
-    /// Heights are above the floor, as the walls stand at that z (the entry and exit ramps included).
+    /// One gully of the couloir at one z: its floor, the two rock faces over it and the ridges behind
+    /// them, in world x. Heights are above the floor, as the walls stand at that z (over the entry and
+    /// the exit the ridges are wedges, and the floors are wider).
     /// </summary>
     public struct CouloirGully
     {
@@ -25,7 +27,15 @@ namespace Shredsquatch.Terrain
         public double LeftRidgeX;
         public double RightRidgeX;
 
-        /// <summary>How high the left and right ridges stand above the floor (m).</summary>
+        /// <summary>World x of the foot of the left and right rock face, a snow bank away from the floor's edge.</summary>
+        public double RockLeftX;
+        public double RockRightX;
+
+        /// <summary>How high the left and right rock faces' edges stand above the floor (m); 0 where there is no rock.</summary>
+        public double LeftFaceHeight;
+        public double RightFaceHeight;
+
+        /// <summary>How high the crests of the left and right ridges stand above the floor (m), their fins of rock included.</summary>
         public double LeftRidgeHeight;
         public double RightRidgeHeight;
 
@@ -35,7 +45,7 @@ namespace Shredsquatch.Terrain
         /// <summary>True when the point asked about is on the floor (no wall under it).</summary>
         public bool OnFloor;
 
-        /// <summary>Half the floor's width (m), 15-20.</summary>
+        /// <summary>Half the floor's width (m), 15-20 between the entry and the exit.</summary>
         public double FloorHalfWidth => 0.5 * (FloorRightX - FloorLeftX);
     }
 
@@ -51,35 +61,16 @@ namespace Shredsquatch.Terrain
         public const double FloorHalfMin = 15;
         public const double FloorHalfMax = 20;
 
-        /// <summary>A ridge stands RidgeRatio times its wall's run above the floors, kept within RidgeMin-RidgeMax (m).</summary>
-        public const double RidgeRatio = 0.6;
-        public const double RidgeMin = 25;
-        public const double RidgeMax = 40;
-
         /// <summary>
-        /// The walls' profile: height = ridge height * (1 - d / run) ^ WallPower, d the distance from the
-        /// ridge line. Flat where it meets the floor, steepening to the ridge: the lower half of the
-        /// height is under 45 degrees (carvable snow), the top steeper (rock).
+        /// The gullies (floors, walls and ridges together) swing this far either way across the slope (m),
+        /// once every CouloirSwayWavelength: up to 28 degrees off the fall line, first one way and then the
+        /// other. The whole swing is wider than a floor, so nobody runs straight down one. It grows from
+        /// nothing over the end of the entry funnel, and is gone again where the walls draw back.
         /// </summary>
-        public const double WallPower = 2.5;
-
-        /// <summary>The ridge line is rounded over about this many metres either side, so the 4 m grid draws a steady crest.</summary>
-        public const double CrestRound = 3;
-
-        /// <summary>The gullies (floors, walls and ridges together) swing this far either way across the slope (m), once per CouloirSwayWavelength.</summary>
-        public const double CouloirSway = 8;
-        public const double CouloirSwayWavelength = 800;
-
-        /// <summary>
-        /// Snow gives way to rock from RockShareFrom to RockShareTo of the way up a wall (as a share of its
-        /// ridge's height): the lower walls are snow, the upper walls and the ridge tops rock.
-        /// </summary>
-        public const double RockShareFrom = 0.40;
-        public const double RockShareTo = 0.50;
-
-        /// <summary>No rock lower than this above the floor (m), fully allowed from RockHeightTo.</summary>
-        public const double RockHeightFrom = 3;
-        public const double RockHeightTo = 6;
+        public const double CouloirSway = 25;
+        public const double CouloirSwayWavelength = 300;
+        private const double SwayFrom = 100, SwayFull = 280;       // metres into the couloir
+        private const double SwayUntil = 240, SwayGone = 80;       // metres before its end
 
         public const int SaltCouloirSway = 141;
         public const int SaltCouloirOffset = 142;
@@ -88,28 +79,24 @@ namespace Shredsquatch.Terrain
 
         /// <summary>
         /// The couloir walls' height above the floor at world (x, z) in metres: 0 on the floors and
-        /// outside the couloir. The same value SectionHeight adds there.
+        /// outside the couloir. The same value SectionHeight adds there. The snow only: the fins of rock
+        /// along the ridges (CouloirProfile.W3) stand on top of it.
         /// </summary>
         public static double CouloirWall(int seed, double x, double z)
         {
             if (!TryCouloirFrame(seed, x, z, out CouloirFrame f)) return 0;
-            return f.WallHeight();
+            return f.WallHeight(seed);
         }
 
         /// <summary>
-        /// How much the couloir shows rock at (x, z): 0 (snow) to 1 (bare rock). Rock on the upper part of
-        /// each wall (from RockShareFrom-RockShareTo of its ridge's height) and on the ridge tops, once
-        /// the wall stands RockHeightFrom-RockHeightTo above the floor. Where it is 0.5 or more the rock
-        /// is solid (Rock-tagged: riding into it is a crash). 0 on the floors and outside the couloir.
+        /// 1 where (x, z) is under one of the couloir's rock faces (between the line the rock stands on and
+        /// the snow of the ledge or the ridge behind it), 0 on open snow and outside the couloir. The rock
+        /// itself is CouloirFaces'.
         /// </summary>
         public static double CouloirRock(int seed, double x, double z)
         {
-            if (!TryCouloirFrame(seed, x, z, out CouloirFrame f)) return 0;
-            double height = f.WallHeight();
-            if (height <= 0) return 0;
-            double share = height / (f.RidgeHeight * f.Presence);
-            return TerrainFeatures.Smooth(RockShareFrom, RockShareTo, share)
-                * TerrainFeatures.Smooth(RockHeightFrom, RockHeightTo, height);
+            if (!TryCouloirFrame(seed, x, z, out CouloirFrame f) || f.Out >= f.Half) return 0;
+            return f.Side(seed).UnderRock(f.Out) ? 1 : 0;
         }
 
         /// <summary>
@@ -121,12 +108,24 @@ namespace Shredsquatch.Terrain
             gully = default;
             if (!TryCouloirFrame(seed, x, z, out CouloirFrame f)) return false;
 
-            double height = f.WallHeight();
-            int index = f.Lattice < f.Ridge ? f.Left : f.Left + 1;
-            FillGully(seed, f.Cycle, index, f.Shift, f.Presence, ref gully);
+            double height = f.WallHeight(seed);
+            FillGully(seed, f.Cycle, f.Lattice < f.Ridge ? f.Left : f.Left + 1, f.Shift, f.V, ref gully);
             gully.WallHeight = height;
             gully.OnFloor = height <= 0;
             return true;
+        }
+
+        /// <summary>
+        /// Adds the couloir's long grind lines (a steel cable down a gully) to output (not cleared first):
+        /// those whose top end stands in the course rectangle [minX, maxX) x [minZ, maxZ), so neighbouring
+        /// chunks never both have one. Adds nothing when the settings switch the sections off. As the
+        /// section layouts' RailLines, it asks nothing of TerrainFeatures.IsReserved, LiftLayout or
+        /// the long rails' layout.
+        /// </summary>
+        public static void CouloirRailLines(int seed, TerrainFeatureSettings s, double minX, double minZ, double maxX, double maxZ,
+            List<RailLineSpec> output)
+        {
+            CouloirRails.Lines(seed, s, minX, minZ, maxX, maxZ, output);
         }
 
         /// <summary>
@@ -153,30 +152,37 @@ namespace Shredsquatch.Terrain
             return GullyCentre(seed, cycle, index) + CouloirShift(seed, cycle, v);
         }
 
+        /// <summary>
+        /// Course x at toZ of someone who follows the gullies from (x, z): as far from the middle of their gully
+        /// there as here. x itself outside the couloir z is in.
+        /// </summary>
+        public static double AlongGully(int seed, double x, double z, double toZ)
+        {
+            if (z < HighCountryZ) return x;
+            int cycle = CycleOf(z);
+            double v = z - SectionStart(CourseSection.Couloir, cycle);
+            if (v < 0 || v >= CouloirLength) return x;
+            double to = Math.Min(CouloirLength, Math.Max(0, v + (toZ - z)));
+            return x + CouloirShift(seed, cycle, to) - CouloirShift(seed, cycle, v);
+        }
+
         // ---- Couloir internals ---------------------------------------------------------
 
         private struct CouloirFrame
         {
             public int Cycle;
-            public double Presence;
-            public double Shift;       // world x minus lattice x at this z: the sway plus the cycle's offset
+            public double V;           // metres into the couloir
+            public double Shift;       // world x minus lattice x at this z: the swing plus the cycle's offset
             public double Lattice;     // x in the gullies' own frame
             public int Left;           // the gully left of (or under) Lattice; Left + 1 is right of it
             public double Ridge;       // the ridge line between them (lattice x)
-            public double Run;         // floor edge to ridge line (m)
-            public double RidgeHeight; // full height, before Presence (m)
+            public double Out;         // metres from the ridge line
+            public double Half;        // metres from the ridge line to the floor's edge, here
 
-            public double WallHeight()
-            {
-                double d = Math.Abs(Lattice - Ridge);
-                if (d >= Run || Presence <= 0) return 0;
-                return RidgeHeight * Presence * Math.Pow(1 - Rounded(d) / Rounded(Run), WallPower);
-            }
-        }
+            /// <summary>The side of the ridge the point is on.</summary>
+            public CouloirProfile Side(int seed) => CouloirSide(seed, Cycle, Left, Lattice < Ridge ? -1 : 1, V);
 
-        private static double Rounded(double d)
-        {
-            return Math.Sqrt(d * d + CrestRound * CrestRound) - CrestRound;
+            public double WallHeight(int seed) => Out >= Half ? 0 : Side(seed).Height(Out);
         }
 
         private static bool TryCouloirFrame(int seed, double x, double z, out CouloirFrame f)
@@ -193,7 +199,7 @@ namespace Shredsquatch.Terrain
         private static void BuildFrame(int seed, int cycle, double x, double v, ref CouloirFrame f)
         {
             f.Cycle = cycle;
-            f.Presence = PresenceOf(v, CouloirLength, CouloirEntry, CouloirExit);
+            f.V = v;
             f.Shift = CouloirShift(seed, cycle, v);
             f.Lattice = x - f.Shift;
 
@@ -202,35 +208,39 @@ namespace Shredsquatch.Terrain
             double centre = GullyCentre(seed, cycle, nearest);
             f.Left = f.Lattice >= centre ? nearest : nearest - 1;
 
-            Ridge(seed, cycle, f.Left, out f.Ridge, out f.Run, out f.RidgeHeight);
+            Ridge(seed, cycle, f.Left, out f.Ridge, out double run);
+            f.Out = Math.Abs(f.Lattice - f.Ridge);
+            f.Half = run * RidgeOpen(v);
         }
 
-        // The ridge between gullies left and left + 1: its lattice x, its walls' run and its full height
-        private static void Ridge(int seed, int cycle, int left, out double ridge, out double run, out double height)
+        // The ridge between gullies left and left + 1: its lattice x, and the run from it to either floor
+        private static void Ridge(int seed, int cycle, int left, out double ridge, out double run)
         {
             double leftEdge = GullyCentre(seed, cycle, left) + FloorHalf(seed, cycle, left);
             double rightEdge = GullyCentre(seed, cycle, left + 1) - FloorHalf(seed, cycle, left + 1);
             ridge = 0.5 * (leftEdge + rightEdge);
             run = 0.5 * (rightEdge - leftEdge);
-            height = Math.Min(RidgeMax, Math.Max(RidgeMin, RidgeRatio * run));
         }
 
-        private static void FillGully(int seed, int cycle, int index, double shift, double presence, ref CouloirGully g)
+        private static void FillGully(int seed, int cycle, int index, double shift, double v, ref CouloirGully g)
         {
-            double centre = GullyCentre(seed, cycle, index);
-            double half = FloorHalf(seed, cycle, index);
-            Ridge(seed, cycle, index - 1, out double leftRidge, out _, out double leftHeight);
-            Ridge(seed, cycle, index, out double rightRidge, out _, out double rightHeight);
+            Ridge(seed, cycle, index - 1, out double leftRidge, out _);
+            Ridge(seed, cycle, index, out double rightRidge, out _);
+            CouloirProfile left = CouloirSide(seed, cycle, index - 1, 1, v), right = CouloirSide(seed, cycle, index, -1, v);
 
             g.Cycle = cycle;
             g.Index = index;
-            g.CentreX = centre + shift;
-            g.FloorLeftX = centre - half + shift;
-            g.FloorRightX = centre + half + shift;
+            g.CentreX = GullyCentre(seed, cycle, index) + shift;
             g.LeftRidgeX = leftRidge + shift;
             g.RightRidgeX = rightRidge + shift;
-            g.LeftRidgeHeight = leftHeight * presence;
-            g.RightRidgeHeight = rightHeight * presence;
+            g.FloorLeftX = g.LeftRidgeX + left.Half;
+            g.FloorRightX = g.RightRidgeX - right.Half;
+            g.RockLeftX = g.LeftRidgeX + left.W1;
+            g.RockRightX = g.RightRidgeX - right.W1;
+            g.LeftFaceHeight = left.W1 > 0 ? left.Y1 : 0;
+            g.RightFaceHeight = right.W1 > 0 ? right.Y1 : 0;
+            g.LeftRidgeHeight = left.Crest;
+            g.RightRidgeHeight = right.Crest;
         }
 
         private static double GullyCentre(int seed, int cycle, int index)
@@ -248,14 +258,16 @@ namespace Shredsquatch.Terrain
         {
             double phase = 2 * Math.PI * TerrainFeatures.U01(seed, cycle, 0, SaltCouloirSway);
             double offset = GullyPitch * TerrainFeatures.U01(seed, cycle, 0, SaltCouloirOffset);
-            return offset + CouloirSway * Math.Sin(2 * Math.PI * v / CouloirSwayWavelength + phase);
+            double swing = TerrainFeatures.Smooth(SwayFrom, SwayFull, v)
+                * (1 - TerrainFeatures.Smooth(CouloirLength - SwayUntil, CouloirLength - SwayGone, v));
+            return offset + CouloirSway * swing * Math.Sin(2 * Math.PI * v / CouloirSwayWavelength + phase);
         }
 
         private static double CouloirWallAt(int seed, int cycle, double x, double v)
         {
             var f = default(CouloirFrame);
             BuildFrame(seed, cycle, x, v, ref f);
-            return f.WallHeight();
+            return f.WallHeight(seed);
         }
     }
 }

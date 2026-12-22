@@ -43,9 +43,11 @@ namespace Shredsquatch.Core
         private GameAudioDirector _audioDirector;
         private GameFlowUI _flowUI;
         private TutorialPrompts _tutorial;
+        private CourseOriginShifter _originShifter;
         private AvalancheDirector _avalanche;
         private StormDirector _storm;
         private CouloirRockfall _rockfall;
+        private GhostRace _ghost;
         private CourseAnnouncer _courseAnnouncer;
         private Npc.NpcDirector _npcs;
         private Props.PropDirector _props;
@@ -54,6 +56,8 @@ namespace Shredsquatch.Core
         private Modes.TownTraffic _townTraffic;
         private Lifts.LiftDirector _lifts;
         private Slalom.SlalomDirector _slalom;
+        private SweatBonus _sweat;
+        private ViewSurface _viewSurface;
 
         private void Awake()
         {
@@ -233,6 +237,13 @@ namespace Shredsquatch.Core
                 new GameObject("TouchControls").AddComponent<TouchControls>();
             }
 
+            // Moves the world back under the rider on a long run
+            _originShifter = CourseOriginShifter.Instance;
+            if (_originShifter == null)
+            {
+                _originShifter = new GameObject("CourseOriginShifter").AddComponent<CourseOriginShifter>();
+            }
+
             _tutorial = new GameObject("TutorialPrompts").AddComponent<TutorialPrompts>();
 
             if (EnvironmentController.Instance == null)
@@ -247,6 +258,15 @@ namespace Shredsquatch.Core
             _rockfall = modes.AddComponent<CouloirRockfall>();
             _courseAnnouncer = modes.AddComponent<CourseAnnouncer>();      // the course's section banners, in every mode
             _townTraffic = modes.AddComponent<TownTraffic>();              // Hollypine's cars and plows, in every mode
+            _ghost = modes.AddComponent<GhostRace>();                      // the rider's best run, ridden beside them
+            _sweat = modes.AddComponent<SweatBonus>();                     // the bonus every ten kilometres, in every mode
+
+            // The frame rate limit from the settings, and the counter that shows what comes of it
+            var display = new GameObject("Display");
+            display.AddComponent<FrameRateLimiter>();
+            display.AddComponent<FpsCounter>();
+            _viewSurface = display.AddComponent<ViewSurface>();            // smooth edges for the player's view
+            display.AddComponent<ViewSharpness>();                         // and in a browser, as sharp as the screen shows
 
             // Points over hit targets and speech bubbles over shouting riders
             if (WorldLabels.Instance == null)
@@ -280,6 +300,12 @@ namespace Shredsquatch.Core
             if (_tracks == null)
             {
                 _tracks = new GameObject("SnowTracks").AddComponent<Tracks.SnowTrackSystem>();
+            }
+
+            // The snow dust in the air: its own object, not a part of the marks'
+            if (Tracks.SnowDust.Instance == null)
+            {
+                new GameObject("SnowDust").AddComponent<Tracks.SnowDust>();
             }
 
             // The ski lifts: towers, cables, chairs and gondola cabins near the rider
@@ -428,6 +454,9 @@ namespace Shredsquatch.Core
             }
             crevasses.SetTerrain(_terrainGenerator);
 
+            // Smooth edges for the player's camera
+            if (_viewSurface != null) _viewSurface.SetCamera(_playerInstance.GetComponentInChildren<Camera>());
+
             // Wire GameFeedback to player components
             if (GameFeedback.Instance != null)
             {
@@ -484,6 +513,12 @@ namespace Shredsquatch.Core
             if (achievementManager != null && sasquatchAI != null)
             {
                 achievementManager.SetSasquatch(sasquatchAI);
+            }
+
+            // The bonus every ten kilometres names the Sasquatch that got faster
+            if (_sweat != null && sasquatchAI != null)
+            {
+                _sweat.SetSasquatch(sasquatchAI);
             }
 
             // Give it its voice
@@ -562,11 +597,13 @@ namespace Shredsquatch.Core
 
             if (_playerInstance != null)
             {
+                if (_originShifter != null) _originShifter.SetPlayer(_playerInstance);
                 if (_audioDirector != null) _audioDirector.SetPlayer(_playerInstance);
                 if (_tutorial != null) _tutorial.SetPlayer(_playerInstance);
                 if (_avalanche != null) _avalanche.SetPlayer(_playerInstance);
                 if (_storm != null) _storm.SetPlayer(_playerInstance);
                 if (_rockfall != null) _rockfall.SetPlayer(_playerInstance);
+                if (_ghost != null) _ghost.SetPlayer(_playerInstance);
                 if (_courseAnnouncer != null) _courseAnnouncer.SetPlayer(_playerInstance);
                 if (_npcs != null) _npcs.SetPlayer(_playerInstance);
                 if (_props != null) _props.SetPlayer(_playerInstance);
@@ -577,10 +614,18 @@ namespace Shredsquatch.Core
                 if (_slalom != null) _slalom.SetPlayer(_playerInstance);
             }
 
+            if (_originShifter != null) _originShifter.SetTerrain(_terrainGenerator);
+            if (_avalanche != null) _avalanche.SetTerrain(_terrainGenerator);
             if (_npcs != null) _npcs.SetTerrain(_terrainGenerator);
             if (_wildlife != null) _wildlife.SetTerrain(_terrainGenerator);
             if (_tracks != null) _tracks.SetTerrain(_terrainGenerator);
             if (_townTraffic != null) _townTraffic.SetTerrain(_terrainGenerator);
+            if (_ghost != null)
+            {
+                _ghost.SetTerrain(_terrainGenerator);
+                TerrainGenerator terrain = _terrainGenerator;
+                _ghost.Blocked = (x, courseZ, room) => terrain != null && CragLayout.Blocks(terrain.Seed, terrain.Features, x, courseZ, room);
+            }
             if (_lifts != null) _lifts.SetTerrain(_terrainGenerator);
             if (_slalom != null) _slalom.SetTerrain(_terrainGenerator);
 

@@ -95,7 +95,7 @@ namespace Shredsquatch.Wildlife
 
         public CritterSize Size => CritterSize.Of(_kind);
 
-        /// <summary>Which look the body wears (a bull's antler set; 0 for the other kinds).</summary>
+        /// <summary>Which look the body wears (a bull's antler set, a bear's bare or collared neck; 0 for the other kinds).</summary>
         public int Variant => _variant;
 
         /// <summary>
@@ -147,7 +147,7 @@ namespace Shredsquatch.Wildlife
         /// is any URP/Lit material to copy (null: the shader by name); snow is the slope's own
         /// material, which a hiding fox's coat takes on (null: a snow-white copy of template).
         /// Bodies share their meshes per kind. Never null. A bull's antler set comes from the
-        /// parent's name (the same name, the same antlers) until SetVariant picks one.
+        /// parent's name (the same name, the same antlers) until SetVariant picks one; a bear's neck is bare until then.
         /// </summary>
         public static CritterBody Create(CritterKind kind, Transform parent, Material template, Material snow = null)
         {
@@ -155,7 +155,8 @@ namespace Shredsquatch.Wildlife
             go.layer = 0;
             go.transform.SetParent(parent, false);
             var body = go.AddComponent<CritterBody>();
-            body.Build(kind, template, snow, parent != null ? StableHash(parent.name) : 0);
+            bool bull = kind == CritterKind.ElkBull;
+            body.Build(kind, template, snow, bull && parent != null ? StableHash(parent.name) : 0);
             return body;
         }
 
@@ -196,8 +197,8 @@ namespace Shredsquatch.Wildlife
         }
 
         /// <summary>
-        /// For scripted use and tests: wear the look a seed picks (any int; a bull's antler set,
-        /// the same seed the same antlers). Other kinds have one look and keep it.
+        /// Wear the look a seed picks (any int; a bull's antler set, the same seed the same antlers; a
+        /// bear's WildlifeArt.BareBear or CollaredBear). Other kinds have one look and keep it.
         /// </summary>
         public void SetVariant(int seed)
         {
@@ -289,7 +290,7 @@ namespace Shredsquatch.Wildlife
         /// <summary>
         /// How far the coat has taken on the snow: 0 its own colour, 1 the slope's (the fox lying
         /// hidden, the bear fading away). Its dark eyes, nose, hooves and claws stay dark, and it
-        /// keeps its shadow; everything else goes with the coat (the bear's muzzle, and its scarf,
+        /// keeps its shadow; everything else goes with the coat (the bear's muzzle, and its collar,
         /// glow and all). In between, their colour and gloss blend toward the snow's; at 1 they are
         /// drawn with the snow's own material, so nothing but its shape and those dark bits tell it
         /// from the slope. Only in between does the body carry property blocks.

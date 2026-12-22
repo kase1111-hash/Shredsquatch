@@ -319,7 +319,7 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void Disabled_PlacesNothing_AndLeavesTheTerrainsAnswers()
         {
-            var off = new TerrainFeatureSettings { Structures = false, Lifts = false, Slalom = false };
+            var off = new TerrainFeatureSettings { Structures = false, Lifts = false, Slalom = false, RailLines = false, Crags = false };
             var allOff = new TerrainFeatureSettings { Enabled = false };
             foreach (TerrainFeatureSettings s in new[] { off, allOff, null })
             {
@@ -406,7 +406,7 @@ namespace Shredsquatch.Tests.Editor
                             string at = $"{Key(st)} body at ({x:F1}, {z:F1})";
                             Assert.IsFalse(RunLayout.ClearsTrees(seed, Settings, x, z), at + ": run");
                             Assert.IsFalse(TerrainFeatures.IsReservedByTerrain(seed, Settings, x, z), at + ": terrain's");
-                            Assert.AreEqual(0.0, GlacierLayout.IceAmount(seed, Settings, z), at + ": ice");
+                            Assert.AreEqual(0.0, GlacierLayout.IceAmount(seed, Settings, x, z), at + ": ice");
                             Assert.IsFalse(GlacierLayout.NearCrevasse(seed, Settings, x, z, GlacierLayout.KeepOut), at + ": crevasse");
                         }
 
@@ -426,7 +426,7 @@ namespace Shredsquatch.Tests.Editor
                             string at = $"{Key(st)} footprint at ({x:F1}, {z:F1})";
                             Assert.IsFalse(RunLayout.ClearsTrees(seed, Settings, x, z), at + ": run");
                             Assert.IsFalse(TerrainFeatures.IsReservedByTerrain(seed, Settings, x, z), at + ": terrain's");
-                            Assert.AreEqual(0.0, GlacierLayout.IceAmount(seed, Settings, z), at + ": ice");
+                            Assert.AreEqual(0.0, GlacierLayout.IceAmount(seed, Settings, x, z), at + ": ice");
                             Assert.IsFalse(GlacierLayout.NearCrevasse(seed, Settings, x, z, GlacierLayout.KeepOut), at + ": crevasse");
                             Assert.IsFalse(GlacierLayout.BlocksFeatures(Settings, z), at + ": glacier margin");
                         }

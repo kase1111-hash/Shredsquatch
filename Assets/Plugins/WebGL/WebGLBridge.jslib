@@ -85,6 +85,34 @@ mergeInto(LibraryManager.library, {
         }
     },
 
+    // How many of the screen's own pixels make one CSS px, whatever the page draws at.
+    PageDeviceRatio: function() {
+        return window.devicePixelRatio || 1;
+    },
+
+    // The canvas's size on the page, in CSS px. 0 where it cannot be told.
+    CanvasCssWidth: function() {
+        try {
+            return Module['canvas'].getBoundingClientRect().width || 0;
+        } catch (e) {
+            return 0;
+        }
+    },
+    CanvasCssHeight: function() {
+        try {
+            return Module['canvas'].getBoundingClientRect().height || 0;
+        } catch (e) {
+            return 0;
+        }
+    },
+
+    // Draws this many pixels for one CSS px from the next frame on. The engine reads the page's
+    // devicePixelRatio setting on every frame and sizes the canvas by it, so writing it is enough,
+    // on the play page and on Unity's own.
+    SetDrawingRatio: function(ratio) {
+        if (ratio > 0) Module['devicePixelRatio'] = ratio;
+    },
+
     // 1 once after the page was hidden (another tab or app, a locked phone), then 0 until it is
     // hidden again. A hidden page stops drawing, so the game cannot see it while it happens, and
     // a phone does not always blur the window first. The listeners start with the first call.
@@ -103,6 +131,67 @@ mergeInto(LibraryManager.library, {
         var was = PageHider.hidden;
         PageHider.hidden = false;
         return was ? 1 : 0;
+    },
+
+    // Draws at most limit frames a second, 0 for as many as the screen shows. The engine draws once
+    // for each frame of the screen whatever rate the game asks for, so on a faster screen some of
+    // them are passed over here: when the main loop asks for its next frame, it is only called at
+    // the first one that is due, and the time over is carried, so 144 a second comes down to 60 on
+    // average. The due time may be 1 ms early, since a screen's frames are not quite even.
+    // A screen no more than 2 % faster than the limit (60.1 for 60) is let be, or it would drop a
+    // frame every few seconds; its rate is measured from the frames themselves, over half a second.
+    // The main loop asks through Browser.requestAnimationFrame, which is wrapped once, and passes
+    // Browser.mainLoop.runner, a new one after each pause; what else asks is not held up.
+    $FrameLimiter: {
+        limit: 0,
+        wrapped: false,
+        next: 0,        // ms: the next frame is due
+        since: -1,      // ms: the measurement began (below 0 when none is under way)
+        last: 0,        // ms: the frame before
+        frames: 0,
+        rate: 0,        // the screen's frames a second, 0 until measured
+        due: function(now) {
+            var f = FrameLimiter;
+            if (f.since < 0 || now < f.last || now - f.last > 250) {
+                f.since = now;
+                f.frames = 0;
+            } else {
+                f.frames++;
+                if (now - f.since >= 500) {
+                    f.rate = f.frames * 1000 / (now - f.since);
+                    f.since = now;
+                    f.frames = 0;
+                }
+            }
+            f.last = now;
+
+            if (!f.limit || (f.rate > 0 && f.rate <= f.limit * 1.02)) {
+                f.next = now;
+                return true;
+            }
+            if (now + 1 < f.next) return false;
+            f.next += 1000 / f.limit;
+            if (f.next < now) f.next = now;
+            return true;
+        }
+    },
+    SetFrameLimit__deps: ['$FrameLimiter', '$Browser'],
+    SetFrameLimit: function(limit) {
+        if (limit === FrameLimiter.limit) return;
+        FrameLimiter.limit = limit > 0 ? limit : 0;
+        FrameLimiter.next = 0;
+        if (FrameLimiter.wrapped || typeof requestAnimationFrame !== 'function') return;
+        FrameLimiter.wrapped = true;
+
+        var ask = Browser.requestAnimationFrame;
+        Browser.requestAnimationFrame = function(func) {
+            if (!FrameLimiter.limit || func !== Browser.mainLoop.runner) return ask(func);
+            var frame = function(now) {
+                if (FrameLimiter.due(now)) func(now);
+                else requestAnimationFrame(frame);
+            };
+            requestAnimationFrame(frame);
+        };
     },
 
     SetFullscreen: function(fullscreen) {

@@ -8,6 +8,7 @@ using Shredsquatch.Art;
 using Shredsquatch.Core;
 using Shredsquatch.Modes;
 using Shredsquatch.Player;
+using Shredsquatch.Procedural;
 using Shredsquatch.Terrain;
 using Shredsquatch.UI;
 using Shredsquatch.UI.Layout;
@@ -52,6 +53,7 @@ namespace Shredsquatch.Tests.PlayMode
         public IEnumerator TearDown()
         {
             Time.timeScale = 1f;
+            CourseOrigin.Reset();
 
             // Everything the test made, and whatever its systems made (not the engine's own "[...]" objects)
             foreach (GameObject root in Roots())
@@ -130,7 +132,7 @@ namespace Shredsquatch.Tests.PlayMode
         [UnityTest]
         public IEnumerator TreeLine_ChunkGetsItsTrunksOverFrames()
         {
-            TerrainChunk chunk = Generate(0, 51);
+            TerrainChunk chunk = Generate(0, 57);
             Assert.IsNull(Child(chunk, "TreeLineCanopy"), "the tree line is drawn on a frame of its own");
             Assert.IsNull(Child(chunk, "TreeLineTrunks"), "the trunks come on frames of their own");
 
@@ -195,57 +197,105 @@ namespace Shredsquatch.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator Couloir_RockBuiltAcrossAMoveOfTheWorld_StandsWhereItAlwaysDid([Values(1, 3, 4)] int facesBefore)
+        {
+            // One gully's rock with the world still, then the same with the world moved on between two of its faces
+            CourseOrigin.Reset();
+            Bounds still = default, moved = default;
+            for (int pass = 0; pass < 2; pass++)
+            {
+                TerrainChunk chunk = Generate(0, 52);
+                for (int frame = 0; frame < 40; frame++)
+                {
+                    if (pass == 1 && frame == facesBefore) CourseOrigin.Shift(4096.0, -896.0);
+                    IdleFrame();
+                }
+                Bounds rock = default;
+                bool any = false;
+                foreach (MeshCollider part in chunk.GetComponentsInChildren<MeshCollider>(true))
+                {
+                    if (part.name != RockFaceBuilder.SolidName) continue;
+                    if (any) rock.Encapsulate(part.sharedMesh.bounds);
+                    else rock = part.sharedMesh.bounds;
+                    any = true;
+                }
+                Assert.IsTrue(any, "rock in this chunk");
+                if (pass == 0) still = rock;
+                else moved = rock;
+                typeof(TerrainGenerator).GetMethod("UnloadChunk", BindingFlags.Instance | BindingFlags.NonPublic)
+                    .Invoke(_terrain, new object[] { new Vector2Int(0, 52) });
+                yield return null;
+            }
+            CourseOrigin.Reset();
+            Assert.Less((still.min - moved.min).magnitude, 0.2f, "its lowest corner");
+            Assert.Less((still.max - moved.max).magnitude, 0.2f, "its highest corner");
+        }
+
+        [UnityTest]
         public IEnumerator Couloir_ChunkGetsItsRock()
         {
-            TerrainChunk chunk = Generate(0, 47);
-            Assert.IsNull(Child(chunk, "CouloirRock"), "the rock is built on a frame of its own");
+            TerrainChunk chunk = Generate(0, 52);
+            Assert.AreEqual(0, chunk.GetComponentsInChildren<RockFaceBuilder>(true).Length, "the rock is built on frames of its own");
 
-            Transform rock = null;
-            for (int frame = 0; frame < 5 && rock == null; frame++)
-            {
-                IdleFrame();
-                rock = Child(chunk, "CouloirRock");
-            }
-
-            Assert.IsNotNull(rock, "no rock solid within 5 idle frames");
-            Assert.IsTrue(rock.CompareTag("Rock"));
-            Assert.AreEqual(LayerMask.NameToLayer("Obstacles"), rock.gameObject.layer);
-            MeshCollider solid = rock.GetComponent<MeshCollider>();
-            Assert.IsNotNull(solid);
-            Assert.IsFalse(solid.convex);
-            Assert.Greater(solid.sharedMesh.triangles.Length, 300);
-            Assert.IsNull(rock.GetComponent<Renderer>(), "the look is the ground's");
-
-            // A ray down onto the middle of a rock cell meets the rock before the snow under it
-            Physics.SyncTransforms();
-            float spacing = _terrain.SurfaceSpacing;
-            float half = _terrain.ChunkSize * 0.5f;
+            var gullies = new List<CouloirGully>();
             Vector3 origin = chunk.transform.position;
-            Collider ground = chunk.GetComponent<MeshCollider>();
-            int cells = 0;
-            for (float localZ = -half + spacing * 0.5f; localZ < half && cells < 25; localZ += spacing * 7f)
-            {
-                for (float localX = -half + spacing * 0.5f; localX < half && cells < 25; localX += spacing * 3f)
-                {
-                    if (CourseMap.CouloirRock(_terrain.Seed, origin.x + localX, origin.z + localZ) < 0.5) continue;
+            float half = _terrain.ChunkSize * 0.5f;
+            CouloirFaces.GulliesOf(_terrain.Seed, origin.x - half, origin.x + half, origin.z - half, origin.z + half, gullies);
+            Assert.Greater(gullies.Count, 0);
 
-                    float snowY = chunk.SampleSurfaceHeight(localX, localZ);
-                    RaycastHit[] hits = Physics.RaycastAll(origin + new Vector3(localX, snowY + 60f, localZ), Vector3.down, 120f, ~0,
-                        QueryTriggerInteraction.Ignore);
-                    float rockAt = float.MaxValue, groundAt = float.MaxValue;
-                    foreach (RaycastHit hit in hits)
+            // Six faces, the cap, the look and the solid: nine frames a gully
+            var solids = new List<MeshCollider>();
+            for (int frame = 0; frame < 9 * gullies.Count + 2; frame++) IdleFrame();
+            foreach (MeshCollider part in chunk.GetComponentsInChildren<MeshCollider>(true))
+            {
+                if (part.name != RockFaceBuilder.SolidName) continue;
+                solids.Add(part);
+                Assert.IsTrue(part.CompareTag("Rock"));
+                Assert.AreEqual(LayerMask.NameToLayer("Obstacles"), part.gameObject.layer);
+                Assert.IsFalse(part.convex);
+                Assert.IsNotNull(part.GetComponentInParent<LodgeWall>(), "judged by the speed into it");
+                Assert.IsNotNull(part.GetComponentInParent<CouloirSight>());
+                Assert.IsNotNull(part.transform.parent.GetComponentInChildren<GroundDetail>(true), "the drawn rock");
+            }
+            Assert.AreEqual(gullies.Count, solids.Count, "one solid a gully");
+
+            // From over the middle of the floor, 6 m higher than the snow at the wall's foot (the mountain leans a gully over by as much), a ray across to either side meets the rock at its line, before the snow behind it
+            Physics.SyncTransforms();
+            int tried = 0;
+            foreach (CouloirGully gully in gullies)
+            {
+                for (float localZ = -half + 6f; localZ < half - 4f; localZ += 12f)
+                {
+                    double z = origin.z + localZ;
+                    float x = (float)CourseMap.GullyCentreX(_terrain.Seed, gully.Cycle, gully.Index, z);
+                    if (Mathf.Abs(x - origin.x) > half - 1f) continue;
+                    Assert.IsTrue(CourseMap.TryGetGully(_terrain.Seed, x, z, out CouloirGully at));
+                    foreach (float side in new[] { -1f, 1f })
                     {
-                        if (hit.collider == solid) rockAt = hit.distance;
-                        else if (hit.collider == ground) groundAt = hit.distance;
+                        float foot = (float)(side < 0f ? at.RockLeftX : at.RockRightX) - side * 1.5f;
+                        if (Mathf.Abs(foot - origin.x) > half - 1f) continue;
+                        float floor = chunk.SampleSurfaceHeight(x - origin.x, localZ), high = chunk.SampleSurfaceHeight(foot - origin.x, localZ) + 6f;
+                        if (high < floor + 1f) continue;
+                        var from = new Vector3(x, origin.y + high, (float)z);
+                        RaycastHit nearest = default;
+                        float reach = float.MaxValue;
+                        foreach (RaycastHit hit in Physics.RaycastAll(from, new Vector3(side, 0f, 0f), 60f, ~0, QueryTriggerInteraction.Ignore))
+                        {
+                            if (hit.distance >= reach) continue;
+                            nearest = hit;
+                            reach = hit.distance;
+                        }
+                        string where = $"gully {gully.Index} z {z:F0} side {side}";
+                        Assert.Less(reach, float.MaxValue, where + ": no wall");
+                        Assert.IsTrue(solids.Contains(nearest.collider as MeshCollider), where + $": {nearest.collider.name} is in front of the rock at {reach:F1} m, the rock's line at {(side < 0f ? x - at.RockLeftX : at.RockRightX - x):F1}");
+                        Assert.Less(nearest.normal.x * side, -0.6f, where + ": the rock faces the gully");
+                        double line = side < 0f ? x - at.RockLeftX : at.RockRightX - x;
+                        Assert.That(reach, Is.InRange(line - CouloirFaces.Guide - 0.6, line + 0.6), where + ": the wall's place");
+                        tried++;
                     }
-                    string at = $"cell at ({origin.x + localX:F1}, {origin.z + localZ:F1})";
-                    Assert.Less(rockAt, float.MaxValue, at + ": no rock");
-                    Assert.Less(groundAt, float.MaxValue, at + ": no snow");
-                    Assert.AreEqual(0.08f, groundAt - rockAt, 0.02f, at + ": the rock stands just proud of the snow");
-                    cells++;
                 }
             }
-            Assert.AreEqual(25, cells, "rock cells to look at");
+            Assert.Greater(tried, 20, "places to look at");
             yield return null;
         }
 

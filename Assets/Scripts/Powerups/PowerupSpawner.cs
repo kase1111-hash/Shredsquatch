@@ -29,7 +29,7 @@ namespace Shredsquatch.Powerups
 
         // Tracking
         private float _lastPowerupDistance;
-        private float _lastCoinSpawnZ;
+        private double _lastCoinSpawnZ;     // on the course
         private List<GameObject> _spawnedPowerups = new List<GameObject>();
 
         // Seeded random for deterministic powerup spawning (leaderboard fairness)
@@ -72,10 +72,24 @@ namespace Shredsquatch.Powerups
                 // Nothing from the last run is left lying around the start line under the title
                 GameManager.Instance.OnReturnedToMenu += Reset;
             }
+            CourseOrigin.Shifted += HandleShifted;
+        }
+
+        // The world moved: the pickups lie where they lay on the snow
+        private void HandleShifted(Vector3 delta)
+        {
+            for (int i = 0; i < _spawnedPowerups.Count; i++)
+            {
+                GameObject powerup = _spawnedPowerups[i];
+                if (powerup == null) continue;
+                if (powerup.TryGetComponent(out PowerupBase pickup)) pickup.Shift(delta);
+                else powerup.transform.position += delta;
+            }
         }
 
         private void OnDestroy()
         {
+            CourseOrigin.Shifted -= HandleShifted;
             if (GameManager.Instance != null)
             {
                 GameManager.Instance.OnRunStarted -= Reset;
@@ -111,13 +125,16 @@ namespace Shredsquatch.Powerups
         {
             if (_player == null) return;
 
-            float playerZ = _player.position.z;
+            double playerZ = CourseOrigin.CourseZ(_player.position.z);
+
+            // A run put down far along the course does not lay the lines it has left behind
+            while (_lastCoinSpawnZ + 200.0 < playerZ) _lastCoinSpawnZ += 100.0;
 
             // Spawn coins ahead of player
             if (playerZ > _lastCoinSpawnZ - 200f)
             {
-                SpawnCoinLine(_lastCoinSpawnZ + 100f);
-                _lastCoinSpawnZ += 100f;
+                SpawnCoinLine(CourseOrigin.WorldZ(_lastCoinSpawnZ + 100.0));
+                _lastCoinSpawnZ += 100.0;
             }
         }
 
@@ -255,7 +272,7 @@ namespace Shredsquatch.Powerups
         }
 
         /// <summary>False for stretches of slope no crevasse can come near (all of it above the glacier).</summary>
-        private static bool MayNearCrevasse(float minZ, float maxZ)
+        private static bool MayNearCrevasse(double minZ, double maxZ)
         {
             return maxZ >= GlacierLayout.StartZ + GlacierLayout.CrevasseInset - GlacierLayout.KeepOut;
         }
@@ -263,20 +280,24 @@ namespace Shredsquatch.Powerups
         /// <summary>True over a crevasse or within GlacierLayout.KeepOut of one.</summary>
         private bool NearCrevasse(float x, float z)
         {
-            if (!MayNearCrevasse(z, z)) return false;
+            double courseZ = CourseOrigin.CourseZ(z);
+            if (!MayNearCrevasse(courseZ, courseZ)) return false;
 
             TerrainGenerator terrain = FindTerrain();
             if (terrain == null) return false;
-            return GlacierLayout.NearCrevasse(terrain.Seed, terrain.Features, x, z, GlacierLayout.KeepOut);
+            return GlacierLayout.NearCrevasse(terrain.Seed, terrain.Features, x, courseZ, GlacierLayout.KeepOut);
         }
 
-        /// <summary>True inside a cabin's walls, a lodge's footprint, or the town's shops, parked cars, lanes and terraces.</summary>
+        /// <summary>True inside a cabin's walls, a lodge's footprint, the town's shops, parked cars, lanes and terraces, what the course's sections build, or on a crag.</summary>
         private bool InBuilding(float x, float z)
         {
             TerrainGenerator terrain = FindTerrain();
             if (terrain == null) return false;
-            return StructureLayout.Blocks(terrain.Seed, terrain.Features, x, z)
-                || TownLayout.Blocks(terrain.Seed, terrain.Features, x, z);
+            double courseZ = CourseOrigin.CourseZ(z);
+            return StructureLayout.Blocks(terrain.Seed, terrain.Features, x, courseZ)
+                || TownLayout.Blocks(terrain.Seed, terrain.Features, x, courseZ)
+                || SectionLayouts.Blocks(terrain.Seed, terrain.Features, x, courseZ)
+                || CragLayout.IsReserved(terrain.Seed, terrain.Features, x, courseZ);
         }
 
         /// <summary>
@@ -400,7 +421,7 @@ namespace Shredsquatch.Powerups
             _spawnedPowerups.Clear();
 
             _lastPowerupDistance = 0f;
-            _lastCoinSpawnZ = 0f;
+            _lastCoinSpawnZ = 0.0;
             // Re-seed random on run reset for deterministic replay
             _seededRandom = new System.Random(42);
 

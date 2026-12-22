@@ -1,4 +1,5 @@
 using UnityEngine;
+using Shredsquatch.Core;
 
 namespace Shredsquatch.Wildlife
 {
@@ -8,10 +9,11 @@ namespace Shredsquatch.Wildlife
     /// Sasquatch. Ride into it to tag it (points); a throw trips it for a moment.
     ///
     /// The meetings come on a schedule rolled from the run's seed (BearSchedule: Standard runs
-    /// only, at most three). When one is due the bear is placed out of sight ahead, past the fog
-    /// line on the rider's line, on open snow with room to stand (groomed runs allowed), facing
-    /// down the slope; nowhere to put it, and it is tried again a little further on. One bear
-    /// (BearActor) is built once and reused, so a meeting costs no more than a spawn.
+    /// only, at most three on the mountain and then one in each cycle's tree line). When one is
+    /// due the bear is placed out of sight ahead, past the fog line on the rider's line, on open
+    /// snow with room to stand (groomed runs allowed), facing down the slope; nowhere to put it,
+    /// and it is tried again a little further on. One bear (BearActor) is built once and reused,
+    /// so a meeting costs no more than a spawn.
     /// </summary>
     public sealed class BearSpecies : WildlifeSpecies
     {
@@ -101,17 +103,22 @@ namespace Shredsquatch.Wildlife
                 _scheduleSet = true;
             }
 
-            float riderZ = Director.RiderPosition.z;
+            var riderZ = (float)CourseOrigin.CourseZ(Director.RiderPosition.z);
             BearCall call = _schedule.Check(riderZ, Director.Mode, Director.SasquatchDistance, Director.RiderDown,
                 ActiveCount > 0);
             if (call == BearCall.Wait) return;
 
-            if (call == BearCall.Place && TryPlace(_schedule.Count))
+            if (call == BearCall.Place && TryPlace(_schedule.Serial(riderZ)))
             {
                 _schedule.Placed(riderZ);
                 return;
             }
             _schedule.Postpone(riderZ);
+        }
+
+        internal override void Shift(Vector3 delta)
+        {
+            if (_actor != null && _actor.InUse) _actor.Shift(delta);
         }
 
         // Out of sight ahead on the rider's line, on open snow with room to stand

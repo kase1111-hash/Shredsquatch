@@ -611,30 +611,6 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
-        public void TheScarf_HangsAtRest_StreamsBackAndFlapsAtARun()
-        {
-            CritterPose rest = Settle(CritterKind.Bear, new CritterMotion(), 1f);
-            foreach (CritterBone end in new[] { CritterBone.ScarfLong, CritterBone.ScarfShort })
-            {
-                Assert.Less(A(rest, end).Y, -0.8f, end + " hangs");
-                Assert.Less(Distance(P(rest, end), P(rest, CritterBone.Neck)), 0.4f, end + " hangs from the knot on the neck");
-            }
-            Assert.AreEqual(0f, Distance(P(rest, CritterBone.ScarfLong), P(rest, CritterBone.ScarfShort)), 1e-5f, "one knot");
-
-            CritterPose run = Settle(CritterKind.Bear, Moving(18f), 1f);
-            Vec3 last = A(run, CritterBone.ScarfLong);
-            float swing = 0f;
-            for (int frame = 0; frame < 60; frame++)
-            {
-                run.Step(Dt, Moving(18f));
-                Vec3 now = A(run, CritterBone.ScarfLong);
-                Assert.Less(now.Z, -0.5f, "streams back");
-                swing = Math.Max(swing, MathF.Acos(Math.Clamp(Vec3.Dot(now, last), -1f, 1f)));
-            }
-            Assert.Greater(swing * 180f / MathF.PI, 1f, "and flaps");
-        }
-
-        [Test]
         public void TheSlidingBear_LiesOnItsBelly_ForelegsOutInFront_ChinDown()
         {
             CritterShape s = CritterRig.Shape(CritterKind.Bear);

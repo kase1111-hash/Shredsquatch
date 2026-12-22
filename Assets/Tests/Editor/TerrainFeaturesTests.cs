@@ -76,6 +76,10 @@ namespace Shredsquatch.Tests.Editor
                     {
                         // The couloir's walls are steep by design: CourseMapTests checks them
                         if (CourseMap.CouloirWall(seed, x, z) > 0) continue;
+                        // A drop's own step is an edge under its cap, not a slope: CliffStepTests checks it
+                        if (CliffStep.InStep(seed, s, x, z, 0.5)) continue;
+                        // Over a crevasse there is no snow to ride
+                        if (GlacierLayout.NearCrevasse(seed, s, x, z, 0.6)) continue;
 
                         double gx = (TerrainFeatures.HeightOffset(seed, s, x + 0.5, z) - TerrainFeatures.HeightOffset(seed, s, x - 0.5, z));
                         double gz = (TerrainFeatures.HeightOffset(seed, s, x, z + 0.5) - TerrainFeatures.HeightOffset(seed, s, x, z - 0.5));
@@ -147,7 +151,7 @@ namespace Shredsquatch.Tests.Editor
             {
                 for (double x = -1000; x <= 1000; x += 37)
                 {
-                    for (double z = 9000; z <= 15000; z += 37)
+                    for (double z = 9000; z <= CourseMap.CycleStart(1); z += 37)
                     {
                         double section = CourseMap.SectionHeight(seed, x, z);
                         double alone = TerrainFeatures.HeightOffset(seed, flatOn, x, z) - TerrainFeatures.HeightOffset(seed, flatOff, x, z);
@@ -170,10 +174,10 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
-        public void Rollers_StayOutOfTheCouloirAndMoguls()
+        public void Rollers_StayOutOfTheSectionsWithTheirOwnGround()
         {
-            // With the rollers the only feature, the couloir and the mogul field hold their own shapes
-            // alone: no roller rides on a wall or a bump
+            // With the rollers the only feature, every section that shapes its own ground holds
+            // its own shapes alone: no roller rides on a wall, a lip, a floor or a bump
             var s = DefaultSettings();
             s.Chutes = false;
             s.Drops = false;
@@ -184,8 +188,9 @@ namespace Shredsquatch.Tests.Editor
             {
                 for (int cycle = 0; cycle <= 2; cycle++)
                 {
-                    foreach (CourseSection section in new[] { CourseSection.Couloir, CourseSection.Moguls })
+                    foreach (CourseSection section in System.Enum.GetValues(typeof(CourseSection)))
                     {
+                        if (!CourseMap.HasFlag(section, SectionFlags.OwnGround)) continue;
                         double start = CourseMap.SectionStart(section, cycle);
                         double end = CourseMap.SectionEnd(section, cycle);
                         for (double z = start; z < end; z += 23)
@@ -218,7 +223,7 @@ namespace Shredsquatch.Tests.Editor
             {
                 for (double x = -1200; x <= 1200; x += 40)
                 {
-                    for (double z = -200; z <= 16000; z += 20)
+                    for (double z = -200; z <= CourseMap.CycleStart(1); z += 20)
                     {
                         double growth = TerrainFeatures.RollerGrowth(seed, s, x, z);
                         if (TerrainFeatures.RollerGrowth(seed, unscaled, x, z) != 1) Assert.Fail($"seed {seed}: grown though switched off at ({x}, {z})");

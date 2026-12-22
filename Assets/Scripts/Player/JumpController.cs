@@ -27,6 +27,9 @@ namespace Shredsquatch.Player
         private float _hopReleaseAt = -1f;
         private float _airTime;
         private bool _wasGrounded;
+
+        // The press that closed the last page (RESUME, RIDE AGAIN, a receipt) is no jump
+        private ReleaseFirst _jumpButton;
         private RampType _currentRamp = RampType.None;
         private float _rampMemoryUntil = -1f;
         private float _lastGroundedTime = -999f;
@@ -91,6 +94,20 @@ namespace Shredsquatch.Player
         /// <summary>How far through the takeoff zone: 0 at its entry, 1 at the lip (from TakeoffTimeToLip / TakeoffRules.Window); -1 when not in a zone. The HUD's takeoff cue.</summary>
         public float TakeoffZoneShare => InTakeoffZone ? TakeoffRules.ZoneShare(TakeoffTimeToLip) : -1f;
 
+        /// <summary>In the trigger of a kicker, a lip or any other ramp that is still there.</summary>
+        public bool IsInRampZone
+        {
+            get
+            {
+                for (int i = 0; i < _rampColliders.Count; i++)
+                {
+                    Collider ramp = _rampColliders[i];
+                    if (ramp != null && ramp.enabled && ramp.gameObject.activeInHierarchy) return true;
+                }
+                return false;
+            }
+        }
+
         /// <summary>A jump was released in the zone and will pop at the lip.</summary>
         public bool TakeoffArmed => _armedZone != null;
 
@@ -154,7 +171,10 @@ namespace Shredsquatch.Player
         private void Update()
         {
             if (GameManager.Instance?.CurrentState != GameState.Playing)
+            {
+                _jumpButton.Page();
                 return;
+            }
 
             // Down a crevasse there is no jumping, no air to time and no landing to come
             if (_physics.InCrevasse) return;
@@ -170,6 +190,8 @@ namespace Shredsquatch.Player
 
         private void HandleJumpInput()
         {
+            bool pageButton = _jumpButton.Ignores(_input.JumpHeld, _input.JumpPressed);
+
             // Down (a crash, the get-up): no charge starts, none carries over and no armed pop waits
             if (_physics.MovementLocked)
             {
@@ -200,6 +222,15 @@ namespace Shredsquatch.Player
                 {
                     return;
                 }
+            }
+
+            // Held since a page was up (it closed the page, or was held through a pause): no charge
+            // starts or goes on until the button has been let go
+            if (pageButton)
+            {
+                _isCharging = false;
+                _chargeTime = 0f;
+                return;
             }
 
             // A release that happened while paused never reached us; don't carry that charge on
@@ -343,7 +374,7 @@ namespace Shredsquatch.Player
 
             if (grade == TakeoffGrade.Perfect)
             {
-                GameManager.Instance?.AddBonusScore(TakeoffRules.PerfectPopPoints);
+                GameManager.Instance?.AddBonusScore(TakeoffRules.PerfectPopPoints, ScoreSource.PerfectPop);
                 OnPerfectPop?.Invoke(TakeoffRules.PerfectPopPoints);
             }
         }
@@ -617,7 +648,10 @@ namespace Shredsquatch.Player
             return playerAngle <= Constants.Jump.LandingAngleClean;
         }
 
-        private float GetRampBonus(RampType ramp)
+        private float GetRampBonus(RampType ramp) => BonusOf(ramp);
+
+        /// <summary>Metres of height a kind of ramp adds to a plain jump's.</summary>
+        public static float BonusOf(RampType ramp)
         {
             return ramp switch
             {

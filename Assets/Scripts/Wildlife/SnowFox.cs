@@ -1,4 +1,5 @@
 using UnityEngine;
+using Shredsquatch.Core;
 using Shredsquatch.Toys;
 
 namespace Shredsquatch.Wildlife
@@ -205,6 +206,17 @@ namespace Shredsquatch.Wildlife
             gameObject.SetActive(false);
         }
 
+        /// <summary>The world moved by delta (CourseOrigin): the fox, and the snow it last looked up, go with it.</summary>
+        internal void Shift(Vector3 delta)
+        {
+            _z += delta.z;
+            _y += delta.y;
+            _placedY += delta.y;
+            _groundZ += delta.z;
+            _groundY += delta.y;
+            transform.position += delta;
+        }
+
         private void OnEnable()
         {
             ToyEvents.ShotLandedAt += HandleShotLanded;
@@ -380,7 +392,7 @@ namespace Shredsquatch.Wildlife
                     }
 
                     // Near the end of the snow it runs across the slope, never further down
-                    if (_z > FoxRules.LastZ && Mathf.Cos(desired) > 0f)
+                    if (FoxRules.NearTheEnd(CourseOrigin.CourseZ(_z)) && Mathf.Cos(desired) > 0f)
                     {
                         desired = (Mathf.Sin(desired) >= 0f ? 0.5f : -0.5f) * Mathf.PI;
                     }

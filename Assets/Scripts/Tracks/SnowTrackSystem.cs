@@ -127,6 +127,7 @@ namespace Shredsquatch.Tracks
             for (int i = 0; i < _strokes.Length; i++) _strokes[i] = new Stroke();
             _epoch = Time.time;
             Build();
+            CourseOrigin.Shifted += HandleShifted;
         }
 
         private void Start()
@@ -136,6 +137,7 @@ namespace Shredsquatch.Tracks
 
         private void OnDestroy()
         {
+            CourseOrigin.Shifted -= HandleShifted;
             if (Instance == this) Instance = null;
 
             if (_manager != null)
@@ -299,8 +301,11 @@ namespace Shredsquatch.Tracks
         /// </summary>
         public bool IsIceAt(float x, float z)
         {
-            return _terrain != null && z >= GlacierLayout.StartZ && _terrain.IsDrawnAsIce(x, z);
+            return _terrain != null && CourseOrigin.CourseZ(z) >= GlacierLayout.StartZ && _terrain.IsDrawnAsIce(x, z);
         }
+
+        /// <summary>Whether the snow at world (x, z) is a groomed run's. False before the terrain is there.</summary>
+        public bool IsGroomedAt(float x, float z) => IsGroomed(x, z);
 
         /// <summary>Every mark gone now (a run starts, back to the title).</summary>
         public void ClearAll()
@@ -331,6 +336,35 @@ namespace Shredsquatch.Tracks
         private bool IsOpen(int stroke)
         {
             return stroke >= 0 && stroke < _strokes.Length && _strokes[stroke] != null && _strokes[stroke].Open;
+        }
+
+        // The world moved: every mark goes with the snow it lies on, and every line goes on from
+        // where it was. The vertices themselves are moved, not the object they hang on, so they stay
+        // near the origin however long the run gets.
+        private void HandleShifted(Vector3 delta)
+        {
+            for (int i = 0; i < _strokes.Length; i++)
+            {
+                Stroke stroke = _strokes[i];
+                if (stroke == null) continue;
+                stroke.Pen.Shift(delta.x, delta.z);
+                stroke.SectionX += delta.x;
+                stroke.SectionZ += delta.z;
+                for (int v = 0; v < stroke.Section.Length; v++) stroke.Section[v].Position += delta;
+            }
+
+            if (!_built) return;
+            try
+            {
+                int count = _ring.HighWater * TrackRing.VerticesPerSegment;
+                if (count == 0) return;
+                for (int v = 0; v < count; v++) _vertices[v].Position += delta;
+                _mesh.SetVertexBufferData(_vertices, 0, 0, count, 0, UploadFlags);
+            }
+            catch (Exception e)
+            {
+                Fail(e);
+            }
         }
 
         #region Strokes
@@ -671,10 +705,11 @@ namespace Shredsquatch.Tracks
         private bool OnSnow(float x, float z)
         {
             if (_terrain == null) return false;
-            if (z >= GlacierLayout.StartZ)
+            double courseZ = CourseOrigin.CourseZ(z);
+            if (courseZ >= GlacierLayout.StartZ)
             {
                 TerrainFeatureSettings features = _terrain.Features;
-                if (features != null && GlacierLayout.IsCrevasse(_terrain.Seed, features, x, z)) return false;
+                if (features != null && GlacierLayout.IsCrevasse(_terrain.Seed, features, x, courseZ)) return false;
             }
             return _terrain.TryGetSurfaceHeight(x, z, out _);
         }
@@ -683,7 +718,7 @@ namespace Shredsquatch.Tracks
         {
             if (_terrain == null) return false;
             TerrainFeatureSettings features = _terrain.Features;
-            return features != null && RunLayout.IsOnGroomedRun(_terrain.Seed, features, x, z);
+            return features != null && RunLayout.IsOnGroomedRun(_terrain.Seed, features, x, CourseOrigin.CourseZ(z));
         }
 
         // The snow's smooth normal (central differences over one grid spacing, as the chunks shade it)

@@ -178,7 +178,7 @@ namespace Shredsquatch.Tests.Editor
             List<TownItem> items = Items();
             GameObject parent = Build(items, out TownBuilder.TownSolids solids);
 
-            int benches = 0, ledges = 0;
+            int benches = 0, ledges = 0, joined = 0;
             foreach (GrindSurface surface in parent.GetComponentsInChildren<GrindSurface>(true))
             {
                 Assert.IsTrue(surface.IsLine);
@@ -198,11 +198,15 @@ namespace Shredsquatch.Tests.Editor
                     Assert.AreEqual(RailType.Ledge, surface.Type);
                     ledges++;
                     Assert.AreEqual(TownBuilder.LedgeHalfWidth, surface.DeckHalfWidth, 1e-4f);
-                    Assert.AreEqual(TownBuilder.LedgeCap, surface.PointsCap);
+                    // A block's long ledge pays as one long rail
+                    Assert.AreEqual(surface.LineGroup != 0 ? RailLineLooks.Cap : TownBuilder.LedgeCap, surface.PointsCap);
+                    Assert.AreEqual(surface.LineGroup != 0, surface.IsLongLine);
+                    if (surface.LineGroup != 0) joined++;
                 }
             }
             Assert.AreEqual(Count(items, TownItemKind.BenchRow), benches);
             Assert.AreEqual(Count(items, TownItemKind.Ledge), ledges);
+            Assert.Greater(joined, 0, "some of them make a long ledge");
         }
 
         [Test]

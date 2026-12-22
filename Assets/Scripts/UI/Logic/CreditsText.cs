@@ -1,0 +1,176 @@
+using System;
+using System.Text;
+using Shredsquatch.Core;
+using Shredsquatch.UI.Layout;
+
+namespace Shredsquatch.UI
+{
+    /// <summary>
+    /// The credits of a finished game: everything the run was paid for, how often and how much, then
+    /// what else it counted, then who made the game and a thank-you from both. Four columns of the
+    /// same number of lines, laid over one another so that they read as one page: Centre (headings,
+    /// names, the note), Labels at the left, Counts in the middle and Values at the right.
+    /// Engine-free.
+    /// </summary>
+    public sealed class CreditsText
+    {
+        /// <summary>Who made the game, in this order.</summary>
+        public static readonly string[] Names = { "Kase", "Claude" };
+
+        /// <summary>The note under the names, a line at a time (they never wrap).</summary>
+        public static readonly string[] ThankYou =
+        {
+            "Thank you for riding with us.",
+            "We loved building this mountain,",
+            "and we hope you loved coming down it.",
+            "Finish your coffee while it's hot.",
+            "The snow will still be here.",
+            "",
+            "Kase and Claude"
+        };
+
+        private static readonly ScoreSource[] Sources = (ScoreSource[])Enum.GetValues(typeof(ScoreSource));
+
+        private readonly StringBuilder _centre = new StringBuilder(1024);
+        private readonly StringBuilder _labels = new StringBuilder(1024);
+        private readonly StringBuilder _counts = new StringBuilder(512);
+        private readonly StringBuilder _values = new StringBuilder(1024);
+
+        public string Centre => _centre.ToString();
+        public string Labels => _labels.ToString();
+        public string Counts => _counts.ToString();
+        public string Values => _values.ToString();
+
+        /// <summary>Lines in every column.</summary>
+        public int Lines { get; private set; }
+
+        /// <summary>The lines at the end that stay on the screen: the names and the note.</summary>
+        public int LastBlock { get; private set; }
+
+        public CreditsText(RunStats run)
+        {
+            Heading("SHREDSQUATCH");
+            Gap();
+            if (run != null)
+            {
+                Row("Distance", UiText.Km(run.Distance));
+                Row("Time", UiText.ClockMs(run.RunSeconds));
+                Row("Top speed", UiText.Whole(run.MaxSpeed) + " km/h");
+                Row("Average speed", UiText.Whole(run.AverageSpeedKmh) + " km/h");
+                Gap();
+
+                Heading("WHAT IT PAID");
+                Gap();
+                for (int i = 0; i < Sources.Length; i++)
+                {
+                    int times = run.TimesFrom(Sources[i]);
+                    if (times <= 0) continue;
+                    Line(string.Empty, LabelOf(Sources[i]), UiText.Number(times), "+" + UiText.Number(run.PointsFrom(Sources[i])));
+                }
+                Row("Trick score", UiText.Number(run.TrickScore));
+                Gap();
+
+                Heading("AND ALSO");
+                Gap();
+                Tally("Best single trick", run.BestTrick);
+                Tally("Best combo", run.MaxCombo);
+                Tally("Grabs", run.Grabs);
+                if (run.BestAir > 0f) Row("Max hang time", UiText.Seconds(run.BestAir));
+                if (run.GrindMetres > 0f) Row("Ground along the way", UiText.Whole(run.GrindMetres) + " m");
+                if (run.LongestGrind > 0f) Row("Longest grind", UiText.Whole(run.LongestGrind) + " m");
+                Tally("Snowballs thrown", run.Throws);
+                if (run.Throws > 0) Row("Snowball hits", UiText.Percent(run.HitRate));
+                Tally("Slaloms finished", run.Slaloms);
+                Tally("Slaloms ridden clean", run.CleanSlaloms);
+                Tally("Flocks put up", run.Flocks);
+                Tally("Elk herds scattered", run.Herds);
+                Tally("Foxes found", run.Foxes);
+                Tally("Trees and rocks brushed", run.NearMisses);
+                Tally("Power-ups", run.Powerups);
+                Tally("Wipeouts", run.Wipeouts);
+                Row("Longest without a wipeout", UiText.Km(run.LongestCleanStretch));
+                Tally("Coins collected", run.CoinsCollected);
+                Tally("Coins spent on coffee", run.CoinsSpent);
+
+                // What the total below was multiplied by, as the results page says it
+                if (run.StreakMultiplier > 1f) Row("Streak bonus", UiText.Times(run.StreakMultiplier));
+                if (run.SpeedMultiplier > 1f) Row("Speed bonus", UiText.Times(run.SpeedMultiplier));
+                Row("Total score", UiText.Tenths(run.CalculateTotalScore()));
+                Gap();
+            }
+            Gap();
+            Gap();
+            Gap();
+
+            int before = Lines;
+            Heading("MADE BY");
+            Gap();
+            for (int i = 0; i < Names.Length; i++) Heading(Names[i]);
+            Gap();
+            Gap();
+            for (int i = 0; i < ThankYou.Length; i++) Heading(ThankYou[i]);
+            LastBlock = Lines - before;
+        }
+
+        /// <summary>What a source is called on the roll. Every one has a name, so no points go unexplained.</summary>
+        public static string LabelOf(ScoreSource source)
+        {
+            switch (source)
+            {
+                case ScoreSource.Other: return "Odds and ends";
+                case ScoreSource.Trick: return "Tricks landed";
+                case ScoreSource.Grind: return "Grinds";
+                case ScoreSource.Coin: return "Coins";
+                case ScoreSource.PerfectPop: return "Perfect pops";
+                case ScoreSource.SlalomBonus: return "Slalom bonuses";
+                case ScoreSource.Escape: return "Sasquatches escaped";
+                case ScoreSource.GiveUp: return "Sasquatches worn out";
+                case ScoreSource.ChairHop: return "Lift chairs hopped";
+                case ScoreSource.CabinHop: return "Gondolas hopped";
+                case ScoreSource.CarHop: return "Cars jumped";
+                case ScoreSource.PlowHop: return "Snow plows jumped";
+                case ScoreSource.TrafficCloseCall: return "Close calls with cars";
+                case ScoreSource.RockCloseCall: return "Close calls with rocks";
+                case ScoreSource.BoulderHop: return "Boulders hopped";
+                case ScoreSource.Sweat: return "Sweats worked up";
+                case ScoreSource.Snowman: return "Snowmen disassembled";
+                case ScoreSource.WarningSign: return "Warning signs hit";
+                case ScoreSource.InfoSign: return "Trail signs hit";
+                case ScoreSource.Balloon: return "Balloons popped";
+                case ScoreSource.ChristmasTree: return "Trees switched off";
+                case ScoreSource.SasquatchStun: return "Sasquatches dazed";
+                case ScoreSource.Bear: return "Bears tagged";
+                case ScoreSource.Mogul: return "Business moguls mugged";
+                case ScoreSource.SlalomGate: return "Slalom gates";
+                default: return source.ToString();
+            }
+        }
+
+        private void Heading(string text) => Line(text, string.Empty, string.Empty, string.Empty);
+
+        private void Gap() => Line(string.Empty, string.Empty, string.Empty, string.Empty);
+
+        private void Row(string label, string value) => Line(string.Empty, label, string.Empty, value);
+
+        private void Tally(string label, int count)
+        {
+            if (count > 0) Row(label, UiText.Number(count));
+        }
+
+        private void Line(string centre, string label, string count, string value)
+        {
+            if (Lines > 0)
+            {
+                _centre.Append('\n');
+                _labels.Append('\n');
+                _counts.Append('\n');
+                _values.Append('\n');
+            }
+            _centre.Append(centre);
+            _labels.Append(label);
+            _counts.Append(count);
+            _values.Append(value);
+            Lines++;
+        }
+    }
+}

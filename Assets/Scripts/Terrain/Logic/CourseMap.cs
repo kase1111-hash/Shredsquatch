@@ -2,7 +2,10 @@ using System;
 
 namespace Shredsquatch.Terrain
 {
-    /// <summary>The parts of the course, in the order a run meets them. Append only.</summary>
+    /// <summary>
+    /// The parts of the course. Append only: the numbers say nothing about the order a run meets
+    /// them in (CourseMap.OrderOf does).
+    /// </summary>
     public enum CourseSection
     {
         /// <summary>Everything before the high country: the start, the bunny slope, the forest and the extreme slopes.</summary>
@@ -16,7 +19,15 @@ namespace Shredsquatch.Terrain
         /// <summary>A mogul field across the whole width.</summary>
         Moguls = 4,
         /// <summary>The ski town: streets down the fall line, shops, parked cars and traffic. First in every cycle.</summary>
-        Town = 5
+        Town = 5,
+        /// <summary>A boulder field below the glacier, crossed by narrow icy creeks.</summary>
+        Boulders = 6,
+        /// <summary>The steepest stretch: terraces that end in sheer lips.</summary>
+        Cliffs = 7,
+        /// <summary>The trick park, above the Alpine Lodge.</summary>
+        TrickPark = 8,
+        /// <summary>The Alpine Lodge, one to every lane of the slope.</summary>
+        Lodge = 9
     }
 
     /// <summary>One stretch of one section: which section, which cycle, and where it begins and ends (world z, metres).</summary>
@@ -42,19 +53,25 @@ namespace Shredsquatch.Terrain
     }
 
     /// <summary>
-    /// The course as pure functions of world position (plus the seed for the couloir, tree line and
-    /// mogul shapes), like TerrainFeatures: every chunk, prop, rider and test agrees on where each
+    /// The course as pure functions of course position (plus the seed for the sections' own
+    /// shapes), like TerrainFeatures: every chunk, prop, rider and test agrees on where each
     /// section is, how steep the slope is and what shape the snow takes. No UnityEngine.
     ///
     /// The run starts on the mountain. The bunny slope is the first BunnyEndZ metres at BunnyGrade;
     /// the grade then eases up to MainGrade by MainGradeZ. From HighCountryZ the course repeats a
-    /// cycle of five sections for ever: Town, Glacier, Couloir, TreeLine and Moguls, CycleLength
-    /// metres in all. Each section is full width (the world is endless in x) and sets its own grade.
+    /// cycle of nine sections for ever, CycleLength metres in all. Each section is full width (the
+    /// world is endless in x) and sets its own grade.
+    ///
+    /// Everything that differs from section to section stands in one table (Rows): where a section
+    /// comes in the cycle, its length, grade, ramps, title and SectionFlags. Grade, Drop, Presence,
+    /// the spans and every list elsewhere of "the sections where..." read it, so a section is added
+    /// or changed in one place.
     ///
     /// Drop(z) is the exact integral of Grade(z): the height the base slope has lost by z. The terrain
-    /// subtracts it from the base noise in place of a constant grade. SectionHeight adds the couloir's
-    /// walls and the mogul field to the terrain features. Doubles throughout: chunk edges evaluate the
-    /// same coordinates from integer vertex indices and so get bit-identical heights.
+    /// subtracts it from the base noise in place of a constant grade. SectionHeight adds the sections'
+    /// own shapes (the couloir's walls, the mogul field) to the terrain features. Doubles throughout:
+    /// chunk edges evaluate the same coordinates from integer vertex indices and so get bit-identical
+    /// heights.
     /// </summary>
     public static partial class CourseMap
     {
@@ -81,34 +98,62 @@ namespace Shredsquatch.Terrain
         public const double TownLength = 1200;
 
         /// <summary>The glacier section's length (m): one of GlacierLayout's bands.</summary>
-        public const double GlacierLength = 1280;
+        public const double GlacierLength = 1440;
+
+        /// <summary>The boulder field's length (m).</summary>
+        public const double BouldersLength = 1000;
 
         /// <summary>The couloir section's length (m).</summary>
-        public const double CouloirLength = 1200;
+        public const double CouloirLength = 1400;
 
         /// <summary>The tree line section's length (m).</summary>
         public const double TreeLineLength = 1400;
 
-        /// <summary>The mogul field's length (m).</summary>
+        /// <summary>The cliff section's length (m).</summary>
+        public const double CliffsLength = 1200;
+
+        /// <summary>The trick park's length (m).</summary>
+        public const double TrickParkLength = 800;
+
+        /// <summary>The Alpine Lodge section's length (m), forecourt and exit terrace included.</summary>
+        public const double LodgeLength = 720;
+
+        /// <summary>The mogul field's length (m): last, so the gondolas above every later town cross moguls.</summary>
         public const double MogulsLength = 1200;
 
-        /// <summary>One cycle: town, glacier, couloir, tree line and moguls (6280 m).</summary>
-        public const double CycleLength = TownLength + GlacierLength + CouloirLength + TreeLineLength + MogulsLength;
-
-        /// <summary>Where each section begins within its cycle (m from the cycle's start).</summary>
+        /// <summary>Where each section begins within its cycle (m from the cycle's start): the ride order.</summary>
         public const double TownOffset = 0;
         public const double GlacierOffset = TownOffset + TownLength;            // 1200
-        public const double CouloirOffset = GlacierOffset + GlacierLength;      // 2480
-        public const double TreeLineOffset = CouloirOffset + CouloirLength;     // 3680
-        public const double MogulsOffset = TreeLineOffset + TreeLineLength;     // 5080
+        public const double BouldersOffset = GlacierOffset + GlacierLength;     // 2640
+        public const double CouloirOffset = BouldersOffset + BouldersLength;    // 3640
+        public const double TreeLineOffset = CouloirOffset + CouloirLength;     // 5040
+        public const double CliffsOffset = TreeLineOffset + TreeLineLength;     // 6440
+        public const double TrickParkOffset = CliffsOffset + CliffsLength;      // 7640
+        public const double LodgeOffset = TrickParkOffset + TrickParkLength;    // 8440
+        public const double MogulsOffset = LodgeOffset + LodgeLength;           // 9160
+
+        /// <summary>One cycle, all nine sections (10,360 m).</summary>
+        public const double CycleLength = MogulsOffset + MogulsLength;
 
         // ---- Section grades and the ramps between them ------------------------------------------
 
-        /// <summary>The couloir's floor: steeper than the main grade (about 16.7 degrees).</summary>
-        public const double CouloirGrade = 0.30;
+        /// <summary>The boulder field: just under the main grade.</summary>
+        public const double BouldersGrade = 0.22;
+
+        /// <summary>The couloir's floor: far steeper than the main grade (about 22.8 degrees).</summary>
+        public const double CouloirGrade = 0.42;
 
         /// <summary>The tree line keeps the main grade.</summary>
         public const double TreeLineGrade = 0.23;
+
+        /// <summary>The cliff section where it is fully there (about 24.2 degrees): the mean its terraces and lips fall by.</summary>
+        public const double CliffsGrade = 0.45;
+
+        /// <summary>The trick park (about 11.3 degrees).</summary>
+        public const double TrickParkGrade = 0.20;
+
+        /// <summary>The Alpine Lodge's floor: the gentlest of the course (about 4.6 degrees), and still steep enough to start a stopped rider.</summary>
+        public const double LodgeGrade = 0.08;
 
         /// <summary>The mogul field: a touch gentler than the main grade, so the bumps' uphill faces climb.</summary>
         public const double MogulsGrade = 0.20;
@@ -120,10 +165,18 @@ namespace Shredsquatch.Terrain
         /// Each section's presence rises from 0 to 1 over its entry ramp and falls back over its exit
         /// ramp (smoothstep, metres, inside the section). The glacier has none: its ice fades on its own.
         /// </summary>
+        public const double BouldersEntry = 80;
+        public const double BouldersExit = 80;
         public const double CouloirEntry = 200;
         public const double CouloirExit = 160;
         public const double TreeLineEntry = 120;
         public const double TreeLineExit = 100;
+        public const double CliffsEntry = 160;
+        public const double CliffsExit = 160;
+        public const double TrickParkEntry = 100;
+        public const double TrickParkExit = 80;
+        public const double LodgeEntry = 100;
+        public const double LodgeExit = 100;
         public const double MogulsEntry = 80;
         public const double MogulsExit = 80;
         public const double TownEntry = 150;
@@ -140,6 +193,162 @@ namespace Shredsquatch.Terrain
 
         /// <summary>The words on the row of signs at the top of every town.</summary>
         public const string TownWelcome = "WELCOME TO HOLLYPINE";
+
+        // ---- The table ----------------------------------------------------------------------
+
+        /// <summary>Everything about one section that is only a number, a name or a yes or no.</summary>
+        private struct SectionRow
+        {
+            public CourseSection Section;
+            public double Offset;       // m from its cycle's start
+            public double Length;       // m
+            public double Grade;        // drop per metre where it is fully there
+            public double Entry, Exit;  // m of ramp (0, 0: fully there from end to end)
+            public double DropIn, DropOut;  // m of extra fall over the entry and the exit ramp
+            public string Title;        // its signs and its banner
+            public SectionFlags Flags;
+        }
+
+        private const SectionFlags Wild = SectionFlags.NoScatter | SectionFlags.NoForest | SectionFlags.NoCoins | SectionFlags.NoRollers
+            | SectionFlags.OwnGround | SectionFlags.Treeless | SectionFlags.Banner;
+
+        // The high country's sections in ride order, first to last in a cycle. Everything else in this
+        // class that depends on the section reads this; it must stand above every static that does.
+        private static readonly SectionRow[] Rows =
+        {
+            new SectionRow
+            {
+                Section = CourseSection.Town, Offset = TownOffset, Length = TownLength, Grade = TownGrade, Entry = TownEntry, Exit = TownExit,
+                Title = TownName,
+                Flags = SectionFlags.NoScatter | SectionFlags.NoForest | SectionFlags.NoCoins | SectionFlags.NoRollers
+                    | SectionFlags.NoProps | SectionFlags.Treeless | SectionFlags.Banner | SectionFlags.Built
+            },
+            new SectionRow
+            {
+                Section = CourseSection.Glacier, Offset = GlacierOffset, Length = GlacierLength, Grade = MainGrade,
+                Title = "GLACIER",
+                Flags = SectionFlags.None
+            },
+            new SectionRow
+            {
+                Section = CourseSection.Boulders, Offset = BouldersOffset, Length = BouldersLength, Grade = BouldersGrade,
+                Entry = BouldersEntry, Exit = BouldersExit,
+                Title = "BOULDER FIELD",
+                Flags = Wild
+            },
+            new SectionRow
+            {
+                Section = CourseSection.Couloir, Offset = CouloirOffset, Length = CouloirLength, Grade = CouloirGrade,
+                Entry = CouloirEntry, Exit = CouloirExit, DropIn = CouloirDropIn, DropOut = CouloirDropOut,
+                Title = "THE COULOIR",
+                Flags = Wild | SectionFlags.NoProps
+            },
+            new SectionRow
+            {
+                Section = CourseSection.TreeLine, Offset = TreeLineOffset, Length = TreeLineLength, Grade = TreeLineGrade,
+                Entry = TreeLineEntry, Exit = TreeLineExit,
+                Title = "TREE LINE",
+                Flags = SectionFlags.NoScatter | SectionFlags.NoForest | SectionFlags.NoCoins | SectionFlags.NoProps
+                    | SectionFlags.Treeless | SectionFlags.Banner
+            },
+            new SectionRow
+            {
+                Section = CourseSection.Cliffs, Offset = CliffsOffset, Length = CliffsLength, Grade = CliffsGrade,
+                Entry = CliffsEntry, Exit = CliffsExit,
+                Title = "THE CLIFFS",
+                Flags = Wild | SectionFlags.NoProps
+            },
+            new SectionRow
+            {
+                Section = CourseSection.TrickPark, Offset = TrickParkOffset, Length = TrickParkLength, Grade = TrickParkGrade,
+                Entry = TrickParkEntry, Exit = TrickParkExit,
+                Title = "TRICK PARK",
+                Flags = Wild | SectionFlags.NoProps | SectionFlags.Built
+            },
+            new SectionRow
+            {
+                Section = CourseSection.Lodge, Offset = LodgeOffset, Length = LodgeLength, Grade = LodgeGrade,
+                Entry = LodgeEntry, Exit = LodgeExit,
+                Title = "ALPINE LODGE",
+                Flags = Wild | SectionFlags.NoProps | SectionFlags.Built
+            },
+            new SectionRow
+            {
+                Section = CourseSection.Moguls, Offset = MogulsOffset, Length = MogulsLength, Grade = MogulsGrade,
+                Entry = MogulsEntry, Exit = MogulsExit,
+                Title = "MOGULS",
+                Flags = SectionFlags.NoScatter | SectionFlags.NoForest | SectionFlags.NoRollers | SectionFlags.OwnGround
+                    | SectionFlags.Treeless | SectionFlags.Banner
+            }
+        };
+
+        /// <summary>How many sections a cycle has.</summary>
+        public const int SectionsPerCycle = 9;
+
+        /// <summary>
+        /// Where a section comes in its cycle: 0 for the town, which is first, to 8 for the moguls. -1
+        /// for the mountain, which is in none.
+        /// </summary>
+        public static int OrderOf(CourseSection section)
+        {
+            for (int i = 0; i < Rows.Length; i++)
+            {
+                if (Rows[i].Section == section) return i;
+            }
+            return -1;
+        }
+
+        /// <summary>The section that comes order-th in a cycle (0 to SectionsPerCycle - 1): the inverse of OrderOf.</summary>
+        public static CourseSection SectionInOrder(int order)
+        {
+            if (order < 0 || order >= Rows.Length) throw new ArgumentOutOfRangeException(nameof(order));
+            return Rows[order].Section;
+        }
+
+        /// <summary>True when the section has the flag (all of them, given several). The mountain has none.</summary>
+        public static bool HasFlag(CourseSection section, SectionFlags flag)
+        {
+            int k = OrderOf(section);
+            return k >= 0 && (Rows[k].Flags & flag) == flag;
+        }
+
+        /// <summary>HasFlag for the section z falls in.</summary>
+        public static bool HasFlagAt(double z, SectionFlags flag)
+        {
+            if (z < HighCountryZ) return false;
+            return (Rows[RowAt(z - CycleStart(CycleOf(z)))].Flags & flag) == flag;
+        }
+
+        /// <summary>
+        /// True when any of [minZ, maxZ] is in a section with the flag: for a chunk's work, which may
+        /// span several sections.
+        /// </summary>
+        public static bool AnyHasFlag(double minZ, double maxZ, SectionFlags flag)
+        {
+            if (maxZ < HighCountryZ) return false;
+            int first = Math.Max(0, CycleOf(minZ)), last = CycleOf(maxZ);
+            for (int cycle = first; cycle <= last; cycle++)
+            {
+                double start = CycleStart(cycle);
+                for (int i = 0; i < Rows.Length; i++)
+                {
+                    if ((Rows[i].Flags & flag) != flag) continue;
+                    double from = start + Rows[i].Offset;
+                    if (from <= maxZ && from + Rows[i].Length > minZ) return true;
+                }
+            }
+            return false;
+        }
+
+        // The row u metres into a cycle
+        private static int RowAt(double u)
+        {
+            for (int i = 1; i < Rows.Length; i++)
+            {
+                if (u < Rows[i].Offset) return i - 1;
+            }
+            return Rows.Length - 1;
+        }
 
         // Drop(z) beyond MainGradeZ is MainGrade * z - MainOffset (84 m)
         private const double MainOffset = (MainGrade - BunnyGrade) * (BunnyEndZ + MainGradeZ) * 0.5;
@@ -171,7 +380,7 @@ namespace Shredsquatch.Terrain
         public static CourseSection SectionAt(double z)
         {
             if (z < HighCountryZ) return CourseSection.Mountain;
-            return SectionInCycle(z - CycleStart(CycleOf(z)));
+            return Rows[RowAt(z - CycleStart(CycleOf(z)))].Section;
         }
 
         /// <summary>The section, cycle and bounds of the stretch z falls in.</summary>
@@ -183,7 +392,7 @@ namespace Shredsquatch.Terrain
             }
 
             int cycle = CycleOf(z);
-            CourseSection section = SectionInCycle(z - CycleStart(cycle));
+            CourseSection section = Rows[RowAt(z - CycleStart(cycle))].Section;
             return Span(section, cycle);
         }
 
@@ -198,8 +407,9 @@ namespace Shredsquatch.Terrain
                 return new CourseSpan { Section = section, Cycle = -1, Start = double.NegativeInfinity, End = HighCountryZ };
             }
 
-            double start = CycleStart(cycle) + OffsetOf(section);
-            return new CourseSpan { Section = section, Cycle = cycle, Start = start, End = start + LengthOf(section) };
+            ref readonly SectionRow row = ref Rows[OrderOf(section)];
+            double start = CycleStart(cycle) + row.Offset;
+            return new CourseSpan { Section = section, Cycle = cycle, Start = start, End = start + row.Length };
         }
 
         /// <summary>World z where a section of a cycle begins (double.NegativeInfinity for the mountain).</summary>
@@ -242,67 +452,29 @@ namespace Shredsquatch.Terrain
             if (section == CourseSection.Mountain) return z < HighCountryZ ? 1 : 0;
             if (z < HighCountryZ) return 0;
 
-            double u = z - CycleStart(CycleOf(z));
-            double v = u - OffsetOf(section);
-            switch (section)
-            {
-                case CourseSection.Town: return PresenceOf(v, TownLength, TownEntry, TownExit);
-                case CourseSection.Glacier: return v >= 0 && v < GlacierLength ? 1 : 0;
-                case CourseSection.Couloir: return PresenceOf(v, CouloirLength, CouloirEntry, CouloirExit);
-                case CourseSection.TreeLine: return PresenceOf(v, TreeLineLength, TreeLineEntry, TreeLineExit);
-                case CourseSection.Moguls: return PresenceOf(v, MogulsLength, MogulsEntry, MogulsExit);
-                default: return 0;
-            }
+            ref readonly SectionRow row = ref Rows[OrderOf(section)];
+            return PresenceOf(z - CycleStart(CycleOf(z)) - row.Offset, row.Length, row.Entry, row.Exit);
         }
 
         /// <summary>The words on a section's entry signs and banner ("" for the mountain).</summary>
         public static string Title(CourseSection section)
         {
-            switch (section)
-            {
-                case CourseSection.Town: return TownName;
-                case CourseSection.Glacier: return "GLACIER";
-                case CourseSection.Couloir: return "THE COULOIR";
-                case CourseSection.TreeLine: return "TREE LINE";
-                case CourseSection.Moguls: return "MOGULS";
-                default: return "";
-            }
+            int k = OrderOf(section);
+            return k < 0 ? "" : Rows[k].Title;
         }
 
         /// <summary>A section's length in metres (double.PositiveInfinity for the mountain, which never ends behind the start).</summary>
         public static double LengthOf(CourseSection section)
         {
-            switch (section)
-            {
-                case CourseSection.Town: return TownLength;
-                case CourseSection.Glacier: return GlacierLength;
-                case CourseSection.Couloir: return CouloirLength;
-                case CourseSection.TreeLine: return TreeLineLength;
-                case CourseSection.Moguls: return MogulsLength;
-                default: return double.PositiveInfinity;
-            }
+            int k = OrderOf(section);
+            return k < 0 ? double.PositiveInfinity : Rows[k].Length;
         }
 
-        private static double OffsetOf(CourseSection section)
+        /// <summary>Metres from a cycle's start to where the section begins (0 for the mountain, which is in no cycle).</summary>
+        public static double OffsetOf(CourseSection section)
         {
-            switch (section)
-            {
-                case CourseSection.Town: return TownOffset;
-                case CourseSection.Glacier: return GlacierOffset;
-                case CourseSection.Couloir: return CouloirOffset;
-                case CourseSection.TreeLine: return TreeLineOffset;
-                case CourseSection.Moguls: return MogulsOffset;
-                default: return 0;
-            }
-        }
-
-        private static CourseSection SectionInCycle(double u)
-        {
-            if (u < GlacierOffset) return CourseSection.Town;
-            if (u < CouloirOffset) return CourseSection.Glacier;
-            if (u < TreeLineOffset) return CourseSection.Couloir;
-            if (u < MogulsOffset) return CourseSection.TreeLine;
-            return CourseSection.Moguls;
+            int k = OrderOf(section);
+            return k < 0 ? 0 : Rows[k].Offset;
         }
 
         // ---- Grade and drop --------------------------------------------------------------
@@ -318,24 +490,12 @@ namespace Shredsquatch.Terrain
             if (z < HighCountryZ) return MainGrade;
 
             double u = z - CycleStart(CycleOf(z));
-            double v;
-            if (u < GlacierOffset) return MainGrade + (TownGrade - MainGrade) * PresenceOf(u - TownOffset, TownLength, TownEntry, TownExit);
-            if (u < CouloirOffset) return MainGrade;
-            if (u < TreeLineOffset)
-            {
-                v = u - CouloirOffset;
-                return MainGrade
-                    + (CouloirGrade - MainGrade) * PresenceOf(v, CouloirLength, CouloirEntry, CouloirExit)
-                    + CouloirDropIn * RampSlope(v, 0, CouloirEntry)
-                    + CouloirDropOut * RampSlope(v, CouloirLength - CouloirExit, CouloirExit);
-            }
-            if (u < MogulsOffset)
-            {
-                v = u - TreeLineOffset;
-                return MainGrade + (TreeLineGrade - MainGrade) * PresenceOf(v, TreeLineLength, TreeLineEntry, TreeLineExit);
-            }
-            v = u - MogulsOffset;
-            return MainGrade + (MogulsGrade - MainGrade) * PresenceOf(v, MogulsLength, MogulsEntry, MogulsExit);
+            ref readonly SectionRow row = ref Rows[RowAt(u)];
+            double v = u - row.Offset;
+            double grade = MainGrade + (row.Grade - MainGrade) * PresenceOf(v, row.Length, row.Entry, row.Exit);
+            if (row.DropIn != 0) grade += row.DropIn * RampSlope(v, 0, row.Entry);
+            if (row.DropOut != 0) grade += row.DropOut * RampSlope(v, row.Length - row.Exit, row.Exit);
+            return grade;
         }
 
         /// <summary>
@@ -373,73 +533,135 @@ namespace Shredsquatch.Terrain
         // The sections' drop beyond the main grade from a cycle's start to u metres into it
         private static double ExtraInCycle(double u)
         {
-            double v = u - TownOffset;
-            if (v <= 0) return 0;
-            double extra = (TownGrade - MainGrade) * PresenceArea(v, TownLength, TownEntry, TownExit);
+            double extra = 0;
+            for (int i = 0; i < Rows.Length; i++)
+            {
+                ref readonly SectionRow row = ref Rows[i];
+                double v = u - row.Offset;
+                if (v <= 0) break;
 
-            v = u - CouloirOffset;
-            if (v <= 0) return extra;
-            extra += (CouloirGrade - MainGrade) * PresenceArea(v, CouloirLength, CouloirEntry, CouloirExit)
-                + CouloirDropIn * Smooth01(v / CouloirEntry)
-                + CouloirDropOut * Smooth01((v - (CouloirLength - CouloirExit)) / CouloirExit);
-
-            v = u - TreeLineOffset;
-            if (v <= 0) return extra;
-            extra += (TreeLineGrade - MainGrade) * PresenceArea(v, TreeLineLength, TreeLineEntry, TreeLineExit);
-
-            v = u - MogulsOffset;
-            if (v <= 0) return extra;
-            return extra + (MogulsGrade - MainGrade) * PresenceArea(v, MogulsLength, MogulsEntry, MogulsExit);
+                extra += (row.Grade - MainGrade) * PresenceArea(v, row.Length, row.Entry, row.Exit);
+                if (row.DropIn != 0) extra += row.DropIn * Smooth01(v / row.Entry);
+                if (row.DropOut != 0) extra += row.DropOut * Smooth01((v - (row.Length - row.Exit)) / row.Exit);
+            }
+            return extra;
         }
 
         // ---- Shapes ----------------------------------------------------------------
 
         /// <summary>
-        /// The high country's own shapes in metres, for TerrainFeatures.HeightOffset to add: the
-        /// couloir's walls (0 on the gully floors) and the mogul field. 0 on the mountain, the town,
-        /// the glacier and the tree line. Called for every vertex: about 0.1 microseconds in the couloir and the moguls,
-        /// a few nanoseconds elsewhere.
+        /// The high country's own shapes in metres, for TerrainFeatures.HeightOffset to add: each
+        /// section with OwnGround has a method of its own, given v, the metres into the section. The
+        /// couloir's walls are 0 on the gully floors, and every shape is 0 at both ends of its section
+        /// so the snow never steps where two meet; the park and the lodge share the valley that runs
+        /// through them (LodgeValley). 0 everywhere else. Called for every vertex: about 0.1
+        /// microseconds in the couloir and the moguls, a few nanoseconds elsewhere.
         /// </summary>
         public static double SectionHeight(int seed, double x, double z)
         {
             if (z < HighCountryZ) return 0;
             int cycle = CycleOf(z);
             double u = z - CycleStart(cycle);
-            if (u < CouloirOffset || (u >= TreeLineOffset && u < MogulsOffset)) return 0;
-            if (u < TreeLineOffset) return CouloirWallAt(seed, cycle, x, u - CouloirOffset);
-            return MogulAt(seed, cycle, x, z, u - MogulsOffset);
+            int k = RowAt(u);
+            if ((Rows[k].Flags & SectionFlags.OwnGround) == 0) return 0;
+
+            double v = u - Rows[k].Offset;
+            switch (Rows[k].Section)
+            {
+                case CourseSection.Boulders: return BoulderHeight(seed, cycle, x, v);
+                case CourseSection.Couloir: return CouloirWallAt(seed, cycle, x, v);
+                case CourseSection.Cliffs: return CliffTerraceHeight(seed, cycle, x, v);
+                case CourseSection.TrickPark: return LodgeValley(x, z) + ParkBowlHeight(seed, cycle, x, v);
+                case CourseSection.Lodge: return LodgeValley(x, z) + LodgeFloorHeight(seed, cycle, x, v);
+                case CourseSection.Moguls: return MogulAt(seed, cycle, x, z, v);
+                default: return 0;
+            }
         }
 
         /// <summary>
         /// How much room the rollers have at z: 1 on the mountain (fading to 0 over the last RollerFade
-        /// metres before the first town), the glacier and the tree line; 0 through the town, the
-        /// couloir and the mogul field (they bring their own shapes), easing over RollerFade metres
-        /// outside each, so no roller rides on a street, a growing wall or a mogul.
+        /// metres before the first town) and through the sections that leave them be; 0 through those
+        /// with NoRollers (they bring their own shapes), easing over RollerFade metres outside each,
+        /// so no roller rides on a street, a growing wall or a mogul.
         /// </summary>
         public static double RollerRoom(double z)
         {
             if (z < HighCountryZ - RollerFade) return 1;
 
             // The first town's fade begins on the mountain, before the first cycle
-            if (z < HighCountryZ) return 1 - Covered(z - HighCountryZ, TownOffset, TownOffset + TownLength);
+            if (z < HighCountryZ) return 1 - RollersCovered(0, z - HighCountryZ);
 
             int cycle = CycleOf(z);
             double u = z - CycleStart(cycle);
+            int k = RowAt(u);
+            if ((Rows[k].Flags & SectionFlags.NoRollers) != 0) return 0;
 
-            // This cycle's town, couloir and moguls, and the last cycle's moguls, which end where this cycle's town begins
-            double covered = Math.Max(Covered(u, TownOffset, TownOffset + TownLength),
-                Math.Max(Covered(u, CouloirOffset, TreeLineOffset), Covered(u, MogulsOffset, CycleLength)));
-            if (cycle > 0) covered = Math.Max(covered, Covered(u, MogulsOffset - CycleLength, 0));
-            return 1 - covered;
+            // Every section is far longer than RollerFade, so only the ones either side reach here;
+            // before the first of a cycle stands the last of the cycle before
+            double before = k > 0 ? RollersCovered(k - 1, u) : (cycle > 0 ? RollersCovered(Rows.Length - 1, u + CycleLength) : 0);
+            double after = k + 1 < Rows.Length ? RollersCovered(k + 1, u) : RollersCovered(0, u - CycleLength);
+            return 1 - Math.Max(before, after);
         }
 
-        /// <summary>The rollers fade out over this many metres before the couloir and the moguls, and back in after them.</summary>
+        /// <summary>The rollers fade out over this many metres before the sections that clear them, and back in after them.</summary>
         public const double RollerFade = 100;
 
-        // 1 inside [start, end), easing to 0 over RollerFade metres either side (u, start and end in the same frame)
-        private static double Covered(double u, double start, double end)
+        private static double RollersCovered(int row, double u)
         {
-            return Smooth01((u - (start - RollerFade)) / RollerFade) * (1 - Smooth01((u - end) / RollerFade));
+            if ((Rows[row].Flags & SectionFlags.NoRollers) == 0) return 0;
+            return Covered(u, Rows[row].Offset, Rows[row].Offset + Rows[row].Length, RollerFade);
+        }
+
+        // 1 inside [start, end), easing to 0 over fade metres either side (u, start and end in the same frame)
+        private static double Covered(double u, double start, double end, double fade)
+        {
+            return Smooth01((u - (start - fade)) / fade) * (1 - Smooth01((u - end) / fade));
+        }
+
+        /// <summary>The base noise is back to all it was this far below the lodge section (m).</summary>
+        public const double NoiseFade = 150;
+
+        /// <summary>The middle of the base noise's 0 to 1: the plane it settles to where NoiseRoom is 0 (25 m on the scene's 50 m noise).</summary>
+        public const double NoiseMid = 0.5;
+
+        /// <summary>
+        /// How much of the base noise's own hills the ground keeps at (x, z): 1 (all) everywhere but
+        /// round the Alpine Lodge, whose floor is a plane that falls at the section's grade alone. 0
+        /// through the lodge section, easing over NoiseFade metres below it and over the first
+        /// ParkNoiseFade metres of the trick park above it, which is built on the settled ground.
+        /// </summary>
+        public static double NoiseRoom(double x, double z)
+        {
+            if (z < HighCountryZ) return 1;
+            double u = z - CycleStart(CycleOf(z));
+            if (u <= TrickParkOffset || u >= LodgeOffset + LodgeLength + NoiseFade) return 1;
+            if (u < LodgeOffset) return 1 - Smooth01((u - TrickParkOffset) / ParkNoiseFade);
+            return 1 - Covered(u, LodgeOffset, LodgeOffset + LodgeLength, NoiseFade);
+        }
+
+        /// <summary>
+        /// The base noise (0 to 1, its curve already applied) as the ground at (x, z) takes it: all of
+        /// it where NoiseRoom is 1, to the bit, and drawn in to NoiseMid as that falls to 0. Never drawn
+        /// in to 0, which would dig a 25 m pit round every lodge. The one place both of the terrain's
+        /// height functions do this. s off, or without Sections, keeps the noise whole.
+        /// </summary>
+        public static float SettleNoise(TerrainFeatureSettings s, float shaped, double x, double z)
+        {
+            if (z < HighCountryZ || s == null || !s.Enabled || !s.Sections) return shaped;
+            double room = NoiseRoom(x, z);
+            return room >= 1 ? shaped : (float)(NoiseMid + (shaped - NoiseMid) * room);
+        }
+
+        /// <summary>
+        /// True when a section leaves the heightfield's cell (cellX, cellZ) out, so that something else
+        /// can stand in the gap: missing from the drawn mesh and from its collider alike, as a
+        /// crevasse's cells are (GlacierMesh.Plan). A cell is one 4 m quad of the course, as
+        /// GlacierLayout.Quad cuts them: x from 4 cellX to 4 cellX + 4, z the same. Asked only where a
+        /// section has OwnGround. No section leaves any out yet.
+        /// </summary>
+        public static bool CellHole(int seed, int cellX, int cellZ)
+        {
+            return false;
         }
 
         // ---- Helpers ----------------------------------------------------------------
@@ -463,10 +685,10 @@ namespace Shredsquatch.Terrain
             return t <= 0 || t >= 1 ? 0 : 6 * t * (1 - t) / length;
         }
 
-        // A section of length L, ramps a in and b out: its presence v metres in
+        // A section of this length, ramps a in and b out (0 for none): its presence v metres in
         private static double PresenceOf(double v, double length, double a, double b)
         {
-            if (v <= 0 || v >= length) return 0;
+            if (v < 0 || v >= length) return 0;
             if (v < a) return Smooth01(v / a);
             if (v > length - b) return 1 - Smooth01((v - (length - b)) / b);
             return 1;

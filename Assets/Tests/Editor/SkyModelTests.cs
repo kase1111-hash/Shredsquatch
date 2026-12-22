@@ -207,15 +207,20 @@ namespace Shredsquatch.Tests.Editor
         public void SunlitSnow_StaysInsideWhite_OnTheCoursesSteepestSnow()
         {
             float grade = SteepestCourseGrade();
-            Assert.Greater(grade, 0.35f, "the couloir's drop-in");
+            Assert.Greater(grade, 0.45f, "the couloir's drop-in");
             for (float km = 0f; km <= MaxKm; km += Step)
             {
                 SkyState state = SkyModel.Evaluate(km, true);
-                string at = $"at {km:F2} km, grade {grade}";
+                for (int channel = 0; channel < 3; channel++)
+                {
+                    string at = $"channel {channel} at {km:F2} km, grade ";
+                    Assert.LessOrEqual(SkyModel.SlopeLight(state, channel, 0.362f), 1.1f, at + "0.362");
 
-                Assert.LessOrEqual(SkyModel.SlopeLight(state, 0, grade), 1.1f, "red " + at);
-                Assert.LessOrEqual(SkyModel.SlopeLight(state, 1, grade), 1.1f, "green " + at);
-                Assert.LessOrEqual(SkyModel.SlopeLight(state, 2, grade), 1.1f, "blue " + at);
+                    // At the very steepest, a low sun ahead fills the snow's red a little more for
+                    // part of the dusk: green and blue, which carry its shape then, stay well inside
+                    Assert.LessOrEqual(SkyModel.SlopeLight(state, channel, grade), channel == 0 ? 1.15f : 1.1f, at + grade);
+                    if (SkyModel.SlopeLight(state, 0, grade) > 1.1f) Assert.Less(SkyModel.SlopeLight(state, 1, grade), 0.9f, at + grade);
+                }
             }
         }
 
@@ -309,7 +314,7 @@ namespace Shredsquatch.Tests.Editor
             // The fog lays the horizon's colour over everything past a hundred metres or so, so a
             // grey horizon greys out the whole frame. Blended straight from blue to orange it
             // would pass through grey; from the start line to late dusk it keeps a colour, and
-            // through the night and the sunrise as well.
+            // through the night and the sunrise as well. At 0.08 the frame still looked washed.
             for (int i = 0; i <= (int)Math.Round(MaxKm * 100f); i++)
             {
                 float km = i / 100f;
@@ -317,7 +322,7 @@ namespace Shredsquatch.Tests.Editor
                 float max = Math.Max(haze.R, Math.Max(haze.G, haze.B));
                 float min = Math.Min(haze.R, Math.Min(haze.G, haze.B));
                 Assert.Greater(max, 0f, $"at {km:F2} km");
-                Assert.GreaterOrEqual((max - min) / max, 0.08f, $"at {km:F2} km");
+                Assert.GreaterOrEqual((max - min) / max, 0.15f, $"at {km:F2} km");
             }
         }
 

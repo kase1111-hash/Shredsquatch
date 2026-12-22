@@ -35,7 +35,7 @@ namespace Shredsquatch.Audio
         [SerializeField] private float _loopFadeSpeed = 6f;      // per second, toward the target volume
 
         [Header("Generation")]
-        [Tooltip("Milliseconds per frame spent synthesizing clips during a run, until all of them exist.")]
+        [Tooltip("Milliseconds per frame spent synthesizing clips during a run, until all of them exist (less in a frame shorter than a 60th, SynthBudget).")]
         [SerializeField] private float _generationBudgetMs = 4f;
         [Tooltip("The same on the menus, where a few slower frames go unnoticed and the run's sounds are still to come.")]
         [SerializeField] private float _menuGenerationBudgetMs = 12f;
@@ -126,6 +126,16 @@ namespace Shredsquatch.Audio
                 _lastPlayedAt[i] = float.NegativeInfinity;
             }
             CreateSources();
+            CourseOrigin.Shifted += HandleShifted;
+        }
+
+        // The world moved: a sound with a place in it goes with that place
+        private void HandleShifted(Vector3 delta)
+        {
+            for (int i = 0; i < WorldVoiceCount; i++)
+            {
+                if (_world[i] != null) _world[i].transform.position += delta;
+            }
         }
 
         private void Start()
@@ -138,6 +148,7 @@ namespace Shredsquatch.Audio
 
         private void OnDestroy()
         {
+            CourseOrigin.Shifted -= HandleShifted;
             GameSettings.Changed -= ApplyVolumes;
             if (Instance == this) Instance = null;
 
@@ -266,7 +277,8 @@ namespace Shredsquatch.Audio
         {
             GameManager gm = GameManager.Instance;
             bool riding = gm != null && gm.CurrentState == GameState.Playing;
-            return watch.Elapsed.TotalMilliseconds >= (riding ? _generationBudgetMs : _menuGenerationBudgetMs);
+            float budget = riding ? SynthBudget.Milliseconds(_generationBudgetMs, Time.unscaledDeltaTime) : _menuGenerationBudgetMs;
+            return watch.Elapsed.TotalMilliseconds >= budget;
         }
 
         private IEnumerator GenerateMusic(MusicTrack track, Stopwatch watch)

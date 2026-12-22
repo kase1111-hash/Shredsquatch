@@ -64,6 +64,9 @@ namespace Shredsquatch.Art
             float length = Length[shape], width = Width[shape], roof = Roof[shape];
             bool van = shape == 2;
 
+            // A car is smooth, whatever the shop fronts in the same paint are built of
+            b.Plain(true);
+
             // The lower body, from the axles up to the waist
             float waist = van ? 1.05f : 0.95f;
             TownArt.PaintOf(b, paint, light);
@@ -120,6 +123,7 @@ namespace Shredsquatch.Art
                 b.Paint(GroundScatter.SnowPart, TownArt.Snow);
                 b.Push().Translate(0f, roof, cabinZ).TaperedBox(width - 0.32f, cabinLength - (van ? 0.32f : 0.72f), 0.1f, width - 0.5f, cabinLength - 1.0f).Pop();
             }
+            b.Plain(false);
         }
 
         /// <summary>

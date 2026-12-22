@@ -113,6 +113,18 @@ namespace Shredsquatch.Props
             }
         }
 
+        /// <summary>The world moved by delta (CourseOrigin): the bits, and the snow they fall onto, go with it.</summary>
+        public void Shift(Vector3 delta)
+        {
+            if (_aliveCount == 0) return;
+            for (int i = 0; i < Capacity; i++)
+            {
+                if (!_alive[i]) continue;
+                _transforms[i].position += delta;
+                _floor[i] += delta.y;
+            }
+        }
+
         /// <summary>Put every bit away (a new run, or back to the title).</summary>
         public void Clear()
         {

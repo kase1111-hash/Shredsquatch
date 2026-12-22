@@ -3,6 +3,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using Shredsquatch.Core;
 using Shredsquatch.Lifts;
+using Shredsquatch.Modes;
 using Shredsquatch.Player;
 using Shredsquatch.Powerups;
 using Shredsquatch.Progression;
@@ -118,6 +119,10 @@ namespace Shredsquatch.UI
         private int _shownMultiplierTenths = -1;
         private readonly int[] _shownPowerupTenths = { -1, -1, -1 };
 
+        // The race against the ghost: when the gap is written next, and what was written last
+        private float _ghostGapIn;
+        private string _shownGhostGap;
+
         // Popups
         private string _lastGrindName = "Grind";
         private float _trickTimer;
@@ -127,6 +132,7 @@ namespace Shredsquatch.UI
         private float _announceAge;
         private Color _announceColor = Color.white;
         private AnnounceSource _announceSource;
+        private int _announceFont;          // the layout's own size for the title, before FitAnnouncement
         private float _promptTimer;
         private float _toastTimer;
         private readonly Queue<string> _toastTitles = new Queue<string>();
@@ -226,6 +232,7 @@ namespace Shredsquatch.UI
                 _gameManager.OnReturnedToMenu += HandleReturnedToMenu;
                 _gameManager.OnBestDistanceBeaten += HandleBestBeaten;
                 _gameManager.OnCoinCollected += HandleCoinCollected;
+                _gameManager.OnCoffeeSale += HandleCoffeeSale;
                 _gameManager.OnTargetScored += HandleTargetScored;
                 HandleStateChanged(_gameManager.CurrentState);
             }
@@ -274,6 +281,7 @@ namespace Shredsquatch.UI
                 _gameManager.OnReturnedToMenu -= HandleReturnedToMenu;
                 _gameManager.OnBestDistanceBeaten -= HandleBestBeaten;
                 _gameManager.OnCoinCollected -= HandleCoinCollected;
+                _gameManager.OnCoffeeSale -= HandleCoffeeSale;
                 _gameManager.OnTargetScored -= HandleTargetScored;
                 _gameManager = null;
             }
@@ -303,6 +311,7 @@ namespace Shredsquatch.UI
                 // The standard version: the first frame's WatchFormat switches to the phone's
                 // when the screen is a phone's (the pointer is only known from Start)
                 _view = UiFactory.Build(HudLayout.Build(_format, _phone), _canvas.transform, font);
+                KeepAnnouncementSize();
 
                 // Nothing on the HUD is clickable; don't let it swallow menu clicks
                 var raycaster = _canvas.GetComponent<GraphicRaycaster>();
@@ -350,6 +359,8 @@ namespace Shredsquatch.UI
             _format = format;
             _phone = phone;
             UiFactory.Relayout(_view, HudLayout.Build(format, phone));
+            KeepAnnouncementSize();
+            FitAnnouncement();
         }
 
         /// <summary>
@@ -384,6 +395,7 @@ namespace Shredsquatch.UI
 
             float dt = Time.deltaTime;
             UpdateStats(gm);
+            UpdateGhostGap(dt);
             UpdateTrickPopup(dt);
             UpdateAnnouncement(dt);
             UpdateMeters();
@@ -430,10 +442,12 @@ namespace Shredsquatch.UI
                 _view.SetText(HudLayout.Score, UiText.Number(run.TrickScore));
             }
 
-            if (run.CoinsCollected != _shownCoins)
+            // The coins still held: a coffee is paid from them
+            int coins = run.CoinsHeld;
+            if (coins != _shownCoins)
             {
-                _shownCoins = run.CoinsCollected;
-                _view.SetText(HudLayout.Coins, run.CoinsCollected == 1 ? "1 COIN" : run.CoinsCollected + " COINS");
+                _shownCoins = coins;
+                _view.SetText(HudLayout.Coins, coins == 1 ? "1 COIN" : coins + " COINS");
             }
 
             // What a trick landed right now would be multiplied by: the Golden Board while it
@@ -448,6 +462,31 @@ namespace Shredsquatch.UI
                     boosted ? HudLayout.ScoreCaption + " " + UiText.Times(multiplier) : HudLayout.ScoreCaption);
                 _view.SetTextColor(HudLayout.ScoreLabel, UiFactory.ToColor(boosted ? UiColors.Gold : UiColors.Dim));
             }
+        }
+
+        /// <summary>
+        /// Where the mode's name stands, how far the ghost really is: rewritten a few times a second, so
+        /// it can be read, and only when it has changed.
+        /// </summary>
+        private void UpdateGhostGap(float dt)
+        {
+            GhostRace race = GhostRace.Instance;
+            if (race == null || !race.IsRacing) return;
+
+            _ghostGapIn -= dt;
+            if (_ghostGapIn > 0f) return;
+            _ghostGapIn = GhostText.RefreshSeconds;
+
+            GhostStanding standing = race.Standing;
+            string gap = standing.IsOver
+                ? GhostText.Beaten(standing.BeatenBy)
+                : GhostText.Gap(standing.GapMetres, standing.GapSeconds);
+            if (gap == _shownGhostGap) return;
+            _shownGhostGap = gap;
+            _view.SetText(HudLayout.ModeLabel, gap);
+            _view.SetTextColor(HudLayout.ModeLabel, standing.IsOver ? RewardColor
+                : GhostText.IsLevel(standing.GapMetres) ? WhiteColor
+                : standing.GapMetres > 0.0 ? WarningColor : SafeColor);
         }
 
         private void HandleRunStarted()
@@ -466,6 +505,9 @@ namespace Shredsquatch.UI
             GameMode mode = gm != null ? gm.CurrentMode : GameMode.Standard;
             _view.SetActive(HudLayout.ModeLabel, mode != GameMode.Standard);
             _view.SetText(HudLayout.ModeLabel, mode.ToString().ToUpperInvariant() + " MODE");
+            _view.SetTextColor(HudLayout.ModeLabel, AccentColor);
+            _shownGhostGap = null;
+            _ghostGapIn = GhostText.RefreshSeconds;
 
             ResetTransients();
         }
@@ -553,6 +595,13 @@ namespace Shredsquatch.UI
             if (coins != Constants.Score.CoinBonusCoins) return;
 
             Announce("COIN BONUS!", HudLayout.CoinBonusLine(coins), 3f, UiFactory.ToColor(UiColors.Gold));
+        }
+
+        private void HandleCoffeeSale(CoffeeSale sale)
+        {
+            // A sale has its receipt; only a rider short of coins needs telling
+            if (sale != CoffeeSale.TooPoor || _gameManager == null) return;
+            ShowPrompt(CoffeeText.TooPoor(_gameManager.CurrentRun.CoinsHeld));
         }
 
         private void HandleStateChanged(GameState state)
@@ -723,7 +772,9 @@ namespace Shredsquatch.UI
         private void ShowGrindFail()
         {
             _view.SetText(HudLayout.TrickName, "Slipped off");
-            _view.SetText(HudLayout.TrickPoints, "no points");
+            // A fall off a long line keeps the metres ridden
+            int kept = _railController != null ? _railController.LastFailPoints : 0;
+            _view.SetText(HudLayout.TrickPoints, kept > 0 ? "+" + UiText.Number(kept) : "no points");
             _view.SetActive(HudLayout.TrickName, true);
             _view.SetActive(HudLayout.TrickPoints, true);
             _trickTimer = 1.2f;
@@ -819,12 +870,29 @@ namespace Shredsquatch.UI
 
             _view.SetText(HudLayout.Announce, title ?? string.Empty);
             _view.SetActive(HudLayout.Announce, true);
+            FitAnnouncement();
 
             bool hasSubtitle = !string.IsNullOrEmpty(subtitle);
             if (hasSubtitle) _view.SetText(HudLayout.AnnounceSub, subtitle);
             _view.SetActive(HudLayout.AnnounceSub, hasSubtitle);
 
             AnimateAnnouncement();
+        }
+
+        /// <summary>The title's font size as laid out, asked for after every layout, before a long title shrinks it.</summary>
+        private void KeepAnnouncementSize()
+        {
+            Text title = _view.Label(HudLayout.Announce);
+            if (title != null) _announceFont = title.fontSize;
+        }
+
+        /// <summary>Write a title too long for its box smaller (AnnounceRules.TitleSize), and any other at the layout's size.</summary>
+        private void FitAnnouncement()
+        {
+            Text title = _view.Label(HudLayout.Announce);
+            if (title == null) return;
+            int size = AnnounceRules.TitleSize(_announceFont, title.rectTransform.rect.width, title.text.Length);
+            if (title.fontSize != size) title.fontSize = size;
         }
 
         /// <summary>
@@ -1111,7 +1179,7 @@ namespace Shredsquatch.UI
             ShowChase(dt);
         }
 
-        /// <summary>The chase news the HUD shows: an escape or a give-up (announced, the meter says LOST).</summary>
+        /// <summary>The chase news the HUD shows: an escape or a give-up (announced, the meter says LOST), and a step's bonus.</summary>
         private void HandleChase(ChaseNews news)
         {
             if (_view == null) return;
@@ -1133,6 +1201,11 @@ namespace Shredsquatch.UI
                     ShowChase(0f);
                     AnnounceAs(AnnounceSource.Sasquatch, ChaseText.GaveUpTitle, ChaseText.GaveUpSubtitle(news.Points),
                         ChaseText.LostSeconds, RewardColor);
+                    break;
+
+                case ChaseMoment.SteppedUp:
+                    AnnounceAs(AnnounceSource.Sasquatch, ChaseText.SweatTitle, ChaseText.SweatSubtitle,
+                        ChaseText.SweatSeconds, RewardColor);
                     break;
             }
         }

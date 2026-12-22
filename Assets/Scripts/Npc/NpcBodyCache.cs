@@ -134,7 +134,7 @@ namespace Shredsquatch.Npc
             mesh.bounds = NpcRider.BodyBounds;
 
             var materials = new Material[names.Count];
-            for (int s = 0; s < names.Count; s++) materials[s] = ArtMeshFactory.GetMaterial(surfaces[s], template);
+            for (int s = 0; s < names.Count; s++) materials[s] = ArtMeshFactory.GetPlainMaterial(surfaces[s], template);
 
             _meshes[slot] = mesh;
             _materials[slot] = materials;

@@ -34,7 +34,14 @@ namespace Shredsquatch.Tests.Editor
                 MenuLayout.BuildTitle(),
                 MenuLayout.BuildPause(),
                 MenuLayout.BuildGameOver(),
-                MenuLayout.BuildSettings()
+                MenuLayout.BuildSettings(),
+                MenuLayout.BuildDisplay(),
+                MenuLayout.BuildReceipt(),
+                MenuLayout.BuildCredits(),
+                MenuLayout.BuildGear(),
+                MenuLayout.BuildHat(),
+                MenuLayout.BuildTint(),
+                MenuLayout.BuildPicture()
             };
         }
 
@@ -414,6 +421,13 @@ namespace Shredsquatch.Tests.Editor
             AssertMenuItems(MenuLayout.BuildPause(), MenuLayout.PauseItems);
             AssertMenuItems(MenuLayout.BuildGameOver(), MenuLayout.OverItems);
             AssertMenuItems(MenuLayout.BuildSettings(), MenuLayout.SettingsItems);
+            AssertMenuItems(MenuLayout.BuildDisplay(), MenuLayout.DisplayItems);
+            AssertMenuItems(MenuLayout.BuildReceipt(), MenuLayout.ReceiptItems);
+            AssertMenuItems(MenuLayout.BuildCredits(), MenuLayout.CreditsItems);
+            AssertMenuItems(MenuLayout.BuildGear(), MenuLayout.GearItems);
+            AssertMenuItems(MenuLayout.BuildHat(), MenuLayout.HatItems);
+            AssertMenuItems(MenuLayout.BuildTint(), MenuLayout.TintItems);
+            AssertMenuItems(MenuLayout.BuildPicture(), MenuLayout.PictureItems);
         }
 
         private static void AssertMenuItems(UiScreen screen, string[] items)
@@ -445,6 +459,13 @@ namespace Shredsquatch.Tests.Editor
             AssertTextsClearOfItems(MenuLayout.BuildPause(), MenuLayout.PauseItems);
             AssertTextsClearOfItems(MenuLayout.BuildGameOver(), MenuLayout.OverItems);
             AssertTextsClearOfItems(MenuLayout.BuildSettings(), MenuLayout.SettingsItems);
+            AssertTextsClearOfItems(MenuLayout.BuildDisplay(), MenuLayout.DisplayItems);
+            AssertTextsClearOfItems(MenuLayout.BuildReceipt(), MenuLayout.ReceiptItems);
+            AssertTextsClearOfItems(MenuLayout.BuildCredits(), MenuLayout.CreditsItems);
+            AssertTextsClearOfItems(MenuLayout.BuildGear(), MenuLayout.GearItems);
+            AssertTextsClearOfItems(MenuLayout.BuildHat(), MenuLayout.HatItems);
+            AssertTextsClearOfItems(MenuLayout.BuildTint(), MenuLayout.TintItems);
+            AssertTextsClearOfItems(MenuLayout.BuildPicture(), MenuLayout.PictureItems);
         }
 
         /// <summary>
@@ -535,14 +556,14 @@ namespace Shredsquatch.Tests.Editor
             }
 
             // The results labels and values are two columns of the same lines: GameFlowUI writes
-            // ten values (distance, trick score, tricks, combo, targets, speed, coins, time, bonus,
-            // total), or nine for a run that hit no targets
+            // eleven values (distance, trick score, tricks, grinds, combo, targets, speed, coins, time,
+            // bonus, total), or ten for a run that hit no targets
             int labelLines = over.Find(MenuLayout.OverLabels).Text.Split('\n').Length;
-            Assert.AreEqual(10, labelLines);
+            Assert.AreEqual(11, labelLines);
             Assert.AreEqual(MenuLayout.OverRows.Length, labelLines);
             Assert.AreEqual("Targets hit", MenuLayout.OverRows[MenuLayout.OverTargetsRow]);
 
-            // ...and ten lines of that size have to fit the panel they are in (a line of Unity's
+            // ...and eleven lines of that size have to fit the panel they are in (a line of Unity's
             // built-in font is 1.15 x its size), on a phone held sideways too
             foreach (bool phone in Versions)
             {

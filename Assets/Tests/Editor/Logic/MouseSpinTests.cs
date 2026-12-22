@@ -34,6 +34,62 @@ namespace Shredsquatch.Tests.Editor
             Assert.That(MouseSpin.Rate(float.NaN, 0.016f), Is.EqualTo(0f));
         }
 
+        /// <summary>The share of a steady hand's motion that spins, for a mouse that reports so often a second.</summary>
+        private static float Kept(int reports, float pixelsPerSecond, int fps)
+        {
+            float carried = 0f, turned = 0f;
+            long seen = 0;
+            int frames = fps * 20;
+            for (int i = 1; i <= frames; i++)
+            {
+                long now = (long)((double)i / fps * reports + 1e-9);
+                float px = (now - seen) * pixelsPerSecond / reports;
+                seen = now;
+                turned += MouseSpin.Take(ref carried, px, 1f / fps) / fps;
+            }
+            return turned / 20f / (pixelsPerSecond / MouseSpin.FullSpeed);
+        }
+
+        [Test]
+        public void Take_SpinsAsFarAtEveryFrameRate_WhateverTheMouse()
+        {
+            foreach (int reports in new[] { 125, 500, 1000 })
+            foreach (float speed in new[] { 300f, 600f, 1000f, 1150f })
+            foreach (int fps in new[] { 60, 120, 144, 240 })
+            {
+                Assert.GreaterOrEqual(Kept(reports, speed, fps), 0.95f, reports + " a second, " + speed + " px/s at " + fps);
+                Assert.LessOrEqual(Kept(reports, speed, fps), 1.001f, "and no further than the hand moved");
+            }
+        }
+
+        [Test]
+        public void Take_AtSixty_IsRate()
+        {
+            float carried = 0f;
+            foreach (float px in new[] { 5f, 20f, 60f, -3f, -80f, 0f, 12f })
+            {
+                Assert.That(MouseSpin.Take(ref carried, px, 1f / 60f), Is.EqualTo(MouseSpin.Rate(px, 1f / 60f)).Within(1e-4f));
+                Assert.That(carried, Is.EqualTo(0f).Within(1e-3f), "nothing is kept past a 60th of a second");
+            }
+        }
+
+        [Test]
+        public void Take_StopsSoonAfterTheHand()
+        {
+            // A hard flick at 240 frames a second spins on for what is left of a 60th of a second
+            float carried = 0f;
+            Assert.That(MouseSpin.Take(ref carried, 500f, 1f / 240f), Is.EqualTo(1f).Within(1e-4f));
+            Assert.LessOrEqual(carried, MouseSpin.MostCarried);
+            for (int i = 0; i < 3; i++) MouseSpin.Take(ref carried, 0f, 1f / 240f);
+            Assert.That(MouseSpin.Take(ref carried, 0f, 1f / 240f), Is.EqualTo(0f).Within(1e-4f));
+
+            // ...a hand that turns back takes from it, and a bad frame spins nothing
+            MouseSpin.Take(ref carried, 500f, 1f / 240f);
+            Assert.Less(MouseSpin.Take(ref carried, -30f, 1f / 240f), 0f);
+            Assert.That(MouseSpin.Take(ref carried, 10f, 0f), Is.EqualTo(0f));
+            Assert.That(MouseSpin.Take(ref carried, float.NaN, 0.01f), Is.EqualTo(0f));
+        }
+
         [Test]
         public void Spins_OnlyInTheAirNotAimingNotTouch()
         {

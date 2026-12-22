@@ -25,6 +25,10 @@ namespace Shredsquatch.Terrain
         public string Name;
         /// <summary>GrindSurface.LineGroup: lines of one group continue a grind on a quick re-snap; 0 = none.</summary>
         public int LineGroup;
+        /// <summary>GrindSurface.GroupLength: the whole length of the line this is a piece of; 0 = a short one.</summary>
+        public float GroupLength;
+        /// <summary>GrindSurface.DisplayName: what the HUD calls it; null = Kind's own name.</summary>
+        public string DisplayName;
     }
 
     /// <summary>Builds grind lines: the GrindSurface and its deck colliders, never the art.</summary>
@@ -97,6 +101,8 @@ namespace Shredsquatch.Terrain
             surface.High = spec.High;
             surface.PointsCap = spec.PointsCap;
             surface.LineGroup = spec.LineGroup;
+            surface.GroupLength = spec.GroupLength;
+            surface.DisplayName = spec.DisplayName;
             surface.LocalPoints = local;
 
             var decks = new BoxCollider[local.Length - 1];

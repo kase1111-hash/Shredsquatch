@@ -10,7 +10,8 @@ namespace Shredsquatch.Player
 {
     /// <summary>
     /// A small turntable of a rider in the chosen skin and colour, rendered to a texture for the
-    /// settings page. Off (nothing rendered) unless the page asks for it.
+    /// settings page, and close looks at his gear for the page where it is chosen (Show). Off
+    /// (nothing rendered) unless a page asks for it.
     /// </summary>
     /// <remarks>
     /// The figure is a stand-in built with the rider's own body and outfit code (not a copy of the
@@ -24,7 +25,8 @@ namespace Shredsquatch.Player
     /// point light adds a cool rim where the quality draws point lights. While shown the figure
     /// carves gently from side to side and every few seconds raises its arm and throws (or
     /// shoulders the toy rifle and fires a burst), so the outfit is seen in motion with all of
-    /// its gear.
+    /// its gear. For the close looks he only stands and turns; the board is shown by itself, from
+    /// the same model in the same materials as the one he rides, on a plain backdrop.
     /// </remarks>
     public class RiderPreview : MonoBehaviour
     {
@@ -47,6 +49,39 @@ namespace Shredsquatch.Player
         private static readonly Vector3 CameraPosition = new Vector3(0f, 1.08f, 4.5f);
         private static readonly Vector3 CameraTarget = new Vector3(0f, 0.97f, 0f);
         private const float FieldOfView = 30f;
+        private const float NearClip = 0.5f;
+
+        // The close looks. Boots and bindings from the front and above, from as near as leaves both
+        // feet in the picture side by side; the hat from its own height, a little above
+        private static readonly Vector3 FeetCamera = new Vector3(0f, 1.05f, 1.32f);
+        private const float FeetTargetHeight = 0.2f;
+        private const float FeetFieldOfView = 36f;
+        private static readonly Vector3 HeadCamera = new Vector3(0f, 0.16f, 1.05f);     // from the head
+        private const float HeadTargetHeight = 0.05f;
+        private const float CloseNearClip = 0.15f;
+
+        // The board alone stands on its tail, as far off as shows the whole of it
+        private const float BoardHeight = 1f;
+        private const float BoardDistance = 3.15f;
+        private const float BoardTurnSeconds = 0.25f;       // to come round to the other side
+        private const float BoardSwayDegrees = 25f;
+        private const float BoardSwayRate = 0.9f;           // radians a second
+
+        /// <summary>
+        /// How much of the picture's height the board's length fills while its face lies flat to the
+        /// camera (PreviewView.Face). There the camera sees no perspective: the picture's middle is the
+        /// board's, and a metre is as long everywhere.
+        /// </summary>
+        public const float FaceFill = 0.97f;
+
+        // The rider stands still for the close looks, but nods, which is what swings a pom-pom
+        private const float NodDegrees = 5f;
+        private const float NodRate = 5f;                   // radians a second
+        private const float NewHatKick = 0.9f;              // metres a second
+
+        // Behind the close looks: light enough for a dark board, dark enough for a white one
+        private static readonly Color Backdrop = new Color(0.42f, 0.5f, 0.6f, 1f);
+        private static readonly Color NoBackdrop = new Color(0f, 0f, 0f, 0f);
 
         // The key shines from up here, front and to the side the figure's chest is turned to
         // (screen right: world -X), at the middle of the figure. Facing the camera, plastic under
@@ -88,6 +123,9 @@ namespace Shredsquatch.Player
         private Transform _turntable;
         private Transform _rig;
         private Transform _board;
+        private Transform _stand;       // the board by itself
+        private float _boardAngle;
+        private float _boardTurn;
         private Camera _camera;
         private RiderPoseSolver _solver;
         private RiderBody _body;
@@ -139,6 +177,7 @@ namespace Shredsquatch.Player
         private void OnDestroy()
         {
             GameSettings.Changed -= Refresh;
+            GearSettings.Changed -= HandleGearChanged;
             Hook(false);
             if (_outfit != null) _outfit.RemoveGear();
 
@@ -151,6 +190,32 @@ namespace Shredsquatch.Player
             }
 
             if (Instance == this) Instance = null;
+        }
+
+        /// <summary>What the picture is asked to be of.</summary>
+        public PreviewView View { get; private set; }
+
+        /// <summary>Which side of the board Board and Face show: its top, or its base.</summary>
+        public bool ShowsTop { get; private set; } = true;
+
+        /// <summary>
+        /// Choose what the picture is of; top says which side of the board, where that matters. Shown or
+        /// not, it stays chosen until the next call. The toy soldier wears none of the gear, so for the
+        /// close looks the classic rider stands in for him.
+        /// </summary>
+        public void Show(PreviewView view, bool top)
+        {
+            bool changed = view != View;
+            View = view;
+            ShowsTop = top;
+            if (!changed || _stage == null) return;
+
+            Frame();
+            if (!_visible) return;
+            Refresh();
+            if (_failed) return;
+            Animate(0f);
+            _outfit.ResetHat();
         }
 
         /// <summary>Start or stop rendering the preview (the settings page is open or closed).</summary>
@@ -168,9 +233,11 @@ namespace Shredsquatch.Player
                 _time = 0f;
                 _sinceThrow = SnowballRegrowSeconds;
                 _solver.Reset();
+                Frame();
                 Refresh();
                 if (_failed) return;
                 Animate(0f);
+                _outfit.ResetHat();
                 FindWorldLights();
             }
 
@@ -196,6 +263,7 @@ namespace Shredsquatch.Player
             {
                 BuildStage();
                 GameSettings.Changed += Refresh;
+                GearSettings.Changed += HandleGearChanged;
             }
             catch (System.Exception ex)
             {
@@ -231,24 +299,30 @@ namespace Shredsquatch.Player
             _body = new RiderBody(_rig, _board, material);
             _outfit = new RiderOutfit(_body, template, false);
 
+            _stand = NewChild("Board", _stage);
+            _stand.localPosition = new Vector3(0f, BoardHeight, 0f);
+            Transform alone = ArtMeshFactory.AttachModel("Gear/Board", BoardArt.Build, _stand, template);
+            alone.GetComponentsInChildren(true, _renderers);
+            for (int i = 0; i < _renderers.Count; i++)
+            {
+                if (GearLook.TryGetSurface(_renderers[i].name, out GearSurface surface)) _renderers[i].sharedMaterial = GearLook.For(surface);
+            }
+            NoShadows();
+
             var cameraObject = new GameObject("PreviewCamera");
             cameraObject.layer = _stage.gameObject.layer;
             cameraObject.transform.SetParent(_stage, false);
-            cameraObject.transform.localPosition = CameraPosition;
-            cameraObject.transform.localRotation = Quaternion.LookRotation(CameraTarget - CameraPosition, Vector3.up);
 
             _camera = cameraObject.AddComponent<Camera>();
             _camera.enabled = false;
             _camera.clearFlags = CameraClearFlags.SolidColor;
-            _camera.backgroundColor = new Color(0f, 0f, 0f, 0f);
-            _camera.fieldOfView = FieldOfView;
-            _camera.nearClipPlane = 0.5f;
             _camera.farClipPlane = 12f;
             _camera.allowHDR = false;
             _camera.allowMSAA = true;
             _camera.useOcclusionCulling = false;
             _camera.depth = -10f;
             _camera.targetTexture = EnsureTexture();
+            Frame();
 
             // A directional light reaches the whole world: it waits switched off until the
             // preview's camera draws (see StageLightsOn)
@@ -257,6 +331,34 @@ namespace Shredsquatch.Player
             _key.enabled = false;
 
             AddLight("RimLight", RimLightPosition, RimLightColor, RimLightIntensity, LightType.Point);
+        }
+
+        /// <summary>Point the camera at what is to be seen, and show only that.</summary>
+        private void Frame()
+        {
+            bool alone = View == PreviewView.Board || View == PreviewView.Face;
+            _turntable.gameObject.SetActive(!alone);
+            _stand.gameObject.SetActive(alone);
+            _boardAngle = ShowsTop ? 0f : 180f;
+            _boardTurn = 0f;
+
+            bool close = View == PreviewView.Feet || View == PreviewView.Head;
+            _camera.nearClipPlane = close ? CloseNearClip : NearClip;
+            _camera.backgroundColor = View == PreviewView.Rider ? NoBackdrop : Backdrop;
+            _camera.fieldOfView = View == PreviewView.Feet ? FeetFieldOfView : FieldOfView;
+            _camera.orthographic = View == PreviewView.Face;
+            _camera.orthographicSize = RiderProportions.BoardLength * 0.5f / FaceFill;
+
+            // The head is followed as it turns (AimAtHead); the rest stays where it is
+            if (alone) Aim(new Vector3(0f, BoardHeight, BoardDistance), new Vector3(0f, BoardHeight, 0f));
+            else if (View == PreviewView.Feet) Aim(FeetCamera, new Vector3(0f, FeetTargetHeight, 0f));
+            else Aim(CameraPosition, CameraTarget);
+        }
+
+        private void Aim(Vector3 from, Vector3 to)
+        {
+            _camera.transform.localPosition = from;
+            _camera.transform.localRotation = Quaternion.LookRotation(to - from, Vector3.up);
         }
 
         private Transform NewChild(string name, Transform parent)
@@ -424,6 +526,7 @@ namespace Shredsquatch.Player
             float best = game != null ? game.Progress.BestDistance : 0f;
             RiderSkinType skin = Cosmetics.Resolve(GameSettings.RiderSkin, best);
             ToyColorDefinition toy = Cosmetics.Toy(Cosmetics.Resolve(GameSettings.RiderColor));
+            if (View != PreviewView.Rider && RiderOutfit.LookOf(skin) == RiderLook.ToySoldier) skin = RiderSkinType.Classic;
 
             // Every settings change comes through here: a figure that cannot be dressed must not
             // take the settings screen down with it
@@ -445,6 +548,14 @@ namespace Shredsquatch.Player
             }
         }
 
+        // Every frame while a colour is dragged: only another hat is something to put on
+        private void HandleGearChanged()
+        {
+            if (_outfit == null || _failed || !_outfit.HatChanged) return;
+            Refresh();
+            if (!_failed) _outfit.KickHat(NewHatKick);
+        }
+
         // Nothing on the stage casts or takes shadows: no shadow map is drawn for the preview
         private void NoShadows()
         {
@@ -458,6 +569,66 @@ namespace Shredsquatch.Player
         }
 
         private void Animate(float dt)
+        {
+            if (View == PreviewView.Rider)
+            {
+                Ride(dt);
+            }
+            else
+            {
+                _time += dt;
+                if (View == PreviewView.Board || View == PreviewView.Face) TurnBoard(dt);
+                else Stand(dt);
+            }
+
+            // By the clock of the page, which is open over a paused game too
+            _outfit.StepHat(dt);
+        }
+
+        // The board by itself, its nose up: round its long axis to the chosen side, where it sways to
+        // and fro; laid flat for a picture it does not move
+        private void TurnBoard(float dt)
+        {
+            float side = ShowsTop ? 0f : 180f, sway = 0f;
+            if (View == PreviewView.Face)
+            {
+                _boardAngle = side;
+            }
+            else
+            {
+                _boardAngle = Mathf.SmoothDamp(_boardAngle, side, ref _boardTurn, BoardTurnSeconds, Mathf.Infinity, Mathf.Max(dt, 0.0001f));
+                sway = BoardSwayDegrees * Mathf.Sin(_time * BoardSwayRate);
+            }
+            _stand.localRotation = Quaternion.Euler(0f, _boardAngle + sway, 0f) * Quaternion.LookRotation(Vector3.up, Vector3.forward);
+        }
+
+        // The rider at ease on his board, turning, for a look at his boots or his hat
+        private void Stand(float dt)
+        {
+            bool head = View == PreviewView.Head;
+            _turntable.localRotation = Quaternion.Euler(0f, StartAngle + _time * TurnDegreesPerSecond, 0f);
+            RiderPose pose = _solver.Step(new RiderPoseInput { Grounded = true }, dt);
+            Pose(pose);
+            _outfit.SetGearState(false, false);
+            if (!head) return;
+
+            // The camera goes round with the head but does not nod with it
+            Vector3 at = _stage.InverseTransformPoint(_body.Socket(RiderSocket.Head).position);
+            at.y += HeadTargetHeight;
+            Aim(at + HeadCamera, at);
+            _rig.localRotation = pose.RigRotation * Quaternion.Euler(0f, 0f, NodDegrees * Mathf.Sin(_time * NodRate));
+        }
+
+        private void Pose(in RiderPose pose)
+        {
+            _rig.localPosition = pose.RigPosition;
+            _rig.localRotation = pose.RigRotation;
+            _board.localPosition = pose.BoardPosition;
+            _board.localRotation = pose.BoardRotation;
+            _body.Place(pose);
+        }
+
+        private void Ride(float dt)
         {
             float previous = _time % CycleSeconds;
             _time += dt;
@@ -495,11 +666,7 @@ namespace Shredsquatch.Player
             };
             RiderPose pose = _solver.Step(input, dt);
 
-            _rig.localPosition = pose.RigPosition;
-            _rig.localRotation = pose.RigRotation;
-            _board.localPosition = pose.BoardPosition;
-            _board.localRotation = pose.BoardRotation;
-            _body.Place(pose);
+            Pose(pose);
 
             bool drawn = _shootsPellets && pose.AimWeight > RifleDrawnWeight;
             bool snowball = !_shootsPellets && aiming && pose.AimWeight > SnowballHeldWeight && _sinceThrow >= SnowballRegrowSeconds;
@@ -513,7 +680,7 @@ namespace Shredsquatch.Player
             _texture = new RenderTexture(TextureWidth, TextureHeight, 16, RenderTextureFormat.ARGB32)
             {
                 name = "RiderPreview",
-                antiAliasing = 2,
+                antiAliasing = 4,
                 useMipMap = false,
                 filterMode = FilterMode.Bilinear,
                 wrapMode = TextureWrapMode.Clamp

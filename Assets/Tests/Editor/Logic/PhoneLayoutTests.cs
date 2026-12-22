@@ -123,17 +123,25 @@ namespace Shredsquatch.Tests.Editor
             return new[]
             {
                 MenuLayout.BuildTitle(format), MenuLayout.BuildPause(format),
-                MenuLayout.BuildGameOver(format), MenuLayout.BuildSettings(format)
+                MenuLayout.BuildGameOver(format), MenuLayout.BuildSettings(format),
+                MenuLayout.BuildDisplay(format),
+                MenuLayout.BuildReceipt(format), MenuLayout.BuildCredits(format),
+                MenuLayout.BuildGear(format), MenuLayout.BuildHat(format),
+                MenuLayout.BuildTint(format), MenuLayout.BuildPicture(format)
             };
         }
 
-        /// <summary>The four pages in their versions for a phone (UiFormats.IsPhone), or in the standard ones.</summary>
+        /// <summary>The pages in their versions for a phone (UiFormats.IsPhone), or in the standard ones.</summary>
         private static UiScreen[] Menus(UiFormat format, bool phone)
         {
             return new[]
             {
                 MenuLayout.BuildTitle(format, phone), MenuLayout.BuildPause(format, phone),
-                MenuLayout.BuildGameOver(format, phone), MenuLayout.BuildSettings(format, phone)
+                MenuLayout.BuildGameOver(format, phone), MenuLayout.BuildSettings(format, phone),
+                MenuLayout.BuildDisplay(format, phone),
+                MenuLayout.BuildReceipt(format, phone), MenuLayout.BuildCredits(format, phone),
+                MenuLayout.BuildGear(format, phone), MenuLayout.BuildHat(format, phone),
+                MenuLayout.BuildTint(format, phone), MenuLayout.BuildPicture(format, phone)
             };
         }
 
@@ -153,6 +161,13 @@ namespace Shredsquatch.Tests.Editor
                 case "Title": return MenuLayout.TitleItems;
                 case "Pause": return MenuLayout.PauseItems;
                 case "GameOver": return MenuLayout.OverItems;
+                case "Display": return MenuLayout.DisplayItems;
+                case "Receipt": return MenuLayout.ReceiptItems;
+                case "Credits": return MenuLayout.CreditsItems;
+                case "Gear": return MenuLayout.GearItems;
+                case "Hat": return MenuLayout.HatItems;
+                case "Tint": return MenuLayout.TintItems;
+                case "Picture": return MenuLayout.PictureItems;
                 default: return MenuLayout.SettingsItems;
             }
         }
@@ -300,6 +315,13 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(Placement(MenuLayout.BuildPause()), Placement(wideMenus[1]));
             Assert.AreEqual(Placement(MenuLayout.BuildGameOver()), Placement(wideMenus[2]));
             Assert.AreEqual(Placement(MenuLayout.BuildSettings()), Placement(wideMenus[3]));
+            Assert.AreEqual(Placement(MenuLayout.BuildDisplay()), Placement(wideMenus[4]));
+            Assert.AreEqual(Placement(MenuLayout.BuildReceipt()), Placement(wideMenus[5]));
+            Assert.AreEqual(Placement(MenuLayout.BuildCredits()), Placement(wideMenus[6]));
+            Assert.AreEqual(Placement(MenuLayout.BuildGear()), Placement(wideMenus[7]));
+            Assert.AreEqual(Placement(MenuLayout.BuildHat()), Placement(wideMenus[8]));
+            Assert.AreEqual(Placement(MenuLayout.BuildTint()), Placement(wideMenus[9]));
+            Assert.AreEqual(Placement(MenuLayout.BuildPicture()), Placement(wideMenus[10]));
 
             // ...and the HUD's format builders are its versions for anything but a phone
             Assert.AreEqual(Placement(HudLayout.Build(UiFormat.Wide)), Placement(HudLayout.Build(UiFormat.Wide, false)));
@@ -645,7 +667,14 @@ namespace Shredsquatch.Tests.Editor
                 },
                 { "Pause", new[] { "pauseNavHint", MenuLayout.PauseStats } },
                 { "GameOver", new[] { "overNavHint", MenuLayout.OverSubtitle } },
-                { "Settings", new[] { MenuLayout.SetNavHint, MenuLayout.SetHint } }
+                { "Settings", new[] { MenuLayout.SetNavHint, MenuLayout.SetHint } },
+                { "Display", new[] { MenuLayout.DispNavHint, MenuLayout.DispHint } },
+                { "Receipt", new[] { MenuLayout.ReceiptNavHint } },
+                { "Credits", new[] { MenuLayout.CreditsNavHint } },
+                { "Gear", new[] { MenuLayout.GearNavHint, MenuLayout.GearHint } },
+                { "Hat", new[] { MenuLayout.HatNavHint, MenuLayout.HatHint } },
+                { "Tint", new[] { MenuLayout.TintNavHint, MenuLayout.TintHint } },
+                { "Picture", new[] { MenuLayout.PicNavHint, MenuLayout.PicHint } }
             };
 
             foreach (Case c in Upright())
@@ -890,14 +919,15 @@ namespace Shredsquatch.Tests.Editor
                 UiScreen pause = menus[1];
                 AssertFits(pause, Solve(pause, c), MenuLayout.PauseStats, LongestRunSoFar(), c);
 
-                // Results: the ten lines of numbers, as many of what the run earned, and the
+                // Results: the eleven lines of numbers, ten of what the run earned, and the
                 // longest way to say how it ended
                 UiScreen over = menus[2];
                 Dictionary<string, UiRect> o = Solve(over, c);
-                foreach (string id in new[] { MenuLayout.OverLabels, MenuLayout.OverValues, MenuLayout.OverNews })
+                foreach (string id in new[] { MenuLayout.OverLabels, MenuLayout.OverValues })
                 {
                     AssertHoldsLines(over, o, id, MenuLayout.OverRows.Length, c);
                 }
+                AssertHoldsLines(over, o, MenuLayout.OverNews, 10, c);
                 foreach (RunEndReason reason in System.Enum.GetValues(typeof(RunEndReason)))
                 {
                     AssertFits(over, o, MenuLayout.OverSubtitle, RunEndText.Subtitle(reason, UiText.Km(999.99f)), c);
@@ -939,7 +969,14 @@ namespace Shredsquatch.Tests.Editor
             { MenuLayout.TitleNavHint, TouchText.TitleNav },
             { "pauseNavHint", TouchText.PauseNav },
             { "overNavHint", TouchText.ResultsNav },
-            { MenuLayout.SetNavHint, TouchText.SettingsNav }
+            { MenuLayout.SetNavHint, TouchText.SettingsNav },
+            { MenuLayout.DispNavHint, TouchText.SettingsNav },
+            { MenuLayout.ReceiptNavHint, TouchText.ReceiptNav },
+            { MenuLayout.CreditsNavHint, TouchText.CreditsNav },
+            { MenuLayout.GearNavHint, TouchText.GearNav },
+            { MenuLayout.HatNavHint, TouchText.HatNav },
+            { MenuLayout.TintNavHint, TouchText.TintNav },
+            { MenuLayout.PicNavHint, TouchText.PictureNav }
         };
 
         // The line under the mode is GameFlowUI's (ModeDescription), 77 characters at the longest
@@ -967,6 +1004,7 @@ namespace Shredsquatch.Tests.Editor
                 hints.Add(SettingsText.ColourHint(rider));
             }
             hints.Add(SettingsText.ColourHint(null));
+            hints.Add(DisplayText.PageHint);
 
             // How many skins or trails are open and where the next one is, as GameFlowUI.UnlockHint
             // words it, with longer numbers than any there is
@@ -1114,6 +1152,12 @@ namespace Shredsquatch.Tests.Editor
                     break;
                 case MenuLayout.PauseEnd:
                     labels.Add(TouchText.ConfirmEnd);
+                    break;
+                case MenuLayout.CreditsSkip:
+                    labels.Add(MenuLayout.CreditsDoneLabel);
+                    break;
+                case MenuLayout.GearReset:
+                    labels.Add(TouchText.ConfirmReset);
                     break;
             }
             return labels;

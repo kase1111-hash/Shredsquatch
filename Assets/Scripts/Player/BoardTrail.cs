@@ -1,54 +1,53 @@
 using UnityEngine;
-using UnityEngine.Rendering;
+using Shredsquatch.Art;
 using Shredsquatch.Core;
-using Shredsquatch.Procedural;
+using Shredsquatch.Rendering;
+using Shredsquatch.Terrain;
+using Shredsquatch.Tracks;
 using Shredsquatch.Tricks;
 
 namespace Shredsquatch.Player
 {
     /// <summary>
     /// The unlockable trail behind the board: Fire, Rainbow or Lightning, picked in Settings
-    /// (Cosmetics defines them). A glowing ribbon is laid from the board's trailing end (the tail,
-    /// or the nose riding switch) while the board is on the snow during a run (not in the air, on
-    /// a rail or box, or tumbling in a wipeout), and tapers away behind it. Built in code;
-    /// SceneInitializer adds this to the rider, so nothing is wired in the prefab.
+    /// (Cosmetics defines them, TrailFx draws them). It is laid from under the board's nose while the
+    /// board is on the snow during a run (not in the air, on a rail or box, or tumbling in a
+    /// wipeout), and burns out behind it. Built in code; SceneInitializer adds this to the rider, so
+    /// nothing is wired in the prefab.
     /// </summary>
-    [DefaultExecutionOrder(50)]   // after RiderAnimator has posed the board for the frame
+    [DefaultExecutionOrder(50)]   // after RiderAnimator has posed the board and the camera (20) has been placed
     public class BoardTrail : MonoBehaviour
     {
         private const float MinSpeedKmh = 10f;          // slower than this the board leaves nothing
         private const float TailOffset = 0.45f;         // behind the board's centre, in board lengths
-        private const float LiftAboveBoard = 0.03f;     // m, so the ribbon is not buried in the snow
-        private const float RainbowCycleSeconds = 3f;   // once round the hue wheel
-        private const float RainbowSaturation = 0.85f;
-        private const float LitShare = 0.5f;            // how much of the colour is left to the scene's light
+        private const float LongestStep = 0.05f;        // seconds: a hitch burns off no more of it than this
 
         private SnowboardPhysics _physics;
         private CrashHandler _crash;
         private RailGrindController _rails;
         private Transform _board;
-        private Material _material;
+        private Camera _camera;
 
-        // Two ribbons used in turn: each time the board comes back down a fresh one is started
-        // while the one from before the jump finishes fading. One ribbon alone would join the
-        // takeoff to the landing with a straight line through the air.
-        private readonly TrailRenderer[] _ribbons = new TrailRenderer[2];
-        private int _active;
-        private bool _emitting;
-
+        private TrailFx _fx;
         private TrailDefinition _look = Cosmetics.Trail(BoardTrailType.None);
         private bool _clearPending = true;
         private bool _failed;
-        private float _hue;
 
         /// <summary>The trail being shown (None when the saved choice is locked).</summary>
         public BoardTrailType CurrentTrail => _look.Type;
+
+        /// <summary>Whether the board is laying more of it now.</summary>
+        public bool IsLaying => _fx != null && _fx.IsLaying;
+
+        /// <summary>What draws it; null until a trail has been picked.</summary>
+        public TrailFx Fx => _fx;
 
         private void Awake()
         {
             _physics = GetComponent<SnowboardPhysics>();
             _crash = GetComponent<CrashHandler>();
             _rails = GetComponent<RailGrindController>();
+            CourseOrigin.Shifted += HandleShifted;
         }
 
         private void Start()
@@ -60,13 +59,26 @@ namespace Shredsquatch.Player
             Refresh();
         }
 
+        private void OnDisable()
+        {
+            _fx?.Clear();
+        }
+
         private void OnDestroy()
         {
+            CourseOrigin.Shifted -= HandleShifted;
             if (_physics != null) _physics.OnMotionReset -= HandleMotionReset;
             if (GameManager.Instance != null) GameManager.Instance.OnRunStarted -= HandleRunStarted;
             GameSettings.Changed -= Refresh;
 
-            if (_material != null) Destroy(_material);
+            _fx?.Dispose();
+            _fx = null;
+        }
+
+        // The world moved, the rider with it: what is already laid goes too
+        private void HandleShifted(Vector3 delta)
+        {
+            _fx?.Shift(delta);
         }
 
         private void HandleRunStarted()
@@ -79,7 +91,7 @@ namespace Shredsquatch.Player
 
         private void HandleMotionReset()
         {
-            // The rider was teleported (run start, back to the title, a recovery): the ribbon
+            // The rider was teleported (run start, back to the title, a recovery): the trail
             // must not be drawn across the jump
             _clearPending = true;
         }
@@ -98,78 +110,27 @@ namespace Shredsquatch.Player
             // take the settings screen down with it
             try
             {
-                Apply(look);
+                if (_fx == null && look.Type != BoardTrailType.None)
+                {
+                    _fx = new TrailFx(gameObject.layer, TerrainGenerator.LightTreeLine);
+                }
+                _look = look;
+                _fx?.Show(look);
+                _clearPending = true;
             }
             catch (System.Exception ex)
             {
-                _failed = true;
-                _look = Cosmetics.Trail(BoardTrailType.None);
-                StopAndClear();
-                Debug.LogWarning("[BoardTrail] Could not build the board trail; riding without one: " + ex.Message);
+                Fail(ex);
             }
         }
 
-        private void Apply(TrailDefinition look)
+        private void Fail(System.Exception ex)
         {
-            if (look.Type == BoardTrailType.None)
-            {
-                _look = look;
-                StopAndClear();
-                return;
-            }
-
-            EnsureRibbons();
-            _look = look;
-
-            for (int i = 0; i < _ribbons.Length; i++)
-            {
-                _ribbons[i].time = look.Seconds;
-                _ribbons[i].widthMultiplier = look.Width;
-            }
-
-            SetColor(new Color(look.Color.R, look.Color.G, look.Color.B, 1f));
-        }
-
-        private void EnsureRibbons()
-        {
-            if (_ribbons[0] != null) return;
-
-            // URP Lit ignores a ribbon's vertex colours, so the colour is the material's: one
-            // material for both ribbons, recoloured when the look (or the rainbow's hue) changes
-            if (_material == null)
-            {
-                _material = ProceduralRig.CreateMaterial(null, Color.white);
-                if (_material.HasProperty("_Smoothness")) _material.SetFloat("_Smoothness", 0f);
-            }
-
-            _board = FindBoard();
-
-            for (int i = 0; i < _ribbons.Length; i++)
-            {
-                // Under the rider's root (unit scale), not the board, whose scale would squash it
-                var emitter = new GameObject("BoardTrail" + (i + 1));
-                emitter.layer = gameObject.layer;
-                emitter.transform.SetParent(transform, false);
-
-                TrailRenderer ribbon = emitter.AddComponent<TrailRenderer>();
-                ribbon.sharedMaterial = _material;
-                ribbon.emitting = false;
-                ribbon.autodestruct = false;
-                ribbon.minVertexDistance = 0.2f;
-                ribbon.numCapVertices = 2;
-                ribbon.generateLightingData = true;
-                ribbon.shadowCastingMode = ShadowCastingMode.Off;
-                ribbon.receiveShadows = false;
-
-                // Full width at the board, tapering to a point where the ribbon ends: the
-                // opaque material cannot fade out, so the taper is how the trail dies away
-                ribbon.widthCurve = AnimationCurve.Linear(0f, 1f, 1f, 0f);
-
-                _ribbons[i] = ribbon;
-            }
-
-            _emitting = false;
-            _clearPending = true;
+            _failed = true;
+            _look = Cosmetics.Trail(BoardTrailType.None);
+            _fx?.Dispose();
+            _fx = null;
+            Debug.LogWarning("[BoardTrail] Could not draw the board trail; riding without one: " + ex.Message);
         }
 
         private Transform FindBoard()
@@ -179,63 +140,34 @@ namespace Shredsquatch.Player
             return board != null ? board : transform.Find("Snowboard");
         }
 
-        private void SetColor(Color color)
-        {
-            // Mostly its own light, so it reads much the same in sun, in shade and at night. The
-            // dimmed base colour keeps it from washing out in full sun, and keeps it visible
-            // should a build have stripped the shader's emission
-            _material.color = new Color(color.r * LitShare, color.g * LitShare, color.b * LitShare, 1f);
-            ProceduralRig.SetEmission(_material, color * _look.Glow);
-        }
-
-        private void StopAndClear()
-        {
-            _emitting = false;
-            for (int i = 0; i < _ribbons.Length; i++)
-            {
-                if (_ribbons[i] == null) continue;
-                _ribbons[i].emitting = false;
-                _ribbons[i].Clear();
-            }
-        }
-
         private void LateUpdate()
         {
-            if (_ribbons[0] == null || _look.Type == BoardTrailType.None) return;
+            if (_failed || _fx == null || _look.Type == BoardTrailType.None) return;
 
-            FollowBoard();
-
-            if (_clearPending)
+            try
             {
-                // Start over from where the board is now
-                _clearPending = false;
-                StopAndClear();
-                return;
-            }
-
-            // Only while the board is actually on the snow in a run. Behind a menu or the results
-            // the ribbon already laid just runs out
-            GameManager gm = GameManager.Instance;
-            bool riding = gm != null && gm.CurrentState == GameState.Playing;
-            bool emit = riding && IsOnSnow();
-
-            if (emit != _emitting)
-            {
-                if (emit)
+                if (_clearPending)
                 {
-                    // Back on the snow: a new ribbon, on the renderer that has had longest to fade
-                    _active = 1 - _active;
-                    _ribbons[_active].Clear();
+                    // Start over from where the board is now. The rider's rig is normally built
+                    // before this component exists; if it was not, the board turns up here
+                    _clearPending = false;
+                    _fx.Clear();
+                    if (_board == null) _board = FindBoard();
                 }
 
-                _emitting = emit;
-                _ribbons[_active].emitting = emit;
-            }
+                // Only while the board is actually on the snow in a run. Behind a menu or the results
+                // what is already laid just burns out; paused, it hangs as it is
+                GameManager gm = GameManager.Instance;
+                GameState state = gm != null ? gm.CurrentState : GameState.MainMenu;
+                float dt = state == GameState.Paused ? 0f : Mathf.Min(Time.deltaTime, LongestStep);
 
-            if (riding && _look.CyclesHue)
+                if (_camera == null) _camera = Camera.main;
+                TrailFrame frame = Frame(state == GameState.Playing && IsOnSnow());
+                _fx.Step(frame, _camera, dt);
+            }
+            catch (System.Exception ex)
             {
-                _hue = Mathf.Repeat(_hue + Time.deltaTime / RainbowCycleSeconds, 1f);
-                SetColor(Color.HSVToRGB(_hue, RainbowSaturation, 1f));
+                Fail(ex);
             }
         }
 
@@ -260,22 +192,47 @@ namespace Shredsquatch.Player
             return true;
         }
 
-        private void FollowBoard()
+        private TrailFrame Frame(bool laying)
         {
-            // The rider's rig is normally built before this component exists; if it was not, the
-            // board turns up here
-            if (_board == null && _clearPending) _board = FindBoard();
+            Vector3 up = _physics != null ? _physics.GroundNormal : Vector3.up;
+            Vector3 velocity = _physics != null ? _physics.Velocity : Vector3.zero;
 
-            // The end that trails: the board's tail riding regular, its nose riding switch
-            Vector3 tail = _board != null
-                ? TailEnd(_board.TransformPoint(0f, 0f, -TailOffset), _board.TransformPoint(0f, 0f, TailOffset), transform.forward)
-                : transform.position;
-            tail += Vector3.up * LiftAboveBoard;
+            // Along the snow, the way it is really going; standing, the way it points
+            Vector3 travel = Vector3.ProjectOnPlane(velocity, up);
+            if (travel.sqrMagnitude < 0.01f) travel = Vector3.ProjectOnPlane(transform.forward, up);
+            travel = travel.sqrMagnitude > 1e-6f ? travel.normalized : Vector3.forward;
+            Vector3 side = Vector3.Cross(up, travel);
 
-            for (int i = 0; i < _ribbons.Length; i++)
+            // The board as it is posed, laid flat on the snow: the end that trails (its tail riding
+            // regular, its nose riding switch) and its right-hand edge
+            Vector3 along = _board != null ? _board.forward : transform.forward;
+            along = Vector3.ProjectOnPlane(along, up);
+            along = along.sqrMagnitude > 1e-6f ? along.normalized : travel;
+            along *= RiderProportions.BoardLength * TailOffset;
+            Vector3 tail = TailEnd(-along, along, travel);
+            Vector3 edge = Vector3.Cross(up, -tail).normalized * (RiderProportions.BoardWidth * 0.5f);
+
+            float carve = _physics != null
+                ? Mathf.Max(TrackProfile.CarveFactor(_physics.LeanAngle), _physics.CarveDepth)
+                : 0f;
+            EnvironmentController sky = EnvironmentController.Instance;
+            Color lit = sky != null ? sky.SnowLightNow.Lit : Color.white;
+
+            return new TrailFrame
             {
-                _ribbons[i].transform.position = tail;
-            }
+                At = V(transform.position),
+                Travel = V(travel),
+                Side = V(side),
+                Up = V(up),
+                ToTail = V(tail),
+                ToEdge = V(edge),
+                Velocity = V(velocity),
+                Laying = laying,
+                Carve = Mathf.Clamp01(carve),
+                Dark = TrailLight.Dark(lit.r, lit.g, lit.b)
+            };
         }
+
+        private static Vec3 V(Vector3 v) => new Vec3(v.x, v.y, v.z);
     }
 }

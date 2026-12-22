@@ -20,7 +20,7 @@ namespace Shredsquatch.Terrain
         public bool Structures = true;  // snowed-in A-frame cabins (ridden as ramps) and ski lodges (StructureLayout)
         public bool Relief = true;      // fall-line spurs, gullies and knolls where the rollers are not (Relief)
 
-        /// <summary>The course's own shapes (CourseMap.SectionHeight: couloir walls, moguls) and the rollers' room round them.</summary>
+        /// <summary>The course's own shapes (CourseMap.SectionHeight: couloir walls, moguls and the rest), what its sections build, and the rollers' room round them.</summary>
         public bool Sections = true;
 
         /// <summary>The rollers grow with the mountain's grade (RollerGrowth), so their backs still climb on the 0.23 slope.</summary>
@@ -31,6 +31,12 @@ namespace Shredsquatch.Terrain
 
         /// <summary>Slalom courses on groomed run segments (SlalomLayout).</summary>
         public bool Slalom = true;
+
+        /// <summary>The long rails, 80 to 120 m (RailLineLayout).</summary>
+        public bool RailLines = true;
+
+        /// <summary>Broken ridges of rock beside the way down (CragLayout).</summary>
+        public bool Crags = true;
 
         public float ChuteLaneChance = 0.55f;
         public float DropChanceForest = 0.35f;
@@ -43,8 +49,8 @@ namespace Shredsquatch.Terrain
     }
 
     /// <summary>
-    /// A cornice drop: run-up, flat table, knuckle at the lip, steep landing. A cliff jump is the
-    /// same shape, bigger, with rock on its face (IsCliff).
+    /// A cornice drop: run-up, flat table, and at the lip a vertical step (CliffStep) with a face of
+    /// rock. A cliff jump is the same shape, bigger (IsCliff).
     /// </summary>
     public struct DropFeature
     {
@@ -67,6 +73,9 @@ namespace Shredsquatch.Terrain
         /// </summary>
         public double Runout;
 
+        /// <summary>The share of Height that falls in the vertical step at the lip (CliffStep); the landing's slope is the rest.</summary>
+        public double StepShare;
+
         public bool IsCliff;
     }
 
@@ -78,7 +87,7 @@ namespace Shredsquatch.Terrain
     /// Features:
     ///  - Rollers: ~1 m whoops across the fall line in noise-selected fields.
     ///  - Chutes: meandering halfpipe channels in some 288 m lanes, 4.5-6.5 m deep.
-    ///  - Drops: cornice tables (2 km+) that end in a knuckle and a steep landing.
+    ///  - Drops: cornice tables (2 km+) that end in a vertical step (CliffStep) and a landing below it.
     /// Everything fades in between StartZ and FullZ, so the spawn area is untouched.
     /// Cliff jumps (TerrainFeatures.Cliffs.cs) come out of TryGetDrop as drops with IsCliff set.
     /// Above the glacier (GlacierLayout) chutes fill in and no drops or park lines are built.
@@ -291,12 +300,13 @@ namespace Shredsquatch.Terrain
             d.Runout = DropClearEnd - d.Landing;
             d.Core = DropCore;
             d.Shoulder = DropShoulder;
+            d.StepShare = CliffStep.DropShare;
 
             d.LipX = i * DropCellX + DropCellX * 0.5 + (2 * U01(seed, i, j, SaltDropX) - 1) * 70;
 
             double zMin = j * DropCellZ + 8 + d.RunUp + d.Table + 16;
             double zMax = (j + 1) * DropCellZ - 8 - d.Landing - 16;
-            d.LipZ = zMin + U01(seed, i, j, SaltDropZ) * (zMax - zMin);
+            d.LipZ = OnGrid(zMin + U01(seed, i, j, SaltDropZ) * (zMax - zMin), zMin, zMax);
 
             if (d.LipZ - d.RunUp - d.Table < FullZ) return false;
 
@@ -314,9 +324,20 @@ namespace Shredsquatch.Terrain
             return true;
         }
 
+        // A lip stands on a row of the snow's 4 m grid (the nearest between min and max), so that the drawn
+        // edge is where the launch zone, the signs and the rock face take it to be
+        private static double OnGrid(double z, double min, double max)
+        {
+            double row = Math.Floor(z / CliffStep.Cell + 0.5) * CliffStep.Cell;
+            if (row < min) row += CliffStep.Cell;
+            if (row > max) row -= CliffStep.Cell;
+            return row;
+        }
+
         /// <summary>
         /// Feature height in metres to add to the base terrain at world (wx, wz), plus the course's
-        /// sections (CourseMap.SectionHeight: the couloir's walls and the moguls) when s.Sections.
+        /// sections (CourseMap.SectionHeight: the couloir's walls and the moguls) when s.Sections, and
+        /// the higher lips of the glacier's crevasses (GlacierLayout.LipRise).
         /// </summary>
         public static double HeightOffset(int seed, TerrainFeatureSettings s, double wx, double wz)
         {
@@ -352,21 +373,9 @@ namespace Shredsquatch.Terrain
                 if (TryGetDrop(seed, s, i, j, out DropFeature f))
                 {
                     double u = wz - f.LipZ;
-                    double dx = Math.Abs(wx - f.LipX);
+                    double across = CliffStep.Across(in f, wx - f.LipX);
 
-                    double along;
-                    if (u < -(f.RunUp + f.Table)) along = 0;
-                    else if (u < -f.Table) along = Smooth(0, 1, (u + f.RunUp + f.Table) / f.RunUp);
-                    else if (u < 0) along = 1;
-                    else if (u < f.Landing) along = 1 - Smooth(0, 1, u / f.Landing);
-                    else along = 0;
-
-                    double across;
-                    if (dx <= f.Core) across = 1;
-                    else if (dx < f.Core + f.Shoulder) across = 0.5 * (1 + Math.Cos(Math.PI * (dx - f.Core) / f.Shoulder));
-                    else across = 0;
-
-                    drop = f.Height * along * across;
+                    drop = CliffStep.Profile(seed, in f, wx, wz);
                     dropMask = across
                         * Smooth(-(f.RunUp + f.Table + 16), -(f.RunUp + f.Table), u)
                         * (1 - Smooth(f.Landing, f.Landing + 16, u));
@@ -378,7 +387,7 @@ namespace Shredsquatch.Terrain
             {
                 double amplitude = 1.0 + 0.25 * ForestBlend(wz) + 0.35 * ExtremeBlend(wz);
                 double weight = Smooth(0.55, 0.72, ValueNoise(seed, wx / RollerNoiseScale + 0.37, wz / RollerNoiseScale + 0.61, SaltRoller));
-                double room = s.Sections ? CourseMap.RollerRoom(wz) : 1;
+                double room = (s.Sections ? CourseMap.RollerRoom(wz) : 1) * GlacierLayout.RollerRoom(s, wz);
                 double growth = weight > 0 && room > 0 ? RollerGrowth(seed, s, wx, wz) : 1;
                 double phaseZ = wz + RollerBend * Math.Sin(2 * Math.PI * wx / RollerBendWavelength);
                 roll = amplitude * growth * room * g * weight * (1 - chuteMask) * (1 - dropMask) * Math.Sin(2 * Math.PI * phaseZ / RollerWavelength);
@@ -386,22 +395,25 @@ namespace Shredsquatch.Terrain
 
             double relief = s.Relief ? Relief(seed, s, wx, wz) : 0;
             double section = s.Sections ? CourseMap.SectionHeight(seed, wx, wz) : 0;
-            return roll + chute + drop + relief + section;
+            double lip = s.Glacier ? GlacierLayout.LipRise(seed, s, wx, wz) : 0;
+            return roll + chute + drop + relief + section + lip;
         }
 
         /// <summary>
         /// True where scattered obstacles (trees, rocks, coins, rails) must not spawn:
         /// chute floors, drop and cliff run-ups/landings, the ice around crevasses, the couloir's
         /// walls, the cabins and lodges with their landings (StructureLayout), the towns
-        /// (TownLayout), the lift lines with their stations and kickers (LiftLayout) and the slalom
-        /// courses (SlalomLayout). None of those layouts calls back into this.
+        /// (TownLayout), the lift lines with their stations and kickers (LiftLayout), the slalom
+        /// courses (SlalomLayout), what the course's sections build (SectionLayouts), the long rails
+        /// (RailLineLayout) and the crags (CragLayout). None of those layouts calls back into this.
         /// </summary>
         public static bool IsReserved(int seed, TerrainFeatureSettings s, double wx, double wz)
         {
             if (s == null || !s.Enabled) return false;
             return IsReservedByTerrain(seed, s, wx, wz) || StructureLayout.IsReserved(seed, s, wx, wz)
                 || TownLayout.IsReserved(seed, s, wx, wz) || LiftLayout.IsReserved(seed, s, wx, wz)
-                || SlalomLayout.IsReserved(seed, s, wx, wz);
+                || SlalomLayout.IsReserved(seed, s, wx, wz) || SectionLayouts.IsReserved(seed, s, wx, wz)
+                || RailLineLayout.IsReserved(seed, s, wx, wz) || CragLayout.IsReserved(seed, s, wx, wz);
         }
 
         /// <summary>
@@ -413,7 +425,8 @@ namespace Shredsquatch.Terrain
             if (s == null || !s.Enabled) return false;
             return IsReservedByFeatures(seed, s, wx, wz) || StructureLayout.IsReserved(seed, s, wx, wz)
                 || TownLayout.IsReserved(seed, s, wx, wz) || LiftLayout.IsReserved(seed, s, wx, wz)
-                || SlalomLayout.IsReserved(seed, s, wx, wz);
+                || SlalomLayout.IsReserved(seed, s, wx, wz) || SectionLayouts.IsReserved(seed, s, wx, wz)
+                || RailLineLayout.IsReserved(seed, s, wx, wz) || CragLayout.IsReserved(seed, s, wx, wz);
         }
 
         /// <summary>Metres of couloir wall above the gully floor from which the ground is reserved (IsReservedByTerrain).</summary>
@@ -477,15 +490,17 @@ namespace Shredsquatch.Terrain
         /// <summary>
         /// True where park lines must not go: rollers, chutes, drops and cliffs (with margins),
         /// from GlacierLayout.FeatureMargin above the glacier on, the cabins and lodges
-        /// (StructureLayout), the towns (TownLayout), the lift stations and kickers (LiftLayout)
-        /// and the slalom courses (SlalomLayout). None of those layouts calls back into this.
+        /// (StructureLayout), the towns (TownLayout), the lift stations and kickers (LiftLayout),
+        /// the slalom courses (SlalomLayout), what the course's sections build (SectionLayouts),
+        /// the long rails (RailLineLayout) and the crags (CragLayout). None of those layouts calls back into this.
         /// </summary>
         public static bool BlocksPark(int seed, TerrainFeatureSettings s, double wx, double wz)
         {
             if (s == null || !s.Enabled) return false;
             return BlocksParkByTerrain(seed, s, wx, wz) || StructureLayout.BlocksPark(seed, s, wx, wz)
                 || TownLayout.IsReserved(seed, s, wx, wz) || LiftLayout.BlocksPark(seed, s, wx, wz)
-                || SlalomLayout.BlocksPark(seed, s, wx, wz);
+                || SlalomLayout.BlocksPark(seed, s, wx, wz) || SectionLayouts.BlocksPark(seed, s, wx, wz)
+                || RailLineLayout.BlocksPark(seed, s, wx, wz) || CragLayout.BlocksPark(seed, s, wx, wz);
         }
 
         /// <summary>

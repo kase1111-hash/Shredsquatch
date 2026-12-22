@@ -3,6 +3,7 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using Shredsquatch.Art;
 using Shredsquatch.Audio;
+using Shredsquatch.Core;
 using Shredsquatch.Terrain;
 using Shredsquatch.Toys;
 using Shredsquatch.Tracks;
@@ -119,7 +120,7 @@ namespace Shredsquatch.Npc
 
         // The business mogul: his own stop line; once mugged, the tumble and the seat in the snow
         private const float HailRange = 45f;
-        private float _stopZ = NpcSpawnRules.StopZ;
+        private double _stopZ = NpcSpawnRules.StopZ;     // on the course
         private bool _isMogul;
         private bool _hailed;
         private bool _mugged;
@@ -265,6 +266,13 @@ namespace Shredsquatch.Npc
             CloseTrack();
         }
 
+        /// <summary>The world moved by delta (CourseOrigin): the rider goes with it.</summary>
+        internal void Shift(Vector3 delta)
+        {
+            _carver.Z += delta.z;
+            transform.position += delta;
+        }
+
         #endregion
 
         #region Per frame
@@ -295,9 +303,10 @@ namespace Shredsquatch.Npc
             float desired = Steer(now, dt, player, out float slow);
             float target = TargetSpeed(now, dt) * slow;
             _carver.Step(dt, desired, target);
-            if (_carver.Z > _stopZ)
+            float stopZ = CourseOrigin.WorldZ(_stopZ);
+            if (_carver.Z > stopZ)
             {
-                _carver.Z = _stopZ;
+                _carver.Z = stopZ;
                 _carver.Speed = 0f;
             }
 
@@ -462,7 +471,7 @@ namespace Shredsquatch.Npc
                 float mogul = MogulRules.TargetSpeed(_director.PlayerSpeed, _aheadOfPlayer);
                 if (now < _fleeUntil) mogul = mogul * 1.3f + 2f;
                 mogul = Mathf.Min(mogul * _burst, MogulRules.TopSpeed);
-                return Mathf.Min(mogul, NpcSteering.StoppingSpeed(_carver.Z, _stopZ, 3f));
+                return Mathf.Min(mogul, NpcSteering.StoppingSpeed(_carver.Z, CourseOrigin.WorldZ(_stopZ), 3f));
             }
 
             // Overtakers ease to cruising speed once they are well past the player
@@ -477,7 +486,7 @@ namespace Shredsquatch.Npc
             target *= _burst;
 
             // Pull up at the bottom of the snow, short of the glacier
-            return Mathf.Min(target, NpcSteering.StoppingSpeed(_carver.Z, _stopZ, 3f));
+            return Mathf.Min(target, NpcSteering.StoppingSpeed(_carver.Z, CourseOrigin.WorldZ(_stopZ), 3f));
         }
 
         // Which lane to carve: a groomed run near the rider, else its own line over open snow
@@ -848,9 +857,10 @@ namespace Shredsquatch.Npc
             float t = now - _muggedAt;
             _carver.Speed = MogulRules.TumbleSpeed(_carver.Speed, t, dt);
             _carver.Step(dt, _carver.Heading, _carver.Speed);
-            if (_carver.Z > _stopZ)
+            float stopZ = CourseOrigin.WorldZ(_stopZ);
+            if (_carver.Z > stopZ)
             {
-                _carver.Z = _stopZ;
+                _carver.Z = stopZ;
                 _carver.Speed = 0f;
             }
 

@@ -7,8 +7,8 @@ using Shredsquatch.UI;
 namespace Shredsquatch.Tests.Editor
 {
     /// <summary>
-    /// When a course section's banner is due (CourseBanner): once per section per cycle for the
-    /// couloir, the tree line and the moguls, from where the section is a quarter there until
+    /// When a course section's banner is due (CourseBanner): once per section per cycle for every
+    /// section but the glacier, from where the section is a quarter there until
     /// 400 m in (a banner the HUD could not show stays due until then), never on the mountain or
     /// the glacier, never again once a banner further down has been shown; the lines under them
     /// are short.
@@ -16,9 +16,13 @@ namespace Shredsquatch.Tests.Editor
     [TestFixture]
     public class CourseBannerTests
     {
-        private const double SweepTo = 27800;
+        private const double SweepTo = 40000;
 
-        private static readonly CourseSection[] Announced = { CourseSection.Town, CourseSection.Couloir, CourseSection.TreeLine, CourseSection.Moguls };
+        private static readonly CourseSection[] Announced =
+        {
+            CourseSection.Town, CourseSection.Boulders, CourseSection.Couloir, CourseSection.TreeLine, CourseSection.Cliffs,
+            CourseSection.TrickPark, CourseSection.Lodge, CourseSection.Moguls
+        };
 
         // The first whole metre of a section where it is a quarter there
         private static double FirstDue(CourseSection section, int cycle)
@@ -48,8 +52,8 @@ namespace Shredsquatch.Tests.Editor
                 last = key;
             }
 
-            // Three whole cycles before 25 km, a banner for each of their three sections, at its first due metre
-            Assert.AreEqual(12, shown.Count);
+            // Three whole cycles before 40.1 km, a banner for each of their eight announced sections, at its first due metre
+            Assert.AreEqual(24, shown.Count);
             for (int cycle = 0; cycle < 3; cycle++)
             {
                 foreach (CourseSection section in Announced)
@@ -83,7 +87,7 @@ namespace Shredsquatch.Tests.Editor
                 Assert.AreEqual(announced ? CourseBanner.Key(span.Section, span.Cycle) : -1, key, $"z {z}");
                 if (expected) due++;
             }
-            Assert.Greater(due, 9 * 300);
+            Assert.Greater(due, 24 * 300);
         }
 
         [Test]
@@ -101,6 +105,16 @@ namespace Shredsquatch.Tests.Editor
             Assert.Less(CourseBanner.Key(CourseSection.Couloir, 0), CourseBanner.Key(CourseSection.TreeLine, 0));
             Assert.Less(CourseBanner.Key(CourseSection.TreeLine, 0), CourseBanner.Key(CourseSection.Moguls, 0));
             Assert.Less(CourseBanner.Key(CourseSection.Moguls, 0), couloirAgain);
+            int before = -1;
+            for (int cycle = 0; cycle < 12; cycle++)
+            {
+                for (int order = 0; order < CourseMap.SectionsPerCycle; order++)
+                {
+                    int next = CourseBanner.Key(CourseMap.SectionInOrder(order), cycle);
+                    Assert.Greater(next, before, $"the {CourseMap.SectionInOrder(order)} of cycle {cycle} after the one before it");
+                    before = next;
+                }
+            }
             double moguls = CourseMap.SectionStart(CourseSection.Moguls, 0) + 100;
             Assert.IsTrue(CourseBanner.TryGetDue(moguls, -1, out _, out _));
             Assert.IsFalse(CourseBanner.TryGetDue(moguls, couloirAgain, out _, out _));

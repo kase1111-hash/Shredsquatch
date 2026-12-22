@@ -30,6 +30,8 @@ namespace Shredsquatch.Player
 
         // State (speeds are metres per second; Constants.Speed values are km/h)
         private Vector3 _velocity;
+        private Vector3 _face;              // the last upright face the board turned along (flat, toward the rider)...
+        private int _faceFrame = -1;        // ...and when
         private float _currentSpeed;
         private float _currentLeanAngle;
         private bool _isGrounded;
@@ -48,6 +50,8 @@ namespace Shredsquatch.Player
         private TerrainGenerator _terrain;
         private bool _terrainSought;
         private bool _groundIsTerrain;         // the collider under the ground ray is a terrain chunk
+        private bool _groundIsSigned;          // ...or a built deck that pulls like snow (SignedDeck)
+        private bool _groundIsIceDeck;         // ...or a built deck of ice (IceDeck)
         private float _grip = 1f;
         private Vector3 _travel = Vector3.forward;   // flat, one long
 
@@ -67,6 +71,7 @@ namespace Shredsquatch.Player
         private float _gradeSmoothed;         // grade along the way of travel, smoothed (BoardSpeed.Smooth)
         private float _heldTop;               // m/s, BoardSpeed.HoldTop of the target
         private readonly float[] _speedScales = NewScales();
+        private readonly CornerSwing _corner = new CornerSwing();   // the way out from between two things pushed on at once
         private bool _swinging;               // a slow climb turning back toward the fall line
 
         // The deep carve and the pull (CarveRules), and the wipeout slide (SetWipeoutSlide): while it
@@ -131,6 +136,12 @@ namespace Shredsquatch.Player
         /// a box, a rail, a kicker or the invisible start box, and not the air.
         /// </summary>
         public bool GroundIsTerrain => _groundIsTerrain;
+
+        /// <summary>True while the ground under the ray is a built deck that pulls like snow (SignedDeck).</summary>
+        public bool GroundIsSigned => _groundIsSigned;
+
+        // The pull and the top speed follow the grade along the board, signed
+        private bool PullsLikeSnow => _groundIsTerrain || _groundIsSigned;
 
         /// <summary>The park box the heading is locked to, or null when not riding one.</summary>
         public GrindSurface CurrentGrindSurface => _boxLocked ? _lockedSurface : null;
@@ -532,6 +543,9 @@ namespace Shredsquatch.Player
             bool hitSnow = Physics.Raycast(transform.position + Vector3.up * 0.1f, Vector3.down, out RaycastHit hit,
                 _groundCheckDistance + 0.1f, _groundMask, QueryTriggerInteraction.Ignore);
 
+            // A cliff's face is a wall, not ground (boxes, decks and ramps are whatever angle they are)
+            if (hitSnow && CrestPop.TooSteep(hit.normal.y) && hit.collider.GetComponent<TerrainChunk>() != null) hitSnow = false;
+
             bool grounded = false;
             if (hitSnow)
             {
@@ -564,6 +578,8 @@ namespace Shredsquatch.Player
                     GroundCollider = hit.collider;
                     _groundSurface = hit.collider.GetComponentInParent<GrindSurface>();
                     _groundIsTerrain = hit.collider.GetComponent<TerrainChunk>() != null;
+                    _groundIsSigned = !_groundIsTerrain && hit.collider.GetComponentInParent<SignedDeck>() != null;
+                    _groundIsIceDeck = !_groundIsTerrain && hit.collider.GetComponentInParent<IceDeck>() != null;
                 }
 
                 // A crest whose far side falls away faster than the board can follow throws it off
@@ -633,28 +649,32 @@ namespace Shredsquatch.Player
             GroundCollider = null;
             _groundSurface = null;
             _groundIsTerrain = false;
+            _groundIsSigned = false;
+            _groundIsIceDeck = false;
             _boxLocked = false;
             _lockedSurface = null;
         }
 
         /// <summary>
-        /// How icy it is underfoot. Only the mountain itself is ice: a box, a ramp or the air is
-        /// not, so the board grips as on snow there.
+        /// How icy it is underfoot: the mountain's own ice, or a built deck marked as ice (IceDeck). Any other
+        /// box or ramp and the air are not, so the board grips as on snow there.
         /// </summary>
         private void UpdateGrip()
         {
-            IceAmount = _isGrounded && _groundIsTerrain ? SampleIce() : 0f;
+            if (!_isGrounded) IceAmount = 0f;
+            else if (_groundIsIceDeck) IceAmount = 1f;
+            else IceAmount = _groundIsTerrain ? SampleIce() : 0f;
             _grip = IceGrip.Grip(IceAmount);
         }
 
         private float SampleIce()
         {
-            float z = transform.position.z;
+            double z = CourseOrigin.CourseZ(transform.position.z);
             if (z < GlacierLayout.StartZ) return 0f;
 
             TerrainGenerator terrain = FindTerrain();
             if (terrain == null) return 0f;
-            return (float)GlacierLayout.IceAmount(terrain.Seed, terrain.Features, z);
+            return (float)GlacierLayout.IceAmount(terrain.Seed, terrain.Features, transform.position.x, z);
         }
 
         /// <summary>The terrain is looked for once (and again after a reset if it was missing).</summary>
@@ -746,14 +766,14 @@ namespace Shredsquatch.Player
         }
 
         /// <summary>
-        /// The top speed for this frame: the grade along the way of travel on the mountain's own snow,
-        /// smoothed (it holds its value in the air, on boxes and decks), the speed scales, and the hold
+        /// The top speed for this frame: the grade along the way of travel on the mountain's own snow and
+        /// on signed decks, smoothed (it holds its value in the air, on boxes and other decks), the speed scales, and the hold
         /// (rises at once, falls at most BoardSpeed.TopFallKmh per second).
         /// </summary>
         private void UpdateTopSpeed()
         {
             float dt = Time.deltaTime;
-            if (_isGrounded && _groundIsTerrain)
+            if (_isGrounded && PullsLikeSnow)
             {
                 Vector3 way = _grip < 1f ? _travel : transform.forward;
                 float grade = BoardSpeed.GradeAlong(way.x, way.z, _groundNormal.x, _groundNormal.y, _groundNormal.z);
@@ -771,10 +791,10 @@ namespace Shredsquatch.Player
             // pulls harder, the brakes are weak and the board runs a little faster (IceGrip, which
             // BoardSpeed.Step calls as it is). On the mountain's snow the pull follows the grade
             // along the board, signed: angled across a slope it pulls less, and a climbing face slows
-            // the board (BoardSpeed). Boxes, decks and the start box pull as they always have (the
-            // deck's whole angle).
+            // the board (BoardSpeed); signed decks (roofs, their ramps) pull the same way. Boxes, other
+            // decks and the start box pull as they always have (the deck's whole angle).
             float slopeAngle;
-            if (_groundIsTerrain)
+            if (PullsLikeSnow)
             {
                 Vector3 way = _grip < 1f ? _travel : transform.forward;
                 slopeAngle = BoardSpeed.SlopeAngle(BoardSpeed.GradeAlong(way.x, way.z, _groundNormal.x, _groundNormal.y, _groundNormal.z));
@@ -876,11 +896,12 @@ namespace Shredsquatch.Player
 
         /// <summary>
         /// A slow board climbing a face for a while (a couloir wall) turns back down it, as a board on its
-        /// edge slides round (BoardSpeed.Swinging/SwingSpeed). Only on the mountain's own snow, off boxes.
+        /// edge slides round (BoardSpeed.Swinging/SwingSpeed). Only on the mountain's own snow and signed
+        /// decks (a banked wall), off boxes.
         /// </summary>
         private void SwingToFallLine()
         {
-            if (!_isGrounded || !_groundIsTerrain || (_boxLocked && _lockedSurface != null))
+            if (!_isGrounded || !PullsLikeSnow || (_boxLocked && _lockedSurface != null))
             {
                 _swinging = false;
                 return;
@@ -1074,7 +1095,18 @@ namespace Shredsquatch.Player
             Vector3 motion = (_velocity + ExternalVelocity) * Time.deltaTime;
             if (_controller != null && _controller.enabled)
             {
-                _supported = (_controller.Move(motion) & CollisionFlags.Below) != 0;
+                Vector3 from = transform.position;
+                CollisionFlags touched = _controller.Move(motion);
+                if (_faceFrame == Time.frameCount && WallRules.Swallowed(motion.x, motion.z,
+                    transform.position.x - from.x, transform.position.z - from.z, _face.x, _face.z, out float alongX, out float alongZ))
+                {
+                    // Pressed into the crease between a face and the snow, the controller stops dead: once more, along it
+                    touched |= _controller.Move(new Vector3(alongX, 0f, alongZ));
+                }
+                _supported = (touched & CollisionFlags.Below) != 0;
+
+                // Head against a ceiling: the rise ends there, or the rider would hang under it until it ran out
+                if ((touched & CollisionFlags.Above) != 0 && !_isGrounded && _velocity.y > 0f) _velocity.y = 0f;
             }
             else
             {
@@ -1118,13 +1150,66 @@ namespace Shredsquatch.Player
 
         /// <summary>
         /// The board pushes on a tree or a rock at a graze: the nose swings round to its open side
-        /// (TreeBump). away: from it to the rider. Nothing off the snow, on a box or in a wipeout's slide.
+        /// (TreeBump), or out from between two of them (CornerSwing).
+        /// away: from it to the rider. Nothing off the snow, on a box or in a wipeout's slide.
         /// </summary>
         public void SwingPast(Vector3 away)
         {
             if (!_isGrounded || _slideActive || _boxLocked) return;
-            float turn = TreeBump.Turn(Mathf.DeltaAngle(0f, transform.eulerAngles.y), away.x, away.z, Time.deltaTime);
+            float heading = Mathf.DeltaAngle(0f, transform.eulerAngles.y);
+            float turn = _corner.Touch(heading, away.x, away.z, Time.time)
+                ? _corner.Turn(heading, TreeBump.SwingRate, Time.deltaTime)
+                : TreeBump.Turn(heading, away.x, away.z, Time.deltaTime);
             if (turn != 0f) transform.Rotate(0f, turn, 0f, Space.World);
+        }
+
+        /// <summary>
+        /// The board pushes on a LodgeWall: its nose swings round to run along it (WallRules.Turn), and in
+        /// the air the share of the flight into the wall is dropped, so the rider falls down beside it
+        /// instead of hanging on it. normal: the wall's, toward the rider. open: from the wall's middle
+        /// toward where it was hit. Costs no speed (CrashHandler sees to that). Nothing in a wipeout.
+        /// </summary>
+        public void SlideAlongWall(Vector3 normal, Vector3 open)
+        {
+            if (MovementLocked || !TryFlat(normal, out Vector3 n)) return;
+
+            if (!_isGrounded)
+            {
+                float into = WallRules.Into(_velocity.x, _velocity.z, n.x, n.z);
+                _velocity.x += n.x * into;
+                _velocity.z += n.z * into;
+                return;
+            }
+            if (_boxLocked) return;
+
+            float heading = Mathf.DeltaAngle(0f, transform.eulerAngles.y);
+            TurnAlongFace(heading, n, WallRules.Turn(heading, n.x, n.z, open.x, open.z, Time.deltaTime));
+        }
+
+        /// <summary>
+        /// The board pushes on an upright face of built ground (a terrace, a kerb, the side of a deck): its nose
+        /// swings round to run along it, the way CrashHandler found open (WallRules.OpenWay). normal: the
+        /// face's, toward the rider. Only while riding: nothing in the air, on a box or in a wipeout, so
+        /// landings on an edge and boxes ridden onto are as they were.
+        /// </summary>
+        public void SlideAlongFace(Vector3 normal, int way)
+        {
+            if (MovementLocked || !_isGrounded || _boxLocked || _slideActive || !TryFlat(normal, out Vector3 n)) return;
+            float heading = Mathf.DeltaAngle(0f, transform.eulerAngles.y);
+            TurnAlongFace(heading, n, WallRules.TurnAlong(heading, n.x, n.z, way, Time.deltaTime));
+        }
+
+        // Turns the nose by turn, or out of the corner when a second face shuts that way (CornerSwing)
+        private void TurnAlongFace(float heading, Vector3 n, float turn)
+        {
+            _face = n;
+            _faceFrame = Time.frameCount;
+            if (_corner.Touch(heading, n.x, n.z, Time.time)) turn = _corner.Turn(heading, WallRules.SwingRate, Time.deltaTime);
+            if (turn != 0f) transform.Rotate(0f, turn, 0f, Space.World);
+
+            // On ice the board goes on the way it was sliding: that turns along the wall too
+            float sliding = WallRules.Into(_travel.x, _travel.z, n.x, n.z);
+            if (_grip < 1f && sliding > 0f && TryFlat(_travel + n * sliding, out Vector3 along)) _travel = along;
         }
 
         /// <summary>Stopped dead (a tree, a rock): speed 0, any deep carve let go. Raises OnCrash.</summary>
@@ -1178,6 +1263,7 @@ namespace Shredsquatch.Player
             _settleOnBand = true;
             _supported = false;
             _leftSnowThisFrame = false;
+            _corner.Reset();
             _swinging = false;
             _gradeSmoothed = 0f;
             _heldTop = BoardSpeed.Top(MaxSpeedMs, 0f, ScaleProduct());   // the scales themselves are kept: only their caller changes them
@@ -1223,6 +1309,7 @@ namespace Shredsquatch.Player
             _settleOnBand = true;
             _supported = false;
             _leftSnowThisFrame = false;
+            _corner.Reset();
             _swinging = false;
 
             OnRelocated?.Invoke();

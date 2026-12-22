@@ -1,0 +1,189 @@
+using System;
+using System.Collections.Generic;
+using Shredsquatch.Art;
+using Shredsquatch.Core;
+
+namespace Shredsquatch.Modes
+{
+    /// <summary>
+    /// The ghost's body: everything a rider in this outfit and hat is made of (body, gear, board,
+    /// bindings, boots, hat), as one list of triangles with no colours. Each vertex hangs on one bone,
+    /// which is the rider's socket of that number (RiderSocket), or the pom-pom's or the braids', which
+    /// swing by themselves. It is made from the same models the rider wears, so it changes with them.
+    /// Engine-free.
+    /// </summary>
+    public sealed class GhostFigure
+    {
+        /// <summary>The bones past the sockets: on the head, at HatArt's anchors.</summary>
+        public const int PomBone = RiderGearArt.SocketCount, TiesBone = PomBone + 1, BoneCount = TiesBone + 1;
+
+        public readonly List<Vec3> Positions = new List<Vec3>();
+        public readonly List<Vec3> Normals = new List<Vec3>();
+        public readonly List<int> Bones = new List<int>();
+        public readonly List<int> Triangles = new List<int>();
+
+        /// <summary>Where the pom-pom and the braids hang, in the head's space.</summary>
+        public Vec3 PomAnchor, TiesAnchor;
+
+        /// <summary>Whether there is a pom-pom, and whether there are braids.</summary>
+        public bool HasPom, HasTies;
+
+        // Vertices that are the same in every way are one: most of a smooth part's are
+        private readonly Dictionary<Corner, int> _corners = new Dictionary<Corner, int>();
+
+        /// <summary>The hat of HatArt's a look really wears when this one is chosen; OutfitsOwn when its own is none of them.</summary>
+        public static HatStyle HatOf(RiderLook look, HatStyle chosen)
+        {
+            return RiderGearArt.Outfit(look, ArtColor.Black, ArtColor.Black).HatWorn(chosen);
+        }
+
+        public static GhostFigure Build(RiderLook look, HatStyle chosen)
+        {
+            RiderOutfitArt outfit = RiderGearArt.Outfit(look, ArtColor.Black, ArtColor.Black);
+            HatStyle hat = outfit.HatWorn(chosen);
+            var figure = new GhostFigure();
+
+            // The toy soldier is moulded in one with his own boots and base; everyone else wears what is modelled
+            bool moulded = look == RiderLook.ToySoldier;
+            figure.AddBody(outfit);
+            for (int i = 0; i < outfit.Gear.Count; i++)
+            {
+                RiderGear gear = outfit.Gear[i];
+                if (gear.Show == RiderGearShow.Drawn || gear.Show == RiderGearShow.Snowball) continue;
+                if (gear.Layer == RiderLayer.Hat && hat != HatStyle.OutfitsOwn) continue;
+                if (gear.Socket == RiderSocket.Board && !moulded) continue;
+                if ((gear.Socket == RiderSocket.FootLeft || gear.Socket == RiderSocket.FootRight) && !moulded) continue;
+
+                ArtModel model = gear.Build();
+                bool cuff = !moulded && (gear.Socket == RiderSocket.ShinLeft || gear.Socket == RiderSocket.ShinRight);
+                figure.Add(cuff ? BootArt.OverTheBoot(model) : model, (int)gear.Socket);
+            }
+
+            if (!moulded)
+            {
+                figure.Add(BoardArt.Build(), (int)RiderSocket.Board);
+                figure.Add(BindingArt.Build(), (int)RiderSocket.Board);
+
+                // As RiderOutfit wears them: the shells stand in the bindings, the shafts lean with the shins
+                figure.Add(BootArt.BuildPair(), (int)RiderSocket.Board);
+                ArtModel shaft = BootArt.BuildShaft(outfit.Girth(RiderSlot.Shin));
+                figure.Add(shaft, (int)RiderSocket.ShinLeft);
+                figure.Add(shaft, (int)RiderSocket.ShinRight);
+            }
+            if (hat != HatStyle.OutfitsOwn)
+            {
+                figure.Add(HatArt.Build(hat), (int)RiderSocket.Head);
+                figure.HasPom = figure.Add(HatArt.Pom(hat), PomBone);
+                figure.HasTies = figure.Add(HatArt.Ties(hat), TiesBone);
+                figure.PomAnchor = HatArt.PomAnchor(hat);
+                figure.TiesAnchor = HatArt.TiesAnchor(hat);
+            }
+
+            figure._corners.Clear();
+            return figure;
+        }
+
+        private void AddBody(RiderOutfitArt outfit)
+        {
+            for (int i = 0; i < RiderGearArt.SocketCount; i++)
+            {
+                var socket = (RiderSocket)i;
+                if (!TryPieceOf(socket, out RiderBodyPiece piece)) continue;
+                if (piece == RiderBodyPiece.Foot) continue;       // in boots, his own or the toy's
+
+                // Thicker clothes, as RiderBody.SetGirth has them: limbs across, mittens all over
+                RiderSlot slot = RiderBodyArt.SlotOf(socket);
+                float girth = piece == RiderBodyPiece.Head || piece == RiderBodyPiece.Foot ? 1f : outfit.Girth(slot);
+                float length = piece == RiderBodyPiece.Hand ? girth : 1f;
+
+                BodyMesh mesh = RiderBodyArt.Build(piece);
+                for (int t = 0; t < mesh.Triangles.Count; t++)
+                {
+                    int v = mesh.Triangles[t];
+                    Vec3 p = mesh.Vertices[v], n = mesh.Normals[v];
+                    Triangles.Add(CornerAt(new Vec3(p.X * girth, p.Y * length, p.Z * girth),
+                        new Vec3(n.X / girth, n.Y / length, n.Z / girth).Normalized(), i));
+                }
+            }
+        }
+
+        // False when the model has nothing in it
+        private bool Add(ArtModel model, int bone)
+        {
+            if (model == null || model.TriangleCount == 0) return false;
+            for (int p = 0; p < model.Parts.Count; p++)
+            {
+                ArtPart part = model.Parts[p];
+                for (int v = 0; v < part.TriangleCount * 3; v++) Triangles.Add(CornerAt(part.Vertices[v], part.Normals[v], bone));
+            }
+            return true;
+        }
+
+        private int CornerAt(Vec3 position, Vec3 normal, int bone)
+        {
+            var corner = new Corner(position, normal, bone);
+            if (_corners.TryGetValue(corner, out int at)) return at;
+
+            at = Positions.Count;
+            _corners.Add(corner, at);
+            Positions.Add(position);
+            Normals.Add(normal);
+            Bones.Add(bone);
+            return at;
+        }
+
+        private static bool TryPieceOf(RiderSocket socket, out RiderBodyPiece piece)
+        {
+            switch (socket)
+            {
+                case RiderSocket.Torso: piece = RiderBodyPiece.Torso; return true;
+                case RiderSocket.Head: piece = RiderBodyPiece.Head; return true;
+                case RiderSocket.UpperArmLeft:
+                case RiderSocket.UpperArmRight: piece = RiderBodyPiece.UpperArm; return true;
+                case RiderSocket.ForearmLeft:
+                case RiderSocket.ForearmRight: piece = RiderBodyPiece.Forearm; return true;
+                case RiderSocket.HandLeft:
+                case RiderSocket.HandRight: piece = RiderBodyPiece.Hand; return true;
+                case RiderSocket.ThighLeft:
+                case RiderSocket.ThighRight: piece = RiderBodyPiece.Thigh; return true;
+                case RiderSocket.ShinLeft:
+                case RiderSocket.ShinRight: piece = RiderBodyPiece.Shin; return true;
+                case RiderSocket.FootLeft:
+                case RiderSocket.FootRight: piece = RiderBodyPiece.Foot; return true;
+                default: piece = default; return false;
+            }
+        }
+
+        // A corner to a tenth of a millimetre, its normal to about a degree, and its bone
+        private readonly struct Corner : IEquatable<Corner>
+        {
+            private readonly int _x, _y, _z, _normal, _bone;
+
+            public Corner(Vec3 position, Vec3 normal, int bone)
+            {
+                _x = (int)MathF.Round(position.X * 10000f);
+                _y = (int)MathF.Round(position.Y * 10000f);
+                _z = (int)MathF.Round(position.Z * 10000f);
+                _normal = Seventh(normal.X) | Seventh(normal.Y) << 8 | Seventh(normal.Z) << 16;
+                _bone = bone;
+            }
+
+            private static int Seventh(float unit) => (int)MathF.Round(unit * 64f) + 64;
+
+            public bool Equals(Corner other)
+            {
+                return _x == other._x && _y == other._y && _z == other._z && _normal == other._normal && _bone == other._bone;
+            }
+
+            public override bool Equals(object obj) => obj is Corner other && Equals(other);
+
+            public override int GetHashCode()
+            {
+                unchecked
+                {
+                    return ((((_x * 397) ^ _y) * 397 ^ _z) * 397 ^ _normal) * 397 ^ _bone;
+                }
+            }
+        }
+    }
+}

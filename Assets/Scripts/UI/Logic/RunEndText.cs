@@ -5,7 +5,7 @@ namespace Shredsquatch.UI
 {
     /// <summary>
     /// What the results screen calls the end of a run: caught by the Sasquatch, squashed at the
-    /// bottom of a crevasse, or a run the rider ended themselves.
+    /// bottom of a crevasse, finished over a coffee, or a run the rider ended themselves.
     /// </summary>
     public static class RunEndText
     {
@@ -15,6 +15,7 @@ namespace Shredsquatch.UI
             {
                 RunEndReason.Caught => "SQUATCHED!",
                 RunEndReason.Crevasse => "SQUASHED!",
+                RunEndReason.Coffee => "COFFEE BREAK",
                 _ => "RUN OVER"
             };
         }
@@ -26,14 +27,16 @@ namespace Shredsquatch.UI
             {
                 RunEndReason.Caught => "It caught you " + distance + " down the mountain.",
                 RunEndReason.Crevasse => "Lost in the dark at the bottom of a crevasse, " + distance + " down.",
+                RunEndReason.Coffee => "One hot coffee, " + distance + " down the mountain.",
                 _ => "You called it at " + distance + "."
             };
         }
 
-        /// <summary>The title's colour: a crevasse ends cold.</summary>
+        /// <summary>The title's colour: a crevasse ends cold, a coffee warm.</summary>
         public static uint TitleColor(RunEndReason reason)
         {
-            return reason == RunEndReason.Crevasse ? UiColors.Ice : UiColors.White;
+            return reason == RunEndReason.Crevasse ? UiColors.Ice
+                : reason == RunEndReason.Coffee ? UiColors.Gold : UiColors.White;
         }
     }
 }

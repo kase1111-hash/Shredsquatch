@@ -122,6 +122,36 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void EveryPiece_HasClothWithoutASeam()
+        {
+            foreach (RiderBodyPiece piece in Enum.GetValues(typeof(RiderBodyPiece)))
+            {
+                BodyMesh mesh = RiderBodyArt.Build(piece);
+                Assert.AreEqual(mesh.Vertices.Count, mesh.Uvs.Count, piece.ToString());
+
+                // A seam would be an edge with a whole width of cloth squeezed into it; the thumb is small
+                // and the poles gather theirs, so it is what most of the piece has that has to be right
+                var stretch = new List<float>();
+                var corners = new int[mesh.Vertices.Count];     // how many triangles meet there: a dozen at a pole
+                foreach (int index in mesh.Triangles) corners[index]++;
+                for (int i = 0; i < mesh.Triangles.Count; i += 3)
+                {
+                    for (int k = 0; k < 3; k++)
+                    {
+                        int a = mesh.Triangles[i + k], b = mesh.Triangles[i + (k + 1) % 3];
+                        float length = (mesh.Vertices[a] - mesh.Vertices[b]).Length;
+                        float du = mesh.Uvs[a].X - mesh.Uvs[b].X, dv = mesh.Uvs[a].Y - mesh.Uvs[b].Y;
+                        if (corners[a] <= 8 && corners[b] <= 8) Assert.LessOrEqual(MathF.Abs(du), 0.45f, piece + " has a seam at " + mesh.Vertices[a].Y);
+                        stretch.Add(MathF.Sqrt(du * du + dv * dv) * RiderBodyArt.ClothTile / length);
+                    }
+                }
+                stretch.Sort();
+                Assert.That(stretch[stretch.Count / 2], Is.InRange(0.75f, 1.35f), piece + " cloth to body");
+                Assert.Less(stretch[stretch.Count * 9 / 10], 3f, piece + " cloth to body");
+            }
+        }
+
+        [Test]
         public void TheBody_IsAboutSixThousandTriangles()
         {
             int triangles = 0;

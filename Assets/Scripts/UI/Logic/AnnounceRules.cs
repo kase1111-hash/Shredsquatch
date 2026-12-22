@@ -18,6 +18,24 @@ namespace Shredsquatch.UI
     public static class AnnounceRules
     {
         /// <summary>
+        /// A bold capital of the HUD's font runs about this share of the font size wide, a little
+        /// over what the ten-kilometre line measures (0.63), so its words end inside their box.
+        /// </summary>
+        public const float CapitalEm = 0.64f;
+
+        /// <summary>
+        /// The font size a title of this many capitals is written at: the layout's own size when
+        /// it fits the box's width, else the largest that does.
+        /// </summary>
+        public static int TitleSize(int layoutSize, float boxWidth, int length)
+        {
+            if (length <= 0 || boxWidth <= 0f) return layoutSize;
+            int fits = (int)(boxWidth / (CapitalEm * length));
+            if (fits < 1) fits = 1;
+            return fits < layoutSize ? fits : layoutSize;
+        }
+
+        /// <summary>
         /// Whether a new line from <paramref name="incoming"/> may take the slot, given whether a
         /// line is up and who that one is for.
         /// </summary>

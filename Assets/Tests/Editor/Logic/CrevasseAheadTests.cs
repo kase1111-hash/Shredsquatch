@@ -33,6 +33,17 @@ namespace Shredsquatch.Tests.Editor
             return (first + end) * 0.5 * GlacierLayout.Quad;
         }
 
+        /// <summary>The first row whose edge on this side (-1 left, 1 right) is the crevasse's furthest out.</summary>
+        private static int RowOfEdge(Crevasse c, int side)
+        {
+            for (int qb = c.Top; qb < c.Bottom; qb++)
+            {
+                Assert.IsTrue(c.TryGetSpan(qb, out int first, out int end));
+                if (side < 0 ? first == c.Left : end == c.Right) return qb;
+            }
+            throw new AssertionException("no row reaches the crevasse's own edge");
+        }
+
         private static bool Same(Crevasse a, Crevasse b) => a.Column == b.Column && a.Row == b.Row;
 
         [Test]
@@ -44,8 +55,7 @@ namespace Shredsquatch.Tests.Editor
             {
                 foreach (Crevasse c in SomeCrevasses(seed, s))
                 {
-                    int row = (c.Top + c.Bottom) / 2;
-                    double x = SpanMiddle(c, row);
+                    double x = SpanMiddle(c, c.Top);
                     double z = c.MinZ - 10;
 
                     CrevasseWarning w = CrevasseAhead.Scan(seed, s, x, z, 0, 1, scratch);
@@ -70,15 +80,14 @@ namespace Shredsquatch.Tests.Editor
             {
                 foreach (Crevasse c in SomeCrevasses(seed, s))
                 {
-                    int row = (c.Top + c.Bottom) / 2;
-                    double x = SpanMiddle(c, row);
+                    double x = SpanMiddle(c, c.Top);
 
                     // Further than the range above it
                     CrevasseWarning far = CrevasseAhead.Scan(seed, s, x, c.MinZ - CrevasseAhead.Range - 3, 0, 1, scratch);
                     Assert.IsFalse(far.Found && Same(c, far.Crevasse), $"seed {seed}: warned from beyond the range");
 
                     // Past its bottom end: it is behind, and the next one in its column is 32 m on at least
-                    CrevasseWarning behind = CrevasseAhead.Scan(seed, s, x, c.MaxZ + 5, 0, 1, scratch);
+                    CrevasseWarning behind = CrevasseAhead.Scan(seed, s, SpanMiddle(c, c.Bottom - 1), c.MaxZ + 5, 0, 1, scratch);
                     Assert.IsFalse(behind.Found, $"seed {seed}: warned about a crevasse behind");
                 }
             }
@@ -93,16 +102,16 @@ namespace Shredsquatch.Tests.Editor
             {
                 foreach (Crevasse c in SomeCrevasses(seed, s))
                 {
-                    // Riding down beside it, on the line of its marker wands
-                    double z = (c.MinZ + c.MaxZ) * 0.5;
-
+                    // Riding down beside its widest bend, on the line of its marker wands
+                    double z = RowOfEdge(c, 1) * GlacierLayout.Quad + 2;
                     CrevasseWarning right = CrevasseAhead.Scan(seed, s, c.MaxX + 3, z, 0, 1, scratch);
                     Assert.IsFalse(right.OnLine, $"seed {seed}: riding beside it is not riding into it");
                     Assert.IsTrue(right.Left, "the crevasse is on the left");
                     Assert.IsFalse(right.Right);
                     Assert.IsTrue(Same(c, right.Crevasse));
 
-                    CrevasseWarning left = CrevasseAhead.Scan(seed, s, c.MinX - 3, z, 0, 1, scratch);
+                    double leftZ = RowOfEdge(c, -1) * GlacierLayout.Quad + 2;
+                    CrevasseWarning left = CrevasseAhead.Scan(seed, s, c.MinX - 3, leftZ, 0, 1, scratch);
                     Assert.IsFalse(left.OnLine);
                     Assert.IsTrue(left.Right, "the crevasse is on the right");
                     Assert.IsFalse(left.Left);
@@ -217,7 +226,7 @@ namespace Shredsquatch.Tests.Editor
             foreach (int seed in Seeds)
             {
                 Crevasse c = SomeCrevasses(seed, s)[0];
-                double x = SpanMiddle(c, (c.Top + c.Bottom) / 2);
+                double x = SpanMiddle(c, c.Top);
                 Assert.IsTrue(CrevasseAhead.Scan(seed, s, x, c.MinZ - 8, 0, 0, scratch).OnLine);
             }
         }

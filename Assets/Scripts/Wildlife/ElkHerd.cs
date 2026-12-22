@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using Shredsquatch.Core;
 using Shredsquatch.Toys;
 
 namespace Shredsquatch.Wildlife
@@ -309,6 +310,21 @@ namespace Shredsquatch.Wildlife
             {
                 _checkLeft = CheckEvery;
                 CheckLeaving(rider);
+            }
+        }
+
+        /// <summary>The world moved by delta (CourseOrigin): the herd goes with it (its bodies hang on this object).</summary>
+        internal void Shift(Vector3 delta)
+        {
+            if (!_out) return;
+            transform.position += delta;
+            for (int i = 0; i < _slots.Length; i++)
+            {
+                Elk elk = _slots[i];
+                if (elk == null) continue;
+                elk.Y += delta.y;
+                elk.Z += delta.z;
+                elk.HomeZ += delta.z;
             }
         }
 
@@ -803,7 +819,8 @@ namespace Shredsquatch.Wildlife
                     Elk elk = _herd[i];
                     if (!elk.Out) continue;
 
-                    bool done = elk.RunLeft <= 0f || elk.Z > WildlifeRules.LimitZ - EndMargin;
+                    bool done = elk.RunLeft <= 0f
+                        || WildlifeRange.SnowLeft(CourseOrigin.CourseZ(elk.Z)) < EndMargin;
                     bool leave = elk.Unloaded > GiveUpAfter || elk.RunLeft <= -RunOverstay
                         || ((done || elk.Ran >= HideAfterRun) && Unseen(elk));
                     if (leave) Hide(elk);

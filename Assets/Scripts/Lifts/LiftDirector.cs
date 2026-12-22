@@ -167,10 +167,30 @@ namespace Shredsquatch.Lifts
             _obstacleLayer = LayerMask.NameToLayer("Obstacles");
             _terrainGround = TerrainGround;
             _kickerGround = KickerGround;
+            CourseOrigin.Shifted += HandleShifted;
+        }
+
+        // The world moved: every line goes with the snow it stands on (its path is on the course)
+        private void HandleShifted(Vector3 delta)
+        {
+            _lastRider += delta;
+            for (int i = 0; i < _runtimes.Count; i++)
+            {
+                if (_runtimes[i].Root != null) _runtimes[i].Root.transform.position += delta;
+            }
+            for (int i = 0; i < _chairs.Count; i++)
+            {
+                if (_chairs[i] != null) _chairs[i].position += delta;
+            }
+            for (int i = 0; i < _cabins.Count; i++)
+            {
+                if (_cabins[i] != null) _cabins[i].position += delta;
+            }
         }
 
         private void OnDestroy()
         {
+            CourseOrigin.Shifted -= HandleShifted;
             Unhook();
             ClearLines();
             Discard(_beaconMaterial);
@@ -230,7 +250,7 @@ namespace Shredsquatch.Lifts
                 seats.Clear();
                 for (int i = runtime.Path.First; i < runtime.Path.Next; i++)
                 {
-                    seats.Add(new Vector3((float)line.X, (float)runtime.Path.SeatY(i), (float)line.SupportZ[i]));
+                    seats.Add(OnCourse(line.X, runtime.Path.SeatY(i), line.SupportZ[i]));
                 }
             }
             return true;
@@ -337,17 +357,25 @@ namespace Shredsquatch.Lifts
             return true;
         }
 
+        // The snow by course z and course height, as the lines' own paths have them
         private bool TerrainGround(double x, double z, out double y)
         {
             y = 0;
-            if (_terrain == null || !_terrain.TryGetSurfaceHeight((float)x, (float)z, out float h)) return false;
-            y = h;
+            if (_terrain == null || !_terrain.TryGetSurfaceHeight((float)x, CourseOrigin.WorldZ(z), out float h)) return false;
+            y = CourseOrigin.CourseY(h);
             return true;
         }
 
+        // The world's snow under a world place
         private float KickerGround(Vector2 p)
         {
-            return _ground != null && _ground(p.x, p.y, out double y) ? (float)y : 0f;
+            return _ground != null && _ground(p.x, CourseOrigin.CourseZ(p.y), out double y) ? CourseOrigin.WorldY(y) : 0f;
+        }
+
+        // Where a place on the course is in the world now
+        private static Vector3 OnCourse(double x, double courseY, double courseZ)
+        {
+            return new Vector3((float)x, CourseOrigin.WorldY(courseY), CourseOrigin.WorldZ(courseZ));
         }
 
         private bool TryGetRider(out Vector3 position)
@@ -372,6 +400,9 @@ namespace Shredsquatch.Lifts
 
         private void Scan(Vector3 rider)
         {
+            // The lines are laid out along the course
+            rider.z = (float)CourseOrigin.CourseZ(rider.z);
+
             bool light = IsLight;
             float side = light ? BuildSideLight : BuildSide;
             float ahead = light ? BuildAheadLight : BuildAhead;
@@ -486,6 +517,7 @@ namespace Shredsquatch.Lifts
         // A piece or two a frame, for the lines nearest the rider
         private void BuildSome(Vector3 rider)
         {
+            float riderZ = (float)CourseOrigin.CourseZ(rider.z);
             int budget = IsLight ? PiecesPerFrameLight : PiecesPerFrame;
             while (budget > 0)
             {
@@ -495,7 +527,7 @@ namespace Shredsquatch.Lifts
                 {
                     Runtime runtime = _runtimes[i];
                     if (runtime.TriedFrame == _frameStamp || !HasWork(runtime)) continue;
-                    float distance = Mathf.Abs(rider.x - (float)runtime.Line.X) + Mathf.Abs(rider.z - (float)NextZ(runtime));
+                    float distance = Mathf.Abs(rider.x - (float)runtime.Line.X) + Mathf.Abs(riderZ - (float)NextZ(runtime));
                     if (distance < bestDistance)
                     {
                         best = runtime;
@@ -548,10 +580,12 @@ namespace Shredsquatch.Lifts
             bool light = IsLight;
             float gauge = (float)line.Gauge;
             float height = (float)path.Height(i);
-            var foot = new Vector3((float)line.X, (float)path.GroundY(i), (float)line.SupportZ[i]);
+            Vector3 foot = OnCourse(line.X, path.GroundY(i), line.SupportZ[i]);
             Material snow = _terrain != null ? _terrain.SnowMaterial : null;
 
-            if (path.IsTerminal(i)) AddTerminal(runtime, i, foot, height, snow);
+            Material plain = Plain();
+
+            if (path.IsTerminal(i)) AddTerminal(runtime, i, foot, height, plain);
 
             if (i == 0) return;
 
@@ -570,12 +604,12 @@ namespace Shredsquatch.Lifts
                 LiftArt.AddCable(b, gauge, yA, -span, height, 0f, sag, segments, sides, CableRadius);
             }
 
-            GroundDetail piece = GroundDetail.Build(b.Build(), snow, _groundLayer, light ? TowerShowLight : TowerShow, !light);
+            GroundDetail piece = GroundDetail.Build(b.Build(), snow, plain, _groundLayer, light ? TowerShowLight : TowerShow, !light);
             if (piece != null)
             {
                 piece.transform.SetParent(runtime.Root.transform, false);
                 piece.transform.position = foot;
-                Swap(piece.transform, LiftArt.BeaconPart, BeaconMaterial(snow));
+                Swap(piece.transform, LiftArt.BeaconPart, BeaconMaterial(plain));
             }
 
             if (!path.IsTerminal(i)) AddMast(runtime, foot, height);
@@ -587,7 +621,10 @@ namespace Shredsquatch.Lifts
             runtime.LastDown = AddGrindLine(runtime, i - 1, false, runtime.LastDown);
         }
 
-        private void AddTerminal(Runtime runtime, int i, Vector3 foot, float seat, Material snow)
+        // What the lifts' painted parts are copied from
+        private Material Plain() => _terrain != null ? _terrain.PlainMaterial : null;
+
+        private void AddTerminal(Runtime runtime, int i, Vector3 foot, float seat, Material template)
         {
             LiftLine line = runtime.Line;
             bool gondola = line.Kind == LiftKind.Gondola;
@@ -601,9 +638,9 @@ namespace Shredsquatch.Lifts
             float yaw = line.Side > 0 ? 180f : 0f;
             holder.transform.SetPositionAndRotation(foot, Quaternion.Euler(0f, yaw, 0f));
             int look = line.Look;
-            Transform art = ArtMeshFactory.AttachModel(key, () => LiftArt.Terminal(line.Kind, rounded, look), holder.transform, snow);
-            Swap(art, LiftArt.BeaconPart, BeaconMaterial(snow));
-            Swap(art, LiftArt.LampPart, LampMaterial(snow));
+            Transform art = ArtMeshFactory.AttachModel(key, () => LiftArt.Terminal(line.Kind, rounded, look), holder.transform, template);
+            Swap(art, LiftArt.BeaconPart, BeaconMaterial(template));
+            Swap(art, LiftArt.LampPart, LampMaterial(template));
 
             // Solid legs under the wheel housing (clear of a rider coming off the cable's end) and hut
             float gauge = (float)line.Gauge;
@@ -644,10 +681,12 @@ namespace Shredsquatch.Lifts
             int count = runtime.Path.FillSpanPoints(span, up, CableRadius, _points);
             if (count < 2) return previous;
 
+            // The builder takes them from the line's own root
+            Vector3 root = runtime.Root.transform.position;
             var points = new Vector3[count];
             for (int k = 0; k < count; k++)
             {
-                points[k] = new Vector3((float)_points[3 * k], (float)_points[3 * k + 1], (float)_points[3 * k + 2]);
+                points[k] = OnCourse(_points[3 * k], _points[3 * k + 1], _points[3 * k + 2]) - root;
             }
 
             var spec = new GrindLineSpec
@@ -657,7 +696,8 @@ namespace Shredsquatch.Lifts
                 High = true,
                 PointsCap = GrindLineRules.CableCap,
                 Name = up ? "LiftCableUp" : "LiftCableDown",
-                LineGroup = runtime.Group + (up ? 0 : 1)
+                LineGroup = runtime.Group + (up ? 0 : 1),
+                GroupLength = (float)(runtime.Line.BottomZ - runtime.Line.TopZ)
             };
 
             GrindSurface surface;
@@ -682,8 +722,8 @@ namespace Shredsquatch.Lifts
             bool gondola = line.Kind == LiftKind.Gondola;
             int span = line.KickerSpans[index];
             float x = (float)line.KickerX;
-            float lip = (float)line.KickerLipZ(span);
-            float entry = lip - (float)line.KickerZLip;
+            double lip = line.KickerLipZ(span);
+            double entry = lip - line.KickerZLip;
             float half = (float)line.KickerBodyHalf;
 
             // Wait for the snow under the whole footprint
@@ -695,7 +735,7 @@ namespace Shredsquatch.Lifts
 
             ParkMaterials materials = _terrain != null ? _terrain.ParkMaterials : null;
             ParkPiece piece = gondola ? ParkPiece.KickerLarge : ParkPiece.KickerMedium;
-            if (ParkFeatureBuilder.TryPlaceKicker(piece, new Vector2(x, entry), new Vector2(0f, 1f), 0f, _kickerGround, materials,
+            if (ParkFeatureBuilder.TryPlaceKicker(piece, new Vector2(x, CourseOrigin.WorldZ(entry)), new Vector2(0f, 1f), 0f, _kickerGround, materials,
                     out GameObject root) && root != null)
             {
                 root.transform.SetParent(runtime.Root.transform, true);
@@ -785,6 +825,7 @@ namespace Shredsquatch.Lifts
             bool light = IsLight;
             float chairShow = light ? ChairShowLight : ChairShow;
             float cabinShow = light ? CabinShowLight : CabinShow;
+            double riderZ = CourseOrigin.CourseZ(rider.z);
             int count = 0;
 
             for (int r = 0; r < _runtimes.Count; r++)
@@ -800,12 +841,12 @@ namespace Shredsquatch.Lifts
                 for (int k = 0; k < path.CarrierCount && count < MaxCandidates; k++)
                 {
                     if (!path.CarrierAt(path.CarrierS(k, _clock), out double z, out bool up)) continue;
-                    if (Math.Abs(z - rider.z) > show) continue;
+                    if (Math.Abs(z - riderZ) > show) continue;
                     double y = path.CableY(z);
                     if (double.IsNaN(y)) continue;
 
                     float x = (float)(up ? line.UpCableX : line.DownCableX);
-                    var position = new Vector3(x, (float)y, (float)z);
+                    Vector3 position = OnCourse(x, y, z);
                     _candidates[count] = new Candidate { Runtime = runtime, Position = position, Up = up };
                     _candidateKey[count] = (position - rider).sqrMagnitude;
                     _candidateIndex[count] = count;
@@ -858,7 +899,7 @@ namespace Shredsquatch.Lifts
 
             var chair = new GameObject("Chair");
             chair.transform.SetParent(transform, false);
-            Material template = _terrain != null ? _terrain.SnowMaterial : null;
+            Material template = Plain();
             Transform art = light
                 ? ArtMeshFactory.AttachModel("LiftChairLite", LiftArt.ChairLite, chair.transform, template)
                 : ArtMeshFactory.Attach(ArtKind.ChairliftChair, 0, chair.transform, template);
@@ -874,7 +915,7 @@ namespace Shredsquatch.Lifts
 
             var cabin = new GameObject("Cabin");
             cabin.transform.SetParent(transform, false);
-            Material template = _terrain != null ? _terrain.SnowMaterial : null;
+            Material template = Plain();
             Transform art = ArtMeshFactory.AttachModel("LiftCabin", () => LiftArt.Cabin(0), cabin.transform, template);
             if (light) NoShadows(art);
             Transform body = art != null ? art.Find("cabin") : null;
@@ -894,7 +935,7 @@ namespace Shredsquatch.Lifts
             {
                 // The art kit's shared material for that paint, as LiftArt.Cabin(look) would get
                 var paint = new ArtPart { Name = "cabin", Color = LiftArt.LookColor(look), Smoothness = 0.45f };
-                _cabinLooks[look] = ArtMeshFactory.GetMaterial(paint, _terrain != null ? _terrain.SnowMaterial : null);
+                _cabinLooks[look] = ArtMeshFactory.GetMaterial(paint, Plain());
             }
             if (body.sharedMaterial != _cabinLooks[look]) body.sharedMaterial = _cabinLooks[look];
         }
@@ -932,27 +973,29 @@ namespace Shredsquatch.Lifts
             LiftPath path = runtime.Path;
             bool gondola = lift.Kind == LiftKind.Gondola;
             float now = Time.time;
+            double riderZ = CourseOrigin.CourseZ(rider.z), lastZ = CourseOrigin.CourseZ(_lastRider.z);
             for (int k = 0; k < path.CarrierCount; k++)
             {
                 if (now - runtime.PaidAt[k] < PaidMemory) continue;
                 if (!path.CarrierAt(path.CarrierS(k, _clock), out double z1, out bool up1) || up1 != up) continue;
                 if (!path.CarrierAt(path.CarrierS(k, _clock - dt), out double z0, out bool up0) || up0 != up) continue;
-                if (Math.Abs(z1 - rider.z) > 30) continue;
+                if (Math.Abs(z1 - riderZ) > 30) continue;
 
                 // Swept: the carrier and the rider changed order along the cable this frame
-                double before = z0 - _lastRider.z, after = z1 - rider.z;
+                double before = z0 - lastZ, after = z1 - riderZ;
                 if (before * after > 0) continue;
 
-                double grip = path.CableY(z1);
-                if (double.IsNaN(grip)) continue;
-                var point = new Vector3(cableX, (float)grip, (float)z1);
+                double cableY = path.CableY(z1);
+                if (double.IsNaN(cableY)) continue;
+                Vector3 point = OnCourse(cableX, cableY, z1);
+                float grip = point.y;
                 float feet = rider.y;
 
                 if (feet >= grip + HopClearance)
                 {
                     runtime.PaidAt[k] = now;
                     int points = gondola ? CabinHopPoints : ChairHopPoints;
-                    if (_gameManager != null) _gameManager.AddBonusScore(points);
+                    if (_gameManager != null) _gameManager.AddBonusScore(points, gondola ? ScoreSource.CabinHop : ScoreSource.ChairHop);
                     LiftEvents.Raise(new LiftNews(gondola ? LiftMoment.CabinHop : LiftMoment.ChairHop, points, point.x, point.y, point.z));
                 }
                 else if (feet >= grip - (gondola ? CabinDepth : ChairDepth))

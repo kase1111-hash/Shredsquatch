@@ -36,7 +36,7 @@ namespace Shredsquatch.Terrain
                     (x, z) => ItemsBlocked(chunk, (float)(x - originX), (float)(z - originZ)));
 
                 int layer = chunk.gameObject.layer;
-                GroundDetail rocks = GroundDetail.Build(items.Rocks, _terrainMaterial, layer, GroundItemsLayout.RockShowDistance);
+                GroundDetail rocks = GroundDetail.Build(items.Rocks, SnowMaterial, PlainMaterial, layer, GroundItemsLayout.RockShowDistance);
                 if (rocks != null)
                 {
                     rocks.gameObject.name = "GroundItemRocks";
@@ -44,7 +44,7 @@ namespace Shredsquatch.Terrain
                     ItemsAddSolids(items.RockSolids, rocks.transform);
                 }
 
-                GroundDetail ground = GroundDetail.Build(items.Ground, _terrainMaterial, layer,
+                GroundDetail ground = GroundDetail.Build(items.Ground, SnowMaterial, PlainMaterial, layer,
                     GroundItemsLayout.GroundShowDistance, false);
                 if (ground != null)
                 {

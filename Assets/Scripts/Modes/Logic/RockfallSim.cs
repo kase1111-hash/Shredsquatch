@@ -8,7 +8,8 @@ namespace Shredsquatch.Modes
     /// The couloir's rockfall, as AvalancheSim's boulders but from ahead: once the rider is
     /// StartInto metres into a couloir (and not in its last StopBefore), every interval a boulder
     /// starts rolling down the rider's gully 95-115 m ahead, beyond the night's 80 m, or comes off
-    /// a wall 55-70 m ahead, aimed where the rider will be. Boulders move straight; the rider
+    /// a wall 55-70 m ahead, aimed where the rider will be. Boulders keep to their gully
+    /// round its bends; one off a wall drops from the rock's edge first. The rider
     /// meets them by distance (bodies have no colliders) with AvalancheSim's rules and outcomes:
     /// Hit, NearMiss, Hopped. Pure and deterministic from its seed; the course's gullies come from
     /// CourseMap with the terrain's seed. CouloirRockfall gives the boulders bodies and acts on
@@ -28,7 +29,7 @@ namespace Shredsquatch.Modes
         public const float AheadMin = 95f, AheadMax = 115f, WallAheadMin = 55f, WallAheadMax = 70f;
 
         // How they move (m/s down the slope, and across it off a wall) and how many come off the walls
-        public const float RollMin = 10f, RollMax = 14f, WallAcross = 7f, MaxAcross = 12f, WallShare = 0.4f;
+        public const float RollMin = 10f, RollMax = 14f, MaxAcross = 12f, WallShare = 0.4f;
 
         // Their size (m), how they are aimed (m of scatter, share of the rider's drift allowed for)
         // and the least closing speed (m/s) an aim allows for
@@ -39,6 +40,12 @@ namespace Shredsquatch.Modes
 
         // Gone once this far behind the rider (m), or this old (s), or out of the couloir
         public const float DespawnBehind = 40f, MaxAge = 20f;
+
+        // How a boulder drops off a wall (m/s2), and how high over the snow it is out of the rider's reach (m)
+        private const float Gravity = 9.81f, OverHead = 2.4f;
+
+        // A boulder off a wall starts this far out from the rock (m)
+        private const float WallGap = 0.3f;
 
         // A rolling boulder keeps this far inside its gully's floor (m)
         private const float FloorMargin = 2f;
@@ -73,6 +80,23 @@ namespace Shredsquatch.Modes
 
         /// <summary>Ids of boulders that broke loose during the last Step.</summary>
         public IReadOnlyList<int> Spawned => _spawned;
+
+        /// <summary>The course z of the sim's z 0: its boulders and its rider are in the world, the couloir is on the course.</summary>
+        public double OriginZ { get; private set; }
+
+        /// <summary>The world's origin is at originZ on the course now (it moves on a long run): every boulder keeps its place on the course.</summary>
+        public void SetOrigin(double originZ)
+        {
+            float dz = (float)(OriginZ - originZ);
+            OriginZ = originZ;
+            if (dz == 0f) return;
+            for (int i = 0; i < _boulders.Count; i++)
+            {
+                RockfallBoulder b = _boulders[i];
+                b.Z += dz;
+                _boulders[i] = b;
+            }
+        }
 
         public void Reset()
         {
@@ -119,6 +143,7 @@ namespace Shredsquatch.Modes
                 Z = z,
                 VX = vx,
                 VZ = vz,
+                Across = vx,
                 Radius = Math.Max(0.1f, radius),
                 FromWall = fromWall
             };
@@ -138,6 +163,15 @@ namespace Shredsquatch.Modes
             {
                 RockfallBoulder b = _boulders[i];
 
+                // Round the gully's bends with the gully
+                double courseZ = b.Z + OriginZ;
+                b.VX = b.Across + (float)((CourseMap.AlongGully(_courseSeed, b.X, courseZ, courseZ + b.VZ * dt) - b.X) / dt);
+                if (b.Fall > 0f)
+                {
+                    b.FallSpeed += Gravity * dt;
+                    b.Fall = Math.Max(0f, b.Fall - b.FallSpeed * dt);
+                }
+
                 // Where it is from the rider, and how it moves from them, before this step
                 float dx = b.X - rider.X;
                 float dz = b.Z - rider.Z;
@@ -151,7 +185,7 @@ namespace Shredsquatch.Modes
 
                 if (!b.Resolved) Resolve(ref b, rider, dx, dz, wx, wz, dt);
 
-                if (b.Z < rider.Z - DespawnBehind || b.Age > MaxAge || CourseMap.SectionAt(b.Z) != CourseSection.Couloir)
+                if (b.Z < rider.Z - DespawnBehind || b.Age > MaxAge || CourseMap.SectionAt(b.Z + OriginZ) != CourseSection.Couloir)
                 {
                     _boulders.RemoveAt(i);
                 }
@@ -165,7 +199,7 @@ namespace Shredsquatch.Modes
         // The clock for the next boulder runs while the rider is where boulders fall
         private void Schedule(float dt, AvalancheRider rider)
         {
-            if (!InRockfall(rider.X, rider.Z, out int cycle, out CouloirGully gully)) return;
+            if (!InRockfall(rider.X, rider.Z + OriginZ, out int cycle, out CouloirGully gully)) return;
 
             // A couloir's first boulder comes FirstDelay after the rider first gets far enough in
             if (cycle != _timedCycle)
@@ -199,19 +233,23 @@ namespace Shredsquatch.Modes
 
             // Aimed where the rider's drift will have taken them when they meet it, on the floor
             float z = rider.Z + ahead;
-            if (!FloorAt(gully, z, out CouloirGully floor)) return false;
+            if (!FloorAt(gully, z + OriginZ, out CouloirGully floor)) return false;
             float arrival = ahead / Math.Max(MinClosing, rider.Speed - vz);
-            float target = rider.X + rider.LateralSpeed * arrival * LeadFactor + aim;
+            // (measured across the gully: a rider who only follows its bends is not drifting)
+            double riderZ = rider.Z + OriginZ;
+            float along = (float)CourseMap.AlongGully(_courseSeed, rider.X, riderZ, z + OriginZ);
+            float bend = (float)(CourseMap.AlongGully(_courseSeed, rider.X, riderZ, riderZ + 1) - rider.X) * rider.Speed;
+            float target = along + (rider.LateralSpeed - bend) * arrival * LeadFactor + aim;
             target = Clamp(target, (float)floor.FloorLeftX + FloorMargin, (float)floor.FloorRightX - FloorMargin);
 
-            float x = target, vx = 0f;
+            float x = target, vx = 0f, fall = 0f;
             if (wall)
             {
-                // Off the wall on one side, across to the target as the rider gets there (never past the ridge)
-                float from = target + side * WallAcross * arrival;
+                // Off the edge of the rock on one side, across to the target as the rider gets there
                 x = side < 0f
-                    ? Clamp(from, (float)floor.LeftRidgeX, (float)floor.FloorLeftX)
-                    : Clamp(from, (float)floor.FloorRightX, (float)floor.RightRidgeX);
+                    ? Math.Min((float)floor.RockLeftX + CouloirFaces.Guide + radius + WallGap, (float)floor.FloorLeftX)
+                    : Math.Max((float)floor.RockRightX - CouloirFaces.Guide - radius - WallGap, (float)floor.FloorRightX);
+                fall = (float)(side < 0f ? floor.LeftFaceHeight : floor.RightFaceHeight);
                 vx = Clamp((target - x) / arrival, -MaxAcross, MaxAcross);
             }
 
@@ -222,6 +260,8 @@ namespace Shredsquatch.Modes
                 Z = z,
                 VX = vx,
                 VZ = vz,
+                Across = vx,
+                Fall = fall,
                 Radius = radius,
                 FromWall = wall
             };
@@ -230,7 +270,26 @@ namespace Shredsquatch.Modes
             return true;
         }
 
-        // The gully's own floor at z (it sways down the couloir)
+        /// <summary>
+        /// Where across the slope a boulder will be from the rider when the two draw level (m, + to their
+        /// right), both keeping to the gully as they are now; false when they are not closing. along is how
+        /// far apart they are down the slope now.
+        /// </summary>
+        public bool Meets(in RockfallBoulder b, in AvalancheRider rider, out float along, out float offset)
+        {
+            along = b.Z - rider.Z;
+            offset = 0f;
+            float gain = b.VZ - rider.Speed;
+            if (along * gain >= 0f) return false;
+
+            double riderZ = rider.Z + OriginZ;
+            float here = (float)CourseMap.AlongGully(_courseSeed, b.X, b.Z + OriginZ, riderZ);
+            float bend = (float)(CourseMap.AlongGully(_courseSeed, rider.X, riderZ, riderZ + 1) - rider.X) * rider.Speed;
+            offset = here - rider.X + (b.Across - (rider.LateralSpeed - bend)) * (-along / gain);
+            return true;
+        }
+
+        // The gully's own floor at z (it swings down the couloir)
         private bool FloorAt(in CouloirGully gully, double z, out CouloirGully floor)
         {
             double centre = CourseMap.GullyCentreX(_courseSeed, gully.Cycle, gully.Index, z);
@@ -248,7 +307,7 @@ namespace Shredsquatch.Modes
             float t = ww > 1e-6f ? Clamp(-(dx * wx + dz * wz) / ww, 0f, dt) : 0f;
             float cx = dx + wx * t;
             float cz = dz + wz * t;
-            if (cx * cx + cz * cz < reach * reach)
+            if (cx * cx + cz * cz < reach * reach && b.Fall < OverHead)
             {
                 b.Resolved = true;
                 if (rider.Altitude >= 2f * b.Radius * AvalancheSim.HopClearance)

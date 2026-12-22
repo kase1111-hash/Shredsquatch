@@ -47,8 +47,8 @@ namespace Shredsquatch.Terrain
         public const double SteepFrom = 0.30;
         public const double SteepTo = 0.55;
 
-        /// <summary>The fastest SteepShift changes down the slope, per metre (the couloir's exit: 0.00187).</summary>
-        public const double MaxShiftPerMetre = 0.0019;
+        /// <summary>The fastest SteepShift changes down the slope, per metre (the couloir's exit: 0.00227).</summary>
+        public const double MaxShiftPerMetre = 0.0024;
 
         // The couloir's rock (CourseMap.CouloirRock) shows from the first share and is bare by the second
         public const double CouloirRockFrom = 0.35;
@@ -104,6 +104,9 @@ namespace Shredsquatch.Terrain
         public const double GroomedInside = 2;
         public const double GroomedOutside = 1;
 
+        // A vertex this near (m) a vertical step's own rows is one of them
+        private const double EdgeReach = 0.1;
+
         // The zones' edges, blended as TerrainFeatures grows the rollers and chutes
         private const double ForestFrom = 1800;
         private const double ForestTo = 2200;
@@ -158,6 +161,16 @@ namespace Shredsquatch.Terrain
             return (float)((0.5 + (Columns - 1) * Clamp01(exposure)) / Columns);
         }
 
+        /// <summary>
+        /// The palette's U on snow a groomer has combed (0 to 1): below the first column's centre, down
+        /// to the palette's very edge. The palette is clamped, so the colour is the first column's all
+        /// the way, and SnowGround.shader can tell a groomed run by it and draw the comb's lines there.
+        /// </summary>
+        public static float Combed(float u, double combed)
+        {
+            return u - PlainU * (float)Clamp01(combed);
+        }
+
         /// <summary>The palette's V for a tone (0 to 1): from the first row's centre to the last's.</summary>
         public static float V(double tone)
         {
@@ -185,13 +198,14 @@ namespace Shredsquatch.Terrain
 
         /// <summary>
         /// How much steeper than the bunny slope the course's base slope is at z (CourseMap.Grade less
-        /// BunnyGrade): 0 on the first 600 m, 0.08 on the main slope, up to 0.212 in the couloir's
+        /// BunnyGrade): 0 on the first 600 m, 0.08 on the main slope, up to 0.308 in the couloir's
         /// drop-in. SteepFrom and SteepTo move up by this, so earth shows on ground as much steeper
-        /// than its own slope as it did on the old 0.15 mountain.
+        /// than its own slope as it did on the old 0.15 mountain. Never below 0: on the Alpine Lodge's
+        /// gentler floor earth still waits for the slopes it needs on the bunny slope.
         /// </summary>
         public static double SteepShift(double z)
         {
-            return CourseMap.Grade(z) - CourseMap.BunnyGrade;
+            return Math.Max(0, CourseMap.Grade(z) - CourseMap.BunnyGrade);
         }
 
         /// <summary>How bare the couloir's rock shows at (x, z), 0 to 1: Smooth(CouloirRockFrom, CouloirRockTo, CourseMap.CouloirRock).</summary>
@@ -272,11 +286,13 @@ namespace Shredsquatch.Terrain
             return 1 - TerrainFeatures.Smooth(RunLayout.HalfWidth - GroomedInside, RunLayout.HalfWidth + GroomedOutside, distance);
         }
 
-        /// <summary>How groomed the snow at world (x, z) is, 0 to 1: packed on an open, fenced or lit run.</summary>
+        /// <summary>How groomed the snow at world (x, z) is, 0 to 1: packed on an open, fenced or lit run, along a town's streets and between the trick park's fences.</summary>
         public static double Groomed(int seed, TerrainFeatureSettings s, double x, double z)
         {
             double groomed = TrackRow.At(seed, s, RunLayout.TrackOf(x), z).GroomedAt(x);
-            return CourseMap.SectionAt(z) == CourseSection.Town ? Math.Max(groomed, TownLayout.Packed(seed, x, z)) : groomed;
+            CourseSection section = CourseMap.SectionAt(z);
+            if (section == CourseSection.TrickPark) groomed = Math.Max(groomed, TrickParkLayout.Packed(x, z));
+            return section == CourseSection.Town ? Math.Max(groomed, TownLayout.Packed(seed, x, z)) : groomed;
         }
 
         /// <summary>How much of world (x, z) is the ground of a groomed run's forest bands, 0 to 1.</summary>
@@ -330,6 +346,11 @@ namespace Shredsquatch.Terrain
             bool cellThicket = false;
             double thicketX = 0, thicketZ = 0;
 
+            // The drop cell last looked up, and its drop
+            int dropI = int.MinValue, dropJ = int.MinValue;
+            bool hasDrop = false;
+            DropFeature drop = default;
+
             int i = 0;
             for (int y = 0; y < height; y++)
             {
@@ -338,16 +359,19 @@ namespace Shredsquatch.Terrain
                 double rock = ZoneRock(wz);
                 double shift = SteepShift(wz);
                 double bandCover = BandCover(wz);
-                double iceAmount = GlacierLayout.IceAmount(seed, s, wz);
+                // In the boulder field the ice is creek by creek, so each vertex asks for its own below
+                bool iceVaries = GlacierLayout.IceVariesAcross(s, wz);
+                double iceAmount = iceVaries ? 0 : GlacierLayout.IceAmount(seed, s, 0, wz);
                 double ice = Clamp01(iceAmount);
                 bool iced = iceAmount > 0;
 
-                // The couloir shows its rock; it, the tree line and the mogul field have no scattered
-                // trees or thickets, so no forest floor either
+                // The couloir shows its rock; it and the other treeless sections have no scattered trees
+                // or thickets, so no forest floor either
                 CourseSection section = CourseMap.SectionAt(wz);
                 bool couloir = section == CourseSection.Couloir;
                 bool town = section == CourseSection.Town;
-                bool treeless = iced || town || couloir || section == CourseSection.TreeLine || section == CourseSection.Moguls;
+                bool park = section == CourseSection.TrickPark;
+                bool treeless = iced || CourseMap.HasFlag(section, SectionFlags.Treeless);
                 for (int t = 0; t < tracks.Length; t++)
                 {
                     tracks[t] = TrackRow.At(seed, s, firstTrack + t, wz);
@@ -372,8 +396,26 @@ namespace Shredsquatch.Terrain
                     double slope = Math.Sqrt(gx * gx + gz * gz);
                     double laplacian = (left + right + back + front - 4 * here) * curveScale;
 
+                    // The lip and foot rows of a vertical step stand under its cap and its rock face: the
+                    // step is not a steep slope of earth, and its snow is plain up to the edge
+                    int di = (int)Math.Floor(wx / TerrainFeatures.DropCellX);
+                    int dj = (int)Math.Floor(wz / TerrainFeatures.DropCellZ);
+                    if (di != dropI || dj != dropJ)
+                    {
+                        dropI = di;
+                        dropJ = dj;
+                        hasDrop = TerrainFeatures.TryGetDrop(seed, s, di, dj, out drop);
+                    }
+                    if ((hasDrop && CliffStep.InStep(seed, in drop, wx, wz, EdgeReach))
+                        || SnowEdge.IsBreak(left * heightMultiplier, here * heightMultiplier, right * heightMultiplier, spacing)
+                        || SnowEdge.IsBreak(back * heightMultiplier, here * heightMultiplier, front * heightMultiplier, spacing))
+                    {
+                        slope = 0;
+                        laplacian = 0;
+                    }
+
                     // Wherever trees may stand (TerrainGenerator.IsTreeCleared: not on or beside a run,
-                    // nor where there is any ice, nor in the couloir, the tree line or the mogul field)
+                    // nor where there is any ice, nor in the course's treeless sections)
                     // the groves' share of the forest floor and the thickets' floor and litter
                     // (ThicketFloor); and the bands' floor beside the groomed runs
                     double forest = 0, litter = 0;
@@ -398,12 +440,18 @@ namespace Shredsquatch.Terrain
                     }
                     forest = Math.Max(forest, bandCover * run.BandAt(wx));
 
-                    // The couloir's rock shows through the snow as the litter does
+                    // Broken rock shows through the snow round the foot of the couloir's faces, as the litter does
                     if (couloir) litter = Math.Max(litter, CouloirRockShare(seed, wx, wz));
+
+                    if (iceVaries) ice = Clamp01(GlacierLayout.IceAmount(seed, s, wx, wz));
 
                     double groomed = run.GroomedAt(wx);
                     if (town) groomed = Math.Max(groomed, TownLayout.Packed(seed, wx, wz));
-                    uv[2 * i] = U(ExposureWith(slope, laplacian, rock, groomed, ice, litter, shift));
+                    if (park) groomed = Math.Max(groomed, TrickParkLayout.Packed(wx, wz));
+
+                    // A town's streets are packed by its traffic, and ice takes no comb
+                    double combed = town ? 0 : groomed * (1 - ice);
+                    uv[2 * i] = Combed(U(ExposureWith(slope, laplacian, rock, groomed, ice, litter, shift)), combed);
                     uv[2 * i + 1] = V(Tone(forest, laplacian, groomed));
                 }
             }

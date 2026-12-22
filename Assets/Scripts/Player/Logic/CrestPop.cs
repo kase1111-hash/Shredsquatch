@@ -35,6 +35,16 @@ namespace Shredsquatch.Player
         public const float TouchdownMin = 0.35f;
         public const float TouchdownSlack = 0.05f;
 
+        /// <summary>
+        /// The mountain's own snow steeper than 60 degrees (a normal whose up part is under this) is a wall,
+        /// never ground: riding, the ray would hold the board to a cliff's face all the way down it, and in
+        /// the air it would put the board down on it.
+        /// </summary>
+        public const float StandMinUp = 0.5f;
+
+        /// <summary>True on snow whose normal's up part is ny when it is too steep to stand or ride on.</summary>
+        public static bool TooSteep(float ny) => ny < StandMinUp;
+
         /// <summary>Fast enough to pop.</summary>
         public static bool Fast(float speedKmh) => speedKmh >= MinKmh;
 

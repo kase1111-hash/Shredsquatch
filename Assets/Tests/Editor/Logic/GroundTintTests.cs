@@ -119,7 +119,7 @@ namespace Shredsquatch.Tests.Editor
             int span = Resolution - 1;
             double spacing = ChunkSize / span;
             int rock = 0, floor = 0;
-            foreach ((int cx, int cz) in new[] { (2, 47), (0, 47), (-1, 48) })
+            foreach ((int cx, int cz) in new[] { (2, 52), (0, 52), (-1, 53) })
             {
                 GroundTint.Build(seed, s, cx, cz, ChunkSize, Apron(seed, s, cx, cz), HeightMultiplier, Grove, uv);
                 int i = 0;
@@ -376,6 +376,14 @@ namespace Shredsquatch.Tests.Editor
             Assert.DoesNotThrow(() => GroundTint.Build(1, s, 0, 4, ChunkSize, apron, HeightMultiplier, grove, uv));
         }
 
+        private static bool StepRow(int seed, TerrainFeatureSettings s, double wx, double wz, double left, double right,
+            double back, double front, double here, double spacing)
+        {
+            return CliffStep.InStep(seed, s, wx, wz, 0.1)
+                || SnowEdge.IsBreak(left * HeightMultiplier, here * HeightMultiplier, right * HeightMultiplier, spacing)
+                || SnowEdge.IsBreak(back * HeightMultiplier, here * HeightMultiplier, front * HeightMultiplier, spacing);
+        }
+
         [Test]
         public void Build_MatchesThePointByPointTint()
         {
@@ -385,7 +393,7 @@ namespace Shredsquatch.Tests.Editor
             const int seed = 42;
             var chunks = new[] { (0, 0), (1, 3), (0, 8), (-1, 12), (2, 16), (-1, 20), (1, 20), (-2, 30), (0, 41) };
             var uv = new float[2 * Resolution * Resolution];
-            int groomed = 0, banded = 0, treeRun = 0, iced = 0, bare = 0, forested = 0, hollow = 0, thicketFloor = 0, littered = 0;
+            int groomed = 0, banded = 0, treeRun = 0, iced = 0, bare = 0, forested = 0, hollow = 0, thicketFloor = 0, littered = 0, stepped = 0;
 
             foreach ((int cx, int cz) in chunks)
             {
@@ -411,7 +419,15 @@ namespace Shredsquatch.Tests.Editor
                         double slope = Math.Sqrt(gx * gx + gz * gz);
                         double laplacian = (left + right + back + front - 4 * here) * HeightMultiplier / (spacing * spacing);
 
-                        double ice = GlacierLayout.IceAmount(seed, s, wz);
+                        // A vertical step's rows are plain snow under its cap, not a slope of earth
+                        if (StepRow(seed, s, wx, wz, left, right, back, front, here, spacing))
+                        {
+                            slope = 0;
+                            laplacian = 0;
+                            stepped++;
+                        }
+
+                        double ice = GlacierLayout.IceAmount(seed, s, 0, wz);
                         bool cleared = RunLayout.ClearsTrees(seed, s, wx, wz) || ice > 0;
                         double band = GroundTint.ForestBand(seed, s, wx, wz);
                         double grove = 0, floor = 0, litter = 0;
@@ -425,7 +441,9 @@ namespace Shredsquatch.Tests.Editor
                         double e = GroundTint.Exposure(slope, laplacian, wz, packed, ice, litter);
                         double t = GroundTint.Tone(forest, laplacian, packed);
 
-                        Assert.AreEqual(GroundTint.U(e), uv[2 * i], 1e-6f, $"U of chunk ({cx}, {cz}) vertex ({x}, {y})");
+                        // A groomed run carries the comb in its U, but not a town's streets
+                        double combed = CourseMap.SectionAt(wz) == CourseSection.Town ? 0 : packed * (1 - Math.Min(1, Math.Max(0, ice)));
+                        Assert.AreEqual(GroundTint.Combed(GroundTint.U(e), combed), uv[2 * i], 1e-6f, $"U of chunk ({cx}, {cz}) vertex ({x}, {y})");
                         Assert.AreEqual(GroundTint.V(t), uv[2 * i + 1], 1e-6f, $"V of chunk ({cx}, {cz}) vertex ({x}, {y})");
 
                         if (packed > 0.5) groomed++;
@@ -451,6 +469,7 @@ namespace Shredsquatch.Tests.Editor
             Assert.Greater(thicketFloor, 40, "thicket floors");
             Assert.Greater(littered, 5, "needle litter under the thickets");
             Assert.Greater(hollow, 20, "hollows");
+            Assert.Greater(stepped, 20, "the rows of a cliff's step");
         }
 
         [Test]

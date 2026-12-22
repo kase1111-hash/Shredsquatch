@@ -584,7 +584,7 @@ namespace Shredsquatch.Tests.Editor
         }
 
         // The park lines and the runs, and nothing else that shapes the slope or takes ground (the
-        // chairlifts and slalom courses take ground beside the runs, where these chunks' forest is)
+        // chairlifts, slalom courses and crags take ground beside the runs, where these chunks' forest is)
         private static TerrainFeatureSettings LinesAndRuns()
         {
             return new TerrainFeatureSettings
@@ -597,7 +597,8 @@ namespace Shredsquatch.Tests.Editor
                 Structures = false,
                 Relief = false,
                 Lifts = false,
-                Slalom = false
+                Slalom = false,
+                Crags = false
             };
         }
 

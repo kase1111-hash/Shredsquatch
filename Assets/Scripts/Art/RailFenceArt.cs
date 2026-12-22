@@ -51,7 +51,7 @@ namespace Shredsquatch.Art
                 var b = new ModelBuilder("RailFenceSpan");
                 Post(b);
 
-                b.Paint(RailPart, RailColor);
+                b.Paint(RailPart, RailColor).Texture(ArtTexture.Wood);
                 Rail(b, LowRail);
                 Rail(b, HighRail);
 
@@ -83,7 +83,7 @@ namespace Shredsquatch.Art
         // A squared post, a little narrower at its top, its foot in the snow (no underside: never seen)
         private static void Post(ModelBuilder b)
         {
-            b.Paint(PostPart, MarginWoodArt.BarkColor);
+            b.Paint(PostPart, MarginWoodArt.BarkColor).Texture(ArtTexture.Bark);
 
             float x = PostWidth * 0.5f, tx = PostTopWidth * 0.5f;
             float y0 = -PostFoot, y1 = PostHeight;
@@ -96,11 +96,13 @@ namespace Shredsquatch.Art
             var t11 = new Vec3(tx, y1, tx);
             var t01 = new Vec3(-tx, y1, tx);
 
+            b.Grain(0f, 1f, 0f);
             Quad(b, b00, b10, t10, t00, new Vec3(0f, 0f, -1f));
             Quad(b, b10, b11, t11, t10, new Vec3(1f, 0f, 0f));
             Quad(b, b11, b01, t01, t11, new Vec3(0f, 0f, 1f));
             Quad(b, b01, b00, t00, t01, new Vec3(-1f, 0f, 0f));
             Quad(b, t00, t10, t11, t01, Vec3.Up);
+            b.GrainAsDrawn();
         }
 
         // A three-sided split rail along z at height y: one corner down, so its upper face is flat
@@ -114,9 +116,11 @@ namespace Shredsquatch.Art
             var along = new Vec3(0f, 0f, z1 - z0);
             var start = new Vec3(0f, 0f, z0);
 
+            b.Grain(0f, 0f, 1f);
             Quad(b, start + left, start + right, start + right + along, start + left + along, Vec3.Up);
             Quad(b, start + right, start + down, start + down + along, start + right + along, new Vec3(1f, -1f, 0f));
             Quad(b, start + down, start + left, start + left + along, start + down + along, new Vec3(-1f, -1f, 0f));
+            b.GrainAsDrawn();
         }
 
         // A low ridge along z, from z0 to z1, on a face at height y

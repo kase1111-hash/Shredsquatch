@@ -102,15 +102,18 @@ namespace Shredsquatch.Core
         }
     }
 
-    /// <summary>A board trail: a glowing ribbon laid behind the board while it is on the snow.</summary>
+    /// <summary>
+    /// A board trail, laid behind the board while it is on the snow. What unlocks it and its main
+    /// numbers; the layers it is drawn with and all they do are TrailLooks and TrailPainter.
+    /// </summary>
     public sealed class TrailDefinition : CosmeticDefinition
     {
         public readonly BoardTrailType Type;
         public readonly CosmeticColor Color;
-        public readonly float Glow;         // emission strength: 1 is the colour itself at full brightness
-        public readonly float Width;        // metres at the board; it tapers to nothing
+        public readonly float Glow;         // how brightly it shines beside the others: 1 is the colour itself
+        public readonly float Width;        // metres across its main part: the fire's glow, the rainbow's ribbon, one bolt
         public readonly float Seconds;      // how long each stretch of it stays on the snow
-        public readonly bool CyclesHue;     // the colour runs round the hue wheel instead of staying put
+        public readonly bool CyclesHue;     // its colours drift through the hues instead of staying put
 
         public TrailDefinition(BoardTrailType type, string name, float unlockKm,
             uint color, float glow, float width, float seconds, bool cyclesHue = false) : base(name, unlockKm)
@@ -254,11 +257,9 @@ namespace Shredsquatch.Core
         public static readonly TrailDefinition[] Trails =
         {
             new TrailDefinition(BoardTrailType.None, "None", 0f, 0x000000, 0f, 0f, 0f),
-            // Glow stays near 1: brighter than that only shows with HDR, and without it a
-            // saturated colour pushed past 1 clips toward yellow or white
-            new TrailDefinition(BoardTrailType.Fire, "Fire", 15f, 0xFF6A14, 1f, 0.45f, 0.9f),
-            new TrailDefinition(BoardTrailType.Rainbow, "Rainbow", 20f, 0xFF4040, 1f, 0.4f, 1.4f, true),
-            new TrailDefinition(BoardTrailType.Lightning, "Lightning", 25f, 0xCFEAFF, 1.3f, 0.14f, 0.5f)
+            new TrailDefinition(BoardTrailType.Fire, "Fire", 15f, 0xFF6A14, 1f, 0.95f, 0.9f),
+            new TrailDefinition(BoardTrailType.Rainbow, "Rainbow", 20f, 0xFF4040, 1f, 0.62f, 1.4f, true),
+            new TrailDefinition(BoardTrailType.Lightning, "Lightning", 25f, 0xCFEAFF, 1.3f, 0.16f, 0.5f)
         };
 
         /// <summary>The definition of a skin; a value that is not a skin gives the default one.</summary>

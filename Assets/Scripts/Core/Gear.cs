@@ -1,0 +1,284 @@
+namespace Shredsquatch.Core
+{
+    /// <summary>The picture on the top of the board. Saved by number: add new ones after the last design, below Picture.</summary>
+    public enum BoardTop
+    {
+        Alibi,          // black and white scrawl, a lime eye and a blue splash
+        Sunrise,
+        Pines,
+        Bigfoot,
+        Topo,
+        Retro,
+        Splatter,
+        Aurora,
+        Woodgrain,
+        Hearts,
+        Picture = 100   // the player's own
+    }
+
+    /// <summary>The picture on the underside. Saved by number: add new ones after the last design, below Picture.</summary>
+    public enum BoardBase
+    {
+        Alibi,          // mint to lime, the name down the length of it
+        Racing,
+        Flames,
+        Dots,
+        Waves,
+        Paws,
+        Plaid,
+        Night,
+        Melt,
+        Bolt,
+        Picture = 100   // the player's own
+    }
+
+    /// <summary>What the rider has on his head. Saved by number: add new ones at the end.</summary>
+    public enum HatStyle
+    {
+        OutfitsOwn,     // whatever the outfit comes with
+        Bobble,         // a knit hat with a pom-pom
+        EarFlap,        // knit, with flaps and two braids
+        CuffBeanie,
+        Slouch,
+        Striped,
+        Trapper,        // fur, its flaps tied up
+        Helmet
+    }
+
+    /// <summary>The pieces the player picks a colour for.</summary>
+    public enum GearSlot
+    {
+        Boots,
+        Bindings,
+        Straps,
+        Hat,
+        HatTrim
+    }
+
+    /// <summary>The surfaces of the rider's gear that change with the player's choices: one material each.</summary>
+    public enum GearSurface
+    {
+        BoardTop,
+        BoardBase,
+        BoardEdge,
+        Boots,
+        BootTrim,
+        Bindings,
+        Straps,
+        Metal,
+        Hat,
+        HatTrim,
+        HatShell,       // the helmet's, in the hat's colour
+        HatPom          // the ball on top, in the trim's colour
+    }
+
+    /// <summary>A board design: its name (at most ten letters, for the menu's row) and one line about it.</summary>
+    public sealed class BoardDesign : CosmeticDefinition
+    {
+        public readonly string Blurb;
+
+        public BoardDesign(string name, string blurb) : base(name, 0f)
+        {
+            Blurb = blurb;
+        }
+    }
+
+    /// <summary>A hat: its name and one line about it.</summary>
+    public sealed class HatDefinition : CosmeticDefinition
+    {
+        public readonly HatStyle Type;
+        public readonly string Blurb;
+
+        public HatDefinition(HatStyle type, string name, string blurb) : base(name, 0f)
+        {
+            Type = type;
+            Blurb = blurb;
+        }
+    }
+
+    /// <summary>Two colours that go together on a hat, as 0xRRGGBB: the hat and its trim.</summary>
+    public sealed class HatColorPair : CosmeticDefinition
+    {
+        public readonly uint Main;
+        public readonly uint Trim;
+
+        public HatColorPair(string name, uint main, uint trim) : base(name, 0f)
+        {
+            Main = main;
+            Trim = trim;
+        }
+    }
+
+    /// <summary>
+    /// The rider's gear: which boards, hats and colours there are, and how the player steps through
+    /// them. All of it is free from the start. What was picked is in GearSettings, how it looks in
+    /// GearLook. No UnityEngine.
+    /// </summary>
+    public static class Gear
+    {
+        /// <summary>Every design for the top, in enum order (Tops[(int)design] is that design). The picture is not one of them.</summary>
+        public static readonly BoardDesign[] Tops =
+        {
+            new BoardDesign("ALIBI", "Black and white scrawl with one lime eye."),
+            new BoardDesign("SUNRISE", "The first light over the ridge."),
+            new BoardDesign("PINES", "A forest from nose to tail."),
+            new BoardDesign("BIGFOOT", "Something big walked over it."),
+            new BoardDesign("TOPO", "The mountain, as a map draws it."),
+            new BoardDesign("RETRO", "Fat stripes from the days of long hair."),
+            new BoardDesign("SPLATTER", "Paint, thrown."),
+            new BoardDesign("AURORA", "Green light on a black sky."),
+            new BoardDesign("WOODGRAIN", "Bare wood, as the first boards were."),
+            new BoardDesign("HEARTS", "Soft on the outside.")
+        };
+
+        /// <summary>Every design for the base, in enum order. The picture is not one of them.</summary>
+        public static readonly BoardDesign[] Bases =
+        {
+            new BoardDesign("ALIBI", "Mint to lime, the name down the length of it."),
+            new BoardDesign("RACING", "Checks and stripes."),
+            new BoardDesign("FLAMES", "Hot from the nose back."),
+            new BoardDesign("DOTS", "Big ones and small ones."),
+            new BoardDesign("WAVES", "Rollers, end to end."),
+            new BoardDesign("PAWS", "Tracks somebody left."),
+            new BoardDesign("PLAID", "Flannel for the snow."),
+            new BoardDesign("NIGHT", "Stars and a moon."),
+            new BoardDesign("MELT", "It runs."),
+            new BoardDesign("BOLT", "One streak of lightning.")
+        };
+
+        /// <summary>Every hat, in enum order.</summary>
+        public static readonly HatDefinition[] Hats =
+        {
+            new HatDefinition(HatStyle.OutfitsOwn, "OUTFIT'S OWN", "What the outfit comes with."),
+            new HatDefinition(HatStyle.Bobble, "BOBBLE", "Knit, with a pom-pom that has a life of its own."),
+            new HatDefinition(HatStyle.EarFlap, "EAR FLAPS", "Knit, with warm ears and two braids."),
+            new HatDefinition(HatStyle.CuffBeanie, "BEANIE", "Knit, with a wide cuff."),
+            new HatDefinition(HatStyle.Slouch, "SLOUCH", "Knit, and in no hurry."),
+            new HatDefinition(HatStyle.Striped, "STRIPED", "Knit, in both colours."),
+            new HatDefinition(HatStyle.Trapper, "TRAPPER", "Fur, for the far side of the mountain."),
+            new HatDefinition(HatStyle.Helmet, "HELMET", "For those who read the signs.")
+        };
+
+        /// <summary>Colours for a hat, two and two. The first pair is what a hat has until the player picks.</summary>
+        public static readonly HatColorPair[] HatColors =
+        {
+            new HatColorPair("EMBER", 0xD8432E, 0xF4EBDD),
+            new HatColorPair("GLACIER", 0x2F6FB3, 0xEAF2F8),
+            new HatColorPair("PINE", 0x2F6B4A, 0xE9D8A6),
+            new HatColorPair("MUSTARD", 0xDFA32B, 0x4A3B2E),
+            new HatColorPair("BERRY", 0xA8386E, 0xF6C9D6),
+            new HatColorPair("COAL", 0x33363D, 0x9FD356),
+            new HatColorPair("OATMEAL", 0xD9CBB2, 0x8A5A3B),
+            new HatColorPair("MINT", 0x5FC4A8, 0x23424A),
+            new HatColorPair("GRAPE", 0x5B4A9C, 0xF2B544),
+            new HatColorPair("SNOW", 0xEEF1F5, 0xD8432E)
+        };
+
+        /// <summary>
+        /// The colour of a piece until the player picks one, as 0xRRGGBB. The boots' is only a stand-in:
+        /// unpicked, they keep the outfit's own colour.
+        /// </summary>
+        public static uint DefaultColor(GearSlot slot)
+        {
+            switch (slot)
+            {
+                case GearSlot.Boots: return 0x2A2622;
+                case GearSlot.Bindings: return 0x23262E;
+                case GearSlot.Straps: return 0x3A3F4B;
+                case GearSlot.Hat: return HatColors[0].Main;
+                default: return HatColors[0].Trim;
+            }
+        }
+
+        /// <summary>The top to ride for a saved choice: the choice while it is one, otherwise ALIBI.</summary>
+        public static BoardTop Resolve(BoardTop chosen)
+        {
+            return chosen == BoardTop.Picture || IsIn(Tops, (int)chosen) ? chosen : BoardTop.Alibi;
+        }
+
+        /// <summary>The base for a saved choice: the choice while it is one, otherwise ALIBI.</summary>
+        public static BoardBase Resolve(BoardBase chosen)
+        {
+            return chosen == BoardBase.Picture || IsIn(Bases, (int)chosen) ? chosen : BoardBase.Alibi;
+        }
+
+        /// <summary>The hat for a saved choice: the choice while it is one, otherwise the outfit's own.</summary>
+        public static HatStyle Resolve(HatStyle chosen)
+        {
+            return IsIn(Hats, (int)chosen) ? chosen : HatStyle.OutfitsOwn;
+        }
+
+        /// <summary>
+        /// The top after (+1) or before (-1) the current one, wrapping round. The player's picture comes
+        /// after the last design, and only once there is one.
+        /// </summary>
+        public static BoardTop Next(BoardTop current, int direction, bool hasPicture)
+        {
+            return (BoardTop)Step((int)Resolve(current), (int)BoardTop.Picture, Tops.Length, direction, hasPicture);
+        }
+
+        /// <summary>The base after or before the current one (see the top's overload).</summary>
+        public static BoardBase Next(BoardBase current, int direction, bool hasPicture)
+        {
+            return (BoardBase)Step((int)Resolve(current), (int)BoardBase.Picture, Bases.Length, direction, hasPicture);
+        }
+
+        /// <summary>The hat after (+1) or before (-1) the current one, wrapping round.</summary>
+        public static HatStyle Next(HatStyle current, int direction)
+        {
+            return (HatStyle)Step((int)Resolve(current), -1, Hats.Length, direction, false);
+        }
+
+        /// <summary>
+        /// The colour pair after (+1) or before (-1) the one at index. From colours that are no pair
+        /// (HatColorIndex gives -1) forward is the first pair and back is the last.
+        /// </summary>
+        public static int NextHatColor(int index, int direction)
+        {
+            if (index < 0 || index >= HatColors.Length) return direction < 0 ? HatColors.Length - 1 : 0;
+            return Step(index, -1, HatColors.Length, direction, false);
+        }
+
+        /// <summary>Which pair two colours are, or -1 when the player mixed his own.</summary>
+        public static int HatColorIndex(uint main, uint trim)
+        {
+            for (int i = 0; i < HatColors.Length; i++)
+            {
+                if (HatColors[i].Main == main && HatColors[i].Trim == trim) return i;
+            }
+            return -1;
+        }
+
+        /// <summary>
+        /// The colour of the boots' tongue and trim: a shade of the boot, darker on light boots and
+        /// lighter on dark ones, so that it always shows.
+        /// </summary>
+        public static CosmeticColor TrimOf(CosmeticColor boot)
+        {
+            float light = 0.3f * boot.R + 0.59f * boot.G + 0.11f * boot.B;
+            if (light > 0.35f) return new CosmeticColor(boot.R * 0.5f, boot.G * 0.5f, boot.B * 0.5f);
+            const float Toward = 0.38f;
+            return new CosmeticColor(boot.R + (0.85f - boot.R) * Toward, boot.G + (0.85f - boot.G) * Toward, boot.B + (0.85f - boot.B) * Toward);
+        }
+
+        private static bool IsIn(CosmeticDefinition[] items, int index)
+        {
+            return index >= 0 && index < items.Length;
+        }
+
+        // One stop on through count designs, with picture (its own number) as one more stop after them
+        private static int Step(int current, int picture, int count, int direction, bool hasPicture)
+        {
+            if (direction == 0) return current;
+
+            int stops = hasPicture ? count + 1 : count;
+            int at = current == picture ? count : current;
+            int step = direction > 0 ? 1 : -1;
+            // Off a picture that is gone: forward to the first design, back to the last
+            if (at >= stops) return step > 0 ? 0 : count - 1;
+
+            at = ((at + step) % stops + stops) % stops;
+            return at == count ? picture : at;
+        }
+    }
+}

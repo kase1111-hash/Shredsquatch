@@ -27,6 +27,7 @@
     <Compile Include="$(Scripts)/Core/Constants.cs" />
     <Compile Include="$(Scripts)/Core/GameState.cs" />
     <Compile Include="$(Scripts)/Core/Cosmetics.cs" />
+    <Compile Include="$(Scripts)/Core/Gear.cs" />
     <Compile Include="$(Scripts)/Terrain/TerrainFeatures.cs" />
     <Compile Include="$(Scripts)/UI/Layout/*.cs" />
     <Compile Include="$(Scripts)/Rendering/SkyModel.cs" />

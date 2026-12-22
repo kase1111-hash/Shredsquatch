@@ -23,7 +23,9 @@ namespace Shredsquatch.Sasquatch
         /// <summary>A faster Sasquatch came after a gone spell.</summary>
         Respawned = 3,
         /// <summary>The run's first Sasquatch appeared.</summary>
-        Spawned = 4
+        Spawned = 4,
+        /// <summary>The rider passed another 10 km (ChaseRules.KmPerStep): any Sasquatch is faster from here, and that is paid. Raised by SweatBonus, with or without a Sasquatch about.</summary>
+        SteppedUp = 5
     }
 
     /// <summary>

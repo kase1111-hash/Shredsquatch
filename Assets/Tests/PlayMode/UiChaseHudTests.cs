@@ -79,6 +79,27 @@ namespace Shredsquatch.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator TenKilometres_AreAnnounced_InWordsThatFit()
+        {
+            var title = Node(HudLayout.Announce).GetComponent<UnityEngine.UI.Text>();
+            ChaseEvents.Raise(new ChaseNews(ChaseMoment.GaveUp, 0, 2000, 450f, 0, 1));
+            int size = title.fontSize;
+            bool lost = _hud.IsChaseVisible;
+
+            ChaseEvents.Raise(new ChaseNews(ChaseMoment.SteppedUp, 0, 2000, 300f, 0, 0));
+            Assert.AreEqual(ChaseText.SweatTitle, TextOf(HudLayout.Announce));
+            Assert.AreEqual(ChaseText.SweatSubtitle, TextOf(HudLayout.AnnounceSub));
+            Assert.AreEqual(AnnounceRules.TitleSize(size, title.rectTransform.rect.width, ChaseText.SweatTitle.Length), title.fontSize);
+            Assert.LessOrEqual(title.preferredWidth, title.rectTransform.rect.width, "the words fit the box");
+            Assert.AreEqual(lost, _hud.IsChaseVisible, "it says nothing about the chase meter");
+
+            // The next line is at the layout's own size again
+            ChaseEvents.Raise(new ChaseNews(ChaseMoment.GaveUp, 0, 2000, 450f, 0, 2));
+            Assert.AreEqual(size, title.fontSize);
+            yield return null;
+        }
+
+        [UnityTest]
         public IEnumerator TheFirstSasquatch_KeepsItsLine()
         {
             MethodInfo spawn = typeof(HUDController).GetMethod("OnSasquatchSpawn", BindingFlags.Instance | BindingFlags.NonPublic);

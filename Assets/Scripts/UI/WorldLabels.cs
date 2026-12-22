@@ -131,6 +131,7 @@ namespace Shredsquatch.UI
             if (Instance != this) return;
 
             ToyEvents.Shouted += HandleShouted;
+            CourseOrigin.Shifted += HandleShifted;
             Subscribe();
         }
 
@@ -141,6 +142,7 @@ namespace Shredsquatch.UI
             Instance = null;
 
             ToyEvents.Shouted -= HandleShouted;
+            CourseOrigin.Shifted -= HandleShifted;
             if (_gameManager != null)
             {
                 _gameManager.OnStateChanged -= HandleStateChanged;
@@ -151,6 +153,13 @@ namespace Shredsquatch.UI
             }
 
             if (_canvas != null) Destroy(_canvas.gameObject);
+        }
+
+        // The world moved: the points float on over the place they were won at
+        private void HandleShifted(Vector3 delta)
+        {
+            if (!_built) return;
+            for (int i = 0; i < _popups.Length; i++) _popups[i].World += delta;
         }
 
         private void Subscribe()

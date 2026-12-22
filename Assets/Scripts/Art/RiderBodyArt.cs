@@ -28,6 +28,9 @@ namespace Shredsquatch.Art
         public readonly List<Vec3> Normals = new List<Vec3>();
         public readonly List<int> Triangles = new List<int>();
 
+        /// <summary>One a vertex, for the cloth the piece's outfit gives it (RiderOutfitArt.Fabric).</summary>
+        public readonly List<Vec2> Uvs = new List<Vec2>();
+
         public int TriangleCount => Triangles.Count / 3;
     }
 
@@ -85,6 +88,12 @@ namespace Shredsquatch.Art
         public const float ConformMargin = 0.003f;
 
         public const float HeadRadius = RiderProportions.HeadRadius;
+
+        /// <summary>
+        /// How much of the body one tile of cloth covers, near enough: with the knit's four stitches to a
+        /// tile, stitches of 3 cm, which is what a chunky jumper has to have to be seen from the chase camera.
+        /// </summary>
+        public const float ClothTile = 0.12f;
 
         /// <summary>How far the torso's back reaches behind the hips' axis, at girth 1.</summary>
         public const float TorsoBackDepth = 0.132f;
@@ -231,6 +240,7 @@ namespace Shredsquatch.Art
             BodyMesh thumb = Sphere(1f, 10, 6);
             float angle = -22f * MathF.PI / 180f, cos = MathF.Cos(angle), sin = MathF.Sin(angle);
             int first = mitt.Vertices.Count;
+            foreach (Vec2 uv in thumb.Uvs) mitt.Uvs.Add(new Vec2(uv.X * 0.02f, uv.Y * 0.02f));   // sized for a ball of 1 m
             foreach (Vec3 v in thumb.Vertices)
             {
                 float x = v.X * 0.016f, y = v.Y * 0.028f, z = v.Z * 0.016f;
@@ -263,6 +273,7 @@ namespace Shredsquatch.Art
 
             var mesh = new BodyMesh();
             foreach (Vec3 v in foot.Vertices) mesh.Vertices.Add(new Vec3(v.X, v.Z, v.Y));
+            mesh.Uvs.AddRange(foot.Uvs);
 
             // Swapping two axes mirrors the mesh: turn every triangle round to keep it facing out
             for (int i = 0; i < foot.Triangles.Count; i += 3)
@@ -284,6 +295,7 @@ namespace Shredsquatch.Art
             });
             int first = mesh.Vertices.Count;
             mesh.Vertices.AddRange(shaft.Vertices);
+            mesh.Uvs.AddRange(shaft.Uvs);
             foreach (int index in shaft.Triangles) mesh.Triangles.Add(first + index);
             SmoothNormals(mesh);
             return mesh;
@@ -345,7 +357,37 @@ namespace Shredsquatch.Art
             for (int j = 0; j < sides; j++) Triangle(mesh, lastRing + j, lastRing + (j + 1) % sides, top);
 
             SmoothNormals(mesh);
+            LayCloth(mesh, loft, rings);
             return mesh;
+        }
+
+        // The cloth's UVs. A closed mesh shares the vertices where a tile would have to start again, so the
+        // cloth runs round from the front to the back on either side, a mirror image of itself: the seams
+        // lie down the middle of the front (where a jacket has its zip) and the back, on a whole stitch.
+        private static void LayCloth(BodyMesh mesh, BodyLoft loft, List<BodySection> rings)
+        {
+            float widest = 0f;
+            foreach (BodySection ring in loft.Rings) widest = MathF.Max(widest, (ring.A + ring.B) * 0.5f);
+            float stitches = MathF.Max(2f, MathF.Round(MathF.PI * widest / ClothTile * ArtTextureArt.KnitStitches));
+            float around = stitches / ArtTextureArt.KnitStitches;
+
+            // Up the piece it is measured along the surface, so that a shoulder has its stitches too
+            float v = -loft.StartCap / ClothTile;
+            mesh.Uvs.Add(new Vec2(around * 0.5f, v));
+            BodySection before = new BodySection(loft.Rings[0].Y - loft.StartCap, 0f, 0f);
+            foreach (BodySection ring in rings)
+            {
+                float up = ring.Y - before.Y, across = (ring.A + ring.B - before.A - before.B) * 0.5f;
+                v += MathF.Sqrt(up * up + across * across) / ClothTile;
+                before = ring;
+                for (int j = 0; j < loft.Sides; j++)
+                {
+                    float turn = 2f * j / loft.Sides;                       // 0 in front, 1 behind, 2 in front again
+                    mesh.Uvs.Add(new Vec2(around * (turn <= 1f ? turn : 2f - turn), v));
+                }
+            }
+            v += loft.EndCap / ClothTile;
+            mesh.Uvs.Add(new Vec2(around * 0.5f, v));
         }
 
         /// <summary>A sphere of radius r round the origin, sides round and bands from pole to pole.</summary>
@@ -490,14 +532,7 @@ namespace Shredsquatch.Art
             var fitted = new ArtModel { Name = model.Name };
             foreach (ArtPart part in model.Parts)
             {
-                var moved = new ArtPart
-                {
-                    Name = part.Name,
-                    Color = part.Color,
-                    Emission = part.Emission,
-                    Smoothness = part.Smoothness,
-                    Metallic = part.Metallic
-                };
+                ArtPart moved = part.CopyFinish();
                 for (int i = 0; i + 2 < part.Vertices.Count; i += 3)
                 {
                     Vec3 a = ConformPoint(socket, part.Vertices[i], girth);
@@ -506,6 +541,7 @@ namespace Shredsquatch.Art
                     Vec3 face = Vec3.Cross(b - a, c - a);
                     if (face.Length < 1e-10f) continue;     // squashed flat: nothing left to draw
                     Vec3 normal = face.Normalized();
+                    moved.CarryUvs(part, i, 3);
                     moved.Vertices.Add(a);
                     moved.Vertices.Add(b);
                     moved.Vertices.Add(c);
@@ -513,6 +549,7 @@ namespace Shredsquatch.Art
                     moved.Normals.Add(normal);
                     moved.Normals.Add(normal);
                 }
+                if (moved.CreaseDegrees > 0f) ArtSmoothing.Apply(moved, moved.CreaseDegrees);
                 fitted.Parts.Add(moved);
             }
             return fitted;

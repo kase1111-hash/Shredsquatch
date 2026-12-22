@@ -1,0 +1,106 @@
+using UnityEngine;
+using Shredsquatch.Core;
+using Shredsquatch.Player;
+using Shredsquatch.Terrain;
+
+namespace Shredsquatch.Sasquatch
+{
+    /// <summary>
+    /// The chase while the rider is in a building: the Sasquatch stands where it is, outside, until the
+    /// rider has been out again for a moment, then comes on round the building (LodgeVisit).
+    /// </summary>
+    public partial class SasquatchAI
+    {
+        private readonly LodgeVisit _lodge = new LodgeVisit();
+
+        private const float RoundLookAhead = 40f;   // metres down the mountain it runs for beside the building
+
+        /// <summary>The rider is in a building (or only just out): it waits, and no gap, catch or clock moves.</summary>
+        public bool IsWaitingOutside => _lodge.Held;
+
+        /// <summary>
+        /// One frame of the rider being indoors or not. True while it waits: the caller does nothing else.
+        /// Hunting, called by Update; while its object is switched off, by TickGone.
+        /// </summary>
+        private bool WaitsForTheLodge(float dt)
+        {
+            bool was = _lodge.Held;
+            IndoorZone zone = IndoorZone.Current;
+            float gap = _isActive && _player != null ? _player.position.z - transform.position.z : _gap;
+            if (_lodge.Step(zone != null, gap, zone != null ? CourseOrigin.CourseZ(zone.WorldEndZ) : 0.0, dt))
+            {
+                if (_isActive) StandStill(dt);
+                return true;
+            }
+
+            if (was && _isActive) ComeRoundTheLodge();
+            return false;
+        }
+
+        /// <summary>It stands and gets its breath back: nothing of it carries through the walls.</summary>
+        private void StandStill(float dt)
+        {
+            _velocity = Vector3.zero;
+            _currentSpeed = 0f;
+            if (_snowTrail != null)
+            {
+                var emission = _snowTrail.emission;
+                emission.enabled = false;
+            }
+            if (_proximityAudio != null)
+            {
+                _proximityAudio.volume = Mathf.MoveTowards(_proximityAudio.volume, 0f, BreathFadeRate * dt);
+                if (_proximityAudio.volume <= 0f && _proximityAudio.isPlaying) _proximityAudio.Pause();
+            }
+        }
+
+        /// <summary>The rider is out: the hunt goes on straight up the course, at its pace, beside the building.</summary>
+        private void ComeRoundTheLodge()
+        {
+            if (_player == null) return;
+
+            Vector3 rider = _player.position;
+            float z = rider.z - _lodge.ExitGap;
+            float x = RoundTheLodge(rider.x, z);
+            PlaceAt(x, GroundY(x, z, rider.y), CourseOrigin.CourseZ(rider.z) - _lodge.ExitGap);
+            _leap.Reset();
+            LookAtPlayerHorizontally();
+
+            _gap = _lodge.ExitGap;
+            _stuck.Restart();
+            _targetPace = ChaseRules.Pace(RunKm(), _cycle.Generation, _gap, RiderDown(), GradeHere());
+            _currentSpeed = _targetPace;
+            _currentDistance = Vector3.Distance(transform.position, rider);
+        }
+
+        /// <summary>x, moved outside the last building ridden through while z (world) is still beside it.</summary>
+        private float RoundTheLodge(float x, float z)
+        {
+            return (float)_lodge.RoundX(x, CourseOrigin.CourseZ(z));
+        }
+
+        // Whether the mountain has the course's couloir, whose bends the chase follows
+        private bool FollowsGullies => _terrain != null && _terrain.Features != null && _terrain.Features.Enabled && _terrain.Features.Sections;
+
+        /// <summary>Where it runs to from a position: the rider, round a crag in between, or down the rider's gully (GullyChase), or down past the side of the building it is beside.</summary>
+        private Vector3 RunTo(Vector3 from)
+        {
+            if (!_lodge.Beside(CourseOrigin.CourseZ(from.z)))
+            {
+                Vector3 rider = _player.position;
+                if (!FollowsGullies || !GullyChase.TrySteer(_terrain.Seed, from.x, CourseOrigin.CourseZ(from.z), rider.x,
+                    CourseOrigin.CourseZ(rider.z), out double toX, out double toZ)) return RoundACrag(from, rider);
+                return new Vector3((float)toX, from.y, CourseOrigin.WorldZ(toZ));
+            }
+            return new Vector3(RoundTheLodge(from.x, from.z), from.y, from.z + RoundLookAhead);
+        }
+
+        /// <summary>The rider, or beside the crag that stands between (CragLayout.TryWayRound): it does not run through rock.</summary>
+        private Vector3 RoundACrag(Vector3 from, Vector3 rider)
+        {
+            if (_terrain == null || !CragLayout.TryWayRound(_terrain.Seed, _terrain.Features, from.x, CourseOrigin.CourseZ(from.z),
+                rider.x, CourseOrigin.CourseZ(rider.z), out double x, out double z)) return rider;
+            return new Vector3((float)x, from.y, CourseOrigin.WorldZ(z));
+        }
+    }
+}

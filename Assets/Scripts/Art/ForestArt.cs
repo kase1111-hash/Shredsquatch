@@ -136,6 +136,7 @@ namespace Shredsquatch.Art
             ArtPart spruce = AddPart(forest.Canopy, SprucePart, SpruceGreen);
             ArtPart fir = AddPart(forest.Canopy, FirPart, FirGreen);
             ArtPart bark = AddPart(forest.Understorey, BarkPart, Bark);
+            bark.Texture = ArtTexture.Bark;
             ArtPart sapling = AddPart(forest.Understorey, SaplingPart, FirGreen);
             ArtPart snow = AddPart(forest.Understorey, GroundScatter.SnowPart, Snow, 0.3f);
             if (trees == null || trees.Count == 0 || groundHeight == null) return forest;
@@ -181,6 +182,7 @@ namespace Shredsquatch.Art
                     else if (from.Name == FirPart) to = fir;
                     else to = pine;
 
+                    to.CarryUvs(from, 0, from.Vertices.Count);
                     for (int v = 0; v < from.Vertices.Count; v++)
                     {
                         Vec3 a = from.Vertices[v];
@@ -283,7 +285,7 @@ namespace Shredsquatch.Art
         private static void Conifer(ModelBuilder b, ref ArtRandom random, float height, float spread, int tiers, int sides,
             float tierTop, float taper, float snowFrom, float trunkRadius, int trunkSides, string part, ArtColor green)
         {
-            b.Paint(BarkPart, Bark).Tube(new Vec3(0f, -TrunkFoot, 0f), new Vec3(0f, height * TrunkTop, 0f), trunkRadius,
+            b.Paint(BarkPart, Bark).Texture(ArtTexture.Bark).Tube(new Vec3(0f, -TrunkFoot, 0f), new Vec3(0f, height * TrunkTop, 0f), trunkRadius,
                 trunkRadius * 0.65f, trunkSides, false, false);
 
             float crownBase = height * CrownLow;
@@ -367,7 +369,7 @@ namespace Shredsquatch.Art
         private static void Broadleaf(ModelBuilder b, ref ArtRandom random, float height, int variant)
         {
             float fork = height * 0.5f;
-            b.Paint(BarkPart, Bark);
+            b.Paint(BarkPart, Bark).Texture(ArtTexture.Bark);
             b.Tube(new Vec3(0f, -TrunkFoot, 0f), new Vec3(0f, fork, 0f), 0.22f, 0.13f, 6, false, false);
             b.Tube(new Vec3(0f, fork, 0f), new Vec3(random.Range(-0.3f, 0.3f), height, random.Range(-0.3f, 0.3f)), 0.13f, 0f, 4,
                 false, false);
@@ -378,7 +380,7 @@ namespace Shredsquatch.Art
                 float yaw = 360f / limbs * i + random.Range(-20f, 20f);
                 Vec3 from = new Vec3(0f, fork * random.Range(0.6f, 1.0f), 0f);
                 Vec3 to = from + Heading(yaw, random.Range(32f, 52f)) * (height * random.Range(0.36f, 0.48f));
-                b.Paint(BarkPart, Bark).Tube(from, to, 0.10f, 0f, 4, false, false);
+                b.Paint(BarkPart, Bark).Texture(ArtTexture.Bark).Tube(from, to, 0.10f, 0f, 4, false, false);
 
                 for (int k = 0; k < 2; k++)
                 {
