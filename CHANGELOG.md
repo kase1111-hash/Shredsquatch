@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The mouse turns the view and spins the rider at the same speed however
+  finely a browser draws the page (`MouseTravel`, `WebPage.DrawingRatio`)
+- The clock and the distance of a run are taken after the rider has moved in
+  a frame, not before, so they are of the same moment as what is on the
+  screen (`GameManager`, execution order 5)
+- The gable ends of the log lodges and the cabins no longer show through
+  their roofs (`LodgeArt`, `CabinArt`)
 - The mountain no longer shakes far down a long run. Every 4,096 m the whole
   world is moved back under the rider at a quiet moment on the snow, so
   positions keep their precision however long a run lasts (`CourseOrigin`,
@@ -234,8 +241,49 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **The main lodge**, near the end of every course cycle: ride in at the front
-  doors, through a lobby with a fireplace and down an open hall of shops, and
+- **MY GEAR**, a page beside Settings on the title and pause pages, where the
+  player puts the board together. Everything on it is free from the start, is
+  saved, and shows at once on a turning picture of the rider that goes to the
+  board, the feet or the head as the cursor does (`GameFlowUI.Gear`, `Gear`,
+  `GearSettings`, `GearLook`)
+- Ten designs for the top of the board (ALIBI, SUNRISE, PINES, BIGFOOT, TOPO,
+  RETRO, SPLATTER, AURORA, WOODGRAIN, HEARTS) and ten for its base (ALIBI,
+  RACING, FLAMES, DOTS, WAVES, PAWS, PLAID, NIGHT, MELT, BOLT), all painted in
+  code (`BoardGraphics`)
+- **Your own picture** on the top, the base or both: a JPG or a PNG of up to
+  25 MB, or a WebP in a browser, dragged, zoomed, turned and flipped into
+  place under the board's outline. It never leaves the device
+  (`GearPictures`, `BoardFit`, `PicturePicker`)
+- A colour wheel, with bars for keys and gamepads, for the boots, the
+  bindings, the straps, the hat and its trim (`ColourWheel`)
+- **Hats**: a bobble hat, one with ear flaps and braids, a beanie, a slouch, a
+  striped one, a fur trapper and a helmet, in ten pairs of colours or any two
+  of your own. Pom-poms and braids swing with the ride (`HatArt`, `HatBounce`)
+- A modelled snowboard with a sidecut, turned-up ends and a steel edge,
+  bindings with high backs, straps and ratchets, and boots with laces, under
+  every outfit but the Toy Soldier's (`BoardArt`, `BindingArt`, `BootArt`)
+- **Snow with a surface**: grain and glinting crystals near the rider, wind
+  ripples and soft patches further off, and corduroy on the groomed runs. The
+  glacier's ice has pale cracks and grain (`SnowGround`, `SnowTile`)
+- **Snow dust** behind the board, more in a hard carve or a brake, round every
+  landing and over a fall. Powder gives the most, ice none (`SnowDust`,
+  `DustCloud`)
+- Quiet textures, made in code, for wood, bark, rock, brick, shingles and
+  concrete, and for knit, rib, fleece and weave on the clothes
+  (`ArtTextureArt`)
+- **Crags**: broken ridges of rock 9-22 m high on the mountain from 600 m
+  down, on the glacier, in the boulder field and the moguls, behind the trick
+  park's fences and beside the Alpine Lodge. They come to a point uphill, so a
+  rider heading straight down slides past; only steering into one at more than
+  40 km/h is a wipeout. Avalanche Mode's boulders break on them (`CragLayout`,
+  `CragArt`)
+- **SMOOTH EDGES** on the display page, on by default. In a browser it
+  smooths the edges of the view and draws up to two pixels for each CSS px. A
+  phone that falls under 28 frames a second steps down by itself
+  (`ViewSurface`, `ViewSharpness`, `ViewGuard`)
+
+- **The Alpine Lodge**, near the end of every course cycle: ride in at the
+  front doors, through a lobby with a fireplace and down an open hall of shops, and
   out to the slopes on the far side. A garden lane and a lane past two floors
   of guest rooms run beside the hall, and they meet in two courtyards. Ramps lead
   up to roofs with gaps and ridge beams, three shops can be ridden through in
@@ -269,7 +317,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A display page in Settings with a frame rate limit of 60 (the default), 120
   or 240 and an FPS counter, off by default (`FrameRateLimiter`, `FpsCounter`)
 - Rows of signs and a banner for the boulder field, the cliffs, the trick park
-  and the main lodge, as for the other sections
+  and the Alpine Lodge, as for the other sections
 - Animals live in the tree line and the mogul field of every course cycle as
   well as on the mountain, with one bear a cycle in the tree line
   (`WildlifeRange`)
@@ -1249,8 +1297,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The lodge at the foot of the trick park is the Alpine Lodge, on its signs
+  and its banner too
+- The board trails are drawn anew. Fire licks up off both edges of the board
+  and throws embers, Rainbow is a floating ribbon of six soft bands, and
+  Lightning is two forked bolts over charged snow. They start under the
+  board, can be seen through, cover the snow by day and glow at night. What
+  unlocks them is as it was (`TrailFx`, `TrailPainter`)
+- The Classic rider wears a bobble hat in place of the white helmet, a gaiter,
+  and a jacket and gloves in knit, and has a nose and a smile. The Lost Hiker
+  is in knit too, and the Snow Bunny in fleece
+- Outfits no longer bring a board or boots of their own, the Toy Soldier
+  aside: the board is the player's, and the boots take the outfit's colour
+  until one is picked
+- The other riders' boards have the new board's outline
+- The log lodges have shingled roofs and brick chimneys
+- The foothills end in broken, pointed peaks, with the trees lower on them
+  (`SkyFoothills`), and the sky and its haze have stronger colours
+- Shadows have soft edges on the Medium quality level, which the web build
+  uses
+- The High quality level no longer makes a depth and an opaque texture that
+  nothing read
+
 - The course cycle is 10,360 m long with nine sections: town, glacier, boulder
-  field, couloir, tree line, cliffs, trick park, main lodge and moguls. The
+  field, couloir, tree line, cliffs, trick park, Alpine Lodge and moguls. The
   first glacier is at 10.2 km, the first boulder field at 11.64 km, the
   couloir at 12.64 km, the tree line at 14.04 km, the cliffs at 15.44 km, the
   park at 16.64 km, the lodge at 17.44 km and the moguls at 18.16 km. All that
@@ -1568,6 +1638,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 
+- The Trail Fire, Trail Rainbow and Trail Lightning shaders and their
+  materials, which no object used, and `ShaderManager`'s fields for them
+- Particle fields of `CrashHandler` and `PlayerController` that nothing filled
 - The unused `SasquatchSkin` ScriptableObject, replaced by `Cosmetics`
 - `MainMenuController`, `PauseMenuController`, `GameOverScreen`,
   `TutorialController` and `AchievementNotification`: never in the scene,
