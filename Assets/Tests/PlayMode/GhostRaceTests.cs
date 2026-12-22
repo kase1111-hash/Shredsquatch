@@ -4,6 +4,7 @@ using UnityEngine;
 using UnityEngine.TestTools;
 using Shredsquatch.Core;
 using Shredsquatch.Modes;
+using Shredsquatch.UI;
 
 namespace Shredsquatch.Tests.PlayMode
 {
@@ -18,6 +19,19 @@ namespace Shredsquatch.Tests.PlayMode
         private const float Frame = 1f / 60f;
         private const float Pace = 20f;     // m/s, the recorded run's
 
+        /// <summary>Rides on in Update, as the physics does, and sees how far ahead the last frame showed the ghost.</summary>
+        public sealed class Mover : MonoBehaviour
+        {
+            public GhostRace Race;
+            public float Ahead;
+
+            private void Update()
+            {
+                Ahead = Race.Position.z - transform.position.z;
+                transform.position += new Vector3(0f, 0f, Pace * Time.deltaTime);
+            }
+        }
+
         private static readonly string[] Kept = { "PlayerProgress", GhostTapeStore.Key };
 
         private readonly string[] _saved = new string[Kept.Length];
@@ -25,6 +39,7 @@ namespace Shredsquatch.Tests.PlayMode
         private GameManager _manager;
         private GameObject _rider;
         private GhostRace _race;
+        private GameObject _hudObj;
 
         [UnitySetUp]
         public IEnumerator SetUp()
@@ -51,6 +66,7 @@ namespace Shredsquatch.Tests.PlayMode
         {
             Time.captureDeltaTime = _savedCaptureDeltaTime;
             Time.timeScale = 1f;
+            if (_hudObj != null) Object.Destroy(_hudObj);
             Object.Destroy(_race.gameObject);
             Object.Destroy(_manager.gameObject);
             Object.Destroy(_rider);
@@ -117,6 +133,50 @@ namespace Shredsquatch.Tests.PlayMode
             Assert.IsFalse(_race.IsShown);
             _manager.EndRun(RunEndReason.Caught);
             Assert.AreSame(tape, _manager.BestTape, "a storm is not the mountain");
+        }
+
+        [UnityTest]
+        public IEnumerator UnevenFrames_DoNotShakeIt()
+        {
+            yield return Record(8f);
+            Restart(GameMode.Ghost);
+            yield return Slide(1f, Pace - 5f);      // near enough ahead to be drawn exactly where it is
+
+            Mover mover = _rider.AddComponent<Mover>();
+            mover.Race = _race;
+            for (int i = 0; i < 30; i++) yield return null;
+            float first = mover.Ahead;
+            Assert.AreEqual(5f, first, 1f);
+            for (int i = 0; i < 80; i++)
+            {
+                Time.captureDeltaTime = i % 2 == 0 ? 2f * Frame : Frame;
+                yield return null;
+                Assert.AreEqual(first, mover.Ahead, 0.12f, "frame " + i);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator TheWin_WaitsForTheLineThatIsUp_AndIsSaidOnce()
+        {
+            yield return Record(3.5f);
+            _hudObj = new GameObject("HUD");
+            HUDController hud = _hudObj.AddComponent<HUDController>();
+            yield return null;
+            Restart(GameMode.Ghost);
+            yield return Slide(2f, 25f);
+            Assert.IsFalse(_race.Standing.IsBeaten);
+            Assert.IsFalse(hud.IsAnnouncing);
+
+            // A section's banner is up as the rider passes the place where the best run ended
+            Assert.IsTrue(hud.AnnounceAs(AnnounceSource.Course, "A LINE", null, 1.5f, Color.white));
+            yield return Slide(1f, 25f);
+            Assert.IsTrue(_race.Standing.IsBeaten);
+            Assert.IsTrue(hud.IsAnnouncing);
+
+            yield return Slide(1f, 25f);
+            Assert.IsTrue(hud.IsAnnouncing, "that line is over: this one is the win");
+            yield return Slide(GhostText.BannerSeconds, 25f);
+            Assert.IsFalse(hud.IsAnnouncing, "said once");
         }
 
         [UnityTest]

@@ -24,7 +24,6 @@ namespace Shredsquatch.Modes
         private const float SnapMetres = 12f;           // the rider moved this far in a frame: put somewhere else
 
         private const float HeadingRate = 5f;           // 1/s: the view swinging round
-        private const float ChaseBack = 4.5f;           // how far the chase camera hangs behind the rider (m)
         private const float BodyMiddle = 0.9f;          // m over its feet
         private const float ViewShare = 0.85f;          // of half the view's height, for keeping it in from the bottom
 
@@ -52,6 +51,7 @@ namespace Shredsquatch.Modes
         private GhostTape _tape;
         private bool _failed;
         private bool _snap = true;
+        private bool _sayWon;       // the win has still to be announced
 
         private int _groundMask;
         private int _triggerMask;
@@ -140,6 +140,7 @@ namespace Shredsquatch.Modes
             IsRacing = false;
             _tape = null;
             _snap = true;
+            _sayWon = false;
             _standing.Reset();
             _side.Reset();
             if (_figure != null) _figure.SetVisible(false);
@@ -195,6 +196,7 @@ namespace Shredsquatch.Modes
             float dt = Time.deltaTime;
             double seconds = gm.CurrentRun.RunSeconds;
             Announce(_standing.Step(_tape, seconds, gm.RunMetres, dt));
+            if (_sayWon) AnnounceWin();
 
             if (_failed || _figure == null || _rider == null) return;
             if (_standing.Presence <= 0.0)
@@ -276,7 +278,13 @@ namespace Shredsquatch.Modes
             bool chase = _view != null && _view.ShowsChase;
 
             float heading = RiderHeading();
-            float down = 0f, half = 37f * Mathf.Deg2Rad, aspect = 1.6f, over = 1.6f;
+            float down = 0f, half = 37f * Mathf.Deg2Rad, aspect = 1.6f, over = 1.6f, back = 0f, right = 0f;
+            if (chase)
+            {
+                // As the view places itself, not from where the camera is: that is still last frame's place
+                back = _view.ChaseBehind;
+                right = _view.ChaseAside;
+            }
             if (camera != null)
             {
                 Vector3 look = camera.transform.forward;
@@ -292,7 +300,8 @@ namespace Shredsquatch.Modes
             float ghostFeet = _snap ? rider.y : (float)_flight.Height;
             return new GhostView
             {
-                Back = chase ? ChaseBack : 0.0,
+                Back = back,
+                Right = right,
                 TanHalfAcross = Mathf.Tan(half) * aspect,
                 Heading = _heading,
                 Over = rider.y + over - (ghostFeet + BodyMiddle),
@@ -445,9 +454,10 @@ namespace Shredsquatch.Modes
             return Quaternion.Euler(_pitch, _yaw, _roll);
         }
 
-        private static void Announce(GhostNews news)
+        private void Announce(GhostNews news)
         {
             if (news == GhostNews.None) return;
+            if (news == GhostNews.Beaten) _sayWon = true;
             HUDController hud = HUDController.Instance;
             if (hud == null) return;
 
@@ -459,14 +469,19 @@ namespace Shredsquatch.Modes
                 case GhostNews.GhostPassed:
                     hud.AnnounceAs(AnnounceSource.Course, GhostText.GhostPassed, null, GhostText.BannerSeconds, UiFactory.ToColor(UI.Layout.UiColors.Warning));
                     break;
-                case GhostNews.Beaten:
-                    // The HUD's own "NEW BEST!" comes at the same place when the tape is of the best run there was
-                    if (!hud.IsAnnouncing)
-                    {
-                        hud.AnnounceAs(AnnounceSource.Course, GhostText.Won, GhostText.WonSubtitle, GhostText.BannerSeconds, UiFactory.ToColor(UI.Layout.UiColors.Gold));
-                    }
-                    break;
             }
+        }
+
+        /// <summary>
+        /// The win is said once, and waits for whatever line is up: the HUD's own "NEW BEST!" comes at the
+        /// same place when the tape is of the best run there was.
+        /// </summary>
+        private void AnnounceWin()
+        {
+            HUDController hud = HUDController.Instance;
+            if (hud == null || hud.IsAnnouncing) return;
+            _sayWon = !hud.AnnounceAs(AnnounceSource.Course, GhostText.Won, GhostText.WonSubtitle, GhostText.BannerSeconds,
+                UiFactory.ToColor(UI.Layout.UiColors.Gold));
         }
     }
 }
