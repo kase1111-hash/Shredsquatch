@@ -167,7 +167,7 @@ namespace Shredsquatch.Tests.Editor
             {
                 foreach (ArtPart part in model.Parts) Assert.IsTrue(GearLook.TryGetSurface(part.Name, out _), part.Name);
             }
-            Assert.IsFalse(GearLook.TryGetSurface(HatArt.ShellPart, out _), "the helmet's shell keeps its own colour");
+            Assert.IsTrue(GearLook.TryGetSurface(HatArt.ShellPart, out _), "the helmet takes the hat's colour");
         }
     }
 }

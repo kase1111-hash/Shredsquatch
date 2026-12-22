@@ -46,7 +46,7 @@ namespace Shredsquatch.Tests.Editor
                 Assert.Greater(loose.TriangleCount, 0);
                 foreach (ArtPart part in loose.Parts)
                 {
-                    CollectionAssert.Contains(new[] { "Hat", "HatTrim" }, part.Name);
+                    CollectionAssert.Contains(new[] { "Hat", "HatTrim", "HatPom" }, part.Name);
                     CheckCloth(part);
                 }
             }

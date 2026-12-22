@@ -6,13 +6,13 @@ namespace Shredsquatch.Art
     /// <summary>
     /// The hats, in the Head socket's space: the middle of the head, facing +Z. A hat is its crown, and
     /// where it has them a pom-pom and two braids, which are models of their own because they swing
-    /// (HatBounce). "Hat" and "HatTrim" wear GearLook's materials, whose knit and rib need the texture
-    /// set on the paint; "Shell" is the helmet's own. For now every hat is one plain dome.
+    /// (HatBounce). Every part wears one of GearLook's materials; the knit, the rib and the pom's fleece
+    /// need the texture set on the paint. For now every hat is one plain dome.
     /// </summary>
     public static class HatArt
     {
         /// <summary>The parts by name.</summary>
-        public const string HatPart = "Hat", TrimPart = "HatTrim", ShellPart = "Shell";
+        public const string HatPart = "Hat", TrimPart = "HatTrim", ShellPart = "Shell", PomPart = "HatPom";
 
         private const float Radius = RiderProportions.HeadRadius + 0.015f;
         private const float BrimHeight = 0.02f;
@@ -41,7 +41,7 @@ namespace Shredsquatch.Art
             if (style != HatStyle.Bobble && style != HatStyle.Striped) return null;
 
             var b = new ModelBuilder("HatPom" + style);
-            b.Paint(TrimPart, Color(1)).Soft(Crease).Texture(ArtTexture.Rib);
+            b.Paint(PomPart, Color(1)).Soft(Crease).Texture(ArtTexture.Fleece);
             b.Ball(PomRadius, 1);
             return b.Build();
         }

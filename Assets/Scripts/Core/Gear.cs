@@ -67,7 +67,9 @@ namespace Shredsquatch.Core
         Straps,
         Metal,
         Hat,
-        HatTrim
+        HatTrim,
+        HatShell,       // the helmet's, in the hat's colour
+        HatPom          // the ball on top, in the trim's colour
     }
 
     /// <summary>A board design: its name (at most ten letters, for the menu's row) and one line about it.</summary>

@@ -24,7 +24,7 @@ namespace Shredsquatch.Player
         // A face being fitted may be drawn smaller, to keep up with the finger; never this small
         private const int MinFitWidth = 16;
 
-        private const int SurfaceCount = (int)GearSurface.HatTrim + 1;
+        private const int SurfaceCount = (int)GearSurface.HatPom + 1;
 
         // What is on a face's texture, where it is not the number of a design
         private const int Nothing = -1;
@@ -118,6 +118,8 @@ namespace Shredsquatch.Player
                 case BindingArt.MetalPart: surface = GearSurface.Metal; return true;
                 case HatArt.HatPart: surface = GearSurface.Hat; return true;
                 case HatArt.TrimPart: surface = GearSurface.HatTrim; return true;
+                case HatArt.ShellPart: surface = GearSurface.HatShell; return true;
+                case HatArt.PomPart: surface = GearSurface.HatPom; return true;
                 default: surface = GearSurface.Metal; return false;
             }
         }
@@ -162,6 +164,7 @@ namespace Shredsquatch.Player
                 case GearSurface.BootTrim: smoothness = 0.25f; break;
                 case GearSurface.Bindings: smoothness = 0.4f; break;
                 case GearSurface.Straps: smoothness = 0.35f; break;
+                case GearSurface.HatShell: smoothness = 0.6f; break;
                 default: smoothness = 0.1f; break;
             }
             if (material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", smoothness);
@@ -182,6 +185,7 @@ namespace Shredsquatch.Player
             {
                 case GearSurface.Hat: return ArtTexture.Knit;
                 case GearSurface.HatTrim: return ArtTexture.Rib;
+                case GearSurface.HatPom: return ArtTexture.Fleece;
                 default: return ArtTexture.None;
             }
         }
@@ -202,8 +206,10 @@ namespace Shredsquatch.Player
                     return;
                 case GearSurface.Bindings: SetColor(surface, Hex(GearSettings.GetColor(GearSlot.Bindings))); return;
                 case GearSurface.Straps: SetColor(surface, Hex(GearSettings.GetColor(GearSlot.Straps))); return;
-                case GearSurface.Hat: SetColor(surface, Hex(GearSettings.GetColor(GearSlot.Hat))); return;
-                case GearSurface.HatTrim: SetColor(surface, Hex(GearSettings.GetColor(GearSlot.HatTrim))); return;
+                case GearSurface.Hat:
+                case GearSurface.HatShell: SetColor(surface, Hex(GearSettings.GetColor(GearSlot.Hat))); return;
+                case GearSurface.HatTrim:
+                case GearSurface.HatPom: SetColor(surface, Hex(GearSettings.GetColor(GearSlot.HatTrim))); return;
             }
         }
 
