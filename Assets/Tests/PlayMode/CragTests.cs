@@ -152,7 +152,7 @@ namespace Shredsquatch.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator At100Kmh_OntoItsPoint_TheRiderSlidesPast([Values(-1.5f, 0.8f, 2f)] float beside)
+        public IEnumerator At100Kmh_OntoItsPoint_TheRiderSlidesPast([Values(-1.5f, 0f, 0.8f, 2f)] float beside)
         {
             Crag c = OneCrag();
             yield return Build(c);

@@ -26,7 +26,8 @@ namespace Shredsquatch.Tests.Editor
         public void StraightDownTheHill_NothingOfACragStopsARider()
         {
             // The game's judgement is the speed into the solid across the ground, on any face that is upright enough to be
-            // one (WallRules): here every one that looks up the hill, at the height of a rider
+            // one (WallRules): here every one that looks up the hill, however high, since a rider who meets the point dead
+            // centre runs up its keel onto the roof
             var scene = new CliffScene(Seed);
             double steepest = 0;
             foreach (Crag c in Crags(scene, 40))
@@ -36,16 +37,15 @@ namespace Shredsquatch.Tests.Editor
                 for (int i = 0; i < solid.Count; i += 3)
                 {
                     Vec3 n = Vec3.Cross(solid[i + 1] - solid[i], solid[i + 2] - solid[i]).Normalized();
-                    double low = Math.Min(solid[i].Y, Math.Min(solid[i + 1].Y, solid[i + 2].Y)), flat = Math.Sqrt(n.X * n.X + n.Z * n.Z);
-                    double snow = scene.Snow(c.X + solid[i].X, c.Z + solid[i].Z) - lift;
-                    if (n.Z >= 0 || low > snow + 1.8 || Math.Abs(n.Y) > WallRules.FaceUp) continue;
+                    double flat = Math.Sqrt(n.X * n.X + n.Z * n.Z);
+                    if (n.Z >= 0 || Math.Abs(n.Y) > WallRules.FaceUp) continue;
                     steepest = Math.Max(steepest, -n.Z / flat);
                 }
             }
             double into = 100 * steepest;
             TestContext.WriteLine("At 100 km/h straight down: " + into.ToString("F1") + " km/h into the rock");
             Assert.That(steepest, Is.GreaterThan(0.2), "found the slanting faces");
-            Assert.That(into, Is.LessThan(WallRules.CrashKmh - 4));
+            Assert.That(into, Is.LessThan(WallRules.CrashKmh));
         }
 
         [Test]

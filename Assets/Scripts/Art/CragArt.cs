@@ -494,7 +494,7 @@ namespace Shredsquatch.Art
                 double u = length * r / rows, half = w.Crag.HalfWidthAt(u);
                 double tall = SolidHeight(w, u), wall = Math.Min(tall, Math.Min(Upright, KeelSide * Math.Min(u, 2 * (length - u)) + 0.35 * Math.Max(0, Math.Min(u, 2 * (length - u)) - 4)));
                 double middle = GroundAt(w, 0, u), ridge = w.Scarp * 0.3 * half;
-                double swell = 0.72 + 0.28 * Math.Max(0, Math.Min(1, (Math.Min(u, 2 * (length - u)) - 6) / 8));
+                double swell = 0.72 + 0.10 * Math.Max(0, Math.Min(1, (Math.Min(u, 2 * (length - u)) - 8) / 20));
                 double top = Math.Max(middle + tall, wall + Math.Max(GroundAt(w, -half, u), GroundAt(w, half, u)));
                 for (int e = 0; e < 2; e++)
                 {
@@ -521,12 +521,13 @@ namespace Shredsquatch.Art
             }
         }
 
-        // How high the solid's roof stands over the snow u metres down: near the crest's line, but no steeper than the keel
-        // for the first 8 m, which a rider can still run up
+        // How high the solid's roof stands over the snow u metres down: near the crest's line, but it climbs from
+        // the point no faster than a rider can run up. A steeper roof would be a face square across the way of one who met
+        // the point dead centre; so the first teeth stand out of the solid, where only a flying rider comes
         private static double SolidHeight(Work w, double u)
         {
-            double from = Math.Min(u, 2 * (w.Crag.Length - u)), keel = Keel * from;
-            return Math.Max(keel, Math.Min(0.92 * w.Crag.Height * Crest(w, u), keel + 2 * Math.Max(0, from - 8)));
+            double keel = Keel * Math.Min(u, 2 * (w.Crag.Length - u));
+            return Math.Max(Math.Min(keel, 1.5), Math.Min(0.92 * w.Crag.Height * Crest(w, u), keel));
         }
 
         private static void SolidFace(List<Vec3> solid, Vec3 a, Vec3 b, Vec3 c, int side)
