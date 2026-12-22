@@ -129,7 +129,7 @@ namespace Shredsquatch.Tests.PlayMode
         }
 
         // A rider on the board at (x, z), nose turned yaw degrees from straight down, at a speed
-        private IEnumerator Ride(float x, float z, float yaw, float kmh)
+        private IEnumerator Ride(float x, float z, float yaw, float kmh, bool whole = false)
         {
             _rider = Make("Player");
             _rider.SetActive(false);
@@ -142,6 +142,7 @@ namespace Shredsquatch.Tests.PlayMode
             _physics = _rider.AddComponent<SnowboardPhysics>();
             _jump = _rider.AddComponent<JumpController>();
             _crash = _rider.AddComponent<CrashHandler>();
+            if (whole) _rider.AddComponent<PlayerController>();
             _rider.transform.SetPositionAndRotation(Down(x, z).point + Vector3.up * 0.1f, Quaternion.Euler(0f, yaw, 0f));
             _rider.SetActive(true);
             yield return null;
@@ -324,6 +325,62 @@ namespace Shredsquatch.Tests.PlayMode
             }
             Assert.IsTrue(touched, "it rode into the fence");
             Assert.GreaterOrEqual(_rider.transform.position.z, Start + 720f, "and on down to the lodge");
+        }
+
+        // Knocks the rider down where they ride and waits for them to be up again: wherever the game moves them on the
+        // way, it is never far in one go, and never back up the mountain
+        private IEnumerator FallAndGetUp()
+        {
+            CrashHandler crash = _rider.GetComponent<CrashHandler>();
+            Assert.IsTrue(crash.Knockdown(_rider.transform.position - Vector3.forward, 60f), "down they go");
+            Vector3 last = _rider.transform.position;
+            int frames = 0;
+            while (crash.IsDown && frames++ < 60 * 15)
+            {
+                yield return null;
+                Vector3 at = _rider.transform.position, moved = at - last;
+                Assert.Less(new Vector2(moved.x, moved.z).magnitude, 8f, $"carried off from {last} to {at}");
+                Assert.Greater(moved.z, -1f, "back up the mountain");
+                Assert.Less(moved.y, 5f, "up in the air");
+                last = at;
+            }
+            Assert.IsFalse(crash.IsDown, "up again");
+        }
+
+        [UnityTest]
+        public IEnumerator AFallInTheHalfPipe_IsGotUpFromInIt()
+        {
+            yield return Build(180f, 480f);
+            float middle = (float)TrickParkLayout.PipeX;
+            yield return Ride(middle, Start + 280f, 0f, 60f, true);
+            for (int i = 0; i < 20; i++) yield return null;
+            float fell = _rider.transform.position.z;
+            yield return FallAndGetUp();
+            Vector3 up = _rider.transform.position;
+            Assert.That(up.z, Is.InRange(fell - 1f, fell + 60f), "close to where they fell");
+            Assert.Less(Mathf.Abs(up.x - middle), (float)TrickParkLayout.PipeLip, "in the pipe");
+        }
+
+        // The lodge's own fence takes over where the park's ends: a board sliding down the one goes on past the other
+        [UnityTest]
+        public IEnumerator ABoardThatSlidesDownTheFence_GoesOnPastItsFoot([Values(-1, 1)] int side, [Values(60f, 110f)] float kmh)
+        {
+            yield return Build(735f, 860f);
+            const BindingFlags hidden = BindingFlags.Instance | BindingFlags.NonPublic;
+            MethodInfo carryOn = typeof(TerrainGenerator).GetMethod("Lodge_Continue", hidden);
+            var work = (IList)typeof(TerrainGenerator).GetField("_lodgeWork", hidden).GetValue(_terrain);
+            for (int i = 0; i < 2000 && work.Count > 0; i++) carryOn.Invoke(_terrain, null);
+            yield return null;
+            Physics.SyncTransforms();
+
+            yield return Ride(side * ((float)TrickParkLayout.FenceHalf(740) - 3f), Start + 740f, 0f, kmh);
+            float foot = Start + (float)CourseMap.TrickParkLength;
+            for (int i = 0; i < 60 * 12 && _rider.transform.position.z < foot + 20f; i++)
+            {
+                yield return null;
+                Assert.IsFalse(_crash.IsDown, $"a fall at x {_rider.transform.position.x:F1}, v {_rider.transform.position.z - Start:F1}");
+            }
+            Assert.GreaterOrEqual(_rider.transform.position.z, foot + 20f, "on into the forecourt");
         }
 
         [UnityTest]

@@ -67,6 +67,41 @@ namespace Shredsquatch.Tests.Editor
             Assert.Less(worstPart, 21845, "a part's vertices fit 16-bit indices");
         }
 
+        // An extra left out for want of triangles must be something a rider only looks at
+        [Test]
+        public void WhateverStopsABoard_IsAlwaysDrawn([Values(false, true)] bool light)
+        {
+            int looked = 0;
+            for (int cycle = 0; cycle < 12; cycle++)
+            {
+                var plan = new LodgePlan(Seed, cycle, 0);
+                foreach (double v0 in Cuts(plan))
+                {
+                    LodgeHallArt.ChunkBuild build = Build(plan, v0, light);
+                    foreach (LodgeSolid s in plan.Solids)
+                    {
+                        if (s.Kind != LodgeSolidKind.Post && s.Kind != LodgeSolidKind.Trunk && s.Kind != LodgeSolidKind.FirePit) continue;
+                        if (s.MidV < v0 || s.MidV >= v0 + 256) continue;
+                        bool drawn = false;
+                        foreach (ArtPart part in build.Model.Parts)
+                        {
+                            foreach (Vec3 p in part.Vertices)
+                            {
+                                double dx = p.X - s.MidX, dv = p.Z + v0 + 128 - s.MidV, up = p.Y - LodgeFloor.Height(s.MidV);
+                                if (dx * dx + dv * dv > 4 || up < 0.3 || up > 4) continue;
+                                drawn = true;
+                                break;
+                            }
+                            if (drawn) break;
+                        }
+                        Assert.IsTrue(drawn, $"nothing to see of the {s.Kind} at x {s.MidX:F1}, v {s.MidV:F1} (cycle {cycle})");
+                        looked++;
+                    }
+                }
+            }
+            Assert.Greater(looked, 1000);
+        }
+
         [Test]
         public void TheCrest_KeepsToTheBudgetToo([Values(false, true)] bool light)
         {

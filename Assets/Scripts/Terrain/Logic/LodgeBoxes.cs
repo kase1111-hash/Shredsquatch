@@ -150,16 +150,21 @@ namespace Shredsquatch.Terrain
             double at = f.Av;
             while (at < f.Bv - 1e-6)
             {
-                double to = f.Bv;
-                foreach (LodgeFloor.Bank bank in LodgeFloor.Banks)
-                {
-                    if (bank.V0 > at + 1e-6 && bank.V0 < to) to = bank.V0;
-                    if (bank.V1 > at + 1e-6 && bank.V1 < to) to = bank.V1;
-                }
-                if (at < LodgeFloor.From) to = Math.Min(to, Math.Min(LodgeFloor.From, at + EasingCut));
+                double to = PieceEnd(f, at);
                 if (In((at + to) * 0.5, v0, v1)) output.Add(FencePiece(f, at, to));
                 at = to;
             }
+        }
+
+        private static double PieceEnd(in LodgeFence f, double at)
+        {
+            double to = f.Bv;
+            foreach (LodgeFloor.Bank bank in LodgeFloor.Banks)
+            {
+                if (bank.V0 > at + 1e-6 && bank.V0 < to) to = bank.V0;
+                if (bank.V1 > at + 1e-6 && bank.V1 < to) to = bank.V1;
+            }
+            return at < LodgeFloor.From ? Math.Min(to, Math.Min(LodgeFloor.From, at + EasingCut)) : to;
         }
 
         private static LodgeBox FencePiece(in LodgeFence f, double a, double b)
@@ -168,12 +173,24 @@ namespace Shredsquatch.Terrain
             double run = Math.Sqrt((xb - xa) * (xb - xa) + (b - a) * (b - a)), drop = F(a) - F(b);
             double slope = Math.Atan2(drop, run), yaw = Math.Atan2(xb - xa, b - a), height = f.Height + Footing;
             double back = Math.Sin(slope) * height * 0.5;
+
+            // The ends of a tilted box lean back up the hill, a steep one's more than the flatter one's below it:
+            // it runs on far enough to close the gap that leaves at its foot
+            double length = run / Math.Cos(slope);
+            if (b < f.Bv - 1e-6)
+            {
+                double c = PieceEnd(f, b), next = Math.Atan2(F(b) - F(c), (c - b) * run / (b - a));
+                double gap = (Math.Sin(slope) - Math.Sin(next)) * height;
+                if (gap > 0) length += gap / Math.Cos(slope);
+            }
+            double further = (length - run / Math.Cos(slope)) * 0.5, flat = further * Math.Cos(slope) - back;
             return new LodgeBox
             {
                 Role = LodgeBoxRole.Wall, Fence = true,
-                X = (xa + xb) * 0.5 - Math.Sin(yaw) * back, Y = (F(a) + F(b)) * 0.5 + f.Height - Math.Cos(slope) * height * 0.5,
-                V = (a + b) * 0.5 - Math.Cos(yaw) * back,
-                Width = f.Thickness, Height = height, Length = run / Math.Cos(slope), Pitch = slope * 180 / Math.PI, Yaw = yaw * 180 / Math.PI
+                X = (xa + xb) * 0.5 + Math.Sin(yaw) * flat,
+                Y = (F(a) + F(b)) * 0.5 + f.Height - Math.Cos(slope) * height * 0.5 - Math.Sin(slope) * further,
+                V = (a + b) * 0.5 + Math.Cos(yaw) * flat,
+                Width = f.Thickness, Height = height, Length = length, Pitch = slope * 180 / Math.PI, Yaw = yaw * 180 / Math.PI
             };
         }
     }

@@ -179,9 +179,10 @@ namespace Shredsquatch.Terrain
     /// <summary>
     /// One main lodge: everything that stands in it, in its own frame. Three ways lead through it, side by
     /// side: the lobby and the shop hall behind it down the middle (open to the sky), a garden lane on one side
-    /// and a lane past the guest rooms on the other. They meet in the courtyard, part again, and all come
-    /// together in the coffee court, which every rider crosses on the way out. The ramps lead up on to the
-    /// roofs of the shops and rooms, and the roofs come down again above the coffee court.
+    /// and a lane past the guest rooms on the other. They meet in the courtyard, part again round the lower
+    /// hall, and all come together in the second courtyard, the coffee yard, whose two long walls lead every
+    /// rider down its steps to the coffee bar on the way out. The ramps lead up on to the roofs of the shops
+    /// and rooms, and the roofs come down again at the head of the coffee yard.
     ///
     /// No pocket is closed downhill: whatever stands square to the hill and is wider than 6 m has a ramp or
     /// a splayed wall in front of it. Rooms that cannot be ridden into are solid.
@@ -199,8 +200,28 @@ namespace Shredsquatch.Terrain
         public const double HalfWidth = 54;
 
         // Down the hill (m into the section)
-        public const double DoorsV = 102, LobbyEnd = 152, HallEnd = 292, LowerHall = 354, RoofsEnd = 492;
+        public const double DoorsV = 102, LobbyEnd = 152, HallEnd = 292, LowerHall = 354;
+        /// <summary>The lower hall's roofs end here, and their ramps are down on the coffee yard's floor here.</summary>
+        public const double LowerHallEnd = 446, RoofsEnd = 460;
+        /// <summary>The same for the wings of rooms either side of it: higher up, for the yard's walls begin beside their ramps.</summary>
+        public const double WingEnd = 400, WingDown = 414;
         public const double CourtV = 536, CourtEnd = 614, CourtHalf = 10;
+
+        /// <summary>
+        /// The coffee yard's walls: they begin at YardWallV and close in on the coffee court by YardWallSlope a
+        /// metre, 19 degrees off the fall line. A board flat out down any lane, hall or roof (120 km/h) meets
+        /// them at 39 km/h, short of a wipeout (WallRules.CrashKmh), and is turned along them.
+        /// </summary>
+        public const double YardWallV = 410, YardWallSlope = 0.3443;
+
+        /// <summary>The middle of the coffee yard's walls, from the lane's centre, at v (m).</summary>
+        public static double YardWall(double v) => CourtHalf + (CourtV - v) * YardWallSlope;
+
+        /// <summary>
+        /// The garden's and the forecourt's low walls stand this far from the lane's centre (their middles): their
+        /// faces are in line with the guest rooms', and with the last of the park's fences.
+        /// </summary>
+        public const double LaneWall = LaneOuter + 0.3;
         public const double BarV0 = 562, BarV1 = 594;
         public const double ExitV = 598;
 
@@ -230,7 +251,7 @@ namespace Shredsquatch.Terrain
         public const int Awnings = 5;
         public const int GoodsKinds = 6;
 
-        public readonly int Seed, Cycle;
+        public readonly int Seed, Cycle, Lane;
         /// <summary>The lane's centre (course x) and the section's start (course z).</summary>
         public readonly double CentreX, StartZ;
         /// <summary>1, or -1 for a lodge that is the mirror image.</summary>
@@ -248,7 +269,6 @@ namespace Shredsquatch.Terrain
         public readonly List<LodgeProp> Props = new List<LodgeProp>();
         public readonly List<LodgeCoin> Coins = new List<LodgeCoin>();
 
-        private readonly int _lane;
         private int _shop, _group, _room = 101;
         private readonly int _nameFirst, _colourFirst;
 
@@ -256,7 +276,7 @@ namespace Shredsquatch.Terrain
         {
             Seed = seed;
             Cycle = cycle;
-            _lane = lane;
+            Lane = lane;
             CentreX = lane * CourseMap.LodgeLanePitch;
             StartZ = CourseMap.SectionStart(CourseSection.Lodge, cycle);
             Side = TerrainFeatures.U01(seed, cycle, lane, SaltMirror) < 0.5 ? 1 : -1;
@@ -270,6 +290,7 @@ namespace Shredsquatch.Terrain
             GuestLane();
             Courtyard();
             LowerHalls();
+            CoffeeYard();
             CoffeeCourt();
             WayOut();
             Outside();
@@ -509,14 +530,15 @@ namespace Shredsquatch.Terrain
 
         private void Forecourt()
         {
-            // The walls carry on from the park's, down to the outer sides of the two lanes
-            Fence(-LaneOuter, 0, -LaneOuter, 272, 1.2, 0.6);
-            Fence(LaneOuter, 0, LaneOuter, 104, 1.2, 0.6);
-            Fence(LaneOuter, 84, WingOuter, 104, 1.2, 0.6);
+            // The walls carry on from the park's, down to the outer sides of the two lanes. A board slides along the
+            // park's to its last metre, so they begin a hand behind it: no corner stands in the way
+            Fence(-LaneWall - 0.1, 0, -LaneWall, 272, 1.2, 0.6);
+            Fence(LaneWall + 0.1, 0, LaneWall, 104, 1.2, 0.6);
+            Fence(LaneWall, 84, WingOuter, 104, 1.2, 0.6);
             for (double v0 = 86; v0 < 104; v0 += 2)
             {
                 double top = F(v0) + 1.1;
-                Solid(LodgeSolidKind.Bed, LaneOuter, LaneOuter + (v0 - 84) * 0.6, v0, v0 + 2, top, top);
+                Solid(LodgeSolidKind.Bed, LaneWall, LaneOuter + (v0 - 84) * 0.6, v0, v0 + 2, top, top);
             }
 
             // A bed splits the way in to the middle doors from each lane: two walls that lean off the fall line
@@ -639,7 +661,7 @@ namespace Shredsquatch.Terrain
             for (double v = 110; v < 270; v += 13) TreeAt(-44 - 2.5 * TreeRoll((int)v), v, 7 + 5 * TreeRoll((int)v + 500), false);
         }
 
-        private double TreeRoll(int i) => TerrainFeatures.U01(Seed, Cycle * 64 + _lane, i, SaltTrees);
+        private double TreeRoll(int i) => TerrainFeatures.U01(Seed, Cycle * 64 + Lane, i, SaltTrees);
 
         // A snow kicker (its lip square to the hill, the slope's own snow behind it)
         private void Kicker(double x, double width, double lip, double length, double height)
@@ -656,7 +678,8 @@ namespace Shredsquatch.Terrain
                 Solid(LodgeSolidKind.Cabins, LaneOuter, WingOuter, v0, v1, top, top);
                 Room(LaneOuter, -1, v0, v1, top, top, true);
                 double p0 = v0 + 1.5, p1 = v1 - 3.5;
-                if (i % 2 == 0 && ClearOfBanks(p0, p1)) LedgeAt(LaneOuter - 0.7, 1.4, p0, p1, 0.5, 0, 0, LodgeSolidKind.Porch);
+                // None on the first: the forecourt's wall leads straight on to it
+                if (i > 0 && i % 2 == 0 && ClearOfBanks(p0, p1)) LedgeAt(LaneOuter - 0.7, 1.4, p0, p1, 0.5, 0, 0, LodgeSolidKind.Porch);
             }
             LedgeAt(32, 0.9, 136, 150, 0.6);
             BenchAt(29, 112, 121);
@@ -690,7 +713,7 @@ namespace Shredsquatch.Terrain
         private void Courtyard()
         {
             // The garden's wall opens out to the courtyard's full width
-            Fence(-LaneOuter, 272, -WingOuter, 292, 1.2, 0.6);
+            Fence(-LaneWall, 272, -WingOuter, 292, 1.2, 0.6);
             Fence(-WingOuter, 292, -WingOuter, 346, 1.2, 0.6);
 
             StepsAt(4, -WingOuter, WingOuter);
@@ -722,18 +745,21 @@ namespace Shredsquatch.Terrain
             // Left: a shop to ride through, a gap, then a roof line. Right: a roof line all the way
             RideThrough(-BlockOuter, -HallHalf, LowerHall, 384);
             ShopRow(LodgeSolidKind.ShopSide, -BlockOuter, -HallHalf, -HallHalf, 1, LowerHall, 384, 2, true);
-            RoofLine(-BlockOuter, -HallHalf, 396, 410, 478, RoofsEnd, 440);
-            ShopRow(LodgeSolidKind.RoofLine, -BlockOuter, -HallHalf, -HallHalf, 1, 410, 478, 4, true);
-            RoofLine(HallHalf, BlockOuter, 340, LowerHall, 478, RoofsEnd, 396, 438);
-            ShopRow(LodgeSolidKind.RoofLine, HallHalf, BlockOuter, HallHalf, -1, LowerHall, 478, 8, true);
+            RoofLine(-BlockOuter, -HallHalf, 396, 410, LowerHallEnd, RoofsEnd);
+            ShopRow(LodgeSolidKind.RoofLine, -BlockOuter, -HallHalf, -HallHalf, 1, 410, LowerHallEnd, 2, true);
+            RoofLine(HallHalf, BlockOuter, 340, LowerHall, LowerHallEnd, RoofsEnd, 396);
+            ShopRow(LodgeSolidKind.RoofLine, HallHalf, BlockOuter, HallHalf, -1, LowerHall, LowerHallEnd, 6, true);
+
+            // The wings of rooms: a ridge to grind on one, a gap to clear on the other
+            RoofLine(-WingOuter, -LaneOuter, 340, LowerHall, WingEnd, WingDown);
+            RoofLine(LaneOuter, WingOuter, 340, LowerHall, WingEnd, WingDown, 374);
 
             for (int side = -1; side <= 1; side += 2)
             {
-                double a = side < 0 ? -WingOuter : LaneOuter, b = side < 0 ? -LaneOuter : WingOuter;
-                RoofLine(a, b, 340, LowerHall, 456, 470, 402);
-                for (int i = 0; i < 6; i++)
+                const int rooms = 3;
+                for (int i = 0; i < rooms; i++)
                 {
-                    double v0 = LowerHall + i * 17.0, v1 = v0 + 17, top = F(v0) + RoofTop;
+                    double v0 = LowerHall + i * (WingEnd - LowerHall) / rooms, v1 = v0 + (WingEnd - LowerHall) / rooms, top = F(v0) + RoofTop;
                     Room(side * LaneOuter, -side, v0, v1, top, top, false);
                     double p0 = v0 + 2, p1 = v1 - 4;
                     if (i % 2 == (side < 0 ? 0 : 1) && ClearOfBanks(p0, p1)) LedgeAt(side * (LaneOuter - 0.7), 1.4, p0, p1, 0.5, 0, 0, LodgeSolidKind.Porch);
@@ -743,11 +769,11 @@ namespace Shredsquatch.Terrain
                 Line(RailType.PipeRail, side * 32.5, 432, 445, 0.9, 0, "Stair Rail");
                 PlanterAt(side * 5.8, 1.6, 412, 424, 0.6);
                 PlanterAt(side * 32.5, 1.6, 402, 414, 0.6);
-                Walk(side, HallHalf, LowerHall, RoofsEnd - 14);
-                for (int bank = 6; bank <= 7; bank++) StepsAt(bank, side < 0 ? -LaneOuter : BlockOuter, side < 0 ? -BlockOuter : LaneOuter);
+                Walk(side, HallHalf, LowerHall, LowerHallEnd);
+                StepsAt(6, side < 0 ? -LaneOuter : BlockOuter, side < 0 ? -BlockOuter : LaneOuter);
+                StepsAt(7, side < 0 ? -YardWall(440) : BlockOuter, side < 0 ? -BlockOuter : YardWall(440));
                 BenchAt(side * 29, 366, 378);
                 LedgeAt(side * 33.5, 0.9, 364, 380, 0.6);
-                LedgeAt(side * 31, 0.9, 452, 468, 0.6);
             }
             StepsAt(6, -HallHalf, HallHalf);
             StepsAt(7, -HallHalf, HallHalf);
@@ -761,18 +787,42 @@ namespace Shredsquatch.Terrain
             Kicker(0, 5, 462, 6, 1.5);
         }
 
-        private void CoffeeCourt()
+        // The second courtyard: the lanes, the hall and the roofs all come down into it, and its walls lead on to the
+        // coffee. The street line runs down its middle, 12 m wide, off the hall's kicker and down the steps; what there
+        // is to sit on and slide stands either side of that, a second and more past the end of the roofs
+        private void CoffeeYard()
         {
-            // Two long walls bring every rider into the court
+            Cover(LodgeFloorKind.Paving, -9, 9, 474, 498);
+            StepsAt(8, -YardWall(505), YardWall(505));
+
+            // A fire with benches round it on the bar's side, a tall tree in its bed on the other
+            Solid(LodgeSolidKind.FirePit, 12.2, 14.8, 484.7, 487.3, F(486) + 0.6, F(486) + 0.6);
+            BenchAt(10, 481, 491);
+            BenchAt(17, 481, 491);
+            PlanterAt(-13.5, 3, 480, 492, 0.6);
+            TreeAt(-13.5, 486, 9, false, 0.6);
+            BenchAt(-17.6, 481, 491);
+            // In the shelter of those two, out of every line
+            LampPost(-14, 495);
+            LampPost(14, 495);
+
             for (int side = -1; side <= 1; side += 2)
             {
-                Fence(side * WingOuter, 470, side * CourtHalf, CourtV, 4.2, 0.8, true);
-                StepsAt(8, side < 0 ? -32 : 0, side < 0 ? 0 : 32);
+                LedgeAt(side * 6.5, 1.0, 472, 484, 0.6);
+                Line(RailType.PipeRail, side * 4, 497, 511, 0.9, 0, "Stair Rail");
+            }
+        }
+
+        private void CoffeeCourt()
+        {
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Fence(side * YardWall(YardWallV), YardWallV, side * CourtHalf, CourtV, 4.2, 0.8, true);
 
                 // Behind the end of each, the corner against the court's rooms is filled in
-                for (double v = 527; v < CourtV; v += 3)
+                for (double v = 518; v < CourtV; v += 3)
                 {
-                    double inner = CourtHalf + (WingOuter - CourtHalf) * (CourtV - v) / (CourtV - 470) + 0.4, top = F(v) + 2;
+                    double inner = YardWall(v) + 0.4, top = F(v) + 3.9;
                     Solid(LodgeSolidKind.Bed, side < 0 ? -CourtHalf - 8 : inner, side < 0 ? -inner : CourtHalf + 8, v, v + 3, top, top);
                 }
             }
@@ -825,7 +875,7 @@ namespace Shredsquatch.Terrain
                     double v = 8 + i * 14.5;
                     double roll = TreeRoll(1000 + i + (side > 0 ? 200 : 0)), size = TreeRoll(2000 + i + (side > 0 ? 200 : 0));
                     double x = 60 + 16 * roll;
-                    if (v > 480) x -= Math.Min(34, (v - 480) * 0.55);
+                    if (v > 424) x -= Math.Min(34, (v - 424) * 0.3);
                     if (v < 80) x -= 12;
                     TreeAt(side * x, v + 5 * size, 8 + 6 * size, true);
                 }
@@ -898,8 +948,8 @@ namespace Shredsquatch.Terrain
             Row(-20.5, 244, 3, 8, 0, true);         // along the roofs
             Row(20.5, 362, 3, 8, 0, true);
             Row(18, 397, 2.5, 4, 2.0, true);        // over a roof gap
-            Row(46, 403, 2.5, 4, 2.0, true);
-            Row(-46, 403, 2.5, 4, 2.0, true);
+            Row(46, 375, 2.5, 4, 2.0, true);
+            Row(-44, 364, 3, 6, 0, true);
             Row(-18, 360, 3, 7, 0);
             Row(29, 226, 3, 6, 0);
             Row(0, 464, 2.5, 5, 2.2);

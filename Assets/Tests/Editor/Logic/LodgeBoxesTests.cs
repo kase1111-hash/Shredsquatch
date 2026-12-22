@@ -148,6 +148,39 @@ namespace Shredsquatch.Tests.Editor
             }
         }
 
+        // A box tilted with the floor has leaning ends: below a bank, where the floor flattens, they lean apart
+        [Test]
+        public void NoFence_HasAGapBesideTheRider_WhereItsPiecesMeet()
+        {
+            foreach (LodgePlan plan in BothWaysRound())
+            {
+                List<LodgeBox> boxes = All(plan);
+                foreach (LodgeFence f in plan.Fences)
+                {
+                    int steps = (int)((f.Bv - f.Av) / 0.05);
+                    for (int i = 1; i < steps; i++)
+                    {
+                        double t = (double)i / steps, x = f.Ax + (f.Bx - f.Ax) * t, v = f.Av + (f.Bv - f.Av) * t;
+                        // The last of a run's own leaning end is no joint
+                        if (f.Bv - v < 0.8) break;
+                        for (double up = 0.2; up < Math.Min(1.8, f.Height - 0.3); up += 0.4)
+                        {
+                            double y = LodgeFloor.Height(v) + up;
+                            Assert.IsTrue(boxes.Exists(b => b.Fence && Holds(b, x, y, v)), $"a gap in the fence at x {x:F1}, v {v:F2}, {up:F1} m up");
+                        }
+                    }
+                }
+            }
+        }
+
+        private static bool Holds(in LodgeBox b, double x, double y, double v)
+        {
+            double pitch = b.Pitch * Math.PI / 180, yaw = b.Yaw * Math.PI / 180, dx = x - b.X, dy = y - b.Y, dv = v - b.V;
+            double across = dx * Math.Cos(yaw) - dv * Math.Sin(yaw), flat = dx * Math.Sin(yaw) + dv * Math.Cos(yaw);
+            double along = flat * Math.Cos(pitch) - dy * Math.Sin(pitch), over = flat * Math.Sin(pitch) + dy * Math.Cos(pitch);
+            return Math.Abs(across) <= b.Width * 0.5 + 1e-6 && Math.Abs(along) <= b.Length * 0.5 + 1e-6 && Math.Abs(over) <= b.Height * 0.5 + 1e-6;
+        }
+
         [Test]
         public void AChunk_HasAtMost250Colliders_AndEveryPieceOnce()
         {

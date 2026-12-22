@@ -191,16 +191,23 @@ namespace Shredsquatch.Art
                 foreach (LodgeCabin c in p.CabinFronts) { LodgeCabin at = c; Must(at.V0, at.V1, () => Cabin(at)); }
                 foreach (LodgeShop s in p.Shops) { LodgeShop at = s; Must(ShopV0(at), ShopV1(at), () => Shop(at)); }
 
+                // What a rider can run into is never left out: the trees with trunks, the lamp posts and the tub
+                foreach (LodgeTree t in p.Trees) { LodgeTree at = t; if (at.Solid) Must(at.V, at.V, () => PlanTree(at)); }
+                foreach (LodgeProp q in p.Props) { LodgeProp at = q; if (InTheWay(at)) Must(at.V, at.V, () => Prop(at)); }
+
                 // Extras, the ones seen by most riders first
                 for (int i = 0; i < (_light ? 2 : 4); i++) { double v = 114.5 + i * (_light ? 18 : 9); May(v, v, () => Chandelier(v)); }
-                foreach (LodgeTree t in p.Trees) { LodgeTree at = t; May(at.V, at.V, () => PlanTree(at)); }
+                foreach (LodgeTree t in p.Trees) { LodgeTree at = t; if (!at.Solid) May(at.V, at.V, () => PlanTree(at)); }
                 Garlands();
                 foreach (LodgeSolid s in p.Solids) { LodgeSolid at = s; if (at.Kind == LodgeSolidKind.Planter) May(at.V0, at.V1, () => Shrubs(at)); }
-                foreach (LodgeProp q in p.Props) { LodgeProp at = q; May(at.V, at.V, () => Prop(at)); }
+                foreach (LodgeProp q in p.Props) { LodgeProp at = q; if (!InTheWay(at)) May(at.V, at.V, () => Prop(at)); }
                 // Each shop has its hanging sign already
                 if (_light) return;
                 foreach (LodgeShop s in p.Shops) { LodgeShop at = s; if (at.Out != 0) May(at.From, at.To, () => WallSign(at)); }
             }
+
+            // A LodgeSolidKind.Post stands where these do
+            private static bool InTheWay(in LodgeProp q) => q.Kind == LodgePropKind.LampPost || q.Kind == LodgePropKind.HotTub;
 
             private static double ShopV0(in LodgeShop s) => s.Out == 0 ? s.Face - 2 : s.From;
             private static double ShopV1(in LodgeShop s) => s.Out == 0 ? s.Face + 2 : s.To;
@@ -500,6 +507,10 @@ namespace Shredsquatch.Art
                         // The walls round it are fences; this is the snow in it
                         Use(Tone.Snow);
                         Box(s.X0 - 0.3, s.X1 + 0.3, s.V0, s.V1, s.Top1 - 0.6, s.Top1, Top | Up);
+                        if (s.Top0 - F(s.V0) < 3) break;
+                        // Behind the yard's walls it is as high as they are: boarded up on its other side
+                        Use(Tone.Plank);
+                        Box(s.X0, s.X1, s.V0, s.V1, f0, s.Top1 - 0.3, outer | Up);
                         break;
 
                     case LodgeSolidKind.FrontDesk:
@@ -1791,10 +1802,10 @@ namespace Shredsquatch.Art
                 }
             }
 
-            // Strings of lights from side to side over the open halls and the courtyard's fire, and none before the coffee bar's sign
+            // Strings of lights from side to side over the open halls and the first courtyard's fire, and none before the coffee bar's sign
             private void Garlands()
             {
-                for (double v = 158; v < 470; v += 17)
+                for (double v = 158; v < LodgePlan.LowerHallEnd - 4; v += 17)
                 {
                     if (v > 288 && v < 356) continue;
                     double at = v;

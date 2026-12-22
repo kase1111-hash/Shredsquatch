@@ -37,7 +37,7 @@ namespace Shredsquatch.Terrain
         public const string RailName = "ParkSlideRail";
 
         /// <summary>A fence's solid reaches this high over its snow (a full jump off the snow rises 3 m) and is this thick (m).</summary>
-        public const float FenceHeight = 4.6f, FenceThickness = 0.5f;
+        public const float FenceHeight = 4.6f, FenceThickness = (float)TrickParkLayout.FenceThickness;
         /// <summary>How far a solid reaches down under the snow (m).</summary>
         public const float Footing = 1f;
         /// <summary>Riders come at a bank's top along it as much as across it: the most a board may point away from it (degrees).</summary>

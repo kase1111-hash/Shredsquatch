@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Shredsquatch.Player;
 
 namespace Shredsquatch.Terrain
 {
@@ -39,6 +40,9 @@ namespace Shredsquatch.Terrain
         /// <summary>The fences stand this far from the lane's centre at the park's first metre and its last (m).</summary>
         public const double FenceTop = CourseMap.LodgeLanePitch * 0.5;
         public const double FenceFoot = 40;
+
+        /// <summary>A fence's solid stands outward from that line and is this thick (m).</summary>
+        public const double FenceThickness = 0.5;
 
         /// <summary>One panel of fence runs this far down the slope (m).</summary>
         public const double FencePanel = 8;
@@ -116,8 +120,11 @@ namespace Shredsquatch.Terrain
         // The whole park once, x from the lane's centre and z from the section's first metre
         private static readonly TrickParkItem[] Plan = Lay();
 
-        // What keeps a pickup and a rider put back down away: x0, x1, v0, v1 of each feature with its run-up and landing
+        // What keeps a pickup away: x0, x1, v0, v1 of each feature with its run-up and landing
         private static readonly double[][] Taken = Rooms();
+
+        // What a rider cannot stand in or on: x0, x1, v0, v1 of each solid
+        private static readonly double[][] Solid = Solids();
 
         /// <summary>How far the fences stand from the lane's centre, v metres into the park (m).</summary>
         public static double FenceHalf(double v)
@@ -301,7 +308,7 @@ namespace Shredsquatch.Terrain
         }
 
         /// <summary>
-        /// True where no pickup may go and no rider be put down: inside or on a feature or a fence.
+        /// True where no pickup may go: inside or on a feature or a fence, in its run-up or on its landing.
         /// </summary>
         public static bool Blocks(int seed, TerrainFeatureSettings s, double x, double z)
         {
@@ -315,6 +322,32 @@ namespace Shredsquatch.Terrain
                 if (dx > room[0] && dx < room[1] && v > room[2] && v < room[3]) return true;
             }
             return false;
+        }
+
+        /// <summary>
+        /// True where a rider may not be put down on the snow: within RiderRelocation.Reach of something solid
+        /// (a fence, a post's pad, a kicker, a box, a rail, a bank). The half pipe, the landings and the snow behind
+        /// the fences are open; where the pipe's walls are too steep to stand on is the snow's own business
+        /// (RiderRelocation.MinSnowUp).
+        /// </summary>
+        public static bool BlocksRider(int seed, TerrainFeatureSettings s, double x, double z)
+        {
+            if (!Enabled(s) || !Within(x, z, out double dx, out double v)) return false;
+
+            const double room = RiderRelocation.Reach;
+            double inside = (FenceHalf(v) - Math.Abs(dx)) / Math.Sqrt(1 + FenceSlope * FenceSlope);
+            if (inside < room && inside > -FenceThickness - room) return true;
+
+            for (int i = 0; i < Solid.Length; i++)
+            {
+                double[] box = Solid[i];
+                double ox = Math.Max(0, Math.Max(box[0] - dx, dx - box[1])), ov = Math.Max(0, Math.Max(box[2] - v, v - box[3]));
+                if (ox * ox + ov * ov < room * room) return true;
+            }
+
+            double t = Math.Max(0, Math.Min(1, (v - SteelTopV) / (SteelEndV - SteelTopV)));
+            double sx = dx - SteelTopX - t * (SteelEndX - SteelTopX), sv = v - SteelTopV - t * (SteelEndV - SteelTopV);
+            return sx * sx + sv * sv < (room + 0.3) * (room + 0.3);
         }
 
         /// <summary>
@@ -569,6 +602,45 @@ namespace Shredsquatch.Terrain
             rooms.Add(new[] { PipeX - PipeReach, PipeX + PipeReach, PipeTop, PipeBottom });
             rooms.Add(new[] { Math.Min(SteelTopX, SteelEndX) - 4, Math.Max(SteelTopX, SteelEndX) + 4, SteelTopV - 14, SteelEndV + 14 });
             return rooms.ToArray();
+        }
+
+        private static double[][] Solids()
+        {
+            var solids = new List<double[]>();
+            double[] px = new double[2], pz = new double[2];
+            for (int i = 0; i < Plan.Length; i++)
+            {
+                TrickParkItem t = Plan[i];
+                for (int pad = TrickParkShapes.Pads(t, px, pz) - 1; pad >= 0; pad--)
+                {
+                    double v0 = pz[pad] - TrickParkShapes.PadReach, v1 = pz[pad] + TrickParkShapes.PadBack;
+                    solids.Add(new[] { px[pad] - TrickParkShapes.PadHalf, px[pad] + TrickParkShapes.PadHalf, v0, v1 });
+                    // The arrows stand on the line between two lanes, so the lane on the other side has them too
+                    if (t.Kind == TrickParkItemKind.Arrows) solids.Add(new[] { -px[pad] - TrickParkShapes.PadHalf, -px[pad] + TrickParkShapes.PadHalf, v0, v1 });
+                }
+                switch (t.Kind)
+                {
+                    case TrickParkItemKind.Kicker:
+                        double run = TrickParkShapes.DeckRun(t.Size), turned = Math.Abs(Math.Sin(t.Yaw * Math.PI / 180));
+                        double body = TrickParkShapes.KickerWidth(t.Size) * 0.5 + TrickParkShapes.LipOverSnow(t.Size) * TrickParkShapes.FlareRun;
+                        solids.Add(new[] { t.X - body - run * turned, t.X + body + run * turned, t.Z - run - body * turned, t.Z + body * turned });
+                        break;
+                    case TrickParkItemKind.Box:
+                        // Its deck, and the wings down from it to the snow
+                        solids.Add(new[] { t.X - 2.4, t.X + 2.4, t.Z, t.Z + t.Length });
+                        break;
+                    case TrickParkItemKind.Rail:
+                        solids.Add(new[] { t.X - 0.3, t.X + 0.3, t.Z, t.Z + t.Length });
+                        break;
+                    case TrickParkItemKind.Spine:
+                        solids.Add(new[] { t.X - BankWidth, t.X + BankWidth, t.Z, t.Z + t.Length });
+                        break;
+                    case TrickParkItemKind.Wallride:
+                        solids.Add(new[] { t.X - (t.Side < 0 ? BankWidth : 0), t.X + (t.Side > 0 ? BankWidth : 0), t.Z, t.Z + t.Length });
+                        break;
+                }
+            }
+            return solids.ToArray();
         }
     }
 }

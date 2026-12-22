@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Shredsquatch.Player;
 
 namespace Shredsquatch.Terrain
 {
@@ -90,16 +91,55 @@ namespace Shredsquatch.Terrain
             return v >= -room || OnCrest(x, room);
         }
 
-        /// <summary>
-        /// True where no pickup may go and no rider be put down: anything solid overhead or underfoot, the
-        /// roofs included.
-        /// </summary>
+        /// <summary>True where no pickup may go: anywhere round the building, whatever is overhead or underfoot, and among the crest's trees.</summary>
         public static bool Blocks(int seed, TerrainFeatureSettings s, double x, double z)
         {
             if (!Asked(s, z) || !Near(z, out double v)) return false;
             if (OnCrest(x, 0)) return true;
             double dx = Math.Abs(x - CourseMap.LodgeLane(x));
             return v >= 0 && dx <= Footprint;
+        }
+
+        /// <summary>
+        /// True where a rider may not be put down on the snow: within RiderRelocation.Reach of anything the plan
+        /// has standing on it (the ramps and roofs included, for there is no snow to stand on under those), or up
+        /// against a tree of the crest. The open floor of the forecourt, the halls, the courtyards and the
+        /// terrace is a place to stand: a rider who falls there gets up there.
+        /// </summary>
+        public static bool BlocksRider(int seed, TerrainFeatureSettings s, double x, double z)
+        {
+            if (!Asked(s, z) || !Near(z, out double v)) return false;
+            if (OnCrest(x, RiderRelocation.TreeClear)) return NearCrestTree(seed, s, x, z);
+            double lane = CourseMap.LodgeLane(x);
+            if (v < 0 || Math.Abs(x - lane) > Footprint) return false;
+            return PlanAt(seed, CourseMap.CycleOf(z), (int)Math.Round(lane / CourseMap.LodgeLanePitch)).FloorBlocked(x - lane, v, RiderRelocation.Reach);
+        }
+
+        // The plan asked for last: a rider looks for a place to stand many times over in the same lodge
+        private static LodgePlan _asked;
+
+        private static LodgePlan PlanAt(int seed, int cycle, int lane)
+        {
+            LodgePlan plan = _asked;
+            if (plan == null || plan.Seed != seed || plan.Cycle != cycle || plan.Lane != lane) _asked = plan = new LodgePlan(seed, cycle, lane);
+            return plan;
+        }
+
+        private static readonly List<CrestTree> _nearTrees = new List<CrestTree>();
+
+        // Room to stand between the trunks that stop a board; the others only have boughs, but nobody stands inside one
+        private static bool NearCrestTree(int seed, TerrainFeatureSettings s, double x, double z)
+        {
+            const double reach = RiderRelocation.Reach + 0.5, inside = 1;
+            _nearTrees.Clear();
+            CrestTrees(seed, s, x - reach, z - reach, x + reach, z + reach, _nearTrees);
+            for (int i = 0; i < _nearTrees.Count; i++)
+            {
+                CrestTree tree = _nearTrees[i];
+                double dx = tree.X - x, dz = tree.Z - z, room = tree.Solid ? reach : inside;
+                if (dx * dx + dz * dz < room * room) return true;
+            }
+            return false;
         }
 
         /// <summary>The building, its walls and the trees that stand close round it (m either side of the lane's centre).</summary>

@@ -39,7 +39,7 @@ namespace Shredsquatch.Player
                 int seed = terrain.Seed;
                 double z = CourseOrigin.CourseZ(snow.z);
                 if (StructureLayout.Blocks(seed, terrain.Features, snow.x, z)) return false;
-                if (SectionLayouts.Blocks(seed, terrain.Features, snow.x, z)) return false;
+                if (SectionLayouts.BlocksRider(seed, terrain.Features, snow.x, z)) return false;
 
                 // In town: never in a traffic lane, a shop or a parked car's slot (sidewalks and back lanes are fine)
                 if (!TownLayout.IsOpenGround(seed, snow.x, z)) return false;
@@ -80,7 +80,8 @@ namespace Shredsquatch.Player
         /// the nearest clear line (CourseMap.NearestClearX), in town round the nearest safe x
         /// (TownLayout.NearestSafeX: a sidewalk), in the boulder field round the nearest creek that runs right
         /// through (BoulderFieldLayout.NearestCreekX). feet is where the rider's feet go (the rest
-        /// gap plus RiderRelocation.Lift over the snow). False when none of the 50 spots will do.
+        /// gap plus RiderRelocation.Lift over the snow). A spot on the far side of a wall or a fence from the
+        /// rider (IndoorFloor.WallBetween) only when no other will do. False when none of the 50 spots will.
         /// </summary>
         public static bool TryFind(SnowboardPhysics physics, Vector3 from, Transform rider, Collider[] buffer,
             List<TreeLineTree> trees, float radius, float skin, out Vector3 feet)
@@ -100,6 +101,7 @@ namespace Shredsquatch.Player
             }
 
             int groundMask = physics.GroundMask;
+            bool beyond = false;
             for (int i = 0; i < RiderRelocation.Count; i++)
             {
                 RiderRelocation.Spot(i, out float dx, out float dz);
@@ -109,10 +111,13 @@ namespace Shredsquatch.Player
                 float z = from.z + dz;
                 if (!TrySnowAt(x, z, from.y, groundMask, out RaycastHit hit)) continue;
                 if (!IsOpen(terrain, hit.point, rider, buffer, trees, true)) continue;
+                bool walled = rider != null && IndoorFloor.WallBetween(rider.position, hit.point);
+                if (walled && beyond) continue;
                 feet = hit.point + Vector3.up * (CrestPop.RestGap(radius, skin, hit.normal.y) + RiderRelocation.Lift);
-                return true;
+                if (!walled) return true;
+                beyond = true;
             }
-            return false;
+            return beyond;
         }
     }
 }

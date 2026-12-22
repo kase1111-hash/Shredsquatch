@@ -27,12 +27,24 @@ namespace Shredsquatch.Terrain
                     || TrickParkLayout.BlocksPark(seed, s, x, z) || LodgeLayout.BlocksPark(seed, s, x, z));
         }
 
-        /// <summary>True where something a section built is solid overhead or underfoot: no pickup, and nobody put back on their feet.</summary>
+        /// <summary>True where a section keeps pickups off: whatever it built is overhead, underfoot or in the way of a run-up or a landing.</summary>
         public static bool Blocks(int seed, TerrainFeatureSettings s, double x, double z)
         {
             return Asked(s, z)
                 && (BoulderFieldLayout.Blocks(seed, s, x, z) || CliffSectionLayout.Blocks(seed, s, x, z)
                     || TrickParkLayout.Blocks(seed, s, x, z) || LodgeLayout.Blocks(seed, s, x, z));
+        }
+
+        /// <summary>
+        /// True where nobody may be put back on their feet on the snow. In the park and the lodge only what really
+        /// stands there counts, not the room Blocks leaves for the riding: a rider who falls in the half pipe or
+        /// at the lodge's doors must be able to get up there, not at the last place far up the hill that Blocks allows.
+        /// </summary>
+        public static bool BlocksRider(int seed, TerrainFeatureSettings s, double x, double z)
+        {
+            return Asked(s, z)
+                && (BoulderFieldLayout.Blocks(seed, s, x, z) || CliffSectionLayout.Blocks(seed, s, x, z)
+                    || TrickParkLayout.BlocksRider(seed, s, x, z) || LodgeLayout.BlocksRider(seed, s, x, z));
         }
 
         /// <summary>

@@ -6,18 +6,28 @@ namespace Shredsquatch.Terrain
 {
     /// <summary>
     /// The mat along the lodge's coffee counter: a rider who comes over it with the board on the snow buys a
-    /// coffee (GameManager.BuyCoffee), once a visit. Riding off the mat ends the visit. A rider in the
-    /// air over it, on a roof or down in the snow buys nothing, but may still land or get up on it.
+    /// coffee (GameManager.BuyCoffee), one to a visit to this lodge (CoffeeVisit), however often they ride off the
+    /// mat and on again. A rider turned away for want of coins is asked again the next time they come on to it. A
+    /// rider in the air over it, on a roof or down in the snow buys nothing, but may still land or get up on it.
     /// </summary>
     [RequireComponent(typeof(BoxCollider))]
     public class CoffeeMat : MonoBehaviour
     {
         private SnowboardPhysics _rider;
         private CrashHandler _crash;
-        private bool _served;
+        private bool _asked;
 
-        /// <summary>The rider has been served, or turned away, on this visit.</summary>
-        public bool Served => _served;
+        // One for the whole run: a chunk built again under the rider must not sell a second coffee
+        private static readonly CoffeeVisit s_visit = new CoffeeVisit();
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics()
+        {
+            s_visit.Forget();
+        }
+
+        /// <summary>The rider has been served, or turned away, since they came on to the mat.</summary>
+        public bool Asked => _asked;
 
         private void OnTriggerEnter(Collider other)
         {
@@ -26,7 +36,7 @@ namespace Shredsquatch.Terrain
 
         private void OnTriggerStay(Collider other)
         {
-            if (_served) return;
+            if (_asked) return;
             // A mat built under a standing rider, or a rider who was put down on it
             if (_rider == null && !Meet(other)) return;
             if (other.transform != _rider.transform && !other.transform.IsChildOf(_rider.transform)) return;
@@ -35,8 +45,10 @@ namespace Shredsquatch.Terrain
             GameManager game = GameManager.Instance;
             if (game == null || game.CurrentState != GameState.Playing) return;
 
-            _served = true;
-            game.BuyCoffee();
+            _asked = true;
+            double z = CourseOrigin.CourseZ(transform.position.z);
+            if (!s_visit.MaySell(transform.position.x, z, game.CurrentRun)) return;
+            s_visit.Note(transform.position.x, z, game.BuyCoffee(), game.CurrentRun);
         }
 
         private void OnTriggerExit(Collider other)
@@ -54,7 +66,7 @@ namespace Shredsquatch.Terrain
         {
             _rider = null;
             _crash = null;
-            _served = false;
+            _asked = false;
         }
 
         private bool Meet(Collider other)

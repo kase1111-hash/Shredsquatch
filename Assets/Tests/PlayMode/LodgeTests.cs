@@ -202,7 +202,7 @@ namespace Shredsquatch.Tests.PlayMode
             Assert.IsNull(IndoorZone.At(hall), "and its zones");
         }
 
-        private IEnumerator Ride(double x, double v, float kmh)
+        private IEnumerator Ride(double x, double v, float kmh, bool whole = false)
         {
             _rider = Make("Player");
             _rider.SetActive(false);
@@ -216,15 +216,47 @@ namespace Shredsquatch.Tests.PlayMode
             controller.stepOffset = 0.3f;
             _rider.AddComponent<PlayerInput>();
             _physics = _rider.AddComponent<SnowboardPhysics>();
+            if (whole)
+            {
+                _rider.AddComponent<JumpController>();
+                _rider.AddComponent<CrashHandler>();
+                _rider.AddComponent<PlayerController>();
+            }
             _rider.SetActive(true);
             yield return null;
 
             _manager.StartRun(GameMode.Standard);
+            Put(x, v, kmh);
+        }
+
+        private void Put(double x, double v, float kmh)
+        {
+            var controller = _rider.GetComponent<CharacterController>();
             controller.enabled = false;
             _rider.transform.SetPositionAndRotation(Above(x, v, Snow(x, v) + 0.1f), Quaternion.identity);
             controller.enabled = true;
             Physics.SyncTransforms();
             _physics.SetSpeedAfterRecovery(kmh);
+        }
+
+        // Knocks the rider down where they ride and waits for them to be up again: wherever the game moves them on the
+        // way, it is never far in one go, and never back up the mountain
+        private IEnumerator FallAndGetUp()
+        {
+            CrashHandler crash = _rider.GetComponent<CrashHandler>();
+            Assert.IsTrue(crash.Knockdown(_rider.transform.position - Vector3.forward, 60f), "down they go");
+            Vector3 last = _rider.transform.position;
+            int frames = 0;
+            while (crash.IsDown && frames++ < 60 * 15)
+            {
+                yield return null;
+                Vector3 at = _rider.transform.position, moved = at - last;
+                Assert.Less(new Vector2(moved.x, moved.z).magnitude, 8f, $"carried off from {last} to {at}");
+                Assert.Greater(moved.z, -1f, "back up the mountain");
+                Assert.Less(moved.y, 5f, "up in the air");
+                last = at;
+            }
+            Assert.IsFalse(crash.IsDown, "up again");
         }
 
         private double V => _rider.transform.position.z - _plan.StartZ;
@@ -241,6 +273,60 @@ namespace Shredsquatch.Tests.PlayMode
             Assert.GreaterOrEqual(V, 597.0, "it rode on past the bar");
             Assert.AreEqual(1, asked, "once a visit");
             Assert.AreEqual(GameState.Playing, _manager.CurrentState, "an empty pocket stops nobody");
+        }
+
+        [UnityTest]
+        public IEnumerator ComingBackToTheMat_BuysNoSecondCoffee_UntilTheNextRun()
+        {
+            yield return Build(500, 620);
+            int sold = 0;
+            _manager.OnCoffeeSale += sale => sold += sale == CoffeeSale.Sold ? 1 : 0;
+
+            yield return Ride(_plan.Side * 7, 552, 30f);
+            for (int run = 1; run <= 2; run++)
+            {
+                _manager.CurrentRun.CoinsCollected = 350;
+                for (int pass = 0; pass < 3; pass++)
+                {
+                    Put(_plan.Side * 7, 552, 30f);
+                    for (int i = 0; i < 600 && V < 597; i++)
+                    {
+                        yield return null;
+                        if (_manager.CurrentState == GameState.Paused) _manager.ResumeGame();     // the receipt
+                    }
+                    Assert.GreaterOrEqual(V, 597.0, "it rode on past the bar");
+                    Assert.AreEqual(run, sold, $"run {run}, pass {pass + 1}");
+                }
+                Assert.AreEqual(250, _manager.CurrentRun.CoinsHeld);
+                _manager.StartRun(GameMode.Standard);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator AFallAtTheFrontOrOnTheTerrace_IsGotUpFromThere([Values(40, 660)] int v)
+        {
+            yield return Build(v - 60, v + 100);
+            yield return Ride(2, v, 40f, true);
+            for (int i = 0; i < 20; i++) yield return null;
+            double fell = V;
+            yield return FallAndGetUp();
+            Assert.That(V, Is.InRange(fell - 1, fell + 45), "close to where they fell");
+        }
+
+        // Off the end of a wing at speed and straight on: the coffee yard's wall turns the board down to the court
+        [UnityTest]
+        public IEnumerator StraightOffAWing_TheYardsWallTurnsTheBoard([Values(-46, 46)] int x)
+        {
+            yield return Build(400, 560);
+            yield return Ride(x, 416, 100f, true);
+            CrashHandler crash = _rider.GetComponent<CrashHandler>();
+            for (int i = 0; i < 60 * 20 && V < LodgePlan.CourtV + 4; i++)
+            {
+                yield return null;
+                Assert.IsFalse(crash.IsDown, $"a fall at x {_rider.transform.position.x - _plan.CentreX:F1}, v {V:F1}");
+            }
+            Assert.GreaterOrEqual(V, LodgePlan.CourtV + 4, "down into the coffee court");
+            Assert.Less(Mathf.Abs(_rider.transform.position.x - (float)_plan.CentreX), (float)LodgePlan.CourtHalf);
         }
 
         [UnityTest]
