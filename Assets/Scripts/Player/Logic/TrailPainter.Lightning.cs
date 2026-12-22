@@ -40,7 +40,8 @@ namespace Shredsquatch.Player
 
         /// <summary>
         /// One of the two bolts that run from the nose along the board's edges and cross behind it: its
-        /// corners, on the snow they were struck over, into _corners. Returns how many.
+        /// corners, on the snow they were struck over, into _corners. Returns how many. It runs on over
+        /// a jump, clear where the board was in the air, so a hop does not put out all of it at once.
         /// </summary>
         private int Bolt(int bolt, int strike, float ease)
         {
@@ -52,11 +53,19 @@ namespace Shredsquatch.Player
             // board rides away from it; only its end goes with the board
             int number = (int)MathF.Floor(_path.Distance / spacing);
             int count = 0;
+            bool jumped = false;
             for (int i = 0; count < MostCorners; i++)
             {
                 float behind = i == 0 ? 0f : _path.Distance - (number - i + 1) * spacing;
                 if (i > 0 && behind < 0.12f) continue;
-                if (!_path.TryAt(behind, out TrailSample place)) break;
+                if (!_path.TryAt(behind, out TrailSample place, out bool between)) break;
+                if (between)
+                {
+                    // The corners on both sides of it are clear, and so is what joins them
+                    if (count > 0) _strength[count - 1] = 0f;
+                    jumped = true;
+                    continue;
+                }
 
                 float left = 1f - place.Age / _look.Seconds;
                 if (left <= 0f) break;
@@ -71,7 +80,8 @@ namespace Shredsquatch.Player
                 float cross = MathF.Cos(MathF.Max(0f, behind - 1.1f) * 1.5f) * phase * (TrailLooks.EdgeReach + 0.06f) * loose;
                 _corners[count] = place.At + place.Side * (cross + aside * TrailLooks.BoltAside * loose * 0.8f)
                     + new Vec3(0f, 0.05f + up * TrailLooks.BoltHigh * loose, 0f);
-                _strength[count] = TrailLooks.Smooth(left * 1.5f) * (_path.Laying || i > 0 ? 1f : 0f);
+                _strength[count] = TrailLooks.Smooth(left * 1.5f) * (jumped || (i == 0 && !_path.Laying) ? 0f : 1f);
+                jumped = false;
                 count++;
             }
             return count;

@@ -73,6 +73,18 @@ namespace Shredsquatch.Tests.Editor
             Assert.IsTrue(path.TryAt(2f, out TrailSample near));
             Assert.AreEqual(path.At(0).At.Z - 2f, near.At.Z, 0.02f);
             Assert.IsFalse(path.TryAt(path.At(0).At.Z - landed + 1f, out _));
+
+            // Unless the lines before it are wanted too: then the jump is told apart from them
+            float ridden = path.At(0).At.Z - landed;
+            Assert.IsTrue(path.TryAt(ridden - 0.5f, out near, out bool between));
+            Assert.IsFalse(between);
+            Assert.AreEqual(landed + 0.5f, near.At.Z, 0.02f);
+            Assert.IsTrue(path.TryAt(ridden + 1f, out _, out between));
+            Assert.IsTrue(between, "in the air");
+            Assert.IsTrue(path.TryAt(ridden + 5f, out near, out between));
+            Assert.IsFalse(between, "on the line before it");
+            Assert.Less(near.At.Z, z + 0.01f);
+            Assert.IsFalse(path.TryAt(1000f, out _, out _));
         }
 
         [Test]

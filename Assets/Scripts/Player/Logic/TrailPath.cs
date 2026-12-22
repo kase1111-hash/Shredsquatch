@@ -103,16 +103,25 @@ namespace Shredsquatch.Player
         /// The place so many metres back from the trail's end, between the two it lies between. False
         /// past the start of the line that end belongs to.
         /// </summary>
-        public bool TryAt(float back, out TrailSample sample)
+        public bool TryAt(float back, out TrailSample sample) => TryAt(back, false, out sample, out _);
+
+        /// <summary>
+        /// The same over every line still kept: false only past the oldest place. between: it lies
+        /// between two lines, where the board was in the air.
+        /// </summary>
+        public bool TryAt(float back, out TrailSample sample, out bool between) => TryAt(back, true, out sample, out between);
+
+        private bool TryAt(float back, bool overJumps, out TrailSample sample, out bool between)
         {
             sample = default;
+            between = false;
             if (Count == 0) return false;
 
             float wanted = _distance - MathF.Max(0f, back);
             for (int i = 0; i < Count; i++)
             {
                 ref readonly TrailSample here = ref At(i);
-                if (here.Distance <= wanted || i == Count - 1 || here.Starts)
+                if (here.Distance <= wanted || i == Count - 1 || (here.Starts && !overJumps))
                 {
                     sample = here;
                     return here.Distance <= wanted + 1e-3f;
@@ -126,6 +135,7 @@ namespace Shredsquatch.Player
                 sample.Side = Vec3.Lerp(here.Side, older.Side, t).Normalized();
                 sample.Age = here.Age + (older.Age - here.Age) * t;
                 sample.Distance = wanted;
+                between = here.Starts;
                 return true;
             }
             return false;
