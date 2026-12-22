@@ -4,6 +4,7 @@ using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
+using Shredsquatch.Art;
 using Shredsquatch.Core;
 using Shredsquatch.Player;
 using Shredsquatch.Sasquatch;
@@ -322,6 +323,23 @@ namespace Shredsquatch.Tests.PlayMode
             particles.transform.position = here;
             particles.Emit(20);
 
+            SnowDust dust = Make(new GameObject("SnowDust")).AddComponent<SnowDust>();
+            dust.Puff(here, Vector3.zero, 3, 1f, 1f);
+
+            var boardTrail = new TrailFx(0, false);
+            boardTrail.Show(Cosmetics.Trail(BoardTrailType.Fire));
+            for (int i = 0; i < 5; i++)
+            {
+                boardTrail.Step(new TrailFrame
+                {
+                    At = new Vec3(here.x, here.y, here.z + i),
+                    Travel = new Vec3(0f, 0f, 1f),
+                    Side = new Vec3(1f, 0f, 0f),
+                    Up = Vec3.Up,
+                    Laying = true
+                }, null, 0.1f);
+            }
+
             GameObject box = Make(new GameObject("Line"));
             box.transform.position = here + new Vector3(0f, 0f, 30f);
             GrindSurface line = box.AddComponent<GrindSurface>();
@@ -347,6 +365,16 @@ namespace Shredsquatch.Tests.PlayMode
             var bits = new ParticleSystem.Particle[20];
             Assert.AreEqual(20, particles.GetParticles(bits));
             Vector3 trailFrom = trailPoints[0] - here, bitFrom = bits[7].position - here;
+            Assert.IsTrue(dust.TryNewest(out Vector3 puff));
+            Vector3 puffFrom = puff - here;
+            Assert.Greater(boardTrail.Path.Count, 3);
+            Vector3 laidFrom = Laid() - here;
+
+            Vector3 Laid()
+            {
+                Vec3 at = boardTrail.Path.At(2).At;
+                return new Vector3(at.X, at.Y, at.Z);
+            }
 
             void Moved(string when)
             {
@@ -362,6 +390,9 @@ namespace Shredsquatch.Tests.PlayMode
                 AssertNear(trailFrom, trailPoints[0] - now, when + ": a ribbon");
                 particles.GetParticles(bits);
                 AssertNear(bitFrom, bits[7].position - now, when + ": a particle");
+                Assert.IsTrue(dust.TryNewest(out puff));
+                AssertNear(puffFrom, puff - now, when + ": a puff of dust");
+                AssertNear(laidFrom, Laid() - now, when + ": the board's trail");
             }
 
             // The trail's, the particles' and the line's owners move them, as every owner in the game does
@@ -370,6 +401,7 @@ namespace Shredsquatch.Tests.PlayMode
                 WorldShift.Move(trail, delta);
                 WorldShift.Move(particles, delta);
                 box.transform.position += delta;
+                boardTrail.Shift(delta);
             }
             CourseOrigin.Shifted += Follow;
             try
@@ -392,6 +424,7 @@ namespace Shredsquatch.Tests.PlayMode
             {
                 CourseOrigin.Shifted -= Follow;
                 GrindLineIndex.Unregister(line);
+                boardTrail.Dispose();
             }
         }
 

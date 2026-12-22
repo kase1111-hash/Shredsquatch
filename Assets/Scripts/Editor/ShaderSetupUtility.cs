@@ -26,8 +26,8 @@ namespace Shredsquatch.Editor
 
             EditorGUILayout.HelpBox(
                 "Use this utility to assign custom Shredsquatch shaders to materials. " +
-                "Custom shaders provide enhanced visual effects like snow sparkle, " +
-                "Sasquatch fur with subsurface scattering, and animated trails.",
+                "Custom shaders provide enhanced visual effects like snow sparkle " +
+                "and Sasquatch fur with subsurface scattering.",
                 MessageType.Info);
 
             GUILayout.Space(10);
@@ -45,24 +45,6 @@ namespace Shredsquatch.Editor
             if (GUILayout.Button("Assign Coin Shader to Coin Material"))
             {
                 AssignShaderToMaterial("Coin", "Shredsquatch/Coin Glow");
-            }
-
-            GUILayout.Space(10);
-            GUILayout.Label("Trail Materials", EditorStyles.boldLabel);
-
-            if (GUILayout.Button("Setup Fire Trail Material"))
-            {
-                AssignShaderToMaterial("TrailFire", "Shredsquatch/Trail Fire");
-            }
-
-            if (GUILayout.Button("Setup Rainbow Trail Material"))
-            {
-                AssignShaderToMaterial("TrailRainbow", "Shredsquatch/Trail Rainbow");
-            }
-
-            if (GUILayout.Button("Setup Lightning Trail Material"))
-            {
-                AssignShaderToMaterial("TrailLightning", "Shredsquatch/Trail Lightning");
             }
 
             GUILayout.Space(10);
@@ -123,9 +105,6 @@ namespace Shredsquatch.Editor
             AssignShaderToMaterial("Snow", "Shredsquatch/Snow Sparkle");
             AssignShaderToMaterial("SasquatchFur", "Shredsquatch/Sasquatch Fur");
             AssignShaderToMaterial("Coin", "Shredsquatch/Coin Glow");
-            AssignShaderToMaterial("TrailFire", "Shredsquatch/Trail Fire");
-            AssignShaderToMaterial("TrailRainbow", "Shredsquatch/Trail Rainbow");
-            AssignShaderToMaterial("TrailLightning", "Shredsquatch/Trail Lightning");
             AssignShaderToMaterial("Aurora", "Shredsquatch/Aurora Borealis");
 
             EditorUtility.DisplayDialog("Setup Complete",
@@ -140,9 +119,7 @@ namespace Shredsquatch.Editor
                 "Shredsquatch/Snow Sparkle",
                 "Shredsquatch/Sasquatch Fur",
                 "Shredsquatch/Coin Glow",
-                "Shredsquatch/Trail Fire",
-                "Shredsquatch/Trail Rainbow",
-                "Shredsquatch/Trail Lightning",
+                "Shredsquatch/Soft Trail",
                 "Shredsquatch/Aurora Borealis",
                 "Shredsquatch/Snow Tracks",
                 "Shredsquatch/Powerup Glow"
