@@ -12,7 +12,7 @@ namespace Shredsquatch.Terrain
     /// frame only plans: its items and its coins (placed then, while the coin spots are in
     /// place). The rest waits for frames that built no chunk (Town_ContinueDressing), one piece a
     /// frame: the art TownArt.ItemsPerStep items at a time, then drawing it, then the holders and
-    /// the roof and drift collider, then TownCollidersPerFrame colliders, grind lines and takeoff
+    /// the roofs' and cars' colliders, then TownCollidersPerFrame colliders, grind lines and takeoff
     /// zones a frame. Chunks are built well ahead of the rider, so all of it is in place long
     /// before they get there. Nothing here draws from the shared seeded stream. A fault switches
     /// the town's dressing off with one warning (as the course dressing).
@@ -32,8 +32,8 @@ namespace Shredsquatch.Terrain
         // Chunks whose town is still on its way, first come first served
         private readonly List<TownWork> _townWork = new List<TownWork>();
 
-        // The roof and drift collider meshes, which go when their chunk does
-        private readonly Dictionary<TerrainChunk, Mesh> _townMeshes = new Dictionary<TerrainChunk, Mesh>();
+        // The roofs' and the cars' collider meshes, which go when their chunk does
+        private readonly Dictionary<TerrainChunk, Mesh[]> _townMeshes = new Dictionary<TerrainChunk, Mesh[]>();
 
         private bool _townFailed;
 
@@ -106,8 +106,8 @@ namespace Shredsquatch.Terrain
         }
 
         /// <summary>
-        /// Forgets what was still to do for a chunk that is going away, and lets its roof and drift
-        /// collider's mesh go with it (the chunk destroys the objects it adopted).
+        /// Forgets what was still to do for a chunk that is going away, and lets its roofs' and cars'
+        /// collider meshes go with it (the chunk destroys the objects it adopted).
         /// </summary>
         partial void Town_ForgetDressing(TerrainChunk chunk)
         {
@@ -118,15 +118,21 @@ namespace Shredsquatch.Terrain
                     if (_townWork[i].Chunk == chunk || _townWork[i].Chunk == null) _townWork.RemoveAt(i);
                 }
 
-                if (chunk != null && _townMeshes.TryGetValue(chunk, out Mesh mesh))
-                {
-                    _townMeshes.Remove(chunk);
-                    if (mesh != null) Destroy(mesh);
-                }
+                if (chunk != null) TownDropMeshes(chunk);
             }
             catch (Exception ex)
             {
                 TownFail(ex);
+            }
+        }
+
+        private void TownDropMeshes(TerrainChunk chunk)
+        {
+            if (!_townMeshes.TryGetValue(chunk, out Mesh[] meshes)) return;
+            _townMeshes.Remove(chunk);
+            foreach (Mesh mesh in meshes)
+            {
+                if (mesh != null) Destroy(mesh);
             }
         }
 
@@ -194,11 +200,11 @@ namespace Shredsquatch.Terrain
                         work.Chunk.ChunkCoord.x * (double)_chunkSize, work.Chunk.ChunkCoord.y * (double)_chunkSize,
                         work.Ground, GetParkMaterials());
                     work.Solids = solids;
-                    if (solids.GroundMesh != null)
+                    if (solids.GroundMesh != null || solids.CarMesh != null)
                     {
-                        // A chunk is built once, but its mesh must never be lost if it were built again
-                        if (_townMeshes.TryGetValue(work.Chunk, out Mesh old) && old != null) Destroy(old);
-                        _townMeshes[work.Chunk] = solids.GroundMesh;
+                        // A chunk is built once, but its meshes must never be lost if it were built again
+                        TownDropMeshes(work.Chunk);
+                        _townMeshes[work.Chunk] = new[] { solids.GroundMesh, solids.CarMesh };
                     }
                     if (solids.Done) _townWork.RemoveAt(0);
                     return;

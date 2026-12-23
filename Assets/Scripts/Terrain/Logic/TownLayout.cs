@@ -66,7 +66,9 @@ namespace Shredsquatch.Terrain
         /// <summary>An inflatable snowman (drawn only).</summary>
         Snowman = 13,
         /// <summary>A lamp in a back lane (drawn only).</summary>
-        BackLamp = 14
+        BackLamp = 14,
+        /// <summary>A snow ramp from a cross street up to the first shop's roof (rideable).</summary>
+        RoofRamp = 15
     }
 
     /// <summary>One planned town item, in world metres. Long items run along z (down the street).</summary>
@@ -96,6 +98,8 @@ namespace Shredsquatch.Terrain
         public int RailGroup;
         public double RailLength;
         public bool RailOn;
+        /// <summary>Roof ramps only: the frontage (m) of the shop whose eaves it meets.</summary>
+        public double ShopLength;
     }
 
     /// <summary>A coin the town places: world x and z, and Lift metres above the ground (on top of Constants.Powerup.CoinLift).</summary>
@@ -199,6 +203,17 @@ namespace Shredsquatch.Terrain
         /// <summary>Back-lane lamps stand this far beside the lane's centre, every BackLampSpacing.</summary>
         public const double BackLampOffset = 8, BackLampSpacing = 36;
         public const double PlazaTreeClear = 5, BandstandClear = 6;
+
+        // ---- The snow ramps up to the shop roofs ------------------------------------------------
+        /// <summary>
+        /// A roof ramp's run down the street, its deck's width and how far each side flares out under the
+        /// lip (m). It starts 4 m into the cross street, which stays open above it.
+        /// </summary>
+        public const double RoofRampLength = 14.6, RoofRampWidth = 7, RoofRampFlare = 3;
+        /// <summary>The shops' roofs reach this far past their walls along the street (m): where the ramp's lip is.</summary>
+        public const double ShopEave = 0.35;
+        /// <summary>A block's shops start this far inside it (m).</summary>
+        public const double ShopInset = 1.0;
 
         // ---- Coins ---------------------------------------------------------------------------
         public const int TrailCoins = 8;
@@ -352,9 +367,11 @@ namespace Shredsquatch.Terrain
 
                 case TownStrip.Kerb:
                 case TownStrip.BackLane:
-                case TownStrip.CrossStreet:
                 case TownStrip.Tail:
                     return true;
+
+                case TownStrip.CrossStreet:
+                    return !OnRoofRamp(cycle, k, side, v, d, 0.5);
 
                 case TownStrip.Parking:
                     return v < GateEnd || !ParkedAt(seed, cycle, k, side, v);
@@ -382,6 +399,28 @@ namespace Shredsquatch.Terrain
                 default:
                     return true;
             }
+        }
+
+        /// <summary>
+        /// The side of a street with a snow ramp up to the roofs at the top of a block (+1 or -1), or 0 for
+        /// none (the plaza has no shops). The same side all the way to the plaza and the other below it, so
+        /// that a rider coming off a block's last roof is in line with the next ramp; at the top and under
+        /// the plaza, where the way onto it is open, it is the side without the long ledge.
+        /// </summary>
+        public static int RoofRampSide(int cycle, int street, int block)
+        {
+            if (block < 0 || block > FullBlocks || block == PlazaBlock) return 0;
+            return -LongLedgeSide(cycle, street, block < PlazaBlock ? 0 : PlazaBlock + 1);
+        }
+
+        // On a roof ramp or within margin of it, at v in a cross street and d across from the street's centre
+        private static bool OnRoofRamp(int cycle, int k, int side, double v, double d, double margin)
+        {
+            int below = (int)Math.Floor((v - GateEnd) / BlockPitch);      // the block under this cross street
+            if (RoofRampSide(cycle, k, below) != side) return false;
+            double lip = FirstBlock + below * BlockPitch + ShopInset - ShopEave;
+            if (v < lip - RoofRampLength - margin) return false;
+            return Math.Abs(d - (TerraceOuter + ShopOuter) * 0.5) < RoofRampWidth * 0.5 + RoofRampFlare + margin;
         }
 
         /// <summary>True within margin m of a traffic lane (|d| &lt; LaneOuter + margin) at v &lt; RoadEnd.</summary>
@@ -643,8 +682,15 @@ namespace Shredsquatch.Terrain
                     }
 
                     // Shops, frontages MinFrontage to MaxFrontage, contiguous; the last takes what is left
-                    double s0 = b0 + 1;
+                    double s0 = b0 + ShopInset;
                     int n = 0;
+
+                    // On one side, a snow ramp from the cross street above up to the first shop's roof
+                    if (side == RoofRampSide(c, k, b))
+                    {
+                        double lip = start + s0 - ShopEave;
+                        Add(output, new TownItem { Kind = TownItemKind.RoofRamp, X = cx + side * (TerraceOuter + ShopOuter) * 0.5, Z = lip - RoofRampLength * 0.5, Length = RoofRampLength, Width = RoofRampWidth, Street = k, Side = side, Cycle = c, ShopLength = FrontageEnd(seed, key, 0, s0, b1 - 1) - s0 }, minX, minZ, maxX, maxZ);
+                    }
 
                     // One side of the street, turn about, has its first shops' ledges joined into one
                     // long rail, as many whole shops as fit in LongLedgeMost

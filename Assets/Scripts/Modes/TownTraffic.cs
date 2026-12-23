@@ -15,9 +15,11 @@ namespace Shredsquatch.Modes
     /// warnings, the hits, and the points for hopping a car or a plow or for a close call (paid
     /// through GameManager.AddBonusScore and reported on TrafficEvents, which the HUD and the
     /// sounds listen to). On "GameModes", in every mode. TrafficSim decides everything; this gives
-    /// the vehicles bodies (pooled, drawn only: nothing here has a collider), acts on what
-    /// happens, and sets the town's glow for the time of day. Allocates nothing a frame once its
-    /// bodies are pooled.
+    /// the vehicles bodies (pooled), acts on what happens, and sets the town's glow for the time of
+    /// day. A body's only collider is its roof (Ground, a RoofDeck that bounces), there only for a
+    /// rider coming down on it: it is off for one on the street, who meets the vehicle by the sim's
+    /// distances alone, and a rider who has been on a roof is not hit by that vehicle on the way off.
+    /// Allocates nothing a frame once its bodies are pooled.
     /// </summary>
     public sealed class TownTraffic : MonoBehaviour
     {
@@ -64,7 +66,19 @@ namespace Shredsquatch.Modes
             public int Look;
             public Renderer BeaconA, BeaconB;
             public float Ground;
+            /// <summary>The roof's collider, off but for a rider above it; and whether the rider is on it, or has not got clear since.</summary>
+            public Collider Deck;
+            public bool Ridden;
         }
+
+        /// <summary>The name of a body's roof collider.</summary>
+        public const string DeckName = "Roof";
+
+        // A roof is there for a rider whose feet are no further under its top than this (m), and this near it
+        private const float DeckUnder = 0.05f, DeckAhead = 12f, DeckBeside = 4f;
+        // On it: no lower than this under where the board would ride (m)
+        private const float OnDeckUnder = 0.15f;
+        private readonly Mesh[] _deckMeshes = new Mesh[CarDeck.Plow + 1];
 
         private const int Looks = CarArt.Shapes * CarArt.Paints + 1;
         private const int PlowLook = Looks - 1;
@@ -130,6 +144,10 @@ namespace Shredsquatch.Modes
             CourseOrigin.Shifted -= HandleShifted;
             if (GameManager.Instance != null) GameManager.Instance.OnRunStarted -= HandleRunStarted;
             _riderInTown = false;
+            for (int i = 0; i < _deckMeshes.Length; i++)
+            {
+                if (_deckMeshes[i] != null) Destroy(_deckMeshes[i]);
+            }
         }
 
         private void HandleRunStarted()
@@ -217,7 +235,7 @@ namespace Shredsquatch.Modes
                 Z = position.z,
                 Speed = velocity.z,
                 LateralSpeed = velocity.x,
-                Altitude = _physics.IsGrounded ? 0f : Altitude(position),
+                Altitude = Mathf.Max(_physics.IsGrounded && _physics.GroundIsTerrain ? 0f : Altitude(position), RoofUnder(position, velocity)),
                 Vulnerable = _crash != null && _crash.Vulnerable
             };
 
@@ -236,6 +254,45 @@ namespace Shredsquatch.Modes
                 return Mathf.Max(0f, position.y - surface);
             }
             return 0f;
+        }
+
+        /// <summary>
+        /// Puts every vehicle's roof there or takes it away for where the rider is now, and gives the height
+        /// of the one they are on (or coming off), 0 for none: up there they are above it, however low its
+        /// bonnet is.
+        /// </summary>
+        private float RoofUnder(Vector3 position, Vector3 velocity)
+        {
+            bool onSnow = _physics.IsGrounded && _physics.GroundIsTerrain;
+            bool any = false;
+            float height = 0f;
+            IReadOnlyList<TownVehicle> vehicles = _sim.Vehicles;
+            for (int i = 0; i < vehicles.Count; i++)
+            {
+                TownVehicle v = vehicles[i];
+                if (!_bodies.TryGetValue(v.Id, out Body body) || body.Root == null || body.Deck == null) continue;
+
+                Vector3 at = Quaternion.Inverse(body.Root.rotation) * (position - body.Root.position);
+                int shape = DeckOf(body.Look);
+                float beside = Mathf.Abs(at.x) - v.HalfWidth, past = Mathf.Abs(at.z) - v.HalfLength;
+                bool over = beside < TrafficSim.RiderRadius && past < TrafficSim.RiderRadius;
+
+                bool there = !onSnow && ((body.Deck.enabled && over)
+                    || (at.y > CarDeck.Top(shape) - DeckUnder && beside < DeckBeside && past < DeckAhead));
+                if (there != body.Deck.enabled) body.Deck.enabled = there;
+                any |= there;
+
+                // Looked at a frame ahead: the two close on each other between one step and the next
+                float closing = Mathf.Abs(v.VZ - velocity.z) * Time.deltaTime;
+                if (there && beside < TrafficSim.RiderRadius && past < TrafficSim.RiderRadius + closing
+                    && at.y > CarDeck.HeightAt(shape, at.z) - OnDeckUnder) body.Ridden = true;
+                else if (!over) body.Ridden = false;
+                if (body.Ridden) height = Mathf.Max(height, v.Roof);
+            }
+
+            // It drives on under them: where it is drawn is where it is
+            if (any) Physics.SyncTransforms();
+            return height;
         }
 
         private void LeaveTown(bool raise)
@@ -348,6 +405,27 @@ namespace Shredsquatch.Modes
             return shape * CarArt.Paints + paint;
         }
 
+        private static int DeckOf(int look) => look == PlowLook ? CarDeck.Plow : look / CarArt.Paints;
+
+        // The roof: what is ridden over a parked car, as one smooth shape that a board cannot catch on
+        private Collider AddDeck(Transform root, int shape)
+        {
+            if (_deckMeshes[shape] == null) _deckMeshes[shape] = TownBuilder.BuildVehicleDeck(shape);
+
+            var deck = new GameObject(DeckName);
+            deck.layer = ParkFeatureBuilder.GroundLayer;
+            deck.transform.SetParent(root, false);
+            var moves = deck.AddComponent<Rigidbody>();
+            moves.isKinematic = true;
+            moves.useGravity = false;
+            MeshCollider roof = deck.AddComponent<MeshCollider>();
+            roof.convex = true;
+            roof.sharedMesh = _deckMeshes[shape];
+            roof.enabled = false;
+            RoofDeck.Mark(deck, 1f);
+            return roof;
+        }
+
         // Every vehicle's body on the snow, pitched with it, nose along its lane; the plows' beacons flashing
         private void SyncBodies()
         {
@@ -411,7 +489,7 @@ namespace Shredsquatch.Modes
             root.SetParent(transform, false);
             Transform art = ArtMeshFactory.AttachModel(LookKeys[look], () => model, root, template);
 
-            var body = new Body { Root = root, Look = look, Ground = ground };
+            var body = new Body { Root = root, Look = look, Ground = ground, Deck = AddDeck(root, DeckOf(look)) };
             Transform a = art.Find(CarArt.BeaconAPart), b = art.Find(CarArt.BeaconBPart);
             body.BeaconA = a != null ? a.GetComponent<Renderer>() : null;
             body.BeaconB = b != null ? b.GetComponent<Renderer>() : null;
@@ -422,8 +500,10 @@ namespace Shredsquatch.Modes
         {
             if (!_bodies.TryGetValue(id, out Body body)) return;
             _bodies.Remove(id);
+            body.Ridden = false;
             if (body.Root == null) return;
 
+            if (body.Deck != null) body.Deck.enabled = false;
             body.Root.gameObject.SetActive(false);
             if (_pool[body.Look] == null) _pool[body.Look] = new Stack<Body>();
             _pool[body.Look].Push(body);

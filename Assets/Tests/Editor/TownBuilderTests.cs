@@ -14,9 +14,10 @@ namespace Shredsquatch.Tests.Editor
     /// <summary>
     /// The town's solids are built in code (TownBuilder), so their colliders, layers and tags can
     /// be checked in Edit Mode on a town chunk laid on a synthetic street grade: the parked cars
-    /// are kickers with rideable roofs over a crash body, the benches and ledges grind lines, the
-    /// shops crash boxes, the terraces landable ground pitched with the street, and the garden
-    /// sets and lamps drawn only. And one town chunk's build never takes more than 4 ms a step.
+    /// are kickers with rideable, springy roofs over a crash body, the benches and ledges grind lines,
+    /// the shops crash boxes under roofs to ride with snow ramps up to them, the bandstand a deck and a
+    /// roof to ride, the terraces landable ground pitched with the street, and the garden sets and lamps
+    /// drawn only. And one town chunk's build never takes more than 4 ms a step.
     /// </summary>
     [TestFixture]
     public class TownBuilderTests
@@ -76,6 +77,7 @@ namespace Shredsquatch.Tests.Editor
             _created.Add(parent);
             solids = TownBuilder.BuildChunkSolids(parent.transform, items, OriginX, OriginZ, Ground(), null);
             if (solids.GroundMesh != null) _meshes.Add(solids.GroundMesh);
+            if (solids.CarMesh != null) _meshes.Add(solids.CarMesh);
             int guard = 0;
             while (!solids.Done && guard++ < 1000) TownBuilder.AddPending(solids, 48);
             Assert.IsTrue(solids.Done);
@@ -112,6 +114,13 @@ namespace Shredsquatch.Tests.Editor
             MeshCollider mesh = solids.Ground.GetComponent<MeshCollider>();
             Assert.IsNotNull(mesh, "the roofs and drifts are one mesh collider");
             Assert.IsFalse(mesh.isTrigger);
+            Assert.AreEqual(0f, RoofDeck.Of(mesh).Bounce, "a building has no spring");
+
+            Transform decks = solids.Ground.transform.Find(TownBuilder.CarsName);
+            Assert.IsNotNull(decks, "the cars' tops are one more");
+            Assert.AreEqual(GroundLayer, decks.gameObject.layer);
+            Assert.AreEqual("Untagged", decks.tag);
+            Assert.AreEqual(1f, RoofDeck.Of(decks.GetComponent<MeshCollider>()).Bounce, "a car has");
 
             int cars = 0, ramps = 0;
             foreach (TownItem car in items)
@@ -121,10 +130,17 @@ namespace Shredsquatch.Tests.Editor
                 int shape = TownArt.ParkedShape(car);
                 float foot = ground(car.X, car.Z);
 
-                // Landing on the roof is landing on snow (the town's ground), at the roof's snow cap
+                // Landing on the roof is landing on a car's deck, at the roof's snow cap
                 Assert.IsTrue(Down(Local(car.X, foot + 6, car.Z), out RaycastHit roof), "a roof under the sky");
-                Assert.AreEqual(solids.Ground, roof.collider.gameObject, "the roof is the town's ground");
-                Assert.AreEqual(foot + CarArt.Roof[shape] + TownBuilder.RoofSnow, roof.point.y, 0.1f);
+                Assert.AreSame(decks.gameObject, roof.collider.gameObject, "the roof is ridden");
+                Assert.AreEqual(foot + CarDeck.Top(shape), roof.point.y, 0.1f);
+                Assert.Greater(roof.normal.y, 0.9f);
+
+                // Its bonnet too, lower down
+                float nose = CarArt.Length[shape] * 0.5f - 0.3f;
+                Assert.IsTrue(Down(Local(car.X, foot + 6, car.Z + nose), out RaycastHit bonnet));
+                Assert.AreSame(decks.gameObject, bonnet.collider.gameObject, "the bonnet is ridden");
+                Assert.AreEqual(ground(car.X, car.Z + nose) + CarDeck.Low(shape), bonnet.point.y, 0.15f);
 
                 if (!car.Ramp) continue;
                 ramps++;
@@ -151,8 +167,9 @@ namespace Shredsquatch.Tests.Editor
                 Assert.AreEqual(0f, t.localEulerAngles.z, 1e-3f);
                 BoxCollider box = t.GetComponent<BoxCollider>();
                 float top = box.center.y + box.size.y * 0.5f;
-                Assert.LessOrEqual(top, CarArt.Roof[2] - TownBuilder.BodyInset + 1e-4f, "under the roof slab");
-                Assert.LessOrEqual(box.size.x, CarArt.Width[2] - 2f * TownBuilder.BodyInset + 1e-4f);
+                Assert.LessOrEqual(top, Mathf.Max(CarDeck.BodyTop(0), CarDeck.BodyTop(1), CarDeck.BodyTop(2)) + 1e-4f, "under the bonnet");
+                Assert.LessOrEqual(box.size.x, Mathf.Max(CarArt.Width[0], CarArt.Width[1], CarArt.Width[2]) + 1e-4f);
+                Assert.IsNotNull(t.GetComponentInParent<RidableTop>(), "coming down on top of one is no crash");
             }
             Assert.AreEqual(cars, bodies);
 
@@ -170,6 +187,68 @@ namespace Shredsquatch.Tests.Editor
                 Assert.AreEqual(IgnoreRaycastLayer, zone.gameObject.layer);
             }
             Assert.AreEqual(ramps, zones.Count);
+        }
+
+        [Test]
+        public void EveryShop_HasItsDrawnRoofToRide_AndARampUpToSomeOfThem()
+        {
+            List<TownItem> items = Items();
+            Build(items, out TownBuilder.TownSolids solids);
+            Func<double, double, float> ground = Ground();
+
+            int shops = 0, ramps = 0;
+            foreach (TownItem item in items)
+            {
+                if (item.Kind == TownItemKind.Shop)
+                {
+                    TownArt.RoofShape roof = TownArt.ShopRoof(item);
+                    float floor = TownArt.ShopFloor(item, ground, out _);
+                    for (int i = -3; i <= 3; i++)
+                    {
+                        float along = i / 3.2f * roof.HalfAlong;
+                        Assert.IsTrue(Down(Local(item.X, floor + 15, item.Z + along), out RaycastHit hit));
+                        if (hit.collider.gameObject != solids.Ground) continue;     // a neighbour's stands over the edge
+                        float expected = Mathf.Lerp(roof.Ridge, roof.Eave, Mathf.Abs(along) / roof.HalfAlong);
+                        Assert.GreaterOrEqual(hit.point.y, floor + expected - 0.05f, $"the roof {along:F1} m from its ridge");
+                        Assert.Greater(hit.normal.y, 0.8f, "not too steep to stand on");
+                        shops++;
+                    }
+                }
+                else if (item.Kind == TownItemKind.RoofRamp)
+                {
+                    TownArt.DriftShape d = TownArt.RoofRamp(item, OriginX, OriginZ, ground);
+                    Vector3 mid = (Vec(d.EntryLeft) + Vec(d.EntryRight) + Vec(d.LipLeft) + Vec(d.LipRight)) * 0.25f;
+                    Assert.IsTrue(Down(mid + Vector3.up * 5f, out RaycastHit deck));
+                    Assert.AreEqual(solids.Ground, deck.collider.gameObject, "the ramp is ridden");
+                    Assert.AreEqual(mid.y, deck.point.y, 0.05f);
+
+                    // Past its lip, the shop's eaves, just under it
+                    Vector3 lip = (Vec(d.LipLeft) + Vec(d.LipRight)) * 0.5f;
+                    Assert.IsTrue(Down(lip + new Vector3(0f, 5f, 0.1f), out RaycastHit eaves));
+                    Assert.AreEqual(solids.Ground, eaves.collider.gameObject);
+                    Assert.That(lip.y - eaves.point.y, Is.InRange(-0.15f, 0.1f), "no step onto the roof");
+                    ramps++;
+                }
+            }
+            Assert.Greater(shops, 40);
+            Assert.Greater(ramps, 0);
+        }
+
+        [Test]
+        public void Bandstand_HasADeckAndARoofToRide()
+        {
+            var stand = new TownItem { Kind = TownItemKind.Bandstand, X = OriginX, Z = OriginZ };
+            Func<double, double, float> ground = Ground();
+            Build(new List<TownItem> { stand }, out TownBuilder.TownSolids solids);
+
+            Assert.IsTrue(Down(new Vector3(2f, 12f, 0f), out RaycastHit roof));
+            Assert.AreEqual(solids.Ground, roof.collider.gameObject);
+            Assert.That(roof.point.y, Is.InRange(TownArt.StandEaves, TownArt.StandRidge));
+
+            Assert.IsTrue(Down(new Vector3(0f, 3f, 0f), out RaycastHit deck), "a deck under the roof");
+            Assert.AreEqual(TownArt.StandDeck, deck.point.y, 0.02f);
+            Assert.AreEqual(TownArt.DeckFall, Vector3.Angle(Vector3.up, deck.normal), 0.1f);
+            Assert.Greater(deck.normal.z, 0f, "falling downhill, so that nobody comes to rest on it");
         }
 
         [Test]
@@ -342,6 +421,7 @@ namespace Shredsquatch.Tests.Editor
             TownBuilder.TownSolids solids = TownBuilder.BuildChunkSolids(parent.transform, items, OriginX, OriginZ, ground, null);
             worst = Math.Max(worst, clock.Elapsed.TotalMilliseconds);
             if (solids.GroundMesh != null) _meshes.Add(solids.GroundMesh);
+            if (solids.CarMesh != null) _meshes.Add(solids.CarMesh);
             while (!solids.Done)
             {
                 clock.Restart();

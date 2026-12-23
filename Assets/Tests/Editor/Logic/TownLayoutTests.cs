@@ -413,7 +413,8 @@ namespace Shredsquatch.Tests.Editor
                 foreach (TownItem item in items)
                 {
                     bool solid = item.Kind == TownItemKind.Shop || item.Kind == TownItemKind.Terrace || item.Kind == TownItemKind.ParkedCar
-                        || item.Kind == TownItemKind.ParkedVan || item.Kind == TownItemKind.PlazaTree || item.Kind == TownItemKind.Bandstand;
+                        || item.Kind == TownItemKind.ParkedVan || item.Kind == TownItemKind.PlazaTree || item.Kind == TownItemKind.Bandstand
+                        || item.Kind == TownItemKind.RoofRamp;
                     if (!solid) continue;
                     Assert.IsFalse(TownLayout.IsOpenGround(seed, item.X, item.Z), item.Kind + " is not open ground");
                     Assert.IsTrue(TownLayout.Blocks(seed, new TerrainFeatureSettings(), item.X, item.Z), item.Kind + " blocks pickups");
