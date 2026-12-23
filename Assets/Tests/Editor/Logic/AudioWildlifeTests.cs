@@ -83,7 +83,8 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual((int)SoundId.FoxHide + 1, (int)SoundId.EscapeRoar);
             Assert.AreEqual((int)SoundId.TillRing + 1, (int)SoundId.ChargeFull);
             Assert.AreEqual((int)SoundId.ChargeFull + 1, (int)SoundId.IceGroan);
-            Assert.AreEqual((int)SoundId.WaterBob + 1, (int)SoundId.WindLoop);
+            Assert.AreEqual((int)SoundId.WaterBob + 1, (int)SoundId.SkateScrape);
+            Assert.AreEqual((int)SoundId.GoalHorn + 1, (int)SoundId.WindLoop);
         }
 
         // ------------------------------------------------------------------ the news -> sound table

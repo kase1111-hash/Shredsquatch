@@ -78,7 +78,10 @@ namespace Shredsquatch.Core
         SasquatchStun,
         Bear,
         Mogul,
-        SlalomGate
+        SlalomGate,
+        // 26 is the curling's
+        HockeyPass = 27,  // ridden right through a hockey game without touching anybody
+        HockeyGoal = 28   // the puck in a goal off the rider's board
     }
 
     public enum TimeOfDay
@@ -130,7 +133,14 @@ namespace Shredsquatch.Core
         private readonly int[] _points = new int[SourceCount];
         private readonly int[] _times = new int[SourceCount];
 
-        private static readonly int SourceCount = System.Enum.GetValues(typeof(ScoreSource)).Length;
+        // Room for the highest number, whether or not every one below it is taken (GetValues comes in order)
+        private static readonly int SourceCount = LastSource() + 1;
+
+        private static int LastSource()
+        {
+            var all = (ScoreSource[])System.Enum.GetValues(typeof(ScoreSource));
+            return (int)all[all.Length - 1];
+        }
 
         /// <summary>The run's clock in seconds, as a float.</summary>
         public float RunTime

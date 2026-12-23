@@ -52,6 +52,7 @@ namespace Shredsquatch.Core
         private CourseAnnouncer _courseAnnouncer;
         private Npc.NpcDirector _npcs;
         private Npc.PeopleDirector _people;
+        private Lake.LakeLifeDirector _lakeLife;
         private Props.PropDirector _props;
         private Wildlife.WildlifeDirector _wildlife;
         private Tracks.SnowTrackSystem _tracks;
@@ -294,6 +295,13 @@ namespace Shredsquatch.Core
                 _people = new GameObject("People").AddComponent<Npc.PeopleDirector>();
             }
             _people.SetTraffic(_townTraffic);
+
+            // The skaters and the hockey game out on the frozen lake
+            _lakeLife = Lake.LakeLifeDirector.Instance;
+            if (_lakeLife == null)
+            {
+                _lakeLife = new GameObject("LakeLife").AddComponent<Lake.LakeLifeDirector>();
+            }
 
             // Snowmen, signs, decorated trees and balloons near the rider
             _props = Props.PropDirector.Instance;
@@ -552,6 +560,12 @@ namespace Shredsquatch.Core
                 _npcs.SetSasquatch(sasquatchAI);
             }
 
+            // So do the skaters and the hockey players
+            if (_lakeLife != null && sasquatchAI != null)
+            {
+                _lakeLife.SetSasquatch(sasquatchAI);
+            }
+
             // The animals scatter from it, and a chased bear breaks off
             if (_wildlife != null && sasquatchAI != null)
             {
@@ -627,6 +641,7 @@ namespace Shredsquatch.Core
                 if (_courseAnnouncer != null) _courseAnnouncer.SetPlayer(_playerInstance);
                 if (_npcs != null) _npcs.SetPlayer(_playerInstance);
                 if (_people != null) _people.SetPlayer(_playerInstance);
+                if (_lakeLife != null) _lakeLife.SetPlayer(_playerInstance);
                 if (_props != null) _props.SetPlayer(_playerInstance);
                 if (_wildlife != null) _wildlife.SetPlayer(_playerInstance);
                 if (_tracks != null) _tracks.SetPlayer(_playerInstance);
@@ -640,6 +655,7 @@ namespace Shredsquatch.Core
             if (_avalanche != null) _avalanche.SetTerrain(_terrainGenerator);
             if (_npcs != null) _npcs.SetTerrain(_terrainGenerator);
             if (_people != null) _people.SetTerrain(_terrainGenerator);
+            if (_lakeLife != null) _lakeLife.SetTerrain(_terrainGenerator);
             if (_wildlife != null) _wildlife.SetTerrain(_terrainGenerator);
             if (_tracks != null) _tracks.SetTerrain(_terrainGenerator);
             if (_townTraffic != null) _townTraffic.SetTerrain(_terrainGenerator);

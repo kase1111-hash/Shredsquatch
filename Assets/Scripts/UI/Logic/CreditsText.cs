@@ -143,6 +143,8 @@ namespace Shredsquatch.UI
                 case ScoreSource.Bear: return "Bears tagged";
                 case ScoreSource.Mogul: return "Business moguls mugged";
                 case ScoreSource.SlalomGate: return "Slalom gates";
+                case ScoreSource.HockeyPass: return "Hockey games crossed";
+                case ScoreSource.HockeyGoal: return "Hockey goals";
                 default: return source.ToString();
             }
         }

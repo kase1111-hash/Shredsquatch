@@ -1,6 +1,7 @@
 using NUnit.Framework;
 using UnityEngine;
 using Shredsquatch.Art;
+using Shredsquatch.Lake;
 using Shredsquatch.Npc;
 
 namespace Shredsquatch.Tests.Editor
@@ -63,6 +64,29 @@ namespace Shredsquatch.Tests.Editor
             Assert.IsTrue(_cache.TryGet(0, null, out Mesh first, out Material worn));
             _cache.Clear();
             Assert.IsTrue(first == null && worn == null && palette == null, "nothing left behind");
+        }
+
+        [Test]
+        public void TheSkatersAndThePlayers_AreDrawnTheSameWay_InTheirOwnColours()
+        {
+            var skaters = new PersonBodyCache("Skater", RinkLooks.ShapeCount, RinkLooks.Count, look => (int)RinkLooks.Get(look).Shape,
+                (look, tone) => RinkLooks.Get(look).Tone(tone), shape => NpcArt.BuildSkater((RinkShape)shape));
+            try
+            {
+                Assert.LessOrEqual(RinkLooks.Count, PersonBodyCache.PaletteHeight);
+                for (int look = 0; look < RinkLooks.Count; look++)
+                {
+                    Assert.IsTrue(skaters.TryGet(look, null, out Mesh mesh, out Material material), "look " + look);
+                    Assert.AreEqual(1, mesh.subMeshCount);
+                    Assert.AreEqual(NpcRig.BoneCount, mesh.bindposes.Length);
+                    string slot = material.HasProperty("_BaseMap") ? "_BaseMap" : "_MainTex";
+                    Assert.AreEqual((float)look / PersonBodyCache.PaletteHeight, material.GetTextureOffset(slot).y, 1e-5f, "a row of its own");
+                }
+            }
+            finally
+            {
+                skaters.Clear();
+            }
         }
 
         [Test]

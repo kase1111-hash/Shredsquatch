@@ -135,6 +135,12 @@ namespace Shredsquatch.Audio.Synth
         IceBreak,           // it gives way: a crack and a splash
         WaterBob,           // bobbing in the hole: three bloops
 
+        // The skaters and the hockey game on the lake
+        SkateScrape,        // a push of a blade over the ice
+        StickTap,           // a puck taken or passed on
+        PuckHit,            // a shot, a save, the puck off the boards
+        GoalHorn,           // a goal: a small friendly horn
+
         // Loops (seamless)
         WindLoop,
         SnowLoop,

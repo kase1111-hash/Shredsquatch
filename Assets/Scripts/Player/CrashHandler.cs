@@ -555,6 +555,24 @@ namespace Shredsquatch.Player
         }
 
         /// <summary>
+        /// The rider brushed somebody who gives way (a skater): the board swings past them and loses costKmh, but
+        /// never drops below keepKmh for it. No wipeout. False, and nothing paid, when not Vulnerable or just after
+        /// the last graze.
+        /// </summary>
+        public bool Bump(Vector3 point, float costKmh, float keepKmh)
+        {
+            if (_physics == null || !Vulnerable || Time.time - _lastGrazeTime < GrazeCooldown) return false;
+
+            _lastGrazeTime = Time.time;
+            float kmh = _physics.CurrentSpeedKmh;
+            _physics.SwingPast(Flat(transform.position - point));
+            TriggerPowderSpray(point);
+            _physics.ApplyBoost((Mathf.Max(kmh - costKmh, Mathf.Min(kmh, keepKmh)) - kmh) / 3.6f);
+            OnGraze?.Invoke();
+            return true;
+        }
+
+        /// <summary>
         /// A landing too far off: the rider tumbles by the larger error (tilt + forward, yaw +
         /// clockwise from above) and slides on the way they were going. travel: the way the rider was
         /// moving on touchdown (world). False when not Vulnerable: score it as sketchy then.

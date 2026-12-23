@@ -23,13 +23,13 @@ namespace Shredsquatch.Art
             public float Metallic;
         }
 
-        private enum Hat { None, Headband, Beanie, Helmet, FurHat, BobbleCap, Earmuffs, DinoHood, FlatCap, BakerCap }
+        private enum Hat { None, Headband, Beanie, Helmet, FurHat, BobbleCap, Earmuffs, DinoHood, FlatCap, BakerCap, HockeyHelmet }
 
-        private enum Hair { None, Mullet, Tufts, Ponytail, SideTufts, Slicked, Bun, Curls }
+        private enum Hair { None, Mullet, Tufts, Ponytail, SideTufts, Slicked, Bun, Curls, LowTail }
 
         private enum Eyewear { None, Aviators, Shades, Goggles }
 
-        private enum Detail { Flash, Plaid, ChestStripe, FurCollar, Chevron, FairIsle, Fluffy, SuitAndTie, Bib, DuckRing, SpeedSuit, Dinosaur, Patrol, Scarf, Puffy, Apron, Towel }
+        private enum Detail { Flash, Plaid, ChestStripe, FurCollar, Chevron, FairIsle, Fluffy, SuitAndTie, Bib, DuckRing, SpeedSuit, Dinosaur, Patrol, Scarf, Puffy, Apron, Towel, SkateDress, Jersey, GoaliePads }
 
         private sealed class Outfit
         {
@@ -117,7 +117,7 @@ namespace Shredsquatch.Art
 
         private static ArtModel BuildBone(NpcArchetype archetype, Outfit o, NpcBone bone, NpcKit kit)
         {
-            bool gear = kit != NpcKit.OnFoot, sled = o.Style == NpcStyle.Snowmobile;
+            bool gear = kit != NpcKit.OnFoot && kit != NpcKit.Skates, sled = o.Style == NpcStyle.Snowmobile;
             var b = new ModelBuilder("Npc/" + archetype + "/" + bone + (kit == NpcKit.Riding ? "" : "/" + kit));
             switch (bone)
             {
@@ -951,6 +951,7 @@ namespace Shredsquatch.Art
             b.Push().Translate(0f, length - 0.02f, 0.055f).Box(0.035f, 0.055f, 0.035f).Pop();
 
             if (left && o.Briefcase) Briefcase(b, o, length);
+            if (o.Detail == Detail.GoaliePads) GoalieHand(b, o, left);
         }
 
         // A briefcase held by its handle in the left glove. The left forearm rides pointing
@@ -992,6 +993,7 @@ namespace Shredsquatch.Art
             Paint(b, o.Socks ? o.Accent : o.Bottom);
             float flare = o.Style == NpcStyle.Boarder ? 1.12f : 1f;
             b.Tube(P(0f, 0f, 0f), P(0f, NpcRig.ShinLength, 0f), 0.085f * k, 0.075f * k * flare, 6);
+            if (o.Detail == Detail.Jersey || o.Detail == Detail.GoaliePads) HockeyShin(b, o);
         }
 
         // Ankle at the origin, the deck (ski or board top) under the sole, the toe toward +Z
@@ -1005,6 +1007,7 @@ namespace Shredsquatch.Art
 
             // Boarders' bindings are on the board; anyone on foot has a sole under the boot
             if (o.Style == NpcStyle.Boarder && kit != NpcKit.OnFoot) return;
+            if (kit == NpcKit.Skates) SkateBlade(b);
 
             if (o.Style == NpcStyle.Skier && kit == NpcKit.Riding)
             {
