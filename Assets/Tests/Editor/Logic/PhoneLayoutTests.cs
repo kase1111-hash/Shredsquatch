@@ -950,6 +950,14 @@ namespace Shredsquatch.Tests.Editor
                     AssertFits(over, o, MenuLayout.OverSubtitle, RunEndText.Subtitle(reason, UiText.Km(999.99f)), c);
                 }
 
+                // A ski rescue's own lines, one to a line
+                var rescue = new RunStats { Rescued = 12, RescueScore = 12987, Towing = true, RescueMetresLeft = 1999f };
+                var before = new RunResult { PreviousBestRescueScore = 23987, PreviousBestRescued = 23 };
+                foreach (string line in RescueText.Results(rescue, before, RunEndReason.Quit, Difficulty.Normal).Split('\n'))
+                {
+                    AssertFitsOnOneLine(over, o, MenuLayout.OverNews, line, c);
+                }
+
                 // What the run earned never wraps, so each of its lines fits on one: every unlock
                 // as GameFlowUI.RefreshGameOver words it, and the longest achievement's
                 foreach (DistanceUnlock unlock in PlayerProgress.Unlocks)
@@ -1004,12 +1012,12 @@ namespace Shredsquatch.Tests.Editor
         private static string LongestRunSoFar()
         {
             string mode = string.Empty;
-            foreach (string name in System.Enum.GetNames(typeof(GameMode)))
+            foreach (GameMode one in System.Enum.GetValues(typeof(GameMode)))
             {
+                string name = DifficultyText.Mode(one, Difficulty.Hard);
                 if (name.Length > mode.Length) mode = name;
             }
-            return UiText.Km(999.99f) + "      " + UiText.Number(9999999) + " trick score      "
-                + DifficultyText.Mode((GameMode)System.Enum.Parse(typeof(GameMode), mode), Difficulty.Hard);
+            return UiText.Km(999.99f) + "      " + UiText.Number(9999999) + " trick score      " + mode;
         }
 
         /// <summary>What the line under the settings rows can say (GameFlowUI.RefreshSettingsHint).</summary>

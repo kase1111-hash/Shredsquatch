@@ -77,7 +77,8 @@ namespace Shredsquatch.Tests.PlayMode
             {
                 (GameMode.Standard, Difficulty.Hard, "HARD"),
                 (GameMode.Storm, Difficulty.Easy, "STORM EASY"),
-                (GameMode.Avalanche, Difficulty.Normal, "AVALANCHE MODE")
+                (GameMode.Avalanche, Difficulty.Normal, "AVALANCHE MODE"),
+                (GameMode.Rescue, Difficulty.Normal, "RESCUE MODE")
             })
             {
                 _gameManager.ReturnToMenu();

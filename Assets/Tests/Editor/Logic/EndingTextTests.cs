@@ -173,7 +173,9 @@ namespace Shredsquatch.Tests.Editor
                 { nameof(RunStats.TargetPoints), "in the trick score" },
                 { nameof(RunStats.CleanSince), "where a stretch began, not a count" },
                 { nameof(RunStats.BestCleanStretch), "a distance, on the credits" },
-                { nameof(RunStats.Hits), "a share of the throws" }
+                { nameof(RunStats.Hits), "a share of the throws" },
+                { nameof(RunStats.Rescued), "skiers go by their source, as tricks do" },
+                { nameof(RunStats.RescueMetresLeft), "said while somebody is on the sled (Towing)" }
             };
             var plain = new RunStats { CoinsCollected = 500 };
             string without = Text(Receipt(plain));

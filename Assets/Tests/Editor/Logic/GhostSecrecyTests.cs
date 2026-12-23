@@ -13,7 +13,7 @@ namespace Shredsquatch.Tests.Editor
     [TestFixture]
     public class GhostSecrecyTests
     {
-        private static readonly GameMode[] Order = { GameMode.Standard, GameMode.Avalanche, GameMode.Storm, GameMode.Ghost };
+        private static readonly GameMode[] Order = { GameMode.Standard, GameMode.Avalanche, GameMode.Storm, GameMode.Ghost, GameMode.Rescue };
 
         [Test]
         public void Title_DoesNotNameTheMode_UntilItIsOpen()
@@ -26,7 +26,7 @@ namespace Shredsquatch.Tests.Editor
             foreach (int direction in new[] { 1, -1 })
             {
                 GameMode mode = GameMode.Standard;
-                for (int i = 0; i < 12; i++)
+                for (int i = 0; i < 3 * (Order.Length - 1); i++)
                 {
                     mode = GameModes.Next(Order, mode, direction, progress);
                     Assert.AreNotEqual(GameMode.Ghost, mode);
@@ -35,9 +35,9 @@ namespace Shredsquatch.Tests.Editor
             }
 
             progress.GhostModeUnlocked = true;
-            Assert.AreEqual(GameMode.Ghost, GameModes.Next(Order, GameMode.Standard, -1, progress));
+            Assert.AreEqual(GameMode.Ghost, GameModes.Next(Order, GameMode.Rescue, -1, progress));
             Assert.AreEqual(GameMode.Ghost, GameModes.Next(Order, GameMode.Storm, 1, progress));
-            Assert.AreEqual(GameMode.Standard, GameModes.Next(Order, GameMode.Ghost, 1, progress));
+            Assert.AreEqual(GameMode.Rescue, GameModes.Next(Order, GameMode.Ghost, 1, progress));
         }
 
         [Test]
