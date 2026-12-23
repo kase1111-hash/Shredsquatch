@@ -129,6 +129,10 @@ namespace Shredsquatch.Audio.Synth
         // The rider's jump, held
         ChargeFull,         // it is as big as it gets: a soft tick
 
+        // The rabbits, heard where they are (WildlifeSounds)
+        RabbitThump,        // a hind foot drumming twice on the snow: it has heard the board
+        RabbitDash,         // little feet scurrying off
+
         // Loops (seamless)
         WindLoop,
         SnowLoop,

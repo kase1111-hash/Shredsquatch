@@ -94,7 +94,16 @@ namespace Shredsquatch.Audio
             new AnimalCall(new CueSound(SoundId.BearGrowl, 0.9f, 0.95f, 1.05f, 12f, 200f, 0.5f), onBear: true, cheers: true),
 
             // BearGotAway: one last huff as it goes
-            new AnimalCall(new CueSound(SoundId.BearHuff, 0.8f, 0.93f, 1.07f, 8f, 150f, 0.3f), onBear: true)
+            new AnimalCall(new CueSound(SoundId.BearHuff, 0.8f, 0.93f, 1.07f, 8f, 150f, 0.3f), onBear: true),
+
+            // RabbitAlerted: one thump for the group, close by only
+            new AnimalCall(new CueSound(SoundId.RabbitThump, 0.5f, 0.95f, 1.08f, 4f, 45f, 0.4f)),
+
+            // RabbitBolted: the scurry goes with it
+            new AnimalCall(new CueSound(SoundId.RabbitDash, 0.45f, 0.95f, 1.12f, 4f, 40f, 0.4f), follows: true),
+
+            // RabbitVanished: the same feet, lower, going into the snow
+            new AnimalCall(new CueSound(SoundId.RabbitDash, 0.4f, 0.85f, 1f, 4f, 40f, 0.4f))
         };
 
         /// <summary>The chased bear's breathing, every 0.6-1.0 s through the chase (BearPanting paces it).</summary>

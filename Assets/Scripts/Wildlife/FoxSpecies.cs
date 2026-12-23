@@ -71,6 +71,21 @@ namespace Shredsquatch.Wildlife
             return fox;
         }
 
+        /// <summary>A fox is out within range metres of (x, z).</summary>
+        internal bool AnyNear(float x, float z, float range)
+        {
+            for (int i = 0; i < _foxes.Length; i++)
+            {
+                SnowFox fox = _foxes[i];
+                if (fox == null || !fox.IsActive) continue;
+                Vector3 at = fox.transform.position;
+                float dx = at.x - x;
+                float dz = at.z - z;
+                if (dx * dx + dz * dz < range * range) return true;
+            }
+            return false;
+        }
+
         internal override void Tick(float dt)
         {
             Schedule();

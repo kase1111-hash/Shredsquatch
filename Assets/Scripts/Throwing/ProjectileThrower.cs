@@ -10,6 +10,7 @@ using Shredsquatch.Props;
 using Shredsquatch.Sasquatch;
 using Shredsquatch.Terrain;
 using Shredsquatch.Toys;
+using Shredsquatch.Wildlife;
 
 namespace Shredsquatch.Throwing
 {
@@ -934,6 +935,7 @@ namespace Shredsquatch.Throwing
         {
             if (target is NpcRider rider) return rider.IsActive;
             if (target is PropBehaviour prop) return prop.IsShown;
+            if (target is RabbitActor) return false;    // right in front of whatever the rider means to hit; a throw still hits it
             return true;    // its hit volume is on, or the box would not have found it
         }
 
