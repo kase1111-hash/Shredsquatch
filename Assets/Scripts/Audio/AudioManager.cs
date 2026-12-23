@@ -14,7 +14,9 @@ namespace Shredsquatch.Audio
         Grind,
         Rumble,
         Storm,
-        Ice         // the board on glacier ice, crossfaded with Snow
+        Ice,        // the board on glacier ice, crossfaded with Snow
+        Stone,      // a curling stone sliding, and the broom in front of it
+        Sweep
     }
 
     /// <summary>
@@ -42,7 +44,7 @@ namespace Shredsquatch.Audio
 
         // One source and one clip per MusicTrack
         private static readonly int MusicTrackCount = System.Enum.GetValues(typeof(MusicTrack)).Length;
-        private const int LoopCount = 6;
+        private const int LoopCount = 8;
         private const float SilentVolume = 0.001f;
 
         // Sounds at a pitch take turns over a few sources, so a new pitch never bends one still sounding
@@ -69,7 +71,8 @@ namespace Shredsquatch.Audio
         // In AudioLoop order
         private static readonly SoundId[] LoopSounds =
         {
-            SoundId.WindLoop, SoundId.SnowLoop, SoundId.GrindLoop, SoundId.RumbleLoop, SoundId.StormLoop, SoundId.IceLoop
+            SoundId.WindLoop, SoundId.SnowLoop, SoundId.GrindLoop, SoundId.RumbleLoop, SoundId.StormLoop, SoundId.IceLoop,
+            SoundId.StoneLoop, SoundId.SweepLoop
         };
 
         // What to synthesize first: the menu has to click and sing before anything else matters

@@ -55,18 +55,30 @@ namespace Shredsquatch.Sasquatch
         }
 
         /// <summary>The rider is out: the hunt goes on straight up the course, at its pace, beside the building.</summary>
-        private void ComeRoundTheLodge()
+        private void ComeRoundTheLodge() => PutBehind(_lodge.ExitGap);
+
+        /// <summary>
+        /// The rider rides on after standing still for something (the curling): one that was nearer than this
+        /// (metres up the course) comes on again from there. One farther off, or gone, is left alone.
+        /// </summary>
+        public void HoldAtLeast(float gap)
+        {
+            if (!_isActive || _player == null || IsGone || IsWaitingOutside) return;
+            if (CourseOrigin.CourseZ(_player.position.z) - CourseZHere() < gap) PutBehind(gap);
+        }
+
+        private void PutBehind(float gap)
         {
             if (_player == null) return;
 
             Vector3 rider = _player.position;
-            float z = rider.z - _lodge.ExitGap;
+            float z = rider.z - gap;
             float x = RoundTheLodge(rider.x, z);
-            PlaceAt(x, GroundY(x, z, rider.y), CourseOrigin.CourseZ(rider.z) - _lodge.ExitGap);
+            PlaceAt(x, GroundY(x, z, rider.y), CourseOrigin.CourseZ(rider.z) - gap);
             _leap.Reset();
             LookAtPlayerHorizontally();
 
-            _gap = _lodge.ExitGap;
+            _gap = gap;
             _stuck.Restart();
             _targetPace = ChaseRules.Pace(RunKm(), _cycle.Generation, _gap, RiderDown(), GradeHere(), _tuning);
             _currentSpeed = _targetPace;

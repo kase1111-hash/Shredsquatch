@@ -33,6 +33,8 @@ namespace Shredsquatch.Audio.Synth
             {
                 case SoundId.Jump: return Jump(ref rng);
                 case SoundId.ChargeFull: return ChargeFull(ref rng);
+                case SoundId.StoneClack: return StoneClack(ref rng);
+                case SoundId.StonePush: return StonePush(ref rng);
                 case SoundId.LandSoft: return LandSoft(ref rng);
                 case SoundId.LandHard: return LandHard(ref rng);
                 case SoundId.Crash: return Crash(ref rng);
@@ -143,6 +145,8 @@ namespace Shredsquatch.Audio.Synth
                 case SoundId.BreathLoop: return BreathLoop(ref rng);
                 case SoundId.RumbleLoop: return RumbleLoop(ref rng);
                 case SoundId.IceLoop: return IceLoop(ref rng);
+                case SoundId.StoneLoop: return StoneLoop(ref rng);
+                case SoundId.SweepLoop: return SweepLoop(ref rng);
                 case SoundId.StormLoop: return StormLoop(ref rng);
 
                 default: throw new ArgumentOutOfRangeException(nameof(id));

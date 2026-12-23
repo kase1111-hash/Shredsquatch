@@ -2,6 +2,7 @@ using UnityEngine;
 using System;
 using System.Collections.Generic;
 using Shredsquatch.Core;
+using Shredsquatch.Lake.Curling;
 using Shredsquatch.Modes;
 using Shredsquatch.Player;
 using Shredsquatch.Tricks;
@@ -244,6 +245,14 @@ namespace Shredsquatch.Progression
                     "Safe Hands",
                     "Bring in 3 hurt skiers in one Ski Rescue",
                     AchievementType.Single
+                ),
+
+                // The lake
+                [AchievementId.CurlingWin] = new Achievement(
+                    AchievementId.CurlingWin,
+                    "Sweeping Victory",
+                    "Win a game of curling on the lake",
+                    AchievementType.Single
                 )
             };
         }
@@ -256,6 +265,7 @@ namespace Shredsquatch.Progression
                 GameManager.Instance.OnDistanceChanged += OnDistanceChanged;
                 GameManager.Instance.OnRunStarted += OnRunStarted;
                 GameManager.Instance.OnTargetScored += OnTargetScored;
+                GameManager.Instance.OnCurlingFinished += OnCurling;
             }
 
             // The animals report what they do through one static event
@@ -331,6 +341,7 @@ namespace Shredsquatch.Progression
                 GameManager.Instance.OnDistanceChanged -= OnDistanceChanged;
                 GameManager.Instance.OnRunStarted -= OnRunStarted;
                 GameManager.Instance.OnTargetScored -= OnTargetScored;
+                GameManager.Instance.OnCurlingFinished -= OnCurling;
             }
 
             WildlifeEvents.Happened -= OnWildlife;
@@ -475,6 +486,14 @@ namespace Shredsquatch.Progression
             if (_saveData == null) return;
 
             RescueAchievements.OnNews(in news, this);
+        }
+
+        /// <summary>The Keeper of the ice beaten at curling unlocks Sweeping Victory.</summary>
+        private void OnCurling(CurlingResult result)
+        {
+            if (_saveData == null) return;
+
+            CurlingAchievements.OnFinished(result, this);
         }
 
         private bool _wasInPulsingRed;

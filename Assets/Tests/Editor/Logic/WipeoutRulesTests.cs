@@ -39,6 +39,23 @@ namespace Shredsquatch.Tests.Editor
             Assert.That(WipeoutRules.RestartKmh, Is.EqualTo(35f));
         }
 
+        [Test]
+        public void AShield_LastsAsLongAsAfterAWipeout_AndTouchesNobodyWhoIsDown()
+        {
+            var timeline = new WipeoutTimeline();
+            Assert.IsFalse(timeline.Invincible);
+            timeline.Shield();
+            Assert.IsTrue(timeline.Invincible);
+            float t = 0f;
+            for (; t < 10f && timeline.Invincible; t += Dt) timeline.Step(Dt, true);
+            Assert.AreEqual(WipeoutRules.InvincibleSeconds, t, 0.05f);
+
+            timeline.Begin(WipeoutRules.PlanTumble(60f, 0, 1));
+            WipeoutPhase phase = timeline.Phase;
+            timeline.Shield();
+            Assert.AreEqual(phase, timeline.Phase);
+        }
+
         // Steps a timeline at dt from a 60 km/h wipeout and records when each event happened
         private static float[] EventTimes(float dt, bool grounded = true)
         {

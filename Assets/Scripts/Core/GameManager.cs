@@ -1,5 +1,6 @@
 using UnityEngine;
 using System;
+using Shredsquatch.Lake.Curling;
 
 namespace Shredsquatch.Core
 {
@@ -40,6 +41,9 @@ namespace Shredsquatch.Core
         /// one that did not while the receipt is up, so nothing the player sees may be read from it then.
         /// </summary>
         public CoffeeSale LastSale { get; private set; } = CoffeeSale.None;
+
+        /// <summary>The run is paused for a game of curling on the lake (StartCurling), not for the pause menu.</summary>
+        public bool AtCurling { get; private set; }
 
         /// <summary>
         /// How far down the run is (m), taken in the same moment as its clock (CurrentRun.RunSeconds).
@@ -115,6 +119,9 @@ namespace Shredsquatch.Core
         /// the menu knows to put the receipt up in place of the pause page.
         /// </summary>
         public event Action<CoffeeSale> OnCoffeeSale;
+
+        /// <summary>A game of curling was played to its end, and how it went. The run is still paused for it.</summary>
+        public event Action<CurlingResult> OnCurlingFinished;
 
         // The animals and the slaloms report on static events: this keeps the run's counts of them
         private readonly RunCounter _counter = new RunCounter();
@@ -199,6 +206,7 @@ namespace Shredsquatch.Core
             _runRecorded = false;
             _bestBeaten = false;
             LastSale = CoffeeSale.None;
+            AtCurling = false;
             RunCutShort = false;
 
             // Every run starts where the world began, before anyone hears that one has started
@@ -227,6 +235,7 @@ namespace Shredsquatch.Core
         {
             if (_currentState == GameState.Paused)
             {
+                AtCurling = false;
                 SetState(GameState.Playing);
                 Time.timeScale = 1f;
             }
@@ -252,6 +261,34 @@ namespace Shredsquatch.Core
             return LastSale;
         }
 
+        /// <summary>
+        /// The rider has stopped on the curling mat: pause for a game (the menu shows the curling's page in place
+        /// of the pause page). ResumeGame takes the run up where it was. False when no run is being ridden.
+        /// </summary>
+        public bool StartCurling()
+        {
+            if (_currentState != GameState.Playing) return false;
+
+            AtCurling = true;
+            PauseGame();
+            return true;
+        }
+
+        /// <summary>
+        /// A game of curling was played to its last stone: its points and coins (CurlingPay), the run's counts and
+        /// the achievement. A game left early never comes here, and pays nothing.
+        /// </summary>
+        public void FinishCurling(CurlingResult result)
+        {
+            if (!AtCurling) return;
+
+            CurrentRun.CurlingGames++;
+            if (result == CurlingResult.Won) CurrentRun.CurlingWins++;
+            AddBonusScore(CurlingPay.Points(result), ScoreSource.Curling);
+            CurrentRun.AddCoins(CurlingPay.Coins(result));
+            SafeExecution.TryInvoke(OnCurlingFinished, result, "OnCurlingFinished");
+        }
+
         public void EndRun()
         {
             EndRun(RunEndReason.Caught);
@@ -265,6 +302,7 @@ namespace Shredsquatch.Core
             if (_currentState != GameState.Playing && _currentState != GameState.Paused) return;
 
             Time.timeScale = 1f;
+            AtCurling = false;
             RecordRun(reason);
 
             SetState(GameState.GameOver);
@@ -351,6 +389,7 @@ namespace Shredsquatch.Core
             CourseOrigin.Reset();
 
             Time.timeScale = 1f;
+            AtCurling = false;
             SetState(GameState.MainMenu);
 
             // Not a run start: nothing here resets the stats, starts the clock or records again
@@ -550,6 +589,7 @@ namespace Shredsquatch.Core
             _lastDistanceUpdate = 0f;
             _runRecorded = true;
             LastSale = CoffeeSale.None;
+            AtCurling = false;
 
             Debug.Log("[GameManager] Recovery complete - returned to safe state");
         }

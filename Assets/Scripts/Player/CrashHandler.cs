@@ -263,6 +263,9 @@ namespace Shredsquatch.Player
             if (wasDown) OnRagdollEnd?.Invoke();
         }
 
+        /// <summary>Riding on after standing still (the curling): nothing knocks the rider down for a moment, as after a wipeout.</summary>
+        public void Shield() => _timeline.Shield();
+
         // Put down elsewhere mid-tumble (the held-up watchdog, the get-up's open snow): the body stays where it was put
         private void HandleRelocated()
         {

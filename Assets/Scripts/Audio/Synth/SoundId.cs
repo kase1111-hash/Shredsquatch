@@ -129,6 +129,10 @@ namespace Shredsquatch.Audio.Synth
         // The rider's jump, held
         ChargeFull,         // it is as big as it gets: a soft tick
 
+        // The curling on the lake
+        StoneClack,         // two stones meet: a deep, round knock
+        StonePush,          // a stone let go: a scrape and a sigh over the ice
+
         // Loops (seamless)
         WindLoop,
         SnowLoop,
@@ -136,6 +140,8 @@ namespace Shredsquatch.Audio.Synth
         BreathLoop,
         RumbleLoop,
         IceLoop,            // the board skittering on glacier ice
+        StoneLoop,          // a curling stone sliding: a low purr over pebbled ice
+        SweepLoop,          // a broom scrubbing to and fro in front of it
         StormLoop
     }
 

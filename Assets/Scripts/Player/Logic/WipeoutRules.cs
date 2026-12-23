@@ -395,6 +395,15 @@ namespace Shredsquatch.Player
             SinceControlsBack = -1f;
         }
 
+        /// <summary>
+        /// Nothing knocks a rider down for WipeoutRules.InvincibleSeconds from now, as after a wipeout: they ride on
+        /// after standing still. Does nothing to one who is down.
+        /// </summary>
+        public void Shield()
+        {
+            if (Phase == WipeoutPhase.None) SinceControlsBack = 0f;
+        }
+
         /// <summary>Advance by dt seconds; grounded: the body is on the snow. Returns what happened.</summary>
         public WipeoutStep Step(float dt, bool grounded)
         {
