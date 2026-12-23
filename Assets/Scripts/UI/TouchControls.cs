@@ -68,7 +68,6 @@ namespace Shredsquatch.UI
         // The rider's parts, found once they exist
         private PlayerInput _input;
         private TrickController _tricks;
-        private JumpController _jump;
         private RailGrindController _grind;
         private SnowboardPhysics _physics;
         private float _nextPlayerLookup;
@@ -443,7 +442,6 @@ namespace Shredsquatch.UI
 
             _input = player.GetComponentInChildren<PlayerInput>(true);
             _tricks = player.GetComponentInChildren<TrickController>(true);
-            _jump = player.GetComponentInChildren<JumpController>(true);
             _grind = player.GetComponentInChildren<RailGrindController>(true);
             _physics = player.GetComponentInChildren<SnowboardPhysics>(true);
         }
@@ -456,7 +454,6 @@ namespace Shredsquatch.UI
             if (!active) return;
 
             TouchPadView view = _pad.View;
-            view.JumpCharge = _jump != null ? _jump.ChargeProgress : 0f;
             _overlay.Render(in view, _format);
         }
 

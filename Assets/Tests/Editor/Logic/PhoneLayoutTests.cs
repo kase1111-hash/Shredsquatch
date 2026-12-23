@@ -1236,7 +1236,7 @@ namespace Shredsquatch.Tests.Editor
             { HudLayout.HazardLeftLabel, ("GUST COMING", 7.723f) },
             { HudLayout.HazardRightLabel, ("GUST COMING", 7.723f) },
             { "balanceLabel", ("BALANCE", 5.094f) },
-            { HudLayout.ChargeLabel, (HudLayout.TakeoffCue, 3.310f) },
+            { HudLayout.JumpCueText, (HudLayout.TakeoffCue, 3.310f) },
             { "puGoldenLabel", (HudLayout.PowerupLabels[0], 10.567f) },
             { "puNitroLabel", (HudLayout.PowerupLabels[1], 6.710f) },
             { "puRepellentLabel", (HudLayout.PowerupLabels[2], 9.183f) },
@@ -1507,10 +1507,6 @@ namespace Shredsquatch.Tests.Editor
                     Assert.AreEqual(button.Id, touch.Find(labels[i]).Parent, labels[i] + at);
                     Assert.AreEqual(UiKind.Text, touch.Find(labels[i]).Kind, labels[i] + at);
                 }
-
-                UiNode charge = touch.Find(TouchLayout.JumpCharge);
-                Assert.AreEqual(TouchLayout.Jump, charge.Parent, at);
-                Assert.IsTrue(charge.Hidden, at);
             }
         }
 

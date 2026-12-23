@@ -1,4 +1,5 @@
 using NUnit.Framework;
+using Shredsquatch.Player;
 using Shredsquatch.Tricks;
 using Shredsquatch.UI;
 
@@ -33,10 +34,10 @@ namespace Shredsquatch.Tests.Editor
         {
             var s = new FlipState();
             Run(ref s, 1, 0, 6, 6);
-            Assert.That(s.Pitch, Is.EqualTo(26.25f).Within(0.01f), "six frames of the ease-in: 7.5 x (1 + 2 + ... + 6) / 6");
+            Assert.That(s.Pitch, Is.EqualTo(17.5f).Within(0.01f), "six frames of the ease-in: 5 x (1 + 2 + ... + 6) / 6");
             float before = s.Pitch;
             for (int i = 0; i < 60; i++) FlipRules.Step(ref s, 1, 0, 0f, Dt);
-            Assert.That(s.Pitch - before, Is.EqualTo(FlipRules.FlipRate).Within(0.05f), "then 450 degrees a second");
+            Assert.That(s.Pitch - before, Is.EqualTo(FlipRules.FlipRate).Within(0.05f), "then 300 degrees a second");
             Assert.That(s.Phase, Is.EqualTo(FlipPhase.Driving));
         }
 
@@ -44,9 +45,9 @@ namespace Shredsquatch.Tests.Editor
         public void ATap_FinishesOneWholeTurn_AndStops()
         {
             var s = new FlipState();
-            Run(ref s, -1, 0, 1, 51);
+            Run(ref s, -1, 0, 1, 76);
             Assert.That(s.Pitch, Is.EqualTo(-360f), "exactly upright");
-            Assert.That(s.Phase, Is.EqualTo(FlipPhase.Upright), "0.85 s: the ease-in costs half its length");
+            Assert.That(s.Phase, Is.EqualTo(FlipPhase.Upright), "1.25 s: the ease-in costs half its length");
             Run(ref s, 0, 0, 0, 30);
             Assert.That(s.Pitch, Is.EqualTo(-360f), "and stays there");
             Assert.That(FlipRules.Flips(s.Pitch), Is.EqualTo(1));
@@ -56,7 +57,7 @@ namespace Shredsquatch.Tests.Editor
         public void HeldPastAWholeTurn_FinishesTheNext()
         {
             var s = new FlipState();
-            Run(ref s, 1, 0, 54, 200);   // 0.9 s held: past the first turn at 0.85 s
+            Run(ref s, 1, 0, 78, 200);   // 1.3 s held: past the first turn at 1.25 s
             Assert.That(s.Pitch, Is.EqualTo(720f));
             Assert.That(FlipRules.FlipName(FlipRules.Flips(s.Pitch), s.Direction), Is.EqualTo("Double Front Flip"));
         }
@@ -65,9 +66,9 @@ namespace Shredsquatch.Tests.Editor
         public void ANewPush_CarriesOnIntoAnotherTurn()
         {
             var s = new FlipState();
-            Run(ref s, 1, 0, 1, 60);
+            Run(ref s, 1, 0, 1, 80);
             Assert.That(s.Phase, Is.EqualTo(FlipPhase.Upright));
-            Run(ref s, 1, 0, 1, 60);
+            Run(ref s, 1, 0, 1, 80);
             Assert.That(s.Pitch, Is.EqualTo(720f), "pushed again from upright: another whole turn");
 
             // A push while finishing carries on at the full rate, with no second ease-in
@@ -118,26 +119,27 @@ namespace Shredsquatch.Tests.Editor
             Assert.That(new[] { FlipRules.FlipPoints(1), FlipRules.FlipPoints(2), FlipRules.FlipPoints(3), FlipRules.FlipPoints(4) },
                 Is.EqualTo(new[] { 2000, 5000, 9000, 14000 }));
             Assert.That(FlipRules.FlipPoints(0), Is.EqualTo(0));
-            Assert.That(FlipRules.SecondsFor(1), Is.EqualTo(0.85f).Within(1e-4f));
-            Assert.That(FlipRules.SecondsFor(2), Is.EqualTo(1.65f).Within(1e-4f));
+            Assert.That(FlipRules.SecondsFor(1), Is.EqualTo(1.25f).Within(1e-4f));
+            Assert.That(FlipRules.SecondsFor(2), Is.EqualTo(2.45f).Within(1e-4f));
         }
 
         [Test]
-        public void APlainJumpAtSpeed_FitsAFlip()
+        public void AFullJumpAtSpeed_FitsAFlip_AndATapDoesNot()
         {
-            // A horizontal launch over the main slope: air = 2 (vy + grade v) / g, g 20; base jump vy = sqrt(2 g 2)
-            float vy = (float)System.Math.Sqrt(2.0 * 20.0 * 2.0);
-            float air = 2f * (vy + 0.23f * 80f / 3.6f) / 20f;
-            Assert.That(air, Is.EqualTo(1.405f).Within(0.01f));
-            Assert.That(FlipRules.SecondsFor(1) + 0.1f, Is.LessThan(air), "a push a tenth of a second after the take-off still lands");
-            Assert.That(FlipRules.SecondsFor(1), Is.GreaterThan(2f * vy / 20f - 0.05f), "on flat snow an uncharged jump (0.89 s) barely fits one");
+            // A full jump leaves level over the main slope: air = 2 (vy + grade v) / g, g 20
+            const float g = 20f;
+            float vy = (float)System.Math.Sqrt(2f * g * JumpRules.FullHeight);
+            float air = 2f * (vy + 0.23f * 80f / 3.6f) / g;
+            Assert.That(air, Is.EqualTo(1.606f).Within(0.01f));
+            Assert.That(FlipRules.SecondsFor(1) + 0.3f, Is.LessThan(air), "a push three tenths of a second after the take-off still lands");
+            Assert.That(FlipRules.SecondsFor(1), Is.GreaterThan(JumpRules.HopSeconds(g)), "a tap's hop is too short for one");
         }
 
         [Test]
         public void ARodeoTap_IsABacksideRodeo540()
         {
             var s = new FlipState();
-            float yaw = Run(ref s, 0, 1, 1, 51);
+            float yaw = Run(ref s, 0, 1, 1, 76);
             Assert.That(s.Phase, Is.EqualTo(FlipPhase.Upright));
             Assert.That(s.Pitch, Is.EqualTo(-360f), "a back flip");
             Assert.That(yaw, Is.EqualTo(540f).Within(1e-3f), "with 540 of yaw");
@@ -150,7 +152,7 @@ namespace Shredsquatch.Tests.Editor
         public void ARodeoHeldPastAFlip_IsADouble1080_OnTheLeftFrontside()
         {
             var s = new FlipState();
-            float yaw = Run(ref s, 0, -1, 54, 120);
+            float yaw = Run(ref s, 0, -1, 78, 170);
             Assert.That(s.Pitch, Is.EqualTo(-720f));
             Assert.That(yaw, Is.EqualTo(-1080f).Within(1e-3f));
             Assert.That(FlipRules.RodeoName(2, s.RodeoSide, FlipRules.HalfTurns(yaw)), Is.EqualTo("Double Frontside Rodeo 1080"));
@@ -164,7 +166,7 @@ namespace Shredsquatch.Tests.Editor
             foreach (int hold in new[] { 15, 30, 42 })
             {
                 var s = new FlipState();
-                float yaw = Run(ref s, 0, -1, hold, 90, stick);
+                float yaw = Run(ref s, 0, -1, hold, 120, stick);
                 Assert.That(s.Phase, Is.EqualTo(FlipPhase.Upright), $"stick {stick} hold {hold}");
                 Assert.That(LandingJudge.YawError(yaw), Is.LessThan(1e-3f), $"stick {stick} hold {hold}: on a whole half turn");
                 Assert.That(FlipRules.Flips(s.Pitch), Is.EqualTo(1));

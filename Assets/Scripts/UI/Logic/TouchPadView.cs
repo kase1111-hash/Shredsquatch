@@ -33,9 +33,6 @@ namespace Shredsquatch.UI
         /// <summary>A finger on THROW is dragging the view round to aim.</summary>
         public bool Aiming;
 
-        /// <summary>How far the jump is charged, 0 to 1 (for a ring round JUMP).</summary>
-        public float JumpCharge;
-
         public bool IsDown(TouchButton button)
         {
             switch (button)

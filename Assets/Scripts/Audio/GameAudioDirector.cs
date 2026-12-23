@@ -150,6 +150,7 @@ namespace Shredsquatch.Audio
                 _jump.OnJump -= HandleJump;
                 _jump.OnLand -= HandleLand;
                 _jump.OnPerfectPop -= HandlePerfectPop;
+                _jump.OnChargeFull -= HandleChargeFull;
             }
             if (_crash != null)
             {
@@ -192,6 +193,7 @@ namespace Shredsquatch.Audio
                 _jump.OnJump += HandleJump;
                 _jump.OnLand += HandleLand;
                 _jump.OnPerfectPop += HandlePerfectPop;
+                _jump.OnChargeFull += HandleChargeFull;
             }
             if (_crash != null)
             {
@@ -758,6 +760,8 @@ namespace Shredsquatch.Audio
         }
 
         private void HandlePerfectPop(int points) => Play(SoundId.PerfectPop);
+
+        private void HandleChargeFull() => Play(SoundId.ChargeFull);
 
         private void HandleCrash()
         {

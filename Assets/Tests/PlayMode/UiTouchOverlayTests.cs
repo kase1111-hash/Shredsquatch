@@ -129,32 +129,11 @@ namespace Shredsquatch.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator Jump_ChargeFillsRoundIt()
-        {
-            _overlay.Render(default, _format);
-            Image charge = Picture(TouchLayout.JumpCharge);
-            Assert.IsFalse(charge.gameObject.activeSelf, "no charge, no ring");
-
-            _overlay.Render(new TouchPadView { Jump = true, JumpCharge = 0.5f }, _format);
-            Assert.IsTrue(charge.gameObject.activeSelf);
-            Assert.AreEqual(Image.Type.Filled, charge.type);
-            Assert.AreEqual(Image.FillMethod.Radial360, charge.fillMethod);
-            Assert.AreEqual(0.5f, charge.fillAmount, 1e-3f);
-
-            _overlay.Render(new TouchPadView { Jump = true, JumpCharge = 1f }, _format);
-            Assert.AreEqual(1f, charge.fillAmount, 1e-3f);
-
-            _overlay.Render(default, _format);
-            Assert.IsFalse(charge.gameObject.activeSelf, "gone once the jump goes");
-            yield return null;
-        }
-
-        [UnityTest]
         public IEnumerator Hidden_ShowsNothing_AndComesBackAtRest()
         {
             _overlay.Render(new TouchPadView
             {
-                StickActive = true, BaseX = 400f, BaseY = 300f, KnobX = 400f, KnobY = 300f, Jump = true, JumpCharge = 0.7f
+                StickActive = true, BaseX = 400f, BaseY = 300f, KnobX = 400f, KnobY = 300f, Jump = true
             }, _format);
 
             _overlay.Show(false);
@@ -164,7 +143,6 @@ namespace Shredsquatch.Tests.PlayMode
             Assert.IsTrue(_canvas.gameObject.activeSelf);
             Assert.IsTrue(Active(TouchLayout.StickHome), "the stick back home");
             Assert.IsFalse(Active(TouchLayout.StickBase));
-            Assert.IsFalse(Active(TouchLayout.JumpCharge));
             Assert.AreEqual(TouchOverlay.IdleAlpha, Picture(TouchLayout.Jump).color.a, 1e-3f);
 
             // Switched off, it hides too, however it was last told to show

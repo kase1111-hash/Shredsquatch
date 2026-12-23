@@ -16,8 +16,8 @@ namespace Shredsquatch.Tricks
         private CrashHandler _crash;                 // may be null (a rider built without one)
 
         [Header("Settings")]
-        [SerializeField] private float _spinSpeed = 360f;
-        [SerializeField] private float _flipSpeed = 450f;   // degrees a second (FlipRules.FlipRate); the prefab and the scene hold 450 too
+        [SerializeField] private float _spinSpeed = SpinRules.SpinRate;   // degrees a second; the prefab and the scene hold 270 too
+        [SerializeField] private float _flipSpeed = FlipRules.FlipRate;   // degrees a second; the prefab and the scene hold 300 too
 
         // Current trick state
         private ActiveTrick _currentTrick = new ActiveTrick();

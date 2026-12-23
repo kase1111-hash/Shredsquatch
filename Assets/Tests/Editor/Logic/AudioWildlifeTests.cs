@@ -81,7 +81,8 @@ namespace Shredsquatch.Tests.Editor
             }
             // The next batch's one-shots follow them, and still precede the loops
             Assert.AreEqual((int)SoundId.FoxHide + 1, (int)SoundId.EscapeRoar);
-            Assert.AreEqual((int)SoundId.TillRing + 1, (int)SoundId.WindLoop);
+            Assert.AreEqual((int)SoundId.TillRing + 1, (int)SoundId.ChargeFull);
+            Assert.AreEqual((int)SoundId.ChargeFull + 1, (int)SoundId.WindLoop);
         }
 
         // ------------------------------------------------------------------ the news -> sound table

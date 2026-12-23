@@ -13,7 +13,7 @@ namespace Shredsquatch.UI
     {
         // The first-runs tutorial (TutorialPrompts), step by step
         public const string TutorialSteer = "Slide your left thumb to steer, hold it out wide to carve\nPush it up, or hold JUMP, to tuck and go faster";
-        public const string TutorialJump = "Hold JUMP to charge it, let go to jump\nOn a kicker, jump in the green band at the lip";
+        public const string TutorialJump = "Tap JUMP for a small hop, hold it for a big jump\nOn a kicker, let go in the green band at the lip";
         public const string TutorialAir = "In the air: slide sideways to spin, hold GRAB\nPush up or down to flip. Rodeos need a gamepad";
         public const string TutorialTrees = "Trees and rocks: brush past slowly, or wipe out at speed\nPull the stick down to brake";
 
@@ -30,7 +30,7 @@ namespace Shredsquatch.UI
         public const string AimLabel = "AIM";
 
         // The menus' footers (GameFlowUI): the title's controls and toys, and how to work each page
-        public const string TitleControls = "Thumb: steer, up to tuck, down to brake    Hold JUMP to charge and tuck";
+        public const string TitleControls = "Thumb: steer, up tucks, down brakes    JUMP: tap to hop, hold for more";
         public const string TitleToyControls = "Drag to look    Tap THROW, or hold and drag to aim    VIEW: chase view";
         public const string TitleNav = "Tap to choose      Tap < or > to change it";
         public const string PauseNav = "Tap RESUME to ride on      RESTART and END RUN take two taps";

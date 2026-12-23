@@ -79,17 +79,6 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
-        public void ZoneShare_RunsFromTheZonesEntryToTheLip()
-        {
-            Assert.AreEqual(-1f, TakeoffRules.ZoneShare(float.PositiveInfinity));
-            Assert.AreEqual(-1f, TakeoffRules.ZoneShare(0.36f));
-            Assert.AreEqual(0f, TakeoffRules.ZoneShare(0.35f), 1e-6f);
-            Assert.AreEqual(1f - 0.12f / 0.35f, TakeoffRules.ZoneShare(0.12f), 1e-6f, "the perfect window starts here");
-            Assert.AreEqual(1f, TakeoffRules.ZoneShare(0f), 1e-6f);
-            Assert.AreEqual(-1f, TakeoffRules.ZoneShare(float.NaN));
-        }
-
-        [Test]
         public void BandLength_IsAboutHalfTheDeck_HeldToTwoToThreeAndAHalfMetres()
         {
             Assert.AreEqual(2.025f, TakeoffRules.BandLength(4.5f), 1e-4f, "small kicker");

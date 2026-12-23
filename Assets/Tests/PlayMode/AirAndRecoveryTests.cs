@@ -112,13 +112,13 @@ namespace Shredsquatch.Tests.PlayMode
         [UnityTest]
         public IEnumerator AnyAir_SpinsAndPaysTheTierItMet_AndLandsSwitch()
         {
-            // Off the end of the upper deck the board drops 5 m onto the lower one: no jump, no lip, no snow.
-            // About 0.68 s of air: the steer (D), pressed once the air has begun so the take-off guard
+            // Off the end of the upper deck the board drops 7 m onto the lower one: no jump, no lip, no snow.
+            // About 0.82 s of air: the steer (D), pressed once the air has begun so the take-off guard
             // does not hold it, turns the rider at the carve rate until the air has lasted
             // SpinRules.SteerAirGrace (0.2 s), then spins at full speed, 170-188 degrees in all.
-            Deck("UpperDeck", -10f, 10f, -40f, 20f, 5f);
+            Deck("UpperDeck", -10f, 10f, -40f, 20f, 7f);
             Deck("LowerDeck", -10f, 10f, 20f, 120f, 0f);
-            Rider(new Vector3(0f, 5.05f, 0f));
+            Rider(new Vector3(0f, 7.05f, 0f));
             yield return SetOff();
             _physics.ApplyBoost(15f);
 
@@ -134,7 +134,7 @@ namespace Shredsquatch.Tests.PlayMode
             Assert.That(_landFeet.z, Is.InRange(20f, 120f), "the board lands on the lower deck");
             Assert.LessOrEqual(_landFeet.y, 0.4f, "down when the board meets the deck, not a metre over it");
             Assert.AreEqual(1, _tricksPaid, "the drop pays once");
-            Assert.AreEqual("180", _trickName, "about 180 degrees with about 0.68 s of air is a 180");
+            Assert.AreEqual("180", _trickName, "about 180 degrees with about 0.82 s of air is a 180");
             Assert.Greater(_trickPoints, 0);
             Assert.AreEqual(0, _jumps, "no jump and no lip: no OnJump, so no BasicJump either");
             Assert.IsTrue(_physics.RidingSwitch, "a half turn lands switch");
@@ -149,7 +149,7 @@ namespace Shredsquatch.Tests.PlayMode
         [UnityTest]
         public IEnumerator AShortFreeAir_SteersAtTheCarveRate_AndTheMouseStillLooks()
         {
-            // The same 0.68 s roll off the upper deck: a free air, like a long mogul hop
+            // A 0.68 s roll off an upper deck 5 m up: a free air, like a long mogul hop
             Deck("UpperDeck", -10f, 10f, -40f, 20f, 5f);
             Deck("LowerDeck", -10f, 10f, 20f, 120f, 0f);
             Rider(new Vector3(0f, 5.05f, 0f));
@@ -215,7 +215,7 @@ namespace Shredsquatch.Tests.PlayMode
 
             yield return Frames(11);
             Assert.IsFalse(_physics.IsGrounded, "still in the air at 0.7 s");
-            Assert.GreaterOrEqual(Mathf.Abs(Mathf.DeltaAngle(takeOff, Yaw())), 50f, "0.2 s of a full-speed spin turns the rider about 72 degrees");
+            Assert.GreaterOrEqual(Mathf.Abs(Mathf.DeltaAngle(takeOff, Yaw())), 45f, "0.2 s of a full-speed spin turns the rider about 54 degrees");
             Release(_keyboard.dKey, queueEventOnly: true);
         }
 
@@ -250,7 +250,7 @@ namespace Shredsquatch.Tests.PlayMode
                 Assert.AreEqual(0.5f, _input.SpinInput, 1e-3f, "10 px in 1/60 s is 600 px a second: half of full speed");
             }
             Assert.IsFalse(_physics.IsGrounded, "still in the air");
-            Assert.Greater(Mathf.Abs(Mathf.DeltaAngle(before, Yaw())), 5f, "the rider turns (about 15 degrees)");
+            Assert.Greater(Mathf.Abs(Mathf.DeltaAngle(before, Yaw())), 5f, "the rider turns (about 11 degrees)");
         }
 
         [UnityTest]

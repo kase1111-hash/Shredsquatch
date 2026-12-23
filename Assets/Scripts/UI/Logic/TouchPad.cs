@@ -154,7 +154,7 @@ namespace Shredsquatch.UI
         private float _lookYaw;
         private float _lookPitch;
 
-        /// <summary>What the overlay should draw after the last Step (JumpCharge is left for the caller).</summary>
+        /// <summary>What the overlay should draw after the last Step.</summary>
         public TouchPadView View { get; private set; }
 
         /// <summary>The pause button went down in the last Step.</summary>

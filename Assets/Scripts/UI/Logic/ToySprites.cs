@@ -82,8 +82,8 @@ namespace Shredsquatch.UI
         public const string Glow = "glow";
 
         /// <summary>
-        /// The on-screen touch controls: the stick's ring (also the charge round JUMP), and the
-        /// disc of the stick's knob and of each button.
+        /// The on-screen touch controls: the stick's ring, and the disc of the stick's knob and
+        /// of each button.
         /// </summary>
         public const string TouchRing = "touchRing";
         public const string TouchDisc = "touchDisc";
@@ -147,12 +147,12 @@ namespace Shredsquatch.UI
                 case Glow:
                     return SoftGlow(name, 64);
                 case TouchRing:
-                    // The stick's ring, and the charge that fills round JUMP
+                    // The stick's ring
                     return Ring(name, TouchPixels, 58f, 3f, 2f, RimAlpha);
                 case TouchDisc:
                     // A button and the stick's knob. Its solid edge band is the ring's line (55 to
-                    // 61 px out) and its rim the ring's outer rim, so JUMP's charge ring, the ring
-                    // stretched over the button, fills exactly round the edge
+                    // 61 px out) and its rim the ring's outer rim, so a ring stretched over a button
+                    // lies exactly round its edge
                     return Disc(name, TouchPixels, 61f, 6f, TouchFaceAlpha, 2f, RimAlpha);
                 default:
                     return null;

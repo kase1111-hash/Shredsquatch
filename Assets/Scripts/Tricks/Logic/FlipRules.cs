@@ -12,7 +12,7 @@ namespace Shredsquatch.Tricks
     public static class FlipRules
     {
         /// <summary>Degrees a second a flip turns at once eased in (Player.prefab's TrickController._flipSpeed).</summary>
-        public const float FlipRate = 450f;
+        public const float FlipRate = 300f;
         /// <summary>Seconds a flip from rest takes to reach FlipRate (linear).</summary>
         public const float EaseIn = 0.1f;
         /// <summary>A rodeo's yaw, as a share of the flip rate: 540 of yaw to each flip.</summary>
@@ -131,7 +131,7 @@ namespace Shredsquatch.Tricks
             s.YawFinishRate = MathF.Min(MathF.Max(own, need), own * MaxYawFinishShare);
         }
 
-        /// <summary>Seconds n turns take from a push held long enough (the ease-in costs half its length): 0.85 s for one, 1.65 s for two.</summary>
+        /// <summary>Seconds n turns take from a push held long enough (the ease-in costs half its length): 1.25 s for one, 2.45 s for two.</summary>
         public static float SecondsFor(int flips) => flips < 1 ? 0f : EaseIn * 0.5f + flips * 360f / FlipRate;
 
         /// <summary>"", "Double", "Triple", "Quad", then "5x" and up.</summary>

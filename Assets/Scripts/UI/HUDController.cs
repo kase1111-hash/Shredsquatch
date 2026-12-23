@@ -23,9 +23,9 @@ namespace Shredsquatch.UI
     /// the scene: distance and best, trick score and coins, speed (gold while a stomp's boost
     /// runs), the Sasquatch chase meter with a danger tint, the bear meter under it while the rider
     /// chases a bear (the slalom row in its place on a slalom course), trick and combo popups with
-    /// the landing's grade, callouts, grind balance and jump charge meters (the kicker's "JUMP!"
-    /// cue), powerup timers, announcements, unlock toasts, how-to prompts, hazard warnings, and the
-    /// throwing crosshair with its reload arc and hit marker.
+    /// the landing's grade, callouts, the grind balance meter, the kicker's "JUMP!", powerup
+    /// timers, announcements, unlock toasts, how-to prompts, hazard warnings, and the throwing
+    /// crosshair with its reload arc and hit marker.
     /// </summary>
     public class HUDController : MonoBehaviour
     {
@@ -75,13 +75,9 @@ namespace Shredsquatch.UI
 
         // The landing's grade on the points, the slalom row's caption and bar, and the speed
         private static readonly Color WhiteColor = UiFactory.ToColor(UiColors.White);
-        private static readonly Color DimColor = UiFactory.ToColor(UiColors.Dim);
         private static readonly Color AccentColor = UiFactory.ToColor(UiColors.Accent);
         private static readonly Color IceColor = UiFactory.ToColor(UiColors.Ice);
         private static readonly Color BearBarColor = UiFactory.ToColor(LabelStyle.BearColor);
-
-        // The PERFECT POP window's share of the takeoff zone: the cue's bar turns gold in it
-        private const float PerfectShare = 1f - TakeoffRules.PerfectWindow / TakeoffRules.Window;
 
         // Runtime HUD, the screen shape it is laid out for, and whether in its version for a phone
         private Canvas _canvas;
@@ -152,9 +148,9 @@ namespace Shredsquatch.UI
         private int _pendingGradeFrame = -1;
         private int _pendingGradePoints;
 
-        // The stomp's speed boost, and the charge meter's state: 0 hidden, 1 charging, 2 the kicker's cue
+        // The stomp's speed boost, and the kicker's "JUMP!": 0 hidden, 1 in the zone, 2 in the PERFECT window
         private bool _shownBoost;
-        private int _shownChargeMode;
+        private int _shownJumpCue;
 
         // The slalom row, drawn into the bear meter's place while the rider is on a course
         private readonly SlalomMeter _slalom = new SlalomMeter();
@@ -536,10 +532,8 @@ namespace Shredsquatch.UI
             _promptTimer = 0f;
             _view.SetActive(HudLayout.Prompt, false);
             _view.SetActive(HudLayout.Balance, false);
-            _view.SetActive(HudLayout.Charge, false);
-            _shownChargeMode = 0;
-            _view.SetText(HudLayout.ChargeLabel, HudLayout.ChargeCaption);
-            _view.SetTextColor(HudLayout.ChargeLabel, DimColor);
+            _view.SetActive(HudLayout.JumpCue, false);
+            _shownJumpCue = 0;
             ClearHazards();
 
             // No grade left waiting, and the speed back to its own colours
@@ -1047,34 +1041,14 @@ namespace Shredsquatch.UI
 
         private void UpdateMeters()
         {
-            // Jump charge, and on a kicker's run-in the "JUMP!" cue: its bar fills toward the lip
-            // and turns gold in the PERFECT POP window
-            bool charging = _jump != null && _jump.IsCharging;
-            bool zone = _jump != null && _jump.InTakeoffZone;
-            int mode = zone ? 2 : (charging ? 1 : 0);
-            if (mode != _shownChargeMode)
+            // On a kicker's run-in the word "JUMP!", gold in the PERFECT POP window. How far a held jump
+            // has charged is the rider's to show: they crouch (RiderPose), and a tick says it is full
+            int cue = _jump == null || !_jump.InTakeoffZone ? 0 : (_jump.InPerfectWindow ? 2 : 1);
+            if (cue != _shownJumpCue)
             {
-                if (mode == 0 || _shownChargeMode == 0) _view.SetActive(HudLayout.Charge, mode != 0);
-                if (mode != 0)
-                {
-                    _view.SetText(HudLayout.ChargeLabel, mode == 2 ? HudLayout.TakeoffCue : HudLayout.ChargeCaption);
-                    _view.SetTextColor(HudLayout.ChargeLabel, mode == 2 ? RewardColor : DimColor);
-                }
-                _shownChargeMode = mode;
-            }
-            // In a takeoff zone the bar is the zone, even while jump is held to charge (the usual
-            // way in: hold on the run-up, let go in the band), and it turns gold in the PERFECT window
-            if (zone)
-            {
-                float share = Mathf.Clamp01(_jump.TakeoffZoneShare);
-                _view.SetFill(HudLayout.ChargeBar, share);
-                _view.SetFillColor(HudLayout.ChargeBar, _jump.InPerfectWindow || share >= PerfectShare ? RewardColor : AccentColor);
-            }
-            else if (charging)
-            {
-                float charge = _jump.ChargeProgress;
-                _view.SetFill(HudLayout.ChargeBar, charge);
-                _view.SetFillColor(HudLayout.ChargeBar, charge >= 1f ? RewardColor : AccentColor);
+                _view.SetActive(HudLayout.JumpCue, cue != 0);
+                if (cue != 0) _view.SetTextColor(HudLayout.JumpCueText, cue == 2 ? RewardColor : WhiteColor);
+                _shownJumpCue = cue;
             }
 
             // Grind balance: the marker moves the way the stick is pushed, so the player steers it

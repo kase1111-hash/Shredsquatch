@@ -20,7 +20,6 @@ namespace Shredsquatch.UI.Layout
 
         public const string Jump = "touchJump";
         public const string JumpLabel = "touchJumpLabel";
-        public const string JumpCharge = "touchJumpCharge";
         public const string Grab = "touchGrab";
         public const string GrabLabel = "touchGrabLabel";
         public const string Throw = "touchThrow";
@@ -131,7 +130,6 @@ namespace Shredsquatch.UI.Layout
             float right = tall ? TallJumpRight : WideJumpRight;
             float bottom = tall ? TallJumpBottom : WideJumpBottom;
             Button(s, Jump, JumpLabel, "JUMP", UiPlace.BottomRight(right, bottom, JumpSize, JumpSize), 44);
-            s.Image(JumpCharge, Jump, UiPlace.Stretch(), ToySprites.TouchRing, UiColors.Accent).Hide();
             if (tall)
             {
                 Button(s, Grab, GrabLabel, "GRAB", UiPlace.BottomRight(right + JumpSize + Gap, bottom, ActionSize, ActionSize), 34);

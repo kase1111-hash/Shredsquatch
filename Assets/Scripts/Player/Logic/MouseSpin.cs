@@ -5,7 +5,7 @@ namespace Shredsquatch.Player
     /// <summary>
     /// Mouse X as a spin (decision 3): only while in the air for tricks, not aiming and not on the
     /// touch controls; read per second, not per frame, so it spins alike at any frame rate. FullSpeed
-    /// pixels a second is a full-speed spin (360 degrees a second): 0.3 degrees of spin per pixel.
+    /// pixels a second is a full-speed spin (SpinRules.SpinRate, 270 degrees a second): 0.225 degrees of spin per pixel.
     /// </summary>
     public static class MouseSpin
     {

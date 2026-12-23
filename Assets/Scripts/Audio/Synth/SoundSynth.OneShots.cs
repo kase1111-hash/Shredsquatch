@@ -28,6 +28,22 @@ namespace Shredsquatch.Audio.Synth
             return Finish(sound, 0.7f);
         }
 
+        /// <summary>A held jump is fully charged: a binding's soft click, high enough to be heard over the wind.</summary>
+        private static float[] ChargeFull(ref Rng rng)
+        {
+            var sound = new float[Samples(0.07f)];
+
+            float[] tick = Modes(0.07f, 1046.5f, 0.011f, Board);
+            Fade(tick, 0.0006f, 0.02f);
+            Mix(sound, tick, 0f, 1f);
+
+            float[] click = NoiseBand(0.008f, ref rng, Pass.Band, 3400f, 3400f, 1f);
+            Perc(click, 0.0004f, 0.002f);
+            Mix(sound, click, 0f, 0.35f);
+
+            return Finish(sound, 0.25f);
+        }
+
         private static float[] LandSoft(ref Rng rng)
         {
             var sound = new float[Samples(0.36f)];

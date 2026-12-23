@@ -17,7 +17,7 @@ namespace Shredsquatch.Player
         public bool Tucking;
         public bool Braking;
         public bool Charging;       // holding jump on the ground
-        public float Charge;        // 0..1
+        public float Charge;        // 0..1, how big the jump would be (JumpRules.Share): the crouch's depth
         public float Spin;          // -1..1 spin input while airborne
         public GrabType Grab;       // grab being held, in the air or on a rail
         public bool Flipping;
@@ -226,6 +226,7 @@ namespace Shredsquatch.Player
         private const float BodyShiftPerDegree = 0.004f;
         private const float LandingNodPerMetre = 18f;
         private const float MaxChatter = 0.8f;              // degrees of board roll at top speed
+        private const float FullTremble = 0.005f;           // m the hips shake, a jump held at its full charge
         private const float MinHeadClearance = 0.2f;        // eyes above the snow under the feet
         private const float HandRate = 14f;
 
@@ -246,6 +247,7 @@ namespace Shredsquatch.Player
         private float _deckRaise;
         private float _nod;
         private float _chatter;
+        private float _tremble;
         private Vector3 _boardEuler;           // x: + = the leading end down; z: + = the rig's right edge up; y unused
         private Vector3 _boardOffset;
         private bool _switch;
@@ -348,6 +350,7 @@ namespace Shredsquatch.Player
             _deckRaise = 0f;
             _nod = 0f;
             _chatter = 0f;
+            _tremble = 0f;
             _boardEuler = Vector3.zero;
             _boardOffset = Vector3.zero;
             Stance(RideLead, RideRear, out _handLeft, out _handRight);
@@ -920,6 +923,10 @@ namespace Shredsquatch.Player
             _onSnow = riding;
             _swayRoll = _wipe == WipeoutPhase.None && !float.IsNaN(input.SwayRoll) ? Mathf.Clamp(input.SwayRoll, -45f, 45f) : 0f;
             _chatter = ProceduralAnimation.Damp(_chatter, riding ? speedRatio * speedRatio * MaxChatter : 0f, 10f, dt);
+
+            // The legs tremble once the jump is as big as it gets: the only sign of it besides the tick
+            bool full = input.Charging && input.Charge >= 1f && input.Grounded && _wipe == WipeoutPhase.None;
+            _tremble = ProceduralAnimation.Damp(_tremble, full ? FullTremble : 0f, 14f, dt);
             _handLeftTarget = handLeft;
             _handRightTarget = handRight;
 
@@ -946,7 +953,8 @@ namespace Shredsquatch.Player
             // Bent legs lower the hips on the ground and lift the board in the air; landing
             // compression always comes out of the hips so the board stays on the snow
             float legFold = _legBend * MaxFold;
-            float compression = Mathf.Clamp(_compression.Value, -0.05f, MaxFold + 0.04f - legFold);
+            float compression = Mathf.Clamp(_compression.Value, -0.05f, MaxFold + 0.04f - legFold)
+                + _tremble * Mathf.Sin(_time * 58f);
             float hipDrop = legFold * _groundBlend + compression;
             float fold = legFold + compression;
 

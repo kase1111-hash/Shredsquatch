@@ -33,8 +33,8 @@ namespace Shredsquatch.UI.Layout
         public const string Combo = "combo";
         public const string Balance = "balance";
         public const string BalanceMarker = "balanceMarker";
-        public const string Charge = "charge";
-        public const string ChargeBar = "chargeBar";
+        public const string JumpCue = "jumpCue";
+        public const string JumpCueText = "jumpCueText";
         public const string Toast = "toast";
         public const string ToastTitle = "toastTitle";
         public const string ToastText = "toastText";
@@ -76,12 +76,8 @@ namespace Shredsquatch.UI.Layout
         /// <summary>What the chase panel says for a moment after the Sasquatch escaped or gave up, its bar draining.</summary>
         public const string ChaseLost = "SASQUATCH  LOST";
 
-        /// <summary>The charge meter's caption while a jump charges, and what it says in a kicker's takeoff zone.</summary>
-        public const string ChargeCaption = "JUMP";
+        /// <summary>What JumpCue says in a kicker's takeoff zone.</summary>
         public const string TakeoffCue = "JUMP!";
-
-        /// <summary>The charge meter's caption node.</summary>
-        public const string ChargeLabel = "chargeLabel";
 
         /// <summary>
         /// The bear meter's caption, what it says while a throw has the bear down, and what it says
@@ -127,7 +123,7 @@ namespace Shredsquatch.UI.Layout
         /// <summary>Fraction of the balance track at each end where the rider is about to fall.</summary>
         public const float BalanceDangerFraction = 0.14f;
 
-        /// <summary>On a landscape phone the balance meter's top (the charge under it), from the canvas bottom.</summary>
+        /// <summary>On a landscape phone the balance meter's top (the jump cue under it), from the canvas bottom.</summary>
         public const float PhoneWideMetersTop = 288f;
 
         /// <summary>On an upright phone the balance meter's bottom (the lowest meter), this far below the canvas centre.</summary>
@@ -225,7 +221,7 @@ namespace Shredsquatch.UI.Layout
             s.Text(HazardRightMark, HazardRight, UiPlace.TopStretch(0f, 4f, 54f), MarkRight, 44, UiColors.White, UiAlign.Center, true);
             s.Text(HazardRightLabel, HazardRight, UiPlace.BottomStretch(0f, 8f, 32f), "BOULDER", 24, UiColors.White, UiAlign.Center, true);
 
-            // Below the horizon: grind balance, then jump charge. Both sit on bare snow, so each
+            // Below the horizon: grind balance, then the kicker's "JUMP!". Both sit on bare snow, so each
             // gets its own dark backing.
             s.Panel(Balance, null, UiPlace.BottomCenter(0f, 262f, 500f, 70f), UiColors.Panel).Hide();
             s.Text("balanceLabel", Balance, UiPlace.TopStretch(0f, 6f, 24f), "BALANCE", 18, UiColors.Dim, UiAlign.Center, true);
@@ -235,9 +231,8 @@ namespace Shredsquatch.UI.Layout
             s.Panel("balanceCentre", "balanceTrack", UiPlace.Center(0f, 0f, 3f, 18f), UiColors.White);
             s.Panel(BalanceMarker, "balanceTrack", UiPlace.Center(0f, 0f, 12f, 30f), UiColors.Gold);
 
-            s.Panel(Charge, null, UiPlace.BottomCenter(0f, 206f, 500f, 44f), UiColors.Panel).Hide();
-            s.Text(ChargeLabel, Charge, UiPlace.LeftCenter(20f, 0f, 70f, 24f), ChargeCaption, 18, UiColors.Dim, UiAlign.Left, true);
-            s.Bar(ChargeBar, Charge, UiPlace.Stretch(96f, 15f, 20f, 15f), UiColors.Track, UiColors.Accent);
+            s.Panel(JumpCue, null, UiPlace.BottomCenter(0f, 206f, 160f, 44f), UiColors.Panel).Hide();
+            s.Text(JumpCueText, JumpCue, UiPlace.Stretch(), TakeoffCue, 28, UiColors.White, UiAlign.Center, true);
 
             // Bottom centre: how-to prompts
             s.Panel(Prompt, null, UiPlace.BottomCenter(0f, 64f, 880f, 96f), UiColors.Panel).Hide();
@@ -350,10 +345,10 @@ namespace Shredsquatch.UI.Layout
             s.Move(HazardRight, UiPlace.TopRight(24f, 420f, 250f, 100f));
 
             // Under the sightline and over the thumbs: the prompt (two lines of 28 px fit its
-            // 880), then the jump charge and the grind balance, each clear of the JUMP, GRAB and
+            // 880), then the jump cue and the grind balance, each clear of the JUMP, GRAB and
             // THROW buttons at every width
             s.Move(Prompt, Column(-254f, 880f, 96f));
-            s.Move(Charge, Column(-306f, 420f, 44f));
+            s.Move(JumpCue, Column(-306f, 160f, 44f));
             s.Move(Balance, Column(-384f, 420f, 70f));
         }
 
@@ -415,15 +410,14 @@ namespace Shredsquatch.UI.Layout
             s.Move(HazardRight, UiPlace.RightCenter(40f, 90f, 250f, 100f));
             s.Move(HazardRightLabel, UiPlace.BottomStretch(0f, 6f, 36f)).Sized(31);
 
-            // Under the sightline: the grind balance over the jump charge, ending below the
+            // Under the sightline: the grind balance over the jump cue, ending below the
             // sightline (317.5 up at 935 tall), over the prompt, which takes the width between the
             // toast and the speed panel: 882 at 5:4, more on every listed phone, so a gamepad's
             // longer lines fit too. Its words wrap rather than run off it
             s.Move(Balance, UiPlace.BottomCenter(0f, PhoneWideMetersTop - 74f, 500f, 74f));
             s.Move("balanceLabel", UiPlace.TopStretch(0f, 4f, 36f)).Sized(31);
-            s.Move(Charge, UiPlace.BottomCenter(0f, 166f, 500f, 44f));
-            s.Move(ChargeLabel, UiPlace.LeftCenter(20f, 0f, 108f, 36f)).Sized(31);
-            s.Move(ChargeBar, UiPlace.Stretch(136f, 15f, 20f, 15f));
+            s.Move(JumpCue, UiPlace.BottomCenter(0f, 166f, 160f, 44f));
+            s.Move(JumpCueText, UiPlace.Stretch()).Sized(31);
             s.Move(Prompt, UiPlace.BottomStretch(364f, 64f, 96f));
             s.Move(PromptText, UiPlace.Stretch(20f, 8f, 20f, 8f)).Sized(30).Wrapped();
 
@@ -509,10 +503,9 @@ namespace Shredsquatch.UI.Layout
             s.Move(ChaseBar, UiPlace.BottomStretch(12f, 4f, 8f));
 
             // Under the sightline: the prompt's words (wrapping rather than running off the
-            // narrowest canvas), the charge and the balance
+            // narrowest canvas), the jump cue and the balance
             s.Move(PromptText, UiPlace.Stretch(20f, 8f, 20f, 8f)).Sized(30).Wrapped();
-            s.Move(ChargeLabel, UiPlace.LeftCenter(20f, 0f, 108f, 36f)).Sized(31);
-            s.Move(ChargeBar, UiPlace.Stretch(136f, 15f, 20f, 15f));
+            s.Move(JumpCueText, UiPlace.Stretch()).Sized(31);
             s.Move(Balance, Column(-PhoneTallMetersDrop, 420f, 74f));
             s.Move("balanceLabel", UiPlace.TopStretch(0f, 4f, 36f)).Sized(31);
         }

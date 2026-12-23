@@ -77,7 +77,7 @@ namespace Shredsquatch.Tests.Editor
                 ChaseText.News(1, 0), ChaseText.News(0, 2), ChaseText.News(2, 2),
                 LandingText.Stomped, LandingText.Sketchy, LandingText.Bail, LandingText.PerfectPop, LandingText.CarHop,
                 LandingText.PlowHop, LandingText.CloseCall, LandingText.ChairHop, LandingText.CabinHop,
-                HudLayout.ChaseLost, HudLayout.ChargeCaption, HudLayout.TakeoffCue,
+                HudLayout.ChaseLost, HudLayout.TakeoffCue,
                 SlalomMeter.FinishTitle(true), SlalomMeter.FinishTitle(false), SlalomMeter.FinishSubtitle(1950, 10, 10, 21.4f),
                 SlalomMeter.News(1, 1), SlalomMeter.News(3, 2), SlalomMeter.Gate(4, 10), SlalomMeter.Missed(4, 10)
             };
