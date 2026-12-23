@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using NUnit.Framework;
+using Shredsquatch.Terrain;
 using Shredsquatch.Wildlife;
 
 namespace Shredsquatch.Tests.Editor
@@ -81,9 +82,11 @@ namespace Shredsquatch.Tests.Editor
             for (int seed = 1; seed <= 30; seed++)
             {
                 List<float> at = Meetings(seed, 45000f);
-                for (float z = 10000f; z < 40000f; z += 5000f)
+                float lap = (float)CourseMap.CycleLength;
+                for (float z = (float)CourseMap.HighCountryZ; z + lap <= 45000f; z += lap)
                 {
-                    Assert.IsTrue(at.Exists(m => m >= z && m < z + 5000f), "seed " + seed + ": none from " + z);
+                    // On the tree line and on the moguls: two stretches a lap
+                    Assert.GreaterOrEqual(at.FindAll(m => m >= z && m < z + lap).Count, 2, "seed " + seed + ": the lap from " + z);
                 }
             }
         }

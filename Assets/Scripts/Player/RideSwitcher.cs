@@ -1,5 +1,6 @@
 using UnityEngine;
 using Shredsquatch.Core;
+using Shredsquatch.Tricks;
 
 namespace Shredsquatch.Player
 {
@@ -23,6 +24,7 @@ namespace Shredsquatch.Player
 
         private SnowboardPhysics _physics;
         private RiderAnimator _animator;
+        private RailGrindController _rails;
         private GameManager _game;
 
         /// <summary>What is being ridden.</summary>
@@ -32,6 +34,7 @@ namespace Shredsquatch.Player
         {
             Local = this;
             _physics = GetComponent<SnowboardPhysics>();
+            _rails = GetComponent<RailGrindController>();
         }
 
         private void Start()
@@ -73,6 +76,7 @@ namespace Shredsquatch.Player
 
             Ride = ride;
             if (_physics != null) _physics.Ride = RideProfile.Of(ride);
+            if (_rails != null) _rails.OnBike = ride == RideKind.SnowBike;
             if (_animator != null) _animator.SetRide(ride);
         }
     }

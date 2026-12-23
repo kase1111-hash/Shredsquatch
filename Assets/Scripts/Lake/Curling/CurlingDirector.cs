@@ -7,6 +7,7 @@ using Shredsquatch.Core;
 using Shredsquatch.Lifts;
 using Shredsquatch.Modes;
 using Shredsquatch.Player;
+using Shredsquatch.Rendering;
 using Shredsquatch.Sasquatch;
 using Shredsquatch.Terrain;
 using Shredsquatch.Toys;
@@ -237,6 +238,9 @@ namespace Shredsquatch.Lake.Curling
             {
                 Fail(e);
             }
+
+            // The run waits, but the snow goes on falling round the players
+            if (Snowfall.Instance != null) Snowfall.Instance.RunsWhilePaused = _playing;
         }
 
         // Never every frame: one warning, then the lake has no curling, and a run that waited for it goes on
