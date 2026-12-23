@@ -35,6 +35,10 @@ namespace Shredsquatch.UI.Layout
         public const string BalanceMarker = "balanceMarker";
         public const string JumpCue = "jumpCue";
         public const string JumpCueText = "jumpCueText";
+        public const string GhostCueLeft = "paceCueLeft";
+        public const string GhostCueLeftArrow = "paceCueLeftArrow";
+        public const string GhostCueRight = "paceCueRight";
+        public const string GhostCueRightArrow = "paceCueRightArrow";
         public const string Toast = "toast";
         public const string ToastTitle = "toastTitle";
         public const string ToastText = "toastText";
@@ -78,6 +82,9 @@ namespace Shredsquatch.UI.Layout
 
         /// <summary>What JumpCue says in a kicker's takeoff zone.</summary>
         public const string TakeoffCue = "JUMP!";
+
+        /// <summary>The ghost's marks are this far either side of the middle: clear of JumpCue between them.</summary>
+        private const float GhostCueAside = 124f;
 
         /// <summary>
         /// The bear meter's caption, what it says while a throw has the bear down, and what it says
@@ -234,6 +241,13 @@ namespace Shredsquatch.UI.Layout
             s.Panel(JumpCue, null, UiPlace.BottomCenter(0f, 206f, 160f, 44f), UiColors.Panel).Hide();
             s.Text(JumpCueText, JumpCue, UiPlace.Stretch(), TakeoffCue, 28, UiColors.White, UiAlign.Center, true);
 
+            // ...and either side of that word, a mark for a ghost that is not to be seen down the slope,
+            // on the side it is on: its arrow (turned by HUDController) points back or out to the side
+            s.Panel(GhostCueLeft, null, UiPlace.BottomCenter(-GhostCueAside, 206f, 72f, 44f), UiColors.Panel).Hide();
+            s.Image(GhostCueLeftArrow, GhostCueLeft, UiPlace.Center(0f, 0f, 44f, 44f), ToySprites.Arrow, UiColors.Ice);
+            s.Panel(GhostCueRight, null, UiPlace.BottomCenter(GhostCueAside, 206f, 72f, 44f), UiColors.Panel).Hide();
+            s.Image(GhostCueRightArrow, GhostCueRight, UiPlace.Center(0f, 0f, 44f, 44f), ToySprites.Arrow, UiColors.Ice);
+
             // Bottom centre: how-to prompts
             s.Panel(Prompt, null, UiPlace.BottomCenter(0f, 64f, 880f, 96f), UiColors.Panel).Hide();
             s.Text(PromptText, Prompt, UiPlace.Stretch(20f, 8f, 20f, 8f), "", 28, UiColors.White, UiAlign.Center);
@@ -349,6 +363,8 @@ namespace Shredsquatch.UI.Layout
             // THROW buttons at every width
             s.Move(Prompt, Column(-254f, 880f, 96f));
             s.Move(JumpCue, Column(-306f, 160f, 44f));
+            s.Move(GhostCueLeft, UiPlace.Center(-GhostCueAside, -284f, 72f, 44f));
+            s.Move(GhostCueRight, UiPlace.Center(GhostCueAside, -284f, 72f, 44f));
             s.Move(Balance, Column(-384f, 420f, 70f));
         }
 
@@ -418,6 +434,8 @@ namespace Shredsquatch.UI.Layout
             s.Move("balanceLabel", UiPlace.TopStretch(0f, 4f, 36f)).Sized(31);
             s.Move(JumpCue, UiPlace.BottomCenter(0f, 166f, 160f, 44f));
             s.Move(JumpCueText, UiPlace.Stretch()).Sized(31);
+            s.Move(GhostCueLeft, UiPlace.BottomCenter(-GhostCueAside, 166f, 72f, 44f));
+            s.Move(GhostCueRight, UiPlace.BottomCenter(GhostCueAside, 166f, 72f, 44f));
             s.Move(Prompt, UiPlace.BottomStretch(364f, 64f, 96f));
             s.Move(PromptText, UiPlace.Stretch(20f, 8f, 20f, 8f)).Sized(30).Wrapped();
 

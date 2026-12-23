@@ -318,12 +318,19 @@ namespace Shredsquatch.Tests.Editor
                 HudLayout.PromptText, HudLayout.HazardLeft, HudLayout.HazardLeftMark, HudLayout.HazardLeftLabel,
                 HudLayout.HazardRight, HudLayout.HazardRightMark, HudLayout.HazardRightLabel, HudLayout.Crosshair,
                 HudLayout.CrosshairArc, HudLayout.CrosshairRing, HudLayout.CrosshairDot, HudLayout.CrosshairHit,
-                HudLayout.GoldSkis
+                HudLayout.GoldSkis, HudLayout.GhostCueLeft, HudLayout.GhostCueLeftArrow, HudLayout.GhostCueRight,
+                HudLayout.GhostCueRightArrow
             };
 
             foreach (string id in ids)
             {
                 Assert.IsNotNull(hud.Find(id), id);
+            }
+
+            foreach (string id in new[] { HudLayout.GhostCueLeft, HudLayout.GhostCueRight })
+            {
+                Assert.IsTrue(hud.Find(id).Hidden, id + " is for one mode alone");
+                Assert.AreEqual(ToySprites.Arrow, hud.Find(id + "Arrow").Sprite, id);
             }
 
             // The score caption is rewritten with the multiplier in force, the chase caption when

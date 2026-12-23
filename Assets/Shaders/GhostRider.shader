@@ -1,4 +1,5 @@
-// The see-through rider: a pale edge round a deep, clear blue, unlit, fogged like the slope.
+// The see-through rider, and the light over it: a pale edge round a deep, clear blue, unlit, fogged
+// like the slope but never all the way.
 // Drawn three times over with three materials of this one shader (GhostRider): its depth alone, so
 // the far arm never shows through the chest; its colours; and, where something stands in front of it,
 // one faint flat tone. The passes differ by render state and numbers only: one variant.
@@ -16,6 +17,9 @@ Shader "Shredsquatch/Ghost Rider"
         // The middle grows this much more solid by FarDistance, where the figure is small
         _FarSolid("More solid far off", Range(0, 1)) = 0.2
         _FarDistance("Far off (m)", Float) = 30
+        // The haze takes no more of it than it would where this is the fog factor: a little under half,
+        // so that it is still to be seen far down the slope. Nearer than that it is hazed as the slope is
+        _MostFog("Most fog factor", Float) = 0.93
         _Solid("Solid", Range(0, 1)) = 1
 
         [ToggleUI] _Flat("Flat (hidden)", Float) = 0
@@ -88,6 +92,7 @@ Shader "Shredsquatch/Ghost Rider"
                 half _TopLight;
                 half _FarSolid;
                 float _FarDistance;
+                float _MostFog;
                 half _Solid;
                 half _Flat;
             CBUFFER_END
@@ -99,7 +104,7 @@ Shader "Shredsquatch/Ghost Rider"
                 output.positionCS = posInputs.positionCS;
                 output.normalWS = TransformObjectToWorldNormal(input.normalOS);
                 output.viewWS = GetWorldSpaceViewDir(posInputs.positionWS);
-                output.fogFactor = ComputeFogFactor(posInputs.positionCS.z);
+                output.fogFactor = min(ComputeFogFactor(posInputs.positionCS.z), _MostFog);
                 return output;
             }
 

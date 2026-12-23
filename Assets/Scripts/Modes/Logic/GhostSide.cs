@@ -3,7 +3,7 @@ namespace Shredsquatch.Modes
     /// <summary>
     /// Which side of the rider the ghost keeps to. On the left, where the view has more room, until that
     /// side has been no good (a wall of rock, a drop) for a moment and the other one is better. With
-    /// nothing on either side it rides well ahead of the rider instead, a little to the side it was on.
+    /// nothing on either side it keeps in closer, on the side it was on, and goes through what is there.
     /// It thinks before it moves and never moves twice in a hurry. Engine-free.
     /// </summary>
     public sealed class GhostSide

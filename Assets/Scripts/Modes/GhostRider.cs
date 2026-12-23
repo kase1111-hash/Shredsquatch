@@ -179,12 +179,13 @@ namespace Shredsquatch.Modes
         }
 
         /// <summary>
-        /// One frame: stand here, facing this way, and move as a rider would who goes at this speed and
-        /// turns this fast (degrees a second, + to the right).
+        /// One frame: stand here, facing this way, this many times life size (GhostGap.Scale), and move as a
+        /// rider would who goes at this speed and turns this fast (degrees a second, + to the right).
         /// </summary>
-        public void Step(Vector3 feet, Quaternion facing, float speedKmh, float turnRate, bool grounded, float dt)
+        public void Step(Vector3 feet, Quaternion facing, float scale, float speedKmh, float turnRate, bool grounded, float dt)
         {
             _root.SetPositionAndRotation(feet, facing);
+            _root.localScale = new Vector3(scale, scale, scale);
 
             float lean = Mathf.Clamp(turnRate * LeanPerTurn * Mathf.Clamp01(speedKmh / 40f), -MostLean, MostLean);
             _lean = Mathf.Lerp(_lean, lean, 1f - Mathf.Exp(-LeanRate * dt));

@@ -919,6 +919,7 @@ namespace Shredsquatch.Tests.Editor
                     AssertFits(title, t, MenuLayout.TitleNextUnlock, line, c);
                 }
                 AssertFits(title, t, MenuLayout.TitleModeHint, ModeLine, c);
+                foreach (bool hasRun in new[] { true, false }) AssertFits(title, t, MenuLayout.TitleModeHint, GhostText.Hint(hasRun), c);
                 foreach (Difficulty difficulty in Difficulties.Order)
                 {
                     AssertFits(title, t, MenuLayout.TitleModeHint, Difficulties.Hint(difficulty), c);

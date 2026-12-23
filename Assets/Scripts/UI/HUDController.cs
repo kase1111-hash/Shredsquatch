@@ -119,6 +119,12 @@ namespace Shredsquatch.UI
         private float _ghostGapIn;
         private string _shownGhostGap;
 
+        // ...and the mark for a ghost that is not in sight ahead: what it shows (0 nothing, else a look of
+        // its own for each kind and side) and how plain it was drawn
+        private const int GhostCueSteps = 20;
+        private int _shownGhostCue;
+        private int _shownGhostCueStep = -1;
+
         // Popups
         private string _lastGrindName = "Grind";
         private float _trickTimer;
@@ -392,6 +398,7 @@ namespace Shredsquatch.UI
             float dt = Time.deltaTime;
             UpdateStats(gm);
             UpdateGhostGap(dt);
+            UpdateGhostCue();
             UpdateTrickPopup(dt);
             UpdateAnnouncement(dt);
             UpdateMeters();
@@ -485,6 +492,43 @@ namespace Shredsquatch.UI
                 : standing.GapMetres > 0.0 ? WarningColor : SafeColor);
         }
 
+        /// <summary>
+        /// The mark for a ghost one does not see down the slope (GhostCue), under the rider on the side it
+        /// is on: pointing back while the rider is ahead of it, and out to the side while they are level.
+        /// </summary>
+        private void UpdateGhostCue()
+        {
+            GhostRace race = GhostRace.Instance;
+            GhostCueKind kind = race != null && race.IsRacing ? race.Cue.Kind : GhostCueKind.None;
+            int side = kind != GhostCueKind.None ? race.CueSide : 0;
+            int look = kind == GhostCueKind.None ? 0 : side * (kind == GhostCueKind.Behind ? 2 : 1);
+            if (look != _shownGhostCue)
+            {
+                _shownGhostCue = look;
+                _shownGhostCueStep = -1;
+                _view.SetActive(HudLayout.GhostCueLeft, look < 0);
+                _view.SetActive(HudLayout.GhostCueRight, look > 0);
+                RectTransform turned = _view.Rect(side < 0 ? HudLayout.GhostCueLeftArrow : HudLayout.GhostCueRightArrow);
+                if (look != 0 && turned != null)
+                {
+                    // The sprite points to the right
+                    float angle = kind == GhostCueKind.Behind ? -90f : side < 0 ? 180f : 0f;
+                    turned.localRotation = Quaternion.Euler(0f, 0f, angle);
+                }
+            }
+            if (look == 0) return;
+
+            int step = Mathf.RoundToInt((float)race.Cue.Strength * GhostCueSteps);
+            if (step == _shownGhostCueStep) return;
+            _shownGhostCueStep = step;
+            float share = step / (float)GhostCueSteps;
+            Color arrow = IceColor, panel = UiFactory.ToColor(UiColors.Panel);
+            arrow.a *= share;
+            panel.a *= share;
+            _view.SetColor(side < 0 ? HudLayout.GhostCueLeft : HudLayout.GhostCueRight, panel);
+            _view.SetColor(side < 0 ? HudLayout.GhostCueLeftArrow : HudLayout.GhostCueRightArrow, arrow);
+        }
+
         private void HandleRunStarted()
         {
             GameManager gm = GameManager.Instance;
@@ -534,6 +578,9 @@ namespace Shredsquatch.UI
             _view.SetActive(HudLayout.Balance, false);
             _view.SetActive(HudLayout.JumpCue, false);
             _shownJumpCue = 0;
+            _view.SetActive(HudLayout.GhostCueLeft, false);
+            _view.SetActive(HudLayout.GhostCueRight, false);
+            _shownGhostCue = 0;
             ClearHazards();
 
             // No grade left waiting, and the speed back to its own colours

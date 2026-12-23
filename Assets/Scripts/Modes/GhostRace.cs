@@ -10,11 +10,13 @@ using Shredsquatch.UI;
 namespace Shredsquatch.Modes
 {
     /// <summary>
-    /// The race against the ghost (GameMode.Ghost): the rider's best recorded run ridden beside them. Only
-    /// its pace is raced: how far down the mountain it was after as many seconds. Where it rides across
-    /// the slope, and on what ground, is this run's: beside the rider, on whichever side has room
-    /// (GhostSide), in sight and never on top of them (GhostPlace), over the snow and off the jumps that
-    /// are there (GhostFlight), and through everything else. The HUD reads the true gap from Standing.
+    /// The race against the ghost (GameMode.Ghost): the rider's best recorded run ridden with them. Only
+    /// its pace is raced: how far down the mountain it was after as many seconds, and that is how far ahead
+    /// or behind it is drawn, to the metre (GhostGap), with a light over it from far off (GhostBeacon).
+    /// Where it rides across the slope, and on what ground, is this run's: beside the rider, on whichever
+    /// side has room (GhostSide), in sight and never on top of them (GhostPlace), over the snow and off the
+    /// jumps that are there (GhostFlight), and through everything else. The HUD reads the gap from
+    /// Standing, and from Cue what to say of a ghost that is not in the view.
     /// </summary>
     [DefaultExecutionOrder(10)]     // after the rider has been posed, before the camera moves (20)
     public class GhostRace : MonoBehaviour
@@ -26,7 +28,7 @@ namespace Shredsquatch.Modes
 
         private const float HeadingRate = 5f;           // 1/s: the view swinging round
         private const float BodyMiddle = 0.9f;          // m over its feet
-        private const float ViewShare = 0.85f;          // of half the view's height, for keeping it in from the bottom
+        private const float FadesFrom = 2.5f, GoneAt = 1.2f;    // m from the lens: it fades as it goes through the view's own place
 
         private const float ProbeOver = (float)GhostFlight.MostStepUp + 0.1f;   // decks are looked for from here over it
         private const float ProbeDown = 30f;
@@ -42,6 +44,7 @@ namespace Shredsquatch.Modes
         private readonly GhostPlace _place = new GhostPlace();
         private readonly GhostSide _side = new GhostSide();
         private readonly GhostFlight _flight = new GhostFlight();
+        private readonly GhostCue _cue = new GhostCue();
         private readonly Collider[] _near = new Collider[24];
 
         private Transform _rider;
@@ -49,9 +52,12 @@ namespace Shredsquatch.Modes
         private FirstPersonCamera _view;
         private TerrainGenerator _terrain;
         private GhostRider _figure;
+        private GhostBeacon _beacon;
         private GhostTape _tape;
         private bool _failed;
         private bool _snap = true;
+        private bool _rode;         // it had a place on the slope last frame, so where it was then can be gone on from
+        private bool _seen;         // the figure is in the view
         private bool _sayWon;       // the win has still to be announced
 
         private int _groundMask;
@@ -76,11 +82,20 @@ namespace Shredsquatch.Modes
         /// <summary>The run being raced, or null.</summary>
         public GhostTape Tape => _tape;
 
-        /// <summary>The figure is on the slope.</summary>
+        /// <summary>The figure is on the slope: near enough to be drawn (GhostGap.ShowsFigure).</summary>
         public bool IsShown => _figure != null && _figure.IsVisible;
 
-        /// <summary>Where the figure stands (world), while IsShown.</summary>
+        /// <summary>The light over it is up: it is some way ahead.</summary>
+        public bool IsLit => _beacon != null && _beacon.IsVisible;
+
+        /// <summary>Where the ghost's feet are (world), while IsShown or IsLit.</summary>
         public Vector3 Position => _at;
+
+        /// <summary>What the HUD has to say of a ghost that is not to be seen down the slope.</summary>
+        public GhostCue Cue => _cue;
+
+        /// <summary>The side of the rider it is on: -1 the left, 1 the right.</summary>
+        public int CueSide => _place.Across > 0.0 ? 1 : -1;
 
         /// <summary>The figure's triangles, 0 before it is made.</summary>
         public int FigureTriangles => _figure != null ? _figure.Triangles : 0;
@@ -111,6 +126,8 @@ namespace Shredsquatch.Modes
             if (GameManager.Instance != null) GameManager.Instance.OnRunStarted -= HandleRunStarted;
             _figure?.Destroy();
             _figure = null;
+            _beacon?.Destroy();
+            _beacon = null;
         }
 
         public void SetPlayer(GameObject player)
@@ -133,6 +150,7 @@ namespace Shredsquatch.Modes
             _lastRider += delta;
             _flight.Shift(delta.y);
             if (_figure != null) _figure.Root.position += delta;
+            if (_beacon != null) _beacon.Root.position += delta;
         }
 
         private void HandleRunStarted()
@@ -144,7 +162,9 @@ namespace Shredsquatch.Modes
             _sayWon = false;
             _standing.Reset();
             _side.Reset();
-            if (_figure != null) _figure.SetVisible(false);
+            _cue.Reset();
+            _seen = false;
+            HideAll();
             if (gm == null || gm.CurrentMode != GameMode.Ghost) return;
 
             // Held for the whole run: a better one recorded at its end is the next run's to race
@@ -159,7 +179,11 @@ namespace Shredsquatch.Modes
             if (_failed) return;
             try
             {
-                if (_figure == null) _figure = GhostRider.Create(transform);
+                if (_figure == null)
+                {
+                    _figure = GhostRider.Create(transform);
+                    _beacon = GhostBeacon.Create(transform);
+                }
                 if (_figure == null)
                 {
                     _failed = true;
@@ -178,7 +202,13 @@ namespace Shredsquatch.Modes
         {
             _failed = true;
             Debug.LogWarning("[GhostRace] The ghost cannot be shown; the race goes on without it: " + ex.Message);
+            HideAll();
+        }
+
+        private void HideAll()
+        {
             if (_figure != null) _figure.SetVisible(false);
+            if (_beacon != null) _beacon.Hide();
         }
 
         private void LateUpdate()
@@ -190,7 +220,7 @@ namespace Shredsquatch.Modes
             if (gm.CurrentState == GameState.Paused) return;
             if (gm.CurrentState != GameState.Playing || gm.CurrentMode != GameMode.Ghost)
             {
-                if (_figure != null) _figure.SetVisible(false);
+                HideAll();
                 if (gm.CurrentState == GameState.MainMenu) IsRacing = false;
                 return;
             }
@@ -200,10 +230,17 @@ namespace Shredsquatch.Modes
             Announce(_standing.Step(_tape, seconds, gm.RunMetres, dt));
             if (_sayWon) AnnounceWin();
 
-            if (_failed || _figure == null || _rider == null) return;
+            _seen = false;
+            if (!_failed && _figure != null && _rider != null) Show(seconds, dt);
+            if (_standing.IsOver) _cue.Leave(dt);
+            else _cue.Step(_standing.GapMetres, _seen, dt);
+        }
+
+        private void Show(double seconds, float dt)
+        {
             if (_standing.Presence <= 0.0)
             {
-                _figure.SetVisible(false);
+                HideAll();
                 return;
             }
 
@@ -220,44 +257,65 @@ namespace Shredsquatch.Modes
         private void Ride(double seconds, float dt)
         {
             Vector3 rider = _rider.position;
-            if ((rider - _lastRider).sqrMagnitude > SnapMetres * SnapMetres) _snap = true;
+            Vector3 moved = rider - _lastRider;
+            if (moved.sqrMagnitude > SnapMetres * SnapMetres) _snap = true;
             _lastRider = rider;
             if (_snap)
             {
                 _place.Reset();
-                _flight.Reset();
-                _figure.Reset();
                 _heading = RiderHeading();
                 _lure = 0f;
                 _lookIn = 0f;
-                _ramp = null;
+                _rode = false;
             }
 
+            // Exactly as far down the slope as its pace has it. Only where it is across is made to suit
             double gap = _standing.GapMetres;
             float speed = (float)_tape.SpeedAt(seconds);
             LookAround(rider, gap, dt);
-
-            GhostView view = SeenFrom(rider, dt);
-            _place.Step(gap, view, _side.Across + _lure, rider.x, speed, dt);
+            _place.Step(GhostGap.Drawn(gap), SeenFrom(dt), _side.Across + _lure, rider.x, speed, dt);
+            _snap = false;
 
             Vector3 last = _at;
             _at.x = rider.x + (float)_place.Across;
             _at.z = rider.z + (float)_place.Ahead;
-            if (_snap) last = new Vector3(_at.x, rider.y, _at.z);
+            if (gap <= GhostGap.LeavesAt)
+            {
+                // Left far behind: it is put down on the snow again where it catches up
+                _rode = false;
+                HideAll();
+                return;
+            }
 
+            bool felt = Math.Abs(gap) < GhostGap.FeltFor;
             float snow = SnowAt(_at.x, _at.z, rider.y);
-            float height = _snap ? rider.y : (float)_flight.Height;
-            _flight.Step(Floor(height, snow), _snap ? 0.0 : JumpHere(last), dt);
+            if (!_rode)
+            {
+                _flight.Reset();
+                _figure.Reset();
+                _ramp = null;
+                last = new Vector3(_at.x, snow, _at.z);
+            }
+            float height = _rode ? (float)_flight.Height : snow;
+            if (!felt) _ramp = null;
+            _flight.Step(felt ? Floor(height, snow) : snow, felt && _rode ? JumpHere(last) : 0.0, dt);
             _at.y = (float)_flight.Drawn;
 
-            if (_flight.TookOff) _figure.Jump();
-            if (_flight.Landed) _figure.Land((float)_flight.AirTime);
-
-            Quaternion facing = Facing(last, dt, out float turnRate);
-            _figure.SetSolid((float)(GhostGap.Solid(gap) * _standing.Presence));
-            _figure.Step(_at, facing, speed * 3.6f, turnRate, _flight.Grounded, dt);
-            _figure.SetVisible(true);
-            _snap = false;
+            float presence = (float)(_standing.Presence * _place.Presence);
+            float solid = (float)GhostGap.Solid(gap) * presence * PastTheLens(moved);
+            bool shown = GhostGap.ShowsFigure(gap) && solid > 0.004f;
+            if (shown)
+            {
+                if (_flight.TookOff) _figure.Jump();
+                if (_flight.Landed) _figure.Land((float)_flight.AirTime);
+                Quaternion facing = Facing(last, dt, out float turnRate);
+                _figure.SetSolid(solid);
+                _figure.Step(_at, facing, (float)GhostGap.Scale(gap), speed * 3.6f, turnRate, _flight.Grounded, dt);
+            }
+            _figure.SetVisible(shown);
+            if (_beacon != null) _beacon.Show(_at, GhostGap.Drawn(gap), presence);
+            _seen = shown && InView(moved);
+            _rode = true;
         }
 
         #region Its place
@@ -274,13 +332,13 @@ namespace Shredsquatch.Modes
         /// The view, in the plane: the camera's own shape, from behind the rider or from their eyes. Behind
         /// the rider it follows the camera round, unless it looks back up the slope.
         /// </summary>
-        private GhostView SeenFrom(Vector3 rider, float dt)
+        private GhostView SeenFrom(float dt)
         {
             Camera camera = _view != null ? _view.ViewCamera : null;
             bool chase = _view != null && _view.ShowsChase;
 
             float heading = RiderHeading();
-            float down = 0f, half = 37f * Mathf.Deg2Rad, aspect = 1.6f, over = 1.6f, back = 0f, right = 0f;
+            float half = 37f * Mathf.Deg2Rad, aspect = 1.6f, back = 0f, right = 0f;
             if (chase)
             {
                 // As the view places itself, not from where the camera is: that is still last frame's place
@@ -291,24 +349,36 @@ namespace Shredsquatch.Modes
             {
                 Vector3 look = camera.transform.forward;
                 if (chase && look.z > 0f) heading = Mathf.Atan2(look.x, look.z);
-                down = Mathf.Asin(Mathf.Clamp(-look.y, -1f, 1f));
                 half = camera.fieldOfView * 0.5f * Mathf.Deg2Rad;
                 aspect = camera.aspect;
-                over = camera.transform.position.y - rider.y;
             }
             float turned = Mathf.DeltaAngle(_heading * Mathf.Rad2Deg, heading * Mathf.Rad2Deg) * Mathf.Deg2Rad;
             _heading += turned * (1f - Mathf.Exp(-HeadingRate * dt));
 
-            float ghostFeet = _snap ? rider.y : (float)_flight.Height;
-            return new GhostView
-            {
-                Back = back,
-                Right = right,
-                TanHalfAcross = Mathf.Tan(half) * aspect,
-                Heading = _heading,
-                Over = rider.y + over - (ghostFeet + BodyMiddle),
-                TanDown = Mathf.Tan(Mathf.Clamp(down + half * ViewShare, 0f, 1.4f))
-            };
+            return new GhostView { Back = back, Right = right, TanHalfAcross = Mathf.Tan(half) * aspect, Heading = _heading };
+        }
+
+        /// <summary>
+        /// How much of it is left as it goes past the lens, which rides a few metres behind the rider: 1
+        /// clear of it, 0 so near that the view would be inside it. moved: what the rider has moved by since
+        /// the camera was placed.
+        /// </summary>
+        private float PastTheLens(Vector3 moved)
+        {
+            Camera camera = _view != null ? _view.ViewCamera : null;
+            if (camera == null) return 1f;
+            Vector3 off = camera.transform.position + moved - _at;
+            off.y -= Mathf.Clamp(off.y, 0f, 2f * BodyMiddle);
+            return Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(GoneAt, FadesFrom, off.magnitude));
+        }
+
+        /// <summary>Whether its middle is on the screen. moved: as above.</summary>
+        private bool InView(Vector3 moved)
+        {
+            Camera camera = _view != null ? _view.ViewCamera : null;
+            if (camera == null) return false;
+            Vector3 at = camera.WorldToViewportPoint(_at + Vector3.up * BodyMiddle - moved);
+            return at.z > GoneAt && at.x > 0f && at.x < 1f && at.y > 0f && at.y < 1f;
         }
 
         /// <summary>A few times a second: is there room beside the rider, and is there a jump coming?</summary>
@@ -316,10 +386,17 @@ namespace Shredsquatch.Modes
         {
             _lookIn -= dt;
             if (_lookIn > 0f) return;
+            if (Math.Abs(gap) >= GhostGap.FeltFor)
+            {
+                // Too far off for either to show: it keeps the side it has
+                _lure = 0f;
+                _lookIn = 0f;
+                return;
+            }
             float since = LookAroundSeconds - _lookIn;
             _lookIn = LookAroundSeconds;
 
-            float z = rider.z + (float)(_snap ? GhostGap.Drawn(gap) : _place.Ahead);
+            float z = rider.z + (float)GhostGap.Drawn(gap);
             _side.Step(HasRoom(rider, -(float)GhostSide.Beside, z), HasRoom(rider, (float)GhostSide.Beside, z), since);
             _lure = JumpAhead(rider.x + (float)_side.Across, z);
         }
@@ -401,7 +478,7 @@ namespace Shredsquatch.Modes
         {
             const float ahead = (float)GhostRamps.LureAhead;
             const float across = (float)GhostRamps.MostLure;
-            float y = _snap ? _rider.position.y : (float)_flight.Height;
+            float y = _rode ? (float)_flight.Height : _rider.position.y;
             int count = Physics.OverlapBoxNonAlloc(new Vector3(x, y - ahead * 0.15f, z + ahead * 0.5f), new Vector3(across, 9f, ahead * 0.5f),
                 _near, Quaternion.identity, _triggerMask, QueryTriggerInteraction.Collide);
 
@@ -427,13 +504,13 @@ namespace Shredsquatch.Modes
             float yaw = 0f, pitch = 0f, roll = 0f;
             Vector3 way = _at - last;
             float run = Mathf.Sqrt(way.x * way.x + way.z * way.z);
-            bool moves = !_snap && dt > 0f && run > 0.01f && way.z > 0f;
+            bool moves = _rode && dt > 0f && run > 0.01f && way.z > 0f;
             if (moves)
             {
                 yaw = Mathf.Clamp(Mathf.Atan2(way.x, way.z) * Mathf.Rad2Deg, -MostYaw, MostYaw);
                 if (_flight.Grounded) pitch = Mathf.Clamp(-Mathf.Atan2(way.y, run) * Mathf.Rad2Deg, -MostPitch, MostPitch);
             }
-            else if (!_snap)
+            else if (_rode)
             {
                 yaw = _yaw;
                 pitch = _pitch;
@@ -447,12 +524,12 @@ namespace Shredsquatch.Modes
             }
 
             float was = _yaw;
-            float turn = _snap ? 1f : 1f - Mathf.Exp(-YawRate * dt);
-            float tilt = _snap ? 1f : 1f - Mathf.Exp(-TiltRate * dt);
+            float turn = !_rode ? 1f : 1f - Mathf.Exp(-YawRate * dt);
+            float tilt = !_rode ? 1f : 1f - Mathf.Exp(-TiltRate * dt);
             _yaw = Mathf.Lerp(_yaw, yaw, turn);
             _pitch = Mathf.Lerp(_pitch, pitch, tilt);
             _roll = Mathf.Lerp(_roll, roll, tilt);
-            if (!_snap && dt > 0f) turnRate = (_yaw - was) / dt;
+            if (_rode && dt > 0f) turnRate = (_yaw - was) / dt;
             return Quaternion.Euler(_pitch, _yaw, _roll);
         }
 
