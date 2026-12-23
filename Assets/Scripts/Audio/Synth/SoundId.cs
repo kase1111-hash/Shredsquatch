@@ -129,6 +129,12 @@ namespace Shredsquatch.Audio.Synth
         // The rider's jump, held
         ChargeFull,         // it is as big as it gets: a soft tick
 
+        // The skaters and the hockey game on the lake
+        SkateScrape,        // a push of a blade over the ice
+        StickTap,           // a puck taken or passed on
+        PuckHit,            // a shot, a save, the puck off the boards
+        GoalHorn,           // a goal: a small friendly horn
+
         // Loops (seamless)
         WindLoop,
         SnowLoop,

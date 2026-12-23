@@ -248,7 +248,7 @@ namespace Shredsquatch.Audio
             for (int i = 0; i < SoundSynth.Count; i++)
             {
                 var id = (SoundId)i;
-                if (SoundSynth.IsLoop(id) || TownSounds.IsTownClip(id)) continue;
+                if (SoundSynth.IsLoop(id) || TownSounds.IsTownClip(id) || LakeLifeSounds.IsLakeLifeClip(id)) continue;
                 EnsureClip(id);
                 if (OverBudget(watch))
                 {
@@ -325,6 +325,29 @@ namespace Shredsquatch.Audio
                 yield return null;
             }
             _preparingTown = false;
+        }
+
+        /// <summary>
+        /// Render the skaters' and the hockey game's clips, one a frame, if they are not made yet: called as the
+        /// rider first comes near them. One asked for before then is simply rendered on the spot.
+        /// </summary>
+        public void PrepareLakeLifeClips()
+        {
+            if (_preparedLakeLife || !isActiveAndEnabled) return;
+            _preparedLakeLife = true;
+            StartCoroutine(GenerateLakeLifeClips());
+        }
+
+        private bool _preparedLakeLife;
+
+        private IEnumerator GenerateLakeLifeClips()
+        {
+            for (int i = 0; i < SoundSynth.Count; i++)
+            {
+                if (!LakeLifeSounds.IsLakeLifeClip((SoundId)i)) continue;
+                EnsureClip((SoundId)i);
+                yield return null;
+            }
         }
 
         /// <summary>The clip for a sound, synthesizing it now if the background pass hasn't reached it.</summary>

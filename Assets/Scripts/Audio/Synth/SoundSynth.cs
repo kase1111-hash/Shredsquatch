@@ -33,6 +33,10 @@ namespace Shredsquatch.Audio.Synth
             {
                 case SoundId.Jump: return Jump(ref rng);
                 case SoundId.ChargeFull: return ChargeFull(ref rng);
+                case SoundId.SkateScrape: return SkateScrape(ref rng);
+                case SoundId.StickTap: return StickTap(ref rng);
+                case SoundId.PuckHit: return PuckHit(ref rng);
+                case SoundId.GoalHorn: return GoalHorn(ref rng);
                 case SoundId.LandSoft: return LandSoft(ref rng);
                 case SoundId.LandHard: return LandHard(ref rng);
                 case SoundId.Crash: return Crash(ref rng);
