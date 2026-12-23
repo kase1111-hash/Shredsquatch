@@ -27,7 +27,10 @@ namespace Shredsquatch.UI
 
         /// <summary>The run on the pause page: "Standard", or "Standard, Hard".</summary>
         public static string Mode(GameMode mode, Difficulty difficulty)
-            => difficulty == Difficulty.Normal ? mode.ToString() : mode + ", " + difficulty;
+            => difficulty == Difficulty.Normal ? Name(mode) : Name(mode) + ", " + difficulty;
+
+        /// <summary>A mode's name in words: "Storm", "Ski Rescue".</summary>
+        public static string Name(GameMode mode) => mode == GameMode.Rescue ? RescueText.ModeName : mode.ToString();
 
         /// <summary>A heading with the difficulty after it: "THIS RUN", or "THIS RUN: HARD".</summary>
         public static string Heading(string words, Difficulty difficulty)

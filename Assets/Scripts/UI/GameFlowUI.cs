@@ -6,6 +6,7 @@ using UnityEngine.UI;
 using Shredsquatch.Audio;
 using Shredsquatch.Audio.Synth;
 using Shredsquatch.Core;
+using Shredsquatch.Modes;
 using Shredsquatch.Progression;
 using Shredsquatch.Sasquatch;
 using Shredsquatch.Slalom;
@@ -60,7 +61,7 @@ namespace Shredsquatch.UI
         // How long a row armed by a first tap waits for the second, in real time (see Arm)
         private const float ConfirmSeconds = 3f;
 
-        private static readonly GameMode[] Modes = { GameMode.Standard, GameMode.Avalanche, GameMode.Storm, GameMode.Ghost };
+        private static readonly GameMode[] Modes = { GameMode.Standard, GameMode.Avalanche, GameMode.Storm, GameMode.Ghost, GameMode.Rescue };
 
         private Canvas _canvas;
         private readonly Dictionary<Page, UiView> _views = new Dictionary<Page, UiView>();
@@ -70,6 +71,7 @@ namespace Shredsquatch.UI
         private Page _screen = Page.None;
         private Page _settingsReturn = Page.Title;
         private int _selected;
+        private int _overTitleFont;         // the layout's own size for the results title, before FitOverTitle
         private float _fadeDuration = FadeTime;
         private float _inputLockedUntil;
         private float _repeatAt;
@@ -280,6 +282,7 @@ namespace Shredsquatch.UI
             AddScreen(Page.Picture, PageLayout(Page.Picture, _format, _phone), MenuLayout.PictureItems);
             PlaceEndingPages();
 
+            KeepOverTitleSize();
             _views[Page.Title].SetText(MenuLayout.TitleVersion, "v" + Constants.Version.Number);
             BuildPreview(_views[Page.Settings]);
             BuildGearPages();
@@ -392,6 +395,24 @@ namespace Shredsquatch.UI
             FitPreview();
             PlaceEndingPages();
             PlaceGearPages();
+            KeepOverTitleSize();
+            FitOverTitle();
+        }
+
+        /// <summary>The results title's font size as laid out, asked for after every layout, before a long one shrinks it.</summary>
+        private void KeepOverTitleSize()
+        {
+            Text title = _views.TryGetValue(Page.GameOver, out UiView over) ? over.Label(MenuLayout.OverTitle) : null;
+            if (title != null) _overTitleFont = title.fontSize;
+        }
+
+        /// <summary>A title as long as "340 m SHORT OF THE LODGE" is written smaller to stay on its line, any other at the layout's size.</summary>
+        private void FitOverTitle()
+        {
+            Text title = _views.TryGetValue(Page.GameOver, out UiView over) ? over.Label(MenuLayout.OverTitle) : null;
+            if (title == null) return;
+            int size = AnnounceRules.TitleSize(_overTitleFont, title.rectTransform.rect.width, title.text.Length);
+            if (title.fontSize != size) title.fontSize = size;
         }
 
         private static UiScreen PageLayout(Page page, UiFormat format, bool phone)
@@ -630,7 +651,7 @@ namespace Shredsquatch.UI
 
             UiView view = _views[Page.Title];
             bool unlocked = gm.Progress.IsModeUnlocked(_mode);
-            string name = _mode.ToString().ToUpperInvariant();
+            string name = DifficultyText.Name(_mode).ToUpperInvariant();
 
             view.SetText(MenuLayout.TitleMode, unlocked ? "<  " + name + "  >" : "<  " + name + "  (LOCKED)  >");
             view.SetText(MenuLayout.TitleDifficulty, DifficultyText.Row(_difficulty));
@@ -663,6 +684,7 @@ namespace Shredsquatch.UI
                 GameMode.Avalanche => "Boulders roll down from behind. Watch the warnings and get out of their line.",
                 GameMode.Storm => "A blizzard: you can barely see, and gusts shove you sideways.",
                 GameMode.Ghost => GhostText.Hint(gm.BestTapeFor(_difficulty) != null),
+                GameMode.Rescue => RescueText.Hint,
                 _ => "The mountain, the tricks, and something that wants to catch you."
             };
         }
@@ -689,7 +711,9 @@ namespace Shredsquatch.UI
             RunEndReason reason = gm.LastEndReason;
 
             // Caught, squashed in a crevasse, or ended by the rider
-            view.SetText(MenuLayout.OverTitle, RunEndText.Title(reason));
+            view.SetText(MenuLayout.OverTitle, reason == RunEndReason.PatientHurt
+                ? RescueText.Headline(run.RescueMetresLeft) : RunEndText.Title(reason));
+            FitOverTitle();
             view.SetTextColor(MenuLayout.OverTitle, UiFactory.ToColor(RunEndText.TitleColor(reason)));
             view.SetText(MenuLayout.OverSubtitle, RunEndText.Subtitle(reason, UiText.Km(run.Distance)));
 
@@ -697,14 +721,21 @@ namespace Shredsquatch.UI
             view.SetText(MenuLayout.OverLabels, ResultsText.Labels(run));
             view.SetText(MenuLayout.OverValues, ResultsText.Values(run));
 
+            bool rescue = gm.CurrentMode == GameMode.Rescue;
             string badge = result.NewBestDistance ? "NEW BEST DISTANCE!"
-                : (result.NewBestTrickScore ? "NEW BEST TRICK SCORE!" : "RUN REPORT");
+                : (result.NewBestTrickScore ? "NEW BEST TRICK SCORE!"
+                : (result.NewBestRescue ? RescueText.NewBest : "RUN REPORT"));
             view.SetText(MenuLayout.OverBadge, badge);
             view.SetTextColor(MenuLayout.OverBadge,
-                UiFactory.ToColor(result.NewBestDistance || result.NewBestTrickScore ? UiColors.Gold : UiColors.Ice));
+                UiFactory.ToColor(result.NewBestDistance || result.NewBestTrickScore || result.NewBestRescue ? UiColors.Gold : UiColors.Ice));
 
             _builder.Length = 0;
-            if (result.NewBestDistance)
+            if (rescue)
+            {
+                // The skiers are what counts, not how far down it went
+                _builder.Append(RescueText.Results(run, result, reason, gm.CurrentDifficulty)).Append('\n');
+            }
+            else if (result.NewBestDistance)
             {
                 if (result.PreviousBestDistance > 0f)
                 {
@@ -721,7 +752,7 @@ namespace Shredsquatch.UI
                 _builder.Append("New best trick score too\n");
             }
 
-            int rank = FindRank(run.Distance, gm.CurrentDifficulty);
+            int rank = rescue ? 0 : FindRank(run.Distance, gm.CurrentDifficulty);
             if (rank > 0) _builder.Append("Leaderboard rank #").Append(rank).Append('\n');
 
             // The run's news, two lines at most, in this order: the Sasquatches shaken off
@@ -731,7 +762,7 @@ namespace Shredsquatch.UI
             _newsCandidates[1] = WildlifeText.BearsTagged(_runBearsTagged);
             _newsCandidates[2] = SlalomMeter.News(_runSlaloms, _runCleanSlaloms);
             _newsCandidates[3] = MogulText.Mugged(_runMogulsMugged);
-            int newsLines = ResultsNews.Pick(_newsCandidates, _newsPicked);
+            int newsLines = rescue ? 0 : ResultsNews.Pick(_newsCandidates, _newsPicked);
             for (int i = 0; i < newsLines; i++) _builder.Append(_newsPicked[i]).Append('\n');
 
             for (int i = 0; i < result.Unlocks.Count; i++)
@@ -740,7 +771,7 @@ namespace Shredsquatch.UI
             }
             // The panel has room for a handful of lines (one fewer achievement for each line the
             // news took, never fewer than two); summarise the rest
-            int shownAchievements = ResultsNews.ShownAchievements(newsLines);
+            int shownAchievements = ResultsNews.ShownAchievements(rescue ? RescueText.ResultLines : newsLines);
             for (int i = 0; i < _runAchievements.Count && i < shownAchievements; i++)
             {
                 _builder.Append("\nAchievement: ").Append(_runAchievements[i]);
@@ -749,7 +780,7 @@ namespace Shredsquatch.UI
             {
                 _builder.Append("\n...and ").Append(_runAchievements.Count - shownAchievements).Append(" more");
             }
-            if (result.Unlocks.Count == 0 && _runAchievements.Count == 0
+            if (!rescue && result.Unlocks.Count == 0 && _runAchievements.Count == 0
                 && gm.Progress.TryGetNextUnlock(out DistanceUnlock next))
             {
                 _builder.Append("\nNext unlock at ").Append(UiText.Whole(next.DistanceKm)).Append(" km:\n").Append(next.Description);

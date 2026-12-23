@@ -65,10 +65,9 @@ namespace Shredsquatch.Modes
         }
 
         /// <summary>
-        /// Whether rocks fall in the couloirs of a mode. The one place that says so: a mode that is to have them, or not,
-        /// is a change here.
+        /// Whether rocks fall in the couloirs of a run. GameModes.HasRockfall says which modes have them.
         /// </summary>
-        public static bool FallsIn(GameMode mode) => GameModes.IsMountain(mode);
+        public static bool FallsIn(GameManager run) => run != null && GameModes.HasRockfall(run.CurrentMode, run.CurrentDifficulty);
 
         // The world moved: the boulders, and the snow under them, go with it
         private void HandleShifted(Vector3 delta)
@@ -109,7 +108,7 @@ namespace Shredsquatch.Modes
             _bodies.Clear();
             SetGroupSize();
             if (_sim != null) _sim.Reset();
-            if (GameManager.Instance != null && FallsIn(GameManager.Instance.CurrentMode)) _bodies.Warm();
+            if (FallsIn(GameManager.Instance)) _bodies.Warm();
         }
 
         // Fewer rocks to a group on Easy, more on Hard
@@ -148,7 +147,7 @@ namespace Shredsquatch.Modes
         private void Update()
         {
             GameManager gm = GameManager.Instance;
-            bool run = gm != null && FallsIn(gm.CurrentMode) && _rider != null && _physics != null && EnsureSim();
+            bool run = FallsIn(gm) && _rider != null && _physics != null && EnsureSim();
 
             if (!run || gm.CurrentState == GameState.MainMenu)
             {

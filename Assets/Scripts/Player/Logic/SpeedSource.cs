@@ -17,6 +17,9 @@ namespace Shredsquatch.Player
         /// A stomped trick's landing, for LandingJudge.StompSeconds (TrickController sets and clears
         /// it): it scales the top speed only.
         /// </summary>
-        Stomp = 2
+        Stomp = 2,
+
+        /// <summary>The weight of the sled behind the rider in a ski rescue: it scales the top speed only.</summary>
+        Tow = 3
     }
 }

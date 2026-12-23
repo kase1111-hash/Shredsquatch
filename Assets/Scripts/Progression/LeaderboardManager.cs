@@ -68,6 +68,9 @@ namespace Shredsquatch.Progression
         {
             if (GameManager.Instance == null) return;
 
+            // A ski rescue is measured in skiers: it has its own bests (PlayerProgress), and no place on these boards
+            if (!GameModes.CountsForBests(GameManager.Instance.CurrentMode)) return;
+
             var run = GameManager.Instance.CurrentRun;
             SubmitScore(LeaderboardType.Distance, run.Distance);
             SubmitScore(LeaderboardType.TrickScore, run.TrickScore);

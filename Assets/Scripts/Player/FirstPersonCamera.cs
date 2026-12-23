@@ -78,6 +78,12 @@ namespace Shredsquatch.Player
         private const float ChaseSnapDistance = 20f;    // a jump this far (teleport, respawn) cuts instead of gliding
         private const float MinChaseSpeed = 3f;         // slower than this over the ground: facing sets the heading, the slope is kept
 
+        // With a rescue sled in tow the chase view hangs further back and higher, so the sled is in the picture
+        private const float TowBack = 9.5f;
+        private const float TowUp = 3f;
+        private const float TowLookAhead = 6f;
+        private const float TowEaseSeconds = 0.9f;
+
         // Aiming in the chase view: over the right shoulder
         private const float ShoulderHeight = 1.55f;
         private const float ShoulderRight = 0.7f;
@@ -156,6 +162,13 @@ namespace Shredsquatch.Player
         private int _groundMask;
         private int _boomMask;
         private readonly RaycastHit[] _boomHits = new RaycastHit[16];
+
+        // A sled in tow: how far the view has gone back for it, whether the chase view is up only because of
+        // it, and whether the player has turned that down this run
+        private bool _towing;
+        private float _towBlend;
+        private bool _towForced;
+        private bool _towRefused;
 
         // View switch glide
         private float _viewBlend = 1f;
@@ -296,6 +309,13 @@ namespace Shredsquatch.Player
 
             // Under a low roof there is only one view: a press that shows nothing must not change the setting
             if (_indoorView.Forced) return;
+
+            // The view that came up for the sled is not asked for again on this run
+            if (_towForced)
+            {
+                _towForced = false;
+                _towRefused = true;
+            }
 
             // Remembered for the next run (and the next visit: browsers only keep what is saved)
             GameSettings.ThirdPerson = !ThirdPerson;
@@ -507,8 +527,10 @@ namespace Shredsquatch.Player
             float ridePitch = Mathf.Min(_chaseSlope * ChaseSlopeFollow + pitch, OverrideMaxPitch);
             Quaternion rideFrame = Quaternion.Euler(ridePitch, yaw, 0f);
             Vector3 pivot = rootPosition + Vector3.up * ChasePivotHeight;
-            Vector3 ridePosition = pivot + rideFrame * new Vector3(0f, ChaseUp, -ChaseBack);
-            Vector3 lookPoint = pivot + rideFrame * new Vector3(0f, ChaseLookUp, ChaseLookAhead);
+            _towBlend = Mathf.MoveTowards(_towBlend, _towing ? 1f : 0f, dt / TowEaseSeconds);
+            float tow = ProceduralAnimation.EaseInOutCubic(_towBlend);
+            Vector3 ridePosition = pivot + rideFrame * new Vector3(0f, Mathf.Lerp(ChaseUp, TowUp, tow), -Mathf.Lerp(ChaseBack, TowBack, tow));
+            Vector3 lookPoint = pivot + rideFrame * new Vector3(0f, ChaseLookUp, Mathf.Lerp(ChaseLookAhead, TowLookAhead, tow));
 
             // Aiming: close over the right shoulder, looking exactly where the look points
             Quaternion aimFrame = Quaternion.Euler(pitch, yaw, 0f);
@@ -987,6 +1009,8 @@ namespace Shredsquatch.Player
 
         private void HandleSettingsChanged()
         {
+            // Another setting was changed: the view shown for the sled is not the saved one, and stays
+            if (_towForced) return;
             if (GameSettings.ThirdPerson != ThirdPerson) SetThirdPerson(GameSettings.ThirdPerson);
         }
 
@@ -1043,7 +1067,32 @@ namespace Shredsquatch.Player
             _hasLastRootPosition = false;
             _viewBlend = 1f;
             _crashCam = false;
+            _towBlend = 0f;
+            _towRefused = false;
             _indoorView.Reset();
+        }
+
+        /// <summary>
+        /// A rescue sled is behind the rider, or no longer. While it is, the chase view hangs further back so
+        /// that it is seen, and comes up by itself for a rider who looks through their own eyes. Their
+        /// saved choice is not touched, comes back afterwards, and the view button still works: pressed, it
+        /// is theirs for the rest of the run.
+        /// </summary>
+        public void SetTowing(bool towing)
+        {
+            if (_towing == towing) return;
+            _towing = towing;
+            if (towing)
+            {
+                if (ThirdPerson || _towRefused) return;
+                _towForced = true;
+                SetThirdPerson(true);
+            }
+            else if (_towForced)
+            {
+                _towForced = false;
+                SetThirdPerson(GameSettings.ThirdPerson);
+            }
         }
     }
 }

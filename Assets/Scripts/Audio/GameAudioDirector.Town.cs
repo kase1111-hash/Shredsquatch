@@ -2,6 +2,7 @@ using UnityEngine;
 using Shredsquatch.Core;
 using Shredsquatch.Audio.Synth;
 using Shredsquatch.Lifts;
+using Shredsquatch.Modes;
 using Shredsquatch.Sasquatch;
 using Shredsquatch.Slalom;
 using Shredsquatch.Terrain;
@@ -38,6 +39,7 @@ namespace Shredsquatch.Audio
             SlalomEvents.OnNews += HandleSlalomNews;
             TrafficEvents.OnNews += HandleTrafficNews;
             LiftEvents.OnNews += HandleLiftNews;
+            RescueEvents.OnNews += HandleRescueNews;
             _hearingTown = true;
         }
 
@@ -48,6 +50,7 @@ namespace Shredsquatch.Audio
             SlalomEvents.OnNews -= HandleSlalomNews;
             TrafficEvents.OnNews -= HandleTrafficNews;
             LiftEvents.OnNews -= HandleLiftNews;
+            RescueEvents.OnNews -= HandleRescueNews;
             _hearingTown = false;
         }
 
@@ -61,6 +64,25 @@ namespace Shredsquatch.Audio
 
             // Ten more kilometres, paid
             else if (news.Moment == ChaseMoment.SteppedUp) Play(SoundId.NewBest);
+        }
+
+        // A ski rescue: the sled goes on with a click and a chime, a skier brought in gets a fanfare
+        private void HandleRescueNews(RescueNews news)
+        {
+            if (!IsRiding() || _falling) return;
+
+            switch (news.Moment)
+            {
+                case RescueMoment.PickedUp:
+                    Play(SoundId.PerfectPop, 0.8f);
+                    break;
+                case RescueMoment.Delivered:
+                    Play(SoundId.NewBest, 0.9f);
+                    break;
+                case RescueMoment.Missed:
+                    Play(SoundId.GateMiss, 0.7f);
+                    break;
+            }
         }
 
         private void HandleSlalomNews(SlalomNews news)

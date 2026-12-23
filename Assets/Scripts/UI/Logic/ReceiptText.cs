@@ -82,6 +82,10 @@ namespace Shredsquatch.UI
             Count(labels, values, "Clean slaloms", run.CleanSlaloms);
             Count(labels, values, "Slalom bonuses", run.TimesFrom(ScoreSource.SlalomBonus));
 
+            Count(labels, values, "Skiers rescued", run.TimesFrom(ScoreSource.Rescue));
+            Count(labels, values, "Rescue score", run.RescueScore);
+            if (run.Towing) Add(labels, values, "Short of the lodge", UiText.Number((int)System.Math.Ceiling(run.RescueMetresLeft)) + " m");
+
             Count(labels, values, "Cars jumped", run.TimesFrom(ScoreSource.CarHop));
             Count(labels, values, "Plows jumped", run.TimesFrom(ScoreSource.PlowHop));
             Count(labels, values, "Chairs hopped", run.TimesFrom(ScoreSource.ChairHop));

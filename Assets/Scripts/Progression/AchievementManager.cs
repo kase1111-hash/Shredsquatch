@@ -2,6 +2,7 @@ using UnityEngine;
 using System;
 using System.Collections.Generic;
 using Shredsquatch.Core;
+using Shredsquatch.Modes;
 using Shredsquatch.Player;
 using Shredsquatch.Tricks;
 using Shredsquatch.Sasquatch;
@@ -235,6 +236,14 @@ namespace Shredsquatch.Progression
                     "Slalom Ace",
                     "Ride a slalom course clean: all 10 gates",
                     AchievementType.Single
+                ),
+
+                // The patrol
+                [AchievementId.SkiPatrol] = new Achievement(
+                    AchievementId.SkiPatrol,
+                    "Safe Hands",
+                    "Bring in 3 hurt skiers in one Ski Rescue",
+                    AchievementType.Single
                 )
             };
         }
@@ -253,6 +262,7 @@ namespace Shredsquatch.Progression
             WildlifeEvents.Happened += OnWildlife;
             ChaseEvents.Happened += OnChase;
             SlalomEvents.OnNews += OnSlalom;
+            RescueEvents.OnNews += OnRescue;
         }
 
         /// <summary>
@@ -326,6 +336,7 @@ namespace Shredsquatch.Progression
             WildlifeEvents.Happened -= OnWildlife;
             ChaseEvents.Happened -= OnChase;
             SlalomEvents.OnNews -= OnSlalom;
+            RescueEvents.OnNews -= OnRescue;
 
             if (_trickController != null)
             {
@@ -458,6 +469,14 @@ namespace Shredsquatch.Progression
             ChaseAchievements.OnSlalom(news.Moment, news.Clean, this);
         }
 
+        /// <summary>The third hurt skier brought in on one run unlocks Safe Hands.</summary>
+        private void OnRescue(RescueNews news)
+        {
+            if (_saveData == null) return;
+
+            RescueAchievements.OnNews(in news, this);
+        }
+
         private bool _wasInPulsingRed;
 
         private void OnSasquatchDistanceChanged(float distance)
@@ -474,8 +493,13 @@ namespace Shredsquatch.Progression
             }
         }
 
+        // A ski rescue's kilometres count toward no best, and unlock none of these either
+        private static bool DistanceCounts => GameManager.Instance == null || GameModes.CountsForBests(GameManager.Instance.CurrentMode);
+
         private void CheckDistanceAchievements(float distance)
         {
+            if (!DistanceCounts) return;
+
             if (distance >= 5f) TryUnlock(AchievementId.Distance5K);
             if (distance >= 10f) TryUnlock(AchievementId.Distance10K);
             if (distance >= 20f) TryUnlock(AchievementId.Distance20K);
@@ -488,7 +512,7 @@ namespace Shredsquatch.Progression
 
         private void CheckGameModeAchievements(float distance)
         {
-            if (GameManager.Instance == null) return;
+            if (GameManager.Instance == null || !DistanceCounts) return;
 
             GameMode mode = GameManager.Instance.CurrentMode;
 

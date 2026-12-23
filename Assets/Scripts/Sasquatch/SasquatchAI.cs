@@ -259,6 +259,9 @@ namespace Shredsquatch.Sasquatch
             if (distanceKm >= ChaseRules.SpawnKm)
             {
                 if (_player == null) return;
+
+                GameManager run = GameManager.Instance;
+                if (run != null && !GameModes.HasSasquatch(run.CurrentMode, run.CurrentDifficulty)) return;
                 _cycle.Begin();
                 _hasSpawned = true;
                 SpawnAt(_cycle.StartGap, ChaseMoment.Spawned);

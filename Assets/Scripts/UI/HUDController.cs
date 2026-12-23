@@ -125,6 +125,13 @@ namespace Shredsquatch.UI
         private int _shownGhostCue;
         private int _shownGhostCueStep = -1;
 
+        // The ski rescue: the metres to the skier or the lodge, and the tow's row in the bear meter's place
+        private float _rescueIn;
+        private int _shownRescueMetres = -1;
+        private bool _shownRescueTow;
+        private bool _showingTow;
+        private int _shownTowPercent = -1;
+
         // Popups
         private string _lastGrindName = "Grind";
         private float _trickTimer;
@@ -248,6 +255,7 @@ namespace Shredsquatch.UI
             // ...and so do the chase, the slalom courses, the town's traffic and the lifts
             ChaseEvents.Happened += HandleChase;
             SlalomEvents.OnNews += HandleSlalom;
+            RescueEvents.OnNews += HandleRescue;
             TrafficEvents.OnNews += HandleTraffic;
             LiftEvents.OnNews += HandleLift;
 
@@ -273,6 +281,7 @@ namespace Shredsquatch.UI
             WildlifeEvents.Happened -= HandleWildlife;
             ChaseEvents.Happened -= HandleChase;
             SlalomEvents.OnNews -= HandleSlalom;
+            RescueEvents.OnNews -= HandleRescue;
             TrafficEvents.OnNews -= HandleTraffic;
             LiftEvents.OnNews -= HandleLift;
 
@@ -399,6 +408,7 @@ namespace Shredsquatch.UI
             UpdateStats(gm);
             UpdateGhostGap(dt);
             UpdateGhostCue();
+            UpdateRescue(gm, dt);
             UpdateTrickPopup(dt);
             UpdateAnnouncement(dt);
             UpdateMeters();
@@ -529,6 +539,36 @@ namespace Shredsquatch.UI
             _view.SetColor(side < 0 ? HudLayout.GhostCueLeftArrow : HudLayout.GhostCueRightArrow, arrow);
         }
 
+        /// <summary>
+        /// A ski rescue: where the mode's name stands, how far it is to the next skier or, with one on the
+        /// sled, to the lodge, and an arrow to the side the skier is on while they are off the rider's line.
+        /// </summary>
+        private void UpdateRescue(GameManager gm, float dt)
+        {
+            RescueDirector rescue = RescueDirector.Instance;
+            if (rescue == null || !rescue.IsOn) return;
+
+            RescueRun run = rescue.Run;
+            if (run.Placed && Mathf.Abs(rescue.SkierAside) > RescueText.ArrowBeyond)
+            {
+                ShowHazard(rescue.SkierAside < 0f, rescue.SkierAside > 0f, RescueText.Arrow);
+            }
+
+            _rescueIn -= dt;
+            if (_rescueIn > 0f) return;
+            _rescueIn = RescueText.RefreshSeconds;
+
+            bool tow = run.State != RescueState.Searching;
+            double metres = tow ? run.MetresToGo : run.MetresToSkier;
+            int shown = RescueText.Shown(metres);
+            if (shown == _shownRescueMetres && tow == _shownRescueTow) return;
+            _shownRescueMetres = shown;
+            _shownRescueTow = tow;
+            _view.SetActive(HudLayout.ModeLabel, true);
+            _view.SetText(HudLayout.ModeLabel, tow ? RescueText.ToLodge(metres) : RescueText.ToSkier(metres));
+            _view.SetTextColor(HudLayout.ModeLabel, tow ? SafeColor : AccentColor);
+        }
+
         private void HandleRunStarted()
         {
             GameManager gm = GameManager.Instance;
@@ -544,12 +584,18 @@ namespace Shredsquatch.UI
             _view.SetTextColor(HudLayout.Best, UiFactory.ToColor(UiColors.Dim));
 
             GameMode mode = gm != null ? gm.CurrentMode : GameMode.Standard;
+            if (mode == GameMode.Rescue)
+            {
+                _view.SetText(HudLayout.Best, RescueText.Best(gm.Progress.BestRescuedOn(difficulty), gm.Progress.BestRescueScoreOn(difficulty)));
+            }
             string label = DifficultyText.Hud(mode, difficulty);
             _view.SetActive(HudLayout.ModeLabel, label.Length > 0);
             _view.SetText(HudLayout.ModeLabel, label);
             _view.SetTextColor(HudLayout.ModeLabel, AccentColor);
             _shownGhostGap = null;
             _ghostGapIn = GhostText.RefreshSeconds;
+            _shownRescueMetres = -1;
+            _rescueIn = RescueText.RefreshSeconds;
             _chaseMeter.Gaps = ChaseGaps.For(difficulty);
 
             ResetTransients();
@@ -601,6 +647,7 @@ namespace Shredsquatch.UI
             _shownSlalomCaption = null;
             _shownSlalomTenths = -1;
             _shownSlalomLook = -1;
+            _showingTow = false;
             _view.SetFillColor(HudLayout.BearBar, BearBarColor);
 
             // ...and every bear chase with it
@@ -1333,6 +1380,7 @@ namespace Shredsquatch.UI
                 if (!_showingSlalom)
                 {
                     _showingSlalom = true;
+                    _showingTow = false;
                     _shownSlalomCaption = null;
                     _shownSlalomTenths = -1;
                     _shownSlalomLook = -1;
@@ -1351,7 +1399,70 @@ namespace Shredsquatch.UI
                 _shownBearVisible = !_bearMeter.Visible;
                 _view.SetFillColor(HudLayout.BearBar, BearBarColor);
             }
-            ShowBearMeter();
+            if (!ShowTow()) ShowBearMeter();
+        }
+
+        /// <summary>
+        /// With a hurt skier on the sled the row is how much of the way to the lodge is ridden (there are no
+        /// bears in a ski rescue). False when there is none: the row is the bear meter's.
+        /// </summary>
+        private bool ShowTow()
+        {
+            RescueDirector rescue = RescueDirector.Instance;
+            bool tow = rescue != null && rescue.IsOn && rescue.Run.State != RescueState.Searching;
+            if (tow)
+            {
+                if (!_showingTow)
+                {
+                    _showingTow = true;
+                    _shownTowPercent = -1;
+                    _shownBearVisible = true;
+                    _view.SetActive(HudLayout.BearPanel, true);
+                    _view.SetText(HudLayout.BearLabel, RescueText.TowRow);
+                    _view.SetTextColor(HudLayout.BearLabel, WhiteColor);
+                    _view.SetFillColor(HudLayout.BearBar, SafeColor);
+                }
+
+                float share = (float)rescue.Run.TowShare;
+                int percent = (int)(share * 100f);
+                if (percent != _shownTowPercent)
+                {
+                    _shownTowPercent = percent;
+                    _view.SetText(HudLayout.BearDistance, UiText.Percent(percent / 100f));
+                    _view.SetFill(HudLayout.BearBar, share);
+                }
+                return true;
+            }
+
+            if (_showingTow)
+            {
+                _showingTow = false;
+                _shownBearCaption = (BearCaption)(-1);
+                _shownBearMetres = -1;
+                _shownBearVisible = !_bearMeter.Visible;
+                _view.SetFillColor(HudLayout.BearBar, BearBarColor);
+            }
+            return false;
+        }
+
+        /// <summary>What happens in a ski rescue, announced: a skier on board, one brought in or missed, and the wreck that ends it.</summary>
+        private void HandleRescue(RescueNews news)
+        {
+            if (_view == null) return;
+
+            GameManager gm = GameManager.Instance;
+            if (gm == null || gm.CurrentState != GameState.Playing) return;
+
+            string title = RescueText.Title(in news);
+            if (title.Length == 0) return;
+
+            // Straight away, not when the metres are next due
+            _rescueIn = 0f;
+            _shownRescueMetres = -1;
+            if (news.Moment == RescueMoment.Delivered) ShowBonus(RescueText.Bonus, news.Points);
+            AnnounceAs(AnnounceSource.Course, title, RescueText.Line(in news), RescueText.BannerSeconds,
+                news.Moment == RescueMoment.Delivered ? RewardColor
+                : news.Moment == RescueMoment.PickedUp ? SafeColor : WarningColor);
         }
 
         /// <summary>Write the slalom row into the bear meter's place, touching the texts only when they change.</summary>

@@ -48,6 +48,9 @@ namespace Shredsquatch.Progression
 
         // The chase and the slopes
         EscapeArtist,   // get 1000 m clear of the Sasquatch
-        SlalomAce       // ride a slalom course without missing a gate
+        SlalomAce,      // ride a slalom course without missing a gate
+
+        // The patrol
+        SkiPatrol       // bring in three hurt skiers in one ski rescue
     }
 }

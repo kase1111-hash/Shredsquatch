@@ -288,7 +288,9 @@ namespace Shredsquatch.Core
                 LastRunResult = new RunResult
                 {
                     PreviousBestDistance = Progress.BestDistanceOn(CurrentDifficulty),
-                    PreviousBestTrickScore = Progress.BestTrickScoreOn(CurrentDifficulty)
+                    PreviousBestTrickScore = Progress.BestTrickScoreOn(CurrentDifficulty),
+                    PreviousBestRescueScore = Progress.BestRescueScoreOn(CurrentDifficulty),
+                    PreviousBestRescued = Progress.BestRescuedOn(CurrentDifficulty)
                 };
                 return;
             }
@@ -297,7 +299,7 @@ namespace Shredsquatch.Core
             // failing here means the player loses earned progress
             try
             {
-                LastRunResult = Progress.RecordRun(CurrentRun, reason, CurrentDifficulty);
+                LastRunResult = Progress.RecordRun(CurrentRun, reason, CurrentDifficulty, _currentMode);
             }
             catch (System.Exception ex)
             {
@@ -375,7 +377,7 @@ namespace Shredsquatch.Core
             RunMetres = downhillDistance;
             if (GameModes.IsMountain(_currentMode)) _recorder.Add(CurrentRun.RunSeconds, downhillDistance);
 
-            if (!_bestBeaten)
+            if (!_bestBeaten && GameModes.CountsForBests(_currentMode))
             {
                 float best = Progress.BestDistanceOn(CurrentDifficulty);
                 if (best >= MinBestToCelebrateKm && CurrentRun.Distance > best)
