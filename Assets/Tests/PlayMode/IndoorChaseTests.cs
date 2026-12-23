@@ -196,6 +196,11 @@ namespace Shredsquatch.Tests.PlayMode
         [UnityTest]
         public IEnumerator AGust_DiesAtTheDoor()
         {
+            // Feet on the snow: no gust starts on a rider in the air
+            var body = _player.GetComponent<CharacterController>();
+            body.height = 1.8f;
+            body.radius = 0.3f;
+            body.center = new Vector3(0f, 0.9f, 0f);
             var director = Make("StormDirector").AddComponent<StormDirector>();
             director.SetPlayer(_player);
             yield return null;

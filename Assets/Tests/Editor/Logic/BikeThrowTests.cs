@@ -67,5 +67,18 @@ namespace Shredsquatch.Tests.Editor
                 Assert.Less(Math.Abs(p.Yaw), 720f);
             }
         }
+
+        [Test]
+        public void IntoTheWater_TheBikeGoesDownWithTheRider_AndIsNotThrown()
+        {
+            for (float u = 0.3f; u <= 1f; u += 0.05f)
+            {
+                BikeThrowPlace p = BikeThrow.At(WipeoutPhase.Tumble, u, 0, 1.9f, 1.05f);
+                Assert.Less(p.Y, -0.5f, "in the water at " + u);
+                Assert.AreEqual(0f, p.Yaw);
+                Assert.LessOrEqual(System.Math.Abs(p.X), 0.5f);
+                Assert.LessOrEqual(System.Math.Abs(p.Roll), 15f);
+            }
+        }
     }
 }

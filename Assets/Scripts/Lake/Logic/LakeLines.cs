@@ -119,6 +119,14 @@ namespace Shredsquatch.Lake
     public static class LakeLifeText
     {
         public const string SkatersAhead = "SKATERS AHEAD", HockeyAhead = "HOCKEY GAME AHEAD";
+
+        /// <summary>What lies ahead, and on which side: -1 left, 0 the rider is on the way to it, +1 right.</summary>
+        public static string Ahead(bool hockey, int side)
+        {
+            if (side == 0) return hockey ? HockeyAhead : SkatersAhead;
+            return (hockey ? "HOCKEY" : "SKATERS") + (side < 0 ? " ON THE LEFT" : " ON THE RIGHT");
+        }
+
         public const string Through = "THROUGH THE GAME!", Goal = "GOAL!", Bumped = "EXCUSE ME!";
     }
 }

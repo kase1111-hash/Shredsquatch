@@ -528,7 +528,7 @@ namespace Shredsquatch.Terrain
                 }
             }
             supports.Add(bottom);
-            if (!SpansFit(supports, minSpan, maxSpan))
+            if (!SpansFit(seed, s, x, chair ? ChairGauge : GondolaGauge, supports, minSpan, maxSpan))
             {
                 // A gondola that cannot reach its town is none; a chairlift is as long as it can be
                 if (!chair) return null;
@@ -564,17 +564,31 @@ namespace Shredsquatch.Terrain
             return new LiftLine(kind, track, key, side, x, supportZ, kickers.ToArray(), phase, look);
         }
 
-        private static bool SpansFit(List<double> supports, double minSpan, double maxSpan)
+        private static bool SpansFit(int seed, TerrainFeatureSettings s, double x, double gauge, List<double> supports, double minSpan, double maxSpan)
         {
             for (int i = 1; i < supports.Count; i++)
             {
                 double span = supports[i] - supports[i - 1];
-                if (span > maxSpan || span < minSpan) return false;
+                if (span > maxSpan || span < minSpan || OverCabin(seed, s, x, gauge, supports[i - 1], supports[i])) return false;
             }
             return true;
         }
 
-        // The longest part of a chairlift with no span too long, both of its ends with room for a station; null for none
+        // Would the cables between two supports pass over a snowed-in cabin? Its roof is there to be jumped off, and a
+        // chair hangs about as low as it stands high
+        private static bool OverCabin(int seed, TerrainFeatureSettings s, double x, double gauge, double from, double to)
+        {
+            const double Room = 2;
+            double half = gauge + StructureLayout.CabinRoofHalfWidth + Room, roof = StructureLayout.CabinZLip + StructureLayout.CabinEave;
+            _under.Clear();
+            StructureLayout.StructuresInRect(seed, s, x - half, from - roof, x + half, to, _under);
+            for (int i = 0; i < _under.Count; i++) if (_under[i].Kind == StructureKind.Cabin) return true;
+            return false;
+        }
+
+        private static readonly List<Structure> _under = new List<Structure>();     // under Gate
+
+        // The longest part of a chairlift with no span too long or over a cabin, both of its ends with room for a station; null for none
         private static List<double> LongestStretch(int seed, TerrainFeatureSettings s, double x, List<double> supports)
         {
             int bestFrom = 0, bestTo = 0;
@@ -582,7 +596,8 @@ namespace Shredsquatch.Terrain
             {
                 int reach = from;
                 while (reach + 1 < supports.Count && supports[reach + 1] - supports[reach] <= MaxChairSpan
-                    && supports[reach + 1] - supports[reach] >= MinChairSpan) reach++;
+                    && supports[reach + 1] - supports[reach] >= MinChairSpan
+                    && !OverCabin(seed, s, x, ChairGauge, supports[reach], supports[reach + 1])) reach++;
                 if (supports[reach] - supports[from] <= supports[bestTo] - supports[bestFrom]
                     || !SpotClear(seed, s, false, x, supports[from], PadCheck)) continue;
                 while (reach > from && !SpotClear(seed, s, false, x, supports[reach], PadCheck)) reach--;

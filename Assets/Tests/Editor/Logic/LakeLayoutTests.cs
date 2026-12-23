@@ -758,5 +758,51 @@ namespace Shredsquatch.Tests.Editor
                 Assert.IsTrue(slot.Contains(line.X[0], line.Z[0]) && slot.Contains(line.X[line.X.Length - 1], line.Z[line.Z.Length - 1]), "a rail keeps to its place");
             }
         }
+
+        [Test]
+        public void WhoRunsAfterARider_GoesRoundTheShacks()
+        {
+            var settings = new TerrainFeatureSettings();
+            var shacks = new List<LakeShack>();
+            double top = CourseMap.SectionStart(CourseSection.Lake, 0);
+            int straight = 0;
+            for (int seed = 1; seed <= 30; seed++)
+            {
+                shacks.Clear();
+                LakeLayout.ShacksInRect(seed, -256, top, 256, top + CourseMap.LakeLength, shacks);
+                foreach (double across in new[] { -140.0, -110, -90, -70, 70, 90, 110, 140 })
+                {
+                    // A rider straight down the lake, and somebody 80 m behind who runs at them
+                    double x = across, z = top + 20;
+                    for (double rider = top + 100; rider < top + CourseMap.LakeLength; rider += 0.5)
+                    {
+                        double toX = across, toZ = rider;
+                        if (LakeLayout.TryWayRound(seed, settings, x, z, toX, toZ, out double roundX, out double roundZ))
+                        {
+                            toX = roundX;
+                            toZ = roundZ;
+                        }
+                        double dx = toX - x, dz = toZ - z, far = Math.Sqrt(dx * dx + dz * dz);
+                        if (far > 1e-6)
+                        {
+                            x += dx / far * 0.5;
+                            z += dz / far * 0.5;
+                        }
+                        foreach (LakeShack o in shacks)
+                        {
+                            if (Inside(o, x, z)) Assert.Fail($"seed {seed}: through the shack at {o.X:0} {o.Z:0}");
+                            if (Inside(o, across, rider)) straight++;
+                        }
+                    }
+                }
+            }
+            Assert.Greater(straight, 0, "some stood in the way");
+        }
+
+        private static bool Inside(LakeShack o, double x, double z)
+        {
+            double dx = x - o.X, dz = z - o.Z, sin = Math.Sin(o.Yaw), cos = Math.Cos(o.Yaw);
+            return Math.Abs(dx * cos - dz * sin) < 0.5 * o.Width && Math.Abs(dx * sin + dz * cos) < 0.5 * o.Length;
+        }
     }
 }

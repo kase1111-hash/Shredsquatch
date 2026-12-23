@@ -167,7 +167,7 @@ namespace Shredsquatch.Tests.Editor
                     }
                 }
             }
-            foreach (string callout in new[] { LakeLifeText.SkatersAhead, LakeLifeText.HockeyAhead, LakeLifeText.Through, LakeLifeText.Goal, LakeLifeText.Bumped })
+            foreach (string callout in new[] { LakeLifeText.Ahead(false, 0), LakeLifeText.Ahead(true, 0), LakeLifeText.Ahead(false, -1), LakeLifeText.Ahead(true, -1), LakeLifeText.Ahead(false, 1), LakeLifeText.Ahead(true, 1), LakeLifeText.Through, LakeLifeText.Goal, LakeLifeText.Bumped })
             {
                 Assert.AreEqual(callout.ToUpperInvariant(), callout);
                 Assert.LessOrEqual(callout.Length, 20);

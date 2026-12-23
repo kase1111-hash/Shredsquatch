@@ -33,9 +33,10 @@ namespace Shredsquatch.Player
         /// <summary>
         /// Where the bike is, a share (0..1) through a part of the wipeout. bodySide is the side the
         /// rider rolls onto (TumblePlan.Side: +1 right, -1 left, 0 head over heels): the bike goes the
-        /// other way.
+        /// other way. sink: how deep the rider goes into the water (TumblePlan.Sink), 0 on the snow; then the
+        /// bike goes down with them, a little to one side, and is not thrown.
         /// </summary>
-        public static BikeThrowPlace At(WipeoutPhase phase, float progress, int bodySide, float tumbleSeconds)
+        public static BikeThrowPlace At(WipeoutPhase phase, float progress, int bodySide, float tumbleSeconds, float sink = 0f)
         {
             var place = new BikeThrowPlace();
             if (phase == WipeoutPhase.None) return place;
@@ -63,6 +64,16 @@ namespace Shredsquatch.Player
             place.Yaw = side * 0.5f * SpinRate * seconds * gone;
             place.Y = LyingLift * tip + Hop(u, 0f, TipShare, BounceHeight) + Hop(u, TipShare, BounceShare, BounceHeight * 0.5f);
             place.Away = 1f;
+
+            if (sink > 0f && phase == WipeoutPhase.Tumble)
+            {
+                place.X = side * 0.5f * gone;
+                place.Z = 0f;
+                place.Yaw = 0f;
+                place.Roll = side * 15f * tip;
+                place.Y = -WipeoutRules.Sink(u, sink);
+                return place;
+            }
 
             if (back > 0f)
             {

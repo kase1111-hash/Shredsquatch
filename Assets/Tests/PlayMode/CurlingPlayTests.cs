@@ -221,6 +221,7 @@ namespace Shredsquatch.Tests.PlayMode
             // SPACE is PLAY, and held on it is nothing else
             Press(_keyboard.spaceKey, queueEventOnly: true);
             yield return Until(() => _director.Game.Phase == CurlingPhase.KeeperReady);
+            yield return Frames(3);
             FastForward(CurlingPhase.Aim, held: true);
             for (int i = 0; i < 10; i++) yield return null;
             Assert.AreEqual(CurlingPhase.Aim, _director.Game.Phase);
@@ -362,6 +363,26 @@ namespace Shredsquatch.Tests.PlayMode
             yield return Tap(_keyboard.spaceKey);
             Assert.IsFalse(_director.Game.Waiting);
             Assert.AreEqual(CurlingPhase.Aim, _director.Game.Phase);
+        }
+
+        [UnityTest]
+        public IEnumerator LookingAwayInTheCountdown_TheRunWaitsToo()
+        {
+            yield return Ride(0f);
+            yield return Until(() => _director.IsPlaying);
+            yield return PressPlay();
+            FastForward(CurlingPhase.Result);
+            _director.Game.Leave();
+            Assert.AreEqual(CurlingPhase.Countdown, _director.Game.Phase);
+            yield return Frames(3);
+
+            _director.LookAway();
+            yield return new WaitForSecondsRealtime(3.5f);
+            Assert.IsTrue(_manager.AtCurling, "not while nobody looks");
+            Assert.AreEqual(CurlingPhase.Countdown, _director.Game.Phase);
+
+            yield return Tap(_keyboard.spaceKey);
+            yield return Until(() => _manager.CurrentState == GameState.Playing);
         }
 
         [UnityTest]

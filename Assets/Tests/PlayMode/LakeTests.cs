@@ -231,7 +231,7 @@ namespace Shredsquatch.Tests.PlayMode
 
             // The board meets the same collider on either ice
             Physics.SyncTransforms();
-            Assert.IsTrue(Physics.Raycast(new Vector3(x, _rider.transform.position.y + 20f, CourseOrigin.WorldZ(z + 8)), Vector3.down, out RaycastHit hit, 60f, LayerMask.GetMask("Ground")));
+            Assert.IsTrue(Physics.Raycast(new Vector3(x, _rider.transform.position.y + 20f, CourseOrigin.WorldZ(z + 8)), Vector3.down, out RaycastHit hit, 60f, ~0, QueryTriggerInteraction.Ignore));
             Assert.IsNotNull(hit.collider.GetComponent<TerrainChunk>());
         }
 

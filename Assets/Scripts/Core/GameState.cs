@@ -109,6 +109,7 @@ namespace Shredsquatch.Core
         public int TargetPoints;         // what they paid (already inside TrickScore)
         public int CoinsSpent;           // on coffees; CoinsCollected never goes down
         public int CoinsSpentOnGear;     // at the bike shop, from this run's own coins
+        public int BikePrice;            // what the snow bike bought in this run cost, wherever the coins came from
         public int Coffees;
         public int Throws;               // snowballs and pellets thrown
         public int Hits;                 // ...of them, the ones something reacted to
@@ -168,6 +169,7 @@ namespace Shredsquatch.Core
             TargetPoints = 0;
             CoinsSpent = 0;
             CoinsSpentOnGear = 0;
+            BikePrice = 0;
             Coffees = 0;
             Throws = 0;
             Hits = 0;
@@ -451,7 +453,11 @@ namespace Shredsquatch.Core
             int held = run != null ? run.CoinsHeld : 0;
             if (SnowBikeUnlocked || !BikeShopRules.Split(Purse, held, out int fromPurse, out int fromPocket)) return false;
             CoinsPaid += fromPurse;
-            if (run != null) run.CoinsSpentOnGear += fromPocket;
+            if (run != null)
+            {
+                run.CoinsSpentOnGear += fromPocket;
+                run.BikePrice = BikeShopRules.Price;
+            }
             SnowBikeUnlocked = true;
             return true;
         }

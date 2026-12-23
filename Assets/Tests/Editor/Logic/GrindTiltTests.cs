@@ -85,12 +85,12 @@ namespace Shredsquatch.Tests.Editor
             }
         }
 
-        private static float Held(Difficulty difficulty, Player player, float metres, int rides = 400, float scale = 1f, float hopEvery = 0f, bool bike = false, float wind = 0f, float fps = 60f)
+        private static float Held(Difficulty difficulty, Player player, float metres, int rides = 400, float scale = 1f, float hopEvery = 0f, bool bike = false, float wind = 0f, float fps = 60f, bool handsOff = false)
         {
             int held = 0;
             for (int i = 0; i < rides; i++)
             {
-                if (RideRail(difficulty, player, 1000 + i, metres, scale, hopEvery, bike, wind, fps).Metres >= metres) held++;
+                if (RideRail(difficulty, player, 1000 + i, metres, scale, hopEvery, bike, wind, fps, handsOff).Metres >= metres) held++;
             }
             return 100f * held / rides;
         }
@@ -251,11 +251,16 @@ namespace Shredsquatch.Tests.Editor
         {
             var tilt = new GrindTilt();
             tilt.Start(GrindTilt.Normal, 1f, 0.3f, 0.2f, 0.4f, 0.6f);
-            for (int i = 0; i < 40; i++) tilt.Step(tilt.Value, 60f, 1f / 60f, false, false, 0f);
+            for (int i = 0; i < 200; i++) Assert.IsFalse(tilt.Step(2f * tilt.Value, 60f, 1f / 60f, false, false, 0f));
             float value = tilt.Value, tired = tilt.Tiredness;
             tilt.Landed();
             Assert.AreEqual(value * 0.5f, tilt.Value, 1e-6f);
             Assert.AreEqual(tired * 0.4f, tilt.Tiredness, 1e-6f);
+
+            // The next one, at once, is worth nothing
+            value = tilt.Value;
+            tilt.Landed();
+            Assert.AreEqual(value, tilt.Value);
         }
 
         [Test]
@@ -280,6 +285,16 @@ namespace Shredsquatch.Tests.Editor
             Assert.IsFalse(GrindFallRules.Wrecks(Difficulty.Hard, 1f, 0f, 15f), "at walking pace nobody does");
             Assert.AreEqual(-1, GrindFallRules.Side(1f), "a lean to the left falls to the left");
             Assert.AreEqual(1, GrindFallRules.Side(-1f));
+        }
+
+        [Test]
+        public void HoppingOnAndOn_WithNoSteering_HoldsNoLongRail()
+        {
+            foreach (Difficulty difficulty in new[] { Difficulty.Normal, Difficulty.Hard })
+            foreach (float every in new[] { 0.3f, 0.4f, 0.55f, 0.8f, 1.2f })
+            {
+                Assert.Less(Held(difficulty, Decent, 250f, hopEvery: every, handsOff: true), 12f, difficulty + ", a hop every " + every + " s");
+            }
         }
     }
 }

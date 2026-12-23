@@ -536,6 +536,37 @@ namespace Shredsquatch.Terrain
         }
 
         /// <summary>
+        /// Something runs from (fromX, fromZ) for (toX, toZ) and a shack stands on the straight line, less than 60 m
+        /// ahead: true with a place beside it to run for first, on the side the line passes on already. False when
+        /// the way is free, and for who runs for somebody at that shack. AFrameLayout.TryWayRound for the lake.
+        /// </summary>
+        public static bool TryWayRound(int seed, TerrainFeatureSettings s, double fromX, double fromZ, double toX, double toZ, out double x, out double z)
+        {
+            const double LookAhead = 60, WayClear = 2.5, Brush = 1;
+            x = toX;
+            z = toZ;
+            double dx = toX - fromX, dz = toZ - fromZ, far = Math.Sqrt(dx * dx + dz * dz);
+            if (!On(s) || !(far > 1) || !(far < 1e6) || !TryGetPlace(fromX, fromZ, out int cycle, out int lane, out _, out _)) return false;
+            dx /= far;
+            dz /= far;
+
+            double nearest = Math.Min(far, LookAhead);
+            bool found = false;
+            foreach (LakeShack o in PlanAt(seed, cycle, lane).Shacks)
+            {
+                double along = (o.X - fromX) * dx + (o.Z - fromZ) * dz, off = (o.X - fromX) * dz - (o.Z - fromZ) * dx, reach = o.Reach + Brush;
+                if (along <= 0 || along >= nearest || Math.Abs(off) >= reach) continue;
+                if ((o.X - toX) * (o.X - toX) + (o.Z - toZ) * (o.Z - toZ) < reach * reach) continue;
+                nearest = along;
+                found = true;
+                double way = off > 0 ? -1 : 1;
+                x = o.X + way * dz * (o.Reach + WayClear);
+                z = o.Z - way * dx * (o.Reach + WayClear);
+            }
+            return found;
+        }
+
+        /// <summary>
         /// The lake's long grind lines whose top end stands in the rectangle, added to output: one to a lake, a
         /// rope with pennants down the middle of the RailSlot area, from thick ice over the first thin field to
         /// thick ice again.

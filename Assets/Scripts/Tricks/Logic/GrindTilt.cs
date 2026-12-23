@@ -83,6 +83,11 @@ namespace Shredsquatch.Tricks
         /// <summary>The steering as it bites (-1 to 1, + right).</summary>
         public float Steering { get; private set; }
 
+        /// <summary>Seconds on the rail before a hop is worth all it can be (Landed).</summary>
+        public const float HopEarned = 3f;
+
+        private float _ridden;      // seconds on the rail since it was landed on, or hopped on
+
         /// <summary>Seconds of tiredness, at most TiredSeconds.</summary>
         public float Tiredness { get; private set; }
 
@@ -123,6 +128,7 @@ namespace Shredsquatch.Tricks
             _feel = feel;
             _scale = scale;
             _time = 0f;
+            _ridden = 0f;
             _a = rollA * Turn;
             _b = rollB * Turn;
             _c = rollC * Turn;
@@ -163,6 +169,7 @@ namespace Shredsquatch.Tricks
 
             Value += dt * (growth * Value + wobble - Wind * wind - hold);
             _time += dt;
+            _ridden += dt;
             Tiredness = Math.Min(TiredSeconds, Tiredness + dt);
             if (Math.Abs(Value) < 1f) return false;
             Value = Value > 0f ? 1f : -1f;
@@ -181,11 +188,17 @@ namespace Shredsquatch.Tricks
             Value = Math.Max(-1f, Math.Min(1f, value));
         }
 
-        /// <summary>A hop has come down on the rail again: the board is settled and the legs have had a rest.</summary>
+        /// <summary>
+        /// A hop has come down on the rail again: the board is settled and the legs have had a rest. All of
+        /// it after HopEarned seconds of riding since the last one, less the sooner it comes: hopping on and
+        /// on is no way to stay up.
+        /// </summary>
         public void Landed()
         {
-            Value *= HopTilt;
-            Tiredness *= HopRest;
+            float share = Math.Min(1f, _ridden / HopEarned);
+            Value *= 1f + (HopTilt - 1f) * share;
+            Tiredness *= 1f + (HopRest - 1f) * share;
+            _ridden = 0f;
         }
 
         // Three slow swings that never line up twice, about -1 to 1

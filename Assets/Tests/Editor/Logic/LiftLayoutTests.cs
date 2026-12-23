@@ -510,5 +510,25 @@ namespace Shredsquatch.Tests.Editor
             }
             Assert.Greater(seen, 20);
         }
+
+        [Test]
+        public void NoCable_PassesOverASnowedInCabin()
+        {
+            var settings = new TerrainFeatureSettings();
+            var lines = new List<LiftLine>();
+            var cabins = new List<Structure>();
+            for (int seed = 20260200; seed < 20260240; seed++)
+            {
+                lines.Clear();
+                LiftLayout.LinesInRect(seed, settings, -900, 0, 900, 21000, lines);
+                foreach (LiftLine line in lines)
+                {
+                    double half = (line.Kind == LiftKind.Chairlift ? LiftLayout.ChairGauge : LiftLayout.GondolaGauge) + StructureLayout.CabinRoofHalfWidth;
+                    cabins.Clear();
+                    StructureLayout.StructuresInRect(seed, settings, line.X - half, line.TopZ - 12, line.X + half, line.BottomZ, cabins);
+                    foreach (Structure cabin in cabins) Assert.AreNotEqual(StructureKind.Cabin, cabin.Kind, $"seed {seed}, lift x {line.X:0}, cabin z {cabin.Z:0}");
+                }
+            }
+        }
     }
 }

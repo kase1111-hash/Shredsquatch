@@ -114,11 +114,11 @@ namespace Shredsquatch.Lake.Curling
 
         /// <summary>
         /// The player looked away (another tab, a call, another window): the game waits, and a stone being
-        /// weighed is not thrown.
+        /// weighed is not thrown, nor does the run go on by itself at the end of the 3, 2, 1.
         /// </summary>
         public void LookAway()
         {
-            if (_playing && _game.Phase != CurlingPhase.Countdown) _game.Wait(true);
+            if (_playing) _game.Wait(true);
         }
 
         #endregion
@@ -420,6 +420,9 @@ namespace Shredsquatch.Lake.Curling
                 _stage.From(Vec(sheet.InverseTransformPoint(eye.transform.position)),
                     Vec(sheet.InverseTransformPoint(eye.transform.position + eye.transform.forward * 8f)), eye.fieldOfView);
             }
+
+            // SLOW DOWN is done with: the HUD stands still for the game, and would say it again after it
+            if (HUDController.Instance != null) HUDController.Instance.ShowPrompt(null);
 
             _playing = true;
             if (!_gameManager.StartCurling()) _playing = false;

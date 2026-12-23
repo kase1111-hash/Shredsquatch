@@ -592,6 +592,7 @@ namespace Shredsquatch.UI
         private void HandleRunStarted()
         {
             GameManager gm = GameManager.Instance;
+            _coinBonusTold = false;
 
             _shownDistance = _shownSpeed = _shownScore = _shownCoins = _shownChase = _shownMultiplierTenths = -1;
 
@@ -707,11 +708,18 @@ namespace Shredsquatch.UI
 
         private void HandleCoinCollected(int coins)
         {
-            // The coin that starts the bonus, not every coin after it
-            if (coins != Constants.Score.CoinBonusCoins) return;
-
-            Announce("COIN BONUS!", HudLayout.CoinBonusLine(coins), 3f, UiFactory.ToColor(UiColors.Gold));
+            TellCoinBonus();
         }
+
+        // Once a run: as the coin that starts it is picked up, or back on the snow after winning enough of them at curling
+        private void TellCoinBonus()
+        {
+            if (_coinBonusTold || _gameManager == null || !_gameManager.CurrentRun.CoinBonusActive) return;
+            _coinBonusTold = true;
+            Announce("COIN BONUS!", HudLayout.CoinBonusLine(Constants.Score.CoinBonusCoins), 3f, UiFactory.ToColor(UiColors.Gold));
+        }
+
+        private bool _coinBonusTold;
 
         private void HandleCoffeeSale(CoffeeSale sale)
         {
@@ -736,6 +744,7 @@ namespace Shredsquatch.UI
             {
                 _canvas.gameObject.SetActive(visible);
             }
+            if (visible) TellCoinBonus();
 
             if (state == GameState.GameOver)
             {

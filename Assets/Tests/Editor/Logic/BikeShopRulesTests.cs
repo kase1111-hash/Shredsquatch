@@ -104,5 +104,19 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(0, run.CoinsSpentOnGear);
             Assert.AreEqual(0, run.CoinsHeld);
         }
+
+        [TestCase(1000, 0)]
+        [TestCase(900, 100)]
+        [TestCase(0, 1000)]
+        public void TheWholePrice_IsOnTheReceipt_WhereverTheCoinsCameFrom(int saved, int held)
+        {
+            var progress = new PlayerProgress { TotalCoins = saved };
+            var run = new RunStats { CoinsCollected = held };
+            Assert.IsTrue(progress.BuySnowBike(run));
+            Assert.AreEqual(BikeShopRules.Price, run.BikePrice);
+            Assert.AreEqual(0, run.CoinsHeld);
+            run.Reset();
+            Assert.AreEqual(0, run.BikePrice);
+        }
     }
 }

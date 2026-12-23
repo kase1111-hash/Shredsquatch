@@ -337,11 +337,11 @@ namespace Shredsquatch.Tests.PlayMode
                 Assert.Greater(bumpCoins.Count, 0, "no coin in the mogul field to measure");
                 AssertCoinsOnTheSnow(bumpCoins);
 
-                // Crest over trough along z 19920, again less the mountain built without the course
+                // Crest over trough along z 19900, again less the mountain built without the course
                 var bumps = new float[129];
                 for (int i = 0; i < bumps.Length; i++)
                 {
-                    bumps[i] = Surface(-32f + 0.5f * i, 19920f);
+                    bumps[i] = Surface(-32f + 0.5f * i, 19900f);
                 }
                 SetCourse(features, false);
                 _terrainGenerator.RebuildForNewRun();
@@ -350,11 +350,11 @@ namespace Shredsquatch.Tests.PlayMode
                 float highest = float.MinValue;
                 for (int i = 0; i < bumps.Length; i++)
                 {
-                    float share = bumps[i] - Surface(-32f + 0.5f * i, 19920f);
+                    float share = bumps[i] - Surface(-32f + 0.5f * i, 19900f);
                     lowest = Mathf.Min(lowest, share);
                     highest = Mathf.Max(highest, share);
                 }
-                Assert.That(highest - lowest, Is.InRange(0.6f, 2.4f), "the moguls' crest over trough along z 19920");
+                Assert.That(highest - lowest, Is.InRange(0.6f, 2.4f), "the moguls' crest over trough along z 19900");
             }
             finally
             {

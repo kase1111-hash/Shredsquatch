@@ -289,7 +289,7 @@ namespace Shredsquatch.Powerups
             return GlacierLayout.NearCrevasse(terrain.Seed, terrain.Features, x, courseZ, GlacierLayout.KeepOut);
         }
 
-        /// <summary>True inside a cabin's walls, a lodge's footprint, the town's shops, parked cars, lanes and terraces, what the course's sections build, on a crag, in the way through one, at an A-frame cabin, or at a snow belt's cabin.</summary>
+        /// <summary>True inside a cabin's walls, a lodge's footprint, the town's shops, parked cars, lanes and terraces, what the course's sections build, on a crag, in the way through one, at an A-frame cabin, along a long rail, or at a snow belt's cabin.</summary>
         private bool InBuilding(float x, float z)
         {
             TerrainGenerator terrain = FindTerrain();
@@ -300,12 +300,13 @@ namespace Shredsquatch.Powerups
                 || SectionLayouts.Blocks(terrain.Seed, terrain.Features, x, courseZ)
                 || CragLayout.IsReserved(terrain.Seed, terrain.Features, x, courseZ)
                 || AFrameLayout.IsReserved(terrain.Seed, terrain.Features, x, courseZ)
+                || RailLineLayout.IsReserved(terrain.Seed, terrain.Features, x, courseZ)
                 || SnowBeltLayout.Blocks(terrain.Seed, terrain.Features, x, courseZ, 2.0);
         }
 
         /// <summary>
         /// True when a collider tagged Tree or Rock (on it or on its parent, as CrashHandler tells
-        /// an obstacle) is within SolidClearance of the point SolidProbeHeight above the snow.
+        /// an obstacle), or a solid fence, is within SolidClearance of the point SolidProbeHeight above the snow.
         /// Triggers (coins, targets) are passed over.
         /// </summary>
         private bool NearSolid(float x, float z)
@@ -326,6 +327,7 @@ namespace Shredsquatch.Powerups
         private static bool IsSolid(Transform t)
         {
             if (t.CompareTag("Tree") || t.CompareTag("Rock")) return true;
+            if (t.GetComponentInParent<BounceFence>() != null) return true;     // a fence, or a rail's side
 
             // Colliders are sometimes on a child of the tagged prefab root
             Transform parent = t.parent;

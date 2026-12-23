@@ -48,7 +48,7 @@ namespace Shredsquatch.Tests.PlayMode
             return method;
         }
 
-        // A chunk with one cabin in it at least, and which
+        // A chunk with one cabin in it at least, none of them over its edge, and which
         private static Vector2Int OneChunk(out List<AFrameCabin> cabins)
         {
             for (int cz = 3; cz < 24; cz++)
@@ -57,7 +57,9 @@ namespace Shredsquatch.Tests.PlayMode
                 {
                     cabins = new List<AFrameCabin>();
                     AFrameLayout.InRect(Seed, new TerrainFeatureSettings(), (cx - 0.5) * ChunkSize, (cz - 0.5) * ChunkSize, (cx + 0.5) * ChunkSize, (cz + 0.5) * ChunkSize, cabins);
-                    if (cabins.Count > 0) return new Vector2Int(cx, cz);
+                    bool inside = cabins.Count > 0;
+                    foreach (AFrameCabin c in cabins) inside &= System.Math.Abs(c.X - cx * ChunkSize) < 116 && System.Math.Abs(c.Z - cz * ChunkSize) < 116;
+                    if (inside) return new Vector2Int(cx, cz);
                 }
             }
             cabins = null;

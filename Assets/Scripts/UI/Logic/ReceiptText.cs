@@ -115,7 +115,7 @@ namespace Shredsquatch.UI
             Count(labels, values, "Sweats worked up", run.TimesFrom(ScoreSource.Sweat));
             Count(labels, values, "Odds and ends", run.TimesFrom(ScoreSource.Other));
 
-            Count(labels, values, "Spent on a snow bike", run.CoinsSpentOnGear);
+            Count(labels, values, "Spent on a snow bike", run.BikePrice);
             // The one just bought has its line at the top
             if (run.Coffees > 1) Count(labels, values, "Coffees so far", run.Coffees);
             if (run.MaxSpeed > 0f) Add(labels, values, "Top speed", UiText.Whole(run.MaxSpeed) + " km/h");

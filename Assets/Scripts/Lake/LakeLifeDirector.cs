@@ -323,7 +323,7 @@ namespace Shredsquatch.Lake
             if (playing)
             {
                 if (_game != null) WatchPassage(origin, dt);
-                CallOut(z);
+                CallOut(_riderPosition.x, z);
                 Scrapes(now);
             }
         }
@@ -666,12 +666,13 @@ namespace Shredsquatch.Lake
             return true;
         }
 
-        private void CallOut(double z)
+        private void CallOut(double x, double z)
         {
             if (_count == 0 || _area.StartZ - z > LakeLifeRules.CallAhead || z > _area.StartZ) return;
             bool hockey = _set == LakeSet.Hockey;
             if (!Once(ref hockey ? ref _calledHockey : ref _calledSkaters)) return;
-            if (HUDController.Instance != null) HUDController.Instance.ShowCallout(hockey ? LakeLifeText.HockeyAhead : LakeLifeText.SkatersAhead, 0);
+            int side = System.Math.Abs(_area.CentreX - x) <= _area.HalfWidth ? 0 : _area.CentreX < x ? -1 : 1;
+            if (HUDController.Instance != null) HUDController.Instance.ShowCallout(LakeLifeText.Ahead(hockey, side), 0);
         }
 
         // What just happened in the game: sounds, words, and the rider's own goal

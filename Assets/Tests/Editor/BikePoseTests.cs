@@ -166,5 +166,30 @@ namespace Shredsquatch.Tests.Editor
                 Assert.IsFalse(float.IsNaN(p.x + p.y + p.z) || float.IsInfinity(p.x + p.y + p.z), what);
             }
         }
+
+        [Test]
+        public void TheBikeTips_TheWayTheBoardDoes_OnARailAndAfterASketchyLanding()
+        {
+            foreach (float side in new[] { -1f, 1f })
+            {
+                // Balance + is tilting left, as the meter's marker shows it
+                var grind = new RiderPoseInput { Grounded = true, Grinding = true, SpeedKmh = 60f, Balance = 0.8f * side };
+                BikePoseSolver bike = Solver();
+                Hold(bike, grind);
+                Assert.Less((bike.Bike.Rotation * Vector3.up).x * side, -0.05f, "the bike");
+                var board = new RiderPoseSolver(EyeHeight, BoardHeight);
+                RiderPose pose = board.Pose;
+                for (int i = 0; i < 90; i++) pose = board.Step(grind, Dt);
+                Assert.Less((pose.RigRotation * pose.BoardRotation * Vector3.up).x * side, -0.05f, "the board");
+
+                // SwayRoll + is to the right
+                RiderPoseInput sway = Riding();
+                sway.SwayRoll = 8f * side;
+                bike = Solver();
+                pose = Hold(bike, sway);
+                Assert.Greater((bike.Bike.Rotation * Vector3.up).x * side, 0.05f, "the bike sways");
+                Assert.Greater((pose.UpperBody * Vector3.up).x * side, 0.05f, "and so does the body");
+            }
+        }
     }
 }

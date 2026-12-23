@@ -279,11 +279,11 @@ namespace Shredsquatch.Tests.PlayMode
             for (int i = 0; i < 600 && _rider.position.z < past && !_fell; i++)
             {
                 yield return null;
-                off = Mathf.Max(off, Mathf.Abs(_rider.position.x - x - 1f));
+                if (_rider.position.z > (float)c.Z && _rider.position.z < (float)(c.Z + c.Length)) off = Mathf.Max(off, Mathf.Abs(_rider.position.x - x));
             }
             Assert.IsFalse(_fell, "a wipeout in the way through");
             Assert.GreaterOrEqual(_rider.position.z, past, "held in it");
-            Assert.Less(off, 1.5f, "nothing touched them");
+            Assert.Less(off, (float)c.GapHalf - 0.3f, "clear of both legs, wherever the slope took them");
         }
 
         [UnityTest]
