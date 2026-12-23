@@ -17,6 +17,9 @@ namespace Shredsquatch.Core
 
         public GameState CurrentState => _currentState;
         public GameMode CurrentMode => _currentMode;
+
+        /// <summary>How hard the run is, set before OnRunStarted. Between runs: the last one's.</summary>
+        public Difficulty CurrentDifficulty { get; private set; }
         public RunStats CurrentRun { get; private set; } = new RunStats();
         public PlayerProgress Progress { get; private set; } = new PlayerProgress();
 
@@ -175,7 +178,7 @@ namespace Shredsquatch.Core
             }
         }
 
-        public void StartRun(GameMode mode = GameMode.Standard)
+        public void StartRun(GameMode mode = GameMode.Standard, Difficulty difficulty = Difficulty.Normal)
         {
             // Starting over from the pause menu (or mid-run) must not throw the old run away
             if (_currentState == GameState.Playing || _currentState == GameState.Paused)
@@ -187,6 +190,7 @@ namespace Shredsquatch.Core
             Time.timeScale = 1f;
 
             _currentMode = mode;
+            CurrentDifficulty = Difficulties.Resolve((int)difficulty);
             CurrentRun.Reset();
             RunMetres = 0.0;
             _recorder.Reset();
