@@ -173,7 +173,7 @@ namespace Shredsquatch.Tests.Editor
             }
             Assert.AreEqual(cars, bodies);
 
-            // A takeoff zone on every ramp car's lip (D's AddTakeoffZone builds it)
+            // A takeoff zone on every ramp car's lip (D's AddTakeoffZone builds it), and on the alleys' kickers
             var zones = new List<RampZone>();
             foreach (Transform t in solids.Ground.transform)
             {
@@ -186,7 +186,10 @@ namespace Shredsquatch.Tests.Editor
                 Assert.IsTrue(zone.Takeoff);
                 Assert.AreEqual(IgnoreRaycastLayer, zone.gameObject.layer);
             }
-            Assert.AreEqual(ramps, zones.Count);
+            int kickers = 0;
+            foreach (TownItem item in items) if (TownAlley.IsAlley(item.Kind) && item.Ramp) kickers++;
+            Assert.Greater(kickers, 3);
+            Assert.AreEqual(ramps + kickers, zones.Count);
         }
 
         [Test]
@@ -317,6 +320,72 @@ namespace Shredsquatch.Tests.Editor
                 Assert.AreEqual(solids.Rock, hit.collider.gameObject);
                 break;
             }
+        }
+
+        [Test]
+        public void TheAlleys_AreSolid_UnderTopsToRide()
+        {
+            List<TownItem> items = Items();
+            Build(items, out TownBuilder.TownSolids solids);
+            Func<double, double, float> ground = Ground();
+
+            Assert.IsNotNull(solids.Alley);
+            Assert.AreEqual(ObstaclesLayer, solids.Alley.layer);
+            Assert.AreEqual(0, solids.Alley.GetComponents<Collider>().Length, "each thing has its own: a rider slides off its own middle");
+            GameObject springs = solids.Ground.transform.Find(TownBuilder.CarsName).gameObject;
+            int things = 0, tops = 0, kickers = 0;
+            foreach (TownItem item in items)
+            {
+                if (!TownAlley.IsAlley(item.Kind)) continue;
+                int parts = TownArt.AlleyParts(item);
+                if (parts > 0) things++;
+                TownArt.AlleySeat(item, ground, out float y, out float pitch);
+                var seat = Matrix4x4.TRS(Local(item.X, y, item.Z), Quaternion.Euler(pitch, 0f, 0f), Vector3.one);
+                for (int i = 0; i < parts; i++)
+                {
+                    // Over the middle of each part: its own top, where it is drawn, over a solid body
+                    TownArt.AlleyPart p = TownArt.AlleyPartOf(item, i);
+                    Vector3 top = seat.MultiplyPoint3x4(new Vector3((p.X0 + p.X1) * 0.5f, (p.Rear + p.Front) * 0.5f, (p.Z0 + p.Z1) * 0.5f));
+                    Assert.IsTrue(Down(top + Vector3.up * 2f, out RaycastHit hit), item.Kind.ToString());
+                    bool plow = item.Kind == TownItemKind.ParkedPlow;
+                    if (p.Ridden || (plow && i == 0))
+                    {
+                        Assert.AreSame(p.Springy || plow ? springs : solids.Ground, hit.collider.gameObject, item.Kind + " is ridden");
+                        Assert.AreEqual(top.y + (plow ? CarDeck.Top(CarDeck.Plow) - CarDeck.BodyTop(CarDeck.Plow) : 0f), hit.point.y, 0.12f, item.Kind.ToString());
+                        Assert.Greater(hit.normal.y, 0.9f);
+                        tops++;
+                    }
+                    float side = Mathf.Min(p.Rear, p.Front) * 0.4f;
+                    Vector3 middle = seat.MultiplyPoint3x4(new Vector3((p.X0 + p.X1) * 0.5f, side, (p.Z0 + p.Z1) * 0.5f));
+                    Collider[] at = Physics.OverlapSphere(middle, 0.02f, 1 << ObstaclesLayer, QueryTriggerInteraction.Ignore);
+                    Assert.AreEqual(1, at.Length, item.Kind + " is solid");
+                    Assert.AreEqual("Rock", at[0].tag);
+                    Assert.IsNotNull(at[0].GetComponentInParent<LodgeWall>(), "only a real hit into it is a crash");
+                    Assert.IsNotNull(at[0].GetComponentInParent<RidableTop>());
+                }
+
+                if (!item.Ramp) continue;
+                kickers++;
+                TownArt.DriftShape d = TownArt.AlleyKicker(item, OriginX, OriginZ, ground);
+                Vector3 mid = (Vec(d.EntryLeft) + Vec(d.EntryRight) + Vec(d.LipLeft) + Vec(d.LipRight)) * 0.25f;
+                Assert.IsTrue(Down(mid + Vector3.up * 5f, out RaycastHit deck));
+                Assert.AreSame(solids.Ground, deck.collider.gameObject, "the kicker is ridden");
+                Assert.AreEqual(mid.y, deck.point.y, 0.05f);
+            }
+            Assert.Greater(things, 60);
+            Assert.Greater(tops, 50);
+            Assert.Greater(kickers, 3);
+            Assert.AreEqual(things, solids.Alley.transform.childCount);
+        }
+
+        [Test]
+        public void AStreetWithoutAnAlley_HasNoHolderForOne()
+        {
+            var car = new TownItem { Kind = TownItemKind.ParkedCar, X = OriginX, Z = OriginZ, Length = 4.5, Width = 1.8 };
+            var boxes = new TownItem { Kind = TownItemKind.Boxes, X = OriginX + 9, Z = OriginZ, Length = 2, Width = 1.4 };
+            Build(new List<TownItem> { car, boxes }, out TownBuilder.TownSolids solids);
+            Assert.IsNull(solids.Alley);
+            Assert.AreEqual(0, TownBuilder.CollidersOf(boxes), "a rider goes through cardboard");
         }
 
         [Test]

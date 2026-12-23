@@ -429,6 +429,22 @@ namespace Shredsquatch.Art
             return this;
         }
 
+        /// <summary>A box centred on the origin without its top and bottom, where nobody ever sees them.</summary>
+        public ModelBuilder Sleeve(float width, float height, float depth)
+        {
+            float x = width * 0.5f, y = height * 0.5f, z = depth * 0.5f;
+            Vec3 p000 = new Vec3(-x, -y, -z), p100 = new Vec3(x, -y, -z), p010 = new Vec3(-x, y, -z), p110 = new Vec3(x, y, -z);
+            Vec3 p001 = new Vec3(-x, -y, z), p101 = new Vec3(x, -y, z), p011 = new Vec3(-x, y, z), p111 = new Vec3(x, y, z);
+
+            BeginSolid(width, height, depth, 0f);
+            Quad(p000, p010, p110, p100, new Vec3(0f, 0f, -1f));
+            Quad(p001, p101, p111, p011, new Vec3(0f, 0f, 1f));
+            Quad(p000, p001, p011, p010, new Vec3(-1f, 0f, 0f));
+            Quad(p100, p110, p111, p101, new Vec3(1f, 0f, 0f));
+            _inSolid = false;
+            return this;
+        }
+
         /// <summary>
         /// A box whose top face is smaller than its base (a wedge, a plinth, a snow cap on a
         /// post), standing on y = 0.

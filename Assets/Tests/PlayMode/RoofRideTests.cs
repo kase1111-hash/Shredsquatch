@@ -21,7 +21,8 @@ namespace Shredsquatch.Tests.PlayMode
     /// Every roof is ridden like a ramp: a rider dropped at speed on a parked car, a shop (its slopes, the
     /// valley between two of them), the bandstand, a lift station's housing and hut, a gondola cabin, a log
     /// lodge and a cliff cabin is on its board, not in a heap, and rides off onto the snow; a car throws
-    /// the rider back up. A rider left all but standing on a shop roof or in a valley gets away by gravity alone.
+    /// the rider back up, and so do a dumpster and a parked plow in an alley, which only a real hit into
+    /// their side makes a wipeout. A rider left all but standing on a shop roof or in a valley gets away by gravity alone.
     /// The traffic's roofs are in TownTrafficTests. Every frame is 1/60 s of game time.
     /// </summary>
     [TestFixture]
@@ -264,6 +265,48 @@ namespace Shredsquatch.Tests.PlayMode
                 Assert.AreEqual(1f, RoofDeck.Of(_landedOn).Bounce);
                 Assert.GreaterOrEqual(most[0], BounceRules.Least - 0.5f, "thrown back up off it");
             }
+        }
+
+        // One thing in the town's alley, its middle at the chunk's
+        private static TownItem InAlley(TownItemKind kind)
+        {
+            bool plow = kind == TownItemKind.ParkedPlow;
+            return new TownItem
+            {
+                Kind = kind, X = OriginX, Z = OriginZ, Side = 1,
+                Length = plow ? TownAlley.PlowLength : TownAlley.DumpsterLength, Width = plow ? TownAlley.PlowWidth : TownAlley.DumpsterWidth
+            };
+        }
+
+        [UnityTest]
+        public IEnumerator ComingDownOnADumpsterOrAPlow_ThrowsTheRiderBackUp(
+            [Values(TownItemKind.Dumpster, TownItemKind.ParkedPlow)] TownItemKind kind, [Values(30f, 60f)] float kmh)
+        {
+            yield return Ready();
+            Town(new List<TownItem> { InAlley(kind) });
+            DropOn(Down(new Vector3(0f, 10f, -0.3f)), kmh);
+
+            var most = new float[1];
+            yield return RideOff(kind + " at " + kmh, 10f, most);
+            Assert.AreEqual(1f, RoofDeck.Of(_landedOn).Bounce);
+            Assert.GreaterOrEqual(most[0], BounceRules.Least - 0.5f, "thrown back up off it");
+        }
+
+        [UnityTest]
+        public IEnumerator RidingIntoADumpster_IsAWipeoutOnlyAtSpeed([Values(12f, 90f)] float kmh)
+        {
+            yield return Ready();
+            Town(new List<TownItem> { InAlley(TownItemKind.Dumpster) });
+            float from = kmh > WallRules.CrashKmh ? -10f : -3f;
+            Put(new Vector3(0f, Street(0, OriginZ + from) + 0.1f, from), kmh);
+
+            bool down = false;
+            for (int i = 0; i < 90 && !down; i++)
+            {
+                yield return null;
+                down = _crash.IsDown;
+            }
+            Assert.AreEqual(kmh > WallRules.CrashKmh, down, "at " + kmh + " km/h into its end");
         }
 
         [UnityTest]

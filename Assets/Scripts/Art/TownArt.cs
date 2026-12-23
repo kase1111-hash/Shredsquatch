@@ -9,22 +9,29 @@ namespace Shredsquatch.Art
 {
     /// <summary>
     /// A town chunk's look (TownLayout's items) as two merged models in chunk space: "TownSolids"
-    /// (the shops, terraces, parked cars, lamps, arches, boards and the plaza's tree and bandstand, which
-    /// cast shadows) and "TownFlat" (the street's ruts and snowbanks, the snow ramps up to the roofs, the car drifts with their lip
+    /// (the shops, terraces, parked cars, lamps, arches, boards, the plaza's tree and bandstand and most of
+    /// what stands in the back alleys, which cast shadows) and "TownFlat" (the street's ruts and snowbanks, the snow ramps up to the roofs, the car drifts with their lip
     /// stripes and lime takeoff bands, the benches, the garden sets, the string lights and the
-    /// snowmen, which do not). One renderer per part, so a chunk costs about two dozen draws. Items
+    /// snowmen, the alleys' kickers, planks and flames, which do not). One renderer per part, so a chunk
+    /// costs about two dozen draws. Items
     /// are drawn in priority tiers while the triangles stay under the budget: tier 0 always (the
     /// street and everything solid or ridden), then tier 1 in order (string lights and their
-    /// garlands, garden sets, snowmen, back-lane lamps, shop signs) until the budget is spent. The Light look
+    /// garlands, the shops' backs, the alleys' lights and lamps, garden sets, snowmen, shop signs) until the budget is spent. The Light look
     /// (Low quality and phones, which draw no shadows) is lighter shapes on a smaller budget with
     /// fewer colours, all in "TownSolids" ("TownFlat" is empty), about 15 draws a chunk. Every
     /// colour is the town's own, so the glow parts' shared materials can be dimmed by day
     /// (GlowAt) without touching any other art. No engine.
     /// </summary>
-    public static class TownArt
+    public static partial class TownArt
     {
-        public const int MaxTriangles = 28000;
-        public const int LightMaxTriangles = 18000;
+        /// <summary>
+        /// The most triangles a chunk's extras (tier 1) may take it to, and in the Light look. The back
+        /// alleys brought them up from 28000 and 18000: what stands in them is solid and so always drawn, up
+        /// to some 4500 triangles a chunk (2100 in the Light look), and without the room it pushed out the
+        /// garden sets and the snowmen. The number of draws a chunk is one more (the flames), none in the Light look.
+        /// </summary>
+        public const int MaxTriangles = 31000;
+        public const int LightMaxTriangles = 19500;
         public const float ShowDistance = 288f;
         /// <summary>
         /// The Light look's draw distance (m): no more than six chunks' art can be within it at once
@@ -100,6 +107,9 @@ namespace Shredsquatch.Art
         public static readonly ArtColor BulbGreen = new ArtColor(0.2f, 1f, 0.35f);
         public static readonly ArtColor BulbGold = new ArtColor(1f, 0.82f, 0.3f);
         public static readonly ArtColor Wood = new ArtColor(0.585f, 0.385f, 0.225f);
+        /// <summary>The flames in the alleys' barrels (the Light look: the windows' own glow).</summary>
+        public static readonly ArtColor Fire = new ArtColor(1f, 0.44f, 0.09f);
+        public static readonly ArtColor FireGlow = new ArtColor(1f, 0.33f, 0.045f);
 
         /// <summary>The parts each model may have (GroundScatter.SnowPart is the terrain's own snow material).</summary>
         public static readonly string[] SolidParts =
@@ -109,7 +119,7 @@ namespace Shredsquatch.Art
         };
         public static readonly string[] FlatParts =
         {
-            GroundScatter.SnowPart, "Ruts", "Stripe", "Band", "BulbRed", "BulbGreen", "BulbGold", "Wood", "Accent"
+            GroundScatter.SnowPart, "Ruts", "Stripe", "Band", "BulbRed", "BulbGreen", "BulbGold", "Wood", "Accent", "Fire"
         };
 
         /// <summary>What one chunk's build came to.</summary>
@@ -250,12 +260,12 @@ namespace Shredsquatch.Art
             }
         }
 
-        // The tier-1 kinds in the order they are drawn; Shop stands for its string lights, -1 for its sign word
-        private const int StringLights = 100, ShopSign = 101;
+        // The tier-1 kinds in the order they are drawn; a shop has its string lights, its back (what the alley sees of it) and its sign word
+        private const int StringLights = 100, ShopSign = 101, ShopBack = 102;
         private static readonly int[] Tier1Order =
         {
-            StringLights, (int)TownItemKind.GardenSet, (int)TownItemKind.Snowman,
-            (int)TownItemKind.BackLamp, ShopSign
+            StringLights, ShopBack, (int)TownItemKind.AlleyLights, (int)TownItemKind.BackLamp,
+            (int)TownItemKind.GardenSet, (int)TownItemKind.Snowman, ShopSign
         };
 
         /// <summary>
@@ -412,7 +422,7 @@ namespace Shredsquatch.Art
         #region The build
 
         // One chunk's two builders, its ground, and the marks for rolling back a tier-1 item
-        private sealed class Job
+        private sealed partial class Job
         {
             public readonly ModelBuilder Solids = new ModelBuilder(SolidsName);
             /// <summary>The flat things' builder; the Light look draws them with the solids (nothing casts a shadow there).</summary>
@@ -500,6 +510,10 @@ namespace Shredsquatch.Art
                     case "Wood":
                         if (_light) b.Paint("Timber", Timber, 0.1f).Texture(ArtTexture.Wood);
                         else b.Paint(name, Wood, 0.1f).Texture(ArtTexture.Wood);
+                        break;
+                    case "Fire":
+                        if (_light) b.Paint("Windows", Window, WindowGlow, 0.3f);
+                        else b.Paint(name, Fire, FireGlow, 0.1f);
                         break;
                     case "Snow": b.Paint(GroundScatter.SnowPart, Snow); break;
                     default: throw new ArgumentException("No town part " + name);
@@ -636,6 +650,7 @@ namespace Shredsquatch.Art
                     case TownItemKind.PlazaTree: PlazaTree(item); break;
                     case TownItemKind.Bandstand: Bandstand(item); break;
                     case TownItemKind.RoofRamp: RoofRamp(item); break;
+                    default: Alley(item); break;
                 }
             }
 
@@ -660,9 +675,9 @@ namespace Shredsquatch.Art
                 // The stone plinth down past the lowest snow, the walls and the floor band between the storeys
                 P(b, "Stone");
                 float plinth = floor - lowest + 0.3f;
-                b.Push().Translate(0f, -plinth * 0.5f + 0.15f, 0f).Box(len, plinth + 0.3f, depth).Pop();
+                b.Push().Translate(0f, -plinth * 0.5f + 0.15f, 0f).Sleeve(len, plinth + 0.3f, depth).Pop();
                 PaintOf(b, paint, _light);
-                b.Push().Translate(0f, 0.3f + wall * 0.5f, 0f).Box(len - 0.1f, wall, depth - 0.1f).Pop();
+                b.Push().Translate(0f, 0.3f + wall * 0.5f, 0f).Sleeve(len - 0.1f, wall, depth - 0.1f).Pop();
                 P(b, "Trim");
                 b.Push().Translate(0f, 0.3f + Storey, front).Box(len, 0.22f, 0.12f).Pop();
 
@@ -764,12 +779,18 @@ namespace Shredsquatch.Art
 
                 if (!car.Ramp) return;
 
-                // The drift up to the roof, its lip stripe and the lime band below it
+                // The drift up to the roof
                 DriftShape s = Drift(car, _ox, _oz, _ground);
-                P(Flat, "Snow");
+                Kicker(s, DriftFlare, "Snow");
+            }
+
+            // A kicker's deck, sides and end in a part, with its lip stripe and the lime band below it
+            private void Kicker(in DriftShape s, float flare, string deck)
+            {
+                P(Flat, deck);
                 Quad(Flat, s.EntryLeft, s.LipLeft, s.LipRight, s.EntryRight, Vec3.Up);
-                var footL = new Vec3(s.LipLeft.X - DriftFlare, s.LipFoot, s.LipLeft.Z);
-                var footR = new Vec3(s.LipRight.X + DriftFlare, s.LipFoot, s.LipRight.Z);
+                var footL = new Vec3(s.LipLeft.X - flare, s.LipFoot, s.LipLeft.Z);
+                var footR = new Vec3(s.LipRight.X + flare, s.LipFoot, s.LipRight.Z);
                 Flat.Triangle(s.EntryLeft, footL, s.LipLeft, new Vec3(-1f, 0.5f, 0f));
                 Flat.Triangle(s.EntryRight, s.LipRight, footR, new Vec3(1f, 0.5f, 0f));
                 Quad(Flat, footL, footR, s.LipRight, s.LipLeft, new Vec3(0f, 0f, 1f));
@@ -820,7 +841,7 @@ namespace Shredsquatch.Art
                 float y = H(lamp.X, lamp.Z);
                 b.Push().Translate(LX(lamp.X), y, LZ(lamp.Z));
                 P(b, "Metal");
-                b.Push().Translate(0f, 2.1f, 0f).Box(0.14f, 4.2f, 0.14f).Pop();
+                b.Push().Translate(0f, 2.1f, 0f).Sleeve(0.14f, 4.2f, 0.14f).Pop();
                 P(b, "Windows");
                 b.Push().Translate(0f, 4.4f, 0f).Box(0.36f, 0.45f, 0.36f).Pop();
                 if (!_light)
@@ -952,7 +973,7 @@ namespace Shredsquatch.Art
 
             public bool WantsTier1(in TownItem item, int pass)
             {
-                if (pass == StringLights || pass == ShopSign)
+                if (pass == StringLights || pass == ShopSign || pass == ShopBack)
                 {
                     if (item.Kind != TownItemKind.Shop) return false;
                     if (pass == ShopSign) return !_light && item.Variant % 3 == 0;
@@ -965,6 +986,8 @@ namespace Shredsquatch.Art
             {
                 if (pass == StringLights) StringLightsOn(item);
                 else if (pass == ShopSign) Sign(item);
+                else if (pass == ShopBack) BackOf(item);
+                else if (item.Kind == TownItemKind.AlleyLights) AlleyLights(item);
                 else if (item.Kind == TownItemKind.GardenSet) Garden(item);
                 else if (item.Kind == TownItemKind.Snowman) Snowman(item);
                 else if (item.Kind == TownItemKind.BackLamp) Lamp(Solids, item);

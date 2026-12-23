@@ -114,12 +114,13 @@ namespace Shredsquatch.Tests.PlayMode
         }
 
         // The pieces TownBuilder adds a frame at a time that are its own (the grind lines are
-        // GrindLineBuilder's, counted apart): boxes on the rock holder, car bodies, terraces and zones
+        // GrindLineBuilder's, counted apart): boxes on the rock holder, car bodies, what stands in the alleys, terraces and zones
         private static int Pieces(TerrainChunk chunk)
         {
             Transform rock = Child(chunk, TownBuilder.RockName), ground = Child(chunk, TownBuilder.GroundName);
             if (rock == null || ground == null) return 0;
-            int n = rock.GetComponents<BoxCollider>().Length + rock.childCount;
+            Transform alley = Child(chunk, TownBuilder.AlleyName);
+            int n = rock.GetComponents<BoxCollider>().Length + rock.childCount + (alley != null ? alley.childCount : 0);
             foreach (Transform t in ground)
             {
                 if (t.name == TownBuilder.TerraceName || t.name == TownBuilder.ZoneName) n++;
@@ -196,7 +197,7 @@ namespace Shredsquatch.Tests.PlayMode
             {
                 if (zone.Ramp == JumpController.RampType.CarDrift) zones++;
             }
-            Assert.AreEqual(ramps, zones, "a takeoff zone on every car drift");
+            Assert.AreEqual(ramps, zones, "a takeoff zone on every car drift and every kicker in an alley");
 
             int benches = 0;
             foreach (GrindSurface surface in chunk.GetComponentsInChildren<GrindSurface>(true))
@@ -220,7 +221,8 @@ namespace Shredsquatch.Tests.PlayMode
                     if (!t.CompareTag("Rock")) continue;
 
                     // The only crash solids in the town are its own
-                    Assert.IsTrue(t.name == TownBuilder.RockName || t.name == TownBuilder.CarName,
+                    Assert.IsTrue(t.name == TownBuilder.RockName || t.name == TownBuilder.CarName
+                        || t.name == TownBuilder.AlleyName || t.name == TownBuilder.AlleyThingName,
                         $"a rock in town chunk (0, {z}): {t.name}");
                 }
                 foreach (RampZone zone in chunk.GetComponentsInChildren<RampZone>(true))
