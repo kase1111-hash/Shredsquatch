@@ -19,11 +19,13 @@ namespace Shredsquatch.Npc
     /// player's tricks (a cheer). No physics body: a trigger on Default catches shots and
     /// never touches the player. The business mogul is one of them, placed by the director in
     /// each mogul section: bumped (mugged), he loses his skis, somersaults and sits in the snow.
+    /// The ski patrol are riders too, on skis or on a snowmobile: some ride, some stand posted at
+    /// the top of a section to warn whoever comes, and one near the Sasquatch turns its head.
     /// </summary>
     public class NpcRider : MonoBehaviour, IShotTarget
     {
-        /// <summary>Render bounds about the rider's feet: wide enough for skis, poles held up and a lean.</summary>
-        public static readonly Bounds BodyBounds = new Bounds(new Vector3(0f, 1.25f, 0f), new Vector3(2.8f, 3.3f, 3.2f));
+        /// <summary>Render bounds about the rider's feet: wide enough for skis, poles flung out, a lean, and a snowmobile with its flag.</summary>
+        public static readonly Bounds BodyBounds = new Bounds(new Vector3(0f, 1.25f, 0f), new Vector3(4.3f, 3.3f, 3.6f));
 
         private const float BubbleHeight = 2.3f;
         private const float BubbleSeconds = 2.5f;
@@ -44,6 +46,12 @@ namespace Shredsquatch.Npc
 
         /// <summary>Within this distance of the player the skis or board rest on the snow as it is drawn.</summary>
         private const float ContactRange = 45f;
+
+        /// <summary>A rider this far behind the player leaves no more marks: nobody looks back at them, and the snow holds only so many.</summary>
+        private const float TrackBehind = 40f;
+
+        /// <summary>The look ahead for trees and rocks is taken every other frame near the player, every fourth further off.</summary>
+        private const float ProbeNear = 60f;
 
         /// <summary>
         /// Solid things a rider steers round: trees and rocks sit on Obstacles (10) or on Default
@@ -82,6 +90,13 @@ namespace Shredsquatch.Npc
         private float _avoid;
         private float _swerve;
         private float _burst = 1f;
+        private float _topSpeed = NpcSteering.MaxSpeed;
+        private bool _onLine;                       // a line of the high country (NpcZones) holds it between trees or walls
+        private readonly NpcDetour _detour = new NpcDetour();
+        private int _probeIn;
+        private float _nearest = float.MaxValue;    // how far off the last look ahead met something...
+        private float _seen;                        // ...and the change of heading it asked for
+        private float _size = 1f;
 
         // What it knows about the player
         private float _playerDistance;
@@ -127,6 +142,12 @@ namespace Shredsquatch.Npc
         private float _muggedAt;
         private bool _sat;
 
+        // The ski patrol: posted at the top of a section, it stands, waves and warns
+        private bool _posted;
+        private int _post;
+        private bool _waved;
+        private bool _called;
+
         public bool IsActive => _active;
         public NpcArchetype Archetype => _info != null ? _info.Kind : NpcArchetype.HotDogger;
         public float Speed => _carver.Speed;
@@ -139,6 +160,12 @@ namespace Shredsquatch.Npc
 
         /// <summary>The business mogul has been mugged: tumbling, or sat in the snow without his skis.</summary>
         public bool IsMugged => _active && _mugged;
+
+        /// <summary>One of the ski patrol, riding or posted.</summary>
+        public bool IsPatrol => _active && _info != null && _info.IsPatrol;
+
+        /// <summary>A patroller standing at the top of a section.</summary>
+        public bool IsPosted => _active && _posted;
 
         internal bool IsHidden => _hidden;
 
@@ -153,9 +180,6 @@ namespace Shredsquatch.Npc
             _collider = gameObject.AddComponent<CapsuleCollider>();
             _collider.isTrigger = true;
             _collider.direction = 1;
-            _collider.center = new Vector3(0f, 0.95f, 0f);
-            _collider.radius = 0.5f;
-            _collider.height = 1.9f;
 
             _rig = new GameObject("Rig").transform;
             _rig.SetParent(transform, false);
@@ -198,11 +222,24 @@ namespace Shredsquatch.Npc
             _homeX = plan.X;
             _lane = new NpcLane(plan.X, 28f, false);
             _laneTimer = 0f;
+            _onLine = false;
+            _detour.Clear();
+            _topSpeed = plan.TopSpeed > 0f ? plan.TopSpeed : NpcSteering.MaxSpeed;
             _stopZ = plan.StopZ > 0f ? plan.StopZ : NpcSpawnRules.StopZ;
             _isMogul = info.Kind == NpcArchetype.BusinessMogul;
             _hailed = false;
             _mugged = false;
             _sat = false;
+            _posted = plan.Posted;
+            _post = plan.Post;
+            _waved = false;
+            _called = false;
+            if (_posted) _carver.Heading = plan.Heading;
+
+            // Riders look ahead on different frames from each other
+            _probeIn = plan.Serial & 1;
+            _nearest = float.MaxValue;
+            _seen = 0f;
 
             _unloadedFor = 0f;
             _normal = Vector3.up;
@@ -236,6 +273,7 @@ namespace Shredsquatch.Npc
             // A pooled body may last have been a mugged mogul's, mid-somersault
             _rig.localPosition = Vector3.zero;
             _rig.localRotation = Quaternion.identity;
+            Fit(info);
 
             _active = true;
             gameObject.SetActive(true);
@@ -251,6 +289,18 @@ namespace Shredsquatch.Npc
             }
             _snapPose = true;
             Pose(Time.time, 0f, _director.PlayerPosition);
+        }
+
+        // A child is smaller all over; a snowmobile is a bigger thing to hit than a rider
+        private void Fit(NpcArchetypeInfo info)
+        {
+            _size = info.Size;
+            _rig.localScale = new Vector3(_size, _size, _size);
+
+            bool sled = info.Style == NpcStyle.Snowmobile;
+            _collider.center = new Vector3(0f, 0.95f * _size, 0f);
+            _collider.radius = (sled ? 0.8f : 0.5f) * _size;
+            _collider.height = 1.9f * _size;
         }
 
         internal void Deactivate()
@@ -299,6 +349,11 @@ namespace Shredsquatch.Npc
                 return;
             }
             React(now, dt, player);
+            if (_posted)
+            {
+                TickPosted(dt, now, player);
+                return;
+            }
 
             float desired = Steer(now, dt, player, out float slow);
             float target = TargetSpeed(now, dt) * slow;
@@ -368,7 +423,7 @@ namespace Shredsquatch.Npc
         // the drawn snow and none sinks into it
         private float RestHeight(float ground, Vector3 along)
         {
-            float reach = NpcRig.GearReach;
+            float reach = _info != null ? NpcRig.RestReach(_info.Style) * _size : NpcRig.GearReach;
             float back = DrawnSnow(-reach, along, ground);
             float middle = DrawnSnow(0f, along, ground);
             float front = DrawnSnow(reach, along, ground);
@@ -411,15 +466,24 @@ namespace Shredsquatch.Npc
             if (_tracks != null && _stroke >= 0) _tracks.Lift(_stroke);
         }
 
-        // Two ski lines or a board's groove, carved deeper the harder it turns; the track system
+        // Two ski lines, a board's groove or a snowmobile's belt, carved deeper the harder it turns; the track system
         // puts it on the snow as drawn and decides when to lay the next section
         private void MarkTrack()
         {
             if (_tracks == null || _stroke < 0 || _info == null) return;
+            if (_aheadOfPlayer < -TrackBehind)
+            {
+                LiftTrack();
+                return;
+            }
 
-            TrackLook look = _info.IsSkier
-                ? TrackProfile.NpcSkis(_carver.TurnRate, _carver.Speed)
-                : TrackProfile.NpcBoard(_carver.TurnRate, _carver.Speed);
+            TrackLook look;
+            switch (_info.Style)
+            {
+                case NpcStyle.Skier: look = TrackProfile.NpcSkis(_carver.TurnRate, _carver.Speed); break;
+                case NpcStyle.Snowmobile: look = TrackProfile.NpcSnowmobile(_carver.TurnRate, _carver.Speed); break;
+                default: look = TrackProfile.NpcBoard(_carver.TurnRate, _carver.Speed); break;
+            }
             _tracks.Mark(_stroke, new Vector3(_carver.X, 0f, _carver.Z), _carver.Heading, look, true);
         }
 
@@ -435,31 +499,34 @@ namespace Shredsquatch.Npc
             float preferSide = _lane.Centre >= _carver.X ? 1f : -1f;
             float playerAhead = player.z - _carver.Z;
 
+            // Trees, rocks or park pieces ahead: hold the strongest recent swerve and let it ease
+            // off, so the rider does not wobble round a trunk; slow down when one is very close
+            float bias = LookOut(preferSide);
+            _avoid = Mathf.Abs(bias) >= Mathf.Abs(_avoid) ? bias : Mathf.MoveTowards(_avoid, 0f, dt * 2.5f);
+            if (_nearest < 4f) slow = 0.75f;
+
+            // On its way round a crag it does nothing else but keep off what stands in the way
+            if (_detour.Active) return _detour.Heading(_carver.X, CourseOrigin.CourseZ(_carver.Z)) + _avoid;
+
+            // Never through the player: give way to them ahead, sidestep them coming from behind.
+            // The business mogul gives way to nobody: he is there to be caught.
+            float nudge = _avoid + _swerve + _director.Separation(this, preferSide);
+            if (!_isMogul)
+            {
+                float dx = player.x - _carver.X;
+                nudge += NpcSteering.GiveWay(dx, playerAhead, 2.6f, 14f, preferSide);
+                nudge += 0.6f * NpcSteering.GiveWay(dx, -playerAhead, 2f, 8f, preferSide);
+            }
+            if (now < _fleeUntil) nudge += NpcSteering.FleeBias(_threatX, _threatDistance, FearRange + 15f, preferSide);
+
+            // Between trees or walls it moves over inside its line and never out of it
+            if (_onLine) return _carver.CarveHeading(LaneAhead(), nudge);
+
             // An overtaker lines up to pass close beside the player, then carves on
             float desired = _overtaking && playerAhead > -6f && playerAhead < 45f
                 ? _carver.HeadingToward(player.x + _passSide * 4.5f)
                 : _carver.CarveHeading(LaneAhead());
-
-            // Trees, rocks or park pieces ahead: hold the strongest recent swerve and let it ease
-            // off, so the rider does not wobble round a trunk; slow down when one is very close
-            float bias = AvoidTrees(preferSide, out float nearest);
-            _avoid = Mathf.Abs(bias) >= Mathf.Abs(_avoid) ? bias : Mathf.MoveTowards(_avoid, 0f, dt * 2.5f);
-            if (nearest < 4f) slow = 0.75f;
-            desired += _avoid;
-
-            // Never through the player: give way to them ahead, sidestep them coming from behind.
-            // The business mogul gives way to nobody: he is there to be caught.
-            if (!_isMogul)
-            {
-                float dx = player.x - _carver.X;
-                desired += NpcSteering.GiveWay(dx, playerAhead, 2.6f, 14f, preferSide);
-                desired += 0.6f * NpcSteering.GiveWay(dx, -playerAhead, 2f, 8f, preferSide);
-            }
-            desired += _director.Separation(this, preferSide);
-
-            if (now < _fleeUntil) desired += NpcSteering.FleeBias(_threatX, _threatDistance, FearRange + 15f, preferSide);
-            desired += _swerve;
-            return desired;
+            return desired + nudge;
         }
 
         private float TargetSpeed(float now, float dt)
@@ -481,19 +548,27 @@ namespace Shredsquatch.Npc
                 _factor = Mathf.MoveTowards(_factor, _cruiseFactor, dt * 0.06f);
             }
 
+            // Well ahead it eases off for the player to catch up, unless it is running from the Sasquatch
             float target = NpcSteering.TargetSpeed(_director.PlayerSpeed, _factor);
             if (now < _fleeUntil) target = Mathf.Min(NpcSteering.MaxSpeed, target * 1.3f + 2f);
-            target *= _burst;
+            else target *= NpcSpawnRules.WaitFactor(_aheadOfPlayer);
+            target = Mathf.Min(target * _burst, _topSpeed);
 
-            // Pull up at the bottom of the snow, short of the glacier
+            // Pull up at the bottom of the snow, short of the glacier, or at the end of its zone
             return Mathf.Min(target, NpcSteering.StoppingSpeed(_carver.Z, CourseOrigin.WorldZ(_stopZ), 3f));
         }
 
-        // Which lane to carve: a groomed run near the rider, else its own line over open snow
+        // Which lane to carve: the line of a high-country zone, a groomed run near the rider, else its own
+        // line over open snow, and round any crag that stands in it
         private void UpdateLane(float dt)
         {
             _laneTimer -= dt;
-            if (!_lane.OnRun)
+            if (_detour.Active)
+            {
+                _homeX = _detour.X;
+                if (!_lane.OnRun) _lane.Centre = _homeX;
+            }
+            else if (!_lane.OnRun)
             {
                 // Over open snow the line follows the rider slowly, so a swerve round a tree sticks
                 _homeX = Mathf.MoveTowards(_homeX, _carver.X, dt * 0.5f);
@@ -502,12 +577,23 @@ namespace Shredsquatch.Npc
             if (_laneTimer > 0f) return;
             _laneTimer = LaneRefresh;
 
+            _onLine = _director.TryGetLine(_carver.X, _carver.Z, _carver.Z + _carver.LookAhead, out float line, out float swing);
+            if (_onLine)
+            {
+                _detour.Clear();
+                _lane = new NpcLane(line, swing + NpcSteering.EdgeMargin, true);
+                return;
+            }
+
             if (_director.TryGetRun(_carver.X, _carver.Z + _carver.LookAhead, out float centre)
                 && Mathf.Abs(_carver.X - centre) < 40f)
             {
+                _detour.Clear();
                 _lane = new NpcLane(centre, (float)RunLayout.HalfWidth, true);
                 return;
             }
+
+            _director.LookForCrags(_detour, _carver, _homeX);
 
             if (_lane.OnRun) _homeX = _carver.X;
             _lane = new NpcLane(_homeX, 28f, false);
@@ -516,9 +602,24 @@ namespace Shredsquatch.Npc
         private NpcLane LaneAhead()
         {
             if (!_lane.OnRun) return _lane;
+            if (_onLine)
+            {
+                return _director.TryGetLine(_carver.X, _carver.Z, _carver.Z + _carver.LookAhead, out float line, out _)
+                    ? new NpcLane(line, _lane.HalfWidth, true)
+                    : _lane;
+            }
             return _director.TryGetRun(_carver.X, _carver.Z + _carver.LookAhead, out float centre)
                 ? new NpcLane(centre, _lane.HalfWidth, true)
                 : _lane;
+        }
+
+        // The look ahead costs a few sphere casts, so it is not taken every frame: in between the last one stands
+        private float LookOut(float preferSide)
+        {
+            if (_probeIn-- > 0) return _seen;
+            _probeIn = _playerDistance < ProbeNear ? 1 : 3;
+            _seen = AvoidTrees(preferSide, out _nearest);
+            return _seen;
         }
 
         private float AvoidTrees(float preferSide, out float nearest)
@@ -560,6 +661,9 @@ namespace Shredsquatch.Npc
                     RaycastHit hit = hits[i];
                     Collider collider = hit.collider;
                     if (collider == null || NpcDirector.IsSnow(collider)) continue;
+
+                    // The crag it is already on its way round
+                    if (_detour.Active && _director.IsCrag(hit.point)) continue;
 
                     // How far along the heading the probe got before it met this
                     Vector3 point = hit.point;
@@ -603,7 +707,7 @@ namespace Shredsquatch.Npc
                 float dx = beast.x - _carver.X;
                 float dz = beast.z - _carver.Z;
                 float distance = Mathf.Sqrt(dx * dx + dz * dz);
-                if (distance < FearRange)
+                if (distance < FearRange && !(_info.IsPatrol && _director.PatrolStandsUpToIt))
                 {
                     if (now >= _fleeUntil)
                     {
@@ -669,6 +773,17 @@ namespace Shredsquatch.Npc
             if (_director.Roll(NpcDirector.SaltChance) < 0.5) RequestLine(NpcMood.Chatter, now);
         }
 
+        /// <summary>
+        /// A patroller turns the Sasquatch's head for a moment (the director has seen to that): it shouts at it
+        /// at once, waving both arms.
+        /// </summary>
+        internal void Distract(string line, float now)
+        {
+            if (!_active) return;
+            SetGesture(NpcGesture.Flail, PatrolRules.DistractGesture, 1f, now);
+            ShoutNow(line, NpcMood.Angry, now);
+        }
+
         /// <summary>Hit by a snowball or a pellet: swerve off the shot's line, burst away, shout, and remember who did it.</summary>
         public bool OnShot(ShotInfo shot)
         {
@@ -705,6 +820,9 @@ namespace Shredsquatch.Npc
         {
             return _active && !_hidden && now >= _grudgeUntil && now >= _fleeUntil;
         }
+
+        /// <summary>Near enough to the player for a line of its to be read.</summary>
+        internal bool CanShout => _active && !_hidden && _playerDistance <= HearingRange;
 
         internal void Cheer(float now)
         {
@@ -751,8 +869,8 @@ namespace Shredsquatch.Npc
             {
                 ShoutMood shoutMood = ToShoutMood(mood);
                 var tint = new Color(_info.R, _info.G, _info.B);
-                ToyEvents.Shout(new ShoutInfo(transform, line, shoutMood, tint, BubbleHeight, BubbleSeconds));
-                ToyAudio.Shout(transform.position + transform.up * 1.6f, _info.Voice, shoutMood);
+                ToyEvents.Shout(new ShoutInfo(transform, line, shoutMood, tint, BubbleHeight * _size, BubbleSeconds));
+                ToyAudio.Shout(transform.position + transform.up * (1.6f * _size), _info.Voice, shoutMood);
             }
             catch (Exception e)
             {
@@ -804,6 +922,38 @@ namespace Shredsquatch.Npc
         private float SideToward(Vector3 point)
         {
             return transform.InverseTransformPoint(point).x >= 0f ? 1f : -1f;
+        }
+
+        #endregion
+
+        #region The patrol's posts
+
+        // Posted, a patroller stands where it was put: it waves at the player from a way off and calls out
+        // what is below once they are close enough to read it. It ducks, scares and cheers as the riders do.
+        private void TickPosted(float dt, float now, Vector3 player)
+        {
+            if (!_director.TryGetGround(_carver.X, _carver.Z, out float ground, out Vector3 normal)) return;
+
+            // The snow it stands on may only now have been drawn in full
+            _normal = Vector3.Slerp(_normal, normal, 1f - Mathf.Exp(-10f * dt));
+            PlaceRoot(ground);
+            if (_hidden) SetHidden(false);
+
+            if (_aheadOfPlayer > 0f && !_director.Quiet)
+            {
+                if (!_waved && _playerDistance < PatrolRules.PostWave)
+                {
+                    _waved = true;
+                    SetGesture(NpcGesture.Wave, 4f, SideToward(player), now);
+                }
+                if (!_called && _playerDistance < PatrolRules.PostCall && now >= _fleeUntil && now >= _grudgeUntil)
+                {
+                    _called = true;
+                    ShoutNow(NpcLines.GetPost(_post, _director.PostLine()), NpcMood.Chatter, now);
+                }
+            }
+
+            Pose(now, dt, player);
         }
 
         #endregion
@@ -1015,6 +1165,7 @@ namespace Shredsquatch.Npc
             _poseInput.GestureWeight = _gestureWeight;
             _poseInput.GestureSide = _gestureSide;
             _poseInput.LookYaw = _lookYaw;
+            _poseInput.Wobble = _info.Wobble;
             _poseInput.Down = _mugged ? MogulRules.Curl(now - _muggedAt) : 0f;
             _pose.Solve(_poseInput);
 

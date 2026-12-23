@@ -243,10 +243,21 @@ namespace Shredsquatch.Npc
         /// </summary>
         public float CarveHeading(NpcLane laneAhead)
         {
+            return CarveHeading(laneAhead, 0f);
+        }
+
+        /// <summary>
+        /// As above, with whatever else it wants to steer for (nudge, a change of heading in radians: giving way,
+        /// fleeing, a swerve) kept inside the lane: down a line between trees or walls it moves over as far as
+        /// the lane is wide and no further.
+        /// </summary>
+        public float CarveHeading(NpcLane laneAhead, float nudge)
+        {
             float look = LookAhead;
             float wavelength = NpcSteering.CarveWavelength(Speed, Amplitude);
             float offset = Amplitude * MathF.Sin(Phase + TwoPi * look / wavelength);
-            float target = NpcSteering.ClampToLane(laneAhead.Centre + offset, laneAhead);
+            float aside = nudge == 0f ? 0f : look * MathF.Tan(NpcSteering.Clamp(nudge, -NpcSteering.MaxHeading, NpcSteering.MaxHeading));
+            float target = NpcSteering.ClampToLane(laneAhead.Centre + offset + aside, laneAhead);
             return NpcSteering.HeadingTo(X, target, look);
         }
 

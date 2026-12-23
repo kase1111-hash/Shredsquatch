@@ -33,7 +33,7 @@ namespace Shredsquatch.Tests.Editor
         };
 
         private const int NewFirst = 180;
-        private const int NewLast = 399;
+        private const int NewLast = 409;
 
         /// <summary>
         /// Who owns a type's salts, by the type's namespace and name, and the owner's block
@@ -49,6 +49,7 @@ namespace Shredsquatch.Tests.Editor
             ("trick park", t => Starts(t, "TrickPark"), 340, 354),
             ("Alpine Lodge", t => Starts(t, "Lodge"), 355, 379),
             ("crags", t => Starts(t, "Crag"), 380, 399),
+            ("riders and ski patrol", t => Starts(t, "Npc", "Patrol"), 400, 409),
             ("town", t => InNamespace(t, "Shredsquatch.Town") || Starts(t, "Town", "Car", "Traffic", "Vehicle") && !Starts(t, "Carve"), 180, 199),
             ("lifts", t => InNamespace(t, "Shredsquatch.Lifts") || Starts(t, "Lift"), 200, 209),
             ("slalom", t => InNamespace(t, "Shredsquatch.Slalom") || Starts(t, "Slalom", "Flag"), 210, 219),
@@ -124,7 +125,7 @@ namespace Shredsquatch.Tests.Editor
         {
             var stray = AllSalts().Where(s => !(s.Value >= NewFirst && s.Value <= NewLast)
                 && !OldRanges.Any(r => s.Value >= r[0] && s.Value <= r[1])).Select(s => s.ToString()).ToList();
-            Assert.That(stray, Is.Empty, "Salts outside the old ranges and 180-399:\n" + string.Join("\n", stray));
+            Assert.That(stray, Is.Empty, "Salts outside the old ranges and 180-409:\n" + string.Join("\n", stray));
         }
 
         [Test]

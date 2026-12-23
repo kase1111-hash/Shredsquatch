@@ -20,17 +20,22 @@ namespace Shredsquatch.Npc
     /// films, riding near the player. They shout at the player, flee the Sasquatch, and swerve
     /// away and yell when a snowball or pellet hits them.
     ///
-    /// Up to four pooled riders join from 300 m down, out of sight (in the fog or behind a rise
-    /// ahead, or behind the player and faster, to overtake), never past the glacier limit, and
-    /// leave when they fall far behind or away. The director moves them all from its own
+    /// Up to seven pooled riders at once (five on a phone) join from 300 m down, out of sight (in the
+    /// fog or behind a rise ahead, or behind the player and faster, to overtake), and leave when they
+    /// fall far behind or away. None goes on the glacier, but further down they ride again wherever
+    /// a section has a line that runs clean (NpcZones). The director moves them all from its own
     /// Update, so they share the player's position, the line gate and the physics buffers.
     /// Their bodies are built ahead, one a frame at a quiet moment (the title, or the first
     /// few hundred metres of a run), so a rider joining mid-run costs no more than a spawn.
     ///
-    /// In the high country, where no roaming rider goes, the director places the business
-    /// mogul once in every mogul section (MogulRules): a businessman on gold skis riding the
+    /// The director also places the business mogul once in every mogul section (MogulRules), in a
+    /// place of his own that no crowd of riders can take: a businessman on gold skis riding the
     /// bumps ahead of the player. Bumping him mugs him: points, the gold skis (once a run),
     /// an announcement, and he tumbles into the snow without them.
+    ///
+    /// And the ski patrol (PatrolRules), from the first kilometre to the end of the course: one every
+    /// couple of kilometres on skis or on a snowmobile, and one posted above the glacier, the
+    /// couloir and the cliffs. One near the Sasquatch turns its head, once a chase.
     /// </summary>
     public class NpcDirector : MonoBehaviour
     {
@@ -54,7 +59,10 @@ namespace Shredsquatch.Npc
         /// <summary>Seconds between tries to place the business mogul while his section's entry window is open.</summary>
         private const float MogulRetry = 0.25f;
 
-        // Hash salts (TerrainFeatures.Hash/U01): 81-89 are the riders'
+        /// <summary>Seconds between tries to place a patroller who is due.</summary>
+        private const float PatrolRetry = 0.25f;
+
+        // Hash salts (TerrainFeatures.Hash/U01): 81-89 are the riders', PatrolRules has the patrol's
         private const int SaltBehind = 81;
         private const int SaltDistance = 82;
         private const int SaltLateral = 83;
@@ -81,7 +89,7 @@ namespace Shredsquatch.Npc
         private SasquatchAI _sasquatch;
         private GameManager _manager;
 
-        private readonly NpcRider[] _riders = new NpcRider[NpcSpawnRules.MaxActive];
+        private readonly NpcRider[] _riders = new NpcRider[NpcSpawnRules.Slots];
         private readonly NpcBodyCache _bodies = new NpcBodyCache();
         private readonly NpcLineGate _gate = new NpcLineGate();
         private readonly int[] _lastLine = new int[NpcArchetypes.Count * NpcLines.MoodCount];
@@ -123,6 +131,17 @@ namespace Shredsquatch.Npc
         private bool _hasMogulOffset;
         private Material _goldBits;
 
+        // The ski patrol: which one is due next and where, the last post that was manned, and the last
+        // chase in which one of them turned the Sasquatch's head
+        private int _patrolNext;
+        private double _patrolDue = -1;         // on the course; negative: not worked out yet
+        private double _postManned = -1;        // on the course
+        private float _nextPatrolTry;
+        private float _patrolWaitSince = -1f;
+        private int _distracted = -1;
+        private int _lastDistract = -1;
+        private int _postLine = -1;
+
         // With domain reload off in the editor, statics outlive the objects they point at
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()
@@ -147,6 +166,10 @@ namespace Shredsquatch.Npc
         internal bool Muted => _muted;
 
         private int Seed => _terrain != null ? _terrain.Seed : 0;
+
+        /// <summary>A patroller near the Sasquatch is about to shout at it rather than run from it: nobody has yet in this chase.</summary>
+        internal bool PatrolStandsUpToIt => !_quiet && _sasquatchActive && _manager != null
+            && PatrolRules.Distracts(_manager.CurrentDifficulty, _sasquatch.Generation, _distracted, 0f);
 
         #endregion
 
@@ -278,6 +301,14 @@ namespace Shredsquatch.Npc
             _mogulWaitSince = -1f;
             _nextMogulTry = 0f;
             _hasMogulOffset = false;
+            _patrolNext = 0;
+            _patrolDue = -1;
+            _postManned = -1;
+            _nextPatrolTry = 0f;
+            _patrolWaitSince = -1f;
+            _distracted = -1;
+            _lastDistract = -1;
+            _postLine = -1;
         }
 
         private void ResetLines()
@@ -367,6 +398,7 @@ namespace Shredsquatch.Npc
             }
 
             if (playing) UpdateMogul(now);
+            if (playing) UpdatePatrol(now);
             if (playing && now >= _nextSpawn) TrySpawn(now);
         }
 
@@ -537,6 +569,38 @@ namespace Shredsquatch.Npc
             return true;
         }
 
+        /// <summary>
+        /// The line a section of the high country gives a rider at world (x, z), where it should be at world
+        /// aheadZ: its middle and how far either side the rider may swing. False on open snow (NpcZones).
+        /// </summary>
+        internal bool TryGetLine(float x, float z, float aheadZ, out float centre, out float swing)
+        {
+            centre = x;
+            swing = 0f;
+            if (_terrain == null) return false;
+            if (!NpcZones.TryGetLine(Seed, x, CourseOrigin.CourseZ(z), CourseOrigin.CourseZ(aheadZ), out double centreX, out swing)) return false;
+
+            centre = (float)centreX;
+            return true;
+        }
+
+        /// <summary>A rider on open snow looks down the hill for a crag to go round (homeX: its own line).</summary>
+        internal void LookForCrags(NpcDetour detour, NpcCarver rider, float homeX)
+        {
+            if (_terrain == null)
+            {
+                detour.Clear();
+                return;
+            }
+            detour.Update(Seed, _terrain.Features, rider.X, CourseOrigin.CourseZ(rider.Z), rider.Heading, rider.LookAhead, homeX);
+        }
+
+        /// <summary>Is a point something was touched at on a crag?</summary>
+        internal bool IsCrag(Vector3 point)
+        {
+            return _terrain != null && CragLayout.Blocks(Seed, _terrain.Features, point.x, CourseOrigin.CourseZ(point.z), 1.0);
+        }
+
         /// <summary>Heading change that keeps a rider off the riders ahead of it.</summary>
         internal float Separation(NpcRider self, float preferSide)
         {
@@ -626,12 +690,15 @@ namespace Shredsquatch.Npc
             _nextSpawn = now + SpawnRetry;
             if (_terrain == null) return;
 
+            // The roaming riders have the first places, fewer of them on a phone; the business mogul and
+            // the patrol have their own
+            int most = TerrainGenerator.LightTreeLine ? NpcSpawnRules.MaxActiveLight : NpcSpawnRules.MaxActive;
             float playerZ = _playerPosition.z;
-            int wanted = NpcSpawnRules.DesiredCount((float)CourseOrigin.CourseZ(playerZ));
+            int wanted = NpcSpawnRules.DesiredOnCourse(CourseOrigin.CourseZ(playerZ), most);
             int active = 0;
             int busy = 0;
             int freeIndex = -1;
-            for (int i = 0; i < _riders.Length; i++)
+            for (int i = 0; i < NpcSpawnRules.MaxActive; i++)
             {
                 NpcRider rider = _riders[i];
                 if (rider != null && rider.IsActive)
@@ -666,7 +733,7 @@ namespace Shredsquatch.Npc
                 bool behind = attempt < SpawnAttempts / 2 ? behindFirst : !behindFirst;
                 float z = NpcSpawnRules.SpawnZ(playerZ, behind, aheadMin, aheadMax,
                     TerrainFeatures.U01(seed, serial, attempt, SaltDistance));
-                if (!NpcSpawnRules.IsValidSpawnZ((float)CourseOrigin.CourseZ(z), behind)) continue;
+                if (!NpcSpawnRules.TryPlace(CourseOrigin.CourseZ(z), behind, out float stopZ, out float topSpeed)) continue;
 
                 float x = SpawnX(seed, serial, attempt, behind, z);
                 if (!_terrain.TryGetGroundHeight(x, z, out float ground)) continue;
@@ -681,13 +748,14 @@ namespace Shredsquatch.Npc
                 if (Blocked(position)) continue;
 
                 NpcRider free = _riders[freeIndex] != null ? _riders[freeIndex] : CreateRider(freeIndex);
-                Spawn(free, seed, serial, behind, x, z, busy);
-                _nextSpawn = now + 3f + 4f * (float)TerrainFeatures.U01(seed, serial, 1, SaltStyle);
+                Spawn(free, seed, serial, behind, x, z, stopZ, topSpeed, busy);
+                _nextSpawn = now + Mathf.Lerp(NpcSpawnRules.GapMin, NpcSpawnRules.GapMax, (float)TerrainFeatures.U01(seed, serial, 1, SaltStyle));
                 return;
             }
         }
 
-        // On a groomed run near the player most of the time, else spread over the open snow
+        // On a groomed run near the player most of the time, else spread over the open snow; in the high
+        // country on the line its section has nearest there
         private float SpawnX(int seed, int serial, int attempt, bool behind, float z)
         {
             float playerX = _playerPosition.x;
@@ -699,10 +767,16 @@ namespace Shredsquatch.Npc
                 return centre + ((float)TerrainFeatures.U01(seed, serial, attempt + 16, SaltLateral) * 2f - 1f) * spread;
             }
 
-            return playerX + NpcSpawnRules.LateralOffset(behind, TerrainFeatures.U01(seed, serial, attempt + 32, SaltLateral));
+            return OnLine(playerX + NpcSpawnRules.LateralOffset(behind, TerrainFeatures.U01(seed, serial, attempt + 32, SaltLateral)), z);
         }
 
-        private void Spawn(NpcRider rider, int seed, int serial, bool behind, float x, float z, int busy)
+        // x itself on open snow, else the middle of the line that runs nearest to it at z
+        private float OnLine(float x, float z)
+        {
+            return TryGetLine(x, z, z, out float centre, out _) ? centre : x;
+        }
+
+        private void Spawn(NpcRider rider, int seed, int serial, bool behind, float x, float z, float stopZ, float topSpeed, int busy)
         {
             NpcArchetype archetype = NpcArchetypes.Pick(TerrainFeatures.U01(seed, serial, 0, SaltArchetype), busy);
             NpcArchetypeInfo info = NpcArchetypes.Get(archetype);
@@ -718,14 +792,16 @@ namespace Shredsquatch.Npc
                 Serial = serial,
                 X = x,
                 Z = z,
-                Speed = NpcSteering.TargetSpeed(_playerSpeed, factor),
+                Speed = Mathf.Min(NpcSteering.TargetSpeed(_playerSpeed, factor), topSpeed),
                 SpeedFactor = factor,
                 CruiseFactor = cruise,
                 FromBehind = behind,
                 PassSide = TerrainFeatures.U01(seed, serial, 3, SaltArchetype) < 0.5 ? -1f : 1f,
                 Goofy = TerrainFeatures.U01(seed, serial, 0, SaltStyle) < 0.3,
                 Amplitude = info.Swing * (0.8f + 0.4f * (float)TerrainFeatures.U01(seed, serial, 2, SaltStyle)),
-                Phase = (float)(TerrainFeatures.U01(seed, serial, 3, SaltStyle) * Math.PI * 2.0)
+                Phase = (float)(TerrainFeatures.U01(seed, serial, 3, SaltStyle) * Math.PI * 2.0),
+                StopZ = stopZ,
+                TopSpeed = topSpeed
             };
 
             rider.Activate(plan, info, mesh, materials);
@@ -870,6 +946,188 @@ namespace Shredsquatch.Npc
 
         #endregion
 
+        #region The ski patrol
+
+        // A patroller about every two kilometres, riding ahead of the player, and one posted at the top of
+        // each section that needs a warning; and any of them near the Sasquatch may turn its head
+        private void UpdatePatrol(float now)
+        {
+            if (_sasquatchActive) TryDistract(now);
+
+            if (_terrain == null || now < _nextPatrolTry) return;
+            _nextPatrolTry = now + PatrolRetry;
+
+            int seed = Seed;
+            if (_patrolDue < 0) _patrolDue = PatrolRules.NextDue(seed, 0, 0);
+
+            double playerZ = CourseOrigin.CourseZ(_playerPosition.z);
+            bool post = PatrolRules.TryGetPost(playerZ, out int which, out double postZ) && Math.Abs(postZ - _postManned) > 1;
+
+            float hidden = FogHiddenDistance();
+            float ahead = MogulRules.SpawnAhead(hidden);
+            bool rider = playerZ + ahead >= _patrolDue
+                && PatrolRules.TryPlace(playerZ + ahead, out _, out _);
+            if (!post && !rider)
+            {
+                _patrolWaitSince = -1f;
+                return;
+            }
+
+            int slot = FreePatrolSlot();
+            if (slot < 0) return;
+
+            Camera camera = Camera.main;
+            if (camera != null) GeometryUtility.CalculateFrustumPlanes(camera, _frustum);
+            if (post && ManPost(slot, seed, which, postZ, camera, hidden)) return;
+            if (rider) SendPatroller(slot, seed, playerZ + ahead, camera, hidden, now);
+        }
+
+        private int FreePatrolSlot()
+        {
+            int most = TerrainGenerator.LightTreeLine ? NpcSpawnRules.PatrolSlotsLight : NpcSpawnRules.PatrolSlots;
+            for (int i = NpcSpawnRules.FirstPatrolSlot; i < NpcSpawnRules.FirstPatrolSlot + most; i++)
+            {
+                if (_riders[i] == null || !_riders[i].IsActive) return i;
+            }
+            return -1;
+        }
+
+        // Stands beside the player's line at the top of the section, always on skis: put there while it
+        // is too far off to be seen coming, or behind a rise or the fog
+        private bool ManPost(int slot, int seed, int which, double postZ, Camera camera, float hidden)
+        {
+            float z = CourseOrigin.WorldZ(postZ);
+            float first = TerrainFeatures.U01(seed, which, (int)(postZ / 1000), PatrolRules.SaltRide) < 0.5 ? -1f : 1f;
+            for (int attempt = 0; attempt < 4; attempt++)
+            {
+                float side = attempt % 2 == 0 ? first : -first;
+                float x = _playerPosition.x + side * (PatrolRules.PostAside + 4f * (attempt / 2));
+                if (!TryGetGround(x, z, out float ground, out _)) continue;
+
+                var at = new Vector3(x, ground, z);
+                if (Blocked(at)) continue;
+                if (z - _playerPosition.z < PatrolRules.PostUnseen && Seen(camera, at, hidden)) continue;
+
+                NpcArchetypeInfo info = NpcArchetypes.Get(NpcArchetype.PatrolSkier);
+                if (!_bodies.TryGet(info.Kind, Template(), out Mesh mesh, out Material[] materials)) return false;
+
+                var plan = new NpcSpawnPlan
+                {
+                    Archetype = info.Kind,
+                    Serial = ++_spawnSerial,
+                    X = x,
+                    Z = z,
+                    PassSide = 1f,
+                    Posted = true,
+                    Post = which,
+                    Heading = PatrolRules.PostHeading(side),
+                    StopZ = (float)postZ + PatrolRules.Room
+                };
+                Patroller(slot).Activate(plan, info, mesh, materials);
+                _postManned = postZ;
+                return true;
+            }
+            return false;
+        }
+
+        // Rides ahead of the player, a little slower, for the player to catch up and ride with; placed out of
+        // sight, or after a moment's wait as far off as the mogul would be
+        private void SendPatroller(int slot, int seed, double courseZ, Camera camera, float hidden, float now)
+        {
+            if (!PatrolRules.TryPlace(courseZ, out float stopZ, out float topSpeed)) return;
+
+            float z = CourseOrigin.WorldZ(courseZ);
+            bool waited = _patrolWaitSince >= 0f && now - _patrolWaitSince >= PatrolRules.VisibleGrace;
+            int number = _patrolNext;
+            for (int attempt = 0; attempt < 3; attempt++)
+            {
+                float side = TerrainFeatures.U01(seed, number, attempt, PatrolRules.SaltRide) < 0.5 ? -1f : 1f;
+                float lateral = Mathf.Lerp(PatrolRules.LateralMin, PatrolRules.LateralMax,
+                    (float)TerrainFeatures.U01(seed, number, attempt + 4, PatrolRules.SaltRide));
+                float x = OnLine(_playerPosition.x + side * lateral, z);
+                if (!TryGetGround(x, z, out float ground, out _)) continue;
+
+                var at = new Vector3(x, ground, z);
+                if (Blocked(at) || TooCloseToOthers(at)) continue;
+                if (!waited && Seen(camera, at, hidden))
+                {
+                    if (_patrolWaitSince < 0f) _patrolWaitSince = now;
+                    continue;
+                }
+
+                NpcArchetypeInfo info = NpcArchetypes.Get(PatrolRules.Kind(seed, number));
+                if (!_bodies.TryGet(info.Kind, Template(), out Mesh mesh, out Material[] materials)) return;
+
+                float factor = PatrolRules.RideFactor;
+                var plan = new NpcSpawnPlan
+                {
+                    Archetype = info.Kind,
+                    Serial = ++_spawnSerial,
+                    X = x,
+                    Z = z,
+                    Speed = Mathf.Min(NpcSteering.TargetSpeed(_playerSpeed, factor), topSpeed),
+                    SpeedFactor = factor,
+                    CruiseFactor = factor,
+                    PassSide = 1f,
+                    Amplitude = info.Swing * (0.8f + 0.4f * (float)TerrainFeatures.U01(seed, number, 8, PatrolRules.SaltRide)),
+                    Phase = (float)(TerrainFeatures.U01(seed, number, 9, PatrolRules.SaltRide) * Math.PI * 2.0),
+                    StopZ = stopZ,
+                    TopSpeed = topSpeed
+                };
+                Patroller(slot).Activate(plan, info, mesh, materials);
+                _patrolWaitSince = -1f;
+                _patrolNext = number + 1;
+                _patrolDue = PatrolRules.NextDue(seed, _patrolNext, courseZ);
+                return;
+            }
+        }
+
+        private NpcRider Patroller(int slot)
+        {
+            return _riders[slot] != null ? _riders[slot] : CreateRider(slot);
+        }
+
+        // In view, not yet deep in the fog and with no rise in the snow before it
+        private bool Seen(Camera camera, Vector3 at, float hidden)
+        {
+            return InView(camera, at) && ViewDepth(camera, at) < hidden && !BehindRise(camera, at);
+        }
+
+        // Once a chase, and never on Hard: the patroller nearest the Sasquatch shouts at it and waves, and it
+        // stops to stare for a moment, as it does at a snowball
+        private void TryDistract(float now)
+        {
+            if (!PatrolStandsUpToIt) return;
+
+            NpcRider brave = null;
+            float nearest = PatrolRules.DistractRange;
+            for (int i = NpcSpawnRules.FirstPatrolSlot; i < _riders.Length; i++)
+            {
+                NpcRider rider = _riders[i];
+                if (rider == null || !rider.IsActive || !rider.CanShout) continue;
+
+                float dx = rider.X - _sasquatchPosition.x, dz = rider.Z - _sasquatchPosition.z;
+                float distance = Mathf.Sqrt(dx * dx + dz * dz);
+                if (distance > nearest) continue;
+                nearest = distance;
+                brave = rider;
+            }
+            if (brave == null || !_sasquatch.Stun(PatrolRules.DistractSeconds)) return;
+
+            _distracted = _sasquatch.Generation;
+            _lastDistract = NpcLines.Pick(NpcLines.DistractCount, Roll(SaltLine), _lastDistract);
+            brave.Distract(NpcLines.GetDistract(_lastDistract), now);
+        }
+
+        /// <summary>Which of a post's warnings its patroller calls out: never the one called last.</summary>
+        internal int PostLine()
+        {
+            _postLine = NpcLines.Pick(NpcLines.PostLineCount, Roll(SaltLine), _postLine);
+            return _postLine;
+        }
+
+        #endregion
+
         #region The business mogul
 
         // Once in every mogul section, while its entry window is open, he is placed ahead of the
@@ -894,9 +1152,8 @@ namespace Shredsquatch.Npc
             if (!MogulRules.Due(courseZ, start, end, cycle, _mogulCycle) || now < _nextMogulTry) return;
             _nextMogulTry = now + MogulRetry;
 
-            int free = FreeSlot();
-            if (free < 0) return;
-
+            // His own place: no crowd of riders ever keeps him off the slope
+            const int slot = NpcSpawnRules.MogulSlot;
             float hidden = FogHiddenDistance();
             float z = playerZ + MogulRules.SpawnAhead(hidden);
             Camera camera = Camera.main;
@@ -916,25 +1173,15 @@ namespace Shredsquatch.Npc
                 var at = new Vector3(x, ground, z);
                 if (Blocked(at)) continue;
 
-                bool seen = InView(camera, at) && ViewDepth(camera, at) < hidden && !BehindRise(camera, at);
-                if (seen && !waited)
+                if (!waited && Seen(camera, at, hidden))
                 {
                     if (_mogulWaitSince < 0f) _mogulWaitSince = now;
                     continue;
                 }
 
-                PlaceMogul(_riders[free] != null ? _riders[free] : CreateRider(free), cycle, x, z, end);
+                PlaceMogul(_riders[slot] != null ? _riders[slot] : CreateRider(slot), cycle, x, z, end);
                 return;
             }
-        }
-
-        private int FreeSlot()
-        {
-            for (int i = 0; i < _riders.Length; i++)
-            {
-                if (_riders[i] == null || !_riders[i].IsActive) return i;
-            }
-            return -1;
         }
 
         private void PlaceMogul(NpcRider rider, int cycle, float x, float z, float sectionEnd)
