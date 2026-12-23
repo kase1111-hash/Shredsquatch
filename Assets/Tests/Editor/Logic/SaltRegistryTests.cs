@@ -33,15 +33,26 @@ namespace Shredsquatch.Tests.Editor
         };
 
         private const int NewFirst = 180;
-        private const int NewLast = 409;
+        private const int NewLast = 509;
 
         /// <summary>
         /// Who owns a type's salts, by the type's namespace and name, and the owner's block
         /// (inclusive). The first match wins; a type that matches none salts from the shared block
-        /// (250-255). From 256 on the blocks are the lodge and cliffs batch's.
+        /// (250-255). From 256 to 409 the blocks are the lodge and cliffs batch's, from 410 the frozen lake batch's:
+        /// those stand first, for some of their names start like an older owner's. What belongs to them salts
+        /// from a type whose name starts so, or not at all: a long rail's own rolls from a LongRail type, say.
         /// </summary>
         private static readonly (string Owner, Func<Type, bool> Match, int First, int Last)[] Blocks =
         {
+            ("curling", t => Starts(t, "Curling"), 445, 449),
+            ("skaters and hockey", t => Starts(t, "Skat", "Hockey", "Rink"), 430, 444),
+            ("frozen lake", t => Starts(t, "Lake", "ThinIce", "Ice", "Shack"), 410, 429),
+            ("snow bikes", t => Starts(t, "Bike", "SnowBike"), 450, 459),
+            ("long rails and fences", t => Starts(t, "LongRail", "RailSide", "Fence"), 460, 469),
+            ("weather", t => Starts(t, "Flake", "Wind", "Snowfall"), 470, 474),
+            ("rock styles and A-frames", t => Starts(t, "Spire", "RockFeature", "RockStyle", "AFrame"), 475, 494),
+            ("snow belts", t => Starts(t, "SnowBelt"), 495, 499),
+            ("rabbits", t => Starts(t, "Rabbit"), 500, 509),
             ("rock faces", t => Starts(t, "RockFace", "CliffStep"), 260, 269),
             ("glacier and boulder field", t => Starts(t, "Glacier", "Crevasse", "Boulder", "Creek"), 290, 309),
             ("couloir", t => Starts(t, "CourseMap", "Couloir", "Gully"), 310, 319),
@@ -125,7 +136,7 @@ namespace Shredsquatch.Tests.Editor
         {
             var stray = AllSalts().Where(s => !(s.Value >= NewFirst && s.Value <= NewLast)
                 && !OldRanges.Any(r => s.Value >= r[0] && s.Value <= r[1])).Select(s => s.ToString()).ToList();
-            Assert.That(stray, Is.Empty, "Salts outside the old ranges and 180-409:\n" + string.Join("\n", stray));
+            Assert.That(stray, Is.Empty, "Salts outside the old ranges and " + NewFirst + "-" + NewLast + ":\n" + string.Join("\n", stray));
         }
 
         [Test]
