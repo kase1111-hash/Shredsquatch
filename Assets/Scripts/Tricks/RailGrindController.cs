@@ -66,6 +66,9 @@ namespace Shredsquatch.Tricks
         public float GrindDuration => _grindDuration;
         public RailType CurrentRailType => _currentRailType;
 
+        /// <summary>The wind across the rail, -1 to 1 (+ pushes to the rider's right), 0 in calm. Set by Storm Mode.</summary>
+        public float WindLean { get; set; }
+
         /// <summary>0 while the rider keeps correcting; 1 at the moment they fall off for not doing so (GrindBalance.Risk).</summary>
         public float IdleFallProgress => _isGrinding ? _balance.Risk(Constants.Rail.BalanceDecayTime) : 0f;
 

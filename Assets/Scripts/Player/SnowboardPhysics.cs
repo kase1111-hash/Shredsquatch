@@ -210,10 +210,18 @@ namespace Shredsquatch.Player
         }
 
         /// <summary>
-        /// Extra velocity (m/s) from outside the rider, added to every move: Storm Mode's gusts.
+        /// Extra velocity (m/s) from outside the rider, added to every move: Storm Mode's wind.
         /// Whoever sets it must keep it current and zero it when done. Cleared by ResetMotion.
         /// </summary>
         public Vector3 ExternalVelocity { get; set; }
+
+        /// <summary>
+        /// Extra turn from outside the rider while steering on the snow, as a share of the board's turn
+        /// at full steer just now (+ = right): Storm Mode's wind on the nose. Being a share, it always
+        /// leaves the rest of the steering, on ice too. The board turns and does not lean: the lean
+        /// follows the stick. Kept current and zeroed like ExternalVelocity.
+        /// </summary>
+        public float ExternalTurn { get; set; }
 
         /// <summary>How icy the ground underfoot is: 0 on snow, 1 on the glacier's bare ice (less grip).</summary>
         public float IceAmount { get; private set; }
@@ -920,6 +928,7 @@ namespace Shredsquatch.Player
             // and no pull these are the plain steer's, lazier on ice, exactly as before.
             _currentLeanAngle = Mathf.Lerp(_currentLeanAngle, step.TargetLean, dt * step.LeanRate);
             transform.Rotate(0, step.Yaw, 0);
+            if (ExternalTurn != 0f) transform.Rotate(0, ExternalTurn * IceGrip.Turn(frame.TurnSpeed, frame.Grip) * dt, 0);
 
             // A deep edge in the snow costs a little speed
             if (step.Scrub > 0f) _currentSpeed *= Mathf.Exp(-step.Scrub * dt);
@@ -1109,6 +1118,7 @@ namespace Shredsquatch.Player
             _currentLeanAngle = 0f;
             _carveBoostAccumulator = 0f;
             ExternalVelocity = Vector3.zero;
+            ExternalTurn = 0f;
             _velocity = new Vector3(drift.x, Mathf.Min(_velocity.y, 0f), drift.z);
 
             if (_controller != null && _controller.enabled)
@@ -1340,6 +1350,7 @@ namespace Shredsquatch.Player
             _groundNormal = Vector3.up;
             MovementLocked = false;
             ExternalVelocity = Vector3.zero;
+            ExternalTurn = 0f;
             ClearGroundSurface();
             _carve = default;            // no carve and no pull, and no events: everything starts afresh
             _slideActive = false;

@@ -581,6 +581,13 @@ namespace Shredsquatch.Audio
             if (source != null) source.pitch = Mathf.Clamp(pitch, 0.5f, 2f);
         }
 
+        /// <summary>Which side a loop is heard from, -1 (left) to 1 (right). It stays there until it is set again.</summary>
+        public void SetLoopPan(AudioLoop loop, float pan)
+        {
+            AudioSource source = _loopSources[(int)loop];
+            if (source != null) source.panStereo = Mathf.Clamp(pan, -1f, 1f);
+        }
+
         public void SilenceLoops()
         {
             for (int i = 0; i < LoopCount; i++)

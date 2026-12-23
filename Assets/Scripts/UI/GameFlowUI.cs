@@ -682,7 +682,7 @@ namespace Shredsquatch.UI
             return mode switch
             {
                 GameMode.Avalanche => "Boulders roll down from behind. Watch the warnings and get out of their line.",
-                GameMode.Storm => "A blizzard: you can barely see, and gusts shove you sideways.",
+                GameMode.Storm => "A blizzard: you can barely see, and the wind pushes you. Steer into it.",
                 GameMode.Ghost => GhostText.Hint(gm.BestTapeFor(_difficulty) != null),
                 GameMode.Rescue => RescueText.Hint,
                 _ => "The mountain, the tricks, and something that wants to catch you."
