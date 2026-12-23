@@ -16,13 +16,16 @@ namespace Shredsquatch.Npc
     }
 
     /// <summary>
-    /// The words of the people in the town and the lodge: short (NpcLines.MaxLength at most), kind and a
+    /// The words of the people in the town, the lodge and by their holes in the lake: short (NpcLines.MaxLength at most), kind and a
     /// little silly, never cross, whatever has just happened to them. Every cast has its own.
     /// </summary>
     public static class PersonLines
     {
         public const int CastCount = 4;
         public const int MomentCount = 5;
+
+        /// <summary>Everybody whose words are their own: the casts, by their number, then the lake's fishers, whatever cast they are of.</summary>
+        public const int Fishers = CastCount, SpeakerCount = CastCount + 1;
 
         // [cast][moment][line], in the order of PersonCast and PersonMoment. Constant data, never changed at run time.
         private static readonly string[][][] Table =
@@ -138,16 +141,51 @@ namespace Shredsquatch.Npc
             }
         };
 
-        /// <summary>How many lines a cast has for a moment.</summary>
-        public static int Count(PersonCast cast, PersonMoment moment)
+        // By their holes in the frozen lake: [moment][line]. Now and then a good word about the ice
+        private static readonly string[][] FisherTable =
         {
-            return Table[(int)cast][(int)moment].Length;
-        }
+            new[]
+            {
+                "Shhh! The fish!", "I caught one THIS big!", "Thick ice here. Not THERE!", "Orange flags? Go FAST!",
+                "Blue flags: that's the way through!", "Nothing yet! Lovely, isn't it?", "I named the worm Gerald.",
+                "Slow down? Not on THIN ice!", "It's warmer in the shack. A bit.", "The fish and I are friends now."
+            },
+            new[]
+            {
+                "You'll wake the fish! Again!", "Now THAT'S a catch!", "I think a fish just clapped!", "I nearly dropped my sandwich!", "Reel that one in!"
+            },
+            new[]
+            {
+                "Mind the hole! And me!", "Hup! Up with the rod!", "Whoa! Not a fish!", "I moved! The fish didn't!", "Plenty of lake! Plenty!"
+            },
+            new[]
+            {
+                "Still dry! Nearly!", "The ice held! Good ice!", "Ha! Somebody caught ME!", "That woke me up nicely!", "Did you see a sandwich go by?"
+            },
+            new[]
+            {
+                "A bite! Oh. A snowball.", "That's not bait! Ha!", "Straight in the soup!", "The fish will hear about this!", "Cold hands, good throw!"
+            }
+        };
+
+        /// <summary>Whose words somebody at this spot has: their cast's number, or Fishers.</summary>
+        public static int SpeakerOf(in PersonSpot spot) => spot.Fishing ? Fishers : (int)spot.Cast;
+
+        private static string[] Lines(int speaker, PersonMoment moment) => (speaker == Fishers ? FisherTable : Table[speaker])[(int)moment];
+
+        /// <summary>How many lines a cast has for a moment.</summary>
+        public static int Count(PersonCast cast, PersonMoment moment) => Count((int)cast, moment);
+
+        /// <summary>How many lines a speaker (SpeakerOf) has for a moment.</summary>
+        public static int Count(int speaker, PersonMoment moment) => Lines(speaker, moment).Length;
 
         /// <summary>The line at index (wrapped).</summary>
-        public static string Get(PersonCast cast, PersonMoment moment, int index)
+        public static string Get(PersonCast cast, PersonMoment moment, int index) => Get((int)cast, moment, index);
+
+        /// <summary>The line at index (wrapped) of a speaker (SpeakerOf).</summary>
+        public static string Get(int speaker, PersonMoment moment, int index)
         {
-            string[] lines = Table[(int)cast][(int)moment];
+            string[] lines = Lines(speaker, moment);
             index %= lines.Length;
             return lines[index < 0 ? index + lines.Length : index];
         }

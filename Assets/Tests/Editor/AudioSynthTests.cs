@@ -138,6 +138,10 @@ namespace Shredsquatch.Tests.Editor
             new Spec(SoundId.TillPrint, 0.1f, 0.14f, 0.35f),
             new Spec(SoundId.TillRing, 0.8f, 1f, 0.5f),
             new Spec(SoundId.ChargeFull, 0.05f, 0.09f, 0.25f),
+            new Spec(SoundId.IceGroan, 0.8f, 1f, 0.6f),
+            new Spec(SoundId.IceCrack, 0.12f, 0.25f, 0.6f),
+            new Spec(SoundId.IceBreak, 0.7f, 0.9f, 0.8f),
+            new Spec(SoundId.WaterBob, 0.7f, 0.9f, 0.5f),
 
             new Spec(SoundId.WindLoop, 4f, 4f, 0.5f),
             new Spec(SoundId.SnowLoop, 2f, 2f, 0.5f),

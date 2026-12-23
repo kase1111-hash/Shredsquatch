@@ -301,7 +301,7 @@ namespace Shredsquatch.Terrain
                 int look = PersonLooks.Pick(cast, Roll(SaltFisher, 192 + key));
                 Fishers.Add(new PersonSpot
                 {
-                    X = x, Z = z, Yaw = (float)shack.Yaw, Activity = PersonActivity.Sit, SeatHeight = CrateHeight,
+                    X = x, Z = z, Yaw = (float)shack.Yaw, Activity = PersonActivity.Sit, SeatHeight = CrateHeight, Fishing = true,
                     Look = look, Cast = PersonLooks.Get(look).Cast, RoomLeft = 1.4f, RoomRight = 1.4f,
                     Key = (int)(TerrainFeatures.Hash(Seed, Lane * 1024 + key, Cycle, SaltFisher) >> 1)
                 });

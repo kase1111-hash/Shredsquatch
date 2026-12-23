@@ -129,6 +129,12 @@ namespace Shredsquatch.Audio.Synth
         // The rider's jump, held
         ChargeFull,         // it is as big as it gets: a soft tick
 
+        // The frozen lake's thin ice
+        IceGroan,           // thin ice ahead: the sheet sags with a low "wow"
+        IceCrack,           // it cracks round the board: a snap that runs off as a falling "pew"
+        IceBreak,           // it gives way: a crack and a splash
+        WaterBob,           // bobbing in the hole: three bloops
+
         // Loops (seamless)
         WindLoop,
         SnowLoop,

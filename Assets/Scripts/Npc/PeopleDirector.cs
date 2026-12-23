@@ -13,7 +13,7 @@ using Shredsquatch.Tricks;
 namespace Shredsquatch.Npc
 {
     /// <summary>
-    /// The people of the town and the lodge, in every mode: TownPeopleLayout and LodgePeopleLayout say who
+    /// The people of the town, the lodge and the frozen lake's fishers, in every mode: TownPeopleLayout, LodgePeopleLayout and LakeLayout.Fishers say who
     /// belongs where, this gives a body to those nearest the rider (PersonRules.Pool of them, LightPool with the
     /// light tree line) and takes it back once they are behind. Each is one draw (PersonBodyCache), casts a
     /// shadow on the High quality level only, and is hidden while the snow under them is not loaded. They share
@@ -38,7 +38,7 @@ namespace Shredsquatch.Npc
         private readonly List<PersonSpot> _spots = new List<PersonSpot>();
         private readonly PersonBodyCache _bodies = new PersonBodyCache();
         private readonly NpcLineGate _ownGate = new NpcLineGate();
-        private readonly int[] _lastLine = new int[PersonLines.CastCount * PersonLines.MomentCount];
+        private readonly int[] _lastLine = new int[PersonLines.SpeakerCount * PersonLines.MomentCount];
 
         private GameManager _manager;
         private GameObject _player;
@@ -362,6 +362,9 @@ namespace Shredsquatch.Npc
                 _spots.RemoveRange(kept, _spots.Count - kept);
             }
 
+            // The fishers of the frozen lake, by their holes
+            if (LakeLayout.Reaches(from, to)) LakeLayout.Fishers(_askedSeed, x - across, from, x + across, to, _light, _spots);
+
             int cycle = CourseMap.CycleOf(z);
             if (cycle < 0) return;
             double lodge = CourseMap.SectionStart(CourseSection.Lodge, cycle);
@@ -510,14 +513,14 @@ namespace Shredsquatch.Npc
 
         #region Sounds, puffs and words
 
-        /// <summary>A line for a cast at a moment, never the one just heard.</summary>
-        internal string PickLine(PersonCast cast, PersonMoment moment)
+        /// <summary>A line for a speaker (PersonLines.SpeakerOf) at a moment, never the one just heard.</summary>
+        internal string PickLine(int speaker, PersonMoment moment)
         {
-            int slot = (int)cast * PersonLines.MomentCount + (int)moment;
-            int pick = NpcLines.Pick(PersonLines.Count(cast, moment), Next01(), _lastLine[slot]);
+            int slot = speaker * PersonLines.MomentCount + (int)moment;
+            int pick = NpcLines.Pick(PersonLines.Count(speaker, moment), Next01(), _lastLine[slot]);
             if (pick < 0) return null;
             _lastLine[slot] = pick;
-            return PersonLines.Get(cast, moment, pick);
+            return PersonLines.Get(speaker, moment, pick);
         }
 
         // The listeners (bubbles, voices) belong to others: a fault there must not empty the street

@@ -1838,16 +1838,23 @@ namespace Shredsquatch.UI
             _powerups = null;
         }
 
+        /// <summary>What the HUD says when a rider goes through thin ice.</summary>
+        public const string DunkTitle = "SPLASH!", DunkSubtitle = "Brrr! Speed is your friend.";
+
         private void HandleWipeout()
         {
+            // Through the lake's thin ice (ThinIceWatcher): a splash, and what to do about it
+            bool dunk = _crash != null && _crash.LastCause == WipeoutCause.Dunk;
+            string title = dunk ? DunkTitle : "WIPEOUT!";
+
             // With the Sasquatch on the chase, the line is about it: no animal's covers it
             if (_sasquatch != null && _sasquatch.IsActive)
             {
-                AnnounceAs(AnnounceSource.Sasquatch, "WIPEOUT!", ChaseText.WipeoutSubtitle, 1.6f, Color.white);
+                AnnounceAs(AnnounceSource.Sasquatch, title, ChaseText.WipeoutSubtitle, 1.6f, Color.white);
             }
             else
             {
-                Announce("WIPEOUT!", null, 1.6f);
+                Announce(title, dunk ? DunkSubtitle : null, dunk ? 2.6f : 1.6f);
             }
         }
 

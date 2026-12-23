@@ -364,7 +364,7 @@ namespace Shredsquatch.Tests.Editor
         public void Plan_DrawsEachSectionsIceAndHoles_CellByCell()
         {
             // Every chunk of the first cycle past the glacier: a cell is a hole where CellHole says, else
-            // ice where a creek is, else snow, and a chunk of plain snow has no plan at all
+            // ice where a creek or the lake is (thin where the lake's is), else snow, and a chunk of plain snow has no plan at all
             var on = new TerrainFeatureSettings();
             var noGlacier = new TerrainFeatureSettings { Glacier = false };
             const int seed = 42;
@@ -384,7 +384,8 @@ namespace Shredsquatch.Tests.Editor
                                 double x = GlacierMesh.CellCentre(cx, Chunk, Resolution, i);
                                 int a = (int)Math.Floor(x / GlacierLayout.Quad), b = (int)Math.Floor(z / GlacierLayout.Quad);
                                 GlacierCell expected = CourseMap.HasFlagAt(z, SectionFlags.OwnGround) && CourseMap.CellHole(seed, a, b) ? GlacierCell.Hole
-                                    : (GlacierLayout.IceAmount(seed, s, x, z) >= 0.5 ? GlacierCell.Ice : GlacierCell.Snow);
+                                    : (GlacierLayout.IceAmount(seed, s, x, z) < 0.5 ? GlacierCell.Snow
+                                    : LakeLayout.ThinAt(seed, x, z) ? GlacierCell.Thin : GlacierCell.Ice);
                                 GlacierCell drawn = cells == null ? GlacierCell.Snow : cells[j * (Resolution - 1) + i];
                                 if (expected != drawn) Assert.Fail($"chunk ({cx}, {cz}) cell ({i}, {j}) at ({x}, {z}): {drawn}, not {expected}");
                                 if (drawn != GlacierCell.Snow) marked++;

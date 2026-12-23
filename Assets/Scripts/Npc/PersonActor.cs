@@ -301,7 +301,7 @@ namespace Shredsquatch.Npc
             if (!gate.IsOpen(now, _lastLine)) return;
 
             _asking = false;
-            string line = _director.PickLine(_mind.Spot.Cast, _moment);
+            string line = _director.PickLine(PersonLines.SpeakerOf(_mind.Spot), _moment);
             if (string.IsNullOrEmpty(line)) return;
             gate.Spoke(now);
             _lastLine = _spokeAt = now;

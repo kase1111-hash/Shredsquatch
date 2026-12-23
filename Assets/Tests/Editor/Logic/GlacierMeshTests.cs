@@ -99,7 +99,7 @@ namespace Shredsquatch.Tests.Editor
                         GlacierCell[] plan = GlacierMesh.Plan(seed, s, 0, cz, ChunkSize, resolution);
                         if (plan == null) continue;
 
-                        GlacierMesh.Triangles(plan, resolution, out int[] snow, out int[] ice);
+                        GlacierMesh.Triangles(plan, resolution, out int[] snow, out int[] ice, out int[] thin);
 
                         int snowCells = 0, iceCells = 0;
                         foreach (GlacierCell cell in plan)
@@ -109,6 +109,7 @@ namespace Shredsquatch.Tests.Editor
                         }
                         Assert.AreEqual(snowCells * 6, snow.Length);
                         Assert.AreEqual(iceCells * 6, ice.Length);
+                        Assert.AreEqual(0, thin.Length, "thin ice is the lake's alone");
 
                         CheckQuads(snow, plan, resolution, GlacierCell.Snow);
                         CheckQuads(ice, plan, resolution, GlacierCell.Ice);
@@ -147,10 +148,10 @@ namespace Shredsquatch.Tests.Editor
             {
                 int n = resolution - 1;
                 var plan = new GlacierCell[n * n];
-                GlacierMesh.Triangles(plan, resolution, out int[] snow, out int[] ice);
+                GlacierMesh.Triangles(plan, resolution, out int[] snow, out int[] ice, out int[] thin);
 
                 CollectionAssert.AreEqual(LegacyTriangles(resolution), snow);
-                Assert.AreEqual(0, ice.Length);
+                Assert.AreEqual(0, ice.Length + thin.Length);
             }
         }
 

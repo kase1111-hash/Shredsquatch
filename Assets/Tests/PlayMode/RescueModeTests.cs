@@ -307,6 +307,18 @@ namespace Shredsquatch.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator ThroughTheIceWithTheSledOn_EndsTheRunToo()
+        {
+            yield return PickUp();
+            yield return Frames(30);
+            Assert.IsTrue(_crash.Dunk(_rider.transform.position + Vector3.forward * 20f));
+            Assert.IsTrue(Heard(RescueMoment.Hurt));
+            for (int i = 0; i < 260 && _manager.CurrentState == GameState.Playing; i++) yield return null;
+            Assert.AreEqual(GameState.GameOver, _manager.CurrentState);
+            Assert.AreEqual(RunEndReason.PatientHurt, _manager.LastEndReason);
+        }
+
+        [UnityTest]
         public IEnumerator AWreckWithTheSledOn_EndsTheRun_AndSaysHowClose()
         {
             yield return PickUp();

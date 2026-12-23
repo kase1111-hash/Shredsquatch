@@ -4,7 +4,7 @@ namespace Shredsquatch.Terrain
 {
     /// <summary>
     /// The seams through which the course's built sections dress a chunk: the boulder field, the cliff
-    /// section, the trick park and the Alpine Lodge, each with its own partial file
+    /// section, the trick park, the Alpine Lodge and the frozen lake, each with its own partial file
     /// (TerrainGenerator.Boulders.cs and so on) and its own layout. As the town's seams
     /// (Town_AddDressing): X_AddChunk runs last in a chunk's own frame and should only plan,
     /// X_Continue does one piece of what was planned on a frame that built no chunk, and X_ForgetChunk
@@ -50,10 +50,20 @@ namespace Shredsquatch.Terrain
         /// <summary>Drops whatever the Alpine Lodge still meant to do for a chunk that is going away, and what it holds for it (before it is cleared).</summary>
         partial void Lodge_ForgetChunk(TerrainChunk chunk);
 
+        /// <summary>The frozen lake's share of building a chunk (shacks, poles, signs, trees and what is drawn on the ice). Runs after the lifts and the slalom, while the chunk's reservations and coin spots are in place.</summary>
+        partial void Lake_AddChunk(TerrainChunk chunk, Vector2Int coord);
+
+        /// <summary>One piece of the frozen lake's leftover work, on a frame that built no chunk.</summary>
+        partial void Lake_Continue();
+
+        /// <summary>Drops whatever the frozen lake still meant to do for a chunk that is going away, and what it holds for it (before it is cleared).</summary>
+        partial void Lake_ForgetChunk(TerrainChunk chunk);
+
         private bool _sectionBouldersFailed;
         private bool _sectionCliffsFailed;
         private bool _sectionTrickParkFailed;
         private bool _sectionLodgeFailed;
+        private bool _sectionLakeFailed;
 
         /// <summary>Every section's share of a chunk that has just been built.</summary>
         private void Sections_Add(TerrainChunk chunk, Vector2Int coord)
@@ -80,6 +90,12 @@ namespace Shredsquatch.Terrain
             {
                 try { Lodge_AddChunk(chunk, coord); }
                 catch (System.Exception e) { Ws0_SeamFailed(ref _sectionLodgeFailed, "Alpine Lodge", e); }
+            }
+
+            if (!_sectionLakeFailed)
+            {
+                try { Lake_AddChunk(chunk, coord); }
+                catch (System.Exception e) { Ws0_SeamFailed(ref _sectionLakeFailed, "frozen lake", e); }
             }
         }
 
@@ -109,6 +125,12 @@ namespace Shredsquatch.Terrain
                 try { Lodge_Continue(); }
                 catch (System.Exception e) { Ws0_SeamFailed(ref _sectionLodgeFailed, "Alpine Lodge", e); }
             }
+
+            if (!_sectionLakeFailed)
+            {
+                try { Lake_Continue(); }
+                catch (System.Exception e) { Ws0_SeamFailed(ref _sectionLakeFailed, "frozen lake", e); }
+            }
         }
 
         /// <summary>Lets every section forget a chunk that is going away.</summary>
@@ -136,6 +158,12 @@ namespace Shredsquatch.Terrain
             {
                 try { Lodge_ForgetChunk(chunk); }
                 catch (System.Exception e) { Ws0_SeamFailed(ref _sectionLodgeFailed, "Alpine Lodge", e); }
+            }
+
+            if (!_sectionLakeFailed)
+            {
+                try { Lake_ForgetChunk(chunk); }
+                catch (System.Exception e) { Ws0_SeamFailed(ref _sectionLakeFailed, "frozen lake", e); }
             }
         }
     }

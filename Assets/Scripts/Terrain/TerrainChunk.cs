@@ -22,9 +22,9 @@ namespace Shredsquatch.Terrain
         private float[,] _heights;
         private float _vertexSpacing = 1f;
 
-        // The snow the chunk is drawn with, and how the renderer's materials are set up now
+        // The snow the chunk is drawn with, and whether the renderer has it alone, as Initialize leaves it
         private Material _terrainMaterial;
-        private SurfaceLook _look;
+        private bool _plainSnow;
 
         public bool IsActive => _isActive;
         public Bounds Bounds => _meshRenderer != null ? _meshRenderer.bounds : new Bounds(transform.position, Vector3.one * Size);
@@ -40,7 +40,7 @@ namespace Shredsquatch.Terrain
             if (_meshRenderer == null) _meshRenderer = GetComponent<MeshRenderer>();
 
             _terrainMaterial = terrainMaterial;
-            _look = SurfaceLook.Snow;
+            _plainSnow = true;
             if (_meshRenderer != null && terrainMaterial != null)
             {
                 _meshRenderer.material = terrainMaterial;
@@ -75,8 +75,13 @@ namespace Shredsquatch.Terrain
         /// Optional UV0 per vertex (row by row, width x height), the ground tint's coordinates into
         /// the ground material's palette. Without it UV0 is the chunk's 0-1 grid, as it always was.
         /// </param>
+        /// <param name="thinIceMaterial">
+        /// What the frozen lake's thin ice cells are drawn with, a submesh of their own. Without it they
+        /// are drawn as the rest of the ice. One collider serves them all.
+        /// </param>
         public void GenerateMesh(float[,] heightMap, float heightMultiplier, AnimationCurve heightCurve, float[,] apronHeights = null,
-            GlacierCell[] glacier = null, Material iceMaterial = null, Vector2[] paletteUVs = null)
+            GlacierCell[] glacier = null, Material iceMaterial = null, Vector2[] paletteUVs = null,
+            Material thinIceMaterial = null)
         {
             int width = heightMap.GetLength(0);
             int height = heightMap.GetLength(1);
@@ -144,28 +149,37 @@ namespace Shredsquatch.Terrain
             if (triangles != null)
             {
                 _mesh.triangles = triangles;
-                UseMaterials(SurfaceLook.Snow, null);
+                UsePlainSnow();
             }
             else
             {
-                // The glacier: snow and ice, holes in neither (one submesh per material drawn)
-                GlacierMesh.Triangles(glacier, width, out int[] snow, out int[] ice);
-                if (ice.Length == 0 || iceMaterial == null)
+                // Snow, ice and the lake's thin ice, holes in none (one submesh per material drawn)
+                GlacierMesh.Triangles(glacier, width, out int[] snow, out int[] ice, out int[] thin);
+                if (thin.Length > 0 && thinIceMaterial == null)
                 {
-                    _mesh.triangles = ice.Length == 0 ? snow : Join(snow, ice);
-                    UseMaterials(SurfaceLook.Snow, null);
+                    ice = Join(ice, thin);
+                    thin = new int[0];
                 }
-                else if (snow.Length == 0)
+                if (ice.Length > 0 && iceMaterial == null)
                 {
-                    _mesh.triangles = ice;
-                    UseMaterials(SurfaceLook.Ice, iceMaterial);
+                    snow = Join(snow, ice);
+                    ice = new int[0];
+                }
+                if (ice.Length + thin.Length == 0)
+                {
+                    _mesh.triangles = snow;
+                    UsePlainSnow();
                 }
                 else
                 {
-                    _mesh.subMeshCount = 2;
-                    _mesh.SetTriangles(snow, 0, false);
-                    _mesh.SetTriangles(ice, 1, false);
-                    UseMaterials(SurfaceLook.SnowAndIce, iceMaterial);
+                    Material snowMaterial = _terrainMaterial != null || _meshRenderer == null ? _terrainMaterial : _meshRenderer.sharedMaterial;
+                    var materials = new List<Material>(3);
+                    _mesh.subMeshCount = (snow.Length > 0 ? 1 : 0) + (ice.Length > 0 ? 1 : 0) + (thin.Length > 0 ? 1 : 0);
+                    AddSubMesh(snow, snowMaterial, materials);
+                    AddSubMesh(ice, iceMaterial, materials);
+                    AddSubMesh(thin, thinIceMaterial, materials);
+                    if (_meshRenderer != null) _meshRenderer.sharedMaterials = materials.ToArray();
+                    _plainSnow = false;
                 }
             }
 
@@ -189,32 +203,19 @@ namespace Shredsquatch.Terrain
             }
         }
 
-        private enum SurfaceLook
+        private void AddSubMesh(int[] triangles, Material material, List<Material> materials)
         {
-            Snow,           // the terrain material alone, as Initialize leaves it
-            SnowAndIce,     // submesh 0 snow, submesh 1 ice
-            Ice             // bare ice from edge to edge: one submesh, drawn as ice
+            if (triangles.Length == 0) return;
+            _mesh.SetTriangles(triangles, materials.Count, false);
+            materials.Add(material);
         }
 
-        /// <summary>One material per submesh. Plain snow chunks are left as Initialize set them up.</summary>
-        private void UseMaterials(SurfaceLook look, Material iceMaterial)
+        /// <summary>The terrain material alone. Plain snow chunks are left as Initialize set them up.</summary>
+        private void UsePlainSnow()
         {
-            if (_meshRenderer == null || look == _look) return;
-            _look = look;
-
-            Material snow = _terrainMaterial != null ? _terrainMaterial : _meshRenderer.sharedMaterial;
-            switch (look)
-            {
-                case SurfaceLook.SnowAndIce:
-                    _meshRenderer.sharedMaterials = new[] { snow, iceMaterial };
-                    break;
-                case SurfaceLook.Ice:
-                    _meshRenderer.sharedMaterials = new[] { iceMaterial };
-                    break;
-                default:
-                    _meshRenderer.sharedMaterials = new[] { snow };
-                    break;
-            }
+            if (_meshRenderer == null || _plainSnow) return;
+            _plainSnow = true;
+            _meshRenderer.sharedMaterials = new[] { _terrainMaterial != null ? _terrainMaterial : _meshRenderer.sharedMaterial };
         }
 
         private static int[] Join(int[] a, int[] b)

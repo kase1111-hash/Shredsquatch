@@ -227,6 +227,39 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void ADunk_DropsStraightIn_BobsWithTheHeadOut_AndShakesOff()
+        {
+            TumblePlan plan = WipeoutRules.PlanDunk();
+            Assert.That(plan.Sink, Is.EqualTo(WipeoutRules.DunkDepth));
+            Assert.That(plan.Seconds, Is.EqualTo(WipeoutRules.DunkSeconds));
+
+            Assert.That(WipeoutRules.Sink(0f, plan.Sink), Is.EqualTo(0f).Within(1e-4f), "from the ice");
+            float deepest = 0f, before = 0f;
+            int turns = 0;
+            bool down = true;
+            for (int i = 1; i <= 200; i++)
+            {
+                float sink = WipeoutRules.Sink(i / 200f, plan.Sink);
+                Assert.That(sink, Is.InRange(0f, 1.3f), "the chin stays dry");
+                Assert.That(Math.Abs(sink - before), Is.LessThan(0.08f), "no jump");
+                if (sink > before != down)
+                {
+                    down = !down;
+                    turns++;
+                }
+                deepest = Math.Max(deepest, sink);
+                before = sink;
+            }
+            Assert.That(deepest, Is.GreaterThan(1f));
+            Assert.That(turns, Is.InRange(3, 6), "a bob or two");
+            Assert.That(WipeoutRules.ShakeOff(0f), Is.EqualTo(0f).Within(1e-3f));
+            Assert.That(WipeoutRules.ShakeOff(1f), Is.EqualTo(0f).Within(1e-3f), "still again before they ride on");
+
+            // Its hole is where they are: over the whole of it they drift less than the hole is wide
+            Assert.That(WipeoutRules.SlideLength(WipeoutRules.DunkMaxSpeed, plan.Seconds), Is.LessThan(Shredsquatch.Art.LakeWaterArt.HoleRadius));
+        }
+
+        [Test]
         public void SlideStart_IsNeverUphill()
         {
             foreach (WipeoutCause cause in Enum.GetValues(typeof(WipeoutCause)))
@@ -258,6 +291,7 @@ namespace Shredsquatch.Tests.Editor
             Assert.That(Speed(WipeoutCause.Obstacle, 1f, -1f), Is.EqualTo(6f).Within(1e-3f));
             Assert.That(Speed(WipeoutCause.Knockdown, 1f, 1f), Is.EqualTo(14f).Within(1e-3f));
             Assert.That(Speed(WipeoutCause.EdgeCatch, 1f, 0f), Is.EqualTo(12f).Within(1e-3f));
+            Assert.That(Speed(WipeoutCause.Dunk, 1f, 0f), Is.EqualTo(WipeoutRules.DunkMaxSpeed).Within(1e-3f));
 
             // Under the caps, the carried shares
             WipeoutRules.SlideStart(WipeoutCause.Landing, 0f, 1f, 50f, 0f, 0f, 0f, out float _, out float landing);
