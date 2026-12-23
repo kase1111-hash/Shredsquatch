@@ -21,8 +21,9 @@ namespace Shredsquatch.Player
         private float _chargeTime;
         private bool _isCharging;
 
-        // A jump released in a mogul hop or crest pop waits this long (s) for the board to meet the snow
-        private const float HopJumpWait = 0.35f;
+        // A jump released in a mogul hop or crest pop waits this long (s) for the board to meet the snow:
+        // the longest there are, at full speed, last just under it
+        private const float HopJumpWait = 0.5f;
         private float _hopReleaseAt = -1f;
         private float _airTime;
         private bool _wasGrounded;

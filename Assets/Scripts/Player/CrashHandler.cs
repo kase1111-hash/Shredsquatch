@@ -380,8 +380,15 @@ namespace Shredsquatch.Player
         {
             if (!_touchedIsVehicle || IsDown || InCrevasse || !Vulnerable) return false;
             if (WallRules.IsRidableTop(normal.y) || solid == _physics.GroundCollider) return false;
-            Vector3 n = Flat(normal).normalized, v = _physics.Velocity;
-            return WallRules.Into(v.x, v.z, n.x, n.z) * 3.6f > Constants.Speed.CrashThreshold;
+            return KmhInto(normal) > Constants.Speed.CrashThreshold;
+        }
+
+        // The rider's speed across the ground straight at what a contact's normal points away from
+        private float KmhInto(Vector3 normal)
+        {
+            if (_physics == null) return 0f;
+            Vector3 v = _physics.Velocity;
+            return WallRules.Into(v.x, v.z, normal.x, normal.z) * 3.6f;
         }
 
         // A ledge or a rail: solid only for a rider who is getting onto it (GrindLineGate)
@@ -431,7 +438,11 @@ namespace Shredsquatch.Player
         /// </summary>
         public void HandleObstacleHit(GameObject obstacle, Vector3 contactPoint, Vector3 normal, float currentSpeed)
         {
-            if (WallRules.IsRidableTop(normal.y) && obstacle != null && obstacle.GetComponentInParent<RidableTop>() != null) return;
+            if (normal.y > WallRules.Upright && obstacle != null && obstacle.GetComponentInParent<RidableTop>() != null)
+            {
+                // Lower on the rim they slip down past it, unless they are riding straight at it
+                if (WallRules.IsRidableTop(normal.y) || KmhInto(normal) <= Constants.Speed.CrashThreshold) return;
+            }
             HandleObstacleHit(obstacle, contactPoint, currentSpeed);
         }
 

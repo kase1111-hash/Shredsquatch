@@ -277,7 +277,7 @@ namespace Shredsquatch.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator ComingDownHalfOverACarsSide_IsNoWipeout([Values(0.9f, 1.05f, 1.2f, 1.35f)] float aside, [Values(-1, 1)] int side)
+        public IEnumerator ComingDownHalfOverACarsSide_IsNoWipeout([Values(0.9f, 1.05f, 1.2f, 1.35f, 1.36f, 1.38f, 1.41f)] float aside, [Values(-1, 1)] int side)
         {
             yield return Ready();
             Vector3 place = Stand("car");

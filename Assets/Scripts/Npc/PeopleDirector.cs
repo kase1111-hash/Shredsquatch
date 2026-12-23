@@ -386,8 +386,8 @@ namespace Shredsquatch.Npc
                     continue;
                 }
                 float px = (float)(person.Mind.X - x), pz = (float)(person.Mind.Z - z);
-                // Knocked over: not taken away before they are up again and have said so
-                if (person.HasToGetUp && pz > -PersonRules.BehindDown && pz <= 0f && Math.Abs(px) <= PersonRules.Across) continue;
+                // Knocked over: not taken away before they are up again and have said so to the end
+                if ((person.HasToGetUp || person.IsTalking(Time.time)) && pz > -PersonRules.BehindDown && pz <= 0f && Math.Abs(px) <= PersonRules.Across) continue;
                 float score = PersonRules.Score(px, pz);
                 if (float.IsPositiveInfinity(score))
                 {

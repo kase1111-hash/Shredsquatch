@@ -23,8 +23,8 @@ namespace Shredsquatch.Player
         public const float MaxHeading = 80f;
         /// <summary>A contact whose normal points up (or down) more than this is a top, a tread or a ceiling, not a face.</summary>
         public const float FaceUp = 0.5f;
-        // A normal flatter than this is off an upright side, not off the top edge of something low
-        private const float Upright = 0.1f;
+        /// <summary>A normal flatter than this is off an upright side, not off the top edge of something low.</summary>
+        public const float Upright = 0.1f;
 
         // m off a face for a step along it, so that the face does not catch it again
         private const float OffFace = 0.005f;
