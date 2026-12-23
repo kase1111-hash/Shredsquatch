@@ -72,7 +72,7 @@ namespace Shredsquatch.Npc
         /// </summary>
         public const int MogulSlots = 1;
         public const int PatrolSlots = 2;
-        public const int PatrolSlotsLight = 1;
+        public const int PatrolSlotsLight = 2;
 
         /// <summary>Every place there is: the roaming riders' first, then the mogul's, then the patrol's.</summary>
         public const int Slots = MaxActive + MogulSlots + PatrolSlots;

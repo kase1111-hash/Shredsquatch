@@ -124,6 +124,9 @@ namespace Shredsquatch.Npc
             }
         }
 
+        /// <summary>Knocked over and not on their feet again yet.</summary>
+        public bool IsDown => Stage == PersonStage.Tumbling || Stage == PersonStage.Down || Stage == PersonStage.GettingUp;
+
         public void Step(float dt, in PersonWorld world)
         {
             JustHopped = JustTouched = JustUp = false;

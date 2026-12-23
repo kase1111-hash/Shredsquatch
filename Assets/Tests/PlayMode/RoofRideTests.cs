@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -222,6 +223,13 @@ namespace Shredsquatch.Tests.PlayMode
             _rider.GetComponent<PlayerController>().StartFrom(at, Quaternion.identity);
             Physics.SyncTransforms();
             _physics.SetSpeedAfterRecovery(kmh);
+            Fly(_physics, kmh);
+        }
+
+        // The board's speed is taken up on the snow only: one put in the air flies on as it left it
+        internal static void Fly(SnowboardPhysics physics, float kmh)
+        {
+            typeof(SnowboardPhysics).GetField("_velocity", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(physics, new Vector3(0f, 0f, kmh / 3.6f));
         }
 
         // In the air Drop over a place on a roof when they get there
@@ -266,6 +274,35 @@ namespace Shredsquatch.Tests.PlayMode
                 Assert.AreEqual(1f, RoofDeck.Of(_landedOn).Bounce);
                 Assert.GreaterOrEqual(most[0], BounceRules.Least - 0.5f, "thrown back up off it");
             }
+        }
+
+        [UnityTest]
+        public IEnumerator ComingDownHalfOverACarsSide_IsNoWipeout([Values(0.9f, 1.05f, 1.2f, 1.35f)] float aside, [Values(-1, 1)] int side)
+        {
+            yield return Ready();
+            Vector3 place = Stand("car");
+            DropOn(new Vector3(side * aside, place.y, place.z), 60f);
+            for (int i = 0; i < 120; i++)
+            {
+                yield return null;
+                Assert.IsFalse(_crash.IsDown, "a wipeout at " + _rider.transform.position);
+            }
+            Assert.IsTrue(OnTheSnow, "and down on the street, not still at " + _rider.transform.position);
+        }
+
+        [UnityTest]
+        public IEnumerator RidingIntoACarsEnd_IsStillAWipeout()
+        {
+            yield return Ready();
+            Stand("car");
+            Put(new Vector3(0f, Street(0, OriginZ - 12) + 0.1f, -12f), 80f);
+            bool down = false;
+            for (int i = 0; i < 90 && !down; i++)
+            {
+                yield return null;
+                down = _crash.IsDown;
+            }
+            Assert.IsTrue(down);
         }
 
         // One thing in the town's alley, its middle at the chunk's

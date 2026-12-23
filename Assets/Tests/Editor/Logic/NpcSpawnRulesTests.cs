@@ -246,7 +246,8 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(1, NpcSpawnRules.MogulSlots);
             Assert.AreEqual(NpcSpawnRules.MogulSlot + 1, NpcSpawnRules.FirstPatrolSlot);
             Assert.AreEqual(NpcSpawnRules.Slots, NpcSpawnRules.FirstPatrolSlot + NpcSpawnRules.PatrolSlots);
-            Assert.That(NpcSpawnRules.PatrolSlotsLight, Is.InRange(1, NpcSpawnRules.PatrolSlots));
+            // One riding and one at a post at the same time, on a phone too
+            Assert.That(NpcSpawnRules.PatrolSlotsLight, Is.InRange(2, NpcSpawnRules.PatrolSlots));
         }
 
         [Test]

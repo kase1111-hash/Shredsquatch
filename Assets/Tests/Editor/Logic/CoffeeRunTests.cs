@@ -54,6 +54,12 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(CoffeeSale.Sold, Run(100, 100f, 100000).BuyCoffee(), "exactly 100 km is not past it");
             Assert.AreEqual(CoffeeSale.Sold, Run(100, 100.01f, 99999).BuyCoffee());
             Assert.AreEqual(CoffeeSale.SoldAndDone, Run(100, 100.01f, 100000).BuyCoffee());
+
+            // In a mode with nothing giving chase it is a coffee like any other, paid for all the same
+            RunStats run = Run(100, 100.01f, 100000);
+            Assert.AreEqual(CoffeeSale.Sold, run.BuyCoffee(false));
+            Assert.AreEqual(0, run.CoinsHeld);
+            Assert.AreEqual(CoffeeSale.TooPoor, run.BuyCoffee(false));
         }
 
         [Test]

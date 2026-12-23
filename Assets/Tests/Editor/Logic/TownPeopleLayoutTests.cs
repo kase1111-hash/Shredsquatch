@@ -130,13 +130,13 @@ namespace Shredsquatch.Tests.Editor
             bool onTerrace = false;
             foreach (TownItem item in items)
             {
-                // Their own seat and their own terrace; the snowmen and the tables are shapes to ride through
+                // Their own seat and their own terrace; the tables are shapes to ride through
                 if (item.Kind == TownItemKind.Terrace)
                 {
                     onTerrace |= Inside(item, x, z, 0);
                     continue;
                 }
-                if (item.Kind == TownItemKind.Snowman || item.Kind == TownItemKind.GardenSet || item.Kind == TownItemKind.Arch) continue;
+                if (item.Kind == TownItemKind.GardenSet || item.Kind == TownItemKind.Arch) continue;
                 if (item.Kind == TownItemKind.BenchRow && spot.Activity == PersonActivity.Sit) continue;
                 double margin = item.Kind == TownItemKind.Ledge ? 1.0 : 0.3;
                 Assert.IsFalse(Inside(item, x, z, margin), $"{who} in a {item.Kind}");

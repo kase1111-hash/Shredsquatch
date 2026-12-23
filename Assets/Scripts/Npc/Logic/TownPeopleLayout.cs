@@ -250,7 +250,7 @@ namespace Shredsquatch.Npc
             for (int side = -1; side <= 1; side += 2)
             {
                 int key = Key(area.Seed, tree.X, tree.Z, 18 + side);
-                double x = tree.X + side * 16;
+                double x = tree.X + side * 19;      // outside the snowmen and the children round them
                 Add(area, new PersonSpot
                 {
                     X = x, Z = tree.Z - 26, WalkToX = x, WalkToZ = tree.Z + 18, Activity = PersonActivity.Walk, Key = key, Look = AnyLook(area.Seed, key),

@@ -245,6 +245,7 @@ namespace Shredsquatch.Tests.PlayMode
                 float seconds = Mathf.Sqrt(2f * drop / physics.Gravity);
                 _player.TeleportTo(new Vector3(lane, roof + drop, _streetZ + driving * Time.deltaTime - (kmh / 3.6f - driving) * seconds), Quaternion.identity);
                 physics.SetSpeedAfterRecovery(kmh);
+                RoofRideTests.Fly(physics, kmh);
 
                 float most = 0f;
                 bool off = false;

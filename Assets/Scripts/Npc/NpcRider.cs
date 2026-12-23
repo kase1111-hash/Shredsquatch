@@ -392,7 +392,8 @@ namespace Shredsquatch.Npc
             if (now < _bubbleUntil) return false;
 
             // The business mogul waits at his stop line however far ahead: he leaves only once left behind
-            if (_isMogul) return MogulRules.ShouldLeave(_aheadOfPlayer, _closingSpeed);
+            // So does a patroller at a post: placed near the far end of what is kept, and never placed again
+            if (_isMogul || _posted) return MogulRules.ShouldLeave(_aheadOfPlayer, _closingSpeed);
             return NpcSpawnRules.ShouldDespawn(_playerDistance, _aheadOfPlayer, _closingSpeed);
         }
 

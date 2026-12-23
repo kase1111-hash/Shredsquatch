@@ -514,6 +514,10 @@ namespace Shredsquatch.Sasquatch
             // Dazed, it cannot grab anyone; and a rider dropping into a crevasse is beyond its reach
             if (_stun.IsStunned || RiderIsFalling()) return;
 
+            // A rescue lost to a wreck is over already: it ends with how far from the lodge they were
+            Modes.RescueDirector rescue = Modes.RescueDirector.Instance;
+            if (rescue != null && rescue.IsOn && rescue.Run.State == Modes.RescueState.Hurt) return;
+
             if (_currentDistance <= _catchDistance)
             {
                 CatchPlayer();

@@ -60,6 +60,7 @@ namespace Shredsquatch.Npc
         private PersonMoment _moment;
         private float _askUntil;
         private float _lastLine = NpcLineGate.Never;
+        private float _spokeAt = NpcLineGate.Never;     // kept from one person to the next
 
         public bool IsActive => _active;
 
@@ -70,6 +71,12 @@ namespace Shredsquatch.Npc
         public PersonSpot Spot => _mind.Spot;
         public int Key => _mind.Spot.Key;
         internal float RiderDistance => _riderDistance;
+
+        /// <summary>Knocked over, or up again with the words for it still to come.</summary>
+        internal bool HasToGetUp => _active && (_mind.IsDown || (_asking && _moment == PersonMoment.Up));
+
+        /// <summary>Their speech bubble is still up: it belongs to this body, whoever it is by now.</summary>
+        internal bool IsTalking(float now) => now - _spokeAt < BubbleSeconds;
 
         public Vector3 Velocity => _active ? new Vector3(_mind.VX, 0f, _mind.VZ) : Vector3.zero;
 
@@ -283,7 +290,8 @@ namespace Shredsquatch.Npc
         private void TrySpeak(float now)
         {
             if (!_asking) return;
-            if (now > _askUntil || _riderDistance > HearingRange || _director.Quiet)
+            float reach = _moment == PersonMoment.Up ? PersonRules.BehindDown : HearingRange;
+            if (now > _askUntil || _riderDistance > reach || _director.Quiet)
             {
                 _asking = false;
                 return;
@@ -296,7 +304,7 @@ namespace Shredsquatch.Npc
             string line = _director.PickLine(_mind.Spot.Cast, _moment);
             if (string.IsNullOrEmpty(line)) return;
             gate.Spoke(now);
-            _lastLine = now;
+            _lastLine = _spokeAt = now;
             var shout = new ShoutInfo(transform, line, ToShoutMood(PersonLines.Mood(_moment)), _tint, BubbleHeight * _size, BubbleSeconds);
             _director.Say(shout, transform.position + Vector3.up * (1.5f * _size), PersonLooks.Get(_mind.Spot.Look).Voice);
         }

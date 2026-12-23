@@ -238,6 +238,14 @@ namespace Shredsquatch.Tests.Editor
             Assert.Less(PersonRules.Score(0f, 20f), PersonRules.Score(0f, -15f), "ahead before behind");
             Assert.IsTrue(float.IsPositiveInfinity(PersonRules.Score(0f, PersonRules.Ahead + 1f)));
             Assert.IsTrue(float.IsPositiveInfinity(PersonRules.Score(0f, -PersonRules.Behind - 1f)));
+
+            Assert.IsTrue(PersonRules.Sudden(0f, 20f, 20f));
+            Assert.IsFalse(PersonRules.Sudden(0f, 60f, 60f), "far ahead");
+            Assert.IsFalse(PersonRules.Sudden(0f, -15f, -15f), "behind");
+            Assert.IsFalse(PersonRules.Sudden(50f, 20f, 20f), "in the next street");
+            Assert.IsTrue(PersonRules.Sudden(0f, -15f, 25f), "a stroller whose way goes on past the rider");
+            Assert.IsTrue(PersonRules.Sudden(0f, 60f, 20f), "or comes back up to them");
+            Assert.IsFalse(PersonRules.Sudden(0f, 60f, 100f));
             Assert.IsTrue(float.IsPositiveInfinity(PersonRules.Score(PersonRules.Across + 1f, 10f)));
 
             // Pairs stay pairs on a phone

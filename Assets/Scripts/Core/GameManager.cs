@@ -243,7 +243,8 @@ namespace Shredsquatch.Core
         {
             if (_currentState != GameState.Playing) return CoffeeSale.None;
 
-            LastSale = CurrentRun.BuyCoffee();
+            // A run nothing gives chase in could be ridden for ever: it never finishes the game
+            LastSale = CurrentRun.BuyCoffee(GameModes.HasSasquatch(_currentMode, CurrentDifficulty));
             if (LastSale == CoffeeSale.SoldAndDone) RecordRun(RunEndReason.Coffee);
 
             SafeExecution.TryInvoke(OnCoffeeSale, LastSale, "OnCoffeeSale");

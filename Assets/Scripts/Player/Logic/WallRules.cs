@@ -51,6 +51,12 @@ namespace Shredsquatch.Player
         /// </summary>
         public static bool IsTop(float normalUp) => normalUp > FaceUp;
 
+        /// <summary>A rider slipping off the edge of something ridden meets its rim with the curve of their feet: up this much, and it is still its top. A rider coming at its side meets it upright (0).</summary>
+        public const float RimUp = 0.3f;
+
+        /// <summary>IsTop for something whose top may be ridden (RidableTop): its rim counts as well.</summary>
+        public static bool IsRidableTop(float normalUp) => normalUp > RimUp;
+
         /// <summary>
         /// The share of a velocity across the ground that goes into the wall, 0 when moving along it or
         /// away. nx, nz: the wall's normal toward the rider, any length.

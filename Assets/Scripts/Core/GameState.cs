@@ -218,10 +218,12 @@ namespace Shredsquatch.Core
         /// <summary>
         /// Ask for a coffee: judged on the run as it stands (CoffeeRules.Judge) and, if it is sold,
         /// paid for. The coin bonus and the lifetime coins go by CoinsCollected and lose nothing.
+        /// mayFinish false: a coffee like any other, however far the run has come.
         /// </summary>
-        public CoffeeSale BuyCoffee()
+        public CoffeeSale BuyCoffee(bool mayFinish = true)
         {
             CoffeeSale sale = CoffeeRules.Judge(CoinsHeld, Distance, TrickScore);
+            if (sale == CoffeeSale.SoldAndDone && !mayFinish) sale = CoffeeSale.Sold;
             if (sale == CoffeeSale.Sold || sale == CoffeeSale.SoldAndDone)
             {
                 CoinsSpent += CoffeeRules.Price;

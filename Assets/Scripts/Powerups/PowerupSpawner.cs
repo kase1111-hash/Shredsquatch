@@ -169,8 +169,9 @@ namespace Shredsquatch.Powerups
             }
             else
             {
-                // Repellent only spawns after Sasquatch
-                if (GameManager.Instance.CurrentRun.Distance >= Constants.Sasquatch.SpawnDistance)
+                // Repellent only spawns after Sasquatch, and where there is one
+                GameManager gm = GameManager.Instance;
+                if (gm.CurrentRun.Distance >= Constants.Sasquatch.SpawnDistance && GameModes.HasSasquatch(gm.CurrentMode, gm.CurrentDifficulty))
                 {
                     prefab = _repellentPrefab;
                 }

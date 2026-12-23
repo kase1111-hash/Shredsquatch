@@ -278,7 +278,7 @@ namespace Shredsquatch.Modes
                 bool over = beside < TrafficSim.RiderRadius && past < TrafficSim.RiderRadius;
 
                 bool there = !onSnow && ((body.Deck.enabled && over)
-                    || (at.y > CarDeck.Top(shape) - DeckUnder && beside < DeckBeside && past < DeckAhead));
+                    || (at.y > CarDeck.HeightAt(shape, at.z) - DeckUnder && beside < DeckBeside && past < DeckAhead));
                 if (there != body.Deck.enabled) body.Deck.enabled = there;
                 any |= there;
 

@@ -413,7 +413,7 @@ namespace Shredsquatch.Player
         /// </summary>
         public void HandleObstacleHit(GameObject obstacle, Vector3 contactPoint, Vector3 normal, float currentSpeed)
         {
-            if (WallRules.IsTop(normal.y) && obstacle != null && obstacle.GetComponentInParent<RidableTop>() != null) return;
+            if (WallRules.IsRidableTop(normal.y) && obstacle != null && obstacle.GetComponentInParent<RidableTop>() != null) return;
             HandleObstacleHit(obstacle, contactPoint, currentSpeed);
         }
 

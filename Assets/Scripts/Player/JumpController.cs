@@ -262,13 +262,14 @@ namespace Shredsquatch.Player
             // Release jump
             if (_isCharging && _input.JumpReleased)
             {
-                if (CanJumpNow())
+                if (CanJumpNow() && !(hop && JumpRules.Share(_chargeTime) < 1f))
                 {
                     ReleaseJump();
                 }
                 else if (hop)
                 {
-                    // Released in a mogul hop: the jump waits for the touchdown
+                    // Released in a mogul hop: the jump waits for the touchdown. Just off the crest too, unless
+                    // it is a full one: a smaller jump is measured off the slope, and there is none in the air
                     _hopReleaseAt = Time.time;
                 }
                 else

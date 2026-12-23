@@ -28,9 +28,6 @@ namespace Shredsquatch.Npc
         // Who gets a body is settled this often, not every frame (s)
         private const float SettleSeconds = 0.2f;
 
-        /// <summary>Nobody comes out of nowhere this near ahead of the rider (m), unless the rider has.</summary>
-        private const float SuddenAhead = 38f, SuddenAcross = 40f;
-
         private const float CheerRange = 40f, StreetReach = 45f;
         private const int HighQuality = 2;
         private const string LitShader = "Universal Render Pipeline/Lit";
@@ -388,13 +385,16 @@ namespace Shredsquatch.Npc
                     free++;
                     continue;
                 }
-                float score = PersonRules.Score((float)(person.Mind.X - x), (float)(person.Mind.Z - z));
+                float px = (float)(person.Mind.X - x), pz = (float)(person.Mind.Z - z);
+                // Knocked over: not taken away before they are up again and have said so
+                if (person.HasToGetUp && pz > -PersonRules.BehindDown && pz <= 0f && Math.Abs(px) <= PersonRules.Across) continue;
+                float score = PersonRules.Score(px, pz);
                 if (float.IsPositiveInfinity(score))
                 {
                     person.Leave();
                     free++;
                 }
-                else if (score > worstScore)
+                else if (score > worstScore && !person.IsTalking(Time.time))
                 {
                     worstScore = score;
                     worst = person;
@@ -434,7 +434,8 @@ namespace Shredsquatch.Npc
                 PersonSpot spot = _spots[i];
                 float dx = (float)(spot.X - x), dz = (float)(spot.Z - z), s = PersonRules.Score(dx, dz);
                 if (s >= score) continue;
-                if (!_fresh && dz > -12f && dz < SuddenAhead && Math.Abs(dx) < SuddenAcross) continue;
+                // Nobody comes out of nowhere near the rider, unless the rider has
+                if (!_fresh && PersonRules.Sudden(dx, dz, spot.Activity == PersonActivity.Walk ? (float)(spot.WalkToZ - z) : dz)) continue;
                 if (IsOut(spot.Key)) continue;
                 score = s;
                 best = i;
@@ -455,7 +456,8 @@ namespace Shredsquatch.Npc
         {
             for (int i = 0; i < _people.Count; i++)
             {
-                if (!_people[i].IsActive) return _people[i];
+                // Not one whose words still hang there: the bubble would go over to somebody else
+                if (!_people[i].IsActive && !_people[i].IsTalking(Time.time)) return _people[i];
             }
             return _people.Count < pool ? NewBody() : null;
         }

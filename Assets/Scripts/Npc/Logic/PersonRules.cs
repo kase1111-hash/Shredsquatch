@@ -15,6 +15,9 @@ namespace Shredsquatch.Npc
         /// <summary>They are there from this far ahead of the rider to this far behind, and this far to either side.</summary>
         public const float Ahead = 115f, Behind = 22f, Across = 62f;
 
+        /// <summary>Somebody knocked over stays this far behind, until they are up and have said so (m).</summary>
+        public const float BehindDown = 70f;
+
         /// <summary>One that is near is not sent away for one that is a little nearer: only from this far off (m).</summary>
         public const float KeepWithin = 45f;
 
@@ -95,6 +98,18 @@ namespace Shredsquatch.Npc
             if (dz > Ahead || dz < -Behind || across > Across) return float.PositiveInfinity;
             return (dz >= 0f ? dz : -3f * dz) + 0.7f * across;
         }
+
+        /// <summary>
+        /// True where somebody who was not there a moment ago would be seen to appear out of nothing: near
+        /// the rider and anywhere from just behind to ahead. dz to dzEnd is the stretch they may turn up on:
+        /// a stroller may be anywhere along the way.
+        /// </summary>
+        public static bool Sudden(float dx, float dz, float dzEnd)
+        {
+            return Math.Max(dz, dzEnd) > -SuddenBehind && Math.Min(dz, dzEnd) < SuddenAhead && Math.Abs(dx) < SuddenAcross;
+        }
+
+        private const float SuddenBehind = 12f, SuddenAhead = 38f, SuddenAcross = 40f;
 
         /// <summary>With the light tree line half of the street's places are used: these, four keys (a whole pair) at a time.</summary>
         public static bool KeptWhenLight(int key)

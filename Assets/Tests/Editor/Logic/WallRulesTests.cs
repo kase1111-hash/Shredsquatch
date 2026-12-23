@@ -72,6 +72,11 @@ namespace Shredsquatch.Tests.Editor
             Assert.That(WallRules.IsTop(WallRules.FaceUp), Is.False);
             Assert.That(WallRules.IsTop(0f), Is.False, "its door");
             Assert.That(WallRules.IsTop(-1f), Is.False);
+
+            // Slipping off the edge of a car's roof the feet meet its rim at 0.41; riding at its side, upright
+            Assert.That(WallRules.IsRidableTop(0.4f), Is.True, "a car's rim");
+            Assert.That(WallRules.IsRidableTop(0.05f), Is.False, "its door");
+            Assert.That(WallRules.IsRidableTop(-1f), Is.False);
             Assert.That(WallRules.IsFace(0.4f, 0.3f, 0.3f), Is.False, "the edge of a step the controller climbs");
             Assert.That(WallRules.IsFace(0.2f, 0.4f, 0.3f), Is.True, "the edge of a ledge it does not");
         }
