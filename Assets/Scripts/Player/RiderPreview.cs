@@ -59,8 +59,8 @@ namespace Shredsquatch.Player
         private static readonly Vector3 HeadCamera = new Vector3(0f, 0.16f, 1.05f);     // from the head
         private const float HeadTargetHeight = 0.05f;
         private const float CloseNearClip = 0.15f;
-        private static readonly Vector3 ClothesCamera = new Vector3(0f, 1f, 3.05f);
-        private const float ClothesTargetHeight = 0.84f;
+        private static readonly Vector3 ClothesCamera = new Vector3(0f, 1.05f, 3.55f);
+        private const float ClothesTargetHeight = 0.93f;
 
         // The board alone stands on its tail, as far off as shows the whole of it
         private const float BoardHeight = 1f;
