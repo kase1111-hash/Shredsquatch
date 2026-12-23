@@ -22,16 +22,16 @@ namespace Shredsquatch.UI
 
         // The throwing toys' hints (ToyHints). There is no crosshair button on the screen, so the
         // throw hint teaches throwing, aiming and the view only
-        public const string ToyThrow = "Tap THROW to throw - hold it and drag to aim";
+        public const string ToyThrow = "THROW: tap short, hold far. Drag it to aim";
         public const string ToyView = "VIEW swaps to the chase view";
-        public const string ToyStun = "Hold THROW and drag to look back\nHit the Sasquatch with a throw to daze it";
+        public const string ToyStun = "Hold THROW and drag to look back\nA long throw at the Sasquatch dazes it";
 
         /// <summary>THROW's label while a finger on it drags the view round to aim.</summary>
         public const string AimLabel = "AIM";
 
         // The menus' footers (GameFlowUI): the title's controls and toys, and how to work each page
         public const string TitleControls = "Thumb: steer, up tucks, down brakes    JUMP: tap to hop, hold for more";
-        public const string TitleToyControls = "Drag to look    Tap THROW, or hold and drag to aim    VIEW: chase view";
+        public const string TitleToyControls = "Drag to look    THROW: tap short, hold far, drag to aim    VIEW: camera";
         public const string TitleNav = "Tap to choose      Tap < or > to change it";
         public const string PauseNav = "Tap RESUME to ride on      RESTART and END RUN take two taps";
         public const string ResultsNav = "Tap RIDE AGAIN or MENU";

@@ -46,6 +46,8 @@ namespace Shredsquatch.Tests.Editor
             {
                 StringAssert.Contains(key, ToyHints.ThrowAndAim);
             }
+            StringAssert.Contains("tap short, hold far", ToyHints.ThrowAndAim, "how hard it goes is how long it is held");
+            StringAssert.Contains("hold a throw", ToyHints.Stun, "a tap falls short of the Sasquatch");
             foreach (string key in new[] { "C", "R3", "V", "SELECT" })
             {
                 StringAssert.Contains(key, ToyHints.CrosshairAndView);

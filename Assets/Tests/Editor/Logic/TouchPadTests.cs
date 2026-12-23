@@ -1,6 +1,7 @@
 using System;
 using NUnit.Framework;
 using Shredsquatch.Player;
+using Shredsquatch.Throwing;
 using Shredsquatch.UI;
 using Shredsquatch.UI.Layout;
 
@@ -453,6 +454,54 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void ATap_TossesShort_AHeldFingerThrowsFar_AndNeverGoesBeforeTheLift()
+        {
+            float Lift(float seconds, bool aiming, out bool aimed)
+            {
+                TouchPad pad = Pad();
+                float x = CentreX(ThrowRect), y = CentreY(ThrowRect);
+                pad.FingerDown(4, x, y);
+                if (aiming) pad.FingerMove(4, x - 60f, y);
+                for (int i = 0; i < (int)Math.Round(seconds / Dt); i++)
+                {
+                    TouchCommands held = pad.Step(Dt);
+                    Assert.IsFalse(held.ThrowPressed, "it waits for the lift, however long");
+                    Assert.IsTrue(held.ThrowCharging, "the arm is drawn back");
+                }
+                pad.FingerUp(4, aiming ? x - 60f : x, y);
+                TouchCommands lifted = pad.Step(Dt);
+                Assert.IsTrue(lifted.ThrowPressed);
+                Assert.IsFalse(lifted.ThrowCharging);
+                aimed = lifted.AimHeld;
+                return lifted.ThrowStrength;
+            }
+
+            Assert.AreEqual(0f, Lift(0f, false, out _), "down and up between two frames");
+            Assert.AreEqual(0f, Lift(0.1f, false, out _), "a tap");
+            Assert.AreEqual(ThrowCharge.Strength(0.3f), Lift(0.3f, false, out _), 0.01f);
+            Assert.That(ThrowCharge.Strength(0.3f), Is.InRange(0.4f, 0.7f), "about half way");
+            Assert.AreEqual(1f, Lift(0.6f, false, out bool quick), "held: a full throw");
+            Assert.IsFalse(quick);
+            Assert.AreEqual(1f, Lift(3f, true, out bool aimed), "taking its time to aim keeps it full");
+            Assert.IsTrue(aimed);
+            Assert.AreEqual(ThrowCharge.Strength(0.2f), Lift(0.2f, true, out _), 0.01f, "a quick aimed throw is a lighter one");
+        }
+
+        [Test]
+        public void ASecondThrow_StartsItsOwnCharge()
+        {
+            TouchPad pad = Pad();
+            Down(pad, 4, ThrowRect);
+            for (int i = 0; i < 60; i++) pad.Step(Dt);
+            Up(pad, 4, ThrowRect);
+            Assert.AreEqual(1f, pad.Step(Dt).ThrowStrength);
+            Down(pad, 4, ThrowRect);
+            pad.Step(Dt);
+            Up(pad, 4, ThrowRect);
+            Assert.AreEqual(0f, pad.Step(Dt).ThrowStrength);
+        }
+
+        [Test]
         public void DraggingThrowFarEnough_Aims_TurnsTheView_AndThrowsSteadyOnTheLift()
         {
             TouchPad pad = Pad();
@@ -496,6 +545,8 @@ namespace Shredsquatch.Tests.Editor
             TouchCommands commands = pad.Step(Dt);
             Assert.IsTrue(commands.ThrowPressed);
             Assert.IsTrue(commands.ThrowHeld);
+            Assert.AreEqual(1f, commands.ThrowStrength, "a pellet goes at full speed");
+            Assert.IsFalse(commands.ThrowCharging, "and charges nothing");
 
             commands = pad.Step(Dt);
             Assert.IsFalse(commands.ThrowPressed);

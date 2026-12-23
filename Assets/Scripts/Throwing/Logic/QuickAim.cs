@@ -25,7 +25,22 @@ namespace Shredsquatch.Throwing
         /// <summary>The view's forward must keep at least this much across the ground (within about 75 degrees of level) to give a direction; else the travel line turned by the look stands in.</summary>
         public const float MinViewAcross = 0.25f;
 
-        /// <summary>The mark: MarkBase metres out at rest, MarkPerSpeed metres more for each m/s along the line, between MarkMin and MarkMax.</summary>
+        /// <summary>
+        /// A snowball's mark (SnowballMark), metres out: TossMark at rest for a quick tap, TossMark +
+        /// FullMark for a full throw, and TossLead (a tap) to FullLead (a full throw) metres more for
+        /// each m/s along the line, so it lands ahead of a rider going its way at any speed.
+        /// </summary>
+        public const float TossMark = 8f;
+        public const float FullMark = 40f;
+        public const float TossLead = 0.75f;
+        public const float FullLead = 1f;
+
+        /// <summary>
+        /// The line the cone is built round, and (twice as far) the pellets' mark: MarkBase metres out
+        /// at rest, MarkPerSpeed metres more for each m/s along the line, between MarkMin and MarkMax.
+        /// The cone's line does not go by the strength, so the assist looks in the same place whatever
+        /// the throw.
+        /// </summary>
         public const float MarkBase = 26f;
         public const float MarkPerSpeed = 0.3f;     // metres per (m/s)
         public const float MarkMin = 18f;
@@ -66,6 +81,24 @@ namespace Shredsquatch.Throwing
         public const float ConeMinRange = 2f;
         public const float ConeRange = 70f;
         public const float SasquatchConeRange = 120f;
+
+        /// <summary>
+        /// How far a snowball's strength lets the cone reach (Reach): ReachPast metres past its mark for
+        /// a tap, all of the cone for a full throw. A target past that is thrown towards, but the ball
+        /// comes down at its own mark.
+        /// </summary>
+        public const float ReachPast = 6f;
+
+        /// <summary>A snowball steered onto something standing still gets there within this long (s), or goes at full speed.</summary>
+        public const float AssistSeconds = 1f;
+
+        /// <summary>
+        /// A snowball thrown back past the rider, or off to the side, also has to make up for the way
+        /// the rider carries it: it goes fast enough to reach its mark within TossSeconds (a tap)
+        /// to FullSeconds (a full throw).
+        /// </summary>
+        public const float TossSeconds = 1.2f;
+        public const float FullSeconds = 1.8f;
 
         /// <summary>Above or below the line: within ConeVerticalDegrees, no less than ConeNearHeight and no more than ConeMaxHeight metres.</summary>
         public const float ConeVerticalDegrees = 20f;
@@ -140,7 +173,76 @@ namespace Shredsquatch.Throwing
             return Turned(travel, Wrap(lookYaw));
         }
 
-        /// <summary>How far out the mark is (metres across the ground) for a rider moving speedAlong m/s along the line (negative when the line points back); twice that for pellets.</summary>
+        /// <summary>
+        /// How far out a snowball of this strength comes down (metres across the ground from the feet)
+        /// for a rider moving speedAlong m/s along the line (one moving the other way counts as
+        /// standing): 8 to 48 m at rest, 21 to 65 m at 60 km/h. Not a number counts as full strength.
+        /// </summary>
+        public static float SnowballMark(float speedAlong, float strength)
+        {
+            float s = Share(strength);
+            return TossMark + FullMark * s + (TossLead + (FullLead - TossLead) * s) * Forward(speedAlong);
+        }
+
+        /// <summary>
+        /// How fast a snowball of this strength leaves the hand (m/s, before the carry) along a unit
+        /// heading across the ground, from a rider moving at velocity: ThrowTuning.SpeedShare of the full
+        /// speed, or as fast as it takes to outrun the rider going its way (ThrowTuning.OutrunShare), or
+        /// to make up for the carry when it goes back or off to the side (TossSeconds). Never more than
+        /// the full speed, which a full throw always has.
+        /// </summary>
+        public static float SnowballSpeed(Float3 velocity, Float3 heading, float strength)
+        {
+            float s = Share(strength);
+            float along = velocity.X * heading.X + velocity.Z * heading.Z;
+            float speed = ThrowTuning.SnowballSpeed * ThrowTuning.SpeedShare(s);
+            speed = MathF.Max(speed, ThrowTuning.OutrunShare * Forward(along) + ThrowTuning.OutrunLight + ThrowTuning.OutrunFull * s);
+
+            // Up or down the slope the rider is going down, as far as its motion tells
+            float flat = velocity.X * velocity.X + velocity.Z * velocity.Z;
+            float rise = flat > MinTravelSpeed * MinTravelSpeed ? Math.Clamp(velocity.Y * along / flat, -MarkMaxRise, MarkMaxRise) : 0f;
+            float mark = SnowballMark(along, s);
+            float seconds = TossSeconds + (FullSeconds - TossSeconds) * s;
+            float needed = SpeedToArrive(new Float3(heading.X * mark, rise * mark, heading.Z * mark),
+                velocity * -ThrowTuning.CarryShare, ThrowTuning.SnowballGravity, seconds);
+            if (needed > speed) speed = needed;     // (false for NaN)
+            return MathF.Min(speed, ThrowTuning.SnowballSpeed);
+        }
+
+        /// <summary>How far along its line a throw of this strength, whose own mark is mark metres out, is steered onto a target: range is the cone's (ConeRange, SasquatchConeRange).</summary>
+        public static float Reach(float mark, float strength, float range)
+        {
+            float s = Share(strength);
+            float light = MathF.Min(mark + ReachPast, range);
+            return light + (range - light) * s;
+        }
+
+        /// <summary>
+        /// How fast a snowball that is steered onto a target within its reach leaves the hand. Onto
+        /// anything moving, at full speed whatever the strength, as the lead is only as good as the
+        /// flight is short; onto something standing still at the strength's own speed (own), or what it
+        /// takes to be there within AssistSeconds.
+        /// </summary>
+        public static float AssistSpeed(float own, Float3 offset, Float3 targetVelocity, Float3 carry)
+        {
+            if (targetVelocity.Length > 0.1f) return ThrowTuning.SnowballSpeed;
+            float needed = SpeedToArrive(offset, Float3.Zero - carry, ThrowTuning.SnowballGravity, AssistSeconds);
+            return MathF.Min(needed > own ? needed : own, ThrowTuning.SnowballSpeed);
+        }
+
+        /// <summary>The launch speed that puts a throw on something offset away, drifting by drift m/s as the throw sees it, exactly seconds later.</summary>
+        public static float SpeedToArrive(Float3 offset, Float3 drift, float gravity, float seconds)
+        {
+            float inverse = 1f / seconds;
+            return new Float3(offset.X * inverse + drift.X, offset.Y * inverse + drift.Y + 0.5f * gravity * seconds,
+                offset.Z * inverse + drift.Z).Length;
+        }
+
+        // A strength held to 0-1 (not a number: full, as ThrowTuning.SpeedShare has it), and the part of a speed that goes the throw's way
+        private static float Share(float strength) => float.IsNaN(strength) ? 1f : Math.Clamp(strength, 0f, 1f);
+        private static float Forward(float speedAlong) => speedAlong > 0f && !float.IsInfinity(speedAlong) ? speedAlong : 0f;
+
+        /// <summary>How far out the cone's line is taken to (metres across the ground) for a rider moving speedAlong m/s along the line (negative when the line points back); twice that is a full pellet's mark.</summary>
         public static float MarkDistance(float speedAlong, bool pellets)
         {
             float along = float.IsNaN(speedAlong) || float.IsInfinity(speedAlong) ? 0f : speedAlong;
@@ -149,13 +251,13 @@ namespace Shredsquatch.Throwing
         }
 
         /// <summary>
-        /// The mark for a throw of this strength (0 the lightest pull of the right trigger, 1 full):
-        /// MarkDistance brought in by the throw's speed share (ThrowTuning.SpeedShare), so a light
-        /// pull lobs short. At strength 1 it is MarkDistance exactly.
+        /// The mark for a pellet of this strength (0 a light pull of the right trigger, 1 full):
+        /// MarkDistance brought in by its speed share (ThrowTuning.SpeedShare). At strength 1 it is
+        /// MarkDistance exactly.
         /// </summary>
-        public static float MarkDistance(float speedAlong, bool pellets, float strength)
+        public static float PelletMark(float speedAlong, float strength)
         {
-            return MarkDistance(speedAlong, pellets) * ThrowTuning.SpeedShare(strength);
+            return MarkDistance(speedAlong, true) * ThrowTuning.SpeedShare(strength);
         }
 
         /// <summary>

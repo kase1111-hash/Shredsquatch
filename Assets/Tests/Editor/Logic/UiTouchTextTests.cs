@@ -77,6 +77,8 @@ namespace Shredsquatch.Tests.Editor
             StringAssert.Contains(throwing, TouchText.ToyThrow);
             StringAssert.Contains(throwing, TouchText.ToyStun);
             StringAssert.Contains(throwing, TouchText.TitleToyControls);
+            StringAssert.Contains("tap short, hold far", TouchText.ToyThrow);
+            StringAssert.Contains("tap short, hold far", TouchText.TitleToyControls);
             StringAssert.Contains(view, TouchText.ToyView);
             StringAssert.Contains(view, TouchText.TitleToyControls);
 

@@ -35,8 +35,18 @@ namespace Shredsquatch.Player
         /// <summary>A finger is turning the view (looking round or aiming a throw), moving or not.</summary>
         public bool Looking;
 
+        /// <summary>A throw goes this frame: the finger came off THROW (snowballs), or went down on it (pellets).</summary>
         public bool ThrowPressed;
+
+        /// <summary>Pellets keep firing, or a snowball goes this frame.</summary>
         public bool ThrowHeld;
+
+        /// <summary>How hard a throw that goes this frame is, 0-1: a snowball by how long the finger was on THROW (ThrowCharge.Strength), a pellet 1.</summary>
+        public float ThrowStrength;
+
+        /// <summary>A finger is on THROW with a snowball to let go: the arm is drawn back.</summary>
+        public bool ThrowCharging;
+
         public bool AimHeld;
 
         /// <summary>The view button went down this frame.</summary>
@@ -45,8 +55,15 @@ namespace Shredsquatch.Player
         /// <summary>
         /// -1 (left) or 1 (right) on the frame the stick has been held out at the rim long enough
         /// to start a deep carve that way (TouchPad.CarveHold), else 0. A press, as a bumper's
-        /// (PlayerInput.BumperPressed); the carve itself is SnowboardPhysics' to keep or end.
+        /// (PlayerInput.BumperPressed); the carve then lasts while CarveHeld stays on that side.
         /// </summary>
         public int CarvePressed;
+
+        /// <summary>
+        /// -1 (left) or 1 (right) while the stick is out past TouchPad.CarveRelease that way, on the
+        /// snow or off it, else 0. As a bumper held (PlayerInput.CarveHeld): it keeps a deep carve
+        /// going but never starts one.
+        /// </summary>
+        public int CarveHeld;
     }
 }

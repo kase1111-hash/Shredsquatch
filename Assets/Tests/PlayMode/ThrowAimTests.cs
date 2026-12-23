@@ -15,8 +15,8 @@ namespace Shredsquatch.Tests.PlayMode
 {
     /// <summary>
     /// Throws with the F key from a rider riding a bare mountain built in code. A quick throw goes
-    /// along the rider's travel and comes down about 30 m out, in either view, through a glance
-    /// aside and through a spin; a look turned well away throws the way the view looks, as the
+    /// along the rider's travel and comes down near for a tap and far for a held one, in either view,
+    /// through a glance aside and through a spin; a look turned well away throws the way the view looks, as the
     /// view is drawn in the throw's own frame; the cone picks a runner near the line (or one on
     /// the rider's tail when looking back) and leads it, but not one behind a wall; an aimed throw
     /// into the sky goes along the aim line; in first person the ball is on screen in the frame it
@@ -217,19 +217,43 @@ namespace Shredsquatch.Tests.PlayMode
             }
         }
 
-        /// <summary>Press the throw key and let it go. The throw leaves in the frame after the press; this returns the frame after that.</summary>
+        /// <summary>Hold the throw key until the throw goes by itself, fully charged. Returns the frame after it left.</summary>
         private IEnumerator Throw()
+        {
+            yield return ThrowHeldFor(2f);
+            Assert.AreEqual(1f, _thrower.LastThrow.Strength, 1e-3f, "held, F throws at full strength");
+        }
+
+        /// <summary>A quick tap of the throw key: the shortest toss.</summary>
+        private IEnumerator Tap()
+        {
+            yield return ThrowHeldFor(0f);
+            Assert.Less(_thrower.LastThrow.Strength, 0.1f, "a tap is a light toss");
+        }
+
+        /// <summary>
+        /// Hold the throw key for so many seconds (at least a frame), or until the throw goes by itself.
+        /// A throw leaves in the LateUpdate of the frame that reads the key let go; this returns the
+        /// frame after that.
+        /// </summary>
+        private IEnumerator ThrowHeldFor(float seconds)
         {
             ClearOtherTargets();
             int before = _thrower.LastThrow.Frame;
 
             Press(_keyboard[Key.F], queueEventOnly: true);
-            yield return null;          // read in this frame's Update: the throw is due, and leaves in its LateUpdate
+            yield return null;
+            float until = Time.time + seconds;
+            while (_thrower.LastThrow.Frame == before && Time.time < until)
+            {
+                ClearOtherTargets();        // the mountain goes on building while the key is held
+                yield return null;
+            }
             Release(_keyboard[Key.F], queueEventOnly: true);
             yield return null;
+            if (_thrower.LastThrow.Frame == before) yield return null;
 
             Assert.AreNotEqual(before, _thrower.LastThrow.Frame, "the key should have thrown");
-            Assert.AreEqual(1f, _thrower.LastThrow.Strength, 1e-6f, "F throws at full strength");
         }
 
         /// <summary>
@@ -295,7 +319,7 @@ namespace Shredsquatch.Tests.PlayMode
         #region Quick throws
 
         [UnityTest]
-        public IEnumerator AQuickThrow_GoesAlongTheRidersTravel_AndComesDownAboutThirtyMetresOut()
+        public IEnumerator AQuickThrow_GoesAlongTheRidersTravel_AndComesDownFarAhead()
         {
             yield return Ride(false);
             Assert.IsTrue(_view.CameraAtHead, "first person");
@@ -312,18 +336,18 @@ namespace Shredsquatch.Tests.PlayMode
 
         private IEnumerator AQuickThrowGoesAlongTravel()
         {
-            Vector3 moving = Travel();
             _landings = 0;
             yield return Throw();
+            Vector3 moving = Travel();
 
             ProjectileThrower.ThrowRecord thrown = _thrower.LastThrow;
             Assert.AreEqual(ProjectileThrower.ThrowKind.Quick, thrown.Kind);
             Assert.IsFalse(thrown.Assisted, "nothing to steer onto");
             Assert.Less(Vector3.Angle(thrown.Heading, thrown.Travel), 0.5f, "along the rider's travel");
-            Assert.Less(Vector3.Angle(thrown.Travel, moving), 3f, "the way the rider was going");
+            Assert.Less(Vector3.Angle(thrown.Travel, moving), 3f, "the way the rider is going");
 
             Vector3 toMark = thrown.Target - thrown.Origin;
-            Assert.That(Vector3.Dot(toMark, thrown.Heading), Is.InRange(18f, 45f), "the mark is about 30 m out");
+            Assert.That(Vector3.Dot(toMark, thrown.Heading), Is.InRange(45f, 100f), "a full throw's mark is about 60 m out");
             Assert.Less(Across(toMark, thrown.Heading), 0.5f, "on the line");
 
             float until = Time.time + 4f;
@@ -331,7 +355,7 @@ namespace Shredsquatch.Tests.PlayMode
             Assert.AreEqual(1, _landings, "it comes down");
 
             Vector3 toLanding = _landedAt - thrown.Origin;
-            Assert.That(Vector3.Dot(toLanding, thrown.Heading), Is.InRange(12f, 55f), "down on the snow ahead, about where it was put");
+            Assert.That(Vector3.Dot(toLanding, thrown.Heading), Is.InRange(30f, 130f), "down on the snow ahead, about where it was put");
             Assert.Less(Across(toLanding, thrown.Heading), 2f, "near the line");
         }
 
@@ -377,11 +401,12 @@ namespace Shredsquatch.Tests.PlayMode
 
             int before = _thrower.LastThrow.Frame;
             Press(_keyboard[Key.F], queueEventOnly: true);
+            yield return null;
+            Release(_keyboard[Key.F], queueEventOnly: true);
             yield return null;          // this frame's Updates are done: the throw is due, and leaves in its LateUpdate
 
             Vector3 drawnBefore = Flat(_view.ViewCamera.transform.forward);
             _rider.transform.Rotate(0f, 30f, 0f);       // a spin that lands in this very frame
-            Release(_keyboard[Key.F], queueEventOnly: true);
             yield return null;
 
             ProjectileThrower.ThrowRecord thrown = _thrower.LastThrow;
@@ -401,10 +426,11 @@ namespace Shredsquatch.Tests.PlayMode
             int before = _thrower.LastThrow.Frame;
             Press(_keyboard[Key.F], queueEventOnly: true);
             yield return null;
+            Release(_keyboard[Key.F], queueEventOnly: true);
+            yield return null;          // the throw is due
 
             _rider.transform.Rotate(0f, 90f, 0f);       // the board and the rider turned side on, mid-spin
             Vector3 facing = Flat(_rider.transform.forward);
-            Release(_keyboard[Key.F], queueEventOnly: true);
             yield return null;
 
             ProjectileThrower.ThrowRecord thrown = _thrower.LastThrow;
@@ -435,6 +461,71 @@ namespace Shredsquatch.Tests.PlayMode
 
             yield return UntilHit(runner, 3f);
             Assert.AreEqual(1, runner.Hits, "led, the throw meets it");
+        }
+
+        [UnityTest]
+        public IEnumerator ATap_StillLeadsAndHitsARunnerWithinItsReach()
+        {
+            yield return Ride(false);
+            Vector3 travel = Travel();
+            var right = new Vector3(travel.z, 0f, -travel.x);
+            RunningTarget runner = Runner(_rider.transform.position + travel * 16f + right * 1.5f, travel * 6f - right * 3f);
+            yield return null;
+
+            yield return Tap();
+            ProjectileThrower.ThrowRecord thrown = _thrower.LastThrow;
+            Assert.IsTrue(thrown.Assisted, "near enough for a tap");
+            Assert.IsFalse(thrown.Steered);
+            Assert.AreSame(runner, thrown.Picked);
+            Assert.AreEqual(ThrowTuning.SnowballSpeed, thrown.Speed, 1e-3f, "at something moving it goes as fast as ever");
+
+            yield return UntilHit(runner, 3f);
+            Assert.AreEqual(1, runner.Hits, "led, the throw meets it");
+        }
+
+        [UnityTest]
+        public IEnumerator AHalfThrow_LeadsAndHitsARunnerATapCannotReach()
+        {
+            yield return Ride(false);
+            Vector3 travel = Travel();
+            var right = new Vector3(travel.z, 0f, -travel.x);
+            RunningTarget runner = Runner(_rider.transform.position + travel * 40f + right * 2f, travel * 8f - right * 2f);
+            yield return null;
+
+            yield return ThrowHeldFor(0.28f);
+            ProjectileThrower.ThrowRecord thrown = _thrower.LastThrow;
+            Assert.That(thrown.Strength, Is.InRange(0.3f, 0.95f), "about half");
+            Assert.IsTrue(thrown.Assisted);
+            Assert.AreSame(runner, thrown.Picked);
+
+            yield return UntilHit(runner, 3f);
+            Assert.AreEqual(1, runner.Hits, "led, the throw meets it");
+        }
+
+        [UnityTest]
+        public IEnumerator ATapAtARunnerFarOff_GoesTowardsIt_AndFallsShort()
+        {
+            yield return Ride(false);
+            Vector3 travel = Travel();
+            var right = new Vector3(travel.z, 0f, -travel.x);
+            RunningTarget runner = Runner(_rider.transform.position + travel * 60f + right * 6f, Vector3.zero);
+            yield return null;
+
+            _landings = 0;
+            yield return Tap();
+            ProjectileThrower.ThrowRecord thrown = _thrower.LastThrow;
+            Assert.IsFalse(thrown.Assisted, "too far for a tap");
+            Assert.IsTrue(thrown.Steered, "but thrown its way");
+            Assert.AreSame(runner, thrown.Picked);
+            Vector3 towards = Flat(runner.transform.position - thrown.Origin).normalized;
+            Assert.Less(Vector3.Angle(thrown.Heading, towards), 0.5f);
+            Assert.That(Flat(thrown.Target - thrown.Origin).magnitude, Is.InRange(8f, 35f), "to land at a tap's own mark");
+
+            float until = Time.time + 3f;
+            while (_landings == 0 && Time.time < until) yield return null;
+            Assert.AreEqual(1, _landings, "it comes down");
+            Assert.Less(Vector3.Dot(_landedAt - thrown.Origin, thrown.Heading), 45f, "well short of the runner");
+            Assert.AreEqual(0, runner.Hits);
         }
 
         [UnityTest]
@@ -549,24 +640,34 @@ namespace Shredsquatch.Tests.PlayMode
         #region The right trigger
 
         [UnityTest]
-        public IEnumerator ALightPullOfTheTrigger_LobsShortAndSlow()
+        public IEnumerator AQuickTapOfTheTrigger_TossesShort()
         {
             yield return Ride(false);
             Gamepad pad = InputSystem.AddDevice<Gamepad>();
+            ClearOtherTargets();
             int before = _thrower.LastThrow.Frame;
-            yield return PullRT(pad, 0.25f);
+
+            Set(pad.rightTrigger, 1f, queueEventOnly: true);
+            yield return null;
+            yield return null;
+            Assert.AreEqual(before, _thrower.LastThrow.Frame, "it waits to see how long it is held");
+            Assert.IsFalse(_thrower.IsAiming, "charging a throw is not aiming");
+            float going = Vector3.Dot(_physics.Velocity, Travel());
+            Set(pad.rightTrigger, 0f, queueEventOnly: true);
+            yield return null;
+            yield return null;
 
             ProjectileThrower.ThrowRecord thrown = _thrower.LastThrow;
-            Assert.AreNotEqual(before, thrown.Frame, "a light pull should throw");
+            Assert.AreNotEqual(before, thrown.Frame, "let go, it throws");
             Assert.AreEqual(ProjectileThrower.ThrowKind.Quick, thrown.Kind);
-            Assert.AreEqual(0.067f, thrown.Strength, 0.02f, "a quarter pull is nearly the lightest throw");
-            Assert.AreEqual(18.5f, thrown.Speed, 0.5f, "about half of a full throw's 38 m/s");
-            Assert.AreEqual(18.5f, (thrown.Velocity - thrown.Carry).magnitude, 0.6f, "launched at that speed");
-            Assert.That(Flat(thrown.Target - thrown.Origin).magnitude, Is.InRange(8f, 21f), "the mark comes in with it");
+            Assert.Less(thrown.Strength, 0.1f, "a tap to the stop is the lightest toss, not a full throw");
+            Assert.Less(thrown.Speed, 30f, "slower than a full throw's 38 m/s");
+            Assert.AreEqual(thrown.Speed, (thrown.Velocity - thrown.Carry).magnitude, 0.6f, "launched at that speed");
+            Assert.AreEqual(QuickAim.SnowballMark(going, thrown.Strength), Flat(thrown.Target - _rider.transform.position).magnitude, 4f, "a short way ahead");
         }
 
         [UnityTest]
-        public IEnumerator AFullPullOfTheTrigger_ThrowsAsTheKeyDoes()
+        public IEnumerator AFullPullOfTheTrigger_Held_ThrowsAsTheKeyDoes()
         {
             yield return Ride(false);
             Gamepad pad = InputSystem.AddDevice<Gamepad>();
@@ -574,11 +675,11 @@ namespace Shredsquatch.Tests.PlayMode
             yield return PullRT(pad, 1f);
 
             ProjectileThrower.ThrowRecord thrown = _thrower.LastThrow;
-            Assert.AreNotEqual(before, thrown.Frame, "a full pull should throw");
-            Assert.AreEqual(1f, thrown.Strength, 1e-6f);
+            Assert.AreNotEqual(before, thrown.Frame, "a full pull held should throw by itself");
+            Assert.AreEqual(1f, thrown.Strength, 1e-3f);
             Assert.AreEqual(ThrowTuning.SnowballSpeed, thrown.Speed, 0.3f, "the key's own speed");
             Vector3 toMark = thrown.Target - thrown.Origin;
-            Assert.That(Vector3.Dot(toMark, thrown.Heading), Is.InRange(18f, 45f), "the mark is about 30 m out, as for the key");
+            Assert.That(Vector3.Dot(toMark, thrown.Heading), Is.InRange(45f, 100f), "far out, as for the key");
         }
 
         [UnityTest]
@@ -591,7 +692,7 @@ namespace Shredsquatch.Tests.PlayMode
             int last = _thrower.LastThrow.Frame;
             int throws = 0;
             Set(pad.rightTrigger, 0.6f, queueEventOnly: true);
-            float until = Time.time + 1f;
+            float until = Time.time + 1.8f;     // charged in 0.75 s: time for two if it did not wait
             while (Time.time < until)
             {
                 yield return null;
@@ -604,8 +705,34 @@ namespace Shredsquatch.Tests.PlayMode
             }
             Set(pad.rightTrigger, 0f, queueEventOnly: true);
             yield return null;
+            yield return null;
+            if (_thrower.LastThrow.Frame != last) throws++;
 
             Assert.AreEqual(1, throws, "held, the trigger throws once; it must come back before the next");
+        }
+
+        [UnityTest]
+        public IEnumerator AClickHeldFromTheMenu_DoesNotThrowWhenItComesUp()
+        {
+            yield return Ride(false);
+            ClearOtherTargets();
+            int before = _thrower.LastThrow.Frame;
+
+            // The click that starts a run, still down as it starts and let go a moment into it
+            Press(_mouse.leftButton, queueEventOnly: true);
+            yield return null;
+            _manager.StartRun(GameMode.Standard);
+            yield return null;
+            yield return null;
+            Release(_mouse.leftButton, queueEventOnly: true);
+            for (int i = 0; i < 4; i++) yield return null;
+            Assert.AreEqual(before, _thrower.LastThrow.Frame, "the menu's click is not a throw, nor is its coming up");
+
+            Press(_mouse.leftButton, queueEventOnly: true);
+            yield return null;
+            Release(_mouse.leftButton, queueEventOnly: true);
+            for (int i = 0; i < 3; i++) yield return null;
+            Assert.AreNotEqual(before, _thrower.LastThrow.Frame, "the next click is");
         }
 
         [UnityTest]

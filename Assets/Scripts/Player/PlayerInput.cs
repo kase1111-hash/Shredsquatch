@@ -35,9 +35,11 @@ namespace Shredsquatch.Player
         private InputAction _moveStickAction;    // the left stick as one vector: tuck forward, brake back (ControlRules.StickHold)
         private InputAction _bumperLeftAction;   // Q, LB: deep carve on the snow, rodeo in the air
         private InputAction _bumperRightAction;  // E, RB
-        private InputAction _throwPullAction;    // RT as a value: the throw's strength (TriggerPull)
+        private InputAction _throwPullAction;    // RT as a value: how far it is pulled (ThrowCharge, TriggerPull)
 
-        // RT's throw: the pull's own rules, and the highest pull seen since the last frame (OnThrowPull)
+        // The snowball being charged by RT, the throw key or the mouse; RT holding pellets; and the
+        // highest pull seen since the last frame (OnThrowPull)
+        private readonly ThrowCharge _charge = new ThrowCharge();
         private readonly TriggerPull _pull = new TriggerPull();
         private float _pullPeak;
 
@@ -118,6 +120,13 @@ namespace Shredsquatch.Player
         public int BumperHeld { get; private set; }
 
         /// <summary>
+        /// The edge a deep carve is held on this frame: BumperHeld, or with no bumper held the touch
+        /// stick still out near the rim (TouchCommands.CarveHeld). -1 left, 1 right, 0 let go, which
+        /// ends the carve (CarveRules). It never starts one: BumperPressed does.
+        /// </summary>
+        public int CarveHeld { get; private set; }
+
+        /// <summary>
         /// -1 or 1 on the frame a bumper (Q/LB, E/RB) went down, or the touch stick's rim hold fired
         /// (TouchCommands.CarvePressed); 0 otherwise, or with both bumpers down in one frame. On the
         /// snow, SnowboardPhysics latches a deep carve on it; in the air nothing reads it. One frame
@@ -146,10 +155,17 @@ namespace Shredsquatch.Player
 
         // Throwing and the view
         /// <summary>
-        /// A throw went down this frame: F or the left mouse button pressed, the touch THROW button
-        /// tapped, or RT's pull let a throw go (TriggerPull).
+        /// A snowball goes this frame: F, the left mouse button or RT was let go, or held until the
+        /// throw was fully charged (ThrowCharge), or the finger came off the touch THROW button.
+        /// Pellets do not wait for that: ThrowStarted.
         /// </summary>
         public bool ThrowPressed { get; private set; }
+
+        /// <summary>F or the left mouse button went down this frame, or the touch controls threw: toy pellets fire on it.</summary>
+        public bool ThrowStarted { get; private set; }
+
+        /// <summary>A snowball is being charged (F, the left mouse button, RT or the touch THROW held, and it has not gone yet): the arm is drawn back.</summary>
+        public bool ThrowCharging { get; private set; }
 
         /// <summary>
         /// Throw held (toy pellets keep firing): F or the left mouse button held, the touch THROW
@@ -157,18 +173,14 @@ namespace Shredsquatch.Player
         /// </summary>
         public bool ThrowHeld { get; private set; }
 
-        /// <summary>How far RT is pulled this frame, 0-1 (raw, for a HUD meter if wanted).</summary>
+        /// <summary>How far RT is pulled this frame, 0-1 (raw).</summary>
         public float ThrowPull { get; private set; }
 
-        /// <summary>True when this frame's ThrowPressed came from RT alone (not a key, the mouse or touch). ProjectileThrower ignores it for pellets, which RT fires by holding.</summary>
-        public bool ThrowFromTrigger { get; private set; }
-
-        /// <summary>
-        /// How hard this frame's throw goes, 0-1 (ThrowTuning.SpeedShare turns it into a speed): 1 for
-        /// a key, the mouse or touch; the pull's strength when RT let a throw go (TriggerPull); while
-        /// RT alone holds pellets, TriggerPull.Strength of the current pull; 1 otherwise.
-        /// </summary>
+        /// <summary>How hard the snowball that goes this frame is thrown (ThrowPressed), 0-1: 0 a quick tap, 1 held all the way (ThrowCharge). 1 while none goes.</summary>
         public float ThrowStrength { get; private set; } = 1f;
+
+        /// <summary>How hard pellets go this frame, 0-1: TriggerPull.Strength of the pull while RT alone holds them, else 1.</summary>
+        public float PelletStrength { get; private set; } = 1f;
 
         /// <summary>Aim (right mouse, gamepad Y/Triangle) is held down.</summary>
         public bool AimHeld { get; private set; }
@@ -335,8 +347,8 @@ namespace Shredsquatch.Player
             _pauseAction.AddBinding("<Keyboard>/escape");
             _pauseAction.AddBinding("<Gamepad>/start");
 
-            // Throw: left mouse, F (full strength). RT is its own value: how hard it is pulled sets
-            // the throw's strength (TriggerPull); a Button action would fire at the first millimetre
+            // Throw: left mouse, F (each a full pull while held). RT is its own value: how far and how
+            // long it is pulled charges the throw (ThrowCharge)
             _throwAction = new InputAction("Throw", InputActionType.Button);
             _throwAction.AddBinding("<Mouse>/leftButton");
             _throwAction.AddBinding("<Keyboard>/f");
@@ -407,7 +419,8 @@ namespace Shredsquatch.Player
             _throwPullAction?.Disable();
 
             // A pull held when the rider was switched off must come back before it throws
-            _pull.Reset(true);
+            _charge.Reset(true);
+            _pull.Reset();
             _pullPeak = 0f;
             _stickForward = _stickBack = false;
 
@@ -504,8 +517,9 @@ namespace Shredsquatch.Player
         /// Add the touch controls' frame to the keys and gamepad: the stronger steer and spin, a
         /// button held or pressed by either, the touch grab when no key holds one. A flip pushed
         /// on the stick counts as held too, so a lip launch treats it like a held W or S. The
-        /// stick's rim hold is a bumper press (no bumper went down this frame); the touch THROW
-        /// throws at full strength. The touch tuck is read by ResolveTuck.
+        /// stick's rim hold is a bumper press (no bumper went down this frame) and the stick kept out
+        /// a bumper held, for the carve alone (CarveHeld); the touch THROW throws as hard as it was
+        /// held long. The touch tuck is read by ResolveTuck.
         /// </summary>
         private void AddTouchCommands()
         {
@@ -533,18 +547,19 @@ namespace Shredsquatch.Player
                 if (FlipAxis > -1f) FlipAxis = -1f;
             }
             if (BumperPressed == 0 && touch.CarvePressed != 0) BumperPressed = touch.CarvePressed > 0 ? 1 : -1;
+            if (CarveHeld == 0) CarveHeld = touch.CarveHeld;
 
             if (touch.ThrowPressed)
             {
-                ThrowPressed = true;
-                ThrowFromTrigger = false;
-                ThrowStrength = 1f;
+                ThrowPressed = ThrowStarted = true;
+                ThrowStrength = Mathf.Clamp01(touch.ThrowStrength);
             }
             if (touch.ThrowHeld)
             {
                 ThrowHeld = true;
-                ThrowStrength = 1f;
+                PelletStrength = 1f;
             }
+            ThrowCharging |= touch.ThrowCharging;
             AimHeld |= touch.AimHeld;
             ViewToggled |= touch.ViewToggled;
 
@@ -602,8 +617,8 @@ namespace Shredsquatch.Player
         }
 
         /// <summary>
-        /// The throw: F and the left mouse button throw at full strength; RT throws as hard as it
-        /// was pulled (TriggerPull), and holds the pellets on past its pellet line.
+        /// The throw: F, the left mouse button and RT charge a snowball while held and let it go when
+        /// let go (ThrowCharge: a key is a full pull); RT holds the pellets on past its pellet line.
         /// </summary>
         private void ReadThrowInput()
         {
@@ -613,20 +628,29 @@ namespace Shredsquatch.Player
             _pullPeak = 0f;
             ThrowPull = Mathf.Clamp01(now);
 
-            bool fired = false;
-            float strength = 1f;
-            if (Time.deltaTime > 0f) fired = _pull.Step(pull, Time.deltaTime, out strength);
-            else _pull.Reset(true);     // paused: a pull held through the pause must come back first
-
-            bool keyPress = _throwWasPressed;
+            // A key pressed and let go between two frames still counts as down for this one
             bool keyHeld = IsHeld(_throwAction);
-            ThrowPressed = keyPress || fired;
-            ThrowFromTrigger = fired && !keyPress;
+            bool keyDown = _throwWasPressed || keyHeld;
+
+            bool goes = false;
+            float strength = 1f;
+            if (Time.deltaTime > 0f)
+            {
+                goes = _charge.Step(keyDown ? 1f : pull, Time.deltaTime, out strength);
+                _pull.Step(pull);
+            }
+            else
+            {
+                _charge.Reset(true);    // paused: whatever is held through the pause must come back first
+                _pull.Reset();
+            }
+
+            ThrowPressed = goes;
+            ThrowStrength = goes ? strength : 1f;
+            ThrowStarted = _throwWasPressed;
+            ThrowCharging = _charge.Charging;
             ThrowHeld = keyHeld || _pull.PelletsHeld;
-            if (keyPress || keyHeld) ThrowStrength = 1f;
-            else if (fired) ThrowStrength = strength;
-            else if (_pull.PelletsHeld) ThrowStrength = TriggerPull.Strength(ThrowPull);
-            else ThrowStrength = 1f;
+            PelletStrength = !keyDown && _pull.PelletsHeld ? TriggerPull.Strength(ThrowPull) : 1f;
 
             AimHeld = IsHeld(_aimAction);
             CrosshairToggled = _crosshairWasPressed;
@@ -675,6 +699,7 @@ namespace Shredsquatch.Player
             BumperPressed = ControlRules.BumperPressed(_bumperLeftWasPressed, _bumperRightWasPressed);
             if (BumperPressed != 0) _lastBumper = BumperPressed;
             BumperHeld = ControlRules.BumperHeld(EdgeLeftHeld, EdgeRightHeld, _lastBumper);
+            CarveHeld = BumperHeld;
         }
 
         private float _spinCarried;     // mouse pixels past a frame's full speed, for the next (MouseSpin.Take)

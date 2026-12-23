@@ -255,7 +255,7 @@ namespace Shredsquatch.UI.Layout
             s.Text(TitleControls, null, UiPlace.BottomStretch(40f, 118f, 32f),
                 "A/D steer    W/S tuck/brake, flip in air    SPACE jump    Q/E carve/rodeo    1-4 grab    ESC or P pause", 24, UiColors.White, UiAlign.Center);
             s.Text(TitleToyControls, null, UiPlace.BottomStretch(40f, 84f, 30f),
-                "F/LMB throw    RMB aim    C crosshair    V view", 24, UiColors.Ice, UiAlign.Center);
+                "F/LMB throw: tap short, hold far    RMB aim    C crosshair    V view", 24, UiColors.Ice, UiAlign.Center);
             s.Text(TitleNavHint, null, UiPlace.BottomStretch(40f, 48f, 30f),
                 "W/S or stick: choose      A/D: change      ENTER, SPACE or (A): select", 20, UiColors.Dim, UiAlign.Center);
             s.Text(TitleVersion, null, UiPlace.BottomRight(24f, 14f, 320f, 24f), "", 18, UiColors.Dim, UiAlign.Right);
