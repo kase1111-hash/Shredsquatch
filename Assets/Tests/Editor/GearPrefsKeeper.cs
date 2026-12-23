@@ -13,7 +13,8 @@ namespace Shredsquatch.Tests.Editor
         private static readonly string[] Numbers =
         {
             "GearTop", "GearBase", "GearHat", "GearBoots", "GearBindings", "GearStraps", "GearHatColor", "GearHatTrim",
-            "GearJacket", "GearPants", "GearJacketColor", "GearJacketTrim", "GearPantsColor", "GearPantsTrim"
+            "GearJacket", "GearPants", "GearJacketColor", "GearJacketTrim", "GearPantsColor", "GearPantsTrim",
+            "GearRide", "GearBikeFrame", "GearBikeSkis", "GearBikeSeat"
         };
         private static readonly string[] Texts = { "GearTopFit", "GearBaseFit" };
 

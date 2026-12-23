@@ -129,7 +129,8 @@ namespace Shredsquatch.Tests.Editor
                 MenuLayout.BuildReceipt(format), MenuLayout.BuildCredits(format),
                 MenuLayout.BuildGear(format), MenuLayout.BuildHat(format),
                 MenuLayout.BuildTint(format), MenuLayout.BuildPicture(format),
-                MenuLayout.BuildClothes(format), MenuLayout.BuildCurling(format)
+                MenuLayout.BuildClothes(format), MenuLayout.BuildCurling(format),
+                MenuLayout.BuildRide(format), MenuLayout.BuildShop(format)
             };
         }
 
@@ -144,7 +145,8 @@ namespace Shredsquatch.Tests.Editor
                 MenuLayout.BuildReceipt(format, phone), MenuLayout.BuildCredits(format, phone),
                 MenuLayout.BuildGear(format, phone), MenuLayout.BuildHat(format, phone),
                 MenuLayout.BuildTint(format, phone), MenuLayout.BuildPicture(format, phone),
-                MenuLayout.BuildClothes(format, phone), MenuLayout.BuildCurling(format, phone)
+                MenuLayout.BuildClothes(format, phone), MenuLayout.BuildCurling(format, phone),
+                MenuLayout.BuildRide(format, phone), MenuLayout.BuildShop(format, phone)
             };
         }
 
@@ -173,6 +175,8 @@ namespace Shredsquatch.Tests.Editor
                 case "Tint": return MenuLayout.TintItems;
                 case "Picture": return MenuLayout.PictureItems;
                 case "Curling": return MenuLayout.CurlItems;
+                case "Ride": return MenuLayout.RideItems;
+                case "Shop": return MenuLayout.ShopItems;
                 default: return MenuLayout.SettingsItems;
             }
         }
@@ -346,6 +350,8 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(Placement(MenuLayout.BuildPicture()), Placement(wideMenus[10]));
             Assert.AreEqual(Placement(MenuLayout.BuildClothes()), Placement(wideMenus[11]));
             Assert.AreEqual(Placement(MenuLayout.BuildCurling()), Placement(wideMenus[12]));
+            Assert.AreEqual(Placement(MenuLayout.BuildRide()), Placement(wideMenus[13]));
+            Assert.AreEqual(Placement(MenuLayout.BuildShop()), Placement(wideMenus[14]));
 
             // ...and the HUD's format builders are its versions for anything but a phone
             Assert.AreEqual(Placement(HudLayout.Build(UiFormat.Wide)), Placement(HudLayout.Build(UiFormat.Wide, false)));
@@ -703,7 +709,9 @@ namespace Shredsquatch.Tests.Editor
                 { "Clothes", new[] { MenuLayout.ClothesNavHint, MenuLayout.ClothesHint } },
                 { "Tint", new[] { MenuLayout.TintNavHint, MenuLayout.TintHint } },
                 { "Picture", new[] { MenuLayout.PicNavHint, MenuLayout.PicHint } },
-                { "Curling", new[] { MenuLayout.CurlNavHint } }
+                { "Curling", new[] { MenuLayout.CurlNavHint } },
+                { "Ride", new[] { MenuLayout.RideNavHint, MenuLayout.RideHint } },
+                { "Shop", new[] { MenuLayout.ShopNavHint, MenuLayout.ShopHint } }
             };
 
             foreach (Case c in Upright())
@@ -1025,6 +1033,8 @@ namespace Shredsquatch.Tests.Editor
             { MenuLayout.CreditsNavHint, TouchText.CreditsNav },
             { MenuLayout.GearNavHint, TouchText.GearNav },
             { MenuLayout.HatNavHint, TouchText.HatNav },
+            { MenuLayout.RideNavHint, TouchText.RideNav },
+            { MenuLayout.ShopNavHint, TouchText.ShopNav },
             { MenuLayout.TintNavHint, TouchText.TintNav },
             { MenuLayout.PicNavHint, TouchText.PictureNav },
             { MenuLayout.CurlNavHint, TouchText.CurlingNav }
@@ -1204,6 +1214,15 @@ namespace Shredsquatch.Tests.Editor
                     {
                         labels.Add("<  " + mode.ToString().ToUpperInvariant() + "  (LOCKED)  >");
                     }
+                    break;
+                case MenuLayout.TitleRide:
+                    foreach (RideKind ride in System.Enum.GetValues(typeof(RideKind))) labels.Add(BikeShopText.TitleButton(ride));
+                    break;
+                case MenuLayout.ShopYes:
+                    labels.AddRange(new[] { BikeShopText.RideNow, BikeShopText.SwapToBike, BikeShopText.SwapToBoard });
+                    break;
+                case MenuLayout.ShopNo:
+                    labels.AddRange(new[] { BikeShopText.KeepBoard, BikeShopText.RideOn });
                     break;
                 case MenuLayout.TitleQuit:
                     labels.Add(TouchText.ConfirmQuit);

@@ -159,28 +159,28 @@ namespace Shredsquatch.Player
 
         // Throwing and aiming happen in aim space: the chest, turned (relative to the torso) to
         // face where the rider looks. Right hand unless noted.
-        private static readonly Vector3 AimChest = new Vector3(0f, ShoulderHeight, 0f);
-        private static readonly Vector3 ThrowHold = new Vector3(0.2f, 0.07f, 0.45f);       // ready: the glove low in the right of the view
-        private static readonly Vector3 ThrowRelease = new Vector3(0.18f, 0.26f, 0.46f);   // let go ahead at eye height, in the arm's reach
-        private static readonly Vector3 ThrowFollow = new Vector3(0.02f, -0.16f, 0.42f);   // follow through low across the body
-        private static readonly Vector3 RifleGrip = new Vector3(0.17f, 0.02f, 0.32f);      // low in the right of the view
+        internal static readonly Vector3 AimChest = new Vector3(0f, ShoulderHeight, 0f);
+        internal static readonly Vector3 ThrowHold = new Vector3(0.2f, 0.07f, 0.45f);       // ready: the glove low in the right of the view
+        internal static readonly Vector3 ThrowRelease = new Vector3(0.18f, 0.26f, 0.46f);   // let go ahead at eye height, in the arm's reach
+        internal static readonly Vector3 ThrowFollow = new Vector3(0.02f, -0.16f, 0.42f);   // follow through low across the body
+        internal static readonly Vector3 RifleGrip = new Vector3(0.17f, 0.02f, 0.32f);      // low in the right of the view
         private static readonly Vector3 RifleFore = new Vector3(0.17f, -0.005f, 0.55f);    // left hand under the handguard
         private const float MinForeHand = 0.5f;         // of the way to RifleFore: never closer to the grip than this
         private const float ForeArmReach = (UpperArmLength + ForearmLength) * 0.97f;
-        private static readonly Vector3 RecoilKick = new Vector3(0f, 0.025f, -0.06f);
-        private const float ThrowDuration = 0.26f;
-        private const float ThrowReleaseShare = 0.3f;   // of the swing spent reaching the release
-        private const float RecoilDuration = 0.14f;
-        private const float RecoilPitch = 10f;          // muzzle flip, degrees
-        private const float RifleHoldTime = 0.6f;       // the rifle stays up this long after a shot
+        internal static readonly Vector3 RecoilKick = new Vector3(0f, 0.025f, -0.06f);
+        internal const float ThrowDuration = 0.26f;
+        internal const float ThrowReleaseShare = 0.3f;   // of the swing spent reaching the release
+        internal const float RecoilDuration = 0.14f;
+        internal const float RecoilPitch = 10f;          // muzzle flip, degrees
+        internal const float RifleHoldTime = 0.6f;       // the rifle stays up this long after a shot
         private const float AimTwistShare = 0.45f;      // how much of the aim the torso turns with
         private const float MaxAimTwist = 50f;
-        private const float MaxArmYaw = 110f;           // the arm's reach either side of the chest
+        internal const float MaxArmYaw = 110f;           // the arm's reach either side of the chest
         private const float AimHandRate = 30f;          // hands move quicker while aiming
         private const float SwingTwistShare = 0.75f;    // a quick throw turns the shoulders further, and fast
         private const float SwingTwistRate = 20f;
         private const float TwistRate = 8f;
-        private const float HeadYawLimit = 80f;         // the neck's reach either side of the chest
+        internal const float HeadYawLimit = 80f;         // the neck's reach either side of the chest
         private const float HeadTurnSpeed = 720f;       // degrees a second: keeps up with the shoulders, but a look
                                                         // swung round behind turns the head over a moment
         private const float LookRate = 12f;
@@ -1283,7 +1283,7 @@ namespace Shredsquatch.Player
         /// the rifle swings round to the right or behind, as far along it as the left arm reaches,
         /// so the hand stays on the rifle rather than reaching for the air in front of it.
         /// </summary>
-        private static Vector3 ForeHand(Vector3 grip, Quaternion armAim)
+        internal static Vector3 ForeHand(Vector3 grip, Quaternion armAim)
         {
             Vector3 along = armAim * (RifleFore - RifleGrip);
             Vector3 fromShoulder = grip - new Vector3(-ShoulderHalfWidth, ShoulderHeight, 0f);

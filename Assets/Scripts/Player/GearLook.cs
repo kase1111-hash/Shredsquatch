@@ -27,7 +27,7 @@ namespace Shredsquatch.Player
         // A face being fitted may be drawn smaller, to keep up with the finger; never this small
         private const int MinFitWidth = 16;
 
-        private const int SurfaceCount = (int)GearSurface.Pants + 1;
+        private const int SurfaceCount = (int)GearSurface.BikeSeat + 1;
 
         // What is on a face's texture, where it is not the number of a design
         private const int Nothing = -1;
@@ -151,6 +151,10 @@ namespace Shredsquatch.Player
                 case ClothesArt.JacketPart: surface = GearSurface.Jacket; return true;
                 case ClothesArt.JacketTrimPart: surface = GearSurface.JacketTrim; return true;
                 case ClothesArt.PantsPart: surface = GearSurface.Pants; return true;
+                case SnowBikeArt.FramePart: surface = GearSurface.BikeFrame; return true;
+                case SnowBikeArt.SkiPart: surface = GearSurface.BikeSkis; return true;
+                case SnowBikeArt.SeatPart: surface = GearSurface.BikeSeat; return true;
+                case SnowBikeArt.MetalPart: surface = GearSurface.Metal; return true;
                 default: surface = GearSurface.Metal; return false;
             }
         }
@@ -212,6 +216,9 @@ namespace Shredsquatch.Player
                 case GearSurface.Jacket:
                 case GearSurface.JacketTrim: smoothness = 0.25f; break;
                 case GearSurface.Pants: smoothness = 0.2f; break;
+                case GearSurface.BikeFrame: smoothness = 0.55f; break;
+                case GearSurface.BikeSkis: smoothness = 0.45f; break;
+                case GearSurface.BikeSeat: smoothness = 0.3f; break;
                 default: smoothness = 0.1f; break;
             }
             if (material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", smoothness);
@@ -263,6 +270,9 @@ namespace Shredsquatch.Player
                 case GearSurface.Jacket: Dress(_jacket); return;
                 case GearSurface.JacketTrim: SetColor(surface, Hex(GearSettings.GetColor(GearSlot.JacketTrim))); return;
                 case GearSurface.Pants: Dress(_pants); return;
+                case GearSurface.BikeFrame: SetColor(surface, Hex(GearSettings.GetColor(GearSlot.BikeFrame))); return;
+                case GearSurface.BikeSkis: SetColor(surface, Hex(GearSettings.GetColor(GearSlot.BikeSkis))); return;
+                case GearSurface.BikeSeat: SetColor(surface, Hex(GearSettings.GetColor(GearSlot.BikeSeat))); return;
             }
         }
 

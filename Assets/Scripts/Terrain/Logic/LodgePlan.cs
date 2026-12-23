@@ -231,6 +231,13 @@ namespace Shredsquatch.Terrain
         /// <summary>The mat along the coffee counter: standing on it, on the snow, buys a coffee.</summary>
         public const double MatV0 = 566, MatV1 = 590, MatInner = 4, MatOuter = 10, MatHeight = 2;
 
+        /// <summary>
+        /// The snow bike shop: a room of the court's far side, across from the coffee, and the mat before
+        /// it (as high as the coffee's). 10 m of open floor lie between the two mats.
+        /// </summary>
+        public const double BikeShopV0 = 574, BikeShopV1 = 594;
+        public const double BikeMatV0 = 566, BikeMatV1 = 590, BikeMatInner = -6, BikeMatOuter = -10;
+
         /// <summary>The coffee bar's roof reaches this near the lane's centre (m).</summary>
         public const double BarRoofInner = 3.2;
 
@@ -831,7 +838,7 @@ namespace Shredsquatch.Terrain
             }
 
             const double outer = CourtHalf + 8;
-            double[] left = { CourtV, 555, 574, 594, CourtEnd };
+            double[] left = { CourtV, 555, BikeShopV0, BikeShopV1, CourtEnd };
             for (int i = 0; i + 1 < left.Length; i++)
             {
                 double top = F(left[i]) + ShopTop + 0.4;
@@ -847,6 +854,7 @@ namespace Shredsquatch.Terrain
 
             Cover(LodgeFloorKind.Tiles, BarRoofInner, CourtHalf, BarV0, BarV1);
             Cover(LodgeFloorKind.Mat, MatInner + 0.4, MatOuter - 0.4, MatV0, MatV1);
+            Cover(LodgeFloorKind.Mat, BikeMatOuter + 0.4, BikeMatInner - 0.4, BikeMatV0, BikeMatV1);
         }
 
         private void WayOut()
@@ -956,7 +964,7 @@ namespace Shredsquatch.Terrain
             Row(-18, 360, 3, 7, 0);
             Row(29, 226, 3, 6, 0);
             Row(0, 464, 2.5, 5, 2.2);
-            Row(-6, 566, 3, 6, 0);
+            Row(-8, 566, 3, 6, 0);                  // along the bike shop's mat
             Row(0, 622, 3, 6, 0);
         }
 
@@ -1008,6 +1016,14 @@ namespace Shredsquatch.Terrain
         {
             x0 = MatInner;
             x1 = MatOuter;
+            Span(ref x0, ref x1);
+        }
+
+        /// <summary>The bike shop's mat, the same.</summary>
+        public void BikeMat(out double x0, out double x1)
+        {
+            x0 = BikeMatOuter;
+            x1 = BikeMatInner;
             Span(ref x0, ref x1);
         }
     }

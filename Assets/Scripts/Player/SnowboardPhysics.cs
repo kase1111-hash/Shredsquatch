@@ -82,6 +82,8 @@ namespace Shredsquatch.Player
         // The deep carve and the pull (CarveRules), and the wipeout slide (SetWipeoutSlide): while it
         // is on, the body slides along _slideDir at _currentSpeed, and only while MovementLocked
         private CarveState _carve;
+        private RideProfile _ride = RideProfile.Board;
+        private float _steer;                 // the stick as the ride follows it (RideProfile.Steer)
         private bool _slideActive;
         private Vector3 _slideDir = Vector3.forward;   // flat, one long
         private bool _movementLocked;
@@ -293,6 +295,23 @@ namespace Shredsquatch.Player
             _speedScales[i] = BoardSpeed.ClampSource(scale);
             float target = BoardSpeed.Top(MaxSpeedMs, _gradeSmoothed, ScaleProduct());
             if (target > _heldTop) _heldTop = target;   // a rise counts this very frame (a kick from ApplyBoost holds)
+        }
+
+        /// <summary>
+        /// What is being ridden (RideSwitcher): the board unless told otherwise. A ride with no switch
+        /// always faces ahead.
+        /// </summary>
+        public RideProfile Ride
+        {
+            get => _ride;
+            set
+            {
+                _ride = value;
+                _steer = 0f;
+                if (value.HasSwitch || !RidingSwitch) return;
+                RidingSwitch = false;
+                OnSwitchChanged?.Invoke(false);
+            }
         }
 
         /// <summary>The scale last set for that source (1 if never set).</summary>
@@ -723,7 +742,7 @@ namespace Shredsquatch.Player
             if (!_isGrounded) IceAmount = 0f;
             else if (_groundIsIceDeck) IceAmount = 1f;
             else IceAmount = _groundIsTerrain ? SampleIce() : 0f;
-            _grip = IceGrip.Grip(IceAmount);
+            _grip = _ride.Grip(IceGrip.Grip(IceAmount));
         }
 
         private float SampleIce()
@@ -812,7 +831,9 @@ namespace Shredsquatch.Player
             heading = Mathf.Clamp(heading, -_maxHeadingAngle, _maxHeadingAngle);
 
             // Landed facing uphill (an odd number of half turns): now riding the other way round
-            if (turnedRound) RidingSwitch = !RidingSwitch;
+            // (a ride that has no switch hops round instead: the rider's pose sees to it)
+            bool switched = turnedRound && _ride.HasSwitch;
+            if (switched) RidingSwitch = !RidingSwitch;
 
             if (!Mathf.Approximately(heading, yaw))
             {
@@ -821,7 +842,7 @@ namespace Shredsquatch.Player
                 OnHeadingCorrected?.Invoke(Mathf.DeltaAngle(yaw, heading));
             }
 
-            if (turnedRound) OnSwitchChanged?.Invoke(RidingSwitch);
+            if (switched) OnSwitchChanged?.Invoke(RidingSwitch);
         }
 
         /// <summary>
@@ -901,9 +922,10 @@ namespace Shredsquatch.Player
 
             float dt = Time.deltaTime;
             int sideBefore = _carve.Side;
+            _steer = _ride.Steer(_steer, _input.SteerInput, dt);
             var frame = new CarveInput
             {
-                Steer = _input.SteerInput,
+                Steer = _steer,
                 Press = _input.BumperPressed,
                 Hold = _input.CarveHeld,
                 Braking = _input.IsBraking,
@@ -911,7 +933,8 @@ namespace Shredsquatch.Player
                 Grip = _grip,
                 Heading = Mathf.DeltaAngle(0f, transform.eulerAngles.y),
                 MaxHeading = _maxHeadingAngle,
-                TurnSpeed = _turnSpeed,
+                TurnSpeed = _turnSpeed * _ride.TurnShare,
+                TrimLess = _ride.TrimLess,
                 Dt = dt
             };
             CarveStep step = CarveRules.Step(ref _carve, in frame);
@@ -922,7 +945,7 @@ namespace Shredsquatch.Player
 
             // Lean and turn (RiderAnimator puts the board on edge from LeanAngle). With no deep carve
             // and no pull these are the plain steer's, lazier on ice, exactly as before.
-            _currentLeanAngle = Mathf.Lerp(_currentLeanAngle, step.TargetLean, dt * step.LeanRate);
+            _currentLeanAngle = Mathf.Lerp(_currentLeanAngle, step.TargetLean, dt * step.LeanRate * _ride.LeanShare);
             transform.Rotate(0, step.Yaw, 0);
 
             // A deep edge in the snow costs a little speed
@@ -1479,6 +1502,7 @@ namespace Shredsquatch.Player
             _heldTop = BoardSpeed.Top(MaxSpeedMs, 0f, ScaleProduct());   // the scales themselves are kept: only their caller changes them
 
             // A run (or a teleport) starts regular
+            _steer = 0f;
             if (RidingSwitch)
             {
                 RidingSwitch = false;

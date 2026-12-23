@@ -243,6 +243,7 @@ namespace Shredsquatch.UI
                 _gameManager.OnBestDistanceBeaten += HandleBestBeaten;
                 _gameManager.OnCoinCollected += HandleCoinCollected;
                 _gameManager.OnCoffeeSale += HandleCoffeeSale;
+                _gameManager.OnBikeShop += HandleBikeShop;
                 _gameManager.OnTargetScored += HandleTargetScored;
                 HandleStateChanged(_gameManager.CurrentState);
             }
@@ -294,6 +295,7 @@ namespace Shredsquatch.UI
                 _gameManager.OnBestDistanceBeaten -= HandleBestBeaten;
                 _gameManager.OnCoinCollected -= HandleCoinCollected;
                 _gameManager.OnCoffeeSale -= HandleCoffeeSale;
+                _gameManager.OnBikeShop -= HandleBikeShop;
                 _gameManager.OnTargetScored -= HandleTargetScored;
                 _gameManager = null;
             }
@@ -697,6 +699,13 @@ namespace Shredsquatch.UI
             // A sale has its receipt; only a rider short of coins needs telling
             if (sale != CoffeeSale.TooPoor || _gameManager == null) return;
             ShowPrompt(CoffeeText.TooPoor(_gameManager.CurrentRun.CoinsHeld));
+        }
+
+        private void HandleBikeShop(BikeSale has)
+        {
+            // The shop has a page for a rider who can buy; one who cannot yet is told how far off it is
+            if (has != BikeSale.TooPoor || _gameManager == null) return;
+            ShowPrompt(BikeShopText.TooPoor(BikeShopRules.Saved(_gameManager.Progress.Purse, _gameManager.CurrentRun.CoinsHeld)));
         }
 
         private void HandleStateChanged(GameState state)

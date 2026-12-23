@@ -446,7 +446,7 @@ namespace Shredsquatch.Player
             float intoKmh = WallRules.Into(v.x, v.z, normal.x, normal.z) * 3.6f;
             float speedKmh = _physics.CurrentSpeedKmh;
 
-            if (Vulnerable && WallRules.Crashes(intoKmh) && !GrazedInTrick(point))
+            if (Vulnerable && WallRules.Crashes(intoKmh, _physics.Ride.WallCrashKmh) && !GrazedInTrick(point))
             {
                 Vector3 push = Flat(normal).normalized;
                 Vector3 local = transform.InverseTransformDirection(push);
@@ -615,7 +615,7 @@ namespace Shredsquatch.Player
                 _lastGrazeTime = Time.time;
 
                 TriggerPowderSpray(contactPoint);
-                _physics.ApplyBoost((TreeBump.SpeedAfter(speedKmh) - speedKmh) / 3.6f);
+                _physics.ApplyBoost((TreeBump.SpeedAfter(speedKmh, _physics.Ride.BumpCostKmh) - speedKmh) / 3.6f);
                 RunStats run = GameManager.Instance != null ? GameManager.Instance.LiveRun : null;
                 if (run != null) run.NearMisses++;
                 OnGraze?.Invoke();
@@ -647,7 +647,7 @@ namespace Shredsquatch.Player
                 if (Time.time - _lastGrazeTime < GrazeCooldown) return false;
                 _lastGrazeTime = Time.time;
                 TriggerPowderSpray(impactPoint);
-                _physics.ApplyBoost((TreeBump.SpeedAfter(_physics.CurrentSpeedKmh) - _physics.CurrentSpeedKmh) / 3.6f);
+                _physics.ApplyBoost((TreeBump.SpeedAfter(_physics.CurrentSpeedKmh, _physics.Ride.BumpCostKmh) - _physics.CurrentSpeedKmh) / 3.6f);
                 OnGraze?.Invoke();
                 return false;
             }

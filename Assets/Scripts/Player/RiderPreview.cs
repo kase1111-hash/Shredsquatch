@@ -49,6 +49,8 @@ namespace Shredsquatch.Player
         private static readonly Vector3 CameraPosition = new Vector3(0f, 1.08f, 4.5f);
         private static readonly Vector3 CameraTarget = new Vector3(0f, 0.97f, 0f);
         private const float FieldOfView = 30f;
+        private static readonly Vector3 RideCamera = new Vector3(0f, 1.1f, 5f);     // room for a bike's length as it turns
+        private static readonly Vector3 RideTarget = new Vector3(0f, 0.88f, 0f);
         private const float NearClip = 0.5f;
 
         // The close looks. Boots and bindings from the front and above, from as near as leaves both
@@ -105,6 +107,7 @@ namespace Shredsquatch.Player
         // Side-on, a three-quarter view of the rider's front to begin with: the chest turned 30
         // degrees from the camera, the board seen at its full length, the nose to screen right
         private const float StartAngle = -90f;
+        private const float EyeHeight = 1.6f;       // RiderPoseSolver's own
         private const float CarveRate = 0.9f;        // radians per second of the side-to-side sway
 
         // One showcase every few seconds: ride, raise the arm, throw (or fire a burst), lower it
@@ -130,6 +133,9 @@ namespace Shredsquatch.Player
         private float _boardTurn;
         private Camera _camera;
         private RiderPoseSolver _solver;
+        private BikePoseSolver _bikeSolver;
+        private BikeRig _bike;
+        private bool _onBike;
         private RiderBody _body;
         private RiderOutfit _outfit;
         private readonly List<Renderer> _renderers = new List<Renderer>();
@@ -235,6 +241,7 @@ namespace Shredsquatch.Player
                 _time = 0f;
                 _sinceThrow = SnowballRegrowSeconds;
                 _solver.Reset();
+                _bikeSolver.Reset();
                 Frame();
                 Refresh();
                 if (_failed) return;
@@ -298,6 +305,8 @@ namespace Shredsquatch.Player
             _board.localScale = new Vector3(RiderProportions.BoardWidth, RiderProportions.BoardThickness, RiderProportions.BoardLength);
 
             _solver = new RiderPoseSolver();
+            _bikeSolver = new BikePoseSolver(EyeHeight, new RiderPoseSolver());
+            _bike = new BikeRig(_rig, template);
             _body = new RiderBody(_rig, _board, material);
             _outfit = new RiderOutfit(_body, template, false);
 
@@ -346,7 +355,7 @@ namespace Shredsquatch.Player
 
             bool close = View == PreviewView.Feet || View == PreviewView.Head;
             _camera.nearClipPlane = close ? CloseNearClip : NearClip;
-            _camera.backgroundColor = View == PreviewView.Rider ? NoBackdrop : Backdrop;
+            _camera.backgroundColor = Whole ? NoBackdrop : Backdrop;
             _camera.fieldOfView = View == PreviewView.Feet ? FeetFieldOfView : FieldOfView;
             _camera.orthographic = View == PreviewView.Face;
             _camera.orthographicSize = RiderProportions.BoardLength * 0.5f / FaceFill;
@@ -355,6 +364,7 @@ namespace Shredsquatch.Player
             if (alone) Aim(new Vector3(0f, BoardHeight, BoardDistance), new Vector3(0f, BoardHeight, 0f));
             else if (View == PreviewView.Feet) Aim(FeetCamera, new Vector3(0f, FeetTargetHeight, 0f));
             else if (View == PreviewView.Clothes) Aim(ClothesCamera, new Vector3(0f, ClothesTargetHeight, 0f));
+            else if (View == PreviewView.Bike) Aim(RideCamera, RideTarget);
             else Aim(CameraPosition, CameraTarget);
         }
 
@@ -529,7 +539,7 @@ namespace Shredsquatch.Player
             float best = game != null ? game.Progress.BestDistance : 0f;
             RiderSkinType skin = Cosmetics.Resolve(GameSettings.RiderSkin, best);
             ToyColorDefinition toy = Cosmetics.Toy(Cosmetics.Resolve(GameSettings.RiderColor));
-            if (View != PreviewView.Rider && RiderOutfit.LookOf(skin) == RiderLook.ToySoldier) skin = RiderSkinType.Classic;
+            if (!Whole && RiderOutfit.LookOf(skin) == RiderLook.ToySoldier) skin = RiderSkinType.Classic;
 
             // Only one outfit wears the jacket and the pants that are being chosen
             if (View == PreviewView.Clothes) skin = RiderSkinType.Classic;
@@ -539,6 +549,7 @@ namespace Shredsquatch.Player
             try
             {
                 _shootsPellets = Cosmetics.RiderSkin(skin).ShootsPellets;
+                MountRide();
                 bool changed = _outfit.Wear(RiderOutfit.LookOf(skin), RiderOutfit.ToArt(toy.Plastic), RiderOutfit.ToArt(toy.Shade));
                 if (changed) NoShadows();
             }
@@ -552,6 +563,24 @@ namespace Shredsquatch.Player
                 Hook(false);
                 ClearTexture();
             }
+        }
+
+        // The whole figure is in the picture, riding
+        private bool Whole => View == PreviewView.Rider || View == PreviewView.Bike;
+
+        // Only the pages about the bike show it, bought or not: the rest are about the board
+        private bool WantsBike => View == PreviewView.Bike;
+
+        private void MountRide()
+        {
+            bool bike = WantsBike;
+            _bike.Show(bike);
+            _outfit.Ride = bike ? RideKind.SnowBike : RideKind.Snowboard;
+            if (bike == _onBike) return;
+            _onBike = bike;
+            if (bike) _bikeSolver.Reset();
+            else _solver.Reset();
+            NoShadows();
         }
 
         // Every frame while a colour is dragged: only another hat, jacket or pair of pants is something to put on
@@ -579,7 +608,7 @@ namespace Shredsquatch.Player
 
         private void Animate(float dt)
         {
-            if (View == PreviewView.Rider)
+            if (Whole)
             {
                 Ride(dt);
             }
@@ -653,12 +682,12 @@ namespace Shredsquatch.Player
                 {
                     for (int i = 0; i < ShotsAt.Length; i++)
                     {
-                        if (previous < ShotsAt[i] && t >= ShotsAt[i]) _solver.Shoot();
+                        if (previous < ShotsAt[i] && t >= ShotsAt[i]) Shoot();
                     }
                 }
                 else if (previous < ThrowAt && t >= ThrowAt)
                 {
-                    _solver.Throw();
+                    Throw();
                     _sinceThrow = 0f;
                 }
             }
@@ -668,18 +697,31 @@ namespace Shredsquatch.Player
             {
                 Grounded = true,
                 SpeedKmh = 45f,
-                Lean = 9f * carve,
+                Lean = (_onBike ? 18f : 9f) * carve,
                 Steer = 0.7f * carve,
                 Aiming = aiming,
                 Rifle = _shootsPellets
             };
-            RiderPose pose = _solver.Step(input, dt);
+            RiderPose pose = _onBike ? _bikeSolver.Step(input, dt) : _solver.Step(input, dt);
 
             Pose(pose);
+            if (_onBike) _bike.Place(_bikeSolver.Bike);
 
             bool drawn = _shootsPellets && pose.AimWeight > RifleDrawnWeight;
             bool snowball = !_shootsPellets && aiming && pose.AimWeight > SnowballHeldWeight && _sinceThrow >= SnowballRegrowSeconds;
             _outfit.SetGearState(drawn, snowball);
+        }
+
+        private void Shoot()
+        {
+            if (_onBike) _bikeSolver.Shoot();
+            else _solver.Shoot();
+        }
+
+        private void Throw()
+        {
+            if (_onBike) _bikeSolver.Throw();
+            else _solver.Throw();
         }
 
         private RenderTexture EnsureTexture()

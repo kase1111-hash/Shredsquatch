@@ -145,6 +145,10 @@ namespace Shredsquatch.Audio.Synth
         StoneClack,         // two stones meet: a deep, round knock
         StonePush,          // a stone let go: a scrape and a sigh over the ice
 
+        // The snow bike
+        BikeBell,           // its bell, twice: bought, picked, and off at the start of a run
+        BikeClatter,        // it falls over without its rider
+
         // Loops (seamless)
         WindLoop,
         SnowLoop,

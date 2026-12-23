@@ -1,5 +1,12 @@
 namespace Shredsquatch.Core
 {
+    /// <summary>What the rider goes down the mountain on. Saved by number: add new ones at the end.</summary>
+    public enum RideKind
+    {
+        Snowboard = 0,
+        SnowBike = 1    // from the shop at the Alpine Lodge
+    }
+
     /// <summary>The picture on the top of the board. Saved by number: add new ones after the last design, below Picture.</summary>
     public enum BoardTop
     {
@@ -82,7 +89,10 @@ namespace Shredsquatch.Core
         Jacket,
         JacketTrim,
         Pants,
-        PantsTrim
+        PantsTrim,
+        BikeFrame,
+        BikeSkis,
+        BikeSeat
     }
 
     /// <summary>The surfaces of the rider's gear that change with the player's choices: one material each.</summary>
@@ -102,7 +112,10 @@ namespace Shredsquatch.Core
         HatPom,         // the ball on top, in the trim's colour
         Jacket,
         JacketTrim,     // the Classic jacket's ribbing and zip; the others have both colours on Jacket
-        Pants           // both colours: the Classic pair, of one colour, has no trim
+        Pants,          // both colours: the Classic pair, of one colour, has no trim
+        BikeFrame,
+        BikeSkis,       // all four: the frame's two and the ones on the boots
+        BikeSeat        // and the grips
     }
 
     /// <summary>A board design: its name (at most ten letters, for the menu's row) and one line about it.</summary>
@@ -275,8 +288,17 @@ namespace Shredsquatch.Core
                 case GearSlot.JacketTrim: return 0x1F2640;
                 case GearSlot.Pants: return 0x1F2640;
                 case GearSlot.PantsTrim: return 0xF2A03D;
+                case GearSlot.BikeFrame: return 0xE2483D;
+                case GearSlot.BikeSkis: return 0xF2C230;
+                case GearSlot.BikeSeat: return 0x23262E;
                 default: return HatColors[0].Trim;
             }
+        }
+
+        /// <summary>What to ride for a saved choice: the board, unless it is the bike and the bike is owned.</summary>
+        public static RideKind ResolveRide(RideKind chosen, bool bikeUnlocked)
+        {
+            return chosen == RideKind.SnowBike && bikeUnlocked ? RideKind.SnowBike : RideKind.Snowboard;
         }
 
         /// <summary>The top to ride for a saved choice: the choice while it is one, otherwise ALIBI.</summary>

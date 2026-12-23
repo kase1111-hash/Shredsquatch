@@ -15,6 +15,7 @@ namespace Shredsquatch.Core
         private const string HatKey = "GearHat";
         private const string JacketKey = "GearJacket";
         private const string PantsKey = "GearPants";
+        private const string RideKey = "GearRide";
         private const string TopFitKey = "GearTopFit";
         private const string BaseFitKey = "GearBaseFit";
 
@@ -22,7 +23,8 @@ namespace Shredsquatch.Core
         private static readonly string[] ColorKeys =
         {
             "GearBoots", "GearBindings", "GearStraps", "GearHatColor", "GearHatTrim",
-            "GearJacketColor", "GearJacketTrim", "GearPantsColor", "GearPantsTrim"
+            "GearJacketColor", "GearJacketTrim", "GearPantsColor", "GearPantsTrim",
+            "GearBikeFrame", "GearBikeSkis", "GearBikeSeat"
         };
 
         private static bool _loaded;
@@ -31,6 +33,7 @@ namespace Shredsquatch.Core
         private static HatStyle _hat;
         private static JacketStyle _jacket;
         private static PantsStyle _pants;
+        private static RideKind _ride;
         private static string _topFit = string.Empty;
         private static string _baseFit = string.Empty;
         private static readonly bool[] _picked = new bool[ColorKeys.Length];
@@ -120,6 +123,24 @@ namespace Shredsquatch.Core
                 if (_pants == value) return;
                 _pants = value;
                 PlayerPrefs.SetInt(PantsKey, (int)value);
+                Changed?.Invoke();
+            }
+        }
+
+        /// <summary>
+        /// What the player wants to ride. Only a wish: Gear.ResolveRide says what is ridden, which is the
+        /// board until the bike is owned. Reset leaves it alone, as it is not a look.
+        /// </summary>
+        public static RideKind Ride
+        {
+            get { EnsureLoaded(); return _ride; }
+            set
+            {
+                EnsureLoaded();
+                value = Gear.ResolveRide(value, true);
+                if (_ride == value) return;
+                _ride = value;
+                PlayerPrefs.SetInt(RideKey, (int)value);
                 Changed?.Invoke();
             }
         }
@@ -265,6 +286,7 @@ namespace Shredsquatch.Core
             _hat = Gear.Resolve((HatStyle)PlayerPrefs.GetInt(HatKey, (int)HatStyle.OutfitsOwn));
             _jacket = Gear.Resolve((JacketStyle)PlayerPrefs.GetInt(JacketKey, (int)JacketStyle.Classic));
             _pants = Gear.Resolve((PantsStyle)PlayerPrefs.GetInt(PantsKey, (int)PantsStyle.Classic));
+            _ride = Gear.ResolveRide((RideKind)PlayerPrefs.GetInt(RideKey, (int)RideKind.Snowboard), true);
             _topFit = PlayerPrefs.GetString(TopFitKey, string.Empty);
             _baseFit = PlayerPrefs.GetString(BaseFitKey, string.Empty);
             for (int i = 0; i < ColorKeys.Length; i++)

@@ -126,7 +126,7 @@ namespace Shredsquatch.UI.Layout
         #region Sizes
 
         // The rows as they lie: two names in a row are its two halves
-        private static readonly string[][] TitleRows = { new[] { TitlePlay, TitleDifficulty }, new[] { TitleMode }, new[] { TitleGear, TitleSettings }, new[] { TitleQuit } };
+        private static readonly string[][] TitleRows = { new[] { TitlePlay, TitleDifficulty }, new[] { TitleMode }, new[] { TitleGear, TitleSettings }, new[] { TitleRide, TitleQuit } };
         private static readonly string[][] PauseRows = { new[] { PauseResume }, new[] { PauseRestart }, new[] { PauseGear, PauseSettings }, new[] { PauseEnd } };
         private static readonly string[][] GearRows =
         {
@@ -157,10 +157,11 @@ namespace Shredsquatch.UI.Layout
             new[] { PicPick, PicFolder }, new[] { PicZoom }, new[] { PicAcross }, new[] { PicAlong }, new[] { PicTurn, PicFlip }, new[] { PicUse, PicCancel }
         };
 
-        private static readonly string[] ValueRows = { GearTop, GearBase, HatStyle, HatColours, ClothesJacket, ClothesPants, PicPick };
+        private static readonly string[] ValueRows = { GearTop, GearBase, HatStyle, HatColours, ClothesJacket, ClothesPants, PicPick, RideWhat };
         private static readonly string[] ChipRows = 
         {
-            GearBoots, GearBindings, GearStraps, HatMain, HatTrim, ClothesJacketMain, ClothesJacketTrim, ClothesPantsMain, ClothesPantsTrim
+            GearBoots, GearBindings, GearStraps, HatMain, HatTrim, ClothesJacketMain, ClothesJacketTrim, ClothesPantsMain, ClothesPantsTrim,
+            RideFrame, RideSkis, RideSeat
         };
         private static readonly string[] TintBars = { TintHue, TintStrength, TintBright };
         private static readonly string[] PictureBars = { PicZoom, PicAcross, PicAlong };
@@ -297,39 +298,49 @@ namespace Shredsquatch.UI.Layout
             ColourRow(s, "hatMenu", HatMain, "MAIN COLOUR");
             ColourRow(s, "hatMenu", HatTrim, "TRIM COLOUR");
             PlainRow(s, "hatMenu", HatBack, "BACK");
-            PlaceRows(s, HatRows, ItemPitch, ItemHeight, 30);
-            BackSize(s, ItemFont, HatBack);
             RiderPanel(s, "hatPreviewPanel", HatPreview, HatCaption);
+
+            PlaceFiveRows(s, "hat", HatRows, HatBack, HatHint, format, phone);
+            return s;
+        }
+
+        /// <summary>
+        /// A page of five rows, BACK the last, beside the rider: the hat's and the ride's. Expects the
+        /// parts named as GearPage and RiderPanel name them from the prefix.
+        /// </summary>
+        private static void PlaceFiveRows(UiScreen s, string prefix, string[][] rows, string back, string hint, UiFormat format, bool phone)
+        {
+            PlaceRows(s, rows, ItemPitch, ItemHeight, 30);
+            BackSize(s, ItemFont, back);
 
             if (format == UiFormat.Tall)
             {
                 if (!phone)
                 {
-                    PlaceTallRider(s, "hat", HatRowsHeight);
-                    return s;
+                    PlaceTallRider(s, prefix, HatRowsHeight);
+                    return;
                 }
 
                 // Rows a fingertip tall on the smallest phone, growing a little with a longer one
-                s.Move("hatMenu", Band(0f, TallWidth, 0.81f, -875f, 1f, -(TallPhoneTop + TallPhonePanel + 10f)));
-                ShareRows(s, HatRows, TallPhoneSettingFont);
-                BackSize(s, TallPhoneBackFont, HatBack);
+                s.Move(prefix + "Menu", Band(0f, TallWidth, 0.81f, -875f, 1f, -(TallPhoneTop + TallPhonePanel + 10f)));
+                ShareRows(s, rows, TallPhoneSettingFont);
+                BackSize(s, TallPhoneBackFont, back);
                 PhoneRowInsides(s, TallPhoneSettingFont);
-                PlaceTallPhoneRider(s, "hat");
-                HintUnder(s, HatHint, 0.81f, -875f);
+                PlaceTallPhoneRider(s, prefix);
+                HintUnder(s, hint, 0.81f, -875f);
             }
             else if (phone)
             {
-                s.Move("hatMenu", UiPlace.Center(-(WidePhonePreview + ToolGap) * 0.5f, WidePhoneY, SettingsRowsWidth, WidePhoneFiveRows));
-                PlaceRows(s, HatRows, WidePhonePitch, WidePhoneRow, WidePhoneSettingFont);
-                BackSize(s, WidePhoneRowFont, HatBack);
+                s.Move(prefix + "Menu", UiPlace.Center(-(WidePhonePreview + ToolGap) * 0.5f, WidePhoneY, SettingsRowsWidth, WidePhoneFiveRows));
+                PlaceRows(s, rows, WidePhonePitch, WidePhoneRow, WidePhoneSettingFont);
+                BackSize(s, WidePhoneRowFont, back);
                 PhoneRowInsides(s, WidePhoneSettingFont);
-                PlaceWidePhoneRider(s, "hat", (SettingsRowsWidth + ToolGap) * 0.5f, WidePhoneFiveRows);
+                PlaceWidePhoneRider(s, prefix, (SettingsRowsWidth + ToolGap) * 0.5f, WidePhoneFiveRows);
             }
             else
             {
-                PlaceWideRider(s, "hat", UiPlace.Center(PreviewX, SettingsCentreY, PreviewWidth, GearRowsHeight), SettingsCentreY - GearRowsHeight * 0.5f - 30f);
+                PlaceWideRider(s, prefix, UiPlace.Center(PreviewX, SettingsCentreY, PreviewWidth, GearRowsHeight), SettingsCentreY - GearRowsHeight * 0.5f - 30f);
             }
-            return s;
         }
 
         #endregion
@@ -552,7 +563,7 @@ namespace Shredsquatch.UI.Layout
 
         #region Parts
 
-        /// <summary>What all five pages have: the backdrop, the title, the line about the row under the cursor and the footer.</summary>
+        /// <summary>What these pages have: the backdrop, the title, the line about the row under the cursor and the footer.</summary>
         private static void GearPage(UiScreen s, string prefix, string title, string name, string hint, string nav)
         {
             s.Panel(prefix + "Dim", null, UiPlace.Stretch(), UiColors.ScreenDark);

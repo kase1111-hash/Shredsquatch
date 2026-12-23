@@ -4,7 +4,7 @@ using Shredsquatch.Core;
 namespace Shredsquatch.UI
 {
     /// <summary>
-    /// The words of the five gear pages: what the rows show, the line about the row under the cursor
+    /// The words of the gear pages: what the rows show, the line about the row under the cursor
     /// and the caption under the rider. The lines are at most MaxHint characters, which every version
     /// of the pages has room for. No UnityEngine.
     /// </summary>
@@ -58,6 +58,9 @@ namespace Shredsquatch.UI
                 case GearSlot.JacketTrim: return "JACKET TRIM";
                 case GearSlot.Pants: return "PANTS COLOUR";
                 case GearSlot.PantsTrim: return "PANTS TRIM";
+                case GearSlot.BikeFrame: return "FRAME COLOUR";
+                case GearSlot.BikeSkis: return "SKI COLOUR";
+                case GearSlot.BikeSeat: return "SEAT COLOUR";
                 default: return "TRIM COLOUR";
             }
         }
@@ -166,6 +169,9 @@ namespace Shredsquatch.UI
                 case GearSlot.JacketTrim: return "The second colour of the jacket: its pattern, its cuffs or its lining";
                 case GearSlot.Pants: return "The pants' own colour";
                 case GearSlot.PantsTrim: return "The second colour of the pants: their pattern, patches or pockets";
+                case GearSlot.BikeFrame: return "The snow bike's frame and its front fork";
+                case GearSlot.BikeSkis: return "The two skis under the bike and the little ones on your boots";
+                case GearSlot.BikeSeat: return "The seat and the grips you hold on to";
                 default: return "The cuff, the ball on top and the stripes";
             }
         }

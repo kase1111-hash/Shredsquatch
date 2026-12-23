@@ -8,6 +8,7 @@ namespace Shredsquatch.Player
         Feet,       // boots, bindings and straps
         Head,       // the hat
         Clothes,    // the jacket and the pants, from the chin to the board
-        Face        // the board's face flat to the camera, for laying a picture on it
+        Face,       // the board's face flat to the camera, for laying a picture on it
+        Bike        // the whole figure, turning, on the snow bike
     }
 }

@@ -43,7 +43,9 @@ namespace Shredsquatch.Tests.Editor
                 MenuLayout.BuildClothes(),
                 MenuLayout.BuildTint(),
                 MenuLayout.BuildPicture(),
-                MenuLayout.BuildCurling()
+                MenuLayout.BuildCurling(),
+                MenuLayout.BuildRide(),
+                MenuLayout.BuildShop()
             };
         }
 
@@ -444,6 +446,8 @@ namespace Shredsquatch.Tests.Editor
             AssertMenuItems(MenuLayout.BuildCurling(), MenuLayout.CurlGameItems);
             AssertMenuItems(MenuLayout.BuildCurling(), MenuLayout.CurlAskItems);
             AssertMenuItems(MenuLayout.BuildCurling(), MenuLayout.CurlEndItems);
+            AssertMenuItems(MenuLayout.BuildRide(), MenuLayout.RideItems);
+            AssertMenuItems(MenuLayout.BuildShop(), MenuLayout.ShopItems);
         }
 
         private static void AssertMenuItems(UiScreen screen, string[] items)
@@ -483,6 +487,8 @@ namespace Shredsquatch.Tests.Editor
             AssertTextsClearOfItems(MenuLayout.BuildClothes(), MenuLayout.ClothesItems);
             AssertTextsClearOfItems(MenuLayout.BuildTint(), MenuLayout.TintItems);
             AssertTextsClearOfItems(MenuLayout.BuildPicture(), MenuLayout.PictureItems);
+            AssertTextsClearOfItems(MenuLayout.BuildRide(), MenuLayout.RideItems);
+            AssertTextsClearOfItems(MenuLayout.BuildShop(), MenuLayout.ShopItems);
         }
 
         /// <summary>

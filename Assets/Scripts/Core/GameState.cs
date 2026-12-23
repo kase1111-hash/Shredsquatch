@@ -108,6 +108,7 @@ namespace Shredsquatch.Core
         public int TargetsHit;           // snowmen, signs, balloons, tree lights and stuns that paid points
         public int TargetPoints;         // what they paid (already inside TrickScore)
         public int CoinsSpent;           // on coffees; CoinsCollected never goes down
+        public int CoinsSpentOnGear;     // at the bike shop, from this run's own coins
         public int Coffees;
         public int Throws;               // snowballs and pellets thrown
         public int Hits;                 // ...of them, the ones something reacted to
@@ -166,6 +167,7 @@ namespace Shredsquatch.Core
             TargetsHit = 0;
             TargetPoints = 0;
             CoinsSpent = 0;
+            CoinsSpentOnGear = 0;
             Coffees = 0;
             Throws = 0;
             Hits = 0;
@@ -233,7 +235,7 @@ namespace Shredsquatch.Core
         }
 
         /// <summary>The coins still in the rider's pocket: what a coffee is paid from.</summary>
-        public int CoinsHeld => CoinsCollected - CoinsSpent;
+        public int CoinsHeld => CoinsCollected - CoinsSpent - CoinsSpentOnGear;
 
         /// <summary>
         /// Ask for a coffee: judged on the run as it stands (CoffeeRules.Judge) and, if it is sold,
@@ -426,7 +428,9 @@ namespace Shredsquatch.Core
         public int BestCombo;
         public int TotalRuns;
         public float TotalDistance;         // km, all runs
-        public int TotalCoins;
+        public int TotalCoins;              // every coin ever collected: it never goes down
+        public int CoinsPaid;               // ...and what of them has been spent, on anything
+        public bool SnowBikeUnlocked;       // bought at the lodge's shop
         public bool NightModeUnlocked;      // 10km
         public bool AvalancheModeUnlocked;  // 15km
         public bool StormModeUnlocked;      // 20km
@@ -434,6 +438,23 @@ namespace Shredsquatch.Core
         public bool GhostModeUnlocked;      // not by distance: a run ended by the coffee opens it
         public string[] UnlockedSkins = System.Array.Empty<string>();
         public string[] UnlockedTrails = System.Array.Empty<string>();
+
+        /// <summary>The coins saved up over all the runs that are over: what the lodge's bike shop is paid from.</summary>
+        public int Purse => System.Math.Max(0, TotalCoins - CoinsPaid);
+
+        /// <summary>
+        /// Buy the snow bike with the coins saved up and then this run's own (BikeShopRules.Split). False,
+        /// and nothing is taken, when it is already owned or the coins fall short.
+        /// </summary>
+        public bool BuySnowBike(RunStats run)
+        {
+            int held = run != null ? run.CoinsHeld : 0;
+            if (SnowBikeUnlocked || !BikeShopRules.Split(Purse, held, out int fromPurse, out int fromPocket)) return false;
+            CoinsPaid += fromPurse;
+            if (run != null) run.CoinsSpentOnGear += fromPocket;
+            SnowBikeUnlocked = true;
+            return true;
+        }
 
         public PlayerProgress()
         {
@@ -643,6 +664,8 @@ namespace Shredsquatch.Core
             if (run.CoinsCollected > 0 && TotalCoins <= int.MaxValue - run.CoinsCollected)
             {
                 TotalCoins += run.CoinsCollected;
+                // What was spent on the way does not come home
+                CoinsPaid += run.CoinsSpent + run.CoinsSpentOnGear;
             }
 
             return result;

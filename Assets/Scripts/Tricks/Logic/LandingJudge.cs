@@ -115,11 +115,14 @@ namespace Shredsquatch.Tricks
         }
 
         /// <summary>The grade for these errors (the worse counts; NaN is a crash). A plain air (isTrick false) is at best Clean.</summary>
-        public static LandingGrade Grade(float yawError, float tiltError, bool isTrick)
+        public static LandingGrade Grade(float yawError, float tiltError, bool isTrick) => Grade(yawError, tiltError, isTrick, CleanLimit, SketchyLimit);
+
+        /// <summary>The same for a ride with limits of its own (RideProfile).</summary>
+        public static LandingGrade Grade(float yawError, float tiltError, bool isTrick, float cleanLimit, float sketchyLimit)
         {
             float worst = MathF.Max(yawError, tiltError);
-            if (float.IsNaN(worst) || worst > SketchyLimit) return LandingGrade.Crash;
-            if (worst > CleanLimit) return LandingGrade.Sketchy;
+            if (float.IsNaN(worst) || worst > sketchyLimit) return LandingGrade.Crash;
+            if (worst > cleanLimit) return LandingGrade.Sketchy;
             if (worst > StompLimit || !isTrick) return LandingGrade.Clean;
             return LandingGrade.Stomp;
         }
@@ -129,9 +132,10 @@ namespace Shredsquatch.Tricks
         /// judgeYaw false for an air that never became a full spin air; ontoGrind true onto a box,
         /// rail, bench, ledge or cable (then Clean, Judged false, errors 0, Side 1). easy: every landing is
         /// ridden away (Difficulties.TricksCannotWreck), so nothing is graded under Clean; a stomp is still
-        /// a stomp.
+        /// a stomp. cleanLimit, sketchyLimit: the ride's own (RideProfile).
         /// </summary>
-        public static LandingResult Judge(float rotation, float pitch, bool judgeYaw, bool ontoGrind, bool isTrick, bool easy = false)
+        public static LandingResult Judge(float rotation, float pitch, bool judgeYaw, bool ontoGrind, bool isTrick, bool easy = false,
+            float cleanLimit = CleanLimit, float sketchyLimit = SketchyLimit)
         {
             var r = new LandingResult { IsTrick = isTrick, Judged = !ontoGrind, Side = 1 };
             if (ontoGrind) { r.Grade = LandingGrade.Clean; return r; }
@@ -140,7 +144,7 @@ namespace Shredsquatch.Tricks
             r.YawError = MathF.Abs(yaw);
             r.TiltError = MathF.Abs(tilt);
             r.Side = r.YawError >= r.TiltError ? (yaw < 0f ? -1 : 1) : (tilt < 0f ? -1 : 1);
-            r.Grade = Grade(r.YawError, r.TiltError, isTrick);
+            r.Grade = Grade(r.YawError, r.TiltError, isTrick, cleanLimit, sketchyLimit);
             if (easy && (r.Grade == LandingGrade.Sketchy || r.Grade == LandingGrade.Crash)) r.Grade = LandingGrade.Clean;
             return r;
         }
