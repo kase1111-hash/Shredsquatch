@@ -41,6 +41,11 @@ namespace Shredsquatch.Art
         public const string ExitWords = "TO THE SLOPES";
         public static readonly string[] MenuLines = { "MENU", CoffeeWord + " " + CoffeeRules.Price, "HOT AND BIG" };
 
+        /// <summary>Over the snow bike shop, on its mat, and what a bike costs there (BikeShopRules).</summary>
+        public const string BikeWords = "SNOW BIKES";
+        public const string BikeMatWord = "BIKES";
+        public static readonly string BikePriceWords = BikeShopRules.Price.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) + " COINS";
+
         /// <summary>The bar's sign: a letter's cell (m); the letters stand five of them tall.</summary>
         public const float CoffeeCell = 0.36f;
 
@@ -199,6 +204,8 @@ namespace Shredsquatch.Art
                 Must(105, 122, Hearth);
                 Must(LodgePlan.BarV0 - 8, LodgePlan.BarV1, CoffeeBar);
                 Must(LodgePlan.BarV0 - 1, LodgePlan.BarV0 + 1, CoffeeSign);
+                for (int i = 0; i < 3; i++) { int at = i; Must(LodgePlan.BikeShopV0, LodgePlan.BikeShopV1, () => BikeWindow(at)); }
+                Must(LodgePlan.BikeShopV0, LodgePlan.BikeShopV1, BikeShopSign);
                 Must(LodgePlan.ExitV, LodgePlan.ExitV + 2, ExitGate);
                 foreach (LodgeCabin c in p.CabinFronts) { LodgeCabin at = c; Must(at.V0, at.V1, () => Cabin(at)); }
                 foreach (LodgeShop s in p.Shops) { LodgeShop at = s; Must(ShopV0(at), ShopV1(at), () => Shop(at)); }
@@ -424,9 +431,10 @@ namespace Shredsquatch.Art
                         break;
                     case LodgeFloorKind.Rug:
                     case LodgeFloorKind.Mat:
+                        bool bikes = c.Kind == LodgeFloorKind.Mat && (c.X0 + c.X1) * _p.Side < 0;
                         Use(Tone.Cream);
                         Flat(c.X0, c.X1, a, b, 0.1);
-                        Use(Tone.Red);
+                        Use(bikes ? Tone.Teal : Tone.Red);
                         Flat(c.X0 + 0.35, c.X1 - 0.35, first ? a + 0.35 : a, last ? b - 0.35 : b, 0.125);
                         Use(Tone.Mustard);
                         if (c.Kind == LodgeFloorKind.Rug)
@@ -438,7 +446,7 @@ namespace Shredsquatch.Art
                             // The word on the mat reads as the rider comes to it
                             Use(Tone.Cream);
                             double mid = a + (b - a) * 0.5;
-                            WordsLying(CoffeeWord, 0.19f, (c.X0 + c.X1) * 0.5, F(mid) + 0.16, mid, Fall(mid));
+                            WordsLying(bikes ? BikeMatWord : CoffeeWord, bikes ? 0.13f : 0.19f, (c.X0 + c.X1) * 0.5, F(mid) + 0.16, mid, Fall(mid));
                         }
                         break;
                 }
@@ -773,6 +781,7 @@ namespace Shredsquatch.Art
                 Use(Tone.Log);
                 Box(s.X0, s.X1, s.V1 - 0.1, s.V1, f1, s.Top1, Down);
                 Out(face, way, 0, 0.25, s.V0, s.V0 + 0.45, f1, s.Top0);
+                if (s.V0 == LodgePlan.BikeShopV0 && s.MidX * _p.Side < 0) return;      // its front is BikeWindow and BikeShopSign
                 double length = s.V1 - s.V0;
                 int bays = Math.Max(1, (int)Math.Round(length / 5.0));
                 double bay = length / bays;
@@ -1743,6 +1752,108 @@ namespace Shredsquatch.Art
                     }
                 }
             }
+
+            #endregion
+
+            #region The snow bike shop
+
+            private static readonly Tone[] BikeTones = { Tone.Red, Tone.Teal, Tone.Mustard };
+
+            // A show window with a snow bike in it, side on, under a striped awning
+            private void BikeWindow(int i)
+            {
+                int side = -_p.Side, way = -side;
+                double face = side * LodgePlan.CourtHalf, bay = (LodgePlan.BikeShopV1 - LodgePlan.BikeShopV0 - 0.6) / 3;
+                double a = LodgePlan.BikeShopV0 + 0.6 + i * bay + 0.35, b = a + bay - 0.7, mid = (a + b) * 0.5;
+                double sill = F(a) + 0.45, top = F(b) + 3.05;
+                Use(Tone.ShopLight);
+                Panel(face, way, 0.14, a, b, sill, top);
+                Use(Tone.Cream);
+                Box(face, face + way * 0.75, a - 0.1, b + 0.1, F(b) - 0.2, sill, Up | Down | Top | (way > 0 ? Right : Left));
+                Out(face, way, 0, 0.7, a - 0.15, a, sill, top + 0.15);
+                Box(face, face + way * 0.7, b, b + 0.15, sill, top + 0.15, Sides | Top);
+                Out(face, way, 0, 0.7, a - 0.15, b + 0.15, top, top + 0.18, true);
+                Use(BikeTones[(i + 1) % 3]);
+                Panel(face, way, 0.76, a + 0.1, b - 0.1, sill - 0.38, sill - 0.12);
+                Bike(At(face + way * 0.42, sill, mid), 1.7f, BikeTones[i]);
+
+                // The awning
+                double y = top + 1.0, low = top + 0.35, reach = 1.5;
+                int n = _light ? 4 : 8;
+                double step = (b - a + 0.5) / n;
+                var over = new Vec3(way * 0.65f, 1.5f, 0);
+                for (int k = 0; k < n; k++)
+                {
+                    double v0 = a - 0.25 + k * step, v1 = v0 + step;
+                    Use(k % 2 == 0 ? BikeTones[i] : Tone.Cream);
+                    Quad(At(face, y, v0), At(face, y, v1), At(face + way * reach, low, v1), At(face + way * reach, low, v0), over);
+                    Panel(face, way, reach, v0, v1, low - 0.24, low);
+                }
+                Use(BikeTones[i]);
+                double e = a - 0.25, f = b + 0.25;
+                Quad(At(face, y - 0.02, e), At(face, y - 0.02, f), At(face + way * reach, low - 0.02, f), At(face + way * reach, low - 0.02, e), over * -1f);
+                Tri(At(face, y, e), At(face + way * reach, low, e), At(face, low - 0.1, e), new Vec3(0, 0, -1));
+                Quad(At(face, low - 0.1, e), At(face + way * reach, low, e), At(face + way * reach, low - 0.24, e), At(face, low - 0.24, e), new Vec3(0, 0, -1));
+            }
+
+            // A little snow bike along the hill, its nose down it: two skis, a frame, a seat and bars
+            private void Bike(Vec3 foot, float size, Tone tone, float roll = 0f)
+            {
+                _b.Push().Translate(foot.X, foot.Y, foot.Z).RotateZ(roll).Scale(size, size, size);
+                Use(Tone.Mustard);
+                for (int i = 0; i < 2; i++)
+                {
+                    float z = i == 0 ? -0.42f : 0.5f, half = i == 0 ? 0.42f : 0.34f;
+                    _b.Push().Translate(0, 0.03f, z).Box(0.11f, 0.05f, half * 2f).Pop();
+                    _b.Push().Translate(0, 0.075f, z + half + 0.08f).RotateX(-32f).Box(0.11f, 0.045f, 0.2f).Pop();
+                }
+                Use(tone);
+                var crank = new Vec3(0, 0.3f, -0.05f);
+                var seat = new Vec3(0, 0.72f, -0.24f);
+                var head = new Vec3(0, 0.78f, 0.36f);
+                float r = 0.036f;
+                Tube(crank, seat, r, 5);
+                Tube(crank, head, r, 5);
+                Tube(new Vec3(0, 0.66f, -0.2f), head, r, 5);
+                Tube(crank, new Vec3(0, 0.06f, -0.5f), r, 5);
+                Tube(new Vec3(0, 0.66f, -0.2f), new Vec3(0, 0.06f, -0.5f), r, 5);
+                Use(Tone.Metal);
+                Tube(new Vec3(0, 0.06f, 0.52f), new Vec3(0, 1.02f, 0.27f), r, 5);
+                Tube(new Vec3(-0.27f, 1.02f, 0.25f), new Vec3(0.27f, 1.02f, 0.25f), 0.03f, 4);
+                _b.Push().Translate(0, 0.76f, -0.25f).Box(0.15f, 0.09f, 0.36f).Pop();
+                _b.Pop();
+            }
+
+            // On the roof, over the ones up the hill of it: the words, the price, and a bike as big as a sled
+            private void BikeShopSign()
+            {
+                const double v = LodgePlan.BikeShopV0;
+                int side = -_p.Side;
+                double roof = F(v) + LodgePlan.ShopTop + 0.7, centre = side * 12.6, y = F(555) + LodgePlan.ShopTop + 0.7 + 3.2;
+                double half = PropArt.TextWidth(BikeWords, 0.24f) * 0.5 + 0.5, tall = 1.5;
+                Use(Tone.Metal);
+                for (int i = -1; i <= 1; i += 2) Box(centre + i * half * 0.8 - 0.1, centre + i * half * 0.8 + 0.1, v + 0.4, v + 0.6, roof - 0.3, y - tall, Up | Left | Right);
+                Use(Tone.Cream);
+                Box(centre - half - 0.14, centre + half + 0.14, v + 0.3, v + 0.5, y - tall - 0.14, y + tall + 0.14, Sides | Top | Under);
+                Use(Tone.Red);
+                Facing(v + 0.24, centre - half, centre + half, y - tall, y + tall);
+                Use(Tone.Lamp);
+                Words(BikeWords, 0.24f, centre, y + 0.55, v + 0.18, 0);
+                Words(BikePriceWords, 0.15f, centre, y - 0.8, v + 0.18, 0);
+                for (int i = 0; i <= (_light ? 5 : 10); i++)
+                {
+                    double x = centre - half + 2 * half * i / (_light ? 5 : 10);
+                    Bulb(At(x, y + tall + 0.14, v + 0.24), 0.12f);
+                    if (!_light) Bulb(At(x, y - tall - 0.14, v + 0.24), 0.12f);
+                }
+                _b.Push().Translate(X(side * 14.2), Y(y + tall), Z(v + 0.4)).RotateY(side * 62f);
+                Bike(new Vec3(0, 0, 0), 2.6f, Tone.Teal);
+                _b.Pop();
+            }
+
+            #endregion
+
+            #region The way out
 
             private void ExitGate()
             {

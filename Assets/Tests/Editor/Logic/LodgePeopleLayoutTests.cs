@@ -74,6 +74,8 @@ namespace Shredsquatch.Tests.Editor
                             }
                             double inner = (x + hop) * plan.Side;
                             Assert.IsFalse(inner > LodgePlan.MatInner - 0.5 && inner < LodgePlan.MatOuter + 0.5 && v > LodgePlan.MatV0 - 1 && v < LodgePlan.MatV1 + 1, who + " on the mat");
+                            Assert.IsFalse(inner > LodgePlan.BikeMatOuter - 0.5 && inner < LodgePlan.BikeMatInner + 0.5
+                                && v > LodgePlan.BikeMatV0 - 1 && v < LodgePlan.BikeMatV1 + 1, who + " on the bike shop's mat");
                         }
                     }
                     Assert.That(plan.Fences.All(f => LodgePlan.FenceDistance(f, spot.X - plan.CentreX, spot.Z - plan.StartZ) > 0.45));

@@ -276,6 +276,31 @@ namespace Shredsquatch.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator RidingOverTheBikeShopsMat_IsAskedOnceAVisit_AndNeverForACoffee()
+        {
+            yield return Build(500, 620);
+            _manager.Progress.SnowBikeUnlocked = false;
+            var asked = new List<BikeSale>();
+            int coffees = 0;
+            _manager.OnBikeShop += asked.Add;
+            _manager.OnCoffeeSale += _ => coffees++;
+
+            yield return Ride(_plan.Side * -8, 552, 30f);
+            for (int pass = 0; pass < 2; pass++)
+            {
+                Put(_plan.Side * -8, 552, 30f);
+                for (int i = 0; i < 600 && V < 591; i++)
+                {
+                    yield return null;
+                    if (_manager.CurrentState == GameState.Paused) _manager.ResumeGame();     // it could be bought
+                }
+                Assert.GreaterOrEqual(V, 591.0, "it rode on past the shop");
+                Assert.AreEqual(1, asked.Count, "once a visit");
+            }
+            Assert.AreEqual(0, coffees);
+        }
+
+        [UnityTest]
         public IEnumerator ComingBackToTheMat_BuysNoSecondCoffee_UntilTheNextRun()
         {
             yield return Build(500, 620);
