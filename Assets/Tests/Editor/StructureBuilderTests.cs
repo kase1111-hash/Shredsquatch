@@ -290,20 +290,30 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
-        public void Lodge_IsBoxesToCrashIntoAndNothingToRide()
+        public void Lodge_IsBoxesToCrashInto_UnderARoofToRide()
         {
             var lodge = new Structure { Kind = StructureKind.Lodge, CellA = 1, CellB = 4, Side = 1, Yaw = -90f, Variant = 1 };
             GameObject root = Track(StructureBuilder.BuildLodge(in lodge, 2f, null));
             Assert.AreEqual("Lodge_1_4", root.name);
 
             Collider[] colliders = root.GetComponentsInChildren<Collider>(true);
-            Assert.AreEqual(7, colliders.Length, "hall, attic, two roof slabs, deck, chimney and plinth");
+            Assert.AreEqual(10, colliders.Length, "chimney, hall, attic, deck and plinth; two slabs a side of the roof and the deck's railing");
+            int roofs = 0, topped = 0;
             foreach (Collider collider in colliders)
             {
                 Assert.IsInstanceOf<BoxCollider>(collider, collider.name);
                 Assert.IsFalse(collider.isTrigger, collider.name);
+                if (collider.name == "LodgeRoof")
+                {
+                    roofs++;
+                    Assert.AreEqual(ParkFeatureBuilder.GroundLayer, collider.gameObject.layer);
+                    Assert.AreEqual("Untagged", collider.tag);
+                    Assert.AreEqual(0f, RoofDeck.Of(collider).Bounce, "a building has no spring");
+                    continue;
+                }
                 Assert.AreEqual(ObstaclesLayer, collider.gameObject.layer, collider.name + " is on Obstacles, not Ground");
                 Assert.AreEqual("Rock", collider.tag, collider.name);
+                if (collider.GetComponent<RidableTop>() != null) topped++;
                 if (collider.name == "LodgePlinth") continue;
 
                 // Inside the footprint, on the floor or above it
@@ -315,6 +325,24 @@ namespace Shredsquatch.Tests.Editor
                     Assert.GreaterOrEqual(c.y, -1e-3f, where);
                 }
             }
+
+            Assert.AreEqual(5, roofs);
+            Assert.AreEqual(3, topped, "all but the chimney and the plinth are under a roof");
+
+            // Down on it from the sky: the snow by the ridge, the shingles at the eaves
+            Physics.SyncTransforms();
+            for (int side = -1; side <= 1; side += 2)
+            {
+                foreach (float x in new[] { 1f, 5.5f })
+                {
+                    Assert.IsTrue(Physics.Raycast(new Vector3(side * x, 14f, 0f), Vector3.down, out RaycastHit hit, 20f));
+                    Assert.AreEqual("LodgeRoof", hit.collider.name);
+                    Assert.AreEqual(LodgeArt.RoofPitch, Vector3.Angle(Vector3.up, hit.normal), 0.1f);
+                    Assert.That(hit.point.y - LodgeArt.RoofY(x), Is.InRange(-0.01f, 0.32f));
+                }
+            }
+            Assert.IsTrue(Physics.Raycast(new Vector3(0f, 14f, LodgeArt.ChimneyZ), Vector3.down, out RaycastHit chimney, 20f));
+            Assert.AreEqual("Rock", chimney.collider.tag, "the chimney is still one to stay off");
 
             // The plinth hangs from the floor to the depth it was given
             BoxCollider plinth = root.transform.Find("LodgePlinth").GetComponent<BoxCollider>();

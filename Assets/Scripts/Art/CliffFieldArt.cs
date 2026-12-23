@@ -7,8 +7,9 @@ namespace Shredsquatch.Art
     /// <summary>
     /// What stands below the lips of the cliff section besides its trees (CliffField): split boulders and
     /// cabins, and the poles that mark a landing lane on the approach (CliffSectionLayout.Poles). A chunk's
-    /// share is merged into two models: Field, which casts shadows, and Markers, which do not. Solid is a
-    /// light shell of everything a rider can crash into, for one mesh collider; the poles are canes and give way.
+    /// share is merged into two models: Field, which casts shadows, and Markers, which do not. Solid, Walls and
+    /// Roofs are light shells for the mesh colliders: the boulders and the cabins' walls to crash into, and the
+    /// cabins' roofs to ride. The poles are canes and give way.
     ///
     /// The boulders are cheap and angular, a cut hull rather than a ball, since low ones are strewn by the dozen.
     /// </summary>
@@ -27,9 +28,12 @@ namespace Shredsquatch.Art
         /// <summary>How high a marker pole stands over the snow (m).</summary>
         public const float PoleHeight = 7f;
 
-        /// <summary>A cabin's floor stands this far over the snow at its middle, and its roof's ridge this far over the floor (m).</summary>
+        /// <summary>
+        /// A cabin's floor stands this far over the snow at its middle, and its roof's ridge this far over the
+        /// floor (m): as steep as a rider coming down on it can still ride up it (44 degrees; a controller climbs 45).
+        /// </summary>
         public const float FloorLift = 1.1f;
-        public const float RidgeRise = 7.4f;
+        public const float RidgeRise = 6.85f;
 
         // The rock is the faces' own, so they share a material; so is the cabins' chimney and the wall they stand on
         private static readonly ArtColor Rock = new RockFaceSpec().Rock;
@@ -46,7 +50,7 @@ namespace Shredsquatch.Art
 
         private const float WallHalfX = 3.5f, WallHalfZ = 4.4f;
         private const float RoofHalfX = (float)CliffField.CabinHalfX, RoofHalfZ = (float)CliffField.CabinHalfZ;
-        private const float EaveY = 2.35f;
+        private const float EaveY = 2.35f;               // the roof's underside, at the eaves
         private const float RoofThick = 0.5f;
         private const float PlinthDeep = 4.2f;
 
@@ -59,8 +63,11 @@ namespace Shredsquatch.Art
         {
             public ArtModel Field, Markers;
 
-            /// <summary>Loose triangles, three points each, of all there is to crash into.</summary>
+            /// <summary>Loose triangles, three points each: the boulders to crash into.</summary>
             public readonly List<Vec3> Solid = new List<Vec3>();
+
+            /// <summary>The same of the cabins: what stands under their roofs, and the snow on the roofs, which is ridden.</summary>
+            public readonly List<Vec3> Walls = new List<Vec3>(), Roofs = new List<Vec3>();
         }
 
         /// <summary>
@@ -87,7 +94,8 @@ namespace Shredsquatch.Art
                 CliffCabin at = cabins[i];
                 var floor = new Vec3((float)(at.X - originX), (float)ground(at.X, at.Z) + FloorLift, (float)(at.Z - originZ));
                 Merge(built.Field, Cabin(at.Variant), floor, at.Yaw, 1f);
-                AddSolid(built.Solid, CabinShell(), floor, at.Yaw, 1f);
+                AddSolid(built.Walls, CabinShell(), floor, at.Yaw, 1f);
+                AddSolid(built.Roofs, CabinRoof(), floor, at.Yaw, 1f);
             }
 
             for (int i = 0; poles != null && i < poles.Count; i++)
@@ -308,27 +316,45 @@ namespace Shredsquatch.Art
 
         #region Merging
 
-        private static ArtModel _shell;
+        // The walls end this far under the snow on the roof and this far inside its edges, out of the way of a rider on it
+        private const float UnderRoof = 0.45f, InsideRoof = 0.3f;
 
-        // What a cabin is to ride into: the wall it stands on, its walls and its roof, as plain as can be
+        private static ArtModel _shell, _roof;
+
+        // What a cabin is to ride into: the wall it stands on, its walls and its gables, as plain as can be
         private static ArtModel CabinShell()
         {
             if (_shell != null) return _shell;
             var b = new ModelBuilder("CliffCabinShell");
             b.Push().Translate(0f, -PlinthDeep, 0f).TaperedBox(2f * WallHalfX + 0.9f, 2f * WallHalfZ + 0.9f, PlinthDeep + EaveY,
                 2f * WallHalfX + 0.6f, 2f * WallHalfZ + 0.6f).Pop();
-            var eave = new Vec3(RoofHalfX, EaveY, 0f);
+            float eaveX = RoofHalfX - InsideRoof;
+            var eave = new Vec3(eaveX, RoofTop(eaveX) - UnderRoof, 0f);
+            var away = new Vec3(-eave.X, eave.Y, 0f);
+            var top = new Vec3(0f, RidgeRise - UnderRoof, 0f);
+            var z = new Vec3(0f, 0f, RoofHalfZ - InsideRoof);
+            for (int side = -1; side <= 1; side += 2) b.Triangle(eave + z * side, away + z * side, top + z * side, new Vec3(0f, 0f, side));
+            Quad(b, eave - z, eave + z, away + z, away - z, Vec3.Up * -1f);
+            return _shell = b.Build();
+        }
+
+        // And what is ridden: the top of the snow on its two slopes, as the roof is drawn
+        private static ArtModel CabinRoof()
+        {
+            if (_roof != null) return _roof;
+            var b = new ModelBuilder("CliffCabinRoof");
             var top = new Vec3(0f, RidgeRise, 0f);
             var z = new Vec3(0f, 0f, RoofHalfZ);
             for (int side = -1; side <= 1; side += 2)
             {
-                var low = new Vec3(side * eave.X, eave.Y, 0f);
+                var low = new Vec3(side * RoofHalfX, RoofTop(RoofHalfX), 0f);
                 Quad(b, top - z, low - z, low + z, top + z, new Vec3(side, 0.8f, 0f));
-                b.Triangle(eave + z * side, new Vec3(-eave.X, eave.Y, 0f) + z * side, top + z * side, new Vec3(0f, 0f, side));
             }
-            Quad(b, eave - z, eave + z, new Vec3(-eave.X, eave.Y, 0f) + z, new Vec3(-eave.X, eave.Y, 0f) - z, Vec3.Up * -1f);
-            return _shell = b.Build();
+            return _roof = b.Build();
         }
+
+        // The snow's height over the floor, x from the ridge
+        private static float RoofTop(float x) => RidgeRise - (RidgeRise - RoofThick - EaveY) / RoofHalfX * x;
 
         private static void AddSolid(List<Vec3> into, ArtModel shape, Vec3 at, float yaw, float scale)
         {

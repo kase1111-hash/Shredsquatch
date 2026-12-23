@@ -448,7 +448,28 @@ namespace Shredsquatch.Tests.Editor
 
             var solids = new List<CliffArt.RockCollider>();
             LodgeArt.Solids(solids);
-            Assert.AreEqual(6, solids.Count, "hall, attic, two roof slabs, deck and chimney");
+            Assert.AreEqual(4, solids.Count, "chimney, hall, attic and deck");
+            var roofs = new List<CliffArt.RockCollider>();
+            LodgeArt.Roofs(roofs);
+            Assert.AreEqual(5, roofs.Count, "shingles and snow on both sides, and the deck's railing");
+
+            // What stands under a roof stays out of the way of a rider on it; the chimney comes up through it
+            foreach (CliffArt.RockCollider box in solids.GetRange(1, 3))
+            {
+                foreach (Vec3 p in Samples(box))
+                {
+                    if (p.Y < box.Centre.Y + box.HalfSize.Y - Tolerance) continue;
+                    float over = float.NegativeInfinity;
+                    foreach (CliffArt.RockCollider roof in roofs)
+                    {
+                        Vec3 away = p - roof.Centre;
+                        if (Math.Abs(Vec3.Dot(away, roof.Right)) > roof.HalfSize.X + 0.05f || Math.Abs(Vec3.Dot(away, roof.Forward)) > roof.HalfSize.Z + 0.05f) continue;
+                        over = Math.Max(over, roof.HalfSize.Y - Vec3.Dot(away, roof.Up));
+                    }
+                    Assert.GreaterOrEqual(over, 0.2f, $"under no roof at ({p.X}, {p.Y}, {p.Z})");
+                }
+            }
+            solids.AddRange(roofs);
             foreach (CliffArt.RockCollider box in solids)
             {
                 foreach (Vec3 p in Samples(box))

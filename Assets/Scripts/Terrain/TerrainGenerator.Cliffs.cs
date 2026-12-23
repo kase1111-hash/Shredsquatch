@@ -121,7 +121,7 @@ namespace Shredsquatch.Terrain
 
                 case CliffsStep.Solid:
                     work.Step = CliffsStep.Trunks;
-                    CliffFieldSolid.Build(work.Field.Solid, chunk);
+                    CliffFieldSolid.Build(work.Field, chunk);
                     work.Field = null;
                     break;
 

@@ -5,6 +5,7 @@ using NUnit.Framework;
 using UnityEngine;
 using Shredsquatch.Art;
 using Shredsquatch.Lifts;
+using Shredsquatch.Player;
 using Shredsquatch.Procedural;
 using Shredsquatch.Slalom;
 using Shredsquatch.Terrain;
@@ -187,6 +188,20 @@ namespace Shredsquatch.Tests.Editor
                 Assert.AreEqual("Rock", solid.tag);
                 Assert.AreEqual(obstacles, solid.gameObject.layer);
                 Assert.AreEqual(2, solid.GetComponents<BoxCollider>().Length, "legs and hut");
+                Assert.IsNotNull(solid.GetComponent<RidableTop>(), "coming down on either is no crash");
+
+                // The roofs to ride: the hut's always, the housing's only for a rider over it
+                foreach (string name in new[] { LiftDirector.HutRoofName, LiftDirector.HousingRoofName })
+                {
+                    var roof = solid.parent.Find(name).GetComponent<BoxCollider>();
+                    Assert.AreEqual(LayerMask.NameToLayer("Ground"), roof.gameObject.layer, name);
+                    Assert.AreEqual("Untagged", roof.tag, name);
+                    Assert.AreEqual(0f, RoofDeck.Of(roof).Bounce, name);
+                    Assert.AreEqual(name == LiftDirector.HutRoofName, roof.enabled, name + " for a rider on the snow");
+                    Assert.Greater(roof.transform.up.z, 0.04f, name + " falls downhill, whichever way the station faces");
+                    BoxCollider under = solid.GetComponents<BoxCollider>()[name == LiftDirector.HutRoofName ? 1 : 0];
+                    Assert.Greater(roof.transform.localPosition.y - under.center.y - under.size.y * 0.5f, 0.25f, name + " is well clear of what it lies on");
+                }
                 Transform art = solid.parent.Find("Art");
                 Assert.IsNotNull(art);
                 Assert.AreEqual("LiftBeacon", art.Find(LiftArt.BeaconPart).GetComponent<Renderer>().sharedMaterial.name);
@@ -230,6 +245,49 @@ namespace Shredsquatch.Tests.Editor
                 Assert.Less(chair.position.y, 14.76f);
                 Assert.Greater(chair.position.y, 1.5f, "clear of the snow");
             }
+        }
+
+        [Test]
+        public void HousingsAndCabins_AreThereToLandOn_OnlyForARiderOverThem()
+        {
+            LiftLine line = null;
+            for (int t = 0; t < 40 && line == null; t++) LiftLayout.TryGetGondola(42, Settings, t, 0, out line);
+            Assert.IsNotNull(line, "a gondola on seed 42");
+            LiftDirector director = BuiltDirector(line);
+            Transform rider = _made[_made.Count - 1].transform;
+
+            Collider housing = director.RootOf(line).GetComponentsInChildren<Collider>(true).First(c => c.name == LiftDirector.HousingRoofName);
+            Vector3 top = housing.transform.position;
+            rider.position = top + Vector3.up * 2f;
+            Call(director, "Update");
+            Assert.IsTrue(housing.enabled, "coming down on it");
+            rider.position = top + Vector3.down * 0.1f;
+            Call(director, "Update");
+            Assert.IsTrue(housing.enabled, "still there under a board sunk into it a little");
+            rider.position = top + Vector3.down * 1f;
+            Call(director, "Update");
+            Assert.IsFalse(housing.enabled, "not for one who comes in along a cable");
+            rider.position = top + Vector3.down * 0.1f;
+            Call(director, "Update");
+            Assert.IsFalse(housing.enabled, "nor does it come back round them");
+
+            // Half way down the line, among the cabins: none is solid from the snow, the one under a rider is
+            rider.position = new Vector3((float)line.X, 0f, (float)(line.TopZ + line.BottomZ) * 0.5f);
+            Call(director, "Update");
+            Collider[] cabins = director.GetComponentsInChildren<Collider>(true).Where(c => c.name == LiftDirector.CabinRoofName).ToArray();
+            Assert.Greater(cabins.Length, 0);
+            foreach (Collider roof in cabins)
+            {
+                Assert.IsFalse(roof.enabled, "a cabin overhead is drawn only");
+                Assert.IsTrue(roof.GetComponent<Rigidbody>().isKinematic);
+                Assert.AreEqual(0f, RoofDeck.Of(roof).Bounce);
+                Assert.AreEqual(LiftArt.CabinRoof, roof.transform.localPosition.y, 1e-4f);
+            }
+            rider.position = cabins.First(c => c.gameObject.activeInHierarchy).transform.position + Vector3.up;
+            Call(director, "Update");
+            Call(director, "Update");
+            Assert.IsTrue(cabins.OrderBy(c => (c.transform.position - rider.position).sqrMagnitude).First().enabled, "the one under the rider is");
+            foreach (Collider roof in cabins.Where(c => c.enabled)) Assert.Less(roof.transform.position.y, rider.position.y, "and none over them");
         }
 
         [Test]
