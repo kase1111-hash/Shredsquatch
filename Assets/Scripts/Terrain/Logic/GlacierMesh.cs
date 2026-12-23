@@ -13,7 +13,7 @@ namespace Shredsquatch.Terrain
 
     /// <summary>
     /// How the glacier, and the course sections past it, change a chunk's mesh, as pure functions
-    /// of world position: which cells are drawn as ice (the glacier and the boulder field's creeks),
+    /// of world position: which cells are drawn as ice (the glacier, the boulder field's creeks and the frozen lake),
     /// which are left out altogether (the crevasses, and CourseMap.CellHole's), and the triangle
     /// lists that follow. Every cell is judged at its world centre, so the two chunks either side of an
     /// edge always agree and a rebuilt chunk gets the same mesh. Crevasse edges lie on the 4 m
@@ -64,7 +64,7 @@ namespace Shredsquatch.Terrain
 
         /// <summary>
         /// True when some ice may lie between minZ and maxZ (so the chunk there needs a plan): an ice
-        /// field, or the boulder field, whose creeks are ice.
+        /// field, the boulder field, whose creeks are ice, or the frozen lake.
         /// </summary>
         public static bool MayHoldIce(int seed, TerrainFeatureSettings s, double minZ, double maxZ)
         {
@@ -81,6 +81,8 @@ namespace Shredsquatch.Terrain
                 if (!s.Sections) continue;
                 CourseSpan boulders = CourseMap.Span(CourseSection.Boulders, band);
                 if (boulders.Start < maxZ && boulders.End > minZ) return true;
+                CourseSpan lake = CourseMap.Span(CourseSection.Lake, band);
+                if (lake.Start < maxZ && lake.End > minZ) return true;
             }
             return false;
         }
@@ -99,7 +101,7 @@ namespace Shredsquatch.Terrain
         /// there is none, that is IceAmount alone. Across the fades at the ends of a field the
         /// edge is a ragged line: it wanders across the slope in long waves around IceAmount 0.5,
         /// and is decided quad by quad, so the snow gives way to the ice in bites, not along a ruler.
-        /// A creek has no fade: its cells are ice or they are not.
+        /// A creek and the lake have no fade: their cells are ice or they are not.
         /// </summary>
         public static bool IsIce(int seed, TerrainFeatureSettings s, double x, double z)
         {

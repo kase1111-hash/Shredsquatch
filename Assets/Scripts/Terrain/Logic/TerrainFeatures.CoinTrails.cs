@@ -43,7 +43,7 @@ namespace Shredsquatch.Terrain
         /// Adds the coins of the course's trails that stand in the world rectangle [minX, maxX) x
         /// [minZ, maxZ) to output (not cleared first) and returns how many it added: down the middle
         /// of the couloir's gully floors (CourseMap.GullyCentreX) and along the tree line's tunnels
-        /// (their clear line, TreeLineLane.ClearX). Pure: a coin belongs to the rectangle it stands
+        /// (their clear line, TreeLineLane.ClearX), and across the frozen lake (LakeLayout.CoinsInRect). Pure: a coin belongs to the rectangle it stands
         /// in, so neighbouring chunks never both have it, and the seeded stream is never drawn from.
         /// </summary>
         public static int CoinTrailsInRect(int seed, double minX, double minZ, double maxX, double maxZ, List<TrailCoin> output)
@@ -51,6 +51,7 @@ namespace Shredsquatch.Terrain
             if (output == null || !(maxX > minX) || !(maxZ > minZ) || maxZ <= CourseMap.HighCountryZ) return 0;
 
             int before = output.Count;
+            LakeLayout.CoinsInRect(seed, minX, minZ, maxX, maxZ, output);
             int firstCycle = Math.Max(0, CourseMap.CycleOf(minZ));
             int lastCycle = CourseMap.CycleOf(maxZ);
             for (int cycle = firstCycle; cycle <= lastCycle; cycle++)

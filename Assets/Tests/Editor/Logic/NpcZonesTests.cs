@@ -18,12 +18,12 @@ namespace Shredsquatch.Tests.Editor
         private static readonly TerrainFeatureSettings Settings = new TerrainFeatureSettings();
 
         [Test]
-        public void RidersRide_InFiveSections_AndNeverOnTheGlacier_TheCliffs_InTownOrAtTheLodge()
+        public void RidersRide_InSixSections_AndNeverOnTheGlacier_TheCliffs_InTownOrAtTheLodge()
         {
             foreach (CourseSection section in Enum.GetValues(typeof(CourseSection)))
             {
                 bool rides = section == CourseSection.Moguls || section == CourseSection.TreeLine || section == CourseSection.Couloir
-                    || section == CourseSection.Boulders || section == CourseSection.TrickPark;
+                    || section == CourseSection.Boulders || section == CourseSection.TrickPark || section == CourseSection.Lake;
                 Assert.AreEqual(rides, NpcZones.Count(section) > 0, section.ToString());
                 Assert.LessOrEqual(NpcZones.Count(section), NpcSpawnRules.MaxActive);
                 Assert.That(NpcZones.TopSpeed(section), Is.InRange(NpcSteering.MinSpeed, NpcSteering.MaxSpeed));
@@ -98,6 +98,25 @@ namespace Shredsquatch.Tests.Editor
                 {
                     double dx = rock.X - x, dz = rock.Z - z;
                     if (rock.Solid && Math.Sqrt(dx * dx + dz * dz) < rock.Radius + 0.7) return "a boulder";
+                }
+                return null;
+            });
+        }
+
+        [Test]
+        public void TheLake_IsRiddenDownItsSafeLine_ByOneRider()
+        {
+            Assert.AreEqual(1, NpcZones.Count(CourseSection.Lake));
+            Assert.AreEqual(60f, NpcZones.TopSpeed(CourseSection.Lake) * 3.6f, 0.1f);
+            Ride(CourseSection.Lake, (seed, x, z) =>
+            {
+                if (LakeLayout.ThinAt(seed, x, z)) return "thin ice";
+                foreach (LakeAreaKind kind in new[] { LakeAreaKind.Skating, LakeAreaKind.Hockey, LakeAreaKind.CurlingApron, LakeAreaKind.CurlingSheet, LakeAreaKind.Shacks })
+                {
+                    for (int i = 0; i < 3; i++)
+                    {
+                        if (LakeLayout.TryArea(seed, CourseMap.CycleOf(z), LakeLayout.LaneOf(x), kind, i, out LakeArea area) && area.Contains(x, z)) return "the " + kind;
+                    }
                 }
                 return null;
             });

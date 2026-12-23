@@ -59,6 +59,12 @@ namespace Shredsquatch.Sasquatch
         /// </summary>
         public const float SlopeGrade = 0.23f;
 
+        /// <summary>
+        /// Its feet slip on the frozen lake's ice: it runs at this share of its pace there. The lake is nearly flat,
+        /// so a rider has only their speed in hand on it, and this keeps the chase as fair as on the rest of the course.
+        /// </summary>
+        public const float IceScale = 0.9f;
+
         /// <summary>Points for each step passed (ScoreSource.Sweat), whether a Sasquatch is about or not.</summary>
         public const int SweatPointsPerStep = 2000;
 
@@ -277,6 +283,15 @@ namespace Shredsquatch.Sasquatch
             if (!riderDown || p <= tuning.DownPaceMost) return p;
             float up = Pace(km, generation, gap, false, grade, tuning);
             return up > tuning.DownPaceMost ? up : tuning.DownPaceMost;
+        }
+
+        /// <summary>
+        /// What its pace is times where it stands: IceScale on the frozen lake's ice, thin or thick (it is too
+        /// light on its feet to fall in), 1 on any snow and on the glacier.
+        /// </summary>
+        public static float Footing(int seed, TerrainFeatureSettings s, double x, double courseZ)
+        {
+            return CourseMap.SectionAt(courseZ) == CourseSection.Lake && GlacierLayout.IceAmount(seed, s, x, courseZ) > 0 ? IceScale : 1f;
         }
 
         /// <summary>Points for escaping the Sasquatch of this generation.</summary>

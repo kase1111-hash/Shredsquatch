@@ -69,7 +69,7 @@ namespace Shredsquatch.Tests.Editor
             foreach (int seed in Seeds)
             {
                 // The couloir and the tree line of the first two cycles, and the hand-overs between them
-                foreach (double z0 in new[] { 12544.0, 13056, 13568, 14080, 14592, 15104, 22912, 23936, 24448, 24960 })
+                foreach (double z0 in new[] { 13824.0, 14336, 14848, 15360, 15872, 16384, 25472, 26496, 27008, 27520 })
                 {
                     List<TerrainFeatures.TrailCoin> whole = Coins(seed, -640, z0, 640, z0 + 512);
                     List<TerrainFeatures.TrailCoin> again = Coins(seed, -640, z0, 640, z0 + 512);
@@ -209,24 +209,26 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
-        public void Trails_OnlyInTheCouloirAndTheTreeLine()
+        public void Trails_OnlyOnTheLake_InTheCouloirAndTheTreeLine()
         {
             foreach (int seed in Seeds)
             {
                 // Nothing above the high country, whatever the rectangle
                 Assert.AreEqual(0, Coins(seed, -2000, -500, 2000, CourseMap.HighCountryZ).Count);
-                Assert.AreEqual(0, Coins(seed, 100, 13000, 100, 14000).Count, "an empty rectangle");
-                Assert.AreEqual(0, TerrainFeatures.CoinTrailsInRect(seed, -100, 13000, 100, 13500, null), "nowhere to put them");
+                Assert.AreEqual(0, Coins(seed, 100, 14280, 100, 15280).Count, "an empty rectangle");
+                Assert.AreEqual(0, TerrainFeatures.CoinTrailsInRect(seed, -100, 14280, 100, 14780, null), "nowhere to put them");
 
-                int couloir = 0, treeLine = 0;
+                int lake = 0, couloir = 0, treeLine = 0;
                 foreach (TerrainFeatures.TrailCoin c in Coins(seed, -1000, 0, 1000, 40000))
                 {
                     CourseSection section = CourseMap.SectionAt(c.Z);
                     if (section == CourseSection.Couloir) couloir++;
                     else if (section == CourseSection.TreeLine) treeLine++;
+                    else if (section == CourseSection.Lake) lake++;
                     else Assert.Fail($"seed {seed}: a trail coin in the {section} at ({c.X:F1}, {c.Z:F1})");
                 }
                 Assert.Greater(couloir, 100, $"seed {seed}: couloir coins");
+                Assert.Greater(lake, 100, $"seed {seed}: coins on the lake");
                 Assert.Greater(treeLine, 100, $"seed {seed}: tree-line coins");
             }
         }

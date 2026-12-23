@@ -118,19 +118,19 @@ namespace Shredsquatch.Tests.Editor
             }
         }
 
-        /// <summary>The course's own grades, and a harder one: 0.42 and 0.45 drops between the rest, and flats of 0.08.</summary>
+        /// <summary>The course's own grades, and a harder one: 0.42 and 0.45 drops between the rest, and flats of 0.08 and, on the frozen lake, 0.04.</summary>
         private static Slope[] Slopes()
         {
             return new Slope[] { CourseMap.Grade, SteepCourse };
         }
 
-        private static readonly double[] Lengths = { 1200, 1440, 1000, 1400, 1400, 1200, 800, 720, 1200 };
-        private static readonly double[] Grades = { 0.20, 0.23, 0.22, 0.42, 0.23, 0.45, 0.20, 0.08, 0.20 };
+        private static readonly double[] Lengths = { 1200, 1440, 1000, 1280, 1400, 1400, 1200, 800, 720, 1200 };
+        private static readonly double[] Grades = { 0.20, 0.23, 0.22, 0.04, 0.42, 0.23, 0.45, 0.20, 0.08, 0.20 };
 
         private static double SteepCourse(double z)
         {
             if (z < 9000.0) return CourseMap.Grade(z);
-            double along = (z - 9000.0) % 10360.0;
+            double along = (z - 9000.0) % CourseMap.CycleLength;
             int i = 0;
             while (along >= Lengths[i])
             {
@@ -140,6 +140,13 @@ namespace Shredsquatch.Tests.Editor
             double ease = Math.Min(Math.Min(1.0, along / 150.0), Math.Min(1.0, (Lengths[i] - along) / 120.0));
             ease = ease * ease * (3.0 - 2.0 * ease);
             return 0.23 + (Grades[i] - 0.23) * ease;
+        }
+
+        /// <summary>On the frozen lake's ice, where the board keeps its speed on the flat and the Sasquatch slips: both courses have it in the same place.</summary>
+        private static bool OnLakeIce(double z)
+        {
+            double v = z - CourseMap.SectionStart(CourseSection.Lake, Math.Max(0, CourseMap.CycleOf(z)));
+            return v >= LakeLayout.IceFrom && v < LakeLayout.IceTo;
         }
 
         private static double Share(Rider rider, Slope slope, ChaseTuning tuning = null)
@@ -239,7 +246,7 @@ namespace Shredsquatch.Tests.Editor
                     nitro -= Dt;
                     held = BoardSpeed.HoldTop(held, BoardSpeed.Top(120f * KmhToMs, grade, scale), Dt);
                     speed = BoardSpeed.Step(speed, BoardSpeed.SlopeAngle(grade), 15f, tucked, 1.5f, false, 0.5f, false,
-                        held, gold ? SpeedPerks.GoldSkisScale : 1f, Dt, 1f);
+                        held, gold ? SpeedPerks.GoldSkisScale : 1f, Dt, IceGrip.Grip(OnLakeIce(rider) ? 1f : 0f));
                     rider += speed / (1f + grade * grade) * cosWeave * Dt;
 
                     bool planned = falls < who.FallAt.Length && km >= who.FallAt[falls];
@@ -265,6 +272,7 @@ namespace Shredsquatch.Tests.Editor
                 float gap = (float)(rider - sasquatch);
                 gaps?.Add(gap);
                 float target = ChaseRules.Pace(km, cycle.Generation, gap, down, (float)slope(sasquatch), tuning);
+                if (OnLakeIce(sasquatch)) target *= ChaseRules.IceScale;
                 if (repellent > 0f) target *= 0.5f;
 
                 // A snowball stuns it for a second, and not again for a few

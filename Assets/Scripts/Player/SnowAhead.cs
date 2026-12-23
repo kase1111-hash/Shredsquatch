@@ -56,7 +56,8 @@ namespace Shredsquatch.Player
             return any;
         }
 
-        // The x riders belong at down there (a gully's floor, a line between the trunks, a sidewalk, a creek).
+        // The x riders belong at down there (a gully's floor, a line between the trunks, a sidewalk, a creek,
+        // a gate through the thin ice).
         // only: nowhere but round it will do, the gully having walls
         private static bool Line(TerrainGenerator terrain, float x, double fromZ, double z, out float line, out bool only)
         {
@@ -82,6 +83,10 @@ namespace Shredsquatch.Player
                 case CourseSection.Boulders:
                     if (terrain.Features == null || !terrain.Features.Sections) return false;
                     line = (float)BoulderFieldLayout.NearestCreekX(seed, x, z);
+                    return true;
+                case CourseSection.Lake:
+                    if (!LakeLayout.On(terrain.Features)) return false;
+                    line = (float)LakeLayout.NearestOpenX(seed, x, z);
                     return true;
                 default:
                     return false;

@@ -80,7 +80,8 @@ namespace Shredsquatch.Player
         /// couloir round the nearest floor x (CourseMap.NearestFloorX, margin 3), in the tree line round
         /// the nearest clear line (CourseMap.NearestClearX), in town round the nearest safe x
         /// (TownLayout.NearestSafeX: a sidewalk), in the boulder field round the nearest creek that runs right
-        /// through (BoulderFieldLayout.NearestCreekX). feet is where the rider's feet go (the rest
+        /// through (BoulderFieldLayout.NearestCreekX), on the frozen lake round the nearest
+        /// place clear of thin ice and its run-up (LakeLayout.NearestOpenX: a gate). feet is where the rider's feet go (the rest
         /// gap plus RiderRelocation.Lift over the snow). A spot on the far side of a wall or a fence from the
         /// rider (IndoorFloor.WallBetween) only when no other will do. False when none of the 50 spots will.
         /// </summary>
@@ -99,6 +100,8 @@ namespace Shredsquatch.Player
                 else if (section == CourseSection.Town) centreX = TownLayout.NearestSafeX(terrain.Seed, from.x, courseZ);
                 else if (section == CourseSection.Boulders && terrain.Features != null && terrain.Features.Sections)
                     centreX = BoulderFieldLayout.NearestCreekX(terrain.Seed, from.x, courseZ);
+                else if (section == CourseSection.Lake && LakeLayout.On(terrain.Features))
+                    centreX = LakeLayout.NearestOpenX(terrain.Seed, from.x, courseZ);
             }
 
             int groundMask = physics.GroundMask;

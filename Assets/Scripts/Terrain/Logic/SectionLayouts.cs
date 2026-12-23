@@ -3,10 +3,10 @@ using System.Collections.Generic;
 namespace Shredsquatch.Terrain
 {
     /// <summary>
-    /// The layouts of the sections that dress their own ground (BoulderFieldLayout, CliffSectionLayout,
+    /// The layouts of the sections that dress their own ground (BoulderFieldLayout, LakeLayout, CliffSectionLayout,
     /// TrickParkLayout and LodgeLayout), asked all at once: what TerrainFeatures, LiftLayout, the pickups
     /// and the places a rider is put back on need to know. False above the high country, and
-    /// when the settings are missing or switch the course's sections off. None of the four calls
+    /// when the settings are missing or switch the course's sections off. None of them calls
     /// back into any of those.
     /// </summary>
     public static class SectionLayouts
@@ -15,7 +15,7 @@ namespace Shredsquatch.Terrain
         public static bool IsReserved(int seed, TerrainFeatureSettings s, double x, double z)
         {
             return Asked(s, z)
-                && (BoulderFieldLayout.IsReserved(seed, s, x, z) || CliffSectionLayout.IsReserved(seed, s, x, z)
+                && (BoulderFieldLayout.IsReserved(seed, s, x, z) || LakeLayout.IsReserved(seed, s, x, z) || CliffSectionLayout.IsReserved(seed, s, x, z)
                     || TrickParkLayout.IsReserved(seed, s, x, z) || LodgeLayout.IsReserved(seed, s, x, z));
         }
 
@@ -23,7 +23,7 @@ namespace Shredsquatch.Terrain
         public static bool BlocksPark(int seed, TerrainFeatureSettings s, double x, double z)
         {
             return Asked(s, z)
-                && (BoulderFieldLayout.BlocksPark(seed, s, x, z) || CliffSectionLayout.BlocksPark(seed, s, x, z)
+                && (BoulderFieldLayout.BlocksPark(seed, s, x, z) || LakeLayout.BlocksPark(seed, s, x, z) || CliffSectionLayout.BlocksPark(seed, s, x, z)
                     || TrickParkLayout.BlocksPark(seed, s, x, z) || LodgeLayout.BlocksPark(seed, s, x, z));
         }
 
@@ -31,7 +31,7 @@ namespace Shredsquatch.Terrain
         public static bool Blocks(int seed, TerrainFeatureSettings s, double x, double z)
         {
             return Asked(s, z)
-                && (BoulderFieldLayout.Blocks(seed, s, x, z) || CliffSectionLayout.Blocks(seed, s, x, z)
+                && (BoulderFieldLayout.Blocks(seed, s, x, z) || LakeLayout.Blocks(seed, s, x, z) || CliffSectionLayout.Blocks(seed, s, x, z)
                     || TrickParkLayout.Blocks(seed, s, x, z) || LodgeLayout.Blocks(seed, s, x, z));
         }
 
@@ -39,16 +39,17 @@ namespace Shredsquatch.Terrain
         /// True where nobody may be put back on their feet on the snow. In the park and the lodge only what really
         /// stands there counts, not the room Blocks leaves for the riding: a rider who falls in the half pipe or
         /// at the lodge's doors must be able to get up there, not at the last place far up the hill that Blocks allows.
+        /// On the lake it is more than Blocks: nobody starts again right above thin ice, which only speed crosses.
         /// </summary>
         public static bool BlocksRider(int seed, TerrainFeatureSettings s, double x, double z)
         {
             return Asked(s, z)
-                && (BoulderFieldLayout.Blocks(seed, s, x, z) || CliffSectionLayout.Blocks(seed, s, x, z)
+                && (BoulderFieldLayout.Blocks(seed, s, x, z) || LakeLayout.BlocksRider(seed, s, x, z) || CliffSectionLayout.Blocks(seed, s, x, z)
                     || TrickParkLayout.BlocksRider(seed, s, x, z) || LodgeLayout.BlocksRider(seed, s, x, z));
         }
 
         /// <summary>
-        /// Adds every long grind line that a section's own layout places (the four here and the
+        /// Adds every long grind line that a section's own layout places (all of these and the
         /// couloir's) and whose top end stands in the course rectangle [minX, maxX) x [minZ, maxZ) to
         /// output (not cleared first).
         /// </summary>
@@ -58,6 +59,7 @@ namespace Shredsquatch.Terrain
             if (output == null || !(maxX > minX) || !(maxZ > minZ) || !Asked(s, maxZ)) return;
 
             BoulderFieldLayout.RailLines(seed, s, minX, minZ, maxX, maxZ, output);
+            LakeLayout.RailLines(seed, s, minX, minZ, maxX, maxZ, output);
             CourseMap.CouloirRailLines(seed, s, minX, minZ, maxX, maxZ, output);
             CliffSectionLayout.RailLines(seed, s, minX, minZ, maxX, maxZ, output);
             TrickParkLayout.RailLines(seed, s, minX, minZ, maxX, maxZ, output);
