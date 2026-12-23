@@ -149,6 +149,9 @@ namespace Shredsquatch.Audio.Synth
         BikeBell,           // its bell, twice: bought, picked, and off at the start of a run
         BikeClatter,        // it falls over without its rider
 
+        // The snow belt
+        BeltOn,             // hopping on: two soft notes and a motor picking up
+
         // The rabbits, heard where they are (WildlifeSounds)
         RabbitThump,        // a hind foot drumming twice on the snow: it has heard the board
         RabbitDash,         // little feet scurrying off
@@ -162,6 +165,7 @@ namespace Shredsquatch.Audio.Synth
         IceLoop,            // the board skittering on glacier ice
         StoneLoop,          // a curling stone sliding: a low purr over pebbled ice
         SweepLoop,          // a broom scrubbing to and fro in front of it
+        BeltLoop,           // a snow belt's motor and rollers under the board
         StormLoop
     }
 

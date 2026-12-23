@@ -1,6 +1,7 @@
 using UnityEngine;
 using Shredsquatch.Core;
 using Shredsquatch.Player;
+using Shredsquatch.Terrain;
 using Shredsquatch.Throwing;
 using Shredsquatch.Tricks;
 using Shredsquatch.Wildlife;
@@ -70,6 +71,12 @@ namespace Shredsquatch.UI
         private float _bearSeenAt = -1f;
         private bool _bearHintUp;
 
+        // The snow belts: whether their hint has been seen (ever), and when to look for one again
+        private bool _beltHintSeen;
+        private float _nextBeltLook;
+        private SnowboardPhysics _physics;
+        private TerrainGenerator _terrain;
+
         // The prompt last put up, as the keys and gamepad say it and as touch does; both null
         // when it reads the same either way. A null touch wording means touch has nothing to say.
         private string _promptKeys;
@@ -80,6 +87,7 @@ namespace Shredsquatch.UI
             _throwHintSeen = PlayerPrefs.GetInt(ToyHints.ThrowSeenKey, 0) != 0;
             _stunHintSeen = PlayerPrefs.GetInt(ToyHints.StunSeenKey, 0) != 0;
             _bearHintSeen = PlayerPrefs.GetInt(ToyHints.BearSeenKey, 0) != 0;
+            _beltHintSeen = PlayerPrefs.GetInt(ToyHints.BeltSeenKey, 0) != 0;
             Subscribe();
             WildlifeEvents.Happened += HandleWildlife;
             ControlScheme.Changed += HandleSchemeChanged;
@@ -122,6 +130,7 @@ namespace Shredsquatch.UI
             _rails = player != null ? player.GetComponent<RailGrindController>() : null;
             _tricks = player != null ? player.GetComponent<TrickController>() : null;
             _camera = player != null ? player.GetComponentInChildren<FirstPersonCamera>(true) : null;
+            _physics = player != null ? player.GetComponent<SnowboardPhysics>() : null;
 
             if (_jump != null) _jump.OnJump += HandleJump;
             if (_rails != null) _rails.OnGrindStart += HandleGrindStart;
@@ -151,6 +160,7 @@ namespace Shredsquatch.UI
             _chaseSeenAt = -1f;
             _bearSeenAt = -1f;
             _bearHintUp = false;
+            _nextBeltLook = 0f;
             _promptKeys = _promptTouch = null;
         }
 
@@ -235,6 +245,7 @@ namespace Shredsquatch.UI
             float distance = gm.CurrentRun.Distance;
             if (_active && _step != Step.Done && TutorialStep(distance)) return;
             if (BearHint()) return;
+            if (BeltHint()) return;
             ToyHint(distance);
         }
 
@@ -248,6 +259,31 @@ namespace Shredsquatch.UI
 
             MarkSeen(ref _bearHintSeen, ToyHints.BearSeenKey);
             Show(ToyHints.Bear);
+            return true;
+        }
+
+        /// <summary>The snow belts' hint, once ever, when one lies close ahead: true when it took this moment.</summary>
+        private bool BeltHint()
+        {
+            if (_beltHintSeen || _physics == null || _runTime < _nextBeltLook) return false;
+            _nextBeltLook = _runTime + 0.3f;
+
+            Vector3 at = _physics.transform.position;
+            double courseZ = CourseOrigin.CourseZ(at.z);
+            if (courseZ < ToyHints.BeltHintFromZ) return false;
+            if (_terrain == null) _terrain = FindAnyObjectByType<TerrainGenerator>();
+            if (_terrain == null) return false;
+
+            // Who rides on one already needs no hint about it
+            if (_physics.OnBelt)
+            {
+                MarkSeen(ref _beltHintSeen, ToyHints.BeltSeenKey);
+                return false;
+            }
+            if (!SnowBeltLayout.TryNear(_terrain.Seed, _terrain.Features, at.x, courseZ, ToyHints.BeltHintAside, ToyHints.BeltHintAhead, 0, out _)) return false;
+
+            MarkSeen(ref _beltHintSeen, ToyHints.BeltSeenKey);
+            Show(ToyHints.Belt);
             return true;
         }
 

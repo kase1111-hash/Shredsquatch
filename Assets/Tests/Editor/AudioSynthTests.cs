@@ -151,6 +151,7 @@ namespace Shredsquatch.Tests.Editor
             new Spec(SoundId.StonePush, 0.5f, 0.65f, 0.5f),
             new Spec(SoundId.BikeBell, 0.45f, 0.55f, 0.45f),
             new Spec(SoundId.BikeClatter, 0.4f, 0.5f, 0.55f),
+            new Spec(SoundId.BeltOn, 0.5f, 0.6f, 0.45f),
             new Spec(SoundId.RabbitThump, 0.2f, 0.28f, 0.5f),
             new Spec(SoundId.RabbitDash, 0.32f, 0.4f, 0.45f),
 
@@ -162,6 +163,7 @@ namespace Shredsquatch.Tests.Editor
             new Spec(SoundId.IceLoop, 2f, 2f, 0.5f),
             new Spec(SoundId.StoneLoop, 2f, 2f, 0.5f),
             new Spec(SoundId.SweepLoop, 2f, 2f, 0.5f),
+            new Spec(SoundId.BeltLoop, 2f, 2f, 0.5f),
             new Spec(SoundId.StormLoop, 6f, 6f, 0.6f)
         };
 
@@ -516,7 +518,7 @@ namespace Shredsquatch.Tests.Editor
                 string problem = DescribeSeam(Sound(spec.Id), SoundSynth.SampleRate);
                 if (problem != null) failures.AppendLine(spec.Id + ": " + problem);
             }
-            Assert.AreEqual(9, loops);
+            Assert.AreEqual(10, loops);
             AssertNoFailures(failures);
         }
 
