@@ -32,6 +32,10 @@ namespace Shredsquatch.Player
         private Vector3 _velocity;
         private Vector3 _face;              // the last upright face the board turned along (flat, toward the rider)...
         private int _faceFrame = -1;        // ...and when
+        private float _bounceHeading;       // a fence bounce: the nose swings to this...
+        private bool _bounceTurning;        // ...while this is on
+        private Vector3 _shove;             // and the board is pushed this way (flat, m/s), dying over BounceFenceRules.PushSeconds
+        private float _shoveTime = BounceFenceRules.PushSeconds;
         private float _currentSpeed;
         private float _currentLeanAngle;
         private bool _isGrounded;
@@ -1148,7 +1152,7 @@ namespace Shredsquatch.Player
 
         private void MovePlayer()
         {
-            Vector3 motion = (_velocity + ExternalVelocity) * Time.deltaTime;
+            Vector3 motion = (_velocity + ExternalVelocity + StepBounce(Time.deltaTime)) * Time.deltaTime;
             if (_controller != null && _controller.enabled)
             {
                 Vector3 from = transform.position;
@@ -1173,6 +1177,113 @@ namespace Shredsquatch.Player
                 transform.position += motion;
                 _supported = false;
             }
+        }
+
+        /// <summary>A fence has just thrown the board off (BounceOff), or the rider slipped off a rail (Shove): the push has not died away yet.</summary>
+        public bool IsBouncing => _shoveTime < BounceFenceRules.PushSeconds;
+
+        /// <summary>
+        /// The board bounces off a fence (BounceFenceRules): its nose swings quickly to heading (degrees from
+        /// straight downhill) and it is pushed away at push m/s, which dies over a quarter second. In the air
+        /// the flight itself is turned back from the fence. away: flat, one long. Costs no speed (CrashHandler
+        /// sees to that). Nothing on a box or a rail, or in a wipeout.
+        /// </summary>
+        public void BounceOff(Vector3 away, float heading, float push)
+        {
+            if (MovementLocked || InCrevasse || _boxLocked || !TryFlat(away, out Vector3 n)) return;
+            if (!_isGrounded)
+            {
+                BounceFenceRules.AirBounce(ref _velocity.x, ref _velocity.z, n.x, n.z);
+                return;
+            }
+
+            _bounceHeading = heading;
+            _bounceTurning = true;
+            Shove(n, push);
+            _face = n;
+            _faceFrame = Time.frameCount;
+
+            // On ice the board goes on the way it was sliding: that comes off the fence too
+            if (_grip < 1f)
+            {
+                double yaw = heading * System.Math.PI / 180.0;
+                _travel = new Vector3((float)System.Math.Sin(yaw), 0f, (float)System.Math.Cos(yaw));
+            }
+        }
+
+        /// <summary>Pushed sideways at push m/s (flat; dying over a quarter second) whatever the board does: off a fence, or off a rail.</summary>
+        public void Shove(Vector3 way, float push)
+        {
+            if (!TryFlat(way, out Vector3 n)) return;
+            _shove = n * push;
+            _shoveTime = 0f;
+        }
+
+        /// <summary>
+        /// Slipped off a rail, a ledge or a cable: pushed off it at push m/s, the nose turned turn degrees away
+        /// from it, keeping keep of the speed. way: flat, toward the side slipped to.
+        /// </summary>
+        public void SlipOff(Vector3 way, float push, float turn, float keep)
+        {
+            if (MovementLocked || InCrevasse || !TryFlat(way, out Vector3 n)) return;
+            _currentSpeed *= Mathf.Clamp01(keep);
+            Shove(n, push);
+            _velocity += n * push;      // off a high one the fall itself drifts away; on the snow this is set anew
+
+            float heading = Mathf.DeltaAngle(0f, transform.eulerAngles.y);
+            float side = n.x * transform.forward.z - n.z * transform.forward.x >= 0f ? 1f : -1f;
+            _bounceHeading = Mathf.Clamp(heading + side * turn, -_maxHeadingAngle, _maxHeadingAngle);
+            _bounceTurning = true;
+        }
+
+        /// <summary>
+        /// The top of a fence clipped: up at rise m/s and on across it at least at least m/s (across: flat, one
+        /// long). No jump and no trick of its own: a hop goes on, a rider on the snow is lifted over.
+        /// </summary>
+        public void HopOver(Vector3 across, float rise, float least)
+        {
+            if (MovementLocked || InCrevasse || _boxLocked || !TryFlat(across, out Vector3 way)) return;
+            if (_isGrounded)
+            {
+                _velocity = LaunchWay * _currentSpeed;
+                AirTime = 0f;
+            }
+            float over = Vector3.Dot(_velocity, way);
+            if (over < least) _velocity += way * (least - over);
+            _velocity.y = Mathf.Max(rise, _velocity.y);
+            _isGrounded = false;
+            _isJumping = true;
+            _launchFall = 0f;
+            _supported = false;
+            _leftSnowThisFrame = false;
+            ClearGroundSurface();
+        }
+
+        // This frame's share of a bounce: the nose swings on toward its new heading, and what is left of the push
+        private Vector3 StepBounce(float dt)
+        {
+            if (_bounceTurning)
+            {
+                float yaw = Mathf.DeltaAngle(0f, transform.eulerAngles.y);
+                float left = Mathf.DeltaAngle(yaw, _bounceHeading), most = BounceFenceRules.SwingRate * dt;
+                if (!_isGrounded || _boxLocked || MovementLocked) _bounceTurning = false;
+                else
+                {
+                    if (left != 0f) transform.Rotate(0f, Mathf.Clamp(left, -most, most), 0f, Space.World);
+                    if (Mathf.Abs(left) <= most) _bounceTurning = false;
+                }
+            }
+
+            if (!IsBouncing) return Vector3.zero;
+            Vector3 push = MovementLocked || _boxLocked ? Vector3.zero : _shove * BounceFenceRules.PushLeft(_shoveTime);
+            _shoveTime += dt;
+            return push;
+        }
+
+        private void EndBounce()
+        {
+            _bounceTurning = false;
+            _shoveTime = BounceFenceRules.PushSeconds;
         }
 
         /// <summary>
@@ -1362,6 +1473,7 @@ namespace Shredsquatch.Player
             _supported = false;
             _leftSnowThisFrame = false;
             _corner.Reset();
+            EndBounce();
             _swinging = false;
             _gradeSmoothed = 0f;
             _heldTop = BoardSpeed.Top(MaxSpeedMs, 0f, ScaleProduct());   // the scales themselves are kept: only their caller changes them
@@ -1408,6 +1520,7 @@ namespace Shredsquatch.Player
             _supported = false;
             _leftSnowThisFrame = false;
             _corner.Reset();
+            EndBounce();
             _swinging = false;
 
             OnRelocated?.Invoke();

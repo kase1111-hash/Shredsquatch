@@ -18,7 +18,7 @@ namespace Shredsquatch.UI
         public const string TutorialTrees = "Trees and rocks: brush past slowly, or wipe out at speed\nPull the stick down to brake";
 
         /// <summary>On the first box or rail: steering balances, in short nudges (held, it tips the rider off).</summary>
-        public const string TutorialBalance = "Sliding! Nudge the stick left and right\nto keep the BALANCE marker centred";
+        public const string TutorialBalance = "Sliding! Nudge the stick a little and early\nto keep the BALANCE marker in the middle";
 
         // The throwing toys' hints (ToyHints). There is no crosshair button on the screen, so the
         // throw hint teaches throwing, aiming and the view only

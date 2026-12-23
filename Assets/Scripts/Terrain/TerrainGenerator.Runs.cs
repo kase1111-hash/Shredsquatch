@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 using Shredsquatch.Art;
+using Shredsquatch.Player;
 using Shredsquatch.Procedural;
 
 namespace Shredsquatch.Terrain
@@ -343,7 +344,8 @@ namespace Shredsquatch.Terrain
 
         /// <summary>
         /// Slope fencing, strings of lights and bamboo markers along this chunk's groomed runs, as
-        /// one object (a few meshes, one per colour) with no colliders: looked at, never hit. It
+        /// one object (a few meshes, one per colour). The fencing is solid while the rider is near
+        /// (TerrainGenerator.Fences.cs); the lights and markers are only looked at. It
         /// keeps off reserved ground and the neighbours' props, so it runs while the chunk's park
         /// reservations are in place.
         /// </summary>
@@ -353,9 +355,11 @@ namespace Shredsquatch.Terrain
             {
                 if (_runLiningFailed || chunk == null || !RunLayout.Enabled(_features)) return;
 
+                var solids = new List<FenceBox>();
                 ArtModel model = RunLiningArt.Build(_seed, _features, coord.x, coord.y, _chunkSize,
                     (x, z) => ParkFeatureBuilder.GroundHeight(chunk, x, z),
-                    (x, z) => IsReserved(chunk, x, z) || NeighbourPropReserved(chunk, x, z));
+                    (x, z) => IsReserved(chunk, x, z) || NeighbourPropReserved(chunk, x, z), solids);
+                Fences_Add(chunk, solids, FenceMaterial.Net);
 
                 GroundDetail detail = GroundDetail.Build(model, SnowMaterial, PlainMaterial, chunk.gameObject.layer);
                 if (detail == null) return;

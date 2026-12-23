@@ -32,6 +32,15 @@ namespace Shredsquatch.Tricks
         public BoxCollider[] DeckColliders;
 
         /// <summary>
+        /// The boxes that make a rail solid from the side (FenceSolids), null or empty when it has none.
+        /// GrindLineGate takes them away while the rider is on the rail or just off it (SetSidesAway).
+        /// </summary>
+        public BoxCollider[] SideColliders;
+
+        /// <summary>Half the width of the solid side boxes (m).</summary>
+        public float SideHalfWidth;
+
+        /// <summary>
         /// Lines of one group (one lift cable's two sides, a chain's segments): a re-snap within 0.25 s
         /// onto a line of the same group (after a hop over a chair) continues the grind. 0 = none.
         /// </summary>
@@ -97,6 +106,24 @@ namespace Shredsquatch.Tricks
             }
         }
 
+        /// <summary>It has a solid side at all (SideColliders).</summary>
+        public bool HasSides => SideColliders != null && SideColliders.Length > 0;
+
+        /// <summary>The solid side is away: the rider rides the rail, or has not yet got clear of it.</summary>
+        public bool SidesAway { get; private set; }
+
+        /// <summary>Takes the solid side away, or puts it back; changes the colliders only on a change.</summary>
+        public void SetSidesAway(bool away)
+        {
+            if (away == SidesAway) return;
+            SidesAway = away;
+            if (SideColliders == null) return;
+            for (int i = 0; i < SideColliders.Length; i++)
+            {
+                if (SideColliders[i] != null) SideColliders[i].enabled = !away;
+            }
+        }
+
         /// <summary>
         /// Whether a grind on this line carries straight on onto other: other is this line's Next,
         /// or both are lines of the same LineGroup.
@@ -123,6 +150,7 @@ namespace Shredsquatch.Tricks
         {
             GrindLineIndex.Unregister(this);
             SetDeckOpen(false);
+            SetSidesAway(false);
         }
 
         private void OnDestroy()

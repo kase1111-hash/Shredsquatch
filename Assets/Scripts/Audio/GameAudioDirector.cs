@@ -80,6 +80,7 @@ namespace Shredsquatch.Audio
         private float _landPendingAir;
         private bool _landPendingClean;
         private int _sketchyFrame = -1;
+        private bool _tipping;                 // on a rail and close to coming off it
         private bool _squashed;
 
         private AchievementManager _achievements;
@@ -396,6 +397,12 @@ namespace Shredsquatch.Audio
 
             // Boxes are plastic and sound duller than steel rails
             float grindPitch = (0.8f + 0.5f * speed) * (grinding && _rails.IsBoxGrinding ? 0.8f : 1f);
+            // It sings higher as the rider tips to the right and lower to the left, and knocks once as they get close to going
+            float tilt = grinding ? _rails.Balance : 0f;
+            grindPitch *= 1f - 0.06f * tilt;
+            bool tipping = Mathf.Abs(tilt) > (_tipping ? 0.55f : 0.7f);
+            if (tipping && !_tipping) Play(SoundId.SignKnock, 0.3f);
+            _tipping = tipping;
             audio.SetLoop(AudioLoop.Grind, grinding && !down ? 0.6f : 0f, grindPitch);
 
             audio.SetLoop(AudioLoop.Rumble, _rumble, 1f);

@@ -223,6 +223,10 @@ namespace Shredsquatch.Player
         private const float HeelsBack = 0.3f;               // metres the board goes back behind a squared-up body that is down
         public const float EdgeBite = 0.035f;               // a board on edge cuts this far into the snow; past it the body rides up onto the edge
         private const float GrindLift = 0.42f;              // board up on top of the rail
+        private const float GrindRoll = 20f;                // the whole rider at the point of falling off a rail (degrees)...
+        private const float GrindBoardRoll = 8f;            // ...the board under them on top of that...
+        private const float GrindViewShare = 0.25f;         // ...and how much of the rider's roll the eyes follow
+        private const float GrindFlail = 0.6f;              // tilted further than this (0..1) the arms circle
         private const float BodyShiftPerDegree = 0.004f;
         private const float LandingNodPerMetre = 18f;
         private const float MaxChatter = 0.8f;              // degrees of board roll at top speed
@@ -740,9 +744,16 @@ namespace Shredsquatch.Player
                 legBend = 0.3f;
                 hunch = 6f;
                 stanceYaw = -stance * GrindYaw;
-                boardEuler.z = -input.Balance * 18f;
-                handLeft = new Vector3(-0.4f, 0.48f + 0.14f * input.Balance, 0.5f);
-                handRight = new Vector3(0.4f, 0.48f - 0.14f * input.Balance, 0.5f);
+
+                // Leaning over the side the meter's marker is on (+ the left): that side's hand drops,
+                // the other flies up, and near the fall both go round and round
+                boardEuler.z = input.Balance * GrindBoardRoll;
+                float flail = Mathf.InverseLerp(GrindFlail, 1f, Mathf.Abs(input.Balance)) * 0.14f;
+                float round = _time * 15f;
+                var circle = new Vector3(0f, Mathf.Sin(round), Mathf.Cos(round)) * flail;
+                float reach = 0.4f + 0.1f * Mathf.Abs(input.Balance);
+                handLeft = new Vector3(-reach, 0.48f - 0.16f * input.Balance, 0.5f) + circle;
+                handRight = new Vector3(reach, 0.48f + 0.16f * input.Balance, 0.5f) - circle;
 
                 if (input.Charging)
                 {
@@ -918,7 +929,7 @@ namespace Shredsquatch.Player
             bool onRail = input.Grinding && !input.OnBox;
             _grindLift = ProceduralAnimation.Damp(_grindLift, onRail ? GrindLift : 0f, 12f, dt);
             _onBox = input.Grinding && input.OnBox;
-            _balanceRoll = ProceduralAnimation.Damp(_balanceRoll, input.Grinding ? -input.Balance * 9f : 0f, 10f, dt);
+            _balanceRoll = ProceduralAnimation.Damp(_balanceRoll, input.Grinding ? input.Balance * GrindRoll : 0f, 10f, dt);
             bool riding = input.Grounded && !input.Grinding && _wipe == WipeoutPhase.None;
             _onSnow = riding;
             _swayRoll = _wipe == WipeoutPhase.None && !float.IsNaN(input.SwayRoll) ? Mathf.Clamp(input.SwayRoll, -45f, 45f) : 0f;
@@ -1014,7 +1025,9 @@ namespace Shredsquatch.Player
             Quaternion cameraLean = Quaternion.Euler(0f, 0f, -_bodyRoll * CameraHunchFollow)
                                     * chestTurn * Quaternion.Euler(_hunch * CameraHunchFollow, 0f, 0f) * Quaternion.Inverse(chestTurn);
             pose.CameraPosition = pelvis + cameraLean * new Vector3(0f, _eyeOffset, 0.04f);
-            pose.CameraRotation = Quaternion.Euler(0f, _viewYawOffset, 0f)
+            // On a rail the body rolls a good deal further than the view should
+            pose.CameraRotation = Quaternion.Euler(0f, 0f, -_balanceRoll * (1f - GrindViewShare))
+                                  * Quaternion.Euler(0f, _viewYawOffset, 0f)
                                   * Quaternion.Euler(_nod + compression * LandingNodPerMetre, 0f, 0f);
             pose.ViewYaw = _viewYawOffset;
 

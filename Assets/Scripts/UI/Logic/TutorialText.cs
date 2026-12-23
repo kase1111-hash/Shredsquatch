@@ -11,10 +11,10 @@ namespace Shredsquatch.UI
         public const string Jump = "Tap SPACE or (A) for a small hop - hold for a big jump\nOn a kicker, let go in the green band at the lip";
         public const string Air = "In the air: steer to spin, W / S to flip, 1-4 to grab\nQ / E or LB / RB for a rodeo. Land straight to stomp it";
         public const string Trees = "Trees and rocks: brush past slowly, or hit them fast and wipe out\nS brakes";
-        public const string Balance = "Sliding! Tap A / D (or the stick) to keep the BALANCE marker centred";
+        public const string Balance = "Sliding! Tap A / D (or the stick) a little and early to stay up";
         public const string Boxes = "Ride straight onto a coloured box to slide it\nChain tricks within a second of landing to build a combo";
 
-        /// <summary>The panel holds lines this long (the Balance line, unchanged since the tutorial began).</summary>
+        /// <summary>The panel holds lines this long (the longest they have always held).</summary>
         public const int LineLength = 68;
 
         /// <summary>Every line above, for checks that each fits and names the controls in use.</summary>

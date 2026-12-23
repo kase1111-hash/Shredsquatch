@@ -49,7 +49,7 @@ namespace Shredsquatch.Core
             switch (difficulty)
             {
                 case Difficulty.Easy: return "No trick can make you wreck, and the Sasquatch takes it easier.";
-                case Difficulty.Hard: return "The Sasquatch is faster, stays close and never gives up.";
+                case Difficulty.Hard: return "The Sasquatch is faster and never gives up. Rails are harder too.";
                 default: return "The mountain as it comes. Land your tricks, and keep moving.";
             }
         }

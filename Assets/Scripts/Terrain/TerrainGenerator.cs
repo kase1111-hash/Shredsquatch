@@ -177,6 +177,7 @@ namespace Shredsquatch.Terrain
             if (GameManager.Instance?.CurrentState == GameState.Playing)
             {
                 UpdateChunks();
+                Fences_Continue();
 
                 // A frame that built a chunk has paid enough; its edge trees and the course
                 // dressing's leftover work wait for the next
@@ -1036,6 +1037,7 @@ namespace Shredsquatch.Terrain
                 Ws0_ForgetSlalom(chunk);
                 Sections_Forget(chunk);
                 RailLines_ForgetChunk(chunk);
+                Fences_ForgetChunk(chunk);
                 Crags_ForgetChunk(chunk);
                 chunk.Clear();
                 Destroy(chunk.gameObject);

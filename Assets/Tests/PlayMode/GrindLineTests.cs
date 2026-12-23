@@ -264,7 +264,8 @@ namespace Shredsquatch.Tests.PlayMode
             Physics.SyncTransforms();
             yield return null;
 
-            _manager.StartRun(GameMode.Standard);
+            // Nobody steers here: Easy's balance holds long enough (LongRailTests has the others')
+            _manager.StartRun(GameMode.Standard, Difficulty.Easy);
             yield return Frames(3);
 
             _grind.OnGrindComplete += points =>

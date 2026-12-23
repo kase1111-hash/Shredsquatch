@@ -29,6 +29,10 @@ namespace Shredsquatch.Tricks
         public const float HighDropTime = 1.5f;
         /// <summary>A dropped line may reopen once the feet are this far below it (m).</summary>
         public const float DropClearBelow = 0.5f;
+        /// <summary>A rail's solid side stays away this long (s) after the rider comes off it...</summary>
+        public const float SidesAwayTime = 0.6f;
+        /// <summary>...and until they are this far (m) from its side: half the rider's width and some room.</summary>
+        public const float SidesClear = 0.65f;
         /// <summary>A grind shorter than this (m) pays nothing.</summary>
         public const float MinSlideDistance = 1.5f;
         /// <summary>A grind that covers this share of the line earns the clear bonus...</summary>
@@ -129,6 +133,22 @@ namespace Shredsquatch.Tricks
             return feetAboveLine < -DropClearBelow || secondsSinceDrop >= (high ? HighDropTime : DropTime);
         }
 
+        /// <summary>
+        /// Whether a rail's solid side should be away: while the rail or another of its group is open to the
+        /// rider, ridden, or hopped off with the hop still held (inUse), for SidesAwayTime after they came off
+        /// it, and once away until the rider is clear, or the box would close on them. along, length, lateral:
+        /// where the rider is on the line; halfWidth: half the boxes' width; feetAboveLine: metres.
+        /// </summary>
+        public static bool SidesAway(bool awayNow, bool inUse, float secondsSinceDrop, float along, float length,
+            float lateral, float halfWidth, float feetAboveLine)
+        {
+            if (inUse || secondsSinceDrop < SidesAwayTime) return true;
+            if (!awayNow) return false;
+            bool clear = Math.Abs(lateral) > halfWidth + SidesClear || along < -SidesClear || along > length + SidesClear
+                || feetAboveLine > 0f;
+            return !clear;
+        }
+
         /// <summary>The grind's duration multiplier: 1, 1.33 after 2 s, 2 after 5 s.</summary>
         public static float DurationScale(float seconds)
         {
@@ -141,6 +161,30 @@ namespace Shredsquatch.Tricks
         public static bool Cleared(float entryProgress, float exitProgress)
         {
             return exitProgress >= ClearEnd && exitProgress - entryProgress >= ClearShare;
+        }
+
+        /// <summary>A rail at least this long (m) pays WholeLongBonus when it is ridden from end to end, and one at least this long WholeSuperBonus.</summary>
+        public const float WholeLong = 78f, WholeSuper = 230f;
+        /// <summary>What riding a whole long rail pays on top, and a whole 250 m one.</summary>
+        public const int WholeLongBonus = 1000, WholeSuperBonus = 2500;
+
+        // The grind began with at least this share of the rail still ahead: over the ramp and a little further in
+        private const float WholeAhead = 0.8f;
+
+        /// <summary>
+        /// Whether a grind rode a whole long rail. ahead: metres of it, in plan, that lay ahead where the
+        /// grind began; length: its whole length (GrindSurface.GroupLength); exitProgress: how far along its
+        /// last piece the rider left it.
+        /// </summary>
+        public static bool WholeRail(float ahead, float length, float exitProgress)
+        {
+            return length >= WholeLong && ahead >= WholeAhead * length && exitProgress >= ClearEnd;
+        }
+
+        /// <summary>The bonus for the whole of a rail this long; 0 for a short one.</summary>
+        public static int WholeRailBonus(float length)
+        {
+            return length >= WholeSuper ? WholeSuperBonus : length >= WholeLong ? WholeLongBonus : 0;
         }
 
         /// <summary>Box-like types balance at the boxes' sensitivity: FunBox, FlatBox, DownBox, Bench, Ledge.</summary>

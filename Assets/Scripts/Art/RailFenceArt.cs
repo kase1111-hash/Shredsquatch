@@ -5,7 +5,8 @@ namespace Shredsquatch.Art
     /// <summary>
     /// A split-rail wooden fence, the kind that runs along a meadow, for the open runs: a squared
     /// post every SpanLength metres and two split rails between them, three-sided as split rails
-    /// are, with a thin strip of snow along the top rail. Only looked at: it has no collider.
+    /// are, with a thin strip of snow along the top rail. The models carry no collider: FenceSolids makes
+    /// a fence of them solid.
     ///
     /// Two models, built once and kept, standing on their own origin (the snow at the post's
     /// foot, y up): a span (a post and the rails from it to the next post, along z) and a lone

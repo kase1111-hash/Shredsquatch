@@ -164,6 +164,7 @@ namespace Shredsquatch.UI
         // The stomp's speed boost, and the kicker's "JUMP!": 0 hidden, 1 in the zone, 2 in the PERFECT window
         private bool _shownBoost;
         private int _shownJumpCue;
+        private int _shownPush;              // the balance meter's arrow: -1 left, +1 right
 
         // The slalom row, drawn into the bear meter's place while the rider is on a course
         private readonly SlalomMeter _slalom = new SlalomMeter();
@@ -624,6 +625,9 @@ namespace Shredsquatch.UI
             _view.SetActive(HudLayout.Balance, false);
             _view.SetActive(HudLayout.JumpCue, false);
             _shownJumpCue = 0;
+            _view.SetActive(HudLayout.BalancePushLeft, false);
+            _view.SetActive(HudLayout.BalancePushRight, false);
+            _shownPush = 0;
             _view.SetActive(HudLayout.GhostCueLeft, false);
             _view.SetActive(HudLayout.GhostCueRight, false);
             _shownGhostCue = 0;
@@ -849,6 +853,12 @@ namespace Shredsquatch.UI
         private void CacheGrindName(string railName)
         {
             _lastGrindName = railName;
+        }
+
+        // The whole of a long rail: its points come straight after, under these words
+        private void NameWholeRail(float metres)
+        {
+            _lastGrindName = "WHOLE RAIL!";
         }
 
         private void ShowGrindScore(int points)
@@ -1161,10 +1171,19 @@ namespace Shredsquatch.UI
 
                 // Turns red as the rider nears the edge, or stops correcting for too long
                 float offCentre = Mathf.Abs(_railController.Balance);
-                float edge = Mathf.InverseLerp(1f - 2.5f * HudLayout.BalanceDangerFraction, 1f, offCentre);
+                float edge = Mathf.InverseLerp(0.65f, 1f, offCentre);
                 float risk = Mathf.Max(edge, _railController.IdleFallProgress);
                 _view.SetColor(HudLayout.BalanceMarker,
                     Color.Lerp(UiFactory.ToColor(UiColors.Gold), UiFactory.ToColor(UiColors.Danger), risk));
+            }
+
+            // Once it is getting late, an arrow says which way to push
+            int push = grinding ? _railController.PushSide : 0;
+            if (push != _shownPush)
+            {
+                _view.SetActive(HudLayout.BalancePushLeft, push < 0);
+                _view.SetActive(HudLayout.BalancePushRight, push > 0);
+                _shownPush = push;
             }
         }
 
@@ -1897,10 +1916,12 @@ namespace Shredsquatch.UI
         private void SubscribeRails(RailGrindController rails)
         {
             rails.OnGrindStart -= CacheGrindName;
+            rails.OnWholeRail -= NameWholeRail;
             rails.OnGrindComplete -= ShowGrindScore;
             rails.OnGrindFail -= ShowGrindFail;
 
             rails.OnGrindStart += CacheGrindName;
+            rails.OnWholeRail += NameWholeRail;
             rails.OnGrindComplete += ShowGrindScore;
             rails.OnGrindFail += ShowGrindFail;
         }
@@ -1909,6 +1930,7 @@ namespace Shredsquatch.UI
         {
             if (_railController == null) return;
             _railController.OnGrindStart -= CacheGrindName;
+            _railController.OnWholeRail -= NameWholeRail;
             _railController.OnGrindComplete -= ShowGrindScore;
             _railController.OnGrindFail -= ShowGrindFail;
         }
