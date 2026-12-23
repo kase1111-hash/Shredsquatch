@@ -572,6 +572,23 @@ namespace Shredsquatch.UI
             _view.SetTextColor(HudLayout.ModeLabel, tow ? SafeColor : AccentColor);
         }
 
+        // The storm's name with the wind's arrows, for every wind there is, and the one that is up
+        private string[] _windLabels;
+        private int _shownWind;
+
+        /// <summary>
+        /// Storm Mode's wind, as arrows on the line under the distance: the way it pushes (+ = right), and
+        /// as many as it is strong, up to WindText.Most. 0 for none. Call it as often as you like.
+        /// </summary>
+        public void ShowWind(int wind)
+        {
+            wind = Mathf.Clamp(wind, -WindText.Most, WindText.Most);
+            if (_view == null || _windLabels == null || wind == _shownWind) return;
+            _shownWind = wind;
+            _view.SetText(HudLayout.ModeLabel, _windLabels[wind + WindText.Most]);
+            _view.SetTextColor(HudLayout.ModeLabel, Mathf.Abs(wind) > 1 ? WarningColor : AccentColor);
+        }
+
         private void HandleRunStarted()
         {
             GameManager gm = GameManager.Instance;
@@ -595,6 +612,8 @@ namespace Shredsquatch.UI
             _view.SetActive(HudLayout.ModeLabel, label.Length > 0);
             _view.SetText(HudLayout.ModeLabel, label);
             _view.SetTextColor(HudLayout.ModeLabel, AccentColor);
+            _windLabels = mode == GameMode.Storm ? WindText.Labels(label) : null;
+            _shownWind = 0;
             _shownGhostGap = null;
             _ghostGapIn = GhostText.RefreshSeconds;
             _shownRescueMetres = -1;

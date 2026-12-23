@@ -82,12 +82,15 @@ namespace Shredsquatch.Sasquatch
         /// <summary>s of hunting before it may give up. Infinite: it never does.</summary>
         public float GiveUpSeconds { get; private set; } = ChaseRules.GiveUpSeconds;
 
+        /// <summary>s from a give-up to the next one.</summary>
+        public float GiveUpRest { get; private set; } = ChaseRules.GiveUpRestSeconds;
+
         /// <summary>m behind the rider the run's first one starts, and between which the later ones do...</summary>
         public float FirstGap { get; private set; } = ChaseRules.FirstGap;
         public float RespawnMinGap { get; private set; } = ChaseRules.RespawnMinGap;
         public float RespawnMaxGap { get; private set; } = ChaseRules.RespawnMaxGap;
 
-        /// <summary>...and s after the last was lost.</summary>
+        /// <summary>...and s after an escape from the last.</summary>
         public float RespawnMinSeconds { get; private set; } = ChaseRules.RespawnMinSeconds;
         public float RespawnMaxSeconds { get; private set; } = ChaseRules.RespawnMaxSeconds;
 

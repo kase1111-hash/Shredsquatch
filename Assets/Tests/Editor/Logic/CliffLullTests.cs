@@ -51,20 +51,22 @@ namespace Shredsquatch.Tests.Editor
             // As StormDirector steps the two
             var lull = new CliffLull();
             var wind = new WindModel(42);
-            while (wind.Phase != GustPhase.Blowing || wind.Strength < 0.3f) wind.Step(Dt, 4f, 1f);
+            while (wind.Phase != GustPhase.Blowing || wind.Strength < 0.3f) wind.Step(Dt, 4f);
 
+            WindRider rider = WindRider.Standing(30f);
             float before = System.Math.Abs(wind.Push());
             for (int i = 0; i < 60 * 30; i++)
             {
                 float share = lull.Step(true, true, Dt);
                 bool blowing = wind.Phase == GustPhase.Blowing;
-                if (blowing || !lull.Held) wind.Step(Dt, 4f, 1f);
-                else wind.Lull();
+                if (blowing || !lull.Held) wind.Step(Dt, 4f, rider);
+                else wind.Hold(Dt, rider);
                 Assert.IsFalse(wind.WarningStarted || wind.GustStarted);
-                if (i == 70) Assert.LessOrEqual(System.Math.Abs(wind.Push() * share), WindModel.MaxPush * CliffLull.LeastShare + 1e-4f);
+                if (i == 70) Assert.LessOrEqual(System.Math.Abs(wind.Push() * share), WindTuning.Normal.GustPush * CliffLull.LeastShare + 1e-4f);
             }
             Assert.Greater(before, 0f);
             Assert.AreEqual(GustPhase.Calm, wind.Phase);
+            Assert.AreEqual(0f, wind.Push(), "nor does the steady wind blow over a lip");
         }
     }
 }

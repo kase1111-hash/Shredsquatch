@@ -93,6 +93,11 @@ namespace Shredsquatch.Audio
         private float _lastAchievementTime = -10f;
         private float _rumble;
         private float _gust;
+        private float _stormWind;       // the steady wind under the gusts, 0-1
+        private float _stormSide;       // where it blows to, -1 to 1
+
+        // The howl is heard this far over on the side the wind comes from
+        private const float StormPan = 0.5f;
         private GameState _lastState = GameState.MainMenu;
         private bool _subscribed;
 
@@ -284,6 +289,16 @@ namespace Shredsquatch.Audio
         }
 
         /// <summary>
+        /// Storm mode's steady wind, 0-1, and the side the wind as a whole blows to, -1 (left) to 1
+        /// (right): the storm is heard from the other one. It stays as it was last set.
+        /// </summary>
+        public void SetStormWind(float steady, float side)
+        {
+            _stormWind = Mathf.Clamp01(steady);
+            _stormSide = Mathf.Clamp(side, -1f, 1f);
+        }
+
+        /// <summary>
         /// The rider has dropped into a crevasse: a scream, the ride's beds cut out and the music
         /// sinks away. ToyAudio calls this with the fall's sound, and the director also notices
         /// CrevasseWatcher.IsFalling by itself; calling it again changes nothing.
@@ -413,7 +428,8 @@ namespace Shredsquatch.Audio
             audio.SetLoop(AudioLoop.Rumble, _rumble, 1f);
 
             bool storm = gm.CurrentMode == GameMode.Storm;
-            audio.SetLoop(AudioLoop.Storm, storm ? Mathf.Clamp01(0.45f + 0.5f * _gust) : 0f, 1f + 0.15f * _gust);
+            audio.SetLoop(AudioLoop.Storm, storm ? Mathf.Clamp01(0.40f + 0.15f * _stormWind + 0.45f * _gust) : 0f, 1f + 0.15f * _gust);
+            if (storm) audio.SetLoopPan(AudioLoop.Storm, -StormPan * _stormSide);
         }
 
         private void UpdateChase(AudioManager audio, float dt)
@@ -633,6 +649,7 @@ namespace Shredsquatch.Audio
             _wasRepelled = false;
             _rumble = 0f;
             _gust = 0f;
+            _stormWind = _stormSide = 0f;
 
             _mood.Reset();
             _trickWaiting = false;

@@ -7,7 +7,7 @@ namespace Shredsquatch.Sasquatch
         Waiting = 0,
         /// <summary>A Sasquatch is on the rider's trail.</summary>
         Hunting = 1,
-        /// <summary>The last one was escaped or gave up; the next comes after a minute or two (on Hard, half that).</summary>
+        /// <summary>The last one was escaped or gave up; the next comes a minute after a give-up, and a minute or two after an escape (on Hard, half that).</summary>
         Gone = 2
     }
 
@@ -108,7 +108,7 @@ namespace Shredsquatch.Sasquatch
                     {
                         Escapes++;
                         LastPoints = ChaseRules.EscapeScore(Generation);
-                        GoAway();
+                        GoAway(ChaseMoment.Escaped);
                         return ChaseMoment.Escaped;
                     }
                     if (HuntSeconds >= _tuning.GiveUpSeconds && !riderDown
@@ -116,7 +116,7 @@ namespace Shredsquatch.Sasquatch
                     {
                         GiveUps++;
                         LastPoints = ChaseRules.GiveUpScore(Generation);
-                        GoAway();
+                        GoAway(ChaseMoment.GaveUp);
                         return ChaseMoment.GaveUp;
                     }
                     return ChaseMoment.None;
@@ -133,11 +133,12 @@ namespace Shredsquatch.Sasquatch
             }
         }
 
-        private void GoAway()
+        // A rider who outlasted it gets the same short break every time; one who got away rolls for it
+        private void GoAway(ChaseMoment why)
         {
             Phase = ChasePhase.Gone;
             HuntSeconds = 0f; GoneSeconds = 0f;
-            RespawnDelay = ChaseRules.RespawnDelay(_seed, Lost, _tuning);
+            RespawnDelay = why == ChaseMoment.GaveUp ? _tuning.GiveUpRest : ChaseRules.RespawnDelay(_seed, Lost, _tuning);
             StartGap = ChaseRules.RespawnGap(_seed, Lost, _tuning);
         }
     }

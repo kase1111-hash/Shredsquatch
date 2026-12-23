@@ -256,8 +256,14 @@ namespace Shredsquatch.Tests.PlayMode
             {
                 physics.transform.position = above;
                 yield return null;
-                if (i > 90) Assert.LessOrEqual(Mathf.Abs(physics.ExternalVelocity.x), WindModel.MaxPush * WindModel.AirFactor * CliffLull.LeastShare + 0.01f);
-                if (i > 240) Assert.AreEqual(0f, physics.ExternalVelocity.x, 1e-4f, "no gust starts over a lip");
+                if (i > 90) Assert.LessOrEqual(Mathf.Abs(physics.ExternalVelocity.x), WindTuning.Normal.GustPush * CliffLull.LeastShare + 0.01f);
+
+                // The longest gust there is, and the steady wind dying down after it
+                if (i * Time.deltaTime > WindModel.MaxGust + WindModel.Die + 0.5f)
+                {
+                    Assert.AreEqual(0f, physics.ExternalVelocity.x, 1e-4f, "no wind blows over a lip");
+                    Assert.AreEqual(0f, physics.ExternalTurn, 1e-4f, "and none turns the board there");
+                }
             }
         }
 

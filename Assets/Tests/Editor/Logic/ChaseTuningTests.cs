@@ -31,8 +31,8 @@ namespace Shredsquatch.Tests.Editor
                 new[] { t.NearGap, t.MatchGap, t.FarStart, t.FarEnd, t.NearBand, t.DownBand });
             CollectionAssert.AreEqual(new[] { 1f, 1f, 1f, ChaseRules.CeilingStep }, new[] { t.PaceScale, t.CeilingScale, t.FarScale, t.CeilingStep });
             CollectionAssert.AreEqual(
-                new[] { ChaseRules.GiveUpSeconds, ChaseRules.FirstGap, ChaseRules.RespawnMinGap, ChaseRules.RespawnMaxGap, ChaseRules.RespawnMinSeconds, ChaseRules.RespawnMaxSeconds },
-                new[] { t.GiveUpSeconds, t.FirstGap, t.RespawnMinGap, t.RespawnMaxGap, t.RespawnMinSeconds, t.RespawnMaxSeconds });
+                new[] { ChaseRules.GiveUpSeconds, ChaseRules.GiveUpRestSeconds, ChaseRules.FirstGap, ChaseRules.RespawnMinGap, ChaseRules.RespawnMaxGap, ChaseRules.RespawnMinSeconds, ChaseRules.RespawnMaxSeconds },
+                new[] { t.GiveUpSeconds, t.GiveUpRest, t.FirstGap, t.RespawnMinGap, t.RespawnMaxGap, t.RespawnMinSeconds, t.RespawnMaxSeconds });
             Assert.IsTrue(float.IsPositiveInfinity(t.DownPaceMost), "nothing but the top pace holds it at a fallen rider");
             Assert.AreEqual(450f, t.LodgeMinGap);
             Assert.AreEqual(600f, t.LodgeMaxGap);

@@ -1,6 +1,5 @@
 using UnityEngine;
 using Shredsquatch.Core;
-using Shredsquatch.Procedural;
 using Shredsquatch.UI;
 
 namespace Shredsquatch.Rendering
@@ -8,7 +7,7 @@ namespace Shredsquatch.Rendering
     /// <summary>
     /// Turns the mountain's day into light, fog and weather: applies SkyModel to the sun, the
     /// ambient light, the fog and the sky as the rider descends, switches on the headlamp at
-    /// night, and keeps snow falling around the camera (a blizzard in Storm mode). The day
+    /// night, and has snow falling (Snowfall, a blizzard in Storm mode). The day
     /// repeats every 12 km (DayCycle); each part of it is announced once, the first time the
     /// rider gets there in a run. The sky's backdrop and the headlamp follow the slope's grade.
     /// </summary>
@@ -34,9 +33,6 @@ namespace Shredsquatch.Rendering
 
         [Header("Snowfall")]
         [SerializeField] private bool _snowfall = true;
-        [SerializeField] private float _snowRate = 160f;
-        [SerializeField] private float _stormSnowRate = 650f;
-        [SerializeField] private int _maxSnowflakes = 2400;
 
         // A spot light's reach falls with the square of the distance, and on the snow itself with
         // the cube (it meets the slope at a shallower and shallower angle), so the snow nearest
@@ -56,24 +52,12 @@ namespace Shredsquatch.Rendering
         [Tooltip("Degrees below level on the bunny slope, which falls away at 8.5 degrees (less than that never meets it). On steeper snow the lamp dips further by the extra fall.")]
         [SerializeField] private float _headlampDip = 18f;
 
-        private const float SnowBoxSize = 32f;          // Storm visibility is 50 m; flakes further out are specks
-        private const float SnowBoxHeight = 6f;
-        private const float SnowLeadSeconds = 1.6f;     // flakes are seeded where the rider will be
-        private const float SnowFallSpeed = 3f;
-        private const float SnowLifetime = 4f;
         private const float DayReflections = 0.6f;      // the scene's reflections are its daytime sky
         private const float NightReflections = 0.1f;
         private const float HeadlampReach = 10f;        // metres: the headlamp is aimed for the snow this far ahead
 
         private Light _headlamp;
         private SkyBackdrop _sky;
-        private ParticleSystem _snow;
-        private ParticleSystemRenderer _snowRenderer;
-        private Material _snowMaterial;
-        private Texture2D _snowTexture;
-        private Vector3 _lastCameraPosition;
-        private bool _hasLastCameraPosition;
-        private bool _refillSnow;
         private bool _snapSky;
 
         // What is currently applied; eased toward the model so restarts and mode changes don't snap
@@ -101,6 +85,13 @@ namespace Shredsquatch.Rendering
         /// <summary>Sideways wind on the snowfall in m/s (+X = blowing right). Set by Storm mode.</summary>
         public float WindX { get; set; }
 
+        /// <summary>How much of a storm the sky shows right now, 0-1.</summary>
+        public float StormShare => _appliedStorm;
+
+        /// <summary>How bright the headlamp burns, 0 (off) to 1, and where it points.</summary>
+        public float HeadlampShare => _headlamp != null && _headlamp.enabled ? _applied.Night : 0f;
+        public Vector3 HeadlampForward => _headlamp != null ? _headlamp.transform.forward : Vector3.forward;
+
         /// <summary>
         /// The light on the snow ahead as it is this frame, storm and all, for snow dust and other
         /// unlit snow (linear colours). A plain bright day until the first frame.
@@ -122,16 +113,6 @@ namespace Shredsquatch.Rendering
                 return;
             }
             Instance = this;
-            CourseOrigin.Shifted += HandleShifted;
-        }
-
-        // The world moved: the air's snow goes with it, and so does what its wind is measured from
-        private void HandleShifted(Vector3 delta)
-        {
-            _lastCameraPosition += delta;
-            if (_snow == null) return;
-            _snow.transform.position += delta;
-            WorldShift.Move(_snow, delta);
         }
 
         private void Start()
@@ -152,7 +133,7 @@ namespace Shredsquatch.Rendering
             }
 
             BuildHeadlamp();
-            if (_snowfall) BuildSnow();
+            if (_snowfall) Snowfall.Create(transform);
             if (_backdrop) _sky = SkyBackdrop.Create(_camera);
 
             if (GameManager.Instance != null)
@@ -167,7 +148,6 @@ namespace Shredsquatch.Rendering
 
         private void OnDestroy()
         {
-            CourseOrigin.Shifted -= HandleShifted;
             if (Instance == this) Instance = null;
 
             if (GameManager.Instance != null)
@@ -176,8 +156,6 @@ namespace Shredsquatch.Rendering
                 GameManager.Instance.OnReturnedToMenu -= HandleReturnedToMenu;
             }
 
-            if (_snowMaterial != null) Destroy(_snowMaterial);
-            if (_snowTexture != null) Destroy(_snowTexture);
             if (_sky != null) Destroy(_sky.gameObject);
         }
 
@@ -202,23 +180,18 @@ namespace Shredsquatch.Rendering
             _day.Reset();
             _banners.Clear();
             _announcePhases = true;
-            _hasLastCameraPosition = false;
 
-            // Once the rider has been moved to the start: the air there is filled with snow at
-            // once (emptying it left a second and a half without any), and the sky starts at dawn
-            // instead of swinging back to it from wherever the last run ended
-            _refillSnow = true;
+            // Once the rider has been moved to the start: the sky starts at dawn instead of
+            // swinging back to it from wherever the last run ended
             _snapSky = true;
         }
 
         private void HandleReturnedToMenu()
         {
-            // The rider is put back at the start line under the title: snow in the air there
-            // and the dawn sky at once, as at a run start, but no phase banners
+            // The rider is put back at the start line under the title: the dawn sky at once, as
+            // at a run start, but no phase banners
             _day.Reset();
             _banners.Clear();
-            _hasLastCameraPosition = false;
-            _refillSnow = true;
             _snapSky = true;
         }
 
@@ -232,7 +205,6 @@ namespace Shredsquatch.Rendering
             FollowTheSlope(k);
             Apply(target, storm, k);
 
-            UpdateSnow();
             AnnouncePhaseChanges();
         }
 
@@ -493,171 +465,6 @@ namespace Shredsquatch.Rendering
             _headlamp.renderMode = LightRenderMode.ForcePixel;
             _headlamp.enabled = false;
         }
-
-        #region Snowfall
-
-        private void BuildSnow()
-        {
-            var go = new GameObject("Snowfall");
-            go.transform.SetParent(transform, false);
-
-            _snow = go.AddComponent<ParticleSystem>();
-
-            // Flakes stay where they were born, so riding through them reads as speed
-            ParticleSystem.MainModule main = _snow.main;
-            main.loop = true;
-            main.playOnAwake = true;
-            main.simulationSpace = ParticleSystemSimulationSpace.World;
-            main.startLifetime = new ParticleSystem.MinMaxCurve(2.5f, SnowLifetime);
-
-            // Each flake wanders a little its own way (the shape below gives it a random heading)
-            main.startSpeed = new ParticleSystem.MinMaxCurve(0f, 0.8f);
-            main.startSize = new ParticleSystem.MinMaxCurve(0.025f, 0.05f);
-            main.startColor = new Color(1f, 1f, 1f, 1f);
-            main.gravityModifier = 0f;
-            main.maxParticles = _maxSnowflakes;
-
-            ParticleSystem.EmissionModule emission = _snow.emission;
-            emission.enabled = true;
-            emission.rateOverTime = _snowRate;
-
-            ParticleSystem.ShapeModule shape = _snow.shape;
-            shape.enabled = true;
-            shape.shapeType = ParticleSystemShapeType.Box;
-            shape.scale = new Vector3(SnowBoxSize, SnowBoxHeight, SnowBoxSize);
-            shape.randomDirectionAmount = 1f;
-
-            // The fall and the wind. All three axes stay plain constants: the module refuses a
-            // mix of curve modes, and they are assigned one at a time
-            ParticleSystem.VelocityOverLifetimeModule velocity = _snow.velocityOverLifetime;
-            velocity.enabled = true;
-            velocity.space = ParticleSystemSimulationSpace.World;
-            velocity.x = 0f;
-            velocity.y = -SnowFallSpeed;
-            velocity.z = 0f;
-
-            var snowRenderer = go.GetComponent<ParticleSystemRenderer>();
-
-            // Small opaque flakes: no transparent material to set up, and they catch the light.
-            // Without a usable shader there is no snowfall rather than magenta squares.
-            if (Shader.Find("Universal Render Pipeline/Lit") == null && Shader.Find("Standard") == null)
-            {
-                Debug.LogWarning("[EnvironmentController] No lit shader available for snowflakes; snowfall disabled");
-                Destroy(go);
-                _snow = null;
-                return;
-            }
-
-            _snowMaterial = ProceduralRig.CreateMaterial(null, Color.white);
-            ProceduralRig.SetEmission(_snowMaterial, new Color(0.55f, 0.58f, 0.62f));
-            MakeFlakesRound(_snowMaterial);
-
-            snowRenderer.renderMode = ParticleSystemRenderMode.Billboard;
-            snowRenderer.sharedMaterial = _snowMaterial;
-
-            // As fractions of the screen's height. Uncapped, a flake drifting past the lens fills
-            // a quarter of the view for a frame. The floor keeps distant ones from flickering in
-            // and out below a pixel.
-            snowRenderer.maxParticleSize = 0.008f;
-            snowRenderer.minParticleSize = 0.0016f;
-            snowRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            snowRenderer.receiveShadows = false;
-            _snowRenderer = snowRenderer;
-
-            _snow.Play();
-        }
-
-        /// <summary>
-        /// A billboard is a square. This gives the flake material a soft round dot to draw in it
-        /// and blends it over the scene. It is done with the lit shader's own blend settings
-        /// (plain material properties) rather than a keyword, so it needs no shader variant that
-        /// a build might have left out. Without those properties the flakes stay square.
-        /// </summary>
-        private void MakeFlakesRound(Material material)
-        {
-            if (!material.HasProperty("_BaseMap") || !material.HasProperty("_Surface") ||
-                !material.HasProperty("_SrcBlend") || !material.HasProperty("_DstBlend")) return;
-
-            const int size = 32;
-            _snowTexture = new Texture2D(size, size, TextureFormat.RGBA32, true)
-            {
-                name = "Snowflake",
-                wrapMode = TextureWrapMode.Clamp,
-                filterMode = FilterMode.Bilinear
-            };
-
-            var pixels = new Color32[size * size];
-            float centre = (size - 1) * 0.5f;
-            for (int y = 0; y < size; y++)
-            {
-                for (int x = 0; x < size; x++)
-                {
-                    // Solid to 60% of the radius, gone before the edge of the square
-                    float r = Mathf.Sqrt((x - centre) * (x - centre) + (y - centre) * (y - centre)) / (size * 0.5f);
-                    float t = Mathf.Clamp01((0.95f - r) / 0.35f);
-                    byte alpha = (byte)Mathf.RoundToInt(255f * t * t * (3f - 2f * t));
-                    pixels[y * size + x] = new Color32(255, 255, 255, alpha);
-                }
-            }
-            _snowTexture.SetPixels32(pixels);
-            _snowTexture.Apply(true, true);
-
-            material.SetTexture("_BaseMap", _snowTexture);
-            material.SetFloat("_Surface", 1f);
-            material.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
-            material.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
-            if (material.HasProperty("_SrcBlendAlpha")) material.SetFloat("_SrcBlendAlpha", (float)UnityEngine.Rendering.BlendMode.One);
-            if (material.HasProperty("_DstBlendAlpha")) material.SetFloat("_DstBlendAlpha", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
-            if (material.HasProperty("_ZWrite")) material.SetFloat("_ZWrite", 0f);
-            material.SetOverrideTag("RenderType", "Transparent");
-            material.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
-        }
-
-        private void UpdateSnow()
-        {
-            if (_snow == null || _camera == null) return;
-
-            Vector3 position = _camera.transform.position;
-            float dt = Time.deltaTime;
-
-            // Seed the flakes ahead of the rider, along the way they are really moving
-            Vector3 lead = Vector3.zero;
-            if (_hasLastCameraPosition && dt > 0f)
-            {
-                Vector3 velocity = (position - _lastCameraPosition) / dt;
-                if (velocity.sqrMagnitude < 80f * 80f)   // ignore teleports
-                {
-                    lead = velocity * SnowLeadSeconds;
-                }
-            }
-            _lastCameraPosition = position;
-            _hasLastCameraPosition = true;
-
-            // High enough that the flakes fall into view on the way to the rider
-            _snow.transform.position = position + lead + Vector3.up * (SnowFallSpeed * SnowLeadSeconds + SnowBoxHeight * 0.5f);
-
-            // Under a roof it does not snow, and the flakes that came in with the rider are not drawn
-            Player.IndoorZone zone = Player.IndoorZone.Current;
-            bool roofed = zone != null && zone.Kind != Player.IndoorKind.OpenAir;
-            if (_snowRenderer != null && _snowRenderer.enabled == roofed) _snowRenderer.enabled = !roofed;
-
-            ParticleSystem.EmissionModule emission = _snow.emission;
-            if (emission.enabled == roofed) emission.enabled = !roofed;
-            emission.rateOverTime = Mathf.Lerp(_snowRate, _stormSnowRate, _appliedStorm);
-
-            ParticleSystem.VelocityOverLifetimeModule drift = _snow.velocityOverLifetime;
-            drift.x = WindX;
-
-            if (_refillSnow)
-            {
-                // A new run: start with the air around the rider already full of falling snow
-                _refillSnow = false;
-                _snow.Simulate(SnowLifetime, true, true);
-                _snow.Play();
-            }
-        }
-
-        #endregion
 
         /// <summary>
         /// A banner for each part of the day the first time the rider gets there in a run:
