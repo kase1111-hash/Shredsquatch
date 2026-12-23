@@ -129,6 +129,10 @@ namespace Shredsquatch.Audio.Synth
         // The rider's jump, held
         ChargeFull,         // it is as big as it gets: a soft tick
 
+        // The snow bike
+        BikeBell,           // its bell, twice: bought, picked, and off at the start of a run
+        BikeClatter,        // it falls over without its rider
+
         // Loops (seamless)
         WindLoop,
         SnowLoop,

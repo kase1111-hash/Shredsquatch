@@ -1,4 +1,5 @@
 using UnityEngine;
+using Shredsquatch.Core;
 
 namespace Shredsquatch.Tricks
 {
@@ -101,6 +102,20 @@ namespace Shredsquatch.Tricks
                 GrabType.Indy => "Indy",
                 GrabType.Melon => "Melon",
                 GrabType.Stalefish => "Stalefish",
+                _ => ""
+            };
+        }
+
+        /// <summary>What the same grab is called on what is ridden: on a bike there is no board to hold.</summary>
+        public static string GetGrabName(GrabType grab, RideKind ride)
+        {
+            if (ride != RideKind.SnowBike) return GetGrabName(grab);
+            return grab switch
+            {
+                GrabType.Nose => "Ski Grab",
+                GrabType.Indy => "Seat Grab",
+                GrabType.Melon => "No Hands",
+                GrabType.Stalefish => "Flyer",
                 _ => ""
             };
         }

@@ -244,6 +244,14 @@ namespace Shredsquatch.Progression
                     "Safe Hands",
                     "Bring in 3 hurt skiers in one Ski Rescue",
                     AchievementType.Single
+                ),
+
+                // The shop at the lodge
+                [AchievementId.SnowBike] = new Achievement(
+                    AchievementId.SnowBike,
+                    "No Wheels Needed",
+                    "Get the snow bike at the Alpine Lodge",
+                    AchievementType.Single
                 )
             };
         }
@@ -256,6 +264,7 @@ namespace Shredsquatch.Progression
                 GameManager.Instance.OnDistanceChanged += OnDistanceChanged;
                 GameManager.Instance.OnRunStarted += OnRunStarted;
                 GameManager.Instance.OnTargetScored += OnTargetScored;
+                GameManager.Instance.OnSnowBikeBought += OnSnowBikeBought;
             }
 
             // The animals report what they do through one static event
@@ -331,6 +340,7 @@ namespace Shredsquatch.Progression
                 GameManager.Instance.OnDistanceChanged -= OnDistanceChanged;
                 GameManager.Instance.OnRunStarted -= OnRunStarted;
                 GameManager.Instance.OnTargetScored -= OnTargetScored;
+                GameManager.Instance.OnSnowBikeBought -= OnSnowBikeBought;
             }
 
             WildlifeEvents.Happened -= OnWildlife;
@@ -475,6 +485,14 @@ namespace Shredsquatch.Progression
             if (_saveData == null) return;
 
             RescueAchievements.OnNews(in news, this);
+        }
+
+        /// <summary>The snow bike bought at the lodge unlocks No Wheels Needed.</summary>
+        private void OnSnowBikeBought()
+        {
+            if (_saveData == null) return;
+
+            TryUnlock(AchievementId.SnowBike);
         }
 
         private bool _wasInPulsingRed;

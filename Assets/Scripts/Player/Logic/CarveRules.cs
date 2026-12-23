@@ -47,6 +47,8 @@ namespace Shredsquatch.Player
         public float MaxHeading;
         /// <summary>The plain turn rate at full steer, degrees per second (SnowboardPhysics._turnSpeed, 100).</summary>
         public float TurnSpeed;
+        /// <summary>Degrees a second less that the stick tightens a deep carve by than DeepTrim (RideProfile); 0 on the board.</summary>
+        public float TrimLess;
         /// <summary>Seconds this frame.</summary>
         public float Dt;
     }
@@ -204,7 +206,7 @@ namespace Shredsquatch.Player
             if (w > 0f)
             {
                 float into = steer * side;
-                float rate = DeepRate(f.SpeedKmh) + (s.Side != 0 && into > 0f ? Math.Min(into, 1f) * DeepTrim : 0f);
+                float rate = DeepRate(f.SpeedKmh) + (s.Side != 0 && into > 0f ? Math.Min(into, 1f) * (DeepTrim - f.TrimLess) : 0f);
                 float deepYaw = side * rate * dt;
                 step.Yaw = plainYaw + (deepYaw - plainYaw) * w;
                 step.TargetLean = plainLean + (side * DeepLean(f.SpeedKmh) - plainLean) * w;

@@ -19,9 +19,12 @@ namespace Shredsquatch.Player
         public const float MaxHeading = 80f;
 
         /// <summary>The speed after a bump at kmh.</summary>
-        public static float SpeedAfter(float kmh)
+        public static float SpeedAfter(float kmh) => SpeedAfter(kmh, CostKmh);
+
+        /// <summary>The same for a ride a bump costs less or more (RideProfile.BumpCostKmh).</summary>
+        public static float SpeedAfter(float kmh, float costKmh)
         {
-            return Math.Max(kmh - CostKmh, Math.Min(kmh, KeepKmh));
+            return Math.Max(kmh - costKmh, Math.Min(kmh, KeepKmh));
         }
 
         /// <summary>

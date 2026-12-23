@@ -116,6 +116,15 @@ namespace Shredsquatch.Core
         /// </summary>
         public event Action<CoffeeSale> OnCoffeeSale;
 
+        /// <summary>
+        /// The rider came on to the bike shop's mat: TooPoor (the ride goes on), or CanBuy or Owned, raised
+        /// before the run pauses, so the menu knows to put the shop up in place of the pause page.
+        /// </summary>
+        public event Action<BikeSale> OnBikeShop;
+
+        /// <summary>The snow bike was bought, and saved.</summary>
+        public event Action OnSnowBikeBought;
+
         // The animals and the slaloms report on static events: this keeps the run's counts of them
         private readonly RunCounter _counter = new RunCounter();
 
@@ -193,6 +202,7 @@ namespace Shredsquatch.Core
             _currentMode = mode;
             CurrentDifficulty = Difficulties.Resolve((int)difficulty);
             CurrentRun.Reset();
+            s_runs++;
             RunMetres = 0.0;
             _recorder.Reset();
             _lastDistanceUpdate = 0f;
@@ -250,6 +260,48 @@ namespace Shredsquatch.Core
             SafeExecution.TryInvoke(OnCoffeeSale, LastSale, "OnCoffeeSale");
             if (LastSale != CoffeeSale.TooPoor) PauseGame();
             return LastSale;
+        }
+
+        /// <summary>Another for every run started since the game was: tells one run from the next.</summary>
+        public int RunNumber => s_runs;
+        private static int s_runs;      // of the process, not of this object: whoever remembers a run may outlive it
+
+        /// <summary>What the bike shop has for the rider as things stand.</summary>
+        public BikeSale BikeShopHas => BikeShopRules.Judge(Progress.SnowBikeUnlocked, Progress.Purse, CurrentRun.CoinsHeld);
+
+        /// <summary>
+        /// The rider reached the bike shop. Only while riding (None otherwise). With too few coins it only says
+        /// so and the ride goes on; otherwise the run pauses for the shop's page. The answer is what it had.
+        /// </summary>
+        public BikeSale VisitBikeShop()
+        {
+            if (_currentState != GameState.Playing) return BikeSale.None;
+
+            BikeSale has = BikeShopHas;
+            SafeExecution.TryInvoke(OnBikeShop, has, "OnBikeShop");
+            if (has != BikeSale.TooPoor) PauseGame();
+            return has;
+        }
+
+        /// <summary>
+        /// Buy the snow bike, during a run (it is only sold at the lodge). It is written to disk here and now, so
+        /// closing the page the next moment loses nothing. False when it is already owned or the coins fall short.
+        /// </summary>
+        public bool BuySnowBike()
+        {
+            if (_currentState != GameState.Playing && _currentState != GameState.Paused) return false;
+            if (!Progress.BuySnowBike(CurrentRun)) return false;
+
+            try
+            {
+                SaveProgress();
+            }
+            catch (System.Exception ex)
+            {
+                Debug.LogError($"[GameManager] SaveProgress failed — the snow bike may be lost: {ex.Message}");
+            }
+            SafeExecution.TryInvoke(OnSnowBikeBought, "OnSnowBikeBought");
+            return true;
         }
 
         public void EndRun()

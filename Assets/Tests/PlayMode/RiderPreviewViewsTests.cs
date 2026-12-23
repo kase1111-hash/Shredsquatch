@@ -66,6 +66,32 @@ namespace Shredsquatch.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator TheBikesView_PutsTheRiderOnIt_AndNoOtherDoes()
+        {
+            Assert.IsNull(Bike());
+            _preview.Show(PreviewView.Bike, true);
+            yield return null;
+            Assert.IsTrue(RiderShown);
+            Transform bike = Bike();
+            Assert.IsNotNull(bike, "bought or not, it may be looked at");
+            AssertInPicture(bike.position, "the bike");
+            AssertInPicture(bike.position + 1.1f * Vector3.up, "its bars");
+
+            _preview.Show(PreviewView.Rider, true);
+            yield return null;
+            Assert.IsNull(Bike());
+        }
+
+        private Transform Bike()
+        {
+            foreach (Transform part in _stage.GetComponentsInChildren<Transform>(false))
+            {
+                if (part.name.StartsWith(BikeRig.Name)) return part;
+            }
+            return null;
+        }
+
+        [UnityTest]
         public IEnumerator EachView_ShowsItsOwn()
         {
             Assert.IsTrue(RiderShown);

@@ -455,6 +455,12 @@ namespace Shredsquatch.Core
                 _playerInstance.AddComponent<Player.BoardTrail>();
             }
 
+            // On the board, or on the snow bike once it is owned and picked
+            if (_playerInstance.GetComponent<Player.RideSwitcher>() == null)
+            {
+                _playerInstance.AddComponent<Player.RideSwitcher>();
+            }
+
             // So are the throwing arm and the watch for crevasses
             if (_playerInstance.GetComponent<Throwing.ProjectileThrower>() == null)
             {

@@ -320,7 +320,7 @@ namespace Shredsquatch.Player
         {
             float share = JumpRules.Share(charge01 * Constants.Jump.ChargeTimeMax);
             float slope = _physics.SlopeRise;
-            float height = JumpRules.PlainHeight(share, GetRampBonus(ramp));
+            float height = JumpRules.PlainHeight(share, GetRampBonus(ramp), _physics.Ride.JumpShare);
             _physics.ApplyJumpForce(JumpRules.RiseSpeed(height, Gravity, slope, _physics.FaceRise, share), JumpRules.FollowedFall(slope, share));
             Launched(ramp, height, false);
         }
@@ -565,12 +565,12 @@ namespace Shredsquatch.Player
         /// <summary>
         /// Off a ramp: base height from flat ground plus bonusShare of the ramp bonus and any extra the lip's zone
         /// adds (cliffs launch bigger than drops of the same type), then the charge bonus (0 to 50%),
-        /// then heightScale (a PERFECT POP's 10 %).
+        /// then heightScale (a PERFECT POP's 10 %) and the ride's share.
         /// </summary>
         private float LaunchHeight(RampType ramp, float charge01, float extraHeight = 0f, float bonusShare = 1f, float heightScale = 1f)
         {
             return (Constants.Jump.BaseHeight + (GetRampBonus(ramp) + Mathf.Max(0f, extraHeight)) * bonusShare)
-                * (1f + Mathf.Clamp01(charge01) * Constants.Jump.ChargeBonus) * heightScale;
+                * (1f + Mathf.Clamp01(charge01) * Constants.Jump.ChargeBonus) * heightScale * _physics.Ride.JumpShare;
         }
 
         /// <summary>

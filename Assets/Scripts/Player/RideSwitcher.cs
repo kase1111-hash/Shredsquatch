@@ -1,0 +1,79 @@
+using UnityEngine;
+using Shredsquatch.Core;
+
+namespace Shredsquatch.Player
+{
+    /// <summary>
+    /// Puts the rider on what the player has picked (GearSettings.Ride, the board until the bike is
+    /// owned): at the title as soon as it is picked, at the start of a run, and in the lodge's shop when
+    /// told to (Swap). Never in the middle of a run by itself. The physics gets the ride's numbers
+    /// (RideProfile), the animator its pose and its look.
+    /// </summary>
+    public class RideSwitcher : MonoBehaviour
+    {
+        /// <summary>The player's, or null.</summary>
+        public static RideSwitcher Local { get; private set; }
+
+        // With domain reload off in the editor, statics outlive the objects they point at
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics()
+        {
+            Local = null;
+        }
+
+        private SnowboardPhysics _physics;
+        private RiderAnimator _animator;
+        private GameManager _game;
+
+        /// <summary>What is being ridden.</summary>
+        public RideKind Ride { get; private set; } = RideKind.Snowboard;
+
+        private void Awake()
+        {
+            Local = this;
+            _physics = GetComponent<SnowboardPhysics>();
+        }
+
+        private void Start()
+        {
+            _game = GameManager.Instance;
+            if (_game != null)
+            {
+                _game.OnRunStarted += Swap;
+                _game.OnReturnedToMenu += Swap;
+            }
+            GearSettings.Changed += HandleGearChanged;
+            Swap();
+        }
+
+        private void OnDestroy()
+        {
+            if (_game != null)
+            {
+                _game.OnRunStarted -= Swap;
+                _game.OnReturnedToMenu -= Swap;
+            }
+            GearSettings.Changed -= HandleGearChanged;
+            if (Local == this) Local = null;
+        }
+
+        private void HandleGearChanged()
+        {
+            if (_game == null || _game.CurrentState == GameState.MainMenu) Swap();
+        }
+
+        /// <summary>Ride what is picked, from now on. Nothing happens if it is ridden already.</summary>
+        public void Swap()
+        {
+            GameManager game = GameManager.Instance;
+            RideKind ride = Gear.ResolveRide(GearSettings.Ride, game != null && game.Progress.SnowBikeUnlocked);
+            // The animator may be added to the rider after this
+            if (_animator == null) _animator = GetComponent<RiderAnimator>();
+            if (ride == Ride && (_animator == null || _animator.Ride == ride)) return;
+
+            Ride = ride;
+            if (_physics != null) _physics.Ride = RideProfile.Of(ride);
+            if (_animator != null) _animator.SetRide(ride);
+        }
+    }
+}

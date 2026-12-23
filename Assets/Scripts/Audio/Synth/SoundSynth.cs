@@ -136,6 +136,8 @@ namespace Shredsquatch.Audio.Synth
 
                 case SoundId.TillPrint: return TillPrint(ref rng);
                 case SoundId.TillRing: return TillRing(ref rng);
+                case SoundId.BikeBell: return BikeBell(ref rng);
+                case SoundId.BikeClatter: return BikeClatter(ref rng);
 
                 case SoundId.WindLoop: return WindLoop(ref rng);
                 case SoundId.SnowLoop: return SnowLoop(ref rng);

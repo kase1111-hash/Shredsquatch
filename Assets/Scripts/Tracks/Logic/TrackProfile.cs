@@ -72,6 +72,15 @@ namespace Shredsquatch.Tracks
         /// <summary>A deep carve's walls, lips and berm crest lean this share more (so it reads deeper).</summary>
         public const float DeepWall = 0.35f;
 
+        /// <summary>The snow bike's track: one ski behind the other in one narrow groove, the back one stepped out while braking.</summary>
+        public const float BikeWidth = 0.14f;
+        public const float BikeSkidWidth = 0.8f;
+
+        /// <summary>The little ski under a boot set down inside a turn: its groove, how far beside the bike's, and the lean (degrees) that puts it down.</summary>
+        public const float FootSkiWidth = 0.09f;
+        public const float FootSkiOut = 0.27f;
+        public const float FootSkiLean = 16f;
+
         /// <summary>How far a ski's groove reaches out past its centre line.</summary>
         public const float SkiGroove = 0.06f;
 
@@ -194,6 +203,40 @@ namespace Shredsquatch.Tracks
             }
 
             return new TrackLook(TrackKind.Groove, BoardWidth, strength, 0f, BoardLife);
+        }
+
+        /// <summary>
+        /// The snow bike: as Board, from the same lean, brake, ice and deep carve, but narrow. Its carve
+        /// hardly narrows further, as its skis are all edge already.
+        /// </summary>
+        public static TrackLook Bike(float leanDeg, bool braking, bool ice, float deep)
+        {
+            TrackLook look = Board(leanDeg, braking, ice, deep);
+            switch (look.Kind)
+            {
+                case TrackKind.Groove: look.Width = BikeWidth; break;
+                case TrackKind.Carve: look.Width = Lerp(BikeWidth, 0.12f, CarveFactor(leanDeg)); break;
+                case TrackKind.Skid: look.Width = BikeSkidWidth; break;
+            }
+            return look;
+        }
+
+        /// <summary>
+        /// Which side a boot's little ski is down on the snow: the inside of the turn (+1 right), or
+        /// 0 with both up on their pegs. Braking keeps down the one the lean favours.
+        /// </summary>
+        public static int FootSkiSide(float leanDeg, bool braking)
+        {
+            if (!braking && !(Math.Abs(leanDeg) > FootSkiLean)) return 0;
+            return leanDeg < 0f ? -1 : 1;
+        }
+
+        /// <summary>The little ski's mark: a shallow groove, deeper the harder the turn; a scratch on ice.</summary>
+        public static TrackLook FootSki(float leanDeg, bool ice)
+        {
+            float c = CarveFactor(leanDeg);
+            if (ice) return new TrackLook(TrackKind.Scratch, 0.05f, Lerp(0.25f, 0.4f, c), 0f, ScratchLife);
+            return new TrackLook(TrackKind.Groove, FootSkiWidth, Lerp(0.4f, 0.65f, c), 0f, BoardLife);
         }
 
         /// <summary>The rider sliding along on their side after catching an edge.</summary>
