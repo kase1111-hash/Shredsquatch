@@ -5,85 +5,76 @@ using Shredsquatch.Audio;
 using Shredsquatch.Audio.Synth;
 using Shredsquatch.Core;
 using Shredsquatch.Player;
-using Shredsquatch.Procedural;
 using Shredsquatch.Terrain;
 using Shredsquatch.UI;
 
 namespace Shredsquatch.Modes
 {
     /// <summary>
-    /// The couloir's rockfall, where the mountain is ridden for itself (GameModes.IsMountain). Boulders break loose ahead of the rider and roll
-    /// down their gully, or come off its walls: each is announced by an alarm and a ROCKFALL
-    /// warning, rumbles louder as the rider closes on it, and knocks the rider down if they meet
-    /// it. RockfallSim decides everything; this gives the boulders bodies (pale, snow-dusted rock
-    /// that glows a little, so it reads against the snow at night) and acts on what happens.
+    /// The couloir's rockfall, in the modes that have one (FallsIn). Rocks break loose ahead of the rider in groups
+    /// of clearly different sizes and roll down their gully, or spill off its walls: each group is announced by an
+    /// alarm and a ROCKFALL warning that shows the way past, rumbles louder as the rider closes on it, and
+    /// knocks the rider down if they meet a rock of it. RockfallSim decides everything; this gives the rocks
+    /// bodies (RollingRockBodies), breaks them on the boulders lying on the gully's floor, and acts on what happens.
     /// </summary>
     public class CouloirRockfall : MonoBehaviour
     {
         [SerializeField] private int _seed = 42;
-        [SerializeField] private Color _rockColor = new Color(0.60f, 0.58f, 0.55f);
-        [SerializeField] private Color _dustColor = new Color(0.90f, 0.92f, 0.95f);
         [SerializeField] private int _closeCallPoints = 300;
+        [SerializeField] private int _threadPoints = 600;
         [SerializeField] private int _hopPoints = 2500;
 
-        private const float WarnRange = 110f;           // m along the slope: boulders further off are not worth a warning
-        private const float WarnLateralRange = 14f;     // m across, where the rider will meet it
-        private const float OnLineMargin = 0.5f;        // closer to the rider's line than this: "it's coming at you"
         private const float WarningVolume = 0.6f;
-        private const float RumbleRange = 90f;
-        private const float ShakeRange = 9f;
-        private const float GrowTime = 0.4f;            // s a boulder takes to break loose (grows from MinScale)
-        private const float FadeTime = 2f;              // s it shrinks away before it times out
-        private const float MinScale = 0.05f;
+        private const float FadeTime = 2f;              // s a rock shrinks away before it times out
         private const float MinKnockdownKmh = 30f;
-
-        // Their glow as a share of their colour: little, but enough to show in the dark and the fog
-        private const float RockGlow = 0.12f;
-        private const float DustGlow = 0.2f;
-        private const float RockSmoothness = 0.15f;
-        private const float DustSmoothness = 0.3f;
+        private const float MinBurst = 0.9f;            // m: rocks at least this big throw off splinters as they break loose
+        private const int LooseChips = 4, LandedChips = 5, LandedPuffs = 6, BrokenChips = 9, BrokenPuffs = 8;
+        private const float LandedRise = 2.2f;          // m/s: a rock off a wall bounds up again
+        private const float ImpactRange = 110f;         // m: rocks landing or breaking further off are not heard
+        private const float ImpactGap = 0.15f;          // s between two such sounds
+        private const float SolidShare = 0.5f;          // of its radius: how near a rock's middle comes to a boulder on the floor before it breaks on it
 
         private RockfallSim _sim;
-        private readonly Dictionary<int, Transform> _bodies = new Dictionary<int, Transform>();
-        private readonly Dictionary<int, float> _ground = new Dictionary<int, float>();
-        private readonly Stack<Transform> _pool = new Stack<Transform>();
-        private readonly List<int> _stale = new List<int>();
+        private RollingRockBodies _bodies;
+        private readonly Collider[] _solids = new Collider[8];
+        private float _lastImpact = -10f;
+        private bool _oddTurn;
 
         private Transform _rider;
         private SnowboardPhysics _physics;
         private CrashHandler _crash;
         private TerrainGenerator _terrain;
         private bool _terrainSought;
-        private Material _rockMaterial;
-        private Material _dustMaterial;
         private int _groundMask;
+        private int _solidMask;
         private bool _active;
 
         /// <summary>True once SetPlayer has been given a rider.</summary>
         public bool HasPlayer => _rider != null;
 
-        /// <summary>The rockfall itself (null until the terrain is known): its boulders, or one started on cue with RockfallSim.Launch.</summary>
+        /// <summary>The rockfall itself (null until the terrain is known): its rocks, or one started on cue with RockfallSim.Launch.</summary>
         public RockfallSim Sim => _sim;
 
         private void Awake()
         {
             _groundMask = LayerMask.GetMask("Ground");
             if (_groundMask == 0) _groundMask = ~0;
+            _solidMask = LayerMask.GetMask("Obstacles");
+            _bodies = new RollingRockBodies(transform, RockTone.Pale, "RockfallBoulder");
             CourseOrigin.Shifted += HandleShifted;
         }
+
+        /// <summary>
+        /// Whether rocks fall in the couloirs of a mode. The one place that says so: a mode that is to have them, or not,
+        /// is a change here.
+        /// </summary>
+        public static bool FallsIn(GameMode mode) => GameModes.IsMountain(mode);
 
         // The world moved: the boulders, and the snow under them, go with it
         private void HandleShifted(Vector3 delta)
         {
             _sim?.SetOrigin(CourseOrigin.OffsetZ);
-            _stale.Clear();
-            foreach (KeyValuePair<int, Transform> pair in _bodies)
-            {
-                if (pair.Value != null) pair.Value.position += delta;
-                _stale.Add(pair.Key);
-            }
-            for (int i = 0; i < _stale.Count; i++) _ground[_stale[i]] += delta.y;
-            _stale.Clear();
+            _bodies.Shift(delta);
         }
 
         private void Start()
@@ -97,7 +88,7 @@ namespace Shredsquatch.Modes
         private void OnDestroy()
         {
             CourseOrigin.Shifted -= HandleShifted;
-            // The materials are the art cache's, shared: they stay
+            _bodies?.Dispose();
             if (GameManager.Instance != null)
             {
                 GameManager.Instance.OnRunStarted -= HandleRunStarted;
@@ -115,8 +106,16 @@ namespace Shredsquatch.Modes
         private void HandleRunStarted()
         {
             _terrainSought = false;
+            _bodies.Clear();
+            SetGroupSize();
             if (_sim != null) _sim.Reset();
-            ReleaseAllBodies();
+            if (GameManager.Instance != null && FallsIn(GameManager.Instance.CurrentMode)) _bodies.Warm();
+        }
+
+        // Fewer rocks to a group on Easy, more on Hard
+        private void SetGroupSize()
+        {
+            if (_sim != null && GameManager.Instance != null) _sim.SetGroupSize(GameManager.Instance.CurrentDifficulty);
         }
 
         /// <summary>
@@ -140,7 +139,8 @@ namespace Shredsquatch.Modes
             {
                 _sim = new RockfallSim(_seed, courseSeed);
                 _sim.SetOrigin(CourseOrigin.OffsetZ);
-                ReleaseAllBodies();
+                SetGroupSize();
+                _bodies.Clear();
             }
             return true;
         }
@@ -148,19 +148,19 @@ namespace Shredsquatch.Modes
         private void Update()
         {
             GameManager gm = GameManager.Instance;
-            bool run = gm != null && GameModes.IsMountain(gm.CurrentMode) && _rider != null && _physics != null && EnsureSim();
+            bool run = gm != null && FallsIn(gm.CurrentMode) && _rider != null && _physics != null && EnsureSim();
 
             if (!run || gm.CurrentState == GameState.MainMenu)
             {
                 if (_active)
                 {
                     _active = false;
-                    ReleaseAllBodies();
+                    _bodies.Clear();
                 }
                 return;
             }
 
-            // Paused or on the results screen: leave the boulders where they are
+            // Paused or on the results screen: leave the rocks where they are
             if (gm.CurrentState != GameState.Playing) return;
             _active = true;
 
@@ -168,7 +168,7 @@ namespace Shredsquatch.Modes
             Vector3 velocity = _physics.Velocity;
             bool down = _crash != null && (_crash.IsInRagdoll || _crash.IsRecovering || _crash.IsInvincible);
 
-            // How high the rider is only matters with a boulder about
+            // How high the rider is only matters with a rock about
             var rider = new AvalancheRider
             {
                 X = riderPosition.x,
@@ -181,10 +181,12 @@ namespace Shredsquatch.Modes
 
             _sim.Step(Time.deltaTime, rider);
 
-            if (_sim.Spawned.Count > 0) Play(SoundId.BoulderWarning, WarningVolume);
+            // One alarm a group
+            if (_sim.SpawnedGroups.Count > 0) Play(SoundId.BoulderWarning, WarningVolume);
             HandleEvents(riderPosition, rider);
-            SyncBodies(riderPosition);
-            Warn(rider);
+            BreakOnTheFloor(riderPosition);
+            SyncBodies(riderPosition, Time.deltaTime);
+            Warn();
         }
 
         private void HandleEvents(Vector3 riderPosition, AvalancheRider rider)
@@ -209,6 +211,11 @@ namespace Shredsquatch.Modes
                     case BoulderOutcome.NearMiss:
                         Shake(1.5f);
                         Score("Close Call", _closeCallPoints, ScoreSource.RockCloseCall);
+                        break;
+
+                    case BoulderOutcome.Threaded:
+                        Shake(1.5f);
+                        Score("Threaded", _threadPoints, ScoreSource.RockCloseCall);
                         break;
 
                     case BoulderOutcome.Hopped:
@@ -241,102 +248,112 @@ namespace Shredsquatch.Modes
         }
 
         /// <summary>
-        /// Put a body on every boulder and roll it over the snow: it breaks loose, rolls about the
-        /// axis across its way, bounds a little, and shrinks away if it times out.
+        /// Rocks that have rolled into a boulder lying on the gully's floor: a crack, splinters and a burst of powder where
+        /// each was, and it is gone. Every rock is looked at every other frame.
         /// </summary>
-        private void SyncBodies(Vector3 riderPosition)
+        private void BreakOnTheFloor(Vector3 riderPosition)
         {
+            if (_solidMask == 0) return;
+            _oddTurn = !_oddTurn;
             IReadOnlyList<RockfallBoulder> boulders = _sim.Boulders;
-            float nearest = float.MaxValue;
-
-            _stale.Clear();
-            foreach (KeyValuePair<int, Transform> pair in _bodies)
-            {
-                _stale.Add(pair.Key);
-            }
-
-            for (int i = 0; i < boulders.Count; i++)
+            for (int i = boulders.Count - 1; i >= 0; i--)
             {
                 RockfallBoulder b = boulders[i];
-                _stale.Remove(b.Id);
+                if ((b.Id & 1) == 0 == _oddTurn || !b.Landed || b.Age < RollingRockBodies.GrowTime) continue;
+                if (!_bodies.TryGet(b.Id, out Vector3 at) || !OnSolidRock(at, b.Radius * SolidShare)) continue;
 
-                if (!_bodies.TryGetValue(b.Id, out Transform body))
-                {
-                    body = AcquireBody();
-                    _bodies[b.Id] = body;
-                    _ground[b.Id] = riderPosition.y;
-                }
-
-                // Where no chunk is loaded, stay at the last height found (not at the body's own,
-                // which includes the bounce and would climb every frame)
-                float ground = _ground[b.Id];
-                if (_terrain != null && _terrain.TryGetSurfaceHeight(b.X, b.Z, out float surface)) ground = surface;
-                _ground[b.Id] = ground;
-
-                float hop = Mathf.Abs(Mathf.Sin(b.Roll * 0.35f)) * 0.3f * b.Radius;
-                var position = new Vector3(b.X, ground + b.Radius + hop + b.Fall, b.Z);
-                var heading = new Vector3(b.VX, 0f, b.VZ);
-                Vector3 axis = heading.sqrMagnitude > 1e-4f ? Vector3.Cross(Vector3.up, heading).normalized : Vector3.right;
-                body.SetPositionAndRotation(position, Quaternion.AngleAxis(b.Roll * Mathf.Rad2Deg, axis));
-
-                float grown = Mathf.Lerp(MinScale, 1f, b.Age / GrowTime);
-                float fade = Mathf.InverseLerp(RockfallSim.MaxAge, RockfallSim.MaxAge - FadeTime, b.Age);
-                body.localScale = Vector3.one * (b.Radius * Mathf.Max(MinScale, Mathf.Min(grown, fade)));
-
-                float distance = Vector3.Distance(position, riderPosition);
-                if (distance < nearest) nearest = distance;
+                _bodies.Burst(b.Id, BrokenChips, BrokenPuffs);
+                PlayImpact(at, b.Radius, riderPosition);
+                _sim.Break(b.Id);
             }
+        }
 
-            for (int i = 0; i < _stale.Count; i++)
+        private bool OnSolidRock(Vector3 at, float radius)
+        {
+            int count = Physics.OverlapSphereNonAlloc(at, radius, _solids, _solidMask, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
             {
-                ReleaseBody(_stale[i]);
+                if (_solids[i] != null && _solids[i].CompareTag("Rock")) return true;
             }
-
-            if (nearest < RumbleRange && GameAudioDirector.Instance != null)
-            {
-                GameAudioDirector.Instance.AddRumble(Mathf.InverseLerp(RumbleRange, 8f, nearest));
-            }
-
-            if (nearest < ShakeRange) Shake(Mathf.InverseLerp(ShakeRange, 3f, nearest) * 1.2f);
+            return false;
         }
 
         /// <summary>
-        /// Warn about the boulders the rider is closing on: one that will meet them on their line
-        /// lights both sides with arrows (pick one and go); one that will pass close by is a plain
-        /// alarm on the side it is on now (an arrow there would read as "go this way").
+        /// Every rock's body where the sim has the rock, on the snow there; splinters and a thump from those that
+        /// break loose and those that land.
         /// </summary>
-        private void Warn(AvalancheRider rider)
+        private void SyncBodies(Vector3 riderPosition, float dt)
         {
-            HUDController hud = HUDController.Instance;
-            if (hud == null) return;
-
-            bool left = false;
-            bool right = false;
-            bool onLine = false;
             IReadOnlyList<RockfallBoulder> boulders = _sim.Boulders;
+            _bodies.Begin();
             for (int i = 0; i < boulders.Count; i++)
             {
                 RockfallBoulder b = boulders[i];
-                if (b.Resolved) continue;
-
-                // Only one the rider and it are closing on, along the slope, and where it will be across
-                // the gully when the two draw level
-                if (!_sim.Meets(b, rider, out float along, out float offset) || Mathf.Abs(along) >= WarnRange) continue;
-                if (Mathf.Abs(offset) >= WarnLateralRange) continue;
-
-                if (Mathf.Abs(offset) < b.Radius + AvalancheSim.RiderRadius + OnLineMargin) onLine = true;
-                else if (b.X < rider.X) left = true;
-                else right = true;
+                bool known = SnowAt(b.X, b.Z, b.Radius, out float ground, out Vector3 normal);
+                _bodies.Put(b.Id, b.Variant, b.Radius, RollingRockBodies.Grown(b.Age, RockfallSim.MaxAge, FadeTime),
+                    b.X, b.Z, b.VX, b.VZ, b.Fall, known, ground, normal, riderPosition.y, dt);
             }
 
-            if (onLine)
+            IReadOnlyList<int> spawned = _sim.Spawned;
+            for (int i = 0; i < spawned.Count; i++)
             {
-                hud.ShowHazard(true, true, "ROCKFALL", true);
+                if (RadiusOf(spawned[i]) >= MinBurst) _bodies.Burst(spawned[i], LooseChips, 1);
             }
-            else if (left || right)
+
+            IReadOnlyList<int> landed = _sim.Landed;
+            for (int i = 0; i < landed.Count; i++)
             {
-                hud.ShowHazard(left, right, "ROCKFALL", false);
+                _bodies.Throw(landed[i], LandedRise);
+                _bodies.Burst(landed[i], LandedChips, LandedPuffs);
+                if (_bodies.TryGet(landed[i], out Vector3 at)) PlayImpact(at, RadiusOf(landed[i]), riderPosition);
             }
+
+            _bodies.End(riderPosition, dt);
+            if (_bodies.Rumble > 0f && GameAudioDirector.Instance != null) GameAudioDirector.Instance.AddRumble(_bodies.Rumble);
+            if (_bodies.Shake > 0f) Shake(_bodies.Shake * 1.2f);
+        }
+
+        // The drawn snow under a rock, and which way it faces (the gully's floor is level across); false where no chunk is loaded
+        private bool SnowAt(float x, float z, float radius, out float height, out Vector3 normal)
+        {
+            height = 0f;
+            normal = Vector3.up;
+            if (_terrain == null || !_terrain.TryGetSurfaceHeight(x, z, out height)) return false;
+            float step = Mathf.Max(1f, radius);
+            if (_terrain.TryGetSurfaceHeight(x, z + step, out float further)) normal = new Vector3(0f, step, height - further).normalized;
+            return true;
+        }
+
+        private float RadiusOf(int id)
+        {
+            IReadOnlyList<RockfallBoulder> boulders = _sim.Boulders;
+            for (int i = 0; i < boulders.Count; i++)
+            {
+                if (boulders[i].Id == id) return boulders[i].Radius;
+            }
+            return 0f;
+        }
+
+        // A rock meeting the snow or another rock: louder the bigger and the nearer
+        private void PlayImpact(Vector3 at, float radius, Vector3 riderPosition)
+        {
+            if (Time.time - _lastImpact < ImpactGap) return;
+            float volume = Mathf.InverseLerp(ImpactRange, 10f, Vector3.Distance(at, riderPosition))
+                * Mathf.Lerp(0.35f, 1f, radius / RockfallFormation.LeaderMax);
+            if (volume < 0.03f) return;
+            _lastImpact = Time.time;
+            Play(SoundId.BoulderImpact, volume);
+        }
+
+        /// <summary>
+        /// What the sim has to tell the rider: rocks on their line light the side the way past is on, with an
+        /// arrow (both sides for a rock by itself: pick one and go); rocks that will pass close by are a plain
+        /// alarm on their side (an arrow there would read as "go this way").
+        /// </summary>
+        private void Warn()
+        {
+            RockfallWarning warning = _sim.Warning;
+            if (warning.Any && HUDController.Instance != null) HUDController.Instance.ShowHazard(warning.Left, warning.Right, "ROCKFALL", warning.Arrows);
         }
 
         private float HeightAboveGround(Vector3 position)
@@ -347,85 +364,6 @@ namespace Shredsquatch.Modes
             }
             return 0f;
         }
-
-        #region Bodies
-
-        private Transform AcquireBody()
-        {
-            if (_pool.Count > 0)
-            {
-                Transform pooled = _pool.Pop();
-                if (pooled != null)
-                {
-                    pooled.gameObject.SetActive(true);
-                    return pooled;
-                }
-            }
-
-            // Their own looks, not the avalanche's: pale rock dusted with snow, each glowing a
-            // little, so a boulder shows in the headlamp and the fog (the art cache's materials)
-            if (_rockMaterial == null) _rockMaterial = Look("RockfallRock", _rockColor, RockGlow, RockSmoothness);
-            if (_dustMaterial == null) _dustMaterial = Look("RockfallSnow", _dustColor, DustGlow, DustSmoothness);
-
-            // Unit-radius rock: a squashed sphere, a lump dusted with snow and a bare one, so the
-            // roll is visible. The parts have no colliders; RockfallSim decides what the boulder hits.
-            var root = new GameObject("RockfallBoulder").transform;
-            root.SetParent(transform, false);
-
-            Transform core = ProceduralRig.CreatePart("Core", PrimitiveType.Sphere, root, _rockMaterial);
-            core.localScale = new Vector3(2f, 1.8f, 1.9f);
-
-            Transform dust = ProceduralRig.CreatePart("Snow", PrimitiveType.Sphere, root, _dustMaterial);
-            dust.localPosition = new Vector3(0.35f, 0.55f, 0.3f);
-            dust.localScale = Vector3.one * 1.1f;
-
-            Transform lump = ProceduralRig.CreatePart("Lump", PrimitiveType.Sphere, root, _rockMaterial);
-            lump.localPosition = new Vector3(-0.4f, -0.45f, -0.35f);
-            lump.localScale = Vector3.one * 1.0f;
-
-            return root;
-        }
-
-        // The shared material of a colour glowing glow of itself (at most 1 a channel)
-        private static Material Look(string name, Color color, float glow, float smoothness)
-        {
-            var part = new ArtPart
-            {
-                Name = name,
-                Color = new ArtColor(color.r, color.g, color.b),
-                Emission = new ArtColor(Mathf.Clamp01(color.r * glow), Mathf.Clamp01(color.g * glow), Mathf.Clamp01(color.b * glow)),
-                Smoothness = smoothness,
-                Metallic = 0f
-            };
-            return ArtMeshFactory.GetMaterial(part, null);
-        }
-
-        private void ReleaseBody(int id)
-        {
-            if (!_bodies.TryGetValue(id, out Transform body)) return;
-            _bodies.Remove(id);
-            _ground.Remove(id);
-
-            if (body != null)
-            {
-                body.gameObject.SetActive(false);
-                _pool.Push(body);
-            }
-        }
-
-        private void ReleaseAllBodies()
-        {
-            foreach (KeyValuePair<int, Transform> pair in _bodies)
-            {
-                if (pair.Value == null) continue;
-                pair.Value.gameObject.SetActive(false);
-                _pool.Push(pair.Value);
-            }
-            _bodies.Clear();
-            _ground.Clear();
-        }
-
-        #endregion
 
         private static void Play(SoundId sound, float volume = 1f)
         {

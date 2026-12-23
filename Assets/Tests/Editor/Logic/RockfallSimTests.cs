@@ -1,17 +1,19 @@
 using System;
 using System.Collections.Generic;
 using NUnit.Framework;
+using Shredsquatch.Core;
 using Shredsquatch.Modes;
 using Shredsquatch.Terrain;
 
 namespace Shredsquatch.Tests.Editor
 {
     /// <summary>
-    /// The couloir's rockfall (RockfallSim): boulders only fall while the rider is 150 m or more
-    /// into a couloir and not in its last 200 m, the first soon after; rolling ones start down
-    /// the rider's gully 95-115 m ahead on its floor, wall ones 55-70 m ahead between the floor
-    /// and a ridge, moving onto the floor; never more than four at once. A boulder that meets
-    /// the rider hits them, is hopped or passes close, once, by AvalancheSim's rules; the same
+    /// The couloir's rockfall (RockfallSim): groups of rocks only fall while the rider is 150 m or more
+    /// into a couloir and not in its last 260 m, the first soon after; a rolling group starts down
+    /// the rider's gully on its floor, its nearest rock 3.8 s ahead of the rider (95-170 m), one off a wall between
+    /// the floor and the rock, far enough ahead to be down in time; never more than two groups of eight rocks at once.
+    /// A rider who takes the way they are shown is never hit, at any speed. A group that meets
+    /// the rider hits them, is hopped, threaded or passes close, once, by AvalancheSim's rules; the same
     /// seeds give the same rockfall.
     /// </summary>
     [TestFixture]
@@ -22,7 +24,7 @@ namespace Shredsquatch.Tests.Editor
         private const float RiderSpeed = 33f;
         private const float Tiny = 1e-3f;
 
-        // A boulder as it broke loose (its spot before the step it spawned in moved it), where the
+        // A rock as it broke loose (its spot before the step it spawned in moved it), where the
         // rider was then and when
         private struct Spawn
         {
@@ -30,13 +32,17 @@ namespace Shredsquatch.Tests.Editor
             public float X, Z;
             public float RiderZ;
             public float Time;
+            public int Order;           // 0 the first of its group
+            public RockfallGroup Group;
         }
 
         private sealed class Ride
         {
             public readonly List<Spawn> Spawns = new List<Spawn>();
             public readonly List<BoulderEvent> Events = new List<BoulderEvent>();
-            public int MostAlive;
+            public readonly List<Spawn> Groups = new List<Spawn>();     // the first rock of each group
+            public readonly Dictionary<int, int> GroupOf = new Dictionary<int, int>();      // a rock's group
+            public int MostAlive, MostGroups;
 
             // When the rider first got StartInto metres into the couloir (s)
             public float Into = -1f;
@@ -68,13 +74,24 @@ namespace Shredsquatch.Tests.Editor
                 if (ride.Into < 0f && z - CouloirStart >= RockfallSim.StartInto) ride.Into = time;
                 sim.Step(Dt, rider);
 
+                int order = 0;
                 foreach (int id in sim.Spawned)
                 {
                     RockfallBoulder b = Find(sim, id);
-                    ride.Spawns.Add(new Spawn { Boulder = b, X = b.X - b.VX * Dt, Z = b.Z - b.VZ * Dt, RiderZ = rider.Z, Time = time });
+                    if (order > 0 && b.GroupId != ride.Spawns[ride.Spawns.Count - 1].Boulder.GroupId) order = 0;
+                    var spawn = new Spawn { Boulder = b, X = b.X - b.VX * Dt, Z = b.Z - b.VZ * Dt, RiderZ = rider.Z, Time = time, Order = order++ };
+                    foreach (RockfallGroup g in sim.Groups)
+                    {
+                        if (g.Id == b.GroupId) spawn.Group = g;
+                    }
+                    ride.Spawns.Add(spawn);
+                    ride.GroupOf[id] = b.GroupId;
+                    if (spawn.Order == 0) ride.Groups.Add(spawn);
                 }
+                Assert.AreEqual(sim.SpawnedGroups.Count, order > 0 ? 1 : 0, "one group at a time");
                 ride.Events.AddRange(sim.Events);
                 ride.MostAlive = Math.Max(ride.MostAlive, sim.Boulders.Count);
+                ride.MostGroups = Math.Max(ride.MostGroups, sim.Groups.Count);
                 z += RiderSpeed * Dt;
             }
             return ride;
@@ -109,7 +126,7 @@ namespace Shredsquatch.Tests.Editor
                 {
                     Ride ride = RideGully(new RockfallSim(seed, CourseSeed), index);
                     string at = $"seed {seed} gully {index}";
-                    Assert.Greater(ride.Spawns.Count, 1, at);
+                    Assert.Greater(ride.Groups.Count, 1, at);
                     Assert.Greater(ride.Into, 0f, at);
 
                     foreach (Spawn s in ride.Spawns)
@@ -120,18 +137,19 @@ namespace Shredsquatch.Tests.Editor
                         Assert.LessOrEqual(into, CourseMap.CouloirLength - RockfallSim.StopBefore + Tiny, at + " too near the end");
                     }
 
-                    float first = ride.Spawns[0].Time - ride.Into;
+                    float first = ride.Groups[0].Time - ride.Into;
                     Assert.That(first, Is.InRange(0f, RockfallSim.FirstDelay + RockfallSim.MaxInterval + RockfallSim.IntervalJitter), at);
-                    Assert.AreEqual(RockfallSim.FirstDelay, first, 2 * Dt, at + ": nothing stands in the first boulder's way");
+                    Assert.AreEqual(RockfallSim.FirstDelay, first, 2 * Dt, at + ": nothing stands in the first group's way");
 
                     // One every interval, give or take its jitter, while there is room
-                    for (int i = 1; i < ride.Spawns.Count; i++)
+                    for (int i = 1; i < ride.Groups.Count; i++)
                     {
-                        float gap = ride.Spawns[i].Time - ride.Spawns[i - 1].Time;
+                        float gap = ride.Groups[i].Time - ride.Groups[i - 1].Time;
                         Assert.GreaterOrEqual(gap, RockfallSim.Interval(0) - RockfallSim.IntervalJitter - 2 * Dt, at);
                     }
 
-                    Assert.LessOrEqual(ride.MostAlive, RockfallSim.MaxActive, at);
+                    Assert.LessOrEqual(ride.MostAlive, RockfallSim.MaxRocks, at);
+                    Assert.LessOrEqual(ride.MostGroups, RockfallSim.MaxGroups, at);
                     rides++;
                 }
             }
@@ -150,63 +168,95 @@ namespace Shredsquatch.Tests.Editor
                     foreach (Spawn s in ride.Spawns)
                     {
                         RockfallBoulder b = s.Boulder;
-                        string at = $"seed {seed} gully {index}: boulder {b.Id} at ({s.X:F1}, {s.Z:F1})";
-                        double ahead = s.Z - s.RiderZ;
+                        string at = $"seed {seed} gully {index}: rock {b.Id} at ({s.X:F1}, {s.Z:F1})";
                         CouloirGully g = GullyAt(index, s.Z);
-                        Assert.That(b.Radius, Is.InRange(RockfallSim.MinRadius, RockfallSim.MaxRadius), at);
-                        Assert.That(b.VZ, Is.InRange(RockfallSim.RollMin, RockfallSim.RollMax), at);
+                        if (s.Order == 0) Assert.That(b.Radius, Is.InRange(RockfallFormation.LeaderMin, RockfallFormation.LeaderMax), at);
+                        else Assert.That(b.Radius, Is.InRange(RockfallFormation.MinRadius, 0.8f * RockfallFormation.LeaderMax), at);
+                        Assert.That(b.Pace, Is.InRange(RockfallSim.RollMin, RockfallSim.RollMax), at);
+                        Assert.AreEqual(b.Pace, b.VZ, RockfallFormation.JostleZ * 1.5f, at + " keeps the group's pace, but for its jostling");
                         Assert.AreEqual(0f, b.Age - Dt, Tiny, at);
 
                         if (!b.FromWall)
                         {
                             rolling++;
-                            Assert.That(ahead, Is.InRange(RockfallSim.AheadMin - Tiny, RockfallSim.AheadMax + Tiny), at);
-                            Assert.That(s.X, Is.InRange(g.FloorLeftX, g.FloorRightX), at + " off the floor");
-                            Assert.AreEqual(0f, b.Across, at);
+                            Assert.That(s.X - b.Radius, Is.GreaterThan(g.FloorLeftX), at + " off the floor");
+                            Assert.That(s.X + b.Radius, Is.LessThan(g.FloorRightX), at + " off the floor");
                             Assert.AreEqual(0f, b.Fall, at);
+                            Assert.IsTrue(b.Landed, at);
                         }
                         else
                         {
                             wall++;
-                            Assert.That(ahead, Is.InRange(RockfallSim.WallAheadMin - Tiny, RockfallSim.WallAheadMax + Tiny), at);
-                            bool left = s.X >= g.LeftRidgeX - Tiny && s.X <= g.FloorLeftX + Tiny;
-                            bool right = s.X >= g.FloorRightX - Tiny && s.X <= g.RightRidgeX + Tiny;
+                            bool left = s.X >= g.LeftRidgeX - Tiny && s.X <= g.FloorLeftX + 0.5f;
+                            bool right = s.X >= g.FloorRightX - 0.5f && s.X <= g.RightRidgeX + Tiny;
                             Assert.IsTrue(left || right, at + $" not on a wall ({g.LeftRidgeX:F1} | {g.FloorLeftX:F1} - {g.FloorRightX:F1} | {g.RightRidgeX:F1})");
-                            Assert.IsTrue(s.X > g.RockLeftX && s.X < g.RockRightX, at + " in the rock");
+                            Assert.AreEqual(left ? -1 : 1, s.Group.WallSide, at);
                             Assert.Greater(b.Fall, 10f, at + " drops off the edge of the wall");
-                            Assert.AreEqual(left ? 1 : -1, Math.Sign(b.Across), at + " not moving onto the floor");
-                            Assert.LessOrEqual(Math.Abs(b.Across), RockfallSim.MaxAcross + Tiny, at);
+                            Assert.IsFalse(b.Landed, at);
+
+                            // Along the foot of its own wall, and not a metre further out: the rest of the floor is always clear
+                            double fromWall = left ? b.Lane - (g.FloorLeftX - g.CentreX) : g.FloorRightX - g.CentreX - b.Lane;
+                            Assert.That(fromWall - b.Radius - RockfallFormation.JostleX, Is.GreaterThanOrEqualTo(RockfallSim.FloorMargin - 0.01), at);
+                            Assert.That(fromWall + b.Radius + RockfallFormation.JostleX, Is.LessThanOrEqualTo(14.01), at);
                         }
+                    }
+
+                    // The nearest rock of each group is as far ahead as a rider at this speed needs
+                    foreach (Spawn first in ride.Groups)
+                    {
+                        float nearest = float.MaxValue;
+                        foreach (Spawn s in ride.Spawns)
+                        {
+                            if (s.Boulder.GroupId == first.Boulder.GroupId) nearest = Math.Min(nearest, s.Z - s.RiderZ);
+                        }
+                        string at = $"seed {seed} gully {index} group {first.Boulder.GroupId}: nearest {nearest:F1} m ahead";
+                        float closing = RiderSpeed - first.Boulder.Pace;
+                        Assert.GreaterOrEqual(nearest, first.Boulder.FromWall ? RockfallSim.WallAheadMin : RockfallSim.AheadMin, at);
+                        Assert.GreaterOrEqual(nearest / closing, first.Boulder.FromWall ? 2.8f : 3.5f, at);
+                        Assert.Less(nearest, RockfallSim.AheadMax + 16f, at);
+
+                        // A way past it down the gully's middle, clear of where the floor's own boulders stand
+                        bool past = false;
+                        for (float lane = -RockfallSim.MiddleLane; !past && lane <= RockfallSim.MiddleLane; lane += 0.25f)
+                        {
+                            past = true;
+                            foreach (Spawn s in ride.Spawns)
+                            {
+                                if (s.Boulder.GroupId != first.Boulder.GroupId) continue;
+                                if (Math.Abs(s.Boulder.Lane - lane) < s.Boulder.Radius + AvalancheSim.RiderRadius + RockfallFormation.JostleX + 0.3f) past = false;
+                            }
+                        }
+                        Assert.IsTrue(past, at + ": no way past down the middle");
                     }
                 }
             }
-            Assert.Greater(rolling, 30);
-            Assert.Greater(wall, 15);
+            Assert.Greater(rolling, 100);
+            Assert.Greater(wall, 50);
         }
 
         [Test]
         public void Boulders_AreAimedAtTheRider_AndMeetThemOnce()
         {
-            int spawns = 0, hits = 0, met = 0;
-            for (int seed = 40; seed < 52; seed++)
+            int groups = 0, hits = 0, met = 0;
+            for (int seed = 40; seed < 60; seed++)
             {
                 Ride ride = RideGully(new RockfallSim(seed, CourseSeed), 0);
-                spawns += ride.Spawns.Count;
+                groups += ride.Groups.Count;
                 var seen = new HashSet<int>();
                 foreach (BoulderEvent e in ride.Events)
                 {
-                    Assert.IsTrue(seen.Add(e.Id), $"seed {seed}: boulder {e.Id} met the rider twice");
+                    Assert.IsTrue(seen.Add(ride.GroupOf[e.Id]), $"seed {seed}: the group of rock {e.Id} met the rider twice");
                     Assert.AreNotEqual(BoulderOutcome.Hopped, e.Outcome, "the rider never left the snow");
                     if (e.Outcome == BoulderOutcome.Hit) hits++;
                     met++;
                 }
             }
 
-            // A rider who holds one line down the gully meets nearly every boulder, aimed within AimSpread of
-            // them, and a good share of them square on (a rider who drifts is led by only part of it)
-            Assert.Greater(spawns, 30);
-            Assert.GreaterOrEqual(met, 0.8 * spawns, $"{met} of {spawns} met the rider");
-            Assert.GreaterOrEqual(hits, 0.25 * spawns, $"{hits} of {spawns} hit");
+            // A rider who holds one line down the gully meets most groups that roll down it, aimed within AimSpread of
+            // them, if few that come off a wall, and is hit by a good share: there is a way through, but not always where they are
+            Assert.Greater(groups, 50);
+            Assert.GreaterOrEqual(met, 0.6 * groups, $"{met} of {groups} met the rider");
+            Assert.That(hits, Is.InRange(0.3 * groups, 0.75 * groups), $"{hits} of {groups} hit");
         }
 
         [Test]
@@ -354,6 +404,10 @@ namespace Shredsquatch.Tests.Editor
                 Assert.AreEqual(a.Spawns[i].Boulder.VZ, b.Spawns[i].Boulder.VZ);
                 Assert.AreEqual(a.Spawns[i].Boulder.Radius, b.Spawns[i].Boulder.Radius);
                 Assert.AreEqual(a.Spawns[i].Boulder.FromWall, b.Spawns[i].Boulder.FromWall);
+                Assert.AreEqual(a.Spawns[i].Boulder.GroupId, b.Spawns[i].Boulder.GroupId);
+                Assert.AreEqual(a.Spawns[i].Boulder.Lane, b.Spawns[i].Boulder.Lane);
+                Assert.AreEqual(a.Spawns[i].Boulder.SlotZ, b.Spawns[i].Boulder.SlotZ);
+                Assert.AreEqual(a.Spawns[i].Boulder.Variant, b.Spawns[i].Boulder.Variant);
             }
 
             bool differs = other.Spawns.Count != a.Spawns.Count;
@@ -397,6 +451,286 @@ namespace Shredsquatch.Tests.Editor
                 }
             }
             Assert.AreEqual(0, sim.Boulders.Count);
+        }
+
+        // A rider riding down gully 0 at speed, holding their line across it until the warning lights a way
+        // and then stepping that way at step m/s, from 100 m into the couloir to its end
+        private static Ride RideAsTold(RockfallSim sim, int cycle, float speed, float step, float lane, out int told)
+        {
+            var ride = new Ride();
+            told = 0;
+            double start = CourseMap.SectionStart(CourseSection.Couloir, cycle), z = start + 100;
+            double half = GullyAt(0, start + 700, cycle).FloorHalfWidth - 1.5;
+            for (float time = 0f; z < start + CourseMap.CouloirLength; time += Dt)
+            {
+                float across = 0f;
+                RockfallWarning w = sim.Warning;
+                if (w.Arrows)
+                {
+                    told++;
+                    across = w.Left && w.Right ? (lane > 0f ? -step : step) : (w.Left ? -step : step);
+                }
+                if (Math.Abs(lane + across * Dt) > half) across = 0f;
+
+                double x = CourseMap.GullyCentreX(CourseSeed, cycle, 0, z) + lane;
+                double next = CourseMap.GullyCentreX(CourseSeed, cycle, 0, z + speed * Dt) + lane + across * Dt;
+                sim.Step(Dt, new AvalancheRider { X = (float)(x), Z = (float)(z - sim.OriginZ), Speed = speed, LateralSpeed = (float)((next - x) / Dt), Vulnerable = true });
+
+                foreach (int id in sim.Spawned)
+                {
+                    RockfallBoulder b = Find(sim, id);
+                    ride.GroupOf[id] = b.GroupId;
+                    ride.Spawns.Add(new Spawn { Boulder = b, RiderZ = (float)z, Time = time });
+                }
+                ride.Events.AddRange(sim.Events);
+                ride.MostAlive = Math.Max(ride.MostAlive, sim.Boulders.Count);
+                lane += across * Dt;
+                z += speed * Dt;
+            }
+            return ride;
+        }
+
+        private static CouloirGully GullyAt(int index, double z, int cycle)
+        {
+            Assert.IsTrue(CourseMap.TryGetGully(CourseSeed, CourseMap.GullyCentreX(CourseSeed, cycle, index, z), z, out CouloirGully g));
+            return g;
+        }
+
+        [Test]
+        public void ARiderWhoGoesTheWayTheyAreShown_IsNeverHit_AtAnySpeed()
+        {
+            int groups = 0, warned = 0;
+            foreach (int cycle in new[] { 0, 3 })
+            {
+                foreach (float speed in new[] { 8f, 14f, 20f, 27f, 33f, 37f, 43f, 50f })
+                {
+                    for (int seed = 0; seed < 14; seed++)
+                    {
+                        var sim = new RockfallSim(seed, CourseSeed);
+                        sim.SetGroupSize(Difficulty.Hard);
+                        Ride ride = RideAsTold(sim, cycle, speed, 5f, (seed % 5 - 2) * 4f, out int told);
+                        foreach (BoulderEvent e in ride.Events)
+                        {
+                            Assert.AreNotEqual(BoulderOutcome.Hit, e.Outcome, $"cycle {cycle} speed {speed} seed {seed}: rock {e.Id}");
+                        }
+                        Assert.LessOrEqual(ride.MostAlive, RockfallSim.MaxRocks);
+                        groups += new HashSet<int>(ride.GroupOf.Values).Count;
+                        if (told > 0) warned++;
+                    }
+                }
+            }
+            Assert.Greater(groups, 500);
+            Assert.Greater(warned, 100, "rides on which the rider had to move at all");
+        }
+
+        [Test]
+        public void ARiderWhoNeverLooks_IsHitAboutHalfTheTime()
+        {
+            int groups = 0, hits = 0;
+            for (int seed = 0; seed < 60; seed++)
+            {
+                Ride ride = RideAsTold(new RockfallSim(seed, CourseSeed), seed % 4, 35f, 0f, seed % 9 - 4f, out _);
+                groups += new HashSet<int>(ride.GroupOf.Values).Count;
+                foreach (BoulderEvent e in ride.Events)
+                {
+                    if (e.Outcome == BoulderOutcome.Hit) hits++;
+                }
+            }
+            Assert.That(hits / (float)groups, Is.InRange(0.3f, 0.75f), $"{hits} of {groups}");
+        }
+
+        [Test]
+        public void AGroup_StaysTogether_AndItsWayThroughStaysOpen()
+        {
+            int looked = 0;
+            for (int seed = 0; seed < 30; seed++)
+            {
+                var sim = new RockfallSim(seed, CourseSeed);
+                double z = CouloirStart + 140;
+                for (int step = 0; step < 1500; step++, z += 28f * Dt)
+                {
+                    double x = CourseMap.GullyCentreX(CourseSeed, 0, 0, z);
+                    sim.Step(Dt, new AvalancheRider { X = (float)x, Z = (float)z, Speed = 28f, Vulnerable = false,
+                        LateralSpeed = (float)((CourseMap.GullyCentreX(CourseSeed, 0, 0, z + 28f * Dt) - x) / Dt) });
+                    foreach (RockfallGroup g in sim.Groups)
+                    {
+                        float left = float.MinValue, right = float.MaxValue;
+                        for (int i = 0; i < sim.Boulders.Count; i++)
+                        {
+                            RockfallBoulder b = sim.Boulders[i];
+                            if (b.GroupId != g.Id) continue;
+                            if (b.Fall > 0f || b.Age < 3f) continue;
+                            float lane = (float)(b.X - CourseMap.GullyCentreX(CourseSeed, 0, 0, b.Z)) - g.Lane;
+                            Assert.LessOrEqual(Math.Abs(b.Z - g.CourseZ), 0.5f * RockfallFormation.Depth(4) + RockfallFormation.JostleZ + 0.05f);
+                            if (lane < g.GateX) left = Math.Max(left, lane + b.Radius);
+                            else right = Math.Min(right, lane - b.Radius);
+
+                            for (int k = 0; k < i; k++)
+                            {
+                                RockfallBoulder o = sim.Boulders[k];
+                                if (o.GroupId != g.Id || o.Fall > 0f) continue;
+                                float dx = o.X - b.X, dz = o.Z - b.Z;
+                                Assert.Greater(Math.Sqrt(dx * dx + dz * dz), o.Radius + b.Radius, $"seed {seed}: rocks {o.Id} and {b.Id} run through one another");
+                                looked++;
+                            }
+                        }
+                        if (left > float.MinValue && right < float.MaxValue)
+                        {
+                            Assert.IsFalse(g.FromWall, "a spill lies all to one side");
+                            Assert.GreaterOrEqual(right - left, RockfallFormation.GateWidth - 0.02f, $"seed {seed} group {g.Id}");
+                        }
+                    }
+                }
+            }
+            Assert.Greater(looked, 10000);
+        }
+
+        [Test]
+        public void AGroup_PaysOnce_HowEverManyOfItsRocksAreHoppedOrPassed()
+        {
+            // Through the middle of every way through, high over the snow and then on it
+            int hopped = 0, threaded = 0;
+            for (int seed = 0; seed < 20; seed++)
+            {
+                foreach (bool high in new[] { true, false })
+                {
+                    var sim = new RockfallSim(seed, CourseSeed);
+                    var paid = new HashSet<int>();
+                    var groupOf = new Dictionary<int, int>();
+                    double z = CourseMap.SectionStart(CourseSection.Couloir, 3) + 100;
+                    float lane = 0f;
+                    for (int step = 0; step < 2600; step++, z += 30f * Dt)
+                    {
+                        // (the first rocks of a group may be hopped or threaded, never the same group again)
+                        foreach (RockfallGroup g in sim.Groups)
+                        {
+                            if (g.Left > 0) { lane = g.FromWall ? -g.WallSide * 8f : g.Lane + g.GateX; break; }
+                        }
+                        double x = CourseMap.GullyCentreX(CourseSeed, 3, 0, z) + lane;
+                        sim.Step(Dt, new AvalancheRider { X = (float)x, Z = (float)z, Speed = 30f, Vulnerable = true, Altitude = high ? 6f : 0f,
+                            LateralSpeed = (float)((CourseMap.GullyCentreX(CourseSeed, 3, 0, z + 30f * Dt) + lane - x) / Dt) });
+                        foreach (RockfallBoulder b in sim.Boulders) groupOf[b.Id] = b.GroupId;
+                        foreach (BoulderEvent e in sim.Events)
+                        {
+                            Assert.IsTrue(paid.Add(groupOf[e.Id]), "a group pays once");
+                            Assert.AreNotEqual(BoulderOutcome.Hit, e.Outcome, $"seed {seed} high {high}");
+                            if (e.Outcome == BoulderOutcome.Hopped) hopped++;
+                            if (e.Outcome == BoulderOutcome.Threaded) threaded++;
+                        }
+                    }
+                }
+            }
+            Assert.Greater(threaded, 20, "between the rocks of a group");
+            Assert.AreEqual(0, hopped, "nobody is over a rock in the way through");
+        }
+
+        [Test]
+        public void HoppingAWholeGroup_IsOneHop()
+        {
+            // Along the lane of each group's great rock, metres over it
+            int hops = 0, most = 0;
+            for (int seed = 0; seed < 20; seed++)
+            {
+                var sim = new RockfallSim(seed, CourseSeed);
+                var groupOf = new Dictionary<int, int>();
+                var paid = new HashSet<int>();
+                double z = CouloirStart + 100;
+                float lane = 0f;
+                for (int step = 0; step < 2600; step++, z += 30f * Dt)
+                {
+                    foreach (RockfallBoulder b in sim.Boulders)
+                    {
+                        if (!b.Resolved && b.Radius >= RockfallFormation.LeaderMin) { lane = b.Lane; break; }
+                    }
+                    double x = CourseMap.GullyCentreX(CourseSeed, 0, 0, z) + lane;
+                    sim.Step(Dt, new AvalancheRider { X = (float)x, Z = (float)z, Speed = 30f, Vulnerable = true, Altitude = 6f,
+                        LateralSpeed = (float)((CourseMap.GullyCentreX(CourseSeed, 0, 0, z + 30f * Dt) + lane - x) / Dt) });
+                    foreach (RockfallBoulder b in sim.Boulders) groupOf[b.Id] = b.GroupId;
+                    most = Math.Max(most, sim.Events.Count);
+                    foreach (BoulderEvent e in sim.Events)
+                    {
+                        Assert.IsTrue(paid.Add(groupOf[e.Id]), "a group pays once");
+                        if (e.Outcome == BoulderOutcome.Hopped) hops++;
+                    }
+                }
+            }
+            Assert.Greater(hops, 30);
+            Assert.AreEqual(1, most);
+        }
+
+        [Test]
+        public void GroupsGrow_WithTheCycles_AndTheDifficulty()
+        {
+            var expected = new[] { (3, 4), (4, 5), (4, 6), (5, 7), (5, 7) };
+            for (int cycle = 0; cycle < expected.Length; cycle++)
+            {
+                RockfallSim.GroupSize(cycle, out int min, out int max);
+                Assert.AreEqual(expected[cycle], (min, max), $"cycle {cycle}");
+
+                foreach (Difficulty difficulty in Difficulties.Order)
+                {
+                    int low = difficulty == Difficulty.Easy ? 3 : (difficulty == Difficulty.Hard ? min + 1 : min);
+                    int high = difficulty == Difficulty.Easy ? 3 : (difficulty == Difficulty.Hard ? max + 1 : max);
+                    var counts = new Dictionary<int, int>();
+                    for (int seed = 0; seed < 20; seed++)
+                    {
+                        var sim = new RockfallSim(seed, CourseSeed);
+                        sim.SetGroupSize(difficulty);
+                        sim.Reset();
+                        Ride ride = RideAsTold(sim, cycle, 30f, 0f, 0f, out _);
+                        var perGroup = new Dictionary<int, int>();
+                        foreach (int g in ride.GroupOf.Values) perGroup[g] = perGroup.TryGetValue(g, out int n) ? n + 1 : 1;
+                        foreach (int n in perGroup.Values) counts[n] = counts.TryGetValue(n, out int c) ? c + 1 : 1;
+                    }
+                    int all = 0, within = 0;
+                    foreach (KeyValuePair<int, int> pair in counts)
+                    {
+                        Assert.LessOrEqual(pair.Key, high, $"cycle {cycle} {difficulty}");
+                        Assert.GreaterOrEqual(pair.Key, 2, $"cycle {cycle} {difficulty}");
+                        all += pair.Value;
+                        if (pair.Key >= low) within += pair.Value;
+                    }
+                    // Fewer only where the group before is still about, or a rock found no room
+                    Assert.Greater(within, 0.75 * all, $"cycle {cycle} {difficulty}: {within} of {all} have {low} or more");
+                    Assert.IsTrue(counts.ContainsKey(high), $"cycle {cycle} {difficulty}: none of {high}");
+                }
+            }
+        }
+
+        [Test]
+        public void ARockThatBreaks_IsGone_AndItsGroupPaysForTheRest()
+        {
+            var sim = new RockfallSim(42, CourseSeed);
+            float z = (float)(CouloirStart + 20);
+            float x = (float)CourseMap.GullyCentreX(CourseSeed, 0, 0, z);
+            int id = sim.Launch(x, z + 60f, 0f, 12f, 1f);
+            Assert.IsFalse(sim.Break(id + 1));
+            Assert.IsTrue(sim.Break(id));
+            Assert.AreEqual(0, sim.Boulders.Count);
+            for (int step = 0; step < 300; step++)
+            {
+                sim.Step(Dt, new AvalancheRider { X = x, Z = z + step * 30f * Dt, Speed = 30f, Vulnerable = true });
+                Assert.AreEqual(0, sim.Events.Count);
+                Assert.IsFalse(sim.Warning.Any);
+            }
+            Assert.AreEqual(0, sim.Groups.Count);
+        }
+
+        [Test]
+        public void ALoneRockOnTheRidersLine_ShowsBothWays()
+        {
+            var sim = new RockfallSim(42, CourseSeed);
+            float z = (float)(CouloirStart + 20);
+            float x = (float)CourseMap.GullyCentreX(CourseSeed, 0, 0, z);
+            sim.Launch(x, z + 60f, 0f, 12f, 1.0f);
+            sim.Step(Dt, new AvalancheRider { X = x, Z = z, Speed = 30f, Vulnerable = true });
+            Assert.IsTrue(sim.Warning.Left && sim.Warning.Right && sim.Warning.Arrows);
+
+            sim.Reset();
+            Assert.IsFalse(sim.Warning.Any);
+            sim.Launch(x + 5f, z + 60f, 0f, 12f, 1.0f);
+            sim.Step(Dt, new AvalancheRider { X = x, Z = z, Speed = 30f, Vulnerable = true });
+            Assert.IsTrue(sim.Warning.Right && !sim.Warning.Left && !sim.Warning.Arrows, "one that will pass on the right");
         }
     }
 }
