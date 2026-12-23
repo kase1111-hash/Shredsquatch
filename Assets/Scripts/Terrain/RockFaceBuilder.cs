@@ -44,10 +44,11 @@ namespace Shredsquatch.Terrain
             detail.transform.SetParent(transform, false);
         }
 
-        /// <summary>The rock's one collider.</summary>
+        /// <summary>The rock's collider, and one each for the bodies that stand apart from it.</summary>
         public void AddSolid(RockFaceArt.Built built)
         {
             AddCollider(SolidName, "Obstacles", "Rock", built.Solid);
+            for (int i = 0; i < built.MoreSolids.Count; i++) AddCollider(SolidName, "Obstacles", "Rock", built.MoreSolids[i]);
         }
 
         private void AddCollider(string name, string layerName, string tagName, List<Vec3> points)

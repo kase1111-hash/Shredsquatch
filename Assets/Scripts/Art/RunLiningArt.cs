@@ -94,14 +94,14 @@ namespace Shredsquatch.Art
         private const int WireSegments = 6;
         private const float BulbRadius = 0.085f;
         private const float Plastic = 0.5f;         // toy plastic: fences, canes, posts
-        private const float Glass = 0.6f;           // the bulbs
+        internal const float Glass = 0.6f;           // the bulbs
 
         private static readonly ArtColor FenceOrange = new ArtColor(1.00f, 0.42f, 0.06f);
         private static readonly ArtColor BambooColor = new ArtColor(0.86f, 0.72f, 0.40f);
         private static readonly ArtColor LightPostColor = new ArtColor(0.12f, 0.32f, 0.20f);
         private static readonly ArtColor WarmWhite = new ArtColor(1.00f, 0.86f, 0.55f);
-        private static readonly ArtColor BulbRed = new ArtColor(1.00f, 0.26f, 0.20f);
-        private static readonly ArtColor BulbGreen = new ArtColor(0.30f, 1.00f, 0.45f);
+        internal static readonly ArtColor BulbRed = new ArtColor(1.00f, 0.26f, 0.20f);
+        internal static readonly ArtColor BulbGreen = new ArtColor(0.30f, 1.00f, 0.45f);
         private static readonly ArtColor BulbBlue = new ArtColor(0.32f, 0.60f, 1.00f);
 
         #region Plan

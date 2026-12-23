@@ -663,7 +663,7 @@ namespace Shredsquatch.Npc
                     Collider collider = hit.collider;
                     if (collider == null || NpcDirector.IsSnow(collider)) continue;
 
-                    // The crag it is already on its way round
+                    // The crag or cabin it is already on its way round
                     if (_detour.Active && _director.IsCrag(hit.point)) continue;
 
                     // How far along the heading the probe got before it met this

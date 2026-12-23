@@ -16,19 +16,22 @@ namespace Shredsquatch.Tests.PlayMode
 {
     /// <summary>
     /// The crags on real chunks: rock to crash into and nothing to ride on, drawn in no more than three
-    /// parts, gone with their chunk; and a rider at 100 km/h who runs onto one's uphill point slides past
-    /// it on their feet. A generator that builds only the chunks it is asked for; every frame is 1/60 s.
+    /// parts, gone with their chunk; a rider at 100 km/h who runs onto one's uphill point slides past
+    /// it on their feet, and one who rides between the legs of an arch or a split boulder comes out below with the coins. A generator that builds only the chunks it is asked for; every frame is 1/60 s.
     /// </summary>
     [TestFixture]
     public class CragTests : InputTestFixture
     {
         private const int Seed = 42;
         private const float ChunkSize = 256f;
+        private const string CoinName = "TestCoin";
 
         private readonly List<GameObject> _made = new List<GameObject>();
         private float _savedCaptureDeltaTime;
         private GameManager _manager;
         private TerrainGenerator _terrain;
+        private Transform _rider;
+        private bool _fell;
 
         [SetUp]
         public override void Setup()
@@ -68,7 +71,7 @@ namespace Shredsquatch.Tests.PlayMode
         private static double Shoulder(Crag c) => c.HalfWidth / Crag.NoseSpread;
         private static double Hip(Crag c) => c.Length - c.HalfWidth / Crag.TailSpread;
 
-        // A crag of the open mountain, in the middle of a chunk's width so that one column of chunks holds the ride past it,
+        // An old ridge of the open mountain, in the middle of a chunk's width so that one column of chunks holds the ride past it,
         // and at its full width for two of its solid's steps (4 m) or more
         private static Crag OneCrag()
         {
@@ -76,9 +79,22 @@ namespace Shredsquatch.Tests.PlayMode
             CragLayout.InRect(Seed, new TerrainFeatureSettings(), -1500, 2000, 1500, 8000, found);
             foreach (Crag c in found)
             {
-                if (System.Math.Abs(c.X - System.Math.Round(c.X / ChunkSize) * ChunkSize) < 70 && Hip(c) - Shoulder(c) > 8) return c;
+                if (c.Style == CragStyle.Ridge && System.Math.Abs(c.X - System.Math.Round(c.X / ChunkSize) * ChunkSize) < 70 && Hip(c) - Shoulder(c) > 8) return c;
             }
             Assert.Fail("no crag to test on");
+            return default;
+        }
+
+        // An arch or a split boulder of the open mountain, its opening well inside a column of chunks
+        private static Crag OnePair(CragStyle style)
+        {
+            var found = new List<Crag>();
+            CragLayout.InRect(Seed, new TerrainFeatureSettings(), -3000, 1500, 3000, 8000, found);
+            foreach (Crag c in found)
+            {
+                if (c.Style == style && System.Math.Abs(c.X - System.Math.Round(c.X / ChunkSize) * ChunkSize) < 90) return c;
+            }
+            Assert.Fail("no " + style + " to test on");
             return default;
         }
 
@@ -95,6 +111,12 @@ namespace Shredsquatch.Tests.PlayMode
             _terrain = Make("TerrainGenerator").AddComponent<TerrainGenerator>();
             _terrain.SetSeed(Seed);
             yield return null;
+
+            GameObject coin = Make(CoinName);
+            coin.transform.position = new Vector3(0f, -500f, 0f);
+            FieldInfo prefab = typeof(TerrainGenerator).GetField("_coinPrefab", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.IsNotNull(prefab, "TerrainGenerator._coinPrefab");
+            prefab.SetValue(_terrain, coin);
 
             MethodInfo generate = Hidden("GenerateChunk", typeof(Vector2Int));
             int cx = Mathf.RoundToInt((float)c.X / ChunkSize);
@@ -184,16 +206,13 @@ namespace Shredsquatch.Tests.PlayMode
             Assert.IsTrue((bool)blocked.Invoke(riders, new object[] { inside }), "nor has a rider");
         }
 
-        [UnityTest]
-        public IEnumerator At100Kmh_OntoItsPoint_TheRiderSlidesPast([Values(-1.5f, 0f, 0.8f, 2f)] float beside)
+        // A rider in a run, on the snow at a place and straight down the hill at this speed
+        private IEnumerator SetOff(float startX, float startZ, float kmh)
         {
-            Crag c = OneCrag();
-            yield return Build(c);
-
             GameObject rider = Make("Player");
+            _rider = rider.transform;
             rider.SetActive(false);
             rider.tag = "Player";
-            float startX = (float)c.X + beside, startZ = (float)c.Z - 22f;
             Assert.IsTrue(_terrain.TryGetGroundHeight(startX, startZ, out float ground));
             rider.transform.SetPositionAndRotation(new Vector3(startX, ground + 0.1f, startZ), Quaternion.identity);
             var controller = rider.AddComponent<CharacterController>();
@@ -212,17 +231,67 @@ namespace Shredsquatch.Tests.PlayMode
 
             _manager.StartRun(GameMode.Standard);
             for (int i = 0; i < 3; i++) yield return null;
-            bool fell = false;
-            crash.OnRagdollStart += () => fell = true;
+            _fell = false;
+            crash.OnRagdollStart += () => _fell = true;
             controller.enabled = false;
             rider.transform.SetPositionAndRotation(new Vector3(startX, ground + 0.1f, startZ), Quaternion.identity);
             controller.enabled = true;
-            physics.SetSpeedAfterRecovery(100f);
+            physics.SetSpeedAfterRecovery(kmh);
+        }
+
+        [UnityTest]
+        public IEnumerator APair_IsOpenInTheMiddle_WithCoinsDownIt_AndARiderComesOutBelow([Values(CragStyle.Arch, CragStyle.Split)] CragStyle style)
+        {
+            Crag c = OnePair(style);
+            yield return Build(c);
+
+            float x = (float)c.X, z = (float)(c.Z + 0.5 * (Shoulder(c) + Hip(c)));
+            Assert.IsTrue(_terrain.TryGetGroundHeight(x, z, out float y));
+            Collider rock = null;
+            foreach (int side in new[] { -1, 1 })
+            {
+                Assert.IsTrue(Physics.Raycast(new Vector3(x, y + 1f, z), new Vector3(side, 0f, 0f), out RaycastHit hit, 20f, ~0, QueryTriggerInteraction.Ignore), "no leg on side " + side);
+                Assert.AreEqual(RockFaceBuilder.SolidName, hit.collider.name);
+                Assert.AreEqual((float)c.GapHalf, hit.distance, 0.1f);
+                Assert.AreNotSame(rock, hit.collider, "a collider to each leg");
+                rock = hit.collider;
+            }
+            Assert.AreEqual(style == CragStyle.Arch ? 3 : 2, rock.GetComponentInParent<RockFaceBuilder>().GetComponentsInChildren<Collider>(true).Length);
+
+            int coins = 0;
+            foreach (Transform t in _terrain.GetComponentsInChildren<Transform>())
+            {
+                if (!t.name.StartsWith(CoinName) || Mathf.Abs(t.position.x - x) > 0.1f || t.position.z < (float)c.Z || t.position.z > (float)(c.Z + c.Length)) continue;
+                coins++;
+                Assert.IsTrue(_terrain.TryGetGroundHeight(t.position.x, t.position.z, out float snow));
+                Assert.AreEqual(snow + Constants.Powerup.CoinLift, t.position.y, 0.05f);
+            }
+            Assert.AreEqual(CragLayout.GapCoins, coins);
+
+            yield return SetOff(x + 1f, (float)c.Z - 22f, 110f);
+            float past = (float)(c.Z + c.Length) + 5f, off = 0f;
+            for (int i = 0; i < 600 && _rider.position.z < past && !_fell; i++)
+            {
+                yield return null;
+                off = Mathf.Max(off, Mathf.Abs(_rider.position.x - x - 1f));
+            }
+            Assert.IsFalse(_fell, "a wipeout in the way through");
+            Assert.GreaterOrEqual(_rider.position.z, past, "held in it");
+            Assert.Less(off, 1.5f, "nothing touched them");
+        }
+
+        [UnityTest]
+        public IEnumerator At100Kmh_OntoItsPoint_TheRiderSlidesPast([Values(-1.5f, 0f, 0.8f, 2f)] float beside)
+        {
+            Crag c = OneCrag();
+            yield return Build(c);
+
+            yield return SetOff((float)c.X + beside, (float)c.Z - 22f, 100f);
 
             float past = (float)(c.Z + c.Length) + 5f;
-            for (int i = 0; i < 600 && rider.transform.position.z < past && !fell; i++) yield return null;
-            Assert.IsFalse(fell, "a wipeout on the point, at " + (rider.transform.position.z - (float)c.Z) + " m down it");
-            Assert.GreaterOrEqual(rider.transform.position.z, past, "held at " + (rider.transform.position - new Vector3((float)c.X, 0f, (float)c.Z)));
+            for (int i = 0; i < 600 && _rider.position.z < past && !_fell; i++) yield return null;
+            Assert.IsFalse(_fell, "a wipeout on the point, at " + (_rider.position.z - (float)c.Z) + " m down it");
+            Assert.GreaterOrEqual(_rider.position.z, past, "held at " + (_rider.position - new Vector3((float)c.X, 0f, (float)c.Z)));
         }
     }
 }

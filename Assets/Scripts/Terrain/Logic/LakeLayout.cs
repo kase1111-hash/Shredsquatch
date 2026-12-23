@@ -25,7 +25,9 @@ namespace Shredsquatch.Terrain
         /// <summary>A row of A-frame cabins on one of the lane's two points, on snow: 22 m of it to each, gables toward the ice.</summary>
         Cabins = 7,
         /// <summary>The big board on the near bank, on snow.</summary>
-        Board = 8
+        Board = 8,
+        /// <summary>One tall rock (CragLayout), on snow, its uphill point at CentreX, StartZ: index 0 the arch on the near bank, the rest down the two points.</summary>
+        Rocks = 9
     }
 
     /// <summary>One place kept on the lake: a rectangle square to the course, in course metres.</summary>

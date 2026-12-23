@@ -148,24 +148,25 @@ namespace Shredsquatch.Tests.Editor
                 CragLayout.InRect(seed, Settings, -600, start, 600, end, crags);
                 foreach (Crag crag in crags)
                 {
-                    // Straight above its point: the hardest place to choose a side from
+                    // Straight above its point (a pair's: the right one's): the hardest place to choose a side from
+                    double point = crag.X + crag.LegOffset;
                     foreach (double aside in new[] { -0.4, 0.0, 0.4 })
                     {
                         var detour = new NpcDetour();
                         var rider = new NpcCarver();
-                        rider.Reset((float)(crag.X + aside), (float)(crag.Z - 55), 20f, 6f, 0f);
+                        rider.Reset((float)(point + aside), (float)(crag.Z - 55), 20f, 6f, 0f);
                         int side = 0;
                         bool was = false;
                         for (int i = 0; i < 400 && rider.Z < crag.Z + crag.Length + 10; i++)
                         {
-                            if (i % 8 == 0) detour.Update(seed, Settings, rider.X, rider.Z, rider.Heading, rider.LookAhead, crag.X + aside);
+                            if (i % 8 == 0) detour.Update(seed, Settings, rider.X, rider.Z, rider.Heading, rider.LookAhead, point + aside);
                             was |= detour.Active;
                             float want = detour.Active ? detour.Heading(rider.X, rider.Z) : 0f;
                             rider.Step(1f / 30f, want, 20f);
                             if (rider.Z < crag.Z) continue;
 
                             Assert.IsFalse(CragLayout.Blocks(seed, Settings, rider.X, rider.Z, 0.4), $"seed {seed}: into the crag at {crag.X:0}, {crag.Z:0}");
-                            int now = rider.X > crag.X ? 1 : -1;
+                            int now = rider.X > point ? 1 : -1;
                             if (side == 0) side = now;
                         }
                         Assert.IsTrue(was, "it went round");

@@ -122,7 +122,7 @@ namespace Shredsquatch.Terrain
         private const int MaxStations = 128;
 
         // The blocks of one side of one segment (384 m / 48 m)
-        private const int BlocksPerSide = 8;
+        internal const int BlocksPerSide = 8;
 
         // A thicket's trees, hashed by (cell column, cell row * 16 + tree): 15 is the centre's
         private const int ThicketSlots = 16;
@@ -288,8 +288,8 @@ namespace Shredsquatch.Terrain
             return added;
         }
 
-        // Whether block of one side of one segment is left open as a glade (all three rows)
-        private static bool Glade(int seed, int track, int sideRow, int block)
+        /// <summary>Whether a block (0 to 7, GladeBlock long) of one side of a segment is left open as a glade, all three rows. sideRow: segment * 2, and 1 more on the side of the larger x.</summary>
+        internal static bool Glade(int seed, int track, int sideRow, int block)
         {
             return TerrainFeatures.U01(seed, track, sideRow * BlocksPerSide + block, SaltGlade) < GladeShare;
         }

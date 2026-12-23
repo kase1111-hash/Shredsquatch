@@ -374,6 +374,7 @@ namespace Shredsquatch.Tests.Editor
                 Get(LakeAreaKind.Shacks, 2, 10, 10);
                 Get(LakeAreaKind.Walkway, 0, 8, 32);
                 Get(LakeAreaKind.Board, 0, 8, 4);
+                Get(LakeAreaKind.Rocks, 0, 33, 30);
                 LakeArea apron = Get(LakeAreaKind.CurlingApron, 0, 12, 48), sheet = Get(LakeAreaKind.CurlingSheet, 0, 4.8, 30);
                 Assert.That(sheet.StartZ - apron.EndZ, Is.InRange(2, 6), "the sheet starts at the mat's foot");
                 Assert.Greater(Math.Abs(sheet.CentreX - apron.CentreX), apron.HalfWidth + sheet.HalfWidth + 2, "and off to one side, out of the way of who does not stop");
@@ -406,7 +407,7 @@ namespace Shredsquatch.Tests.Editor
                         Assert.IsTrue(apart, at + $" and {b.Kind} {b.Index}");
                     }
 
-                    bool onSnow = a.Kind == LakeAreaKind.Walkway || a.Kind == LakeAreaKind.Board || a.Kind == LakeAreaKind.Cabins;
+                    bool onSnow = a.Kind == LakeAreaKind.Walkway || a.Kind == LakeAreaKind.Board || a.Kind == LakeAreaKind.Cabins || a.Kind == LakeAreaKind.Rocks;
                     double keep = a.Kind == LakeAreaKind.RailSlot || onSnow ? 0 : LakeLayout.KeepFromThin;
                     for (double px = a.CentreX - a.HalfWidth - keep; px <= a.CentreX + a.HalfWidth + keep; px += 3)
                     {

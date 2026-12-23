@@ -40,7 +40,8 @@ namespace Shredsquatch.Player
                 double z = CourseOrigin.CourseZ(snow.z);
                 if (StructureLayout.Blocks(seed, terrain.Features, snow.x, z)) return false;
                 if (SectionLayouts.BlocksRider(seed, terrain.Features, snow.x, z)) return false;
-                if (CragLayout.Blocks(seed, terrain.Features, snow.x, z, RiderRelocation.Reach + 1)) return false;
+                if (CragLayout.BlocksWithGap(seed, terrain.Features, snow.x, z, RiderRelocation.Reach + 1)) return false;
+                if (AFrameLayout.Blocks(seed, terrain.Features, snow.x, z, RiderRelocation.Reach + 1)) return false;
 
                 // In town: never in a traffic lane, a shop or a parked car's slot (sidewalks and back lanes are fine)
                 if (!TownLayout.IsOpenGround(seed, snow.x, z)) return false;

@@ -673,7 +673,8 @@ namespace Shredsquatch.Core
             {
                 _ghost.SetTerrain(_terrainGenerator);
                 TerrainGenerator terrain = _terrainGenerator;
-                _ghost.Blocked = (x, courseZ, room) => terrain != null && CragLayout.Blocks(terrain.Seed, terrain.Features, x, courseZ, room);
+                _ghost.Blocked = (x, courseZ, room) => terrain != null
+                    && (CragLayout.Blocks(terrain.Seed, terrain.Features, x, courseZ, room) || AFrameLayout.Blocks(terrain.Seed, terrain.Features, x, courseZ, room));
             }
             if (_rescue != null) _rescue.SetTerrain(_terrainGenerator);
             if (_lifts != null) _lifts.SetTerrain(_terrainGenerator);
