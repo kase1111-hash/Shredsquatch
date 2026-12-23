@@ -4,7 +4,8 @@ using System.Collections.Generic;
 namespace Shredsquatch.Terrain
 {
     /// <summary>
-    /// Where the long rails run (RailLineSpec, 80 to 120 m): split-rail fences down the open
+    /// Where the long rails run (RailLineSpec, 80 to 120 m, and one in four or
+    /// so about 250 m: LongRailSupers): split-rail fences down the open
     /// mountain, some along a groomed run's edge; rope lines and ice fins over the glacier; rows of
     /// fallen trees down every second lane of the tree line; and snow fences across the moguls. There
     /// is one to every ColumnWidth of x in every RowLength of z (the tree line: one in every second
@@ -29,7 +30,7 @@ namespace Shredsquatch.Terrain
         /// <summary>The first mountain line starts below this z (the bunny hill is above it).</summary>
         public const double FirstZ = 700;
 
-        /// <summary>A line's length in plan is between these (m): with its falls it stays inside 80 to 120 m.</summary>
+        /// <summary>An ordinary line's length in plan is between these (m): with its falls it stays inside 80 to 120 m.</summary>
         public const double MinRun = 84, MaxRun = 112;
 
         /// <summary>Lines keep this far inside their section, above and below (m).</summary>
@@ -260,12 +261,56 @@ namespace Shredsquatch.Terrain
             if (x >= minX && x < maxX && z >= minZ && z < maxZ) output.Add(cell.Spec);
         }
 
+        // A 250 m line in the cell, when it rolls for one: placed as the ordinary ones are, and none
+        // where there is no room, so that the cell takes its ordinary line
+        private static bool PlaceLong(int seed, TerrainFeatureSettings s, int kind, int a, int b, int column, double top, double pitch,
+            out RailLineSpec spec)
+        {
+            spec = default;
+            double share = kind == Glacier ? LongRailSupers.IceShare : kind == Moguls ? LongRailSupers.MogulShare : LongRailSupers.MountainShare;
+            if (pitch < LongRailSupers.MaxRun || !LongRailSupers.Rolls(seed, a, b, share)) return false;
+
+            const int Tries = LongRailSupers.Tries;
+            RailLineLook look = kind == Glacier ? RailLineLook.IceFin : kind == Moguls ? RailLineLook.SnowFence : LongRailSupers.MountainLook(seed, a, b);
+            double middle = (column + 0.5) * ColumnWidth;
+            for (int i = 0; i < Tries; i++)
+            {
+                double u = TerrainFeatures.U01(seed, a, b * Tries + i, LongRailSupers.SaltLongRailPlace);
+                double v = TerrainFeatures.U01(seed, unchecked(a + (1 << 24)), b * Tries + i, LongRailSupers.SaltLongRailPlace);
+                double w = TerrainFeatures.U01(seed, a, b * Tries + i, LongRailSupers.SaltLongRailLean);
+                double q = TerrainFeatures.U01(seed, unchecked(a + (1 << 24)), b * Tries + i, LongRailSupers.SaltLongRailLean);
+                double run = LongRailSupers.MinRun + (LongRailSupers.MaxRun - LongRailSupers.MinRun) * w;
+                double z0 = top + (pitch - run) * v, z1 = z0 + run;
+                double spread = i < Tries / 3 ? 24 : ColumnWidth * 0.5 - 0.5 * LongRailSupers.MostSlant * LongRailSupers.MaxRun - ClearHalf;
+                double x = middle + (2 * u - 1) * spread;
+
+                bool along = kind == Mountain && (i & 1) == 1 && AlongRun(seed, s, x, z0, z1, q < 0.5 ? -1 : 1, middle, out spec);
+                if (along)
+                {
+                    spec.Look = look;
+                }
+                else
+                {
+                    double lean = (2 * q - 1) * LongRailSupers.MostSlant * run * 0.5;
+                    spec = RailLineSpec.Straight(look, x - lean, z0, x + lean, z1);
+                }
+                if (!Free(seed, s, spec, along)) continue;
+
+                LongRailSupers.Dress(ref spec, (int)(TerrainFeatures.Hash(seed, a, b, LongRailSupers.SaltLongRailLook) & 0x7FFF));
+                return true;
+            }
+            spec = default;
+            return false;
+        }
+
         // The first of the cell's tries with room for it: near the cell's middle first (so the
         // columns stay apart and a rider always has one near), then anywhere across it
         private static bool Place(int seed, TerrainFeatureSettings s, int kind, int cycle, int row, int column, double top, double pitch,
             out RailLineSpec spec)
         {
             int a = unchecked(column * 8 + kind), b = cycle * 64 + row;
+            if (PlaceLong(seed, s, kind, a, b, column, top, pitch, out spec)) return true;
+
             for (int i = 0; i < Tries; i++)
             {
                 double u = TerrainFeatures.U01(seed, a, b * Tries + i, SaltPlace), v = TerrainFeatures.U01(seed, unchecked(a + (1 << 24)), b * Tries + i, SaltPlace);

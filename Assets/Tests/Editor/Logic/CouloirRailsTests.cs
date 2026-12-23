@@ -65,7 +65,7 @@ namespace Shredsquatch.Tests.Editor
                     spec.Ground = (x, z) => -CourseMap.Drop(z) + CourseMap.CouloirWall(seed, x, z);
                     RailLinePlan plan = RailLinePlan.Make(spec);
                     Assert.IsNotNull(plan);
-                    Assert.That(plan.Length, Is.InRange(RailLinePlan.MinLength, RailLinePlan.MaxLength));
+                    Assert.That(plan.Length, Is.InRange(RailLinePlan.MinLength, RailLinePlan.MaxUsual));
                     for (int i = 1; i < plan.Count - 1; i++) Assert.LessOrEqual(plan.KinkAt(i), RailLinePlan.MaxKink, $"seed {seed} knot {i}");
                 }
             }

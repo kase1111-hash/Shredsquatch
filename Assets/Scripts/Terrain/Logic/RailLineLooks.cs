@@ -1,4 +1,5 @@
 using System;
+using Shredsquatch.Player;
 using Shredsquatch.Tricks;
 
 namespace Shredsquatch.Terrain
@@ -9,8 +10,12 @@ namespace Shredsquatch.Terrain
     /// </summary>
     public static class RailLineLooks
     {
-        /// <summary>Most points one ride of a whole long rail pays, before multipliers.</summary>
+        /// <summary>Most points one ride of a whole long rail of up to CapLength pays, before multipliers.</summary>
         public const int Cap = 4000;
+        public const double CapLength = 120;
+
+        /// <summary>Most points one ride of a whole long rail this long (m) pays, before multipliers: as much a metre as a 120 m one.</summary>
+        public static int CapFor(double length) => (int)(Cap * Math.Max(1.0, length / CapLength));
 
         /// <summary>The first line group long rails use: over the town's and the tests' small numbers, under the lifts' (LiftDirector, from 1 &lt;&lt; 24).</summary>
         public const int FirstGroup = 1 << 22;
@@ -78,6 +83,35 @@ namespace Shredsquatch.Terrain
                 case RailLineLook.Handrail: return "Handrail";
                 case RailLineLook.RoofRidge: return "Roof Ridge";
                 default: return "Log Line";
+            }
+        }
+
+        /// <summary>Half the width (m) of what a rider beside it runs into (FenceBoxes); 0 for a roof's ridge, which has the roof under it.</summary>
+        public static float BodyHalf(RailLineLook look)
+        {
+            switch (look)
+            {
+                case RailLineLook.FallenTrees: return 0.32f;
+                case RailLineLook.BoulderLogs: return 0.35f;
+                case RailLineLook.Pipe: return 0.25f;
+                case RailLineLook.IceFin: return 0.3f;
+                case RailLineLook.RoofRidge: return 0f;
+                default: return FenceBoxes.ThinHalf;
+            }
+        }
+
+        /// <summary>What a knock on its side sounds like.</summary>
+        public static FenceMaterial Material(RailLineLook look)
+        {
+            switch (look)
+            {
+                case RailLineLook.Pipe:
+                case RailLineLook.SteelCable:
+                case RailLineLook.Handrail: return FenceMaterial.Metal;
+                case RailLineLook.SnowFence:
+                case RailLineLook.RopeLine:
+                case RailLineLook.IceFin: return FenceMaterial.Net;
+                default: return FenceMaterial.Wood;
             }
         }
 

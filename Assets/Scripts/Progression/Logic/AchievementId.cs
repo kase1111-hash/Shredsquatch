@@ -54,6 +54,9 @@ namespace Shredsquatch.Progression
         SkiPatrol,      // bring in three hurt skiers in one ski rescue
 
         // The lake
-        CurlingWin = 25 // beat the Keeper of the ice at curling
+        CurlingWin = 25, // beat the Keeper of the ice at curling
+
+        // The long rails
+        WholeRail = 27  // ride a 250 m rail from one end to the other
     }
 }

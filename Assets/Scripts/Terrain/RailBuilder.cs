@@ -1,5 +1,6 @@
 using UnityEngine;
 using Shredsquatch.Art;
+using Shredsquatch.Player;
 using Shredsquatch.Procedural;
 using Shredsquatch.Tricks;
 
@@ -97,7 +98,11 @@ namespace Shredsquatch.Terrain
                     new Vector3(lineStart.x, plan.LineStartY, lineStart.y),
                     new Vector3(lineEnd.x, plan.LineEndY, lineEnd.y)
                 },
-                Name = "Rail_" + kind
+                Name = "Rail_" + kind,
+                SidePoints = SideLine(rampStart, dir, spec, plan, snow, out float[] under),
+                Snow = under,
+                SideHalfWidth = kind == RailKind.Pipe ? 0.22f : FenceBoxes.ThinHalf,
+                SideMaterial = kind == RailKind.Fence ? FenceMaterial.Wood : FenceMaterial.Metal
             };
             GrindSurface line = GrindLineBuilder.Build(chunkT, spec3);
 
@@ -120,6 +125,26 @@ namespace Shredsquatch.Terrain
                 HalfWidthEnd = ScatterRails.Across
             };
             return true;
+        }
+
+        // The riding line at every snow sample from the ramp's foot to the line's end, for the solid side
+        private static Vector3[] SideLine(Vector2 rampStart, Vector2 dir, in RailSpec spec, in RailPlan plan, float[] snow, out float[] under)
+        {
+            float end = spec.EntryRamp + spec.Length;
+            int count = Mathf.Min(snow.Length, Mathf.FloorToInt(end / ScatterRails.SampleStep) + 1);
+            var line = new Vector3[count];
+            under = new float[count];
+            for (int k = 0; k < count; k++)
+            {
+                float at = k * ScatterRails.SampleStep;
+                Vector2 p = rampStart + dir * at;
+                float y = at < spec.EntryRamp
+                    ? Mathf.Lerp(plan.RampStartY, plan.LineStartY, at / spec.EntryRamp)
+                    : Mathf.Lerp(plan.LineStartY, plan.LineEndY, (at - spec.EntryRamp) / spec.Length);
+                line[k] = new Vector3(p.x, y, p.y);
+                under[k] = snow[k];
+            }
+            return line;
         }
     }
 }

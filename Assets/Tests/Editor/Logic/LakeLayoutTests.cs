@@ -745,11 +745,12 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
-        public void TheRailsPlace_IsEmptyYet()
+        public void TheRail_KeepsToItsPlace()
         {
             double z = CourseMap.SectionStart(CourseSection.Lake, 0);
             var lines = new List<RailLineSpec>();
             LakeLayout.RailLines(42, On, -300, z, 300, z + Length, lines);
+            Assert.Greater(lines.Count, 0);
             foreach (RailLineSpec line in lines)
             {
                 Assert.IsTrue(LakeLayout.TryArea(42, 0, LakeLayout.LaneOf(line.X[0]), LakeAreaKind.RailSlot, 0, out LakeArea slot));

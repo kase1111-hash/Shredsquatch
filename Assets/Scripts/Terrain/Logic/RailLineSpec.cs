@@ -3,7 +3,7 @@ using System;
 namespace Shredsquatch.Terrain
 {
     /// <summary>
-    /// One long rail (80 to 120 m): what it looks like and where it runs, before anything is known of
+    /// One long rail (80 to 120 m, or about 250: LongRailSupers): what it looks like and where it runs, before anything is known of
     /// the snow under it. A layout fills in Look, X and Z and whatever it wants different; the
     /// terrain generator adds the snow (Ground, OriginX, OriginZ) and RailLineBuilder.Build makes it.
     /// X and Z are course space (CourseOrigin). The line belongs to the chunk its first point is in,
@@ -16,7 +16,7 @@ namespace Shredsquatch.Terrain
         public RailLineLook Look;
 
         /// <summary>
-        /// The path in plan, in riding order (downhill), at least 2 points, 80 to 120 m along. It may
+        /// The path in plan, in riding order (downhill), at least 2 points, 80 to 120 m along or about 250. It may
         /// bend: RailLinePlan puts a knot on it every 8 m and eases any bend over 12 degrees.
         /// </summary>
         public double[] X, Z;
@@ -36,13 +36,16 @@ namespace Shredsquatch.Terrain
         /// <summary>No snow ramp at its uphill end: it starts at its full height (a line entered from a jump or a roof).</summary>
         public bool NoLeadIn;
 
+        /// <summary>Two poles and a sign over its ride-on ramp (RailGateArt): one of the 250 m lines.</summary>
+        public bool Gate;
+
         /// <summary>Picks among the look's small variations.</summary>
         public int Variant;
 
         /// <summary>GrindSurface.LineGroup of all its pieces; 0 = RailLineLooks.GroupOf its first point.</summary>
         public int LineGroup;
 
-        /// <summary>Most points one ride of the whole line pays before multipliers; 0 = RailLineLooks.Cap (4000).</summary>
+        /// <summary>Most points one ride of the whole line pays before multipliers; 0 = by its length (RailLineLooks.CapFor).</summary>
         public int PointsCap;
 
         /// <summary>What the HUD calls it; null = the look's own (RailLineLooks.Name).</summary>

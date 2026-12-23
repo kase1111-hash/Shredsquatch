@@ -8,8 +8,9 @@ namespace Shredsquatch.Art
     /// What lines the groomed runs, lightly: orange slope fencing in stretches along fenced runs,
     /// strings of coloured bulbs sagging between posts along lit runs, and a few bamboo marker
     /// poles beside open runs. Everything stands a metre outside the run's edge (inside the
-    /// strip kept clear of trees), skips reserved ground (drops, cliffs, chutes, park lines and
-    /// props) and can never be hit: it is looked at, not collided with.
+    /// strip kept clear of trees) and skips reserved ground (drops, cliffs, chutes, park lines and
+    /// props). A stretch of fencing is solid (Build's solids, FenceSolids): a rider bounces off it, and its
+    /// gaps and its top let them through. The lights and the marker poles are only looked at.
     ///
     /// One model per terrain chunk, in the chunk's own space (GroundScatter style), everything of
     /// one colour in one part. Where the stretches go depends only on the seed and the run, so
@@ -65,6 +66,9 @@ namespace Shredsquatch.Art
         public const float FenceSpacing = 4f;
         public const float LightSpacing = 8f;
         public const int BulbsPerSpan = 6;
+
+        /// <summary>The fencing's top edge at a pole, over the snow (m).</summary>
+        public const float FenceHeight = FenceTop;
 
         public const float FenceStretchMin = 40f;
         public const float FenceStretchMax = 120f;
@@ -274,33 +278,36 @@ namespace Shredsquatch.Art
         /// <summary>
         /// The lining that stands on chunk (chunkX, chunkZ), as one model in the chunk's own space.
         /// height gives the snow's height at a chunk-local point (asked up to a metre past the
-        /// chunk's edges, where a span reaches its next post); blocked is as for Plan.
+        /// chunk's edges, where a span reaches its next post); blocked is as for Plan. The boxes that make
+        /// the fencing solid are added to solids, when given, in the same space.
         /// </summary>
         public static ArtModel Build(int seed, TerrainFeatureSettings s, int chunkX, int chunkZ, float chunkSize,
-            Func<float, float, float> height, Func<float, float, bool> blocked = null)
+            Func<float, float, float> height, Func<float, float, bool> blocked = null, List<FenceBox> solids = null)
         {
             var b = new ModelBuilder("RunLining_" + chunkX + "_" + chunkZ);
             if (height == null) return b.Build();
 
             var posts = new List<Post>();
             Plan(seed, s, chunkX, chunkZ, chunkSize, blocked, posts);
+            FenceRuns runs = solids != null ? new FenceRuns() : null;
             for (int i = 0; i < posts.Count; i++)
             {
                 Post post = posts[i];
                 float y = height(post.X, post.Z);
                 if (!Finite(y)) continue;
 
-                if (post.Kind == PostKind.Fence) Fence(b, post, y, height);
+                if (post.Kind == PostKind.Fence) Fence(b, post, y, height, runs);
                 else if (post.Kind == PostKind.Light) Lights(b, post, y, height);
                 else Marker(b, post, y);
             }
+            if (runs != null) runs.Boxes(FenceBoxes.ThinHalf, solids);
             return b.Build();
         }
 
         private static bool Finite(float v) => !float.IsNaN(v) && !float.IsInfinity(v);
 
         /// <summary>A bamboo pole and, on to the next pole, an orange band that sags a little in the middle.</summary>
-        private static void Fence(ModelBuilder b, Post post, float y, Func<float, float, float> height)
+        private static void Fence(ModelBuilder b, Post post, float y, Func<float, float, float> height, FenceRuns runs)
         {
             b.Paint(BambooPart, BambooColor, Plastic);
             b.Tube(new Vec3(post.X, y - 0.3f, post.Z), new Vec3(post.X, y + FenceTop + 0.15f, post.Z), 0.045f, 0.04f, 4, false, true);
@@ -310,6 +317,7 @@ namespace Shredsquatch.Art
             float mx = (post.X + post.NextX) * 0.5f, mz = (post.Z + post.NextZ) * 0.5f;
             float ym = height(mx, mz);
             if (!Finite(y1) || !Finite(ym)) return;
+            if (runs != null) runs.Add(new Vec3(post.X, y, post.Z), new Vec3(post.NextX, y1, post.NextZ), FenceTop);
 
             var a0 = new Vec3(post.X, y + FenceBottom, post.Z);
             var a1 = new Vec3(post.X, y + FenceTop, post.Z);

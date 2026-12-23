@@ -253,6 +253,14 @@ namespace Shredsquatch.Progression
                     "Sweeping Victory",
                     "Win a game of curling on the lake",
                     AchievementType.Single
+                ),
+
+                // Long rail achievements
+                [AchievementId.WholeRail] = new Achievement(
+                    AchievementId.WholeRail,
+                    "End to End",
+                    "Ride a 250 m rail from start to finish",
+                    AchievementType.Single
                 )
             };
         }
@@ -305,6 +313,7 @@ namespace Shredsquatch.Progression
             if (_railController != null)
             {
                 _railController.OnGrindDistanceComplete -= OnGrindComplete;
+                _railController.OnWholeRail -= OnWholeRail;
             }
 
             _railController = railController;
@@ -312,6 +321,7 @@ namespace Shredsquatch.Progression
             if (railController != null)
             {
                 railController.OnGrindDistanceComplete += OnGrindComplete;
+                railController.OnWholeRail += OnWholeRail;
             }
         }
 
@@ -358,6 +368,7 @@ namespace Shredsquatch.Progression
             if (_railController != null)
             {
                 _railController.OnGrindDistanceComplete -= OnGrindComplete;
+                _railController.OnWholeRail -= OnWholeRail;
             }
 
             if (_sasquatch != null)
@@ -432,6 +443,12 @@ namespace Shredsquatch.Progression
         {
             _saveData.TotalRailMeters += meters;
             UpdateProgress(AchievementId.RailRider, _saveData.TotalRailMeters);
+        }
+
+        /// <summary>A long rail ridden from end to end: the longest ones unlock End to End.</summary>
+        private void OnWholeRail(float metres)
+        {
+            if (_saveData != null && metres >= Tricks.GrindLineRules.WholeSuper) TryUnlock(AchievementId.WholeRail);
         }
 
         /// <summary>

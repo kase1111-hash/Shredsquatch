@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using Shredsquatch.Art;
@@ -7,10 +8,11 @@ using Shredsquatch.Tricks;
 namespace Shredsquatch.Terrain
 {
     /// <summary>
-    /// Builds a long rail (RailLineSpec): one object holding the whole line's model (RailLineArt, one
-    /// mesh a colour, no colliders of its own) and its grind surfaces, a chain of straight pieces
+    /// Builds a long rail (RailLineSpec): one object holding the line's model (RailLineArt, one
+    /// mesh a colour, a 250 m line's in two halves, no colliders of its own) and its grind surfaces, a chain of straight pieces
     /// (GrindLineBuilder) joined by GrindSurface.Next and one LineGroup, so a ride of the whole line
-    /// is one grind with one cap of points. Build does it all at once; Job does it a piece at a time
+    /// is one grind with one cap of points. Each piece is solid from the side (FenceSolids) where it stands
+    /// neither low enough to ride onto nor high enough to ride under. Build does it all at once; Job does it a piece at a time
     /// for a caller that spreads the work over frames.
     /// </summary>
     public static class RailLineBuilder
@@ -47,8 +49,11 @@ namespace Shredsquatch.Terrain
             private GrindSurface _last;
             private int _stage;
             private int _piece;
+            private int _part;
             private float _length;
             private readonly List<Vector3> _points = new List<Vector3>();
+            private readonly List<Vector3> _sides = new List<Vector3>();
+            private readonly List<float> _snowUnder = new List<float>();
 
             /// <summary>The line's object: null before it is drawn, and when the spec makes no line.</summary>
             public GameObject Root { get; private set; }
@@ -77,14 +82,16 @@ namespace Shredsquatch.Terrain
                         return true;
 
                     case 1:
-                        _model = RailLineArt.Build(_spec, _plan);
+                        _model = RailLineArt.Build(_spec, _plan, _part, RailLineArt.Parts(_plan));
                         _stage = 2;
                         return true;
 
                     case 2:
+                        // The parent went while the line was on its way
+                        if (_part > 0 && Root == null) return Finish();
                         Draw();
                         _model = null;
-                        _stage = 3;
+                        _stage = ++_part < RailLineArt.Parts(_plan) ? 1 : 3;
                         return true;
 
                     case 3:
@@ -106,18 +113,20 @@ namespace Shredsquatch.Terrain
 
             private void Draw()
             {
-                Root = new GameObject(RootName + _spec.Look);
                 int layer = _parent != null ? _parent.gameObject.layer : ParkFeatureBuilder.GroundLayer;
-                Root.layer = layer;
-
                 TerrainChunk chunk = _parent != null ? _parent.GetComponent<TerrainChunk>() : null;
-                if (chunk != null)
+                if (_part == 0)
                 {
-                    chunk.AdoptObject(Root, Vector3.zero, Quaternion.identity);
-                }
-                else
-                {
-                    Root.transform.SetParent(_parent, false);
+                    Root = new GameObject(RootName + _spec.Look);
+                    Root.layer = layer;
+                    if (chunk != null)
+                    {
+                        chunk.AdoptObject(Root, Vector3.zero, Quaternion.identity);
+                    }
+                    else
+                    {
+                        Root.transform.SetParent(_parent, false);
+                    }
                 }
 
                 Material snow = _snow;
@@ -140,20 +149,47 @@ namespace Shredsquatch.Terrain
                     _points.Add(new Vector3((float)(_plan.X[i] - _spec.OriginX), (float)_plan.Y[i], (float)(_plan.Z[i] - _spec.OriginZ)));
                 }
 
+                bool solid = !_spec.High && RailLineLooks.BodyHalf(_spec.Look) > 0f;
+                if (solid) SideLine(_plan.Pieces[piece], _plan.Pieces[piece + 1]);
+
                 var line = new GrindLineSpec
                 {
                     Kind = RailLineLooks.Type(_spec.Look),
                     Points = _points.ToArray(),
                     High = _spec.High,
-                    PointsCap = _spec.PointsCap > 0 ? _spec.PointsCap : RailLineLooks.Cap,
+                    PointsCap = _spec.PointsCap > 0 ? _spec.PointsCap : RailLineLooks.CapFor(_length),
                     Name = "RailLinePiece_" + piece,
                     LineGroup = _spec.LineGroup != 0 ? _spec.LineGroup : RailLineLooks.GroupOf(_spec.X[0], _spec.Z[0]),
                     GroupLength = _length,
-                    DisplayName = string.IsNullOrEmpty(_spec.Name) ? RailLineLooks.Name(_spec.Look) : _spec.Name
+                    DisplayName = string.IsNullOrEmpty(_spec.Name) ? RailLineLooks.Name(_spec.Look) : _spec.Name,
+                    SidePoints = solid ? _sides.ToArray() : null,
+                    Snow = solid ? _snowUnder.ToArray() : null,
+                    SideHalfWidth = RailLineLooks.BodyHalf(_spec.Look),
+                    SideMaterial = RailLineLooks.Material(_spec.Look)
                 };
                 GrindSurface surface = GrindLineBuilder.Build(Root.transform, in line);
                 if (_last != null) _last.Next = surface;
                 _last = surface;
+            }
+
+            // The line every SideStep metres with the snow under it, for its solid side
+            private void SideLine(int from, int to)
+            {
+                const double SideStep = 2;
+                _sides.Clear();
+                _snowUnder.Clear();
+                for (int i = from; i < to; i++)
+                {
+                    double dx = _plan.X[i + 1] - _plan.X[i], dz = _plan.Z[i + 1] - _plan.Z[i];
+                    int steps = _spec.Ground != null ? Math.Max(1, (int)Math.Round(Math.Sqrt(dx * dx + dz * dz) / SideStep)) : 1;
+                    for (int k = i == from ? 0 : 1; k <= steps; k++)
+                    {
+                        double t = (double)k / steps, x = _plan.X[i] + dx * t, z = _plan.Z[i] + dz * t;
+                        _sides.Add(new Vector3((float)(x - _spec.OriginX), (float)_plan.HeightOn(i, t), (float)(z - _spec.OriginZ)));
+                        double under = k == 0 ? _plan.Snow[i] : k == steps ? _plan.Snow[i + 1] : _spec.Ground(x, z);
+                        _snowUnder.Add((float)under);
+                    }
+                }
             }
         }
     }

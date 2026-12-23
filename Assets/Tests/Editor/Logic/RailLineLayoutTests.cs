@@ -24,6 +24,8 @@ namespace Shredsquatch.Tests.Editor
             return lines;
         }
 
+        private static bool IsLong(RailLineSpec line) => line.PlanLength >= LongRailSupers.Shortest;
+
         private static double Start(CourseSection section) => CourseMap.SectionStart(section, 0);
         private static double End(CourseSection section) => CourseMap.SectionEnd(section, 0);
 
@@ -49,7 +51,7 @@ namespace Shredsquatch.Tests.Editor
 
                 List<RailLineSpec> ice = Lines(seed, GlacierLayout.FieldStart(0), GlacierLayout.FieldEnd(seed, 0));
                 Assert.Greater(ice.Count, 0);
-                Assert.IsTrue(ice.All(l => l.Look == RailLineLook.RopeLine || l.Look == RailLineLook.IceFin));
+                Assert.IsTrue(ice.All(l => l.Look == RailLineLook.IceFin || !IsLong(l) && l.Look == RailLineLook.RopeLine));
                 Assert.AreEqual(2, ice.Select(l => l.Look).Distinct().Count(), "both looks");
             }
 
@@ -57,7 +59,7 @@ namespace Shredsquatch.Tests.Editor
             {
                 List<RailLineSpec> lines = Lines(seed, z0, z1);
                 Assert.Greater(lines.Count, 0, look.ToString());
-                Assert.IsTrue(lines.All(l => l.Look == look), "seed " + seed + ": only " + look);
+                Assert.IsTrue(lines.All(l => IsLong(l) || l.Look == look), "seed " + seed + ": only " + look);
                 Assert.IsTrue(lines.All(l => l.Z[l.Z.Length - 1] < z1), look + " ends in its own section");
             }
         }
@@ -96,9 +98,59 @@ namespace Shredsquatch.Tests.Editor
                 foreach (RailLineSpec line in Lines(seed, 0, End(CourseSection.TreeLine)))
                 {
                     int last = line.X.Length - 1;
-                    Assert.That(line.PlanLength, Is.InRange(RailLineLayout.MinRun - 1e-6, RailLineLayout.MaxRun * 1.06));
+                    if (IsLong(line)) Assert.That(line.PlanLength, Is.InRange(LongRailSupers.MinRun - 3, LongRailSupers.MaxRun * 1.06));
+                    else Assert.That(line.PlanLength, Is.InRange(RailLineLayout.MinRun - 1e-6, RailLineLayout.MaxRun * 1.06));
                     Assert.Less(Math.Abs(line.X[last] - line.X[0]) / (line.Z[last] - line.Z[0]), Math.Tan(30 * Math.PI / 180));
                     for (int i = 1; i <= last; i++) Assert.Greater(line.Z[i], line.Z[i - 1], "downhill all the way");
+                }
+            }
+        }
+
+        [Test]
+        public void SomeAreA250MetreRail_KnownByItsLookAndItsSign()
+        {
+            foreach (int seed in Seeds)
+            {
+                Check(seed, "mountain", RailLineLayout.FirstZ, CourseMap.HighCountryZ, 4.0, RailLineLook.Pipe, RailLineLook.SteelCable);
+                Check(seed, "glacier", GlacierLayout.FieldStart(0), GlacierLayout.FieldEnd(seed, 0), 2.5, RailLineLook.IceFin);
+                Check(seed, "moguls", Start(CourseSection.Moguls), End(CourseSection.Moguls), 2.5, RailLineLook.SnowFence);
+                Assert.IsFalse(Lines(seed, Start(CourseSection.TreeLine), End(CourseSection.TreeLine)).Any(IsLong), "none between the trees");
+            }
+
+            void Check(int seed, string what, double z0, double z1, double everyKm, params RailLineLook[] looks)
+            {
+                List<RailLineSpec> lines = Lines(seed, z0, z1);
+                List<RailLineSpec> longs = lines.Where(IsLong).ToList();
+                foreach (RailLineSpec line in lines) Assert.AreEqual(IsLong(line), line.Gate, "every one has the sign, and nothing else has");
+                CollectionAssert.AreEquivalent(looks, longs.Select(l => l.Look).Distinct().ToList(), what + ": all its looks");
+                Assert.IsTrue(longs.All(l => l.Name == LongRailSupers.Name(l.Look) && l.Name != RailLineLooks.Name(l.Look)), what + ": names of their own");
+                Assert.That(longs.Count / (double)lines.Count, Is.InRange(0.08, 0.6), $"seed {seed}, {what}: some, not most");
+
+                // A rider holding a straight line has one within 100 m every so many km
+                int met = 0;
+                double km = 0;
+                for (double x = MinX + 100; x <= MaxX - 100; x += 20)
+                {
+                    km += (z1 - z0) / 1000;
+                    met += longs.Count(l => Math.Abs(l.X[0] - x) <= 100);
+                }
+                Assert.Less(km / met, everyKm, $"seed {seed}, {what}: km between them");
+            }
+        }
+
+        [Test]
+        public void TheLake_HasOneOnEveryLane_OverItsFirstThinIce()
+        {
+            foreach (int seed in Seeds)
+            {
+                List<RailLineSpec> lines = Lines(seed, Start(CourseSection.Lake), End(CourseSection.Lake), -768, 768);
+                Assert.AreEqual(3, lines.Count);
+                Assert.IsTrue(lines.All(l => IsLong(l) && l.Gate && l.Look == RailLineLook.RopeLine && l.Name == "Lake Crossing"));
+                foreach (RailLineSpec line in lines)
+                {
+                    int last = line.X.Length - 1;
+                    Assert.IsFalse(LakeLayout.ThinAt(seed, line.X[0], line.Z[0] - 5), "from thick ice");
+                    Assert.IsFalse(LakeLayout.ThinAt(seed, line.X[last], line.Z[last] + 5), "to thick ice");
                 }
             }
         }

@@ -48,12 +48,6 @@ namespace Shredsquatch.Tests.Editor
             return lines;
         }
 
-        private static bool Groomed(int seed, int track, int segment)
-        {
-            RunKind kind = RunLayout.KindOf(seed, Settings, track, segment);
-            return kind == RunKind.Open || kind == RunKind.Fenced || kind == RunKind.Lit;
-        }
-
         private static bool Clear(int seed, bool town, double x, double z)
         {
             return !TerrainFeatures.IsReservedByTerrain(seed, Settings, x, z) && !StructureLayout.IsReserved(seed, Settings, x, z)
@@ -68,7 +62,8 @@ namespace Shredsquatch.Tests.Editor
             int[] salts =
             {
                 LiftLayout.SaltChairOn, LiftLayout.SaltChairSide, LiftLayout.SaltTowerJitter, LiftLayout.SaltKicker,
-                LiftLayout.SaltCarrierPhase, LiftLayout.SaltGondolaOn, LiftLayout.SaltGondolaSide, LiftLayout.SaltLook
+                LiftLayout.SaltCarrierPhase, LiftLayout.SaltGondolaOn, LiftLayout.SaltGondolaSide, LiftLayout.SaltLook,
+                LiftLayout.SaltChairCut
             };
             Assert.AreEqual(salts.Length, salts.Distinct().Count());
             foreach (int salt in salts) Assert.That(salt, Is.InRange(200, 209));
@@ -107,7 +102,7 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
-        public void Chairlifts_StandBesideGroomedRuns_InTheMountainStretch()
+        public void Chairlifts_StandBesideTheRuns_InTheMountainStretch()
         {
             foreach (int seed in Seeds)
             {
@@ -118,9 +113,11 @@ namespace Shredsquatch.Tests.Editor
                     Assert.GreaterOrEqual(line.TopZ, LiftLayout.FirstSegment * RunLayout.SegmentLength + LiftLayout.TerminalInset, name);
                     Assert.LessOrEqual(line.BottomZ, (LiftLayout.LastSegment + 1) * RunLayout.SegmentLength - LiftLayout.TerminalInset, name);
                     Assert.GreaterOrEqual(line.BottomZ - line.TopZ, LiftLayout.MinChairLength, name);
-                    for (int g = RunLayout.SegmentOf(line.TopZ); g <= RunLayout.SegmentOf(line.BottomZ); g++)
+                    Assert.LessOrEqual(line.Length, LiftLayout.MaxSegments * RunLayout.SegmentLength, name);
+                    for (double z = line.TopZ; z <= line.BottomZ; z += 12)
                     {
-                        Assert.IsTrue(Groomed(seed, line.Track, g), name);
+                        // The masts stand clear of the open snow of any run, and of a tree run's corridor
+                        Assert.IsFalse(RunLayout.IsOnRun(seed, Settings, line.X, z), name + " at " + z);
                     }
 
                     double off = line.X - RunLayout.BaseX(line.Track);
@@ -277,6 +274,40 @@ namespace Shredsquatch.Tests.Editor
                     }
                     Assert.Greater(count, 0, $"seed {seed} town {c}");
                 }
+            }
+        }
+
+        [Test]
+        public void Lifts_AreLong()
+        {
+            var chairs = new List<double>();
+            var first = new List<double>();
+            foreach (int seed in Seeds)
+            {
+                chairs.AddRange(Chairs(seed).Select(l => l.Length));
+                for (int t = -TrackSpan; t < TrackSpan; t++)
+                {
+                    if (LiftLayout.TryGetGondola(seed, Settings, t, 0, out LiftLine line)) first.Add(line.Length);
+                    Assert.IsTrue(LiftLayout.TryGetGondola(seed, Settings, t, 1, out line), "every later town has its gondolas");
+                    Assert.Greater(line.Length, 1100, Name(line));
+                }
+            }
+            chairs.Sort();
+            Assert.GreaterOrEqual(chairs[0], LiftLayout.MinChairLength);
+            Assert.Greater(chairs[chairs.Count / 2], 1200, "the usual chairlift");
+            Assert.Greater(chairs[chairs.Count - 1], 2200, "the longest");
+            Assert.Greater(first.Average(), 1300, "the first town's gondolas");
+            Assert.LessOrEqual(first.Max(), LiftLayout.FirstGondolaLength);
+        }
+
+        [Test]
+        public void Stations_DoNotStandInRows()
+        {
+            // No 200 m of the slope has the top stations of more than two tracks in five
+            foreach (int seed in Seeds)
+            {
+                List<double> tops = Chairs(seed, 60).Select(l => l.TopZ).ToList();
+                for (double z = 768; z < 6912; z += 100) Assert.Less(tops.Count(t => t >= z && t < z + 200), 48, "seed " + seed + " at " + z);
             }
         }
 

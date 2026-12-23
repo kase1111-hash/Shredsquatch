@@ -13,10 +13,12 @@ using PlayerInput = Shredsquatch.Player.PlayerInput;
 namespace Shredsquatch.Tests.PlayMode
 {
     /// <summary>
-    /// A 100 m rail ridden (RailLineBuilder, GrindBalance, GrindLineGate): a small push every three
-    /// seconds holds the whole of it as one grind, no steering at all falls off it only after six
-    /// seconds and keeps the metres ridden, and a fall closes every piece. A rider put together in
-    /// code on a simulated keyboard; every frame is 1/60 s.
+    /// Long rails ridden (RailLineBuilder, GrindBalance, GrindTilt, GrindLineGate). On Easy a small push
+    /// every three seconds holds the whole of a 100 m one as one grind, no steering at all falls off it only
+    /// after six seconds and keeps the metres ridden, and a fall closes every piece. On Normal and Hard the
+    /// rail throws off a rider who does nothing within a few seconds, to the side they leaned to and still
+    /// on their board, and one who steers against the lean rides a 250 m one from end to end. A rider put
+    /// together in code on a simulated keyboard; every frame is 1/60 s.
     /// </summary>
     [TestFixture]
     public class LongRailTests : InputTestFixture
@@ -41,6 +43,7 @@ namespace Shredsquatch.Tests.PlayMode
         private int _grindsPaid;
         private int _grindPoints;
         private int _grindFails;
+        private float _whole;
 
         [SetUp]
         public override void Setup()
@@ -58,7 +61,9 @@ namespace Shredsquatch.Tests.PlayMode
             _grindsPaid = 0;
             _grindPoints = 0;
             _grindFails = 0;
+            _whole = 0f;
             _starts.Clear();
+            _held = Key.None;
 
             _managerObject = new GameObject("GameManager");
             _manager = _managerObject.AddComponent<GameManager>();
@@ -86,7 +91,7 @@ namespace Shredsquatch.Tests.PlayMode
         {
             SlopeWithRail();
             Rider(new Vector3(0f, 0.05f, 0f));
-            yield return SetOff();
+            yield return SetOff(Difficulty.Easy);
             _physics.ApplyBoost(12f);
             yield return Until(() => _grind.IsLineGrinding, 8f);
             Assert.IsTrue(_grind.IsLineGrinding, "riding up the ramp grinds the line");
@@ -121,6 +126,7 @@ namespace Shredsquatch.Tests.PlayMode
             Assert.AreEqual(1, _starts.Count, "never started again on the way");
             Assert.Greater(_grindPoints, 2500);
             Assert.LessOrEqual(_grindPoints, 3 * RailLineLooks.Cap);
+            Assert.That(_whole, Is.InRange(95f, 110f), "a whole rail");
         }
 
         [UnityTest]
@@ -128,7 +134,7 @@ namespace Shredsquatch.Tests.PlayMode
         {
             SlopeWithRail();
             Rider(new Vector3(0f, 0.05f, 0f));
-            yield return SetOff();
+            yield return SetOff(Difficulty.Easy);
             yield return Until(() => _grind.IsLineGrinding, 12f);
             Assert.IsTrue(_grind.IsLineGrinding, "riding up the ramp grinds the line");
 
@@ -160,10 +166,79 @@ namespace Shredsquatch.Tests.PlayMode
             }
         }
 
+        [UnityTest]
+        public IEnumerator SteeringAgainstTheLean_RidesA250MetreRail_FromEndToEnd([Values(Difficulty.Normal, Difficulty.Hard)] Difficulty difficulty)
+        {
+            SlopeWithRail(250f, RailLineLook.Pipe);
+            Assert.AreEqual(RailLineLooks.CapFor(_pieces[0].GroupLength), _pieces[0].PointsCap, 1);
+            Rider(new Vector3(0f, 0.05f, 0f));
+            yield return SetOff(difficulty);
+            _physics.ApplyBoost(12f);
+            yield return Until(() => _grind.IsLineGrinding, 8f);
+            Assert.IsTrue(_grind.IsLineGrinding, "riding up the ramp grinds the line");
+
+            float started = Time.time, furthest = 0f;
+            while (_grind.IsLineGrinding && Time.time < started + 60f)
+            {
+                furthest = _rider.transform.position.z;
+                Steer(_grind.Balance > 0.06f ? Key.D : _grind.Balance < -0.06f ? Key.A : Key.None);
+                yield return null;
+            }
+            Steer(Key.None);
+            yield return Until(() => _grindsPaid > 0, 1f);
+
+            Assert.AreEqual(0, _grindFails, "fell off at " + furthest);
+            Assert.Greater(furthest, LineZ + 250f - 6f, "to the end of it");
+            Assert.AreEqual(1, _starts.Count, "one grind, over every join");
+            Assert.Greater(_whole, GrindLineRules.WholeSuper, "which counts as a whole 250 m rail");
+            Assert.Greater(_grindPoints, GrindLineRules.WholeSuperBonus);
+        }
+
+        [UnityTest]
+        public IEnumerator NoSteeringAtAll_IsThrownOff_ToTheSideItLeaned_AndStaysOnTheBoard()
+        {
+            SlopeWithRail(250f, RailLineLook.Pipe);
+            Rider(new Vector3(0f, 0.05f, 0f));
+            yield return SetOff(Difficulty.Normal);
+            _physics.ApplyBoost(12f);
+            yield return Until(() => _grind.IsLineGrinding, 8f);
+            float started = Time.time, lean = 0f;
+            while (_grind.IsLineGrinding && Time.time < started + 12f)
+            {
+                lean = _grind.Balance;
+                yield return null;
+            }
+            Assert.AreEqual(1, _grindFails, "thrown off");
+            Assert.That(Time.time - started, Is.InRange(0.8f, 6.5f), "in a few seconds");
+            Assert.Greater(Mathf.Abs(lean), 0.8f);
+
+            // Positive is a lean to the left; the rail's own solid side must not catch the rider on the way
+            var crash = _rider.GetComponent<CrashHandler>();
+            for (int i = 0; i < 60; i++)
+            {
+                Assert.IsFalse(crash.IsDown, "a slip, not a wipeout");
+                yield return null;
+            }
+            Assert.Less(_rider.transform.position.x * Mathf.Sign(lean), -0.5f, "beside the rail, on the side leaned to");
+            Assert.Greater(_physics.Velocity.z, 5f, "and still riding");
+            Assert.AreEqual(0f, _whole);
+        }
+
         #region The arena and the rider
 
-        /// <summary>A long slope falling Grade a metre toward +Z through the origin, and a 100 m fence on it from LineZ.</summary>
-        private void SlopeWithRail()
+        // Holds one key, or none, down
+        private void Steer(Key key)
+        {
+            if (key == _held) return;
+            if (_held != Key.None) Release(_keyboard[_held]);
+            if (key != Key.None) Press(_keyboard[key]);
+            _held = key;
+        }
+
+        private Key _held;
+
+        /// <summary>A long slope falling Grade a metre toward +Z through the origin, and a rail on it from LineZ.</summary>
+        private void SlopeWithRail(float length = Length, RailLineLook look = RailLineLook.SplitRailFence)
         {
             GameObject slope = GameObject.CreatePrimitive(PrimitiveType.Cube);
             _made.Add(slope);
@@ -171,12 +246,12 @@ namespace Shredsquatch.Tests.PlayMode
             float angle = Mathf.Atan(Grade) * Mathf.Rad2Deg;
             Quaternion tilt = Quaternion.Euler(angle, 0f, 0f);
             slope.transform.rotation = tilt;
-            slope.transform.position = tilt * new Vector3(0f, -0.5f, 150f);
-            slope.transform.localScale = new Vector3(40f, 1f, 500f);
+            slope.transform.position = tilt * new Vector3(0f, -0.5f, 200f);
+            slope.transform.localScale = new Vector3(40f, 1f, 600f);
 
             var parent = new GameObject("Lines");
             _made.Add(parent);
-            RailLineSpec spec = RailLineSpec.Straight(RailLineLook.SplitRailFence, 0, LineZ, 0, LineZ + Length);
+            RailLineSpec spec = RailLineSpec.Straight(look, 0, LineZ, 0, LineZ + length);
             spec.Ground = (x, z) => -Grade * z;
             _pieces = RailLineBuilder.Build(parent.transform, spec).GetComponentsInChildren<GrindSurface>(true);
         }
@@ -201,14 +276,14 @@ namespace Shredsquatch.Tests.PlayMode
             _rider.AddComponent<PlayerController>();
         }
 
-        private IEnumerator SetOff()
+        private IEnumerator SetOff(Difficulty difficulty)
         {
             _rider.SetActive(true);
             _manager.SetPlayerReference(_rider.transform);
             Physics.SyncTransforms();
             yield return null;
 
-            _manager.StartRun(GameMode.Standard);
+            _manager.StartRun(GameMode.Standard, difficulty);
             yield return Frames(3);
 
             _grind.OnGrindComplete += points =>
@@ -217,6 +292,7 @@ namespace Shredsquatch.Tests.PlayMode
                 _grindPoints = points;
             };
             _grind.OnGrindFail += () => _grindFails++;
+            _grind.OnWholeRail += metres => _whole = metres;
             _grind.OnGrindStart += name => _starts.Add(name);
         }
 

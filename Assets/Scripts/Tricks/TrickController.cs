@@ -28,6 +28,8 @@ namespace Shredsquatch.Tricks
         private LandingSettle _settle;               // Easy: this air's rider brought round upright before the snow
         private bool _fullSpinSeen;                  // the air became a full spin air: its yaw is judged
         private bool _grindAtAirStart;               // a grind was on as the air began (a rail ollie): not a grind taking it
+        private float _endedSpin;                    // degrees spun in the last air, and when it ended (SpinIntoGrind)
+        private float _airEndedAt = float.NegativeInfinity;
         private float _swayTime = LandingJudge.SwaySeconds;   // seconds since a sketchy landing
         private int _swaySide = 1;
 
@@ -428,6 +430,16 @@ namespace Shredsquatch.Tricks
         /// <summary>Onto a box deck (the box lock), or while a rail, bench, ledge or cable grind holds the board: not judged.</summary>
         private bool OntoGrind() => Grinding || (_physics != null && _physics.CurrentGrindSurface != null);
 
+        /// <summary>Degrees the rider had spun (0 or more) in the air that a grind starting now ends or has just ended; 0 when there was none.</summary>
+        public float SpinIntoGrind
+        {
+            get
+            {
+                if (_isAirborne) return Mathf.Abs(_currentTrick.Rotation);
+                return Time.time - _airEndedAt < 0.1f ? _endedSpin : 0f;
+            }
+        }
+
         /// <summary>
         /// The air is over at a touchdown or a grind: judge it (LandingJudge), pay it (the grade, the
         /// combo, the Golden Board, the coins), step the combo (ComboRules) and give the landing its feel.
@@ -436,6 +448,8 @@ namespace Shredsquatch.Tricks
         {
             _isAirborne = false;
             SpinRate = 0f;
+            _endedSpin = Mathf.Abs(_currentTrick.Rotation);
+            _airEndedAt = Time.time;
 
             // On Easy the trick that counts is the one the rider was brought round to; the grade is still for
             // where they were heading alone

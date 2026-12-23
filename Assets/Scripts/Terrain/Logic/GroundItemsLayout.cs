@@ -863,6 +863,8 @@ namespace Shredsquatch.Terrain
             public ArtModel Ground;
             public readonly List<CliffArt.RockCollider> RockSolids = new List<CliffArt.RockCollider>();
             public readonly List<CliffArt.RockCollider> WoodSolids = new List<CliffArt.RockCollider>();
+            /// <summary>The boxes that make the fences solid (FenceSolids), one or more for every unbroken stretch of them.</summary>
+            public readonly List<FenceBox> FenceSolids = new List<FenceBox>();
             public int Outcrops;
             public int Stumps;
             public int Logs;
@@ -922,6 +924,7 @@ namespace Shredsquatch.Terrain
             rocks.Allocate();
             ground.Allocate();
 
+            var fences = new FenceRuns();
             for (int i = 0; i < kept.Count; i++)
             {
                 Item item = kept[i];
@@ -937,7 +940,7 @@ namespace Shredsquatch.Terrain
                         if (AddLog(item, area, height, ground, result.WoodSolids)) result.Logs++;
                         break;
                     default:
-                        if (AddPost(item, area, height, ground))
+                        if (AddPost(item, area, height, ground, fences))
                         {
                             result.Posts++;
                             if (item.Spans) result.Spans++;
@@ -946,6 +949,7 @@ namespace Shredsquatch.Terrain
                 }
             }
 
+            fences.Boxes(FenceBoxes.ThinHalf, result.FenceSolids);
             rocks.Finish();
             ground.Finish();
             return result;
@@ -1100,7 +1104,7 @@ namespace Shredsquatch.Terrain
         }
 
         // A span runs from this post's foot to the next one's, sheared so the posts stay upright
-        private static bool AddPost(in Item item, in Area area, Func<double, double, double> height, PartSet ground)
+        private static bool AddPost(in Item item, in Area area, Func<double, double, double> height, PartSet ground, FenceRuns fences)
         {
             double y = height(item.X, item.Z);
             if (!Finite(y)) return false;
@@ -1115,6 +1119,7 @@ namespace Shredsquatch.Terrain
                         (float)((item.NextZ - item.Z) / FenceSpan));
                     Vec3 across = new Vec3(along.Z, 0f, -along.X).Normalized();
                     ground.Append(RailFenceArt.Span(), origin, across, Vec3.Up, along);
+                    fences.Add(origin, origin + along * (float)FenceSpan, RailFenceArt.PostHeight);
                     return true;
                 }
             }

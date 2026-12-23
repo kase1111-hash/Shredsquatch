@@ -569,8 +569,9 @@ namespace Shredsquatch.Tests.Editor
         {
             // As the brief measured them: seed 42, chunks x -6 to 6, its stand-in for the grove
             // noise, and Relief off. The terrain relief is still a stub in this workstream's tree
-            // (TerrainFeatures.Relief.cs), so the crests come from the drops and chutes alone.
-            var s = new TerrainFeatureSettings { Relief = false };
+            // (TerrainFeatures.Relief.cs), so the crests come from the drops and chutes alone. The long
+            // rails are off as well: one that runs along a run stands in the place of its fence.
+            var s = new TerrainFeatureSettings { Relief = false, RailLines = false };
             const int seed = 42;
             var zones = new[]
             {

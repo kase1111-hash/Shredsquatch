@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using Shredsquatch.Art;
+using Shredsquatch.Player;
 using Shredsquatch.Tricks;
 
 namespace Shredsquatch.Terrain
@@ -29,9 +31,21 @@ namespace Shredsquatch.Terrain
         public float GroupLength;
         /// <summary>GrindSurface.DisplayName: what the HUD calls it; null = Kind's own name.</summary>
         public string DisplayName;
+        /// <summary>
+        /// The snow's height under each of Points (parent-local): with it the rail is solid from the side
+        /// wherever it is neither low enough to ride onto nor high enough to ride under (FenceBoxes). Null: no
+        /// solid side (a cable, a bench or a ledge that has a body of its own).
+        /// </summary>
+        public float[] Snow;
+        /// <summary>Points to make the solid side from where Points are too far apart to follow the snow, with a height in Snow for each; null = Points.</summary>
+        public Vector3[] SidePoints;
+        /// <summary>Half the solid side's width (m); 0 = a thin rail's (FenceBoxes.ThinHalf).</summary>
+        public float SideHalfWidth;
+        /// <summary>What a knock on the side sounds like.</summary>
+        public FenceMaterial SideMaterial;
     }
 
-    /// <summary>Builds grind lines: the GrindSurface and its deck colliders, never the art.</summary>
+    /// <summary>Builds grind lines: the GrindSurface, its deck colliders and a rail's solid side, never the art.</summary>
     public static class GrindLineBuilder
     {
         private static readonly List<Vector3> _locals = new List<Vector3>(16);
@@ -43,10 +57,11 @@ namespace Shredsquatch.Terrain
         /// BoxCollider per segment ("Deck_i": Ground layer, untagged, not a trigger, top face on the
         /// line, 2 HalfWidth wide, GrindLineRules.DeckThickness thick, 0.02 m longer than the
         /// segment, pitched to it), created DISABLED: GrindLineGate opens them for a rider riding
-        /// onto the line, so closed it is drawn only. Points off the plan line are put on it; points
+        /// onto the line, so closed it holds nobody up. Points off the plan line are put on it; points
         /// that do not advance along it are dropped. A TerrainChunk parent adopts the root
         /// (AdoptObject) so the chunk clears it. Draws nothing: the caller adds its own art.
         /// Reaching the end of a line whose GrindSurface.Next the caller sets rides straight on.
+        /// With spec.Snow the rail also gets its solid side (FenceSolids, a child of the root).
         /// Throws ArgumentException for fewer than 2 usable points.
         /// </summary>
         public static GrindSurface Build(Transform parent, in GrindLineSpec spec)
@@ -127,7 +142,30 @@ namespace Shredsquatch.Terrain
             }
             surface.DeckColliders = decks;
             _locals.Clear();
+            if (spec.Snow != null) AddSides(surface, spec, origin, yaw);
             return surface;
+        }
+
+        // The rail's solid side, in the root's own frame
+        private static void AddSides(GrindSurface surface, in GrindLineSpec spec, Vector3 origin, Quaternion yaw)
+        {
+            Vector3[] points = spec.SidePoints ?? spec.Points;
+            Quaternion back = Quaternion.Inverse(yaw);
+            var line = new List<Vec3>(points.Length);
+            var snow = new List<float>(points.Length);
+            for (int i = 0; i < points.Length && i < spec.Snow.Length; i++)
+            {
+                Vector3 p = back * (points[i] - origin);
+                line.Add(new Vec3(p.x, p.y, p.z));
+                snow.Add(spec.Snow[i] - origin.y);
+            }
+
+            float half = spec.SideHalfWidth > 0f ? spec.SideHalfWidth : FenceBoxes.ThinHalf;
+            var boxes = new List<FenceBox>();
+            FenceBoxes.Plan(line, snow, half, true, boxes);
+            surface.SideHalfWidth = half;
+            GameObject solids = FenceSolids.Build(surface.transform, boxes, spec.SideMaterial);
+            if (solids != null) surface.SideColliders = solids.GetComponentsInChildren<BoxCollider>(true);
         }
     }
 }

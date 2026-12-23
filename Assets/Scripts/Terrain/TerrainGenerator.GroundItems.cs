@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Shredsquatch.Art;
+using Shredsquatch.Player;
 using Shredsquatch.Procedural;
 using UnityEngine;
 
@@ -16,8 +17,8 @@ namespace Shredsquatch.Terrain
         /// fences along open runs (GroundItemsLayout), as two objects: the outcrops' boulders,
         /// which cast shadows and show from 400 m, and the rest, too low for a shadow that
         /// reads, from 240 m. The boulders, stumps and logs get box colliders tagged Rock on the
-        /// Obstacles layer like the mountain's other rocks; the fences, skirts and grass have
-        /// none. The items keep off the chunk's park reservations and park lines, its coins and
+        /// Obstacles layer like the mountain's other rocks; the fences are solid while the rider is near
+        /// (TerrainGenerator.Fences.cs), the skirts and grass never. The items keep off the chunk's park reservations and park lines, its coins and
         /// the neighbours' props, so this runs while those are in place.
         /// </summary>
         private void AddGroundItems(TerrainChunk chunk, Vector2Int coord)
@@ -51,6 +52,7 @@ namespace Shredsquatch.Terrain
                     ground.gameObject.name = "GroundItems";
                     chunk.AdoptObject(ground.gameObject, Vector3.zero, Quaternion.identity);
                     ItemsAddSolids(items.WoodSolids, ground.transform);
+                    Fences_Add(chunk, items.FenceSolids, FenceMaterial.Wood);
                 }
             }
             catch (Exception ex)

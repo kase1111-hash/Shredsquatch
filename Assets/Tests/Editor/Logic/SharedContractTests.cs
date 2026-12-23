@@ -46,6 +46,24 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void Rails_FencesLiftsAndTheLongRails_KeepTheirSharedNumbers()
+        {
+            Assert.AreEqual(27, (int)AchievementId.WholeRail);
+            Assert.AreEqual(208, LiftLayout.SaltChairCut);
+            Assert.AreEqual(460, LongRailSupers.SaltLongRail);
+            Assert.AreEqual(new[] { 0, 1, 2 }, new[] { (int)FenceMaterial.Wood, (int)FenceMaterial.Metal, (int)FenceMaterial.Net });
+            Assert.AreEqual(WallRules.CrashKmh, BounceFenceRules.NormalWreckKmh, "a wall's own number");
+            Assert.AreEqual(4000, RailLineLooks.Cap);
+            Assert.AreEqual(230f, GrindLineRules.WholeSuper, "what counts as a whole 250 m rail");
+            Assert.Greater(LongRailSupers.MinRun, GrindLineRules.WholeSuper);
+
+            // What the wind and the snow bike do to the balance
+            Assert.AreEqual(0.5f, GrindTilt.Wind);
+            Assert.AreEqual(0.9f, GrindTilt.BikeGrowth);
+            Assert.AreEqual(0.8f, GrindTilt.BikeSteer);
+        }
+
+        [Test]
         public void SlalomGates_AreLabelledSkyBlue()
         {
             uint c = LabelStyle.KindColor(ScoreTargetKind.SlalomGate);
