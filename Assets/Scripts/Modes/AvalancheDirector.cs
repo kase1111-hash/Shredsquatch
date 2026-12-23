@@ -331,7 +331,7 @@ namespace Shredsquatch.Modes
         private bool SnowAt(float x, float z, float nearY, out float height, out Vector3 normal)
         {
             var origin = new Vector3(x, nearY + GroundProbeHeight, z);
-            if (Physics.Raycast(origin, Vector3.down, out RaycastHit hit, GroundProbeDepth, _groundMask, QueryTriggerInteraction.Ignore))
+            if (RoofDeck.TryGround(origin, GroundProbeDepth, _groundMask, out RaycastHit hit))
             {
                 height = hit.point.y;
                 normal = hit.normal;
@@ -344,9 +344,11 @@ namespace Shredsquatch.Modes
 
         private float HeightAboveGround(Vector3 position)
         {
-            if (Physics.Raycast(position + Vector3.up * 0.2f, Vector3.down, out RaycastHit hit, 40f, _groundMask, QueryTriggerInteraction.Ignore))
+            // Over the snow, so that a rider up on a roof is over whatever rolls by under it
+            Vector3 origin = position + Vector3.up * 0.2f;
+            if (RoofDeck.TryGround(origin, 40f, _groundMask, out RaycastHit hit))
             {
-                return Mathf.Max(0f, hit.distance - 0.2f);
+                return Mathf.Max(0f, origin.y - hit.point.y - 0.2f);
             }
             return 0f;
         }

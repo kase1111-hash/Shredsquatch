@@ -46,6 +46,12 @@ namespace Shredsquatch.Player
         }
 
         /// <summary>
+        /// True when a contact is with the top of something: its normal (y) points up more than FaceUp. On
+        /// something built (RidableTop) that is a surface to land on, never a hit.
+        /// </summary>
+        public static bool IsTop(float normalUp) => normalUp > FaceUp;
+
+        /// <summary>
         /// The share of a velocity across the ground that goes into the wall, 0 when moving along it or
         /// away. nx, nz: the wall's normal toward the rider, any length.
         /// </summary>

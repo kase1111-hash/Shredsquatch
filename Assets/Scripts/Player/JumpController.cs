@@ -655,9 +655,39 @@ namespace Shredsquatch.Player
                 bool cleanLand = EvaluateLanding();
                 OnLand?.Invoke(_airTime, cleanLand);
                 _airTime = 0f;
+                BounceOffRoof();
             }
 
             _wasGrounded = _physics.IsGrounded;
+        }
+
+        // The springy roof (RoofDeck) last bounced off, where on it, and when
+        private Collider _bouncedOff;
+        private Vector3 _bouncedAt;
+        private float _bouncedTime;
+
+        /// <summary>
+        /// Down on a car's roof: thrown back up (BounceRules) once the landing has been judged, and only
+        /// if it was not a wipeout. The bounce is a free air: a trick off it counts.
+        /// </summary>
+        private void BounceOffRoof()
+        {
+            Collider roof = _physics.GroundCollider;
+            if (roof == null || _physics.MovementLocked || !_physics.IsGrounded || _physics.CurrentGrindSurface != null) return;
+
+            RoofDeck deck = RoofDeck.Of(roof);
+            if (deck == null || !(deck.Bounce > 0f)) return;
+
+            // Its place on the roof itself, which may be driving down the street
+            Vector3 at = roof.transform.InverseTransformPoint(transform.position);
+            if (!BounceRules.MayBounce(roof == _bouncedOff, Time.time - _bouncedTime, (at - _bouncedAt).magnitude)) return;
+
+            float up = deck.Bounce * BounceRules.Rebound(_physics.TouchdownFall);
+            if (!(up > 0f)) return;
+            _bouncedOff = roof;
+            _bouncedAt = at;
+            _bouncedTime = Time.time;
+            _physics.ApplyJumpForce(up);
         }
 
         private bool EvaluateLanding()

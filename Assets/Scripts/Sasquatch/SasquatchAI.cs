@@ -708,7 +708,7 @@ namespace Shredsquatch.Sasquatch
         private float SampleGroundHeight(Vector3 position, float fallback)
         {
             Vector3 origin = new Vector3(position.x, position.y + 200f, position.z);
-            if (Physics.Raycast(origin, Vector3.down, out RaycastHit hit, 600f, _groundMask))
+            if (Player.RoofDeck.TryGround(origin, 600f, _groundMask, out RaycastHit hit))
             {
                 return hit.point.y;
             }

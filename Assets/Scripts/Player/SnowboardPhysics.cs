@@ -249,6 +249,9 @@ namespace Shredsquatch.Player
         /// </summary>
         public bool Supported => _supported;
 
+        /// <summary>How fast the rider was coming down (m/s, 0 or more) when the board last met the ground out of the air.</summary>
+        public float TouchdownFall { get; private set; }
+
         /// <summary>
         /// What the ground ray counts as snow (0 sets Everything, as Awake does). Set by tests, and
         /// read by the open-snow search (OpenSnow).
@@ -617,6 +620,7 @@ namespace Shredsquatch.Player
 
             if (grounded)
             {
+                if (!wasGrounded) TouchdownFall = Mathf.Max(0f, -_velocity.y);
                 _isGrounded = true;
                 _groundNormal = hit.normal;
 

@@ -274,7 +274,7 @@ namespace Shredsquatch.Player
             if (collision == null || collision.contactCount == 0) return;
             ContactPoint contact = collision.GetContact(0);
             if (HitWall(collision.collider, contact.point, contact.normal)) return;
-            HandleObstacleHit(collision.gameObject, contact.point, currentSpeed);
+            HandleObstacleHit(collision.gameObject, contact.point, contact.normal, currentSpeed);
         }
 
         /// <summary>
@@ -405,6 +405,16 @@ namespace Shredsquatch.Player
                 nearest = Mathf.Min(nearest, hit.distance);
             }
             return nearest;
+        }
+
+        /// <summary>
+        /// The same with the contact's normal known: the top of something built (RidableTop: a shop, a car,
+        /// a lift's station) is a surface to land on, never a hit. A rock's or a tree's is one all the same.
+        /// </summary>
+        public void HandleObstacleHit(GameObject obstacle, Vector3 contactPoint, Vector3 normal, float currentSpeed)
+        {
+            if (WallRules.IsTop(normal.y) && obstacle != null && obstacle.GetComponentInParent<RidableTop>() != null) return;
+            HandleObstacleHit(obstacle, contactPoint, currentSpeed);
         }
 
         /// <summary>
@@ -637,7 +647,7 @@ namespace Shredsquatch.Player
         {
             if (_physics == null || hit.gameObject == null) return;
             if (HitWall(hit.collider, hit.point, hit.normal)) return;
-            HandleObstacleHit(hit.gameObject, hit.point, _physics.CurrentSpeed);
+            HandleObstacleHit(hit.gameObject, hit.point, hit.normal, _physics.CurrentSpeed);
         }
     }
 }
