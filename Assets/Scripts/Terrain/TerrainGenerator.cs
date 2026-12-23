@@ -189,6 +189,7 @@ namespace Shredsquatch.Terrain
                     Sections_Continue();
                     RailLines_Continue();
                     Crags_Continue();
+                    AFrames_Continue();
                 }
             }
         }
@@ -364,6 +365,7 @@ namespace Shredsquatch.Terrain
                 Sections_Add(chunk, coord);
                 RailLines_AddChunk(chunk, coord);
                 Crags_AddChunk(chunk, coord);
+                AFrames_AddChunk(chunk, coord);
             }
             catch (System.Exception ex)
             {
@@ -1037,6 +1039,7 @@ namespace Shredsquatch.Terrain
                 Sections_Forget(chunk);
                 RailLines_ForgetChunk(chunk);
                 Crags_ForgetChunk(chunk);
+                AFrames_ForgetChunk(chunk);
                 chunk.Clear();
                 Destroy(chunk.gameObject);
                 _chunks.Remove(coord);

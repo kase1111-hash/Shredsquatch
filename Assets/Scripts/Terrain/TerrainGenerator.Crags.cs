@@ -10,7 +10,7 @@ namespace Shredsquatch.Terrain
 {
     /// <summary>
     /// The crags' share of building a chunk (CragLayout, CragArt). A chunk's own frame only asks which
-    /// crags have their uphill point in it; frames that built no chunk then make them, a crag in two
+    /// crags have their uphill point in it, and lays the coins through the arches and split boulders; frames that built no chunk then make them, a crag in two
     /// steps: its shape and the solid to ride into, then its look. A crag may run on over the
     /// next chunk down the slope: its heights come from the same snow whether that chunk is there yet or not,
     /// and it goes when the chunk it starts in does. A fault switches the crags off with one warning.
@@ -23,6 +23,7 @@ namespace Shredsquatch.Terrain
         private const string CragName = "Crag";
 
         private readonly List<Crag> _crags = new List<Crag>();
+        private readonly List<TerrainFeatures.TrailCoin> _cragCoins = new List<TerrainFeatures.TrailCoin>();
         private readonly List<CragWork> _cragWork = new List<CragWork>();
         private bool _cragsFailed;
 
@@ -46,6 +47,17 @@ namespace Shredsquatch.Terrain
                 _crags.Clear();
                 CragLayout.InRect(_seed, _features, originX - half, originZ - half, originX + half, originZ + half, _crags);
                 for (int i = 0; i < _crags.Count; i++) _cragWork.Add(new CragWork { Chunk = chunk, Crag = _crags[i] });
+
+                // The coins that lead through the arches and the split boulders: each chunk lays its own
+                _cragCoins.Clear();
+                if (_coinPrefab != null) CragLayout.CoinsInRect(_seed, _features, originX - half, originZ - half, originX + half, originZ + half, _cragCoins);
+                for (int i = 0; i < _cragCoins.Count; i++)
+                {
+                    float x = (float)(_cragCoins[i].X - originX), z = (float)(_cragCoins[i].Z - originZ);
+                    var at = new Vector3(x, chunk.SampleSurfaceHeight(x, z) + Constants.Powerup.CoinLift, z);
+                    chunk.SpawnObject(_coinPrefab, at, Quaternion.identity, Vector3.one);
+                    ReserveCoin(chunk, at);
+                }
             }
             catch (Exception ex)
             {

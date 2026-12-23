@@ -585,8 +585,9 @@ namespace Shredsquatch.Wildlife
         /// <summary>Room to stand: no tree, rock or park piece within radius of a body on the ground there (the snow does not count).</summary>
         internal bool IsClear(Vector3 ground, float radius)
         {
-            // A crag's collider is only a skin: well inside the rock the sphere below touches nothing
+            // A crag's collider is only a skin, and an A-frame's: well inside, the sphere below touches nothing
             if (_terrain != null && CragLayout.Blocks(Seed, _terrain.Features, ground.x, CourseOrigin.CourseZ(ground.z), radius)) return false;
+            if (_terrain != null && AFrameLayout.Blocks(Seed, _terrain.Features, ground.x, CourseOrigin.CourseZ(ground.z), radius)) return false;
 
             int count = Physics.OverlapSphereNonAlloc(ground + Vector3.up * (radius + 0.2f), radius, _overlaps,
                 ObstacleMask, QueryTriggerInteraction.Ignore);

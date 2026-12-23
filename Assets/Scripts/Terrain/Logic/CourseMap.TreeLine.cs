@@ -227,6 +227,31 @@ namespace Shredsquatch.Terrain
         }
 
         /// <summary>
+        /// The line between the two modules nearest to x, where both are tunnels for all of the length metres from z down:
+        /// 25 m of forest that nobody's way leads through, for what is too big to stand in one. False where one of them is
+        /// a glade, and in or against a clearing. seamX: the line's course x halfway down that length. module: the one on its right.
+        /// </summary>
+        public static bool TryGetSeam(int seed, double x, double z, double length, out int module, out double seamX)
+        {
+            seamX = x;
+            module = 0;
+            if (z < HighCountryZ) return false;
+            int cycle = CycleOf(z);
+            double v = z - CycleStart(cycle) - TreeLineOffset, end = v + length;
+            int segment = (int)Math.Floor(v / TreeSegmentLength);
+            double room = 0.5 * TreeClearing + SeamClear;
+            if (v < 0 || segment >= SegmentsPerCycle || v < segment * TreeSegmentLength + room || end > (segment + 1) * TreeSegmentLength - room) return false;
+
+            double shift = TreeShift(seed, cycle, v + 0.5 * length);
+            module = (int)Math.Round((x - shift) / TreeModuleWidth);
+            seamX = module * TreeModuleWidth + shift;
+            return IsTunnel(seed, cycle, module - 1, segment) && IsTunnel(seed, cycle, module, segment);
+        }
+
+        /// <summary>What stands on a seam keeps this far from the clearings (m).</summary>
+        public const double SeamClear = 6;
+
+        /// <summary>
         /// Adds every tree-line tree whose foot lies in [minX, maxX) x [minZ, maxZ) to output (not cleared
         /// first), in a fixed order, and returns how many it added. Pure: the same rectangle always gives
         /// the same trees, and a tree is in exactly one of two rectangles that tile the plane.

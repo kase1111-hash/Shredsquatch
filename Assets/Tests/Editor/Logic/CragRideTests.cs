@@ -19,7 +19,24 @@ namespace Shredsquatch.Tests.Editor
             CragLayout.InRect(scene.Seed, scene.Settings, -700, 0, 700, CourseMap.CycleStart(1), all);
             var some = new List<Crag>();
             for (int k = 0; k < all.Count && some.Count < most; k += Math.Max(1, all.Count / most)) some.Add(all[k]);
+
+            // And two at least of every style
+            foreach (CragStyle style in Enum.GetValues(typeof(CragStyle)))
+            {
+                int missing = 2 - some.FindAll(c => c.Style == style).Count;
+                foreach (Crag c in all) if (c.Style == style && missing-- > 0) some.Add(c);
+            }
             return some;
+        }
+
+        // All that a crag has to hit, in a space that begins at its point
+        private static List<Vec3> Solid(CliffScene scene, in Crag c)
+        {
+            double lift = scene.Snow(c.X, c.Z);
+            RockFaceArt.Built built = CragArt.Build("crag", in c, c.X, c.Z, (x, z) => scene.Snow(x, z) - lift, false);
+            var all = new List<Vec3>(built.Solid);
+            foreach (List<Vec3> more in built.MoreSolids) all.AddRange(more);
+            return all;
         }
 
         [Test]
@@ -32,8 +49,7 @@ namespace Shredsquatch.Tests.Editor
             double steepest = 0, upright = 0;
             foreach (Crag c in Crags(scene, 40))
             {
-                double lift = scene.Snow(c.X, c.Z);
-                List<Vec3> solid = CragArt.Build("crag", in c, c.X, c.Z, (x, z) => scene.Snow(x, z) - lift, false).Solid;
+                List<Vec3> solid = Solid(scene, in c);
                 for (int i = 0; i < solid.Count; i += 3)
                 {
                     Vec3 n = Vec3.Cross(solid[i + 1] - solid[i], solid[i + 2] - solid[i]).Normalized();
@@ -68,12 +84,12 @@ namespace Shredsquatch.Tests.Editor
                 Crag c = crag;
                 double lift = scene.Snow(c.X, c.Z);
                 double Snow(double x, double z) => scene.Snow(c.X + x, c.Z + z) - lift;
-                var rider = new CliffRider(CragArt.Build("crag", in c, c.X, c.Z, (x, z) => scene.Snow(x, z) - lift, false).Solid, new List<Vec3>(), Snow);
+                var rider = new CliffRider(Solid(scene, in c), new List<Vec3>(), Snow);
                 foreach (float speed in speeds)
                 {
                     foreach (float heading in headings)
                     {
-                        for (double from = -c.HalfWidth; from <= c.HalfWidth; from += c.HalfWidth * 0.5)
+                        for (double from = -c.Reach; from <= c.Reach; from += c.HalfWidth * 0.5)
                         {
                             rides++;
                             if (!rider.GoesOver(from - Math.Sin(heading * Math.PI / 180) * 25, -8, heading, speed, c.Length + 6, t => 0f))
@@ -95,15 +111,57 @@ namespace Shredsquatch.Tests.Editor
                 Crag c = crag;
                 double lift = scene.Snow(c.X, c.Z);
                 double Snow(double x, double z) => scene.Snow(c.X + x, c.Z + z) - lift;
-                var rider = new CliffRider(CragArt.Build("crag", in c, c.X, c.Z, (x, z) => scene.Snow(x, z) - lift, false).Solid, new List<Vec3>(), Snow);
+                var rider = new CliffRider(Solid(scene, in c), new List<Vec3>(), Snow);
                 foreach (int side in new[] { -1, 1 })
                 {
                     // Beside its middle, turning in towards it for a second and a half, then letting go
-                    if (!rider.GoesOver(side * (c.HalfWidth + 3), c.Length * 0.35, 0f, 30f, c.Length + 6, t => t < 1.5f ? -side * 0.6f : 0f))
+                    if (!rider.GoesOver(side * (c.Reach + 3), c.Length * 0.35, 0f, 30f, c.Length + 6, t => t < 1.5f ? -side * 0.6f : 0f))
                         held.Add(c.X.ToString("F0") + "," + c.Z.ToString("F0") + " side " + side + ": held at " + rider.X.ToString("F1") + "," + rider.Z.ToString("F1"));
                 }
             }
             Assert.That(held, Is.Empty, string.Join("\n", held));
+        }
+
+        [Test]
+        public void ARiderInTheWayThrough_ComesOutOnTheOtherSide()
+        {
+            var scene = new CliffScene(Seed);
+            var all = new List<Crag>();
+            CragLayout.InRect(Seed, scene.Settings, -700, 0, 700, CourseMap.CycleStart(1), all);
+            int rides = 0, touched = 0;
+            foreach (Crag crag in all.FindAll(o => o.Legs > 1).GetRange(0, 12))
+            {
+                Crag c = crag;
+                double lift = scene.Snow(c.X, c.Z);
+                double Snow(double x, double z) => scene.Snow(c.X + x, c.Z + z) - lift;
+                var rider = new CliffRider(Solid(scene, in c), new List<Vec3>(), Snow);
+                foreach (float kmh in new[] { 12f, 30f, 48f })
+                {
+                    foreach (float heading in new[] { 0f, 8f, -8f })
+                    {
+                        // Coming in anywhere over the middle half of the opening
+                        for (double from = -0.5 * c.GapHalf; from <= 0.5 * c.GapHalf + 0.01; from += 0.25 * c.GapHalf)
+                        {
+                            rides++;
+                            string how = c.Style + " at " + c.X.ToString("F0") + "," + c.Z.ToString("F0") + " from " + from.ToString("F1") + " heading " + heading + " at " + kmh;
+                            Assert.That(rider.GoesOver(from, 2, heading, kmh, c.Length + 3, t => 0f), Is.True, how);
+                            Assert.That(Math.Abs(rider.X), Is.LessThan(c.LegOffset + 6), how + ": not out of the other end");
+                            if (heading == 0) Assert.That(rider.X, Is.EqualTo(from).Within(0.01), how + ": straight down touches nothing");
+                            else if (Math.Abs(rider.X - from) < 0.9 * (c.Length + 1) * Math.Tan(8 * Math.PI / 180)) touched++;
+                        }
+                    }
+                }
+            }
+            TestContext.WriteLine(rides + " rides, " + touched + " that brushed a side");
+        }
+
+        [Test]
+        public void AtFullSpeed_EvenTheSidesOfTheWayThroughAreOnlyBrushed()
+        {
+            // 126 km/h and a heading of 8 degrees meets a leg's side at 8 degrees, or its nose's at 8 + 12.4
+            double nose = Math.Atan(Crag.NoseSpread), way = 8 * Math.PI / 180;
+            Assert.That(126 * Math.Sin(way), Is.LessThan(WallRules.CrashKmh));
+            Assert.That(100 * Math.Sin(way + nose), Is.LessThan(WallRules.CrashKmh));
         }
     }
 }

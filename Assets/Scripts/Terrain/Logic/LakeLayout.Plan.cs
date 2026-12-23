@@ -165,10 +165,29 @@ namespace Shredsquatch.Terrain
 
                 int cabins = 3 + (int)(3 * Roll(SaltArea, 7));
                 double from = 420 + 300 * Roll(SaltArea, 8);
-                Area(LakeAreaKind.Cabins, 0, Roll(SaltArea, 9) < 0.5 ? -236 : 236, 14, from, from + CabinRoom * cabins);
+                double point = Roll(SaltArea, 9) < 0.5 ? -236 : 236;
+                Area(LakeAreaKind.Cabins, 0, point, 14, from, from + CabinRoom * cabins);
+                PutRocks(point, from, from + CabinRoom * cabins);
+            }
+
+            // An arch on the near bank, well to one side of the boards, and tall rocks down both points, clear of the cabins
+            private void PutRocks(double cabins, double cabinsFrom, double cabinsTo)
+            {
+                Area(LakeAreaKind.Rocks, 0, (Roll(SaltArea, 20) < 0.5 ? -1 : 1) * (80 + 45 * Roll(SaltArea, 21)), 16.5, 50, 80);
+                for (int k = 0; k < 2 * RocksAPoint; k++)
+                {
+                    if (Roll(SaltArea, 22 + k) >= RockChance) continue;
+                    double a = k % 2 == 0 ? RockAcross : -RockAcross, v = 130 + RockPitch * (k / 2) + 35 * Roll(SaltArea, 40 + k);
+                    if (a * cabins > 0 && v < cabinsTo + CragLayout.Apart && v + RockRoom > cabinsFrom - CragLayout.Apart) continue;
+                    Area(LakeAreaKind.Rocks, 1 + k, a, 7, v, v + RockRoom);
+                }
             }
 
             private const double CabinRoom = 22;
+
+            // The rocks of a point: one to this many metres at the most (further apart than CragLayout's cells are long), and the room for the longest
+            private const int RocksAPoint = 6;
+            private const double RockPitch = 170, RockRoom = 50, RockAcross = 238, RockChance = 0.72;
 
             private void Area(LakeAreaKind kind, int index, double a, double half, double from, double to)
             {

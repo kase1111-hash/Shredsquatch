@@ -90,7 +90,7 @@ namespace Shredsquatch.Modes
             _crash = player != null ? player.GetComponent<CrashHandler>() : null;
         }
 
-        /// <summary>The terrain whose crags the boulders break on.</summary>
+        /// <summary>The terrain whose crags and A-frame cabins the boulders break on.</summary>
         public void SetTerrain(TerrainGenerator terrain)
         {
             _terrain = terrain;
@@ -98,7 +98,10 @@ namespace Shredsquatch.Modes
 
         private bool OnCrag(float x, float z, float radius)
         {
-            return _terrain != null && CragLayout.Blocks(_terrain.Seed, _terrain.Features, x, CourseOrigin.CourseZ(z), radius * CragShare);
+            if (_terrain == null) return false;
+            double courseZ = CourseOrigin.CourseZ(z);
+            return CragLayout.Blocks(_terrain.Seed, _terrain.Features, x, courseZ, radius * CragShare)
+                || AFrameLayout.Blocks(_terrain.Seed, _terrain.Features, x, courseZ, radius * CragShare);
         }
 
         private void HandleRunStarted()
