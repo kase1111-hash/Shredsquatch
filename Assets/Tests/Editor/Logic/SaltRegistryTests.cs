@@ -33,15 +33,17 @@ namespace Shredsquatch.Tests.Editor
         };
 
         private const int NewFirst = 180;
-        private const int NewLast = 409;
+        private const int NewLast = 509;
 
         /// <summary>
         /// Who owns a type's salts, by the type's namespace and name, and the owner's block
         /// (inclusive). The first match wins; a type that matches none salts from the shared block
-        /// (250-255). From 256 on the blocks are the lodge and cliffs batch's.
+        /// (250-255). 256-409 are the lodge and cliffs batch's,
+        /// 410-509 the lake, bikes and rabbits batch's.
         /// </summary>
         private static readonly (string Owner, Func<Type, bool> Match, int First, int Last)[] Blocks =
         {
+            ("rabbits", t => Starts(t, "Rabbit"), 500, 509),
             ("rock faces", t => Starts(t, "RockFace", "CliffStep"), 260, 269),
             ("glacier and boulder field", t => Starts(t, "Glacier", "Crevasse", "Boulder", "Creek"), 290, 309),
             ("couloir", t => Starts(t, "CourseMap", "Couloir", "Gully"), 310, 319),
@@ -125,7 +127,7 @@ namespace Shredsquatch.Tests.Editor
         {
             var stray = AllSalts().Where(s => !(s.Value >= NewFirst && s.Value <= NewLast)
                 && !OldRanges.Any(r => s.Value >= r[0] && s.Value <= r[1])).Select(s => s.ToString()).ToList();
-            Assert.That(stray, Is.Empty, "Salts outside the old ranges and 180-409:\n" + string.Join("\n", stray));
+            Assert.That(stray, Is.Empty, "Salts outside the old ranges and 180-509:\n" + string.Join("\n", stray));
         }
 
         [Test]
