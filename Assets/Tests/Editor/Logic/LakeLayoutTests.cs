@@ -484,6 +484,7 @@ namespace Shredsquatch.Tests.Editor
                     LakeHole hole = holes[i];
                     Assert.AreEqual(PersonActivity.Sit, p.Activity);
                     Assert.AreEqual(0.42f, p.SeatHeight, 1e-6);
+                    Assert.IsTrue(p.Fishing);
                     Assert.IsTrue(keys.Add(p.Key), at + ": a key of their own");
                     Assert.AreEqual(PersonLooks.Get(p.Look).Cast, p.Cast);
                     Assert.AreEqual(hole.X - p.X, 0.95 * Math.Sin(p.Yaw), 1e-3, "facing the hole");

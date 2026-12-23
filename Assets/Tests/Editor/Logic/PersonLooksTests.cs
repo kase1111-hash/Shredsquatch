@@ -81,9 +81,10 @@ namespace Shredsquatch.Tests.Editor
                 "yeti", "dude", "sasquatch", "gun", "blood"
             };
             var all = new HashSet<string>();
-            foreach (PersonCast cast in Casts)
+            // The casts, and the fishers after them
+            for (int cast = 0; cast < PersonLines.SpeakerCount; cast++)
             {
-                Assert.GreaterOrEqual(PersonLines.Count(cast, PersonMoment.Hello), 8, cast.ToString());
+                Assert.GreaterOrEqual(PersonLines.Count(cast, PersonMoment.Hello), 8, "speaker " + cast);
                 foreach (PersonMoment moment in Moments)
                 {
                     Assert.GreaterOrEqual(PersonLines.Count(cast, moment), 5);
@@ -102,6 +103,12 @@ namespace Shredsquatch.Tests.Editor
                     Assert.AreEqual(PersonLines.Get(cast, moment, 0), PersonLines.Get(cast, moment, PersonLines.Count(cast, moment)), "wraps");
                     Assert.AreNotEqual(NpcMood.Angry, PersonLines.Mood(moment), "nobody is ever cross");
                 }
+            }
+            foreach (PersonCast cast in Casts)
+            {
+                Assert.AreEqual((int)cast, PersonLines.SpeakerOf(new PersonSpot { Cast = cast }));
+                Assert.AreEqual(PersonLines.Fishers, PersonLines.SpeakerOf(new PersonSpot { Cast = cast, Fishing = true }), "a fisher first");
+                Assert.AreEqual(PersonLines.Get(cast, PersonMoment.Hello, 1), PersonLines.Get((int)cast, PersonMoment.Hello, 1));
             }
             Assert.AreEqual(PersonLines.CastCount, Casts.Length);
             Assert.AreEqual(PersonLines.MomentCount, Moments.Length);

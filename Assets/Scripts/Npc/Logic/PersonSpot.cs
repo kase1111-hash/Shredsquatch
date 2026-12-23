@@ -45,6 +45,9 @@ namespace Shredsquatch.Npc
         /// <summary>Whose words they have; a look's own cast, but for a guest who minds something.</summary>
         public PersonCast Cast;
 
+        /// <summary>They sit at a hole in the frozen lake: whoever they are, they have a fisher's words (PersonLines.Fishers).</summary>
+        public bool Fishing;
+
         public int Key;
 
         /// <summary>Clear ground beside them, toward -x and toward +x (m): how far they may hop out of the way.</summary>
