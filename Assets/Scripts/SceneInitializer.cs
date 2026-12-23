@@ -50,6 +50,7 @@ namespace Shredsquatch.Core
         private GhostRace _ghost;
         private CourseAnnouncer _courseAnnouncer;
         private Npc.NpcDirector _npcs;
+        private Npc.PeopleDirector _people;
         private Props.PropDirector _props;
         private Wildlife.WildlifeDirector _wildlife;
         private Tracks.SnowTrackSystem _tracks;
@@ -283,6 +284,14 @@ namespace Shredsquatch.Core
             {
                 _npcs = new GameObject("NpcRiders").AddComponent<Npc.NpcDirector>();
             }
+
+            // The people of the town and the lodge, who look out for the town's cars
+            _people = Npc.PeopleDirector.Instance;
+            if (_people == null)
+            {
+                _people = new GameObject("People").AddComponent<Npc.PeopleDirector>();
+            }
+            _people.SetTraffic(_townTraffic);
 
             // Snowmen, signs, decorated trees and balloons near the rider
             _props = Props.PropDirector.Instance;
@@ -609,6 +618,7 @@ namespace Shredsquatch.Core
                 if (_ghost != null) _ghost.SetPlayer(_playerInstance);
                 if (_courseAnnouncer != null) _courseAnnouncer.SetPlayer(_playerInstance);
                 if (_npcs != null) _npcs.SetPlayer(_playerInstance);
+                if (_people != null) _people.SetPlayer(_playerInstance);
                 if (_props != null) _props.SetPlayer(_playerInstance);
                 if (_wildlife != null) _wildlife.SetPlayer(_playerInstance);
                 if (_tracks != null) _tracks.SetPlayer(_playerInstance);
@@ -621,6 +631,7 @@ namespace Shredsquatch.Core
             if (_originShifter != null) _originShifter.SetTerrain(_terrainGenerator);
             if (_avalanche != null) _avalanche.SetTerrain(_terrainGenerator);
             if (_npcs != null) _npcs.SetTerrain(_terrainGenerator);
+            if (_people != null) _people.SetTerrain(_terrainGenerator);
             if (_wildlife != null) _wildlife.SetTerrain(_terrainGenerator);
             if (_tracks != null) _tracks.SetTerrain(_terrainGenerator);
             if (_townTraffic != null) _townTraffic.SetTerrain(_terrainGenerator);

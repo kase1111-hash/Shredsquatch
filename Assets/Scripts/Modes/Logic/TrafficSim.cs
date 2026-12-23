@@ -93,6 +93,8 @@ namespace Shredsquatch.Modes
         /// <summary>Seconds to contact at which Warning reports a vehicle.</summary>
         public const float WarnTime = 2.5f;
         public const float RiderRadius = 0.5f;
+        /// <summary>Somebody crossing keeps this far from a vehicle's nose and tail (m).</summary>
+        public const float CrossingMargin = 3f;
 
         /// <summary>Bodies (m): half length, half width, roof height.</summary>
         public const float CarHalfLength = 2.2f, CarHalfWidth = 0.9f, CarRoof = 1.45f;
@@ -381,6 +383,22 @@ namespace Shredsquatch.Modes
                 if (d < best) best = d;
             }
             return best;
+        }
+
+        /// <summary>
+        /// May somebody cross the street centred on x at z (world m) in the next seconds? Not while a vehicle
+        /// of it is within CrossingMargin of there, or would be before the time is up.
+        /// </summary>
+        public bool CrossingClear(float x, float z, float seconds)
+        {
+            for (int i = 0; i < _vehicles.Count; i++)
+            {
+                TownVehicle b = _vehicles[i];
+                if (Math.Abs(b.X - x) > (float)TownLayout.LaneOuter) continue;
+                float reach = b.HalfLength + CrossingMargin, now = b.Z - z, then = now + b.VZ * seconds;
+                if (Math.Min(now, then) <= reach && Math.Max(now, then) >= -reach) return false;
+            }
+            return true;
         }
 
         private void Emit(in TownVehicle b, VehicleOutcome o, float offset, float closing)
