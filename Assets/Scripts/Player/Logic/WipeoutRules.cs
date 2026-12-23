@@ -26,7 +26,9 @@ namespace Shredsquatch.Player
         /// <summary>A landing too far off (CrashHandler.LandingCrash).</summary>
         Landing = 2,
         /// <summary>An edge caught on the snow.</summary>
-        EdgeCatch = 3
+        EdgeCatch = 3,
+        /// <summary>Through the frozen lake's thin ice, too slow for it (CrashHandler.Dunk).</summary>
+        Dunk = 4
     }
 
     /// <summary>
@@ -34,12 +36,14 @@ namespace Shredsquatch.Player
     /// (+ forward, - backward); every pitch tumble ends face down, head downhill (Turn is 80 more or 280
     /// less than a whole number of turns). Side +1/-1: rolled about the rig's forward axis onto its
     /// right/left side, |Turn| degrees (90, or 450 with a roll first). Seconds: the tumble's length.
+    /// Sink over 0 is a dunk: no turn, the body drops in upright and bobs that many metres down.
     /// </summary>
     public struct TumblePlan
     {
         public int Side;
         public float Turn;
         public float Seconds;
+        public float Sink;
 
         /// <summary>Whole bounces off the snow the body makes (at least 1): one per whole turn, rounded.</summary>
         public int Bounces => Math.Max(1, (int)Math.Round(Math.Abs(Turn) / 360.0));
@@ -93,6 +97,14 @@ namespace Shredsquatch.Player
         public const float KnockMinSpeed = 5f;              // a knockdown always throws the body at least this fast (aside, if the push was uphill)
         public const float EdgeCarry = 0.5f;
         public const float EdgeMaxSpeed = 12f;
+
+        // Through thin ice: in, a bob or two with the arms up, and out again on thick ice (CrashHandler.Dunk)
+        public const float DunkSeconds = 1.9f;
+        public const float DunkDepth = 1.05f;              // metres: to the chest, the head and the arms out of it
+        public const float DunkMaxSpeed = 2.2f;             // m/s: it is a drop, not a slide
+        private const float DunkDrop = 0.16f;               // share of it: down by here
+        private const float DunkBob = 0.14f;                // metres up and down after that
+        private const float DunkBobs = 2.25f;
 
         // The tumble's shape
         public const float SecondRollKmh = 95f;             // a second somersault from this speed
@@ -151,6 +163,7 @@ namespace Shredsquatch.Player
         /// travel reflected off the contact and turned aside; a head-on hit on the fall line goes aside.
         /// Knockdown: some of the rider's own speed plus a share of the impact along the push.
         /// Landing: on down the way of travel at most of the landing speed. Edge catch: half the speed on.
+        /// Dunk: a metre or two on at most, to the middle of the hole.
         /// </summary>
         public static void SlideStart(WipeoutCause cause, float travelX, float travelZ, float riderKmh,
             float pushX, float pushZ, float impactKmh, out float vx, out float vz)
@@ -172,6 +185,11 @@ namespace Shredsquatch.Player
                     vx = travelX * rider * LandingCarry;
                     vz = travelZ * rider * LandingCarry;
                     cap = LandingMaxSpeed;
+                    break;
+                case WipeoutCause.Dunk:
+                    vx = travelX * rider;
+                    vz = travelZ * rider;
+                    cap = DunkMaxSpeed;
                     break;
                 case WipeoutCause.EdgeCatch:
                     vx = travelX * rider * EdgeCarry;
@@ -281,6 +299,29 @@ namespace Shredsquatch.Player
         {
             u = Clamp01(u);
             return 1f - (1f - u) * (1f - u);
+        }
+
+        /// <summary>The tumble for a dunk: no turn, straight down into the water and a bob.</summary>
+        public static TumblePlan PlanDunk() => new TumblePlan { Seconds = DunkSeconds, Sink = DunkDepth };
+
+        /// <summary>Metres the body is down in the water at tumble progress u of a dunk depth deep: in at once, then bobbing, ever less.</summary>
+        public static float Sink(float u, float depth)
+        {
+            u = Clamp01(u);
+            if (u < DunkDrop)
+            {
+                float t = u / DunkDrop;
+                return (depth + DunkBob) * t * t * (3f - 2f * t);
+            }
+            float s = (u - DunkDrop) / (1f - DunkDrop);
+            return depth + DunkBob * (float)Math.Cos(2.0 * Math.PI * DunkBobs * s) * (1f - 0.6f * s);
+        }
+
+        /// <summary>Degrees the body turns side to side shaking the water off at get-up progress u after a dunk: a few quick ones, up on the knees.</summary>
+        public static float ShakeOff(float u)
+        {
+            float s = Stage(u, 0.2f, 0.8f);
+            return 15f * (float)(Math.Sin(Math.PI * s) * Math.Sin(2.0 * Math.PI * 4.0 * s));
         }
 
         /// <summary>Metres the body is off the snow at tumble progress u: a bounce per roll, fading out.</summary>

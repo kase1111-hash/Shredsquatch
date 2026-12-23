@@ -468,6 +468,11 @@ namespace Shredsquatch.Core
             }
             crevasses.SetTerrain(_terrainGenerator);
 
+            // And the watch over the frozen lake's thin ice
+            var thinIce = _playerInstance.GetComponent<Player.ThinIceWatcher>();
+            if (thinIce == null) thinIce = _playerInstance.AddComponent<Player.ThinIceWatcher>();
+            thinIce.SetTerrain(_terrainGenerator);
+
             // Smooth edges for the player's camera
             if (_viewSurface != null) _viewSurface.SetCamera(_playerInstance.GetComponentInChildren<Camera>());
 

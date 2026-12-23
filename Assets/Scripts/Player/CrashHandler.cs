@@ -30,6 +30,7 @@ namespace Shredsquatch.Player
         private Vector3 _slideTo;            // where it is planned to stop (world; y unused)
         private Vector3 _slideDirection;     // flat, unit: the way the body slid
         private bool _sliding;               // the planned slide is being followed
+        private Vector3 _thickIce;           // a dunk: where the rider is set down again (world, at the feet)
         private float _slideSpeed;           // m/s asked of the physics this frame
         private float _getUpYawFrom;         // the root's heading as the get-up starts, eased to straight downhill
         private float _lastGrazeTime = -10f;
@@ -151,6 +152,7 @@ namespace Shredsquatch.Player
         {
             _slideFrom += delta;
             _slideTo += delta;
+            _thickIce += delta;
         }
 
         private void Update()
@@ -215,6 +217,12 @@ namespace Shredsquatch.Player
             _sliding = false;
             _slideSpeed = 0f;
             _physics.StopWipeoutSlide();
+            if (was && _cause == WipeoutCause.Dunk)
+            {
+                // Out of the water: set down on the thick ice, under ThinIceWatcher's white. No body's mark there
+                if (_player != null) _player.RelocateTo(_thickIce, 0f);
+                return;
+            }
             if (was) OnSlideStopped?.Invoke(transform.position, _slideDirection);
         }
 
@@ -533,6 +541,20 @@ namespace Shredsquatch.Player
         }
 
         /// <summary>
+        /// Through thin ice (ThinIceWatcher): the rider drops into the water where they are, bobs, and is set
+        /// down again on their knees at thickIce (world, at the feet), to get up and ride on as after any
+        /// wipeout. False, with nothing happening, when not Vulnerable.
+        /// </summary>
+        public bool Dunk(Vector3 thickIce)
+        {
+            if (_physics == null || !Vulnerable) return false;
+
+            _thickIce = thickIce;
+            Begin(WipeoutCause.Dunk, transform.position, WipeoutRules.PlanDunk(), Vector3.zero, _physics.CurrentSpeedKmh, Vector3.zero, true);
+            return true;
+        }
+
+        /// <summary>
         /// A landing too far off: the rider tumbles by the larger error (tilt + forward, yaw +
         /// clockwise from above) and slides on the way they were going. travel: the way the rider was
         /// moving on touchdown (world). False when not Vulnerable: score it as sketchy then.
@@ -624,7 +646,7 @@ namespace Shredsquatch.Player
         /// <summary>
         /// Where the slide stops, chosen before it starts: its natural end, or the nearest open snow
         /// to it when the natural end is not open and that is within reach (RiderRelocation.CanSteer),
-        /// so the body never snaps at the end.
+        /// so the body never snaps at the end. A dunk goes nowhere but into its hole.
         /// </summary>
         private void PlanSlide(float vx, float vz, float seconds, Vector3 travel)
         {
@@ -636,7 +658,7 @@ namespace Shredsquatch.Player
 
             _slideFrom = at;
             _slideTo = natural;
-            if (_player != null && _player.TryFindOpenSnow(natural, out Vector3 feet))
+            if (_cause != WipeoutCause.Dunk && _player != null && _player.TryFindOpenSnow(natural, out Vector3 feet))
             {
                 Vector3 d = feet - at;
                 if (RiderRelocation.CanSteer(length, d.x, d.z)) _slideTo = feet;

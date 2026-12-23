@@ -604,7 +604,7 @@ namespace Shredsquatch.Player
                 {
                     float u = _wipeU;
                     _crashRot = TumbleRotation(_tumble, u, _groundPitch);
-                    _bounce = WipeoutRules.Bounce(u, _tumble.Bounces);
+                    _bounce = _tumble.Sink > 0f ? -WipeoutRules.Sink(u, _tumble.Sink) : WipeoutRules.Bounce(u, _tumble.Bounces);
                     turnRate = _tumble.Turn * 2f * (1f - u) / _tumble.Seconds;
 
                     // A touchdown between rolls flings the arms
@@ -629,6 +629,7 @@ namespace Shredsquatch.Player
                     pose = Quaternion.Slerp(pose, Quaternion.Euler(KneelPitch + 0.5f * _groundPitch, 0f, 0f), WipeoutRules.Knees(u));
                     pose = Quaternion.Slerp(pose, Quaternion.Euler(CrouchPitch, 0f, 0f), WipeoutRules.Push(u));
                     _crashRot = Quaternion.Slerp(pose, Quaternion.identity, WipeoutRules.Stand(u));
+                    if (_tumble.Sink > 0f) _crashRot = Quaternion.Euler(0f, WipeoutRules.ShakeOff(u), 0f) * _crashRot;
                     _bounce = 0f;
                     break;
                 }
@@ -658,10 +659,18 @@ namespace Shredsquatch.Player
         /// <summary>
         /// The body's turn at tumble progress u: head over heels about the right axis (Side 0), or rolled
         /// onto a side about the forward axis with a little forward pitch; in the second half it comes
-        /// to lie along the slope.
+        /// to lie along the slope. In a dunk it does not turn.
         /// </summary>
         private static Quaternion TumbleRotation(in TumblePlan plan, float u, float groundPitch)
         {
+            if (plan.Sink > 0f)
+            {
+                // Through the ice: upright and rocking in the water, then set down on hands and knees
+                if (u >= 1f) return Quaternion.Euler(KneelPitch + 0.5f * groundPitch, 0f, 0f);
+                float rock = Mathf.Sin(u * plan.Seconds * 7f);
+                return Quaternion.Euler(-10f + 4f * rock, 0f, 7f * Mathf.Cos(u * plan.Seconds * 5f));
+            }
+
             float share = WipeoutRules.TurnShare(u);
             float lie = groundPitch * Mathf.SmoothStep(0f, 1f, (u - 0.5f) / 0.5f);
             if (plan.Side == 0) return Quaternion.Euler(plan.Turn * share + lie, 0f, 0f);
@@ -711,6 +720,13 @@ namespace Shredsquatch.Player
                     float sprawl = Mathf.SmoothStep(0f, 1f, (u - 0.6f) / 0.4f);
                     handLeft = Vector3.Lerp(Vector3.Lerp(FlingHand, flailLeft, flail), SprawlHand, sprawl);
                     handRight = Vector3.Lerp(Vector3.Lerp(Mirror(FlingHand), flailRight, flail), Mirror(SprawlHand), sprawl);
+                    if (_tumble.Sink > 0f)
+                    {
+                        // In the water: both arms up out of it, paddling
+                        float paddle = 0.16f * Mathf.Sin(t * 12f);
+                        handLeft = FlingHand + new Vector3(0f, paddle, 0.1f);
+                        handRight = Mirror(FlingHand) + new Vector3(0f, -paddle, 0.1f);
+                    }
                 }
                 else
                 {

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using NUnit.Framework;
+using Shredsquatch.Core;
 using Shredsquatch.Player;
 using Shredsquatch.Terrain;
 
@@ -137,6 +138,43 @@ namespace Shredsquatch.Tests.Editor
                     for (double z = start + v; z < start + 1180; z += 4)
                     {
                         Assert.IsFalse(LakeLayout.ThinAt(seed, LakeLayout.SafeX(seed, x, z), z));
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public void TheIceThatIsRidden_IsTheIceTheseSpeedsAreFor()
+        {
+            Assert.AreEqual(Easy, ThinIceRules.Holds(Difficulty.Easy));
+            Assert.AreEqual(Normal, ThinIceRules.Holds(Difficulty.Normal));
+            Assert.AreEqual(Hard, ThinIceRules.Holds(Difficulty.Hard));
+        }
+
+        [Test]
+        public void ADawdler_GoesInOnce_AtEveryPatchAndDifficulty_AndIsStoodUpPastTheField()
+        {
+            foreach (int seed in Seeds)
+            {
+                double start = CourseMap.SectionStart(CourseSection.Lake, 0);
+                foreach (Difficulty difficulty in new[] { Difficulty.Easy, Difficulty.Normal, Difficulty.Hard })
+                {
+                    // Held at a walk down the middle of a patch: in it goes, long before its far edge
+                    var patches = new List<LakePatch>();
+                    LakeLayout.PatchesInRect(seed, -200, start, 200, start + CourseMap.LakeLength, patches);
+                    foreach (LakePatch p in patches)
+                    {
+                        double x = (p.MinX + p.MaxX) * 0.5, z = p.StartZ;
+                        float strain = 0f;
+                        while (z < p.EndZ && !ThinIceRules.Breaks(strain))
+                        {
+                            strain = ThinIceRules.Step(strain, 18f, LakeLayout.ThinAt(seed, x, z), difficulty, false, Dt);
+                            z += 18 / Kmh * Dt;
+                        }
+                        Assert.IsTrue(ThinIceRules.Breaks(strain), $"seed {seed} {difficulty}: across at a walk");
+                        Assert.IsTrue(LakeLayout.TryOutOfWater(seed, x, z, out double outX, out double outZ));
+                        Assert.Greater(outZ, p.EndZ, "past the ice that broke");
+                        Assert.IsFalse(LakeLayout.ThinWithin(seed, outX, outZ, 40, out _), "and none near where they stand up");
                     }
                 }
             }

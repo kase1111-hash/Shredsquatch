@@ -765,7 +765,8 @@ namespace Shredsquatch.Audio
 
         private void HandleCrash()
         {
-            Play(SoundId.Crash);
+            // Through the ice there is a splash instead (ThinIceWatcher)
+            if (_crash == null || _crash.LastCause != WipeoutCause.Dunk) Play(SoundId.Crash);
 
             // The wipeout knocks the wind out of the rider, and any cheer still waiting with it
             if (IsRiding()) Say(_mood.Crashed());
