@@ -329,6 +329,7 @@ namespace Shredsquatch.Lake.Curling
             }
 
             Sim.Throw(CurlingSide.Player, new CurlingThrow(Aim, CurlingBar.Speed(Bar), Curl));
+            ThrowStopsAt = StopsAt;
             _news |= CurlingNews.PlayerThrew;
             Enter(CurlingPhase.Slide);
         }
@@ -410,6 +411,9 @@ namespace Shredsquatch.Lake.Curling
                 return stone.Z + CurlingSim.Reach(stone.Speed);
             }
         }
+
+        /// <summary>Where the player's last stone would have stopped as it was thrown, with no sweeping.</summary>
+        public float ThrowStopsAt { get; private set; }
 
         /// <summary>
         /// The mark on the picture of the rings: where the stone being pointed would come to rest if it were let go

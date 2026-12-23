@@ -86,7 +86,12 @@ namespace Shredsquatch.Lake.Curling
             if (stone.State == CurlingStoneState.Out)
             {
                 if (stone.Z < CurlingRink.ShortZ) return yours ? "TOO SHORT. HOLD LONGER!" : "THE KEEPER FELL SHORT";
-                if (stone.Z > CurlingRink.OutZ - 0.5f) return yours ? "TOO FAR. LET GO SOONER!" : "THE KEEPER WENT TOO FAR";
+                if (stone.Z > CurlingRink.OutZ - 0.5f)
+                {
+                    if (!yours) return "THE KEEPER WENT TOO FAR";
+                    // A good throw that was swept out of the back is not the throw's fault
+                    return game.ThrowStopsAt > CurlingRink.OutZ ? "TOO FAR. LET GO SOONER!" : "TOO FAR. SWEEP LESS!";
+                }
                 return yours ? "OVER THE SIDE. OOPS!" : KeeperMissed;
             }
             if (game.Score.Closest == game.Sim.Current) return yours ? "YOURS IS THE CLOSEST!" : "THE KEEPER IS CLOSEST";

@@ -47,6 +47,19 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(CurlingPhase.Slide, game.Phase);
         }
 
+        [TestCase(false, "TOO FAR. LET GO SOONER!")]
+        [TestCase(true, "TOO FAR. SWEEP LESS!")]
+        public void AStoneOutOfTheBack_IsPutDownToTheThrow_OrToTheSweeping(bool swept, string says)
+        {
+            CurlingGame game = At(CurlingPhase.Weight);
+            Throw(game, swept ? CurlingBar.For(CurlingSim.SpeedFor(CurlingRink.OutZ - CurlingRink.ReleaseZ)) - 0.04f : 0.98f);
+            Assert.AreEqual(swept, game.ThrowStopsAt <= CurlingRink.OutZ);
+            game.Advance(Dt, 0f, false); // the button comes up before it can be held to sweep
+            for (int i = 0; i < 60 * 60 && game.Phase == CurlingPhase.Slide; i++) game.Advance(Dt, 0f, swept);
+            Assert.AreEqual(CurlingPhase.Settle, game.Phase);
+            Assert.AreEqual(says, CurlingText.Verdict(game));
+        }
+
         // ---- The turns -------------------------------------------------------------------------
 
         [Test]
