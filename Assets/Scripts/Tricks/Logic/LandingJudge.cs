@@ -127,9 +127,11 @@ namespace Shredsquatch.Tricks
         /// <summary>
         /// Judges a landing: rotation is the air's yaw (TrickController's rotation), pitch its flip;
         /// judgeYaw false for an air that never became a full spin air; ontoGrind true onto a box,
-        /// rail, bench, ledge or cable (then Clean, Judged false, errors 0, Side 1).
+        /// rail, bench, ledge or cable (then Clean, Judged false, errors 0, Side 1). easy: every landing is
+        /// ridden away (Difficulties.TricksCannotWreck), so nothing is graded under Clean; a stomp is still
+        /// a stomp.
         /// </summary>
-        public static LandingResult Judge(float rotation, float pitch, bool judgeYaw, bool ontoGrind, bool isTrick)
+        public static LandingResult Judge(float rotation, float pitch, bool judgeYaw, bool ontoGrind, bool isTrick, bool easy = false)
         {
             var r = new LandingResult { IsTrick = isTrick, Judged = !ontoGrind, Side = 1 };
             if (ontoGrind) { r.Grade = LandingGrade.Clean; return r; }
@@ -139,6 +141,7 @@ namespace Shredsquatch.Tricks
             r.TiltError = MathF.Abs(tilt);
             r.Side = r.YawError >= r.TiltError ? (yaw < 0f ? -1 : 1) : (tilt < 0f ? -1 : 1);
             r.Grade = Grade(r.YawError, r.TiltError, isTrick);
+            if (easy && (r.Grade == LandingGrade.Sketchy || r.Grade == LandingGrade.Crash)) r.Grade = LandingGrade.Clean;
             return r;
         }
 

@@ -1226,6 +1226,37 @@ namespace Shredsquatch.Player
         }
 
         /// <summary>
+        /// A rider in the air has met something that is only a graze (AirMercy): the flight carries them past
+        /// its side rather than hanging on it. away: from it to the rider. Nothing on the snow or in a wipeout.
+        /// </summary>
+        public void GlancePast(Vector3 away)
+        {
+            if (_isGrounded || MovementLocked) return;
+            AirMercy.Past(ref _velocity.x, ref _velocity.z, away.x, away.z);
+        }
+
+        /// <summary>
+        /// Seconds until a board in the air meets what is under it, if that is within so many seconds;
+        /// else +Infinity (0 on the snow). One ray straight down.
+        /// </summary>
+        public float TimeToSnow(float within)
+        {
+            if (_isGrounded) return 0f;
+            float gravity = _poppedFlight ? _gravity * CrestPop.PopGravity : _gravity;
+
+            // As far down as a fall and a 45 degree slope rising to meet it could close in that time
+            float vh = Mathf.Sqrt(_velocity.x * _velocity.x + _velocity.z * _velocity.z);
+            float reach = (Mathf.Max(0f, -_velocity.y) + vh + 0.5f * gravity * within) * within + 1f;
+            if (!Physics.Raycast(transform.position + Vector3.up * 0.1f, Vector3.down, out RaycastHit hit, reach + 0.1f,
+                _groundMask, QueryTriggerInteraction.Ignore)) return float.PositiveInfinity;
+
+            float up = Mathf.Max(hit.normal.y, CrestPop.StandMinUp);
+            float gap = hit.distance - 0.1f - CrestPop.TouchdownReach(Radius, Skin, up);
+            float t = LandingSettle.TimeToSnow(gap, -Vector3.Dot(_velocity, hit.normal) / up, gravity);
+            return t <= within ? t : float.PositiveInfinity;
+        }
+
+        /// <summary>
         /// The board pushes on a LodgeWall: its nose swings round to run along it (WallRules.Turn), and in
         /// the air the share of the flight into the wall is dropped, so the rider falls down beside it
         /// instead of hanging on it. normal: the wall's, toward the rider. open: from the wall's middle

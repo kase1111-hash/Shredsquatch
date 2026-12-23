@@ -25,6 +25,7 @@ namespace Shredsquatch.Tricks
         private float _airStartTime;
         private FlipState _flip;                     // this air's flip and rodeo
         private FlipGuard _guard;                    // the take-off guard, armed at each air's start
+        private LandingSettle _settle;               // Easy: this air's rider brought round upright before the snow
         private bool _fullSpinSeen;                  // the air became a full spin air: its yaw is judged
         private bool _grindAtAirStart;               // a grind was on as the air began (a rail ollie): not a grind taking it
         private float _swayTime = LandingJudge.SwaySeconds;   // seconds since a sketchy landing
@@ -164,6 +165,7 @@ namespace Shredsquatch.Tricks
             _isAirborne = false;
             _currentTrick.Reset();
             _flip = default;
+            _settle = default;
             _guard = default;
             _fullSpinSeen = false;
             _grindAtAirStart = false;
@@ -201,6 +203,7 @@ namespace Shredsquatch.Tricks
                     _isAirborne = false;
                     _currentTrick.Reset();
                     _flip = default;
+                    _settle = default;
                 }
                 SpinRate = 0f;
                 return;
@@ -224,8 +227,11 @@ namespace Shredsquatch.Tricks
                 {
                     if (!Grinding) _grindAtAirStart = false;
                     if (FullSpinAir) _fullSpinSeen = true;
-                    ProcessFlipInput();    // first: a finishing rodeo holds the stick's spin
-                    ProcessSpinInput();
+                    if (!SettleForLanding())
+                    {
+                        ProcessFlipInput();    // first: a finishing rodeo holds the stick's spin
+                        ProcessSpinInput();
+                    }
                     ProcessGrabInput();
                 }
             }
@@ -248,6 +254,7 @@ namespace Shredsquatch.Tricks
             _currentTrick.Reset();
             _currentTrick.StartTime = _airStartTime;
             _flip = default;
+            _settle = default;
             ArmGuards();
             _fullSpinSeen = FullSpinAir;
             _grindAtAirStart = Grinding;   // false here (a free air begins only off a grind); kept for symmetry
@@ -261,6 +268,7 @@ namespace Shredsquatch.Tricks
             SpinRate = 0f;
             _currentTrick.Reset();
             _flip = default;
+            _settle = default;
         }
 
         private void OnJumpStarted(float estimatedAirtime)
@@ -274,6 +282,7 @@ namespace Shredsquatch.Tricks
             // W held to tuck, S to brake or a bumper held to carve as the board leaves are the flip and
             // rodeo controls in the air: a direction already held counts only once let go and pushed again
             _flip = default;
+            _settle = default;
             ArmGuards();
             _fullSpinSeen = true;
             _grindAtAirStart = Grinding;   // a rail ollie: the grind it leaves is not one that takes the air
@@ -289,16 +298,60 @@ namespace Shredsquatch.Tricks
             _guard.Arm(_input.FlipAxis, _input.EdgeLeftHeld, _input.EdgeRightHeld);
         }
 
+        /// <summary>On Easy a trick is always landed (Difficulties.TricksCannotWreck).</summary>
+        private static bool AlwaysLands =>
+            GameManager.Instance != null && Difficulties.TricksCannotWreck(GameManager.Instance.CurrentDifficulty);
+
+        /// <summary>
+        /// Easy: over the last moments before the snow the rider is brought round upright and square
+        /// (LandingSettle), and the controls stop turning them. True while it does. Something flown over
+        /// (a rock, a roof) may start it and then fall away: the controls come back. A mogul's hop has
+        /// nothing to settle, and its steering is left alone.
+        /// </summary>
+        private bool SettleForLanding()
+        {
+            if (_physics == null || !_fullSpinSeen || Grinding || !AlwaysLands) return false;
+
+            float left = _physics.TimeToSnow(LandingSettle.Seconds);
+            if (left > LandingSettle.Seconds)
+            {
+                _settle = default;
+                return false;
+            }
+            if (!_settle.On) _settle.Begin(_flip, _currentTrick.Rotation, SpinRate * _spinSpeed, _flipSpeed, _fullSpinSeen, left);
+            SpinRate = 0f;
+
+            _flip.Pitch = LandingSettle.Step(_flip.Pitch, _settle.PitchTarget, left, Time.deltaTime);
+            if (_flip.Turning && _flip.Pitch == _settle.PitchTarget) _flip.Phase = FlipPhase.Upright;
+            TurnRoot(LandingSettle.Step(_currentTrick.Rotation, _settle.YawTarget, left, Time.deltaTime) - _currentTrick.Rotation);
+            return true;
+        }
+
+        /// <summary>
+        /// Easy, at the touchdown: whatever turn is left is made at once (onto a grind only counted: the
+        /// board lines itself up with it), so the rider rides off square and the trick counts as settled.
+        /// </summary>
+        private void FinishSettling(bool ontoGrind)
+        {
+            if (!_settle.On) _settle.Begin(_flip, _currentTrick.Rotation, 0f, _flipSpeed, _fullSpinSeen, 0f);
+            _flip.Pitch = _settle.PitchTarget;
+            if (ontoGrind) _currentTrick.Rotation = _settle.YawTarget;
+            else TurnRoot(_settle.YawTarget - _currentTrick.Rotation);
+        }
+
+        /// <summary>Turns the root by yaw degrees and counts them in the air's rotation; the physics' velocity does not turn.</summary>
+        private void TurnRoot(float yaw)
+        {
+            if (yaw == 0f) return;
+            _currentTrick.Rotation += yaw;
+            transform.Rotate(0f, yaw, 0f);
+        }
+
         private void ProcessSpinInput()
         {
             // While a rodeo finishes it brings itself round onto a half turn: the stick does not spin
             SpinRate = _flip.IsRodeo && _flip.Phase == FlipPhase.Finishing ? 0f : ReadSpinRate();
-            if (Mathf.Abs(SpinRate) > SpinRules.DeadZone)
-            {
-                float spinAmount = SpinRate * _spinSpeed * Time.deltaTime;
-                _currentTrick.Rotation += spinAmount;
-                transform.Rotate(0, spinAmount, 0);   // the root turns; the physics' velocity does not
-            }
+            if (Mathf.Abs(SpinRate) > SpinRules.DeadZone) TurnRoot(SpinRate * _spinSpeed * Time.deltaTime);
         }
 
         /// <summary>
@@ -362,12 +415,7 @@ namespace Shredsquatch.Tricks
             int push = _guard.Push(_input.FlipAxis);                              // always, so a let-go clears the guard
             int rodeo = _guard.Rodeo(_input.EdgeLeftHeld, _input.EdgeRightHeld);
             if (!FullSpinAir) { push = 0; rodeo = 0; }                            // a mogul hop never flips
-            float yaw = FlipRules.Step(ref _flip, push, rodeo, _currentTrick.Rotation, Time.deltaTime, _flipSpeed);
-            if (yaw != 0f)
-            {
-                _currentTrick.Rotation += yaw;
-                transform.Rotate(0f, yaw, 0f);   // the root turns; the physics' velocity does not
-            }
+            TurnRoot(FlipRules.Step(ref _flip, push, rodeo, _currentTrick.Rotation, Time.deltaTime, _flipSpeed));
         }
 
         private void OnLandingInternal(float airTime, bool wasClean)
@@ -389,6 +437,14 @@ namespace Shredsquatch.Tricks
             _isAirborne = false;
             SpinRate = 0f;
 
+            // On Easy the trick that counts is the one the rider was brought round to; the grade is still for
+            // where they were heading alone
+            bool easy = AlwaysLands;
+            if (easy) FinishSettling(ontoGrind);
+            float judgedYaw = easy ? _settle.YawAlone : _currentTrick.Rotation;
+            float judgedPitch = easy ? _settle.PitchAlone : _flip.Pitch;
+            _settle = default;
+
             int flips = FlipRules.Flips(_flip.Pitch);
             bool rodeo = _flip.IsRodeo && flips >= 1;
 
@@ -397,7 +453,7 @@ namespace Shredsquatch.Tricks
             int total = CalculateTrickScore(airTime, flips, rodeo);
             bool isTrick = _paidSpin != TrickType.None || _paidGrab != GrabType.None || _paidFlips >= 1;
 
-            LandingResult result = LandingJudge.Judge(_currentTrick.Rotation, _flip.Pitch, _fullSpinSeen, ontoGrind, isTrick);
+            LandingResult result = LandingJudge.Judge(judgedYaw, judgedPitch, _fullSpinSeen, ontoGrind, isTrick, easy);
             result.AirTime = airTime;
             RunStats run = GameManager.Instance != null ? GameManager.Instance.LiveRun : null;
             run?.RecordAir(airTime);

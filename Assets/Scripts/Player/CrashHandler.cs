@@ -33,6 +33,7 @@ namespace Shredsquatch.Player
         private float _slideSpeed;           // m/s asked of the physics this frame
         private float _getUpYawFrom;         // the root's heading as the get-up starts, eased to straight downhill
         private float _lastGrazeTime = -10f;
+        private readonly AirMercy _mercy = new AirMercy();   // Easy: what a trick runs into is only a graze
 
         private const float GrazeCooldown = 0.75f;
 
@@ -154,6 +155,7 @@ namespace Shredsquatch.Player
         private void Update()
         {
             if (_physics == null) return;
+            if (InTrick) _mercy.InTrick(Time.time);
             if (_timeline.Phase == WipeoutPhase.None && !_timeline.Invincible) return;
 
             // Paused (or the run over): the wipeout waits where it is
@@ -172,6 +174,21 @@ namespace Shredsquatch.Player
             if ((step & WipeoutStep.GetUpStarted) != 0) StartGetUp();
             if (_timeline.GettingUp) TurnDownhill(_timeline.Progress);
             if ((step & WipeoutStep.ControlsBack) != 0) HandBackControls();
+        }
+
+        // In the air for tricks, or on a box, a rail or a cable
+        private bool InTrick => _physics.InTrickAir || _physics.CurrentGrindSurface != null;
+
+        /// <summary>
+        /// On Easy, something met in a trick or just after landing one is only a graze (AirMercy). Every hit
+        /// asks this once, before anything else is made of it; in the air the rider is carried on past it.
+        /// </summary>
+        private bool GrazedInTrick(Vector3 point)
+        {
+            GameManager manager = GameManager.Instance;
+            if (manager == null || !_mercy.Grazes(Difficulties.TricksCannotWreck(manager.CurrentDifficulty), InTrick, Time.time)) return false;
+            _physics.GlancePast(Flat(transform.position - point));
+            return true;
         }
 
         /// <summary>
@@ -240,6 +257,7 @@ namespace Shredsquatch.Player
             _sliding = false;
             _slideSpeed = 0f;
             _lastGrazeTime = -10f;
+            _mercy.Clear();
 
             if (wasDown) OnRagdollEnd?.Invoke();
         }
@@ -290,7 +308,7 @@ namespace Shredsquatch.Player
             float intoKmh = WallRules.Into(v.x, v.z, normal.x, normal.z) * 3.6f;
             float speedKmh = _physics.CurrentSpeedKmh;
 
-            if (Vulnerable && WallRules.Crashes(intoKmh))
+            if (Vulnerable && WallRules.Crashes(intoKmh) && !GrazedInTrick(point))
             {
                 Vector3 push = Flat(normal).normalized;
                 Vector3 local = transform.InverseTransformDirection(push);
@@ -404,8 +422,9 @@ namespace Shredsquatch.Player
             }
 
             float speedKmh = currentSpeed * 3.6f;
+            bool grazed = GrazedInTrick(contactPoint);
 
-            if (speedKmh > Constants.Speed.CrashThreshold)
+            if (speedKmh > Constants.Speed.CrashThreshold && !grazed)
             {
                 // Thrown off what was hit: from in front, over backwards; from the side, rolled away from it
                 Vector3 push = Flat(transform.position - contactPoint);
@@ -442,11 +461,23 @@ namespace Shredsquatch.Player
 
         /// <summary>
         /// Knock the rider down, thrown along push (world, any length; y ignored). impactSpeedKmh
-        /// is floored at 50. False (and nothing happens) when not Vulnerable.
+        /// is floored at 50. False when it only grazed (Easy, in a trick: AirMercy), and (with nothing
+        /// happening) when not Vulnerable.
         /// </summary>
         public bool Knockdown(Vector3 impactPoint, float impactSpeedKmh, Vector3 push)
         {
             if (_physics == null || !Vulnerable) return false;
+
+            // On Easy a car, a rock or a lift chair met in a trick only brushes the rider
+            if (GrazedInTrick(impactPoint))
+            {
+                if (Time.time - _lastGrazeTime < GrazeCooldown) return false;
+                _lastGrazeTime = Time.time;
+                TriggerPowderSpray(impactPoint);
+                _physics.ApplyBoost((TreeBump.SpeedAfter(_physics.CurrentSpeedKmh) - _physics.CurrentSpeedKmh) / 3.6f);
+                OnGraze?.Invoke();
+                return false;
+            }
 
             float kmh = Mathf.Max(float.IsNaN(impactSpeedKmh) ? 0f : impactSpeedKmh, Constants.Speed.CrashThreshold);
             float tumbleKmh = Mathf.Max(kmh, _physics.CurrentSpeedKmh);
