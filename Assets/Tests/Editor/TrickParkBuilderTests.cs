@@ -90,6 +90,11 @@ namespace Shredsquatch.Tests.Editor
                     Assert.IsNotNull(c.GetComponent<RampZone>(), c.name);
                     Assert.AreEqual(ParkFeatureBuilder.TriggerLayer, c.gameObject.layer, c.name);
                 }
+                else if (c.GetComponentInParent<BounceFence>() != null)
+                {
+                    Assert.AreEqual(StructureBuilder.ObstaclesLayer, c.gameObject.layer, c.name);
+                    Assert.AreEqual("Untagged", c.tag, c.name + ": a rail's side bounces, a rock does not");
+                }
                 else if (c.gameObject.layer == StructureBuilder.ObstaclesLayer)
                 {
                     Assert.AreEqual("Rock", c.tag, c.name);

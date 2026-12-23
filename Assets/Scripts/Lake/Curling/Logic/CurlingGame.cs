@@ -89,6 +89,7 @@ namespace Shredsquatch.Lake.Curling
         private CurlingThrow _keeperThrow;
         private CurlingNews _news;
         private float _inPhase;
+        private int _counted;       // beats of the countdown gone by
         private float _turning;
         private bool _armed;        // the button has been seen up since the phase began
         private int _outs;
@@ -295,9 +296,10 @@ namespace Shredsquatch.Lake.Curling
                     if (_inPhase >= SettleSeconds) NextTurn();
                     break;
                 case CurlingPhase.Countdown:
-                    int before = (int)((_inPhase - seconds) / CountSeconds), count = (int)(_inPhase / CountSeconds);
+                    int count = (int)(_inPhase / CountSeconds);
                     if (count >= CountFrom) Enter(CurlingPhase.Done);
-                    else if (count != before) _news |= CurlingNews.Count;
+                    else if (count > _counted) _news |= CurlingNews.Count;
+                    _counted = count;
                     break;
             }
         }
@@ -388,6 +390,7 @@ namespace Shredsquatch.Lake.Curling
         {
             Phase = phase;
             _inPhase = 0f;
+            _counted = 0;
             _turning = 0f;
             _armed = false;
             Sweeping = Hurrying = false;

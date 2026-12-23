@@ -476,11 +476,11 @@ namespace Shredsquatch.Tests.PlayMode
             wildlife.Spawning = false;
             yield return null;
 
-            // The rabbit on the line itself and close, the runner further off and to the side
+            // The rabbit on the line itself and close, the runner further off and to the side (the rider goes on while F is held)
             Vector3 travel = Travel();
             var right = new Vector3(travel.z, 0f, -travel.x);
             RabbitActor rabbit = wildlife.Rabbits.SpawnRabbits(_rider.transform.position + travel * 16f, 1, 0f);
-            RunningTarget runner = Runner(_rider.transform.position + travel * 34f + right * 5f, Vector3.zero);
+            RunningTarget runner = Runner(_rider.transform.position + travel * 40f + right * 3f, Vector3.zero);
             yield return null;
 
             yield return Throw();

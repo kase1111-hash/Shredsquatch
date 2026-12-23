@@ -78,6 +78,7 @@ namespace Shredsquatch.Tests.PlayMode
         {
             _terrain = Make("TerrainGenerator").AddComponent<TerrainGenerator>();
             _terrain.SetSeed(Seed);
+            _terrain.Features.SnowBelts = false;    // the arch of the one below the lodge stands where a test rides
             yield return null;
 
             const BindingFlags hidden = BindingFlags.Instance | BindingFlags.NonPublic;

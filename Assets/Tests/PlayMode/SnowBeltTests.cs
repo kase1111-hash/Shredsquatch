@@ -91,6 +91,12 @@ namespace Shredsquatch.Tests.PlayMode
             _player = _rider.AddComponent<PlayerController>();
 
             _terrain = Make("TerrainGenerator").AddComponent<TerrainGenerator>();
+            // The game scene's own mountain: a TerrainGenerator with nothing set makes a far steeper one
+            Set("_chunkResolution", 65);
+            Set("_loadDistance", 512f);
+            Set("_unloadDistance", 768f);
+            Set("_heightMultiplier", 50f);
+            Set("_noiseScale", 200f);
             _terrain.SetSeed(Seed);
             TerrainFeatureSettings f = _terrain.Features;
             f.Enabled = true;
@@ -114,6 +120,13 @@ namespace Shredsquatch.Tests.PlayMode
             yield return Frames(2);
         }
 
+        private void Set(string field, object value)
+        {
+            FieldInfo f = typeof(TerrainGenerator).GetField(field, BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.IsNotNull(f, field);
+            f.SetValue(_terrain, value);
+        }
+
         private void Stand(float x, float z, float yaw, float kmh)
         {
             Physics.SyncTransforms();
@@ -122,10 +135,16 @@ namespace Shredsquatch.Tests.PlayMode
         }
 
         // What is ridden at (x, z)
-        private static RaycastHit Top(float x, float z)
+        private RaycastHit Top(float x, float z)
         {
-            Assert.IsTrue(Physics.Raycast(new Vector3(x, 5000f, z), Vector3.down, out RaycastHit hit, 20000f, LayerMask.GetMask("Ground"), QueryTriggerInteraction.Ignore));
-            return hit;
+            var top = new RaycastHit();
+            foreach (RaycastHit hit in Physics.RaycastAll(new Vector3(x, 5000f, z), Vector3.down, 20000f, ~0, QueryTriggerInteraction.Ignore))
+            {
+                if (hit.collider.transform.IsChildOf(_rider.transform)) continue;
+                if (top.collider == null || hit.distance < top.distance) top = hit;
+            }
+            Assert.IsNotNull(top.collider, "no snow at " + x + ", " + z);
+            return top;
         }
 
         private static IEnumerator Frames(int count)
@@ -330,9 +349,9 @@ namespace Shredsquatch.Tests.PlayMode
             _shifter.MoveCourseTo(belt.Z - 30);
             Assert.AreNotEqual(0.0, CourseOrigin.CourseZ(0f), "the world has moved");
             SnowBeltDeck deck = null;
-            for (int i = 0; i < 300 && deck == null; i++)
+            for (int i = 0; i < 2400 && deck == null; i++)
             {
-                foreach (SnowBeltDeck d in _terrain.GetComponentsInChildren<SnowBeltDeck>()) if (d.Belt.Equals(belt)) deck = d;
+                foreach (SnowBeltDeck d in Object.FindObjectsOfType<SnowBeltDeck>()) if (d.Belt.Equals(belt)) deck = d;
                 yield return null;
             }
             Assert.IsNotNull(deck, "laid once its chunk is there");

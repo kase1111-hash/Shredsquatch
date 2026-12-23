@@ -443,12 +443,11 @@ namespace Shredsquatch.Terrain
             for (int i = 0; i < points.Length; i++) points[i] = V(line[i]);
 
             // Solid from the side where it stands on its legs, by the snow every two metres or so
-            const float SideStep = 2f;
             var sides = new List<Vector3>();
             var snow = new List<float>();
             for (int i = 0; i < points.Length - 1; i++)
             {
-                int steps = Mathf.Max(1, Mathf.RoundToInt((points[i + 1].z - points[i].z) / SideStep));
+                int steps = Mathf.Max(1, Mathf.RoundToInt((points[i + 1].z - points[i].z) / (float)TrickParkShapes.SideStep));
                 for (int k = i == 0 ? 0 : 1; k <= steps; k++)
                 {
                     Vector3 p = Vector3.Lerp(points[i], points[i + 1], (float)k / steps);
