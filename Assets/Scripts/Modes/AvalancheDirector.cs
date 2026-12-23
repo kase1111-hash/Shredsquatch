@@ -1,12 +1,11 @@
 using System.Collections.Generic;
 using UnityEngine;
+using Shredsquatch.Art;
 using Shredsquatch.Audio;
 using Shredsquatch.Audio.Synth;
 using Shredsquatch.Core;
 using Shredsquatch.Player;
-using Shredsquatch.Procedural;
 using Shredsquatch.Terrain;
-using Shredsquatch.Tracks;
 using Shredsquatch.UI;
 
 namespace Shredsquatch.Modes
@@ -15,39 +14,35 @@ namespace Shredsquatch.Modes
     /// Avalanche Mode. Boulders roll down from behind the rider in waves: each wave is announced
     /// by an alarm and a warning on the side of the screen it will pass, rumbles louder as it
     /// closes, flattens the trees in its path, breaks on a crag, and wipes the rider out if it catches them.
-    /// AvalancheSim decides everything; this gives the boulders bodies and acts on what happens.
+    /// AvalancheSim decides everything; this gives the boulders bodies (RollingRockBodies) and acts on what happens.
+    /// Each boulder brings one to three smaller rocks down in its own track, for looks alone: they never reach
+    /// further out than it does, so what misses the rider misses with all of them.
     /// </summary>
     public class AvalancheDirector : MonoBehaviour
     {
         [SerializeField] private int _seed = 42;
-        [SerializeField] private Color _rockColor = new Color(0.42f, 0.4f, 0.38f);
         [SerializeField] private int _closeCallPoints = 300;
         [SerializeField] private int _hopPoints = 2500;
 
         private const float WarnLateralRange = 14f;     // boulders passing further away are not worth a warning
         private const float BehindMargin = 0.5f;        // closer to the lane than this: "it's right behind you"
         private const float WarningVolume = 0.7f;       // the alarm is dense for its peak level
-        private const float RumbleRange = 90f;
-        private const float ShakeRange = 9f;
         private const float GroundProbeHeight = 60f;
         private const float GroundProbeDepth = 200f;
         private const float SmashSoundRange = 70f;
         private const float CragShare = 0.5f;           // of its radius: how near a boulder's middle comes to a crag before it breaks on it
-        private const int BurstPuffs = 10;
+        private const int BurstChips = 9, BurstPuffs = 10;
+        private const float FadeTime = 2f;              // s: the same for the rare one that times out before it gets that far
         private const float FadeDistance = 25f;         // shrinks away over the last metres before it is removed
 
         private AvalancheSim _sim;
-        private readonly Dictionary<int, Transform> _bodies = new Dictionary<int, Transform>();
-        private readonly Dictionary<int, float> _ground = new Dictionary<int, float>();
-        private readonly Stack<Transform> _pool = new Stack<Transform>();
-        private readonly List<int> _stale = new List<int>();
+        private RollingRockBodies _bodies;
         private readonly Collider[] _overlaps = new Collider[16];
 
         private TerrainGenerator _terrain;
         private Transform _rider;
         private SnowboardPhysics _physics;
         private CrashHandler _crash;
-        private Material _rockMaterial;
         private int _groundMask;
         private bool _active;
         private readonly IndoorHold _indoors = new IndoorHold(WindShelter.AfterSeconds);   // no boulders in the lodge
@@ -56,6 +51,7 @@ namespace Shredsquatch.Modes
         private void Awake()
         {
             _sim = new AvalancheSim(_seed) { Blocked = OnCrag };
+            _bodies = new RollingRockBodies(transform, RockTone.Dark, "Boulder");
             _groundMask = LayerMask.GetMask("Ground");
             if (_groundMask == 0) _groundMask = ~0;
             CourseOrigin.Shifted += HandleShifted;
@@ -65,14 +61,7 @@ namespace Shredsquatch.Modes
         private void HandleShifted(Vector3 delta)
         {
             _sim.Shift(delta.z);
-            _stale.Clear();
-            foreach (KeyValuePair<int, Transform> pair in _bodies)
-            {
-                if (pair.Value != null) pair.Value.position += delta;
-                _stale.Add(pair.Key);
-            }
-            for (int i = 0; i < _stale.Count; i++) _ground[_stale[i]] += delta.y;
-            _stale.Clear();
+            _bodies.Shift(delta);
         }
 
         private void Start()
@@ -91,7 +80,7 @@ namespace Shredsquatch.Modes
                 GameManager.Instance.OnRunStarted -= HandleRunStarted;
             }
 
-            if (_rockMaterial != null) Destroy(_rockMaterial);
+            _bodies?.Dispose();
         }
 
         public void SetPlayer(GameObject player)
@@ -116,7 +105,8 @@ namespace Shredsquatch.Modes
         {
             if (_sim != null) _sim.Reset();
             _indoors.Reset();
-            ReleaseAllBodies();
+            _bodies.Clear();
+            if (GameManager.Instance != null && GameManager.Instance.CurrentMode == GameMode.Avalanche) _bodies.Warm();
         }
 
         private void Update()
@@ -129,7 +119,7 @@ namespace Shredsquatch.Modes
                 if (_active)
                 {
                     _active = false;
-                    ReleaseAllBodies();
+                    _bodies.Clear();
                 }
                 return;
             }
@@ -143,7 +133,7 @@ namespace Shredsquatch.Modes
             if (_indoors.Step(IndoorZone.Current != null, Time.deltaTime))
             {
                 _sim.Clear();
-                if (_bodies.Count > 0) ReleaseAllBodies();
+                _bodies.Clear();
                 return;
             }
 
@@ -166,7 +156,7 @@ namespace Shredsquatch.Modes
             if (_sim.Spawned.Count > 0) Play(SoundId.BoulderWarning, WarningVolume);
             HandleEvents(riderPosition);
             BreakOnCrags(riderPosition);
-            SyncBodies(riderPosition);
+            SyncBodies(riderPosition, Time.deltaTime);
             Warn(rider);
         }
 
@@ -207,12 +197,12 @@ namespace Shredsquatch.Modes
             for (int i = 0; i < broken.Count; i++)
             {
                 // No body yet: sent this very frame, far up the hill
-                if (!_bodies.TryGetValue(broken[i].Id, out Transform body) || body == null) continue;
+                int id = BodyOf(broken[i].Id, 0);
+                if (!_bodies.TryGet(id, out Vector3 at)) continue;
 
-                Vector3 at = body.position;
                 float distance = Vector3.Distance(at, riderPosition);
                 if (distance < SmashSoundRange) Play(SoundId.BoulderImpact, Mathf.InverseLerp(SmashSoundRange, 10f, distance));
-                if (SnowDust.Instance != null) SnowDust.Instance.Puff(at, Vector3.zero, BurstPuffs, 2f * broken[i].Radius, 5f);
+                _bodies.Burst(id, BurstChips, BurstPuffs);
             }
         }
 
@@ -225,67 +215,48 @@ namespace Shredsquatch.Modes
         }
 
         /// <summary>
-        /// Put a body on every boulder, roll it over the snow and let it flatten trees.
+        /// Put a body on every boulder, roll it over the snow and let it flatten trees; and on the lesser rocks
+        /// that come down behind it.
         /// </summary>
-        private void SyncBodies(Vector3 riderPosition)
+        private void SyncBodies(Vector3 riderPosition, float dt)
         {
             IReadOnlyList<Boulder> boulders = _sim.Boulders;
-            float nearest = float.MaxValue;
-
-            _stale.Clear();
-            foreach (KeyValuePair<int, Transform> pair in _bodies)
-            {
-                _stale.Add(pair.Key);
-            }
-
+            _bodies.Begin();
             for (int i = 0; i < boulders.Count; i++)
             {
                 Boulder b = boulders[i];
-                _stale.Remove(b.Id);
-
-                if (!_bodies.TryGetValue(b.Id, out Transform body))
-                {
-                    body = AcquireBody();
-                    _bodies[b.Id] = body;
-                    _ground[b.Id] = riderPosition.y;
-                }
-
-                // If the probe ever misses, stay at the last height it found (not at the body's
-                // own height, which includes the bounce and would climb every frame)
-                float ground = GroundHeight(b.X, b.Z, riderPosition.y, _ground[b.Id]);
-                _ground[b.Id] = ground;
-
-                // It bounds a little as it rolls
-                float hop = Mathf.Abs(Mathf.Sin(b.Roll * 0.35f)) * 0.3f * b.Radius;
-                var position = new Vector3(b.X, ground + b.Radius + hop, b.Z);
-                body.SetPositionAndRotation(position, Quaternion.Euler(b.Roll * Mathf.Rad2Deg, 0f, 0f));
+                bool known = SnowAt(b.X, b.Z, riderPosition.y, out float ground, out Vector3 normal);
 
                 // Shrinks into the distance instead of popping out of existence
                 float ahead = b.Z - riderPosition.z;
-                float fade = Mathf.InverseLerp(AvalancheSim.DespawnAhead, AvalancheSim.DespawnAhead - FadeDistance, ahead);
+                float scale = Mathf.Min(Mathf.InverseLerp(AvalancheSim.DespawnAhead, AvalancheSim.DespawnAhead - FadeDistance, ahead),
+                    Mathf.InverseLerp(AvalancheSim.MaxAge, AvalancheSim.MaxAge - FadeTime, b.Age));
 
-                // The same for the rare one that times out before it gets that far
-                fade = Mathf.Min(fade, Mathf.InverseLerp(AvalancheSim.MaxAge, AvalancheSim.MaxAge - 2f, b.Age));
-                body.localScale = Vector3.one * (b.Radius * Mathf.Max(0.05f, fade));
-
+                Vector3 position = _bodies.Put(BodyOf(b.Id, 0), b.Id * 3, b.Radius, scale, b.X, b.Z, 0f, b.Speed, 0f,
+                    known, ground, normal, riderPosition.y, dt);
                 SmashTrees(position, b.Radius, riderPosition);
 
-                float distance = Vector3.Distance(position, riderPosition);
-                if (distance < nearest) nearest = distance;
+                int followers = AvalancheFollowers.Count(b.Id);
+                for (int k = 1; k <= followers; k++)
+                {
+                    AvalancheFollower f = AvalancheFollowers.Of(b, k);
+                    float grounded = 0f;
+                    bool there = _terrain != null && _terrain.TryGetSurfaceHeight(b.X + f.X, b.Z + f.Z, out grounded);
+
+                    // No drawn snow known there: on the slope the boulder is on
+                    if (!there && known) grounded = ground - f.Z * normal.z / Mathf.Max(0.2f, normal.y);
+                    _bodies.Put(BodyOf(b.Id, k), f.Variant, f.Radius, scale, b.X + f.X, b.Z + f.Z, 0f, b.Speed, 0f,
+                        there || known, grounded, normal, riderPosition.y, dt);
+                }
             }
 
-            for (int i = 0; i < _stale.Count; i++)
-            {
-                ReleaseBody(_stale[i]);
-            }
-
-            if (nearest < RumbleRange && GameAudioDirector.Instance != null)
-            {
-                GameAudioDirector.Instance.AddRumble(Mathf.InverseLerp(RumbleRange, 8f, nearest));
-            }
-
-            if (nearest < ShakeRange) Shake(Mathf.InverseLerp(ShakeRange, 3f, nearest) * 1.2f);
+            _bodies.End(riderPosition, dt);
+            if (_bodies.Rumble > 0f && GameAudioDirector.Instance != null) GameAudioDirector.Instance.AddRumble(_bodies.Rumble);
+            if (_bodies.Shake > 0f) Shake(_bodies.Shake * 1.2f);
         }
+
+        // The body of a boulder (0) or of the kth rock that follows it
+        private static int BodyOf(int boulder, int k) => boulder * (AvalancheFollowers.Most + 1) + k;
 
         /// <summary>
         /// Tell the rider which side the boulders still behind them are coming down.
@@ -357,14 +328,18 @@ namespace Shredsquatch.Modes
             }
         }
 
-        private float GroundHeight(float x, float z, float nearY, float fallback)
+        private bool SnowAt(float x, float z, float nearY, out float height, out Vector3 normal)
         {
             var origin = new Vector3(x, nearY + GroundProbeHeight, z);
             if (Physics.Raycast(origin, Vector3.down, out RaycastHit hit, GroundProbeDepth, _groundMask, QueryTriggerInteraction.Ignore))
             {
-                return hit.point.y;
+                height = hit.point.y;
+                normal = hit.normal;
+                return true;
             }
-            return fallback;
+            height = 0f;
+            normal = Vector3.up;
+            return false;
         }
 
         private float HeightAboveGround(Vector3 position)
@@ -375,71 +350,6 @@ namespace Shredsquatch.Modes
             }
             return 0f;
         }
-
-        #region Bodies
-
-        private Transform AcquireBody()
-        {
-            if (_pool.Count > 0)
-            {
-                Transform pooled = _pool.Pop();
-                if (pooled != null)
-                {
-                    pooled.gameObject.SetActive(true);
-                    return pooled;
-                }
-            }
-
-            if (_rockMaterial == null)
-            {
-                _rockMaterial = ProceduralRig.CreateMaterial(null, _rockColor);
-            }
-
-            // Unit-radius rock: a squashed sphere with two lumps so the roll is visible.
-            // The parts have no colliders; AvalancheSim decides what the boulder hits.
-            var root = new GameObject("Boulder").transform;
-            root.SetParent(transform, false);
-
-            Transform core = ProceduralRig.CreatePart("Core", PrimitiveType.Sphere, root, _rockMaterial);
-            core.localScale = new Vector3(2f, 1.8f, 1.9f);
-
-            Transform lumpA = ProceduralRig.CreatePart("Lump", PrimitiveType.Sphere, root, _rockMaterial);
-            lumpA.localPosition = new Vector3(0.35f, 0.55f, 0.3f);
-            lumpA.localScale = Vector3.one * 1.1f;
-
-            Transform lumpB = ProceduralRig.CreatePart("Lump", PrimitiveType.Sphere, root, _rockMaterial);
-            lumpB.localPosition = new Vector3(-0.4f, -0.45f, -0.35f);
-            lumpB.localScale = Vector3.one * 1.0f;
-
-            return root;
-        }
-
-        private void ReleaseBody(int id)
-        {
-            if (!_bodies.TryGetValue(id, out Transform body)) return;
-            _bodies.Remove(id);
-            _ground.Remove(id);
-
-            if (body != null)
-            {
-                body.gameObject.SetActive(false);
-                _pool.Push(body);
-            }
-        }
-
-        private void ReleaseAllBodies()
-        {
-            foreach (KeyValuePair<int, Transform> pair in _bodies)
-            {
-                if (pair.Value == null) continue;
-                pair.Value.gameObject.SetActive(false);
-                _pool.Push(pair.Value);
-            }
-            _bodies.Clear();
-            _ground.Clear();
-        }
-
-        #endregion
 
         private static void Play(SoundId sound, float volume = 1f)
         {
