@@ -32,7 +32,7 @@ namespace Shredsquatch.Tests.PlayMode
             }
         }
 
-        private static readonly string[] Kept = { "PlayerProgress", GhostTapeStore.Key };
+        private static readonly string[] Kept = { "PlayerProgress", GhostTapeStore.Key, GhostTapeStore.EasyKey, GhostTapeStore.HardKey };
 
         private readonly string[] _saved = new string[Kept.Length];
         private float _savedCaptureDeltaTime;
@@ -111,6 +111,28 @@ namespace Shredsquatch.Tests.PlayMode
             yield return null;
             Assert.IsFalse(_race.IsShown);
             Assert.AreSame(tape, _manager.BestTape);
+        }
+
+        [UnityTest]
+        public IEnumerator EachDifficulty_HasItsOwnRunToRace()
+        {
+            yield return Record(4f);
+            GhostTape normal = _manager.BestTapeFor(Difficulty.Normal);
+            Assert.IsNotNull(normal);
+            Assert.IsNull(_manager.BestTapeFor(Difficulty.Hard));
+
+            // Shorter than Normal's best, and the best there is on Hard
+            Restart(GameMode.Ghost, Difficulty.Hard);
+            Assert.IsFalse(_race.IsRacing, "nobody has ridden on Hard yet");
+            yield return Slide(3.5f, 15f);
+            _manager.EndRun(RunEndReason.Caught);
+            GhostTape hard = _manager.BestTapeFor(Difficulty.Hard);
+            Assert.IsNotNull(hard);
+            Assert.AreSame(hard, _manager.BestTape, "that of the run's difficulty");
+            Assert.AreSame(normal, _manager.BestTapeFor(Difficulty.Normal));
+            Assert.AreEqual(hard.Metres, GhostTapeStore.Load(Difficulty.Hard).Metres);
+            Assert.AreEqual(normal.Metres, GhostTapeStore.Load().Metres);
+            Assert.IsNull(GhostTapeStore.Load(Difficulty.Easy));
         }
 
         [UnityTest]
@@ -279,10 +301,10 @@ namespace Shredsquatch.Tests.PlayMode
         }
 
         // The rider goes back to the top as the run starts, as in the game
-        private void Restart(GameMode mode)
+        private void Restart(GameMode mode, Difficulty difficulty = Difficulty.Normal)
         {
             _rider.transform.position = Vector3.zero;
-            _manager.StartRun(mode);
+            _manager.StartRun(mode, difficulty);
         }
 
         private IEnumerator Slide(float seconds, float speed)

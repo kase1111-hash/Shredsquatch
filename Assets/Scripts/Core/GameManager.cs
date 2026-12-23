@@ -48,20 +48,21 @@ namespace Shredsquatch.Core
         public double RunMetres { get; private set; }
 
         /// <summary>
-        /// The pace of the best run on the mountain (GameModes.IsMountain) that was recorded, or null when
-        /// there is none yet. Read from the store when it is first asked for.
+        /// The pace of the best run on the mountain (GameModes.IsMountain) that was recorded on the current
+        /// run's difficulty, or null when there is none yet.
         /// </summary>
-        public GhostTape BestTape
+        public GhostTape BestTape => BestTapeFor(CurrentDifficulty);
+
+        /// <summary>The same for any difficulty. Read from the store when it is first asked for.</summary>
+        public GhostTape BestTapeFor(Difficulty difficulty)
         {
-            get
+            int at = (int)difficulty;
+            if (!_tapeLoaded[at])
             {
-                if (!_tapeLoaded)
-                {
-                    _tapeLoaded = true;
-                    _bestTape = GhostTapeStore.Load();
-                }
-                return _bestTape;
+                _tapeLoaded[at] = true;
+                _bestTapes[at] = GhostTapeStore.Load(difficulty);
             }
+            return _bestTapes[at];
         }
 
         /// <summary>
@@ -100,7 +101,7 @@ namespace Shredsquatch.Core
         /// <summary>A coin was picked up; the argument is the run's coin count so far.</summary>
         public event Action<int> OnCoinCollected;
 
-        /// <summary>The run just passed the previous best distance (once per run).</summary>
+        /// <summary>The run just passed its difficulty's previous best distance (once per run).</summary>
         public event Action OnBestDistanceBeaten;
 
         /// <summary>
@@ -125,8 +126,8 @@ namespace Shredsquatch.Core
 
         // The run's pace, kept in case it turns out the best one
         private readonly GhostRecorder _recorder = new GhostRecorder();
-        private GhostTape _bestTape;
-        private bool _tapeLoaded;
+        private readonly GhostTape[] _bestTapes = new GhostTape[Difficulties.Order.Length];     // by Difficulty
+        private readonly bool[] _tapeLoaded = new bool[Difficulties.Order.Length];
 
         // Shorter runs than this that the player abandoned are not worth a leaderboard entry
         private const float MinRecordedDistanceKm = 0.05f;
@@ -286,8 +287,8 @@ namespace Shredsquatch.Core
             {
                 LastRunResult = new RunResult
                 {
-                    PreviousBestDistance = Progress.BestDistance,
-                    PreviousBestTrickScore = Progress.BestTrickScore
+                    PreviousBestDistance = Progress.BestDistanceOn(CurrentDifficulty),
+                    PreviousBestTrickScore = Progress.BestTrickScoreOn(CurrentDifficulty)
                 };
                 return;
             }
@@ -296,7 +297,7 @@ namespace Shredsquatch.Core
             // failing here means the player loses earned progress
             try
             {
-                LastRunResult = Progress.RecordRun(CurrentRun, reason);
+                LastRunResult = Progress.RecordRun(CurrentRun, reason, CurrentDifficulty);
             }
             catch (System.Exception ex)
             {
@@ -318,7 +319,7 @@ namespace Shredsquatch.Core
             SafeExecution.TryInvoke(OnRunRecorded, "OnRunRecorded");
         }
 
-        /// <summary>Keep this run's pace if it is the best yet. A tape that fails costs the tape alone.</summary>
+        /// <summary>Keep this run's pace if it is its difficulty's best yet. A tape that fails costs the tape alone.</summary>
         private void KeepTape()
         {
             if (!GameModes.IsMountain(_currentMode)) return;
@@ -326,8 +327,8 @@ namespace Shredsquatch.Core
             {
                 GhostTape tape = _recorder.Finish(_currentMode);
                 if (tape == null || !tape.Beats(BestTape)) return;
-                _bestTape = tape;
-                GhostTapeStore.Save(tape);
+                _bestTapes[(int)CurrentDifficulty] = tape;
+                GhostTapeStore.Save(tape, CurrentDifficulty);
             }
             catch (System.Exception ex)
             {
@@ -374,10 +375,14 @@ namespace Shredsquatch.Core
             RunMetres = downhillDistance;
             if (GameModes.IsMountain(_currentMode)) _recorder.Add(CurrentRun.RunSeconds, downhillDistance);
 
-            if (!_bestBeaten && Progress.BestDistance >= MinBestToCelebrateKm && CurrentRun.Distance > Progress.BestDistance)
+            if (!_bestBeaten)
             {
-                _bestBeaten = true;
-                SafeExecution.TryInvoke(OnBestDistanceBeaten, "OnBestDistanceBeaten");
+                float best = Progress.BestDistanceOn(CurrentDifficulty);
+                if (best >= MinBestToCelebrateKm && CurrentRun.Distance > best)
+                {
+                    _bestBeaten = true;
+                    SafeExecution.TryInvoke(OnBestDistanceBeaten, "OnBestDistanceBeaten");
+                }
             }
 
             // Notify listeners periodically (every 0.1km)

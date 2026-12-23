@@ -23,7 +23,7 @@ namespace Shredsquatch.Progression
 
         // Local leaderboard storage
         private LocalLeaderboardData _localData;
-        private const int MaxLocalEntries = 100;
+        private const int MaxLocalEntries = 100;    // of each difficulty
 
         // Status
         public bool IsConnected { get; private set; }
@@ -83,26 +83,11 @@ namespace Shredsquatch.Progression
                 PlayerName = GetLocalPlayerName(),
                 Score = score,
                 Timestamp = DateTime.Now,
-                GameMode = GameManager.Instance?.CurrentMode ?? GameMode.Standard
+                GameMode = GameManager.Instance?.CurrentMode ?? GameMode.Standard,
+                Difficulty = GameManager.Instance?.CurrentDifficulty ?? Difficulty.Normal
             };
 
-            List<LeaderboardEntry> entries = GetLocalEntries(type);
-            entries.Add(entry);
-
-            // Sort descending by score
-            entries.Sort((a, b) => b.Score.CompareTo(a.Score));
-
-            // Trim to max entries
-            if (entries.Count > MaxLocalEntries)
-            {
-                entries.RemoveRange(MaxLocalEntries, entries.Count - MaxLocalEntries);
-            }
-
-            // Find player's rank
-            int rank = entries.FindIndex(e =>
-                e.PlayerName == entry.PlayerName &&
-                Math.Abs(e.Score - entry.Score) < 0.001f &&
-                e.Timestamp == entry.Timestamp) + 1;
+            int rank = LeaderboardRules.Add(GetLocalEntries(type), entry, MaxLocalEntries);
 
             SaveLocalLeaderboard();
 
@@ -112,46 +97,27 @@ namespace Shredsquatch.Progression
         }
 
         /// <summary>
-        /// Load top scores from a leaderboard.
+        /// Load top scores from a difficulty's leaderboard.
         /// </summary>
-        public void LoadLeaderboard(LeaderboardType type, int count = 10)
+        public void LoadLeaderboard(LeaderboardType type, int count = 10, Difficulty difficulty = Difficulty.Normal)
         {
-            var entries = GetLocalEntries(type);
-            int resultCount = Mathf.Min(count, entries.Count);
-
-            var results = new LeaderboardEntry[resultCount];
-            for (int i = 0; i < resultCount; i++)
-            {
-                results[i] = entries[i];
-                results[i].Rank = i + 1;
-            }
-
-            OnLeaderboardLoaded?.Invoke(results);
+            OnLeaderboardLoaded?.Invoke(GetTopEntries(type, count, difficulty).ToArray());
         }
 
         /// <summary>
-        /// The best local entries, highest score first. The list is a copy; Rank is filled in.
+        /// The best local entries of a difficulty, highest score first. The list is a copy; Rank is filled in.
         /// </summary>
-        public List<LeaderboardEntry> GetTopEntries(LeaderboardType type, int count = 5)
+        public List<LeaderboardEntry> GetTopEntries(LeaderboardType type, int count = 5, Difficulty difficulty = Difficulty.Normal)
         {
-            var entries = GetLocalEntries(type);
-            int resultCount = Mathf.Min(Mathf.Max(count, 0), entries.Count);
-
-            var results = new List<LeaderboardEntry>(resultCount);
-            for (int i = 0; i < resultCount; i++)
-            {
-                entries[i].Rank = i + 1;
-                results.Add(entries[i]);
-            }
-            return results;
+            return LeaderboardRules.Top(GetLocalEntries(type), difficulty, count);
         }
 
         /// <summary>
-        /// Get the player's rank on a leaderboard.
+        /// Get the player's rank on a difficulty's leaderboard.
         /// </summary>
-        public void GetPlayerRank(LeaderboardType type)
+        public void GetPlayerRank(LeaderboardType type, Difficulty difficulty = Difficulty.Normal)
         {
-            var entries = GetLocalEntries(type);
+            var entries = GetTopEntries(type, MaxLocalEntries, difficulty);
             string playerName = GetLocalPlayerName();
             int rank = entries.FindIndex(e => e.PlayerName == playerName) + 1;
             OnRankReceived?.Invoke(rank > 0 ? rank : -1);
@@ -242,53 +208,5 @@ namespace Shredsquatch.Progression
         }
 
         #endregion
-    }
-
-    /// <summary>
-    /// Leaderboard types.
-    /// </summary>
-    public enum LeaderboardType
-    {
-        Distance,
-        TrickScore,
-        Daily
-    }
-
-    /// <summary>
-    /// A single leaderboard entry.
-    /// </summary>
-    [Serializable]
-    public class LeaderboardEntry
-    {
-        public string PlayerName;
-        public float Score;
-        public int Rank;
-        // JsonUtility cannot serialize DateTime. Store as ticks (long) and reconstruct.
-        public long TimestampTicks;
-        public GameMode GameMode;
-
-        [NonSerialized]
-        private DateTime? _timestamp;
-
-        public DateTime Timestamp
-        {
-            get => _timestamp ?? (_timestamp = new DateTime(TimestampTicks)).Value;
-            set
-            {
-                _timestamp = value;
-                TimestampTicks = value.Ticks;
-            }
-        }
-    }
-
-    /// <summary>
-    /// Local leaderboard storage.
-    /// </summary>
-    [Serializable]
-    public class LocalLeaderboardData
-    {
-        public List<LeaderboardEntry> DistanceEntries = new List<LeaderboardEntry>();
-        public List<LeaderboardEntry> TrickScoreEntries = new List<LeaderboardEntry>();
-        public List<LeaderboardEntry> DailyEntries = new List<LeaderboardEntry>();
     }
 }

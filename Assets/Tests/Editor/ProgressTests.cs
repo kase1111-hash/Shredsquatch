@@ -64,6 +64,61 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void EachDifficulty_HasItsOwnBests()
+        {
+            var progress = new PlayerProgress();
+            progress.RecordRun(Run(6f, 9000));
+            RunResult hard = progress.RecordRun(Run(4f, 500), RunEndReason.Caught, Difficulty.Hard);
+            Assert.IsTrue(hard.NewBestDistance, "the first on Hard, though Normal's went further");
+            Assert.IsTrue(hard.NewBestTrickScore);
+            Assert.AreEqual(0f, hard.PreviousBestDistance);
+
+            RunResult easy = progress.RecordRun(Run(20f, 30000), RunEndReason.Caught, Difficulty.Easy);
+            Assert.IsTrue(easy.NewBestDistance);
+            Assert.AreEqual(20f, progress.BestDistance, "the best of all is any difficulty's");
+            Assert.AreEqual(30000, progress.BestTrickScore);
+            Assert.AreEqual(6f, progress.BestDistanceOn(Difficulty.Normal));
+            Assert.AreEqual(9000, progress.BestTrickScoreOn(Difficulty.Normal));
+            Assert.AreEqual(4f, progress.BestDistanceOn(Difficulty.Hard));
+            Assert.AreEqual(500, progress.BestTrickScoreOn(Difficulty.Hard));
+            Assert.AreEqual(20f, progress.BestDistanceOn(Difficulty.Easy));
+
+            RunResult normal = progress.RecordRun(Run(7f, 100));
+            Assert.IsTrue(normal.NewBestDistance);
+            Assert.AreEqual(6f, normal.PreviousBestDistance);
+            Assert.IsFalse(normal.NewBestTrickScore);
+            Assert.AreEqual(9000, normal.PreviousBestTrickScore);
+            Assert.AreEqual(4, progress.TotalRuns, "one count of runs for them all");
+        }
+
+        [Test]
+        public void ADistance_UnlocksOnAnyDifficulty_AndOnce()
+        {
+            float first = PlayerProgress.Unlocks[0].DistanceKm;
+            var progress = new PlayerProgress();
+            CollectionAssert.Contains(progress.RecordRun(Run(first), RunEndReason.Caught, Difficulty.Easy).Unlocks, PlayerProgress.Unlocks[0].Description);
+            CollectionAssert.DoesNotContain(progress.RecordRun(Run(first)).Unlocks, PlayerProgress.Unlocks[0].Description);
+        }
+
+        [Test]
+        public void ASaveFromBeforeTheDifficulties_IsNormals()
+        {
+            // As JsonUtility reads it: the new numbers are 0
+            var progress = new PlayerProgress { BestDistance = 32.4f, BestTrickScore = 88000 };
+            Assert.AreEqual(32.4f, progress.BestDistanceOn(Difficulty.Normal));
+            Assert.AreEqual(88000, progress.BestTrickScoreOn(Difficulty.Normal));
+            Assert.AreEqual(0f, progress.BestDistanceOn(Difficulty.Easy));
+            Assert.AreEqual(0f, progress.BestDistanceOn(Difficulty.Hard));
+
+            // ...and stays so when another difficulty takes the best of all
+            RunResult further = progress.RecordRun(Run(50f, 100), RunEndReason.Caught, Difficulty.Easy);
+            Assert.AreEqual(0f, further.PreviousBestDistance);
+            Assert.AreEqual(32.4f, progress.BestDistanceOn(Difficulty.Normal));
+            Assert.AreEqual(88000, progress.BestTrickScoreOn(Difficulty.Normal));
+            Assert.AreEqual(100, progress.BestTrickScoreOn(Difficulty.Easy));
+        }
+
+        [Test]
         public void ZeroDistanceRun_IsNotARecord()
         {
             var progress = new PlayerProgress();

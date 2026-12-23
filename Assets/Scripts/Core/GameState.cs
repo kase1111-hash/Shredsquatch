@@ -341,7 +341,8 @@ namespace Shredsquatch.Core
 
     /// <summary>
     /// What a finished run changed in the saved progress. Captured when the run ends, before the
-    /// bests are overwritten, so the game-over screen can still tell a new best from an old one.
+    /// bests are overwritten, so the game-over screen can still tell a new best from an old one. The
+    /// bests are those of the run's difficulty.
     /// </summary>
     public class RunResult
     {
@@ -369,8 +370,15 @@ namespace Shredsquatch.Core
         /// <summary>What the results say of the run that opened the ghost's mode. Said nowhere before that.</summary>
         public const string GhostUnlock = "Ghost Mode. Race your best run.";
 
+        // The best on any difficulty: what unlocks things. Each difficulty's own is BestDistanceOn and BestTrickScoreOn
         public float BestDistance;
         public int BestTrickScore;
+        public float BestDistanceNormal;
+        public float BestDistanceEasy;
+        public float BestDistanceHard;
+        public int BestTrickScoreNormal;
+        public int BestTrickScoreEasy;
+        public int BestTrickScoreHard;
         public int BestCombo;
         public int TotalRuns;
         public float TotalDistance;         // km, all runs
@@ -444,26 +452,78 @@ namespace Shredsquatch.Core
         }
 
         /// <summary>
-        /// Fold a finished run into the saved bests and totals, and report what it changed. A run that
-        /// ended with the coffee opens the race against the ghost.
+        /// The longest run of a difficulty. The best of all belongs to one of the three: when it is
+        /// neither Easy's nor Hard's it is Normal's, which is also how a save from before there was a
+        /// choice reads.
         /// </summary>
-        public RunResult RecordRun(RunStats run, RunEndReason reason = RunEndReason.Caught)
+        public float BestDistanceOn(Difficulty difficulty)
+        {
+            switch (difficulty)
+            {
+                case Difficulty.Easy: return BestDistanceEasy;
+                case Difficulty.Hard: return BestDistanceHard;
+                default: return BestDistanceEasy < BestDistance && BestDistanceHard < BestDistance ? BestDistance : BestDistanceNormal;
+            }
+        }
+
+        /// <summary>The highest trick score of a difficulty, found as BestDistanceOn finds the longest run.</summary>
+        public int BestTrickScoreOn(Difficulty difficulty)
+        {
+            switch (difficulty)
+            {
+                case Difficulty.Easy: return BestTrickScoreEasy;
+                case Difficulty.Hard: return BestTrickScoreHard;
+                default: return BestTrickScoreEasy < BestTrickScore && BestTrickScoreHard < BestTrickScore ? BestTrickScore : BestTrickScoreNormal;
+            }
+        }
+
+        private void KeepBests(RunStats run, Difficulty difficulty)
+        {
+            // Normal's are written down before the best of all moves on and no longer says them
+            BestDistanceNormal = BestDistanceOn(Difficulty.Normal);
+            BestTrickScoreNormal = BestTrickScoreOn(Difficulty.Normal);
+
+            float distance = System.Math.Max(run.Distance, BestDistanceOn(difficulty));
+            int score = System.Math.Max(run.TrickScore, BestTrickScoreOn(difficulty));
+            switch (difficulty)
+            {
+                case Difficulty.Easy:
+                    BestDistanceEasy = distance;
+                    BestTrickScoreEasy = score;
+                    break;
+                case Difficulty.Hard:
+                    BestDistanceHard = distance;
+                    BestTrickScoreHard = score;
+                    break;
+                default:
+                    BestDistanceNormal = distance;
+                    BestTrickScoreNormal = score;
+                    break;
+            }
+        }
+
+        /// <summary>
+        /// Fold a finished run into the saved bests and totals, and report what it changed. A new best is
+        /// one of the run's own difficulty; what a distance unlocks counts from any. A run that ended
+        /// with the coffee opens the race against the ghost.
+        /// </summary>
+        public RunResult RecordRun(RunStats run, RunEndReason reason = RunEndReason.Caught, Difficulty difficulty = Difficulty.Normal)
         {
             var result = new RunResult
             {
-                PreviousBestDistance = BestDistance,
-                PreviousBestTrickScore = BestTrickScore
+                PreviousBestDistance = BestDistanceOn(difficulty),
+                PreviousBestTrickScore = BestTrickScoreOn(difficulty)
             };
             if (run == null) return result;
 
             // A run that never left the start line is not a record
-            result.NewBestDistance = run.Distance > BestDistance && run.Distance > 0f;
-            result.NewBestTrickScore = run.TrickScore > BestTrickScore;
+            result.NewBestDistance = run.Distance > result.PreviousBestDistance && run.Distance > 0f;
+            result.NewBestTrickScore = run.TrickScore > result.PreviousBestTrickScore;
 
             for (int i = 0; i < Unlocks.Length; i++)
             {
                 float threshold = Unlocks[i].DistanceKm;
-                if (result.PreviousBestDistance < threshold && run.Distance >= threshold)
+                if (BestDistance < threshold && run.Distance >= threshold)
                 {
                     result.Unlocks.Add(Unlocks[i].Description);
                 }
@@ -475,6 +535,7 @@ namespace Shredsquatch.Core
                 result.Unlocks.Insert(0, GhostUnlock);     // first: the panel shows only so many
             }
 
+            KeepBests(run, difficulty);
             CheckUnlocks(run.Distance);
             if (run.TrickScore > BestTrickScore) BestTrickScore = run.TrickScore;
             if (run.MaxCombo > BestCombo) BestCombo = run.MaxCombo;
