@@ -78,6 +78,18 @@ namespace Shredsquatch.Tests.Editor
             Mesh first = Skin().sharedMesh;
             _ghost.Dress(RiderLook.Classic, HatStyle.Bobble);
             Assert.AreSame(first, Skin().sharedMesh);
+
+            // Another jacket is another figure, but not on a costume, which has none to change
+            var puffer = new RiderClothes(JacketStyle.Puffer, PantsStyle.Classic);
+            _ghost.Dress(RiderLook.Classic, HatStyle.Bobble, puffer);
+            Mesh second = Skin().sharedMesh;
+            Assert.AreNotSame(first, second);
+            _ghost.Dress(RiderLook.Classic, HatStyle.Bobble, puffer);
+            Assert.AreSame(second, Skin().sharedMesh);
+            _ghost.Dress(RiderLook.LostHiker, HatStyle.Bobble, puffer);
+            Mesh hiker = Skin().sharedMesh;
+            _ghost.Dress(RiderLook.LostHiker, HatStyle.Bobble);
+            Assert.AreSame(hiker, Skin().sharedMesh);
         }
 
         [Test]

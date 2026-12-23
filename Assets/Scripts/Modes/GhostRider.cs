@@ -8,7 +8,7 @@ using Shredsquatch.Player;
 namespace Shredsquatch.Modes
 {
     /// <summary>
-    /// The ghost as it is seen: the rider's own outfit and hat as one see-through figure (GhostFigure),
+    /// The ghost as it is seen: the rider's own outfit, hat and clothes as one see-through figure (GhostFigure),
     /// moved by the rider's own poses (RiderPoseSolver, RiderBody). Nothing touches it and it touches
     /// nothing: it has no colliders and casts no shadow. What it is behind it shows through, faintly.
     /// </summary>
@@ -46,6 +46,7 @@ namespace Shredsquatch.Modes
         private Mesh _mesh;
         private RiderLook _look;
         private HatStyle _hat;
+        private RiderClothes _clothes;
         private float _lean;
         private float _solid = -1f;
 
@@ -114,18 +115,26 @@ namespace Shredsquatch.Modes
         /// <summary>Triangles in the figure, drawn three times.</summary>
         public int Triangles { get; private set; }
 
-        /// <summary>Put on this outfit and hat. Does nothing when it already wears them.</summary>
-        public void Dress(RiderLook look, HatStyle chosen)
+        /// <summary>Put on this outfit and hat, in the clothes the outfit has always had.</summary>
+        public void Dress(RiderLook look, HatStyle chosen) => Dress(look, chosen, default);
+
+        /// <summary>
+        /// Put on this outfit, hat, jacket and pants (of the clothes only the shape is to be seen). Does
+        /// nothing when it already wears them.
+        /// </summary>
+        public void Dress(RiderLook look, HatStyle chosen, RiderClothes chosenClothes)
         {
             HatStyle hat = GhostFigure.HatOf(look, chosen);
-            if (_mesh != null && look == _look && hat == _hat) return;
+            RiderClothes clothes = GhostFigure.ClothesOf(look, chosenClothes);
+            if (_mesh != null && look == _look && hat == _hat && clothes.Equals(_clothes)) return;
 
-            GhostFigure figure = GhostFigure.Build(look, hat);
+            GhostFigure figure = GhostFigure.Build(look, hat, clothes);
             Mesh mesh = MeshOf(figure);
             if (_mesh != null) Object.Destroy(_mesh);
             _mesh = mesh;
             _look = look;
             _hat = hat;
+            _clothes = clothes;
             Triangles = figure.Triangles.Count / 3;
 
             _pom.localPosition = ToVector(figure.PomAnchor);

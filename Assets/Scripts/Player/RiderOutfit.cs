@@ -15,7 +15,7 @@ namespace Shredsquatch.Player
     /// skis crossed on the back while the run holds them (ShowGoldSkis). Every look but the toy
     /// soldier, who is moulded in one piece with his boots and base, rides the player's own gear
     /// (GearSettings, in GearLook's materials): the board, the bindings, the boots, and the hat
-    /// where the outfit lets go of its own.
+    /// where the outfit lets go of its own. The Classic outfit wears the player's jacket and pants as well.
     /// </summary>
     /// <remarks>
     /// Meshes and materials come from ArtMeshFactory, which builds each once and shares it (by
@@ -52,6 +52,8 @@ namespace Shredsquatch.Player
         private HatBounce _bounce;
         private bool _playerGearFailed;
         private bool _hatFailed;
+        private RiderClothes _clothes;          // the player's jacket and pants, as this outfit has them on
+        private static bool _clothesFailed;     // for the preview as for the rider: they share the materials
 
         /// <param name="template">A lit material in the build whose shader the outfit's materials copy (null: URP Lit).</param>
         /// <param name="firstPerson">Whether the camera starts at the rider's eyes.</param>
@@ -85,10 +87,15 @@ namespace Shredsquatch.Player
         public bool Wear(RiderLook look, ArtColor plastic, ArtColor shade)
         {
             bool sameColour = look != RiderLook.ToySoldier || (Same(plastic, _plastic) && Same(shade, _shade));
-            if (_worn && look == _look && sameColour && !HatChanged) return false;
+            if (_worn && look == _look && sameColour && !HatChanged && !ClothesChanged) return false;
 
-            RiderOutfitArt art = RiderGearArt.Outfit(look, plastic, shade);
+            RiderOutfitArt art = RiderGearArt.Outfit(look, plastic, shade, ChosenClothes);
             RemoveGear();
+            if (!WearGarments(art))
+            {
+                art = RiderGearArt.Outfit(look, plastic, shade);
+                WearGarments(art);
+            }
 
             // Every slot from the outfit's own finishes, the classic board included (its matte
             // dark blue is the colour the scene's board had)
@@ -114,6 +121,7 @@ namespace Shredsquatch.Player
 
                 Transform root = ArtMeshFactory.AttachModel(gear.Key, gear.Build, _body.Socket(gear.Socket), _template);
                 AddGear(root, gear.Socket);
+                if (gear.Layer == RiderLayer.Clothes) WearSurfaces();
                 if (playerGear && (gear.Socket == RiderSocket.ShinLeft || gear.Socket == RiderSocket.ShinRight))
                 {
                     // Down the shin is +Y
@@ -130,6 +138,7 @@ namespace Shredsquatch.Player
             }
 
             _art = art;
+            _clothes = art.Clothes;
             _look = look;
             _plastic = plastic;
             _shade = shade;
@@ -151,6 +160,41 @@ namespace Shredsquatch.Player
         /// dressing again: a colour or a design changes the materials the gear already wears.
         /// </summary>
         public bool HatChanged => _worn && _art != null && !_hatFailed && _art.HatWorn(GearSettings.Hat) != _hat;
+
+        /// <summary>
+        /// The same of the jacket and the pants, by their cut. The outfits that are costumes take neither, so
+        /// that to them nothing has changed.
+        /// </summary>
+        public bool ClothesChanged => _worn && _art != null && _art.TakesClothes && !ChosenClothes.Equals(_clothes);
+
+        private static RiderClothes ChosenClothes => _clothesFailed ? default : new RiderClothes(GearSettings.Jacket, GearSettings.Pants);
+
+        // With domain reload off in the editor, statics outlive the play they belong to
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics()
+        {
+            _clothesFailed = false;
+        }
+
+        // The jacket and the pants in place of the body's own pieces, or those again. False when they cannot
+        // be made: then the Classic ones have to do, which are nothing but the body
+        private bool WearGarments(RiderOutfitArt art)
+        {
+            try
+            {
+                for (int i = 0; i < RiderGearArt.SocketCount; i++) _body.SetGarment((RiderSocket)i, art.Garment((RiderSocket)i));
+                // Its model is made with the rest of the gear; made once here, it cannot fail there
+                if (!art.Clothes.Equals(default)) ClothesArt.Seat(art.Clothes);
+                return true;
+            }
+            catch (System.Exception ex)
+            {
+                if (!_clothesFailed) Debug.LogWarning("[RiderOutfit] Could not make the clothes " + art.Clothes + "; wearing the Classic ones: " + ex.Message);
+                _clothesFailed = true;
+                GearLook.WearPlainClothes();
+                return false;
+            }
+        }
 
         /// <summary>Swing the hat's pom-pom and braids: once a frame, when the body is where it will be drawn.</summary>
         public void StepHat(float dt)
@@ -236,6 +280,13 @@ namespace Shredsquatch.Player
         {
             Transform root = ArtMeshFactory.AttachModel(key, build, _body.Socket(socket), _template);
             AddGear(root, socket);
+            WearSurfaces();
+            return root;
+        }
+
+        // The parts of the model that was put on last, in GearLook's materials by their names
+        private void WearSurfaces()
+        {
             for (int i = 0; i < _scratch.Count; i++)
             {
                 Renderer part = _scratch[i];
@@ -248,7 +299,6 @@ namespace Shredsquatch.Player
                     part.shadowCastingMode = ShadowCastingMode.Off;
                 }
             }
-            return root;
         }
 
         #endregion
@@ -360,7 +410,7 @@ namespace Shredsquatch.Player
             RiderOutfitArt art = _art;
             try
             {
-                Transform root = ArtMeshFactory.AttachModel(RiderGearArt.GoldSkisKey(_look),
+                Transform root = ArtMeshFactory.AttachModel(RiderGearArt.GoldSkisKey(art),
                     () => RiderGearArt.GoldSkis(art), _body.Socket(RiderSocket.Torso), _template);
                 root.name = GoldSkisName;
                 _goldSkis = root.gameObject;
@@ -409,6 +459,9 @@ namespace Shredsquatch.Player
         // The slot's own finish, in the cloth its outfit is made of where the piece can show it
         private Material MaterialFor(RiderOutfitArt art, RiderSlot slot)
         {
+            // The jacket and the pants are the player's, like the boots
+            if (art.TryGetCloth(slot, out GearSurface cloth)) return GearLook.For(cloth);
+
             RiderSurface surface = art.Surface(slot);
             var part = new ArtPart
             {

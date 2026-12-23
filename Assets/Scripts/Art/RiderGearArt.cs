@@ -76,13 +76,15 @@ namespace Shredsquatch.Art
 
     /// <summary>
     /// What a piece of gear dresses. Of what is worn on the head, the face stays whatever the rider
-    /// puts on, and the hat comes off when the player has picked another.
+    /// puts on, and the hat comes off when the player has picked another. Clothes are the jacket and the
+    /// pants the player picked: their parts are in the player's colours, by their names (ClothesArt).
     /// </summary>
     public enum RiderLayer
     {
         Body,
         Face,
-        Hat
+        Hat,
+        Clothes
     }
 
     /// <summary>The colour and finish of one body slot.</summary>
@@ -167,6 +169,31 @@ namespace Shredsquatch.Art
             return picked != HatStyle.OutfitsOwn ? picked : OwnHat;
         }
 
+        /// <summary>
+        /// The jacket and the pants are the player's to choose, and so are their colours. Every other outfit
+        /// is a costume, and keeps its own.
+        /// </summary>
+        public bool TakesClothes;
+
+        /// <summary>The jacket and pants it has on; the default for an outfit that takes none.</summary>
+        public RiderClothes Clothes;
+
+        /// <summary>What is worn in place of the body's own piece on a socket; null where that one shows.</summary>
+        public RiderGarment Garment(RiderSocket socket)
+        {
+            return TakesClothes ? ClothesArt.Garment(Clothes, socket) : null;
+        }
+
+        /// <summary>
+        /// Whether a slot is in the player's jacket or pants, and so in their colours: surface is then which.
+        /// </summary>
+        public bool TryGetCloth(RiderSlot slot, out GearSurface surface)
+        {
+            bool pants = slot == RiderSlot.Thigh || slot == RiderSlot.Shin;
+            surface = pants ? GearSurface.Pants : GearSurface.Jacket;
+            return TakesClothes && (pants || slot == RiderSlot.Torso || slot == RiderSlot.UpperArm || slot == RiderSlot.Forearm);
+        }
+
         /// <summary>The outfit's own boot colour: what the boots are until the player picks one.</summary>
         public ArtColor BootColor => Surface(RiderSlot.Foot).Color;
 
@@ -216,6 +243,12 @@ namespace Shredsquatch.Art
         public void Add(string key, RiderSocket socket, RiderGearShow show, RiderLayer layer, Func<ArtModel> build)
         {
             Gear.Add(new RiderGear(key, socket, show, layer, Fitted(socket, build)));
+        }
+
+        /// <summary>A piece of the player's clothes, made to measure: it is not refitted.</summary>
+        public void AddClothes(string key, RiderSocket socket, Func<ArtModel> build)
+        {
+            Gear.Add(new RiderGear(key, socket, RiderGearShow.Always, RiderLayer.Clothes, build));
         }
 
         public void AddPair(string key, RiderSocket left, RiderSocket right, Func<ArtModel> build)
@@ -318,6 +351,15 @@ namespace Shredsquatch.Art
         /// </summary>
         public static RiderOutfitArt Outfit(RiderLook look, ArtColor plastic, ArtColor shade)
         {
+            return Outfit(look, plastic, shade, default);
+        }
+
+        /// <summary>
+        /// The same with the jacket and the pants the player has picked, which only the Classic outfit
+        /// wears: to the others they make no difference.
+        /// </summary>
+        public static RiderOutfitArt Outfit(RiderLook look, ArtColor plastic, ArtColor shade, RiderClothes clothes)
+        {
             switch (look)
             {
                 case RiderLook.ToySoldier: return ToySoldier(plastic, shade);
@@ -325,20 +367,21 @@ namespace Shredsquatch.Art
                 case RiderLook.SnowBunny: return SnowBunny();
                 case RiderLook.LostHiker: return LostHiker();
                 case RiderLook.NeonRad: return NeonRad();
-                default: return Classic();
+                default: return Classic(clothes);
             }
         }
 
         #region Outfits
 
-        private static RiderOutfitArt Classic()
+        private static RiderOutfitArt Classic(RiderClothes clothes)
         {
             // The orange-jacket rider: a bobble hat, goggles and a gaiter, a chunky knit jacket with navy
-            // ribbing, knit gloves, everything matte but the lens
-            var outfit = new RiderOutfitArt(RiderLook.Classic) { TakesHat = true, OwnHat = HatStyle.Bobble };
+            // ribbing, knit gloves, everything matte but the lens. Another jacket or other pants come in
+            // place of the body's pieces (Garment), and then have no pieces of gear of these
+            var outfit = new RiderOutfitArt(RiderLook.Classic) { TakesHat = true, OwnHat = HatStyle.Bobble, TakesClothes = true, Clothes = clothes };
             var jacket = new Finish("Jacket", new ArtColor(0.95f, 0.4f, 0.1f), 0.25f);
             var pants = new Finish("Pants", new ArtColor(0.12f, 0.15f, 0.25f), 0.2f);
-            var trim = new Finish("Trim", new ArtColor(0.12f, 0.15f, 0.25f), 0.25f);
+            var trim = new Finish(ClothesArt.JacketTrimPart, new ArtColor(0.12f, 0.15f, 0.25f), 0.25f);
             outfit.Set(RiderSlot.Torso, jacket.Surface, 1f, ArtTexture.Knit);
             outfit.Set(RiderSlot.Head, new Finish("Skin", SkinTone, 0.25f).Surface);
             outfit.Set(RiderSlot.UpperArm, jacket.Surface, 1f, ArtTexture.Knit);
@@ -350,8 +393,14 @@ namespace Shredsquatch.Art
 
             outfit.Add("Rider/Classic/Face", RiderSocket.Head, RiderGearShow.Always, RiderLayer.Face, ClassicFace);
             outfit.Add("Rider/Classic/Hat", RiderSocket.Head, RiderGearShow.Always, RiderLayer.Hat, ClassicHat);
-            outfit.Add("Rider/Classic/Jacket", RiderSocket.Torso, RiderGearShow.Always, () => ClassicJacket(trim, pants));
-            outfit.AddPair("Rider/Classic/Cuff", RiderSocket.ForearmLeft, RiderSocket.ForearmRight, () => ClassicCuff(trim));
+            if (clothes.Jacket == JacketStyle.Classic)
+            {
+                outfit.AddClothes("Rider/Classic/Jacket", RiderSocket.Torso, () => Fit(ClassicJacket(trim), RiderSocket.Torso));
+                outfit.AddClothes("Rider/Classic/Cuff", RiderSocket.ForearmLeft, () => Fit(ClassicCuff(trim), RiderSocket.ForearmLeft));
+                outfit.AddClothes("Rider/Classic/Cuff", RiderSocket.ForearmRight, () => Fit(ClassicCuff(trim), RiderSocket.ForearmLeft));
+            }
+            if (clothes.Pants == PantsStyle.Classic) outfit.AddClothes("Rider/Classic/Seat", RiderSocket.Torso, () => Fit(ClassicSeat(pants), RiderSocket.Torso));
+            else outfit.AddClothes(ClothesArt.SeatKey(clothes), RiderSocket.Torso, () => ClothesArt.Seat(clothes));
             AddSnowball(outfit);
             return outfit;
         }
@@ -500,6 +549,13 @@ namespace Shredsquatch.Art
             return "Rider/GoldSkis/" + look;
         }
 
+        /// <summary>The same for an outfit in the player's clothes: a hood holds the skis further off.</summary>
+        public static string GoldSkisKey(RiderOutfitArt outfit)
+        {
+            string key = GoldSkisKey(outfit.Look);
+            return outfit.TakesClothes && !outfit.Clothes.Equals(default) ? key + "/" + outfit.Clothes : key;
+        }
+
         /// <summary>
         /// The gold skis, crossed on the back, in Torso socket space: tips up past the shoulders
         /// and turned up away from the back, tails below the seat, GoldSkiGap clear of the back
@@ -526,6 +582,11 @@ namespace Shredsquatch.Art
                         back = Math.Max(back, -Math.Min(a.Z, Math.Min(b.Z, c.Z)));
                     }
                 }
+            }
+            RiderGarment coat = outfit.Garment(RiderSocket.Torso);
+            if (coat != null)
+            {
+                foreach (Vec3 v in coat.Build().Vertices) back = Math.Max(back, -v.Z);
             }
             back += GoldSkiGap;
 
@@ -591,9 +652,11 @@ namespace Shredsquatch.Art
             return RiderBodyArt.OldRadius(RiderProportions.NeckHeight, RiderProportions.TorsoThickness, 1f, y);
         }
 
-        // A stand-up collar, a hem band and a zip down the front, and the seat of the pants under the hem:
-        // the torso, all of it jacket, goes on below its own hips
-        private static ArtModel ClassicJacket(Finish trim, Finish pants)
+        // As RiderOutfitArt refits any gear that is modelled round the old body
+        private static ArtModel Fit(ArtModel model, RiderSocket socket) => RiderBodyArt.Conform(model, socket, 1f);
+
+        // A stand-up collar, a hem band and a zip down the front
+        private static ArtModel ClassicJacket(Finish trim)
         {
             var b = new ModelBuilder("ClassicJacket");
             Paint(b, trim);
@@ -615,7 +678,13 @@ namespace Shredsquatch.Art
                 ZipQuad(b, a + inner, a, e, e + inner);
                 ZipQuad(b, c, c + inner, d + inner, d);
             }
+            return b.Build();
+        }
 
+        // The seat of the pants under the hem: the torso, all of it jacket, goes on below its own hips
+        private static ArtModel ClassicSeat(Finish pants)
+        {
+            var b = new ModelBuilder("ClassicSeat");
             Paint(b, pants);
             float hips = OldTorso(0f) + 0.007f;
             KnitBand(b, ArtTexture.Weave, -0.06f, 0.02f, hips, hips, 20, 40);

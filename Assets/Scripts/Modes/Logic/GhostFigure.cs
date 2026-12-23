@@ -6,7 +6,7 @@ using Shredsquatch.Core;
 namespace Shredsquatch.Modes
 {
     /// <summary>
-    /// The ghost's body: everything a rider in this outfit and hat is made of (body, gear, board,
+    /// The ghost's body: everything a rider in this outfit, hat and clothes is made of (body, gear, board,
     /// bindings, boots, hat), as one list of triangles with no colours. Each vertex hangs on one bone,
     /// which is the rider's socket of that number (RiderSocket), or the pom-pom's or the braids', which
     /// swing by themselves. It is made from the same models the rider wears, so it changes with them.
@@ -37,9 +37,17 @@ namespace Shredsquatch.Modes
             return RiderGearArt.Outfit(look, ArtColor.Black, ArtColor.Black).HatWorn(chosen);
         }
 
-        public static GhostFigure Build(RiderLook look, HatStyle chosen)
+        /// <summary>The jacket and pants a look really wears when these are chosen: the default for a costume.</summary>
+        public static RiderClothes ClothesOf(RiderLook look, RiderClothes chosen)
         {
-            RiderOutfitArt outfit = RiderGearArt.Outfit(look, ArtColor.Black, ArtColor.Black);
+            return RiderGearArt.Outfit(look, ArtColor.Black, ArtColor.Black, chosen).Clothes;
+        }
+
+        public static GhostFigure Build(RiderLook look, HatStyle chosen) => Build(look, chosen, default);
+
+        public static GhostFigure Build(RiderLook look, HatStyle chosen, RiderClothes clothes)
+        {
+            RiderOutfitArt outfit = RiderGearArt.Outfit(look, ArtColor.Black, ArtColor.Black, clothes);
             HatStyle hat = outfit.HatWorn(chosen);
             var figure = new GhostFigure();
 
@@ -96,7 +104,9 @@ namespace Shredsquatch.Modes
                 float girth = piece == RiderBodyPiece.Head || piece == RiderBodyPiece.Foot ? 1f : outfit.Girth(slot);
                 float length = piece == RiderBodyPiece.Hand ? girth : 1f;
 
-                BodyMesh mesh = RiderBodyArt.Build(piece);
+                // Or the jacket and pants that are worn in place of it
+                RiderGarment garment = outfit.Garment(socket);
+                BodyMesh mesh = garment != null ? garment.Build() : RiderBodyArt.Build(piece);
                 for (int t = 0; t < mesh.Triangles.Count; t++)
                 {
                     int v = mesh.Triangles[t];

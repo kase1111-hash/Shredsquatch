@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using Shredsquatch.Art;
 using Shredsquatch.Core;
 using Shredsquatch.Player;
 using Shredsquatch.Procedural;
@@ -164,7 +165,8 @@ namespace Shredsquatch.Modes
                     _failed = true;
                     return;
                 }
-                _figure.Dress(RiderOutfit.LookOf(Cosmetics.Resolve(GameSettings.RiderSkin, gm.Progress.BestDistance)), GearSettings.Hat);
+                _figure.Dress(RiderOutfit.LookOf(Cosmetics.Resolve(GameSettings.RiderSkin, gm.Progress.BestDistance)), GearSettings.Hat,
+                    new RiderClothes(GearSettings.Jacket, GearSettings.Pants));
             }
             catch (Exception ex)
             {

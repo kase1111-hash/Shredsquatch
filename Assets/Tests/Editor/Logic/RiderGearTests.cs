@@ -290,7 +290,7 @@ namespace Shredsquatch.Tests.Editor
                 Assert.AreEqual(knit ? ArtTexture.Knit : woven ? ArtTexture.Weave : ArtTexture.None, classic.Fabric(slot), slot.ToString());
             }
 
-            // The face under its goggles and the hat, the jacket's collar, hem and zip, its cuffs, and the snowball
+            // The face under its goggles and the hat, the jacket's collar, hem and zip, its cuffs, the seat of the pants, and the snowball
             var expected = new (string Key, RiderSocket Socket, RiderGearShow Show)[]
             {
                 ("Rider/Classic/Face", RiderSocket.Head, RiderGearShow.Always),
@@ -298,6 +298,7 @@ namespace Shredsquatch.Tests.Editor
                 ("Rider/Classic/Jacket", RiderSocket.Torso, RiderGearShow.Always),
                 ("Rider/Classic/Cuff", RiderSocket.ForearmLeft, RiderGearShow.Always),
                 ("Rider/Classic/Cuff", RiderSocket.ForearmRight, RiderGearShow.Always),
+                ("Rider/Classic/Seat", RiderSocket.Torso, RiderGearShow.Always),
                 ("Rider/Snowball", RiderSocket.HandRight, RiderGearShow.Snowball),
             };
             Assert.AreEqual(expected.Length, classic.Gear.Count);

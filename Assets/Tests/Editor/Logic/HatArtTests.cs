@@ -241,7 +241,8 @@ namespace Shredsquatch.Tests.Editor
                 Assert.AreEqual(outfit.Surface(RiderSlot.Foot).Color, outfit.BootColor, look.ToString());
                 foreach (RiderGear gear in outfit.Gear)
                 {
-                    Assert.AreEqual(gear.Socket == RiderSocket.Head, gear.Layer != RiderLayer.Body, gear.Key);
+                    Assert.AreEqual(gear.Socket == RiderSocket.Head, gear.Layer == RiderLayer.Face || gear.Layer == RiderLayer.Hat, gear.Key);
+                    if (gear.Layer == RiderLayer.Clothes) Assert.IsTrue(outfit.TakesClothes, gear.Key);
                 }
             }
         }

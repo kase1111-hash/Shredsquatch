@@ -20,6 +20,7 @@ namespace Shredsquatch.Tests.PlayMode
         private Camera _camera;
         private RiderSkinType _savedSkin;
         private HatStyle _savedHat;
+        private JacketStyle _savedJacket;
 
         [UnitySetUp]
         public IEnumerator SetUp()
@@ -27,6 +28,8 @@ namespace Shredsquatch.Tests.PlayMode
             // The settings are the player's own: put them back afterwards
             _savedSkin = GameSettings.RiderSkin;
             _savedHat = GearSettings.Hat;
+            _savedJacket = GearSettings.Jacket;
+            GearSettings.Jacket = JacketStyle.Classic;
             GameSettings.RiderSkin = RiderSkinType.Classic;
             GearSettings.Hat = HatStyle.OutfitsOwn;
 
@@ -47,6 +50,7 @@ namespace Shredsquatch.Tests.PlayMode
             yield return null;
             GameSettings.RiderSkin = _savedSkin;
             GearSettings.Hat = _savedHat;
+            GearSettings.Jacket = _savedJacket;
         }
 
         private bool RiderShown => _stage.Find("Turntable").gameObject.activeInHierarchy;
@@ -88,6 +92,15 @@ namespace Shredsquatch.Tests.PlayMode
                 Assert.IsFalse(Board.gameObject.activeInHierarchy, view.ToString());
                 Transform rig = _stage.Find("Turntable/RiderRig");
                 AssertInPicture(rig.Find(view == PreviewView.Head ? "Socket_Head" : "Socket_FootLeft").position, view.ToString());
+            }
+
+            _preview.Show(PreviewView.Clothes, true);
+            yield return null;
+            Assert.IsTrue(RiderShown);
+            Transform dressed = _stage.Find("Turntable/RiderRig");
+            foreach (string piece in new[] { "Torso", "Forearm_L", "Forearm_R", "Thigh_L", "Shin_R", "Boot_L" })
+            {
+                AssertInPicture(dressed.Find(piece).position, "the clothes: " + piece);
             }
 
             _preview.Show(PreviewView.Rider, true);
@@ -142,6 +155,23 @@ namespace Shredsquatch.Tests.PlayMode
             GearSettings.Hat = HatStyle.Bobble;
             Assert.IsTrue(Wears(_stage.Find("Turntable/RiderRig/Socket_Head"), GearSurface.Hat));
             yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator AJacketChosen_IsOnAtOnce_WhateverTheOutfit()
+        {
+            GameSettings.RiderSkin = RiderSkinType.ToySoldier;
+            _preview.Show(PreviewView.Clothes, true);
+            yield return null;
+            var torso = _stage.Find("Turntable/RiderRig/Torso").GetComponent<MeshFilter>();
+            Mesh plain = torso.sharedMesh;
+            Assert.AreSame(GearLook.For(GearSurface.Jacket), torso.GetComponent<Renderer>().sharedMaterial, "the outfit that wears them");
+            GearSettings.Jacket = JacketStyle.Puffer;
+            Assert.AreNotSame(plain, torso.sharedMesh);
+
+            _preview.Show(PreviewView.Rider, true);
+            yield return null;
+            Assert.AreSame(plain, torso.sharedMesh, "and he himself again");
         }
 
         private static bool Wears(Transform under, GearSurface surface)
