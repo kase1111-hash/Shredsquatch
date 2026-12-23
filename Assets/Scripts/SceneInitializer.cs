@@ -54,6 +54,7 @@ namespace Shredsquatch.Core
         private Wildlife.WildlifeDirector _wildlife;
         private Tracks.SnowTrackSystem _tracks;
         private Modes.TownTraffic _townTraffic;
+        private Town.TownFires _townFires;
         private Lifts.LiftDirector _lifts;
         private Slalom.SlalomDirector _slalom;
         private SweatBonus _sweat;
@@ -258,6 +259,7 @@ namespace Shredsquatch.Core
             _rockfall = modes.AddComponent<CouloirRockfall>();
             _courseAnnouncer = modes.AddComponent<CourseAnnouncer>();      // the course's section banners, in every mode
             _townTraffic = modes.AddComponent<TownTraffic>();              // Hollypine's cars and plows, in every mode
+            _townFires = modes.AddComponent<Town.TownFires>();             // and the fires in its alleys
             _ghost = modes.AddComponent<GhostRace>();                      // the rider's best run, ridden beside them
             _sweat = modes.AddComponent<SweatBonus>();                     // the bonus every ten kilometres, in every mode
 
@@ -611,6 +613,7 @@ namespace Shredsquatch.Core
                 if (_wildlife != null) _wildlife.SetPlayer(_playerInstance);
                 if (_tracks != null) _tracks.SetPlayer(_playerInstance);
                 if (_townTraffic != null) _townTraffic.SetPlayer(_playerInstance);
+                if (_townFires != null) _townFires.SetPlayer(_playerInstance);
                 if (_lifts != null) _lifts.SetPlayer(_playerInstance);
                 if (_slalom != null) _slalom.SetPlayer(_playerInstance);
             }
@@ -621,6 +624,7 @@ namespace Shredsquatch.Core
             if (_wildlife != null) _wildlife.SetTerrain(_terrainGenerator);
             if (_tracks != null) _tracks.SetTerrain(_terrainGenerator);
             if (_townTraffic != null) _townTraffic.SetTerrain(_terrainGenerator);
+            if (_townFires != null) _townFires.SetTerrain(_terrainGenerator);
             if (_ghost != null)
             {
                 _ghost.SetTerrain(_terrainGenerator);
