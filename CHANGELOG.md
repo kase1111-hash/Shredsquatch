@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The rider leans the same way as the marker of the balance meter on a rail,
+  and falls off on that side. The body used to lean the other way (`RiderPose`)
+- Slow riders no longer get caught on ledges in the rock faces of the cliff
+  section (`RockFaceArt`)
+- A boulder in the couloir could lean on the foot of a wall. They all lie on
+  the gully floors now (`GroundItemsLayout`)
+- The trick park has no nearly level spots left where a slow rider could come
+  to a stop (`CourseMap`)
+
 - Coming down on a car, a shop, a lift station, a gondola's cabin, a log
   lodge, a cliff cabin or a shop in the Alpine Lodge's upper hall is a landing
   now, not a crash. Only their sides and walls still crash you (`RoofDeck`,
@@ -92,9 +101,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   terrain was procedural, lay above the real slope from about 0.3 km to
   1 km. Its renderer is off (the collider under the spawn point stays), so
   the first kilometre is no longer hidden under it or in its shadow
-- Snowflakes were drawn as squares. They are soft round dots: the flake
-  material blends a small generated disc texture using the lit shader's own
-  blend properties, so no extra shader variant is needed
+- Snowflakes were drawn as squares. They have shapes of their own now (see
+  Changed)
 
 - Going back to the title screen left the world where the last run ended.
   The rider, terrain, powerups, camera, snowfall and sky now return to the
@@ -253,6 +261,61 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A frozen lake** between the boulder field and the couloir, the first
+  12.6 km down: 1.3 km, nearly flat, and most of it ice. Pale ice is thick. Dark
+  ice with orange flags is thin: it holds a fast rider and gives way under a
+  slow one, below 25, 40 or 50 km/h on Easy, Normal and Hard. It cracks first,
+  and a SPLASH! costs time, not the run, except in Ski Rescue with a skier on the
+  sled. Blue flags mark the way that is thick all through. The Sasquatch slips
+  on the ice and runs a tenth slower there (`LakeLayout`, `ThinIceRules`,
+  `ThinIceWatcher`)
+- Painted fishing shacks stand in groups on the lake, with fishers by their
+  holes who wave and have words of their own (`LakeShackArt`)
+- **Ice skaters and a hockey game** on the lake. A class with its teacher, a
+  figure skater, a family hand in hand and a small beginner pushing a penguin go
+  round on the ice, and red plays blue with goalies and a scoreboard. Glide
+  through the whole game without touching anybody for 250 points, or knock the
+  puck into a goal with the board for 500, each once a lake. Run into somebody
+  at more than 45, 35 or 28 km/h on Easy, Normal and Hard and you both go over;
+  slower is only a bump (`LakeLifeDirector`, `SkaterRules`, `HockeySim`)
+- **Curling** on every lake, once a run on each: slow down on the snow by the
+  mat and the run waits while you play the Keeper of the ice, three stones
+  each. Point, hold the button, let go in the green, and hold again to sweep.
+  The stones closest to the middle score. A win pays 1,500 points and 25 coins,
+  a draw 750 and 15, a loss 300 and 5, and RIDE ON leads out at any time
+  (`CurlingDirector`, `CurlingSim`, `CurlingScore`)
+- **A snow bike**, for 1,000 coins at its own shop in the Alpine Lodge. Coins
+  are saved up from run to run to pay for it. Pick it with RIDE on the title
+  page and paint its frame, skis and seat. It is steady and hard to knock over,
+  slower to turn, spin and flip than the snowboard, and no faster, with four
+  grabs of its own: Ski Grab, Seat Grab, No Hands and Flyer (`BikeShopRules`,
+  `RideProfile`, `RideSwitcher`, `SnowBikeArt`)
+- **Rails of 250 m** with a "250 M" sign over the ramp: pipes and cables on the
+  mountain, ice fins on the glacier, snow fences over the moguls and a rope
+  across the frozen lake. One of 250 m pays up to about 8,300 by the metre.
+  Riding a long rail from end to end pays 1,000 on top, and a 250 m one 2,500
+  (`LongRailSupers`, `RailGateArt`)
+- **Snow belts**, moving walkways that point down the hill. Every run starts on
+  one and more lie down the mountain, most of them just below the places where
+  riders fall. A belt takes a rider up to 90 km/h, three quarters of full speed,
+  in a little over two seconds, can be ridden onto from any side and never slows
+  anyone down. Hold the brake to stay slow (`SnowBeltLayout`, `SnowBeltRules`)
+- **Five more shapes of tall rock** beside the broken ridges: leaning fins,
+  hoodoos with snowy caps, stone arches, split boulders and needles up to 28 m
+  high, in a different mix for each area, the tree line and the lake's banks
+  among them. Ride straight through an arch or a split boulder: six coins lead
+  the way (`CragStyle`, `CragMix`)
+- **A-frame cabins** in three sizes near the trees, by the start, beside the
+  runs, in the tree line and by the lake, with coloured doors, string lights,
+  wood piles and smoking chimneys. Their roofs can be landed on (`AFrameLayout`,
+  `AFrameArt`)
+- **Little grey rabbits.** One to three dash out in front of the rider, zigzag
+  ahead for about three seconds, then shoot off to one side and dive into the
+  snow. They cost nothing and pay nothing, and you ride straight through them
+  (`RabbitSpecies`, `RabbitBrain`)
+- Three achievements: Sweeping Victory (win a game of curling), No Wheels Needed
+  (get the snow bike) and End to End (ride a 250 m rail from start to finish)
+
 - **Easy, Normal and Hard**, picked beside DROP IN on the title and remembered.
   On Easy no trick can make you wreck: the rider is brought round upright just
   before the snow, and what is met in the air only brushes past. The Sasquatch
@@ -364,12 +427,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   packed boulders, and ramps of ice cross the rocks from one creek to the
   next. There is always a way through without a jump (`BoulderCreeks`,
   `BoulderFieldLayout`)
-- **Long rails** of 80-120 m in every section, paid by the metre up to 4,000:
-  fence lines on the open mountain and the cliffs, joined garden walls in
-  town, rope lines and fins of ice on the glacier, log lines over the
-  boulders, steel cables in the couloir, fallen trees in the tree line, the
-  park's steel pipe, the lodge's handrail and snow fences over the moguls
-  (`RailLineLayout`, `RailLineLooks`)
+- **Long rails** of 80-120 m in every section but the frozen lake, paid by the
+  metre up to 4,000: fence lines on the open mountain and the cliffs, joined
+  garden walls in town, rope lines and fins of ice on the glacier, log lines
+  over the boulders, steel cables in the couloir, fallen trees in the tree
+  line, the park's steel pipe, the lodge's handrail and snow fences over the
+  moguls (`RailLineLayout`, `RailLineLooks`)
 - Every 10 km of a run pays 2,000 points: YOU'VE WORKED UP A SWEAT
   (`SweatBonus`)
 - A display page in Settings with a frame rate limit of 60 (the default), 120
@@ -406,8 +469,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   round. A hard turn held for about a second also pulls a little further round
   as you ease off. Hard edges throw snow (`CarveSpray`)
 - Escaping the Sasquatch pays 3,000 (a kilometre clear), and outlasting it for
-  ten minutes pays 2,000. A faster one arrives one to two minutes later
-- Achievements: Escape Artist and Slalom Ace (25 in all, with Safe Hands)
+  ten minutes pays 2,000. A faster one arrives one to two minutes after an
+  escape, and one minute after giving up
+- Achievements: Escape Artist and Slalom Ace (28 in all)
 - Sounds for the stomp, the perfect pop, the slalom gates, the escape, car
   horns, the plow's scrape and the town's bells
 
@@ -462,7 +526,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   props, trees, rocks, ramps and rails stay out of those sections, and the
   trees, rocks, ramps and rails stay out of the moguls too
 - The business mogul (`MogulRules`, `NpcArchetype.BusinessMogul`): in
-  every mogul section (the first at 12.88 km, then every 5.08 km) a
+  every mogul section (the first at 19.44 km, then every 11.64 km) a
   businessman in a suit on gold skis rides the bumps ahead. He appears
   just beyond the fog, 90-300 m ahead, rides at 55-80% of the rider's
   speed and never over 72 km/h, and waits 12 m before the section ends.
@@ -570,10 +634,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and desktops keep the standard pages, touch or not, and a page switches
   in place when a phone turns
 - On touch, RESTART, END RUN and QUIT take a second tap. The first only
-  turns the row into TAP AGAIN TO RESTART (or END RUN, or QUIT) for 3
-  seconds of real time, so a finger that slips off RESUME loses nothing.
-  A tap on another row, a key or a gamepad, a page change or the controls
-  leaving touch takes it back. A click still acts at once
+  turns the row into TAP AGAIN TO RESTART (or END RUN, or just TAP AGAIN for
+  QUIT) for 3 seconds of real time, so a finger that slips off RESUME loses
+  nothing. A tap on another row, a key or a gamepad, a page change or the
+  controls leaving touch takes it back. A click still acts at once
 - A how-to prompt that is up when the rider switches between the keys and
   the touch controls is reworded for the new controls for the time it has
   left; one touch has no words for (the crosshair line) comes down
@@ -688,10 +752,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   centre line: a post every 3 m and two rails, 0.48 m and 0.90 m above the
   snow, in stretches of 30-90 m with gaps of 30-100 m
 - The boulders, stumps and logs are solid and tagged `Rock`, so riding
-  into one is a crash; the fences, earth and grass have no collider. A
-  chunk draws them as two merged models: the boulders, which cast shadows
-  and show from 400 m, and the rest, with no shadows, from 240 m. Like the
-  forest, they keep off the park lines' snow
+  into one is a crash. The fences are solid too, but a rider bounces off them
+  (see Changed); the earth and grass have no collider. A chunk draws them as
+  two merged models: the boulders, which cast shadows and show from 400 m, and
+  the rest, with no shadows, from 240 m. Like the forest, they keep off the
+  park lines' snow
 
 - The ground has colour (`GroundTint`, `TerrainGenerator.Tint.cs`) with no
   new shader and no extra draw call. Every chunk vertex carries
@@ -1147,7 +1212,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (some all warm white) on posts every 8 m, along stretches of one or both
   edges
 - Lit runs start at about 2 km. Open runs are marked by a few leaning bamboo
-  poles with orange tips. None of the fences, lights or poles has a collider
+  poles with orange tips. The fencing is solid (see Changed); the lights and
+  poles have no collider
 - Runs get harder down the mountain: green before 2 km, blue to 5 km, black
   to 7.5 km and double black beyond. A tree run is black at least
 - A trail sign at the top of a run shows its difficulty (green circle, blue
@@ -1270,8 +1336,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Avalanche Mode (`AvalancheSim`, `AvalancheDirector`): waves of boulders roll
   down from behind with an alarm, a rumble and on-screen warnings, flatten
   trees, and wipe the rider out; near misses and hops over a boulder score
-- Storm Mode (`WindModel`, `StormDirector`): 50 m visibility, heavy snow and
-  announced gusts that push the rider sideways (less when tucked, more in the air)
+- Storm Mode (`WindModel`, `StormDirector`): 50 m visibility, heavy snow and a
+  wind with announced gusts that pushes the rider sideways and turns the board
+  (less when tucked, and with no turn in the air)
 - Achievements and the local leaderboard are live: their managers are created
   at boot, distance achievements unlock as the mark is passed, and the hidden
   one can be found
@@ -1358,6 +1425,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Rails and lift cables have to be balanced on Normal and Hard. The rider leans
+  further and further until you push the other way, early and a little at a
+  time, and an arrow by the meter shows which way. A hop helps only after some
+  real riding. Falling off is a slip to the side, but on Hard it can be a
+  wipeout. Easy balances as before (`GrindTilt`, `GrindFallRules`)
+- Fences and rails are solid. Meet one at a slight angle and you bounce off,
+  hop and you are over, but go into it at more than 55, 40 or 35 km/h on Easy,
+  Normal and Hard and it is a wipeout. The low end of a rail can still be ridden
+  onto, and a high one ridden under (`FenceSolids`, `BounceFenceRules`)
+- Storm Mode's wind has to be fought. It blows between the gusts too, turns the
+  board as well as pushing it, and the gusts are much stronger. Steer into it,
+  tuck or carve. Arrows on the HUD show which way it pushes. It is gentle on
+  Easy and hardest on Hard, and always leaves at least two fifths of the
+  steering (`WindModel`, `WindTuning`)
+- New falling snow: big soft clumps, six-armed stars and small round grains,
+  right to the edges of the screen however wide it is. A clear morning has a
+  few, the evening a thick flurry, and a storm drives grains sideways
+  (`Snowfall`, `SnowfallMix`, the `Snowfall` shader)
+- When the Sasquatch gives up after ten minutes, the next one comes after
+  exactly one minute. After an escape it is still one to two, or half a minute
+  to one on Hard, where it never gives up (`ChaseRules`)
+- Chairlifts run up to 2.6 km, up from 1.5 km, the first town's gondola up to
+  2 km and the later ones 1.2 km (`LiftLayout`)
+- The title's "Coins" is now "Coins saved": what there is left to spend, where
+  it used to show every coin ever picked up (`PlayerProgress.Purse`)
+- RIDE shares a row with QUIT on the title. On touch, QUIT's second tap reads
+  TAP AGAIN
+
 - A jump goes by how long the button is held, off the snow, a box or a rail. A
   tap is a small hop, 1.25 m off the slope at any speed; a longer hold jumps
   higher, up to the full 3 m at 1.5 s. The jump bar is gone: the rider's crouch
@@ -1395,12 +1490,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The High quality level no longer makes a depth and an opaque texture that
   nothing read
 
-- The course cycle is 10,360 m long with nine sections: town, glacier, boulder
-  field, couloir, tree line, cliffs, trick park, Alpine Lodge and moguls. The
-  first glacier is at 10.2 km, the first boulder field at 11.64 km, the
-  couloir at 12.64 km, the tree line at 14.04 km, the cliffs at 15.44 km, the
-  park at 16.64 km, the lodge at 17.44 km and the moguls at 18.16 km. All that
-  differs between sections stands in one table (`CourseMap`)
+- The course cycle is 11,640 m long with ten sections: town, glacier, boulder
+  field, frozen lake, couloir, tree line, cliffs, trick park, Alpine Lodge and
+  moguls. The first glacier is at 10.2 km, the first boulder field at 11.64 km,
+  the lake at 12.64 km, the couloir at 13.92 km, the tree line at 15.32 km, the
+  cliffs at 16.72 km, the park at 17.92 km, the lodge at 18.72 km, the moguls at
+  19.44 km and the second town at 20.64 km. All that differs between sections
+  stands in one table (`CourseMap`)
 - Crevasses are bigger and look torn: 152-208 m long and 12-24 m across at
   their widest, with ragged edges, layered walls of ice, snow cornices and the
   stumps of snow bridges. On about four in ten one lip stands 1.5-4 m higher
@@ -1417,9 +1513,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   km. Each step makes it 7% faster while the rider is down and raises its top
   pace, up to 209 km/h. Behind a rider who stays up the difference is felt at
   10 and 20 km and is about half a percent a step after that (`ChaseRules`)
-- On long rails and lift cables the rider leans over slowly, and a short push
-  every few seconds holds the line. Falling off one still pays the metres
-  ridden (`GrindBalance`)
+- On Easy, on long rails and lift cables, the rider leans over slowly, and a
+  short push every few seconds holds the line. On every difficulty falling off
+  one still pays the metres ridden (`GrindBalance`)
 - Storm Mode's gusts hold off on the approach to a lip in the cliff section
   until the rider has landed (`CliffLull`)
 - Bears have a bare neck until they are tagged, and wear a tracking collar
