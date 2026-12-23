@@ -9,12 +9,13 @@ using Shredsquatch.Props;
 using Shredsquatch.Sasquatch;
 using Shredsquatch.Terrain;
 using Shredsquatch.Tracks;
+using Shredsquatch.Tricks;
 
 namespace Shredsquatch.Wildlife
 {
     /// <summary>
-    /// The animals on the mountain: birds in the trees, elk herds, snow foxes and the bear the
-    /// rider chases. One species object per kind of animal places them and runs them; this
+    /// The animals on the mountain: birds in the trees, elk herds, snow foxes, the bear the rider
+    /// chases and the rabbits that dash out in front. One species object per kind of animal places them and runs them; this
     /// director calls the species from its own Update and gives them what they all share: the
     /// rider (where, how fast, whether down), the Sasquatch, the ground, the camera's view and
     /// the fog, the run's seed, the materials, and the snow bits and prints they leave.
@@ -46,6 +47,7 @@ namespace Shredsquatch.Wildlife
         private Transform _playerTransform;
         private SnowboardPhysics _physics;
         private CrashHandler _crash;
+        private RailGrindController _rails;
         private TerrainGenerator _terrain;
         private SasquatchAI _sasquatch;
         private GameManager _manager;
@@ -54,16 +56,19 @@ namespace Shredsquatch.Wildlife
         private ElkSpecies _elk;
         private FoxSpecies _foxes;
         private BearSpecies _bears;
+        private RabbitSpecies _rabbits;
         private WildlifeSpecies[] _species;
         private bool[] _speciesOff;
         private int _warmIndex;
 
         private readonly RaycastHit[] _snowHits = new RaycastHit[8];
         private readonly Collider[] _overlaps = new Collider[16];
+        private readonly RaycastHit[] _wayHits = new RaycastHit[8];
         private readonly Plane[] _frustum = new Plane[6];
 
         private Vector3 _riderPosition;
         private Vector3 _riderVelocity;
+        private Vector3 _riderVelocityNow;
         private Vector3 _riderForward = Vector3.forward;
         private Vector3 _lastRiderPosition;
         private bool _hasLastPosition;
@@ -110,6 +115,9 @@ namespace Shredsquatch.Wildlife
 
         /// <summary>The bear the rider chases.</summary>
         public BearSpecies Bears => _bears;
+
+        /// <summary>The little grey rabbits that dash out in front of the rider.</summary>
+        public RabbitSpecies Rabbits => _rabbits;
 
         /// <summary>The bear chase as the HUD shows it (default: no chase).</summary>
         public BearStatus Bear => _bears != null ? _bears.Status : default;
@@ -159,6 +167,12 @@ namespace Shredsquatch.Wildlife
         /// <summary>The rider's velocity, smoothed, from how it moved (teleports ignored).</summary>
         internal Vector3 RiderVelocity => _riderVelocity;
 
+        /// <summary>
+        /// The same, smoothed over a twelfth of a second only: for an animal running just in
+        /// front of the board, which a late answer would put under it.
+        /// </summary>
+        internal Vector3 RiderVelocityNow => _riderVelocityNow;
+
         /// <summary>The rider's speed, metres a second, smoothed.</summary>
         internal float RiderSpeed => _riderSpeed;
 
@@ -167,6 +181,12 @@ namespace Shredsquatch.Wildlife
 
         /// <summary>The rider is down: tumbling, getting up, or falling into a crevasse.</summary>
         internal bool RiderDown => _riderDown;
+
+        /// <summary>The rider cannot steer round anything now: on a rail, or carried.</summary>
+        internal bool RiderHeld => (_rails != null && _rails.IsGrinding) || (_physics != null && _physics.MovementLocked);
+
+        /// <summary>Seconds the rider has been in the air (0 on the snow).</summary>
+        internal float RiderAirTime => _physics != null && !_physics.IsGrounded ? _physics.AirTime : 0f;
 
         /// <summary>A run is on (not paused, not over).</summary>
         internal bool Playing => _playing;
@@ -204,7 +224,8 @@ namespace Shredsquatch.Wildlife
             _elk = new ElkSpecies(this);
             _foxes = new FoxSpecies(this);
             _bears = new BearSpecies(this);
-            _species = new WildlifeSpecies[] { _birds, _elk, _foxes, _bears };
+            _rabbits = new RabbitSpecies(this);
+            _species = new WildlifeSpecies[] { _birds, _elk, _foxes, _bears, _rabbits };
             _speciesOff = new bool[_species.Length];
 
             // A rise in the snow hides a new animal from the camera (no Ground layer: never)
@@ -252,6 +273,7 @@ namespace Shredsquatch.Wildlife
             {
                 Instance = null;
                 CritterBody.ReleaseCache();
+                RabbitBody.ReleaseCache();
             }
         }
 
@@ -261,6 +283,7 @@ namespace Shredsquatch.Wildlife
             _playerTransform = player != null ? player.transform : null;
             _physics = player != null ? player.GetComponent<SnowboardPhysics>() : null;
             _crash = player != null ? player.GetComponent<CrashHandler>() : null;
+            _rails = player != null ? player.GetComponent<RailGrindController>() : null;
 
             _template = null;
             _templateSearched = false;
@@ -330,6 +353,7 @@ namespace Shredsquatch.Wildlife
 
             _hasLastPosition = false;
             _riderVelocity = Vector3.zero;
+            _riderVelocityNow = Vector3.zero;
             _riderForward = Vector3.forward;
             _riderSpeed = 0f;
             _riderDown = false;
@@ -441,6 +465,7 @@ namespace Shredsquatch.Wildlife
                 if (delta.sqrMagnitude < TeleportDistance * TeleportDistance)
                 {
                     _riderVelocity = Vector3.Lerp(_riderVelocity, delta / dt, 1f - Mathf.Exp(-4f * dt));
+                    _riderVelocityNow = Vector3.Lerp(_riderVelocityNow, delta / dt, 1f - Mathf.Exp(-12f * dt));
                 }
             }
             _lastRiderPosition = position;
@@ -580,6 +605,37 @@ namespace Shredsquatch.Wildlife
             TerrainFeatureSettings features = _terrain.Features;
             if (TerrainFeatures.IsReserved(seed, features, x, courseZ)) return false;
             return allowRuns || !RunLayout.IsOnGroomedRun(seed, features, x, courseZ);
+        }
+
+        /// <summary>
+        /// May an animal run at (x, z)? On one of WildlifeRange's stretches and off the terrain's
+        /// reserved ground (chutes, drops, cliffs, jumps, buildings). Works on snow that is not
+        /// loaded yet; in a bare scene without a mountain everywhere will do.
+        /// </summary>
+        internal bool IsFreeSnow(float x, float z)
+        {
+            if (_terrain == null) return true;
+            double courseZ = CourseOrigin.CourseZ(z);
+            return WildlifeRange.Contains(courseZ) && !TerrainFeatures.IsReserved(Seed, _terrain.Features, x, courseZ);
+        }
+
+        /// <summary>Something solid (a tree, a rock, a park piece; not the snow, not the rider) within radius of the straight way from from to to.</summary>
+        internal bool IsSolidBetween(Vector3 from, Vector3 to, float radius)
+        {
+            Vector3 way = to - from;
+            float length = way.magnitude;
+            if (length < 0.01f) return false;
+
+            int count = Physics.SphereCastNonAlloc(from, radius, way / length, _wayHits, length, ObstacleMask,
+                QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                Collider collider = _wayHits[i].collider;
+                if (collider == null || IsSnow(collider)) continue;
+                if (_playerTransform != null && collider.transform.IsChildOf(_playerTransform)) continue;
+                return true;
+            }
+            return false;
         }
 
         /// <summary>Room to stand: no tree, rock or park piece within radius of a body on the ground there (the snow does not count).</summary>

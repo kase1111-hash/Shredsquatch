@@ -149,6 +149,10 @@ namespace Shredsquatch.Audio.Synth
         BikeBell,           // its bell, twice: bought, picked, and off at the start of a run
         BikeClatter,        // it falls over without its rider
 
+        // The rabbits, heard where they are (WildlifeSounds)
+        RabbitThump,        // a hind foot drumming twice on the snow: it has heard the board
+        RabbitDash,         // little feet scurrying off
+
         // Loops (seamless)
         WindLoop,
         SnowLoop,

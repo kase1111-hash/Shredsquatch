@@ -3,7 +3,7 @@ using UnityEngine;
 namespace Shredsquatch.Wildlife
 {
     /// <summary>
-    /// One kind of animal on the mountain (the birds, the elk, the foxes, the bear): it places its
+    /// One kind of animal on the mountain (the birds, the elk, the foxes, the bear, the rabbits): it places its
     /// animals, runs them and takes them away again. The WildlifeDirector owns one of each and
     /// calls them from its own Update, so they all share its view of the rider, the terrain, the
     /// camera and the fog. A species that throws is switched off on its own (one warning); the

@@ -151,6 +151,8 @@ namespace Shredsquatch.Tests.Editor
             new Spec(SoundId.StonePush, 0.5f, 0.65f, 0.5f),
             new Spec(SoundId.BikeBell, 0.45f, 0.55f, 0.45f),
             new Spec(SoundId.BikeClatter, 0.4f, 0.5f, 0.55f),
+            new Spec(SoundId.RabbitThump, 0.2f, 0.28f, 0.5f),
+            new Spec(SoundId.RabbitDash, 0.32f, 0.4f, 0.45f),
 
             new Spec(SoundId.WindLoop, 4f, 4f, 0.5f),
             new Spec(SoundId.SnowLoop, 2f, 2f, 0.5f),
