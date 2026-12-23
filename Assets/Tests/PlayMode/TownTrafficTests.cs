@@ -240,9 +240,10 @@ namespace Shredsquatch.Tests.PlayMode
                 // Three metres over its roof, behind it by what the rider gains on it on the way down
                 const float drop = 3f, driving = 8f;
                 _traffic.Sim.Launch(0, 0, 1, kind, _streetZ, driving);
+                yield return null;      // its body is seated on the street while the rider still stands there
                 float roof = kind == VehicleKind.Plow ? TrafficSim.PlowRoof : kind == VehicleKind.Van ? TrafficSim.VanRoof : TrafficSim.CarRoof;
                 float seconds = Mathf.Sqrt(2f * drop / physics.Gravity);
-                _player.TeleportTo(new Vector3(lane, roof + drop, _streetZ - (kmh / 3.6f - driving) * seconds), Quaternion.identity);
+                _player.TeleportTo(new Vector3(lane, roof + drop, _streetZ + driving * Time.deltaTime - (kmh / 3.6f - driving) * seconds), Quaternion.identity);
                 physics.SetSpeedAfterRecovery(kmh);
 
                 float most = 0f;

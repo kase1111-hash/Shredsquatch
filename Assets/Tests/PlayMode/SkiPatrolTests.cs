@@ -146,8 +146,8 @@ namespace Shredsquatch.Tests.PlayMode
             }
             Assert.Greater(patroller.Z, z + 8f, "riding");
             Assert.IsFalse(patroller.IsPosted);
-            Assert.AreEqual("NpcRider", patroller.name.Substring(0, 8));
-            Assert.GreaterOrEqual(int.Parse(patroller.name.Substring(9)), NpcSpawnRules.FirstPatrolSlot, "no rider's place");
+            var places = (NpcRider[])typeof(NpcDirector).GetField("_riders", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(_npcs);
+            Assert.GreaterOrEqual(System.Array.IndexOf(places, patroller), NpcSpawnRules.FirstPatrolSlot, "no rider's place");
 
             int patrol = 0;
             foreach (NpcRider rider in _npcs.GetComponentsInChildren<NpcRider>())

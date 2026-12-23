@@ -27,7 +27,8 @@ namespace Shredsquatch.Tests.Editor
         private const int ObstaclesLayer = 10;
         private const int IgnoreRaycastLayer = 2;
         private const double ChunkSize = 256;
-        private static readonly Vector2Int Coord = new Vector2Int(0, 37);
+        private static readonly Vector2Int Plaza = new Vector2Int(0, 37), Block = new Vector2Int(0, 36);
+        private Vector2Int Coord = Plaza;
         private const float Grade = 0.2f;
 
         /// <summary>The most one step of a town chunk's build may take on a desktop (ms).</summary>
@@ -38,6 +39,12 @@ namespace Shredsquatch.Tests.Editor
 
         private double OriginX => Coord.x * ChunkSize;
         private double OriginZ => Coord.y * ChunkSize;
+
+        [SetUp]
+        public void SetUp()
+        {
+            Coord = Plaza;
+        }
 
         [TearDown]
         public void TearDown()
@@ -66,7 +73,7 @@ namespace Shredsquatch.Tests.Editor
             var items = new List<TownItem>();
             double half = ChunkSize * 0.5;
             TownLayout.ItemsInRect(Seed, OriginX - half, OriginZ - half, OriginX + half, OriginZ + half, items);
-            Assert.Greater(items.Count, 100, "chunk (0, 37) is in the town");
+            Assert.Greater(items.Count, 100, "the chunk is in the town");
             return items;
         }
 
@@ -140,7 +147,7 @@ namespace Shredsquatch.Tests.Editor
                 float nose = CarArt.Length[shape] * 0.5f - 0.3f;
                 Assert.IsTrue(Down(Local(car.X, foot + 6, car.Z + nose), out RaycastHit bonnet));
                 Assert.AreSame(decks.gameObject, bonnet.collider.gameObject, "the bonnet is ridden");
-                Assert.AreEqual(ground(car.X, car.Z + nose) + CarDeck.Low(shape), bonnet.point.y, 0.15f);
+                Assert.AreEqual(ground(car.X, car.Z + nose) + CarDeck.HeightAt(shape, nose), bonnet.point.y, 0.15f);
 
                 if (!car.Ramp) continue;
                 ramps++;
@@ -195,6 +202,7 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void EveryShop_HasItsDrawnRoofToRide_AndARampUpToSomeOfThem()
         {
+            Coord = Block;      // no shops, and so no ramps, stand at the plaza
             List<TownItem> items = Items();
             Build(items, out TownBuilder.TownSolids solids);
             Func<double, double, float> ground = Ground();

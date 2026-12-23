@@ -130,7 +130,7 @@ namespace Shredsquatch.Modes
 
             GhostFigure figure = GhostFigure.Build(look, hat, clothes);
             Mesh mesh = MeshOf(figure);
-            if (_mesh != null) Object.Destroy(_mesh);
+            if (_mesh != null) Discard(_mesh);
             _mesh = mesh;
             _look = look;
             _hat = hat;
@@ -207,11 +207,17 @@ namespace Shredsquatch.Modes
             _bounce?.Step(_body.Socket(RiderSocket.Head), dt);
         }
 
+        private static void Discard(Object made)
+        {
+            if (Application.isPlaying) Object.Destroy(made);
+            else Object.DestroyImmediate(made);
+        }
+
         public void Destroy()
         {
-            if (_mesh != null) Object.Destroy(_mesh);
-            for (int i = 0; i < _materials.Length; i++) Object.Destroy(_materials[i]);
-            if (_object != null) Object.Destroy(_object);
+            if (_mesh != null) Discard(_mesh);
+            for (int i = 0; i < _materials.Length; i++) Discard(_materials[i]);
+            if (_object != null) Discard(_object);
         }
 
         private static Mesh MeshOf(GhostFigure figure)

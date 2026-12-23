@@ -32,7 +32,7 @@ namespace Shredsquatch.Tests.PlayMode
         private const float Drop = 3f;
         private const int Seed = 42;
         private const float Grade = 0.2f;
-        private const double OriginX = 0, OriginZ = 37 * 256.0;
+        private const double OriginX = 0, OriginZ = 36 * 256.0;   // a chunk with a block's whole street and its snow ramp
         private static readonly TerrainFeatureSettings Settings = new TerrainFeatureSettings();
 
         private readonly List<GameObject> _made = new List<GameObject>();
@@ -216,9 +216,10 @@ namespace Shredsquatch.Tests.PlayMode
             yield return null;
         }
 
+        // StartFrom, not TeleportTo: the run began high up, and a rider far below their last safe place is put back there
         private void Put(Vector3 at, float kmh)
         {
-            _rider.GetComponent<PlayerController>().TeleportTo(at, Quaternion.identity);
+            _rider.GetComponent<PlayerController>().StartFrom(at, Quaternion.identity);
             Physics.SyncTransforms();
             _physics.SetSpeedAfterRecovery(kmh);
         }
