@@ -129,6 +129,7 @@ namespace Shredsquatch.Npc
             }
             Instance = this;
             _groundMask = LayerMask.GetMask("Ground");
+            TownPeopleLayout.AlleyFires = TownAlley.BarrelsInRect;
             ResetLines();
             CourseOrigin.Shifted += HandleShifted;
         }
