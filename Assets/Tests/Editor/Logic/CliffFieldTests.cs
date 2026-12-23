@@ -249,7 +249,7 @@ namespace Shredsquatch.Tests.Editor
             int most = 0, mostSolids = 0, mostDraws = 0;
             foreach (int seed in new[] { 1, 42, 2026 })
             {
-                for (int cz = 60; cz <= 65; cz++)
+                for (int cz = 65; cz <= 70; cz++)
                 {
                     for (int cx = -3; cx <= 3; cx++)
                     {

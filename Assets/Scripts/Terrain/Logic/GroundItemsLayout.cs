@@ -481,7 +481,10 @@ namespace Shredsquatch.Terrain
             if (!CourseMap.TryGetGully(seed, centre, z, out CouloirGully here) || here.Index != g.Index || here.Cycle != g.Cycle) return false;
 
             double inner = here.CentreX + side * (CouloirCentreClear + reach);
-            double outer = (side < 0 ? here.FloorLeftX : here.FloorRightX) - side * reach;
+            // Where the walls are still rising the two sides of a floor differ in width: the narrower one's, on both,
+            // so no boulder leans on the foot of a wall
+            double floor = Math.Min(here.FloorHalfWidth, Math.Min(here.FloorRightX - here.CentreX, here.CentreX - here.FloorLeftX));
+            double outer = here.CentreX + side * (floor - reach);
             if (side * (outer - inner) <= 0) return false;
 
             double x = inner + (outer - inner) * TerrainFeatures.U01(seed, a, b, SaltCouloirAcross);

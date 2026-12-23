@@ -56,6 +56,7 @@ namespace Shredsquatch.Art
         private const float Rough = 0.1f;           // every corner is shaken in or out by up to this much
         private const float Hollow = MostOverhang - 2f * Rough;    // the furthest a bed is eaten back
         private const float Sink = 0.9f;            // the rock reaches this far under the snow at its foot
+        private const float RampLedge = 0.35f;      // the widest ledge that comes up out of falling snow: under half a rider's width
         private const float Smoothness = 0.1f;
         private static readonly ArtColor SnowColor = new ArtColor(0.95f, 0.97f, 1.00f);
 
@@ -339,6 +340,17 @@ namespace Shredsquatch.Art
                 {
                     slice.Depth[n] = Math.Max(slice.Depth[n], over - Hollow);
                     if (a.Y[n + 1] + b.Y[n + 1] > a.Y[n] + b.Y[n]) over = Math.Max(over, slice.Depth[n]);
+                }
+
+                // Where the snow falls along the wall (a channel's side), a bed's top can be under the snow at one end
+                // and over it at the other. No ledge to ride out onto there: a rider would leave the snow for a shelf
+                // of rock that ends in the air, or be shut in under it
+                float above = slice.Rim;
+                for (int n = w.Beds - 1; n >= 0; n--)
+                {
+                    bool here = a.Y[n + 1] > a.FootY, there = b.Y[n + 1] > b.FootY;
+                    if (here != there) slice.Depth[n] = Math.Min(slice.Depth[n], above + RampLedge);
+                    if (a.Y[n + 1] + b.Y[n + 1] > a.Y[n] + b.Y[n]) above = slice.Depth[n];
                 }
                 w.Slices[q] = slice;
             }

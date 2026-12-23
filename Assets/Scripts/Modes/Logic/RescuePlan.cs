@@ -23,7 +23,7 @@ namespace Shredsquatch.Modes
     /// <summary>
     /// Where the rescues of a run are, down the whole course (course metres): four on the upper mountain,
     /// then three on every lap of the high country, which are the runs a sled can be towed down. Nobody
-    /// is picked up on the glacier or in the tree line: those are the breathers in between. Also where a
+    /// is picked up on the glacier, out on the frozen lake or in the tree line. Also where a
     /// spot for a skier is looked for. Engine-free.
     /// </summary>
     public static class RescuePlan
@@ -66,8 +66,8 @@ namespace Shredsquatch.Modes
                     return Make(index, town - (lap == 0 ? 100 : 1100), CourseMap.SectionEnd(CourseSection.Town, lap), false);
                 }
                 case 1:
-                    // Boulders and couloir, from the glacier's last snow (below its crevasses) to the first trees
-                    return Make(index, CourseMap.SectionStart(CourseSection.Boulders, lap) - 120,
+                    // Over the frozen lake and down the couloir, from the lake's near bank to the first trees
+                    return Make(index, CourseMap.SectionStart(CourseSection.Lake, lap) + LakePickup,
                         CourseMap.SectionStart(CourseSection.TreeLine, lap) + 20, false);
                 default:
                     // Cliffs and trick park, to the Alpine Lodge
@@ -81,9 +81,18 @@ namespace Shredsquatch.Modes
             return new RescueLeg { Index = index, PickupZ = pickup, DropZ = drop, AtAlpineLodge = lodge };
         }
 
+        /// <summary>A skier waits on the frozen lake's near bank, this far into its section (m).</summary>
+        public const double LakePickup = 40;
+
         /// <summary>
-        /// Whether a skier may lie at a course z: not among crevasses, in a gully (which the rider may be
-        /// in the wrong one of), between close trees or on the lodge's own ground.
+        /// The stretches of the lake's section where a skier may lie, on the bank above the ice and past the last
+        /// of what stands on it (m into the section): never out on the ice, where a rescuer who stops may go through.
+        /// </summary>
+        public const double LakeBankTo = 90, LakeFootFrom = 1120;
+
+        /// <summary>
+        /// Whether a skier may lie at a course z: not among crevasses, out on the frozen lake, in a gully (which
+        /// the rider may be in the wrong one of), between close trees or on the lodge's own ground.
         /// </summary>
         public static bool MayWaitAt(double z)
         {
@@ -91,6 +100,7 @@ namespace Shredsquatch.Modes
             switch (span.Section)
             {
                 case CourseSection.Glacier: return z >= span.End - 160;     // the last snow, under the crevasses
+                case CourseSection.Lake: return z <= span.Start + LakeBankTo || z >= span.Start + LakeFootFrom;
                 case CourseSection.Couloir:
                 case CourseSection.TreeLine:
                 case CourseSection.Lodge: return false;
