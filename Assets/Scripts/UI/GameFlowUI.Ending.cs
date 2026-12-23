@@ -59,9 +59,11 @@ namespace Shredsquatch.UI
             _saleToPrint = sale == CoffeeSale.Sold || sale == CoffeeSale.SoldAndDone;
         }
 
-        /// <summary>The page for a paused run: the receipt of the coffee just sold, or the pause menu.</summary>
+        /// <summary>The page for a paused run: the curling it stopped for, the receipt of the coffee just sold, or the pause menu.</summary>
         private Page PausedPage()
         {
+            GameManager gm = GameManager.Instance;
+            if (gm != null && gm.AtCurling) return Page.Curling;
             if (!_saleToPrint) return Page.Pause;
             _saleToPrint = false;
             return Page.Receipt;
