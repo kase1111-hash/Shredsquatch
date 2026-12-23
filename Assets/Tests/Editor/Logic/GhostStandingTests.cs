@@ -72,11 +72,17 @@ namespace Shredsquatch.Tests.Editor
             Assert.IsFalse(standing.IsOver);
             Assert.AreEqual(1.0, standing.Presence);
 
-            Assert.AreEqual(GhostNews.Beaten, standing.Step(tape, 140.0, 2001.0, Frame));
+            // Later than the ghost, a few metres past where it stopped are no win: it ended on the same mat
+            Assert.AreEqual(GhostNews.None, standing.Step(tape, 139.0, 2001.0, Frame));
+            Assert.AreNotEqual(GhostNews.Beaten, standing.Step(tape, 139.5, 2000.0 + tape.SameEnd - 1.0, Frame));
+            Assert.IsFalse(standing.IsBeaten);
+            Assert.IsFalse(standing.IsOver);
+
+            Assert.AreEqual(GhostNews.Beaten, standing.Step(tape, 140.0, 2001.0 + tape.SameEnd, Frame));
             Assert.IsTrue(standing.IsOver);
-            for (int i = 0; i < 120; i++) Assert.AreEqual(GhostNews.None, standing.Step(tape, 141.0, 2010.0 + i, Frame));
+            for (int i = 0; i < 120; i++) Assert.AreEqual(GhostNews.None, standing.Step(tape, 141.0, 2030.0 + i, Frame));
             Assert.AreEqual(0.0, standing.Presence);
-            Assert.AreEqual(129.0, standing.BeatenBy, 0.4);
+            Assert.AreEqual(149.0, standing.BeatenBy, 0.4);
         }
 
         [Test]

@@ -13,8 +13,10 @@ namespace Shredsquatch.Modes
 
     /// <summary>
     /// How the race stands: who is ahead, when a change of that is worth a line (once it has held for a
-    /// moment, and not again at once), and its end. The ghost stops where its run did and waits there.
-    /// Once its time is up and the rider is past that place, it is gone. Engine-free.
+    /// moment, and not again at once), and its end. The ghost stops where its run did and waits there. A
+    /// rider who gets there first has beaten it; one who comes later has to go further than it did, and not
+    /// only a few metres on along the same mat (GhostTape.SameEnd). Then, its time being up, it is gone.
+    /// Engine-free.
     /// </summary>
     public sealed class GhostStanding
     {
@@ -40,7 +42,7 @@ namespace Shredsquatch.Modes
         /// <summary>The rider is this long behind it (s), at the place where the rider is; less than 0 ahead of it.</summary>
         public double GapSeconds { get; private set; }
 
-        /// <summary>The rider is further down than the ghost ever came.</summary>
+        /// <summary>The rider was first where the ghost's run ended, or is further down than it ever came.</summary>
         public bool IsBeaten { get; private set; }
 
         /// <summary>How much further (m), once IsBeaten.</summary>
@@ -73,7 +75,7 @@ namespace Shredsquatch.Modes
             BeatenBy = metres - tape.Metres;
             _sinceNews += dt;
 
-            if (!IsBeaten && BeatenBy > 0.0)
+            if (!IsBeaten && BeatenBy > (seconds < tape.Seconds ? 0.0 : tape.SameEnd))
             {
                 IsBeaten = true;
                 IsOver = seconds >= tape.Seconds;
