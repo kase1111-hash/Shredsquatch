@@ -319,7 +319,7 @@ namespace Shredsquatch.Player
 
         // The deep carve (CarveRules) and the wipeout slide
 
-        /// <summary>The deep carve's share of the board, 0..1, after the ice's (0 on bare ice). Rises over 0.15 s from a press, falls over 0.35 s after an exit. Tracks, spray and the carve sound read it.</summary>
+        /// <summary>The deep carve's share of the board, 0..1, after the ice's (0 on bare ice). Rises over CarveRules.DepthIn from a press, falls over CarveRules.Linger once let go. Tracks, spray and the carve sound read it.</summary>
         public float CarveDepth => CarveRules.Share(in _carve, _grip);
 
         /// <summary>+1 deep-carving on the right edge, -1 left, 0 none (includes the run-out).</summary>
@@ -860,7 +860,7 @@ namespace Shredsquatch.Player
         }
 
         /// <summary>
-        /// Steering on the snow (CarveRules): the plain steer, the deep carve a bumper latches and the
+        /// Steering on the snow (CarveRules): the plain steer, the deep carve a held bumper keeps and the
         /// pull of a long hard carve, all scaled away on the glacier's ice. On a box the heading
         /// follows the box. Off the snow the carve is held for a mogul hop and lets go after
         /// CarveRules.AirKeep.
@@ -897,6 +897,7 @@ namespace Shredsquatch.Player
             {
                 Steer = _input.SteerInput,
                 Press = _input.BumperPressed,
+                Hold = _input.CarveHeld,
                 Braking = _input.IsBraking,
                 SpeedKmh = CurrentSpeedKmh,
                 Grip = _grip,
@@ -913,7 +914,7 @@ namespace Shredsquatch.Player
 
             // Lean and turn (RiderAnimator puts the board on edge from LeanAngle). With no deep carve
             // and no pull these are the plain steer's, lazier on ice, exactly as before.
-            _currentLeanAngle = Mathf.Lerp(_currentLeanAngle, step.TargetLean, dt * 5f);
+            _currentLeanAngle = Mathf.Lerp(_currentLeanAngle, step.TargetLean, dt * step.LeanRate);
             transform.Rotate(0, step.Yaw, 0);
 
             // A deep edge in the snow costs a little speed

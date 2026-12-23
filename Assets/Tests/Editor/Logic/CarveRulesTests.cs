@@ -7,10 +7,11 @@ namespace Shredsquatch.Tests.Editor
 {
     /// <summary>
     /// Carving (CarveRules): with no bumper and no long hard turn the board steers exactly as it
-    /// always has. A bumper press sets a deep carve that holds its arc with the stick let go, the
-    /// stick pushed in tightens it, a counter-steer held 0.3 s gets out with a short run-out, the
-    /// other bumper changes edge at once, and braking, a slow board, the ice or a long air let go
-    /// at once; held on the heading limit it lets go by itself. A second of hard steer one way
+    /// always has. A bumper held keeps a deep carve that holds its arc with the stick let go, and
+    /// letting go of it ends the carve with a short run-out and the board quickly up off its edge; a
+    /// tap is a small flick. The stick pushed in tightens the arc, a counter-steer held 0.15 s gets
+    /// out with the bumper still down, the other bumper changes edge at once, and braking, a slow
+    /// board, the ice or a long air let go at once; held on the heading limit it lets go by itself. A second of hard steer one way
     /// stores a pull of about 20 degrees that the board keeps turning by once the stick eases. On
     /// bare ice none of it happens: the steering is the old steering, bit for bit.
     /// </summary>
@@ -30,16 +31,23 @@ namespace Shredsquatch.Tests.Editor
             public float Grip = 1f;
             public CarveStep Last;
 
+            /// <summary>The bumper held: a press holds its own, until Hold is set again.</summary>
+            public int Hold;
+            /// <summary>The board's lean, eased as SnowboardPhysics eases it.</summary>
+            public float Lean;
+
             public void Ride(float steer, int press = 0, bool braking = false, float dt = Frame)
             {
+                if (press != 0) Hold = press;
                 Heading = Math.Clamp(Heading, -Limit, Limit);
                 var input = new CarveInput
                 {
-                    Steer = steer, Press = press, Braking = braking, SpeedKmh = Kmh, Grip = Grip,
+                    Steer = steer, Press = press, Hold = Hold, Braking = braking, SpeedKmh = Kmh, Grip = Grip,
                     Heading = Heading, MaxHeading = Limit, TurnSpeed = Turn, Dt = dt,
                 };
                 Last = CarveRules.Step(ref State, input);
                 Heading += Last.Yaw;
+                Lean += (Last.TargetLean - Lean) * Math.Min(1f, dt * Last.LeanRate);
             }
 
             public void For(float seconds, float steer, float dt = Frame)
@@ -66,6 +74,7 @@ namespace Shredsquatch.Tests.Editor
                 Assert.AreEqual(OldYaw(steer, 1f, Frame), b.Last.Yaw, 0f, $"frame {i}: the turn");
                 Assert.AreEqual(OldLean(steer), b.Last.TargetLean, 0f, $"frame {i}: the lean");
                 Assert.AreEqual(0f, b.Last.Scrub, 0f, "no speed cost");
+                Assert.AreEqual(5f, b.Last.LeanRate, 0f, "the lean eases as it always has");
             }
         }
 
@@ -86,13 +95,14 @@ namespace Shredsquatch.Tests.Editor
                 Assert.AreEqual(OldYaw(steer, IceGrip.BareIceGrip, dt), b.Last.Yaw, 0f, $"frame {i}: the turn");
                 Assert.AreEqual(OldLean(steer), b.Last.TargetLean, 0f, $"frame {i}: the lean");
                 Assert.AreEqual(0f, b.Last.Scrub, 0f);
+                Assert.AreEqual(5f, b.Last.LeanRate, 0f, "nor any quicker lean");
                 Assert.AreEqual(0, b.State.Side, "no deep carve on bare ice");
                 Assert.AreEqual(0f, b.State.Pull, 0f, "no pull on bare ice");
             }
         }
 
         [Test]
-        public void APress_LatchesADeepCarve_ThatHoldsItsArc_WithTheStickLetGo()
+        public void ABumperHeld_KeepsADeepCarve_ThatHoldsItsArc_WithTheStickLetGo()
         {
             var b = new Board { Heading = -60f, Kmh = 80f };
             b.Ride(0f, 1);
@@ -110,6 +120,85 @@ namespace Shredsquatch.Tests.Editor
             Assert.Greater(b.Last.TargetLean, Constants.Carving.EdgeCatchAngle);
             Assert.IsTrue(CarveRules.HoldsEdge(b.State, b.Last.TargetLean), "no edge catch while carving deep");
             Assert.AreEqual(CarveRules.Scrub, b.Last.Scrub, 1e-6f, "a small speed cost");
+        }
+
+        [Test]
+        public void LettingGo_EndsTheCarve_WithAShortRunOut_AndTheBoardQuicklyUpOffItsEdge()
+        {
+            foreach (float kmh in new[] { 40f, 70f, 100f })
+            {
+                var b = new Board { Heading = -60f, Kmh = kmh };
+                b.Ride(0f, 1);
+                b.For(0.5f, 0f);
+                Assert.AreEqual(1, b.State.Side, "held");
+                Assert.Greater(b.Lean, 35f, "well over on its edge");
+
+                b.Hold = 0;
+                float at = b.Heading;
+                b.Ride(0f);
+                Assert.AreEqual(0, b.State.Side, "it lets go in the very frame the bumper does");
+                Assert.AreEqual(CarveEnd.Released, b.State.LastEnd);
+
+                b.For(CarveRules.Linger + Frame, 0f);
+                Assert.AreEqual(0f, b.State.Depth, 0f, "run out within Linger");
+                Assert.AreEqual(0f, b.Last.Yaw, 0f, "going straight");
+                Assert.Less(b.Heading - at, 8f, $"it turns only a few degrees more, at {kmh} km/h");
+                b.For(0.12f, 0f);
+                Assert.Less(b.Lean, 10f, "and is nearly flat again within 0.3 s");
+
+                b.For(0.5f, 0f);
+                Assert.AreEqual(5f, b.Last.LeanRate, 0f, "after that the lean eases as it always has");
+            }
+        }
+
+        [Test]
+        public void ATap_IsASmallFlick_TheSameAtAnyFrameRate()
+        {
+            float Turned(float fps, int framesDown)
+            {
+                float dt = 1f / fps;
+                var b = new Board { Heading = -20f, Kmh = 70f };
+                b.Ride(0f, 1, false, dt);
+                for (int i = 1; i < framesDown; i++) b.Ride(0f, 0, false, dt);
+                b.Hold = 0;
+                b.For(1f, 0f, dt);
+                Assert.AreEqual(0, b.State.Side);
+                Assert.AreEqual(CarveEnd.Released, b.State.LastEnd);
+                return b.Heading + 20f;
+            }
+
+            float usual = Turned(60f, 3);
+            Assert.That(usual, Is.InRange(5f, 15f), "a small flick");
+            Assert.AreEqual(usual, Turned(60f, 1), 0.01f, "however short the tap");
+            Assert.AreEqual(usual, Turned(30f, 1), 3f, "on a slow machine");
+            Assert.AreEqual(usual, Turned(144f, 7), 3f, "on a fast one");
+        }
+
+        [Test]
+        public void OnceTheCarveHasEnded_ABumperStillHeldDoesNotStartAnother()
+        {
+            var b = new Board { Heading = -60f, Kmh = 80f };
+            b.Ride(0f, 1);
+            b.For(0.2f, 0f);
+            b.For(CarveRules.ExitHold + 2f * Frame, -1f);
+            Assert.AreEqual(CarveEnd.CounterSteer, b.State.LastEnd, "steered out of, the bumper still down");
+            b.For(1f, 0f);
+            Assert.AreEqual(0, b.State.Side, "it takes a fresh press");
+            b.Ride(0f, 1);
+            Assert.AreEqual(1, b.State.Side);
+        }
+
+        [Test]
+        public void ABumperLetGoOnAHop_EndsTheCarveAsTheBoardComesDown()
+        {
+            var b = new Board { Heading = -40f };
+            b.Ride(0f, 1);
+            b.For(0.3f, 0f);
+            CarveRules.InTheAir(ref b.State, 0.1f);
+            b.Hold = 0;
+            Assert.AreEqual(1, b.State.Side, "held over the hop");
+            b.Ride(0f);
+            Assert.AreEqual(CarveEnd.Released, b.State.LastEnd);
         }
 
         [Test]
@@ -152,7 +241,7 @@ namespace Shredsquatch.Tests.Editor
             b.Ride(0f, 1);
             b.For(0.2f, 0f);
 
-            b.For(CarveRules.ExitHold - 0.05f, -1f);
+            b.For(CarveRules.ExitHold - 3f * Frame, -1f);
             b.For(0.1f, 0f);
             Assert.AreEqual(1, b.State.Side, "a short counter-steer does not get out");
 
@@ -200,6 +289,7 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(0, braked.State.Side);
             Assert.AreEqual(0f, braked.State.Linger, 0f, "no run-out");
             Assert.AreEqual(CarveEnd.Brake, braked.State.LastEnd);
+            Assert.AreEqual(CarveRules.SettleLeanRate, braked.Last.LeanRate, 0f, "and the board comes up quickly");
 
             Board slow = Carving();
             slow.Kmh = CarveRules.EndKmh - 0.1f;
@@ -257,10 +347,11 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void OnlyAFreshPress_Latches()
         {
-            // The caller passes a press only on the frame the bumper goes down: holding it does nothing more
+            // The caller passes a press only on the frame the bumper goes down: held on (as through a landing) it does nothing more
             var b = new Board();
             b.Ride(0f, 1);
             CarveRules.Release(ref b.State, CarveEnd.Air, true);
+            Assert.AreEqual(1, b.Hold, "still held");
             for (int i = 0; i < 30; i++) b.Ride(0f, 0);
             Assert.AreEqual(0, b.State.Side, "no press, no carve");
         }
@@ -359,6 +450,7 @@ namespace Shredsquatch.Tests.Editor
                 float steer = (float)(random.NextDouble() * 2.0 - 1.0);
                 if (i % 50 < 30) steer = i % 100 < 50 ? 1f : 0f;
                 int press = i == 0 || i == 200 ? 1 : (i == 300 ? -1 : 0);
+                if (i == 90 || i == 350) right.Hold = left.Hold = 0;
                 right.Ride(steer, press);
                 left.Ride(-steer, -press);
                 Assert.AreEqual(-right.Heading, left.Heading, 1e-3f, $"frame {i}");

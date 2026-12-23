@@ -56,6 +56,39 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void TheCarveIsHeld_WhileTheStickIsOutPastCarveRelease_OnTheSnowAndOff()
+        {
+            TouchPad pad = Pad();
+            pad.FingerDown(1, StickX, StickY);
+            Assert.AreEqual(0, pad.Step(Dt).CarveHeld);
+
+            Push(pad, 1, 1f, 0f);
+            int side = 0, held = 0;
+            for (int i = 0; i < 60 && side == 0; i++)
+            {
+                TouchCommands c = pad.Step(Dt);
+                side = c.CarvePressed;
+                held = c.CarveHeld;
+            }
+            Assert.AreEqual(1, side);
+            Assert.AreEqual(1, held, "held from the frame it starts, or it would let go again");
+
+            Push(pad, 1, 0.75f, 0f);
+            Assert.AreEqual(1, pad.Step(Dt, true).CarveHeld, "in from the rim a little: still held");
+            Assert.AreEqual(1, pad.Step(Dt, true, true).CarveHeld, "over a hop too");
+            pad.SetContext(true, true, false);
+            Assert.AreEqual(1, pad.Step(Dt, true).CarveHeld, "and in a longer air");
+            pad.SetContext(true, false, false);
+
+            Push(pad, 1, 0.65f, 0f);
+            Assert.AreEqual(0, pad.Step(Dt, true).CarveHeld, "back inside CarveRelease: let go");
+            Push(pad, 1, -0.8f, 0f);
+            Assert.AreEqual(-1, pad.Step(Dt).CarveHeld, "the other way");
+            pad.FingerUp(1, StickX - 0.8f * R, StickY);
+            Assert.AreEqual(0, pad.Step(Dt).CarveHeld, "lifted: let go");
+        }
+
+        [Test]
         public void AHardSteerShortOfTheRim_NeverCarves()
         {
             TouchPad pad = Pad();
