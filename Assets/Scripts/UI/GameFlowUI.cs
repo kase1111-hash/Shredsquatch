@@ -6,6 +6,7 @@ using UnityEngine.UI;
 using Shredsquatch.Audio;
 using Shredsquatch.Audio.Synth;
 using Shredsquatch.Core;
+using Shredsquatch.Lake.Curling;
 using Shredsquatch.Modes;
 using Shredsquatch.Progression;
 using Shredsquatch.Sasquatch;
@@ -43,7 +44,8 @@ namespace Shredsquatch.UI
             Hat,
             Clothes,
             Tint,
-            Picture
+            Picture,
+            Curling
         }
 
         private const int SortingOrder = 20;
@@ -280,12 +282,14 @@ namespace Shredsquatch.UI
             AddScreen(Page.Clothes, PageLayout(Page.Clothes, _format, _phone), MenuLayout.ClothesItems);
             AddScreen(Page.Tint, PageLayout(Page.Tint, _format, _phone), MenuLayout.TintItems);
             AddScreen(Page.Picture, PageLayout(Page.Picture, _format, _phone), MenuLayout.PictureItems);
+            AddScreen(Page.Curling, PageLayout(Page.Curling, _format, _phone), MenuLayout.CurlItems);
             PlaceEndingPages();
 
             KeepOverTitleSize();
             _views[Page.Title].SetText(MenuLayout.TitleVersion, "v" + Constants.Version.Number);
             BuildPreview(_views[Page.Settings]);
             BuildGearPages();
+            BuildCurlingPage();
 
 #if UNITY_WEBGL && !UNITY_EDITOR
             // A browser tab has nothing to quit to
@@ -431,6 +435,7 @@ namespace Shredsquatch.UI
                 case Page.Clothes: return MenuLayout.BuildClothes(format, phone);
                 case Page.Tint: return MenuLayout.BuildTint(format, phone);
                 case Page.Picture: return MenuLayout.BuildPicture(format, phone, PicturePicker.Source.HasFolder);
+                case Page.Curling: return MenuLayout.BuildCurling(format, phone);
                 default: return null;
             }
         }
@@ -492,7 +497,8 @@ namespace Shredsquatch.UI
             _fadeDuration = ending ? GameOverFadeTime : FadeTime;
             _groups[screen].alpha = 0f;
             _inputLockedUntil = ending ? Time.unscaledTime + GameOverInputDelay
-                : screen == Page.Receipt ? Time.unscaledTime + ReceiptInputDelay : 0f;
+                : screen == Page.Receipt ? Time.unscaledTime + ReceiptInputDelay
+                : screen == Page.Curling ? Time.unscaledTime + CurlingInputDelay : 0f;
 
             switch (screen)
             {
@@ -523,6 +529,9 @@ namespace Shredsquatch.UI
                 case Page.Tint:
                 case Page.Picture:
                     RefreshGearPage();
+                    break;
+                case Page.Curling:
+                    RefreshCurling();
                     break;
             }
 
@@ -1068,6 +1077,7 @@ namespace Shredsquatch.UI
         private bool WatchPageHidden(GameManager gm)
         {
             if (!WebPage.TakeHidden()) return false;
+            if (_screen == Page.Curling && CurlingDirector.Instance != null) CurlingDirector.Instance.LookAway();
             if (_screen != Page.None || gm.CurrentState != GameState.Playing) return false;
 
             PauseRun(gm);
@@ -1096,6 +1106,7 @@ namespace Shredsquatch.UI
             SetControlHint(Page.Clothes, MenuLayout.ClothesNavHint, TouchText.ClothesNav, touch);
             SetControlHint(Page.Tint, MenuLayout.TintNavHint, TouchText.TintNav, touch);
             SetControlHint(Page.Picture, MenuLayout.PicNavHint, TouchText.PictureNav, touch);
+            SetControlHint(Page.Curling, MenuLayout.CurlNavHint, TouchText.CurlingNav, touch);
         }
 
         private void SetControlHint(Page page, string id, string touchText, bool touch)
@@ -1351,6 +1362,13 @@ namespace Shredsquatch.UI
             if (_screen == Page.None)
             {
                 if (pausePressed && gm.CurrentState == GameState.Playing) PauseRun(gm);
+                return;
+            }
+
+            // Played on the page itself: a direction is held to point with, and SPACE to throw
+            if (_screen == Page.Curling)
+            {
+                UpdateCurling(gm, keyboard, gamepad, pausePressed, now);
                 return;
             }
 
@@ -1623,7 +1641,7 @@ namespace Shredsquatch.UI
         {
             if (string.IsNullOrEmpty(id)) return;
             GameManager gm = GameManager.Instance;
-            if (gm == null) return;
+            if (gm == null || ActivateCurling(id)) return;
 
             switch (id)
             {

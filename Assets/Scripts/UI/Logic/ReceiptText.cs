@@ -88,6 +88,8 @@ namespace Shredsquatch.UI
 
             Count(labels, values, "Hockey games crossed", run.TimesFrom(ScoreSource.HockeyPass));
             Count(labels, values, "Hockey goals", run.TimesFrom(ScoreSource.HockeyGoal));
+            Count(labels, values, "Curling games", run.TimesFrom(ScoreSource.Curling));
+            Count(labels, values, "Curling wins", run.CurlingWins);
 
             Count(labels, values, "Cars jumped", run.TimesFrom(ScoreSource.CarHop));
             Count(labels, values, "Plows jumped", run.TimesFrom(ScoreSource.PlowHop));

@@ -101,6 +101,13 @@ namespace Shredsquatch.Modes
             return _terrain != null && CragLayout.Blocks(_terrain.Seed, _terrain.Features, x, CourseOrigin.CourseZ(z), radius * CragShare);
         }
 
+        /// <summary>The boulders on their way are gone: the rider rides on after standing still among them (the curling).</summary>
+        public void ClearSlope()
+        {
+            if (_sim != null) _sim.Clear();
+            if (_bodies != null) _bodies.Clear();
+        }
+
         private void HandleRunStarted()
         {
             if (_sim != null) _sim.Reset();

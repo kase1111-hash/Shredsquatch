@@ -1,6 +1,7 @@
 using UnityEngine;
 using Shredsquatch.Audio.Synth;
 using Shredsquatch.Core;
+using Shredsquatch.Lake.Curling;
 using Shredsquatch.Player;
 using Shredsquatch.Powerups;
 using Shredsquatch.Progression;
@@ -343,6 +344,9 @@ namespace Shredsquatch.Audio
             else
             {
                 audio.SilenceLoops();
+
+                // The ride stands still for a game of curling, which has beds of its own
+                if (gm.AtCurling && CurlingDirector.Instance != null) CurlingDirector.Instance.DriveLoops(audio);
             }
 
             UpdateMusic(audio, gm, state);

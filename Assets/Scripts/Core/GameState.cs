@@ -78,8 +78,8 @@ namespace Shredsquatch.Core
         SasquatchStun,
         Bear,
         Mogul,
-        SlalomGate,
-        // 26 is the curling's
+        SlalomGate,       // the last of the target kinds
+        Curling = 26,     // a game of curling played to its end
         HockeyPass = 27,  // ridden right through a hockey game without touching anybody
         HockeyGoal = 28   // the puck in a goal off the rider's board
     }
@@ -128,6 +128,8 @@ namespace Shredsquatch.Core
         public int RescueScore;          // points: for those, and for how far the last one got
         public bool Towing;              // a skier is on the sled, or was when the run ended...
         public float RescueMetresLeft;   // ...and this is how far short of the lodge
+        public int CurlingGames;         // games of curling played to the last stone
+        public int CurlingWins;          // ...of them, the ones won
 
         // Points and how often they came, by ScoreSource
         private readonly int[] _points = new int[SourceCount];
@@ -184,6 +186,8 @@ namespace Shredsquatch.Core
             RescueScore = 0;
             Towing = false;
             RescueMetresLeft = 0f;
+            CurlingGames = 0;
+            CurlingWins = 0;
             System.Array.Clear(_points, 0, _points.Length);
             System.Array.Clear(_times, 0, _times.Length);
         }
@@ -220,6 +224,12 @@ namespace Shredsquatch.Core
             if (TargetsHit < int.MaxValue) TargetsHit++;
             if (points <= 0) return;
             TargetPoints = TargetPoints <= int.MaxValue - points ? TargetPoints + points : int.MaxValue;
+        }
+
+        /// <summary>Coins given all at once, for something won. They are worth no points of their own.</summary>
+        public void AddCoins(int coins)
+        {
+            if (coins > 0) CoinsCollected = CoinsCollected <= int.MaxValue - coins ? CoinsCollected + coins : int.MaxValue;
         }
 
         /// <summary>The coins still in the rider's pocket: what a coffee is paid from.</summary>

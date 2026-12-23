@@ -82,6 +82,7 @@ namespace Shredsquatch.UI
                 if (run.Throws > 0) Row("Snowball hits", UiText.Percent(run.HitRate));
                 Tally("Slaloms finished", run.Slaloms);
                 Tally("Slaloms ridden clean", run.CleanSlaloms);
+                Tally("Curling games won", run.CurlingWins);
                 Tally("Flocks put up", run.Flocks);
                 Tally("Elk herds scattered", run.Herds);
                 Tally("Foxes found", run.Foxes);
@@ -145,6 +146,7 @@ namespace Shredsquatch.UI
                 case ScoreSource.SlalomGate: return "Slalom gates";
                 case ScoreSource.HockeyPass: return "Hockey games crossed";
                 case ScoreSource.HockeyGoal: return "Hockey goals";
+                case ScoreSource.Curling: return "Curling games";
                 default: return source.ToString();
             }
         }

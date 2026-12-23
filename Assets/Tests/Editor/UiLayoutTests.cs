@@ -42,7 +42,8 @@ namespace Shredsquatch.Tests.Editor
                 MenuLayout.BuildHat(),
                 MenuLayout.BuildClothes(),
                 MenuLayout.BuildTint(),
-                MenuLayout.BuildPicture()
+                MenuLayout.BuildPicture(),
+                MenuLayout.BuildCurling()
             };
         }
 
@@ -244,7 +245,7 @@ namespace Shredsquatch.Tests.Editor
                 Dictionary<string, UiRect> rects = Solve(screen, ScreenSizes[0], out _);
                 foreach (UiNode node in screen.Nodes)
                 {
-                    if (node.Parent == null || node.Id == HudLayout.BalanceMarker) continue;
+                    if (node.Parent == null || node.Id == HudLayout.BalanceMarker || node.Id == MenuLayout.CurlNeedle) continue;
 
                     // Groups are only layout boxes; what they hold may be laid out relative to them
                     UiNode parent = screen.Find(node.Parent);
@@ -437,6 +438,11 @@ namespace Shredsquatch.Tests.Editor
             AssertMenuItems(MenuLayout.BuildClothes(), MenuLayout.ClothesItems);
             AssertMenuItems(MenuLayout.BuildTint(), MenuLayout.TintItems);
             AssertMenuItems(MenuLayout.BuildPicture(), MenuLayout.PictureItems);
+            // The curling's take turns: the buttons of one layer at a time
+            AssertMenuItems(MenuLayout.BuildCurling(), MenuLayout.CurlCardItems);
+            AssertMenuItems(MenuLayout.BuildCurling(), MenuLayout.CurlGameItems);
+            AssertMenuItems(MenuLayout.BuildCurling(), MenuLayout.CurlAskItems);
+            AssertMenuItems(MenuLayout.BuildCurling(), MenuLayout.CurlEndItems);
         }
 
         private static void AssertMenuItems(UiScreen screen, string[] items)
