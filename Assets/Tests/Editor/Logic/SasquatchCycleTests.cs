@@ -83,6 +83,24 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void OnHard_ItNeverGivesUp_AndTheNextComesSoonerAndCloser()
+        {
+            for (int seed = 0; seed < 200; seed++)
+            {
+                var cycle = new ChaseCycle(seed, ChaseTuning.Hard);
+                Assert.AreEqual(400f, cycle.StartGap);
+                cycle.Begin();
+                Assert.AreEqual(ChaseMoment.None, cycle.Tick(5000f, 400f, false), "it never tires");
+                Assert.AreEqual(ChaseMoment.Escaped, cycle.Tick(0.1f, 1000.1f, false), "it can be shaken off");
+                Assert.That(cycle.RespawnDelay, Is.InRange(30f, 60f));
+                Assert.That(cycle.StartGap, Is.InRange(300f, 400f));
+                Respawn(cycle);
+                cycle.Reset();
+                Assert.AreEqual(400f, cycle.StartGap);
+            }
+        }
+
+        [Test]
         public void TheSameSeed_GivesTheSameCycle()
         {
             var a = new ChaseCycle(4242);

@@ -24,7 +24,7 @@ namespace Shredsquatch.Sasquatch
         /// <summary>m/s: below this expected pace (stunned, repelled to a crawl) headway is not judged.</summary>
         public const float MinPace = 5f;
 
-        /// <summary>m: it is never put back closer to the rider than this (course gap).</summary>
+        /// <summary>m: it is never put back closer to the rider than this (course gap), unless a ChaseTuning says otherwise.</summary>
         public const float MinPutBackGap = 250f;
 
         private float _since;
@@ -75,10 +75,11 @@ namespace Shredsquatch.Sasquatch
             return false;
         }
 
-        /// <summary>The course gap (m) to put it back at: the gap it had, but never under MinPutBackGap nor at or past EscapeGap.</summary>
-        public static float PutBackGap(float gap)
+        /// <summary>The course gap (m) to put it back at: the gap it had, but never under the tuning's PutBackGap (Normal's when none is given) nor at or past EscapeGap.</summary>
+        public static float PutBackGap(float gap, ChaseTuning tuning = null)
         {
-            if (float.IsNaN(gap) || gap < MinPutBackGap) return MinPutBackGap;
+            float least = (tuning ?? ChaseTuning.Normal).PutBackGap;
+            if (float.IsNaN(gap) || gap < least) return least;
             float most = ChaseRules.EscapeGap - 50f;
             return gap > most ? most : gap;
         }

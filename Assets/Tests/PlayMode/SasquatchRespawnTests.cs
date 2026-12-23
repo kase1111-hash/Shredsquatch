@@ -118,6 +118,26 @@ namespace Shredsquatch.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator OnHard_ItStartsCloser_AndTheNextRunIsItsOwnDifficultys()
+        {
+            yield return StartAndSpawn(Difficulty.Hard);
+            yield return null;
+            float km = _gameManager.CurrentRun.Distance;
+            float grade = (float)CourseMap.Grade(_sasquatchObj.transform.position.z);
+            Assert.AreEqual(ChaseRules.Pace(km, 0, _sasquatch.ChaseGap, false, grade, ChaseTuning.Hard), _sasquatch.ChasePace, 0.3f);
+            MoveRider(1100f);
+            yield return null;
+            _sasquatch.TickGone(ChaseTuning.Hard.RespawnMaxSeconds + 1f);
+            Assert.IsTrue(_sasquatch.IsActive);
+            Assert.That(_sasquatch.ChaseGap, Is.InRange(ChaseTuning.Hard.RespawnMinGap, ChaseTuning.Hard.RespawnMaxGap));
+
+            _gameManager.ReturnToMenu();
+            _news.Clear();
+            yield return null;
+            yield return StartAndSpawn();
+        }
+
+        [UnityTest]
         public IEnumerator Respawn_WaitsForTheRiderToBeUp()
         {
             yield return StartAndSpawn();
@@ -200,16 +220,16 @@ namespace Shredsquatch.Tests.PlayMode
             Assert.AreEqual(ChasePhase.Waiting, _sasquatch.Phase);
         }
 
-        private IEnumerator StartAndSpawn()
+        private IEnumerator StartAndSpawn(Difficulty difficulty = Difficulty.Normal)
         {
-            _gameManager.StartRun(GameMode.Standard);
+            _gameManager.StartRun(GameMode.Standard, difficulty);
             yield return null;
 
             MoveRider((ChaseRules.SpawnKm + 0.2f) * 1000f);
             yield return null;
             yield return null;
             Assert.IsTrue(_sasquatch.IsActive, "it appears past its spawn distance");
-            Assert.AreEqual(ChaseRules.FirstGap, _sasquatch.ChaseGap, 1f);
+            Assert.AreEqual(ChaseTuning.For(difficulty).FirstGap, _sasquatch.ChaseGap, 1f);
             Assert.AreEqual(1, _news.Count);
             Assert.AreEqual(ChaseMoment.Spawned, _news[0].Moment);
         }

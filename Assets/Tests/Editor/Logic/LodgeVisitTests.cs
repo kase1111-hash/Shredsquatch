@@ -55,6 +55,13 @@ namespace Shredsquatch.Tests.Editor
                 visit.Step(true, 5000f, LodgeEnd, Dt);
                 Assert.That(visit.ExitGap, Is.EqualTo(exit), "entered at " + entry);
             }
+            foreach ((float entry, float exit) in new[] { (40f, 250f), (270f, 270f), (900f, 300f), (float.NaN, 250f) })
+            {
+                var visit = new LodgeVisit(ChaseTuning.Hard);
+                visit.Step(true, entry, LodgeEnd, Dt);
+                visit.Step(true, 5000f, LodgeEnd, Dt);
+                Assert.That(visit.ExitGap, Is.EqualTo(exit), "on Hard, entered at " + entry);
+            }
         }
 
         [Test]

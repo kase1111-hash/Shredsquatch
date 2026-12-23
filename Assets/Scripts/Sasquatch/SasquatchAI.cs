@@ -45,6 +45,7 @@ namespace Shredsquatch.Sasquatch
 
         // The chase's cycle (first Sasquatch, escape or give-up, a pause, a faster one) and the
         // watch that puts it back on the snow when it is stuck or off the ground
+        private ChaseTuning _tuning = ChaseTuning.Normal;   // the run's difficulty's numbers
         private ChaseCycle _cycle = new ChaseCycle(1);
         private readonly StuckWatch _stuck = new StuckWatch();
         private readonly SasquatchLeap _leap = new SasquatchLeap();    // off a cliff, or up a wall
@@ -260,7 +261,7 @@ namespace Shredsquatch.Sasquatch
                 if (_player == null) return;
                 _cycle.Begin();
                 _hasSpawned = true;
-                SpawnAt(ChaseRules.FirstGap, ChaseMoment.Spawned);
+                SpawnAt(_cycle.StartGap, ChaseMoment.Spawned);
             }
         }
 
@@ -292,7 +293,7 @@ namespace Shredsquatch.Sasquatch
             _stuck.Restart();
             _leap.Reset();
             _velocity = Vector3.zero;
-            _currentSpeed = ChaseRules.Pace(RunKm(), _cycle.Generation, gap, false, GradeHere());
+            _currentSpeed = ChaseRules.Pace(RunKm(), _cycle.Generation, gap, false, GradeHere(), _tuning);
             _targetPace = _currentSpeed;
 
             // Known before anyone is told it has appeared: listeners read the distance at once
@@ -338,7 +339,7 @@ namespace Shredsquatch.Sasquatch
 
         private void UpdatePace()
         {
-            _targetPace = ChaseRules.Pace(RunKm(), _cycle.Generation, _gap, RiderDown(), GradeHere());
+            _targetPace = ChaseRules.Pace(RunKm(), _cycle.Generation, _gap, RiderDown(), GradeHere(), _tuning);
         }
 
         private void UpdateCycle(float dt)
@@ -377,7 +378,7 @@ namespace Shredsquatch.Sasquatch
             if (!_stuck.Tick(dt, p.x, p.y, p.z, snow, movedZ, pace)) return;
             _leap.Reset();
 
-            float gap = StuckWatch.PutBackGap(_gap);
+            float gap = StuckWatch.PutBackGap(_gap, _tuning);
             Vector3 rider = _player.position;
             float z = rider.z - gap;
             float x = RoundTheLodge(rider.x, z);
@@ -662,7 +663,6 @@ namespace Shredsquatch.Sasquatch
             _stun.Reset();
             _stuck.Restart();
             _leap.Reset();
-            _lodge.Reset();
             _gap = 0f;
             _targetPace = 0f;
             _repelTimer = 0f;
@@ -670,7 +670,9 @@ namespace Shredsquatch.Sasquatch
             // A run's chase cycle follows the course's seed, so the same seed gives the same respawns
             FindTerrain();
             _seed = _terrain != null ? _terrain.Seed : 1;
-            _cycle = new ChaseCycle(_seed);
+            _tuning = ChaseTuning.For(GameManager.Instance != null ? GameManager.Instance.CurrentDifficulty : Difficulty.Normal);
+            _cycle = new ChaseCycle(_seed, _tuning);
+            _lodge = new LodgeVisit(_tuning);
             _currentDistance = float.MaxValue;   // nowhere near, until it spawns again
             gameObject.SetActive(false);
         }

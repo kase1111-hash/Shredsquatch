@@ -134,7 +134,7 @@ namespace Shredsquatch.Tests.PlayMode
             GoOut();
             yield return Frames(66);
             Assert.AreEqual(GameState.Playing, _manager.CurrentState);
-            Assert.AreEqual(LodgeVisit.MinExitGap, _sasquatch.ChaseGap, 8f, "a stretch a rider can ride away from");
+            Assert.AreEqual(ChaseTuning.Normal.LodgeMinGap, _sasquatch.ChaseGap, 8f, "a stretch a rider can ride away from");
         }
 
         [UnityTest]

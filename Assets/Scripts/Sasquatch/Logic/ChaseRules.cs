@@ -8,7 +8,8 @@ namespace Shredsquatch.Sasquatch
     /// The Sasquatch chase as plain arithmetic: how fast it runs, how it closes on or eases off the
     /// rider, when the rider has escaped it, when it gives up, and when and where the next one comes.
     /// Distances are the course gap (the rider's z minus its z, in metres, positive while it is
-    /// behind); speeds are metres per second over the ground; times are seconds.
+    /// behind); speeds are metres per second over the ground; times are seconds. The numbers here are
+    /// Normal's: a ChaseTuning has what Easy and Hard change, and without one a rule is Normal's.
     /// </summary>
     public static class ChaseRules
     {
@@ -153,7 +154,9 @@ namespace Shredsquatch.Sasquatch
         /// the first step, then StepScale faster at each step, and never slower than the ramp. NaN or
         /// negative distance reads as SpawnKm; a negative generation reads as 0.
         /// </summary>
-        public static float Base(float km, int generation)
+        public static float Base(float km, int generation) => Base(km, generation, ChaseTuning.Normal);
+
+        public static float Base(float km, int generation, ChaseTuning tuning)
         {
             float past = km > SpawnKm ? km - SpawnKm : 0f;
             float b = BaseAtSpawn + BasePerKm * past;
@@ -165,11 +168,14 @@ namespace Shredsquatch.Sasquatch
                 if (stepped > b) b = stepped;
             }
             if (generation > 0) b *= MathF.Pow(GenerationScale, generation);
-            return b;
+            return b * tuning.PaceScale;
         }
 
         /// <summary>The most it hunts a rider who is up with (m/s, before the band and the grade) at this run distance.</summary>
-        public static float Ceiling(float km) => BaseCap * MathF.Pow(CeilingStep, Step(km));
+        public static float Ceiling(float km) => Ceiling(km, ChaseTuning.Normal);
+
+        public static float Ceiling(float km, ChaseTuning tuning)
+            => BaseCap * MathF.Pow(tuning.CeilingStep, Step(km)) * tuning.CeilingScale;
 
         /// <summary>The fastest it runs at all (m/s) at this run distance: FirstTopPace, higher every step, at most MaxPace.</summary>
         public static float TopPace(float km)
@@ -182,7 +188,10 @@ namespace Shredsquatch.Sasquatch
         /// The most it closes from far behind with (m/s, before the grade): its own pace or FarPace,
         /// whichever is more, held to the far cap. Each grows with the steps.
         /// </summary>
-        public static float FarLimit(float km, int generation)
+        public static float FarLimit(float km, int generation) => FarLimit(km, generation, ChaseTuning.Normal);
+
+        /// <summary>...times the tuning's FarScale, which is what holds a slower or a faster one to its difficulty.</summary>
+        public static float FarLimit(float km, int generation, ChaseTuning tuning)
         {
             float grown = MathF.Pow(FarStep, Step(km));
             float most = FarPace * grown;
@@ -191,7 +200,7 @@ namespace Shredsquatch.Sasquatch
             if (own > most) most = own;
             float cap = FarPaceCap * grown;
             if (cap > FarPaceMost) cap = FarPaceMost;
-            return most < cap ? most : cap;
+            return (most < cap ? most : cap) * tuning.FarScale;
         }
 
         /// <summary>
@@ -210,17 +219,21 @@ namespace Shredsquatch.Sasquatch
         /// beyond (it has lost the scent). Each ramp is a smoothstep, so the band has no steps. While
         /// the rider is down it is at least DownBand. A NaN gap reads as MatchGap.
         /// </summary>
-        public static float Band(float gap, bool riderDown)
+        public static float Band(float gap, bool riderDown) => Band(gap, riderDown, ChaseTuning.Normal);
+
+        public static float Band(float gap, bool riderDown, ChaseTuning tuning)
         {
+            float nearGap = tuning.NearGap, matchGap = tuning.MatchGap;
+            float farStart = tuning.FarStart, farEnd = tuning.FarEnd, nearBand = tuning.NearBand;
             float band;
             if (float.IsNaN(gap)) band = 1f;
-            else if (gap <= NearGap) band = NearBand;
-            else if (gap <= MatchGap) band = NearBand + (1f - NearBand) * Ease((gap - NearGap) / (MatchGap - NearGap));
-            else if (gap <= FarStart) band = 1f + (FarBand - 1f) * Ease((gap - MatchGap) / (FarStart - MatchGap));
-            else if (gap <= FarEnd) band = FarBand;
-            else if (gap < EscapeGap) band = FarBand - (FarBand - 1f) * Ease((gap - FarEnd) / (EscapeGap - FarEnd));
+            else if (gap <= nearGap) band = nearBand;
+            else if (gap <= matchGap) band = nearBand + (1f - nearBand) * Ease((gap - nearGap) / (matchGap - nearGap));
+            else if (gap <= farStart) band = 1f + (FarBand - 1f) * Ease((gap - matchGap) / (farStart - matchGap));
+            else if (gap <= farEnd) band = FarBand;
+            else if (gap < EscapeGap) band = FarBand - (FarBand - 1f) * Ease((gap - farEnd) / (EscapeGap - farEnd));
             else band = 1f;
-            if (riderDown && band < DownBand) band = DownBand;
+            if (riderDown && band < tuning.DownBand) band = tuning.DownBand;
             return band;
         }
 
@@ -232,20 +245,27 @@ namespace Shredsquatch.Sasquatch
         /// held to FarLimit, so a later one closes faster from far back but can still be left behind.
         /// </summary>
         public static float Pace(float km, int generation, float gap, bool riderDown, float grade)
+            => Pace(km, generation, gap, riderDown, grade, ChaseTuning.Normal);
+
+        /// <summary>
+        /// The same with a difficulty's numbers. A tuning's DownPaceMost holds its run at a rider who is
+        /// down, but never to less than it would run at one who is up: a fall gains the rider nothing.
+        /// </summary>
+        public static float Pace(float km, int generation, float gap, bool riderDown, float grade, ChaseTuning tuning)
         {
-            float b = Base(km, generation);
+            float b = Base(km, generation, tuning);
             float run;
             if (riderDown)
             {
-                run = b * Band(gap, true);
+                run = b * Band(gap, true, tuning);
             }
             else
             {
-                float ceiling = Ceiling(km);
-                run = (b < ceiling ? b : ceiling) * Band(gap, false);
-                if (gap > MatchGap)
+                float ceiling = Ceiling(km, tuning);
+                run = (b < ceiling ? b : ceiling) * Band(gap, false, tuning);
+                if (gap > tuning.MatchGap)
                 {
-                    float most = FarLimit(km, generation);
+                    float most = FarLimit(km, generation, tuning);
                     if (run > most) run = most;
                 }
                 run *= SlopeShare(grade);
@@ -253,7 +273,10 @@ namespace Shredsquatch.Sasquatch
             float p = run * BoardSpeed.ChasePace(grade);
             if (!(p > 0f)) return 0f;
             float top = TopPace(km);
-            return p > top ? top : p;
+            if (p > top) p = top;
+            if (!riderDown || p <= tuning.DownPaceMost) return p;
+            float up = Pace(km, generation, gap, false, grade, tuning);
+            return up > tuning.DownPaceMost ? up : tuning.DownPaceMost;
         }
 
         /// <summary>Points for escaping the Sasquatch of this generation.</summary>
@@ -263,12 +286,16 @@ namespace Shredsquatch.Sasquatch
         public static int GiveUpScore(int generation) => GiveUpPoints + GiveUpPointsPerEarlier * Math.Max(0, generation);
 
         /// <summary>Seconds before the next Sasquatch, for the run's seed and the count of Sasquatches lost so far (1 for the first loss).</summary>
-        public static float RespawnDelay(int seed, int lost)
-            => RespawnMinSeconds + (RespawnMaxSeconds - RespawnMinSeconds) * Roll(seed, lost, 0);
+        public static float RespawnDelay(int seed, int lost) => RespawnDelay(seed, lost, ChaseTuning.Normal);
+
+        public static float RespawnDelay(int seed, int lost, ChaseTuning tuning)
+            => tuning.RespawnMinSeconds + (tuning.RespawnMaxSeconds - tuning.RespawnMinSeconds) * Roll(seed, lost, 0);
 
         /// <summary>Metres behind the rider the next Sasquatch starts, for the seed and the count lost so far.</summary>
-        public static float RespawnGap(int seed, int lost)
-            => RespawnMinGap + (RespawnMaxGap - RespawnMinGap) * Roll(seed, lost, 1);
+        public static float RespawnGap(int seed, int lost) => RespawnGap(seed, lost, ChaseTuning.Normal);
+
+        public static float RespawnGap(int seed, int lost, ChaseTuning tuning)
+            => tuning.RespawnMinGap + (tuning.RespawnMaxGap - tuning.RespawnMinGap) * Roll(seed, lost, 1);
 
         /// <summary>A roll in [0, 1) from the seed, the count and a slot.</summary>
         private static float Roll(int seed, int lost, int slot)
