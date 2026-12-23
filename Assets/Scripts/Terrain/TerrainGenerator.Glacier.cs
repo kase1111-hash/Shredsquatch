@@ -20,7 +20,8 @@ namespace Shredsquatch.Terrain
         private bool _glacierArtFailed;
 
         /// <summary>
-        /// The chunk's mesh: with the glacier's ice and crevasse holes, the boulder field's icy creeks
+        /// The chunk's mesh: with the glacier's ice and crevasse holes, the boulder field's icy creeks, the frozen
+        /// lake's ice, thick and thin (a chunk the lake reaches draws all its ice as the lake's),
         /// and the cells a course section leaves out (CourseMap.CellHole). paletteUVs, when
         /// given, are the ground tint's palette coordinates, one per vertex.
         /// </summary>
@@ -28,7 +29,10 @@ namespace Shredsquatch.Terrain
             Vector2[] paletteUVs = null)
         {
             GlacierCell[] glacier = PlanGlacier(coord, heightMap.GetLength(0));
-            chunk.GenerateMesh(heightMap, _heightMultiplier, null, apronMap, glacier, glacier != null ? IceMaterial : null, paletteUVs);
+            double half = _chunkSize * 0.5, middle = coord.y * (double)_chunkSize;
+            bool lake = glacier != null && LakeLayout.On(_features) && LakeLayout.Reaches(middle - half, middle + half);
+            Material ice = glacier == null ? null : lake ? LakeIceMaterial : IceMaterial;
+            chunk.GenerateMesh(heightMap, _heightMultiplier, null, apronMap, glacier, ice, paletteUVs, lake ? ThinIceMaterial : null);
         }
 
         /// <summary>Ice and holes for a chunk's cells; null where there are neither (the chunk is then built as ever).</summary>
@@ -57,24 +61,50 @@ namespace Shredsquatch.Terrain
         {
             get
             {
-                if (_iceMaterial == null)
-                {
-                    Material template = SnowTemplate();
-                    if (template != _terrainMaterial)
-                    {
-                        _iceMaterial = _ownIce = new Material(template) { name = "GlacierIce" };
-                        _ownIce.SetTexture("_BaseMap", Texture2D.whiteTexture);
-                        _ownIce.SetColor("_BaseColor", new Color(IceColor.R, IceColor.G, IceColor.B));
-                        _ownIce.SetColor("_EmissionColor", new Color(IceGlow.R, IceGlow.G, IceGlow.B));
-                        _ownIce.SetFloat("_Smoothness", IceSmoothness);
-                        _ownIce.SetFloat("_ClearCoatMask", 1f);
-                        return _iceMaterial;
-                    }
-                    var look = new ArtPart { Name = "GlacierIce", Color = IceColor, Emission = IceGlow, Smoothness = IceSmoothness };
-                    _iceMaterial = ArtMeshFactory.GetMaterial(look, PlainMaterial);
-                }
+                if (_iceMaterial == null) _iceMaterial = MakeIce("GlacierIce", IceColor, IceGlow, IceSmoothness, out _ownIce);
                 return _iceMaterial;
             }
+        }
+
+        // The frozen lake's two: its thick ice, a shade greener and glossier than the glacier's, and thin ice,
+        // the one thing on the mountain this dark. LakeIceArt says what they look like, and draws on them
+        private Material _lakeIceMaterial, _ownLakeIce, _thinIceMaterial, _ownThinIce;
+
+        private Material LakeIceMaterial
+        {
+            get
+            {
+                if (_lakeIceMaterial == null) _lakeIceMaterial = MakeIce("LakeIce", LakeIceArt.Thick, LakeIceArt.ThickGlow, LakeIceArt.ThickSmoothness, out _ownLakeIce);
+                return _lakeIceMaterial;
+            }
+        }
+
+        private Material ThinIceMaterial
+        {
+            get
+            {
+                if (_thinIceMaterial == null) _thinIceMaterial = MakeIce("ThinIce", LakeIceArt.Thin, default, LakeIceArt.ThinSmoothness, out _ownThinIce, false);
+                return _thinIceMaterial;
+            }
+        }
+
+        // own: the same, when it is this generator's to destroy. cracks: the shader's white ones all over it
+        private Material MakeIce(string name, ArtColor color, ArtColor glow, float smoothness, out Material own, bool cracks = true)
+        {
+            own = null;
+            Material template = SnowTemplate();
+            if (template == _terrainMaterial)
+            {
+                var look = new ArtPart { Name = name, Color = color, Emission = glow, Smoothness = smoothness };
+                return ArtMeshFactory.GetMaterial(look, PlainMaterial);
+            }
+            own = new Material(template) { name = name };
+            own.SetTexture("_BaseMap", Texture2D.whiteTexture);
+            own.SetColor("_BaseColor", new Color(color.R, color.G, color.B));
+            own.SetColor("_EmissionColor", new Color(glow.R, glow.G, glow.B));
+            own.SetFloat("_Smoothness", smoothness);
+            own.SetFloat("_ClearCoatMask", cracks ? 1f : 0f);
+            return own;
         }
 
         /// <summary>Crevasse walls and marker wands for this chunk (looked at, never hit).</summary>
