@@ -120,7 +120,10 @@ namespace Shredsquatch.Sasquatch
         /// <summary>s: a Sasquatch that has hunted this long gives up the next time the gap is in the give-up window.</summary>
         public const float GiveUpSeconds = 600f;
 
-        /// <summary>s: the next Sasquatch comes between these after one is lost.</summary>
+        /// <summary>s: the break after a give-up, before the next Sasquatch comes. Always this long.</summary>
+        public const float GiveUpRestSeconds = 60f;
+
+        /// <summary>s: the next Sasquatch comes between these after an escape.</summary>
         public const float RespawnMinSeconds = 60f;
         public const float RespawnMaxSeconds = 120f;
 
@@ -285,7 +288,7 @@ namespace Shredsquatch.Sasquatch
         /// <summary>Points for outlasting (a give-up of) the Sasquatch of this generation.</summary>
         public static int GiveUpScore(int generation) => GiveUpPoints + GiveUpPointsPerEarlier * Math.Max(0, generation);
 
-        /// <summary>Seconds before the next Sasquatch, for the run's seed and the count of Sasquatches lost so far (1 for the first loss).</summary>
+        /// <summary>Seconds before the next Sasquatch after an escape, for the run's seed and the count of Sasquatches lost so far (1 for the first loss).</summary>
         public static float RespawnDelay(int seed, int lost) => RespawnDelay(seed, lost, ChaseTuning.Normal);
 
         public static float RespawnDelay(int seed, int lost, ChaseTuning tuning)
