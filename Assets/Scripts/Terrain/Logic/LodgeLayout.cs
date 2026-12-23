@@ -118,7 +118,8 @@ namespace Shredsquatch.Terrain
         // The plan asked for last: a rider looks for a place to stand many times over in the same lodge
         private static LodgePlan _asked;
 
-        private static LodgePlan PlanAt(int seed, int cycle, int lane)
+        /// <summary>One lodge's plan, kept until another is asked for: whoever looks at the same one often need not build it again.</summary>
+        public static LodgePlan PlanAt(int seed, int cycle, int lane)
         {
             LodgePlan plan = _asked;
             if (plan == null || plan.Seed != seed || plan.Cycle != cycle || plan.Lane != lane) _asked = plan = new LodgePlan(seed, cycle, lane);
