@@ -96,7 +96,7 @@ namespace Shredsquatch.Npc
     /// walks, sits or lies, and gestures blend over the arms. Output per bone in the rider's own space: the joint
     /// position, the bone's axis (its +Y) and its front (its +Z), square to each other.
     /// </summary>
-    public sealed class NpcPose
+    public sealed partial class NpcPose
     {
         /// <summary>A skier tucks from this speed, m/s, fully TuckRange faster (NpcRider eases the tuck in).</summary>
         public const float TuckFrom = 24f;
