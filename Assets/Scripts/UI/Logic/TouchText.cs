@@ -40,6 +40,8 @@ namespace Shredsquatch.UI
         public const string GearNav = "Tap < or > to change a design, a colour to mix your own";
         public const string HatNav = "Tap < or > to change the hat, a colour to mix your own";
         public const string ClothesNav = "Tap < or > to change a style, a colour to mix your own";
+        public const string RideNav = "Tap < or > to change the ride, a colour to mix your own";
+        public const string ShopNav = "Tap a button to choose";
         public const string TintNav = "Drag on the wheel and along the bars";
         public const string PictureNav = "USE IT keeps the picture      CANCEL leaves the board as it was";
         public const string SettingsNav = "Tap < or > to change a setting, or a bar's left or right side";
@@ -48,9 +50,9 @@ namespace Shredsquatch.UI
         // says this in place of its name, the second, within a few seconds, does what it says
         public const string ConfirmRestart = "TAP AGAIN TO RESTART";
         public const string ConfirmEnd = "TAP AGAIN TO END RUN";
-        public const string ConfirmQuit = "TAP AGAIN TO QUIT";
 
-        /// <summary>RESET shares its row with BACK, which leaves it no room to say what for.</summary>
+        /// <summary>QUIT and RESET share their rows with RIDE and BACK, which leaves them no room to say what for.</summary>
+        public const string ConfirmQuit = "TAP AGAIN";
         public const string ConfirmReset = "TAP AGAIN";
 
         /// <summary>The lines above, for checks that every one of them fits.</summary>
@@ -62,7 +64,7 @@ namespace Shredsquatch.UI
         public static readonly string[] Footers =
         {
             TitleControls, TitleToyControls, TitleNav, PauseNav, ResultsNav, SettingsNav, ReceiptNav, CreditsNav,
-            GearNav, HatNav, ClothesNav, TintNav, PictureNav
+            GearNav, HatNav, ClothesNav, RideNav, ShopNav, TintNav, PictureNav
         };
 
         /// <summary>What the rows that take two taps say after the first, for checks on them.</summary>

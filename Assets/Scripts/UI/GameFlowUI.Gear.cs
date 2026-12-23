@@ -24,7 +24,8 @@ namespace Shredsquatch.UI
         private static readonly GearSlot[] ChipSlots =
         {
             GearSlot.Boots, GearSlot.Bindings, GearSlot.Straps, GearSlot.Hat, GearSlot.HatTrim,
-            GearSlot.Jacket, GearSlot.JacketTrim, GearSlot.Pants, GearSlot.PantsTrim
+            GearSlot.Jacket, GearSlot.JacketTrim, GearSlot.Pants, GearSlot.PantsTrim,
+            GearSlot.BikeFrame, GearSlot.BikeSkis, GearSlot.BikeSeat
         };
 
         private Page _gearReturn = Page.Title;
@@ -38,7 +39,8 @@ namespace Shredsquatch.UI
 
         private static bool IsGearPage(Page page)
         {
-            return page == Page.Gear || page == Page.Hat || page == Page.Clothes || page == Page.Tint || page == Page.Picture;
+            return page == Page.Gear || page == Page.Hat || page == Page.Clothes || page == Page.Tint || page == Page.Picture
+                || page == Page.Ride;
         }
 
         private void HandleGearChanged()
@@ -157,6 +159,8 @@ namespace Shredsquatch.UI
                 case MenuLayout.TitlePlay: return MenuLayout.TitleDifficulty;
                 case MenuLayout.TitleGear: return MenuLayout.TitleSettings;
                 case MenuLayout.TitleSettings: return MenuLayout.TitleGear;
+                case MenuLayout.TitleRide: return MenuLayout.TitleQuit;
+                case MenuLayout.TitleQuit: return MenuLayout.TitleRide;
                 case MenuLayout.PauseGear: return MenuLayout.PauseSettings;
                 case MenuLayout.PauseSettings: return MenuLayout.PauseGear;
                 case MenuLayout.GearTopPicture: return MenuLayout.GearBasePicture;
@@ -216,6 +220,7 @@ namespace Shredsquatch.UI
                 case MenuLayout.HatColours:
                 case MenuLayout.ClothesJacket:
                 case MenuLayout.ClothesPants:
+                case MenuLayout.RideWhat:
                     return true;
                 case MenuLayout.PicPick:
                     return PicturePicker.Source.HasFolder;
@@ -234,6 +239,16 @@ namespace Shredsquatch.UI
                     PlayUi(SoundId.UiSelect);
                     _gearReturn = _screen;
                     Show(Page.Gear);
+                    return true;
+
+                case MenuLayout.TitleRide:
+                    PlayUi(SoundId.UiSelect);
+                    Show(Page.Ride);
+                    return true;
+                case MenuLayout.RideFrame:
+                case MenuLayout.RideSkis:
+                case MenuLayout.RideSeat:
+                    OpenTint(SlotOfRide(id));
                     return true;
 
                 case MenuLayout.GearTopPicture:
@@ -294,6 +309,7 @@ namespace Shredsquatch.UI
                 case MenuLayout.HatBack:
                 case MenuLayout.ClothesBack:
                 case MenuLayout.TintBack:
+                case MenuLayout.RideBack:
                     BackFromGear();
                     return true;
 
@@ -318,10 +334,13 @@ namespace Shredsquatch.UI
                     Show(Page.Gear, MenuLayout.GearClothes);
                     break;
                 case Page.Tint:
-                    Show(IsHat(_tintSlot) ? Page.Hat : IsClothes(_tintSlot) ? Page.Clothes : Page.Gear, RowOf(_tintSlot));
+                    Show(IsBike(_tintSlot) ? Page.Ride : IsHat(_tintSlot) ? Page.Hat : IsClothes(_tintSlot) ? Page.Clothes : Page.Gear, RowOf(_tintSlot));
                     break;
                 case Page.Picture:
                     Show(Page.Gear, _picTop ? MenuLayout.GearTopPicture : MenuLayout.GearBasePicture);
+                    break;
+                case Page.Ride:
+                    LeaveRide();
                     break;
             }
         }
@@ -345,6 +364,9 @@ namespace Shredsquatch.UI
                 case GearSlot.JacketTrim: return MenuLayout.ClothesJacketTrim;
                 case GearSlot.Pants: return MenuLayout.ClothesPantsMain;
                 case GearSlot.PantsTrim: return MenuLayout.ClothesPantsTrim;
+                case GearSlot.BikeFrame: return MenuLayout.RideFrame;
+                case GearSlot.BikeSkis: return MenuLayout.RideSkis;
+                case GearSlot.BikeSeat: return MenuLayout.RideSeat;
                 default: return MenuLayout.HatTrim;
             }
         }
@@ -402,6 +424,9 @@ namespace Shredsquatch.UI
                     AfterSettingChanged();
                     break;
                 }
+                case MenuLayout.RideWhat:
+                    StepRide();
+                    break;
                 case MenuLayout.PicPick:
                     StepPictureFile(direction);
                     break;
@@ -468,6 +493,9 @@ namespace Shredsquatch.UI
                 case Page.Picture:
                     RefreshPicture();
                     break;
+                case Page.Ride:
+                    RefreshRide();
+                    break;
             }
         }
 
@@ -523,7 +551,7 @@ namespace Shredsquatch.UI
                 view.SetColor(id + MenuLayout.ChipSuffix, edge);
                 view.SetColor(id + MenuLayout.ChipSuffix + MenuLayout.FaceSuffix, face);
                 // The first colours of a hat and of clothes are colours like the others: only what an outfit or the board came with has no name
-                view.SetText(id + MenuLayout.ValueSuffix, GearText.Colour(IsHat(slot) || IsClothes(slot) || GearSettings.HasColor(slot), rgb));
+                view.SetText(id + MenuLayout.ValueSuffix, GearText.Colour(IsHat(slot) || IsClothes(slot) || IsBike(slot) || GearSettings.HasColor(slot), rgb));
             }
         }
 
@@ -560,6 +588,9 @@ namespace Shredsquatch.UI
                     break;
                 case Page.Picture:
                     RefreshPictureHint();
+                    break;
+                case Page.Ride:
+                    RefreshRideHint(id);
                     break;
             }
             AimPreview();
@@ -681,6 +712,8 @@ namespace Shredsquatch.UI
                 case Page.Clothes: return MenuLayout.ClothesPreview;
                 case Page.Tint: return MenuLayout.TintPreview;
                 case Page.Picture: return MenuLayout.PicPreview;
+                case Page.Ride: return MenuLayout.RidePreview;
+                case Page.Shop: return MenuLayout.ShopPreview;
                 default: return null;
             }
         }
@@ -737,11 +770,17 @@ namespace Shredsquatch.UI
                     look = PreviewView.Clothes;
                     break;
                 case Page.Tint:
-                    look = IsHat(_tintSlot) ? PreviewView.Head : IsClothes(_tintSlot) ? PreviewView.Clothes : PreviewView.Feet;
+                    look = IsBike(_tintSlot) ? PreviewView.Bike : IsHat(_tintSlot) ? PreviewView.Head : IsClothes(_tintSlot) ? PreviewView.Clothes : PreviewView.Feet;
                     break;
                 case Page.Picture:
                     look = PreviewView.Face;
                     top = _picTop;
+                    break;
+                case Page.Ride:
+                    look = GearSettings.Ride == RideKind.SnowBike || IsRideColour(CurrentItem()) ? PreviewView.Bike : PreviewView.Rider;
+                    break;
+                case Page.Shop:
+                    look = ShopShowsBike() ? PreviewView.Bike : PreviewView.Rider;
                     break;
             }
 
@@ -771,6 +810,7 @@ namespace Shredsquatch.UI
 
         private void OpenTint(GearSlot slot)
         {
+            if (IsBike(slot) && NoBikeYet()) return;
             if (IsHat(slot) && NoHatOfHisOwn()) return;
             if (slot == GearSlot.PantsTrim && NoTrim()) return;
             PlayUi(SoundId.UiSelect);

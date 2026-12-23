@@ -9,7 +9,7 @@ using Shredsquatch.UI.Layout;
 namespace Shredsquatch.Tests.Editor
 {
     /// <summary>
-    /// The words of the five gear pages fit where they go, in every version of the pages, and say of the
+    /// The words of the gear pages fit where they go, in every version of the pages, and say of the
     /// outfits what the models do.
     /// </summary>
     [TestFixture]
@@ -41,7 +41,7 @@ namespace Shredsquatch.Tests.Editor
         private static readonly Func<UiFormat, bool, UiScreen>[] Pages =
         {
             MenuLayout.BuildGear, MenuLayout.BuildHat, MenuLayout.BuildTint, MenuLayout.BuildPicture, (f, p) => MenuLayout.BuildPicture(f, p, false),
-            MenuLayout.BuildClothes
+            MenuLayout.BuildClothes, MenuLayout.BuildRide
         };
 
         private static List<string> AllHints()
@@ -66,7 +66,7 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void EveryLine_FitsUnderTheRowsOfEveryPage()
         {
-            string[] hints = { MenuLayout.GearHint, MenuLayout.HatHint, MenuLayout.TintHint, MenuLayout.PicHint, MenuLayout.PicHint, MenuLayout.ClothesHint };
+            string[] hints = { MenuLayout.GearHint, MenuLayout.HatHint, MenuLayout.TintHint, MenuLayout.PicHint, MenuLayout.PicHint, MenuLayout.ClothesHint, MenuLayout.RideHint };
             for (int page = 0; page < Pages.Length; page++)
             {
                 string id = hints[page];
@@ -123,6 +123,14 @@ namespace Shredsquatch.Tests.Editor
                     Apart(s, r, row, "DARK BROWN", null, 0f, at);
                 }
             });
+            Everywhere(MenuLayout.BuildRide, (s, r, at) =>
+            {
+                foreach (RideKind ride in (RideKind[])Enum.GetValues(typeof(RideKind)))
+                {
+                    Apart(s, r, MenuLayout.RideWhat, SettingsText.Choice(BikeShopText.Name(ride), true), null, 0f, at);
+                }
+                foreach (string row in new[] { MenuLayout.RideFrame, MenuLayout.RideSkis, MenuLayout.RideSeat }) Apart(s, r, row, "DARK BROWN", null, 0f, at);
+            });
             Everywhere(MenuLayout.BuildTint, (s, r, at) =>
             {
                 Apart(s, r, MenuLayout.TintHue, "359", null, 0f, at);
@@ -169,6 +177,12 @@ namespace Shredsquatch.Tests.Editor
             });
             Everywhere(MenuLayout.BuildGear, (s, r, at) => CaptionsFit(s, r, MenuLayout.GearCaption, at));
             Everywhere(MenuLayout.BuildHat, (s, r, at) => CaptionsFit(s, r, MenuLayout.HatCaption, at));
+            foreach (bool owned in new[] { false, true })
+            foreach (bool bike in new[] { false, true })
+            {
+                Everywhere(MenuLayout.BuildRide, (s, r, at) => CaptionFits(s, r, MenuLayout.RideCaption, BikeShopText.Caption(bike, owned), at));
+                Everywhere(MenuLayout.BuildShop, (s, r, at) => CaptionFits(s, r, MenuLayout.ShopCaption, BikeShopText.Caption(bike, true), at));
+            }
             foreach (string page in new[] { MenuLayout.ClothesCaption, MenuLayout.GearCaption })
             {
                 Everywhere(page == MenuLayout.GearCaption ? (Func<UiFormat, bool, UiScreen>)MenuLayout.BuildGear : MenuLayout.BuildClothes, (s, r, at) =>
@@ -203,7 +217,7 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void TheRidersBoxes_HaveHisPicturesShape()
         {
-            string[] boxes = { MenuLayout.GearPreview, MenuLayout.HatPreview, MenuLayout.TintPreview, MenuLayout.PicPreview, MenuLayout.PicPreview, MenuLayout.ClothesPreview };
+            string[] boxes = { MenuLayout.GearPreview, MenuLayout.HatPreview, MenuLayout.TintPreview, MenuLayout.PicPreview, MenuLayout.PicPreview, MenuLayout.ClothesPreview, MenuLayout.RidePreview };
             for (int page = 0; page < Pages.Length; page++)
             {
                 string id = boxes[page];

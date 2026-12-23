@@ -132,10 +132,10 @@ namespace Shredsquatch.Tests.Editor
             // In the row's place and in its capitals: what the row says, after "TAP AGAIN TO"
             Assert.AreEqual("TAP AGAIN TO " + MenuLayout.BuildPause().Find(MenuLayout.PauseRestart).Text, TouchText.ConfirmRestart);
             Assert.AreEqual("TAP AGAIN TO " + MenuLayout.BuildPause().Find(MenuLayout.PauseEnd).Text, TouchText.ConfirmEnd);
-            Assert.AreEqual("TAP AGAIN TO " + MenuLayout.BuildTitle().Find(MenuLayout.TitleQuit).Text, TouchText.ConfirmQuit);
             CollectionAssert.AreEqual(new[] { TouchText.ConfirmRestart, TouchText.ConfirmEnd, TouchText.ConfirmQuit, TouchText.ConfirmReset }, TouchText.Confirms);
 
-            // RESET has half a row, so it says no more than that
+            // QUIT and RESET have half a row, so they say no more than that
+            Assert.AreEqual("TAP AGAIN", TouchText.ConfirmQuit);
             Assert.AreEqual("TAP AGAIN", TouchText.ConfirmReset);
 
             // ...and the pause page's footer says which rows take two taps
