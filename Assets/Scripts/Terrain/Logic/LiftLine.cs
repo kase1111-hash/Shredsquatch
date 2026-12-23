@@ -48,6 +48,9 @@ namespace Shredsquatch.Terrain
         /// <summary>World z of the bottom terminal.</summary>
         public double BottomZ => _supportZ[_supportZ.Length - 1];
 
+        /// <summary>Its length down the slope (m).</summary>
+        public double Length => BottomZ - TopZ;
+
         /// <summary>Half the distance between the two cables (2.5 chairs, 3.0 gondolas).</summary>
         public double Gauge => Kind == LiftKind.Gondola ? LiftLayout.GondolaGauge : LiftLayout.ChairGauge;
 

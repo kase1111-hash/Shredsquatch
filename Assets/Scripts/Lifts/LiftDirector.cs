@@ -32,6 +32,10 @@ namespace Shredsquatch.Lifts
         private const float BuildBehind = 300f, BuildBehindLight = 250f;
         private const float BuildSide = 700f, BuildSideLight = 500f;
         private const float TearDownBehind = 420f;
+        // A line can be 2.6 km long: what was built of it this far behind the rider goes, a few objects a
+        // scan, and a rider who comes back within PrunedReach of what has gone gets the line afresh
+        private const float PruneBehind = 600f, PrunedReach = 300f;
+        private const int PrunePerScan = 16;
         private const float ScanInterval = 0.5f;
         private const int MaxLines = 16;
 
@@ -146,6 +150,17 @@ namespace Shredsquatch.Lifts
             public float[] PaidAt;
             public int TriedFrame;
             public readonly List<Collider> HousingRoofs = new List<Collider>(2);
+
+            // What was built, from the top down, how much of it has gone again, and down to where (course z)
+            public readonly List<Built> Built = new List<Built>();
+            public int Pruned;
+            public float PrunedZ = float.NegativeInfinity;
+        }
+
+        private struct Built
+        {
+            public GameObject Object;
+            public float Z;
         }
 
         private struct Candidate
@@ -428,7 +443,9 @@ namespace Shredsquatch.Lifts
                 bool gone = rider.z > line.BottomZ + TearDownBehind
                     || rider.z < line.TopZ - ahead - 200f
                     || Mathf.Abs(rider.x - (float)line.X) > side + 100f;
+                gone |= _runtimes[i].PrunedZ > rider.z - PrunedReach;
                 if (gone) Remove(i);
+                else Prune(_runtimes[i], rider.z - PruneBehind);
             }
 
             // A line whose next support has been left behind with no snow under it would wait for
@@ -511,6 +528,24 @@ namespace Shredsquatch.Lifts
             _groups.Remove(runtime.Group + 1);
             Discard(runtime.Root);
             _runtimes.RemoveAt(index);
+        }
+
+        // Takes away a few of the objects of a line that stand above z, the furthest first
+        private static void Prune(Runtime runtime, float z)
+        {
+            for (int n = 0; n < PrunePerScan && runtime.Pruned < runtime.Built.Count; n++)
+            {
+                Built built = runtime.Built[runtime.Pruned];
+                if (built.Z >= z) return;
+                Discard(built.Object);
+                runtime.Built[runtime.Pruned++] = default;
+                runtime.PrunedZ = built.Z;
+            }
+        }
+
+        private static void Remember(Runtime runtime, GameObject built, double z)
+        {
+            runtime.Built.Add(new Built { Object = built, Z = (float)z });
         }
 
         private void ClearLines()
@@ -622,10 +657,11 @@ namespace Shredsquatch.Lifts
             {
                 piece.transform.SetParent(runtime.Root.transform, false);
                 piece.transform.position = foot;
+                Remember(runtime, piece.gameObject, line.SupportZ[i]);
                 Swap(piece.transform, LiftArt.BeaconPart, BeaconMaterial(plain));
             }
 
-            if (!path.IsTerminal(i)) AddMast(runtime, foot, height);
+            if (!path.IsTerminal(i)) Remember(runtime, AddMast(runtime, foot, height), line.SupportZ[i]);
 
             if (i == path.First) return;
 
@@ -646,6 +682,7 @@ namespace Shredsquatch.Lifts
 
             var holder = new GameObject(i == 0 ? "TopTerminal" : "BottomTerminal");
             holder.transform.SetParent(runtime.Root.transform, false);
+            Remember(runtime, holder, line.SupportZ[i]);
 
             // The hut (local -x) stands on the side away from the run (the run lies at -Side)
             float yaw = line.Side > 0 ? 180f : 0f;
@@ -695,7 +732,7 @@ namespace Shredsquatch.Lifts
             return box;
         }
 
-        private void AddMast(Runtime runtime, Vector3 foot, float height)
+        private GameObject AddMast(Runtime runtime, Vector3 foot, float height)
         {
             var mast = new GameObject("Mast");
             mast.transform.SetParent(runtime.Root.transform, false);
@@ -710,6 +747,7 @@ namespace Shredsquatch.Lifts
             capsule.radius = 0.35f;
             capsule.height = top;
             capsule.center = new Vector3(0f, top * 0.5f, 0f);
+            return mast;
         }
 
         private GrindSurface AddGrindLine(Runtime runtime, int span, bool up, GrindSurface previous)
@@ -747,6 +785,7 @@ namespace Shredsquatch.Lifts
                 return previous;
             }
             if (surface == null) return previous;
+            Remember(runtime, surface.gameObject, runtime.Line.SupportZ[span + 1]);
 
             if (previous != null) previous.Next = surface;
             return surface;
@@ -775,6 +814,7 @@ namespace Shredsquatch.Lifts
                     out GameObject root) && root != null)
             {
                 root.transform.SetParent(runtime.Root.transform, true);
+                Remember(runtime, root, lip);
                 runtime.Kickers[index] = 1;
             }
             else

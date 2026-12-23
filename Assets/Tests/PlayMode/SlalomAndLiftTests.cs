@@ -257,7 +257,7 @@ namespace Shredsquatch.Tests.PlayMode
             {
                 for (int g = LiftLayout.FirstSegment; g <= LiftLayout.LastSegment; g++)
                 {
-                    if (LiftLayout.TryGetChairlift(42, Settings, t, g, out LiftLine line) && line.Spans >= 5) return line;
+                    if (LiftLayout.TryGetChairlift(42, Settings, t, g, out LiftLine line) && line.Spans >= 5 && line.Length < 1200) return line;
                 }
             }
             Assert.Fail("no chairlift on seed 42");
@@ -281,7 +281,7 @@ namespace Shredsquatch.Tests.PlayMode
             _manager.SetPlayerReference(_rider.transform);
             Physics.SyncTransforms();
             yield return null;
-            _manager.StartRun(GameMode.Standard);
+            _manager.StartRun(GameMode.Standard, Difficulty.Easy);   // nobody steers on the cables here
             yield return null;
             _rider.transform.position = feet;
 

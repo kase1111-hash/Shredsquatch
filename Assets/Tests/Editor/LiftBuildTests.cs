@@ -162,6 +162,34 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void ALongLine_IsTakenDownBehindTheRider_AndBuiltAgainForOneWhoComesBack()
+        {
+            LiftLine line = AChairlift(25);
+            LiftDirector director = BuiltDirector(line);
+            Transform rider = _made[_made.Count - 1].transform;
+            FieldInfo nextScan = typeof(LiftDirector).GetField("_nextScan", Any);
+            void Go(double z, int scans)
+            {
+                rider.position = new Vector3((float)line.X - 20f, 0f, (float)z);
+                for (int i = 0; i < scans; i++)
+                {
+                    nextScan.SetValue(director, 0f);
+                    Call(director, "Update");
+                }
+            }
+
+            Go(line.BottomZ - 100, 60);
+            Transform[] masts = director.RootOf(line).GetComponentsInChildren<Transform>(true).Where(t => t.name == "Mast").ToArray();
+            Assert.Greater(masts.Length, 5, "what is near still stands");
+            Assert.GreaterOrEqual(masts.Min(m => m.position.z), (float)line.BottomZ - 100f - 600.1f, "what is far behind is gone");
+            Assert.IsTrue(masts.Any(m => m.position.z < (float)line.BottomZ - 500f), "but nothing nearer");
+
+            Go(line.TopZ + 40, 200);
+            masts = director.RootOf(line).GetComponentsInChildren<Transform>(true).Where(t => t.name == "Mast").ToArray();
+            Assert.AreEqual(line.SupportZ.Count - 2, masts.Length, "and all of it is back at its top");
+        }
+
+        [Test]
         public void MastColliders_AreRockOnObstacles_AndTerminalsHaveSolidLegsAndHut()
         {
             LiftLine line = AChairlift();
