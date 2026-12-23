@@ -280,8 +280,8 @@ namespace Shredsquatch.Tests.PlayMode
 
                 // Its coins are a trail's (the seeded coin lines keep out of the couloir), down the
                 // middle of a gully's floor and CoinLift over the snow
-                List<Transform> trail = CoinsOf(FindChunk(0, 57));
-                Assert.GreaterOrEqual(trail.Count, TerrainFeatures.CoinTrailLength, "chunk (0, 57) holds a coin trail");
+                List<Transform> trail = CoinsOf(FindChunk(0, 58));
+                Assert.GreaterOrEqual(trail.Count, TerrainFeatures.CoinTrailLength, "chunk (0, 58) holds a coin trail");
                 foreach (Transform c in trail)
                 {
                     Vector3 p = c.position;

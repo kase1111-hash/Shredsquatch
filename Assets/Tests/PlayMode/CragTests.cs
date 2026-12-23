@@ -133,11 +133,12 @@ namespace Shredsquatch.Tests.PlayMode
             Physics.SyncTransforms();
         }
 
+        // From 2.5 m beside it: a loose rock may lie 3 m off (CragLayout.RockGap)
         private RaycastHit Across(Crag c, int side)
         {
-            float z = (float)(c.Z + 0.5 * (Shoulder(c) + Hip(c))), x = (float)c.X + side * ((float)c.HalfWidth + 6f);
+            float z = (float)(c.Z + 0.5 * (Shoulder(c) + Hip(c))), x = (float)c.X + side * ((float)c.HalfWidth + 2.5f);
             Assert.IsTrue(_terrain.TryGetGroundHeight(x, z, out float y));
-            Assert.IsTrue(Physics.Raycast(new Vector3(x, y + 1f, z), new Vector3(-side, 0f, 0f), out RaycastHit hit, 12f, ~0, QueryTriggerInteraction.Ignore),
+            Assert.IsTrue(Physics.Raycast(new Vector3(x, y + 1f, z), new Vector3(-side, 0f, 0f), out RaycastHit hit, 5f, ~0, QueryTriggerInteraction.Ignore),
                 "nothing solid where the crag should be");
             return hit;
         }
@@ -250,16 +251,21 @@ namespace Shredsquatch.Tests.PlayMode
             Collider rock = null;
             foreach (int side in new[] { -1, 1 })
             {
-                Assert.IsTrue(Physics.Raycast(new Vector3(x, y + 1f, z), new Vector3(side, 0f, 0f), out RaycastHit hit, 20f, ~0, QueryTriggerInteraction.Ignore), "no leg on side " + side);
+                // Along the snow, which need not be level from leg to leg
+                Assert.IsTrue(_terrain.TryGetGroundHeight(x + side * (float)c.GapHalf, z, out float foot));
+                var way = new Vector3(side * (float)c.GapHalf, foot - y, 0f);
+                Assert.IsTrue(Physics.Raycast(new Vector3(x, y + 1f, z), way.normalized, out RaycastHit hit, 20f, ~0, QueryTriggerInteraction.Ignore), "no leg on side " + side);
                 Assert.AreEqual(RockFaceBuilder.SolidName, hit.collider.name);
-                Assert.AreEqual((float)c.GapHalf, hit.distance, 0.1f);
+
+                // The solid has a row every 4 m, so at the widest it may cut a corner, and never the other way
+                Assert.That(Mathf.Abs(hit.point.x - x), Is.InRange((float)c.GapHalf - 0.1f, (float)c.GapHalf + 0.5f));
                 Assert.AreNotSame(rock, hit.collider, "a collider to each leg");
                 rock = hit.collider;
             }
             Assert.AreEqual(style == CragStyle.Arch ? 3 : 2, rock.GetComponentInParent<RockFaceBuilder>().GetComponentsInChildren<Collider>(true).Length);
 
             int coins = 0;
-            foreach (Transform t in _terrain.GetComponentsInChildren<Transform>())
+            foreach (Transform t in Object.FindObjectsByType<Transform>(FindObjectsSortMode.None))
             {
                 if (!t.name.StartsWith(CoinName) || Mathf.Abs(t.position.x - x) > 0.1f || t.position.z < (float)c.Z || t.position.z > (float)(c.Z + c.Length)) continue;
                 coins++;

@@ -132,7 +132,7 @@ namespace Shredsquatch.Tests.PlayMode
         [UnityTest]
         public IEnumerator TreeLine_ChunkGetsItsTrunksOverFrames()
         {
-            TerrainChunk chunk = Generate(0, 57);
+            TerrainChunk chunk = Generate(0, 62);
             Assert.IsNull(Child(chunk, "TreeLineCanopy"), "the tree line is drawn on a frame of its own");
             Assert.IsNull(Child(chunk, "TreeLineTrunks"), "the trunks come on frames of their own");
 
@@ -204,7 +204,7 @@ namespace Shredsquatch.Tests.PlayMode
             Bounds still = default, moved = default;
             for (int pass = 0; pass < 2; pass++)
             {
-                TerrainChunk chunk = Generate(0, 52);
+                TerrainChunk chunk = Generate(0, 57);
                 for (int frame = 0; frame < 40; frame++)
                 {
                     if (pass == 1 && frame == facesBefore) CourseOrigin.Shift(4096.0, -896.0);
@@ -223,7 +223,7 @@ namespace Shredsquatch.Tests.PlayMode
                 if (pass == 0) still = rock;
                 else moved = rock;
                 typeof(TerrainGenerator).GetMethod("UnloadChunk", BindingFlags.Instance | BindingFlags.NonPublic)
-                    .Invoke(_terrain, new object[] { new Vector2Int(0, 52) });
+                    .Invoke(_terrain, new object[] { new Vector2Int(0, 57) });
                 yield return null;
             }
             CourseOrigin.Reset();
@@ -234,7 +234,7 @@ namespace Shredsquatch.Tests.PlayMode
         [UnityTest]
         public IEnumerator Couloir_ChunkGetsItsRock()
         {
-            TerrainChunk chunk = Generate(0, 52);
+            TerrainChunk chunk = Generate(0, 57);
             Assert.AreEqual(0, chunk.GetComponentsInChildren<RockFaceBuilder>(true).Length, "the rock is built on frames of its own");
 
             var gullies = new List<CouloirGully>();

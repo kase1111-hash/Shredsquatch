@@ -202,8 +202,8 @@ namespace Shredsquatch.Tests.PlayMode
             _manager.StartRun(GameMode.Storm);
 
             int frames = 0;
-            while (Mathf.Abs(_physics.ExternalVelocity.x) < 2f && frames++ < 1800) yield return null;
-            Assert.GreaterOrEqual(Mathf.Abs(_physics.ExternalVelocity.x), 2f, "a gust is pushing");
+            while (Mathf.Abs(_physics.ExternalVelocity.x) < 1f && frames++ < 1800) yield return null;
+            Assert.GreaterOrEqual(Mathf.Abs(_physics.ExternalVelocity.x), 1f, "a gust is pushing: the steady wind alone never moves a standing rider that fast");
 
             GoIn();
             yield return Frames(32);

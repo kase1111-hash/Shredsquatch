@@ -50,7 +50,7 @@ namespace Shredsquatch.Tests.Editor
             return items;
         }
 
-        // The first park's chunk rows are 65 to 68
+        // The first park's chunk rows are 70 to 73
         private GameObject Build(int row, out List<TrickParkItem> items)
         {
             items = Items(row);
@@ -75,7 +75,7 @@ namespace Shredsquatch.Tests.Editor
         private static List<TrickParkItem> Of(List<TrickParkItem> items, TrickParkItemKind kind) => items.Where(i => i.Kind == kind).ToList();
 
         [Test]
-        public void EveryChunk_KeepsToItsColliders_OnItsLayersAndTags([Values(65, 66, 67, 68)] int row)
+        public void EveryChunk_KeepsToItsColliders_OnItsLayersAndTags([Values(70, 71, 72, 73)] int row)
         {
             GameObject parent = Build(row, out List<TrickParkItem> items);
             Collider[] all = parent.GetComponentsInChildren<Collider>(true);
@@ -107,7 +107,7 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void Kickers_AreGround_WithATakeoffAtTheLip()
         {
-            const int row = 66;
+            const int row = 71;
             GameObject parent = Build(row, out List<TrickParkItem> items);
             List<TrickParkItem> kickers = Of(items, TrickParkItemKind.Kicker);
             Assert.GreaterOrEqual(kickers.Count, 2);
@@ -145,7 +145,7 @@ namespace Shredsquatch.Tests.Editor
         public void Banks_PullLikeSnow_AndHaveTakeoffsAlongTheirTops()
         {
             int faces = 0;
-            foreach (int row in new[] { 66, 67, 68 })
+            foreach (int row in new[] { 71, 72, 73 })
             {
                 GameObject parent = Build(row, out List<TrickParkItem> items);
                 foreach (TrickParkItem item in items)
@@ -183,7 +183,7 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void TheFences_AreOneFlatFace_OnTheirLine()
         {
-            const int row = 67;
+            const int row = 72;
             Build(row, out List<TrickParkItem> items);
             double start = CourseMap.SectionStart(CourseSection.TrickPark, 0);
             Assert.Greater(Of(items, TrickParkItemKind.Fence).Count, 30);
@@ -210,7 +210,7 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void EveryPost_WearsABow()
         {
-            GameObject parent = Build(65, out List<TrickParkItem> items);
+            GameObject parent = Build(70, out List<TrickParkItem> items);
             var x = new double[2];
             var z = new double[2];
             int posts = 0;
@@ -222,7 +222,7 @@ namespace Shredsquatch.Tests.Editor
                     posts++;
                     for (int side = -1; side <= 1; side += 2)
                     {
-                        Vector3 from = Local(65, x[i] + side * TrickParkShapes.PadHalf * 0.6, 1, z[i] - 8);
+                        Vector3 from = Local(70, x[i] + side * TrickParkShapes.PadHalf * 0.6, 1, z[i] - 8);
                         Assert.IsTrue(Physics.Raycast(from, Vector3.forward, out RaycastHit hit, 9f, ~0, QueryTriggerInteraction.Ignore), "a post to hit");
                         Assert.AreEqual(TrickParkBuilder.PadName, hit.collider.name);
                         Assert.Greater(hit.normal.x * side, 0.9f, "it turns a rider aside");
@@ -236,7 +236,7 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void BoxesAndRails_AreGrindSurfaces()
         {
-            GameObject parent = Build(66, out List<TrickParkItem> items);
+            GameObject parent = Build(71, out List<TrickParkItem> items);
             GrindSurface[] surfaces = parent.GetComponentsInChildren<GrindSurface>(true);
             Assert.AreEqual(Of(items, TrickParkItemKind.Rail).Count, surfaces.Count(s => s.IsLine));
             Assert.AreEqual(Of(items, TrickParkItemKind.Box).Count, surfaces.Count(s => !s.IsLine));
@@ -261,7 +261,7 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void TheHalfPipesLips_HaveTheirZones()
         {
-            GameObject parent = Build(66, out List<TrickParkItem> items);
+            GameObject parent = Build(71, out List<TrickParkItem> items);
             List<TrickParkItem> lips = Of(items, TrickParkItemKind.PipeLip);
             Assert.Greater(lips.Count, 6);
             RampZone[] zones = parent.GetComponentsInChildren<RampZone>(true).Where(z => z.name == TrickParkBuilder.PipeZoneName).ToArray();

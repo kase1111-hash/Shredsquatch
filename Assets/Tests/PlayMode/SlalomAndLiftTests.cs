@@ -213,8 +213,9 @@ namespace Shredsquatch.Tests.PlayMode
         public IEnumerator AChairComingTheOtherWay_KnocksTheGrinderOff()
         {
             LiftLine line = AChairlift();
-            yield return BuildLine(line);
-            float z = MeetingZ(line, 1.5f);
+            yield return BuildLine(line, Difficulty.Normal);
+            // Not on Easy, where a chair met in a trick only brushes the rider; soon, since nobody steers here
+            float z = MeetingZ(line, 1f);
             yield return DropOntoTheUpCable(line, z);
 
             yield return Until(() => _lifts.Exists(n => n.Moment == LiftMoment.KnockOff), 4f);
@@ -265,7 +266,7 @@ namespace Shredsquatch.Tests.PlayMode
         }
 
         // A level deck under the line, the rider beside its top, the run started and every support built
-        private IEnumerator BuildLine(LiftLine line)
+        private IEnumerator BuildLine(LiftLine line, Difficulty difficulty = Difficulty.Easy)
         {
             GameObject deck = GameObject.CreatePrimitive(PrimitiveType.Cube);
             _made.Add(deck);
@@ -281,7 +282,7 @@ namespace Shredsquatch.Tests.PlayMode
             _manager.SetPlayerReference(_rider.transform);
             Physics.SyncTransforms();
             yield return null;
-            _manager.StartRun(GameMode.Standard, Difficulty.Easy);   // nobody steers on the cables here
+            _manager.StartRun(GameMode.Standard, difficulty);   // Easy for most: nobody steers on the cables here
             yield return null;
             _rider.transform.position = feet;
 

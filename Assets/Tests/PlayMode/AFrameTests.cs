@@ -80,15 +80,18 @@ namespace Shredsquatch.Tests.PlayMode
             Physics.SyncTransforms();
         }
 
-        private AFrameSolid Solid(string name)
+        // The chunks stand in a container of their own, not under the generator
+        private static AFrameSolid[] Solids() => Object.FindObjectsByType<AFrameSolid>(FindObjectsSortMode.None);
+
+        private static AFrameSolid Solid(string name)
         {
-            foreach (AFrameSolid solid in _terrain.GetComponentsInChildren<AFrameSolid>()) if (solid.name == name) return solid;
+            foreach (AFrameSolid solid in Solids()) if (solid.name == name) return solid;
             return null;
         }
 
-        private Transform Drawn()
+        private static Transform Drawn()
         {
-            foreach (Transform t in _terrain.GetComponentsInChildren<Transform>()) if (t.name == "AFrames") return t;
+            foreach (Transform t in Object.FindObjectsByType<Transform>(FindObjectsSortMode.None)) if (t.name == "AFrames") return t;
             return null;
         }
 
@@ -107,7 +110,7 @@ namespace Shredsquatch.Tests.PlayMode
             Assert.IsNotNull(walls.GetComponent<RidableTop>());
             Assert.AreEqual(LayerMask.NameToLayer("Ground"), roofs.gameObject.layer);
             Assert.IsNotNull(roofs.GetComponent<RoofDeck>(), "what looks for the snow looks through it");
-            Assert.AreEqual(2, _terrain.GetComponentsInChildren<AFrameSolid>().Length, "two colliders for all of a chunk's");
+            Assert.AreEqual(2, Solids().Length, "two colliders for all of a chunk's");
 
             foreach (AFrameCabin c in cabins)
             {
@@ -162,9 +165,18 @@ namespace Shredsquatch.Tests.PlayMode
             yield return null;
             yield return null;
             Assert.IsTrue(smoke.Renderer != null && smoke.Renderer.enabled && smoke.Renderer.gameObject.activeInHierarchy);
-            Bounds bounds = smoke.Renderer.bounds;
-            Assert.Less(Vector2.Distance(new Vector2(bounds.center.x, bounds.center.z), new Vector2((float)c.X, (float)c.Z)), 40f);
-            Assert.Greater(bounds.max.y, y + 5f);
+
+            // Its bounds are the whole world's (never culled), so its points themselves
+            Mesh mesh = smoke.Renderer.GetComponent<MeshFilter>().sharedMesh;
+            Vector3[] points = mesh.vertices;
+            float top = float.MinValue, nearest = float.MaxValue;
+            for (int i = 0; i < mesh.GetSubMesh(0).vertexCount; i++)
+            {
+                top = Mathf.Max(top, points[i].y);
+                nearest = Mathf.Min(nearest, Vector2.Distance(new Vector2(points[i].x, points[i].z), new Vector2((float)c.X, (float)c.Z)));
+            }
+            Assert.Less(nearest, 6f, "over this cabin");
+            Assert.Greater(top, y + 5f);
 
             // The camera far off: nothing is drawn
             eye.transform.position += new Vector3(0f, 0f, -900f);

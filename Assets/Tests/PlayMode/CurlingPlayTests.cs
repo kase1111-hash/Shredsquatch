@@ -221,7 +221,7 @@ namespace Shredsquatch.Tests.PlayMode
             // SPACE is PLAY, and held on it is nothing else
             Press(_keyboard.spaceKey, queueEventOnly: true);
             yield return Until(() => _director.Game.Phase == CurlingPhase.KeeperReady);
-            FastForward(CurlingPhase.Aim);
+            FastForward(CurlingPhase.Aim, held: true);
             for (int i = 0; i < 10; i++) yield return null;
             Assert.AreEqual(CurlingPhase.Aim, _director.Game.Phase);
             Release(_keyboard.spaceKey, queueEventOnly: true);
@@ -484,12 +484,13 @@ namespace Shredsquatch.Tests.PlayMode
         }
 
         // The game's own time let by at once; what happened in it is heard in the next frame
-        private void FastForward(CurlingPhase to)
+        // held: the big button is down all the while
+        private void FastForward(CurlingPhase to, bool held = false)
         {
             CurlingGame game = _director.Game;
             for (int i = 0; i < 60 * 400 && game.Phase != to; i++)
             {
-                bool hold = to == CurlingPhase.Result && (game.Phase == CurlingPhase.Aim && game.InPhase > 0.2f
+                bool hold = held || to == CurlingPhase.Result && (game.Phase == CurlingPhase.Aim && game.InPhase > 0.2f
                     || game.Phase == CurlingPhase.Weight && game.Bar < CurlingBar.Middle);
                 game.Advance(1f / 60f, 0f, hold);
             }

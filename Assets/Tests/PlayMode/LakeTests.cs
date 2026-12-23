@@ -230,6 +230,7 @@ namespace Shredsquatch.Tests.PlayMode
             Assert.Greater(three, 0, "a chunk with snow, thick ice and thin");
 
             // The board meets the same collider on either ice
+            Physics.SyncTransforms();
             Assert.IsTrue(Physics.Raycast(new Vector3(x, _rider.transform.position.y + 20f, CourseOrigin.WorldZ(z + 8)), Vector3.down, out RaycastHit hit, 60f, LayerMask.GetMask("Ground")));
             Assert.IsNotNull(hit.collider.GetComponent<TerrainChunk>());
         }

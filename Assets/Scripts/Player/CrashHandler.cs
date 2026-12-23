@@ -136,6 +136,7 @@ namespace Shredsquatch.Player
 
         private void Start()
         {
+            if (_player == null) _player = GetComponent<PlayerController>();   // it brings this one with it, before itself
             if (_physics != null)
             {
                 _physics.OnCrash += HandleCrash;

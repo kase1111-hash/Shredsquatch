@@ -35,17 +35,20 @@ namespace Shredsquatch.Tests.PlayMode
             _manager = Make("GameManager").AddComponent<GameManager>();
             yield return null;
 
-            // Level ground a metre under the rider
+            // Level ground just under the rider's feet
             GameObject ground = GameObject.CreatePrimitive(PrimitiveType.Cube);
             _made.Add(ground);
             ground.layer = 8;
-            ground.transform.position = new Vector3(0f, -1.6f, 0f);
+            ground.transform.position = new Vector3(0f, -0.6f, 0f);
             ground.transform.localScale = new Vector3(6000f, 1f, 6000f);
             Physics.SyncTransforms();
 
             _player = Make("Player");
             _player.tag = "Player";
-            _player.AddComponent<CharacterController>();
+            var body = _player.AddComponent<CharacterController>();
+            body.height = 1.8f;
+            body.radius = 0.3f;
+            body.center = new Vector3(0f, 0.9f, 0f);
             _player.AddComponent<PlayerInput>();
             _physics = _player.AddComponent<SnowboardPhysics>();
             _rails = _player.AddComponent<RailGrindController>();

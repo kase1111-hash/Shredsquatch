@@ -170,7 +170,7 @@ namespace Shredsquatch.Tests.Editor
             for (int seed = 0; seed < 30; seed++) all.AddRange(SaidInAGame(seed));
             foreach (string text in all)
             {
-                foreach (char c in text) Assert.That(c, Is.InRange('\n', '~'), "the font has it: " + text);
+                foreach (char c in text) Assert.IsTrue(c >= '\n' && c <= '~', "the font has it: " + text);
             }
         }
 

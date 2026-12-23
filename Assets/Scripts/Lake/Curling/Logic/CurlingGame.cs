@@ -295,9 +295,9 @@ namespace Shredsquatch.Lake.Curling
                     if (_inPhase >= SettleSeconds) NextTurn();
                     break;
                 case CurlingPhase.Countdown:
-                    int count = (int)((_inPhase - seconds) / CountSeconds);
-                    if ((int)(_inPhase / CountSeconds) != count && _inPhase < CountFrom * CountSeconds) _news |= CurlingNews.Count;
-                    if (_inPhase >= CountFrom * CountSeconds) Enter(CurlingPhase.Done);
+                    int before = (int)((_inPhase - seconds) / CountSeconds), count = (int)(_inPhase / CountSeconds);
+                    if (count >= CountFrom) Enter(CurlingPhase.Done);
+                    else if (count != before) _news |= CurlingNews.Count;
                     break;
             }
         }
