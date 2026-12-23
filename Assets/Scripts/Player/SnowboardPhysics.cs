@@ -56,6 +56,9 @@ namespace Shredsquatch.Player
         private bool _groundIsTerrain;         // the collider under the ground ray is a terrain chunk
         private bool _groundIsSigned;          // ...or a built deck that pulls like snow (SignedDeck)
         private bool _groundIsIceDeck;         // ...or a built deck of ice (IceDeck)
+        private SnowBeltDeck _belt;            // ...or a moving walkway's (SnowBeltRules), and how long the board has been on it
+        private float _beltTime;
+        private float _beltShare;
         private float _grip = 1f;
         private Vector3 _travel = Vector3.forward;   // flat, one long
 
@@ -193,6 +196,12 @@ namespace Shredsquatch.Player
 
         /// <summary>True while the ground under the ray is a built deck that pulls like snow (SignedDeck).</summary>
         public bool GroundIsSigned => _groundIsSigned;
+
+        /// <summary>True while the board rides on a snow belt.</summary>
+        public bool OnBelt => _belt != null;
+
+        /// <summary>How much of its push the belt underfoot gives, 0 (none, or no belt) to 1: less for a board that points across it, none while braking.</summary>
+        public float BeltPush => _belt != null ? _beltShare : 0f;
 
         // The pull and the top speed follow the grade along the board, signed
         private bool PullsLikeSnow => _groundIsTerrain || _groundIsSigned;
@@ -579,12 +588,15 @@ namespace Shredsquatch.Player
             {
                 HandleMovement();
                 HandleCarving();
+                TurnWithBelt();
                 SwingToFallLine();
             }
             else
             {
                 // A wipeout (or a crevasse) lets any deep carve go and clears the pull
                 EndCarve(CarveEnd.Cancelled, true);
+                _beltTime = 0f;
+                _beltShare = 0f;
             }
 
             // Grounded state is fresh here, so ramp lips can launch the rider before this frame's move
@@ -666,6 +678,7 @@ namespace Shredsquatch.Player
                     _groundIsTerrain = hit.collider.GetComponent<TerrainChunk>() != null;
                     _groundIsSigned = !_groundIsTerrain && hit.collider.GetComponentInParent<SignedDeck>() != null;
                     _groundIsIceDeck = !_groundIsTerrain && hit.collider.GetComponentInParent<IceDeck>() != null;
+                    _belt = _groundIsSigned ? hit.collider.GetComponentInParent<SnowBeltDeck>() : null;
                 }
 
                 // A crest whose far side falls away faster than the board can follow throws it off
@@ -737,6 +750,7 @@ namespace Shredsquatch.Player
             _groundIsTerrain = false;
             _groundIsSigned = false;
             _groundIsIceDeck = false;
+            _belt = null;
             _boxLocked = false;
             _lockedSurface = null;
         }
@@ -891,9 +905,34 @@ namespace Shredsquatch.Player
             {
                 slopeAngle = Vector3.Angle(_groundNormal, Vector3.up);
             }
+            float before = _currentSpeed;
             _currentSpeed = BoardSpeed.Step(_currentSpeed, slopeAngle, _slopeAcceleration,
                 _input.IsTucking, _tuckSpeedBonus, _input.IsBraking, _brakeStrength, _isInPowder,
                 _heldTop, CruiseScale, Time.deltaTime, _grip);
+            RideBelt(before);
+        }
+
+        /// <summary>A snow belt underfoot brings the board up to speed (SnowBeltRules); nowhere else does this do anything.</summary>
+        private void RideBelt(float before)
+        {
+            if (_belt == null)
+            {
+                _beltTime = 0f;
+                _beltShare = 0f;
+                return;
+            }
+            bool easy = GameManager.Instance != null && GameManager.Instance.CurrentDifficulty == Difficulty.Easy;
+            _beltShare = _input.IsBraking ? 0f : SnowBeltRules.Share(Mathf.DeltaAngle(transform.eulerAngles.y, _belt.AxisYaw), easy);
+            _currentSpeed = SnowBeltRules.Speed(before, _currentSpeed, TopSpeedKmh, _beltShare, _beltTime, Time.deltaTime);
+            _beltTime += Time.deltaTime;
+        }
+
+        /// <summary>A board that nobody steers comes round to the way the belt under it runs.</summary>
+        private void TurnWithBelt()
+        {
+            if (_belt == null) return;
+            float turn = SnowBeltRules.Turn(transform.eulerAngles.y, _belt.AxisYaw, _input.SteerInput, _carve.Side != 0, _beltShare, Time.deltaTime);
+            if (turn != 0f) transform.Rotate(0f, turn, 0f, Space.World);
         }
 
         /// <summary>

@@ -90,6 +90,16 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void TheSnowBeltsHint_FitsThePromptPanel_AndSaysWhatTheSignSays()
+        {
+            StringAssert.StartsWith(Shredsquatch.Art.SnowBeltArt.Words, ToyHints.Belt);
+            Assert.LessOrEqual(ToyHints.Belt.Length, PromptLineLength);
+            Assert.IsFalse(ToyHints.Belt.Contains("\n"));
+            CollectionAssert.AllItemsAreUnique(new[] { ToyHints.ThrowSeenKey, ToyHints.StunSeenKey, ToyHints.BearSeenKey, ToyHints.BeltSeenKey });
+            Assert.Greater(ToyHints.BeltHintFromZ, Shredsquatch.Terrain.SnowBelt.Length, "never for the one under the start");
+        }
+
+        [Test]
         public void BearHint_ComesAMomentAfterTheFirstBear_AndOnlyOnce()
         {
             // As TutorialPrompts keeps them: seen ever (PlayerPrefs), and when this run's first

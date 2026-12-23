@@ -41,6 +41,9 @@ namespace Shredsquatch.Terrain
         /// <summary>The little A-frame cabins among the trees and on the lake's points (AFrameLayout).</summary>
         public bool AFrames = true;
 
+        /// <summary>The moving walkways that bring riders up to speed (SnowBeltLayout).</summary>
+        public bool SnowBelts = true;
+
         public float ChuteLaneChance = 0.55f;
         public float DropChanceForest = 0.35f;
         public float DropChanceExtreme = 0.5f;
@@ -408,7 +411,8 @@ namespace Shredsquatch.Terrain
         /// walls, the cabins and lodges with their landings (StructureLayout), the towns
         /// (TownLayout), the lift lines with their stations and kickers (LiftLayout), the slalom
         /// courses (SlalomLayout), what the course's sections build (SectionLayouts), the long rails
-        /// (RailLineLayout), the crags (CragLayout) and the A-frame cabins (AFrameLayout). None of those layouts calls back into this.
+        /// (RailLineLayout), the crags (CragLayout), the A-frame cabins (AFrameLayout) and the snow belts
+        /// (SnowBeltLayout). None of those layouts calls back into this.
         /// </summary>
         public static bool IsReserved(int seed, TerrainFeatureSettings s, double wx, double wz)
         {
@@ -417,7 +421,7 @@ namespace Shredsquatch.Terrain
                 || TownLayout.IsReserved(seed, s, wx, wz) || LiftLayout.IsReserved(seed, s, wx, wz)
                 || SlalomLayout.IsReserved(seed, s, wx, wz) || SectionLayouts.IsReserved(seed, s, wx, wz)
                 || RailLineLayout.IsReserved(seed, s, wx, wz) || CragLayout.IsReserved(seed, s, wx, wz)
-                || AFrameLayout.IsReserved(seed, s, wx, wz);
+                || AFrameLayout.IsReserved(seed, s, wx, wz) || SnowBeltLayout.IsReserved(seed, s, wx, wz);
         }
 
         /// <summary>
@@ -431,7 +435,7 @@ namespace Shredsquatch.Terrain
                 || TownLayout.IsReserved(seed, s, wx, wz) || LiftLayout.IsReserved(seed, s, wx, wz)
                 || SlalomLayout.IsReserved(seed, s, wx, wz) || SectionLayouts.IsReserved(seed, s, wx, wz)
                 || RailLineLayout.IsReserved(seed, s, wx, wz) || CragLayout.IsReserved(seed, s, wx, wz)
-                || AFrameLayout.IsReserved(seed, s, wx, wz);
+                || AFrameLayout.IsReserved(seed, s, wx, wz) || SnowBeltLayout.IsReserved(seed, s, wx, wz);
         }
 
         /// <summary>Metres of couloir wall above the gully floor from which the ground is reserved (IsReservedByTerrain).</summary>
@@ -497,7 +501,8 @@ namespace Shredsquatch.Terrain
         /// from GlacierLayout.FeatureMargin above the glacier on, the cabins and lodges
         /// (StructureLayout), the towns (TownLayout), the lift stations and kickers (LiftLayout),
         /// the slalom courses (SlalomLayout), what the course's sections build (SectionLayouts),
-        /// the long rails (RailLineLayout), the crags (CragLayout) and the A-frame cabins (AFrameLayout). None of those layouts calls back into this.
+        /// the long rails (RailLineLayout), the crags (CragLayout), the A-frame cabins (AFrameLayout) and the snow belts
+        /// (SnowBeltLayout). None of those layouts calls back into this.
         /// </summary>
         public static bool BlocksPark(int seed, TerrainFeatureSettings s, double wx, double wz)
         {
@@ -506,7 +511,7 @@ namespace Shredsquatch.Terrain
                 || TownLayout.IsReserved(seed, s, wx, wz) || LiftLayout.BlocksPark(seed, s, wx, wz)
                 || SlalomLayout.BlocksPark(seed, s, wx, wz) || SectionLayouts.BlocksPark(seed, s, wx, wz)
                 || RailLineLayout.BlocksPark(seed, s, wx, wz) || CragLayout.BlocksPark(seed, s, wx, wz)
-                || AFrameLayout.BlocksPark(seed, s, wx, wz);
+                || AFrameLayout.BlocksPark(seed, s, wx, wz) || SnowBeltLayout.BlocksPark(seed, s, wx, wz);
         }
 
         /// <summary>

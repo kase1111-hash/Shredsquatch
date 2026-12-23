@@ -289,7 +289,7 @@ namespace Shredsquatch.Powerups
             return GlacierLayout.NearCrevasse(terrain.Seed, terrain.Features, x, courseZ, GlacierLayout.KeepOut);
         }
 
-        /// <summary>True inside a cabin's walls, a lodge's footprint, the town's shops, parked cars, lanes and terraces, what the course's sections build, on a crag, in the way through one, or at an A-frame cabin.</summary>
+        /// <summary>True inside a cabin's walls, a lodge's footprint, the town's shops, parked cars, lanes and terraces, what the course's sections build, on a crag, in the way through one, at an A-frame cabin, or at a snow belt's cabin.</summary>
         private bool InBuilding(float x, float z)
         {
             TerrainGenerator terrain = FindTerrain();
@@ -299,7 +299,8 @@ namespace Shredsquatch.Powerups
                 || TownLayout.Blocks(terrain.Seed, terrain.Features, x, courseZ)
                 || SectionLayouts.Blocks(terrain.Seed, terrain.Features, x, courseZ)
                 || CragLayout.IsReserved(terrain.Seed, terrain.Features, x, courseZ)
-                || AFrameLayout.IsReserved(terrain.Seed, terrain.Features, x, courseZ);
+                || AFrameLayout.IsReserved(terrain.Seed, terrain.Features, x, courseZ)
+                || SnowBeltLayout.Blocks(terrain.Seed, terrain.Features, x, courseZ, 2.0);
         }
 
         /// <summary>

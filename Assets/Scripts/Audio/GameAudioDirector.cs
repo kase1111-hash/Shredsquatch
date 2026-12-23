@@ -24,6 +24,7 @@ namespace Shredsquatch.Audio
     {
         public static GameAudioDirector Instance { get; private set; }
 
+        private const float BeltSoundGap = 1.5f;    // a board that hops along a belt does not ring at every touch
         private const float TopSpeedKmh = 120f;
         private const float MinLandingAirtime = 0.25f;   // shorter hops over bumps stay quiet
         private const float HardLandingAirtime = 1.4f;
@@ -82,6 +83,8 @@ namespace Shredsquatch.Audio
         private bool _landPendingClean;
         private int _sketchyFrame = -1;
         private bool _tipping;                 // on a rail and close to coming off it
+        private bool _onBelt;                  // on a snow belt, and when the board last came onto one
+        private float _beltSounded = -10f;
         private bool _squashed;
 
         private AchievementManager _achievements;
@@ -412,6 +415,17 @@ namespace Shredsquatch.Audio
                 ice = (0.15f + 0.45f * speed + 0.3f * carve * carve + (braking ? 0.25f : 0f)) * icy;
                 icePitch = 0.85f + 0.35f * speed + 0.1f * carve;
             }
+
+            // On a snow belt the motor hums instead, higher as it picks the rider up
+            bool belt = grounded && !down && _physics.OnBelt;
+            if (belt && !_onBelt && Time.time - _beltSounded > BeltSoundGap)
+            {
+                _beltSounded = Time.time;
+                Play(SoundId.BeltOn, 0.6f);
+            }
+            _onBelt = belt;
+            if (belt) snow = 0f;
+            audio.SetLoop(AudioLoop.Belt, belt ? 0.35f : 0f, 0.8f + 0.4f * speed);
             audio.SetLoop(AudioLoop.Snow, Mathf.Clamp01(snow), snowPitch);
             audio.SetLoop(AudioLoop.Ice, Mathf.Clamp01(ice), icePitch);
 

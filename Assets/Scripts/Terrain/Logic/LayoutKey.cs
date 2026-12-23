@@ -4,7 +4,7 @@ namespace Shredsquatch.Terrain
 {
     /// <summary>
     /// A seed and all the settings that decide where the other layouts put things, as they stood when asked: what a layout
-    /// that is placed after them (CragLayout, AFrameLayout) keeps its answers under.
+    /// that is placed after them (CragLayout, AFrameLayout, SnowBeltLayout) keeps its answers under.
     /// </summary>
     internal struct LayoutKey : IEquatable<LayoutKey>
     {
@@ -18,7 +18,8 @@ namespace Shredsquatch.Terrain
                 _seed = seed,
                 _flags = (s.Rollers ? 1 : 0) | (s.Chutes ? 2 : 0) | (s.Drops ? 4 : 0) | (s.ParkLines ? 8 : 0) | (s.Cliffs ? 16 : 0)
                     | (s.Runs ? 32 : 0) | (s.Glacier ? 64 : 0) | (s.Structures ? 128 : 0) | (s.Relief ? 256 : 0) | (s.Sections ? 512 : 0)
-                    | (s.RollerGrowth ? 1024 : 0) | (s.Lifts ? 2048 : 0) | (s.Slalom ? 4096 : 0) | (s.RailLines ? 8192 : 0) | (s.AFrames ? 16384 : 0),
+                    | (s.RollerGrowth ? 1024 : 0) | (s.Lifts ? 2048 : 0) | (s.Slalom ? 4096 : 0) | (s.RailLines ? 8192 : 0) | (s.AFrames ? 16384 : 0)
+                    | (s.Crags ? 32768 : 0),
                 _chute = s.ChuteLaneChance, _dropForest = s.DropChanceForest, _dropExtreme = s.DropChanceExtreme,
                 _cliffForest = s.CliffChanceForest, _cliffExtreme = s.CliffChanceExtreme, _park = s.ParkLineChance,
                 _cabin = s.CabinChance, _lodge = s.LodgeChance

@@ -84,7 +84,7 @@ namespace Shredsquatch.Player
             var emission = _snowSpray.emission;
 
             // Bare ice throws up no snow
-            if (_physics.IsGrounded && _physics.CurrentSpeedKmh > 10f && _physics.IceAmount < 0.5f)
+            if (_physics.IsGrounded && _physics.CurrentSpeedKmh > 10f && _physics.IceAmount < 0.5f && !_physics.OnBelt)
             {
                 emission.enabled = true;
 
