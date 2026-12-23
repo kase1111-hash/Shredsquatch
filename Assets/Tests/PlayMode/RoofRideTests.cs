@@ -291,18 +291,21 @@ namespace Shredsquatch.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator RidingIntoACarsEnd_IsStillAWipeout()
+        public IEnumerator RidingIntoACarsEnd_IsStillAWipeout([Values("car", "van")] string what, [Values(60f, 80f, 110f)] float kmh)
         {
             yield return Ready();
-            Stand("car");
-            Put(new Vector3(0f, Street(0, OriginZ - 12) + 0.1f, -12f), 80f);
+            Stand(what);
+            Put(new Vector3(0f, Street(0, OriginZ - 12) + 0.1f, -12f), kmh);
             bool down = false;
+            string way = "";
             for (int i = 0; i < 90 && !down; i++)
             {
                 yield return null;
                 down = _crash.IsDown;
+                Vector3 at = _rider.transform.position;
+                if (i % 3 == 0) way += $" ({at.x:F1}, {at.y - Street(0, OriginZ + at.z):F2}, {at.z:F1})";
             }
-            Assert.IsTrue(down);
+            Assert.IsTrue(down, "went on, x, height over the street, z:" + way);
         }
 
         // One thing in the town's alley, its middle at the chunk's

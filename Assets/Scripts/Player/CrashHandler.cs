@@ -41,6 +41,7 @@ namespace Shredsquatch.Player
         private Collider _touched;
         private bool _touchedIsWall;
         private bool _touchedIsBuilt;           // ground somebody built, not the mountain's snow, a wall or an obstacle
+        private bool _touchedIsVehicle;         // what is ridden over a parked car or the like (a RoofDeck with a spring)
 
         // The face of built ground leant on last, and the way along it that was found open
         private Collider _builtFace;
@@ -300,8 +301,16 @@ namespace Shredsquatch.Player
                     && solid.CompareTag("Untagged") && !IsObstacle(solid.gameObject)
                     && solid.attachedRigidbody == null && solid.GetComponent<TerrainChunk>() == null
                     && !IsGrindLine(solid);
+                RoofDeck deck = _touchedIsBuilt ? RoofDeck.Of(solid) : null;
+                _touchedIsVehicle = deck != null && deck.Bounce > 0f;
             }
-            if (!_touchedIsWall) return face && _touchedIsBuilt && HitBuiltFace(solid, point, normal);
+            if (!_touchedIsWall)
+            {
+                if (!face || !_touchedIsBuilt) return false;
+                if (HitsVehicle(solid, normal)) Impact(point, _physics.CurrentSpeed);
+                else HitBuiltFace(solid, point, normal);
+                return true;
+            }
             if (!face || IsDown || InCrevasse) return true;
 
             Vector3 v = _physics.Velocity;
@@ -334,13 +343,13 @@ namespace Shredsquatch.Player
         /// against it for ever. Its nose turns along the open way (SnowboardPhysics.SlideAlongFace) and a firm
         /// knock costs what a wall's does. Only a rider on the ground, and not one riding the thing itself.
         /// </summary>
-        private bool HitBuiltFace(Collider solid, Vector3 point, Vector3 normal)
+        private void HitBuiltFace(Collider solid, Vector3 point, Vector3 normal)
         {
-            if (!_physics.IsGrounded || _physics.MovementLocked || IsDown || InCrevasse) return true;
-            if (solid == _physics.GroundCollider || _physics.CurrentGrindSurface != null) return true;
+            if (!_physics.IsGrounded || _physics.MovementLocked || IsDown || InCrevasse) return;
+            if (solid == _physics.GroundCollider || _physics.CurrentGrindSurface != null) return;
 
             Vector3 n = Flat(normal).normalized;
-            if (n == Vector3.zero) return true;
+            if (n == Vector3.zero) return;
 
             // The way is looked for when the board first meets the face, and kept while it leans on it
             if (solid != _builtFace || Time.time - _builtTime > BuiltKept)
@@ -358,12 +367,21 @@ namespace Shredsquatch.Player
             float speedKmh = _physics.CurrentSpeedKmh;
             _physics.SlideAlongFace(n, _builtWay);
 
-            if (!Vulnerable || intoKmh <= WallRules.FreeKmh || Time.time - _lastGrazeTime < GrazeCooldown) return true;
+            if (!Vulnerable || intoKmh <= WallRules.FreeKmh || Time.time - _lastGrazeTime < GrazeCooldown) return;
             _lastGrazeTime = Time.time;
             TriggerPowderSpray(point);
             _physics.ApplyBoost((WallRules.SpeedAfter(speedKmh, intoKmh) - speedKmh) / 3.6f);
             OnGraze?.Invoke();
-            return true;
+        }
+
+        // What is ridden over a parked car or a dumpster (RoofDeck with a spring) reaches down its sides to the
+        // solid body, and a board getting over a step meets it first: straight into it is a hit like the body's
+        private bool HitsVehicle(Collider solid, Vector3 normal)
+        {
+            if (!_touchedIsVehicle || IsDown || InCrevasse || !Vulnerable) return false;
+            if (WallRules.IsRidableTop(normal.y) || solid == _physics.GroundCollider) return false;
+            Vector3 n = Flat(normal).normalized, v = _physics.Velocity;
+            return WallRules.Into(v.x, v.z, n.x, n.z) * 3.6f > Constants.Speed.CrashThreshold;
         }
 
         // A ledge or a rail: solid only for a rider who is getting onto it (GrindLineGate)
@@ -424,6 +442,11 @@ namespace Shredsquatch.Player
         public void HandleObstacleHit(GameObject obstacle, Vector3 contactPoint, float currentSpeed)
         {
             if (_physics == null || obstacle == null || !IsObstacle(obstacle)) return;
+            Impact(contactPoint, currentSpeed);
+        }
+
+        private void Impact(Vector3 contactPoint, float currentSpeed)
+        {
             if (!Vulnerable)
             {
                 // Still flashing from the last fall: nothing to pay, but no standing against a tree either
