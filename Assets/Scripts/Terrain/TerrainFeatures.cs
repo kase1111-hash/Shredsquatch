@@ -32,7 +32,7 @@ namespace Shredsquatch.Terrain
         /// <summary>Slalom courses on groomed run segments (SlalomLayout).</summary>
         public bool Slalom = true;
 
-        /// <summary>The long rails, 80 to 120 m (RailLineLayout).</summary>
+        /// <summary>The long rails, 80 to 120 m and about 250 (RailLineLayout).</summary>
         public bool RailLines = true;
 
         /// <summary>Broken ridges of rock beside the way down (CragLayout).</summary>

@@ -7,7 +7,7 @@ namespace Shredsquatch.Terrain
     /// <summary>
     /// The long rails' share of building a chunk (RailLineLayout, RailLineBuilder). A chunk's own
     /// frame only asks which lines start in it; frames that built no chunk then make them, one small
-    /// piece a frame (the plan, the model, drawing it, a grind surface). A line may run up to 120 m on
+    /// piece a frame (the plan, the model, drawing it, a grind surface). A line may run up to 270 m on
     /// over the next chunk down the slope: its heights come from the same snow whether that chunk is
     /// there yet or not, and it goes when the chunk it starts in does. A fault switches the long rails
     /// off with one warning. Nothing here draws from the shared seeded stream.

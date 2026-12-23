@@ -4,8 +4,8 @@ using Shredsquatch.Terrain;
 namespace Shredsquatch.Art
 {
     /// <summary>
-    /// A long rail's model (RailLineSpec, RailLinePlan), the whole line in one go and in the parent's
-    /// frame: the look's own art under the riding line, a packed-snow ramp up to its uphill end and an
+    /// A long rail's model (RailLineSpec, RailLinePlan), the whole line in one go, or a 250 m one in two
+    /// halves so that no frame has all of it to do, and in the parent's frame: the look's own art under the riding line, a packed-snow ramp up to its uphill end and an
     /// orange wand either side of the ramp's foot. Each look is drawn to be known from 60 m away by its
     /// outline and its colour: trunks with root plates and boughs, posts and rails, orange slats, a
     /// rope hung with pennants, a blue fin. The art's top is the riding line itself and nothing in the
@@ -13,14 +13,18 @@ namespace Shredsquatch.Art
     /// </summary>
     public static class RailLineArt
     {
-        /// <summary>The most triangles one line's model has.</summary>
+        /// <summary>The most triangles one model has: an ordinary line, or half a 250 m one.</summary>
         public const int MaxTriangles = 4000;
+
+        /// <summary>A line longer than this (m) is drawn in two halves.</summary>
+        public const double HalvesFrom = 150;
 
         // What every look shares
         private const float Footing = 0.6f;         // how far posts go down into the snow
         private const float RampTop = 0.75f;        // the ramp's half width at the top
         private const float RampOverlap = 1.2f;     // the rail starts this far inside the ramp
         private const float WandHeight = 2.6f, WandAcross = 1.6f;
+        private const float GateAlong = 1f;
 
         private static readonly ArtColor Snow = new ArtColor(0.95f, 0.97f, 1.00f);
         private static readonly ArtColor Orange = new ArtColor(1.00f, 0.42f, 0.06f);
@@ -39,10 +43,17 @@ namespace Shredsquatch.Art
         private static readonly ArtColor Stone = new ArtColor(0.42f, 0.41f, 0.40f);
         private static readonly ArtColor Shingle = new ArtColor(0.30f, 0.17f, 0.13f);
 
+        /// <summary>How many models a line is drawn as.</summary>
+        public static int Parts(RailLinePlan plan) => plan.Length > HalvesFrom ? 2 : 1;
+
         /// <summary>The model of a line, in the frame the spec's Ground and origin are in. The same build every time.</summary>
-        public static ArtModel Build(in RailLineSpec spec, RailLinePlan plan)
+        public static ArtModel Build(in RailLineSpec spec, RailLinePlan plan) => Build(spec, plan, 0, 1);
+
+        /// <summary>The model of one part of a line cut in so many, the uphill one first: they meet at a knot.</summary>
+        public static ArtModel Build(in RailLineSpec spec, RailLinePlan plan, int part, int parts)
         {
-            var line = new Line(spec, plan);
+            int stretches = plan.Count - 1;
+            var line = new Line(spec, plan, stretches * part / parts, stretches * (part + 1) / parts);
             switch (spec.Look)
             {
                 case RailLineLook.FallenTrees: Trees(line); break;
@@ -56,7 +67,8 @@ namespace Shredsquatch.Art
                 case RailLineLook.RoofRidge: Ridge(line); break;
                 default: Logs(line); break;
             }
-            if (plan.RampKnot > 0) Ramp(line);
+            if (plan.RampKnot > 0 && part == 0) Ramp(line);
+            if (spec.Gate && part == 0) Gate(line);
             return line.B.Build();
         }
 
@@ -389,6 +401,20 @@ namespace Shredsquatch.Art
             }
         }
 
+        // The sign over the ramp's foot (RailGateArt)
+        private static void Gate(Line l)
+        {
+            Vec3 on = l.WholeAt(GateAlong, 0f, 0f), f = l.WholeForwardAt(GateAlong);
+            float snow = on.Y - l.WholeOverSnow(GateAlong);
+            l.B.Push().Translate(on.X, snow, on.Z).RotateY((float)(Math.Atan2(f.X, f.Z) * 180.0 / Math.PI));
+            RailGateArt.Add(l.B, (x, z) =>
+            {
+                Vec3 at = l.WholeAt(GateAlong + z, x, 0f);
+                return l.SnowAt(at.X, at.Z, snow) - snow;
+            }, l.Light);
+            l.B.Pop();
+        }
+
         // Upright square posts under the line, one at each end and about spacing apart between, their
         // tops under it by down
         private static void Posts(Line l, float spacing, float width, string part, ArtColor color, float down, ArtTexture texture = ArtTexture.None)
@@ -474,25 +500,31 @@ namespace Shredsquatch.Art
             private readonly float[] _along;
             private readonly RailLineSpec _spec;
 
-            public Line(in RailLineSpec spec, RailLinePlan plan)
+            // The knots from first to last are this part's
+            private readonly int _first;
+
+            public Line(in RailLineSpec spec, RailLinePlan plan, int first, int last)
             {
                 _spec = spec;
                 Plan = plan;
                 Light = spec.Light;
-                Variant = spec.Variant;
+                Variant = spec.Variant + first;
+                _first = first;
                 B = new ModelBuilder("RailLine" + spec.Look);
-                _knots = new Vec3[plan.Count];
-                _along = new float[plan.Count];
-                for (int i = 0; i < plan.Count; i++)
+                int count = last - first + 1;
+                _knots = new Vec3[count];
+                _along = new float[count];
+                for (int i = 0; i < count; i++)
                 {
-                    _knots[i] = new Vec3((float)(plan.X[i] - spec.OriginX), (float)plan.Y[i], (float)(plan.Z[i] - spec.OriginZ));
+                    int k = first + i;
+                    _knots[i] = new Vec3((float)(plan.X[k] - spec.OriginX), (float)plan.Y[k], (float)(plan.Z[k] - spec.OriginZ));
                     if (i == 0) continue;
                     Vec3 d = _knots[i] - _knots[i - 1];
                     _along[i] = _along[i - 1] + (float)Math.Sqrt(d.X * d.X + d.Z * d.Z);
                 }
-                RampEnd = _along[plan.RampKnot];
+                RampEnd = first == 0 ? _along[plan.RampKnot] : 0f;
                 _start = Math.Max(0f, RampEnd - RampOverlap);
-                Length = _along[plan.Count - 1] - _start;
+                Length = _along[count - 1] - _start;
             }
 
             /// <summary>Calls draw for each straight stretch of the rail from s to t: its two ends, and where they are.</summary>
@@ -558,7 +590,13 @@ namespace Shredsquatch.Art
                 if (_spec.Ground != null) return Math.Max(0f, p.Y - (float)_spec.Ground(p.X + _spec.OriginX, p.Z + _spec.OriginZ));
 
                 int i = Stretch(along);
-                return Math.Max(0f, (float)(Plan.Y[i] - Plan.Snow[i]));
+                return Math.Max(0f, (float)(Plan.Y[_first + i] - Plan.Snow[_first + i]));
+            }
+
+            /// <summary>The snow's height at a place of the parent's frame, or otherwise where the spec knows none.</summary>
+            public float SnowAt(float x, float z, float otherwise)
+            {
+                return _spec.Ground != null ? (float)_spec.Ground(x + _spec.OriginX, z + _spec.OriginZ) : otherwise;
             }
 
             private int Stretch(float along)

@@ -534,12 +534,33 @@ namespace Shredsquatch.Terrain
         }
 
         /// <summary>
-        /// The lake's long grind lines whose top end stands in the rectangle, added to output: none are laid yet. Their
-        /// place is the RailSlot area, 250 m from its StartZ to its EndZ down its CentreX.
+        /// The lake's long grind lines whose top end stands in the rectangle, added to output: one to a lake, a
+        /// rope with pennants down the middle of the RailSlot area, from thick ice over the first thin field to
+        /// thick ice again.
         /// </summary>
         public static void RailLines(int seed, TerrainFeatureSettings s, double minX, double minZ, double maxX, double maxZ, List<RailLineSpec> output)
         {
+            if (!On(s) || output == null) return;
+            CyclesIn(minZ, maxZ, out int first, out int last);
+            for (int cycle = first; cycle <= last; cycle++)
+            {
+                double top = CourseMap.SectionStart(CourseSection.Lake, cycle);
+                if (minZ >= top + CourseMap.LakeLength || maxZ <= top) continue;
+                for (int lane = LaneOf(minX); lane <= LaneOf(maxX); lane++)
+                {
+                    foreach (LakeArea a in PlanAt(seed, cycle, lane).Areas)
+                    {
+                        if (a.Kind != LakeAreaKind.RailSlot || !In(a.CentreX, a.StartZ + RailInset, minX, minZ, maxX, maxZ)) continue;
+                        RailLineSpec line = RailLineSpec.Straight(RailLineLook.RopeLine, a.CentreX, a.StartZ + RailInset, a.CentreX, a.EndZ - RailInset);
+                        LongRailSupers.Dress(ref line, cycle * 31 + lane & 0x7FFF);
+                        output.Add(line);
+                    }
+                }
+            }
         }
+
+        // The rail's ends stand this far inside their area
+        private const double RailInset = 1;
 
         #endregion
 
