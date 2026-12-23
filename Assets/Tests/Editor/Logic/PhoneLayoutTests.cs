@@ -127,7 +127,8 @@ namespace Shredsquatch.Tests.Editor
                 MenuLayout.BuildDisplay(format),
                 MenuLayout.BuildReceipt(format), MenuLayout.BuildCredits(format),
                 MenuLayout.BuildGear(format), MenuLayout.BuildHat(format),
-                MenuLayout.BuildTint(format), MenuLayout.BuildPicture(format)
+                MenuLayout.BuildTint(format), MenuLayout.BuildPicture(format),
+                MenuLayout.BuildClothes(format)
             };
         }
 
@@ -141,7 +142,8 @@ namespace Shredsquatch.Tests.Editor
                 MenuLayout.BuildDisplay(format, phone),
                 MenuLayout.BuildReceipt(format, phone), MenuLayout.BuildCredits(format, phone),
                 MenuLayout.BuildGear(format, phone), MenuLayout.BuildHat(format, phone),
-                MenuLayout.BuildTint(format, phone), MenuLayout.BuildPicture(format, phone)
+                MenuLayout.BuildTint(format, phone), MenuLayout.BuildPicture(format, phone),
+                MenuLayout.BuildClothes(format, phone)
             };
         }
 
@@ -166,6 +168,7 @@ namespace Shredsquatch.Tests.Editor
                 case "Credits": return MenuLayout.CreditsItems;
                 case "Gear": return MenuLayout.GearItems;
                 case "Hat": return MenuLayout.HatItems;
+                case "Clothes": return MenuLayout.ClothesItems;
                 case "Tint": return MenuLayout.TintItems;
                 case "Picture": return MenuLayout.PictureItems;
                 default: return MenuLayout.SettingsItems;
@@ -322,6 +325,7 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(Placement(MenuLayout.BuildHat()), Placement(wideMenus[8]));
             Assert.AreEqual(Placement(MenuLayout.BuildTint()), Placement(wideMenus[9]));
             Assert.AreEqual(Placement(MenuLayout.BuildPicture()), Placement(wideMenus[10]));
+            Assert.AreEqual(Placement(MenuLayout.BuildClothes()), Placement(wideMenus[11]));
 
             // ...and the HUD's format builders are its versions for anything but a phone
             Assert.AreEqual(Placement(HudLayout.Build(UiFormat.Wide)), Placement(HudLayout.Build(UiFormat.Wide, false)));
@@ -673,6 +677,7 @@ namespace Shredsquatch.Tests.Editor
                 { "Credits", new[] { MenuLayout.CreditsNavHint } },
                 { "Gear", new[] { MenuLayout.GearNavHint, MenuLayout.GearHint } },
                 { "Hat", new[] { MenuLayout.HatNavHint, MenuLayout.HatHint } },
+                { "Clothes", new[] { MenuLayout.ClothesNavHint, MenuLayout.ClothesHint } },
                 { "Tint", new[] { MenuLayout.TintNavHint, MenuLayout.TintHint } },
                 { "Picture", new[] { MenuLayout.PicNavHint, MenuLayout.PicHint } }
             };

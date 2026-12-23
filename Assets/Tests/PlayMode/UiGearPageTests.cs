@@ -17,7 +17,7 @@ using Object = UnityEngine.Object;
 namespace Shredsquatch.Tests.PlayMode
 {
     /// <summary>
-    /// The four gear pages by the keys, a gamepad and a finger: every choice and colour can be reached with
+    /// The five gear pages by the keys, a gamepad and a finger: every choice and colour can be reached with
     /// each, a picture is fitted and kept, and by whatever road the picture page is left the board shows
     /// what the settings say again.
     /// </summary>
@@ -88,9 +88,12 @@ namespace Shredsquatch.Tests.PlayMode
         private BoardTop _top;
         private BoardBase _base;
         private HatStyle _hat;
+        private JacketStyle _jacket;
+        private PantsStyle _pants;
+        private RiderSkinType _skin;
         private string _topFit, _baseFit;
-        private readonly uint[] _colours = new uint[8];
-        private readonly bool[] _picked = new bool[8];
+        private readonly uint[] _colours = new uint[Slots.Length];
+        private readonly bool[] _picked = new bool[Slots.Length];
 
         [SetUp]
         public override void Setup()
@@ -101,6 +104,10 @@ namespace Shredsquatch.Tests.PlayMode
             _top = GearSettings.Top;
             _base = GearSettings.Base;
             _hat = GearSettings.Hat;
+            _jacket = GearSettings.Jacket;
+            _pants = GearSettings.Pants;
+            _skin = GameSettings.RiderSkin;
+            GameSettings.RiderSkin = RiderSkinType.Classic;
             _topFit = GearSettings.TopFit;
             _baseFit = GearSettings.BaseFit;
             for (int i = 0; i < Slots.Length; i++)
@@ -153,6 +160,9 @@ namespace Shredsquatch.Tests.PlayMode
             GearSettings.Top = _top;
             GearSettings.Base = _base;
             GearSettings.Hat = _hat;
+            GearSettings.Jacket = _jacket;
+            GearSettings.Pants = _pants;
+            GameSettings.RiderSkin = _skin;
             GearSettings.TopFit = _topFit;
             GearSettings.BaseFit = _baseFit;
             for (int i = 0; i < Slots.Length; i++)
@@ -230,6 +240,61 @@ namespace Shredsquatch.Tests.PlayMode
             Assert.AreEqual(GearText.HatHint(GearSettings.Hat), Words(MenuLayout.GearHint));
             yield return Tap(_keyboard.escapeKey);
             Assert.IsTrue(IsUp(MenuLayout.TitlePlay));
+        }
+
+        [UnityTest]
+        public IEnumerator TheClothes_ByTheKeysAlone()
+        {
+            yield return null;
+            Click(MenuLayout.TitleGear);
+            for (int i = 0; i < 4; i++) yield return Tap(_keyboard.downArrowKey);
+            yield return Tap(_keyboard.rightArrowKey);
+            Assert.AreEqual(GearText.ClothesHint, Words(MenuLayout.GearHint), "beside the hat");
+            yield return Tap(_keyboard.enterKey);
+            Assert.IsTrue(IsUp(MenuLayout.ClothesJacket));
+
+            yield return Tap(_keyboard.rightArrowKey);
+            Assert.AreEqual(Gear.Next(JacketStyle.Classic, 1), GearSettings.Jacket);
+            StringAssert.Contains(GearText.Jacket(GearSettings.Jacket), Words(MenuLayout.ClothesJacket + MenuLayout.ValueSuffix));
+            Assert.AreEqual(GearText.JacketHint(GearSettings.Jacket), Words(MenuLayout.ClothesHint));
+            Assert.AreEqual(GearText.Clothes(GearSettings.Jacket, PantsStyle.Classic), Words(MenuLayout.ClothesCaption));
+
+            yield return Tap(_keyboard.downArrowKey);
+            yield return Tap(_keyboard.downArrowKey);
+            yield return Tap(_keyboard.enterKey);
+            Assert.AreEqual(GearText.ColourTitle(GearSlot.JacketTrim), Words(MenuLayout.TintTitle));
+            yield return Tap(_keyboard.rightArrowKey);
+            Assert.IsTrue(GearSettings.HasColor(GearSlot.JacketTrim));
+            yield return Tap(_keyboard.escapeKey);
+            Assert.AreEqual(GearText.ColourHint(GearSlot.JacketTrim, true), Words(MenuLayout.ClothesHint), "the cursor is where it left");
+
+            // The Classic pants are of one colour: their trim says so, and opens nothing
+            for (int i = 0; i < 3; i++) yield return Tap(_keyboard.downArrowKey);
+            yield return Tap(_keyboard.enterKey);
+            Assert.IsTrue(IsUp(MenuLayout.ClothesPants));
+            Assert.AreEqual(GearText.NoTrimHint, Words(MenuLayout.ClothesHint));
+            yield return Tap(_keyboard.upArrowKey);
+            yield return Tap(_keyboard.upArrowKey);
+            yield return Tap(_keyboard.leftArrowKey);
+            Assert.AreEqual(Gear.Next(PantsStyle.Classic, -1), GearSettings.Pants);
+            Click(MenuLayout.ClothesPantsTrim);
+            Assert.AreEqual(GearText.ColourTitle(GearSlot.PantsTrim), Words(MenuLayout.TintTitle));
+
+            for (int i = 0; i < 2; i++) yield return Tap(_keyboard.escapeKey);
+            Assert.IsTrue(IsUp(MenuLayout.GearTop));
+            Assert.AreEqual(GearText.ClothesHint, Words(MenuLayout.GearHint));
+        }
+
+        [UnityTest]
+        public IEnumerator AnotherOutfit_SaysThatItKeepsItsClothes()
+        {
+            GameSettings.RiderSkin = RiderSkinType.SpikyMerc;
+            yield return null;
+            Click(MenuLayout.TitleGear);
+            Click(MenuLayout.GearClothes);
+            Assert.AreEqual(GearText.ClothesWaitHint, Words(MenuLayout.ClothesHint));
+            RiderSkinDefinition merc = Cosmetics.RiderSkin(RiderSkinType.SpikyMerc);
+            Assert.AreEqual(GearText.ClothesCaption(merc, string.Empty), Words(MenuLayout.ClothesCaption));
         }
 
         [UnityTest]

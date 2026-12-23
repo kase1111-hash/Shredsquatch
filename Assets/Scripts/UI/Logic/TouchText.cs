@@ -39,6 +39,7 @@ namespace Shredsquatch.UI
         public const string CreditsNav = "Hold the screen to go faster";
         public const string GearNav = "Tap < or > to change a design, a colour to mix your own";
         public const string HatNav = "Tap < or > to change the hat, a colour to mix your own";
+        public const string ClothesNav = "Tap < or > to change a style, a colour to mix your own";
         public const string TintNav = "Drag on the wheel and along the bars";
         public const string PictureNav = "USE IT keeps the picture      CANCEL leaves the board as it was";
         public const string SettingsNav = "Tap < or > to change a setting, or a bar's left or right side";
@@ -61,7 +62,7 @@ namespace Shredsquatch.UI
         public static readonly string[] Footers =
         {
             TitleControls, TitleToyControls, TitleNav, PauseNav, ResultsNav, SettingsNav, ReceiptNav, CreditsNav,
-            GearNav, HatNav, TintNav, PictureNav
+            GearNav, HatNav, ClothesNav, TintNav, PictureNav
         };
 
         /// <summary>What the rows that take two taps say after the first, for checks on them.</summary>

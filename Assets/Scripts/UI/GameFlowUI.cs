@@ -40,6 +40,7 @@ namespace Shredsquatch.UI
             Credits,
             Gear,
             Hat,
+            Clothes,
             Tint,
             Picture
         }
@@ -274,6 +275,7 @@ namespace Shredsquatch.UI
             AddScreen(Page.Credits, PageLayout(Page.Credits, _format, _phone), MenuLayout.CreditsItems);
             AddScreen(Page.Gear, PageLayout(Page.Gear, _format, _phone), MenuLayout.GearItems);
             AddScreen(Page.Hat, PageLayout(Page.Hat, _format, _phone), MenuLayout.HatItems);
+            AddScreen(Page.Clothes, PageLayout(Page.Clothes, _format, _phone), MenuLayout.ClothesItems);
             AddScreen(Page.Tint, PageLayout(Page.Tint, _format, _phone), MenuLayout.TintItems);
             AddScreen(Page.Picture, PageLayout(Page.Picture, _format, _phone), MenuLayout.PictureItems);
             PlaceEndingPages();
@@ -405,6 +407,7 @@ namespace Shredsquatch.UI
                 case Page.Credits: return MenuLayout.BuildCredits(format, phone);
                 case Page.Gear: return MenuLayout.BuildGear(format, phone);
                 case Page.Hat: return MenuLayout.BuildHat(format, phone);
+                case Page.Clothes: return MenuLayout.BuildClothes(format, phone);
                 case Page.Tint: return MenuLayout.BuildTint(format, phone);
                 case Page.Picture: return MenuLayout.BuildPicture(format, phone, PicturePicker.Source.HasFolder);
                 default: return null;
@@ -495,6 +498,7 @@ namespace Shredsquatch.UI
                     break;
                 case Page.Gear:
                 case Page.Hat:
+                case Page.Clothes:
                 case Page.Tint:
                 case Page.Picture:
                     RefreshGearPage();
@@ -1058,6 +1062,7 @@ namespace Shredsquatch.UI
             SetControlHint(Page.Credits, MenuLayout.CreditsNavHint, TouchText.CreditsNav, touch);
             SetControlHint(Page.Gear, MenuLayout.GearNavHint, TouchText.GearNav, touch);
             SetControlHint(Page.Hat, MenuLayout.HatNavHint, TouchText.HatNav, touch);
+            SetControlHint(Page.Clothes, MenuLayout.ClothesNavHint, TouchText.ClothesNav, touch);
             SetControlHint(Page.Tint, MenuLayout.TintNavHint, TouchText.TintNav, touch);
             SetControlHint(Page.Picture, MenuLayout.PicNavHint, TouchText.PictureNav, touch);
         }
@@ -1560,6 +1565,7 @@ namespace Shredsquatch.UI
                     break;
                 case Page.Gear:
                 case Page.Hat:
+                case Page.Clothes:
                 case Page.Tint:
                 case Page.Picture:
                     BackFromGear();

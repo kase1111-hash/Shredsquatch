@@ -40,6 +40,7 @@ namespace Shredsquatch.Tests.Editor
                 MenuLayout.BuildCredits(),
                 MenuLayout.BuildGear(),
                 MenuLayout.BuildHat(),
+                MenuLayout.BuildClothes(),
                 MenuLayout.BuildTint(),
                 MenuLayout.BuildPicture()
             };
@@ -426,6 +427,7 @@ namespace Shredsquatch.Tests.Editor
             AssertMenuItems(MenuLayout.BuildCredits(), MenuLayout.CreditsItems);
             AssertMenuItems(MenuLayout.BuildGear(), MenuLayout.GearItems);
             AssertMenuItems(MenuLayout.BuildHat(), MenuLayout.HatItems);
+            AssertMenuItems(MenuLayout.BuildClothes(), MenuLayout.ClothesItems);
             AssertMenuItems(MenuLayout.BuildTint(), MenuLayout.TintItems);
             AssertMenuItems(MenuLayout.BuildPicture(), MenuLayout.PictureItems);
         }
@@ -464,6 +466,7 @@ namespace Shredsquatch.Tests.Editor
             AssertTextsClearOfItems(MenuLayout.BuildCredits(), MenuLayout.CreditsItems);
             AssertTextsClearOfItems(MenuLayout.BuildGear(), MenuLayout.GearItems);
             AssertTextsClearOfItems(MenuLayout.BuildHat(), MenuLayout.HatItems);
+            AssertTextsClearOfItems(MenuLayout.BuildClothes(), MenuLayout.ClothesItems);
             AssertTextsClearOfItems(MenuLayout.BuildTint(), MenuLayout.TintItems);
             AssertTextsClearOfItems(MenuLayout.BuildPicture(), MenuLayout.PictureItems);
         }
