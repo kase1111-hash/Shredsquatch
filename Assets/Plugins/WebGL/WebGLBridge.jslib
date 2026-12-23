@@ -133,6 +133,13 @@ mergeInto(LibraryManager.library, {
         return was ? 1 : 0;
     },
 
+    // Leaves a line on the page saying what the game is doing, for a page that keeps a crash log: a
+    // tab the browser closes for want of memory says nothing itself, so the page needs the last
+    // word from before. Only this page sees it.
+    NoteState: function(linePtr) {
+        window.shredsquatchState = UTF8ToString(linePtr);
+    },
+
     // Draws at most limit frames a second, 0 for as many as the screen shows. The engine draws once
     // for each frame of the screen whatever rate the game asks for, so on a faster screen some of
     // them are passed over here: when the main loop asks for its next frame, it is only called at

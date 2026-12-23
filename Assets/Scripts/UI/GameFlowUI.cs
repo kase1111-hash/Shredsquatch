@@ -549,7 +549,7 @@ namespace Shredsquatch.UI
             AppendAchievementCount(_builder);
             view.SetText(MenuLayout.TitleRecordValues, _builder.ToString());
 
-            view.SetText(MenuLayout.TitleNextUnlock, progress.TryGetNextUnlock(out DistanceUnlock next)
+            view.SetText(MenuLayout.TitleNextUnlock, gm.RunCutShort ? RunEndText.CutShort : progress.TryGetNextUnlock(out DistanceUnlock next)
                 ? "NEXT UNLOCK: " + next.Description + " at " + UiText.Whole(next.DistanceKm) + " km"
                 : "Everything unlocked. The mountain is yours.");
 

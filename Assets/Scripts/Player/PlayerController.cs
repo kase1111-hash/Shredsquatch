@@ -577,8 +577,10 @@ namespace Shredsquatch.Player
         /// </summary>
         public void AttemptRecovery()
         {
-            // Reset to last safe position
-            TeleportTo(_lastSafePosition, _lastSafeRotation);
+            // Reset to last safe position, unless the game manager's recovery has gone back to the title:
+            // the rider is at the start then, and the last safe place is far down a mountain that is gone
+            GameManager game = GameManager.Instance;
+            if (game == null || game.CurrentState != GameState.MainMenu) TeleportTo(_lastSafePosition, _lastSafeRotation);
 
             // Reset physics state
             if (_physics != null)

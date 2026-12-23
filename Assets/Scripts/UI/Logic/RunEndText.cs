@@ -9,6 +9,9 @@ namespace Shredsquatch.UI
     /// </summary>
     public static class RunEndText
     {
+        /// <summary>On the title, when a fault made the game end the run by itself.</summary>
+        public const string CutShort = "Something went wrong and the run had to end.";
+
         public static string Title(RunEndReason reason)
         {
             return reason switch

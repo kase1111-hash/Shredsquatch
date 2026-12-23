@@ -67,6 +67,12 @@ namespace Shredsquatch.Core
         /// </summary>
         public bool MenuOwnsPause { get; set; }
 
+        /// <summary>
+        /// The last run was given up by the game after a fault rather than by the rider, which the title
+        /// then says. Until the next run starts.
+        /// </summary>
+        public bool RunCutShort { get; private set; }
+
         // Events
         public event Action<GameState> OnStateChanged;
         public event Action<float> OnDistanceChanged;
@@ -188,6 +194,7 @@ namespace Shredsquatch.Core
             _runRecorded = false;
             _bestBeaten = false;
             LastSale = CoffeeSale.None;
+            RunCutShort = false;
 
             // Every run starts where the world began, before anyone hears that one has started
             CourseOrigin.Reset();
@@ -513,6 +520,7 @@ namespace Shredsquatch.Core
             {
                 // Bank whatever the interrupted run achieved (this also saves)
                 SafeExecution.Try(() => RecordRun(RunEndReason.Quit), "RecoveryRecord");
+                RunCutShort = true;
 
                 // The world goes back to where it began before anyone hears of the title
                 CourseOrigin.Reset();

@@ -329,25 +329,57 @@ namespace Shredsquatch.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator MultipleErrors_TriggerRecoveryAtThreshold()
+        public IEnumerator LoggedErrors_DoNotEndTheRun()
         {
-            // This tests the threshold-based recovery trigger
-            // Default is 5 errors within 10 seconds
-
-            bool recoveryStarted = false;
-            _errorManager.OnRecoveryStarted += () => recoveryStarted = true;
-
-            // Simulate multiple exceptions through the handler
-            for (int i = 0; i < 6; i++)
+            _gameManager.StartRun(GameMode.Standard);
+            LogAssert.ignoreFailingMessages = true;
+            try
             {
-                _errorManager.HandleException(new Exception($"Error {i}"), "TestError");
+                for (int i = 0; i < 40; i++)
+                {
+                    Debug.LogError("An engine error that harms nobody");
+                    yield return new WaitForSecondsRealtime(0.08f);
+                }
+            }
+            finally
+            {
+                LogAssert.ignoreFailingMessages = false;
             }
 
-            yield return null;
+            Assert.AreEqual(GameState.Playing, _gameManager.CurrentState);
+            Assert.IsFalse(_gameManager.RunCutShort);
+        }
 
-            // Recovery should have been triggered
-            // Note: Actual behavior depends on timing and configuration
-            Assert.IsNotNull(_errorManager);
+        [UnityTest]
+        public IEnumerator AFaultThatGoesOn_EndsTheRunAndSaysSo_AHandfulAtOnceDoesNot()
+        {
+            int recoveries = 0;
+            _errorManager.OnRecoveryStarted += () => recoveries++;
+            _gameManager.StartRun(GameMode.Standard);
+
+            for (int i = 0; i < 6; i++) _errorManager.HandleException(new Exception($"Error {i}"), "TestError");
+            yield return null;
+            Assert.AreEqual(0, recoveries, "six at one moment");
+            Assert.AreEqual(GameState.Playing, _gameManager.CurrentState);
+
+            for (int i = 0; i < 30 && recoveries == 0; i++)
+            {
+                yield return new WaitForSecondsRealtime(0.1f);
+                _errorManager.HandleException(new Exception("It goes on"), "TestError");
+            }
+            Assert.AreEqual(1, recoveries, "three seconds of them");
+            Assert.AreEqual(GameState.MainMenu, _gameManager.CurrentState);
+            Assert.IsTrue(_gameManager.RunCutShort, "the title has to say what happened");
+
+            for (int i = 0; i < 30; i++)
+            {
+                yield return new WaitForSecondsRealtime(0.1f);
+                _errorManager.HandleException(new Exception("It still goes on"), "TestError");
+            }
+            Assert.AreEqual(1, recoveries, "not again so soon");
+
+            _gameManager.StartRun(GameMode.Standard);
+            Assert.IsFalse(_gameManager.RunCutShort);
         }
     }
 }

@@ -207,6 +207,7 @@ Key test files:
 - `PitchLadderTests.cs` (Edit Mode, engine-free) - Coin and combo pitch steps stay in key, and match the notes the synth plays
 - `TerrainStreamingTests.cs` - Chunk loading/unloading, and the mountain being rebuilt for a new run
 - `ErrorRecoveryTests.cs` - Safe execution and recovery
+- `ColliderMeshTests.cs` - Every collider mesh down a whole cycle is one a built player can use
 - `MenuReturnTests.cs` - Going back to the title resets the rider to the start line without starting or re-recording a run
 - `CosmeticsApplyTests.cs` - The skin and trail picked in Settings reach the Sasquatch and the board; a locked choice shows as the default
 - `ThrowProjectileTests.cs` - A snowball thrown at a target in the physics scene reaches it, calls `OnShot` once and is reported once as a hit; a target moved by its transform is met where it is
@@ -575,8 +576,15 @@ ending: `GhostSecrecyTests` fails if the README or the changelog names it, but c
   run before the rider moves, the ghost would shake by a frame's travel (`RunClockOrderTests`).
 
 ### Error Handling
-- `ErrorRecoveryManager` counts every logged error and resets the run after 5 in 10 s,
-  so nothing may throw or `Debug.LogError` every frame
+- `ErrorRecoveryManager` counts exceptions, and when they go on (5 or more in 10 s, at least 2 s from the
+  first to the last: `RecoveryRule`) it ends the run and goes back to the title, which then says so
+  (`GameManager.RunCutShort`). At most once a minute and three times a session. An error that is only
+  logged, the engine's own included, never ends a run
+- A mesh for a `MeshCollider` must stay readable: `ArtMeshFactory.BuildMesh(..., forCollider: true)`.
+  Without it the Editor works and a built player has no collider and logs an error, so only a browser
+  run or `ColliderMeshTests` shows it
+- `SessionNotes` leaves a line on the web page every two seconds saying what the game is doing, for the
+  play page's crash log
 - Use `ErrorRecoveryManager.SafeExecute()` for critical operations
 - Implement `IRecoverable` interface for components that can recover from errors
 - Try-catch patterns in critical systems

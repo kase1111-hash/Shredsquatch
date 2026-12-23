@@ -117,8 +117,11 @@ namespace Shredsquatch.Procedural
         /// <summary>
         /// A part as a mesh of its own, with the part's own normals and with UVs when it has some or when
         /// it has a texture to be laid on it. The caller owns it.
+        /// A mesh that is only drawn gives its copy in memory up. One that a MeshCollider is made from has
+        /// to keep it (forCollider): without it a player cannot make the collider and logs an engine error
+        /// each time, while the Editor makes it all the same, so nothing shows there.
         /// </summary>
-        public static Mesh BuildMesh(string name, ArtPart part)
+        public static Mesh BuildMesh(string name, ArtPart part, bool forCollider = false)
         {
             int count = part.Vertices.Count;
             var vertices = new Vector3[count];
@@ -142,7 +145,7 @@ namespace Shredsquatch.Procedural
             if (uvs != null) mesh.uv = uvs;
             mesh.triangles = triangles;
             mesh.RecalculateBounds();
-            mesh.UploadMeshData(true);
+            if (!forCollider) mesh.UploadMeshData(true);
             return mesh;
         }
 
