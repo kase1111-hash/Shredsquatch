@@ -147,7 +147,10 @@ namespace Shredsquatch.Tests.Editor
                 float nose = CarArt.Length[shape] * 0.5f - 0.3f;
                 Assert.IsTrue(Down(Local(car.X, foot + 6, car.Z + nose), out RaycastHit bonnet));
                 Assert.AreSame(decks.gameObject, bonnet.collider.gameObject, "the bonnet is ridden");
-                Assert.AreEqual(ground(car.X, car.Z + nose) + CarDeck.HeightAt(shape, nose), bonnet.point.y, 0.15f);
+                // It is tipped with the street, so that what is over the snow leans downhill: where on the car the ray comes down
+                float tip = Mathf.Atan(Grade), at = nose;
+                for (int i = 0; i < 8; i++) at = (nose - CarDeck.HeightAt(shape, at) * Mathf.Sin(tip)) / Mathf.Cos(tip);
+                Assert.AreEqual(foot + CarDeck.HeightAt(shape, at) * Mathf.Cos(tip) - at * Mathf.Sin(tip), bonnet.point.y, 0.05f);
 
                 if (!car.Ramp) continue;
                 ramps++;
@@ -207,7 +210,7 @@ namespace Shredsquatch.Tests.Editor
             Build(items, out TownBuilder.TownSolids solids);
             Func<double, double, float> ground = Ground();
 
-            int shops = 0, ramps = 0;
+            int shops = 0, ramps = 0, joined = 0;
             foreach (TownItem item in items)
             {
                 if (item.Kind == TownItemKind.Shop)
@@ -233,16 +236,20 @@ namespace Shredsquatch.Tests.Editor
                     Assert.AreEqual(solids.Ground, deck.collider.gameObject, "the ramp is ridden");
                     Assert.AreEqual(mid.y, deck.point.y, 0.05f);
 
-                    // Past its lip, the shop's eaves, just under it
+                    // Past its lip, the shop's eaves, just under it (unless the shop is the next chunk's to build)
+                    double end = item.Z + item.Length * 0.5 + 1;
+                    ramps++;
+                    if (!items.Exists(i => i.Kind == TownItemKind.Shop && Math.Abs(i.X - item.X) < 8 && Math.Abs(i.Z - end) < i.Length * 0.5)) continue;
+                    joined++;
                     Vector3 lip = (Vec(d.LipLeft) + Vec(d.LipRight)) * 0.5f;
                     Assert.IsTrue(Down(lip + new Vector3(0f, 5f, 0.1f), out RaycastHit eaves));
                     Assert.AreEqual(solids.Ground, eaves.collider.gameObject);
                     Assert.That(lip.y - eaves.point.y, Is.InRange(-0.15f, 0.1f), "no step onto the roof");
-                    ramps++;
                 }
             }
             Assert.Greater(shops, 40);
             Assert.Greater(ramps, 0);
+            Assert.Greater(joined, 0);
         }
 
         [Test]
