@@ -20,6 +20,10 @@ namespace Shredsquatch.Modes
 
         // A bound off a corner rises at most this share of its radius
         private const float Bound = 0.12f;
+
+        // And it is never further than this share of its radius clear of the snow, as a flat side can come round under it
+        // while it is up; only one that was thrown is
+        private const float Clearance = 0.3f;
         private const float Gravity = 9.81f;
 
         /// <summary>Its rotation.</summary>
@@ -32,6 +36,7 @@ namespace Shredsquatch.Modes
         public float Rise;
 
         private float _lean;        // how much of its axis points along its way
+        private bool _thrown;       // off the snow by Throw, until it is down again
 
         /// <summary>A rock at rest on the snow, turned as its seed has it: anyhow about its long axis, which lies nearly across its way (travelX, travelZ).</summary>
         public void Begin(int seed, float travelX, float travelZ)
@@ -48,6 +53,7 @@ namespace Shredsquatch.Modes
             Turn(Vec3.Up, yaw + random.Range(-0.25f, 0.25f));
             Height = 0f;
             Rise = 0f;
+            _thrown = false;
         }
 
         /// <summary>
@@ -78,18 +84,30 @@ namespace Shredsquatch.Modes
                 Rise -= Gravity * dt;
                 Height += Rise * dt;
             }
-            if (Height > stands && before > 0f) return;
+            if (Height > stands && before > 0f)
+            {
+                float highest = stands + Clearance * radius;
+                if (!_thrown && Height > highest)
+                {
+                    Height = highest;
+                    Rise = Math.Min(0f, Rise);
+                }
+                return;
+            }
 
             // On the snow: up with the corner under it, and off it if that is quick enough
             float most = MathF.Sqrt(2f * Gravity * Bound * radius);
             Rise = dt > 0f && before > 0f ? Math.Max(0f, Math.Min(most, (stands - before) / dt)) : 0f;
             Height = stands;
+            _thrown = false;
         }
 
         /// <summary>Thrown up off the snow at rise m/s (it has landed off a wall).</summary>
         public void Throw(float rise)
         {
-            if (rise > Rise) Rise = rise;
+            if (rise <= Rise) return;
+            Rise = rise;
+            _thrown = true;
         }
 
         /// <summary>How high its middle is when its lowest corner stands on a slope of this normal (m, straight up).</summary>

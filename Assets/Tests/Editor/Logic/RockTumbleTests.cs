@@ -55,7 +55,7 @@ namespace Shredsquatch.Tests.Editor
                             most = Math.Max(most, clear);
                             if (clear < 0.01f * radius) down++;
                         }
-                        Assert.Less(most, 0.7f * radius, $"rock {variant} of {radius} m flies");
+                        Assert.Less(most, 0.31f * radius, $"rock {variant} of {radius} m flies");
                         Assert.Greater(down, 60, $"rock {variant} of {radius} m is on the snow a good part of the time");
                     }
                 }
