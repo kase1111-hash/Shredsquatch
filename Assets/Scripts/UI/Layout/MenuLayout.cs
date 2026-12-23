@@ -19,19 +19,21 @@ namespace Shredsquatch.UI.Layout
     {
         // Title
         public const string TitlePlay = "titlePlay";
+        public const string TitleDifficulty = "titleDifficulty";
         public const string TitleMode = "titleMode";
         public const string TitleSettings = "titleSettings";
         public const string TitleQuit = "titleQuit";
         public const string TitleModeHint = "titleModeHint";
         public const string TitleNextUnlock = "titleNextUnlock";
         public const string TitleRecordValues = "titleRecordValues";
+        public const string TitleBoardTitle = "titleBoardTitle";
         public const string TitleBoardRuns = "titleBoardRuns";
         public const string TitleBoardModes = "titleBoardModes";
         public const string TitleVersion = "titleVersion";
         public const string TitleControls = "titleControls";
         public const string TitleToyControls = "titleToyControls";
         public const string TitleNavHint = "titleNavHint";
-        public static readonly string[] TitleItems = { TitlePlay, TitleMode, TitleGear, TitleSettings, TitleQuit };
+        public static readonly string[] TitleItems = { TitlePlay, TitleDifficulty, TitleMode, TitleGear, TitleSettings, TitleQuit };
 
         // Pause
         public const string PauseResume = "pauseResume";
@@ -43,6 +45,8 @@ namespace Shredsquatch.UI.Layout
 
         // Game over
         public const string OverTitle = "overTitle";
+        public const string OverStatsTitle = "overStatsTitle";
+        public const string OverStatsHeading = "THIS RUN";
         public const string OverSubtitle = "overSubtitle";
         public const string OverLabels = "overLabels";
         public const string OverValues = "overValues";
@@ -223,9 +227,11 @@ namespace Shredsquatch.UI.Layout
 
             // Centre column: the menu
             s.Group("titleMenu", null, UiPlace.Center(0f, -80f, 560f, MenuHeight));
-            s.Button(TitlePlay, "titleMenu", UiPlace.TopStretch(0f, 0f, ItemHeight), "DROP IN", ItemFont, UiColors.Button, UiColors.White);
+            // Two rows are shared by two buttons each: a fifth and a sixth would not fit a phone
+            UiPlace first = UiPlace.TopStretch(0f, 0f, ItemHeight);
+            s.Button(TitlePlay, "titleMenu", HalfRow(first, false, ItemPitch - ItemHeight), "DROP IN", ItemFont, UiColors.Button, UiColors.White);
+            s.Button(TitleDifficulty, "titleMenu", HalfRow(first, true, ItemPitch - ItemHeight), "<  NORMAL  >", ItemFont, UiColors.Button, UiColors.White);
             s.Button(TitleMode, "titleMenu", UiPlace.TopStretch(0f, ItemPitch, ItemHeight), "<  STANDARD  >", ItemFont, UiColors.Button, UiColors.White);
-            // One row for the two: a fifth would not fit a phone
             UiPlace shared = UiPlace.TopStretch(0f, 2f * ItemPitch, ItemHeight);
             s.Button(TitleGear, "titleMenu", HalfRow(shared, false, ItemPitch - ItemHeight), "MY GEAR", ItemFont, UiColors.Button, UiColors.White);
             s.Button(TitleSettings, "titleMenu", HalfRow(shared, true, ItemPitch - ItemHeight), "SETTINGS", ItemFont, UiColors.Button, UiColors.White);
@@ -241,7 +247,7 @@ namespace Shredsquatch.UI.Layout
 
             // Right column: the local leaderboard
             s.Panel("titleBoardPanel", null, UiPlace.RightCenter(50f, -80f, 440f, 306f), UiColors.Panel);
-            s.Text("titleBoardTitle", "titleBoardPanel", UiPlace.TopStretch(22f, 14f, 34f), "TOP RUNS", 24, UiColors.Ice, UiAlign.Left, true);
+            s.Text(TitleBoardTitle, "titleBoardPanel", UiPlace.TopStretch(22f, 14f, 34f), "TOP RUNS", 24, UiColors.Ice, UiAlign.Left, true);
             s.Text(TitleBoardRuns, "titleBoardPanel", UiPlace.Stretch(22f, 14f, 22f, 60f), "", 26, UiColors.White, UiAlign.TopLeft, true);
             s.Text(TitleBoardModes, "titleBoardPanel", UiPlace.Stretch(22f, 14f, 22f, 60f), "", 26, UiColors.Dim, UiAlign.TopRight);
 
@@ -344,7 +350,7 @@ namespace Shredsquatch.UI.Layout
         /// </summary>
         private static void PhoneRecordTexts(UiScreen s, float inset, int fontSize)
         {
-            foreach (string title in new[] { "titleRecordsTitle", "titleBoardTitle" })
+            foreach (string title in new[] { "titleRecordsTitle", TitleBoardTitle })
             {
                 s.Move(title, UiPlace.TopStretch(inset, 14f, 36f)).Sized(fontSize);
             }
@@ -488,7 +494,7 @@ namespace Shredsquatch.UI.Layout
             // Left: the run's numbers, labels and values as two aligned columns. Eleven lines
             // of 30 px text are about 380 px, which is what the panel has under its title.
             s.Panel(OverStatsPanel, null, UiPlace.Center(-320f, -42f, 600f, 466f), UiColors.Panel);
-            s.Text("overStatsTitle", OverStatsPanel, UiPlace.TopStretch(28f, 16f, 36f), "THIS RUN", 26, UiColors.Ice, UiAlign.Left, true);
+            s.Text(OverStatsTitle, OverStatsPanel, UiPlace.TopStretch(28f, 16f, 36f), OverStatsHeading, 26, UiColors.Ice, UiAlign.Left, true);
             s.Text(OverLabels, OverStatsPanel, UiPlace.Stretch(28f, 20f, 28f, 64f),
                 string.Join("\n", OverRows), 30, UiColors.Dim, UiAlign.TopLeft);
             s.Text(OverValues, OverStatsPanel, UiPlace.Stretch(28f, 20f, 28f, 64f), "", 30, UiColors.White, UiAlign.TopRight, true);
@@ -539,7 +545,7 @@ namespace Shredsquatch.UI.Layout
             s.Move(OverSubtitle, UiPlace.TopStretch(60f, 114f, 38f)).Sized(WidePhoneText);
 
             s.Move(OverStatsPanel, UiPlace.Center(-WidePhoneOverX, 20f, WidePhoneOverPanel, 480f));
-            s.Move("overStatsTitle", UiPlace.TopStretch(PhoneOverPadding, 14f, 36f)).Sized(WidePhoneText);
+            s.Move(OverStatsTitle, UiPlace.TopStretch(PhoneOverPadding, 14f, 36f)).Sized(WidePhoneText);
             s.Move(OverLabels, UiPlace.Stretch(PhoneOverPadding, 16f, PhoneOverPadding, 58f)).Sized(WidePhoneText);
             s.Move(OverValues, UiPlace.Stretch(PhoneOverPadding, 16f, PhoneOverPadding, 58f)).Sized(WidePhoneText);
             s.Move(OverNewsPanel, UiPlace.Center(WidePhoneOverX, 20f, WidePhoneOverPanel, 480f));
@@ -565,7 +571,7 @@ namespace Shredsquatch.UI.Layout
             s.Move(OverSubtitle, UiPlace.Center(0f, 516f, 820f, 72f)).Sized(TallPhoneText);
 
             s.Move(OverStatsPanel, UiPlace.Center(0f, 256f, TallPhoneOverPanel, 444f));
-            s.Move("overStatsTitle", UiPlace.TopStretch(PhoneOverPadding, 12f, 36f)).Sized(TallPhoneText);
+            s.Move(OverStatsTitle, UiPlace.TopStretch(PhoneOverPadding, 12f, 36f)).Sized(TallPhoneText);
             s.Move(OverLabels, UiPlace.Stretch(PhoneOverPadding, 10f, PhoneOverPadding, 54f)).Sized(TallPhoneNumbers);
             s.Move(OverValues, UiPlace.Stretch(PhoneOverPadding, 10f, PhoneOverPadding, 54f)).Sized(TallPhoneNumbers);
             s.Move(OverNewsPanel, UiPlace.Center(0f, -193f, TallPhoneOverPanel, 442f));

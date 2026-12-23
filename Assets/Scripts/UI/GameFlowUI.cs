@@ -53,7 +53,8 @@ namespace Shredsquatch.UI
         private const float VolumeStep = 0.05f;
         private const float LookStep = 0.1f;
         private const int BoardEntries = 5;
-        private const string LastModeKey = "LastMode";
+        private const string LastModeKey = "LastMode";              // an index into Modes
+        private const string LastDifficultyKey = "LastDifficulty";  // a Difficulty's number
 
         // How long a row armed by a first tap waits for the second, in real time (see Arm)
         private const float ConfirmSeconds = 3f;
@@ -77,6 +78,7 @@ namespace Shredsquatch.UI
         private bool _soundFailed;
 
         private GameMode _mode = GameMode.Standard;
+        private Difficulty _difficulty = Difficulty.Normal;
         private float _hintFlash;
 
         private AchievementManager _achievements;
@@ -102,6 +104,9 @@ namespace Shredsquatch.UI
 
         /// <summary>The mode the title screen will start.</summary>
         public GameMode SelectedMode => _mode;
+
+        /// <summary>...and how hard.</summary>
+        public Difficulty SelectedDifficulty => _difficulty;
 
         private void Awake()
         {
@@ -135,6 +140,7 @@ namespace Shredsquatch.UI
                 {
                     _mode = Modes[saved];
                 }
+                _difficulty = Difficulties.Resolve(PlayerPrefs.GetInt(LastDifficultyKey, 0));
 
                 HandleStateChanged(gm.CurrentState);
             }
@@ -512,9 +518,16 @@ namespace Shredsquatch.UI
                 view.SetColor(items[i], UiFactory.ToColor(i == _selected ? UiColors.ButtonSelected : UiColors.Button));
             }
 
+            // The line under the title's rows is about the difficulty while the cursor is on it, and
+            // about the mode anywhere else
+            if (_screen == Page.Title)
+            {
+                _hintFlash = 0f;
+                RefreshModeHint();
+            }
             // The line under the settings rows describes the row the cursor is on, and a flash of
             // it was about the row the cursor was on before
-            if (_screen == Page.Settings)
+            else if (_screen == Page.Settings)
             {
                 _hintFlash = 0f;
                 RefreshSettingsHint();
@@ -580,7 +593,8 @@ namespace Shredsquatch.UI
         private void RefreshBoard(UiView view)
         {
             LeaderboardManager board = LeaderboardManager.Instance;
-            List<LeaderboardEntry> entries = board != null ? board.GetTopEntries(LeaderboardType.Distance, BoardEntries) : null;
+            List<LeaderboardEntry> entries = board != null ? board.GetTopEntries(LeaderboardType.Distance, BoardEntries, _difficulty) : null;
+            view.SetText(MenuLayout.TitleBoardTitle, DifficultyText.Board(_difficulty));
 
             if (entries == null || entries.Count == 0)
             {
@@ -615,11 +629,23 @@ namespace Shredsquatch.UI
             string name = _mode.ToString().ToUpperInvariant();
 
             view.SetText(MenuLayout.TitleMode, unlocked ? "<  " + name + "  >" : "<  " + name + "  (LOCKED)  >");
-            view.SetText(MenuLayout.TitleModeHint, ModeDescription(_mode, gm, unlocked));
-            view.SetTextColor(MenuLayout.TitleModeHint, UiFactory.ToColor(unlocked ? UiColors.Dim : UiColors.Warning));
+            view.SetText(MenuLayout.TitleDifficulty, DifficultyText.Row(_difficulty));
+            RefreshModeHint();
         }
 
-        private static string ModeDescription(GameMode mode, GameManager gm, bool unlocked)
+        private void RefreshModeHint()
+        {
+            GameManager gm = GameManager.Instance;
+            if (gm == null) return;
+
+            bool aboutMode = CurrentItem() != MenuLayout.TitleDifficulty;
+            bool unlocked = gm.Progress.IsModeUnlocked(_mode);
+            UiView view = _views[Page.Title];
+            view.SetText(MenuLayout.TitleModeHint, aboutMode ? ModeDescription(_mode, gm, unlocked) : Difficulties.Hint(_difficulty));
+            view.SetTextColor(MenuLayout.TitleModeHint, UiFactory.ToColor(aboutMode && !unlocked ? UiColors.Warning : UiColors.Dim));
+        }
+
+        private string ModeDescription(GameMode mode, GameManager gm, bool unlocked)
         {
             PlayerProgress progress = gm.Progress;
             if (!unlocked)
@@ -632,7 +658,7 @@ namespace Shredsquatch.UI
             {
                 GameMode.Avalanche => "Boulders roll down from behind. Watch the warnings and get out of their line.",
                 GameMode.Storm => "A blizzard: you can barely see, and gusts shove you sideways.",
-                GameMode.Ghost => GhostText.Hint(gm.BestTape != null),
+                GameMode.Ghost => GhostText.Hint(gm.BestTapeFor(_difficulty) != null),
                 _ => "The mountain, the tricks, and something that wants to catch you."
             };
         }
@@ -644,7 +670,8 @@ namespace Shredsquatch.UI
 
             RunStats run = gm.CurrentRun;
             _views[Page.Pause].SetText(MenuLayout.PauseStats,
-                UiText.Km(run.Distance) + "      " + UiText.Number(run.TrickScore) + " trick score      " + gm.CurrentMode);
+                UiText.Km(run.Distance) + "      " + UiText.Number(run.TrickScore) + " trick score      "
+                + DifficultyText.Mode(gm.CurrentMode, gm.CurrentDifficulty));
         }
 
         private void RefreshGameOver()
@@ -662,6 +689,7 @@ namespace Shredsquatch.UI
             view.SetTextColor(MenuLayout.OverTitle, UiFactory.ToColor(RunEndText.TitleColor(reason)));
             view.SetText(MenuLayout.OverSubtitle, RunEndText.Subtitle(reason, UiText.Km(run.Distance)));
 
+            view.SetText(MenuLayout.OverStatsTitle, DifficultyText.Heading(MenuLayout.OverStatsHeading, gm.CurrentDifficulty));
             view.SetText(MenuLayout.OverLabels, ResultsText.Labels(run));
             view.SetText(MenuLayout.OverValues, ResultsText.Values(run));
 
@@ -676,19 +704,20 @@ namespace Shredsquatch.UI
             {
                 if (result.PreviousBestDistance > 0f)
                 {
-                    _builder.Append("Previous best: ").Append(UiText.Km(result.PreviousBestDistance)).Append('\n');
+                    _builder.Append(DifficultyText.On("Previous best", gm.CurrentDifficulty)).Append(": ").Append(UiText.Km(result.PreviousBestDistance)).Append('\n');
                 }
             }
             else
             {
-                _builder.Append("Best: ").Append(UiText.Km(gm.Progress.BestDistance)).Append('\n');
+                _builder.Append(DifficultyText.On("Best", gm.CurrentDifficulty)).Append(": ")
+                    .Append(UiText.Km(gm.Progress.BestDistanceOn(gm.CurrentDifficulty))).Append('\n');
             }
             if (result.NewBestTrickScore && result.NewBestDistance)
             {
                 _builder.Append("New best trick score too\n");
             }
 
-            int rank = FindRank(run.Distance);
+            int rank = FindRank(run.Distance, gm.CurrentDifficulty);
             if (rank > 0) _builder.Append("Leaderboard rank #").Append(rank).Append('\n');
 
             // The run's news, two lines at most, in this order: the Sasquatches shaken off
@@ -724,13 +753,13 @@ namespace Shredsquatch.UI
             view.SetText(MenuLayout.OverNews, _builder.ToString());
         }
 
-        /// <summary>Where this run's distance sits on the local board, or 0 when it is not on it.</summary>
-        private static int FindRank(float distance)
+        /// <summary>Where this run's distance sits on its difficulty's local board, or 0 when it is not on it.</summary>
+        private static int FindRank(float distance, Difficulty difficulty)
         {
             LeaderboardManager board = LeaderboardManager.Instance;
             if (board == null || distance <= 0f) return 0;
 
-            List<LeaderboardEntry> entries = board.GetTopEntries(LeaderboardType.Distance, 100);
+            List<LeaderboardEntry> entries = board.GetTopEntries(LeaderboardType.Distance, 100, difficulty);
             for (int i = 0; i < entries.Count; i++)
             {
                 if (Mathf.Abs(entries[i].Score - distance) < 0.0005f) return i + 1;
@@ -1126,8 +1155,8 @@ namespace Shredsquatch.UI
         }
 
         /// <summary>
-        /// A click or tap on a row. The rows that step through values (the title's mode and the
-        /// settings) step back for a tap left of the middle of their value and on for one right
+        /// A click or tap on a row. The rows that step through values (the title's difficulty
+        /// and mode, and the settings) step back for a tap left of the middle of their value and on for one right
         /// of it, so a phone can step both ways (a tap on "&lt;" goes back, one on "&gt;" goes on);
         /// any other row does what selecting it does. On touch, a row that ends something takes
         /// a second tap (Arm).
@@ -1157,7 +1186,7 @@ namespace Shredsquatch.UI
 
         private static bool StepsByTap(Page screen, string id)
         {
-            if (screen == Page.Title) return id == MenuLayout.TitleMode;
+            if (screen == Page.Title) return id == MenuLayout.TitleMode || id == MenuLayout.TitleDifficulty;
             if (screen == Page.Display) return id != MenuLayout.DispBack;
             if (IsGearPage(screen)) return StepsGearByTap(id);
             return screen == Page.Settings && id != MenuLayout.SetDisplay && id != MenuLayout.SetBack;
@@ -1564,6 +1593,7 @@ namespace Shredsquatch.UI
                 case MenuLayout.TitlePlay:
                     StartSelectedMode(gm);
                     break;
+                case MenuLayout.TitleDifficulty:
                 case MenuLayout.TitleMode:
                     Adjust(id, 1);
                     break;
@@ -1584,7 +1614,7 @@ namespace Shredsquatch.UI
                     break;
                 case MenuLayout.PauseRestart:
                     PlayUi(SoundId.UiSelect);
-                    gm.StartRun(gm.CurrentMode);
+                    gm.StartRun(gm.CurrentMode, gm.CurrentDifficulty);
                     break;
                 case MenuLayout.PauseEnd:
                     PlayUi(SoundId.UiSelect);
@@ -1593,7 +1623,7 @@ namespace Shredsquatch.UI
 
                 case MenuLayout.OverAgain:
                     PlayUi(SoundId.UiSelect);
-                    gm.StartRun(gm.CurrentMode);
+                    gm.StartRun(gm.CurrentMode, gm.CurrentDifficulty);
                     break;
                 case MenuLayout.OverMenu:
                     PlayUi(SoundId.UiBack);
@@ -1644,11 +1674,12 @@ namespace Shredsquatch.UI
             }
 
             PlayerPrefs.SetInt(LastModeKey, System.Array.IndexOf(Modes, _mode));
-            gm.StartRun(_mode);
+            PlayerPrefs.SetInt(LastDifficultyKey, (int)_difficulty);
+            gm.StartRun(_mode, _difficulty);
         }
 
         /// <summary>
-        /// Change the value of the row under the cursor: the mode on the title, a slider, toggle
+        /// Change the value of the row under the cursor: the difficulty or the mode on the title, a slider, toggle
         /// or choice (rider, colour, skin, trail) in settings, a choice on the display page.
         /// </summary>
         private void Adjust(string id, int direction, bool wrap = false, bool repeat = false)
@@ -1671,6 +1702,16 @@ namespace Shredsquatch.UI
                     _mode = GameModes.Next(Modes, _mode, direction, game != null ? game.Progress : null);
                     _hintFlash = 0f;
                     RefreshMode();
+                    PlayUi(SoundId.UiMove);
+                    break;
+
+                case MenuLayout.TitleDifficulty:
+                    // A choice too, and whose runs the board lists
+                    if (repeat) break;
+                    _difficulty = Difficulties.Next(_difficulty, direction);
+                    _hintFlash = 0f;
+                    RefreshMode();
+                    RefreshBoard(_views[Page.Title]);
                     PlayUi(SoundId.UiMove);
                     break;
 

@@ -57,12 +57,15 @@ namespace Shredsquatch.UI
         /// <summary>
         /// Fill labels and values (cleared first) with everything else the run counted, in reading
         /// order: the first goes to the left column, the second to the right one beside it, and so on.
+        /// A run that was not on Normal has its difficulty before them all.
         /// </summary>
-        public static void BuildCounts(RunStats run, List<string> labels, List<string> values)
+        public static void BuildCounts(RunStats run, List<string> labels, List<string> values, Difficulty difficulty = Difficulty.Normal)
         {
             labels.Clear();
             values.Clear();
             if (run == null) return;
+
+            if (difficulty != Difficulty.Normal) Add(labels, values, "Difficulty", Difficulties.Name(difficulty));
 
             // Tricks and grinds mean what they mean on the results and the credits
             Count(labels, values, "Tricks landed", run.TimesFrom(ScoreSource.Trick));

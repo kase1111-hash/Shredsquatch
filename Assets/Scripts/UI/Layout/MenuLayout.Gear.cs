@@ -106,7 +106,7 @@ namespace Shredsquatch.UI.Layout
         #region Sizes
 
         // The rows as they lie: two names in a row are its two halves
-        private static readonly string[][] TitleRows = { new[] { TitlePlay }, new[] { TitleMode }, new[] { TitleGear, TitleSettings }, new[] { TitleQuit } };
+        private static readonly string[][] TitleRows = { new[] { TitlePlay, TitleDifficulty }, new[] { TitleMode }, new[] { TitleGear, TitleSettings }, new[] { TitleQuit } };
         private static readonly string[][] PauseRows = { new[] { PauseResume }, new[] { PauseRestart }, new[] { PauseGear, PauseSettings }, new[] { PauseEnd } };
         private static readonly string[][] GearRows =
         {

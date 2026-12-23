@@ -537,11 +537,14 @@ namespace Shredsquatch.Tests.Editor
             foreach (string id in new[]
             {
                 MenuLayout.TitleModeHint, MenuLayout.TitleNextUnlock, MenuLayout.TitleRecordValues,
-                MenuLayout.TitleBoardRuns, MenuLayout.TitleBoardModes, MenuLayout.TitleVersion
+                MenuLayout.TitleBoardTitle, MenuLayout.TitleBoardRuns, MenuLayout.TitleBoardModes, MenuLayout.TitleVersion
             })
             {
                 Assert.AreEqual(UiKind.Text, title.Find(id).Kind, id);
             }
+
+            // The one value a button starts with is the difficulty's a new player has
+            Assert.AreEqual(DifficultyText.Row(Difficulty.Normal), title.Find(MenuLayout.TitleDifficulty).Text);
 
             Assert.AreEqual(UiKind.Text, MenuLayout.BuildPause().Find(MenuLayout.PauseStats).Kind);
 
@@ -549,7 +552,7 @@ namespace Shredsquatch.Tests.Editor
             foreach (string id in new[]
             {
                 MenuLayout.OverTitle, MenuLayout.OverSubtitle, MenuLayout.OverLabels, MenuLayout.OverValues,
-                MenuLayout.OverBadge, MenuLayout.OverNews
+                MenuLayout.OverBadge, MenuLayout.OverStatsTitle, MenuLayout.OverNews
             })
             {
                 Assert.AreEqual(UiKind.Text, over.Find(id).Kind, id);

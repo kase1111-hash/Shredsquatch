@@ -40,6 +40,17 @@ namespace Shredsquatch.Tests.Editor.Logic
         }
 
         [Test]
+        public void EachHasItsOwnWords_ForTheTitle()
+        {
+            var said = new System.Collections.Generic.HashSet<string>();
+            foreach (Difficulty difficulty in Difficulties.Order)
+            {
+                Assert.IsTrue(said.Add(Difficulties.Hint(difficulty)), difficulty.ToString());
+                Assert.IsTrue(said.Add(Difficulties.Name(difficulty)), difficulty.ToString());
+            }
+        }
+
+        [Test]
         public void OnlyEasy_ForgivesTricks()
         {
             Assert.IsTrue(Difficulties.TricksCannotWreck(Difficulty.Easy));

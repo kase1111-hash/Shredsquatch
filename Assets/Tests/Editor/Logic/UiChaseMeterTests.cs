@@ -1,4 +1,5 @@
 using NUnit.Framework;
+using Shredsquatch.Core;
 using Shredsquatch.UI;
 using Shredsquatch.UI.Layout;
 
@@ -68,6 +69,29 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(0.5f, meter.Danger, 1e-5f);
             meter.Update(false, 170f, false, 0.1f);
             Assert.AreEqual(0f, meter.Danger);
+        }
+
+        [Test]
+        public void OnHard_ItStartsLater()
+        {
+            Assert.AreSame(ChaseGaps.Normal, ChaseGaps.For(Difficulty.Normal));
+            Assert.AreSame(ChaseGaps.Normal, ChaseGaps.For(Difficulty.Easy));
+
+            var meter = new ChaseMeter { Gaps = ChaseGaps.For(Difficulty.Hard) };
+            meter.Update(true, 200f, false, 0.1f);
+            Assert.AreEqual(0.6f, meter.Fill, 1e-5f);
+            Assert.AreEqual(0f, meter.Danger, "where it settles on Hard is not the red yet");
+            Assert.That(200f, Is.InRange(meter.Gaps.Danger, meter.Gaps.Warn), "but amber");
+            meter.Update(true, 95f, false, 0.1f);
+            Assert.AreEqual(0.5f, meter.Danger, 1e-5f);
+            Assert.IsFalse(meter.Pulsing);
+            meter.Update(true, 79f, false, 0.1f);
+            Assert.IsTrue(meter.Pulsing);
+            meter.Update(true, 500f, false, 0.1f);
+            Assert.AreEqual(0f, meter.Fill);
+
+            meter.Reset();
+            Assert.AreSame(ChaseGaps.Hard, meter.Gaps, "a reset between stretches is still the same run");
         }
 
         [Test]

@@ -149,6 +149,8 @@ namespace Shredsquatch.UI
         {
             switch (id)
             {
+                // One way only: across on the difficulty is for stepping through it
+                case MenuLayout.TitlePlay: return MenuLayout.TitleDifficulty;
                 case MenuLayout.TitleGear: return MenuLayout.TitleSettings;
                 case MenuLayout.TitleSettings: return MenuLayout.TitleGear;
                 case MenuLayout.PauseGear: return MenuLayout.PauseSettings;

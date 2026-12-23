@@ -32,7 +32,7 @@ namespace Shredsquatch.UI
         // The menus' footers (GameFlowUI): the title's controls and toys, and how to work each page
         public const string TitleControls = "Thumb: steer, up to tuck, down to brake    Hold JUMP to charge and tuck";
         public const string TitleToyControls = "Drag to look    Tap THROW, or hold and drag to aim    VIEW: chase view";
-        public const string TitleNav = "Tap to choose      Tap < or > to change the mode";
+        public const string TitleNav = "Tap to choose      Tap < or > to change it";
         public const string PauseNav = "Tap RESUME to ride on      RESTART and END RUN take two taps";
         public const string ResultsNav = "Tap RIDE AGAIN or MENU";
         public const string ReceiptNav = "Drag a long slip to read it      Tap CONTINUE to ride on";

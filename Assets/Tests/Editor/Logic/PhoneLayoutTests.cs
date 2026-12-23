@@ -914,6 +914,11 @@ namespace Shredsquatch.Tests.Editor
                     AssertFits(title, t, MenuLayout.TitleNextUnlock, line, c);
                 }
                 AssertFits(title, t, MenuLayout.TitleModeHint, ModeLine, c);
+                foreach (Difficulty difficulty in Difficulties.Order)
+                {
+                    AssertFits(title, t, MenuLayout.TitleModeHint, Difficulties.Hint(difficulty), c);
+                    AssertFitsBold(title, t, MenuLayout.TitleBoardTitle, DifficultyText.Board(difficulty), c);
+                }
 
                 // Pause: the run so far, with long numbers and the longest mode's name
                 UiScreen pause = menus[1];
@@ -923,6 +928,12 @@ namespace Shredsquatch.Tests.Editor
                 // longest way to say how it ended
                 UiScreen over = menus[2];
                 Dictionary<string, UiRect> o = Solve(over, c);
+                foreach (Difficulty difficulty in Difficulties.Order)
+                {
+                    AssertFitsBold(over, o, MenuLayout.OverStatsTitle, DifficultyText.Heading(MenuLayout.OverStatsHeading, difficulty), c);
+                }
+                AssertFitsOnOneLine(over, o, MenuLayout.OverNews, DifficultyText.On("Previous best", Difficulty.Normal) + ": 999.99 km", c);
+                AssertFitsOnOneLine(over, o, MenuLayout.OverNews, DifficultyText.On("Previous best", Difficulty.Hard) + ": 999.99 km", c);
                 foreach (string id in new[] { MenuLayout.OverLabels, MenuLayout.OverValues })
                 {
                     AssertHoldsLines(over, o, id, MenuLayout.OverRows.Length, c);
@@ -991,7 +1002,8 @@ namespace Shredsquatch.Tests.Editor
             {
                 if (name.Length > mode.Length) mode = name;
             }
-            return UiText.Km(999.99f) + "      " + UiText.Number(9999999) + " trick score      " + mode;
+            return UiText.Km(999.99f) + "      " + UiText.Number(9999999) + " trick score      "
+                + DifficultyText.Mode((GameMode)System.Enum.Parse(typeof(GameMode), mode), Difficulty.Hard);
         }
 
         /// <summary>What the line under the settings rows can say (GameFlowUI.RefreshSettingsHint).</summary>
@@ -1024,6 +1036,12 @@ namespace Shredsquatch.Tests.Editor
 
         // The longest of AchievementManager's names (a MonoBehaviour, so not in reach here)
         private const string LongestAchievementName = "Get Me Off This Mountain!";
+
+        /// <summary>A heading in bold capitals fits its box.</summary>
+        private static void AssertFitsBold(UiScreen menu, Dictionary<string, UiRect> rects, string id, string text, Case c)
+        {
+            Assert.LessOrEqual(BoldWidth(text, menu.Find(id).FontSize), rects[id].W, $"{menu.Name}/{id} at {c}: \"{text}\"");
+        }
 
         /// <summary>
         /// A line of mixed-case words in a box that never wraps fits its width, at half its size a
@@ -1137,6 +1155,9 @@ namespace Shredsquatch.Tests.Editor
             var labels = new List<string> { text };
             switch (id)
             {
+                case MenuLayout.TitleDifficulty:
+                    foreach (Difficulty difficulty in Difficulties.Order) labels.Add(DifficultyText.Row(difficulty));
+                    break;
                 case MenuLayout.TitleMode:
                     // As GameFlowUI.RefreshMode writes it for a mode still locked
                     foreach (GameMode mode in System.Enum.GetValues(typeof(GameMode)))

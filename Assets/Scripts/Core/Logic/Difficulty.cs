@@ -43,6 +43,17 @@ namespace Shredsquatch.Core
             }
         }
 
+        /// <summary>What it changes, in the words of the title's line under the modes.</summary>
+        public static string Hint(Difficulty difficulty)
+        {
+            switch (difficulty)
+            {
+                case Difficulty.Easy: return "No trick can make you wreck, and the Sasquatch takes it easier.";
+                case Difficulty.Hard: return "The Sasquatch is faster, stays close and never gives up.";
+                default: return "The mountain as it comes. Land your tricks, and keep moving.";
+            }
+        }
+
         /// <summary>
         /// Whether a trick can end in a wreck. On Easy it cannot: a landing is always ridden away, and
         /// whatever the rider meets in the air is a graze.

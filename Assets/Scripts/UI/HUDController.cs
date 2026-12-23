@@ -60,8 +60,8 @@ namespace Shredsquatch.UI
         private const float HitMarkSeconds = 0.2f;
         private const float HitPunch = 0.08f;
 
-        // Chase meter colours from the HUD's palette: beyond 600 m, down to 300 m, inside 300 m,
-        // and while the Sasquatch is dazed (ChaseMeter's gaps); it is lost in the gold of a reward
+        // Chase meter colours from the HUD's palette: far off, nearer, close behind (ChaseGaps),
+        // and while the Sasquatch is dazed; it is lost in the gold of a reward
         private static readonly Color SafeColor = UiFactory.ToColor(UiColors.Safe);
         private static readonly Color WarningColor = UiFactory.ToColor(UiColors.Warning);
         private static readonly Color DangerColor = UiFactory.ToColor(UiColors.Danger);
@@ -184,7 +184,7 @@ namespace Shredsquatch.UI
 
         private GameManager _gameManager;   // the one subscribed to
 
-        /// <summary>How close the Sasquatch is as a 0-1 danger level (0 beyond 300 m).</summary>
+        /// <summary>How close the Sasquatch is as a 0-1 danger level (0 beyond ChaseGaps.Danger).</summary>
         public float Danger { get; private set; }
 
         /// <summary>The chase meter is up: a Sasquatch is hunting, or one has just been lost.</summary>
@@ -498,16 +498,19 @@ namespace Shredsquatch.UI
             // Toasts are deliberately left alone: a run ended by RESTART has no results screen,
             // so what it unlocked is shown as the next run begins (see HandleStateChanged)
 
-            float best = gm != null ? gm.Progress.BestDistance : 0f;
+            Difficulty difficulty = gm != null ? gm.CurrentDifficulty : Difficulty.Normal;
+            float best = gm != null ? gm.Progress.BestDistanceOn(difficulty) : 0f;
             _view.SetText(HudLayout.Best, best > 0f ? "BEST " + UiText.Km(best) : "FIRST RUN");
             _view.SetTextColor(HudLayout.Best, UiFactory.ToColor(UiColors.Dim));
 
             GameMode mode = gm != null ? gm.CurrentMode : GameMode.Standard;
-            _view.SetActive(HudLayout.ModeLabel, mode != GameMode.Standard);
-            _view.SetText(HudLayout.ModeLabel, mode.ToString().ToUpperInvariant() + " MODE");
+            string label = DifficultyText.Hud(mode, difficulty);
+            _view.SetActive(HudLayout.ModeLabel, label.Length > 0);
+            _view.SetText(HudLayout.ModeLabel, label);
             _view.SetTextColor(HudLayout.ModeLabel, AccentColor);
             _shownGhostGap = null;
             _ghostGapIn = GhostText.RefreshSeconds;
+            _chaseMeter.Gaps = ChaseGaps.For(difficulty);
 
             ResetTransients();
         }
@@ -1264,12 +1267,12 @@ namespace Shredsquatch.UI
             _view.SetFill(HudLayout.ChaseBar, _chaseMeter.Fill);
             Color barColor = caption == ChaseCaption.Lost ? RewardColor
                 : caption == ChaseCaption.Dazed ? DazedColor
-                : (metres > ChaseMeter.WarnGap ? SafeColor : (metres > ChaseMeter.DangerGap ? WarningColor : DangerColor));
+                : (metres > _chaseMeter.Gaps.Warn ? SafeColor : (metres > _chaseMeter.Gaps.Danger ? WarningColor : DangerColor));
             _view.SetFillColor(HudLayout.ChaseBar, barColor);
 
             Danger = _chaseMeter.Danger;
 
-            // Under 150 m the panel and the screen edges pulse, faster the closer it gets
+            // Close behind (ChaseGaps.Pulse) the panel and the screen edges pulse, faster the closer it gets
             _pulse += dt * Mathf.Lerp(4f, 11f, Danger);
             float beat = _chaseMeter.Pulsing ? 0.5f + 0.5f * Mathf.Sin(_pulse) : 0f;
 
