@@ -11,7 +11,9 @@ namespace Shredsquatch.Npc
         Flail,      // both arms waving: the Sasquatch
         Cheer,      // both arms (and poles) up: nice trick
         Flinch,     // hands up to the face: just got hit
-        Wave        // one arm waving: hello down there
+        Wave,       // one arm waving: hello down there
+        Warm,       // both hands held out low ahead: at a fire
+        Talk        // one hand up in front, going with the words
     }
 
     /// <summary>What the rider is doing this frame, for the pose solver.</summary>
@@ -623,7 +625,7 @@ namespace Shredsquatch.Npc
             if (weight <= 0f || input.Gesture == NpcGesture.None) return;
 
             float t = input.Time;
-            bool oneArm = input.Gesture == NpcGesture.FistShake || input.Gesture == NpcGesture.Wave;
+            bool oneArm = input.Gesture == NpcGesture.FistShake || input.Gesture == NpcGesture.Wave || input.Gesture == NpcGesture.Talk;
             if (oneArm && side * input.GestureSide <= 0f) return;
 
             Vec3 targetHand;
@@ -648,6 +650,16 @@ namespace Shredsquatch.Npc
                 case NpcGesture.Flinch:
                     targetHand = shoulder + _raise * 0.18f + _torsoFront * 0.28f - _torsoRight * (side * 0.04f);
                     targetTip = targetHand + _torsoFront * 0.9f + Up * 0.2f;
+                    break;
+                case NpcGesture.Warm:
+                    targetHand = shoulder - _raise * (0.16f + 0.02f * MathF.Sin(t * 5f + side)) + _torsoFront * 0.40f
+                        - _torsoRight * (side * (0.05f + 0.02f * MathF.Sin(t * 4f)));
+                    targetTip = targetHand + _torsoFront * 0.9f;
+                    break;
+                case NpcGesture.Talk:
+                    targetHand = shoulder - _raise * (0.15f + 0.05f * MathF.Sin(t * 6.3f)) + _torsoFront * 0.29f
+                        + _torsoRight * (side * (0.09f + 0.06f * MathF.Sin(t * 4.1f)));
+                    targetTip = targetHand + _torsoFront * 0.9f + Up * 0.3f;
                     break;
                 default:
                     targetHand = shoulder + _raise * 0.46f

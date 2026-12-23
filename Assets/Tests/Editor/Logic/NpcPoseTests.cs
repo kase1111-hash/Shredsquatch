@@ -502,6 +502,29 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void OnFoot_HandsGoOutToAFire_AndOneGoesWithTheTalk()
+        {
+            for (int i = 0; i < 40; i++)
+            {
+                var input = new NpcPoseInput { Style = NpcStyle.OnFoot, Gesture = NpcGesture.Warm, GestureWeight = 1f, GestureSide = 1f, Time = i * 0.13f };
+                NpcPose warm = Solve(input);
+                float shoulder = P(warm, NpcBone.UpperArmL).Y;
+                foreach (bool left in new[] { true, false })
+                {
+                    Vec3 hand = Hand(warm, left);
+                    Assert.Greater(hand.Z, 0.3f, "out ahead");
+                    Assert.That(hand.Y, Is.InRange(shoulder - 0.35f, shoulder), "below the shoulder");
+                    Assert.Less(Math.Abs(hand.X), 0.3f, "side by side");
+                }
+
+                input.Gesture = NpcGesture.Talk;
+                NpcPose talking = Solve(input);
+                Assert.Greater(Hand(talking, false).Z, 0.2f, "one hand up in front");
+                Assert.Less(Hand(talking, true).Y, shoulder - 0.4f, "the other hangs");
+            }
+        }
+
+        [Test]
         public void OnFoot_LyingOnTheirBack_FaceUp_FlatOnTheSled()
         {
             int flat = 0;

@@ -1,0 +1,168 @@
+namespace Shredsquatch.Npc
+{
+    /// <summary>What somebody in the town or the lodge has just been given to talk about.</summary>
+    public enum PersonMoment
+    {
+        /// <summary>The rider is coming by.</summary>
+        Hello,
+        /// <summary>A trick landed near them.</summary>
+        Cheer,
+        /// <summary>They hopped out of the way.</summary>
+        Aside,
+        /// <summary>They are on their feet again after a somersault in the snow.</summary>
+        Up,
+        /// <summary>A snowball (or a pellet) found them.</summary>
+        Snowball
+    }
+
+    /// <summary>
+    /// The words of the people in the town and the lodge: short (NpcLines.MaxLength at most), kind and a
+    /// little silly, never cross, whatever has just happened to them. Every cast has its own.
+    /// </summary>
+    public static class PersonLines
+    {
+        public const int CastCount = 4;
+        public const int MomentCount = 5;
+
+        // [cast][moment][line], in the order of PersonCast and PersonMoment. Constant data, never changed at run time.
+        private static readonly string[][][] Table =
+        {
+            // The town
+            new[]
+            {
+                new[]
+                {
+                    "Morning! Mind the snow, it's snowy!", "Welcome to Hollypine! Wipe your board!", "I only came out for bread.",
+                    "Nice day! Bit white, though.", "My snowman won second prize!", "Lovely mittens! Are those new?",
+                    "The bench is warm. I warmed it.", "I've lost a glove. It's also white.", "Pie at mine later! Bring a fork!",
+                    "Downhill? Me too, but slowly.", "That's my car. The snowy one."
+                },
+                new[]
+                {
+                    "Bravo! Do that past my window!", "The whole street saw that!", "I dropped my shopping! Worth it!",
+                    "Ten points! I'm not a judge!", "My cat would be so impressed!"
+                },
+                new[]
+                {
+                    "Ooh! After you!", "Whee! I still have it!", "Hop! And that's my exercise!", "Plenty of street for everyone!", "Right of way: you!"
+                },
+                new[]
+                {
+                    "I'm fine! The snow caught me!", "Again! No, wait. Not again.", "Ha! Best tumble all week!", "Snow in both boots. Lovely!", "No harm done! Nice hat hair!"
+                },
+                new[]
+                {
+                    "Ha! Good arm!", "Snow delivery! For me?", "Right in the scarf! Bullseye!", "Oh, it is ON! After lunch.", "Brr! Refreshing!"
+                }
+            },
+            // The lodge's guests
+            new[]
+            {
+                new[]
+                {
+                    "I'm on holiday from my holiday.", "My room has a view of a tree!", "I skied once. Today. Briefly.",
+                    "Is this the way to the way out?", "The pillows here are SO square.", "I came for one night. In March.",
+                    "Slippers in the snow. Big mistake.", "Ask me about my knitting!", "We're the slow lane! Hello!",
+                    "I can feel my toes! Both of them!"
+                },
+                new[]
+                {
+                    "Oh, WELL done! Dinner and a show!", "I'm writing home about that!", "Did you all SEE that?", "Put it on the postcard!", "Encore! From the top!"
+                },
+                new[]
+                {
+                    "Coming through? Come through!", "Eep! What service!", "I leapt! Did you see me leap?", "Room for one more! Just about!", "Don't mind the slippers!"
+                },
+                new[]
+                {
+                    "Five stars! Would tumble again!", "That's my back cracked. Thank you!", "So THAT'S what snow tastes like.", "I meant to do that!", "Still got my balance! Somewhere!"
+                },
+                new[]
+                {
+                    "Room service sent a snowball?", "Oh! Cold! Ha! Cold!", "Is this in the brochure?", "You've a lovely throw, dear!", "Now I'm properly on holiday!"
+                }
+            },
+            // Shopkeepers and the front desk
+            new[]
+            {
+                new[]
+                {
+                    "Socks! Half price if you hop!", "Come in! Leave the snow outside!", "Mittens! Sold in twos, mostly!",
+                    "Buy one sled, carry one sled!", "Fresh fudge! Well, fudge!", "We sell maps! They're all white!",
+                    "Open all day! I live upstairs!", "Scarves so long you'll need help!", "Wax for your board! Not a snack!",
+                    "No queue! Please, make a queue!"
+                },
+                new[]
+                {
+                    "THAT'S going in the window!", "Free applause with every jump!", "Sold! I'll take two of those!", "My best customer! Probably!", "Ring the bell! Did you SEE that?"
+                },
+                new[]
+                {
+                    "Express lane! Mind the door!", "Mind the display! And me!", "Our door is always open! Phew!", "Whoops! Fast shopper!", "Special offer: I move!"
+                },
+                new[]
+                {
+                    "You break it... no, I'm fine!", "Sale! Everything's on the floor!", "Clean-up at the front! It's me!", "All in stock! Nothing broken!", "That's one way to say hello!"
+                },
+                new[]
+                {
+                    "We don't take returns! Ha!", "I'll put it on the shelf!", "Snow? I have plenty, thanks!", "Is that a coupon?", "Lovely! Gift-wrapped, too!"
+                }
+            },
+            // Children
+            new[]
+            {
+                new[]
+                {
+                    "Hi! Hi! HI! I said hi!", "I made that snowman! His name's Bob!", "I'm five and three quarters!",
+                    "My tooth is wobbly! Look!", "Can you do a flip? I can. Nearly.", "I have a sled AND a sandwich!",
+                    "Are you a real snowboarder?", "I'm not cold! My nose is!", "Race you! Ready, steady, wait!",
+                    "My sled can go BACKWARDS!"
+                },
+                new[]
+                {
+                    "WOW! Do it again! Do it AGAIN!", "That was the best one EVER!", "I'm doing that when I'm six!", "You went UPSIDE... whoa!", "Everybody look! LOOK!"
+                },
+                new[]
+                {
+                    "Boing! I'm a frog!", "Can't catch me!", "Whoosh! You were so close!", "My turn to jump!", "Eeee! Go go go!"
+                },
+                new[]
+                {
+                    "AGAIN! Do me again!", "I did a somersault! A real one!", "That was better than school!", "I'm a snowball now!", "Ta-da!"
+                },
+                new[]
+                {
+                    "Snowball fight! You're on MY team!", "I'm telling! That was AWESOME!", "It went in my hood! Hee hee!", "Missed me! No, you didn't!", "I'm making a BIGGER one!"
+                }
+            }
+        };
+
+        /// <summary>How many lines a cast has for a moment.</summary>
+        public static int Count(PersonCast cast, PersonMoment moment)
+        {
+            return Table[(int)cast][(int)moment].Length;
+        }
+
+        /// <summary>The line at index (wrapped).</summary>
+        public static string Get(PersonCast cast, PersonMoment moment, int index)
+        {
+            string[] lines = Table[(int)cast][(int)moment];
+            index %= lines.Length;
+            return lines[index < 0 ? index + lines.Length : index];
+        }
+
+        /// <summary>How they say it: small talk, a cheer, or a squeak of surprise. Nobody here is ever cross.</summary>
+        public static NpcMood Mood(PersonMoment moment)
+        {
+            switch (moment)
+            {
+                case PersonMoment.Cheer:
+                case PersonMoment.Up:
+                case PersonMoment.Snowball: return NpcMood.Cheer;
+                case PersonMoment.Aside: return NpcMood.Scared;
+                default: return NpcMood.Chatter;
+            }
+        }
+    }
+}

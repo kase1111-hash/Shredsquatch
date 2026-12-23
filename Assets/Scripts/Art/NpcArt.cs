@@ -10,7 +10,7 @@ namespace Shredsquatch.Art
     /// finish across a rider's bones, and a rider uses at most eight of them. Outfits are
     /// original designs in the spirit of 80s and 90s ski films.
     /// </summary>
-    public static class NpcArt
+    public static partial class NpcArt
     {
         public const int MaxParts = 8;
 
@@ -23,13 +23,13 @@ namespace Shredsquatch.Art
             public float Metallic;
         }
 
-        private enum Hat { None, Headband, Beanie, Helmet, FurHat, BobbleCap, Earmuffs, DinoHood }
+        private enum Hat { None, Headband, Beanie, Helmet, FurHat, BobbleCap, Earmuffs, DinoHood, FlatCap, BakerCap }
 
-        private enum Hair { None, Mullet, Tufts, Ponytail, SideTufts, Slicked }
+        private enum Hair { None, Mullet, Tufts, Ponytail, SideTufts, Slicked, Bun, Curls }
 
         private enum Eyewear { None, Aviators, Shades, Goggles }
 
-        private enum Detail { Flash, Plaid, ChestStripe, FurCollar, Chevron, FairIsle, Fluffy, SuitAndTie, Bib, DuckRing, SpeedSuit, Dinosaur, Patrol }
+        private enum Detail { Flash, Plaid, ChestStripe, FurCollar, Chevron, FairIsle, Fluffy, SuitAndTie, Bib, DuckRing, SpeedSuit, Dinosaur, Patrol, Scarf, Puffy, Apron, Towel }
 
         private sealed class Outfit
         {
@@ -40,13 +40,16 @@ namespace Shredsquatch.Art
             public Hair Hair;
             public Eyewear Eyewear;
             public Detail Detail;
-            public bool Moustache, Beard, GogglesUp, Socks;
+            public bool Moustache, Beard, GogglesUp, Socks, Smile;
 
             /// <summary>A briefcase hangs from the left glove by its handle.</summary>
             public bool Briefcase;
 
             /// <summary>The helmet's own colour; null: the top's.</summary>
             public Finish HatColour;
+
+            /// <summary>The bobble cap's band and bobble; null: the top's.</summary>
+            public Finish HatBand;
 
             /// <summary>How oversized the helmet is.</summary>
             public float HatSize = 1f;
@@ -607,6 +610,10 @@ namespace Shredsquatch.Art
                     b.Push().Translate(0f, 0.24f, front + 0.002f).Box(0.02f, 0.40f, 0.012f).Pop();
                     b.Tube(P(0f, 0.47f, 0f), P(0f, 0.53f, 0f), 0.09f, 0.084f, 8);
                     break;
+
+                default:
+                    PersonDetail(b, o, front);
+                    break;
             }
         }
 
@@ -692,6 +699,11 @@ namespace Shredsquatch.Art
                 b.Push().Translate(0.055f, c + 0.025f, r - 0.01f).Box(0.032f, 0.048f, 0.02f).Pop();
             }
             b.Push().Translate(0f, c - 0.065f, r - 0.022f).Box(0.06f, 0.016f, 0.02f).Pop();
+            if (o.Smile)
+            {
+                b.Push().Translate(-0.036f, c - 0.055f, r - 0.024f).RotateZ(-35f).Box(0.024f, 0.016f, 0.02f).Pop();
+                b.Push().Translate(0.036f, c - 0.055f, r - 0.024f).RotateZ(35f).Box(0.024f, 0.016f, 0.02f).Pop();
+            }
 
             HeadHair(b, o, c);
             HeadWear(b, o, c, r);
@@ -751,6 +763,10 @@ namespace Shredsquatch.Art
                     b.Push().Translate(0f, c + 0.035f, -0.02f).TaperedBox(0.322f, 0.31f, 0.135f, 0.25f, 0.25f).Pop();
                     b.Push().Translate(0f, c - 0.035f, -0.125f).Box(0.26f, 0.12f, 0.07f).Pop();
                     break;
+
+                default:
+                    PersonHair(b, o, c);
+                    break;
             }
         }
 
@@ -798,7 +814,7 @@ namespace Shredsquatch.Art
                 case Hat.BobbleCap:
                     Paint(b, o.Accent);
                     b.Push().Translate(0f, c + 0.05f, 0f).Cone(0.168f, 0.1f, 0.13f, 8).Pop();
-                    Paint(b, o.Top);
+                    Paint(b, o.HatBand ?? o.Top);
                     b.Tube(P(0f, c + 0.045f, 0f), P(0f, c + 0.085f, 0f), 0.174f, 0.172f, 8, false, false);
                     b.Push().Translate(0f, c + 0.21f, 0f).Ball(0.06f, 0).Pop();
                     break;
@@ -810,6 +826,10 @@ namespace Shredsquatch.Art
                     Paint(b, o.Accent);
                     b.Tube(P(-0.15f, c + 0.04f, 0f), P(0f, c + 0.195f, 0f), 0.018f, 0.018f, 5);
                     b.Tube(P(0f, c + 0.195f, 0f), P(0.15f, c + 0.04f, 0f), 0.018f, 0.018f, 5);
+                    break;
+
+                default:
+                    PersonHat(b, o, c);
                     break;
             }
         }
