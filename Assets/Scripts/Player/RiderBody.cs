@@ -32,11 +32,15 @@ namespace Shredsquatch.Player
         // One mesh per piece, shared by both sides and by every body (the rider and the preview)
         private static readonly Mesh[] _meshes = new Mesh[(int)RiderBodyPiece.Foot + 1];
 
+        // And one a garment, by its key: what is worn in place of a piece
+        private static readonly Dictionary<string, Mesh> _garments = new Dictionary<string, Mesh>();
+
         // With domain reload off in the editor, statics outlive the objects they point at
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()
         {
             for (int i = 0; i < _meshes.Length; i++) _meshes[i] = null;
+            _garments.Clear();
         }
 
         /// <param name="rig">Parent of the body: origin at the hips, +Z forward (pose rig space).</param>
@@ -151,6 +155,33 @@ namespace Shredsquatch.Player
         }
 
         /// <summary>
+        /// Wear a garment in place of the body's own piece on a socket, or that piece again (null). Its mesh
+        /// is made the first time it is worn, and shared by everybody who wears it.
+        /// </summary>
+        public void SetGarment(RiderSocket socket, RiderGarment garment)
+        {
+            Transform part;
+            RiderBodyPiece piece;
+            switch (socket)
+            {
+                case RiderSocket.Torso: part = _torso; piece = RiderBodyPiece.Torso; break;
+                case RiderSocket.UpperArmLeft: part = _upperArmLeft; piece = RiderBodyPiece.UpperArm; break;
+                case RiderSocket.UpperArmRight: part = _upperArmRight; piece = RiderBodyPiece.UpperArm; break;
+                case RiderSocket.ForearmLeft: part = _forearmLeft; piece = RiderBodyPiece.Forearm; break;
+                case RiderSocket.ForearmRight: part = _forearmRight; piece = RiderBodyPiece.Forearm; break;
+                case RiderSocket.ThighLeft: part = _thighLeft; piece = RiderBodyPiece.Thigh; break;
+                case RiderSocket.ThighRight: part = _thighRight; piece = RiderBodyPiece.Thigh; break;
+                case RiderSocket.ShinLeft: part = _shinLeft; piece = RiderBodyPiece.Shin; break;
+                case RiderSocket.ShinRight: part = _shinRight; piece = RiderBodyPiece.Shin; break;
+                default: return;
+            }
+
+            Mesh mesh = garment != null ? GarmentMesh(garment) : PieceMesh(piece);
+            var filter = part.GetComponent<MeshFilter>();
+            if (filter != null && filter.sharedMesh != mesh) filter.sharedMesh = mesh;
+        }
+
+        /// <summary>
         /// How much thicker a slot's pieces are than the plain body (1 = unchanged): the torso and
         /// limbs thicken across but keep their length, the mittens grow all over, and the head and
         /// boots keep their size.
@@ -227,7 +258,22 @@ namespace Shredsquatch.Player
             Mesh mesh = _meshes[(int)piece];
             if (mesh != null) return mesh;
 
-            BodyMesh body = RiderBodyArt.Build(piece);
+            mesh = MeshOf("RiderBody_" + piece, RiderBodyArt.Build(piece));
+            _meshes[(int)piece] = mesh;
+            return mesh;
+        }
+
+        private static Mesh GarmentMesh(RiderGarment garment)
+        {
+            if (_garments.TryGetValue(garment.Key, out Mesh mesh) && mesh != null) return mesh;
+
+            mesh = MeshOf(garment.Key, garment.Build());
+            _garments[garment.Key] = mesh;
+            return mesh;
+        }
+
+        private static Mesh MeshOf(string name, BodyMesh body)
+        {
             var vertices = new List<Vector3>(body.Vertices.Count);
             var normals = new List<Vector3>(body.Normals.Count);
             for (int i = 0; i < body.Vertices.Count; i++)
@@ -238,7 +284,7 @@ namespace Shredsquatch.Player
                 normals.Add(new Vector3(n.X, n.Y, n.Z));
             }
 
-            mesh = new Mesh { name = "RiderBody_" + piece };
+            var mesh = new Mesh { name = name };
             mesh.SetVertices(vertices);
             mesh.SetNormals(normals);
             if (body.Uvs.Count > 0 && body.Uvs.Count == body.Vertices.Count)
@@ -250,7 +296,6 @@ namespace Shredsquatch.Player
             mesh.SetTriangles(body.Triangles, 0);
             mesh.RecalculateBounds();
             mesh.UploadMeshData(true);
-            _meshes[(int)piece] = mesh;
             return mesh;
         }
 

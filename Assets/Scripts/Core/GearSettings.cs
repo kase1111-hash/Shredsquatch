@@ -4,8 +4,8 @@ using UnityEngine;
 namespace Shredsquatch.Core
 {
     /// <summary>
-    /// The gear the player picked, persisted with PlayerPrefs: the board's two faces, the hat, and
-    /// the colours. Nothing here is unlocked by anything. It has an event of its own, because a
+    /// The gear the player picked, persisted with PlayerPrefs: the board's two faces, the hat, the
+    /// jacket, the pants, and the colours. Nothing here is unlocked by anything. It has an event of its own, because a
     /// dragged colour raises it every frame, and GameSettings.Changed reaches half the game.
     /// </summary>
     public static class GearSettings
@@ -13,16 +13,24 @@ namespace Shredsquatch.Core
         private const string TopKey = "GearTop";
         private const string BaseKey = "GearBase";
         private const string HatKey = "GearHat";
+        private const string JacketKey = "GearJacket";
+        private const string PantsKey = "GearPants";
         private const string TopFitKey = "GearTopFit";
         private const string BaseFitKey = "GearBaseFit";
 
         // By GearSlot. A slot with no key has not been picked
-        private static readonly string[] ColorKeys = { "GearBoots", "GearBindings", "GearStraps", "GearHatColor", "GearHatTrim" };
+        private static readonly string[] ColorKeys =
+        {
+            "GearBoots", "GearBindings", "GearStraps", "GearHatColor", "GearHatTrim",
+            "GearJacketColor", "GearJacketTrim", "GearPantsColor", "GearPantsTrim"
+        };
 
         private static bool _loaded;
         private static BoardTop _top;
         private static BoardBase _base;
         private static HatStyle _hat;
+        private static JacketStyle _jacket;
+        private static PantsStyle _pants;
         private static string _topFit = string.Empty;
         private static string _baseFit = string.Empty;
         private static readonly bool[] _picked = new bool[ColorKeys.Length];
@@ -82,6 +90,36 @@ namespace Shredsquatch.Core
                 if (_hat == value) return;
                 _hat = value;
                 PlayerPrefs.SetInt(HatKey, (int)value);
+                Changed?.Invoke();
+            }
+        }
+
+        /// <summary>The jacket as chosen. Only the Classic outfit wears it: the others are costumes, and the choice waits.</summary>
+        public static JacketStyle Jacket
+        {
+            get { EnsureLoaded(); return _jacket; }
+            set
+            {
+                EnsureLoaded();
+                value = Gear.Resolve(value);
+                if (_jacket == value) return;
+                _jacket = value;
+                PlayerPrefs.SetInt(JacketKey, (int)value);
+                Changed?.Invoke();
+            }
+        }
+
+        /// <summary>The snow pants as chosen; as with the jacket, for the Classic outfit.</summary>
+        public static PantsStyle Pants
+        {
+            get { EnsureLoaded(); return _pants; }
+            set
+            {
+                EnsureLoaded();
+                value = Gear.Resolve(value);
+                if (_pants == value) return;
+                _pants = value;
+                PlayerPrefs.SetInt(PantsKey, (int)value);
                 Changed?.Invoke();
             }
         }
@@ -164,16 +202,21 @@ namespace Shredsquatch.Core
         public static void Reset()
         {
             EnsureLoaded();
-            bool same = _top == BoardTop.Alibi && _base == BoardBase.Alibi && _hat == HatStyle.OutfitsOwn;
+            bool same = _top == BoardTop.Alibi && _base == BoardBase.Alibi && _hat == HatStyle.OutfitsOwn
+                && _jacket == JacketStyle.Classic && _pants == PantsStyle.Classic;
             for (int i = 0; i < _picked.Length; i++) same &= !_picked[i];
             if (same) return;
 
             _top = BoardTop.Alibi;
             _base = BoardBase.Alibi;
             _hat = HatStyle.OutfitsOwn;
+            _jacket = JacketStyle.Classic;
+            _pants = PantsStyle.Classic;
             PlayerPrefs.DeleteKey(TopKey);
             PlayerPrefs.DeleteKey(BaseKey);
             PlayerPrefs.DeleteKey(HatKey);
+            PlayerPrefs.DeleteKey(JacketKey);
+            PlayerPrefs.DeleteKey(PantsKey);
             for (int i = 0; i < _picked.Length; i++)
             {
                 _picked[i] = false;
@@ -220,6 +263,8 @@ namespace Shredsquatch.Core
             _top = Gear.Resolve((BoardTop)PlayerPrefs.GetInt(TopKey, (int)BoardTop.Alibi));
             _base = Gear.Resolve((BoardBase)PlayerPrefs.GetInt(BaseKey, (int)BoardBase.Alibi));
             _hat = Gear.Resolve((HatStyle)PlayerPrefs.GetInt(HatKey, (int)HatStyle.OutfitsOwn));
+            _jacket = Gear.Resolve((JacketStyle)PlayerPrefs.GetInt(JacketKey, (int)JacketStyle.Classic));
+            _pants = Gear.Resolve((PantsStyle)PlayerPrefs.GetInt(PantsKey, (int)PantsStyle.Classic));
             _topFit = PlayerPrefs.GetString(TopFitKey, string.Empty);
             _baseFit = PlayerPrefs.GetString(BaseFitKey, string.Empty);
             for (int i = 0; i < ColorKeys.Length; i++)

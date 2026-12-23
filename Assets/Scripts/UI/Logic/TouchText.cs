@@ -13,7 +13,7 @@ namespace Shredsquatch.UI
     {
         // The first-runs tutorial (TutorialPrompts), step by step
         public const string TutorialSteer = "Slide your left thumb to steer, hold it out wide to carve\nPush it up, or hold JUMP, to tuck and go faster";
-        public const string TutorialJump = "Hold JUMP to charge it, let go to jump\nOn a kicker, jump in the green band at the lip";
+        public const string TutorialJump = "Tap JUMP for a small hop, hold it for a big jump\nOn a kicker, let go in the green band at the lip";
         public const string TutorialAir = "In the air: slide sideways to spin, hold GRAB\nPush up or down to flip. Rodeos need a gamepad";
         public const string TutorialTrees = "Trees and rocks: brush past slowly, or wipe out at speed\nPull the stick down to brake";
 
@@ -22,23 +22,24 @@ namespace Shredsquatch.UI
 
         // The throwing toys' hints (ToyHints). There is no crosshair button on the screen, so the
         // throw hint teaches throwing, aiming and the view only
-        public const string ToyThrow = "Tap THROW to throw - hold it and drag to aim";
+        public const string ToyThrow = "THROW: tap short, hold far. Drag it to aim";
         public const string ToyView = "VIEW swaps to the chase view";
-        public const string ToyStun = "Hold THROW and drag to look back\nHit the Sasquatch with a throw to daze it";
+        public const string ToyStun = "Hold THROW and drag to look back\nA long throw at the Sasquatch dazes it";
 
         /// <summary>THROW's label while a finger on it drags the view round to aim.</summary>
         public const string AimLabel = "AIM";
 
         // The menus' footers (GameFlowUI): the title's controls and toys, and how to work each page
-        public const string TitleControls = "Thumb: steer, up to tuck, down to brake    Hold JUMP to charge and tuck";
-        public const string TitleToyControls = "Drag to look    Tap THROW, or hold and drag to aim    VIEW: chase view";
-        public const string TitleNav = "Tap to choose      Tap < or > to change the mode";
+        public const string TitleControls = "Thumb: steer, up tucks, down brakes    JUMP: tap to hop, hold for more";
+        public const string TitleToyControls = "Drag to look    THROW: tap short, hold far, drag to aim    VIEW: camera";
+        public const string TitleNav = "Tap to choose      Tap < or > to change it";
         public const string PauseNav = "Tap RESUME to ride on      RESTART and END RUN take two taps";
         public const string ResultsNav = "Tap RIDE AGAIN or MENU";
         public const string ReceiptNav = "Drag a long slip to read it      Tap CONTINUE to ride on";
         public const string CreditsNav = "Hold the screen to go faster";
         public const string GearNav = "Tap < or > to change a design, a colour to mix your own";
         public const string HatNav = "Tap < or > to change the hat, a colour to mix your own";
+        public const string ClothesNav = "Tap < or > to change a style, a colour to mix your own";
         public const string TintNav = "Drag on the wheel and along the bars";
         public const string PictureNav = "USE IT keeps the picture      CANCEL leaves the board as it was";
         public const string SettingsNav = "Tap < or > to change a setting, or a bar's left or right side";
@@ -61,7 +62,7 @@ namespace Shredsquatch.UI
         public static readonly string[] Footers =
         {
             TitleControls, TitleToyControls, TitleNav, PauseNav, ResultsNav, SettingsNav, ReceiptNav, CreditsNav,
-            GearNav, HatNav, TintNav, PictureNav
+            GearNav, HatNav, ClothesNav, TintNav, PictureNav
         };
 
         /// <summary>What the rows that take two taps say after the first, for checks on them.</summary>

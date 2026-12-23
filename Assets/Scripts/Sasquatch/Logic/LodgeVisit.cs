@@ -13,8 +13,6 @@ namespace Shredsquatch.Sasquatch
     public sealed class LodgeVisit
     {
         public const float GraceSeconds = 1f;
-        public const float MinExitGap = ChaseRules.RespawnMinGap;
-        public const float MaxExitGap = ChaseRules.RespawnMaxGap;
 
         /// <summary>Lodges stand side by side this far apart across the mountain, one centred on x = 0...</summary>
         public const double LaneWidth = 512.0;
@@ -24,8 +22,15 @@ namespace Shredsquatch.Sasquatch
         public const double PastEnd = 6.0;
 
         private readonly IndoorHold _hold = new IndoorHold(GraceSeconds);
+        private readonly ChaseTuning _tuning;
         private float _entryGap;
         private double _end = double.NegativeInfinity;
+
+        /// <summary>The visits of a run with its difficulty's numbers (Normal's when none are given).</summary>
+        public LodgeVisit(ChaseTuning tuning = null)
+        {
+            _tuning = tuning ?? ChaseTuning.Normal;
+        }
 
         /// <summary>The Sasquatch waits.</summary>
         public bool Held => _hold.Held;
@@ -35,8 +40,8 @@ namespace Shredsquatch.Sasquatch
         {
             get
             {
-                if (float.IsNaN(_entryGap)) return MinExitGap;
-                return Math.Max(MinExitGap, Math.Min(MaxExitGap, _entryGap));
+                if (float.IsNaN(_entryGap)) return _tuning.LodgeMinGap;
+                return Math.Max(_tuning.LodgeMinGap, Math.Min(_tuning.LodgeMaxGap, _entryGap));
             }
         }
 

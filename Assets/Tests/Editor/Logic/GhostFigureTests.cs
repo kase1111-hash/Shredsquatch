@@ -49,6 +49,33 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void TheClothes_AreOnItToo_AndOnlyOnTheOutfitThatWearsThem()
+        {
+            GhostFigure plain = GhostFigure.Build(RiderLook.Classic, HatStyle.EarFlap);
+            foreach (JacketDefinition jacket in Gear.Jackets)
+            {
+                foreach (PantsDefinition pants in Gear.Pants)
+                {
+                    // The jacket's place in a pair says nothing about the pants': a few of each will do
+                    if (((int)jacket.Type + (int)pants.Type) % 3 != 0 && jacket.Type != JacketStyle.Puffer) continue;
+                    var clothes = new RiderClothes(jacket.Type, pants.Type);
+                    GhostFigure figure = GhostFigure.Build(RiderLook.Classic, HatStyle.EarFlap, clothes);
+                    Assert.LessOrEqual(figure.Triangles.Count / 3, Budget, clothes.ToString());
+                    Assert.Less(figure.Positions.Count, 65536, clothes.ToString());
+                    foreach (Vec3 n in figure.Normals) Assert.AreEqual(1f, n.Length, 0.02f, clothes.ToString());
+                    if (!clothes.Equals(default)) Assert.AreNotEqual(plain.Triangles.Count, figure.Triangles.Count, clothes + " has a shape of its own");
+                }
+            }
+
+            var chosen = new RiderClothes(JacketStyle.Puffer, PantsStyle.Bibs);
+            foreach (RiderLook look in Enum.GetValues(typeof(RiderLook)))
+            {
+                RiderClothes worn = GhostFigure.ClothesOf(look, chosen);
+                Assert.IsTrue(worn.Equals(look == RiderLook.Classic ? chosen : default), look.ToString());
+            }
+        }
+
+        [Test]
         public void Hat_IsTheOutfitsOwn_WhereItTakesNoOther()
         {
             foreach (RiderLook look in Enum.GetValues(typeof(RiderLook)))

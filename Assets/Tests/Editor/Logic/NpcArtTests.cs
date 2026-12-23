@@ -9,8 +9,9 @@ namespace Shredsquatch.Tests.Editor
     /// <summary>
     /// The riders' toy bodies: one model per bone in that bone's own space, a handful of bright
     /// surfaces each (one material apiece in the game), a small triangle budget, and gear that
-    /// matches how each archetype rides. Cloth and skin are matte, and the business mogul keeps
-    /// everything but his gold skis once he has been mugged.
+    /// matches how each archetype rides. Cloth and skin are matte, the business mogul keeps
+    /// everything but his gold skis once he has been mugged, the ski patrol wear PATROL and no emblem,
+    /// and anyone can be built on foot, in boots alone.
     /// </summary>
     [TestFixture]
     public class NpcArtTests
@@ -94,7 +95,7 @@ namespace Shredsquatch.Tests.Editor
                     }
                 }
 
-                // Four riders at a time on WebGL, skinned on the CPU
+                // Up to ten riders at a time on WebGL, skinned on the CPU
                 Assert.That(triangles, Is.InRange(500, 1800), archetype.ToString());
             }
         }
@@ -106,6 +107,7 @@ namespace Shredsquatch.Tests.Editor
             {
                 ArtModel[] body = NpcArt.BuildBody(archetype);
                 bool skier = NpcArchetypes.Get(archetype).IsSkier;
+                if (NpcArchetypes.Get(archetype).Style == NpcStyle.Snowmobile) continue;   // ThePatrolsSnowmobile below
                 int poleL = body[(int)NpcBone.PoleL].TriangleCount;
                 int poleR = body[(int)NpcBone.PoleR].TriangleCount;
                 int board = body[(int)NpcBone.Board].TriangleCount;
@@ -159,7 +161,7 @@ namespace Shredsquatch.Tests.Editor
                 }
                 else
                 {
-                    // The boot's sole stands on the board's deck
+                    // The boot's sole stands on the board's deck, or the snowmobile's running board
                     Assert.AreEqual(NpcRig.DeckHeight - NpcRig.AnkleHeight, min.Y, 0.01f, archetype.ToString());
                     Assert.Less(max.Z - min.Z, 0.5f, archetype + ": a boot, not a ski");
                 }
@@ -169,19 +171,20 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void TheSkisAndBoard_AreFlat_OutToWhereTheyRestOnTheSnow()
         {
-            // A rider rests on the snow at GearReach behind and ahead of its middle: under the
+            // A rider rests on the snow at RestReach behind and ahead of its middle: under the
             // flat of the board, and of both skis wherever the inside one leads (the pose puts
             // it up to 6 cm ahead)
             const float lead = 0.06f;
             foreach (NpcArchetype archetype in Archetypes())
             {
                 bool skier = NpcArchetypes.Get(archetype).IsSkier;
+                float reach = NpcRig.RestReach(NpcArchetypes.Get(archetype).Style);
                 ArtModel gear = NpcArt.BuildBone(archetype, skier ? NpcBone.FootL : NpcBone.Board);
                 Assert.IsTrue(FlatBase(gear, out float back, out float front), archetype.ToString());
 
                 float slack = skier ? lead : 0f;
-                Assert.LessOrEqual(back, -NpcRig.GearReach - slack, archetype + ": the tail end");
-                Assert.GreaterOrEqual(front, NpcRig.GearReach + slack, archetype + ": the nose end");
+                Assert.LessOrEqual(back, -reach - slack, archetype + ": the tail end");
+                Assert.GreaterOrEqual(front, reach + slack, archetype + ": the nose end");
             }
         }
 
@@ -354,8 +357,8 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void Mugged_TheBusinessMogul_KeepsAllButHisSkis()
         {
-            ArtModel[] skis = NpcArt.BuildBody(NpcArchetype.BusinessMogul, true);
-            ArtModel[] none = NpcArt.BuildBody(NpcArchetype.BusinessMogul, false);
+            ArtModel[] skis = NpcArt.BuildBody(NpcArchetype.BusinessMogul);
+            ArtModel[] none = NpcArt.BuildBody(NpcArchetype.BusinessMogul, NpcKit.NoSkis);
             Assert.AreEqual(NpcRig.BoneCount, none.Length);
 
             int triangles = 0;
@@ -370,7 +373,7 @@ namespace Shredsquatch.Tests.Editor
             Assert.That(Finishes(none).Count, Is.InRange(5, NpcArt.MaxParts));
 
             // A boot alone: its sole on the snow, no ski under it
-            Assert.IsTrue(Bounds(NpcArt.BuildBone(NpcArchetype.BusinessMogul, NpcBone.FootL, false), out Vec3 min, out Vec3 max));
+            Assert.IsTrue(Bounds(NpcArt.BuildBone(NpcArchetype.BusinessMogul, NpcBone.FootL, NpcKit.NoSkis), out Vec3 min, out Vec3 max));
             Assert.AreEqual(NpcRig.DeckHeight - NpcRig.AnkleHeight, min.Y, 0.01f, "the sole");
             Assert.Less(max.Z - min.Z, 0.5f, "a boot, not a ski");
 
@@ -379,8 +382,82 @@ namespace Shredsquatch.Tests.Editor
             {
                 var archetype = (NpcArchetype)i;
                 if (!NpcArchetypes.Get(archetype).IsSkier) continue;
-                Assert.Less(NpcArt.BuildBone(archetype, NpcBone.FootL, false).TriangleCount,
+                Assert.Less(NpcArt.BuildBone(archetype, NpcBone.FootL, NpcKit.NoSkis).TriangleCount,
                     NpcArt.BuildBone(archetype, NpcBone.FootL).TriangleCount, archetype.ToString());
+            }
+        }
+
+        [Test]
+        public void ThePatrolsSnowmobile_IsAllOnTheBoardBone_WithABeaconAndAFlag()
+        {
+            ArtModel[] body = NpcArt.BuildBody(NpcArchetype.PatrolSled);
+            Assert.IsTrue(Bounds(body[(int)NpcBone.Board], out Vec3 min, out Vec3 max));
+            Assert.AreEqual(0f, min.Y, 0.01f, "it stands on the snow");
+            Assert.AreEqual(-NpcRig.SledTail, min.Z, 0.05f, "its tail");
+            Assert.AreEqual(NpcRig.SledNose, max.Z, 0.1f, "its nose, or its skis' tips");
+            Assert.AreEqual(NpcRig.SledHalfWidth, max.X, 0.03f);
+            Assert.AreEqual(-NpcRig.SledHalfWidth, min.X, 0.03f);
+            Assert.Greater(max.Y, NpcRig.SledGripY, "the bars");
+
+            // The beacon's lamp shines to one side, so it is seen to turn; both lamps glow within the limit
+            Dictionary<string, ArtPart> finishes = Finishes(body);
+            Assert.Greater(finishes["Beacon"].Emission.R, 0.25f);
+            Assert.Greater(finishes["Lamp"].Emission.R, 0.25f);
+            Assert.Greater(body[(int)NpcBone.PoleR].TriangleCount, 0, "the beacon");
+            Assert.IsTrue(Bounds(body[(int)NpcBone.PoleL], out Vec3 foot, out Vec3 top));
+            Assert.AreEqual(0f, foot.Y, 0.02f, "the flag's pole starts at its foot");
+            Assert.Greater(top.Y, 0.8f);
+            Assert.Less(foot.Z, -0.3f, "and the flag flies back");
+        }
+
+        [Test]
+        public void ThePatrol_WearsAPlainOrangeJacket_WithLettersOnTheBack_AndNoRedEmblem()
+        {
+            foreach (NpcArchetype archetype in new[] { NpcArchetype.PatrolSkier, NpcArchetype.PatrolSled })
+            {
+                ArtModel torso = NpcArt.BuildBone(archetype, NpcBone.Torso);
+                int letters = 0;
+                foreach (ArtPart part in torso.Parts)
+                {
+                    if (part.Name != "White") continue;
+                    for (int i = 0; i + 2 < part.Vertices.Count; i += 3)
+                    {
+                        // Flat on the back, up at the shoulders
+                        if (part.Normals[i].Z < -0.99f && part.Vertices[i].Y > 0.3f) letters++;
+                    }
+                }
+                Assert.Greater(letters, 40, archetype + ": PATROL on the back");
+
+                foreach (ArtPart part in Finishes(NpcArt.BuildBody(archetype)).Values)
+                {
+                    bool red = part.Color.R > 0.6f && part.Color.G < 0.3f && part.Color.B < 0.3f;
+                    Assert.IsFalse(red, archetype + " " + part.Name + ": no red on the patrol, so nothing reads as a red cross");
+                }
+            }
+        }
+
+        [Test]
+        public void OnFoot_AnyoneIsInBootsAlone()
+        {
+            foreach (NpcArchetype archetype in Archetypes())
+            {
+                ArtModel[] riding = NpcArt.BuildBody(archetype), foot = NpcArt.BuildBody(archetype, NpcKit.OnFoot);
+                int triangles = 0;
+                for (int b = 0; b < foot.Length; b++) triangles += foot[b].TriangleCount;
+                Assert.That(triangles, Is.InRange(500, 1400), archetype.ToString());
+                Assert.LessOrEqual(Finishes(foot).Count, NpcArt.MaxParts, archetype.ToString());
+
+                Assert.AreEqual(0, foot[(int)NpcBone.PoleL].TriangleCount, archetype + ": no pole or flag");
+                Assert.AreEqual(0, foot[(int)NpcBone.PoleR].TriangleCount, archetype + ": no pole or beacon");
+                Assert.AreEqual(0, foot[(int)NpcBone.Board].TriangleCount, archetype + ": no board or machine");
+                foreach (NpcBone bone in new[] { NpcBone.Torso, NpcBone.Head, NpcBone.UpperArmL, NpcBone.ShinR, NpcBone.ThighL })
+                {
+                    Assert.AreEqual(riding[(int)bone].TriangleCount, foot[(int)bone].TriangleCount, archetype + " " + bone + " is the same");
+                }
+
+                Assert.IsTrue(Bounds(foot[(int)NpcBone.FootL], out Vec3 min, out Vec3 max));
+                Assert.AreEqual(-NpcPose.SitAnkleHeight, min.Y, 0.01f, archetype + ": the sole, where the poses put the floor");
+                Assert.Less(max.Z - min.Z, 0.5f, archetype + ": a boot, not a ski");
             }
         }
     }

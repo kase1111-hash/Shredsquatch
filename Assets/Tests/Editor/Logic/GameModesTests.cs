@@ -15,6 +15,8 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(1, (int)GameMode.Avalanche);
             Assert.AreEqual(2, (int)GameMode.Storm);
             Assert.AreEqual(3, (int)GameMode.Ghost);
+            Assert.AreEqual(4, (int)GameMode.Rescue);
+            Assert.AreEqual(5, Enum.GetValues(typeof(GameMode)).Length);
         }
 
         [Test]
@@ -23,6 +25,33 @@ namespace Shredsquatch.Tests.Editor
             foreach (GameMode mode in Enum.GetValues(typeof(GameMode)))
             {
                 Assert.AreEqual(mode == GameMode.Standard || mode == GameMode.Ghost, GameModes.IsMountain(mode), mode.ToString());
+            }
+        }
+
+        [Test]
+        public void Rescue_IsOpenFromTheStart_AndFeedsNoOtherModesBests()
+        {
+            Assert.IsTrue(new PlayerProgress().IsModeUnlocked(GameMode.Rescue));
+            foreach (GameMode mode in Enum.GetValues(typeof(GameMode)))
+            {
+                Assert.AreEqual(mode != GameMode.Rescue, GameModes.CountsForBests(mode), mode.ToString());
+            }
+        }
+
+        [Test]
+        public void TheSasquatch_LeavesARescueAlone_ExceptOnHard()
+        {
+            foreach (GameMode mode in Enum.GetValues(typeof(GameMode)))
+            {
+                foreach (Difficulty difficulty in Difficulties.Order)
+                {
+                    bool chased = mode != GameMode.Rescue || difficulty == Difficulty.Hard;
+                    Assert.AreEqual(chased, GameModes.HasSasquatch(mode, difficulty), mode + " " + difficulty);
+
+                    // The couloir's rocks: on the mountain alone, and in a rescue on Hard
+                    bool rocks = GameModes.IsMountain(mode) || (mode == GameMode.Rescue && difficulty == Difficulty.Hard);
+                    Assert.AreEqual(rocks, GameModes.HasRockfall(mode, difficulty), mode + " " + difficulty);
+                }
             }
         }
 

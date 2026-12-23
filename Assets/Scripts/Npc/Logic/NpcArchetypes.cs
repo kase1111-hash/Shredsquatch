@@ -2,7 +2,8 @@ namespace Shredsquatch.Npc
 {
     /// <summary>
     /// The riders who share the slope, original characters in the spirit of the old ski films.
-    /// The order is the voice number and the table order: append only.
+    /// The order is the tables' order (NpcArchetypes, NpcLines): first those the slope rolls for, then
+    /// the ones who are placed (the business mogul and the ski patrol). Nothing saves these numbers.
     /// </summary>
     public enum NpcArchetype
     {
@@ -13,13 +14,26 @@ namespace Shredsquatch.Npc
         Rival,          // team suit, helmet, mirrored goggles, board
         OldTimer,       // wool jumper, bobble cap, beard, wooden skis
         SkiBunny,       // pastel one-piece, earmuffs, ponytail, board
-        BusinessMogul   // dark suit, white shirt, tie, slicked hair, shades, briefcase, gold skis (scheduled, never rolled)
+        SchoolKid,      // small: oversized helmet and goggles, a ski-school bib, short skis
+        Beginner,       // puffy coat, an inflatable duck round the waist, arms out, wobbling
+        RetroRacer,     // striped speed suit with a start number, helmet, always in a tuck
+        Dinosaur,       // a green dinosaur costume with orange spines and a tail, on a board
+        BusinessMogul,  // dark suit, white shirt, tie, slicked hair, shades, briefcase, gold skis (scheduled, never rolled)
+        PatrolSkier,    // ski patrol: orange jacket with PATROL on the back, radio, black skis (scheduled, never rolled)
+        PatrolSled      // ski patrol on a snowmobile with a turning beacon and a flag (scheduled, never rolled)
     }
 
+    /// <summary>What a body stands or sits on, which is how it is posed (NpcPose).</summary>
     public enum NpcStyle
     {
         Skier,
-        Boarder
+        Boarder,
+
+        /// <summary>Sat astride a snowmobile, hands on its bars. The machine is on the Board bone.</summary>
+        Snowmobile,
+
+        /// <summary>In boots on the snow or a floor: standing, walking, or sat on a bench. No archetype rides like this: it is for bodies built on foot.</summary>
+        OnFoot
     }
 
     /// <summary>The mood a line is said in. Same order as Toys.ShoutMood (that one needs the engine).</summary>
@@ -41,7 +55,7 @@ namespace Shredsquatch.Npc
 
         public readonly NpcStyle Style;
 
-        /// <summary>Voice number for ToyAudio.Shout: 0-7, one per archetype.</summary>
+        /// <summary>Voice number for ToyAudio.Shout: 0-7 (NpcVoices). The first seven characters and the business mogul have one each; the rest share the one that suits them.</summary>
         public readonly int Voice;
 
         /// <summary>Speech bubble colour, 0-1 RGB.</summary>
@@ -56,8 +70,15 @@ namespace Shredsquatch.Npc
         /// <summary>How low it rides at cruising speed, 0 upright .. 1 deep crouch.</summary>
         public readonly float Crouch;
 
+        /// <summary>How big it is next to the others: 1 for a grown-up, less for a child. Scales the whole body, skis included.</summary>
+        public readonly float Size;
+
+        /// <summary>How badly it keeps its balance, 0..1: arms out and wobbling (NpcPoseInput.Wobble).</summary>
+        public readonly float Wobble;
+
         public NpcArchetypeInfo(NpcArchetype kind, string title, NpcStyle style, int voice,
-            float r, float g, float b, float pace, float swing, float crouch)
+            float r, float g, float b, float pace, float swing, float crouch,
+            float size = 1f, float wobble = 0f)
         {
             Kind = kind;
             Title = title;
@@ -69,21 +90,27 @@ namespace Shredsquatch.Npc
             Pace = pace;
             Swing = swing;
             Crouch = crouch;
+            Size = size;
+            Wobble = wobble;
         }
 
         public bool IsSkier => Style == NpcStyle.Skier;
+
+        /// <summary>One of the ski patrol, on skis or on the snowmobile (placed by PatrolRules).</summary>
+        public bool IsPatrol => Kind == NpcArchetype.PatrolSkier || Kind == NpcArchetype.PatrolSled;
     }
 
     public static class NpcArchetypes
     {
-        /// <summary>Every archetype, the business mogul included (sizes per-archetype tables).</summary>
-        public const int Count = 8;
+        /// <summary>Every archetype, the business mogul and the ski patrol included (sizes per-archetype tables).</summary>
+        public const int Count = 14;
 
         /// <summary>
         /// The archetypes the slope rolls for (the first RoamingCount): the business mogul comes
-        /// only when a mogul section places him (MogulRules), never from Pick.
+        /// only when a mogul section places him (MogulRules) and the ski patrol when it is due
+        /// (PatrolRules), never from Pick.
         /// </summary>
-        public const int RoamingCount = 7;
+        public const int RoamingCount = 11;
 
         // Constant data, never changed at run time
         private static readonly NpcArchetypeInfo[] Table =
@@ -102,8 +129,20 @@ namespace Shredsquatch.Npc
                 0.25f, 0.70f, 0.35f, 0.88f, 5.5f, 0.15f),
             new NpcArchetypeInfo(NpcArchetype.SkiBunny, "Ski Bunny", NpcStyle.Boarder, 6,
                 0.85f, 0.55f, 1.00f, 0.96f, 6.5f, 0.30f),
+            new NpcArchetypeInfo(NpcArchetype.SchoolKid, "Ski-School Kid", NpcStyle.Skier, 3,
+                0.55f, 0.90f, 0.25f, 0.94f, 7.5f, 0.45f, 0.72f),
+            new NpcArchetypeInfo(NpcArchetype.Beginner, "Wobbly Beginner", NpcStyle.Skier, 1,
+                1.00f, 0.88f, 0.25f, 0.86f, 4.0f, 0.30f, 1f, 1f),
+            new NpcArchetypeInfo(NpcArchetype.RetroRacer, "Retro Racer", NpcStyle.Skier, 5,
+                0.55f, 0.35f, 0.95f, 1.07f, 3.5f, 0.60f),
+            new NpcArchetypeInfo(NpcArchetype.Dinosaur, "Slope Dinosaur", NpcStyle.Boarder, 2,
+                0.35f, 0.85f, 0.45f, 0.98f, 7.0f, 0.35f),
             new NpcArchetypeInfo(NpcArchetype.BusinessMogul, "Business Mogul", NpcStyle.Skier, 7,
-                0.30f, 0.95f, 0.60f, 0.90f, 5.0f, 0.35f)
+                0.30f, 0.95f, 0.60f, 0.90f, 5.0f, 0.35f),
+            new NpcArchetypeInfo(NpcArchetype.PatrolSkier, "Ski Patrol", NpcStyle.Skier, 0,
+                1.00f, 0.42f, 0.10f, 0.95f, 5.0f, 0.25f),
+            new NpcArchetypeInfo(NpcArchetype.PatrolSled, "Patrol Snowmobile", NpcStyle.Snowmobile, 6,
+                1.00f, 0.42f, 0.10f, 0.95f, 4.0f, 0.20f)
         };
 
         public static NpcArchetypeInfo Get(NpcArchetype kind)

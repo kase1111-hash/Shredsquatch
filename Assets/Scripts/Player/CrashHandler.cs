@@ -33,6 +33,7 @@ namespace Shredsquatch.Player
         private float _slideSpeed;           // m/s asked of the physics this frame
         private float _getUpYawFrom;         // the root's heading as the get-up starts, eased to straight downhill
         private float _lastGrazeTime = -10f;
+        private readonly AirMercy _mercy = new AirMercy();   // Easy: what a trick runs into is only a graze
 
         private const float GrazeCooldown = 0.75f;
 
@@ -40,6 +41,7 @@ namespace Shredsquatch.Player
         private Collider _touched;
         private bool _touchedIsWall;
         private bool _touchedIsBuilt;           // ground somebody built, not the mountain's snow, a wall or an obstacle
+        private bool _touchedIsVehicle;         // what is ridden over a parked car or the like (a RoofDeck with a spring)
 
         // The face of built ground leant on last, and the way along it that was found open
         private Collider _builtFace;
@@ -154,6 +156,7 @@ namespace Shredsquatch.Player
         private void Update()
         {
             if (_physics == null) return;
+            if (InTrick) _mercy.InTrick(Time.time);
             if (_timeline.Phase == WipeoutPhase.None && !_timeline.Invincible) return;
 
             // Paused (or the run over): the wipeout waits where it is
@@ -172,6 +175,21 @@ namespace Shredsquatch.Player
             if ((step & WipeoutStep.GetUpStarted) != 0) StartGetUp();
             if (_timeline.GettingUp) TurnDownhill(_timeline.Progress);
             if ((step & WipeoutStep.ControlsBack) != 0) HandBackControls();
+        }
+
+        // In the air for tricks, or on a box, a rail or a cable
+        private bool InTrick => _physics.InTrickAir || _physics.CurrentGrindSurface != null;
+
+        /// <summary>
+        /// On Easy, something met in a trick or just after landing one is only a graze (AirMercy). Every hit
+        /// asks this once, before anything else is made of it; in the air the rider is carried on past it.
+        /// </summary>
+        private bool GrazedInTrick(Vector3 point)
+        {
+            GameManager manager = GameManager.Instance;
+            if (manager == null || !_mercy.Grazes(Difficulties.TricksCannotWreck(manager.CurrentDifficulty), InTrick, Time.time)) return false;
+            _physics.GlancePast(Flat(transform.position - point));
+            return true;
         }
 
         /// <summary>
@@ -240,6 +258,7 @@ namespace Shredsquatch.Player
             _sliding = false;
             _slideSpeed = 0f;
             _lastGrazeTime = -10f;
+            _mercy.Clear();
 
             if (wasDown) OnRagdollEnd?.Invoke();
         }
@@ -256,7 +275,7 @@ namespace Shredsquatch.Player
             if (collision == null || collision.contactCount == 0) return;
             ContactPoint contact = collision.GetContact(0);
             if (HitWall(collision.collider, contact.point, contact.normal)) return;
-            HandleObstacleHit(collision.gameObject, contact.point, currentSpeed);
+            HandleObstacleHit(collision.gameObject, contact.point, contact.normal, currentSpeed);
         }
 
         /// <summary>
@@ -282,15 +301,23 @@ namespace Shredsquatch.Player
                     && solid.CompareTag("Untagged") && !IsObstacle(solid.gameObject)
                     && solid.attachedRigidbody == null && solid.GetComponent<TerrainChunk>() == null
                     && !IsGrindLine(solid);
+                RoofDeck deck = _touchedIsBuilt ? RoofDeck.Of(solid) : null;
+                _touchedIsVehicle = deck != null && deck.Bounce > 0f;
             }
-            if (!_touchedIsWall) return face && _touchedIsBuilt && HitBuiltFace(solid, point, normal);
+            if (!_touchedIsWall)
+            {
+                if (!face || !_touchedIsBuilt) return false;
+                if (HitsVehicle(solid, normal)) Impact(point, _physics.CurrentSpeed);
+                else HitBuiltFace(solid, point, normal);
+                return true;
+            }
             if (!face || IsDown || InCrevasse) return true;
 
             Vector3 v = _physics.Velocity;
             float intoKmh = WallRules.Into(v.x, v.z, normal.x, normal.z) * 3.6f;
             float speedKmh = _physics.CurrentSpeedKmh;
 
-            if (Vulnerable && WallRules.Crashes(intoKmh))
+            if (Vulnerable && WallRules.Crashes(intoKmh) && !GrazedInTrick(point))
             {
                 Vector3 push = Flat(normal).normalized;
                 Vector3 local = transform.InverseTransformDirection(push);
@@ -316,13 +343,13 @@ namespace Shredsquatch.Player
         /// against it for ever. Its nose turns along the open way (SnowboardPhysics.SlideAlongFace) and a firm
         /// knock costs what a wall's does. Only a rider on the ground, and not one riding the thing itself.
         /// </summary>
-        private bool HitBuiltFace(Collider solid, Vector3 point, Vector3 normal)
+        private void HitBuiltFace(Collider solid, Vector3 point, Vector3 normal)
         {
-            if (!_physics.IsGrounded || _physics.MovementLocked || IsDown || InCrevasse) return true;
-            if (solid == _physics.GroundCollider || _physics.CurrentGrindSurface != null) return true;
+            if (!_physics.IsGrounded || _physics.MovementLocked || IsDown || InCrevasse) return;
+            if (solid == _physics.GroundCollider || _physics.CurrentGrindSurface != null) return;
 
             Vector3 n = Flat(normal).normalized;
-            if (n == Vector3.zero) return true;
+            if (n == Vector3.zero) return;
 
             // The way is looked for when the board first meets the face, and kept while it leans on it
             if (solid != _builtFace || Time.time - _builtTime > BuiltKept)
@@ -340,12 +367,28 @@ namespace Shredsquatch.Player
             float speedKmh = _physics.CurrentSpeedKmh;
             _physics.SlideAlongFace(n, _builtWay);
 
-            if (!Vulnerable || intoKmh <= WallRules.FreeKmh || Time.time - _lastGrazeTime < GrazeCooldown) return true;
+            if (!Vulnerable || intoKmh <= WallRules.FreeKmh || Time.time - _lastGrazeTime < GrazeCooldown) return;
             _lastGrazeTime = Time.time;
             TriggerPowderSpray(point);
             _physics.ApplyBoost((WallRules.SpeedAfter(speedKmh, intoKmh) - speedKmh) / 3.6f);
             OnGraze?.Invoke();
-            return true;
+        }
+
+        // What is ridden over a parked car or a dumpster (RoofDeck with a spring) reaches down its sides to the
+        // solid body, and a board getting over a step meets it first: straight into it is a hit like the body's
+        private bool HitsVehicle(Collider solid, Vector3 normal)
+        {
+            if (!_touchedIsVehicle || IsDown || InCrevasse || !Vulnerable) return false;
+            if (WallRules.IsRidableTop(normal.y) || solid == _physics.GroundCollider) return false;
+            return KmhInto(normal) > Constants.Speed.CrashThreshold;
+        }
+
+        // The rider's speed across the ground straight at what a contact's normal points away from
+        private float KmhInto(Vector3 normal)
+        {
+            if (_physics == null) return 0f;
+            Vector3 v = _physics.Velocity;
+            return WallRules.Into(v.x, v.z, normal.x, normal.z) * 3.6f;
         }
 
         // A ledge or a rail: solid only for a rider who is getting onto it (GrindLineGate)
@@ -390,12 +433,31 @@ namespace Shredsquatch.Player
         }
 
         /// <summary>
+        /// The same with the contact's normal known: the top of something built (RidableTop: a shop, a car,
+        /// a lift's station) is a surface to land on, never a hit. A rock's or a tree's is one all the same.
+        /// </summary>
+        public void HandleObstacleHit(GameObject obstacle, Vector3 contactPoint, Vector3 normal, float currentSpeed)
+        {
+            if (normal.y > WallRules.Upright && obstacle != null && obstacle.GetComponentInParent<RidableTop>() != null)
+            {
+                // Lower on the rim they slip down past it, unless they are riding straight at it
+                if (WallRules.IsRidableTop(normal.y) || KmhInto(normal) <= Constants.Speed.CrashThreshold) return;
+            }
+            HandleObstacleHit(obstacle, contactPoint, currentSpeed);
+        }
+
+        /// <summary>
         /// Shared obstacle-impact logic for rigidbody collisions and CharacterController hits: at
         /// crash speed a wipeout, thrown back off what was hit; below it a graze that slides past it.
         /// </summary>
         public void HandleObstacleHit(GameObject obstacle, Vector3 contactPoint, float currentSpeed)
         {
             if (_physics == null || obstacle == null || !IsObstacle(obstacle)) return;
+            Impact(contactPoint, currentSpeed);
+        }
+
+        private void Impact(Vector3 contactPoint, float currentSpeed)
+        {
             if (!Vulnerable)
             {
                 // Still flashing from the last fall: nothing to pay, but no standing against a tree either
@@ -404,8 +466,9 @@ namespace Shredsquatch.Player
             }
 
             float speedKmh = currentSpeed * 3.6f;
+            bool grazed = GrazedInTrick(contactPoint);
 
-            if (speedKmh > Constants.Speed.CrashThreshold)
+            if (speedKmh > Constants.Speed.CrashThreshold && !grazed)
             {
                 // Thrown off what was hit: from in front, over backwards; from the side, rolled away from it
                 Vector3 push = Flat(transform.position - contactPoint);
@@ -442,11 +505,23 @@ namespace Shredsquatch.Player
 
         /// <summary>
         /// Knock the rider down, thrown along push (world, any length; y ignored). impactSpeedKmh
-        /// is floored at 50. False (and nothing happens) when not Vulnerable.
+        /// is floored at 50. False when it only grazed (Easy, in a trick: AirMercy), and (with nothing
+        /// happening) when not Vulnerable.
         /// </summary>
         public bool Knockdown(Vector3 impactPoint, float impactSpeedKmh, Vector3 push)
         {
             if (_physics == null || !Vulnerable) return false;
+
+            // On Easy a car, a rock or a lift chair met in a trick only brushes the rider
+            if (GrazedInTrick(impactPoint))
+            {
+                if (Time.time - _lastGrazeTime < GrazeCooldown) return false;
+                _lastGrazeTime = Time.time;
+                TriggerPowderSpray(impactPoint);
+                _physics.ApplyBoost((TreeBump.SpeedAfter(_physics.CurrentSpeedKmh) - _physics.CurrentSpeedKmh) / 3.6f);
+                OnGraze?.Invoke();
+                return false;
+            }
 
             float kmh = Mathf.Max(float.IsNaN(impactSpeedKmh) ? 0f : impactSpeedKmh, Constants.Speed.CrashThreshold);
             float tumbleKmh = Mathf.Max(kmh, _physics.CurrentSpeedKmh);
@@ -606,7 +681,7 @@ namespace Shredsquatch.Player
         {
             if (_physics == null || hit.gameObject == null) return;
             if (HitWall(hit.collider, hit.point, hit.normal)) return;
-            HandleObstacleHit(hit.gameObject, hit.point, _physics.CurrentSpeed);
+            HandleObstacleHit(hit.gameObject, hit.point, hit.normal, _physics.CurrentSpeed);
         }
     }
 }

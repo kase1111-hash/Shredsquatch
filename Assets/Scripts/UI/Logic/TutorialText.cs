@@ -7,8 +7,8 @@ namespace Shredsquatch.UI
     /// </summary>
     public static class TutorialText
     {
-        public const string Steer = "A / D or left stick to steer, Q / E or LB / RB to carve\nHold W, stick up or (X) to tuck - holding jump tucks too";
-        public const string Jump = "SPACE or (A) to jump - hold it to charge a bigger one\nOn a kicker, jump in the green band at the lip";
+        public const string Steer = "A / D or left stick to steer, hold Q / E or LB / RB to carve\nHold W, stick up or (X) to tuck - holding jump tucks too";
+        public const string Jump = "Tap SPACE or (A) for a small hop - hold for a big jump\nOn a kicker, let go in the green band at the lip";
         public const string Air = "In the air: steer to spin, W / S to flip, 1-4 to grab\nQ / E or LB / RB for a rodeo. Land straight to stomp it";
         public const string Trees = "Trees and rocks: brush past slowly, or hit them fast and wipe out\nS brakes";
         public const string Balance = "Sliding! Tap A / D (or the stick) to keep the BALANCE marker centred";

@@ -10,6 +10,27 @@ namespace Shredsquatch.Core
         public static bool IsMountain(GameMode mode) => mode == GameMode.Standard || mode == GameMode.Ghost;
 
         /// <summary>
+        /// Whether a run's distance and trick score count toward the bests, the unlocks and the boards.
+        /// A ski rescue keeps bests of its own: with nothing on the rider's heels it can be ridden for ever.
+        /// </summary>
+        public static bool CountsForBests(GameMode mode) => mode != GameMode.Rescue;
+
+        /// <summary>Whether the Sasquatch hunts the rider. Not in a ski rescue, except on Hard.</summary>
+        public static bool HasSasquatch(GameMode mode, Difficulty difficulty)
+        {
+            return mode != GameMode.Rescue || difficulty == Difficulty.Hard;
+        }
+
+        /// <summary>
+        /// Whether rocks come rolling down the couloir. In a ski rescue only on Hard: a rock out of
+        /// nowhere is no way to lose a patient unless the rider has asked for it.
+        /// </summary>
+        public static bool HasRockfall(GameMode mode, Difficulty difficulty)
+        {
+            return IsMountain(mode) || (mode == GameMode.Rescue && difficulty == Difficulty.Hard);
+        }
+
+        /// <summary>
         /// Whether the title names a mode at all. One that is still locked is listed with what opens it,
         /// but the ghost, whose key is a secret, is not there until it is open.
         /// </summary>

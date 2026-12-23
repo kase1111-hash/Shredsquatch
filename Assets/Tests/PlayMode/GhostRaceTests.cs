@@ -10,8 +10,8 @@ namespace Shredsquatch.Tests.PlayMode
 {
     /// <summary>
     /// A race against the ghost, ridden by a rider who slides down a flat course at a set speed: the
-    /// first run is recorded, the next is raced against it, and the figure stays in sight beside the
-    /// rider, goes through what is in the way, and moves with the world.
+    /// first run is recorded, the next is raced against it, and the figure rides beside the rider as far
+    /// ahead or behind as it really is, goes through what is in the way, and moves with the world.
     /// </summary>
     [TestFixture]
     public class GhostRaceTests
@@ -32,7 +32,7 @@ namespace Shredsquatch.Tests.PlayMode
             }
         }
 
-        private static readonly string[] Kept = { "PlayerProgress", GhostTapeStore.Key };
+        private static readonly string[] Kept = { "PlayerProgress", GhostTapeStore.Key, GhostTapeStore.EasyKey, GhostTapeStore.HardKey };
 
         private readonly string[] _saved = new string[Kept.Length];
         private float _savedCaptureDeltaTime;
@@ -103,7 +103,10 @@ namespace Shredsquatch.Tests.PlayMode
             Assert.AreEqual(1.0, _race.Standing.GapSeconds, 0.1);
             Assert.Greater(_race.FigureTriangles, 1000);
             Vector3 off = _race.Position - _rider.transform.position;
-            Assert.That(off.z, Is.InRange(8f, 24f), "squeezed, but ahead");
+            Assert.AreEqual(20f, off.z, 1f, "drawn where it is");
+            Assert.AreEqual(_race.Standing.GapMetres, off.z, 0.01);
+            Assert.IsFalse(_race.IsLit, "near enough to be seen by itself");
+            Assert.AreEqual(GhostCueKind.None, _race.Cue.Kind);
 
             // Nobody is raced on the results, and a slower run leaves the tape alone
             _manager.EndRun(RunEndReason.Caught);
@@ -111,6 +114,102 @@ namespace Shredsquatch.Tests.PlayMode
             yield return null;
             Assert.IsFalse(_race.IsShown);
             Assert.AreSame(tape, _manager.BestTape);
+        }
+
+        [UnityTest]
+        public IEnumerator FarAhead_ItIsDrawnFarAhead_WithItsLight()
+        {
+            yield return Record(20f);
+            Restart(GameMode.Ghost);
+            yield return Slide(5f, 0f);
+            Assert.AreEqual(100f, _race.Position.z - _rider.transform.position.z, 2f);
+            Assert.AreEqual(_race.Standing.GapMetres, _race.Position.z - _rider.transform.position.z, 0.01);
+            Assert.Less(Mathf.Abs(_race.Position.x - _rider.transform.position.x), 5f, "and no further to the side for it");
+            Assert.IsTrue(_race.IsShown);
+            Assert.IsTrue(_race.IsLit);
+            Assert.AreEqual(GhostCueKind.None, _race.Cue.Kind);
+
+            // Past what the figure can be seen from there is the light alone, still where the ghost is
+            yield return Slide(11f, 0f);
+            Assert.AreEqual(320f, _race.Position.z - _rider.transform.position.z, 3f);
+            Assert.IsFalse(_race.IsShown);
+            Assert.IsTrue(_race.IsLit);
+            GameObject light = GameObject.Find("GhostBeacon");
+            Assert.IsNotNull(light);
+            Assert.AreEqual(_race.Position.z, light.transform.position.z, 0.01f);
+
+            _manager.EndRun(RunEndReason.Caught);
+            yield return null;
+            yield return null;
+            Assert.IsFalse(_race.IsLit);
+        }
+
+        [UnityTest]
+        public IEnumerator LeftBehind_ItIsBehind_AndTheHudSaysSo()
+        {
+            yield return Record(12f);
+            _hudObj = new GameObject("HUD");
+            _hudObj.AddComponent<HUDController>();
+            yield return null;
+            Restart(GameMode.Ghost);
+            yield return Slide(1f, Pace);
+            Assert.IsNull(MarkOnTheLeft("down"));
+
+            float last = 0f;
+            for (int i = 0; i < 60; i++)
+            {
+                yield return Slide(Frame, 38f);
+                float off = _race.Position.z - _rider.transform.position.z;
+                Assert.Less(off, last + 0.01f, "it drops back without a stop or a jump");
+                Assert.Less(last - off, 0.7f);
+                Assert.Less(_race.Position.x - _rider.transform.position.x, -2f, "on its own side");
+                last = off;
+            }
+            Assert.AreEqual(-18f, last, 1.5f);
+            Assert.IsTrue(_race.IsShown, "for whoever looks back");
+            Assert.IsFalse(_race.IsLit);
+            Assert.AreEqual(GhostCueKind.Behind, _race.Cue.Kind);
+            yield return null;
+            Assert.IsNotNull(MarkOnTheLeft("down"), "a mark that points back");
+
+            // Out of anyone's sight it is not drawn, and it is back where it should be when it catches up
+            yield return Slide(3f, 38f);
+            Assert.IsFalse(_race.IsShown);
+            Assert.AreEqual(GhostCueKind.Behind, _race.Cue.Kind);
+            yield return Slide(2.4f, 0f);
+            Assert.IsTrue(_race.IsShown);
+            Assert.AreEqual(_race.Standing.GapMetres, _race.Position.z - _rider.transform.position.z, 0.01);
+        }
+
+        // The HUD's mark on the left, when it is up and its arrow points this way
+        private static GameObject MarkOnTheLeft(string way)
+        {
+            GameObject arrow = GameObject.Find(UI.Layout.HudLayout.GhostCueLeftArrow);
+            if (arrow == null) return null;
+            bool down = Vector3.Dot(arrow.transform.right, Vector3.down) > 0.99f;
+            return down == (way == "down") ? arrow : null;
+        }
+
+        [UnityTest]
+        public IEnumerator EachDifficulty_HasItsOwnRunToRace()
+        {
+            yield return Record(4f);
+            GhostTape normal = _manager.BestTapeFor(Difficulty.Normal);
+            Assert.IsNotNull(normal);
+            Assert.IsNull(_manager.BestTapeFor(Difficulty.Hard));
+
+            // Shorter than Normal's best, and the best there is on Hard
+            Restart(GameMode.Ghost, Difficulty.Hard);
+            Assert.IsFalse(_race.IsRacing, "nobody has ridden on Hard yet");
+            yield return Slide(3.5f, 15f);
+            _manager.EndRun(RunEndReason.Caught);
+            GhostTape hard = _manager.BestTapeFor(Difficulty.Hard);
+            Assert.IsNotNull(hard);
+            Assert.AreSame(hard, _manager.BestTape, "that of the run's difficulty");
+            Assert.AreSame(normal, _manager.BestTapeFor(Difficulty.Normal));
+            Assert.AreEqual(hard.Metres, GhostTapeStore.Load(Difficulty.Hard).Metres);
+            Assert.AreEqual(normal.Metres, GhostTapeStore.Load().Metres);
+            Assert.IsNull(GhostTapeStore.Load(Difficulty.Easy));
         }
 
         [UnityTest]
@@ -245,6 +344,31 @@ namespace Shredsquatch.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator TheWorldMoves_AndTheLightWithIt()
+        {
+            yield return Record(8f);
+            Restart(GameMode.Ghost);
+            yield return Slide(5f, 0f);
+            Assert.IsTrue(_race.IsLit);
+            Transform light = GameObject.Find("GhostBeacon").transform;
+            Vector3 off = light.position - _rider.transform.position;
+
+            void Follow(Vector3 delta) => _rider.transform.position += delta;
+            CourseOrigin.Shifted += Follow;
+            try
+            {
+                CourseOrigin.Shift(CourseOriginMath.Step, CourseOriginMath.OffsetYFor(CourseOriginMath.Step));
+                Assert.Less((light.position - _rider.transform.position - off).magnitude, 0.01f, "in the same moment");
+                yield return Slide(Frame, 0f);
+                Assert.Less((light.position - _rider.transform.position - off).magnitude, 1f, "and a frame on");
+            }
+            finally
+            {
+                CourseOrigin.Shifted -= Follow;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator PastTheEndOfItsRun_ItFadesAway()
         {
             yield return Record(3.5f);
@@ -279,10 +403,10 @@ namespace Shredsquatch.Tests.PlayMode
         }
 
         // The rider goes back to the top as the run starts, as in the game
-        private void Restart(GameMode mode)
+        private void Restart(GameMode mode, Difficulty difficulty = Difficulty.Normal)
         {
             _rider.transform.position = Vector3.zero;
-            _manager.StartRun(mode);
+            _manager.StartRun(mode, difficulty);
         }
 
         private IEnumerator Slide(float seconds, float speed)

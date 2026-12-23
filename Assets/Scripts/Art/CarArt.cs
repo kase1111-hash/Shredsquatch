@@ -36,6 +36,16 @@ namespace Shredsquatch.Art
         public static readonly float[] Width = { 1.75f, 1.8f, 2.0f };
         public static readonly float[] Roof = { 1.45f, 1.42f, 1.85f };
 
+        /// <summary>The snow plow's load: its height and its width, and the body's ends along the plow (m; its blade is past them).</summary>
+        public const float PlowLoad = 2.5f, PlowWidth = 2.4f, PlowRear = -2.9f, PlowFront = 2.45f;
+
+        /// <summary>The height a shape's bonnet and boot are at (m).</summary>
+        public static float Waist(int shape) => shape == 2 ? 1.05f : 0.95f;
+        /// <summary>The cabin: its length at the waist and at the roof, and its middle along the car (m).</summary>
+        public static float CabinLength(int shape) => shape == 2 ? Length[2] - 0.9f : Length[shape] * (shape == 0 ? 0.55f : 0.48f);
+        public static float CabinTopLength(int shape) => CabinLength(shape) - (shape == 2 ? 0.3f : 0.7f);
+        public static float CabinZ(int shape) => shape == 1 ? -0.15f : -0.35f;
+
         /// <summary>The shape a vehicle kind uses: vans are shape 2, cars 0 or 1 by look.</summary>
         public static int ShapeOf(VehicleKind kind, int look)
         {
@@ -68,20 +78,20 @@ namespace Shredsquatch.Art
             b.Plain(true);
 
             // The lower body, from the axles up to the waist
-            float waist = van ? 1.05f : 0.95f;
+            float waist = Waist(shape);
             TownArt.PaintOf(b, paint, light);
             b.Push().Translate(0f, (0.3f + waist) * 0.5f, 0f).Box(width, waist - 0.3f, length).Pop();
 
             // The cabin: set back on a car, the whole length on a van
-            float cabinLength = van ? length - 0.9f : length * (shape == 0 ? 0.55f : 0.48f);
-            float cabinZ = van ? -0.35f : (shape == 0 ? -0.35f : -0.15f);
+            float cabinLength = CabinLength(shape), cabinTopLength = CabinTopLength(shape);
+            float cabinZ = CabinZ(shape);
             float cabinTop = Math.Max(0.2f, roof - waist);
             if (!light) b.Paint("Glass", Glass, 0.8f);
-            b.Push().Translate(0f, waist, cabinZ).TaperedBox(width - 0.08f, cabinLength, cabinTop, width - 0.3f, cabinLength - (van ? 0.3f : 0.7f)).Pop();
+            b.Push().Translate(0f, waist, cabinZ).TaperedBox(width - 0.08f, cabinLength, cabinTop, width - 0.3f, cabinTopLength).Pop();
 
             // The roof panel over the glass, in the paint
             TownArt.PaintOf(b, paint, light);
-            b.Push().Translate(0f, roof - 0.04f, cabinZ).Box(width - 0.3f, 0.08f, cabinLength - (van ? 0.3f : 0.7f)).Pop();
+            b.Push().Translate(0f, roof - 0.04f, cabinZ).Box(width - 0.3f, 0.08f, cabinTopLength).Pop();
 
             // Wheels and bumpers, dark
             b.Paint("Metal", Metal, 0.3f);
@@ -133,7 +143,7 @@ namespace Shredsquatch.Art
         public static void AddPlow(ModelBuilder b)
         {
             b.Paint("PlowYellow", PlowYellow, 0.3f);
-            b.Push().Translate(0f, 1.1f, -0.9f).Box(2.4f, 1.6f, 4.0f).Pop();        // the body
+            b.Push().Translate(0f, (0.3f + PlowLoad) * 0.5f, -0.9f).Box(PlowWidth, PlowLoad - 0.3f, 4.0f).Pop();   // the body, loaded high with grit
             b.Push().Translate(0f, 1.55f, 1.65f).Box(2.3f, 2.1f, 1.6f).Pop();       // the cab
 
             b.Paint("Glass", Glass, 0.8f);

@@ -7,7 +7,9 @@ namespace Shredsquatch.Npc
     /// The bones of a rider's body, shared by skiers and boarders (each leaves some empty).
     /// Every bone's own +Y runs along it from its joint (the spine, upper arm, thigh...), +Z
     /// is its front; a foot's +Y is the ski or board's up and +Z its toe; a pole's +Y runs
-    /// from the tip to the grip, with the grip at the bone's origin.
+    /// from the tip to the grip, with the grip at the bone's origin. A snowmobile is all on the
+    /// Board bone (+Y up, +Z ahead, the snow at its origin); its rider has no poles, so their
+    /// bones carry what moves on it: PoleL the flag, PoleR the turning beacon, each from its own foot up +Y.
     /// </summary>
     public enum NpcBone
     {
@@ -29,8 +31,8 @@ namespace Shredsquatch.Npc
     }
 
     /// <summary>
-    /// A rider's proportions, metres: toy-like, with a big head and chunky limbs. The art and
-    /// the pose solver both build on these. The rider's own space has +Z along its travel,
+    /// A rider's proportions, metres: toy-like, with a big head and chunky limbs, and the snowmobile's
+    /// where its rider touches it. The art and the pose solver both build on these. The rider's own space has +Z along its travel,
     /// +Y up from the snow and the snow at y = 0 under its feet.
     /// </summary>
     public static class NpcRig
@@ -78,10 +80,46 @@ namespace Shredsquatch.Npc
         /// </summary>
         public const float GearReach = 0.55f;
 
+        // The patrol's snowmobile, from the snow under its middle
+
+        /// <summary>Its tail and its nose, metres behind and ahead of its middle, and half its width over the skis.</summary>
+        public const float SledTail = 1.08f;
+        public const float SledNose = 1.35f;
+        public const float SledHalfWidth = 0.52f;
+
+        /// <summary>The top of its seat, and where its rider's pelvis is over it.</summary>
+        public const float SledSeatHeight = 0.66f;
+        public const float SledSeatZ = -0.20f;
+
+        /// <summary>The tops of its running boards, where the boots stand.</summary>
+        public const float SledBoardHeight = 0.24f;
+        public const float SledBoardX = 0.31f;
+        public const float SledBoardZ = 0.16f;
+
+        /// <summary>The grips of its bars.</summary>
+        public const float SledGripX = 0.31f;
+        public const float SledGripY = 1.06f;
+        public const float SledGripZ = 0.27f;
+
+        /// <summary>The feet of the flag's pole and of the beacon's mast, at the tail (the flag's on the left, -X).</summary>
+        public const float SledFlagX = -0.17f;
+        public const float SledBeaconX = 0.17f;
+        public const float SledMastY = 0.70f;
+        public const float SledMastZ = -0.98f;
+
+        /// <summary>It rests on the snow by its track and its skis, this far behind and ahead of its middle.</summary>
+        public const float SledReach = 0.95f;
+
+        /// <summary>How far ahead of and behind the middle a style's gear rests on the snow.</summary>
+        public static float RestReach(NpcStyle style)
+        {
+            return style == NpcStyle.Snowmobile ? SledReach : GearReach;
+        }
+
         /// <summary>
         /// The root height (the snow level in the rider's own space) that lays the flat of the
         /// skis or the board on the snow. back, middle and front are the snow heights under its
-        /// tail end, its middle and its nose end (GearReach behind, at and ahead of the middle);
+        /// tail end, its middle and its nose end (RestReach behind, at and ahead of the middle);
         /// climb is how much higher the nose end sits than the middle once the rider is tilted
         /// to the slope. No end sinks into the snow and the lowest touches it. NaN marks snow that
         /// was not found; with none found the answer is fallback.

@@ -5,7 +5,7 @@ using Shredsquatch.Core;
 
 namespace Shredsquatch.Tests.Editor
 {
-    /// <summary>The boards, hats and colours there are, their names, and stepping through them.</summary>
+    /// <summary>The boards, hats, clothes and colours there are, their names, and stepping through them.</summary>
     [TestFixture]
     public class GearTests
     {
@@ -19,6 +19,11 @@ namespace Shredsquatch.Tests.Editor
 
             Assert.AreEqual(Enum.GetValues(typeof(HatStyle)).Length, Gear.Hats.Length);
             for (int i = 0; i < Gear.Hats.Length; i++) Assert.AreEqual((HatStyle)i, Gear.Hats[i].Type);
+
+            Assert.AreEqual(Enum.GetValues(typeof(JacketStyle)).Length, Gear.Jackets.Length);
+            for (int i = 0; i < Gear.Jackets.Length; i++) Assert.AreEqual((JacketStyle)i, Gear.Jackets[i].Type);
+            Assert.AreEqual(Enum.GetValues(typeof(PantsStyle)).Length, Gear.Pants.Length);
+            for (int i = 0; i < Gear.Pants.Length; i++) Assert.AreEqual((PantsStyle)i, Gear.Pants[i].Type);
         }
 
         [Test]
@@ -31,6 +36,10 @@ namespace Shredsquatch.Tests.Editor
             Check(Gear.Bases, 10);
             Check(Gear.Hats, 12);
             Check(Gear.HatColors, 10);
+            Assert.AreEqual(8, Gear.Jackets.Length);
+            Assert.AreEqual(8, Gear.Pants.Length);
+            Check(Gear.Jackets, 10);
+            Check(Gear.Pants, 10);
         }
 
         private static void Check(CosmeticDefinition[] items, int longest)
@@ -54,6 +63,10 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(9, (int)BoardBase.Bolt);
             Assert.AreEqual(100, (int)BoardBase.Picture);
             Assert.AreEqual(7, (int)HatStyle.Helmet);
+            Assert.AreEqual(0, (int)JacketStyle.Classic);
+            Assert.AreEqual(7, (int)JacketStyle.Zigzag);
+            Assert.AreEqual(0, (int)PantsStyle.Classic);
+            Assert.AreEqual(7, (int)PantsStyle.Plaid);
         }
 
         [Test]
@@ -63,6 +76,9 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(BoardTop.Picture, Gear.Resolve(BoardTop.Picture));
             Assert.AreEqual(BoardBase.Alibi, Gear.Resolve((BoardBase)(-1)));
             Assert.AreEqual(HatStyle.OutfitsOwn, Gear.Resolve((HatStyle)8));
+            Assert.AreEqual(JacketStyle.Classic, Gear.Resolve((JacketStyle)8));
+            Assert.AreEqual(JacketStyle.Classic, Gear.Resolve((JacketStyle)(-1)));
+            Assert.AreEqual(PantsStyle.Classic, Gear.Resolve((PantsStyle)99));
         }
 
         [TestCase(1)]
@@ -104,6 +120,17 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void Next_GoesRoundTheClothes()
+        {
+            Assert.AreEqual(JacketStyle.Puffer, Gear.Next(JacketStyle.Classic, 1));
+            Assert.AreEqual(JacketStyle.Classic, Gear.Next(JacketStyle.Zigzag, 1));
+            Assert.AreEqual(JacketStyle.Zigzag, Gear.Next(JacketStyle.Classic, -1));
+            Assert.AreEqual(PantsStyle.Baggy, Gear.Next(PantsStyle.Classic, 1));
+            Assert.AreEqual(PantsStyle.Plaid, Gear.Next(PantsStyle.Classic, -1));
+            foreach (PantsDefinition pants in Gear.Pants) Assert.AreEqual(pants.Type != PantsStyle.Classic, Gear.HasTrim(pants.Type), pants.Name);
+        }
+
+        [Test]
         public void HatColors_StepFromAnyColours()
         {
             for (int i = 0; i < Gear.HatColors.Length; i++)
@@ -124,6 +151,11 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(0x3A3F4Bu, Gear.DefaultColor(GearSlot.Straps));
             Assert.AreEqual(Gear.HatColors[0].Main, Gear.DefaultColor(GearSlot.Hat));
             Assert.AreEqual(Gear.HatColors[0].Trim, Gear.DefaultColor(GearSlot.HatTrim));
+
+            // What the Classic outfit has always worn: its finishes, in whole numbers
+            Assert.AreEqual(0xF2661Au, Gear.DefaultColor(GearSlot.Jacket));
+            Assert.AreEqual(0x1F2640u, Gear.DefaultColor(GearSlot.JacketTrim));
+            Assert.AreEqual(0x1F2640u, Gear.DefaultColor(GearSlot.Pants));
         }
 
         // Black boots and white ones alike: the trim is told from the boot

@@ -14,7 +14,8 @@ namespace Shredsquatch.Tests.PlayMode
     /// <summary>
     /// The town's traffic in a run: a car driving at a rider standing in its lane knocks them
     /// down (in every mode), one passing close pays a close call, the vehicles go when the rider
-    /// leaves the town, and their bodies are drawn only. Each vehicle is put on its street with
+    /// leaves the town, their bodies are drawn only from the street, and a rider coming down on one is
+    /// thrown back up off its roof and is not hit. Each vehicle is put on its street with
     /// TrafficSim.Launch, on a patch of flat snow in the first town's street 0.
     /// </summary>
     [TestFixture]
@@ -211,8 +212,61 @@ namespace Shredsquatch.Tests.PlayMode
             yield return null;
 
             Assert.GreaterOrEqual(_traffic.transform.childCount, 3, "a body for each vehicle");
-            Assert.AreEqual(0, _traffic.GetComponentsInChildren<Collider>(true).Length, "the bodies are drawn only");
+            foreach (Collider c in _traffic.GetComponentsInChildren<Collider>(true))
+            {
+                Assert.AreEqual(TownTraffic.DeckName, c.name, "nothing but a roof is ever solid");
+                Assert.IsFalse(c.enabled, "and not for a rider on the street");
+            }
             Assert.Greater(_traffic.GetComponentsInChildren<Renderer>(true).Length, 10);
+        }
+
+        [UnityTest]
+        public IEnumerator ComingDownOnATrafficRoof_BouncesAndSlidesOff(
+            [Values(VehicleKind.Car, VehicleKind.Van, VehicleKind.Plow)] VehicleKind kind, [Values(60f, 80f, 110f)] float kmh)
+        {
+            float saved = Time.captureDeltaTime;
+            Time.captureDeltaTime = 1f / 60f;
+            try
+            {
+                float lane = (float)TownLayout.LaneCentreX(Seed, 0, 0, 1);
+                yield return StandInTown(GameMode.Standard, lane + 8f);
+                var physics = _rider.GetComponent<SnowboardPhysics>();
+                Collider landedOn = null;
+                _rider.GetComponent<JumpController>().OnLand += (air, clean) =>
+                {
+                    if (landedOn == null && RoofDeck.Of(physics.GroundCollider) != null) landedOn = physics.GroundCollider;
+                };
+
+                // Three metres over its roof, behind it by what the rider gains on it on the way down
+                const float drop = 3f, driving = 8f;
+                _traffic.Sim.Launch(0, 0, 1, kind, _streetZ, driving);
+                yield return null;      // its body is seated on the street while the rider still stands there
+                float roof = kind == VehicleKind.Plow ? TrafficSim.PlowRoof : kind == VehicleKind.Van ? TrafficSim.VanRoof : TrafficSim.CarRoof;
+                float seconds = Mathf.Sqrt(2f * drop / physics.Gravity);
+                _player.TeleportTo(new Vector3(lane, roof + drop, _streetZ + driving * Time.deltaTime - (kmh / 3.6f - driving) * seconds), Quaternion.identity);
+                physics.SetSpeedAfterRecovery(kmh);
+                RoofRideTests.Fly(physics, kmh);
+
+                float most = 0f;
+                bool off = false;
+                for (int i = 0; i < 600 && !off; i++)
+                {
+                    yield return null;
+                    Assert.IsFalse(_crash.IsDown, "no wipeout, at " + _rider.transform.position);
+                    if (landedOn == null) continue;
+                    most = Mathf.Max(most, physics.Velocity.y);
+                    off = physics.IsGrounded && RoofDeck.Of(physics.GroundCollider) == null;
+                }
+                Assert.IsNotNull(landedOn, "the roof was missed");
+                Assert.AreEqual(TownTraffic.DeckName, landedOn.name);
+                Assert.GreaterOrEqual(most, BounceRules.Least - 0.5f, "thrown back up");
+                Assert.IsTrue(off, "and off onto the street");
+                Assert.IsFalse(Heard(TrafficMoment.Knockdown));
+            }
+            finally
+            {
+                Time.captureDeltaTime = saved;
+            }
         }
     }
 }

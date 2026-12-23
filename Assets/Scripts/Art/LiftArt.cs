@@ -168,6 +168,9 @@ namespace Shredsquatch.Art
             return b.Build();
         }
 
+        /// <summary>A cabin's roof under its grip (m), and its size across and along: what is ridden (LiftDirector).</summary>
+        public const float CabinRoof = -1.55f, CabinRoofWidth = 1.6f, CabinRoofLength = 1.8f;
+
         /// <summary>A gondola cabin hung from y 0 (the grip) to -3.45, its doors and windows facing +-z.</summary>
         public static ArtModel Cabin(int look)
         {

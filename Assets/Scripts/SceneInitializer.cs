@@ -48,12 +48,15 @@ namespace Shredsquatch.Core
         private StormDirector _storm;
         private CouloirRockfall _rockfall;
         private GhostRace _ghost;
+        private RescueDirector _rescue;
         private CourseAnnouncer _courseAnnouncer;
         private Npc.NpcDirector _npcs;
+        private Npc.PeopleDirector _people;
         private Props.PropDirector _props;
         private Wildlife.WildlifeDirector _wildlife;
         private Tracks.SnowTrackSystem _tracks;
         private Modes.TownTraffic _townTraffic;
+        private Town.TownFires _townFires;
         private Lifts.LiftDirector _lifts;
         private Slalom.SlalomDirector _slalom;
         private SweatBonus _sweat;
@@ -258,7 +261,9 @@ namespace Shredsquatch.Core
             _rockfall = modes.AddComponent<CouloirRockfall>();
             _courseAnnouncer = modes.AddComponent<CourseAnnouncer>();      // the course's section banners, in every mode
             _townTraffic = modes.AddComponent<TownTraffic>();              // Hollypine's cars and plows, in every mode
+            _townFires = modes.AddComponent<Town.TownFires>();             // and the fires in its alleys
             _ghost = modes.AddComponent<GhostRace>();                      // the rider's best run, ridden beside them
+            _rescue = modes.AddComponent<RescueDirector>();                // hurt skiers, and the sled to bring them down on
             _sweat = modes.AddComponent<SweatBonus>();                     // the bonus every ten kilometres, in every mode
 
             // The frame rate limit from the settings, and the counter that shows what comes of it
@@ -281,6 +286,14 @@ namespace Shredsquatch.Core
             {
                 _npcs = new GameObject("NpcRiders").AddComponent<Npc.NpcDirector>();
             }
+
+            // The people of the town and the lodge, who look out for the town's cars
+            _people = Npc.PeopleDirector.Instance;
+            if (_people == null)
+            {
+                _people = new GameObject("People").AddComponent<Npc.PeopleDirector>();
+            }
+            _people.SetTraffic(_townTraffic);
 
             // Snowmen, signs, decorated trees and balloons near the rider
             _props = Props.PropDirector.Instance;
@@ -605,12 +618,15 @@ namespace Shredsquatch.Core
                 if (_storm != null) _storm.SetPlayer(_playerInstance);
                 if (_rockfall != null) _rockfall.SetPlayer(_playerInstance);
                 if (_ghost != null) _ghost.SetPlayer(_playerInstance);
+                if (_rescue != null) _rescue.SetPlayer(_playerInstance);
                 if (_courseAnnouncer != null) _courseAnnouncer.SetPlayer(_playerInstance);
                 if (_npcs != null) _npcs.SetPlayer(_playerInstance);
+                if (_people != null) _people.SetPlayer(_playerInstance);
                 if (_props != null) _props.SetPlayer(_playerInstance);
                 if (_wildlife != null) _wildlife.SetPlayer(_playerInstance);
                 if (_tracks != null) _tracks.SetPlayer(_playerInstance);
                 if (_townTraffic != null) _townTraffic.SetPlayer(_playerInstance);
+                if (_townFires != null) _townFires.SetPlayer(_playerInstance);
                 if (_lifts != null) _lifts.SetPlayer(_playerInstance);
                 if (_slalom != null) _slalom.SetPlayer(_playerInstance);
             }
@@ -618,15 +634,18 @@ namespace Shredsquatch.Core
             if (_originShifter != null) _originShifter.SetTerrain(_terrainGenerator);
             if (_avalanche != null) _avalanche.SetTerrain(_terrainGenerator);
             if (_npcs != null) _npcs.SetTerrain(_terrainGenerator);
+            if (_people != null) _people.SetTerrain(_terrainGenerator);
             if (_wildlife != null) _wildlife.SetTerrain(_terrainGenerator);
             if (_tracks != null) _tracks.SetTerrain(_terrainGenerator);
             if (_townTraffic != null) _townTraffic.SetTerrain(_terrainGenerator);
+            if (_townFires != null) _townFires.SetTerrain(_terrainGenerator);
             if (_ghost != null)
             {
                 _ghost.SetTerrain(_terrainGenerator);
                 TerrainGenerator terrain = _terrainGenerator;
                 _ghost.Blocked = (x, courseZ, room) => terrain != null && CragLayout.Blocks(terrain.Seed, terrain.Features, x, courseZ, room);
             }
+            if (_rescue != null) _rescue.SetTerrain(_terrainGenerator);
             if (_lifts != null) _lifts.SetTerrain(_terrainGenerator);
             if (_slalom != null) _slalom.SetTerrain(_terrainGenerator);
 

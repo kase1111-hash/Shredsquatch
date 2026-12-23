@@ -457,7 +457,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Shredsquatch.Player.JumpController
   _physics: {fileID: 114000021}
   _input: {fileID: 114000020}
-  _baseJumpForce: 8
   _chargeRate: 1
 --- !u!114 &114000023
 MonoBehaviour:
@@ -503,8 +502,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Shredsquatch.Tricks.TrickController
   _input: {fileID: 114000020}
   _jumpController: {fileID: 114000022}
-  _spinSpeed: 360
-  _flipSpeed: 450
+  _spinSpeed: 270
+  _flipSpeed: 300
 --- !u!114 &114000026
 MonoBehaviour:
   m_ObjectHideFlags: 0

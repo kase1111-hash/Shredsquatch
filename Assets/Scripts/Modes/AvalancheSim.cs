@@ -21,7 +21,8 @@ namespace Shredsquatch.Modes
     {
         Hit,        // rolled over the rider
         NearMiss,   // passed within arm's reach
-        Hopped      // the rider was in the air above it
+        Hopped,     // the rider was in the air above it
+        Threaded    // the rider went between the rocks of a group (the couloir's rockfall only)
     }
 
     /// <summary>What happened when a boulder reached the rider's line.</summary>

@@ -243,8 +243,8 @@ namespace Shredsquatch.Terrain
 
         /// <summary>
         /// A lodge root at the origin, level and unscaled, its origin at the centre of the
-        /// footprint on the floor: box solids (Rock on Obstacles, none on Ground), the plinth
-        /// reaching plinthDepth below the floor, and the model.
+        /// footprint on the floor: box solids (Rock on Obstacles), the roof to ride (Ground), the
+        /// plinth reaching plinthDepth below the floor, and the model.
         /// </summary>
         public static GameObject BuildLodge(in Structure lodge, float plinthDepth, ParkMaterials mats)
         {
@@ -259,7 +259,17 @@ namespace Shredsquatch.Terrain
                 LodgeArt.Solids(_solids);
                 for (int i = 0; i < _solids.Count; i++)
                 {
-                    AddBox(t, "LodgeSolid", _solids[i], ObstaclesLayer, true);
+                    GameObject solid = AddBox(t, "LodgeSolid", _solids[i], ObstaclesLayer, true);
+
+                    // The chimney comes first, and nobody rides that; a roof lies over all the others
+                    if (i > 0) solid.AddComponent<RidableTop>();
+                }
+
+                _solids.Clear();
+                LodgeArt.Roofs(_solids);
+                for (int i = 0; i < _solids.Count; i++)
+                {
+                    RoofDeck.Mark(AddBox(t, "LodgeRoof", _solids[i], ParkFeatureBuilder.GroundLayer, false), 0f);
                 }
                 _solids.Clear();
 

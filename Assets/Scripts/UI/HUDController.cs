@@ -23,9 +23,9 @@ namespace Shredsquatch.UI
     /// the scene: distance and best, trick score and coins, speed (gold while a stomp's boost
     /// runs), the Sasquatch chase meter with a danger tint, the bear meter under it while the rider
     /// chases a bear (the slalom row in its place on a slalom course), trick and combo popups with
-    /// the landing's grade, callouts, grind balance and jump charge meters (the kicker's "JUMP!"
-    /// cue), powerup timers, announcements, unlock toasts, how-to prompts, hazard warnings, and the
-    /// throwing crosshair with its reload arc and hit marker.
+    /// the landing's grade, callouts, the grind balance meter, the kicker's "JUMP!", powerup
+    /// timers, announcements, unlock toasts, how-to prompts, hazard warnings, and the throwing
+    /// crosshair with its reload arc and hit marker.
     /// </summary>
     public class HUDController : MonoBehaviour
     {
@@ -60,8 +60,8 @@ namespace Shredsquatch.UI
         private const float HitMarkSeconds = 0.2f;
         private const float HitPunch = 0.08f;
 
-        // Chase meter colours from the HUD's palette: beyond 600 m, down to 300 m, inside 300 m,
-        // and while the Sasquatch is dazed (ChaseMeter's gaps); it is lost in the gold of a reward
+        // Chase meter colours from the HUD's palette: far off, nearer, close behind (ChaseGaps),
+        // and while the Sasquatch is dazed; it is lost in the gold of a reward
         private static readonly Color SafeColor = UiFactory.ToColor(UiColors.Safe);
         private static readonly Color WarningColor = UiFactory.ToColor(UiColors.Warning);
         private static readonly Color DangerColor = UiFactory.ToColor(UiColors.Danger);
@@ -75,13 +75,9 @@ namespace Shredsquatch.UI
 
         // The landing's grade on the points, the slalom row's caption and bar, and the speed
         private static readonly Color WhiteColor = UiFactory.ToColor(UiColors.White);
-        private static readonly Color DimColor = UiFactory.ToColor(UiColors.Dim);
         private static readonly Color AccentColor = UiFactory.ToColor(UiColors.Accent);
         private static readonly Color IceColor = UiFactory.ToColor(UiColors.Ice);
         private static readonly Color BearBarColor = UiFactory.ToColor(LabelStyle.BearColor);
-
-        // The PERFECT POP window's share of the takeoff zone: the cue's bar turns gold in it
-        private const float PerfectShare = 1f - TakeoffRules.PerfectWindow / TakeoffRules.Window;
 
         // Runtime HUD, the screen shape it is laid out for, and whether in its version for a phone
         private Canvas _canvas;
@@ -123,6 +119,19 @@ namespace Shredsquatch.UI
         private float _ghostGapIn;
         private string _shownGhostGap;
 
+        // ...and the mark for a ghost that is not in sight ahead: what it shows (0 nothing, else a look of
+        // its own for each kind and side) and how plain it was drawn
+        private const int GhostCueSteps = 20;
+        private int _shownGhostCue;
+        private int _shownGhostCueStep = -1;
+
+        // The ski rescue: the metres to the skier or the lodge, and the tow's row in the bear meter's place
+        private float _rescueIn;
+        private int _shownRescueMetres = -1;
+        private bool _shownRescueTow;
+        private bool _showingTow;
+        private int _shownTowPercent = -1;
+
         // Popups
         private string _lastGrindName = "Grind";
         private float _trickTimer;
@@ -152,9 +161,9 @@ namespace Shredsquatch.UI
         private int _pendingGradeFrame = -1;
         private int _pendingGradePoints;
 
-        // The stomp's speed boost, and the charge meter's state: 0 hidden, 1 charging, 2 the kicker's cue
+        // The stomp's speed boost, and the kicker's "JUMP!": 0 hidden, 1 in the zone, 2 in the PERFECT window
         private bool _shownBoost;
-        private int _shownChargeMode;
+        private int _shownJumpCue;
 
         // The slalom row, drawn into the bear meter's place while the rider is on a course
         private readonly SlalomMeter _slalom = new SlalomMeter();
@@ -184,7 +193,7 @@ namespace Shredsquatch.UI
 
         private GameManager _gameManager;   // the one subscribed to
 
-        /// <summary>How close the Sasquatch is as a 0-1 danger level (0 beyond 300 m).</summary>
+        /// <summary>How close the Sasquatch is as a 0-1 danger level (0 beyond ChaseGaps.Danger).</summary>
         public float Danger { get; private set; }
 
         /// <summary>The chase meter is up: a Sasquatch is hunting, or one has just been lost.</summary>
@@ -246,6 +255,7 @@ namespace Shredsquatch.UI
             // ...and so do the chase, the slalom courses, the town's traffic and the lifts
             ChaseEvents.Happened += HandleChase;
             SlalomEvents.OnNews += HandleSlalom;
+            RescueEvents.OnNews += HandleRescue;
             TrafficEvents.OnNews += HandleTraffic;
             LiftEvents.OnNews += HandleLift;
 
@@ -271,6 +281,7 @@ namespace Shredsquatch.UI
             WildlifeEvents.Happened -= HandleWildlife;
             ChaseEvents.Happened -= HandleChase;
             SlalomEvents.OnNews -= HandleSlalom;
+            RescueEvents.OnNews -= HandleRescue;
             TrafficEvents.OnNews -= HandleTraffic;
             LiftEvents.OnNews -= HandleLift;
 
@@ -396,6 +407,8 @@ namespace Shredsquatch.UI
             float dt = Time.deltaTime;
             UpdateStats(gm);
             UpdateGhostGap(dt);
+            UpdateGhostCue();
+            UpdateRescue(gm, dt);
             UpdateTrickPopup(dt);
             UpdateAnnouncement(dt);
             UpdateMeters();
@@ -489,6 +502,73 @@ namespace Shredsquatch.UI
                 : standing.GapMetres > 0.0 ? WarningColor : SafeColor);
         }
 
+        /// <summary>
+        /// The mark for a ghost one does not see down the slope (GhostCue), under the rider on the side it
+        /// is on: pointing back while the rider is ahead of it, and out to the side while they are level.
+        /// </summary>
+        private void UpdateGhostCue()
+        {
+            GhostRace race = GhostRace.Instance;
+            GhostCueKind kind = race != null && race.IsRacing ? race.Cue.Kind : GhostCueKind.None;
+            int side = kind != GhostCueKind.None ? race.CueSide : 0;
+            int look = kind == GhostCueKind.None ? 0 : side * (kind == GhostCueKind.Behind ? 2 : 1);
+            if (look != _shownGhostCue)
+            {
+                _shownGhostCue = look;
+                _shownGhostCueStep = -1;
+                _view.SetActive(HudLayout.GhostCueLeft, look < 0);
+                _view.SetActive(HudLayout.GhostCueRight, look > 0);
+                RectTransform turned = _view.Rect(side < 0 ? HudLayout.GhostCueLeftArrow : HudLayout.GhostCueRightArrow);
+                if (look != 0 && turned != null)
+                {
+                    // The sprite points to the right
+                    float angle = kind == GhostCueKind.Behind ? -90f : side < 0 ? 180f : 0f;
+                    turned.localRotation = Quaternion.Euler(0f, 0f, angle);
+                }
+            }
+            if (look == 0) return;
+
+            int step = Mathf.RoundToInt((float)race.Cue.Strength * GhostCueSteps);
+            if (step == _shownGhostCueStep) return;
+            _shownGhostCueStep = step;
+            float share = step / (float)GhostCueSteps;
+            Color arrow = IceColor, panel = UiFactory.ToColor(UiColors.Panel);
+            arrow.a *= share;
+            panel.a *= share;
+            _view.SetColor(side < 0 ? HudLayout.GhostCueLeft : HudLayout.GhostCueRight, panel);
+            _view.SetColor(side < 0 ? HudLayout.GhostCueLeftArrow : HudLayout.GhostCueRightArrow, arrow);
+        }
+
+        /// <summary>
+        /// A ski rescue: where the mode's name stands, how far it is to the next skier or, with one on the
+        /// sled, to the lodge, and an arrow to the side the skier is on while they are off the rider's line.
+        /// </summary>
+        private void UpdateRescue(GameManager gm, float dt)
+        {
+            RescueDirector rescue = RescueDirector.Instance;
+            if (rescue == null || !rescue.IsOn) return;
+
+            RescueRun run = rescue.Run;
+            if (run.Placed && Mathf.Abs(rescue.SkierAside) > RescueText.ArrowBeyond)
+            {
+                ShowHazard(rescue.SkierAside < 0f, rescue.SkierAside > 0f, RescueText.Arrow);
+            }
+
+            _rescueIn -= dt;
+            if (_rescueIn > 0f) return;
+            _rescueIn = RescueText.RefreshSeconds;
+
+            bool tow = run.State != RescueState.Searching;
+            double metres = tow ? run.MetresToGo : run.MetresToSkier;
+            int shown = RescueText.Shown(metres);
+            if (shown == _shownRescueMetres && tow == _shownRescueTow) return;
+            _shownRescueMetres = shown;
+            _shownRescueTow = tow;
+            _view.SetActive(HudLayout.ModeLabel, true);
+            _view.SetText(HudLayout.ModeLabel, tow ? RescueText.ToLodge(metres) : RescueText.ToSkier(metres));
+            _view.SetTextColor(HudLayout.ModeLabel, tow ? SafeColor : AccentColor);
+        }
+
         private void HandleRunStarted()
         {
             GameManager gm = GameManager.Instance;
@@ -498,16 +578,25 @@ namespace Shredsquatch.UI
             // Toasts are deliberately left alone: a run ended by RESTART has no results screen,
             // so what it unlocked is shown as the next run begins (see HandleStateChanged)
 
-            float best = gm != null ? gm.Progress.BestDistance : 0f;
+            Difficulty difficulty = gm != null ? gm.CurrentDifficulty : Difficulty.Normal;
+            float best = gm != null ? gm.Progress.BestDistanceOn(difficulty) : 0f;
             _view.SetText(HudLayout.Best, best > 0f ? "BEST " + UiText.Km(best) : "FIRST RUN");
             _view.SetTextColor(HudLayout.Best, UiFactory.ToColor(UiColors.Dim));
 
             GameMode mode = gm != null ? gm.CurrentMode : GameMode.Standard;
-            _view.SetActive(HudLayout.ModeLabel, mode != GameMode.Standard);
-            _view.SetText(HudLayout.ModeLabel, mode.ToString().ToUpperInvariant() + " MODE");
+            if (mode == GameMode.Rescue)
+            {
+                _view.SetText(HudLayout.Best, RescueText.Best(gm.Progress.BestRescuedOn(difficulty), gm.Progress.BestRescueScoreOn(difficulty)));
+            }
+            string label = DifficultyText.Hud(mode, difficulty);
+            _view.SetActive(HudLayout.ModeLabel, label.Length > 0);
+            _view.SetText(HudLayout.ModeLabel, label);
             _view.SetTextColor(HudLayout.ModeLabel, AccentColor);
             _shownGhostGap = null;
             _ghostGapIn = GhostText.RefreshSeconds;
+            _shownRescueMetres = -1;
+            _rescueIn = RescueText.RefreshSeconds;
+            _chaseMeter.Gaps = ChaseGaps.For(difficulty);
 
             ResetTransients();
         }
@@ -533,10 +622,11 @@ namespace Shredsquatch.UI
             _promptTimer = 0f;
             _view.SetActive(HudLayout.Prompt, false);
             _view.SetActive(HudLayout.Balance, false);
-            _view.SetActive(HudLayout.Charge, false);
-            _shownChargeMode = 0;
-            _view.SetText(HudLayout.ChargeLabel, HudLayout.ChargeCaption);
-            _view.SetTextColor(HudLayout.ChargeLabel, DimColor);
+            _view.SetActive(HudLayout.JumpCue, false);
+            _shownJumpCue = 0;
+            _view.SetActive(HudLayout.GhostCueLeft, false);
+            _view.SetActive(HudLayout.GhostCueRight, false);
+            _shownGhostCue = 0;
             ClearHazards();
 
             // No grade left waiting, and the speed back to its own colours
@@ -557,6 +647,7 @@ namespace Shredsquatch.UI
             _shownSlalomCaption = null;
             _shownSlalomTenths = -1;
             _shownSlalomLook = -1;
+            _showingTow = false;
             _view.SetFillColor(HudLayout.BearBar, BearBarColor);
 
             // ...and every bear chase with it
@@ -1044,34 +1135,14 @@ namespace Shredsquatch.UI
 
         private void UpdateMeters()
         {
-            // Jump charge, and on a kicker's run-in the "JUMP!" cue: its bar fills toward the lip
-            // and turns gold in the PERFECT POP window
-            bool charging = _jump != null && _jump.IsCharging;
-            bool zone = _jump != null && _jump.InTakeoffZone;
-            int mode = zone ? 2 : (charging ? 1 : 0);
-            if (mode != _shownChargeMode)
+            // On a kicker's run-in the word "JUMP!", gold in the PERFECT POP window. How far a held jump
+            // has charged is the rider's to show: they crouch (RiderPose), and a tick says it is full
+            int cue = _jump == null || !_jump.InTakeoffZone ? 0 : (_jump.InPerfectWindow ? 2 : 1);
+            if (cue != _shownJumpCue)
             {
-                if (mode == 0 || _shownChargeMode == 0) _view.SetActive(HudLayout.Charge, mode != 0);
-                if (mode != 0)
-                {
-                    _view.SetText(HudLayout.ChargeLabel, mode == 2 ? HudLayout.TakeoffCue : HudLayout.ChargeCaption);
-                    _view.SetTextColor(HudLayout.ChargeLabel, mode == 2 ? RewardColor : DimColor);
-                }
-                _shownChargeMode = mode;
-            }
-            // In a takeoff zone the bar is the zone, even while jump is held to charge (the usual
-            // way in: hold on the run-up, let go in the band), and it turns gold in the PERFECT window
-            if (zone)
-            {
-                float share = Mathf.Clamp01(_jump.TakeoffZoneShare);
-                _view.SetFill(HudLayout.ChargeBar, share);
-                _view.SetFillColor(HudLayout.ChargeBar, _jump.InPerfectWindow || share >= PerfectShare ? RewardColor : AccentColor);
-            }
-            else if (charging)
-            {
-                float charge = _jump.ChargeProgress;
-                _view.SetFill(HudLayout.ChargeBar, charge);
-                _view.SetFillColor(HudLayout.ChargeBar, charge >= 1f ? RewardColor : AccentColor);
+                _view.SetActive(HudLayout.JumpCue, cue != 0);
+                if (cue != 0) _view.SetTextColor(HudLayout.JumpCueText, cue == 2 ? RewardColor : WhiteColor);
+                _shownJumpCue = cue;
             }
 
             // Grind balance: the marker moves the way the stick is pushed, so the player steers it
@@ -1264,12 +1335,12 @@ namespace Shredsquatch.UI
             _view.SetFill(HudLayout.ChaseBar, _chaseMeter.Fill);
             Color barColor = caption == ChaseCaption.Lost ? RewardColor
                 : caption == ChaseCaption.Dazed ? DazedColor
-                : (metres > ChaseMeter.WarnGap ? SafeColor : (metres > ChaseMeter.DangerGap ? WarningColor : DangerColor));
+                : (metres > _chaseMeter.Gaps.Warn ? SafeColor : (metres > _chaseMeter.Gaps.Danger ? WarningColor : DangerColor));
             _view.SetFillColor(HudLayout.ChaseBar, barColor);
 
             Danger = _chaseMeter.Danger;
 
-            // Under 150 m the panel and the screen edges pulse, faster the closer it gets
+            // Close behind (ChaseGaps.Pulse) the panel and the screen edges pulse, faster the closer it gets
             _pulse += dt * Mathf.Lerp(4f, 11f, Danger);
             float beat = _chaseMeter.Pulsing ? 0.5f + 0.5f * Mathf.Sin(_pulse) : 0f;
 
@@ -1309,6 +1380,7 @@ namespace Shredsquatch.UI
                 if (!_showingSlalom)
                 {
                     _showingSlalom = true;
+                    _showingTow = false;
                     _shownSlalomCaption = null;
                     _shownSlalomTenths = -1;
                     _shownSlalomLook = -1;
@@ -1327,7 +1399,70 @@ namespace Shredsquatch.UI
                 _shownBearVisible = !_bearMeter.Visible;
                 _view.SetFillColor(HudLayout.BearBar, BearBarColor);
             }
-            ShowBearMeter();
+            if (!ShowTow()) ShowBearMeter();
+        }
+
+        /// <summary>
+        /// With a hurt skier on the sled the row is how much of the way to the lodge is ridden (there are no
+        /// bears in a ski rescue). False when there is none: the row is the bear meter's.
+        /// </summary>
+        private bool ShowTow()
+        {
+            RescueDirector rescue = RescueDirector.Instance;
+            bool tow = rescue != null && rescue.IsOn && rescue.Run.State != RescueState.Searching;
+            if (tow)
+            {
+                if (!_showingTow)
+                {
+                    _showingTow = true;
+                    _shownTowPercent = -1;
+                    _shownBearVisible = true;
+                    _view.SetActive(HudLayout.BearPanel, true);
+                    _view.SetText(HudLayout.BearLabel, RescueText.TowRow);
+                    _view.SetTextColor(HudLayout.BearLabel, WhiteColor);
+                    _view.SetFillColor(HudLayout.BearBar, SafeColor);
+                }
+
+                float share = (float)rescue.Run.TowShare;
+                int percent = (int)(share * 100f);
+                if (percent != _shownTowPercent)
+                {
+                    _shownTowPercent = percent;
+                    _view.SetText(HudLayout.BearDistance, UiText.Percent(percent / 100f));
+                    _view.SetFill(HudLayout.BearBar, share);
+                }
+                return true;
+            }
+
+            if (_showingTow)
+            {
+                _showingTow = false;
+                _shownBearCaption = (BearCaption)(-1);
+                _shownBearMetres = -1;
+                _shownBearVisible = !_bearMeter.Visible;
+                _view.SetFillColor(HudLayout.BearBar, BearBarColor);
+            }
+            return false;
+        }
+
+        /// <summary>What happens in a ski rescue, announced: a skier on board, one brought in or missed, and the wreck that ends it.</summary>
+        private void HandleRescue(RescueNews news)
+        {
+            if (_view == null) return;
+
+            GameManager gm = GameManager.Instance;
+            if (gm == null || gm.CurrentState != GameState.Playing) return;
+
+            string title = RescueText.Title(in news);
+            if (title.Length == 0) return;
+
+            // Straight away, not when the metres are next due
+            _rescueIn = 0f;
+            _shownRescueMetres = -1;
+            if (news.Moment == RescueMoment.Delivered) ShowBonus(RescueText.Bonus, news.Points);
+            AnnounceAs(AnnounceSource.Course, title, RescueText.Line(in news), RescueText.BannerSeconds,
+                news.Moment == RescueMoment.Delivered ? RewardColor
+                : news.Moment == RescueMoment.PickedUp ? SafeColor : WarningColor);
         }
 
         /// <summary>Write the slalom row into the bear meter's place, touching the texts only when they change.</summary>

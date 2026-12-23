@@ -127,7 +127,8 @@ namespace Shredsquatch.Tests.Editor
                 MenuLayout.BuildDisplay(format),
                 MenuLayout.BuildReceipt(format), MenuLayout.BuildCredits(format),
                 MenuLayout.BuildGear(format), MenuLayout.BuildHat(format),
-                MenuLayout.BuildTint(format), MenuLayout.BuildPicture(format)
+                MenuLayout.BuildTint(format), MenuLayout.BuildPicture(format),
+                MenuLayout.BuildClothes(format)
             };
         }
 
@@ -141,7 +142,8 @@ namespace Shredsquatch.Tests.Editor
                 MenuLayout.BuildDisplay(format, phone),
                 MenuLayout.BuildReceipt(format, phone), MenuLayout.BuildCredits(format, phone),
                 MenuLayout.BuildGear(format, phone), MenuLayout.BuildHat(format, phone),
-                MenuLayout.BuildTint(format, phone), MenuLayout.BuildPicture(format, phone)
+                MenuLayout.BuildTint(format, phone), MenuLayout.BuildPicture(format, phone),
+                MenuLayout.BuildClothes(format, phone)
             };
         }
 
@@ -166,6 +168,7 @@ namespace Shredsquatch.Tests.Editor
                 case "Credits": return MenuLayout.CreditsItems;
                 case "Gear": return MenuLayout.GearItems;
                 case "Hat": return MenuLayout.HatItems;
+                case "Clothes": return MenuLayout.ClothesItems;
                 case "Tint": return MenuLayout.TintItems;
                 case "Picture": return MenuLayout.PictureItems;
                 default: return MenuLayout.SettingsItems;
@@ -322,6 +325,7 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(Placement(MenuLayout.BuildHat()), Placement(wideMenus[8]));
             Assert.AreEqual(Placement(MenuLayout.BuildTint()), Placement(wideMenus[9]));
             Assert.AreEqual(Placement(MenuLayout.BuildPicture()), Placement(wideMenus[10]));
+            Assert.AreEqual(Placement(MenuLayout.BuildClothes()), Placement(wideMenus[11]));
 
             // ...and the HUD's format builders are its versions for anything but a phone
             Assert.AreEqual(Placement(HudLayout.Build(UiFormat.Wide)), Placement(HudLayout.Build(UiFormat.Wide, false)));
@@ -673,6 +677,7 @@ namespace Shredsquatch.Tests.Editor
                 { "Credits", new[] { MenuLayout.CreditsNavHint } },
                 { "Gear", new[] { MenuLayout.GearNavHint, MenuLayout.GearHint } },
                 { "Hat", new[] { MenuLayout.HatNavHint, MenuLayout.HatHint } },
+                { "Clothes", new[] { MenuLayout.ClothesNavHint, MenuLayout.ClothesHint } },
                 { "Tint", new[] { MenuLayout.TintNavHint, MenuLayout.TintHint } },
                 { "Picture", new[] { MenuLayout.PicNavHint, MenuLayout.PicHint } }
             };
@@ -914,6 +919,12 @@ namespace Shredsquatch.Tests.Editor
                     AssertFits(title, t, MenuLayout.TitleNextUnlock, line, c);
                 }
                 AssertFits(title, t, MenuLayout.TitleModeHint, ModeLine, c);
+                foreach (bool hasRun in new[] { true, false }) AssertFits(title, t, MenuLayout.TitleModeHint, GhostText.Hint(hasRun), c);
+                foreach (Difficulty difficulty in Difficulties.Order)
+                {
+                    AssertFits(title, t, MenuLayout.TitleModeHint, Difficulties.Hint(difficulty), c);
+                    AssertFitsBold(title, t, MenuLayout.TitleBoardTitle, DifficultyText.Board(difficulty), c);
+                }
 
                 // Pause: the run so far, with long numbers and the longest mode's name
                 UiScreen pause = menus[1];
@@ -923,6 +934,12 @@ namespace Shredsquatch.Tests.Editor
                 // longest way to say how it ended
                 UiScreen over = menus[2];
                 Dictionary<string, UiRect> o = Solve(over, c);
+                foreach (Difficulty difficulty in Difficulties.Order)
+                {
+                    AssertFitsBold(over, o, MenuLayout.OverStatsTitle, DifficultyText.Heading(MenuLayout.OverStatsHeading, difficulty), c);
+                }
+                AssertFitsOnOneLine(over, o, MenuLayout.OverNews, DifficultyText.On("Previous best", Difficulty.Normal) + ": 999.99 km", c);
+                AssertFitsOnOneLine(over, o, MenuLayout.OverNews, DifficultyText.On("Previous best", Difficulty.Hard) + ": 999.99 km", c);
                 foreach (string id in new[] { MenuLayout.OverLabels, MenuLayout.OverValues })
                 {
                     AssertHoldsLines(over, o, id, MenuLayout.OverRows.Length, c);
@@ -931,6 +948,14 @@ namespace Shredsquatch.Tests.Editor
                 foreach (RunEndReason reason in System.Enum.GetValues(typeof(RunEndReason)))
                 {
                     AssertFits(over, o, MenuLayout.OverSubtitle, RunEndText.Subtitle(reason, UiText.Km(999.99f)), c);
+                }
+
+                // A ski rescue's own lines, one to a line
+                var rescue = new RunStats { Rescued = 12, RescueScore = 12987, Towing = true, RescueMetresLeft = 1999f };
+                var before = new RunResult { PreviousBestRescueScore = 23987, PreviousBestRescued = 23 };
+                foreach (string line in RescueText.Results(rescue, before, RunEndReason.Quit, Difficulty.Normal).Split('\n'))
+                {
+                    AssertFitsOnOneLine(over, o, MenuLayout.OverNews, line, c);
                 }
 
                 // What the run earned never wraps, so each of its lines fits on one: every unlock
@@ -987,8 +1012,9 @@ namespace Shredsquatch.Tests.Editor
         private static string LongestRunSoFar()
         {
             string mode = string.Empty;
-            foreach (string name in System.Enum.GetNames(typeof(GameMode)))
+            foreach (GameMode one in System.Enum.GetValues(typeof(GameMode)))
             {
+                string name = DifficultyText.Mode(one, Difficulty.Hard);
                 if (name.Length > mode.Length) mode = name;
             }
             return UiText.Km(999.99f) + "      " + UiText.Number(9999999) + " trick score      " + mode;
@@ -1024,6 +1050,12 @@ namespace Shredsquatch.Tests.Editor
 
         // The longest of AchievementManager's names (a MonoBehaviour, so not in reach here)
         private const string LongestAchievementName = "Get Me Off This Mountain!";
+
+        /// <summary>A heading in bold capitals fits its box.</summary>
+        private static void AssertFitsBold(UiScreen menu, Dictionary<string, UiRect> rects, string id, string text, Case c)
+        {
+            Assert.LessOrEqual(BoldWidth(text, menu.Find(id).FontSize), rects[id].W, $"{menu.Name}/{id} at {c}: \"{text}\"");
+        }
 
         /// <summary>
         /// A line of mixed-case words in a box that never wraps fits its width, at half its size a
@@ -1137,6 +1169,9 @@ namespace Shredsquatch.Tests.Editor
             var labels = new List<string> { text };
             switch (id)
             {
+                case MenuLayout.TitleDifficulty:
+                    foreach (Difficulty difficulty in Difficulties.Order) labels.Add(DifficultyText.Row(difficulty));
+                    break;
                 case MenuLayout.TitleMode:
                     // As GameFlowUI.RefreshMode writes it for a mode still locked
                     foreach (GameMode mode in System.Enum.GetValues(typeof(GameMode)))
@@ -1215,7 +1250,7 @@ namespace Shredsquatch.Tests.Editor
             { HudLayout.HazardLeftLabel, ("GUST COMING", 7.723f) },
             { HudLayout.HazardRightLabel, ("GUST COMING", 7.723f) },
             { "balanceLabel", ("BALANCE", 5.094f) },
-            { HudLayout.ChargeLabel, (HudLayout.TakeoffCue, 3.310f) },
+            { HudLayout.JumpCueText, (HudLayout.TakeoffCue, 3.310f) },
             { "puGoldenLabel", (HudLayout.PowerupLabels[0], 10.567f) },
             { "puNitroLabel", (HudLayout.PowerupLabels[1], 6.710f) },
             { "puRepellentLabel", (HudLayout.PowerupLabels[2], 9.183f) },
@@ -1486,10 +1521,6 @@ namespace Shredsquatch.Tests.Editor
                     Assert.AreEqual(button.Id, touch.Find(labels[i]).Parent, labels[i] + at);
                     Assert.AreEqual(UiKind.Text, touch.Find(labels[i]).Kind, labels[i] + at);
                 }
-
-                UiNode charge = touch.Find(TouchLayout.JumpCharge);
-                Assert.AreEqual(TouchLayout.Jump, charge.Parent, at);
-                Assert.IsTrue(charge.Hidden, at);
             }
         }
 

@@ -12,7 +12,7 @@ namespace Shredsquatch.UI
     /// The controls are see-through so the slope shows through them: faint while idle, more solid
     /// under a finger. The stick's ring waits faintly at its home until a thumb lands, then it and
     /// the knob sit where TouchControls says the thumb is. THROW turns to AIM while a finger on it
-    /// drags the view round, and a ring round JUMP fills as a jump charges.
+    /// drags the view round.
     /// </summary>
     public sealed class TouchOverlay : MonoBehaviour
     {
@@ -27,17 +27,13 @@ namespace Shredsquatch.UI
         private const float HomeAlpha = 0.25f;
         private const float BaseAlpha = 0.45f;
 
-        // The labels stay readable on bright snow; the charge ring is a meter, so nearly solid
+        // The labels stay readable on bright snow
         private const float LabelIdleAlpha = 0.8f;
         private const float LabelHeldAlpha = 1f;
-        private const float ChargeAlpha = 0.9f;
 
-        // A finger on a control lights it up in ice; THROW aiming, and a jump charging, in the
-        // orange of the menus' chosen row (gold once the charge is full, as on the HUD's meter)
+        // A finger on a control lights it up in ice; THROW aiming, in the orange of the menus' chosen row
         private static readonly Color HeldColor = UiFactory.ToColor(UiColors.Ice);
         private static readonly Color AimColor = UiFactory.ToColor(UiColors.Accent);
-        private static readonly Color ChargeColor = UiFactory.ToColor(UiColors.Accent);
-        private static readonly Color FullChargeColor = UiFactory.ToColor(UiColors.Gold);
 
         /// <summary>The buttons' labels, in TouchButton order (as TouchLayout.Buttons lists the buttons).</summary>
         private static readonly string[] ButtonLabels =
@@ -51,7 +47,6 @@ namespace Shredsquatch.UI
         private UiFormat _format;
         private bool _visible;
         private bool _enabled;
-        private Image _charge;
         private string _throwText;
 
         // Each control's own colour as the layout drew it: the overlay keeps its hue and sets how
@@ -160,17 +155,6 @@ namespace Shredsquatch.UI
             Text throwLabel = _view.Label(TouchLayout.ThrowLabel);
             _throwText = throwLabel != null ? throwLabel.text : null;
 
-            // The charge fills round JUMP from the top, clockwise, as the HUD's reload arc does
-            _charge = _view.Graphic(TouchLayout.JumpCharge);
-            if (_charge != null)
-            {
-                _charge.type = Image.Type.Filled;
-                _charge.fillMethod = Image.FillMethod.Radial360;
-                _charge.fillOrigin = (int)Image.Origin360.Top;
-                _charge.fillClockwise = true;
-                _charge.fillAmount = 0f;
-            }
-
             // The stick's rings never change colour: faint at home, lit under a thumb
             _view.SetColor(TouchLayout.StickHome, WithAlpha(IdleColor(TouchLayout.StickHome), HomeAlpha));
             _view.SetColor(TouchLayout.StickBase, WithAlpha(HeldColor, BaseAlpha));
@@ -189,7 +173,7 @@ namespace Shredsquatch.UI
 
         #region Drawing
 
-        /// <summary>Every control at rest: the stick's ring at home, the buttons idle, no charge.</summary>
+        /// <summary>Every control at rest: the stick's ring at home, the buttons idle.</summary>
         private void Rest()
         {
             if (_view != null) Draw(default);
@@ -207,7 +191,6 @@ namespace Shredsquatch.UI
             }
 
             if (_throwText != null) _view.SetText(TouchLayout.ThrowLabel, view.Aiming ? TouchText.AimLabel : _throwText);
-            DrawCharge(view.JumpCharge);
         }
 
         private void DrawStick(in TouchPadView view)
@@ -231,17 +214,6 @@ namespace Shredsquatch.UI
             {
                 _view.SetTextColor(labelId, WithAlpha(label, label.a * (held ? LabelHeldAlpha : LabelIdleAlpha)));
             }
-        }
-
-        private void DrawCharge(float charge)
-        {
-            bool charging = _charge != null && charge > 0.001f;
-            _view.SetActive(TouchLayout.JumpCharge, charging);
-            if (!charging) return;
-
-            float fill = Mathf.Clamp01(charge);
-            if (!Mathf.Approximately(_charge.fillAmount, fill)) _charge.fillAmount = fill;
-            _view.SetColor(TouchLayout.JumpCharge, WithAlpha(fill >= 1f ? FullChargeColor : ChargeColor, ChargeAlpha));
         }
 
         /// <summary>

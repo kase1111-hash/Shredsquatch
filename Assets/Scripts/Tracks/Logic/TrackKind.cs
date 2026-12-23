@@ -13,6 +13,7 @@ namespace Shredsquatch.Tracks
         Print,      // one foot's print (the Sasquatch, the animals)
         Slide,      // a body-wide smear: a fall, a fox's bed, a bear on its belly
         Carve,      // a board on its edge: a narrower, deeper cut with the snow thrown up on the outside of the turn
-        Skis        // two parallel ski lines
+        Skis,       // two parallel ski lines
+        Snowmobile  // the patrol's snowmobile: the flat belt of its track with a deeper edge each side, a ski's line outside each
     }
 }

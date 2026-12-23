@@ -40,6 +40,7 @@ namespace Shredsquatch.Tests.Editor
                 MenuLayout.BuildCredits(),
                 MenuLayout.BuildGear(),
                 MenuLayout.BuildHat(),
+                MenuLayout.BuildClothes(),
                 MenuLayout.BuildTint(),
                 MenuLayout.BuildPicture()
             };
@@ -312,17 +313,24 @@ namespace Shredsquatch.Tests.Editor
                 HudLayout.ScoreLabel, HudLayout.Coins, HudLayout.Speed, HudLayout.SpeedBar, HudLayout.ChasePanel, HudLayout.ChaseLabel,
                 HudLayout.ChaseDistance, HudLayout.ChaseBar, HudLayout.BearPanel, HudLayout.BearLabel, HudLayout.BearDistance,
                 HudLayout.BearBar, HudLayout.Announce, HudLayout.AnnounceSub, HudLayout.TrickName,
-                HudLayout.TrickPoints, HudLayout.Combo, HudLayout.Balance, HudLayout.BalanceMarker, HudLayout.Charge,
-                HudLayout.ChargeBar, HudLayout.Toast, HudLayout.ToastTitle, HudLayout.ToastText, HudLayout.Prompt,
+                HudLayout.TrickPoints, HudLayout.Combo, HudLayout.Balance, HudLayout.BalanceMarker, HudLayout.JumpCue,
+                HudLayout.JumpCueText, HudLayout.Toast, HudLayout.ToastTitle, HudLayout.ToastText, HudLayout.Prompt,
                 HudLayout.PromptText, HudLayout.HazardLeft, HudLayout.HazardLeftMark, HudLayout.HazardLeftLabel,
                 HudLayout.HazardRight, HudLayout.HazardRightMark, HudLayout.HazardRightLabel, HudLayout.Crosshair,
                 HudLayout.CrosshairArc, HudLayout.CrosshairRing, HudLayout.CrosshairDot, HudLayout.CrosshairHit,
-                HudLayout.GoldSkis
+                HudLayout.GoldSkis, HudLayout.GhostCueLeft, HudLayout.GhostCueLeftArrow, HudLayout.GhostCueRight,
+                HudLayout.GhostCueRightArrow
             };
 
             foreach (string id in ids)
             {
                 Assert.IsNotNull(hud.Find(id), id);
+            }
+
+            foreach (string id in new[] { HudLayout.GhostCueLeft, HudLayout.GhostCueRight })
+            {
+                Assert.IsTrue(hud.Find(id).Hidden, id + " is for one mode alone");
+                Assert.AreEqual(ToySprites.Arrow, hud.Find(id + "Arrow").Sprite, id);
             }
 
             // The score caption is rewritten with the multiplier in force, the chase caption when
@@ -426,6 +434,7 @@ namespace Shredsquatch.Tests.Editor
             AssertMenuItems(MenuLayout.BuildCredits(), MenuLayout.CreditsItems);
             AssertMenuItems(MenuLayout.BuildGear(), MenuLayout.GearItems);
             AssertMenuItems(MenuLayout.BuildHat(), MenuLayout.HatItems);
+            AssertMenuItems(MenuLayout.BuildClothes(), MenuLayout.ClothesItems);
             AssertMenuItems(MenuLayout.BuildTint(), MenuLayout.TintItems);
             AssertMenuItems(MenuLayout.BuildPicture(), MenuLayout.PictureItems);
         }
@@ -464,6 +473,7 @@ namespace Shredsquatch.Tests.Editor
             AssertTextsClearOfItems(MenuLayout.BuildCredits(), MenuLayout.CreditsItems);
             AssertTextsClearOfItems(MenuLayout.BuildGear(), MenuLayout.GearItems);
             AssertTextsClearOfItems(MenuLayout.BuildHat(), MenuLayout.HatItems);
+            AssertTextsClearOfItems(MenuLayout.BuildClothes(), MenuLayout.ClothesItems);
             AssertTextsClearOfItems(MenuLayout.BuildTint(), MenuLayout.TintItems);
             AssertTextsClearOfItems(MenuLayout.BuildPicture(), MenuLayout.PictureItems);
         }
@@ -537,11 +547,14 @@ namespace Shredsquatch.Tests.Editor
             foreach (string id in new[]
             {
                 MenuLayout.TitleModeHint, MenuLayout.TitleNextUnlock, MenuLayout.TitleRecordValues,
-                MenuLayout.TitleBoardRuns, MenuLayout.TitleBoardModes, MenuLayout.TitleVersion
+                MenuLayout.TitleBoardTitle, MenuLayout.TitleBoardRuns, MenuLayout.TitleBoardModes, MenuLayout.TitleVersion
             })
             {
                 Assert.AreEqual(UiKind.Text, title.Find(id).Kind, id);
             }
+
+            // The one value a button starts with is the difficulty's a new player has
+            Assert.AreEqual(DifficultyText.Row(Difficulty.Normal), title.Find(MenuLayout.TitleDifficulty).Text);
 
             Assert.AreEqual(UiKind.Text, MenuLayout.BuildPause().Find(MenuLayout.PauseStats).Kind);
 
@@ -549,7 +562,7 @@ namespace Shredsquatch.Tests.Editor
             foreach (string id in new[]
             {
                 MenuLayout.OverTitle, MenuLayout.OverSubtitle, MenuLayout.OverLabels, MenuLayout.OverValues,
-                MenuLayout.OverBadge, MenuLayout.OverNews
+                MenuLayout.OverBadge, MenuLayout.OverStatsTitle, MenuLayout.OverNews
             })
             {
                 Assert.AreEqual(UiKind.Text, over.Find(id).Kind, id);

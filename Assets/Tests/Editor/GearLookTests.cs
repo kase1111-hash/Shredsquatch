@@ -3,6 +3,7 @@ using UnityEngine;
 using Shredsquatch.Art;
 using Shredsquatch.Core;
 using Shredsquatch.Player;
+using Shredsquatch.Procedural;
 
 namespace Shredsquatch.Tests.Editor
 {
@@ -168,6 +169,65 @@ namespace Shredsquatch.Tests.Editor
                 foreach (ArtPart part in model.Parts) Assert.IsTrue(GearLook.TryGetSurface(part.Name, out _), part.Name);
             }
             Assert.IsTrue(GearLook.TryGetSurface(HatArt.ShellPart, out _), "the helmet takes the hat's colour");
+
+            foreach (PantsDefinition pants in Gear.Pants)
+            {
+                RiderOutfitArt outfit = RiderGearArt.Outfit(RiderLook.Classic, ArtColor.Black, ArtColor.Black, new RiderClothes(JacketStyle.Classic, pants.Type));
+                foreach (RiderGear gear in outfit.Gear)
+                {
+                    if (gear.Layer != RiderLayer.Clothes) continue;
+                    foreach (ArtPart part in gear.Build().Parts) Assert.IsTrue(GearLook.TryGetSurface(part.Name, out _), gear.Key + "/" + part.Name);
+                }
+            }
+        }
+
+        [Test]
+        public void TheClassicClothes_AreTheirClothInTheirOwnColours()
+        {
+            Texture knit = ArtTextureCache.Get(ArtTexture.Knit), weave = ArtTextureCache.Get(ArtTexture.Weave);
+            Assert.AreSame(knit, Shown(GearSurface.Jacket));
+            Assert.AreSame(weave, Shown(GearSurface.Pants));
+            ArtColor lifted = ArtTextureArt.Lift(new ArtColor(0.95f, 0.4f, 0.1f), ArtTexture.Knit);
+            Color jacket = GearLook.For(GearSurface.Jacket).color;
+            Assert.AreEqual(lifted.R, jacket.r, 0.01f);
+            Assert.AreEqual(lifted.G, jacket.g, 0.01f);
+            Assert.AreEqual(lifted.B, jacket.b, 0.01f);
+        }
+
+        [Test]
+        public void ClothesWithAPattern_AreDyedInPlace_AndUndressedAgain()
+        {
+            Material jacket = GearLook.For(GearSurface.Jacket);
+            Texture knit = Shown(GearSurface.Jacket);
+            GearSettings.SetColor(GearSlot.Jacket, 0xFFFFFF);
+            GearSettings.SetColor(GearSlot.JacketTrim, 0xFF0000);
+            GearSettings.Jacket = JacketStyle.ColorBlock;
+            Assert.AreSame(jacket, GearLook.For(GearSurface.Jacket));
+            Assert.AreEqual(Color.white, jacket.color, "the colours are in the picture");
+            var cloth = Shown(GearSurface.Jacket) as Texture2D;
+            Assert.IsNotNull(cloth);
+            Assert.AreNotSame(knit, cloth);
+            Assert.Greater(cloth.mipmapCount, 1);
+            Assert.IsTrue(Has(cloth, 255, 0), "the trim's red");
+            Assert.IsTrue(Has(cloth, 255, 255), "the jacket's white");
+
+            GearSettings.SetColor(GearSlot.JacketTrim, 0x00FF00);
+            Assert.AreSame(cloth, Shown(GearSurface.Jacket), "the same texture, over and over");
+            Assert.IsFalse(Has(cloth, 255, 0), "no red left");
+            GearSettings.Jacket = JacketStyle.Flannel;
+            Assert.AreSame(cloth, Shown(GearSurface.Jacket), "for another style too");
+            GearSettings.Jacket = JacketStyle.Classic;
+            Assert.AreSame(knit, Shown(GearSurface.Jacket));
+        }
+
+        // A pixel with this much red and green, and as much blue as green
+        private static bool Has(Texture2D cloth, int red, int green)
+        {
+            foreach (Color32 c in cloth.GetPixels32())
+            {
+                if (Mathf.Abs(c.r - red) < 4 && Mathf.Abs(c.g - green) < 4 && Mathf.Abs(c.b - green) < 4) return true;
+            }
+            return false;
         }
     }
 }

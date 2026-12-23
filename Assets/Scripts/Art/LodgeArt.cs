@@ -252,9 +252,9 @@ namespace Shredsquatch.Art
                 b.Paint("roof", shingles, 0.15f).Texture(ArtTexture.Shingle);
                 Block(b, side * slope * 0.5f, -0.1f, 0f, slope, 0.2f, length);
 
-                float snow = slope * 0.62f;
+                float snow = slope * SnowShare;
                 b.Paint("snow", Snow);
-                Block(b, side * snow * 0.5f, 0.125f, 0f, snow, 0.25f, length - 0.1f);
+                Block(b, side * snow * 0.5f, SnowDeep * 0.5f, 0f, snow, SnowDeep, length - 0.1f);
 
                 b.Paint("trim", Trim).Texture(ArtTexture.Wood);
                 Block(b, side * (slope + 0.03f), -0.15f, 0f, 0.06f, 0.3f, length + 0.12f);
@@ -321,43 +321,80 @@ namespace Shredsquatch.Art
 
         #region Solids
 
+        // The solids end this far under the roof that is ridden over them, out of the way of a rider on it
+        private const float UnderRoof = 0.4f;
+        private const float SlabHalf = 0.2f;
+
+        // The snow on the roof, as Roof draws it: this much of the slope from the ridge down, this deep
+        private const float SnowShare = 0.62f, SnowDeep = 0.25f;
+
+        /// <summary>How the snow on the deck's railing falls toward the run (degrees), so that nobody comes to rest on it.</summary>
+        public const float DeckFall = 3f;
+
         /// <summary>
-        /// The lodge's colliders in its own space, as boxes (the plinth is separate, on its own
-        /// scaled child): the hall to the eaves, the attic under the roof, a slab under each roof
-        /// plane, the deck with its railing and the chimney. StructureBuilder makes each one a
-        /// BoxCollider tagged Rock on the Obstacles layer, so riding into the lodge is a crash.
+        /// What there is to crash into, in the lodge's own space, as boxes (the plinth is separate, on its
+        /// own scaled child): the chimney, then what a roof lies over (Roofs): the hall to the eaves, the
+        /// attic and the deck with its railing. StructureBuilder makes each one a BoxCollider tagged Rock on
+        /// the Obstacles layer, so riding into the lodge is a crash.
         /// </summary>
         public static void Solids(List<CliffArt.RockCollider> output)
         {
+            output.Add(Box(new Vec3(0f, ChimneyTop * 0.5f, ChimneyZ), new Vec3(ChimneyHalf, ChimneyTop * 0.5f, ChimneyHalf)));
+
             float midZ = (FrontZ + BackZ) * 0.5f;
             float halfLength = (FrontZ - BackZ) * 0.5f;
-            output.Add(Box(new Vec3(0f, WallHeight * 0.5f, midZ), new Vec3(HalfWidth, WallHeight * 0.5f, halfLength)));
+            const float hall = WallHeight - UnderRoof;
+            output.Add(Box(new Vec3(0f, hall * 0.5f, midZ), new Vec3(HalfWidth, hall * 0.5f, halfLength)));
 
             // The attic as far out as the roof planes allow it over its height
             const float atticHalf = 3.0f;
-            float atticTop = RoofY(atticHalf) - 0.05f;
-            output.Add(Box(new Vec3(0f, (WallHeight + atticTop) * 0.5f, midZ), new Vec3(atticHalf, (atticTop - WallHeight) * 0.5f, halfLength)));
+            float atticTop = RoofY(atticHalf) - UnderRoof;
+            output.Add(Box(new Vec3(0f, (hall + atticTop) * 0.5f, midZ), new Vec3(atticHalf, (atticTop - hall) * 0.5f, halfLength)));
 
-            // A 0.4 m slab under each roof plane, from the ridge to the eave
-            float pitch = RoofPitch * (MathF.PI / 180f);
-            float slope = EaveX / MathF.Cos(pitch);
-            float roofMidZ = (RoofFrontZ + RoofBackZ) * 0.5f;
+            const float rail = RailHeight - UnderRoof;
+            output.Add(Box(new Vec3(0f, rail * 0.5f, (FrontZ + DeckFrontZ) * 0.5f),
+                new Vec3(DeckHalfWidth, rail * 0.5f, (DeckFrontZ - FrontZ) * 0.5f)));
+        }
+
+        /// <summary>
+        /// What is ridden, as boxes: a slab under each roof plane from the ridge to the eave, one more for
+        /// the snow on the upper part of each, and the top of the deck's railing. StructureBuilder makes
+        /// each one a BoxCollider on the Ground layer: the roof is landed on and ridden off its eaves.
+        /// </summary>
+        public static void Roofs(List<CliffArt.RockCollider> output)
+        {
+            float slope = EaveX / MathF.Cos(RoofPitch * (MathF.PI / 180f));
             for (int side = -1; side <= 1; side += 2)
             {
-                var up = new Vec3(side * MathF.Sin(pitch), MathF.Cos(pitch), 0f);
-                var top = new Vec3(side * EaveX * 0.5f, RoofY(EaveX * 0.5f), roofMidZ);
-                output.Add(new CliffArt.RockCollider
-                {
-                    Centre = top - up * 0.2f,
-                    HalfSize = new Vec3(slope * 0.5f, 0.2f, (RoofFrontZ - RoofBackZ) * 0.5f),
-                    Up = up,
-                    Forward = new Vec3(0f, 0f, 1f)
-                });
+                output.Add(Slab(side, slope, 0f));
+                output.Add(Slab(side, slope * SnowShare, SnowDeep));
             }
 
-            output.Add(Box(new Vec3(0f, RailHeight * 0.5f, (FrontZ + DeckFrontZ) * 0.5f),
-                new Vec3(DeckHalfWidth, RailHeight * 0.5f, (DeckFrontZ - FrontZ) * 0.5f)));
-            output.Add(Box(new Vec3(0f, ChimneyTop * 0.5f, ChimneyZ), new Vec3(ChimneyHalf, ChimneyTop * 0.5f, ChimneyHalf)));
+            float fall = DeckFall * (MathF.PI / 180f);
+            var up = new Vec3(0f, MathF.Cos(fall), MathF.Sin(fall));
+            float half = (DeckFrontZ - FrontZ) * 0.5f;
+            output.Add(new CliffArt.RockCollider
+            {
+                Centre = new Vec3(0f, RailHeight, FrontZ + half) - up * SlabHalf,
+                HalfSize = new Vec3(DeckHalfWidth, SlabHalf, half),
+                Up = up,
+                Forward = new Vec3(0f, -MathF.Sin(fall), MathF.Cos(fall))
+            });
+        }
+
+        // A slab lying along one roof plane, from the ridge this far down it, its top this far over the shingles
+        private static CliffArt.RockCollider Slab(int side, float length, float over)
+        {
+            float pitch = RoofPitch * (MathF.PI / 180f);
+            var up = new Vec3(side * MathF.Sin(pitch), MathF.Cos(pitch), 0f);
+            var down = new Vec3(side * MathF.Cos(pitch), -MathF.Sin(pitch), 0f);
+            return new CliffArt.RockCollider
+            {
+                Centre = new Vec3(0f, RidgeY, (RoofFrontZ + RoofBackZ) * 0.5f) + down * (length * 0.5f) + up * (over - SlabHalf),
+                HalfSize = new Vec3(length * 0.5f, SlabHalf, (RoofFrontZ - RoofBackZ) * 0.5f),
+                Up = up,
+                Forward = new Vec3(0f, 0f, 1f)
+            };
         }
 
         /// <summary>The plinth's box at a given depth below the floor.</summary>

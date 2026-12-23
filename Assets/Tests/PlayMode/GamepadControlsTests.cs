@@ -2,6 +2,7 @@ using System.Collections;
 using NUnit.Framework;
 using Shredsquatch.Core;
 using Shredsquatch.Player;
+using Shredsquatch.Throwing;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.TestTools;
@@ -83,21 +84,52 @@ namespace Shredsquatch.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator RT_NeverTucks_AndThrowsAtFullPull()
+        public IEnumerator RT_NeverTucks_AndThrowsAtFullStrengthWhenHeld()
         {
             Set(_pad.rightTrigger, 1f, queueEventOnly: true);
             yield return null;
             Assert.IsFalse(_input.IsTucking, "RT throws now");
-            Assert.IsTrue(_input.ThrowPressed, "a full pull throws at once");
-            Assert.IsTrue(_input.ThrowFromTrigger);
-            Assert.AreEqual(1f, _input.ThrowStrength, 1e-6f);
+            Assert.IsFalse(_input.ThrowPressed, "how hard it goes is not known yet");
+            Assert.IsFalse(_input.ThrowStarted, "only a key or a button fires a pellet as it goes down: RT holds them");
+            Assert.IsTrue(_input.ThrowHeld, "past the pellets' line");
+            Assert.IsTrue(_input.ThrowCharging);
             Assert.AreEqual(1f, _input.ThrowPull, 1e-6f);
+
+            float from = Time.time;
+            while (!_input.ThrowPressed && Time.time < from + 2f) yield return null;
+            Assert.IsTrue(_input.ThrowPressed, "fully charged, it goes by itself");
+            Assert.AreEqual(1f, _input.ThrowStrength, 1e-3f);
+            Assert.AreEqual(ThrowCharge.ChargeFull, Time.time - from, 0.12f);
 
             yield return null;
             Assert.IsFalse(_input.ThrowPressed, "once per pull");
+            Assert.IsFalse(_input.ThrowCharging);
 
             Set(_pad.rightTrigger, 0f, queueEventOnly: true);
             yield return null;
+            Assert.IsFalse(_input.ThrowPressed, "nor as it comes back");
+        }
+
+        [UnityTest]
+        public IEnumerator ATapOfRTOrF_IsALightThrow_AsItIsLetGo()
+        {
+            Set(_pad.rightTrigger, 1f, queueEventOnly: true);
+            yield return null;
+            Set(_pad.rightTrigger, 0f, queueEventOnly: true);
+            yield return null;
+            Assert.IsTrue(_input.ThrowPressed);
+            Assert.Less(_input.ThrowStrength, 0.1f);
+
+            Press(_keyboard[Key.F], queueEventOnly: true);
+            yield return null;
+            Assert.IsFalse(_input.ThrowPressed);
+            Assert.IsTrue(_input.ThrowStarted, "a pellet goes as the key goes down");
+            Assert.AreEqual(1f, _input.PelletStrength, 1e-6f);
+            Release(_keyboard[Key.F], queueEventOnly: true);
+            yield return null;
+            Assert.IsTrue(_input.ThrowPressed, "a snowball as it comes up");
+            Assert.IsFalse(_input.ThrowStarted);
+            Assert.Less(_input.ThrowStrength, 0.1f);
         }
 
         [UnityTest]
@@ -130,6 +162,7 @@ namespace Shredsquatch.Tests.PlayMode
             yield return null;
             Assert.AreEqual(1, _input.BumperPressed);
             Assert.AreEqual(1, _input.BumperHeld);
+            Assert.AreEqual(1, _input.CarveHeld, "a bumper holds a carve");
             Assert.IsTrue(_input.EdgeRightHeld);
             Assert.IsFalse(_input.EdgeLeftHeld);
             Assert.AreEqual(0f, _input.SpinInput, 1e-6f, "the bumpers no longer spin");
@@ -152,6 +185,7 @@ namespace Shredsquatch.Tests.PlayMode
             Release(_pad.leftShoulder, queueEventOnly: true);
             yield return null;
             Assert.AreEqual(0, _input.BumperHeld);
+            Assert.AreEqual(0, _input.CarveHeld);
         }
 
         [UnityTest]

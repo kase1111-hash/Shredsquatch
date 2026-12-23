@@ -70,6 +70,26 @@ namespace Shredsquatch.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator TheDifficulty_IsNamedUnderTheDistance_UnlessItIsNormal()
+        {
+            Assert.IsFalse(IsShown(HudLayout.ModeLabel), "a standard run on Normal has no label");
+            foreach ((GameMode mode, Difficulty difficulty, string words) in new[]
+            {
+                (GameMode.Standard, Difficulty.Hard, "HARD"),
+                (GameMode.Storm, Difficulty.Easy, "STORM EASY"),
+                (GameMode.Avalanche, Difficulty.Normal, "AVALANCHE MODE"),
+                (GameMode.Rescue, Difficulty.Normal, "RESCUE MODE")
+            })
+            {
+                _gameManager.ReturnToMenu();
+                _gameManager.StartRun(mode, difficulty);
+                yield return null;
+                Assert.IsTrue(IsShown(HudLayout.ModeLabel), words);
+                Assert.AreEqual(words, TextOf(HudLayout.ModeLabel));
+            }
+        }
+
+        [UnityTest]
         public IEnumerator AGiveUp_IsAnnounced()
         {
             ChaseEvents.Raise(new ChaseNews(ChaseMoment.GaveUp, 0, 2000, 450f, 0, 1));

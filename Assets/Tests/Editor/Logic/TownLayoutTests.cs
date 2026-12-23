@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
+using Shredsquatch.Art;
 using Shredsquatch.Terrain;
 
 namespace Shredsquatch.Tests.Editor
@@ -413,7 +414,8 @@ namespace Shredsquatch.Tests.Editor
                 foreach (TownItem item in items)
                 {
                     bool solid = item.Kind == TownItemKind.Shop || item.Kind == TownItemKind.Terrace || item.Kind == TownItemKind.ParkedCar
-                        || item.Kind == TownItemKind.ParkedVan || item.Kind == TownItemKind.PlazaTree || item.Kind == TownItemKind.Bandstand;
+                        || item.Kind == TownItemKind.ParkedVan || item.Kind == TownItemKind.PlazaTree || item.Kind == TownItemKind.Bandstand
+                        || item.Kind == TownItemKind.RoofRamp;
                     if (!solid) continue;
                     Assert.IsFalse(TownLayout.IsOpenGround(seed, item.X, item.Z), item.Kind + " is not open ground");
                     Assert.IsTrue(TownLayout.Blocks(seed, new TerrainFeatureSettings(), item.X, item.Z), item.Kind + " blocks pickups");
@@ -509,7 +511,7 @@ namespace Shredsquatch.Tests.Editor
             }
         }
 
-        /// <summary>The colliders a chunk's town is built with (TownBuilder): shops, terraces, ledge and bench lines, cars (body, roof), arch posts, boards, tree trunk, bandstand.</summary>
+        /// <summary>The colliders a chunk's town is built with (TownBuilder): shops, terraces, ledge and bench lines, cars (body, roof), arch posts, boards, tree trunk, bandstand, a box for each part of what stands in an alley and a zone for each kicker there.</summary>
         public static int Colliders(List<TownItem> items)
         {
             int count = 0;
@@ -532,6 +534,9 @@ namespace Shredsquatch.Tests.Editor
                         break;
                     case TownItemKind.Arch:
                         count += 2;
+                        break;
+                    default:
+                        count += TownArt.AlleyParts(i) + (TownAlley.IsAlley(i.Kind) && i.Ramp ? 1 : 0);
                         break;
                 }
             }

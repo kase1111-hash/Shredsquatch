@@ -16,6 +16,11 @@ namespace Shredsquatch.Core
         private const double PerMetre = 10.0;           // marks are decimetres
         private const double ShortestPiece = 0.0005;    // seconds: an end nearer to the last mark than this is on it
 
+        // Two runs that end this near to each other (m) came as far: the mat at the coffee counter, where
+        // finished runs end, is 24 m long. Of a short run it is this share
+        private const double SameEndMetres = 30.0, SameEndShare = 0.01;
+        private const double SameTime = 0.05;           // s: closer than this, neither was quicker
+
         private readonly int[] _marks;                  // [0] is 0, at the start
         private readonly int _count;
         private readonly int _pieces;                   // stretches of the curve: between marks, and on to the end
@@ -116,13 +121,23 @@ namespace Shredsquatch.Core
             return low * Step + to * length;
         }
 
-        /// <summary>Whether this run is the better one: it came further, or as far (to a decimetre) in less time.</summary>
+        /// <summary>How much further than this one a run has to come to have come further, and not just as far (m).</summary>
+        public double SameEnd => Math.Min(SameEndMetres, Metres * SameEndShare);
+
+        /// <summary>
+        /// Whether this run is the better one: it came further, or as far (SameEnd) and was quicker to the
+        /// last place both of them reached. So of two finished runs the quicker is the better, and not the
+        /// one that touched the mat a few metres further on.
+        /// </summary>
         public bool Beats(GhostTape other)
         {
             if (other == null) return true;
             double further = Metres - other.Metres;
-            if (Math.Abs(further) > 0.15) return further > 0.0;
-            return Seconds < other.Seconds;
+            if (Math.Abs(further) > Math.Max(SameEnd, other.SameEnd)) return further > 0.0;
+
+            double both = Math.Min(Metres, other.Metres);
+            double quicker = other.TimeAt(both) - TimeAt(both);
+            return Math.Abs(quicker) > SameTime ? quicker > 0.0 : further > 0.15;
         }
 
         private int PieceAt(double seconds) => Math.Min((int)(seconds / Step), _pieces - 1);

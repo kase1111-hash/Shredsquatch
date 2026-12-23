@@ -22,7 +22,7 @@ namespace Shredsquatch.UI
         public const string WonSubtitle = "It never came this far";
 
         private const string Level = "GHOST LEVEL";
-        private const string RaceHint = "Your best run, as a ghost: its pace, beside you all the way down.";
+        private const string RaceHint = "Your best run, as a ghost: ahead if it was faster, behind if you are.";
         private const string NoRunHint = "No run to race yet. This one will be the first.";
 
         /// <summary>What the title says of the mode, by whether there is a run to race.</summary>

@@ -25,16 +25,18 @@ namespace Shredsquatch.Throwing
         public const float PelletAimedSpread = 0.2f;
 
         /// <summary>
-        /// The share of its full speed the lightest throw goes at: the right trigger pulled about a
-        /// fifth of the way (TriggerPull strength 0). A full pull, and F, the mouse, the touch THROW
-        /// button and scripted throws, go at the full speed (strength 1).
+        /// The share of its full speed the lightest throw goes at (strength 0): a quick tap of a
+        /// snowball (ThrowCharge) by a rider standing still, or a pellet at a fifth of a pull
+        /// (TriggerPull). A fully charged snowball, a pellet at a full pull or from a key, and scripted
+        /// throws go at the full speed (strength 1).
         /// </summary>
         public const float MinSpeedShare = 0.45f;
 
         /// <summary>
         /// The share of its full speed a throw of this strength goes at: MinSpeedShare at 0, the
         /// full speed at 1, in a straight line between (held to 0-1; not a number counts as full).
-        /// The quick throw's mark comes in by the same share (QuickAim.MarkDistance).
+        /// The quick pellets' mark comes in by the same share (QuickAim.MarkDistance); a snowball's
+        /// speed and mark also go by how fast the rider goes (QuickAim.SnowballSpeed, SnowballMark).
         /// </summary>
         public static float SpeedShare(float strength)
         {
@@ -42,6 +44,15 @@ namespace Shredsquatch.Throwing
             float s = strength < 0f ? 0f : (strength > 1f ? 1f : strength);
             return MinSpeedShare + (1f - MinSpeedShare) * s;
         }
+
+        /// <summary>
+        /// A snowball goes at least OutrunShare of the rider's speed along its way plus OutrunLight m/s
+        /// (a tap) to OutrunLight + OutrunFull (a full throw), up to SnowballSpeed: it keeps only
+        /// CarryShare of the rider's speed, and a light toss any slower would be ridden down.
+        /// </summary>
+        public const float OutrunShare = 0.6f;
+        public const float OutrunLight = 8f;
+        public const float OutrunFull = 12f;
 
         /// <summary>The share of the rider's own velocity a throw keeps (enough not to be overtaken, little enough to throw back uphill).</summary>
         public const float CarryShare = 0.4f;

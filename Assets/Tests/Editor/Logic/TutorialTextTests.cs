@@ -27,7 +27,7 @@ namespace Shredsquatch.Tests.Editor
             StringAssert.Contains("(X)", TutorialText.Steer, "X tucks");
             StringAssert.Contains("jump", TutorialText.Steer, "holding jump tucks");
             StringAssert.DoesNotContain("trigger", TutorialText.Steer, "the right trigger throws now");
-            StringAssert.Contains("Q / E", TutorialText.Steer, "the bumpers' keys carve");
+            StringAssert.Contains("hold Q / E", TutorialText.Steer, "the bumpers' keys carve while they are held");
             StringAssert.Contains("LB / RB", TutorialText.Air, "the bumpers rodeo");
             StringAssert.DoesNotContain("on their own", TutorialText.Jump, "kickers wait for a jump");
             StringAssert.DoesNotContain("ramp", TutorialText.Air, "flips go anywhere in the air");

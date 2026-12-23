@@ -1,0 +1,59 @@
+namespace Shredsquatch.Npc
+{
+    /// <summary>What somebody does at their spot.</summary>
+    public enum PersonActivity
+    {
+        /// <summary>Stands and looks about.</summary>
+        Stand,
+        /// <summary>Strolls to WalkTo and back, with a rest at either end.</summary>
+        Walk,
+        /// <summary>Crosses the street to WalkTo and back, when no car is near.</summary>
+        Cross,
+        /// <summary>Sits on a bench.</summary>
+        Sit,
+        /// <summary>Warms their hands at a fire.</summary>
+        Fire,
+        /// <summary>Talks with whoever they face.</summary>
+        Chat,
+        /// <summary>Stands in a queue.</summary>
+        Queue,
+        /// <summary>Minds a shop's door or a desk, and waves whoever comes by in.</summary>
+        Keeper,
+        /// <summary>Sits up to the chest in a hot tub: nobody rides through it, so nothing moves them.</summary>
+        Soak
+    }
+
+    /// <summary>
+    /// Somebody's place in the town or the lodge, in course metres (doubles). The same place always comes
+    /// back with the same Key and the same Look.
+    /// </summary>
+    public struct PersonSpot
+    {
+        public double X, Z;
+
+        /// <summary>The way they face, radians about +Y from +Z (down the hill) toward +X.</summary>
+        public float Yaw;
+
+        public PersonActivity Activity;
+
+        /// <summary>The other end of a stroll or a crossing.</summary>
+        public double WalkToX, WalkToZ;
+
+        /// <summary>Their clothes, size and voice (PersonLooks).</summary>
+        public int Look;
+
+        /// <summary>Whose words they have; a look's own cast, but for a guest who minds something.</summary>
+        public PersonCast Cast;
+
+        public int Key;
+
+        /// <summary>Clear ground beside them, toward -x and toward +x (m): how far they may hop out of the way.</summary>
+        public float RoomLeft, RoomRight;
+
+        /// <summary>They stand on a terrace built over the snow, not on the snow itself.</summary>
+        public bool Raised;
+
+        /// <summary>Their floor is this far over the ground there (m), and the seat this far over their floor.</summary>
+        public float Lift, SeatHeight;
+    }
+}

@@ -41,23 +41,23 @@ namespace Shredsquatch.Tests.Editor
             return run;
         }
 
-        private static List<string[]> Receipt(RunStats run)
+        private static List<string[]> Receipt(RunStats run, Difficulty difficulty = Difficulty.Normal)
         {
             var labels = new List<string>();
             var values = new List<string>();
             ReceiptText.Build(run, labels, values);
             Assert.AreEqual(ReceiptText.FixedLines, labels.Count);
             List<string[]> rows = Rows(labels, values);
-            rows.AddRange(Counts(run));
+            rows.AddRange(Counts(run, difficulty));
             return rows;
         }
 
         /// <summary>What the receipt has in its two columns, in reading order.</summary>
-        private static List<string[]> Counts(RunStats run)
+        private static List<string[]> Counts(RunStats run, Difficulty difficulty = Difficulty.Normal)
         {
             var labels = new List<string>();
             var values = new List<string>();
-            ReceiptText.BuildCounts(run, labels, values);
+            ReceiptText.BuildCounts(run, labels, values, difficulty);
             return Rows(labels, values);
         }
 
@@ -173,7 +173,9 @@ namespace Shredsquatch.Tests.Editor
                 { nameof(RunStats.TargetPoints), "in the trick score" },
                 { nameof(RunStats.CleanSince), "where a stretch began, not a count" },
                 { nameof(RunStats.BestCleanStretch), "a distance, on the credits" },
-                { nameof(RunStats.Hits), "a share of the throws" }
+                { nameof(RunStats.Hits), "a share of the throws" },
+                { nameof(RunStats.Rescued), "skiers go by their source, as tricks do" },
+                { nameof(RunStats.RescueMetresLeft), "said while somebody is on the sled (Towing)" }
             };
             var plain = new RunStats { CoinsCollected = 500 };
             string without = Text(Receipt(plain));
@@ -182,6 +184,19 @@ namespace Shredsquatch.Tests.Editor
                 var run = new RunStats { CoinsCollected = 500 };
                 field.SetValue(run, Convert.ChangeType(7, field.FieldType));
                 Assert.AreEqual(!aside.ContainsKey(field.Name), Text(Receipt(run)) != without, field.Name);
+            }
+        }
+
+        [Test]
+        public void TheReceipt_NamesTheDifficulty_UnlessItIsNormal()
+        {
+            foreach (Difficulty difficulty in Difficulties.Order)
+            {
+                var labels = new List<string>();
+                var values = new List<string>();
+                ReceiptText.BuildCounts(new RunStats { TrickCount = 3 }, labels, values, difficulty);
+                Assert.AreEqual(difficulty == Difficulty.Normal ? -1 : 0, labels.IndexOf("Difficulty"));
+                if (difficulty != Difficulty.Normal) Assert.AreEqual(Difficulties.Name(difficulty), values[0]);
             }
         }
 

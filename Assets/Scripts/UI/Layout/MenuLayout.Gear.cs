@@ -1,8 +1,8 @@
 namespace Shredsquatch.UI.Layout
 {
     /// <summary>
-    /// The four pages of the rider's gear: MY GEAR (both faces of the board, the boots, the bindings
-    /// and the straps), and what opens from it: HAT, a colour page that every piece shares, and a page
+    /// The five pages of the rider's gear: MY GEAR (both faces of the board, the boots, the bindings
+    /// and the straps), and what opens from it: HAT, CLOTHES, a colour page that every piece shares, and a page
     /// that fits the player's own picture on the board. They come in the same four versions as the
     /// other menus. The colour and the picture page have a square tool between the rows and the
     /// rider: the wheel, or the picture under the board's outline.
@@ -21,6 +21,7 @@ namespace Shredsquatch.UI.Layout
         public const string GearTopPicture = "gearTopPicture";
         public const string GearBasePicture = "gearBasePicture";
         public const string GearHat = "gearHat";
+        public const string GearClothes = "gearClothes";
         public const string GearBoots = "gearBoots";
         public const string GearBindings = "gearBindings";
         public const string GearStraps = "gearStraps";
@@ -33,7 +34,8 @@ namespace Shredsquatch.UI.Layout
         public const string GearCaption = "gearCaption";
         public static readonly string[] GearItems =
         {
-            GearTop, GearBase, GearTopPicture, GearBasePicture, GearHat, GearBoots, GearBindings, GearStraps, GearReset, GearBack
+            GearTop, GearBase, GearTopPicture, GearBasePicture, GearHat, GearClothes,
+            GearBoots, GearBindings, GearStraps, GearReset, GearBack
         };
 
         // HAT
@@ -48,6 +50,24 @@ namespace Shredsquatch.UI.Layout
         public const string HatPreview = "hatPreview";
         public const string HatCaption = "hatCaption";
         public static readonly string[] HatItems = { HatStyle, HatColours, HatMain, HatTrim, HatBack };
+
+        // CLOTHES
+        public const string ClothesJacket = "clothesJacket";
+        public const string ClothesJacketMain = "clothesJacketMain";
+        public const string ClothesJacketTrim = "clothesJacketTrim";
+        public const string ClothesPants = "clothesPants";
+        public const string ClothesPantsMain = "clothesPantsMain";
+        public const string ClothesPantsTrim = "clothesPantsTrim";
+        public const string ClothesBack = "clothesBack";
+        public const string ClothesTitle = "clothesTitle";
+        public const string ClothesHint = "clothesHint";
+        public const string ClothesNavHint = "clothesNavHint";
+        public const string ClothesPreview = "clothesPreview";
+        public const string ClothesCaption = "clothesCaption";
+        public static readonly string[] ClothesItems =
+        {
+            ClothesJacket, ClothesJacketMain, ClothesJacketTrim, ClothesPants, ClothesPantsMain, ClothesPantsTrim, ClothesBack
+        };
 
         // The colour of one piece
         public const string TintHue = "tintHue";
@@ -106,14 +126,21 @@ namespace Shredsquatch.UI.Layout
         #region Sizes
 
         // The rows as they lie: two names in a row are its two halves
-        private static readonly string[][] TitleRows = { new[] { TitlePlay }, new[] { TitleMode }, new[] { TitleGear, TitleSettings }, new[] { TitleQuit } };
+        private static readonly string[][] TitleRows = { new[] { TitlePlay, TitleDifficulty }, new[] { TitleMode }, new[] { TitleGear, TitleSettings }, new[] { TitleQuit } };
         private static readonly string[][] PauseRows = { new[] { PauseResume }, new[] { PauseRestart }, new[] { PauseGear, PauseSettings }, new[] { PauseEnd } };
         private static readonly string[][] GearRows =
         {
-            new[] { GearTop }, new[] { GearBase }, new[] { GearTopPicture, GearBasePicture }, new[] { GearHat },
+            new[] { GearTop }, new[] { GearBase }, new[] { GearTopPicture, GearBasePicture }, new[] { GearHat, GearClothes },
             new[] { GearBoots }, new[] { GearBindings }, new[] { GearStraps }, new[] { GearReset, GearBack }
         };
         private static readonly string[][] HatRows = { new[] { HatStyle }, new[] { HatColours }, new[] { HatMain }, new[] { HatTrim }, new[] { HatBack } };
+        private static readonly string[] JacketRows = { ClothesJacket, ClothesJacketMain, ClothesJacketTrim };
+        private static readonly string[] PantsRows = { ClothesPants, ClothesPantsMain, ClothesPantsTrim };
+        private static readonly string[][] ClothesRows =
+        {
+            new[] { ClothesJacket }, new[] { ClothesJacketMain }, new[] { ClothesJacketTrim },
+            new[] { ClothesPants }, new[] { ClothesPantsMain }, new[] { ClothesPantsTrim }, new[] { ClothesBack }
+        };
         private static readonly string[][] TintRows = { new[] { TintHue }, new[] { TintStrength }, new[] { TintBright }, new[] { TintOriginal, TintBack } };
         private static readonly string[][] PictureRows =
         {
@@ -130,10 +157,16 @@ namespace Shredsquatch.UI.Layout
             new[] { PicPick, PicFolder }, new[] { PicZoom }, new[] { PicAcross }, new[] { PicAlong }, new[] { PicTurn, PicFlip }, new[] { PicUse, PicCancel }
         };
 
-        private static readonly string[] ValueRows = { GearTop, GearBase, GearHat, HatStyle, HatColours, PicPick };
-        private static readonly string[] ChipRows = { GearBoots, GearBindings, GearStraps, HatMain, HatTrim };
+        private static readonly string[] ValueRows = { GearTop, GearBase, HatStyle, HatColours, ClothesJacket, ClothesPants, PicPick };
+        private static readonly string[] ChipRows = 
+        {
+            GearBoots, GearBindings, GearStraps, HatMain, HatTrim, ClothesJacketMain, ClothesJacketTrim, ClothesPantsMain, ClothesPantsTrim
+        };
         private static readonly string[] TintBars = { TintHue, TintStrength, TintBright };
         private static readonly string[] PictureBars = { PicZoom, PicAcross, PicAlong };
+
+        // What parts the jacket's rows, the pants' and BACK, over the gap every row has
+        private const float ClothesGap = 14f;
 
         // Round a picture or the wheel inside its panel
         private const float ToolPad = 14f;
@@ -141,6 +174,7 @@ namespace Shredsquatch.UI.Layout
         private const float RowGap = SettingPitch - SettingHeight;
         private const float GearRowsHeight = 7f * SettingPitch + SettingHeight;
         private const float HatRowsHeight = 4f * ItemPitch + ItemHeight;
+        private const float ClothesRowsHeight = 6f * SettingPitch + SettingHeight + 2f * ClothesGap;
         private const float TintRowsHeight = 3f * ItemPitch + ItemHeight;
         private const float PictureRowsHeight = 6f * SettingPitch + SettingHeight;
 
@@ -189,7 +223,8 @@ namespace Shredsquatch.UI.Layout
             ChoiceRow(s, "gearMenu", GearBase, "BOARD BASE");
             PlainRow(s, "gearMenu", GearTopPicture, "TOP PICTURE");
             PlainRow(s, "gearMenu", GearBasePicture, "BASE PICTURE");
-            ChoiceRow(s, "gearMenu", GearHat, "HAT");
+            PlainRow(s, "gearMenu", GearHat, "HAT");
+            PlainRow(s, "gearMenu", GearClothes, "CLOTHES");
             ColourRow(s, "gearMenu", GearBoots, "BOOTS");
             ColourRow(s, "gearMenu", GearBindings, "BINDINGS");
             ColourRow(s, "gearMenu", GearStraps, "STRAPS");
@@ -207,8 +242,8 @@ namespace Shredsquatch.UI.Layout
         }
 
         /// <summary>
-        /// A phone held sideways: two columns of four rows beside the rider, the board and the hat at
-        /// the left, the boots, the bindings and the straps over RESET and BACK at the right.
+        /// A phone held sideways: two columns of four rows beside the rider, the board, the hat and
+        /// the clothes at the left, the boots, the bindings and the straps over RESET and BACK at the right.
         /// </summary>
         private static void PlaceWidePhoneGear(UiScreen s)
         {
@@ -295,6 +330,85 @@ namespace Shredsquatch.UI.Layout
                 PlaceWideRider(s, "hat", UiPlace.Center(PreviewX, SettingsCentreY, PreviewWidth, GearRowsHeight), SettingsCentreY - GearRowsHeight * 0.5f - 30f);
             }
             return s;
+        }
+
+        #endregion
+
+        #region CLOTHES
+
+        /// <summary>The landscape clothes page (UiFormat.Wide).</summary>
+        public static UiScreen BuildClothes() => BuildClothes(UiFormat.Wide);
+
+        public static UiScreen BuildClothes(UiFormat format) => BuildClothes(format, false);
+
+        /// <summary>
+        /// The page for a screen of this shape, in its phone version when phone is true: the jacket and its
+        /// two colours, then the pants and theirs. On a phone held sideways the two are side by side.
+        /// </summary>
+        public static UiScreen BuildClothes(UiFormat format, bool phone)
+        {
+            var s = new UiScreen("Clothes");
+            GearPage(s, "clothes", ClothesTitle, "CLOTHES", ClothesHint, ClothesNavHint);
+            s.Group("clothesMenu", null, UiPlace.Center(SettingsRowsX, SettingsCentreY, SettingsRowsWidth, ClothesRowsHeight));
+            ChoiceRow(s, "clothesMenu", ClothesJacket, "JACKET");
+            ColourRow(s, "clothesMenu", ClothesJacketMain, "COLOUR");
+            ColourRow(s, "clothesMenu", ClothesJacketTrim, "TRIM");
+            ChoiceRow(s, "clothesMenu", ClothesPants, "PANTS");
+            ColourRow(s, "clothesMenu", ClothesPantsMain, "COLOUR");
+            ColourRow(s, "clothesMenu", ClothesPantsTrim, "TRIM");
+            PlainRow(s, "clothesMenu", ClothesBack, "BACK");
+            PlaceRows(s, ClothesRows, SettingPitch, SettingHeight, 28);
+            Lower(s, PantsRows, ClothesGap);
+            Lower(s, new[] { ClothesBack }, 2f * ClothesGap);
+            BackSize(s, ItemFont, ClothesBack);
+            RiderPanel(s, "clothesPreviewPanel", ClothesPreview, ClothesCaption);
+
+            if (format == UiFormat.Tall)
+            {
+                if (!phone)
+                {
+                    PlaceTallRider(s, "clothes", ClothesRowsHeight);
+                    return s;
+                }
+
+                // As the hat's: from under the rider down to a share of the height, the hint right under them.
+                // The outer groups give the middle one room, within what is left round the rows
+                s.Move("clothesMenu", Band(0f, TallWidth, 0.22f, -93f, 1f, -(TallPhoneTop + TallPhonePanel + 10f + PhoneClothesGap)));
+                ShareRows(s, ClothesRows, TallPhoneSettingFont);
+                Lower(s, JacketRows, -PhoneClothesGap);
+                Lower(s, new[] { ClothesBack }, PhoneClothesGap);
+                BackSize(s, TallPhoneBackFont, ClothesBack);
+                PhoneRowInsides(s, TallPhoneSettingFont);
+                PlaceTallPhoneRider(s, "clothes");
+                HintUnder(s, ClothesHint, 0.22f, -93f - PhoneClothesGap);
+            }
+            else if (phone)
+            {
+                const float Column = 560f, Between = 24f;
+                s.Move("clothesMenu", UiPlace.Center(-207f, WidePhoneY, 2f * Column + Between, WidePhoneFourRows));
+                for (int i = 0; i < JacketRows.Length; i++)
+                {
+                    s.Move(JacketRows[i], UiPlace.TopLeft(0f, i * WidePhonePitch, Column, WidePhoneRow)).Sized(WidePhoneSettingFont);
+                    s.Move(PantsRows[i], UiPlace.TopRight(0f, i * WidePhonePitch, Column, WidePhoneRow)).Sized(WidePhoneSettingFont);
+                }
+                s.Move(ClothesBack, UiPlace.TopStretch(0f, 3f * WidePhonePitch, WidePhoneRow));
+                BackSize(s, WidePhoneRowFont, ClothesBack);
+                PhoneRowInsides(s, WidePhoneSettingFont);
+                PlaceWidePhoneRider(s, "clothes", 586f, WidePhoneFourRows);
+            }
+            else
+            {
+                PlaceWideRider(s, "clothes", UiPlace.Center(PreviewX, SettingsCentreY, PreviewWidth, GearRowsHeight), SettingsCentreY - GearRowsHeight * 0.5f - 30f);
+            }
+            return s;
+        }
+
+        private const float PhoneClothesGap = 9f;
+
+        /// <summary>Move rows that are placed down by this much, or up by less than nothing.</summary>
+        private static void Lower(UiScreen s, string[] rows, float by)
+        {
+            foreach (string id in rows) s.Find(id).Y -= by;
         }
 
         #endregion
@@ -438,7 +552,7 @@ namespace Shredsquatch.UI.Layout
 
         #region Parts
 
-        /// <summary>What all four pages have: the backdrop, the title, the line about the row under the cursor and the footer.</summary>
+        /// <summary>What all five pages have: the backdrop, the title, the line about the row under the cursor and the footer.</summary>
         private static void GearPage(UiScreen s, string prefix, string title, string name, string hint, string nav)
         {
             s.Panel(prefix + "Dim", null, UiPlace.Stretch(), UiColors.ScreenDark);

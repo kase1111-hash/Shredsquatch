@@ -2,25 +2,28 @@ using System;
 using System.Collections.Generic;
 using NUnit.Framework;
 using Shredsquatch.Npc;
+using NpcVoices = Shredsquatch.Audio.NpcVoices;
 
 namespace Shredsquatch.Tests.Editor
 {
     /// <summary>
-    /// The cast of riders (each with its own voice, colour and riding style) and the gate that
+    /// The cast of riders (each with its own colour and riding style, and a voice that suits it) and the gate that
     /// keeps them from all talking at once.
     /// </summary>
     [TestFixture]
     public class NpcArchetypesTests
     {
         [Test]
-        public void EightArchetypes_EachWithItsOwnVoiceTitleAndColour()
+        public void FourteenArchetypes_EachWithItsOwnTitleAndColour_AndAVoice()
         {
-            Assert.AreEqual(8, NpcArchetypes.Count);
+            Assert.AreEqual(14, NpcArchetypes.Count);
             Assert.AreEqual(NpcArchetypes.Count, Enum.GetValues(typeof(NpcArchetype)).Length);
 
-            // The business mogul comes last, outside the archetypes the slope rolls for
-            Assert.AreEqual(7, NpcArchetypes.RoamingCount);
+            // The business mogul and the ski patrol come last, outside the archetypes the slope rolls for
+            Assert.AreEqual(11, NpcArchetypes.RoamingCount);
             Assert.AreEqual(NpcArchetype.BusinessMogul, (NpcArchetype)NpcArchetypes.RoamingCount);
+            Assert.AreEqual(NpcArchetype.PatrolSkier, (NpcArchetype)(NpcArchetypes.RoamingCount + 1));
+            Assert.AreEqual(NpcArchetype.PatrolSled, (NpcArchetype)(NpcArchetypes.RoamingCount + 2));
 
             var voices = new HashSet<int>();
             var titles = new HashSet<string>();
@@ -30,8 +33,13 @@ namespace Shredsquatch.Tests.Editor
                 var kind = (NpcArchetype)i;
                 NpcArchetypeInfo info = NpcArchetypes.Get(kind);
                 Assert.AreEqual(kind, info.Kind);
-                Assert.AreEqual(i, info.Voice, "the voice number is the archetype's place in the list");
-                Assert.IsTrue(voices.Add(info.Voice));
+
+                // There are eight voices for fourteen characters: every one is heard, some from two of them
+                Assert.That(info.Voice, Is.InRange(0, NpcVoices.Count - 1), kind.ToString());
+                voices.Add(info.Voice);
+                Assert.AreEqual(kind == NpcArchetype.PatrolSkier || kind == NpcArchetype.PatrolSled, info.IsPatrol, kind.ToString());
+                Assert.That(info.Size, Is.InRange(0.6f, 1f), kind.ToString());
+                Assert.That(info.Wobble, Is.InRange(0f, 1f), kind.ToString());
                 Assert.IsFalse(string.IsNullOrWhiteSpace(info.Title));
                 Assert.IsTrue(titles.Add(info.Title));
                 if (info.IsSkier) skiers++;
@@ -52,8 +60,12 @@ namespace Shredsquatch.Tests.Editor
                 Assert.That(info.Crouch, Is.InRange(0f, 1f), kind.ToString());
             }
 
+            Assert.AreEqual(NpcVoices.Count, voices.Count, "every voice is heard");
             Assert.GreaterOrEqual(skiers, 2, "some skiers");
-            Assert.GreaterOrEqual(NpcArchetypes.Count - skiers, 2, "some boarders");
+            Assert.GreaterOrEqual(NpcArchetypes.Count - skiers, 3, "some boarders and the snowmobile");
+            Assert.AreEqual(NpcStyle.Snowmobile, NpcArchetypes.Get(NpcArchetype.PatrolSled).Style);
+            Assert.Less(NpcArchetypes.Get(NpcArchetype.SchoolKid).Size, 0.8f, "the kid is small");
+            Assert.Greater(NpcArchetypes.Get(NpcArchetype.Beginner).Wobble, 0.5f, "the beginner wobbles");
             Assert.IsTrue(NpcArchetypes.Get(NpcArchetype.HotDogger).IsSkier);
             Assert.IsFalse(NpcArchetypes.Get(NpcArchetype.PowderBro).IsSkier);
             Assert.IsFalse(NpcArchetypes.Get(NpcArchetype.Rival).IsSkier);
@@ -71,21 +83,22 @@ namespace Shredsquatch.Tests.Editor
         public void Pick_ChoosesACharacterNotAlreadyOnTheSlope()
         {
             int all = (1 << NpcArchetypes.RoamingCount) - 1;
-            int mogul = 1 << (int)NpcArchetype.BusinessMogul;
+            int placed = 1 << (int)NpcArchetype.BusinessMogul | 1 << (int)NpcArchetype.PatrolSkier | 1 << (int)NpcArchetype.PatrolSled;
             for (int busy = 0; busy <= all; busy++)
             {
                 var reached = new HashSet<NpcArchetype>();
-                for (int r = 0; r <= 200; r++)
+                for (int r = 0; r <= 60; r++)
                 {
-                    NpcArchetype pick = NpcArchetypes.Pick(r / 200.0, busy);
+                    NpcArchetype pick = NpcArchetypes.Pick(r / 60.0, busy);
                     Assert.That((int)pick, Is.InRange(0, NpcArchetypes.RoamingCount - 1));
                     if (busy != all) Assert.AreEqual(0, busy & (1 << (int)pick), $"busy {busy}: picked {pick}");
-                    Assert.AreEqual(pick, NpcArchetypes.Pick(r / 200.0, busy | mogul), "the mogul on the slope changes nothing");
+                    Assert.AreEqual(pick, NpcArchetypes.Pick(r / 60.0, busy | placed), "the mogul and the patrol on the slope change nothing");
                     reached.Add(pick);
                 }
 
-                // Every free character can come up (all of them when none is free), never the mogul
+                // Every free character can come up (all of them when none is free), never the mogul or the patrol
                 Assert.IsFalse(reached.Contains(NpcArchetype.BusinessMogul), $"busy {busy}: the mogul is never rolled");
+                Assert.IsFalse(reached.Contains(NpcArchetype.PatrolSkier) || reached.Contains(NpcArchetype.PatrolSled), $"busy {busy}: nor the patrol");
                 for (int i = 0; i < NpcArchetypes.RoamingCount; i++)
                 {
                     bool free = (busy & (1 << i)) == 0 || busy == all;
@@ -94,7 +107,7 @@ namespace Shredsquatch.Tests.Editor
             }
 
             Assert.AreEqual(NpcArchetype.HotDogger, NpcArchetypes.Pick(-1.0, 0));
-            Assert.AreEqual(NpcArchetype.SkiBunny, NpcArchetypes.Pick(2.0, 0));
+            Assert.AreEqual(NpcArchetype.Dinosaur, NpcArchetypes.Pick(2.0, 0));
         }
 
         [Test]

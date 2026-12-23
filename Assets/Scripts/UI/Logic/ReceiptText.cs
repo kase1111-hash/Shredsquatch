@@ -57,12 +57,15 @@ namespace Shredsquatch.UI
         /// <summary>
         /// Fill labels and values (cleared first) with everything else the run counted, in reading
         /// order: the first goes to the left column, the second to the right one beside it, and so on.
+        /// A run that was not on Normal has its difficulty before them all.
         /// </summary>
-        public static void BuildCounts(RunStats run, List<string> labels, List<string> values)
+        public static void BuildCounts(RunStats run, List<string> labels, List<string> values, Difficulty difficulty = Difficulty.Normal)
         {
             labels.Clear();
             values.Clear();
             if (run == null) return;
+
+            if (difficulty != Difficulty.Normal) Add(labels, values, "Difficulty", Difficulties.Name(difficulty));
 
             // Tricks and grinds mean what they mean on the results and the credits
             Count(labels, values, "Tricks landed", run.TimesFrom(ScoreSource.Trick));
@@ -78,6 +81,10 @@ namespace Shredsquatch.UI
             Count(labels, values, "Slaloms finished", run.Slaloms);
             Count(labels, values, "Clean slaloms", run.CleanSlaloms);
             Count(labels, values, "Slalom bonuses", run.TimesFrom(ScoreSource.SlalomBonus));
+
+            Count(labels, values, "Skiers rescued", run.TimesFrom(ScoreSource.Rescue));
+            Count(labels, values, "Rescue score", run.RescueScore);
+            if (run.Towing) Add(labels, values, "Short of the lodge", UiText.Number((int)System.Math.Ceiling(run.RescueMetresLeft)) + " m");
 
             Count(labels, values, "Cars jumped", run.TimesFrom(ScoreSource.CarHop));
             Count(labels, values, "Plows jumped", run.TimesFrom(ScoreSource.PlowHop));

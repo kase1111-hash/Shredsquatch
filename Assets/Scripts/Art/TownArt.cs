@@ -9,22 +9,29 @@ namespace Shredsquatch.Art
 {
     /// <summary>
     /// A town chunk's look (TownLayout's items) as two merged models in chunk space: "TownSolids"
-    /// (the shops, terraces, parked cars, lamps, arches, boards and the plaza's tree, which cast
-    /// shadows) and "TownFlat" (the street's ruts and snowbanks, the car drifts with their lip
+    /// (the shops, terraces, parked cars, lamps, arches, boards, the plaza's tree and bandstand and most of
+    /// what stands in the back alleys, which cast shadows) and "TownFlat" (the street's ruts and snowbanks, the snow ramps up to the roofs, the car drifts with their lip
     /// stripes and lime takeoff bands, the benches, the garden sets, the string lights and the
-    /// snowmen, which do not). One renderer per part, so a chunk costs about two dozen draws. Items
+    /// snowmen, the alleys' kickers, planks and flames, which do not). One renderer per part, so a chunk
+    /// costs about two dozen draws. Items
     /// are drawn in priority tiers while the triangles stay under the budget: tier 0 always (the
     /// street and everything solid or ridden), then tier 1 in order (string lights and their
-    /// garlands, garden sets, bandstands, snowmen, back-lane lamps, shop signs) until the budget is spent. The Light look
+    /// garlands, the shops' backs, the alleys' lights and lamps, garden sets, snowmen, shop signs) until the budget is spent. The Light look
     /// (Low quality and phones, which draw no shadows) is lighter shapes on a smaller budget with
     /// fewer colours, all in "TownSolids" ("TownFlat" is empty), about 15 draws a chunk. Every
     /// colour is the town's own, so the glow parts' shared materials can be dimmed by day
     /// (GlowAt) without touching any other art. No engine.
     /// </summary>
-    public static class TownArt
+    public static partial class TownArt
     {
-        public const int MaxTriangles = 28000;
-        public const int LightMaxTriangles = 18000;
+        /// <summary>
+        /// The most triangles a chunk's extras (tier 1) may take it to, and in the Light look. The back
+        /// alleys brought them up from 28000 and 18000: what stands in them is solid and so always drawn, up
+        /// to some 4500 triangles a chunk (2100 in the Light look), and without the room it pushed out the
+        /// garden sets and the snowmen. The number of draws a chunk is one more (the flames), none in the Light look.
+        /// </summary>
+        public const int MaxTriangles = 31000;
+        public const int LightMaxTriangles = 19500;
         public const float ShowDistance = 288f;
         /// <summary>
         /// The Light look's draw distance (m): no more than six chunks' art can be within it at once
@@ -58,6 +65,8 @@ namespace Shredsquatch.Art
         /// where the depth of two flat triangles is only good to about 0.1 m.
         /// </summary>
         public const float WindowGap = 0.18f;
+        /// <summary>A roof ramp's lip stands this far over the shop's eaves (m).</summary>
+        public const float RampOverEave = 0.05f;
         /// <summary>The arch's striped posts' height over the higher post's snow (m), under its beam.</summary>
         public const float ArchPostHeight = 6.0f;
         /// <summary>The welcome board's top over its snow (m).</summary>
@@ -98,6 +107,9 @@ namespace Shredsquatch.Art
         public static readonly ArtColor BulbGreen = new ArtColor(0.2f, 1f, 0.35f);
         public static readonly ArtColor BulbGold = new ArtColor(1f, 0.82f, 0.3f);
         public static readonly ArtColor Wood = new ArtColor(0.585f, 0.385f, 0.225f);
+        /// <summary>The flames in the alleys' barrels (the Light look: the windows' own glow).</summary>
+        public static readonly ArtColor Fire = new ArtColor(1f, 0.44f, 0.09f);
+        public static readonly ArtColor FireGlow = new ArtColor(1f, 0.33f, 0.045f);
 
         /// <summary>The parts each model may have (GroundScatter.SnowPart is the terrain's own snow material).</summary>
         public static readonly string[] SolidParts =
@@ -107,7 +119,7 @@ namespace Shredsquatch.Art
         };
         public static readonly string[] FlatParts =
         {
-            GroundScatter.SnowPart, "Ruts", "Stripe", "Band", "BulbRed", "BulbGreen", "BulbGold", "Wood", "Accent"
+            GroundScatter.SnowPart, "Ruts", "Stripe", "Band", "BulbRed", "BulbGreen", "BulbGold", "Wood", "Accent", "Fire"
         };
 
         /// <summary>What one chunk's build came to.</summary>
@@ -248,12 +260,12 @@ namespace Shredsquatch.Art
             }
         }
 
-        // The tier-1 kinds in the order they are drawn; Shop stands for its string lights, -1 for its sign word
-        private const int StringLights = 100, ShopSign = 101;
+        // The tier-1 kinds in the order they are drawn; a shop has its string lights, its back (what the alley sees of it) and its sign word
+        private const int StringLights = 100, ShopSign = 101, ShopBack = 102;
         private static readonly int[] Tier1Order =
         {
-            StringLights, (int)TownItemKind.GardenSet, (int)TownItemKind.Bandstand, (int)TownItemKind.Snowman,
-            (int)TownItemKind.BackLamp, ShopSign
+            StringLights, ShopBack, (int)TownItemKind.AlleyLights, (int)TownItemKind.BackLamp,
+            (int)TownItemKind.GardenSet, (int)TownItemKind.Snowman, ShopSign
         };
 
         /// <summary>
@@ -343,6 +355,54 @@ namespace Shredsquatch.Art
             return highest;
         }
 
+        /// <summary>A shop's roof over its floor, along and across the street from its centre (m): the eaves, the ridge across the street, and how far each reaches.</summary>
+        public struct RoofShape
+        {
+            public float Eave, Ridge, HalfAlong, HalfAcross;
+        }
+
+        /// <summary>The gable roof a shop is drawn with, which is the one that is ridden.</summary>
+        public static RoofShape ShopRoof(in TownItem shop)
+        {
+            float len = (float)shop.Length;
+            return new RoofShape
+            {
+                Eave = ShopEaves,
+                Ridge = ShopEaves + Math.Min(4.5f, len * 0.3f),
+                HalfAlong = len * 0.5f + (float)TownLayout.ShopEave,
+                HalfAcross = (float)shop.Width * 0.5f + 0.4f
+            };
+        }
+
+        /// <summary>The snow ramp up to a shop's eaves (chunk-local), as a car's drift: its entry flush with the snow, its lip RampOverEave over the roof's edge.</summary>
+        public static DriftShape RoofRamp(in TownItem ramp, double originX, double originZ, Func<double, double, float> ground)
+        {
+            double lip = ramp.Z + ramp.Length * 0.5, entry = ramp.Z - ramp.Length * 0.5;
+            var shop = new TownItem { X = ramp.X, Z = lip + TownLayout.ShopEave + ramp.ShopLength * 0.5, Length = ramp.ShopLength, Width = TownLayout.ShopOuter - TownLayout.TerraceOuter };
+            float lx = (float)(ramp.X - originX), half = (float)(ramp.Width * 0.5);
+            float yLip = ShopFloor(shop, ground, out _) + ShopEaves + RampOverEave;
+            float foot = Math.Min(ground(ramp.X - half - TownLayout.RoofRampFlare, lip), ground(ramp.X + half + TownLayout.RoofRampFlare, lip));
+            float zEntry = (float)(entry - originZ), zLip = (float)(lip - originZ);
+            float yLeft = ground(ramp.X - half, entry) + 0.02f, yRight = ground(ramp.X + half, entry) + 0.02f;
+            float rise = yLip - (yLeft + yRight) * 0.5f, run = zLip - zEntry;
+            return new DriftShape
+            {
+                EntryLeft = new Vec3(lx - half, yLeft, zEntry),
+                EntryRight = new Vec3(lx + half, yRight, zEntry),
+                LipLeft = new Vec3(lx - half, yLip, zLip),
+                LipRight = new Vec3(lx + half, yLip, zLip),
+                LipFoot = foot,
+                DeckLength = (float)Math.Sqrt(rise * rise + run * run),
+                DeckAngle = (float)(Math.Atan2(rise, run) * 180.0 / Math.PI)
+            };
+        }
+
+        /// <summary>The bandstand: its deck's and its roof's outlines (octagons), heights over the snow at its middle, and the deck's fall downhill (degrees), so that a board never comes to rest on it.</summary>
+        public const float StandRadius = 4.3f, StandDeck = 0.8f, StandEaves = 3.8f, StandRidge = 5.6f, StandRoofRadius = 4.8f, StandTopRadius = 0.2f;
+        public const float DeckFall = 3f;
+        /// <summary>How far the bandstand's base reaches down from its deck (m): past the snow at its downhill side.</summary>
+        public const float StandDepth = 2.2f;
+
         /// <summary>The terrace's deck top at its uphill and downhill ends (chunk-local), pitched with the street at its centre line.</summary>
         public static void TerraceTop(in TownItem terrace, Func<double, double, float> ground, out float top0, out float top1)
         {
@@ -362,7 +422,7 @@ namespace Shredsquatch.Art
         #region The build
 
         // One chunk's two builders, its ground, and the marks for rolling back a tier-1 item
-        private sealed class Job
+        private sealed partial class Job
         {
             public readonly ModelBuilder Solids = new ModelBuilder(SolidsName);
             /// <summary>The flat things' builder; the Light look draws them with the solids (nothing casts a shadow there).</summary>
@@ -450,6 +510,10 @@ namespace Shredsquatch.Art
                     case "Wood":
                         if (_light) b.Paint("Timber", Timber, 0.1f).Texture(ArtTexture.Wood);
                         else b.Paint(name, Wood, 0.1f).Texture(ArtTexture.Wood);
+                        break;
+                    case "Fire":
+                        if (_light) b.Paint("Windows", Window, WindowGlow, 0.3f);
+                        else b.Paint(name, Fire, FireGlow, 0.1f);
                         break;
                     case "Snow": b.Paint(GroundScatter.SnowPart, Snow); break;
                     default: throw new ArgumentException("No town part " + name);
@@ -584,6 +648,9 @@ namespace Shredsquatch.Art
                     case TownItemKind.Arch: Arch(item); break;
                     case TownItemKind.WelcomeBoard: WelcomeBoard(item); break;
                     case TownItemKind.PlazaTree: PlazaTree(item); break;
+                    case TownItemKind.Bandstand: Bandstand(item); break;
+                    case TownItemKind.RoofRamp: RoofRamp(item); break;
+                    default: Alley(item); break;
                 }
             }
 
@@ -600,7 +667,6 @@ namespace Shredsquatch.Art
                 int paint = shop.Variant % Facades.Length;
                 const float Storey = ShopStorey;
                 float wall = Storey * 2f;
-                float rise = Math.Min(4.5f, len * 0.3f);
                 float front = depth * 0.5f;
 
                 FaceStreet(Solids, shop, floor);
@@ -609,14 +675,15 @@ namespace Shredsquatch.Art
                 // The stone plinth down past the lowest snow, the walls and the floor band between the storeys
                 P(b, "Stone");
                 float plinth = floor - lowest + 0.3f;
-                b.Push().Translate(0f, -plinth * 0.5f + 0.15f, 0f).Box(len, plinth + 0.3f, depth).Pop();
+                b.Push().Translate(0f, -plinth * 0.5f + 0.15f, 0f).Sleeve(len, plinth + 0.3f, depth).Pop();
                 PaintOf(b, paint, _light);
-                b.Push().Translate(0f, 0.3f + wall * 0.5f, 0f).Box(len - 0.1f, wall, depth - 0.1f).Pop();
+                b.Push().Translate(0f, 0.3f + wall * 0.5f, 0f).Sleeve(len - 0.1f, wall, depth - 0.1f).Pop();
                 P(b, "Trim");
                 b.Push().Translate(0f, 0.3f + Storey, front).Box(len, 0.22f, 0.12f).Pop();
 
                 // The gable faces the street; the roof slopes down to both side walls, snow on top, timber under
-                float eave = 0.3f + wall, ridgeY = eave + rise, hx = len * 0.5f + 0.35f, hz = front + 0.4f;
+                RoofShape roof = ShopRoof(shop);
+                float eave = roof.Eave, ridgeY = roof.Ridge, rise = ridgeY - eave, hx = roof.HalfAlong, hz = roof.HalfAcross;
                 var l0 = new Vec3(-hx, eave, -hz); var l1 = new Vec3(-hx, eave, hz);
                 var r0 = new Vec3(hx, eave, -hz); var r1 = new Vec3(hx, eave, hz);
                 var t0 = new Vec3(0f, ridgeY, -hz); var t1 = new Vec3(0f, ridgeY, hz);
@@ -712,12 +779,18 @@ namespace Shredsquatch.Art
 
                 if (!car.Ramp) return;
 
-                // The drift up to the roof, its lip stripe and the lime band below it
+                // The drift up to the roof
                 DriftShape s = Drift(car, _ox, _oz, _ground);
-                P(Flat, "Snow");
+                Kicker(s, DriftFlare, "Snow");
+            }
+
+            // A kicker's deck, sides and end in a part, with its lip stripe and the lime band below it
+            private void Kicker(in DriftShape s, float flare, string deck)
+            {
+                P(Flat, deck);
                 Quad(Flat, s.EntryLeft, s.LipLeft, s.LipRight, s.EntryRight, Vec3.Up);
-                var footL = new Vec3(s.LipLeft.X - DriftFlare, s.LipFoot, s.LipLeft.Z);
-                var footR = new Vec3(s.LipRight.X + DriftFlare, s.LipFoot, s.LipRight.Z);
+                var footL = new Vec3(s.LipLeft.X - flare, s.LipFoot, s.LipLeft.Z);
+                var footR = new Vec3(s.LipRight.X + flare, s.LipFoot, s.LipRight.Z);
                 Flat.Triangle(s.EntryLeft, footL, s.LipLeft, new Vec3(-1f, 0.5f, 0f));
                 Flat.Triangle(s.EntryRight, s.LipRight, footR, new Vec3(1f, 0.5f, 0f));
                 Quad(Flat, footL, footR, s.LipRight, s.LipLeft, new Vec3(0f, 0f, 1f));
@@ -768,7 +841,7 @@ namespace Shredsquatch.Art
                 float y = H(lamp.X, lamp.Z);
                 b.Push().Translate(LX(lamp.X), y, LZ(lamp.Z));
                 P(b, "Metal");
-                b.Push().Translate(0f, 2.1f, 0f).Box(0.14f, 4.2f, 0.14f).Pop();
+                b.Push().Translate(0f, 2.1f, 0f).Sleeve(0.14f, 4.2f, 0.14f).Pop();
                 P(b, "Windows");
                 b.Push().Translate(0f, 4.4f, 0f).Box(0.36f, 0.45f, 0.36f).Pop();
                 if (!_light)
@@ -854,13 +927,53 @@ namespace Shredsquatch.Art
                 Flat.Pop();
             }
 
+            // The deck near level across the slope, its base down past the snow; the roof on eight posts
+            private void Bandstand(in TownItem stand)
+            {
+                float y = H(stand.X, stand.Z);
+                ModelBuilder b = Solids;
+                b.Push().Translate(LX(stand.X), y, LZ(stand.Z));
+                P(b, "Timber");
+                b.Push().Translate(0f, StandDeck, 0f).RotateX(DeckFall).Translate(0f, -StandDepth, 0f).Cone(StandRadius, StandRadius, StandDepth, 8, false).Pop();
+                P(b, "Trim");
+                for (int i = 0; i < 8; i++)
+                {
+                    double a = i * Math.PI / 4;
+                    b.Push().Translate((float)Math.Cos(a) * 3.9f, 2.3f, (float)Math.Sin(a) * 3.9f).Box(0.18f, 3.0f, 0.18f).Pop();
+                }
+                P(b, "Accent");
+                b.Push().Translate(0f, StandEaves, 0f).Cone(StandRoofRadius, StandTopRadius, StandRidge - StandEaves, 8).Pop();
+                b.Pop();
+            }
+
+            // The snow ramp up to a shop's roof: its deck, its sides and the end under the eaves, and a red edge
+            // down each side of the deck to show the way up
+            private void RoofRamp(in TownItem ramp)
+            {
+                DriftShape s = TownArt.RoofRamp(ramp, _ox, _oz, _ground);
+                P(Flat, "Snow");
+                Quad(Flat, s.EntryLeft, s.LipLeft, s.LipRight, s.EntryRight, Vec3.Up);
+                float flare = (float)TownLayout.RoofRampFlare;
+                var footL = new Vec3(s.LipLeft.X - flare, s.LipFoot, s.LipLeft.Z);
+                var footR = new Vec3(s.LipRight.X + flare, s.LipFoot, s.LipRight.Z);
+                Flat.Triangle(s.EntryLeft, footL, s.LipLeft, new Vec3(-1f, 0.5f, 0f));
+                Flat.Triangle(s.EntryRight, s.LipRight, footR, new Vec3(1f, 0.5f, 0f));
+                Quad(Flat, footL, footR, s.LipRight, s.LipLeft, new Vec3(0f, 0f, 1f));
+
+                P(Flat, "Accent");
+                var lift = new Vec3(0f, DrapeLift, 0f);
+                var wide = new Vec3(0.35f, 0f, 0f);
+                Quad(Flat, s.EntryLeft + lift, s.LipLeft + lift, s.LipLeft + wide + lift, s.EntryLeft + wide + lift, Vec3.Up);
+                Quad(Flat, s.EntryRight - wide + lift, s.LipRight - wide + lift, s.LipRight + lift, s.EntryRight + lift, Vec3.Up);
+            }
+
             #endregion
 
             #region Tier 1
 
             public bool WantsTier1(in TownItem item, int pass)
             {
-                if (pass == StringLights || pass == ShopSign)
+                if (pass == StringLights || pass == ShopSign || pass == ShopBack)
                 {
                     if (item.Kind != TownItemKind.Shop) return false;
                     if (pass == ShopSign) return !_light && item.Variant % 3 == 0;
@@ -873,8 +986,9 @@ namespace Shredsquatch.Art
             {
                 if (pass == StringLights) StringLightsOn(item);
                 else if (pass == ShopSign) Sign(item);
+                else if (pass == ShopBack) BackOf(item);
+                else if (item.Kind == TownItemKind.AlleyLights) AlleyLights(item);
                 else if (item.Kind == TownItemKind.GardenSet) Garden(item);
-                else if (item.Kind == TownItemKind.Bandstand) Bandstand(item);
                 else if (item.Kind == TownItemKind.Snowman) Snowman(item);
                 else if (item.Kind == TownItemKind.BackLamp) Lamp(Solids, item);
             }
@@ -956,24 +1070,6 @@ namespace Shredsquatch.Art
                     Flat.Push().Translate(0f, 2.0f, 0f).Cone(1.3f, 0.05f, 0.55f, 6, true, false).Pop();
                     Flat.Pop();
                 }
-            }
-
-            private void Bandstand(in TownItem stand)
-            {
-                float y = H(stand.X, stand.Z);
-                ModelBuilder b = Solids;
-                b.Push().Translate(LX(stand.X), y - 0.2f, LZ(stand.Z));
-                P(b, "Timber");
-                b.Cone(4.3f, 4.3f, 1.0f, 8);
-                P(b, "Trim");
-                for (int i = 0; i < 8; i++)
-                {
-                    double a = i * Math.PI / 4;
-                    b.Push().Translate((float)Math.Cos(a) * 3.9f, 2.5f, (float)Math.Sin(a) * 3.9f).Box(0.18f, 3.0f, 0.18f).Pop();
-                }
-                P(b, "Accent");
-                b.Push().Translate(0f, 4.0f, 0f).Cone(4.8f, 0.2f, 1.8f, 8, true, false).Pop();
-                b.Pop();
             }
 
             private void Snowman(in TownItem man)

@@ -10,27 +10,39 @@ namespace Shredsquatch.Terrain
 {
     /// <summary>
     /// The town's solids and ridden surfaces for one chunk (TownLayout's items), and the glow of
-    /// its lit windows, bulbs and headlights. BuildChunkSolids makes the chunk's two holders and
+    /// its lit windows, bulbs and headlights. BuildChunkSolids makes the chunk's holders and
     /// plans the rest; AddPending then adds it a few colliders at a time, on frames that built no
     /// chunk:
-    /// - "TownRock" (tagged Rock, Obstacles layer, level): a box a shop from below its plinth to its
-    ///   eaves, the arch posts, the welcome boards and the plaza tree. Riding into one crashes.
-    /// - "TownGround" (untagged, Ground layer, level): one mesh collider for every parked car's
-    ///   roof slab and every ramp car's drift, so a landing on a car or a ride up its drift is snow.
-    /// - A pitched "ParkedCar" body per car (Rock, Obstacles), 0.05 m inside its roof slab and under it.
+    /// - "TownRock" (tagged Rock, Obstacles layer, level): a box a shop from below its plinth to just
+    ///   under its eaves, the arch posts, the welcome boards and the plaza tree. Riding into one
+    ///   crashes; coming down on top of one does not (RidableTop).
+    /// - "TownGround" (untagged, Ground layer, level): one mesh collider for every shop's gable roof as
+    ///   it is drawn, the snow ramps up to them, the bandstand and every ramp car's drift, and in the
+    ///   alleys the kickers, the ramps of planks and the tops of crates, pallets and bins, all of it ridden as
+    ///   snow (RoofDeck, no bounce).
+    /// - "TownCars", under it: one mesh collider for what is ridden over every parked car (CarDeck: the
+    ///   boot, the roof and the bonnet) and the plow, and the dumpsters' lids, tyres, sofas and barrels, which
+    ///   bounces a rider who lands on it (RoofDeck, Bounce 1).
+    /// - "TownAlley" (tagged Rock, Obstacles layer, level; only where there is an alley): an "AlleyThing"
+    ///   body for each solid thing in it, pitched as it is drawn, up to just under what is ridden over it.
+    ///   LodgeWall: riding along one or touching it slowly stops a rider, only a real hit into it crashes.
+    /// - A pitched "ParkedCar" body per car (Rock, Obstacles), from the snow to just under its bonnet.
     /// - A pitched "Terrace" box per terrace (Ground), its wall and its deck.
     /// - A grind line per bench row and per ledge (GrindLineBuilder: Bench, Ledge). The ledges of a
     ///   block's long ledge share a line group, so a ride along them is one grind of a long line.
-    /// - A "CarZone" per ramp car, on its lip, with the car drift's takeoff zone (the lip stripe
-    ///   and the lime band are drawn in the town's own art).
-    /// Lamps, benches' legs, garden sets, snowmen, bulbs and the bandstand have no collider.
+    /// - A "CarZone" per ramp car and per kicker or ramp in an alley, on its lip, with the car drift's
+    ///   takeoff zone (the lip stripe and the lime band are drawn in the town's own art).
+    /// Lamps, benches' legs, garden sets, snowmen, bulbs, chimneys, cardboard boxes and the bandstand's posts have no collider.
     /// Nothing is ever tagged Tree. Every position is chunk-local.
     /// </summary>
     public static class TownBuilder
     {
         public const string RockName = "TownRock";
         public const string GroundName = "TownGround";
+        public const string CarsName = "TownCars";
+        public const string AlleyName = "TownAlley";
         public const string CarName = "ParkedCar";
+        public const string AlleyThingName = "AlleyThing";
         public const string TerraceName = "Terrace";
         public const string ZoneName = "CarZone";
         public const string BenchName = "TownBench";
@@ -40,10 +52,10 @@ namespace Shredsquatch.Terrain
         public const float BenchHalfWidth = 0.45f, LedgeHalfWidth = 0.25f;
         public const int BenchCap = 1000, LedgeCap = 1500;
 
-        /// <summary>A car body's box stays this far inside its roof slab's outline and under it (m).</summary>
-        public const float BodyInset = 0.05f;
-        /// <summary>The roof slab's top over the car's roof (its snow cap, m) and its thickness.</summary>
-        public const float RoofSnow = 0.08f, RoofThickness = 0.2f;
+        /// <summary>A shop's solid walls stop this far under its eaves (m): a board on the roof never meets them.</summary>
+        public const float ShopUnderEaves = 0.2f;
+        /// <summary>A thing's solid body in an alley stops this far under its ridden top (m), whose sides reach down to it.</summary>
+        public const float AlleyUnder = 0.2f;
         /// <summary>How far a box reaches down under the snow it stands on (m).</summary>
         public const float Footing = 0.3f;
 
@@ -52,8 +64,10 @@ namespace Shredsquatch.Terrain
         {
             public GameObject Rock;
             public GameObject Ground;
-            /// <summary>The roof slabs' and drifts' collider mesh (null when the chunk has no car); the caller destroys it with the chunk.</summary>
-            public Mesh GroundMesh;
+            /// <summary>Holds the alley's solid things; null when the chunk has none.</summary>
+            public GameObject Alley;
+            /// <summary>The roofs', ramps' and drifts' collider mesh and that of the cars and all else that springs (null when the chunk has none); the caller destroys both with the chunk.</summary>
+            public Mesh GroundMesh, CarMesh;
             internal Transform Parent;
             internal IReadOnlyList<TownItem> Items;
             internal Func<double, double, float> GroundAt;
@@ -70,8 +84,8 @@ namespace Shredsquatch.Terrain
         }
 
         /// <summary>
-        /// The chunk's holders under parent (a TerrainChunk adopts them), the roof and drift mesh on
-        /// TownGround, and the list of the rest for AddPending. items are the chunk's own
+        /// The chunk's holders under parent (a TerrainChunk adopts them), the roofs' and the cars' meshes,
+        /// and the list of the rest for AddPending. items are the chunk's own
         /// (TownLayout.ItemsInRect) and must not change until it is Done; ground gives the snow's
         /// height (chunk-local) at a world x and z, as TownArt's. originX and originZ are the
         /// chunk's centre (world m).
@@ -94,14 +108,39 @@ namespace Shredsquatch.Terrain
                 solids.Rock = new GameObject(RockName);
                 solids.Rock.layer = StructureBuilder.ObstaclesLayer;
                 solids.Rock.tag = "Rock";
+                solids.Rock.AddComponent<RidableTop>();
                 Adopt(parent, solids.Rock);
 
                 solids.Ground = new GameObject(GroundName);
                 solids.Ground.layer = ParkFeatureBuilder.GroundLayer;
                 Adopt(parent, solids.Ground);
 
+                if (HasAlley(items))
+                {
+                    solids.Alley = new GameObject(AlleyName);
+                    solids.Alley.layer = StructureBuilder.ObstaclesLayer;
+                    solids.Alley.tag = "Rock";
+                    solids.Alley.AddComponent<RidableTop>();
+                    solids.Alley.AddComponent<LodgeWall>();
+                    Adopt(parent, solids.Alley);
+                }
+
                 solids.GroundMesh = BuildGroundMesh(items, originX, originZ, ground);
-                if (solids.GroundMesh != null) solids.Ground.AddComponent<MeshCollider>().sharedMesh = solids.GroundMesh;
+                if (solids.GroundMesh != null)
+                {
+                    solids.Ground.AddComponent<MeshCollider>().sharedMesh = solids.GroundMesh;
+                    RoofDeck.Mark(solids.Ground, 0f);
+                }
+
+                solids.CarMesh = BuildCarMesh(items, originX, originZ, ground);
+                if (solids.CarMesh != null)
+                {
+                    var cars = new GameObject(CarsName);
+                    cars.layer = ParkFeatureBuilder.GroundLayer;
+                    cars.transform.SetParent(solids.Ground.transform, false);
+                    cars.AddComponent<MeshCollider>().sharedMesh = solids.CarMesh;
+                    RoofDeck.Mark(cars, 1f);
+                }
 
                 for (int i = 0; i < items.Count; i++)
                 {
@@ -112,8 +151,10 @@ namespace Shredsquatch.Terrain
             catch
             {
                 if (solids.GroundMesh != null) UnityEngine.Object.Destroy(solids.GroundMesh);
+                if (solids.CarMesh != null) UnityEngine.Object.Destroy(solids.CarMesh);
                 if (solids.Rock != null) UnityEngine.Object.Destroy(solids.Rock);
                 if (solids.Ground != null) UnityEngine.Object.Destroy(solids.Ground);
+                if (solids.Alley != null) UnityEngine.Object.Destroy(solids.Alley);
                 throw;
             }
 
@@ -162,8 +203,17 @@ namespace Shredsquatch.Terrain
                 case TownItemKind.Arch:
                     return 2;
                 default:
-                    return 0;
+                    return (TownArt.AlleyParts(item) > 0 ? 1 : 0) + (TownAlley.IsAlley(item.Kind) && item.Ramp ? 1 : 0);
             }
+        }
+
+        private static bool HasAlley(IReadOnlyList<TownItem> items)
+        {
+            for (int i = 0; i < items.Count; i++)
+            {
+                if (TownArt.AlleyParts(items[i]) > 0) return true;
+            }
+            return false;
         }
 
         private static void Adopt(Transform parent, GameObject go)
@@ -183,9 +233,9 @@ namespace Shredsquatch.Terrain
             {
                 case TownItemKind.Shop:
                 {
-                    // From below the plinth's lowest snow to the eaves (the gable is left to the art)
+                    // From below the plinth's lowest snow to under the eaves (the roof is TownGround's)
                     float floor = TownArt.ShopFloor(item, h, out float lowest);
-                    float bottom = lowest - Footing, top = floor + TownArt.ShopEaves;
+                    float bottom = lowest - Footing, top = floor + TownArt.ShopEaves - ShopUnderEaves;
                     AddBox(s.Rock, new Vector3(lx, (bottom + top) * 0.5f, lz), new Vector3((float)item.Width, top - bottom, (float)item.Length));
                     break;
                 }
@@ -219,7 +269,7 @@ namespace Shredsquatch.Terrain
                 case TownItemKind.ParkedCar:
                 case TownItemKind.ParkedVan:
                     if (piece == 0) AddCarBody(s, item, lx, lz);
-                    else AddCarZone(s, item);
+                    else AddCarZone(s, TownArt.Drift(item, s.OriginX, s.OriginZ, s.GroundAt), (float)TownLayout.DriftWidth);
                     break;
 
                 case TownItemKind.Terrace:
@@ -240,6 +290,11 @@ namespace Shredsquatch.Terrain
                     AddLine(s, coping, RailType.Ledge, y0, y1, LedgeHalfWidth, item.RailGroup != 0 ? RailLineLooks.Cap : LedgeCap, LedgeName);
                     break;
                 }
+
+                default:
+                    if (piece == 0 && TownArt.AlleyParts(item) > 0) AddAlleyThing(s, item, lx, lz);
+                    else if (item.Ramp) AddCarZone(s, TownArt.AlleyKicker(item, s.OriginX, s.OriginZ, h), KickerDeckWidth(item));
+                    break;
             }
         }
 
@@ -258,13 +313,11 @@ namespace Shredsquatch.Terrain
             pitch = Mathf.Atan2(hr - hf, (float)car.Length) * Mathf.Rad2Deg;
         }
 
-        // A body box, pitched as the car is drawn, inside its roof slab and under it
+        // A body box, pitched as the car is drawn: all of its outline, up to just under what is ridden over it
         private static void AddCarBody(TownSolids s, in TownItem car, float lx, float lz)
         {
             CarSeat(car, s.GroundAt, out float hf, out float hr, out float pitch);
             int shape = TownArt.ParkedShape(car);
-            float roof = CarArt.Roof[shape];
-
             var body = new GameObject(CarName);
             body.layer = StructureBuilder.ObstaclesLayer;
             body.tag = "Rock";
@@ -272,15 +325,46 @@ namespace Shredsquatch.Terrain
             body.transform.localPosition = new Vector3(lx, (hf + hr) * 0.5f, lz);
             body.transform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
 
-            float bottom = -Footing, top = roof - BodyInset;
+            float bottom = -Footing, top = CarDeck.BodyTop(shape);
             AddBox(body, new Vector3(0f, (bottom + top) * 0.5f, 0f),
-                new Vector3(CarArt.Width[shape] - 2f * BodyInset, top - bottom, CarArt.Length[shape] - 2f * BodyInset));
+                new Vector3(CarArt.Width[shape], top - bottom, CarArt.Length[shape]));
         }
 
-        // A ramp car's takeoff zone on its drift's lip, facing downhill
-        private static void AddCarZone(TownSolids s, in TownItem car)
+        // One solid thing in an alley, seated as it is drawn: a box a part, up to just under its deck
+        private static void AddAlleyThing(TownSolids s, in TownItem item, float lx, float lz)
         {
-            TownArt.DriftShape d = TownArt.Drift(car, s.OriginX, s.OriginZ, s.GroundAt);
+            TownArt.AlleySeat(item, s.GroundAt, out float y, out float pitch);
+            var body = new GameObject(AlleyThingName);
+            body.layer = StructureBuilder.ObstaclesLayer;
+            body.tag = "Rock";
+            body.transform.SetParent(s.Alley.transform, false);
+            body.transform.localPosition = new Vector3(lx, y, lz);
+            body.transform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
+
+            int parts = TownArt.AlleyParts(item);
+            for (int i = 0; i < parts; i++)
+            {
+                TownArt.AlleyPart p = TownArt.AlleyPartOf(item, i);
+                float bottom = -Footing, top = AlleyBodyTop(p);
+                AddBox(body, new Vector3((p.X0 + p.X1) * 0.5f, (bottom + top) * 0.5f, (p.Z0 + p.Z1) * 0.5f),
+                    new Vector3(p.X1 - p.X0, top - bottom, p.Z1 - p.Z0));
+            }
+        }
+
+        private static float AlleyBodyTop(in TownArt.AlleyPart part)
+        {
+            float low = Math.Min(part.Rear, part.Front);
+            return part.Ridden ? low - AlleyUnder : low;
+        }
+
+        private static float KickerDeckWidth(in TownItem item)
+        {
+            return (float)(item.Kind == TownItemKind.PlankRamp ? item.Width : TownAlley.KickerWidth);
+        }
+
+        // A takeoff zone on a kicker's lip (a ramp car's drift, or one in an alley), facing downhill
+        private static void AddCarZone(TownSolids s, in TownArt.DriftShape d, float width)
+        {
             Vector3 lip = (V(d.LipLeft) + V(d.LipRight)) * 0.5f;
 
             var zone = new GameObject(ZoneName);
@@ -295,7 +379,7 @@ namespace Shredsquatch.Terrain
                 Yaw = 0f,
                 DeckAngle = d.DeckAngle,
                 DeckLength = d.DeckLength,
-                Width = (float)TownLayout.DriftWidth,
+                Width = width,
                 BandLength = TownArt.BandLength(d.DeckLength),
                 NoStripe = true,
                 NoBand = true
@@ -345,12 +429,12 @@ namespace Shredsquatch.Terrain
 
         private static Vector3 V(Vec3 v) => new Vector3(v.X, v.Y, v.Z);
 
-        #region The roof slabs and the drifts
+        #region The roofs, the ramps, the cars and the drifts
 
         /// <summary>
-        /// Every car's roof slab (its outline at its snow cap, pitched as it is drawn) and every ramp
-        /// car's drift (its deck, flared sides and lip face, as TownArt draws it) as one mesh in
-        /// chunk space. Null when the chunk has no car.
+        /// Every shop's gable roof, every snow ramp up to one, the bandstand's deck and roof, every ramp
+        /// car's drift and every kicker in an alley (its deck, flared sides and lip face), and the tops of
+        /// what stands there and does not spring, as TownArt draws them, as one mesh in chunk space. Null when the chunk has none of them.
         /// </summary>
         public static Mesh BuildGroundMesh(IReadOnlyList<TownItem> items, double originX, double originZ, Func<double, double, float> ground)
         {
@@ -358,60 +442,219 @@ namespace Shredsquatch.Terrain
             var triangles = new List<int>();
             for (int i = 0; i < items.Count; i++)
             {
+                TownItem item = items[i];
+                switch (item.Kind)
+                {
+                    case TownItemKind.Shop:
+                        AddShopRoof(item, originX, originZ, ground, vertices, triangles);
+                        break;
+                    case TownItemKind.RoofRamp:
+                        AddDrift(TownArt.RoofRamp(item, originX, originZ, ground), (float)TownLayout.RoofRampFlare, vertices, triangles);
+                        break;
+                    case TownItemKind.Bandstand:
+                        AddBandstand(item, originX, originZ, ground, vertices, triangles);
+                        break;
+                    case TownItemKind.ParkedCar:
+                    case TownItemKind.ParkedVan:
+                        if (item.Ramp) AddDrift(TownArt.Drift(item, originX, originZ, ground), TownArt.DriftFlare, vertices, triangles);
+                        break;
+                    default:
+                        if (!TownAlley.IsAlley(item.Kind)) break;
+                        if (item.Ramp) AddDrift(TownArt.AlleyKicker(item, originX, originZ, ground), TownArt.AlleyFlare(item), vertices, triangles);
+                        AddAlleyDecks(item, false, originX, originZ, ground, vertices, triangles);
+                        break;
+                }
+            }
+            return MeshOf("TownGround", vertices, triangles);
+        }
+
+        /// <summary>What is ridden over every parked car and the plow (CarDeck, pitched as they are drawn), and the tops of all that springs in an alley, as one mesh in chunk space. Null when the chunk has none.</summary>
+        public static Mesh BuildCarMesh(IReadOnlyList<TownItem> items, double originX, double originZ, Func<double, double, float> ground)
+        {
+            var vertices = new List<Vector3>();
+            var triangles = new List<int>();
+            for (int i = 0; i < items.Count; i++)
+            {
                 TownItem car = items[i];
+                if (TownAlley.IsAlley(car.Kind))
+                {
+                    AddAlleyDecks(car, true, originX, originZ, ground, vertices, triangles);
+                    continue;
+                }
                 if (car.Kind != TownItemKind.ParkedCar && car.Kind != TownItemKind.ParkedVan) continue;
 
-                AddRoofSlab(car, originX, originZ, ground, vertices, triangles);
-                if (car.Ramp) AddDrift(TownArt.Drift(car, originX, originZ, ground), vertices, triangles);
+                CarSeat(car, ground, out float hf, out float hr, out float pitch);
+                var seat = Matrix4x4.TRS(new Vector3((float)(car.X - originX), (hf + hr) * 0.5f, (float)(car.Z - originZ)),
+                    Quaternion.Euler(pitch, 0f, 0f), Vector3.one);
+                AddCarDeck(TownArt.ParkedShape(car), car.Ramp, seat, vertices, triangles);
             }
+            return MeshOf(CarsName, vertices, triangles);
+        }
 
+        /// <summary>
+        /// What is ridden over one vehicle (a CarDeck shape), its origin at the vehicle's: the moving ones'
+        /// colliders (TownTraffic). The caller owns the mesh.
+        /// </summary>
+        public static Mesh BuildVehicleDeck(int shape)
+        {
+            var vertices = new List<Vector3>();
+            var triangles = new List<int>();
+            AddCarDeck(shape, false, Matrix4x4.identity, vertices, triangles);
+            return MeshOf("VehicleDeck", vertices, triangles);
+        }
+
+        private static Mesh MeshOf(string name, List<Vector3> vertices, List<int> triangles)
+        {
             if (triangles.Count == 0) return null;
-            var mesh = new Mesh { name = "TownGround" };
+            var mesh = new Mesh { name = name };
             mesh.SetVertices(vertices);
             mesh.SetTriangles(triangles, 0);
             mesh.RecalculateBounds();
             return mesh;
         }
 
-        private static void AddRoofSlab(in TownItem car, double originX, double originZ, Func<double, double, float> ground,
-            List<Vector3> vertices, List<int> triangles)
+        // The outline from the side carried across the vehicle, its two sides and its two ends down to the body
+        private static void AddCarDeck(int shape, bool drift, Matrix4x4 seat, List<Vector3> vertices, List<int> triangles)
         {
-            CarSeat(car, ground, out float hf, out float hr, out float pitch);
-            int shape = TownArt.ParkedShape(car);
-            Quaternion turn = Quaternion.Euler(pitch, 0f, 0f);
-            var centre = new Vector3((float)(car.X - originX), (hf + hr) * 0.5f, (float)(car.Z - originZ));
-            float hx = CarArt.Width[shape] * 0.5f, hz = CarArt.Length[shape] * 0.5f;
-            float top = CarArt.Roof[shape] + RoofSnow, bottom = top - RoofThickness;
+            s_z.Clear();
+            s_y.Clear();
+            CarDeck.Outline(shape, drift, s_z, s_y);
+            float half = CarDeck.HalfWidth(shape), foot = CarDeck.BodyTop(shape);
+            int b = vertices.Count, corners = s_z.Count;
 
-            // Eight corners: bottom then top, (-x,-z), (+x,-z), (+x,+z), (-x,+z)
-            int b = vertices.Count;
-            for (int layer = 0; layer < 2; layer++)
+            // Four a corner: the deck's left and right, their feet below
+            for (int i = 0; i < corners; i++)
             {
-                float y = layer == 0 ? bottom : top;
-                vertices.Add(centre + turn * new Vector3(-hx, y, -hz));
-                vertices.Add(centre + turn * new Vector3(hx, y, -hz));
-                vertices.Add(centre + turn * new Vector3(hx, y, hz));
-                vertices.Add(centre + turn * new Vector3(-hx, y, hz));
+                vertices.Add(seat.MultiplyPoint3x4(new Vector3(-half, s_y[i], s_z[i])));
+                vertices.Add(seat.MultiplyPoint3x4(new Vector3(half, s_y[i], s_z[i])));
+                vertices.Add(seat.MultiplyPoint3x4(new Vector3(-half, foot, s_z[i])));
+                vertices.Add(seat.MultiplyPoint3x4(new Vector3(half, foot, s_z[i])));
             }
 
-            // Clockwise seen from outside (Unity's front faces)
-            Quad(triangles, b + 4, b + 7, b + 6, b + 5);    // top
-            Quad(triangles, b + 0, b + 1, b + 2, b + 3);    // bottom
-            Quad(triangles, b + 0, b + 4, b + 5, b + 1);    // rear (-z)
-            Quad(triangles, b + 2, b + 6, b + 7, b + 3);    // front (+z)
-            Quad(triangles, b + 1, b + 5, b + 6, b + 2);    // +x
-            Quad(triangles, b + 3, b + 7, b + 4, b + 0);    // -x
+            for (int i = 0; i + 1 < corners; i++) AddDeckLength(triangles, b + 4 * i);
+            AddDeckEnds(triangles, b, b + 4 * (corners - 1));
         }
 
-        private static void AddDrift(in TownArt.DriftShape d, List<Vector3> vertices, List<int> triangles)
+        // The ridden tops of a thing in an alley, those that spring or those that do not, each with its
+        // sides down to the solid body under it and a little inside it
+        private static void AddAlleyDecks(in TownItem item, bool springy, double originX, double originZ, Func<double, double, float> ground,
+            List<Vector3> vertices, List<int> triangles)
+        {
+            int parts = TownArt.AlleyParts(item);
+            if (parts == 0) return;
+
+            TownArt.AlleySeat(item, ground, out float y, out float pitch);
+            var seat = Matrix4x4.TRS(new Vector3((float)(item.X - originX), y, (float)(item.Z - originZ)), Quaternion.Euler(pitch, 0f, 0f), Vector3.one);
+            if (item.Kind == TownItemKind.ParkedPlow)
+            {
+                if (springy) AddCarDeck(CarDeck.Plow, false, seat * Matrix4x4.Translate(new Vector3(0f, 0f, -(float)TownAlley.PlowBack)), vertices, triangles);
+                return;
+            }
+
+            for (int i = 0; i < parts; i++)
+            {
+                TownArt.AlleyPart p = TownArt.AlleyPartOf(item, i);
+                if (!p.Ridden || p.Springy != springy) continue;
+
+                float foot = AlleyBodyTop(p), x0 = p.X0 + CarDeck.Inset, x1 = p.X1 - CarDeck.Inset;
+                float z0 = p.Z0 + CarDeck.Inset, z1 = p.Z1 - CarDeck.Inset;
+                int b = vertices.Count;
+                for (int end = 0; end < 2; end++)
+                {
+                    float z = end == 0 ? z0 : z1, top = end == 0 ? p.Rear : p.Front;
+                    vertices.Add(seat.MultiplyPoint3x4(new Vector3(x0, top, z)));
+                    vertices.Add(seat.MultiplyPoint3x4(new Vector3(x1, top, z)));
+                    vertices.Add(seat.MultiplyPoint3x4(new Vector3(x0, foot, z)));
+                    vertices.Add(seat.MultiplyPoint3x4(new Vector3(x1, foot, z)));
+                }
+                AddDeckLength(triangles, b);
+                AddDeckEnds(triangles, b, b + 4);
+            }
+        }
+
+        // One length of a deck from the four corners at a (its left, its right, their feet) to the next four:
+        // its top and its two sides, clockwise seen from outside (Unity's front faces)
+        private static void AddDeckLength(List<int> triangles, int a)
+        {
+            int c = a + 4;
+            Quad(triangles, a, c, c + 1, a + 1);            // up
+            Quad(triangles, c + 2, c, a, a + 2);            // -x
+            Quad(triangles, a + 3, a + 1, c + 1, c + 3);    // +x
+        }
+
+        private static void AddDeckEnds(List<int> triangles, int b, int e)
+        {
+            Quad(triangles, b + 2, b, b + 1, b + 3);            // uphill (-z)
+            Quad(triangles, e + 3, e + 1, e, e + 2);            // downhill (+z)
+        }
+
+        private static readonly List<float> s_z = new List<float>(), s_y = new List<float>();
+
+        // The two slopes, their ridge across the street, and the gable ends
+        private static void AddShopRoof(in TownItem shop, double originX, double originZ, Func<double, double, float> ground,
+            List<Vector3> vertices, List<int> triangles)
+        {
+            TownArt.RoofShape roof = TownArt.ShopRoof(shop);
+            float floor = TownArt.ShopFloor(shop, ground, out _);
+            float x = (float)(shop.X - originX), z = (float)(shop.Z - originZ);
+            float hx = roof.HalfAcross, hz = roof.HalfAlong, eave = floor + roof.Eave, ridge = floor + roof.Ridge;
+
+            int b = vertices.Count;
+            vertices.Add(new Vector3(x - hx, eave, z - hz));     // 0, 1: the uphill eaves
+            vertices.Add(new Vector3(x + hx, eave, z - hz));
+            vertices.Add(new Vector3(x - hx, ridge, z));         // 2, 3: the ridge
+            vertices.Add(new Vector3(x + hx, ridge, z));
+            vertices.Add(new Vector3(x - hx, eave, z + hz));     // 4, 5: the downhill eaves
+            vertices.Add(new Vector3(x + hx, eave, z + hz));
+            Quad(triangles, b + 0, b + 2, b + 3, b + 1);
+            Quad(triangles, b + 2, b + 4, b + 5, b + 3);
+            triangles.Add(b + 4); triangles.Add(b + 2); triangles.Add(b + 0);    // -x
+            triangles.Add(b + 1); triangles.Add(b + 3); triangles.Add(b + 5);    // +x
+        }
+
+        // The deck and its side, and the roof with its underside (a head meets it, rather than the inside)
+        private static void AddBandstand(in TownItem stand, double originX, double originZ, Func<double, double, float> ground,
+            List<Vector3> vertices, List<int> triangles)
+        {
+            var foot = new Vector3((float)(stand.X - originX), ground(stand.X, stand.Z), (float)(stand.Z - originZ));
+            Vector3 deck = foot + Vector3.up * TownArt.StandDeck, eaves = foot + Vector3.up * TownArt.StandEaves;
+            Quaternion fall = Quaternion.Euler(TownArt.DeckFall, 0f, 0f);
+            AddOctagon(deck, deck + fall * Vector3.down * TownArt.StandDepth, fall, TownArt.StandRadius, TownArt.StandRadius, true, false, vertices, triangles);
+            AddOctagon(foot + Vector3.up * TownArt.StandRidge, eaves, Quaternion.identity, TownArt.StandTopRadius, TownArt.StandRoofRadius, true, true, vertices, triangles);
+        }
+
+        // An eight-sided drum or cone from a top ring to a bottom ring, with the caps asked for
+        private static void AddOctagon(Vector3 top, Vector3 bottom, Quaternion turn, float topRadius, float bottomRadius, bool capTop, bool capBottom,
+            List<Vector3> vertices, List<int> triangles)
+        {
+            const int Sides = 8;
+            int b = vertices.Count;
+            for (int i = 0; i < Sides; i++)
+            {
+                float a = i * Mathf.PI * 2f / Sides;
+                Vector3 way = turn * new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+                vertices.Add(top + way * topRadius);
+                vertices.Add(bottom + way * bottomRadius);
+            }
+            for (int i = 0; i < Sides; i++)
+            {
+                int j = (i + 1) % Sides;
+                Quad(triangles, b + 2 * i, b + 2 * j, b + 2 * j + 1, b + 2 * i + 1);
+                if (i < 1 || i + 1 >= Sides) continue;
+                if (capTop) { triangles.Add(b); triangles.Add(b + 2 * j); triangles.Add(b + 2 * i); }
+                if (capBottom) { triangles.Add(b + 1); triangles.Add(b + 2 * i + 1); triangles.Add(b + 2 * j + 1); }
+            }
+        }
+
+        private static void AddDrift(in TownArt.DriftShape d, float flare, List<Vector3> vertices, List<int> triangles)
         {
             int b = vertices.Count;
             vertices.Add(V(d.EntryLeft));                                                       // 0
             vertices.Add(V(d.EntryRight));                                                      // 1
             vertices.Add(V(d.LipRight));                                                        // 2
             vertices.Add(V(d.LipLeft));                                                         // 3
-            vertices.Add(new Vector3(d.LipLeft.X - TownArt.DriftFlare, d.LipFoot, d.LipLeft.Z));    // 4: the left foot
-            vertices.Add(new Vector3(d.LipRight.X + TownArt.DriftFlare, d.LipFoot, d.LipRight.Z));  // 5: the right foot
+            vertices.Add(new Vector3(d.LipLeft.X - flare, d.LipFoot, d.LipLeft.Z));    // 4: the left foot
+            vertices.Add(new Vector3(d.LipRight.X + flare, d.LipFoot, d.LipRight.Z));  // 5: the right foot
 
             Quad(triangles, b + 0, b + 3, b + 2, b + 1);    // the deck, up
             triangles.Add(b + 0); triangles.Add(b + 4); triangles.Add(b + 3);    // the left side

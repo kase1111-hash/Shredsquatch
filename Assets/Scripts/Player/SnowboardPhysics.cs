@@ -62,6 +62,7 @@ namespace Shredsquatch.Player
         // Air and landing (decision 3): a launch, a popped crest, how long off the snow, and whether the
         // controller stood on something at the end of its last move
         private bool _launched;               // ApplyJumpForce until touchdown
+        private float _launchFall;            // m/s the slope falls away under a launch that follows it (ApplyJumpForce)
         private bool _poppedFlight;           // a crest threw the board off: falls at CrestPop.PopGravity
         private bool _settleOnBand = true;    // after a reset or a relocation the band grounds the rider at once
         private bool _supported;              // CollisionFlags.Below from the last Move
@@ -83,6 +84,9 @@ namespace Shredsquatch.Player
 
         /// <summary>m/s: a wipeout slide this slow or slower stops dead.</summary>
         private const float SlideStopSpeed = 0.05f;
+
+        /// <summary>Seconds after a launch in which touching the snow is only leaving it.</summary>
+        private const float LaunchClear = 0.1f;
 
         private static float[] NewScales()
         {
@@ -125,8 +129,52 @@ namespace Shredsquatch.Player
         /// </summary>
         public float GroundStickSpeed => _groundStickSpeed;
 
-        /// <summary>True while still climbing after a jump (the ground ray is not consulted).</summary>
-        public bool IsRising => _isJumping && _velocity.y > 0f;
+        /// <summary>
+        /// True while still climbing away from the snow after a jump (the ground ray is not consulted).
+        /// A small hop down a steep slope climbs off the slope while it falls with it (ApplyJumpForce).
+        /// </summary>
+        public bool IsRising => _isJumping && _velocity.y + _launchFall > 0f;
+
+        /// <summary>
+        /// How fast (m/s) the snow right under the board climbs along a launch from here, which leaves
+        /// level at the board's speed; negative downhill, 0 off the snow.
+        /// </summary>
+        public float FaceRise
+        {
+            get
+            {
+                Vector3 way = LaunchWay;
+                return _isGrounded ? -BoardSpeed.GradeAlong(way.x, way.z, _groundNormal.x, _groundNormal.y, _groundNormal.z) * _currentSpeed : 0f;
+            }
+        }
+
+        /// <summary>
+        /// How fast (m/s) the slope climbs along a launch from here (JumpRules.SlopeRise): negative
+        /// downhill, 0 off the snow and off an edge. On the mountain it looks past the bump or the dip
+        /// under the board, with one ray at the snow a hop would land on: read it once a launch.
+        /// </summary>
+        public float SlopeRise
+        {
+            get
+            {
+                float face = FaceRise;
+                if (!_isGrounded || !_groundIsTerrain) return face;
+
+                float average = -_gradeSmoothed * _currentSpeed;
+                float reach = Mathf.Max(CrestPop.Reach, _currentSpeed * JumpRules.HopSeconds(_gravity));
+                Vector3 from = transform.position + LaunchWay * reach + Vector3.up * reach;
+                if (!Physics.Raycast(from, Vector3.down, out RaycastHit hit, 3f * reach, _groundMask, QueryTriggerInteraction.Ignore)
+                    || hit.collider.GetComponent<TerrainChunk>() == null)
+                {
+                    return Mathf.Min(face, average);
+                }
+                float ahead = (hit.point.y - transform.position.y) / reach * _currentSpeed;
+                return JumpRules.SlopeRise(face, average, ahead);
+            }
+        }
+
+        // The way a launch leaves: where the board points, or on ice the way it is sliding
+        private Vector3 LaunchWay => _grip < 1f ? new Vector3(_travel.x, 0f, _travel.z) : transform.forward;
 
         /// <summary>Collider under the ground ray; null when airborne or rising.</summary>
         public Collider GroundCollider { get; private set; }
@@ -201,6 +249,9 @@ namespace Shredsquatch.Player
         /// </summary>
         public bool Supported => _supported;
 
+        /// <summary>How fast the rider was coming down (m/s, 0 or more) when the board last met the ground out of the air.</summary>
+        public float TouchdownFall { get; private set; }
+
         /// <summary>
         /// What the ground ray counts as snow (0 sets Everything, as Awake does). Set by tests, and
         /// read by the open-snow search (OpenSnow).
@@ -271,7 +322,7 @@ namespace Shredsquatch.Player
 
         // The deep carve (CarveRules) and the wipeout slide
 
-        /// <summary>The deep carve's share of the board, 0..1, after the ice's (0 on bare ice). Rises over 0.15 s from a press, falls over 0.35 s after an exit. Tracks, spray and the carve sound read it.</summary>
+        /// <summary>The deep carve's share of the board, 0..1, after the ice's (0 on bare ice). Rises over CarveRules.DepthIn from a press, falls over CarveRules.Linger once let go. Tracks, spray and the carve sound read it.</summary>
         public float CarveDepth => CarveRules.Share(in _carve, _grip);
 
         /// <summary>+1 deep-carving on the right edge, -1 left, 0 none (includes the run-out).</summary>
@@ -530,7 +581,10 @@ namespace Shredsquatch.Player
             // slope we just left and cancel the jump on the very next frame.
             if (_isJumping)
             {
-                if (_velocity.y > 0f)
+                // A hop that follows the slope down may meet the snow early, where the slope flattens or a
+                // mogul stands in the way: that is a landing, once it has had time to leave the snow at all
+                bool met = _supported && _velocity.y <= 0f && AirTime > LaunchClear;
+                if (IsRising && !met)
                 {
                     LeaveGround();
                     AirTime += Time.deltaTime;
@@ -566,6 +620,7 @@ namespace Shredsquatch.Player
 
             if (grounded)
             {
+                if (!wasGrounded) TouchdownFall = Mathf.Max(0f, -_velocity.y);
                 _isGrounded = true;
                 _groundNormal = hit.normal;
 
@@ -809,7 +864,7 @@ namespace Shredsquatch.Player
         }
 
         /// <summary>
-        /// Steering on the snow (CarveRules): the plain steer, the deep carve a bumper latches and the
+        /// Steering on the snow (CarveRules): the plain steer, the deep carve a held bumper keeps and the
         /// pull of a long hard carve, all scaled away on the glacier's ice. On a box the heading
         /// follows the box. Off the snow the carve is held for a mogul hop and lets go after
         /// CarveRules.AirKeep.
@@ -846,6 +901,7 @@ namespace Shredsquatch.Player
             {
                 Steer = _input.SteerInput,
                 Press = _input.BumperPressed,
+                Hold = _input.CarveHeld,
                 Braking = _input.IsBraking,
                 SpeedKmh = CurrentSpeedKmh,
                 Grip = _grip,
@@ -862,7 +918,7 @@ namespace Shredsquatch.Player
 
             // Lean and turn (RiderAnimator puts the board on edge from LeanAngle). With no deep carve
             // and no pull these are the plain steer's, lazier on ice, exactly as before.
-            _currentLeanAngle = Mathf.Lerp(_currentLeanAngle, step.TargetLean, dt * 5f);
+            _currentLeanAngle = Mathf.Lerp(_currentLeanAngle, step.TargetLean, dt * step.LeanRate);
             transform.Rotate(0, step.Yaw, 0);
 
             // A deep edge in the snow costs a little speed
@@ -1106,7 +1162,11 @@ namespace Shredsquatch.Player
                 _supported = (touched & CollisionFlags.Below) != 0;
 
                 // Head against a ceiling: the rise ends there, or the rider would hang under it until it ran out
-                if ((touched & CollisionFlags.Above) != 0 && !_isGrounded && _velocity.y > 0f) _velocity.y = 0f;
+                if ((touched & CollisionFlags.Above) != 0 && !_isGrounded && _velocity.y > 0f)
+                {
+                    _velocity.y = 0f;
+                    _launchFall = 0f;
+                }
             }
             else
             {
@@ -1115,7 +1175,13 @@ namespace Shredsquatch.Player
             }
         }
 
-        public void ApplyJumpForce(float force)
+        /// <summary>
+        /// Off the snow at force m/s upward, on along the board's way at its speed. slopeFall: how fast
+        /// (m/s, 0 or more) the slope falls away along that way when the launch follows it down
+        /// (JumpRules.FollowedFall), so that force may even be downward: the board rises off the slope
+        /// until it falls faster than that.
+        /// </summary>
+        public void ApplyJumpForce(float force, float slopeFall = 0f)
         {
             // A take-off lets a deep carve go (and the pull), and ends any wipeout slide
             EndCarve(CarveEnd.Air, true);
@@ -1124,6 +1190,8 @@ namespace Shredsquatch.Player
             _isGrounded = false;
             _isJumping = true;
             _launched = true;
+            _launchFall = Mathf.Max(0f, slopeFall);
+            _supported = false;        // the last move stood on the snow; this one leaves it
             _poppedFlight = false;
             AirTime = 0f;
             _leftSnowThisFrame = false;
@@ -1131,8 +1199,7 @@ namespace Shredsquatch.Player
             // Leave at full heading speed (transform.forward is always horizontal): the slope-projected
             // grounded velocity lost cos^2 of the deck angle. Off ice the board leaves the way it
             // was sliding.
-            Vector3 launch = _grip < 1f ? new Vector3(_travel.x, 0f, _travel.z) : transform.forward;
-            _velocity = launch * _currentSpeed;
+            _velocity = LaunchWay * _currentSpeed;
             _velocity.y = force;
 
             ClearGroundSurface();
@@ -1161,6 +1228,37 @@ namespace Shredsquatch.Player
                 ? _corner.Turn(heading, TreeBump.SwingRate, Time.deltaTime)
                 : TreeBump.Turn(heading, away.x, away.z, Time.deltaTime);
             if (turn != 0f) transform.Rotate(0f, turn, 0f, Space.World);
+        }
+
+        /// <summary>
+        /// A rider in the air has met something that is only a graze (AirMercy): the flight carries them past
+        /// its side rather than hanging on it. away: from it to the rider. Nothing on the snow or in a wipeout.
+        /// </summary>
+        public void GlancePast(Vector3 away)
+        {
+            if (_isGrounded || MovementLocked) return;
+            AirMercy.Past(ref _velocity.x, ref _velocity.z, away.x, away.z);
+        }
+
+        /// <summary>
+        /// Seconds until a board in the air meets what is under it, if that is within so many seconds;
+        /// else +Infinity (0 on the snow). One ray straight down.
+        /// </summary>
+        public float TimeToSnow(float within)
+        {
+            if (_isGrounded) return 0f;
+            float gravity = _poppedFlight ? _gravity * CrestPop.PopGravity : _gravity;
+
+            // As far down as a fall and a 45 degree slope rising to meet it could close in that time
+            float vh = Mathf.Sqrt(_velocity.x * _velocity.x + _velocity.z * _velocity.z);
+            float reach = (Mathf.Max(0f, -_velocity.y) + vh + 0.5f * gravity * within) * within + 1f;
+            if (!Physics.Raycast(transform.position + Vector3.up * 0.1f, Vector3.down, out RaycastHit hit, reach + 0.1f,
+                _groundMask, QueryTriggerInteraction.Ignore)) return float.PositiveInfinity;
+
+            float up = Mathf.Max(hit.normal.y, CrestPop.StandMinUp);
+            float gap = hit.distance - 0.1f - CrestPop.TouchdownReach(Radius, Skin, up);
+            float t = LandingSettle.TimeToSnow(gap, -Vector3.Dot(_velocity, hit.normal) / up, gravity);
+            return t <= within ? t : float.PositiveInfinity;
         }
 
         /// <summary>

@@ -21,7 +21,9 @@ namespace Shredsquatch.Player
         /// <summary>The board left the snow.</summary>
         Air = 6,
         /// <summary>Ended from outside: a crash, a grind, a relocation or a reset.</summary>
-        Cancelled = 7
+        Cancelled = 7,
+        /// <summary>The bumper (or the thumb at the rim) was let go: the ordinary way out.</summary>
+        Released = 8
     }
 
     /// <summary>One frame's controls and board for CarveRules.Step.</summary>
@@ -31,6 +33,8 @@ namespace Shredsquatch.Player
         public float Steer;
         /// <summary>+1 a right deep-carve press this frame, -1 a left one, 0 none (or both at once): PlayerInput.BumperPressed.</summary>
         public int Press;
+        /// <summary>The edge still asked for: +1 right, -1 left, 0 none (PlayerInput.CarveHeld). A latched carve lasts while its own side is held.</summary>
+        public int Hold;
         /// <summary>The brake held: PlayerInput.IsBraking.</summary>
         public bool Braking;
         /// <summary>The board's speed, km/h.</summary>
@@ -56,6 +60,8 @@ namespace Shredsquatch.Player
         public float TargetLean;
         /// <summary>Per second: the board's speed falls as e^(-Scrub t) (a deep carve's edge in the snow).</summary>
         public float Scrub;
+        /// <summary>Per second: how fast the lean eases toward TargetLean (CarveRules.LeanRate, quicker coming out of a deep carve).</summary>
+        public float LeanRate;
     }
 
     /// <summary>The carve's memory from frame to frame. A new (default) state is riding flat with no carve.</summary>
@@ -67,8 +73,12 @@ namespace Shredsquatch.Player
         public float Depth;
         /// <summary>The side the deep arc runs out on while Linger is above 0.</summary>
         public int LingerSide;
-        /// <summary>Seconds of run-out left after a counter-steer or the heading limit let go.</summary>
+        /// <summary>Seconds of run-out left after the bumper, a counter-steer or the heading limit let go.</summary>
         public float Linger;
+        /// <summary>Seconds since the carve latched, or switched edge.</summary>
+        public float Held;
+        /// <summary>Seconds left of the board coming up off the edge quickly (SettleLeanRate).</summary>
+        public float Settle;
         /// <summary>Seconds the stick has been held against the latched carve.</summary>
         public float Counter;
         /// <summary>Seconds the latched carve has been held on the heading limit.</summary>
@@ -86,15 +96,17 @@ namespace Shredsquatch.Player
     /// <summary>
     /// Carving on the snow, as plain arithmetic. Two things on top of the plain steer
     /// (steer times the turn rate, the lean steer times 44 degrees):
-    /// <para>The deep carve. A press of a bumper (Q or E on the keys, a stick held at the rim on
-    /// touch) sets the board deep on that edge: it holds an arc of about DeepRadius metres on its
-    /// own with the stick let go, the stick pushed into the turn tightens it a little, and the board
-    /// leans further over (up to DeepLeanMax). It costs a little speed (Scrub) and gives no carve
-    /// boost. Getting out takes effort: the stick held against the turn for ExitHold, then the arc
-    /// runs out over Linger; the other bumper puts the board on its other edge at once; braking,
+    /// <para>The deep carve. A bumper (Q or E on the keys, a stick held at the rim on touch) pressed
+    /// and held sets the board deep on that edge for as long as it is held: it holds an arc of about
+    /// DeepRadius metres on its own with the stick let go, the stick pushed into the turn tightens it
+    /// a little, and the board leans further over (up to DeepLeanMax). It costs a little speed (Scrub)
+    /// and gives no carve boost. Letting go of the bumper ends it: the arc runs out over Linger and
+    /// the board comes up off its edge quickly (SettleLeanRate); a tap is a flick of at least MinHold,
+    /// the same at any frame rate. The stick held against the turn for ExitHold ends it the same way
+    /// with the bumper still down; the other bumper puts the board on its other edge at once; braking,
     /// a real air, a slow board, the ice, a box or a wipeout let go at once. Held on the heading
     /// limit for PinnedRelease, the carve lets go by itself. Only a fresh press latches: a bumper
-    /// still held as the board lands does nothing.</para>
+    /// still held as the board lands, or after the carve has ended, does nothing.</para>
     /// <para>The pull. Steering hard (PullHard or more) one way for a while stores up to PullSpan
     /// degrees of turn; once the stick eases off, the board keeps turning that way at up to
     /// PullRate degrees a second, fading as the store is used. Steering the other way clears it.</para>
@@ -126,10 +138,17 @@ namespace Shredsquatch.Player
         public const float EndKmh = 16f;
         /// <summary>The stick at least this far against the carve counts as a counter-steer.</summary>
         public const float ExitPush = 0.5f;
-        /// <summary>Seconds a counter-steer must be held to leave the carve.</summary>
-        public const float ExitHold = 0.3f;
-        /// <summary>Seconds the arc runs out over after a counter-steer or the heading limit.</summary>
-        public const float Linger = 0.35f;
+        /// <summary>Seconds a counter-steer must be held to leave the carve with the bumper still down.</summary>
+        public const float ExitHold = 0.15f;
+        /// <summary>Seconds a carve lasts at least, so a quick tap of a bumper is the same flick at any frame rate.</summary>
+        public const float MinHold = 0.12f;
+        /// <summary>Seconds the arc runs out over once the bumper, a counter-steer or the heading limit lets go.</summary>
+        public const float Linger = 0.12f;
+        /// <summary>Per second: how fast the board's lean eases (a time constant of 0.2 s), in plain steering and in a deep carve.</summary>
+        public const float LeanRate = 5f;
+        /// <summary>Per second: how fast it eases for SettleTime seconds after a deep carve lets go or is braked out of, so the board does not lie on its edge once the turn is over.</summary>
+        public const float SettleLeanRate = 10f;
+        public const float SettleTime = 0.25f;
         /// <summary>Degrees inside the heading limit that count as held on it.</summary>
         public const float PinSlack = 2f;
         /// <summary>Seconds held on the heading limit before the carve lets go by itself.</summary>
@@ -180,7 +199,8 @@ namespace Shredsquatch.Player
             int side = s.Side != 0 ? s.Side : (s.Linger > 0f ? s.LingerSide : 0);
             float w = side != 0 ? s.Depth * edge : 0f;
 
-            var step = new CarveStep { Yaw = plainYaw, TargetLean = plainLean, Scrub = 0f };
+            var step = new CarveStep { Yaw = plainYaw, TargetLean = plainLean, Scrub = 0f, LeanRate = s.Settle > 0f ? SettleLeanRate : LeanRate };
+            s.Settle = Math.Max(0f, s.Settle - dt);
             if (w > 0f)
             {
                 float into = steer * side;
@@ -243,13 +263,18 @@ namespace Shredsquatch.Player
         /// <summary>The deep carve lets go at once (a launch, a box, a brake): no run-out. The pull is kept unless clearPull.</summary>
         public static void Release(ref CarveState s, CarveEnd why, bool clearPull)
         {
-            if (s.Side != 0 || s.Linger > 0f) s.LastEnd = why;
+            if (s.Side != 0 || s.Linger > 0f)
+            {
+                s.LastEnd = why;
+                s.Settle = why == CarveEnd.Brake ? SettleTime : 0f;
+            }
             s.Side = 0;
             s.Depth = 0f;
             s.Linger = 0f;
             s.LingerSide = 0;
             s.Counter = 0f;
             s.Pinned = 0f;
+            s.Held = 0f;
             if (clearPull)
             {
                 s.Pull = 0f;
@@ -288,6 +313,8 @@ namespace Shredsquatch.Player
                     s.LingerSide = 0;
                     s.Counter = 0f;
                     s.Pinned = 0f;
+                    s.Held = 0f;
+                    s.Settle = 0f;
                     s.LastEnd = CarveEnd.None;
                 }
             }
@@ -296,7 +323,11 @@ namespace Shredsquatch.Player
             {
                 s.Depth = Math.Min(1f, s.Depth + dt / DepthIn);
 
-                // The stick held against the carve for ExitHold lets it go, with a run-out
+                // The bumper let go ends it, with a short run-out: a tap still carves for MinHold
+                s.Held += dt;
+                bool released = f.Hold != s.Side && s.Held >= MinHold;
+
+                // The stick held against the carve for ExitHold does too
                 if (f.Steer * s.Side <= -ExitPush) s.Counter += dt;
                 else s.Counter = 0f;
 
@@ -304,13 +335,18 @@ namespace Shredsquatch.Player
                 if (f.Heading * s.Side >= f.MaxHeading - PinSlack) s.Pinned += dt;
                 else s.Pinned = 0f;
 
-                CarveEnd end = s.Counter >= ExitHold ? CarveEnd.CounterSteer
+                CarveEnd end = released ? CarveEnd.Released
+                    : s.Counter >= ExitHold ? CarveEnd.CounterSteer
                     : s.Pinned >= PinnedRelease ? CarveEnd.Pinned : CarveEnd.None;
                 if (end != CarveEnd.None)
                 {
+                    // The run-out begins in this very frame
                     s.LingerSide = s.Side;
                     s.Side = 0;
                     s.Linger = Linger;
+                    RunOut(ref s, dt);
+                    s.Settle = SettleTime;
+                    s.Held = 0f;
                     s.Counter = 0f;
                     s.Pinned = 0f;
                     s.LastEnd = end;
@@ -318,20 +354,23 @@ namespace Shredsquatch.Player
             }
             else if (s.Linger > 0f)
             {
-                // The run-out: the deep arc's share falls to nothing over Linger
-                s.Depth = Math.Max(0f, s.Depth - dt / Linger);
-                s.Linger -= dt;
-                if (s.Linger <= 0f || s.Depth <= 0f)
-                {
-                    s.Linger = 0f;
-                    s.LingerSide = 0;
-                    s.Depth = 0f;
-                }
+                RunOut(ref s, dt);
             }
             else
             {
                 s.Depth = 0f;
             }
+        }
+
+        // The run-out: the deep arc's share falls to nothing over Linger
+        private static void RunOut(ref CarveState s, float dt)
+        {
+            s.Depth = Math.Max(0f, s.Depth - dt / Linger);
+            s.Linger -= dt;
+            if (s.Linger > 0f && s.Depth > 0f) return;
+            s.Linger = 0f;
+            s.LingerSide = 0;
+            s.Depth = 0f;
         }
 
         private static float StepPull(ref CarveState s, float steer, float speedKmh, float edge, float dt, out float lean)

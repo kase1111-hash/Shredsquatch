@@ -353,5 +353,25 @@ namespace Shredsquatch.Tests.Editor
             sim.Reset();
             Assert.AreEqual(float.PositiveInfinity, sim.NearestDistance(0, 0));
         }
+
+        [Test]
+        public void CrossingClear_LooksBothWays_AsFarAsACarComesInTheTime()
+        {
+            var sim = new TrafficSim(1, 42);
+            float cx = (float)TownLayout.StreetCentreX(42, 0, 0), z = (float)(Town0 + 400);
+            Assert.IsTrue(sim.CrossingClear(cx, z, 8f), "an empty street");
+
+            sim.Launch(0, 0, -1, VehicleKind.Car, z + 60f, 10f);
+            Assert.IsFalse(sim.CrossingClear(cx, z, 8f), "one on its way up");
+            Assert.IsTrue(sim.CrossingClear(cx, z, 4f), "time enough before it comes");
+            Assert.IsTrue(sim.CrossingClear(cx, z + 90f, 8f), "gone by there");
+            Assert.IsTrue(sim.CrossingClear(cx + (float)TownLayout.StreetSpacing, z, 8f), "the next street over");
+
+            sim.Reset();
+            sim.Launch(0, 0, 1, VehicleKind.Plow, z - 40f, 6f);
+            Assert.IsFalse(sim.CrossingClear(cx, z, 8f), "a plow on its way down");
+            Assert.IsFalse(sim.CrossingClear(cx, z - 40f, 0f), "and one standing right there");
+            Assert.IsTrue(sim.CrossingClear(cx, z - 55f, 8f));
+        }
     }
 }

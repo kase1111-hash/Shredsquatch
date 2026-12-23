@@ -102,7 +102,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0000000000000000000000000000001c, type: 3}
   m_Name:
   m_EditorClassIdentifier: Shredsquatch.Player.JumpController
-  _baseJumpForce: 8
   _chargeRate: 1
 --- !u!114 &114000000000004
 MonoBehaviour:
@@ -140,8 +139,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0000000000000000000000000000001f, type: 3}
   m_Name:
   m_EditorClassIdentifier: Shredsquatch.Tricks.TrickController
-  _spinSpeed: 360
-  _flipSpeed: 450
+  _spinSpeed: 270
+  _flipSpeed: 300
 --- !u!114 &114000000000007
 MonoBehaviour:
   m_ObjectHideFlags: 0

@@ -9,7 +9,8 @@ namespace Shredsquatch.Tests.Editor
     /// The riders' procedural poses: limbs keep their lengths, feet stay on the skis or the board,
     /// the body leans into turns and crouches, poles never go through the snow, and the gestures
     /// (a cheer, a shaken fist) read from a distance. The mugged business mogul sits in the snow
-    /// and somersaults without going into it.
+    /// and somersaults without going into it. The patrol's snowmobile has its rider's hands on the bars and boots
+    /// on the boards, and people on foot stand, walk without sliding, sit on a bench and lie on a rescue sled.
     /// </summary>
     [TestFixture]
     public class NpcPoseTests
@@ -65,7 +66,8 @@ namespace Shredsquatch.Tests.Editor
                     Tuck = style == NpcStyle.Skier && stand == 0f ? crouch : 0f,
                     PlantLeft = lean < 0f ? 1f : 0f, PlantRight = lean > 0f ? 0.6f : 0f,
                     Gesture = gesture, GestureWeight = weight, GestureSide = lean >= 0f ? 1f : -1f,
-                    Time = 0.3f + lean, LookYaw = lean * 2f
+                    Time = 0.3f + lean, LookYaw = lean * 2f,
+                    Wobble = style == NpcStyle.Skier && goofy ? 1f : 0f    // goofy is a boarder's: a skier wobbles instead
                 };
             }
         }
@@ -124,7 +126,9 @@ namespace Shredsquatch.Tests.Editor
                     if (input.Style == NpcStyle.Skier)
                     {
                         Assert.AreEqual(0f, base_.Y, 0.03f, $"{input.Style} {foot}: ski off the snow");
-                        Assert.AreEqual(NpcRig.SkiSpread, Math.Abs(ankle.X), 0.01f, "skis stay parallel");
+                        Assert.AreEqual(NpcRig.SkiSpread + NpcPose.PlowSpread * input.Wobble, Math.Abs(ankle.X), 0.01f, "skis stay side by side");
+                        if (input.Lean == 0f) Assert.AreEqual(input.Wobble > 0f ? NpcPose.PlowTurn : 0f, Math.Abs(MathF.Atan2(pose.Front[(int)foot].X, pose.Front[(int)foot].Z)), 0.02f,
+                            "parallel, or in a snowplow");
                     }
                     else
                     {
@@ -270,7 +274,7 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void SatInTheSnow_HeRestsOnHisSeatAndBoots_KneesUp()
         {
-            ArtModel[] body = NpcArt.BuildBody(NpcArchetype.BusinessMogul, false);
+            ArtModel[] body = NpcArt.BuildBody(NpcArchetype.BusinessMogul, NpcKit.NoSkis);
             foreach (float lookYaw in new[] { -1.3f, 0f, 1.3f })
             foreach (NpcGesture gesture in new[] { NpcGesture.None, NpcGesture.FistShake })
             {
@@ -319,7 +323,7 @@ namespace Shredsquatch.Tests.Editor
         {
             // NpcRider turns the rig once forward about MogulRules' pivot (Unity's rotation about
             // +X: y' = y cos - z sin, z' = y sin + z cos) and lifts it, while the pose curls up
-            ArtModel[] body = NpcArt.BuildBody(NpcArchetype.BusinessMogul, false);
+            ArtModel[] body = NpcArt.BuildBody(NpcArchetype.BusinessMogul, NpcKit.NoSkis);
             float pivotY = MogulRules.PivotHeight, pivotZ = MogulRules.PivotForward;
             for (float t = 0f; t <= MogulRules.TumbleSeconds + 0.1f; t += 1f / 60f)
             {
@@ -336,5 +340,268 @@ namespace Shredsquatch.Tests.Editor
                 Assert.GreaterOrEqual(lowest, -0.03f, $"t {t:0.00}: {where}");
             }
         }
+
+        private static void CheckLimbs(NpcPose pose, string what)
+        {
+            for (int i = 0; i < NpcRig.BoneCount; i++)
+            {
+                Assert.IsTrue(Finite(pose.Position[i]) && Finite(pose.Axis[i]) && Finite(pose.Front[i]), what + " " + (NpcBone)i);
+                Assert.AreEqual(1f, pose.Axis[i].Length, 1e-3f, what + " " + (NpcBone)i);
+                Assert.AreEqual(1f, pose.Front[i].Length, 1e-3f, what + " " + (NpcBone)i);
+                Assert.AreEqual(0f, Vec3.Dot(pose.Axis[i], pose.Front[i]), 1e-3f, what + " " + (NpcBone)i);
+            }
+            Assert.AreEqual(NpcRig.ThighLength, Distance(P(pose, NpcBone.ThighL), P(pose, NpcBone.ShinL)), 5e-3f, what);
+            Assert.AreEqual(NpcRig.ThighLength, Distance(P(pose, NpcBone.ThighR), P(pose, NpcBone.ShinR)), 5e-3f, what);
+            Assert.AreEqual(NpcRig.ShinLength, Distance(P(pose, NpcBone.ShinL), P(pose, NpcBone.FootL)), 5e-3f, what);
+            Assert.AreEqual(NpcRig.ShinLength, Distance(P(pose, NpcBone.ShinR), P(pose, NpcBone.FootR)), 5e-3f, what);
+            Assert.AreEqual(NpcRig.UpperArmLength, Distance(P(pose, NpcBone.UpperArmL), P(pose, NpcBone.ForearmL)), 5e-3f, what);
+            Assert.AreEqual(NpcRig.UpperArmLength, Distance(P(pose, NpcBone.UpperArmR), P(pose, NpcBone.ForearmR)), 5e-3f, what);
+        }
+
+        [Test]
+        public void TheSnowmobilesRider_HoldsTheBars_BootsOnTheBoards()
+        {
+            foreach (float lean in new[] { -0.8f, 0f, 0.8f })
+            foreach (float stand in new[] { 0f, 1f })
+            {
+                string what = $"lean {lean} stand {stand}";
+                NpcPose pose = Solve(new NpcPoseInput { Style = NpcStyle.Snowmobile, Lean = lean, Crouch = 0.2f, Stand = stand, Time = 0.7f });
+                CheckLimbs(pose, what);
+
+                // Measured in the machine's own frame, which tips a little into the turn
+                Vec3 up = A(pose, NpcBone.Board), right = Vec3.Cross(up, pose.Front[(int)NpcBone.Board]);
+                Assert.Greater(up.Y, 0.98f, what + ": it hardly tips");
+                Assert.AreEqual(0f, P(pose, NpcBone.Board).Length, 1e-5f, what + ": it stands on the snow");
+                foreach (bool left in new[] { true, false })
+                {
+                    float side = left ? -1f : 1f;
+                    var grip = new Vec3(side * NpcRig.SledGripX, NpcRig.SledGripY, NpcRig.SledGripZ);
+                    Vec3 hand = Hand(pose, left);
+                    var held = new Vec3(Vec3.Dot(hand, right), Vec3.Dot(hand, up), hand.Z);
+                    Assert.Less(Distance(grip, held), 0.06f, what + ": a hand on each grip");
+
+                    Vec3 ankle = P(pose, left ? NpcBone.FootL : NpcBone.FootR);
+                    Assert.AreEqual(NpcRig.SledBoardHeight + NpcPose.SitAnkleHeight, Vec3.Dot(ankle, up), 0.01f, what + ": a boot on each board");
+                    Assert.AreEqual(side * NpcRig.SledBoardX, Vec3.Dot(ankle, right), 0.01f, what);
+                }
+                Assert.AreEqual(NpcRig.SledSeatHeight + NpcPose.BenchPelvis, Vec3.Dot(P(pose, NpcBone.Torso), up), 0.03f, what + ": sat on the seat");
+            }
+
+            // It leans into the turn, waves with one hand and keeps the other on the bar
+            Assert.Greater(P(Solve(Riding(NpcStyle.Snowmobile, 0.6f)), NpcBone.Head).X, 0.1f);
+            Assert.Less(P(Solve(Riding(NpcStyle.Snowmobile, -0.6f)), NpcBone.Head).X, -0.1f);
+            NpcPoseInput wave = Riding(NpcStyle.Snowmobile);
+            wave.Gesture = NpcGesture.Wave;
+            wave.GestureWeight = 1f;
+            NpcPose waving = Solve(wave);
+            Assert.Greater(Hand(waving, false).Y, P(waving, NpcBone.Head).Y, "the right hand is up");
+            Assert.AreEqual(NpcRig.SledGripY, Hand(waving, true).Y, 0.03f, "the left holds on");
+        }
+
+        [Test]
+        public void TheSnowmobilesBeacon_Turns_AndItsFlagFliesBack()
+        {
+            float seen = 0f;
+            float last = 0f;
+            for (int i = 0; i < 30; i++)
+            {
+                NpcPoseInput input = Riding(NpcStyle.Snowmobile);
+                input.Time = i / 60f;
+                NpcPose pose = Solve(input);
+                Vec3 lamp = pose.Front[(int)NpcBone.PoleR];
+                float yaw = MathF.Atan2(lamp.X, lamp.Z);
+                if (i > 0)
+                {
+                    float step = yaw - last;
+                    if (step < 0f) step += 2f * MathF.PI;
+                    Assert.Less(step, 0.5f, "a steady turn");
+                    seen += step;
+                }
+                last = yaw;
+
+                Assert.AreEqual(1f, A(pose, NpcBone.PoleR).Y, 1e-3f, "the mast stands");
+                Assert.Less(A(pose, NpcBone.PoleL).Z, -0.05f, "the flag's pole bends back in the wind");
+                Assert.Greater(A(pose, NpcBone.PoleL).Y, 0.9f);
+            }
+            Assert.AreEqual(2f * MathF.PI, seen, 0.5f, "once round in half a second");
+        }
+
+        [Test]
+        public void OnFoot_EveryoneStandsAndWalks_WithTheirSolesOnTheFloor()
+        {
+            for (int a = 0; a < NpcArchetypes.Count; a++)
+            {
+                var archetype = (NpcArchetype)a;
+                ArtModel[] body = NpcArt.BuildBody(archetype, NpcKit.OnFoot);
+                NpcPose standing = Solve(new NpcPoseInput { Style = NpcStyle.OnFoot });
+                CheckLimbs(standing, archetype.ToString());
+                Assert.AreEqual(0f, Lowest(standing, body, v => v, out string where), 0.02f, $"{archetype} stands: {where}");
+                Assert.AreEqual(NpcPose.SitAnkleHeight, P(standing, NpcBone.FootL).Y, 1e-3f, "the ankles at sole height");
+                Assert.AreEqual(NpcPose.SitAnkleHeight, P(standing, NpcBone.FootR).Y, 1e-3f);
+                Assert.Greater(P(standing, NpcBone.Head).Y, 1.3f, archetype + " stands up straight");
+            }
+
+            // Once round is two steps: a foot on the floor stays put while the body goes over it
+            ArtModel[] walker = NpcArt.BuildBody(NpcArchetype.PatrolSkier, NpcKit.OnFoot);
+            foreach (float walk in new[] { 0.5f, 1f })
+            {
+                NpcPose before = null;
+                const int frames = 60;
+                int planted = 0;
+                for (int i = 0; i <= frames; i++)
+                {
+                    float stride = 2f * MathF.PI * i / frames + 0.001f;
+                    NpcPose pose = Solve(new NpcPoseInput { Style = NpcStyle.OnFoot, Walk = walk, Stride = stride });
+                    string what = $"walk {walk} stride {stride:0.0}";
+                    CheckLimbs(pose, what);
+                    Assert.AreEqual(0f, Lowest(pose, walker, v => v, out string where), 0.02f, what + ": " + where);
+
+                    float low = Math.Min(P(pose, NpcBone.FootL).Y, P(pose, NpcBone.FootR).Y);
+                    Assert.AreEqual(NpcPose.SitAnkleHeight, low, 1e-3f, what + ": one foot is always down");
+                    if (before != null)
+                    {
+                        foreach (NpcBone foot in new[] { NpcBone.FootL, NpcBone.FootR })
+                        {
+                            if (P(pose, foot).Y > NpcPose.SitAnkleHeight + 1e-4f || P(before, foot).Y > NpcPose.SitAnkleHeight + 1e-4f) continue;
+                            float back = P(before, foot).Z - P(pose, foot).Z;
+                            Assert.AreEqual(walk * NpcPose.WalkStride / frames, back, 2e-3f, what + ": the foot does not slide");
+                            planted++;
+                        }
+                    }
+                    before = pose;
+                }
+                Assert.GreaterOrEqual(planted, frames - 4, "a foot down nearly all the time");
+            }
+
+            // The arms swing against the legs
+            NpcPose step = Solve(new NpcPoseInput { Style = NpcStyle.OnFoot, Walk = 1f, Stride = 0.001f });
+            Assert.Greater(P(step, NpcBone.FootL).Z, 0.2f, "left foot ahead");
+            Assert.Greater(Hand(step, false).Z, Hand(step, true).Z + 0.15f, "right hand ahead");
+        }
+
+        [Test]
+        public void OnFoot_SatOnABench_TheSeatHoldsThem_AndTheirBootsAreOnTheFloor()
+        {
+            ArtModel[] body = NpcArt.BuildBody(NpcArchetype.OldTimer, NpcKit.OnFoot);
+            foreach (float seat in new[] { 0f, 0.40f, 0.48f })
+            foreach (NpcGesture gesture in Gestures)
+            {
+                NpcPose pose = Solve(new NpcPoseInput
+                {
+                    Style = NpcStyle.OnFoot, Sit = 1f, SeatHeight = seat, Walk = 1f, Stride = 1f, Gesture = gesture, GestureWeight = 1f, GestureSide = 1f
+                });
+                string what = $"seat {seat} {gesture}";
+                CheckLimbs(pose, what);
+                float top = seat > 0f ? seat : NpcPose.BenchHeight;
+                Assert.AreEqual(top + NpcPose.BenchPelvis, P(pose, NpcBone.Torso).Y, 1e-3f, what);
+                Assert.AreEqual(0f, Lowest(pose, body, v => v, out string where), 0.02f, what + ": " + where);
+                Assert.Greater(P(pose, NpcBone.FootL).Z, 0.3f, what + ": boots ahead of the bench");
+                Assert.Greater(P(pose, NpcBone.ShinL).Z, 0.3f, what + ": knees over them");
+                Assert.AreEqual(top, P(pose, NpcBone.ShinL).Y - 0.08f, 0.09f, what + ": thighs level on the seat");
+            }
+        }
+
+        [Test]
+        public void OnFoot_HandsGoOutToAFire_AndOneGoesWithTheTalk()
+        {
+            for (int i = 0; i < 40; i++)
+            {
+                var input = new NpcPoseInput { Style = NpcStyle.OnFoot, Gesture = NpcGesture.Warm, GestureWeight = 1f, GestureSide = 1f, Time = i * 0.13f };
+                NpcPose warm = Solve(input);
+                float shoulder = P(warm, NpcBone.UpperArmL).Y;
+                foreach (bool left in new[] { true, false })
+                {
+                    Vec3 hand = Hand(warm, left);
+                    Assert.Greater(hand.Z, 0.3f, "out ahead");
+                    Assert.That(hand.Y, Is.InRange(shoulder - 0.35f, shoulder), "below the shoulder");
+                    Assert.Less(Math.Abs(hand.X), 0.3f, "side by side");
+                }
+
+                input.Gesture = NpcGesture.Talk;
+                NpcPose talking = Solve(input);
+                Assert.Greater(Hand(talking, false).Z, 0.2f, "one hand up in front");
+                Assert.Less(Hand(talking, true).Y, shoulder - 0.4f, "the other hangs");
+            }
+        }
+
+        [Test]
+        public void OnFoot_LyingOnTheirBack_FaceUp_FlatOnTheSled()
+        {
+            int flat = 0;
+            for (int a = 0; a < NpcArchetypes.Count; a++)
+            {
+                var archetype = (NpcArchetype)a;
+                if (!NpcArt.LiesFlat(archetype)) continue;
+                flat++;
+                ArtModel[] body = NpcArt.BuildBody(archetype, NpcKit.OnFoot);
+                foreach (NpcGesture gesture in Gestures)
+                foreach (float look in new[] { -1.2f, 0f, 1.2f })
+                {
+                    NpcPose pose = Solve(new NpcPoseInput
+                    {
+                        Style = NpcStyle.OnFoot, Lie = 1f, Gesture = gesture, GestureWeight = 1f, GestureSide = 1f, LookYaw = look, Time = 0.4f
+                    });
+                    string what = $"{archetype} {gesture} look {look}";
+                    CheckLimbs(pose, what);
+                    Assert.AreEqual(0f, Lowest(pose, body, v => v, out string where), 0.05f, what + ": " + where);
+                    Assert.Less(P(pose, NpcBone.Head).Z, P(pose, NpcBone.Torso).Z - 0.4f, what + ": the head toward -Z");
+                    Assert.Greater(P(pose, NpcBone.FootL).Z, P(pose, NpcBone.Torso).Z + 0.5f, what + ": the boots toward +Z");
+                    Assert.Greater(pose.Front[(int)NpcBone.Torso].Y, 0.99f, what + ": the chest up");
+                    if (look == 0f) Assert.Greater(pose.Front[(int)NpcBone.Head].Y, 0.9f, what + ": and the face");
+                    Assert.Less(P(pose, NpcBone.ShinL).Y, 0.35f, what + ": flat enough for a blanket");
+
+                    // It fits the bed the constants promise
+                    Assert.GreaterOrEqual(P(pose, NpcBone.Head).Z - 2f * NpcRig.HeadRadius, -NpcPose.LieHead - 0.03f, what);
+                    Assert.LessOrEqual(P(pose, NpcBone.FootL).Z + NpcPose.SitAnkleHeight, NpcPose.LieFeet + 0.01f, what);
+                }
+            }
+            Assert.GreaterOrEqual(flat, 10);
+
+            // A wave goes up off the bed; LookYaw turns the face toward +X
+            NpcPose waving = Solve(new NpcPoseInput { Style = NpcStyle.OnFoot, Lie = 1f, Gesture = NpcGesture.Wave, GestureWeight = 1f, GestureSide = 1f });
+            Assert.Greater(Hand(waving, false).Y, 0.45f);
+            NpcPose looking = Solve(new NpcPoseInput { Style = NpcStyle.OnFoot, Lie = 1f, LookYaw = 1f });
+            Assert.Greater(looking.Front[(int)NpcBone.Head].X, 0.6f);
+        }
+
+        [Test]
+        public void OnFoot_GettingUpAndDown_KeepsEveryLimbWhole()
+        {
+            foreach (float part in new[] { 0f, 0.25f, 0.5f, 0.75f, 1f })
+            foreach (float walk in new[] { 0f, 1f })
+            {
+                CheckLimbs(Solve(new NpcPoseInput { Style = NpcStyle.OnFoot, Sit = part, Walk = walk, Stride = 2f }), "sit " + part);
+                CheckLimbs(Solve(new NpcPoseInput { Style = NpcStyle.OnFoot, Down = part, Walk = walk, Stride = 2f }), "down " + part);
+                CheckLimbs(Solve(new NpcPoseInput { Style = NpcStyle.OnFoot, Lie = part, Walk = walk, Stride = 2f }), "lie " + part);
+                CheckLimbs(Solve(new NpcPoseInput { Style = NpcStyle.OnFoot, Down = 1f, Lie = part }), "down to lying " + part);
+            }
+        }
+
+        [Test]
+        public void TheWobblyBeginner_FlapsItsArms_AndIsNeverStill()
+        {
+            var calm = new NpcPoseInput { Style = NpcStyle.Skier, Crouch = 0.3f };
+            var shaky = new NpcPoseInput { Style = NpcStyle.Skier, Crouch = 0.3f, Wobble = 1f };
+            float highest = 0f, lowest = 9f, left = 9f, right = -9f;
+            for (int i = 0; i < 120; i++)
+            {
+                calm.Time = shaky.Time = i / 30f;
+                NpcPose steady = Solve(calm), wobbling = Solve(shaky);
+                Assert.Greater(Hand(wobbling, false).X - Hand(wobbling, true).X, Hand(steady, false).X - Hand(steady, true).X + 0.3f, "arms out wide");
+                highest = Math.Max(highest, Hand(wobbling, false).Y);
+                lowest = Math.Min(lowest, Hand(wobbling, false).Y);
+                left = Math.Min(left, P(wobbling, NpcBone.Head).X);
+                right = Math.Max(right, P(wobbling, NpcBone.Head).X);
+            }
+            Assert.Greater(highest - lowest, 0.15f, "the hands go up and down");
+            Assert.Greater(right - left, 0.08f, "the head goes from side to side");
+
+            // The tips are nearer each other than the boots: a snowplow
+            NpcPose plow = Solve(shaky);
+            Assert.Greater(FrontX(plow, NpcBone.FootL), 0.05f);
+            Assert.Less(FrontX(plow, NpcBone.FootR), -0.05f);
+        }
+
+        private static float FrontX(NpcPose pose, NpcBone bone) => pose.Front[(int)bone].X;
     }
 }

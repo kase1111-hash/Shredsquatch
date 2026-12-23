@@ -184,7 +184,7 @@ namespace Shredsquatch.Core
         /// <summary>Every rider outfit, in enum order (RiderSkins[(int)type] is that type).</summary>
         public static readonly RiderSkinDefinition[] RiderSkins =
         {
-            new RiderSkinDefinition(RiderSkinType.Classic, "Classic", 0f, "The orange jacket. Throws snowballs."),
+            new RiderSkinDefinition(RiderSkinType.Classic, "Classic", 0f, "The jacket and pants you pick. Throws snowballs."),
             new RiderSkinDefinition(RiderSkinType.ToySoldier, "Toy Soldier", 0f,
                 "Plastic from helmet to base. Fires pellets in its colour.", shootsPellets: true, usesToyColor: true),
             new RiderSkinDefinition(RiderSkinType.SpikyMerc, "Spiky Merc", 0f, "Big hair, bigger blade. Throws snowballs."),

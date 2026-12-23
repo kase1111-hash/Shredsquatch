@@ -189,9 +189,12 @@ namespace Shredsquatch.Tests.PlayMode
             Assert.AreEqual(1, right, "the rim hold presses a right carve once");
             Assert.AreEqual(0, left);
             Assert.IsFalse(_input.EdgeRightHeld, "no bumper is held on touch (no rodeo)");
+            Assert.AreEqual(0, _input.BumperHeld);
+            Assert.AreEqual(1, _input.CarveHeld, "but the carve is, while the thumb is out");
 
             EndTouch(5, rim, queueEventOnly: true);
             yield return null;
+            Assert.AreEqual(0, _input.CarveHeld, "lifted: let go");
         }
 
         [UnityTest]
@@ -246,11 +249,37 @@ namespace Shredsquatch.Tests.PlayMode
             ControlScheme.SetTouch(false);
             Press(_mouse.leftButton, queueEventOnly: true);
             yield return null;
-            Assert.IsTrue(_input.ThrowPressed);
+            Assert.IsTrue(_input.ThrowStarted);
             Assert.IsTrue(_input.ThrowHeld);
 
             Release(_mouse.leftButton, queueEventOnly: true);
             yield return null;
+            Assert.IsTrue(_input.ThrowPressed, "a snowball goes as it is let go");
+        }
+
+        [UnityTest]
+        public IEnumerator TheThrowButton_ThrowsOnTheLift_HarderTheLongerItWasHeld()
+        {
+            Vector2 at = PixelCentre(TouchLayout.Throw);
+            BeginTouch(6, at, queueEventOnly: true);
+            yield return null;
+            EndTouch(6, at, queueEventOnly: true);
+            yield return null;
+            Assert.IsTrue(_input.ThrowPressed);
+            Assert.Less(_input.ThrowStrength, 0.1f, "a tap");
+
+            BeginTouch(7, at, queueEventOnly: true);
+            float until = Time.unscaledTime + 0.8f;
+            while (Time.unscaledTime < until)
+            {
+                yield return null;
+                Assert.IsFalse(_input.ThrowPressed, "it waits for the lift");
+            }
+            Assert.IsTrue(_input.ThrowCharging);
+            EndTouch(7, at, queueEventOnly: true);
+            yield return null;
+            Assert.IsTrue(_input.ThrowPressed);
+            Assert.AreEqual(1f, _input.ThrowStrength, 1e-3f, "held: a full throw");
         }
 
         [UnityTest]

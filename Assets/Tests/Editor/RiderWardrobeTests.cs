@@ -136,13 +136,56 @@ namespace Shredsquatch.Tests.Editor
             Assert.IsTrue(Wear(RiderLook.Classic));
         }
 
+        private Mesh Piece(string name) => _rig.Find(name).GetComponent<MeshFilter>().sharedMesh;
+
+        [Test]
+        public void Clothes_AreThePlayers_AndOnlyTheClassicRiderWearsThem()
+        {
+            Wear(RiderLook.Classic);
+            Assert.AreEqual(5, Wearing(GearSurface.Jacket), "the torso and both halves of either sleeve");
+            Assert.AreEqual(5, Wearing(GearSurface.Pants), "two legs and the seat");
+            Assert.AreEqual(3, Wearing(GearSurface.JacketTrim), "the ribbing, and either cuff");
+            Mesh body = Piece("Torso"), thigh = Piece("Thigh_L");
+
+            GearSettings.Jacket = JacketStyle.Puffer;
+            GearSettings.Pants = PantsStyle.Cargo;
+            Assert.IsTrue(_outfit.ClothesChanged);
+            Assert.IsTrue(Wear(RiderLook.Classic), "another jacket is something to put on");
+            Assert.IsFalse(_outfit.ClothesChanged);
+            Assert.IsFalse(Wear(RiderLook.Classic), "nothing more to do");
+            Assert.AreNotSame(body, Piece("Torso"));
+            Assert.AreNotSame(thigh, Piece("Thigh_L"));
+            Assert.AreNotSame(Piece("Thigh_L"), Piece("Thigh_R"), "a pocket on either outside");
+            Assert.AreEqual(5, Wearing(GearSurface.Jacket));
+            Assert.AreEqual(5, Wearing(GearSurface.Pants));
+            Assert.AreEqual(0, Wearing(GearSurface.JacketTrim), "its trim is in its cloth");
+
+            // A costume is a costume
+            Wear(RiderLook.LostHiker);
+            Assert.AreSame(body, Piece("Torso"));
+            Assert.AreSame(thigh, Piece("Thigh_L"));
+            Assert.AreEqual(0, Wearing(GearSurface.Jacket));
+            Assert.AreEqual(0, Wearing(GearSurface.Pants));
+            GearSettings.Jacket = JacketStyle.Zigzag;
+            Assert.IsFalse(_outfit.ClothesChanged, "nothing to him");
+
+            GearSettings.Jacket = JacketStyle.Classic;
+            GearSettings.Pants = PantsStyle.Classic;
+            Wear(RiderLook.Classic);
+            Assert.AreSame(body, Piece("Torso"));
+            Assert.AreEqual(3, Wearing(GearSurface.JacketTrim));
+        }
+
         [Test]
         public void AColour_OrADesign_IsNothingToPutOn()
         {
             Wear(RiderLook.Classic);
             GearSettings.SetColor(GearSlot.Straps, 0xFF2040);
             GearSettings.SetColor(GearSlot.Hat, 0x20FF40);
+            GearSettings.SetColor(GearSlot.Jacket, 0x2040FF);
+            GearSettings.SetColor(GearSlot.PantsTrim, 0xFFFFFF);
             Assert.IsFalse(_outfit.HatChanged);
+            Assert.IsFalse(_outfit.ClothesChanged);
             Assert.IsFalse(Wear(RiderLook.Classic));
         }
 
@@ -218,6 +261,19 @@ namespace Shredsquatch.Tests.Editor
                     GearSettings.Hat = hat;
                     Wear(look);
                     AssertDraws(43, 10200, look + " in " + hat);
+                }
+            }
+
+            // Every jacket and pair of pants, under the hat with the most to it
+            GearSettings.Hat = HatStyle.EarFlap;
+            foreach (JacketDefinition jacket in Gear.Jackets)
+            {
+                foreach (PantsDefinition pants in Gear.Pants)
+                {
+                    GearSettings.Jacket = jacket.Type;
+                    GearSettings.Pants = pants.Type;
+                    Wear(RiderLook.Classic);
+                    AssertDraws(43, 10200, jacket.Name + " and " + pants.Name);
                 }
             }
         }

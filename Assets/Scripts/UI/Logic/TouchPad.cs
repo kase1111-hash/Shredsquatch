@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Shredsquatch.Player;
+using Shredsquatch.Throwing;
 using Shredsquatch.UI.Layout;
 
 namespace Shredsquatch.UI
@@ -55,6 +56,7 @@ namespace Shredsquatch.UI
         // come back inside CarveRelease (or lift) before it can start another, and a thumb still
         // out at the rim when the board lands, or while a deep carve is on, has to come back in
         // first too (so steering out to the far rim ends a carve rather than starting another).
+        // The carve lasts while the stick stays out past CarveRelease that way, as a bumper held.
         // FullLock above is only how hard the stick steers; this rim is the carve's own line.
         public const float CarveRim = 0.9f;
         public const float CarveRelease = 0.7f;
@@ -99,6 +101,7 @@ namespace Shredsquatch.UI
             public float StartX, StartY;    // where it landed
             public bool Aiming;             // a finger on THROW dragged far enough to aim
             public bool Pellets;            // a finger on THROW that went down while the rider shoots pellets
+            public float Held;              // how long a finger has been on THROW (s): the snowball's strength
         }
 
         private readonly List<Finger> _fingers = new List<Finger>();
@@ -149,12 +152,13 @@ namespace Shredsquatch.UI
         private bool _throwPressed;     // pellets: a finger went down on THROW
         private bool _throwLifted;      // snowballs: a finger came up off THROW, which throws
         private bool _throwLiftedAiming;
+        private float _throwLiftedHeld; // how long the finger that came up had been on THROW (s)
         private bool _viewToggled;
         private bool _pauseTapped;
         private float _lookYaw;
         private float _lookPitch;
 
-        /// <summary>What the overlay should draw after the last Step (JumpCharge is left for the caller).</summary>
+        /// <summary>What the overlay should draw after the last Step.</summary>
         public TouchPadView View { get; private set; }
 
         /// <summary>The pause button went down in the last Step.</summary>
@@ -253,6 +257,7 @@ namespace Shredsquatch.UI
             finger.Y = finger.StartY = y;
             finger.Aiming = false;
             finger.Pellets = _pellets;
+            finger.Held = 0f;
             _fingers.Add(finger);
 
             // A finger landing while the controls are off is ignored until it lifts
@@ -375,6 +380,7 @@ namespace Shredsquatch.UI
                     {
                         _throwLifted = true;
                         _throwLiftedAiming |= finger.Aiming;
+                        _throwLiftedHeld = finger.Held;
                     }
                     break;
 
@@ -398,7 +404,10 @@ namespace Shredsquatch.UI
         /// <summary>
         /// Everything the fingers asked for since the last Step, for PlayerInput this frame. Also
         /// updates View and PauseTapped. dt is the frame's length in seconds (the stick's hold at
-        /// the rim for a deep carve is timed by it; presses and lifts are counted, not held for).
+        /// the rim for a deep carve and a finger on THROW are timed by it; presses and lifts are
+        /// counted, not held for). A snowball goes on the lift however long the finger stayed, the
+        /// harder the longer it did (ThrowCharge), so holding THROW and dragging to aim never lets
+        /// one go early.
         /// deepCarving is SnowboardPhysics.DeepCarving: while a deep carve is on, the stick's rim
         /// hold (TouchCommands.CarvePressed) stays spent until the stick comes back inside
         /// CarveRelease, so steering out to the far rim ends the carve rather than starting another.
@@ -439,6 +448,8 @@ namespace Shredsquatch.UI
 
             bool aiming = _throw != null && _throw.Aiming;
             bool pelletsHeld = _throw != null && _throw.Pellets;
+            bool charging = _throw != null && !_throw.Pellets;
+            if (charging) _throw.Held += ThrowCharge.Seconds(dt);
 
             var commands = new TouchCommands
             {
@@ -456,9 +467,12 @@ namespace Shredsquatch.UI
                 // Snowballs go on the lift, steady if the finger was aiming; pellets fire while held
                 ThrowPressed = _throwPressed || _throwLifted,
                 ThrowHeld = pelletsHeld || _throwLifted,
+                ThrowStrength = _throwLifted ? ThrowCharge.Strength(_throwLiftedHeld) : 1f,
+                ThrowCharging = charging,
                 AimHeld = aiming || _throwLiftedAiming,
                 ViewToggled = _viewToggled,
-                CarvePressed = carve
+                CarvePressed = carve,
+                CarveHeld = Math.Abs(vx) >= CarveRelease ? Math.Sign(vx) : 0
             };
 
             if (_airborne && _stick != null)
@@ -663,6 +677,7 @@ namespace Shredsquatch.UI
             _throwPressed = false;
             _throwLifted = false;
             _throwLiftedAiming = false;
+            _throwLiftedHeld = 0f;
             _viewToggled = false;
             _pauseTapped = false;
             _lookYaw = 0f;

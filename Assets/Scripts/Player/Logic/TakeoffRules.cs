@@ -99,17 +99,6 @@ namespace Shredsquatch.Player
         }
 
         /// <summary>
-        /// How far through the takeoff zone a rider timeToLip seconds from the lip is: 0 at its entry
-        /// (Window seconds out), 1 at the lip; -1 outside it (further out, or no zone: +Infinity).
-        /// </summary>
-        public static float ZoneShare(float timeToLip)
-        {
-            if (!(timeToLip <= Window)) return -1f;
-            if (timeToLip <= 0f) return 1f;
-            return 1f - timeToLip / Window;
-        }
-
-        /// <summary>
         /// The lime band's length on a deck deckSlopeLength long: BandShare of it, held to
         /// BandMin..BandMax, and never longer than the deck left uphill of the lip stripe.
         /// </summary>

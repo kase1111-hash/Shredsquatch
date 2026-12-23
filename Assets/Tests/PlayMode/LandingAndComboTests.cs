@@ -165,12 +165,12 @@ namespace Shredsquatch.Tests.PlayMode
         {
             yield return Ready();
 
-            // About 0.8 s of air; D held 6 frames turns the rider about 36 degrees (30-42 with a frame either way)
+            // About 0.8 s of air; D held 8 frames turns the rider about 36 degrees (31-41 with a frame either way)
             _physics.ApplyJumpForce(8f);
             yield return Until(() => _tricks.IsAirborne, 0.2f);
             Assert.IsTrue(_tricks.IsAirborne, "a launch is trick air at once");
             Press(_keyboard.dKey, queueEventOnly: true);
-            yield return Frames(6);
+            yield return Frames(8);
             Release(_keyboard.dKey, queueEventOnly: true);
             yield return null;
             float air = _physics.CurrentSpeedKmh;   // the speed holds in the air
@@ -229,7 +229,7 @@ namespace Shredsquatch.Tests.PlayMode
         {
             yield return Ready();
 
-            _physics.ApplyJumpForce(12f);
+            _physics.ApplyJumpForce(14.5f);   // about 1.4 s of air: a turn takes 1.25 s
             yield return Until(() => _tricks.IsAirborne, 0.2f);
             Assert.IsTrue(_tricks.IsAirborne, "a launch is trick air at once");
             Press(_keyboard[Key.E], queueEventOnly: true);
@@ -255,7 +255,7 @@ namespace Shredsquatch.Tests.PlayMode
             // W held on the snow tucks; held through the take-off it does not flip
             Press(_keyboard.wKey, queueEventOnly: true);
             yield return Frames(5);
-            _physics.ApplyJumpForce(14f);   // about 1.4 s of air
+            _physics.ApplyJumpForce(18f);   // about 1.8 s of air
             for (int i = 0; i < 20; i++)
             {
                 yield return null;
@@ -317,13 +317,13 @@ namespace Shredsquatch.Tests.PlayMode
         }
 
         /// <summary>
-        /// One flip on key: about 1.2 s of air, a tap held 6 frames once the air has begun, then the
+        /// One flip on key: about 1.4 s of air, a tap held 6 frames once the air has begun, then the
         /// landing and one frame more. _airSpeed is the board's speed on the air's last frame.
         /// </summary>
         private IEnumerator Flip(KeyControl key)
         {
             int landingsBefore = _landings;
-            _physics.ApplyJumpForce(12f);
+            _physics.ApplyJumpForce(14.5f);
             yield return Until(() => _tricks.IsAirborne, 0.2f);
             Assert.IsTrue(_tricks.IsAirborne, "a launch is trick air at once");
             Press(key, queueEventOnly: true);

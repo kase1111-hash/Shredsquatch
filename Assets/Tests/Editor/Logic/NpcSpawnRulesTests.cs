@@ -77,11 +77,12 @@ namespace Shredsquatch.Tests.Editor
                 Assert.LessOrEqual(count, NpcSpawnRules.MaxActive);
                 previous = count;
             }
-            Assert.AreEqual(4, NpcSpawnRules.MaxActive);
+            Assert.AreEqual(7, NpcSpawnRules.MaxActive);
             Assert.AreEqual(NpcSpawnRules.MaxActive, previous);
+            Assert.AreEqual(3, NpcSpawnRules.DesiredCount(300f));
+            Assert.AreEqual(5, NpcSpawnRules.DesiredCount(1500f));
 
-            // No roaming rider in the high country, all the way down the course: there only the
-            // business mogul rides, placed by the director in each mogul section
+            // The mountain's own count stops at the glacier; the high country's zones have theirs (NpcZones)
             for (float z = NpcSpawnRules.StopZ - 39f; z <= 40000f; z += 50f)
             {
                 Assert.AreEqual(0, NpcSpawnRules.DesiredCount(z), "at " + z);
@@ -89,25 +90,25 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
-        public void Riders_ComeFromAhead_80To200m_OrFromCloseBehind()
+        public void Riders_ComeFromAhead_80To300m_OrFromCloseBehind()
         {
             for (int r = 0; r <= 100; r++)
             {
                 double roll = r / 100.0;
                 float ahead = NpcSpawnRules.SpawnZ(1000f, false, NpcSpawnRules.AheadMin, NpcSpawnRules.AheadMax, roll) - 1000f;
-                Assert.That(ahead, Is.InRange(80f, 200f));
+                Assert.That(ahead, Is.InRange(80f, 300f));
 
                 float behind = 1000f - NpcSpawnRules.SpawnZ(1000f, true, NpcSpawnRules.AheadMin, NpcSpawnRules.AheadMax, roll);
                 Assert.That(behind, Is.InRange(NpcSpawnRules.BehindMin, NpcSpawnRules.BehindMax));
                 Assert.Greater(behind, 30f, "out of the camera's view behind the rider");
 
-                // A narrowed or nonsense window still lands within 80-200 m
+                // A narrowed or nonsense window still lands within 80-300 m
                 float fogged = NpcSpawnRules.SpawnZ(1000f, false, 150f, 200f, roll) - 1000f;
                 Assert.That(fogged, Is.InRange(150f, 200f));
-                float odd = NpcSpawnRules.SpawnZ(1000f, false, 260f, 90f, roll) - 1000f;
-                Assert.That(odd, Is.InRange(80f, 200f));
+                float odd = NpcSpawnRules.SpawnZ(1000f, false, 360f, 90f, roll) - 1000f;
+                Assert.That(odd, Is.InRange(80f, 300f));
                 float wild = NpcSpawnRules.SpawnZ(1000f, false, -50f, 900f, roll) - 1000f;
-                Assert.That(wild, Is.InRange(80f, 200f));
+                Assert.That(wild, Is.InRange(80f, 300f));
             }
 
             float atZero = NpcSpawnRules.SpawnZ(1000f, false, 80f, 200f, double.NaN) - 1000f;
@@ -140,7 +141,7 @@ namespace Shredsquatch.Tests.Editor
             Assert.IsTrue(NpcSpawnRules.FoggedAheadWindow(30f, out min, out max));
             Assert.AreEqual(NpcSpawnRules.AheadMin, min, "never nearer than 80 m");
 
-            Assert.IsFalse(NpcSpawnRules.FoggedAheadWindow(260f, out _, out _), "clear day: the fog hides nothing in range");
+            Assert.IsFalse(NpcSpawnRules.FoggedAheadWindow(360f, out _, out _), "clear day: the fog hides nothing in range");
         }
 
         [Test]
@@ -212,10 +213,92 @@ namespace Shredsquatch.Tests.Editor
             Assert.IsFalse(NpcSpawnRules.CanWarmUp(true, NpcSpawnRules.StartZ), "riders start joining");
             Assert.IsFalse(NpcSpawnRules.CanWarmUp(true, 2000f));
 
-            // Never while a rider might be placed: building one would hitch the frame it joins in
-            for (float z = -100f; z <= NpcSpawnRules.LimitZ + 100f; z += 25f)
+            // Never while a rider might be placed, in the high country either: building one would hitch the
+            // frame it joins in
+            for (float z = -100f; z <= CourseMap.HighCountryZ + 2 * CourseMap.CycleLength; z += 25f)
             {
-                if (NpcSpawnRules.CanWarmUp(true, z)) Assert.AreEqual(0, NpcSpawnRules.DesiredCount(z), $"z {z}");
+                if (NpcSpawnRules.CanWarmUp(true, z)) Assert.AreEqual(0, NpcSpawnRules.DesiredOnCourse(z), $"z {z}");
+            }
+        }
+
+        [Test]
+        public void APhone_HasFewerRiders_ButNeverNone()
+        {
+            Assert.AreEqual(5, NpcSpawnRules.MaxActiveLight);
+            bool fewer = false;
+            for (double z = -100; z <= CourseMap.HighCountryZ + 2 * CourseMap.CycleLength; z += 20)
+            {
+                int full = NpcSpawnRules.DesiredOnCourse(z);
+                int light = NpcSpawnRules.DesiredOnCourse(z, NpcSpawnRules.MaxActiveLight);
+                Assert.LessOrEqual(full, NpcSpawnRules.MaxActive, "at " + z);
+                Assert.LessOrEqual(light, Math.Min(full, NpcSpawnRules.MaxActiveLight), "at " + z);
+                Assert.AreEqual(full > 0, light > 0, "at " + z);
+                fewer |= light < full;
+            }
+            Assert.IsTrue(fewer);
+        }
+
+        [Test]
+        public void TheMogulAndThePatrol_HavePlacesNoCrowdCanTake()
+        {
+            // The slope rolls for places 0 .. MaxActive - 1 only
+            Assert.AreEqual(NpcSpawnRules.MaxActive, NpcSpawnRules.MogulSlot);
+            Assert.AreEqual(1, NpcSpawnRules.MogulSlots);
+            Assert.AreEqual(NpcSpawnRules.MogulSlot + 1, NpcSpawnRules.FirstPatrolSlot);
+            Assert.AreEqual(NpcSpawnRules.Slots, NpcSpawnRules.FirstPatrolSlot + NpcSpawnRules.PatrolSlots);
+            // One riding and one at a post at the same time, on a phone too
+            Assert.That(NpcSpawnRules.PatrolSlotsLight, Is.InRange(2, NpcSpawnRules.PatrolSlots));
+        }
+
+        [Test]
+        public void InTheHighCountry_RidersArePlacedOnlyInTheZones_WithRoomToRide()
+        {
+            int zones = 0;
+            for (int cycle = 0; cycle < 3; cycle++)
+            {
+                foreach (CourseSection section in Enum.GetValues(typeof(CourseSection)))
+                {
+                    if (section == CourseSection.Mountain) continue;
+                    double start = CourseMap.SectionStart(section, cycle), end = CourseMap.SectionEnd(section, cycle);
+                    bool rides = NpcZones.Count(section) > 0;
+                    if (rides) zones++;
+                    for (double z = start; z < end; z += 5)
+                    {
+                        bool ahead = NpcSpawnRules.TryPlace(z, false, out float stopZ, out float topSpeed);
+                        bool behind = NpcSpawnRules.TryPlace(z, true, out _, out _);
+                        string what = section + " " + cycle + " at " + (z - start);
+                        if (!rides) Assert.IsFalse(ahead || behind, what);
+                        if (behind) Assert.AreEqual(CourseSection.Moguls, section, what + ": only there is room to pass");
+                        if (!ahead) continue;
+
+                        Assert.Greater(z, start, what);
+                        Assert.LessOrEqual(stopZ, end - NpcZones.StopShort + 0.5, what + ": pulls up in its own section");
+                        Assert.GreaterOrEqual(stopZ - z, NpcSpawnRules.AheadRoom - 0.5, what);
+                        Assert.That(topSpeed, Is.InRange(NpcSteering.MinSpeed, NpcSteering.MaxSpeed), what);
+                    }
+                    if (rides) Assert.IsTrue(NpcSpawnRules.TryPlace((start + end) / 2, false, out _, out _), section + ": there is a place");
+                }
+            }
+            Assert.AreEqual(15, zones, "five sections of the high country, three times over");
+
+            // Above it, as before
+            Assert.IsTrue(NpcSpawnRules.TryPlace(2000, false, out float stop, out float top));
+            Assert.AreEqual(NpcSpawnRules.StopZ, stop);
+            Assert.AreEqual(NpcSteering.MaxSpeed, top);
+            Assert.IsFalse(NpcSpawnRules.TryPlace(NpcSpawnRules.StopZ - 10, false, out _, out _));
+        }
+
+        [Test]
+        public void RidersFarAhead_WaitForThePlayer()
+        {
+            Assert.AreEqual(1f, NpcSpawnRules.WaitFactor(-50f));
+            Assert.AreEqual(1f, NpcSpawnRules.WaitFactor(NpcSpawnRules.WaitFrom));
+            Assert.AreEqual(1f - NpcSpawnRules.WaitMost, NpcSpawnRules.WaitFactor(NpcSpawnRules.WaitFull), 1e-4f);
+            Assert.AreEqual(1f - NpcSpawnRules.WaitMost, NpcSpawnRules.WaitFactor(5000f), 1e-4f);
+            Assert.AreEqual(1f, NpcSpawnRules.WaitFactor(float.NaN));
+            for (float a = 0f; a < 300f; a += 5f)
+            {
+                Assert.LessOrEqual(NpcSpawnRules.WaitFactor(a + 5f), NpcSpawnRules.WaitFactor(a), "slower the further ahead");
             }
         }
     }

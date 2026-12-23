@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using NUnit.Framework;
 using Shredsquatch.Core;
 using Shredsquatch.Player;
@@ -12,7 +13,8 @@ namespace Shredsquatch.Tests.Editor
     /// Whole runs to 100 km, ridden by models of four riders against the real chase (ChaseRules,
     /// ChaseCycle), the real board (BoardSpeed) and the real wipeouts (WipeoutRules): a hundred
     /// kilometres can be done, needs skill, and a rider who falls a lot is caught well before.
-    /// Each run is the same every time (its seed), and they take a few seconds together.
+    /// Hard hunts from close all the way and takes the second of two close falls, Easy lets nearly
+    /// everybody through. Each run is the same every time (its seed), and they take some ten seconds together.
     /// </summary>
     [TestFixture]
     public class ChaseLongRunTests
@@ -27,6 +29,7 @@ namespace Shredsquatch.Tests.Editor
 
         private sealed class Rider
         {
+            public double[] FallAt = Array.Empty<double>();     // km, besides those by the clock
             public double Tuck = 1.0;       // the share of the time in a tuck
             public double Weave;            // degrees off the fall line
             public double FallEvery;        // seconds, 0 for never
@@ -76,6 +79,45 @@ namespace Shredsquatch.Tests.Editor
             }
         }
 
+        [Test]
+        public void OnHard_ItIsCloseAllTheWay_AndCanStillBeBeaten()
+        {
+            foreach (Slope slope in Slopes())
+            {
+                Assert.Greater(Ride(Flawless, 1, slope, ChaseTuning.Hard), 100.0);
+                Assert.That(Share(Expert, slope, ChaseTuning.Hard), Is.InRange(0.7, 0.99));
+                Assert.Less(Share(Good, slope, ChaseTuning.Hard), 0.5, "more often than not on Normal");
+                Assert.Less(MedianKm(Average, slope, ChaseTuning.Hard), MedianKm(Average, slope));
+
+                double near = MedianGap(Expert, slope, ChaseTuning.Hard);
+                Assert.That(near, Is.InRange(120.0, 240.0));
+                Assert.Less(near, 0.6 * MedianGap(Expert, slope, ChaseTuning.Normal));
+            }
+        }
+
+        [Test]
+        public void OnHard_OneFallIsSurvived_AndASecondCloseBehindItIsTheEnd()
+        {
+            // Not on a lodge's flat, where the ride goes indoors: this model has no lodges
+            foreach (double km in new[] { 8.0, 15.0, 30.0, 45.0, 60.0, 75.0, 88.0, 95.0 })
+            {
+                var once = new Rider { FallAt = new[] { km } };
+                var twice = new Rider { FallAt = new[] { km, km + 0.3 } };
+                Assert.Greater(Ride(once, 3, CourseMap.Grade, ChaseTuning.Hard), 100.0, "a fall at " + km);
+                if (km > 40.0) Assert.Less(Ride(twice, 3, CourseMap.Grade, ChaseTuning.Hard), km + 5.0, "two at " + km);
+            }
+        }
+
+        [Test]
+        public void OnEasy_AGoodRiderIsHardlyEverCaught()
+        {
+            foreach (Slope slope in Slopes())
+            {
+                Assert.GreaterOrEqual(Share(Good, slope, ChaseTuning.Easy), 0.9);
+                Assert.Greater(MedianKm(Average, slope, ChaseTuning.Easy), 1.4 * MedianKm(Average, slope));
+            }
+        }
+
         /// <summary>The course's own grades, and a harder one: 0.42 and 0.45 drops between the rest, and flats of 0.08.</summary>
         private static Slope[] Slopes()
         {
@@ -100,27 +142,46 @@ namespace Shredsquatch.Tests.Editor
             return 0.23 + (Grades[i] - 0.23) * ease;
         }
 
-        private static double Share(Rider rider, Slope slope)
+        private static double Share(Rider rider, Slope slope, ChaseTuning tuning = null)
         {
             int done = 0;
             for (int seed = 1; seed <= Seeds; seed++)
             {
-                if (Ride(rider, seed, slope) > 100.0) done++;
+                if (Ride(rider, seed, slope, tuning) > 100.0) done++;
             }
             return done / (double)Seeds;
         }
 
-        /// <summary>One run: how far it got (km), the end of the course or where it was caught.</summary>
-        private static double Ride(Rider who, int seed, Slope slope)
+        private static double MedianKm(Rider rider, Slope slope, ChaseTuning tuning = null)
         {
+            var km = new double[Seeds];
+            for (int i = 0; i < Seeds; i++) km[i] = Ride(rider, i + 1, slope, tuning);
+            Array.Sort(km);
+            return km[Seeds / 2];
+        }
+
+        /// <summary>The gap (m) there is more of the hunt spent inside than beyond.</summary>
+        private static double MedianGap(Rider rider, Slope slope, ChaseTuning tuning)
+        {
+            var gaps = new List<float>();
+            for (int seed = 1; seed <= 3; seed++) Ride(rider, seed, slope, tuning, gaps);
+            gaps.Sort();
+            return gaps[gaps.Count / 2];
+        }
+
+        /// <summary>One run: how far it got (km), the end of the course or where it was caught. Notes the gap of every hunting frame.</summary>
+        private static double Ride(Rider who, int seed, Slope slope, ChaseTuning tuning = null, List<float> gaps = null)
+        {
+            tuning ??= ChaseTuning.Normal;
+            int falls = 0;
             var rng = new Random(seed);
             double Next(double every) => every <= 0.0 ? 1e18 : -Math.Log(1.0 - rng.NextDouble()) * every;
 
-            var cycle = new ChaseCycle(seed);
+            var cycle = new ChaseCycle(seed, tuning);
             cycle.Begin();
             double rider = StartZ;
             double sasquatch = StartZ - cycle.StartGap;
-            float chase = ChaseRules.Pace(5f, 0, cycle.StartGap, false, 0.23f);
+            float chase = ChaseRules.Pace(5f, 0, cycle.StartGap, false, 0.23f, tuning);
 
             float speed = 30f;
             float held = 120f * KmhToMs;
@@ -181,7 +242,9 @@ namespace Shredsquatch.Tests.Editor
                         held, gold ? SpeedPerks.GoldSkisScale : 1f, Dt, 1f);
                     rider += speed / (1f + grade * grade) * cosWeave * Dt;
 
-                    if (t > fall)
+                    bool planned = falls < who.FallAt.Length && km >= who.FallAt[falls];
+                    if (planned) falls++;
+                    if (t > fall || planned)
                     {
                         downFor = WipeoutRules.LockedSeconds(speed / KmhToMs);
                         fall = t + downFor + Next(who.FallEvery);
@@ -194,13 +257,14 @@ namespace Shredsquatch.Tests.Editor
                     if (cycle.Tick(Dt, 0f, down) == ChaseMoment.Respawned)
                     {
                         sasquatch = rider - cycle.StartGap;
-                        chase = ChaseRules.Pace(km, cycle.Generation, cycle.StartGap, false, grade);
+                        chase = ChaseRules.Pace(km, cycle.Generation, cycle.StartGap, false, grade, tuning);
                     }
                     continue;
                 }
 
                 float gap = (float)(rider - sasquatch);
-                float target = ChaseRules.Pace(km, cycle.Generation, gap, down, (float)slope(sasquatch));
+                gaps?.Add(gap);
+                float target = ChaseRules.Pace(km, cycle.Generation, gap, down, (float)slope(sasquatch), tuning);
                 if (repellent > 0f) target *= 0.5f;
 
                 // A snowball stuns it for a second, and not again for a few

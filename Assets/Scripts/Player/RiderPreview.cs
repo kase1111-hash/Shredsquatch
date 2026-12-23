@@ -59,6 +59,8 @@ namespace Shredsquatch.Player
         private static readonly Vector3 HeadCamera = new Vector3(0f, 0.16f, 1.05f);     // from the head
         private const float HeadTargetHeight = 0.05f;
         private const float CloseNearClip = 0.15f;
+        private static readonly Vector3 ClothesCamera = new Vector3(0f, 1.05f, 3.55f);
+        private const float ClothesTargetHeight = 0.93f;
 
         // The board alone stands on its tail, as far off as shows the whole of it
         private const float BoardHeight = 1f;
@@ -352,6 +354,7 @@ namespace Shredsquatch.Player
             // The head is followed as it turns (AimAtHead); the rest stays where it is
             if (alone) Aim(new Vector3(0f, BoardHeight, BoardDistance), new Vector3(0f, BoardHeight, 0f));
             else if (View == PreviewView.Feet) Aim(FeetCamera, new Vector3(0f, FeetTargetHeight, 0f));
+            else if (View == PreviewView.Clothes) Aim(ClothesCamera, new Vector3(0f, ClothesTargetHeight, 0f));
             else Aim(CameraPosition, CameraTarget);
         }
 
@@ -528,6 +531,9 @@ namespace Shredsquatch.Player
             ToyColorDefinition toy = Cosmetics.Toy(Cosmetics.Resolve(GameSettings.RiderColor));
             if (View != PreviewView.Rider && RiderOutfit.LookOf(skin) == RiderLook.ToySoldier) skin = RiderSkinType.Classic;
 
+            // Only one outfit wears the jacket and the pants that are being chosen
+            if (View == PreviewView.Clothes) skin = RiderSkinType.Classic;
+
             // Every settings change comes through here: a figure that cannot be dressed must not
             // take the settings screen down with it
             try
@@ -548,12 +554,15 @@ namespace Shredsquatch.Player
             }
         }
 
-        // Every frame while a colour is dragged: only another hat is something to put on
+        // Every frame while a colour is dragged: only another hat, jacket or pair of pants is something to put on
         private void HandleGearChanged()
         {
-            if (_outfit == null || _failed || !_outfit.HatChanged) return;
+            if (_outfit == null || _failed) return;
+
+            bool hat = _outfit.HatChanged;
+            if (!hat && !_outfit.ClothesChanged) return;
             Refresh();
-            if (!_failed) _outfit.KickHat(NewHatKick);
+            if (hat && !_failed) _outfit.KickHat(NewHatKick);
         }
 
         // Nothing on the stage casts or takes shadows: no shadow map is drawn for the preview
@@ -602,7 +611,7 @@ namespace Shredsquatch.Player
             _stand.localRotation = Quaternion.Euler(0f, _boardAngle + sway, 0f) * Quaternion.LookRotation(Vector3.up, Vector3.forward);
         }
 
-        // The rider at ease on his board, turning, for a look at his boots or his hat
+        // The rider at ease on his board, turning, for a look at his boots, his clothes or his hat
         private void Stand(float dt)
         {
             bool head = View == PreviewView.Head;

@@ -13,7 +13,6 @@ namespace Shredsquatch.Player
         private RailGrindController _railGrind;
 
         [Header("Jump Settings")]
-        [SerializeField] private float _baseJumpForce = 8f;
         [SerializeField] private float _chargeRate = 1f;
         [Tooltip("Ramp zones marked AutoLaunch (drops and cliffs) throw the rider at their lip without a button press.")]
         [SerializeField] private bool _autoLaunchOffLips = true;
@@ -22,8 +21,9 @@ namespace Shredsquatch.Player
         private float _chargeTime;
         private bool _isCharging;
 
-        // A jump released in a mogul hop or crest pop waits this long (s) for the board to meet the snow
-        private const float HopJumpWait = 0.35f;
+        // A jump released in a mogul hop or crest pop waits this long (s) for the board to meet the snow:
+        // the longest there are, at full speed, last just under it
+        private const float HopJumpWait = 0.5f;
         private float _hopReleaseAt = -1f;
         private float _airTime;
         private bool _wasGrounded;
@@ -66,7 +66,8 @@ namespace Shredsquatch.Player
         /// <summary>True when the last launch was a lip popping the rider with no jump press.</summary>
         public bool LastLaunchWasAuto { get; private set; }
         public bool IsCharging => _isCharging && _input.JumpHeld && _physics.IsGrounded;
-        public float ChargeProgress => IsCharging ? Mathf.Clamp01(_chargeTime / Constants.Jump.ChargeTimeMax) : 0f;
+        /// <summary>How big the jump would be if let go now (JumpRules.Share): 0 for a tap, 1 fully charged; 0 when not charging. The rider crouches this deep.</summary>
+        public float ChargeProgress => IsCharging ? JumpRules.Share(_chargeTime) : 0f;
 
         // The kicker takeoff (TakeoffRules): kickers no longer launch on their own; a jump timed
         // into the last moments before the lip pops at the lip.
@@ -90,9 +91,6 @@ namespace Shredsquatch.Player
         public float TakeoffTimeToLip => _takeoffZone != null && _takeoffMetres > 0f
             ? TakeoffRules.TimeToLip(_takeoffMetres, _takeoffClosing)
             : float.PositiveInfinity;
-
-        /// <summary>How far through the takeoff zone: 0 at its entry, 1 at the lip (from TakeoffTimeToLip / TakeoffRules.Window); -1 when not in a zone. The HUD's takeoff cue.</summary>
-        public float TakeoffZoneShare => InTakeoffZone ? TakeoffRules.ZoneShare(TakeoffTimeToLip) : -1f;
 
         /// <summary>In the trigger of a kicker, a lip or any other ramp that is still there.</summary>
         public bool IsInRampZone
@@ -118,6 +116,9 @@ namespace Shredsquatch.Player
         public event System.Action<float> OnJump;           // airtime potential
         public event System.Action<float, bool> OnLand;    // airtime, wasClean
         public event System.Action OnChargeStart;
+
+        /// <summary>The jump being held has reached its full height: raised once a charge.</summary>
+        public event System.Action OnChargeFull;
 
         /// <summary>A kicker takeoff fired (Early, Zone or Perfect); raised inside Launch just before OnJump.</summary>
         public event System.Action<TakeoffGrade> OnTakeoff;
@@ -254,19 +255,22 @@ namespace Shredsquatch.Player
             // Continue charging (also through a lip, where an auto-launch uses the charge)
             if (_isCharging && _input.JumpHeld)
             {
+                bool wasFull = _chargeTime >= Constants.Jump.ChargeTimeMax;
                 _chargeTime = Mathf.Min(_chargeTime + Time.deltaTime * _chargeRate, Constants.Jump.ChargeTimeMax);
+                if (!wasFull && _chargeTime >= Constants.Jump.ChargeTimeMax) OnChargeFull?.Invoke();
             }
 
             // Release jump
             if (_isCharging && _input.JumpReleased)
             {
-                if (CanJumpNow())
+                if (CanJumpNow() && !(hop && JumpRules.Share(_chargeTime) < 1f))
                 {
                     ReleaseJump();
                 }
                 else if (hop)
                 {
-                    // Released in a mogul hop: the jump waits for the touchdown
+                    // Released in a mogul hop: the jump waits for the touchdown. Just off the crest too, unless
+                    // it is a full one: a smaller jump is measured off the slope, and there is none in the air
                     _hopReleaseAt = Time.time;
                 }
                 else
@@ -293,18 +297,32 @@ namespace Shredsquatch.Player
         private void ExecuteJump()
         {
             RampType ramp = _currentRamp;
+            float charge01 = _chargeTime / Constants.Jump.ChargeTimeMax;
 
             // Ollie off a box: counts as a small bump so flips are allowed. The slide's exit grace counts
             // too: a Flat/Down box has no exit ramp, so the lock drops the moment the board leaves the deck,
             // while the grind still pays the ollie bonus for a release in that window.
             bool onBox = _physics.CurrentGrindSurface != null || (_railGrind != null && _railGrind.IsBoxGrinding);
-            if (ramp == RampType.None && onBox)
+            if (ramp == RampType.None)
             {
-                ramp = RampType.SmallBump;
+                LaunchPlain(onBox ? RampType.SmallBump : RampType.None, charge01);
+                return;
             }
 
-            float extra = ramp == _currentRamp ? _currentExtraHeight : 0f;
-            Launch(ramp, _chargeTime / Constants.Jump.ChargeTimeMax, false, extra);
+            Launch(ramp, charge01, false, _currentExtraHeight);
+        }
+
+        /// <summary>
+        /// A jump off the snow, a box or a rail (JumpRules): a tap hops over the slope, a hold jumps higher.
+        /// ramp only says what the jump counts as (a box's ollie is a small bump) and adds its bonus height.
+        /// </summary>
+        private void LaunchPlain(RampType ramp, float charge01)
+        {
+            float share = JumpRules.Share(charge01 * Constants.Jump.ChargeTimeMax);
+            float slope = _physics.SlopeRise;
+            float height = JumpRules.PlainHeight(share, GetRampBonus(ramp));
+            _physics.ApplyJumpForce(JumpRules.RiseSpeed(height, Gravity, slope, _physics.FaceRise, share), JumpRules.FollowedFall(slope, share));
+            Launched(ramp, height, false);
         }
 
         /// <summary>
@@ -384,7 +402,7 @@ namespace Shredsquatch.Player
         {
             Disarm();
             _launchGrade = TakeoffGrade.None;
-            Launch(RampType.None, charge01, false);
+            LaunchPlain(RampType.None, charge01);
         }
 
         /// <summary>
@@ -498,12 +516,11 @@ namespace Shredsquatch.Player
         }
 
         /// <summary>
-        /// The single launch path for button jumps, kicker takeoffs and lip auto-launches. A takeoff
+        /// The launch off a ramp: button jumps on one, kicker takeoffs and lip auto-launches. A takeoff
         /// pays bonusShare of the ramp's bonus height and speed boost, and scales the height by heightScale.
         /// </summary>
         private void Launch(RampType ramp, float charge01, bool auto, float extraHeight = 0f, float bonusShare = 1f, float heightScale = 1f)
         {
-            float gravity = Gravity;
             float jumpHeight = LaunchHeight(ramp, charge01, extraHeight, bonusShare, heightScale);
 
             // Speed boost goes first so the flight carries it
@@ -513,8 +530,13 @@ namespace Shredsquatch.Player
                 _physics.ApplyBoost(speedBoost / 3.6f); // Convert km/h to m/s
             }
 
-            _physics.ApplyJumpForce(Mathf.Sqrt(2f * gravity * jumpHeight)); // sqrt(2gh)
+            _physics.ApplyJumpForce(Mathf.Sqrt(2f * Gravity * jumpHeight)); // sqrt(2gh)
+            Launched(ramp, jumpHeight, auto);
+        }
 
+        /// <summary>What every launch, plain or off a ramp, does once the board has left.</summary>
+        private void Launched(RampType ramp, float jumpHeight, bool auto)
+        {
             _airTime = 0f;
             _isCharging = false;
             _chargeTime = 0f;
@@ -528,7 +550,7 @@ namespace Shredsquatch.Player
 
             _currentRamp = ramp;
             LastLaunchWasAuto = auto;
-            OnJump?.Invoke(EstimateAirTime(jumpHeight, gravity));
+            OnJump?.Invoke(EstimateAirTime(jumpHeight, Gravity));
 
             // Keep the zones still overlapped: Unity never re-sends OnTriggerEnter for a trigger the rider
             // didn't leave, so dropping them would leave a chute wall or kicker dead after landing in it.
@@ -541,7 +563,7 @@ namespace Shredsquatch.Player
         private float Gravity => _physics.Gravity > 0f ? _physics.Gravity : 20f;
 
         /// <summary>
-        /// Base height from flat ground plus bonusShare of the ramp bonus and any extra the lip's zone
+        /// Off a ramp: base height from flat ground plus bonusShare of the ramp bonus and any extra the lip's zone
         /// adds (cliffs launch bigger than drops of the same type), then the charge bonus (0 to 50%),
         /// then heightScale (a PERFECT POP's 10 %).
         /// </summary>
@@ -635,9 +657,39 @@ namespace Shredsquatch.Player
                 bool cleanLand = EvaluateLanding();
                 OnLand?.Invoke(_airTime, cleanLand);
                 _airTime = 0f;
+                BounceOffRoof();
             }
 
             _wasGrounded = _physics.IsGrounded;
+        }
+
+        // The springy roof (RoofDeck) last bounced off, where on it, and when
+        private Collider _bouncedOff;
+        private Vector3 _bouncedAt;
+        private float _bouncedTime;
+
+        /// <summary>
+        /// Down on a car's roof: thrown back up (BounceRules) once the landing has been judged, and only
+        /// if it was not a wipeout. The bounce is a free air: a trick off it counts.
+        /// </summary>
+        private void BounceOffRoof()
+        {
+            Collider roof = _physics.GroundCollider;
+            if (roof == null || _physics.MovementLocked || !_physics.IsGrounded || _physics.CurrentGrindSurface != null) return;
+
+            RoofDeck deck = RoofDeck.Of(roof);
+            if (deck == null || !(deck.Bounce > 0f)) return;
+
+            // Its place on the roof itself, which may be driving down the street
+            Vector3 at = roof.transform.InverseTransformPoint(transform.position);
+            if (!BounceRules.MayBounce(roof == _bouncedOff, Time.time - _bouncedTime, (at - _bouncedAt).magnitude)) return;
+
+            float up = deck.Bounce * BounceRules.Rebound(_physics.TouchdownFall);
+            if (!(up > 0f)) return;
+            _bouncedOff = roof;
+            _bouncedAt = at;
+            _bouncedTime = Time.time;
+            _physics.ApplyJumpForce(up);
         }
 
         private bool EvaluateLanding()

@@ -35,10 +35,22 @@ namespace Shredsquatch.Npc
         public float Phase;
 
         /// <summary>
-        /// Where the rider pulls up and stops, world z. 0 (unset) means NpcSpawnRules.StopZ (the roaming
-        /// riders, short of the glacier); the business mogul's is his section's MogulRules.StopZ.
+        /// Where the rider pulls up and stops, on the course. 0 (unset) means NpcSpawnRules.StopZ (the roaming
+        /// riders, short of the glacier); a rider in the high country stops at its zone's NpcZone.StopZ,
+        /// the business mogul at his section's MogulRules.StopZ.
         /// </summary>
         public float StopZ;
+
+        /// <summary>The fastest the rider may go, m/s; 0 (unset) means NpcSteering.MaxSpeed.</summary>
+        public float TopSpeed;
+
+        /// <summary>
+        /// A patroller posted at the top of a section (PatrolRules) stands where it is put, turned Heading
+        /// radians off the fall line, and warns whoever comes. Post is which section.
+        /// </summary>
+        public bool Posted;
+        public int Post;
+        public float Heading;
     }
 
     /// <summary>
@@ -47,7 +59,25 @@ namespace Shredsquatch.Npc
     /// </summary>
     public static class NpcSpawnRules
     {
-        public const int MaxActive = 4;
+        /// <summary>
+        /// The most roaming riders at once, and the most where the light tree line is drawn (phones, the
+        /// lowest quality level): each is a skinned mesh of a few surfaces.
+        /// </summary>
+        public const int MaxActive = 7;
+        public const int MaxActiveLight = 5;
+
+        /// <summary>
+        /// Places kept for those the slope does not roll for, so that no crowd of roaming riders ever
+        /// keeps them away: the business mogul's one, and the ski patrol's.
+        /// </summary>
+        public const int MogulSlots = 1;
+        public const int PatrolSlots = 2;
+        public const int PatrolSlotsLight = 2;
+
+        /// <summary>Every place there is: the roaming riders' first, then the mogul's, then the patrol's.</summary>
+        public const int Slots = MaxActive + MogulSlots + PatrolSlots;
+        public const int MogulSlot = MaxActive;
+        public const int FirstPatrolSlot = MogulSlot + MogulSlots;
 
         /// <summary>No riders before the player has come this far down.</summary>
         public const float StartZ = 300f;
@@ -62,7 +92,7 @@ namespace Shredsquatch.Npc
         public const float AheadRoom = 120f;
 
         public const float AheadMin = 80f;
-        public const float AheadMax = 200f;
+        public const float AheadMax = 300f;
         public const float BehindMin = 60f;
         public const float BehindMax = 110f;
 
@@ -86,16 +116,71 @@ namespace Shredsquatch.Npc
         /// <summary>A new rider keeps at least this far from the others.</summary>
         public const float MinGap = 30f;
 
+        /// <summary>The next rider joins this long after the last, seconds.</summary>
+        public const float GapMin = 2f;
+        public const float GapMax = 5f;
+
+        /// <summary>
+        /// Riders well ahead wait for the player: from WaitFrom metres ahead they ease off, up to
+        /// WaitMost slower at WaitFull, so the slope is a place the player catches people up on.
+        /// </summary>
+        public const float WaitFrom = 40f;
+        public const float WaitFull = 200f;
+        public const float WaitMost = 0.35f;
+
         /// <summary>The fog lets this fraction of a colour through where a new rider may appear.</summary>
         public const float HiddenTransmittance = 0.3f;
 
-        /// <summary>How many riders the slope wants at z: a couple at first, then up to MaxActive.</summary>
-        public static int DesiredCount(float playerZ)
+        /// <summary>
+        /// How many roaming riders the mountain above the high country wants at course z: a few at first, then up
+        /// to MaxActive, never more than most (MaxActive, or MaxActiveLight on a phone).
+        /// </summary>
+        public static int DesiredCount(float playerZ, int most = MaxActive)
         {
-            if (playerZ < StartZ || playerZ > StopZ - 40f) return 0;
-            if (playerZ < 1200f) return 2;
-            if (playerZ < 3000f) return 3;
-            return MaxActive;
+            if (!(playerZ >= StartZ) || playerZ > StopZ - 40f) return 0;
+            if (playerZ < 1200f) return Math.Min(3, most);
+            return Math.Min(playerZ < 3000f ? 5 : MaxActive, most);
+        }
+
+        /// <summary>
+        /// How many roaming riders the course wants round a player at course z, in the high country's
+        /// zones too (NpcZones). A phone has one fewer in a zone, never none.
+        /// </summary>
+        public static int DesiredOnCourse(double playerZ, int most = MaxActive)
+        {
+            if (playerZ < CourseMap.HighCountryZ - NpcZones.Approach) return DesiredCount((float)playerZ, most);
+            if (!NpcZones.TryGetZone(playerZ, out NpcZone zone) && !NpcZones.TryGetZone(playerZ + NpcZones.Approach, out zone)) return 0;
+            return most >= MaxActive ? zone.Count : Math.Max(1, zone.Count - 1);
+        }
+
+        /// <summary>
+        /// May a roaming rider be placed at course z, and where does it pull up? Above the high country
+        /// as IsValidSpawnZ; in the high country only in a zone, with AheadRoom before its end, and
+        /// from behind the player only where there is room to pass. topSpeed is the stretch's, m/s.
+        /// </summary>
+        public static bool TryPlace(double z, bool behind, out float stopZ, out float topSpeed)
+        {
+            stopZ = StopZ;
+            topSpeed = NpcSteering.MaxSpeed;
+            if (z < CourseMap.HighCountryZ) return IsValidSpawnZ((float)z, behind);
+            if (!NpcZones.TryGetZone(z, out NpcZone zone) || (behind && !zone.Overtaking)) return false;
+
+            stopZ = zone.StopZ;
+            topSpeed = zone.TopSpeed;
+            return z >= zone.Start + ZoneRoom && z <= stopZ - AheadRoom;
+        }
+
+        /// <summary>The first metres of a zone are left alone: its signs stand there.</summary>
+        public const float ZoneRoom = 20f;
+
+        /// <summary>
+        /// What a rider's speed is multiplied by for being ahead metres in front of the player: 1 up to
+        /// WaitFrom, then easing to 1 - WaitMost at WaitFull and beyond.
+        /// </summary>
+        public static float WaitFactor(float ahead)
+        {
+            if (!(ahead > WaitFrom)) return 1f;
+            return 1f - WaitMost * Math.Min(1f, (ahead - WaitFrom) / (WaitFull - WaitFrom));
         }
 
         /// <summary>
@@ -104,7 +189,7 @@ namespace Shredsquatch.Npc
         /// </summary>
         public static bool CanWarmUp(bool riding, float playerZ)
         {
-            return !riding || DesiredCount(playerZ) == 0;
+            return !riding || DesiredOnCourse(playerZ) == 0;
         }
 
         /// <summary>

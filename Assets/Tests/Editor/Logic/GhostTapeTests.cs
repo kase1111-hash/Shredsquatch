@@ -165,5 +165,37 @@ namespace Shredsquatch.Tests.Editor
             Assert.IsFalse(slow.Beats(quick));
             Assert.IsFalse(slow.Beats(slow));
         }
+
+        [Test]
+        public void FinishedRuns_AreComparedByTime_WhereverOnTheMatTheyEnded()
+        {
+            // The mat at the coffee counter is 24 m long: a touch further on along it is no better run
+            GhostTape quick = Ride(5000.0, t => 20.0), slower = Ride(5030.1, t => 19.9), further = Ride(5001.0, t => 20.0);
+            Assert.AreEqual(100000.0, quick.Metres, 1.0);
+            Assert.That(slower.Metres - quick.Metres, Is.InRange(50.0, 200.0));
+            slower = Ride((quick.Metres + 12.0) / 19.9, t => 19.9);
+            Assert.AreEqual(12.0, slower.Metres - quick.Metres, 1.0);
+            Assert.IsTrue(quick.Beats(slower), "12 m short of it and 25 s quicker");
+            Assert.IsFalse(slower.Beats(quick));
+
+            // As quick all the way: the further one after all
+            Assert.IsTrue(further.Beats(quick));
+            Assert.IsFalse(quick.Beats(further));
+
+            // Really further is better, however slow
+            GhostTape on = Ride((quick.Metres + 40.0) / 15.0, t => 15.0);
+            Assert.IsTrue(on.Beats(quick));
+            Assert.IsFalse(quick.Beats(on));
+        }
+
+        [Test]
+        public void ShortRuns_AreNotAllAsFar()
+        {
+            // 30 m of a finished run is nothing; of a spill at the top it is most of it
+            GhostTape spill = Ride(1.0, t => 20.0), longer = Ride(4.0, t => 11.0);
+            Assert.IsTrue(longer.Beats(spill));
+            Assert.IsFalse(spill.Beats(longer));
+            Assert.AreEqual(30.0, Ride(400.0, t => 20.0).SameEnd);
+        }
     }
 }

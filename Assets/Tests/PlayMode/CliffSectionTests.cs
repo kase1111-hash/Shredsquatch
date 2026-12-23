@@ -176,8 +176,16 @@ namespace Shredsquatch.Tests.PlayMode
 
             var solid = _chunk.GetComponentInChildren<CliffFieldSolid>(true);
             Assert.IsNotNull(solid);
-            Assert.IsTrue(solid.CompareTag("Rock"));
-            foreach (CliffCabin c in cabins) Assert.AreSame(solid.gameObject, Down(c.X, c.Z).collider.gameObject, "a roof to land on");
+            if (cabins.Count > 0)
+            {
+                Transform walls = Find(CliffFieldSolid.WallsName), roofs = Find(CliffFieldSolid.RoofsName);
+                Assert.IsTrue(walls.CompareTag("Rock"));
+                Assert.AreEqual(LayerMask.NameToLayer("Obstacles"), walls.gameObject.layer);
+                Assert.IsTrue(roofs.CompareTag("Untagged"));
+                Assert.AreEqual(LayerMask.NameToLayer("Ground"), roofs.gameObject.layer);
+                Assert.IsNotNull(RoofDeck.Of(roofs.GetComponent<MeshCollider>()));
+                foreach (CliffCabin c in cabins) Assert.AreSame(roofs.gameObject, Down(c.X, c.Z).collider.gameObject, "a roof to land on");
+            }
 
             foreach (TerrainFeatures.TrailCoin c in coins)
             {

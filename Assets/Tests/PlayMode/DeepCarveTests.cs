@@ -14,9 +14,9 @@ namespace Shredsquatch.Tests.PlayMode
 {
     /// <summary>
     /// The deep carve and the pull (CarveRules) on a rider put together in code, with a simulated
-    /// keyboard and gamepad. A bumper press latches a deep carve that arcs on with the stick let go
-    /// and leans past a plain carve; a short counter-steer stays in, a held one gets out with a
-    /// short run-out; the other bumper switches edge at once; a bumper held through a landing does
+    /// keyboard and gamepad. A bumper held keeps a deep carve that arcs on with the stick let go and
+    /// leans past a plain carve; let go, the turn stops within a few degrees and the board comes up; a
+    /// short counter-steer stays in, a held one gets out; the other bumper switches edge at once; a bumper held through a landing does
     /// not latch; braking ends it. A second of hard steer keeps the board turning once the stick
     /// is let go. On bare glacier ice none of it happens. Every frame is 1/60 s of game time.
     /// </summary>
@@ -79,11 +79,11 @@ namespace Shredsquatch.Tests.PlayMode
             yield return RideOnTheDeck();
 
             float before = Yaw();
-            yield return Tap(_pad.rightShoulder);
-            yield return Frames(28);   // about 0.5 s from the press, the stick let go throughout
+            Press(_pad.rightShoulder, queueEventOnly: true);
+            yield return Frames(30);   // about 0.5 s from the press, the stick let go throughout
 
             float turned = Mathf.DeltaAngle(before, Yaw());
-            Assert.IsTrue(_physics.DeepCarving, "a bumper press on the snow latches a deep carve");
+            Assert.IsTrue(_physics.DeepCarving, "a bumper held on the snow keeps a deep carve");
             Assert.AreEqual(1, _physics.DeepCarveSide, "the right bumper carves right");
             Assert.That(turned, Is.InRange(30f, 60f),
                 "half a second of a 12 m arc at 60-70 km/h turns the board about 40 degrees with no stick");
@@ -92,6 +92,42 @@ namespace Shredsquatch.Tests.PlayMode
             Assert.IsTrue(_physics.DeepCarving, "still carving with the stick let go");
             Assert.Greater(_physics.LeanAngle, Constants.Carving.CarveMaxAngle, "leaning past a plain carve's 44 degrees");
             Assert.Greater(_physics.CarveDepth, 0.95f, "fully set on the edge");
+            Release(_pad.rightShoulder, queueEventOnly: true);
+        }
+
+        [UnityTest]
+        public IEnumerator LettingGoOfTheBumper_StopsTheTurn()
+        {
+            yield return RideOnTheDeck();
+            _rider.transform.rotation = Quaternion.Euler(0f, -50f, 0f);
+            int ends = 0;
+            _physics.OnDeepCarveEnd += _ => ends++;
+
+            Press(_pad.rightShoulder, queueEventOnly: true);
+            yield return Frames(24);   // 0.4 s
+            Assert.IsTrue(_physics.DeepCarving, "held");
+
+            Release(_pad.rightShoulder, queueEventOnly: true);
+            yield return Until(() => !_physics.DeepCarving, 3 * Frame);
+            Assert.IsFalse(_physics.DeepCarving, "let go, it ends at once");
+            Assert.AreEqual(CarveEnd.Released, _physics.LastCarveEnd);
+            float at = Yaw();
+            yield return Frames(15);   // 0.25 s
+            Assert.Less(Mathf.DeltaAngle(at, Yaw()), 9f, "the turn stops within a few degrees");
+            Assert.AreEqual(0f, _physics.CarveDepth, 0f);
+            Assert.Less(_physics.LeanAngle, 12f, "and the board is up off its edge");
+            Assert.AreEqual(1, ends, "said once");
+        }
+
+        [UnityTest]
+        public IEnumerator ATapOfTheBumper_IsASmallFlick()
+        {
+            yield return RideOnTheDeck();
+            float before = Yaw();
+            yield return Tap(_keyboard[Key.E]);
+            yield return Frames(40);
+            Assert.IsFalse(_physics.DeepCarving);
+            Assert.That(Mathf.DeltaAngle(before, Yaw()), Is.InRange(4f, 16f), "a few degrees to the right, no more");
         }
 
         [UnityTest]
@@ -99,24 +135,25 @@ namespace Shredsquatch.Tests.PlayMode
         {
             yield return RideOnTheDeck();
 
-            yield return Tap(_pad.rightShoulder);
-            yield return Frames(10);
-            Assert.IsTrue(_physics.DeepCarving, "latched");
+            Press(_pad.rightShoulder, queueEventOnly: true);
+            yield return Frames(12);
+            Assert.IsTrue(_physics.DeepCarving, "carving");
 
             Set(_pad.leftStick, new Vector2(-1f, 0f), queueEventOnly: true);
-            yield return Frames(9);   // 0.15 s, half what it takes
+            yield return Frames(5);   // 0.08 s, half what it takes
             Set(_pad.leftStick, Vector2.zero, queueEventOnly: true);
             yield return Frames(3);
             Assert.IsTrue(_physics.DeepCarving, "a brief counter-steer stays in the carve");
 
             Set(_pad.leftStick, new Vector2(-1f, 0f), queueEventOnly: true);
-            yield return Frames(24);   // 0.4 s, past CarveRules.ExitHold
-            Assert.IsFalse(_physics.DeepCarving, "a counter-steer held 0.3 s gets out");
+            yield return Frames(14);   // 0.23 s, past CarveRules.ExitHold
+            Assert.IsFalse(_physics.DeepCarving, "a counter-steer held 0.15 s gets out with the bumper still down");
             Assert.AreEqual(CarveEnd.CounterSteer, _physics.LastCarveEnd);
 
             yield return Until(() => _physics.CarveDepth <= 0f, 0.4f);
-            Assert.AreEqual(0f, _physics.CarveDepth, 0f, "the arc runs out within 0.35 s");
+            Assert.AreEqual(0f, _physics.CarveDepth, 0f, "the arc runs out");
             Set(_pad.leftStick, Vector2.zero, queueEventOnly: true);
+            Release(_pad.rightShoulder, queueEventOnly: true);
         }
 
         [UnityTest]
@@ -125,8 +162,8 @@ namespace Shredsquatch.Tests.PlayMode
             yield return RideOnTheDeck();
             _rider.transform.rotation = Quaternion.Euler(0f, -30f, 0f);
 
-            yield return Tap(_pad.rightShoulder);
-            yield return Frames(16);
+            Press(_pad.rightShoulder, queueEventOnly: true);
+            yield return Frames(18);
             Assert.AreEqual(1, _physics.DeepCarveSide, "carving right");
 
             Press(_pad.leftShoulder, queueEventOnly: true);
@@ -137,6 +174,9 @@ namespace Shredsquatch.Tests.PlayMode
             float before = Yaw();
             yield return Frames(2);
             Assert.Less(Mathf.DeltaAngle(before, Yaw()), 0f, "and it turns left straight away");
+            Release(_pad.rightShoulder, queueEventOnly: true);
+            yield return Frames(6);
+            Assert.AreEqual(-1, _physics.DeepCarveSide, "the first bumper let go changes nothing: the left one is held");
             Release(_pad.leftShoulder, queueEventOnly: true);
         }
 
@@ -165,9 +205,9 @@ namespace Shredsquatch.Tests.PlayMode
         {
             yield return RideOnTheDeck();
 
-            yield return Tap(_keyboard[Key.E]);
-            yield return Frames(6);
-            Assert.IsTrue(_physics.DeepCarving, "E latches a right deep carve");
+            Press(_keyboard[Key.E], queueEventOnly: true);
+            yield return Frames(8);
+            Assert.IsTrue(_physics.DeepCarving, "E held carves right");
 
             Press(_keyboard.sKey, queueEventOnly: true);
             yield return Until(() => _input.IsBraking, 3 * Frame);
@@ -175,6 +215,7 @@ namespace Shredsquatch.Tests.PlayMode
             Assert.IsFalse(_physics.DeepCarving, "the brake lets go on the frame it is read");
             Assert.AreEqual(CarveEnd.Brake, _physics.LastCarveEnd);
             Release(_keyboard.sKey, queueEventOnly: true);
+            Release(_keyboard[Key.E], queueEventOnly: true);
         }
 
         [UnityTest]

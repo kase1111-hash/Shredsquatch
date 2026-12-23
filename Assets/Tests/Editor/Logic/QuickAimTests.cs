@@ -7,9 +7,10 @@ namespace Shredsquatch.Tests.Editor
 {
     /// <summary>
     /// A quick throw goes the way the rider travels across the snow (or the way the view looks when
-    /// it is turned well away), comes down on the snow about 30 m out on any slope at any speed,
-    /// carries over lips and mogul crests on the way, and a small cone round its line finds the
-    /// Sasquatch, a running bear or anything else that can be hit near it. In first person it starts
+    /// it is turned well away), comes down on the snow ahead of the rider on any slope at any speed,
+    /// near for a tap and far for a full throw, carries over lips and mogul crests on the way, and a
+    /// small cone round its line finds the Sasquatch, a running bear or anything else that can be hit
+    /// near it: the same cone whatever the strength, which sets how far along it a target may be. In first person it starts
     /// where the view can see it. The rider's motion is built as SnowboardPhysics builds it: the
     /// flat facing times the speed, laid onto the snow's plane at the feet.
     /// </summary>
@@ -85,6 +86,8 @@ namespace Shredsquatch.Tests.Editor
             public Float3 Mark;
             public bool Solved;
             public Float3 Velocity;     // solved onto the mark
+            public float Speed;         // its own, before the carry
+            public float Rise;          // the cone's line, metres per metre across the ground
         }
 
         /// <summary>
@@ -93,7 +96,7 @@ namespace Shredsquatch.Tests.Editor
         /// the muzzle for pellets), keeping CarryShare of the rider's motion, onto its mark.
         /// </summary>
         private static Quick QuickThrow(Func<float, float, float> snow, Float3 feet, Float3 facing, float speed,
-            float lookYaw = 0f, Float3 viewForward = default, bool pellets = false)
+            float lookYaw = 0f, Float3 viewForward = default, bool pellets = false, float strength = 1f)
         {
             var q = new Quick();
             q.Motion = Motion(snow, feet, facing, speed);
@@ -102,14 +105,19 @@ namespace Shredsquatch.Tests.Editor
             q.Heading = QuickAim.Heading(travel, lookYaw, viewForward, 1f);
             q.Origin = QuickAim.FirstPersonOrigin(At(feet, facing, pellets ? Muzzle : Hand), At(feet, facing, Eye), q.Heading);
             q.SpeedAlong = Dot(q.Motion, q.Heading);
-            q.Distance = QuickAim.MarkDistance(q.SpeedAlong, pellets);
+            q.Distance = pellets ? QuickAim.PelletMark(q.SpeedAlong, strength) : QuickAim.SnowballMark(q.SpeedAlong, strength);
 
-            float throwSpeed = pellets ? ThrowTuning.PelletSpeed : ThrowTuning.SnowballSpeed;
+            float throwSpeed = pellets ? ThrowTuning.PelletSpeed * ThrowTuning.SpeedShare(strength)
+                : QuickAim.SnowballSpeed(q.Motion, q.Heading, strength);
             float gravity = pellets ? ThrowTuning.PelletGravity : ThrowTuning.SnowballGravity;
             float radius = pellets ? ThrowTuning.PelletRadius : ThrowTuning.SnowballRadius;
             q.Mark = QuickAim.Mark(q.Origin, feet, q.Heading, q.Distance,
                 pellets ? QuickAim.PelletAboveSnow : QuickAim.MarkAboveSnow, radius, Snow(snow), throwSpeed, gravity, q.Carry);
             q.Solved = Ballistics.SolveLaunch(q.Origin, q.Mark, Float3.Zero, throwSpeed, gravity, q.Carry, out q.Velocity);
+            q.Speed = throwSpeed;
+            Float3 line = pellets ? q.Mark : QuickAim.Mark(q.Origin, feet, q.Heading, QuickAim.MarkDistance(q.SpeedAlong, false),
+                QuickAim.MarkAboveSnow, radius, Snow(snow), ThrowTuning.SnowballSpeed, gravity, q.Carry);
+            q.Rise = QuickAim.LineRise(q.Origin, line);
             return q;
         }
 
@@ -260,7 +268,76 @@ namespace Shredsquatch.Tests.Editor
         // ---- The mark
 
         [Test]
-        public void TheMarkIsAbout30MetresOut_ALittleFurtherAtSpeed()
+        public void ATapLandsNear_AFullThrowFar_BothFurtherAtSpeed()
+        {
+            Assert.AreEqual(8f, QuickAim.SnowballMark(0f, 0f), 1e-3f, "a tap at rest");
+            Assert.AreEqual(28f, QuickAim.SnowballMark(0f, 0.5f), 1e-3f);
+            Assert.AreEqual(48f, QuickAim.SnowballMark(0f, 1f), 1e-3f, "a full throw at rest");
+            Assert.AreEqual(20.5f, QuickAim.SnowballMark(60f / 3.6f, 0f), 0.05f, "a tap at 60 km/h");
+            Assert.AreEqual(64.7f, QuickAim.SnowballMark(60f / 3.6f, 1f), 0.05f, "a full throw at 60 km/h");
+            Assert.AreEqual(8f, QuickAim.SnowballMark(-30f, 0f), 1e-3f, "thrown back up the slope, as at rest");
+            Assert.AreEqual(8f, QuickAim.SnowballMark(float.NaN, -1f), 1e-3f);
+            Assert.AreEqual(48f, QuickAim.SnowballMark(0f, float.NaN), 1e-3f);
+
+            for (float v = 0f; v <= 46f; v += 2f)
+                for (float s = 0f; s < 1f; s += 0.1f)
+                    Assert.Greater(QuickAim.SnowballMark(v, s + 0.1f), QuickAim.SnowballMark(v, s) + 3.9f, "the harder the further");
+        }
+
+        [Test]
+        public void ASnowballOutrunsItsRider_AndNeverGoesFasterThanAFullThrow()
+        {
+            foreach (float yaw in new[] { 0f, 90f, 135f, 180f })
+            for (float v = 0f; v <= 46f; v += 2f)
+            {
+                var velocity = new Float3(0f, 0f, v);
+                Float3 way = Facing(yaw);
+                Assert.AreEqual(ThrowTuning.SnowballSpeed, QuickAim.SnowballSpeed(velocity, way, 1f), 1e-3f, "a full throw always goes at full speed");
+                float last = 0f;
+                for (float s = 0f; s <= 1f; s += 0.25f)
+                {
+                    float speed = QuickAim.SnowballSpeed(velocity, way, s);
+                    Assert.GreaterOrEqual(speed, last, "the harder the faster");
+                    Assert.GreaterOrEqual(speed, ThrowTuning.SnowballSpeed * ThrowTuning.MinSpeedShare - 1e-3f);
+                    Assert.LessOrEqual(speed, ThrowTuning.SnowballSpeed);
+                    last = speed;
+                }
+                float along = v * way.Z;
+                if (along > 0f)
+                    Assert.Greater(QuickAim.SnowballSpeed(velocity, way, 0f) + ThrowTuning.CarryShare * along, along + 5f, "a tap too gets away from the rider");
+            }
+        }
+
+        /// <summary>Where a throw comes down, metres ahead of the rider by then (riding on straight).</summary>
+        private static float LandsAhead(Func<float, float, float> snow, float speed, float strength, out Flight flight, out Quick q)
+        {
+            q = QuickThrow(snow, Float3.Zero, Ahead, speed, strength: strength);
+            flight = FlySnowball(q, snow);
+            return flight.Point.Z - q.Motion.Z * flight.Seconds;
+        }
+
+        [Test]
+        public void ATap_LandsAFewMetresAheadOfTheRider_AFullThrowFarAhead()
+        {
+            foreach (float grade in new[] { 0f, 0.15f, 0.23f, 0.30f, 0.45f })
+            {
+                Func<float, float, float> snow = (x, z) => -grade * z;
+                foreach (float kmh in new[] { 0f, 30f, 60f, 90f, 120f, 160f })
+                {
+                    string where = "grade " + grade + " at " + kmh + " km/h";
+                    float tap = LandsAhead(snow, kmh / 3.6f, 0f, out _, out _);
+                    float half = LandsAhead(snow, kmh / 3.6f, 0.5f, out _, out _);
+                    float full = LandsAhead(snow, kmh / 3.6f, 1f, out _, out _);
+                    Assert.That(tap, Is.InRange(3f, 12f), "a tap: a few metres ahead, " + where);
+                    Assert.Greater(half, tap + 5f, "half: further, " + where);
+                    Assert.Greater(full, half + 2f, "full: further still, " + where);
+                    if (kmh <= 90f) Assert.That(full, Is.InRange(28f, 50f), "far ahead, " + where);
+                }
+            }
+        }
+
+        [Test]
+        public void TheConesLineIsAbout30MetresOut_ALittleFurtherAtSpeed()
         {
             Assert.AreEqual(26f, QuickAim.MarkDistance(0f, false), 1e-3f, "at rest");
             Assert.AreEqual(30.17f, QuickAim.MarkDistance(13.9f, false), 1e-3f, "at 50 km/h");
@@ -277,18 +354,19 @@ namespace Shredsquatch.Tests.Editor
         {
             foreach (float grade in new[] { 0f, 0.15f, 0.23f, 0.30f, 0.45f })
             foreach (float speed in new[] { 0f, 13.9f, 25f, 40f, 46f })
+            foreach (float strength in new[] { 0f, 0.5f, 1f })
             {
                 Func<float, float, float> snow = (x, z) => -grade * z;
-                string where = "grade " + grade + " at " + speed + " m/s";
-                Quick q = QuickThrow(snow, Float3.Zero, Ahead, speed);
+                string where = "grade " + grade + " at " + speed + " m/s, strength " + strength;
+                Quick q = QuickThrow(snow, Float3.Zero, Ahead, speed, strength: strength);
                 Assert.IsTrue(q.Solved, "solved onto the mark, " + where);
-                Assert.That(Elevation(q.Velocity) + MathF.Atan(grade) * Deg, Is.InRange(2f, 6f),
-                    "a low throw over the snow, " + where);
+                Assert.That(Elevation(q.Velocity) + MathF.Atan(grade) * Deg, Is.InRange(-1f, 17f),
+                    "a lob, not a moon shot, " + where);
 
                 Flight flight = FlySnowball(q, snow);
                 Assert.IsTrue(flight.Landed, where);
                 Assert.LessOrEqual(Across(flight.Point, q.Mark), 1f, "down on the mark, " + where);
-                Assert.That(flight.Seconds, Is.InRange(0.6f, 0.8f), where);
+                Assert.That(flight.Seconds, Is.InRange(0.4f, 2f), where);
                 Assert.GreaterOrEqual(Across(flight.Point, q.Origin), Across(q.Mark, q.Origin) - 3f,
                     "not down on the snow before it nears the mark, " + where);
             }
@@ -299,13 +377,15 @@ namespace Shredsquatch.Tests.Editor
         {
             // A 15 m drop 8 m ahead, down a 0.23 slope
             Func<float, float, float> snow = (x, z) => z < 8f ? -0.23f * z : -0.23f * z - 15f;
+            int lifted = 0;
             foreach (float speed in new[] { 13.9f, 25f })
+            foreach (float strength in new[] { 0f, 0.5f, 1f })
             {
-                string where = "at " + speed + " m/s";
-                Quick q = QuickThrow(snow, Float3.Zero, Ahead, speed);
-                Assert.Greater(q.Mark.Y, snow(q.Mark.X, q.Mark.Z) + 1f, "lifted off the snow below the drop, " + where);
-                Assert.IsTrue(QuickAim.ArcClears(q.Origin, q.Mark, q.Carry, ThrowTuning.SnowballSpeed,
+                string where = "at " + speed + " m/s, strength " + strength;
+                Quick q = QuickThrow(snow, Float3.Zero, Ahead, speed, strength: strength);
+                Assert.IsTrue(QuickAim.ArcClears(q.Origin, q.Mark, q.Carry, q.Speed,
                     ThrowTuning.SnowballGravity, Snow(snow), ThrowTuning.SnowballRadius + Ballistics.SnowClearanceMargin), where);
+                if (q.Mark.Y > snow(q.Mark.X, q.Mark.Z) + 1f) lifted++;
 
                 float t = (8f - q.Origin.Z) / q.Velocity.Z;
                 float overTheLip = q.Origin.Y + q.Velocity.Y * t - 0.5f * ThrowTuning.SnowballGravity * t * t - (-0.23f * 8f);
@@ -313,8 +393,9 @@ namespace Shredsquatch.Tests.Editor
 
                 Flight flight = FlySnowball(q, snow);
                 Assert.IsTrue(flight.Landed, where);
-                Assert.That(flight.Point.Z, Is.InRange(45f, 70f), "down below the drop, " + where);
+                Assert.That(flight.Point.Z, Is.InRange(q.Distance - 1f, q.Distance + 30f), "down below the drop, " + where);
             }
+            Assert.Greater(lifted, 1, "the nearer marks are lifted off the snow below the drop");
         }
 
         [Test]
@@ -333,7 +414,7 @@ namespace Shredsquatch.Tests.Editor
 
                 Flight flight = FlySnowball(q, snow);
                 Assert.IsTrue(flight.Landed, where);
-                Assert.That(flight.Point.X, Is.InRange(15f, 25f), "into the wall ahead, " + where);
+                Assert.That(flight.Point.X, Is.InRange(15f, 30f), "into the wall ahead, " + where);
             }
         }
 
@@ -350,25 +431,29 @@ namespace Shredsquatch.Tests.Editor
 
                 Flight flight = FlySnowball(q, snow);
                 Assert.IsTrue(flight.Landed, where);
-                Assert.LessOrEqual(q.Mark.Z - flight.Point.Z, 3f, "not down on a crest on the way, " + where);
-                Assert.That(flight.Point.Z - from, Is.InRange(25f, 80f), where);
+                Assert.LessOrEqual(q.Mark.Z - flight.Point.Z, 5f, "not down on a crest on the way, " + where);
+                Assert.That(flight.Point.Z - from, Is.InRange(60f, 110f), where);
             }
         }
 
         [Test]
-        public void LookingBack_TheMarkIsUpTheSlope_AndReached()
+        public void LookingBackOrAside_TheMarkIsReached_HoweverFastTheRiderGoes()
         {
-            Func<float, float, float> snow = (x, z) => -0.23f * z;
-            var back = new Float3(0f, 0f, -1f);
-            float[] speeds = { 0f, 13.9f, 25f, 33.3f, 46f };
-            float[] distances = { 26f, 22.0f, 18.9f, 18f, 18f };
-            for (int i = 0; i < speeds.Length; i++)
+            foreach (float grade in new[] { 0f, 0.23f, 0.30f })
+            foreach (float yaw in new[] { 90f, 135f, 180f })
+            foreach (float speed in new[] { 0f, 13.9f, 25f, 33.3f, 46f })
+            foreach (float strength in new[] { 0f, 0.5f, 1f })
             {
-                string where = "at " + speeds[i] + " m/s";
-                Quick q = QuickThrow(snow, Float3.Zero, Ahead, speeds[i], 180f, back);
-                AssertFlat(0f, -1f, q.Heading, "back up the slope, " + where);
-                Assert.AreEqual(distances[i], q.Distance, 0.1f, "nearer, the faster the rider goes, " + where);
+                Func<float, float, float> snow = (x, z) => -grade * z;
+                string where = "grade " + grade + ", looking " + yaw + " at " + speed + " m/s, strength " + strength;
+                Quick q = QuickThrow(snow, Float3.Zero, Ahead, speed, yaw, Facing(yaw), strength: strength);
+                AssertFlat(MathF.Sin(yaw / Deg), MathF.Cos(yaw / Deg), q.Heading, "the way of the look, " + where);
+                Assert.AreEqual(8f + 40f * strength, q.Distance, 0.02f, "as far as at rest: the rider is going the other way, " + where);
 
+                Assert.IsTrue(q.Solved, where);
+                // (thrown back up a slope from a rider going 120 km/h and more down it, a full throw is brought in a little)
+                if (strength < 1f || speed < 30f) Assert.AreEqual(q.Distance, Across(q.Mark, Float3.Zero), 0.01f, "not brought in, " + where);
+                else Assert.Greater(Across(q.Mark, Float3.Zero), 30f, where);
                 Flight flight = FlySnowball(q, snow);
                 Assert.IsTrue(flight.Landed, where);
                 Assert.LessOrEqual(Across(flight.Point, q.Mark), 1f, "down on the mark, " + where);
@@ -454,11 +539,115 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void TheReach_IsALittlePastATapsMark_AndTheWholeConeForAFullThrow()
+        {
+            foreach (float v in new[] { 0f, 16.7f, 40f })
+            {
+                float tap = QuickAim.SnowballMark(v, 0f);
+                Assert.AreEqual(tap + QuickAim.ReachPast, QuickAim.Reach(tap, 0f, QuickAim.ConeRange), 1e-3f);
+                float last = 0f;
+                for (float s = 0f; s <= 1f; s += 0.125f)
+                {
+                    float mark = QuickAim.SnowballMark(v, s);
+                    float reach = QuickAim.Reach(mark, s, QuickAim.ConeRange);
+                    Assert.GreaterOrEqual(reach, last, "the harder the further");
+                    Assert.LessOrEqual(reach, QuickAim.ConeRange);
+                    Assert.GreaterOrEqual(QuickAim.Reach(mark, s, QuickAim.SasquatchConeRange), reach, "the Sasquatch from further");
+                    last = reach;
+                }
+                Assert.AreEqual(QuickAim.ConeRange, QuickAim.Reach(QuickAim.SnowballMark(v, 1f), 1f, QuickAim.ConeRange), 1e-3f);
+                Assert.AreEqual(QuickAim.SasquatchConeRange, QuickAim.Reach(QuickAim.SnowballMark(v, 1f), 1f, QuickAim.SasquatchConeRange), 1e-3f);
+            }
+        }
+
+        /// <summary>
+        /// The assist on something moving, at a tap, a half and a full throw: the cone and its line are
+        /// the same whatever the strength, so what is in it is; and within a throw's reach it is led and
+        /// thrown at exactly as a full throw always was (full speed, the same launch), and met.
+        /// </summary>
+        [Test]
+        public void MovingTargetsWithinReach_AreLedAndMet_AtATapAHalfAndAFullThrow()
+        {
+            var counted = new int[3];
+            foreach (float grade in new[] { 0.10f, 0.23f, 0.35f })
+            foreach (float speed in new[] { 5f, 16.7f, 25f, 40f })
+            foreach (bool back in new[] { false, true })
+            {
+                Func<float, float, float> snow = (x, z) => -grade * z;
+                float yaw = back ? 180f : 0f;
+                Quick full = QuickThrow(snow, Float3.Zero, Ahead, speed, yaw, Facing(yaw));
+                float[] strengths = { 0f, 0.5f, 1f };
+                for (int k = 0; k < strengths.Length; k++)
+                {
+                    Quick q = QuickThrow(snow, Float3.Zero, Ahead, speed, yaw, Facing(yaw), strength: strengths[k]);
+                    Assert.AreEqual(full.Rise, q.Rise, 0f, "the cone's line does not go by the strength");
+                    float range = back ? QuickAim.SasquatchConeRange : QuickAim.ConeRange;
+                    float reach = QuickAim.Reach(q.Distance, strengths[k], range);
+
+                    foreach (float share in new[] { 0.3f, 0.6f, 0.99f })
+                    foreach (float off in new[] { -3f, 0f, 1.4f })
+                    for (int moves = 0; moves < 4; moves++)
+                    {
+                        if (back && moves != 0) continue;       // behind, it is what comes after the rider that is thrown at
+                        float metres = MathF.Min(share * reach, 90f);     // (to 120 m: the Sasquatch test below)
+                        float z = q.Origin.Z + (back ? -metres : metres);
+                        var middle = new Float3(off, snow(off, z) + 1f, z);
+                        if (!QuickAim.InCone(q.Origin, q.Heading, q.Rise, middle, range, out _, out _)) continue;
+
+                        // Down the slope faster than the rider, slower, across it, and at an angle
+                        Float3 way = moves == 2 ? new Float3(1f, 0f, 0f) : moves == 3 ? Facing(40f) : Ahead;
+                        float pace = moves == 0 ? speed + 3f : moves == 1 ? speed * 0.7f : 8f;
+                        Float3 n = Normal(snow, middle.X, middle.Z);
+                        Float3 running = Unit(way - n * Dot(way, n)) * pace;
+                        string where = $"strength {strengths[k]}, {metres:0} m out, {off} m off, moving {moves}, grade {grade}, the rider at {speed} m/s, back {back}";
+
+                        float hard = QuickAim.AssistSpeed(q.Speed, middle - q.Origin, running, q.Carry);
+                        Assert.AreEqual(ThrowTuning.SnowballSpeed, hard, 0f, "as fast as a full throw always went, " + where);
+                        Float3 lead = Ballistics.LeadOverSnow(q.Origin, middle, middle, running, hard,
+                            ThrowTuning.SnowballGravity, q.Carry, Snow(snow), false, ThrowTuning.SnowballRadius);
+                        if (!Ballistics.SolveLaunch(q.Origin, middle, lead, hard, ThrowTuning.SnowballGravity, q.Carry, out Float3 velocity))
+                        {
+                            Assert.IsTrue(pace > speed && !back, "only something outrunning a fast rider is out of a full-speed throw's range, " + where);
+                            continue;
+                        }
+                        Assert.Less(ClosestApproach(q.Origin, velocity, middle, running, snow), 0.6f, "met, " + where);
+                        counted[k]++;
+                    }
+                }
+            }
+            foreach (int c in counted) Assert.Greater(c, 100, "the cone held enough of them at every strength");
+        }
+
+        [Test]
+        public void StandingTargetsWithinReach_AreMetWithinASecond_AtAnyStrength()
+        {
+            foreach (float grade in new[] { 0f, 0.23f, 0.35f })
+            foreach (float speed in new[] { 0f, 16.7f, 25f, 40f })
+            foreach (float strength in new[] { 0f, 0.5f, 1f })
+            {
+                Func<float, float, float> snow = (x, z) => -grade * z;
+                Quick q = QuickThrow(snow, Float3.Zero, Ahead, speed, strength: strength);
+                float reach = QuickAim.Reach(q.Distance, strength, QuickAim.ConeRange);
+                foreach (float share in new[] { 0.3f, 0.6f, 0.99f })
+                {
+                    var middle = new Float3(1f, snow(1f, share * reach) + 0.8f, share * reach);
+                    string where = $"strength {strength}, {middle.Z:0} m out, grade {grade}, the rider at {speed} m/s";
+                    float hard = QuickAim.AssistSpeed(q.Speed, middle - q.Origin, Float3.Zero, q.Carry);
+                    Assert.GreaterOrEqual(hard, q.Speed, "never lighter than it was thrown, " + where);
+                    Assert.IsTrue(Ballistics.SolveLaunch(q.Origin, middle, Float3.Zero, hard, ThrowTuning.SnowballGravity, q.Carry, out Float3 velocity), where);
+                    Assert.Less(ClosestApproach(q.Origin, velocity, middle, Float3.Zero, snow), 0.1f, "met, " + where);
+                    float seconds = Across(middle, q.Origin) / velocity.FlatLength;
+                    Assert.IsTrue(seconds <= QuickAim.AssistSeconds + 0.01f || hard == ThrowTuning.SnowballSpeed, "soon, or as hard as it goes, " + where);
+                }
+            }
+        }
+
+        [Test]
         public void ABearRunningNearTheLine_IsInTheConeLedAndMet()
         {
             Func<float, float, float> snow = (x, z) => -0.23f * z;
             Quick q = QuickThrow(snow, Float3.Zero, Ahead, 25f);
-            float rise = QuickAim.LineRise(q.Origin, q.Mark);
+            float rise = q.Rise;
 
             foreach (float ahead in new[] { 15f, 30f, 45f, 60f })
             foreach (float off in new[] { 2f, 5f })
@@ -504,7 +693,7 @@ namespace Shredsquatch.Tests.Editor
             {
                 Func<float, float, float> snow = (x, z) => -grade * z;
                 Quick q = QuickThrow(snow, Float3.Zero, Ahead, speed, 180f, back);
-                float rise = QuickAim.LineRise(q.Origin, q.Mark);
+                float rise = q.Rise;
 
                 // It comes down the rider's own line, a little faster than the rider
                 Float3 chasing = Unit(q.Motion) * (q.Motion.Length + 3f);

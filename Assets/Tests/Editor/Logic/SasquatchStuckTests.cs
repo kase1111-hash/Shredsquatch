@@ -6,7 +6,7 @@ namespace Shredsquatch.Tests.Editor
     /// <summary>
     /// The stuck watch: a Sasquatch off the snow, at a position that is not a number, or making
     /// no headway while it should be running is put back behind the rider; never in its first
-    /// seconds, never while stunned, and never closer than 250 m.
+    /// seconds, never while stunned, and never closer than 250 m (150 m on Hard).
     /// </summary>
     [TestFixture]
     public class SasquatchStuckTests
@@ -78,6 +78,10 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(950f, StuckWatch.PutBackGap(2000f));
             Assert.AreEqual(250f, StuckWatch.PutBackGap(float.NaN));
             Assert.Less(StuckWatch.PutBackGap(1e9f), ChaseRules.EscapeGap, "a put-back never counts as an escape");
+
+            Assert.AreEqual(150f, StuckWatch.PutBackGap(100f, ChaseTuning.Hard), "on Hard it runs that close");
+            Assert.AreEqual(200f, StuckWatch.PutBackGap(200f, ChaseTuning.Hard));
+            Assert.AreEqual(250f, StuckWatch.PutBackGap(100f, ChaseTuning.Easy));
         }
 
         private static bool Run(StuckWatch watch, float seconds, float height, float moved)

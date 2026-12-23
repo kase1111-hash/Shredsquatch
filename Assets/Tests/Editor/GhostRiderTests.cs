@@ -47,7 +47,7 @@ namespace Shredsquatch.Tests.Editor
                 Assert.AreEqual("Shredsquatch/Ghost Rider", materials[i].shader.name);
                 Assert.AreEqual(2996 + i, materials[i].renderQueue, "behind things, its depth, its colours");
                 Assert.AreEqual(0, materials[i].shaderKeywords.Length);
-                foreach (string property in new[] { "_BaseColor", "_RimColor", "_HiddenColor", "_Solid", "_Flat", "_ZTest", "_ZWrite", "_ColorMask",
+                foreach (string property in new[] { "_BaseColor", "_RimColor", "_HiddenColor", "_Solid", "_MostFog", "_Flat", "_ZTest", "_ZWrite", "_ColorMask",
                     "_StencilComp", "_StencilPass" })
                 {
                     Assert.IsTrue(materials[i].HasProperty(property), property);
@@ -78,6 +78,18 @@ namespace Shredsquatch.Tests.Editor
             Mesh first = Skin().sharedMesh;
             _ghost.Dress(RiderLook.Classic, HatStyle.Bobble);
             Assert.AreSame(first, Skin().sharedMesh);
+
+            // Another jacket is another figure, but not on a costume, which has none to change
+            var puffer = new RiderClothes(JacketStyle.Puffer, PantsStyle.Classic);
+            _ghost.Dress(RiderLook.Classic, HatStyle.Bobble, puffer);
+            Mesh second = Skin().sharedMesh;
+            Assert.AreNotSame(first, second);
+            _ghost.Dress(RiderLook.Classic, HatStyle.Bobble, puffer);
+            Assert.AreSame(second, Skin().sharedMesh);
+            _ghost.Dress(RiderLook.LostHiker, HatStyle.Bobble, puffer);
+            Mesh hiker = Skin().sharedMesh;
+            _ghost.Dress(RiderLook.LostHiker, HatStyle.Bobble);
+            Assert.AreSame(hiker, Skin().sharedMesh);
         }
 
         [Test]
@@ -86,7 +98,7 @@ namespace Shredsquatch.Tests.Editor
             _ghost.Dress(RiderLook.Classic, HatStyle.OutfitsOwn);
             _ghost.SetVisible(true);
             var feet = new Vector3(4f, 7f, 90f);
-            for (int i = 0; i < 120; i++) _ghost.Step(feet, Quaternion.identity, 60f, 0f, true, 1f / 60f);
+            for (int i = 0; i < 120; i++) _ghost.Step(feet, Quaternion.identity, 1f, 60f, 0f, true, 1f / 60f);
 
             Transform[] bones = Skin().bones;
             Vector3 head = bones[(int)RiderSocket.Head].position, board = bones[(int)RiderSocket.Board].position;
@@ -100,6 +112,60 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(1f, scale.x, 0.01f);
             Assert.AreEqual(1f, scale.y, 0.01f);
             Assert.AreEqual(1f, scale.z, 0.01f);
+
+            // Far off it is drawn larger than life, from the snow up
+            for (int i = 0; i < 30; i++) _ghost.Step(feet, Quaternion.identity, 2f, 60f, 0f, true, 1f / 60f);
+            Assert.AreEqual(2f * (head.y - feet.y), bones[(int)RiderSocket.Head].position.y - feet.y, 0.2f);
+        }
+
+        [Test]
+        public void Beacon_IsAFewTriangles_OverItsHead_InTheSameShader()
+        {
+            GhostBeacon beacon = GhostBeacon.Create(_parent.transform);
+            Assert.IsFalse(beacon.IsVisible);
+            var feet = new Vector3(3f, -20f, 400f);
+            beacon.Show(feet, 400.0, 1f);
+            Assert.IsTrue(beacon.IsVisible);
+
+            var renderer = beacon.Root.GetComponent<MeshRenderer>();
+            Mesh mesh = beacon.Root.GetComponent<MeshFilter>().sharedMesh;
+            Assert.AreEqual(1, mesh.subMeshCount);
+            Assert.AreEqual(12, (int)mesh.GetIndexCount(0) / 3);
+            Assert.AreEqual(ShadowCastingMode.Off, renderer.shadowCastingMode);
+            Assert.AreEqual(0, beacon.Root.GetComponentsInChildren<Collider>(true).Length);
+            Assert.AreEqual(2, renderer.sharedMaterials.Length);
+            foreach (Material material in renderer.sharedMaterials)
+            {
+                Assert.AreEqual("Shredsquatch/Ghost Rider", material.shader.name);
+                Assert.AreEqual(0, material.shaderKeywords.Length);
+                Assert.AreEqual(1f, material.GetFloat("_Solid"));
+            }
+            Assert.AreEqual((float)CompareFunction.Greater, renderer.sharedMaterials[0].GetFloat("_ZTest"));
+            Assert.AreEqual((float)CompareFunction.LessEqual, renderer.sharedMaterials[1].GetFloat("_ZTest"));
+
+            Bounds bounds = renderer.bounds;
+            Assert.AreEqual(feet.y + GhostGap.BeaconLift(400.0), bounds.min.y, 0.05);
+            Assert.AreEqual(GhostGap.BeaconHeight(400.0), bounds.size.y, 0.05);
+            Assert.AreEqual(feet.x, bounds.center.x, 0.05f);
+            Assert.AreEqual(feet.z, bounds.center.z, 0.05f);
+
+            // Every face is turned outwards: the shader draws no back ones
+            Vector3[] vertices = mesh.vertices;
+            int[] triangles = mesh.triangles;
+            for (int i = 0; i < triangles.Length; i += 3)
+            {
+                Vector3 a = vertices[triangles[i]], b = vertices[triangles[i + 1]], c = vertices[triangles[i + 2]];
+                Vector3 way = Vector3.Cross(b - a, c - a), outward = (a + b + c) / 3f;
+                Assert.Greater(way.x * outward.x + way.z * outward.z, 0f, "face " + i / 3);
+            }
+
+            beacon.Show(feet, 20.0, 1f);
+            Assert.IsFalse(beacon.IsVisible, "near by the figure is enough");
+            beacon.Show(feet, 400.0, 0f);
+            Assert.IsFalse(beacon.IsVisible);
+            beacon.Show(feet, 400.0, 1f);
+            beacon.Hide();
+            Assert.IsFalse(beacon.IsVisible);
         }
 
         private SkinnedMeshRenderer Skin() => _parent.GetComponentInChildren<SkinnedMeshRenderer>(true);

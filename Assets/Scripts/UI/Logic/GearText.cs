@@ -4,7 +4,7 @@ using Shredsquatch.Core;
 namespace Shredsquatch.UI
 {
     /// <summary>
-    /// The words of the four gear pages: what the rows show, the line about the row under the cursor
+    /// The words of the five gear pages: what the rows show, the line about the row under the cursor
     /// and the caption under the rider. The lines are at most MaxHint characters, which every version
     /// of the pages has room for. No UnityEngine.
     /// </summary>
@@ -28,8 +28,12 @@ namespace Shredsquatch.UI
 
         public static string Hat(HatStyle hat) => Gear.Hats[(int)Gear.Resolve(hat)].Name;
 
-        /// <summary>"BEANIE  >", for a row that opens a page of its own.</summary>
-        public static string Opens(string name) => name + "  >";
+        public static string Jacket(JacketStyle jacket) => Gear.Jackets[(int)Gear.Resolve(jacket)].Name;
+
+        public static string Pants(PantsStyle pants) => Gear.Pants[(int)Gear.Resolve(pants)].Name;
+
+        /// <summary>"PUFFER" over "CARGO", under the rider who has them on.</summary>
+        public static string Clothes(JacketStyle jacket, PantsStyle pants) => Jacket(jacket) + "\n" + Pants(pants);
 
         /// <summary>The name of a hat's two colours, or that the player mixed them himself.</summary>
         public static string HatColours(uint main, uint trim)
@@ -50,6 +54,10 @@ namespace Shredsquatch.UI
                 case GearSlot.Bindings: return "BINDINGS COLOUR";
                 case GearSlot.Straps: return "STRAPS COLOUR";
                 case GearSlot.Hat: return "HAT COLOUR";
+                case GearSlot.Jacket: return "JACKET COLOUR";
+                case GearSlot.JacketTrim: return "JACKET TRIM";
+                case GearSlot.Pants: return "PANTS COLOUR";
+                case GearSlot.PantsTrim: return "PANTS TRIM";
                 default: return "TRIM COLOUR";
             }
         }
@@ -96,6 +104,9 @@ namespace Shredsquatch.UI
             return hat != HatStyle.OutfitsOwn || rider == RiderSkinType.Classic;
         }
 
+        /// <summary>Whether the outfit wears the player's jacket and pants: the others are costumes from the neck down.</summary>
+        public static bool TakesClothes(RiderSkinType rider) => rider == RiderSkinType.Classic;
+
         /// <summary>Whether the outfit shows the board, the boots and the bindings: a toy is one piece from helmet to base.</summary>
         public static bool ShowsGear(RiderSkinType rider) => rider != RiderSkinType.ToySoldier;
 
@@ -104,6 +115,13 @@ namespace Shredsquatch.UI
         {
             if (hat ? TakesHat(rider.Type) : ShowsGear(rider.Type)) return shown;
             return OutfitsOwn(rider, hat);
+        }
+
+        /// <summary>The same for the jacket and the pants.</summary>
+        public static string ClothesCaption(RiderSkinDefinition rider, string shown)
+        {
+            if (TakesClothes(rider.Type)) return shown;
+            return rider.Name.ToUpperInvariant() + "\nKEEPS ITS CLOTHES";
         }
 
         private static string OutfitsOwn(RiderSkinDefinition rider, bool hat)
@@ -115,7 +133,7 @@ namespace Shredsquatch.UI
 
         #endregion
 
-        #region MY GEAR and HAT
+        #region MY GEAR, HAT and CLOTHES
 
         public const string OwnPictureHint = "Put a picture of your own here, from this device";
         public const string OwnPictureAgainHint = "Fit your picture again, or put another one here";
@@ -130,6 +148,10 @@ namespace Shredsquatch.UI
 
         public static string HatHint(HatStyle hat) => Gear.Hats[(int)Gear.Resolve(hat)].Blurb;
 
+        public static string JacketHint(JacketStyle jacket) => Gear.Jackets[(int)Gear.Resolve(jacket)].Blurb;
+
+        public static string PantsHint(PantsStyle pants) => Gear.Pants[(int)Gear.Resolve(pants)].Blurb;
+
         public static string PictureHint(bool has) => has ? OwnPictureAgainHint : OwnPictureHint;
 
         public static string ColourHint(GearSlot slot, bool picked)
@@ -140,11 +162,18 @@ namespace Shredsquatch.UI
                 case GearSlot.Bindings: return "The plates and the high backs";
                 case GearSlot.Straps: return "Over the toes and the ankles";
                 case GearSlot.Hat: return "Mix the hat's own colour";
+                case GearSlot.Jacket: return "The jacket's own colour";
+                case GearSlot.JacketTrim: return "The second colour of the jacket: its pattern, its cuffs or its lining";
+                case GearSlot.Pants: return "The pants' own colour";
+                case GearSlot.PantsTrim: return "The second colour of the pants: their pattern, patches or pockets";
                 default: return "The cuff, the ball on top and the stripes";
             }
         }
 
         public const string HatPairsHint = "Two colours that go together. Or mix your own below";
+        public const string ClothesHint = "Eight jackets and eight pairs of pants, in your own colours";
+        public const string ClothesWaitHint = "Only the Classic outfit wears these. It is under RIDER in SETTINGS";
+        public const string NoTrimHint = "These pants are all one colour: pick another style first";
         public const string NoHatHint = "The outfit's own has its own colours: pick a style first";
 
         #endregion
@@ -204,8 +233,8 @@ namespace Shredsquatch.UI
         /// <summary>The lines above, for checks that every one of them fits.</summary>
         public static readonly string[] Hints =
         {
-            OwnPictureHint, OwnPictureAgainHint, ResetHint, ResetArmedHint, ResetDoneHint, HatPairsHint, NoHatHint, FitHint, FitTouchHint, NeedPicture, TurnHint,
-            FlipHint, AcrossFullHint, AlongFullHint, UseHint, CancelHint, FolderHint, NoFilesHint, FilesHint, BrowserHint, BrowserPadHint, FileHint, Reading,
+            OwnPictureHint, OwnPictureAgainHint, ResetHint, ResetArmedHint, ResetDoneHint, HatPairsHint, NoHatHint, ClothesHint, ClothesWaitHint, NoTrimHint,
+            FitHint, FitTouchHint, NeedPicture, TurnHint, FlipHint, AcrossFullHint, AlongFullHint, UseHint, CancelHint, FolderHint, NoFilesHint, FilesHint, BrowserHint, BrowserPadHint, FileHint, Reading,
             NotAPicture, TooBig, Failed, CannotOpen, NotKept
         };
     }

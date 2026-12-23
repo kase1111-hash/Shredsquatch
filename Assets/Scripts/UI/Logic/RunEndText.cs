@@ -5,7 +5,8 @@ namespace Shredsquatch.UI
 {
     /// <summary>
     /// What the results screen calls the end of a run: caught by the Sasquatch, squashed at the
-    /// bottom of a crevasse, finished over a coffee, or a run the rider ended themselves.
+    /// bottom of a crevasse, finished over a coffee, wrecked with a hurt skier on the sled, or a run the
+    /// rider ended themselves.
     /// </summary>
     public static class RunEndText
     {
@@ -19,6 +20,7 @@ namespace Shredsquatch.UI
                 RunEndReason.Caught => "SQUATCHED!",
                 RunEndReason.Crevasse => "SQUASHED!",
                 RunEndReason.Coffee => "COFFEE BREAK",
+                RunEndReason.PatientHurt => "YOUR PATIENT!",     // the page itself has how far short it was (RescueText.Headline)
                 _ => "RUN OVER"
             };
         }
@@ -31,6 +33,7 @@ namespace Shredsquatch.UI
                 RunEndReason.Caught => "It caught you " + distance + " down the mountain.",
                 RunEndReason.Crevasse => "Lost in the dark at the bottom of a crevasse, " + distance + " down.",
                 RunEndReason.Coffee => "One hot coffee, " + distance + " down the mountain.",
+                RunEndReason.PatientHurt => "The sled tipped over " + distance + " down. Your patient is bruised, but smiling.",
                 _ => "You called it at " + distance + "."
             };
         }

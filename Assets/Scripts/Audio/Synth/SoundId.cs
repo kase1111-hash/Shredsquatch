@@ -126,6 +126,9 @@ namespace Shredsquatch.Audio.Synth
         TillPrint,          // one line of a receipt
         TillRing,           // the receipt is done: the bell and the drawer
 
+        // The rider's jump, held
+        ChargeFull,         // it is as big as it gets: a soft tick
+
         // Loops (seamless)
         WindLoop,
         SnowLoop,

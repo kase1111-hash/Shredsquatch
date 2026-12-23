@@ -1,67 +1,109 @@
 using System;
 using System.Collections.Generic;
+using Shredsquatch.Art;
+using Shredsquatch.Core;
 using Shredsquatch.Terrain;
 
 namespace Shredsquatch.Modes
 {
     /// <summary>
     /// The couloir's rockfall, as AvalancheSim's boulders but from ahead: once the rider is
-    /// StartInto metres into a couloir (and not in its last StopBefore), every interval a boulder
-    /// starts rolling down the rider's gully 95-115 m ahead, beyond the night's 80 m, or comes off
-    /// a wall 55-70 m ahead, aimed where the rider will be. Boulders keep to their gully
-    /// round its bends; one off a wall drops from the rock's edge first. The rider
-    /// meets them by distance (bodies have no colliders) with AvalancheSim's rules and outcomes:
-    /// Hit, NearMiss, Hopped. Pure and deterministic from its seed; the course's gullies come from
-    /// CourseMap with the terrain's seed. CouloirRockfall gives the boulders bodies and acts on
+    /// StartInto metres into a couloir (and not in its last StopBefore), every interval a group of rocks,
+    /// one great one and ever smaller ones, breaks loose ahead of them and rolls down their gully, or
+    /// spills off one of its walls, aimed where the rider will be. It breaks loose so far ahead that there
+    /// are WarningSeconds to the first rock, however fast the rider is, and there is always a way past: a clear
+    /// lane through a rolling group (RockfallFormation) or beside it in the gully's middle, and the whole far side of the floor from one off a wall.
+    /// Rocks keep to their gully round its bends and to their places in the group. The rider meets them by
+    /// distance (bodies have no colliders) with AvalancheSim's rules, but a group only once: one hit,
+    /// or one bonus when the last of it is past. Pure and deterministic from its seed; the course's
+    /// gullies come from CourseMap with the terrain's seed. CouloirRockfall gives the rocks bodies and acts on
     /// the events.
     /// </summary>
     public sealed class RockfallSim
     {
-        // Where in a couloir boulders fall: from StartInto metres in to StopBefore short of its end
-        public const double StartInto = 150, StopBefore = 200;
+        // Where in a couloir rocks fall: from StartInto metres in to StopBefore short of its end
+        public const double StartInto = 150, StopBefore = 260;
 
         // When: FirstDelay s after the rider passes StartInto, then every interval, from
         // MaxInterval in the first cycle's couloir down to MinInterval from the fourth's on
         public const float FirstDelay = 1.5f;
         public const float MaxInterval = 9f, MinInterval = 5.5f, IntervalJitter = 1f;
 
-        // Where they start (m ahead of the rider): down the gully, or off a wall
-        public const float AheadMin = 95f, AheadMax = 115f, WallAheadMin = 55f, WallAheadMax = 70f;
+        // Where a rolling group starts: its nearest rock WarningSeconds before the rider meets it, but
+        // never nearer or further ahead than this (m)
+        public const float WarningSeconds = 3.8f, AheadMin = 95f, AheadMax = 170f;
 
-        // How they move (m/s down the slope, and across it off a wall) and how many come off the walls
-        public const float RollMin = 10f, RollMax = 14f, MaxAcross = 12f, WallShare = 0.4f;
+        // Where one off a wall starts: every rock is down DownBefore metres before the rider, and it is never nearer than this (m)
+        public const float WallAheadMin = 80f, DownBefore = 15f;
 
-        // Their size (m), how they are aimed (m of scatter, share of the rider's drift allowed for)
-        // and the least closing speed (m/s) an aim allows for
-        public const float MinRadius = 0.9f, MaxRadius = 1.5f, AimSpread = 4f, LeadFactor = 0.6f, MinClosing = 4f;
+        // How they move (m/s down the slope) and how many groups come off the walls, most often the wall the rider is nearer
+        public const float RollMin = 10f, RollMax = 14f, WallShare = 0.4f, NearWallShare = 0.8f;
 
-        // Boulders alive at once; a boulder that is due waits for room
-        public const int MaxActive = 4;
+        // The rocks of a spill let go of the wall within this long of one another, and take this long over the fall to reach their places (s)
+        public const float MaxDelay = 0.35f, Settle = 0.35f;
+
+        // How groups are aimed (m of scatter, share of the rider's drift allowed for) and the least closing
+        // speed (m/s) an aim allows for
+        public const float AimSpread = 4f, LeadFactor = 0.6f, MinClosing = 4f;
+
+        // The share of rolling groups aimed to have a rock on the rider's very line, the tries at it, and how far from the
+        // gully's middle there is always a way past a group (m): the floor's fallen boulders stand further out
+        public const float OnLineShare = 0.8f, MiddleLane = 3.5f;
+        private const int AimTries = 6;
+
+        // Groups and rocks about at once; a group that is due waits for room
+        public const int MaxGroups = 2, MaxRocks = MaxGroups * RockfallFormation.MaxRocks;
+
+        // A group is at least this many rocks
+        public const int MinGroup = 3;
 
         // Gone once this far behind the rider (m), or this old (s), or out of the couloir
         public const float DespawnBehind = 40f, MaxAge = 20f;
 
-        // How a boulder drops off a wall (m/s2), and how high over the snow it is out of the rider's reach (m)
+        // The rider is warned of rocks they will meet within this long (s), this near across (m)
+        public const float WarnSeconds = 4.5f, WarnAcross = 14f;
+
+        // A rock keeps this far inside its gully's floor (m)
+        public const float FloorMargin = 2f;
+
+        // How a rock drops off a wall (m/s2), and how high over the snow it is out of the rider's reach (m)
         private const float Gravity = 9.81f, OverHead = 2.4f;
 
-        // A boulder off a wall starts this far out from the rock (m)
-        private const float WallGap = 0.3f;
+        // A rock off a wall starts this far out from the rock (m); a wall lower than LowWall gives none
+        private const float WallGap = 0.3f, LowWall = 5f;
 
-        // A rolling boulder keeps this far inside its gully's floor (m)
-        private const float FloorMargin = 2f;
-
-        // How long a boulder that found no room waits before it tries again (s)
+        // How long a group that found no room waits before it tries again (s)
         private const float RetryDelay = 1f;
 
+        // A rock passing this much further out than touching is on the rider's line; a way out has WayMargin
+        // more than touching to either side of its middle, and is WayInside from the floor's edge (m)
+        private const float OnLineMargin = 0.4f, WayMargin = 0.8f, WayInside = 1f;
+
+        // Metres across the gully a metre square to it comes to where it bends most (28 degrees)
+        private const float Slant = 1.13f;
+
+        // The rider is told to go the other way only once that is this much shorter (m)
+        private const float WarnHold = 1.5f;
+
+        // How long the warning reckons with the rider's drift going on (s)
+        private const float DriftSeconds = 0.3f;
+
         private readonly List<RockfallBoulder> _boulders = new List<RockfallBoulder>();
+        private readonly List<RockfallGroup> _groups = new List<RockfallGroup>();
         private readonly List<BoulderEvent> _events = new List<BoulderEvent>();
         private readonly List<int> _spawned = new List<int>();
+        private readonly List<int> _spawnedGroups = new List<int>();
+        private readonly List<int> _landed = new List<int>();
+        private readonly List<RockfallSlot> _slots = new List<RockfallSlot>();
         private readonly int _seed;
         private readonly int _courseSeed;
-        private uint _rng;
+        private ArtRandom _random;
         private float _nextIn;
         private int _timedCycle;
         private int _nextId;
+        private int _nextGroup;
+        private int _sizeMost = RockfallFormation.MaxRocks;
+        private int _sizeExtra;
 
         public RockfallSim(int seed, int courseSeed)
         {
@@ -75,16 +117,28 @@ namespace Shredsquatch.Modes
 
         public IReadOnlyList<RockfallBoulder> Boulders => _boulders;
 
-        /// <summary>Boulders that met the rider during the last Step.</summary>
+        /// <summary>The groups the rocks are in, a launched rock being one by itself.</summary>
+        public IReadOnlyList<RockfallGroup> Groups => _groups;
+
+        /// <summary>What meeting the rider came to during the last Step: at most one a group, ever.</summary>
         public IReadOnlyList<BoulderEvent> Events => _events;
 
-        /// <summary>Ids of boulders that broke loose during the last Step.</summary>
+        /// <summary>Ids of rocks that broke loose during the last Step.</summary>
         public IReadOnlyList<int> Spawned => _spawned;
 
-        /// <summary>The course z of the sim's z 0: its boulders and its rider are in the world, the couloir is on the course.</summary>
+        /// <summary>Ids of groups that broke loose during the last Step.</summary>
+        public IReadOnlyList<int> SpawnedGroups => _spawnedGroups;
+
+        /// <summary>Ids of rocks that came down off a wall onto the snow during the last Step.</summary>
+        public IReadOnlyList<int> Landed => _landed;
+
+        /// <summary>What to tell the rider now, as of the last Step.</summary>
+        public RockfallWarning Warning { get; private set; }
+
+        /// <summary>The course z of the sim's z 0: its rocks and its rider are in the world, the couloir is on the course.</summary>
         public double OriginZ { get; private set; }
 
-        /// <summary>The world's origin is at originZ on the course now (it moves on a long run): every boulder keeps its place on the course.</summary>
+        /// <summary>The world's origin is at originZ on the course now (it moves on a long run): every rock keeps its place on the course.</summary>
         public void SetOrigin(double originZ)
         {
             float dz = (float)(OriginZ - originZ);
@@ -101,22 +155,47 @@ namespace Shredsquatch.Modes
         public void Reset()
         {
             _boulders.Clear();
+            _groups.Clear();
             _events.Clear();
             _spawned.Clear();
-            _rng = unchecked((uint)_seed * 2654435761u) | 1u;
+            _spawnedGroups.Clear();
+            _landed.Clear();
+            Warning = default;
+            _random = new ArtRandom(_seed);
             _nextIn = FirstDelay;
             _timedCycle = -1;
             _nextId = 1;
+            _nextGroup = 1;
         }
 
-        /// <summary>Seconds between boulders in a cycle's couloir, before jitter: MaxInterval in the first, MinInterval from the fourth.</summary>
+        /// <summary>Groups of extra rocks more than the cycle's own number, but of at most most: for the groups still to come. Reset keeps it.</summary>
+        public void SetGroupSize(int most, int extra = 0)
+        {
+            _sizeMost = Math.Max(1, Math.Min(RockfallFormation.MaxRocks, most));
+            _sizeExtra = extra;
+        }
+
+        /// <summary>A run's difficulty: at most MinGroup rocks at once on Easy, one more than usual on Hard.</summary>
+        public void SetGroupSize(Difficulty difficulty)
+        {
+            SetGroupSize(difficulty == Difficulty.Easy ? MinGroup : RockfallFormation.MaxRocks, difficulty == Difficulty.Hard ? 1 : 0);
+        }
+
+        /// <summary>Seconds between groups in a cycle's couloir, before jitter: MaxInterval in the first, MinInterval from the fourth.</summary>
         public static float Interval(int cycle)
         {
             float t = cycle <= 0 ? 0f : Math.Min(1f, cycle / 3f);
             return MaxInterval + (MinInterval - MaxInterval) * t;
         }
 
-        // True where boulders fall for a rider at (x, z): on a gully of a couloir, from StartInto
+        /// <summary>How many rocks a group has in a cycle's couloir: 3-4 in the first, 4-5, 4-6, and 5-7 from the fourth.</summary>
+        public static void GroupSize(int cycle, out int min, out int max)
+        {
+            min = cycle <= 0 ? MinGroup : (cycle < 3 ? 4 : 5);
+            max = cycle <= 0 ? 4 : Math.Min(7, 4 + cycle);
+        }
+
+        // True where rocks fall for a rider at (x, z): on a gully of a couloir, from StartInto
         // metres in to StopBefore short of its end. gully is the one the rider is on
         private bool InRockfall(double x, double z, out int cycle, out CouloirGully gully)
         {
@@ -130,8 +209,8 @@ namespace Shredsquatch.Modes
         }
 
         /// <summary>
-        /// Starts a boulder now at (x, z) moving (vx, vz) m/s, whatever else is rolling: for a
-        /// scripted moment or a test. It is not in Spawned; it meets the rider and goes by the same
+        /// Starts one rock now at (x, z) moving (vx, vz) m/s, whatever else is rolling: for a
+        /// scripted moment or a test. It is not in Spawned; it is a group by itself, meets the rider and goes by the same
         /// rules as the rest. Returns its id.
         /// </summary>
         public int Launch(float x, float z, float vx, float vz, float radius, bool fromWall = false)
@@ -144,32 +223,75 @@ namespace Shredsquatch.Modes
                 VX = vx,
                 VZ = vz,
                 Across = vx,
+                Pace = vz,
                 Radius = Math.Max(0.1f, radius),
-                FromWall = fromWall
+                FromWall = fromWall,
+                Landed = true,
+                Launched = true,
+                GroupId = _nextGroup++
             };
+            boulder.Variant = boulder.Id % RollingRockArt.Variants;
             _boulders.Add(boulder);
+            _groups.Add(new RockfallGroup { Id = boulder.GroupId, Count = 1, Alive = 1, Left = 1, Launched = true, CourseZ = z + OriginZ, VZ = vz, FromWall = fromWall });
             return boulder.Id;
+        }
+
+        /// <summary>
+        /// A rock has met something solid on the gully's floor and is in pieces: it is gone, and there is that
+        /// much more room for the rider. False if there is no such rock.
+        /// </summary>
+        public bool Break(int id)
+        {
+            for (int i = 0; i < _boulders.Count; i++)
+            {
+                if (_boulders[i].Id != id) continue;
+                RemoveAt(i);
+                return true;
+            }
+            return false;
         }
 
         public void Step(float dt, AvalancheRider rider)
         {
             _events.Clear();
             _spawned.Clear();
+            _spawnedGroups.Clear();
+            _landed.Clear();
             if (dt <= 0f) return;
 
             Schedule(dt, rider);
 
+            for (int i = 0; i < _groups.Count; i++)
+            {
+                RockfallGroup g = _groups[i];
+                g.CourseZ += g.VZ * (double)dt;
+                g.Age += dt;
+                _groups[i] = g;
+            }
+
             for (int i = _boulders.Count - 1; i >= 0; i--)
             {
                 RockfallBoulder b = _boulders[i];
-
-                // Round the gully's bends with the gully
-                double courseZ = b.Z + OriginZ;
-                b.VX = b.Across + (float)((CourseMap.AlongGully(_courseSeed, b.X, courseZ, courseZ + b.VZ * dt) - b.X) / dt);
-                if (b.Fall > 0f)
+                bool falling = b.Fall > 0f;
+                if (falling && b.Age + dt > b.Delay)
                 {
                     b.FallSpeed += Gravity * dt;
                     b.Fall = Math.Max(0f, b.Fall - b.FallSpeed * dt);
+                }
+
+                float toX = 0f, toZ = 0f;
+                if (b.Launched)
+                {
+                    // Round the gully's bends with the gully
+                    double courseZ = b.Z + OriginZ;
+                    b.VX = b.Across + (float)((CourseMap.AlongGully(_courseSeed, b.X, courseZ, courseZ + b.VZ * dt) - b.X) / dt);
+                }
+                else
+                {
+                    // To where its place in the group will be
+                    Place(b, _groups[GroupAt(b.GroupId)].CourseZ, b.Age + dt, out toX, out toZ);
+                    b.VX = (toX - b.X) / dt;
+                    b.VZ = (toZ - b.Z) / dt;
                 }
 
                 // Where it is from the rider, and how it moves from them, before this step
@@ -178,30 +300,100 @@ namespace Shredsquatch.Modes
                 float wx = b.VX - rider.LateralSpeed;
                 float wz = b.VZ - rider.Speed;
 
-                b.X += b.VX * dt;
-                b.Z += b.VZ * dt;
-                b.Roll += (float)Math.Sqrt(b.VX * b.VX + b.VZ * b.VZ) * dt / b.Radius;
+                b.X = b.Launched ? b.X + b.VX * dt : toX;
+                b.Z = b.Launched ? b.Z + b.VZ * dt : toZ;
                 b.Age += dt;
+                if (falling && b.Fall <= 0f && !b.Landed)
+                {
+                    b.Landed = true;
+                    _landed.Add(b.Id);
+                }
 
-                if (!b.Resolved) Resolve(ref b, rider, dx, dz, wx, wz, dt);
+                if (!b.Resolved && Resolve(ref b, rider, dx, dz, wx, wz, dt)) Settled(b.GroupId);
+                _boulders[i] = b;
 
                 if (b.Z < rider.Z - DespawnBehind || b.Age > MaxAge || CourseMap.SectionAt(b.Z + OriginZ) != CourseSection.Couloir)
                 {
-                    _boulders.RemoveAt(i);
+                    RemoveAt(i);
                 }
-                else
+            }
+
+            PayOut();
+            Warning = Warn(rider);
+        }
+
+        // Where a rock of a group is, age seconds after they broke loose, the group's middle being at groupZ on the course then
+        private void Place(in RockfallBoulder b, double groupZ, float age, out float x, out float z)
+        {
+            float lane = b.Lane + RockfallFormation.OffsetX(b.Phase, age);
+            if (b.FromWall)
+            {
+                // Out from the edge as it falls, quick at first, and into its place just after it is down
+                float t = (age - b.Delay) / (FallTime(b.Drop) + Settle);
+                t = 1f - Clamp(t, 0f, 1f);
+                lane += (b.EdgeLane - lane) * t * t;
+            }
+            double courseZ = groupZ + b.SlotZ + RockfallFormation.OffsetZ(b.Phase, age);
+            z = (float)(courseZ - OriginZ);
+            x = (float)(CourseMap.GullyCentreX(_courseSeed, b.Cycle, b.Gully, courseZ) + lane);
+        }
+
+        /// <summary>Seconds a rock takes to fall drop metres.</summary>
+        public static float FallTime(float drop) => MathF.Sqrt(2f * Math.Max(0f, drop) / Gravity);
+
+        private int GroupAt(int id)
+        {
+            for (int i = 0; i < _groups.Count; i++)
+            {
+                if (_groups[i].Id == id) return i;
+            }
+            return -1;
+        }
+
+        // A rock is gone; one that never met the rider will not now
+        private void RemoveAt(int i)
+        {
+            int at = GroupAt(_boulders[i].GroupId);
+            RockfallGroup g = _groups[at];
+            g.Alive--;
+            if (!_boulders[i].Resolved) g.Left--;
+            _groups[at] = g;
+            _boulders.RemoveAt(i);
+        }
+
+        // A rock has met the rider
+        private void Settled(int group)
+        {
+            int at = GroupAt(group);
+            RockfallGroup g = _groups[at];
+            g.Left--;
+            _groups[at] = g;
+        }
+
+        // A group all of whose rocks have met the rider pays its one bonus, the best of what it came to; one with no rocks left is gone
+        private void PayOut()
+        {
+            for (int i = _groups.Count - 1; i >= 0; i--)
+            {
+                RockfallGroup g = _groups[i];
+                if (g.Left <= 0 && !g.Spent)
                 {
-                    _boulders[i] = b;
+                    g.Spent = true;
+                    if (g.Hopped) Emit(g.MetId, BoulderOutcome.Hopped, g.MetSide);
+                    else if (g.PassedLeft && g.PassedRight) Emit(g.MetId, BoulderOutcome.Threaded, g.MetSide);
+                    else if (g.Near) Emit(g.MetId, BoulderOutcome.NearMiss, g.MetSide);
+                    _groups[i] = g;
                 }
+                if (g.Alive <= 0) _groups.RemoveAt(i);
             }
         }
 
-        // The clock for the next boulder runs while the rider is where boulders fall
+        // The clock for the next group runs while the rider is where rocks fall
         private void Schedule(float dt, AvalancheRider rider)
         {
             if (!InRockfall(rider.X, rider.Z + OriginZ, out int cycle, out CouloirGully gully)) return;
 
-            // A couloir's first boulder comes FirstDelay after the rider first gets far enough in
+            // A couloir's first group comes FirstDelay after the rider first gets far enough in
             if (cycle != _timedCycle)
             {
                 _timedCycle = cycle;
@@ -211,9 +403,10 @@ namespace Shredsquatch.Modes
             _nextIn -= dt;
             if (_nextIn > 0f) return;
 
-            if (_boulders.Count < MaxActive && Spawn(rider, gully))
+            int room = MaxRocks - _boulders.Count;
+            if (_groups.Count < MaxGroups && room >= MinGroup && Spawn(rider, gully, cycle, room))
             {
-                _nextIn = Interval(cycle) + Range(-IntervalJitter, IntervalJitter);
+                _nextIn = Interval(cycle) + _random.Range(-IntervalJitter, IntervalJitter);
             }
             else
             {
@@ -221,72 +414,255 @@ namespace Shredsquatch.Modes
             }
         }
 
-        // One boulder down the rider's gully: rolling from ahead, or off one of its walls
-        private bool Spawn(AvalancheRider rider, in CouloirGully gully)
+        // One group down the rider's gully: rolling from ahead, or off one of its walls
+        private bool Spawn(AvalancheRider rider, in CouloirGully gully, int cycle, int room)
         {
-            bool wall = Next01() < WallShare;
-            float ahead = wall ? Range(WallAheadMin, WallAheadMax) : Range(AheadMin, AheadMax);
-            float vz = Range(RollMin, RollMax);
-            float radius = Range(MinRadius, MaxRadius);
-            float aim = Range(-AimSpread, AimSpread);
-            float side = Next01() < 0.5f ? -1f : 1f;
+            bool wall = _random.Next() < WallShare;
+            float vz = _random.Range(RollMin, RollMax);
+            float aim = _random.Range(-AimSpread, AimSpread);
+            float side = _random.Next() < 0.5f ? -1f : 1f;
+            bool nearWall = _random.Next() < NearWallShare;
+            GroupSize(cycle, out int min, out int max);
+            int count = Math.Min(Math.Min(_random.Range(min, max + 1) + _sizeExtra, _sizeMost), room);
 
-            // Aimed where the rider's drift will have taken them when they meet it, on the floor
-            float z = rider.Z + ahead;
-            if (!FloorAt(gully, z + OriginZ, out CouloirGully floor)) return false;
-            float arrival = ahead / Math.Max(MinClosing, rider.Speed - vz);
+            // How far ahead, for the rider's speed now
+            float closing = Math.Max(MinClosing, rider.Speed - vz);
+            float ahead = Clamp(closing * WarningSeconds, AheadMin, AheadMax);
+            float half = 0.5f * RockfallFormation.Depth(count) + RockfallFormation.JostleZ;
+            if (!FloorAt(gully, rider.Z + ahead + half + OriginZ, out CouloirGully floor)) return false;
+
+            // Aimed where the rider's drift will have taken them when they meet it
             // (measured across the gully: a rider who only follows its bends is not drifting)
             double riderZ = rider.Z + OriginZ;
-            float along = (float)CourseMap.AlongGully(_courseSeed, rider.X, riderZ, z + OriginZ);
-            float bend = (float)(CourseMap.AlongGully(_courseSeed, rider.X, riderZ, riderZ + 1) - rider.X) * rider.Speed;
-            float target = along + (rider.LateralSpeed - bend) * arrival * LeadFactor + aim;
-            target = Clamp(target, (float)floor.FloorLeftX + FloorMargin, (float)floor.FloorRightX - FloorMargin);
+            float lane = (float)(rider.X - CourseMap.GullyCentreX(_courseSeed, gully.Cycle, gully.Index, riderZ));
+            float target = lane + Drift(rider, riderZ) * (ahead / closing) * LeadFactor;
+            float left = (float)(floor.FloorLeftX - floor.CentreX), right = (float)(floor.FloorRightX - floor.CentreX);
 
-            float x = target, vx = 0f, fall = 0f;
+            float drop = 0f;
             if (wall)
             {
-                // Off the edge of the rock on one side, across to the target as the rider gets there
-                x = side < 0f
-                    ? Math.Min((float)floor.RockLeftX + CouloirFaces.Guide + radius + WallGap, (float)floor.FloorLeftX)
-                    : Math.Max((float)floor.RockRightX - CouloirFaces.Guide - radius - WallGap, (float)floor.FloorRightX);
-                fall = (float)(side < 0f ? floor.LeftFaceHeight : floor.RightFaceHeight);
-                vx = Clamp((target - x) / arrival, -MaxAcross, MaxAcross);
+                if (nearWall) side = target < 0f ? -1f : 1f;
+                drop = (float)(side < 0f ? floor.LeftFaceHeight : floor.RightFaceHeight);
+                wall = drop >= LowWall;
             }
 
-            var boulder = new RockfallBoulder
+            // The way through a rolling group is on the side nearer the gully's middle; a spill leaves the side away from its wall
+            int open = wall || Math.Abs(target) < 0.5f ? (side < 0f ? 1 : -1) : (target > 0f ? -1 : 1);
+            RockfallFormation.Fill(ref _random, count, wall, open, _slots, out float gate);
+
+            float middle;
+            if (wall)
             {
-                Id = _nextId++,
-                X = x,
-                Z = z,
-                VX = vx,
+                // All down before the rider gets there, along the foot of the wall: the far side of the floor stays clear
+                ahead = Math.Max(WallAheadMin, closing * (FallTime(drop) + MaxDelay) + DownBefore);
+                middle = side < 0f ? left + FloorMargin + RockfallFormation.WallHalfWidth : right - FloorMargin - RockfallFormation.WallHalfWidth;
+            }
+            else
+            {
+                // Mostly so that one of its rocks comes right down the rider's line, but always with a way
+                // past it down the middle, which the floor's fallen boulders keep clear of
+                float keep = RockfallFormation.HalfWidth + FloorMargin;
+                float from = Math.Min(left + keep, 0.5f * (left + right)), to = Math.Max(right - keep, 0.5f * (left + right));
+                middle = Clamp(-gate, from, to);
+                for (int t = 0; t < AimTries; t++)
+                {
+                    float at = _random.Next() < OnLineShare ? target - _slots[_random.Range(0, _slots.Count)].X : target + aim;
+                    at = Clamp(at, from, to);
+                    if (!LeavesTheMiddle(at)) continue;
+                    middle = at;
+                    break;
+                }
+            }
+
+            var group = new RockfallGroup
+            {
+                Id = _nextGroup++,
+                Count = _slots.Count,
+                Alive = _slots.Count,
+                Left = _slots.Count,
+                Cycle = gully.Cycle,
+                Gully = gully.Index,
+                Lane = middle,
+                CourseZ = riderZ + ahead + half,
                 VZ = vz,
-                Across = vx,
-                Fall = fall,
-                Radius = radius,
-                FromWall = wall
+                GateX = gate,
+                FromWall = wall,
+                WallSide = wall ? (int)side : 0
             };
-            _boulders.Add(boulder);
-            _spawned.Add(boulder.Id);
+            _groups.Add(group);
+            _spawnedGroups.Add(group.Id);
+
+            for (int i = 0; i < _slots.Count; i++)
+            {
+                RockfallSlot slot = _slots[i];
+                var b = new RockfallBoulder
+                {
+                    Id = _nextId++,
+                    Pace = vz,
+                    Radius = slot.Radius,
+                    FromWall = wall,
+                    Landed = !wall,
+                    Variant = slot.Variant,
+                    GroupId = group.Id,
+                    Cycle = group.Cycle,
+                    Gully = group.Gully,
+                    Lane = middle + slot.X,
+                    SlotZ = slot.Z,
+                    Phase = slot.Phase
+                };
+                if (wall)
+                {
+                    // On the edge of the rock, over the snow at its foot; the great one goes first
+                    float edge = side < 0f
+                        ? Math.Min((float)(floor.RockLeftX - floor.CentreX) + CouloirFaces.Guide + slot.Radius + WallGap, left)
+                        : Math.Max((float)(floor.RockRightX - floor.CentreX) - CouloirFaces.Guide - slot.Radius - WallGap, right);
+                    b.EdgeLane = edge;
+                    b.Drop = b.Fall = drop;
+                    b.Delay = i == 0 ? 0f : _random.Range(0f, MaxDelay);
+                }
+                Place(b, group.CourseZ, 0f, out b.X, out b.Z);
+                _boulders.Add(b);
+                _spawned.Add(b.Id);
+            }
             return true;
         }
 
+        // Whether a rider can get past the laid out group, its middle on this lane, without leaving the gully's middle
+        private bool LeavesTheMiddle(float middle)
+        {
+            for (float lane = -MiddleLane; lane <= MiddleLane; lane += 0.5f)
+            {
+                bool clear = true;
+                for (int i = 0; clear && i < _slots.Count; i++)
+                {
+                    float reach = (_slots[i].Radius + AvalancheSim.RiderRadius) * Slant + RockfallFormation.JostleX + OnLineMargin;
+                    clear = Math.Abs(middle + _slots[i].X - lane) >= reach;
+                }
+                if (clear) return true;
+            }
+            return false;
+        }
+
+        // How fast the rider drifts across the gully (m/s), its bends apart
+        private float Drift(in AvalancheRider rider, double riderZ)
+        {
+            float bend = (float)(CourseMap.AlongGully(_courseSeed, rider.X, riderZ, riderZ + 1) - rider.X) * rider.Speed;
+            return rider.LateralSpeed - bend;
+        }
+
         /// <summary>
-        /// Where across the slope a boulder will be from the rider when the two draw level (m, + to their
-        /// right), both keeping to the gully as they are now; false when they are not closing. along is how
-        /// far apart they are down the slope now.
+        /// Where across the slope a rock will be from the rider when the two draw level (m, + to their
+        /// right), both keeping to the gully as they are now, one off a wall being where it is falling to; false when they
+        /// are not closing. along is how far apart they are down the slope now.
         /// </summary>
         public bool Meets(in RockfallBoulder b, in AvalancheRider rider, out float along, out float offset)
         {
             along = b.Z - rider.Z;
             offset = 0f;
-            float gain = b.VZ - rider.Speed;
+            float gain = b.Pace - rider.Speed;
             if (along * gain >= 0f) return false;
 
             double riderZ = rider.Z + OriginZ;
-            float here = (float)CourseMap.AlongGully(_courseSeed, b.X, b.Z + OriginZ, riderZ);
-            float bend = (float)(CourseMap.AlongGully(_courseSeed, rider.X, riderZ, riderZ + 1) - rider.X) * rider.Speed;
-            offset = here - rider.X + (b.Across - (rider.LateralSpeed - bend)) * (-along / gain);
+            float here = b.Launched
+                ? (float)CourseMap.AlongGully(_courseSeed, b.X, b.Z + OriginZ, riderZ)
+                : (float)CourseMap.GullyCentreX(_courseSeed, b.Cycle, b.Gully, riderZ) + b.Lane;
+            offset = here - rider.X + (b.Across - Drift(rider, riderZ)) * (-along / gain);
             return true;
+        }
+
+        // How far across the gully from a rock's place it can touch the rider: a group's jostles about it, and
+        // where a gully bends it is met at a slant
+        private static float Reach(in RockfallBoulder b)
+        {
+            float touch = b.Radius + AvalancheSim.RiderRadius;
+            return b.Launched ? touch : touch * Slant + RockfallFormation.JostleX;
+        }
+
+        // As Meets, for the warning. A rider steering clear of a group is not going to keep on across it: their
+        // drift counts for no more than DriftSeconds, so that they are shown the lane nearest to where they are, and are done once in it
+        private bool WillPass(in RockfallBoulder b, in AvalancheRider rider, out float along, out float offset)
+        {
+            if (!Meets(b, rider, out along, out offset)) return false;
+            if (b.Launched) return true;
+            float after = along / (rider.Speed - b.Pace) - DriftSeconds;
+            if (after > 0f) offset += Drift(rider, rider.Z + OriginZ) * after;
+            return true;
+        }
+
+        // Rocks on the rider's line that they will soon meet: which way out is the shorter. Otherwise, the sides others will pass on
+        private RockfallWarning Warn(in AvalancheRider rider)
+        {
+            var passing = new RockfallWarning();
+            for (int i = 0; i < _groups.Count; i++)
+            {
+                RockfallGroup g = _groups[i];
+                if (g.Left <= 0 || g.Spent) continue;
+
+                bool onLine = false;
+                for (int k = 0; k < _boulders.Count; k++)
+                {
+                    RockfallBoulder b = _boulders[k];
+                    if (b.GroupId != g.Id || b.Resolved || !WillPass(b, rider, out float along, out float offset)) continue;
+                    if (Math.Abs(along) > WarnSeconds * Math.Abs(b.Pace - rider.Speed) || Math.Abs(offset) >= WarnAcross) continue;
+
+                    if (Math.Abs(offset) < Reach(b) + OnLineMargin) onLine = true;
+                    else if (offset < 0f) passing.Left = true;
+                    else passing.Right = true;
+                }
+                if (!onLine) continue;
+
+                // One rock: either way. A group: the nearer way that is clear of all of it
+                var warning = new RockfallWarning { Left = true, Right = true, Arrows = true };
+                if (g.Launched) return warning;
+                float left = WayOut(g, rider, -1f), right = WayOut(g, rider, 1f);
+                if (left == float.MaxValue && right == float.MaxValue) return warning;
+                if (g.WarnSide != 0)
+                {
+                    // Not to and fro
+                    if (g.WarnSide < 0) right += WarnHold;
+                    else left += WarnHold;
+                }
+                g.WarnSide = left < right ? -1 : 1;
+                _groups[i] = g;
+                warning.Left = g.WarnSide < 0;
+                warning.Right = g.WarnSide > 0;
+                return warning;
+            }
+            return passing;
+        }
+
+        // Metres to the nearest lane on that side of the rider's line clear of all of a group's rocks; MaxValue if the floor ends first
+        private float WayOut(in RockfallGroup g, in AvalancheRider rider, float side)
+        {
+            // From under a wall that is coming down there is only one way
+            if (g.WallSide != 0 && g.WallSide == Math.Sign(side)) return float.MaxValue;
+
+            double riderZ = rider.Z + OriginZ;
+            if (!FloorAt(new CouloirGully { Cycle = g.Cycle, Index = g.Gully }, riderZ, out CouloirGully floor)) return float.MaxValue;
+
+            // Every rock's offset has the same drift in it: measure the floor's edge with the first one's
+            float way = 0f;
+            float edge = float.MaxValue;
+            bool moved = true;
+            for (int pass = 0; moved && pass <= RockfallFormation.MaxRocks; pass++)
+            {
+                moved = false;
+                for (int k = 0; k < _boulders.Count; k++)
+                {
+                    RockfallBoulder b = _boulders[k];
+                    if (b.GroupId != g.Id || b.Resolved || !WillPass(b, rider, out _, out float offset)) continue;
+                    if (edge == float.MaxValue)
+                    {
+                        double wall = side < 0f ? floor.FloorLeftX : floor.FloorRightX;
+                        edge = side * ((float)(wall - floor.CentreX) - b.Lane + offset) - WayInside;
+                    }
+                    float at = side * offset, clear = Reach(b) + WayMargin;
+                    if (Math.Abs(at - way) >= clear) continue;
+                    way = at + clear + 1e-3f;
+                    moved = true;
+                }
+            }
+            return way <= edge ? way : float.MaxValue;
         }
 
         // The gully's own floor at z (it swings down the couloir)
@@ -296,10 +672,12 @@ namespace Shredsquatch.Modes
             return CourseMap.TryGetGully(_courseSeed, centre, z, out floor) && floor.Index == gully.Index && floor.Cycle == gully.Cycle;
         }
 
-        // Once: the boulder touches the rider during this step (a hit, or a hop over it), or
+        // Once, true: the rock touches the rider during this step (a hit, or a hop over it), or
         // draws level with them along the slope without touching (close or not)
-        private void Resolve(ref RockfallBoulder b, AvalancheRider rider, float dx, float dz, float wx, float wz, float dt)
+        private bool Resolve(ref RockfallBoulder b, in AvalancheRider rider, float dx, float dz, float wx, float wz, float dt)
         {
+            int at = GroupAt(b.GroupId);
+            RockfallGroup g = _groups[at];
             float reach = b.Radius + AvalancheSim.RiderRadius;
 
             // Two circles on the snow: closest during the step
@@ -312,25 +690,46 @@ namespace Shredsquatch.Modes
                 b.Resolved = true;
                 if (rider.Altitude >= 2f * b.Radius * AvalancheSim.HopClearance)
                 {
-                    Emit(b.Id, BoulderOutcome.Hopped, cx);
+                    g.Hopped = true;
+                    g.MetId = b.Id;
+                    g.MetSide = cx;
                 }
-                else if (rider.Vulnerable)
+                else if (rider.Vulnerable && !g.Spent)
                 {
+                    // Down: the rest of the group has nothing more to say
+                    g.Spent = true;
                     Emit(b.Id, BoulderOutcome.Hit, cx);
                 }
-                return;
+                _groups[at] = g;
+                return true;
             }
 
             float after = dz + wz * dt;
             if ((dz > 0f && after <= 0f) || (dz < 0f && after >= 0f))
             {
                 b.Resolved = true;
+                if (!rider.Vulnerable) return true;
                 float offset = dx + wx * (-dz / wz);
-                if (Math.Abs(offset) - reach < AvalancheSim.NearMissMargin && rider.Vulnerable)
+                if (offset < 0f) g.PassedLeft = true;
+                else g.PassedRight = true;
+                if (Math.Abs(offset) - reach < AvalancheSim.NearMissMargin)
                 {
-                    Emit(b.Id, BoulderOutcome.NearMiss, offset);
+                    g.Near = true;
+                    if (!g.Hopped)
+                    {
+                        g.MetId = b.Id;
+                        g.MetSide = offset;
+                    }
                 }
+                else if (g.MetId == 0)
+                {
+                    g.MetId = b.Id;
+                    g.MetSide = offset;
+                }
+                _groups[at] = g;
+                return true;
             }
+            return false;
         }
 
         private void Emit(int id, BoulderOutcome outcome, float offset)
@@ -341,20 +740,6 @@ namespace Shredsquatch.Modes
         private static float Clamp(float v, float min, float max)
         {
             return v < min ? min : (v > max ? max : v);
-        }
-
-        private float Next01()
-        {
-            // xorshift32, as AvalancheSim
-            _rng ^= _rng << 13;
-            _rng ^= _rng >> 17;
-            _rng ^= _rng << 5;
-            return (_rng >> 8) * (1f / 16777216f);
-        }
-
-        private float Range(float min, float max)
-        {
-            return min + (max - min) * Next01();
         }
     }
 }

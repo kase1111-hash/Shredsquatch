@@ -4,8 +4,7 @@ namespace Shredsquatch.Modes
 {
     /// <summary>
     /// What the player can see of the slope round the rider, in the plane: x across the course, ahead down
-    /// it, both from the rider. It says where across a ghost so far ahead must be to be in sight, and how
-    /// far ahead a ghost must be to be seen under a rider high in the air. Engine-free.
+    /// it, both from the rider. It says where across a ghost so far ahead must be to be in sight. Engine-free.
     /// </summary>
     public struct GhostView
     {
@@ -29,12 +28,6 @@ namespace Shredsquatch.Modes
         /// <summary>The way the view faces, radians from straight down the course, + toward +x.</summary>
         public double Heading;
 
-        /// <summary>How far the view's place is over the middle of a rider standing on the ghost's snow (m).</summary>
-        public double Over;
-
-        /// <summary>The tangent of the steepest angle down the view shows.</summary>
-        public double TanDown;
-
         /// <summary>The strip of the slope in sight this far ahead (m, across from the rider).</summary>
         public void Across(double ahead, out double left, out double right)
         {
@@ -45,13 +38,6 @@ namespace Shredsquatch.Modes
             double depth = Math.Max(0.0, ahead + Back * cos + Right * sin);     // level with the view: no strip at all
             left = fromX + depth * Math.Tan(Math.Max(-MostAngle, heading - half));
             right = fromX + depth * Math.Tan(Math.Min(MostAngle, heading + half));
-        }
-
-        /// <summary>The least a ghost must be ahead (m) not to be out of the bottom of the view: 0 or less while riding.</summary>
-        public double LeastAhead()
-        {
-            const double Shallowest = 0.45;
-            return Over / Math.Max(Shallowest, TanDown) - Back;
         }
     }
 }

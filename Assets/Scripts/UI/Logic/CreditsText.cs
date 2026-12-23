@@ -133,6 +133,7 @@ namespace Shredsquatch.UI
                 case ScoreSource.RockCloseCall: return "Close calls with rocks";
                 case ScoreSource.BoulderHop: return "Boulders hopped";
                 case ScoreSource.Sweat: return "Sweats worked up";
+                case ScoreSource.Rescue: return "Skiers rescued";
                 case ScoreSource.Snowman: return "Snowmen disassembled";
                 case ScoreSource.WarningSign: return "Warning signs hit";
                 case ScoreSource.InfoSign: return "Trail signs hit";

@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Coming down on a car, a shop, a lift station, a gondola's cabin, a log
+  lodge, a cliff cabin or a shop in the Alpine Lodge's upper hall is a landing
+  now, not a crash. Only their sides and walls still crash you (`RoofDeck`,
+  `RidableTop`)
+- The other riders ride again below the town. They used to stop for good above
+  the first glacier (`NpcZones`)
 - A run in the browser no longer ends by itself in the boulder field, some
   11.5 km down. The ice ramps had no solid deck in a built game, only in the
   Editor, and the errors logged for them set off the error recovery, which
@@ -50,8 +56,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   extend the chain, plain jumps included. A link now needs a spin, a grab, a
   flip or a rodeo, a plain jump pays at x1 and leaves the combo alone, and
   the same trick twice in a row adds no link (`ComboRules`)
-- Jump pressed in the air and held through the landing now charges: a charge
-  starts whenever the board is on the snow with jump held and nothing charging
+- Jump pressed in the air and held through the landing now counts: the hold
+  starts whenever the board is on the snow with jump held
 - The Sasquatch could get stuck or fall off the loaded snow and never come
   back. One that stops making ground is put back on its feet behind the
   rider, and one left a kilometre behind counts as escaped (`StuckWatch`,
@@ -247,13 +253,57 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Easy, Normal and Hard**, picked beside DROP IN on the title and remembered.
+  On Easy no trick can make you wreck: the rider is brought round upright just
+  before the snow, and what is met in the air only brushes past. The Sasquatch
+  is a tenth slower there. On Hard it starts 400 m back, stays close, never
+  gives up and is back within a minute of losing you. The longest run, the
+  best trick score and the top runs are kept for each; earlier records are
+  Normal's, and unlocks count from any of them (`Difficulty`, `ChaseTuning`,
+  `LandingSettle`, `AirMercy`)
+- **Ski Rescue**, a mode that is open from the start. Follow the orange smoke
+  to a hurt skier, ride by to hook the sled on, and bring them over the line of
+  flags by the patrol's hut or the Alpine Lodge. A wreck with a skier on the
+  sled ends the run and says how far short it was. Each skier brought in pays
+  1,000 points and the last one a share of it, with a best for each
+  difficulty. The Sasquatch and the couloir's rocks come on Hard only
+  (`RescueDirector`, `RescueRun`, `RescuePlan`, `SledTow`)
+- The Safe Hands achievement: bring in three hurt skiers in one Ski Rescue
+- **The ski patrol**: orange jackets with PATROL on the back, on skis or on a
+  snowmobile with a turning light. One comes by every couple of kilometres,
+  one stands above every glacier, couloir and cliff section and warns you, and
+  once a chase one near the Sasquatch makes it stop and stare, except on Hard
+  (`PatrolRules`)
+- Four more riders on the slope: the Ski-School Kid, the Wobbly Beginner, the
+  Retro Racer and the Slope Dinosaur. Riders also ride the moguls, the tree
+  line, the couloir, the boulder field and the trick park, each with a line to
+  follow (`NpcZones`)
+- **People** in Hollypine and the Alpine Lodge. They stroll, sit, chat, warm
+  their hands at the fires, queue and cross the street, wave and cheer, and hop
+  aside or tumble over unhurt when you ride at them. They cost and pay nothing
+  (`PeopleDirector`, `PersonMind`, `TownPeopleLayout`, `LodgePeopleLayout`)
+- **Back alleys** in Hollypine: dumpsters, barrels with a fire in them, crates,
+  pallets, tyres, bins, cardboard, old sofas and parked plows, in a mix of its
+  own for each block, with a lane always open down the middle. Some things
+  throw you back up when you land on them, some have a ramp (`TownAlley`,
+  `TownFires`)
+- **Roofs**: a snow ramp with red edges at the top of a block of shops leads up
+  to the roofs, which run on from shop to shop. Landing on a car, a van or a
+  plow, parked or moving, bounces you up, and a trick off the bounce counts
+  (`TownLayout.RoofRampSide`, `BounceRules`)
+- **Jackets and pants** for the Classic rider: eight of each on a CLOTHES page
+  in MY GEAR, each with a colour and a trim of your own (`RiderClothes`,
+  `ClothesArt`, `ClothesPaint`)
+- In Avalanche Mode each boulder brings one to three smaller rocks down in its
+  track. They cannot hit you (`AvalancheFollowers`)
+
 - The game tells the web page around it what it is doing every two seconds, for
   a crash report (`SessionNotes`)
 - **MY GEAR**, a page beside Settings on the title and pause pages, where the
   player puts the board together. Everything on it is free from the start, is
   saved, and shows at once on a turning picture of the rider that goes to the
-  board, the feet or the head as the cursor does (`GameFlowUI.Gear`, `Gear`,
-  `GearSettings`, `GearLook`)
+  board, the feet, the head or the clothes as the cursor does
+  (`GameFlowUI.Gear`, `Gear`, `GearSettings`, `GearLook`)
 - Ten designs for the top of the board (ALIBI, SUNRISE, PINES, BIGFOOT, TOPO,
   RETRO, SPLATTER, AURORA, WOODGRAIN, HEARTS) and ten for its base (ALIBI,
   RACING, FLAMES, DOTS, WAVES, PAWS, PLAID, NIGHT, MELT, BOLT), all painted in
@@ -351,13 +401,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   you, and landing mid-rotation is a wipeout (`LandingJudge`)
 - **Takeoff zones**: a glowing lime band before each kicker's lip is where to
   jump. Letting go in the last 0.12 s is a PERFECT POP
-- **Deep carve** on the bumpers (Q/E): the edge bites and holds a 12 m arc on
-  its own until you steer against it for a moment. A hard turn held for about
-  a second also pulls a little further round as you ease off. Hard edges
-  throw snow (`CarveSpray`)
+- **Deep carve** on the bumpers (Q/E): the edge bites and holds a 12 m arc for
+  as long as the bumper is held. Let go and it ends a few degrees further
+  round. A hard turn held for about a second also pulls a little further round
+  as you ease off. Hard edges throw snow (`CarveSpray`)
 - Escaping the Sasquatch pays 3,000 (a kilometre clear), and outlasting it for
   ten minutes pays 2,000. A faster one arrives one to two minutes later
-- Achievements: Escape Artist and Slalom Ace (24 in all)
+- Achievements: Escape Artist and Slalom Ace (25 in all, with Safe Hands)
 - Sounds for the stomp, the perfect pop, the slalom gates, the escape, car
   horns, the plow's scrape and the town's bells
 
@@ -376,15 +426,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   walls and the ridges are solid rock (one collider tagged `Rock` per
   chunk), so riding into them is a crash. Bare boulders lie on the gully
   floors, always clear of each gully's centre line
-- Rockfall in the couloir, in Standard runs (`CouloirRockfall`,
-  `RockfallSim`, `RockfallBoulder`). From 150 m into a couloir, boulders
-  break loose 95-115 m ahead in the rider's gully or roll off its walls
-  55-70 m ahead: every 9 s in the first couloir, down to every 5.5 s from
-  the fourth. ROCKFALL warns on the side one is coming from, and on both
-  sides when it is coming down the rider's line. A hit knocks the rider
-  down; hopping one pays a +2,500 Boulder Hop and a close pass a +300
-  Close Call. The boulders are pale, snow-capped and glow faintly, so they
-  show at night
+- Rockfall in the couloir, in Standard runs and in Ski Rescue on Hard
+  (`CouloirRockfall`, `RockfallSim`, `RockfallFormation`). From 150 m into a
+  couloir, rocks come down in groups, rolling down the rider's gully from
+  95-170 m ahead or spilling off its walls: every 9 s in the first couloir,
+  down to every 5.5 s from the fourth. Three or four come at once at first and
+  up to seven from the fourth couloir (three at most on Easy, one more on
+  Hard), one of them clearly the biggest, and there is always a way past.
+  ROCKFALL lights the side to go to with an arrow, or without one the side the
+  rocks will pass close on. A hit knocks the rider down; a gap threaded pays
+  +600, hopping a rock a +2,500 Boulder Hop and a close pass a +300 Close
+  Call. The rocks are jagged and pale, with a dusting of snow and a faint glow,
+  so they show at night, and they break on the boulders of the floor
 - The tree line (`TreeLineArt`): conifers 18-28 m tall in lanes, as
   tunnels and tight glades. A tunnel's edge trees lean in over a clear
   corridor 8-12 m wide with their lowest boughs more than 5 m up, and a
@@ -434,9 +487,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   in such an air needs 0.5 s, and a wipeout in the air pays nothing.
   Landing half a turn round rides away switch
 - A short free air (a mogul hop, a crest pop, rolling off an edge) steers
-  at the carve rate (`SpinRules.HopSteerShare`, 100 of the 360 degrees a
+  at the carve rate (`SpinRules.HopSteerShare`, 100 of the 270 degrees a
   second) and the mouse keeps looking round. A launch (a jump or a lip),
-  or any air that has lasted 0.5 s (`SpinRules.SteerAirGrace`), gives the
+  or any air that has lasted 0.2 s (`SpinRules.SteerAirGrace`), gives the
   full steer and mouse spin. A jump released during a mogul hop or a crest
   pop waits up to 0.35 s for the board to touch down, then jumps
   (`JumpController`)
@@ -462,28 +515,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   buttons, both below the balance meter; on the shorter upright screens
   the right side has no room, and a speaker off to the right shows their
   line once in view. Sideways, one caption a side, in from the edge past
-  that side's controls and above the jump-charge and balance meters. The
-  newest caption keeps the room
+  that side's controls and above the balance meter. The newest
+  caption keeps the room
 - The engine-free `BoardSpeed`, `CrestPop`, `SpinRules`, `MouseSpin`,
   `RiderRelocation`, `RiderBodyArt`, `TreeLineArt`, `RockfallSim`,
   `CourseBanner`, `MogulRules`, `SpeedPerks`, `DayCycle`, `PhaseBanners`,
   `MusicChoice`, `QuickAim` and `SpeedFov`, with their tests
-- On-screen touch controls, so the web build plays on a phone or tablet
-  held sideways or upright (`TouchControls`, `TouchPad`, `TouchOverlay`,
-  `TouchLayout`). A left-thumb stick that starts where the thumb lands
-  steers, tucks when pushed up and brakes when pulled down, and in the air
-  spins and flips. JUMP charges while held and jumps when let go, GRAB
-  holds a grab and takes the next one on each press, THROW throws on a tap
-  or aims while held and dragged, VIEW swaps the view and II pauses. A drag
-  anywhere else looks round, and the view eases back half a second after
-  the finger lifts. The rules are engine-free and tested: the stick's curve
-  (nothing in its first 12 %, full lock from 62 %), tuck and brake past
-  45 % (let go inside 35 %), take-off guards that keep a stick pushed for a
-  carve or a tuck from spinning or flipping the rider off a kicker, a tap
-  between two frames, one finger per control, and every held control
-  dropped with no release or throw when the controls go off. The overlay
-  has a canvas of its own that never takes a tap; the buttons are drawn
-  faintly, light up while held, and JUMP fills a ring as it charges
+- On-screen touch controls, so the web build plays on a phone or tablet held
+  sideways or upright (`TouchControls`, `TouchPad`, `TouchOverlay`,
+  `TouchLayout`). A left-thumb stick that starts where the thumb lands steers,
+  tucks when pushed up and brakes when pulled down, and in the air spins and
+  flips. JUMP hops on a tap and jumps higher the longer it is held, GRAB holds
+  a grab and takes the next one on each press, THROW tosses short on a tap and
+  further the longer it is held, and aims while dragged, VIEW swaps the view
+  and II pauses. A drag anywhere else looks round, and the view eases back
+  half a second after the finger lifts. The rules are engine-free and tested:
+  the stick's curve (nothing in its first 12 %, full lock from 62 %), tuck and
+  brake past 45 % (let go inside 35 %), take-off guards that keep a stick
+  pushed for a carve or a tuck from spinning or flipping the rider off a
+  kicker, a tap between two frames, one finger per control, and every held
+  control dropped with no release or throw when the controls go off. The
+  overlay has a canvas of its own that never takes a tap; the buttons are
+  drawn faintly and light up while held
 - Touch mode (`ControlScheme`). It is on from the start where a finger is
   the browser's main pointer (`WebPage.TouchFirst`) and whenever a finger
   touches the game, and off on a key, a gamepad, or a mouse click more than
@@ -550,9 +603,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   metal roof with snow on it, a deck with a railing on the gable that
   faces the run, warm windows, shutters and an 11 m stone chimney. The
   three variants have a green roof with red shutters, a red roof with
-  green shutters or a brown roof with red shutters. A lodge's hall, deck,
-  roof and chimney are solid and tagged `Rock`, so riding into one is a
-  crash; nothing on a lodge is ridden
+  green shutters or a brown roof with red shutters. A lodge's walls, chimney
+  and plinth are solid and tagged `Rock`, so riding into them is a crash; its
+  roof and the top of its railing are ridden
 - Each 768 m of a run's track rolls for a lodge (85%), which stands beside
   an open, fenced or lit stretch on either side, its deck 22 m from the
   run's centre line (6 m outside the run's edge). The floor sits just
@@ -765,10 +818,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   line, the other riders' as well as the board's, lays a section at least
   every 1.4 m on a straight, so it stays on the snow over the rollers; on
   the tallest rollers, from about 5 km down, a segment can still dip up to
-  about 1 cm into a crest. With four other riders at speed the ring wraps
-  in about 30 s, so a print or slide about 1 km behind goes before it has
-  faded. The `SnowTracks` shader is still unused, and the chosen board
-  trail still draws over the groove
+  about 1 cm into a crest. With many riders and animals about at once the
+  oldest marks go before they have faded. The `SnowTracks` shader is still
+  unused, and the chosen board trail still draws over the groove
 
 - Animals on the mountain (`WildlifeDirector`): birds in the trees, elk
   herds and snow foxes in every mode, and a bear to chase in Standard runs.
@@ -994,8 +1046,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   rider's head and torso only cast shadows, outfit pieces included
 
 - Throwing (`ProjectileThrower`): F, the left mouse button or the gamepad's
-  X button throws a snowball at 38 m/s, one every 0.45 s. The Toy Soldier
-  fires pellets in its colour instead, at 65 m/s, every 0.16 s while held
+  right trigger throws a snowball at up to 38 m/s, at most one every 0.45 s.
+  The Toy Soldier fires pellets in its colour instead, at 65 m/s, every 0.16 s
+  while held
 - A throw is aimed at whatever is at the centre of the view within 160 m,
   leads the Sasquatch or another rider when the view is on one, and keeps
   40% of the rider's own velocity. Snowballs arc out to about 120 m; pellets
@@ -1043,13 +1096,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - It cannot be dazed again until 3 s after it comes round. The chase bar says
   when it is dazed
 
-- Other riders share the slope (`NpcDirector`, `NpcRider`): seven kinds of
-  skier and boarder, the Neon Hot-Dogger, Powder Bro, Ski Instructor, Lodge
-  Snob, Team Rival, Old-Timer and Ski Bunny, each with its own look and pace
-- Two at a time from 300 m, three from 1.2 km and four from 3 km, joining
-  80-200 m ahead or 60-110 m behind to overtake. They carve S-turns, keep to
-  a nearby groomed run, steer round trees, rocks and park pieces and never
-  touch the rider. None ride past 8.8 km
+- Other riders share the slope (`NpcDirector`, `NpcRider`): eleven kinds of
+  skier and boarder, among them the Neon Hot-Dogger, Powder Bro, Ski
+  Instructor, Lodge Snob, Team Rival, Old-Timer and Ski Bunny, each with its
+  own look and pace
+- Three at a time from 300 m, five from 1.2 km and seven from 3 km (five at
+  most on a phone), joining 80-300 m ahead or 60-110 m behind to overtake. They
+  carve S-turns, keep to a nearby groomed run, steer round trees, rocks, crags
+  and park pieces and never touch the rider
 - Each kind has twelve lines of its own, shown in speech bubbles: chatter as
   the rider passes, cheers for a trick landed within 40 m, and fright at a
   Sasquatch within 60 m, which sends them fleeing with their arms flailing
@@ -1198,7 +1252,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A full HUD (`HUDController`, laid out in `HudLayout`): distance and best,
   trick score and coins, speed with a bar, the Sasquatch chase meter (green,
   yellow, red, then pulsing with a red tint at the screen edges), trick and
-  combo popups, a grind balance meter, a jump charge meter, powerup timers,
+  combo popups, a grind balance meter, a JUMP! cue on ramps, powerup timers,
   announcements (Sasquatch, new best, wipeout, time of day), achievement
   toasts, hazard warnings and how-to prompts for a rider's first three runs
 - Sound. Every effect, loop and music track is synthesized at runtime by
@@ -1234,13 +1288,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   rigged models or animation clips). `RiderAnimator` gives the first-person
   rider a body (legs, boots, arms, gloves; the torso and head only cast
   shadows so the view stays clear) and poses it from the gameplay state:
-  soft-knee stance, edging into carves, tuck, braking skid, jump charge
-  crouch, ollie pop, landing compression scaled by airtime, all four grabs
+  soft-knee stance, edging into carves, tuck, braking skid, jump crouch,
+  ollie pop, landing compression scaled by airtime, all four grabs
   (the hand reaches the right spot on a tweaked board and the view tips down
   to it), spin wind-up, flips (body and view rotate with the scored flip, then
   settle upright), boardslides with the board across the rail (up on top of
   it) or across a park box deck, the body wobbling with balance and sinking
-  into a charged box ollie, a head-over-heels wipeout or a sideways slam for an
+  into a held box ollie, a head-over-heels wipeout or a sideways slam for an
   edge catch, and getting back up. A landed 180 that turns into riding switch
   now swings the view round instead of snapping it
 - `SasquatchAnimator` replaces the Sasquatch's capsule with a body and long
@@ -1261,13 +1315,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     landing, which auto-launch as `CliffJump`
 - Park lines down the fall line (`ParkFeatureBuilder`), with their landing
   zones cleared of trees, rocks, rails and terrain-placed coins (sized for a
-  fully charged launch at 120 km/h; drop landings fan out at 45°). Lines
-  mix small, medium
-  and large snow kickers (with flared, rideable sides) and Fun, Flat and
-  Down boxes. Tutorial lines start at about 0.2 km, beginning with a kicker
-  and a fun box straight ahead
+  full launch at 120 km/h; drop landings fan out at 45°). Lines mix small,
+  medium and large snow kickers (with flared, rideable sides) and Fun, Flat
+  and Down boxes. Tutorial lines start at about 0.2 km, beginning with a
+  kicker and a fun box straight ahead
 - Kickers and drops pop the rider at the lip without a button press
-  (`RampZone`). Holding jump through the lip adds the charge, and a hop
+  (`RampZone`). Holding jump through the lip goes higher, and a hop
   just before a kicker still pops at its lip. Releasing jump within 0.12 s
   of leaving the ground still jumps
 - Boxes are ridden on top (`GrindSurface`): the heading locks to the box,
@@ -1304,6 +1357,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `Assets/InputSystem` input actions asset
 
 ### Changed
+
+- A jump goes by how long the button is held, off the snow, a box or a rail. A
+  tap is a small hop, 1.25 m off the slope at any speed; a longer hold jumps
+  higher, up to the full 3 m at 1.5 s. The jump bar is gone: the rider's crouch
+  shows the hold and a soft tick says it is full. Hopping a car or a rolling
+  rock takes a hold (`JumpRules`)
+- JUMP! turns gold while letting go would be a PERFECT POP
+- Spins turn at 270° a second and flips at 300°, slower than before, so there
+  is time to see where you are (`SpinRules`, `FlipRules`)
+- Throws go by how long and how far you pull. A tap tosses a snowball short, a
+  full pull held for 0.45 s throws it furthest, and the cone helps at every
+  strength (`ThrowCharge`, `QuickAim`)
+- A long title on the results is written smaller to stay on one line
+- The coffee bar's receipt has rows for the skiers rescued, the rescue score
+  and how far short of the lodge the last one was
 
 - The lodge at the foot of the trick park is the Alpine Lodge, on its signs
   and its banner too
@@ -1361,15 +1429,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Rail Rider asks for 1,000 metres of grinding, up from 100
 
 - Controls. In the air the left stick (A/D) spins and the bumpers (Q/E) do
-  rodeos; on the snow the bumpers carve. The right trigger throws, and how far
-  it is pulled sets how hard. Tuck is the stick forward (W), X, or holding
-  jump
+  rodeos; on the snow the bumpers carve. The right trigger throws, and how long
+  and how far it is pulled sets how hard. Tuck is the stick forward (W), X, or
+  holding jump
 - Kickers, log ramps and cabin roofs no longer launch you by themselves: jump
   in the band. Cornice drops and cliffs still do
 - Rails are 12-20 m long and half as thick again, lie along the slope with a
   packed-snow ramp up to them, and pay by the metre
-- The Sasquatch starts 600 m behind, runs at 92 km/h at 5 km and gains about
-  1 km/h for every kilometre, and closes harder on a long lead
+- The Sasquatch starts 600 m behind on Normal, runs at 92 km/h at 5 km and
+  gains about 1 km/h for every kilometre, and closes harder on a long lead
 - Crashes are a sliding, tumbling wipeout with loose limbs, seen from behind,
   and an automatic get-up. The controls are back in about 2 seconds instead
   of 3.5-5.5, at 35 km/h
@@ -1409,23 +1477,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   jacket. Every outfit, and every other rider's clothes and skin, is matte
   except lenses, helmets, metal, skis and boards (and the mogul's gold);
   the toy soldier's plastic has a smoothness of 0.35
-- Quick throws (F, left click, X, or a tap on THROW without aiming) go
-  along the way the rider travels across the snow, not to the middle of
-  the screen, and come down about 30 m ahead: 26 m at rest, 33.5 m at
-  90 km/h and 38 m from 144 km/h. Pellets go twice as far, flat about a
-  metre over the snow. A quick throw is lifted just over a lip, a brow or
-  a mogul crest and held low into walls. With the look turned 60° or more
-  from straight ahead, a quick throw goes the way the view looks
-  (`QuickAim`)
-- A small cone along a quick throw's line steers it onto a target: 10°,
-  1.5-8 m either side, 2-70 m out (the Sasquatch out to 120 m), the
-  Sasquatch first, then whatever is nearest the line, and anything just
-  hit last, only if the throw can reach it and the rider can see it. Such
-  a throw is steady and leads its target; other quick throws keep the
-  1.1° wobble
+- Quick throws (F, left click, the trigger, or THROW without aiming) go along
+  the way the rider travels across the snow, not to the middle of the screen,
+  and come down 8 m ahead for a tap to 48 m for a full throw at rest, further
+  at speed. Pellets come down 52-76 m ahead, flat about a metre over the snow.
+  A quick throw is lifted just over a lip, a brow or a mogul crest and held low
+  into walls. With the look turned 60° or more from straight ahead, a quick
+  throw goes the way the view looks (`QuickAim`)
+- A small cone along a quick throw's line steers it onto a target: 10°, 1.5-8
+  m either side, 2-70 m out for a full throw (the Sasquatch out to 120 m) and
+  6 m past its mark for a tap, the Sasquatch first, then whatever is nearest
+  the line, and anything just hit last, only if the throw can reach it and the
+  rider can see it. Such a throw is steady and leads its target; other quick
+  throws keep the 1.1° wobble
 - Aimed throws still go where the middle of the screen points, but at
   empty sky, or at something out of reach, they fly straight along the
-  aim line at full strength (a 20° aim lands about 160 m out) instead of
+  aim line (a full throw at 20° lands about 160 m out) instead of
   a 45° lob (`Ballistics.SolveAimed`, `Ballistics.LaunchAlong`). The
   crosshair marks where an aimed throw goes
 - Snowballs leave from the throwing hand in front of the right shoulder.
@@ -1463,7 +1530,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   band. The crevasse watcher rests between the ice fields, and the GLACIER
   rows after the first stand 40 m above their fields. BUNNY HILL boards
   stand only on the first 600 m
-- Landing room is refitted for a full charge with the gold skis on the
+- Landing room is refitted for a full jump with the gold skis on the
   0.23 grade: kickers keep 100, 120 and 146 m clear past their lips, the
   log ramp 106 m, cabins 115 m (`StructureLayout.CabinAfter`), and the
   ground past drops and cliffs is clear to 156 m and 175 m past the lip,
@@ -1532,8 +1599,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `BlocksPark` include the cabins and lodges, and `IsReservedByTerrain`
   and `BlocksParkByTerrain` give the terrain's own features alone
 
-- 21 achievements, up from 17, one of them hidden as before: the four for
-  the animals come after `GetMeOff` (ids 17-20), so no saved id changes.
+- Four of the achievements are for the animals. They come after `GetMeOff`
+  (ids 17-20), so no saved id changes, and one is hidden as before.
   `AchievementId` moved, unchanged apart from them, to
   `Assets/Scripts/Progression/Logic/AchievementId.cs` (same namespace), and
   `AchievementManager` is an `IAchievementKeeper`

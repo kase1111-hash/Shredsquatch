@@ -1,0 +1,133 @@
+using System;
+using Shredsquatch.Terrain;
+
+namespace Shredsquatch.Npc
+{
+    /// <summary>
+    /// Where riders ride in the high country, and the line each section gives them. Riders are glued
+    /// to the snow, so a section has them only where such a line runs clean from end to end:
+    /// the moguls (open snow), the tree line (down the middle of a module: its tunnels, and the
+    /// clear row of its glades), the couloir (down the middle of a gully), the boulder field (down
+    /// a frozen creek) and the trick park (the two lanes of plain snow either side of the jumps).
+    /// Never on the glacier (crevasses), at the cliffs (drops), in the town or at the lodge.
+    ///
+    /// Pure functions of the seed and the course position. Engine-free.
+    /// </summary>
+    public static class NpcZones
+    {
+        /// <summary>Riders pull up this far before their section's end, metres.</summary>
+        public const float StopShort = 12f;
+
+        /// <summary>
+        /// In a gully a rider's line is no further than this from the middle of the floor, and it swings this
+        /// far either side of the line: clear of the walls and of the cable that runs down one side of
+        /// some gullies (CouloirRails.Offset from the middle).
+        /// </summary>
+        public const double GullyOffset = 1.5;
+        public const float GullySwing = 4f;
+
+        /// <summary>Between two rows of trees, or in a creek's bed, a rider swings no further than this from the middle.</summary>
+        public const float TreeSwing = 1.2f;
+        public const float CreekSwing = 1.6f;
+
+        /// <summary>
+        /// The trick park's plain snow: a lane this far either side of the jump line, between the
+        /// jumps' landings and the half pipe's bank (or the rails), with this much swing in it.
+        /// </summary>
+        public const double ParkLane = 29;
+        public const float ParkSwing = 2.5f;
+
+        /// <summary>The player counts as in a zone from this far before it starts, metres: its riders are there when the player is.</summary>
+        public const double Approach = 100;
+
+        /// <summary>The zone at course z, if riders ride there.</summary>
+        public static bool TryGetZone(double courseZ, out NpcZone zone)
+        {
+            zone = default;
+            if (double.IsNaN(courseZ) || !CourseMap.InHighCountry(courseZ)) return false;
+
+            CourseSpan span = CourseMap.SpanAt(courseZ);
+            int count = Count(span.Section);
+            if (count == 0) return false;
+
+            zone.Section = span.Section;
+            zone.Start = span.Start;
+            zone.End = span.End;
+            zone.Count = count;
+            zone.TopSpeed = TopSpeed(span.Section);
+            zone.Overtaking = span.Section == CourseSection.Moguls;
+            return true;
+        }
+
+        /// <summary>The fastest a rider goes in a section, m/s: as fast as it can follow the line there.</summary>
+        public static float TopSpeed(CourseSection section)
+        {
+            switch (section)
+            {
+                case CourseSection.Couloir: return 20f;
+                case CourseSection.TreeLine: return 26f;
+                default: return NpcSteering.MaxSpeed;
+            }
+        }
+
+        /// <summary>How many riders a section wants at once: 0 where none can ride cleanly.</summary>
+        public static int Count(CourseSection section)
+        {
+            switch (section)
+            {
+                case CourseSection.Moguls: return 4;
+                case CourseSection.TreeLine: return 3;
+                case CourseSection.Couloir: return 2;
+                case CourseSection.Boulders: return 2;
+                case CourseSection.TrickPark: return 2;
+                default: return 0;
+            }
+        }
+
+        /// <summary>
+        /// The line to ride at aheadZ for a rider now at course (x, z): its middle, and how far either
+        /// side of it the rider may swing. False where the snow is open and a rider picks its own
+        /// (the moguls, and everywhere outside the zones).
+        /// </summary>
+        public static bool TryGetLine(int seed, double x, double z, double aheadZ, out double centreX, out float swing)
+        {
+            centreX = x;
+            swing = 0f;
+            if (!TryGetZone(z, out NpcZone zone) || zone.Section == CourseSection.Moguls) return false;
+
+            // Past the zone's end the line runs straight on
+            aheadZ = Math.Min(Math.Max(aheadZ, zone.Start), zone.End - 0.01);
+            switch (zone.Section)
+            {
+                case CourseSection.TreeLine:
+                    // A module keeps its middle from end to end: a tunnel's corridor, or a clear row of a glade
+                    if (!CourseMap.TryGetLane(seed, x, z, out TreeLineLane lane)) return false;
+                    if (!CourseMap.TryGetLane(seed, lane.CentreX, aheadZ, out TreeLineLane ahead)) return false;
+                    centreX = ahead.CentreX;
+                    swing = TreeSwing;
+                    return true;
+
+                case CourseSection.Couloir:
+                    if (!CourseMap.TryGetGully(seed, x, z, out CouloirGully gully)) return false;
+                    double offset = Math.Max(-GullyOffset, Math.Min(GullyOffset, x - gully.CentreX));
+                    centreX = CourseMap.GullyCentreX(seed, gully.Cycle, gully.Index, aheadZ) + offset;
+                    swing = GullySwing;
+                    return true;
+
+                case CourseSection.Boulders:
+                    centreX = BoulderFieldLayout.NearestCreekX(seed, BoulderFieldLayout.NearestCreekX(seed, x, z), aheadZ);
+                    swing = CreekSwing;
+                    return true;
+
+                case CourseSection.TrickPark:
+                    double middle = CourseMap.LodgeLane(x);
+                    centreX = middle + (x < middle ? -ParkLane : ParkLane);
+                    swing = ParkSwing;
+                    return true;
+
+                default:
+                    return false;
+            }
+        }
+    }
+}

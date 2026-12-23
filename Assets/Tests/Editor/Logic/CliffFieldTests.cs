@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 using Shredsquatch.Art;
 using Shredsquatch.Terrain;
@@ -263,7 +264,7 @@ namespace Shredsquatch.Tests.Editor
                         CliffFieldArt.Built field = CliffFieldArt.Build(boulders, cabins, poles, ox, oz, (x, z) => 0);
 
                         most = Math.Max(most, built.TriangleCount + field.Field.TriangleCount + field.Markers.TriangleCount);
-                        mostSolids = Math.Max(mostSolids, built.Trunks.Count + 1);
+                        mostSolids = Math.Max(mostSolids, built.Trunks.Count + 3);     // the boulders, the cabins' walls and their roofs
 
                         // With the lip's three, and a fence's
                         mostDraws = Math.Max(mostDraws, built.Canopy.Parts.Count + built.Understorey.Parts.Count + field.Field.Parts.Count + field.Markers.Parts.Count + 3);
@@ -289,14 +290,33 @@ namespace Shredsquatch.Tests.Editor
             var cabins = new List<CliffCabin> { new CliffCabin { X = 1040, Z = 16010, Yaw = 20 } };
             CliffFieldArt.Built built = CliffFieldArt.Build(boulders, cabins, new List<CliffPole> { new CliffPole { X = 990, Z = 16000, Side = 1 } }, 1000, 16000, (x, z) => 5);
 
-            foreach (Vec3 v in built.Solid)
+            foreach (Vec3 v in built.Walls.Concat(built.Roofs))
             {
-                if (v.X < 25) continue;
                 Assert.LessOrEqual(Math.Sqrt((v.X - 40) * (v.X - 40) + (v.Z - 10) * (v.Z - 10)), CliffField.CabinReach + CliffField.LaneMargin, "a cabin out in the lane");
             }
             Assert.IsTrue(double.IsNaN(CliffScene.Top(built.Solid, 0, 0)), "a stone under 0.8 m is ridden over");
             Assert.That(CliffScene.Top(built.Solid, 10, 0), Is.InRange(6.4, 7.4));
-            Assert.AreEqual(5 + CliffFieldArt.FloorLift + CliffFieldArt.RidgeRise, CliffScene.Top(built.Solid, 40, 10), 0.3);
+            foreach (Vec3 v in built.Solid) Assert.Less(v.X, 25, "a cabin is no boulder");
+            Assert.AreEqual(5 + CliffFieldArt.FloorLift + CliffFieldArt.RidgeRise, CliffScene.Top(built.Roofs, 40, 10), 0.3);
+
+            // The roof lies over all of the walls, out of the way of a rider on it, and is no steeper than one can land on
+            int over = 0;
+            for (double x = 34.25; x < 46; x += 0.5)
+            {
+                for (double z = 4.25; z < 16; z += 0.5)
+                {
+                    double wall = CliffScene.Top(built.Walls, x, z), roof = CliffScene.Top(built.Roofs, x, z);
+                    if (double.IsNaN(wall)) continue;
+                    Assert.Greater(roof - wall, 0.4, $"at x {x} z {z}");
+                    over++;
+                }
+            }
+            Assert.Greater(over, 200);
+            for (int i = 0; i < built.Roofs.Count; i += 3)
+            {
+                Vec3 up = Vec3.Cross(built.Roofs[i + 1] - built.Roofs[i], built.Roofs[i + 2] - built.Roofs[i]);
+                Assert.Greater(up.Y / up.Length, Math.Cos(44.5 * Math.PI / 180), "no steeper than a controller climbs");
+            }
             Assert.IsTrue(double.IsNaN(CliffScene.Top(built.Solid, -10, 0)), "a marker pole gives way");
             Assert.AreEqual(2, built.Markers.Parts.Count);
         }

@@ -11,7 +11,7 @@ namespace Shredsquatch.Sasquatch
     /// </summary>
     public partial class SasquatchAI
     {
-        private readonly LodgeVisit _lodge = new LodgeVisit();
+        private LodgeVisit _lodge = new LodgeVisit();     // a new one for each run
 
         private const float RoundLookAhead = 40f;   // metres down the mountain it runs for beside the building
 
@@ -68,7 +68,7 @@ namespace Shredsquatch.Sasquatch
 
             _gap = _lodge.ExitGap;
             _stuck.Restart();
-            _targetPace = ChaseRules.Pace(RunKm(), _cycle.Generation, _gap, RiderDown(), GradeHere());
+            _targetPace = ChaseRules.Pace(RunKm(), _cycle.Generation, _gap, RiderDown(), GradeHere(), _tuning);
             _currentSpeed = _targetPace;
             _currentDistance = Vector3.Distance(transform.position, rider);
         }

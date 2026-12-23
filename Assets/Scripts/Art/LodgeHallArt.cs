@@ -481,7 +481,8 @@ namespace Shredsquatch.Art
                         break;
 
                     case LodgeSolidKind.Shops:
-                        SnowRoof(s);
+                        // The snow's top is what is ridden
+                        SnowRoof(s, 0);
                         SideWall(s, outer);
                         break;
 
@@ -605,10 +606,10 @@ namespace Shredsquatch.Art
             }
 
             // Snow on a flat roof, its white edge standing over the wall
-            private void SnowRoof(LodgeSolid s)
+            private void SnowRoof(LodgeSolid s, double over = 0.28)
             {
                 Use(Tone.Snow);
-                Box(s.X0 - 0.2, s.X1 + 0.2, s.V0, s.V1, s.Top0 - 0.02, s.Top1 - 0.02, s.Top0 + 0.28, s.Top1 + 0.28, Top | Left | Right | Up);
+                Box(s.X0 - 0.2, s.X1 + 0.2, s.V0, s.V1, s.Top0 + over - 0.3, s.Top1 + over - 0.3, s.Top0 + over, s.Top1 + over, Top | Left | Right | Up);
             }
 
             // The deck of a roof line: packed snow between two timber edges

@@ -45,6 +45,32 @@ namespace Shredsquatch.Core
         Helmet
     }
 
+    /// <summary>The jacket the Classic outfit wears. Saved by number: add new ones at the end.</summary>
+    public enum JacketStyle
+    {
+        Classic,        // the chunky knit one with ribbed ends and a zip
+        Puffer,         // quilted in rolls
+        Anorak,         // long, pulled over the head, a big pocket in front
+        ColorBlock,     // shoulders and arms in the other colour, cut on a slant
+        Flannel,        // checked, with a shirt's collar and pockets
+        Hooded,         // the hood down, a pocket for both hands
+        Varsity,        // sleeves in the other colour, striped ribbing
+        Zigzag          // a jagged band round the chest and the arms
+    }
+
+    /// <summary>The snow pants the Classic outfit wears. Saved by number: add new ones at the end.</summary>
+    public enum PantsStyle
+    {
+        Classic,        // plain and slim, in the boots
+        Baggy,          // wide, over the boots
+        Cargo,          // pockets on the thighs, bloused over the boots
+        Bibs,           // up to the chest, with straps over the jacket
+        Stripe,         // stripes down the sides
+        Knees,          // knees and seat in the other colour
+        Camo,           // blobs
+        Plaid
+    }
+
     /// <summary>The pieces the player picks a colour for.</summary>
     public enum GearSlot
     {
@@ -52,7 +78,11 @@ namespace Shredsquatch.Core
         Bindings,
         Straps,
         Hat,
-        HatTrim
+        HatTrim,
+        Jacket,
+        JacketTrim,
+        Pants,
+        PantsTrim
     }
 
     /// <summary>The surfaces of the rider's gear that change with the player's choices: one material each.</summary>
@@ -69,7 +99,10 @@ namespace Shredsquatch.Core
         Hat,
         HatTrim,
         HatShell,       // the helmet's, in the hat's colour
-        HatPom          // the ball on top, in the trim's colour
+        HatPom,         // the ball on top, in the trim's colour
+        Jacket,
+        JacketTrim,     // the Classic jacket's ribbing and zip; the others have both colours on Jacket
+        Pants           // both colours: the Classic pair, of one colour, has no trim
     }
 
     /// <summary>A board design: its name (at most ten letters, for the menu's row) and one line about it.</summary>
@@ -96,6 +129,32 @@ namespace Shredsquatch.Core
         }
     }
 
+    /// <summary>A jacket: its name and one line about it.</summary>
+    public sealed class JacketDefinition : CosmeticDefinition
+    {
+        public readonly JacketStyle Type;
+        public readonly string Blurb;
+
+        public JacketDefinition(JacketStyle type, string name, string blurb) : base(name, 0f)
+        {
+            Type = type;
+            Blurb = blurb;
+        }
+    }
+
+    /// <summary>A pair of snow pants: its name and one line about it.</summary>
+    public sealed class PantsDefinition : CosmeticDefinition
+    {
+        public readonly PantsStyle Type;
+        public readonly string Blurb;
+
+        public PantsDefinition(PantsStyle type, string name, string blurb) : base(name, 0f)
+        {
+            Type = type;
+            Blurb = blurb;
+        }
+    }
+
     /// <summary>Two colours that go together on a hat, as 0xRRGGBB: the hat and its trim.</summary>
     public sealed class HatColorPair : CosmeticDefinition
     {
@@ -110,8 +169,8 @@ namespace Shredsquatch.Core
     }
 
     /// <summary>
-    /// The rider's gear: which boards, hats and colours there are, and how the player steps through
-    /// them. All of it is free from the start. What was picked is in GearSettings, how it looks in
+    /// The rider's gear: which boards, hats, jackets, pants and colours there are, and how the player steps
+    /// through them. All of it is free from the start. What was picked is in GearSettings, how it looks in
     /// GearLook. No UnityEngine.
     /// </summary>
     public static class Gear
@@ -174,6 +233,32 @@ namespace Shredsquatch.Core
             new HatColorPair("SNOW", 0xEEF1F5, 0xD8432E)
         };
 
+        /// <summary>Every jacket, in enum order. The first is what the Classic outfit has always worn.</summary>
+        public static readonly JacketDefinition[] Jackets =
+        {
+            new JacketDefinition(JacketStyle.Classic, "CLASSIC", "Chunky knit with ribbed ends. The one from day one."),
+            new JacketDefinition(JacketStyle.Puffer, "PUFFER", "Quilted in fat rolls. Falling is optional."),
+            new JacketDefinition(JacketStyle.Anorak, "ANORAK", "Long, over the head, one pocket for everything."),
+            new JacketDefinition(JacketStyle.ColorBlock, "BLOCKS", "Two colours, cut on a slant."),
+            new JacketDefinition(JacketStyle.Flannel, "FLANNEL", "Checked and lined, for wood and for snow."),
+            new JacketDefinition(JacketStyle.Hooded, "HOODIE", "The hood down, both hands warm."),
+            new JacketDefinition(JacketStyle.Varsity, "VARSITY", "Sleeves of their own and striped ribbing."),
+            new JacketDefinition(JacketStyle.Zigzag, "ZIGZAG", "Straight out of an old ski film.")
+        };
+
+        /// <summary>Every pair of pants, in enum order. The first is what the Classic outfit has always worn.</summary>
+        public static readonly PantsDefinition[] Pants =
+        {
+            new PantsDefinition(PantsStyle.Classic, "CLASSIC", "Plain, slim, all one colour."),
+            new PantsDefinition(PantsStyle.Baggy, "BAGGY", "Wide, over the boots, in no hurry."),
+            new PantsDefinition(PantsStyle.Cargo, "CARGO", "Pockets on both sides, full of snacks."),
+            new PantsDefinition(PantsStyle.Bibs, "BIBS", "Up to the chest, straps over the jacket."),
+            new PantsDefinition(PantsStyle.Stripe, "STRIPES", "Two down each side. They look fast."),
+            new PantsDefinition(PantsStyle.Knees, "PATCHES", "Tough knees and a tough seat."),
+            new PantsDefinition(PantsStyle.Camo, "CAMO", "Blobs. Nobody will ever find you."),
+            new PantsDefinition(PantsStyle.Plaid, "PLAID", "Loud checks from hip to hem.")
+        };
+
         /// <summary>
         /// The colour of a piece until the player picks one, as 0xRRGGBB. The boots' is only a stand-in:
         /// unpicked, they keep the outfit's own colour.
@@ -186,6 +271,10 @@ namespace Shredsquatch.Core
                 case GearSlot.Bindings: return 0x23262E;
                 case GearSlot.Straps: return 0x3A3F4B;
                 case GearSlot.Hat: return HatColors[0].Main;
+                case GearSlot.Jacket: return 0xF2661A;
+                case GearSlot.JacketTrim: return 0x1F2640;
+                case GearSlot.Pants: return 0x1F2640;
+                case GearSlot.PantsTrim: return 0xF2A03D;
                 default: return HatColors[0].Trim;
             }
         }
@@ -208,6 +297,18 @@ namespace Shredsquatch.Core
             return IsIn(Hats, (int)chosen) ? chosen : HatStyle.OutfitsOwn;
         }
 
+        /// <summary>The jacket for a saved choice: the choice while it is one, otherwise the Classic.</summary>
+        public static JacketStyle Resolve(JacketStyle chosen)
+        {
+            return IsIn(Jackets, (int)chosen) ? chosen : JacketStyle.Classic;
+        }
+
+        /// <summary>The pants for a saved choice: the choice while it is one, otherwise the Classic.</summary>
+        public static PantsStyle Resolve(PantsStyle chosen)
+        {
+            return IsIn(Pants, (int)chosen) ? chosen : PantsStyle.Classic;
+        }
+
         /// <summary>
         /// The top after (+1) or before (-1) the current one, wrapping round. The player's picture comes
         /// after the last design, and only once there is one.
@@ -228,6 +329,21 @@ namespace Shredsquatch.Core
         {
             return (HatStyle)Step((int)Resolve(current), -1, Hats.Length, direction, false);
         }
+
+        /// <summary>The jacket after (+1) or before (-1) the current one, wrapping round.</summary>
+        public static JacketStyle Next(JacketStyle current, int direction)
+        {
+            return (JacketStyle)Step((int)Resolve(current), -1, Jackets.Length, direction, false);
+        }
+
+        /// <summary>The pants after (+1) or before (-1) the current ones, wrapping round.</summary>
+        public static PantsStyle Next(PantsStyle current, int direction)
+        {
+            return (PantsStyle)Step((int)Resolve(current), -1, Pants.Length, direction, false);
+        }
+
+        /// <summary>Whether these pants have anything in the trim's colour. The Classic ones are all of one.</summary>
+        public static bool HasTrim(PantsStyle pants) => Resolve(pants) != PantsStyle.Classic;
 
         /// <summary>
         /// The colour pair after (+1) or before (-1) the one at index. From colours that are no pair

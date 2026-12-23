@@ -412,7 +412,9 @@ namespace Shredsquatch.Terrain
             Solid(LodgeSolidKind.Pad, x0, x1, v0 + wedge, v1, F(v0 + wedge) + height, F(v1) + height, true);
         }
 
-        // Shops down one side of a hall, each its own box with a level parapet; faceX is the hall's side
+        // Shops down one side of a hall, each under its own length of roof, which falls as the floor does so that
+        // whoever lands on it rides on down it; the fronts have level parapets. faceX is the hall's side. The
+        // roofs of a ride's shops are its own (RoofLine, RideThrough)
         private void ShopRow(LodgeSolidKind kind, double x0, double x1, double faceX, int outward, double v0, double v1, int count, bool ride = false)
         {
             double length = (v1 - v0) / count;
@@ -420,7 +422,7 @@ namespace Shredsquatch.Terrain
             {
                 double a = v0 + i * length, b = a + length;
                 double top = F(a) + ShopTop;
-                if (!ride) Solid(kind, x0, x1, a, b, top, top);
+                if (!ride) Solid(kind, x0, x1, a, b, top, F(b) + ShopTop, true);
                 Front(faceX, outward, a, b, top, top);
             }
         }

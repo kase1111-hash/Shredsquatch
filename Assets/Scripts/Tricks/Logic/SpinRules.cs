@@ -18,6 +18,9 @@ namespace Shredsquatch.Tricks
         /// <summary>Seconds of air each half turn needs to pay (TrickDatabase: 180 needs 0.5 s ... 1080 needs 3.0 s).</summary>
         public const float AirPerHalfTurn = 0.5f;
 
+        /// <summary>Degrees a second a full push spins the rider in the air (TrickController._spinSpeed): a 180 in 0.67 s, a 360 in 1.33 s.</summary>
+        public const float SpinRate = 270f;
+
         /// <summary>The 1080.</summary>
         public const int TopTier = 6;
 
@@ -39,8 +42,8 @@ namespace Shredsquatch.Tricks
         /// </summary>
         public const float SteerAirGrace = 0.2f;
 
-        /// <summary>The share of full spin speed the steer turns the rider at in a short free air: the carve rate on the snow (100 of the 360 degrees a second).</summary>
-        public const float HopSteerShare = 100f / 360f;
+        /// <summary>The share of full spin speed the steer turns the rider at in a short free air: the carve rate on the snow (100 degrees a second).</summary>
+        public const float HopSteerShare = 100f / SpinRate;
 
         /// <summary>Whether the steer and the mouse spin at full speed: in a launched air at once, in any other air once it has lasted SteerAirGrace.</summary>
         public static bool FullSteerSpin(bool launched, float airTime) => launched || airTime >= SteerAirGrace;

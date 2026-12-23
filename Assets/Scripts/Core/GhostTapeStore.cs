@@ -4,21 +4,34 @@ using UnityEngine;
 namespace Shredsquatch.Core
 {
     /// <summary>
-    /// The best recorded run's tape in PlayerPrefs, beside the player's progress: one tape, as text (some
-    /// 10 KB for each hour). A tape that cannot be saved or read back costs the tape and nothing else.
+    /// The best recorded run's tape in PlayerPrefs, beside the player's progress: one for each difficulty,
+    /// as text (some 10 KB for each hour). A tape that cannot be saved or read back costs the tape and nothing else.
     /// </summary>
     public static class GhostTapeStore
     {
-        /// <summary>Where it is kept.</summary>
+        /// <summary>Where Normal's is kept, and was before there was a choice.</summary>
         public const string Key = "RunTape";
+        public const string EasyKey = "RunTapeEasy";
+        public const string HardKey = "RunTapeHard";
 
-        /// <summary>Keep this tape in place of the last one. PlayerPrefs.Save is the caller's. False when it could not be.</summary>
-        public static bool Save(GhostTape tape)
+        /// <summary>Where a difficulty's is kept.</summary>
+        public static string KeyFor(Difficulty difficulty)
+        {
+            switch (difficulty)
+            {
+                case Difficulty.Easy: return EasyKey;
+                case Difficulty.Hard: return HardKey;
+                default: return Key;
+            }
+        }
+
+        /// <summary>Keep this tape in place of its difficulty's last one. PlayerPrefs.Save is the caller's. False when it could not be.</summary>
+        public static bool Save(GhostTape tape, Difficulty difficulty = Difficulty.Normal)
         {
             if (tape == null) return false;
             try
             {
-                PlayerPrefs.SetString(Key, Convert.ToBase64String(GhostCodec.Encode(tape)));
+                PlayerPrefs.SetString(KeyFor(difficulty), Convert.ToBase64String(GhostCodec.Encode(tape)));
                 return true;
             }
             catch (Exception ex)
@@ -29,10 +42,10 @@ namespace Shredsquatch.Core
             }
         }
 
-        /// <summary>The tape kept, or null when there is none (or none that can be read).</summary>
-        public static GhostTape Load()
+        /// <summary>The tape kept for a difficulty, or null when there is none (or none that can be read).</summary>
+        public static GhostTape Load(Difficulty difficulty = Difficulty.Normal)
         {
-            string text = PlayerPrefs.GetString(Key, string.Empty);
+            string text = PlayerPrefs.GetString(KeyFor(difficulty), string.Empty);
             if (string.IsNullOrEmpty(text)) return null;
             try
             {

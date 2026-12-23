@@ -105,7 +105,7 @@ namespace Shredsquatch.UI
             if (gm == null) return;
 
             ReceiptText.Build(gm.CurrentRun, _receiptLabels, _receiptValues);
-            ReceiptText.BuildCounts(gm.CurrentRun, _countLabels, _countValues);
+            ReceiptText.BuildCounts(gm.CurrentRun, _countLabels, _countValues, gm.CurrentDifficulty);
             _printer.Start(ReceiptText.Lines(_countLabels.Count) + MenuLayout.ReceiptFootLines);
             _slide.Start();
             _slipHeldSinceRide = true;

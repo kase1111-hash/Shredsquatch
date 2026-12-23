@@ -59,6 +59,21 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void OnEasy_NothingIsUnderClean_AndAStompIsStillAStomp()
+        {
+            for (float yaw = -360f; yaw <= 360f; yaw += 7.5f)
+            for (float pitch = -360f; pitch <= 360f; pitch += 30f)
+            {
+                LandingGrade grade = LandingJudge.Judge(yaw, pitch, true, false, true, true).Grade;
+                LandingGrade otherwise = LandingJudge.Judge(yaw, pitch, true, false, true).Grade;
+                string at = $"yaw {yaw}, pitch {pitch}";
+                Assert.That(grade, Is.EqualTo(LandingGrade.Clean).Or.EqualTo(LandingGrade.Stomp), at);
+                if (otherwise == LandingGrade.Clean || otherwise == LandingGrade.Stomp) Assert.That(grade, Is.EqualTo(otherwise), at);
+                else Assert.That(grade, Is.EqualTo(LandingGrade.Clean), at + ": ridden away, but not stomped");
+            }
+        }
+
+        [Test]
         public void ACrash_FallsTheWayItWasOff()
         {
             var yawLed = LandingJudge.Judge(-80f, 0f, true, false, true);

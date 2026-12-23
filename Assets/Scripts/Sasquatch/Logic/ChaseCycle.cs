@@ -7,7 +7,7 @@ namespace Shredsquatch.Sasquatch
         Waiting = 0,
         /// <summary>A Sasquatch is on the rider's trail.</summary>
         Hunting = 1,
-        /// <summary>The last one was escaped or gave up; the next comes after a minute or two.</summary>
+        /// <summary>The last one was escaped or gave up; the next comes after a minute or two (on Hard, half that).</summary>
         Gone = 2
     }
 
@@ -18,7 +18,7 @@ namespace Shredsquatch.Sasquatch
         None = 0,
         /// <summary>The rider got 1000 m clear: the Sasquatch is gone and the escape is paid.</summary>
         Escaped = 1,
-        /// <summary>The rider stayed out of its reach for 10 minutes: it gave up, and that is paid.</summary>
+        /// <summary>The rider stayed out of its reach for 10 minutes: it gave up, and that is paid. Never on Hard.</summary>
         GaveUp = 2,
         /// <summary>A faster Sasquatch came after a gone spell.</summary>
         Respawned = 3,
@@ -36,8 +36,15 @@ namespace Shredsquatch.Sasquatch
     public sealed class ChaseCycle
     {
         private readonly int _seed;
+        private readonly ChaseTuning _tuning;
 
-        public ChaseCycle(int seed) { _seed = seed; }
+        /// <summary>A run's cycle for its seed and its difficulty's numbers (Normal's when none are given).</summary>
+        public ChaseCycle(int seed, ChaseTuning tuning = null)
+        {
+            _seed = seed;
+            _tuning = tuning ?? ChaseTuning.Normal;
+            StartGap = _tuning.FirstGap;
+        }
 
         public ChasePhase Phase { get; private set; }
 
@@ -60,7 +67,7 @@ namespace Shredsquatch.Sasquatch
         public float RespawnDelay { get; private set; }
 
         /// <summary>Course gap (m) the next or current Sasquatch starts at.</summary>
-        public float StartGap { get; private set; } = ChaseRules.FirstGap;
+        public float StartGap { get; private set; }
 
         /// <summary>Points the last Escaped or GaveUp moment paid.</summary>
         public int LastPoints { get; private set; }
@@ -71,7 +78,7 @@ namespace Shredsquatch.Sasquatch
             Phase = ChasePhase.Waiting;
             Generation = 0; Escapes = 0; GiveUps = 0;
             HuntSeconds = 0f; GoneSeconds = 0f; RespawnDelay = 0f; LastPoints = 0;
-            StartGap = ChaseRules.FirstGap;
+            StartGap = _tuning.FirstGap;
         }
 
         /// <summary>The first Sasquatch is out (Waiting to Hunting). No effect in any other phase.</summary>
@@ -80,13 +87,13 @@ namespace Shredsquatch.Sasquatch
             if (Phase != ChasePhase.Waiting) return false;
             Phase = ChasePhase.Hunting;
             HuntSeconds = 0f;
-            StartGap = ChaseRules.FirstGap;
+            StartGap = _tuning.FirstGap;
             return true;
         }
 
         /// <summary>
         /// One frame. gap: the course gap (m); riderDown: tumbling, settling or getting up. While
-        /// Hunting: past EscapeGap it is Escaped; after GiveUpSeconds, with the rider up and the gap
+        /// Hunting: past EscapeGap it is Escaped; after the tuning's GiveUpSeconds, with the rider up and the gap
         /// from RedZone to GiveUpGap, it GaveUp. While Gone: after RespawnDelay it is Respawned (one
         /// generation on, StartGap set). dt of 0 or less, or NaN, changes nothing.
         /// </summary>
@@ -104,7 +111,7 @@ namespace Shredsquatch.Sasquatch
                         GoAway();
                         return ChaseMoment.Escaped;
                     }
-                    if (HuntSeconds >= ChaseRules.GiveUpSeconds && !riderDown
+                    if (HuntSeconds >= _tuning.GiveUpSeconds && !riderDown
                         && gap >= ChaseRules.RedZone && gap <= ChaseRules.GiveUpGap)
                     {
                         GiveUps++;
@@ -130,8 +137,8 @@ namespace Shredsquatch.Sasquatch
         {
             Phase = ChasePhase.Gone;
             HuntSeconds = 0f; GoneSeconds = 0f;
-            RespawnDelay = ChaseRules.RespawnDelay(_seed, Lost);
-            StartGap = ChaseRules.RespawnGap(_seed, Lost);
+            RespawnDelay = ChaseRules.RespawnDelay(_seed, Lost, _tuning);
+            StartGap = ChaseRules.RespawnGap(_seed, Lost, _tuning);
         }
     }
 }

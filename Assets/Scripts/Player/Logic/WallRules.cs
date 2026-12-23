@@ -23,8 +23,8 @@ namespace Shredsquatch.Player
         public const float MaxHeading = 80f;
         /// <summary>A contact whose normal points up (or down) more than this is a top, a tread or a ceiling, not a face.</summary>
         public const float FaceUp = 0.5f;
-        // A normal flatter than this is off an upright side, not off the top edge of something low
-        private const float Upright = 0.1f;
+        /// <summary>A normal flatter than this is off an upright side, not off the top edge of something low.</summary>
+        public const float Upright = 0.1f;
 
         // m off a face for a step along it, so that the face does not catch it again
         private const float OffFace = 0.005f;
@@ -44,6 +44,18 @@ namespace Shredsquatch.Player
         {
             return Math.Abs(normalUp) <= FaceUp && (normalUp < Upright || overFeet > step);
         }
+
+        /// <summary>
+        /// True when a contact is with the top of something: its normal (y) points up more than FaceUp. On
+        /// something built (RidableTop) that is a surface to land on, never a hit.
+        /// </summary>
+        public static bool IsTop(float normalUp) => normalUp > FaceUp;
+
+        /// <summary>A rider slipping off the edge of something ridden meets its rim with the curve of their feet: up this much, and it is still its top. A rider coming at its side meets it upright (0).</summary>
+        public const float RimUp = 0.3f;
+
+        /// <summary>IsTop for something whose top may be ridden (RidableTop): its rim counts as well.</summary>
+        public static bool IsRidableTop(float normalUp) => normalUp > RimUp;
 
         /// <summary>
         /// The share of a velocity across the ground that goes into the wall, 0 when moving along it or

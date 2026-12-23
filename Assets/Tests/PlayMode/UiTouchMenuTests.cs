@@ -203,6 +203,27 @@ namespace Shredsquatch.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator DifficultyRow_TapOnTheLeftStepsBack_ElsewhereStepsOn()
+        {
+            Difficulty start = _menus.SelectedDifficulty;
+            GameMode mode = _menus.SelectedMode;
+
+            Tap(MenuLayout.TitleDifficulty, 0.8f);
+            Assert.AreEqual(Difficulties.Next(start, 1), _menus.SelectedDifficulty);
+            Assert.AreEqual(DifficultyText.Row(_menus.SelectedDifficulty), RowLabel(MenuLayout.TitleDifficulty).text);
+            Assert.AreEqual(Difficulties.Hint(_menus.SelectedDifficulty), Label(MenuLayout.TitleModeHint).text);
+
+            Tap(MenuLayout.TitleDifficulty, 0.2f);
+            Assert.AreEqual(start, _menus.SelectedDifficulty);
+            Tap(MenuLayout.TitleDifficulty, 0.2f);
+            Assert.AreEqual(Difficulties.Next(start, -1), _menus.SelectedDifficulty);
+
+            Assert.AreEqual(mode, _menus.SelectedMode, "the mode is another row's");
+            Assert.AreEqual(GameState.MainMenu, _gameManager.CurrentState, "and nothing was started");
+            yield return null;
+        }
+
+        [UnityTest]
         public IEnumerator Footers_NameTheControlsInUse()
         {
             Text controls = Label(MenuLayout.TitleControls);

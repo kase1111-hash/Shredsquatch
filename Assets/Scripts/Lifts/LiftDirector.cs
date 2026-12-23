@@ -54,6 +54,16 @@ namespace Shredsquatch.Lifts
         // Under a chair (from its grip) or a cabin the rider passes clear
         private const float ChairDepth = 2.4f, CabinDepth = 3.6f;
 
+        // The roofs a rider lands on. A station's housing and a cabin are there only for one whose feet are
+        // above them (the cables end inside a housing, and one riding a cable meets a cabin by MeetCarriers
+        // alone): on once over the top, off again this far under it. All but the cabins' fall a little
+        // downhill, so that a board never comes to rest on one
+        private const float RoofThickness = 0.3f, RoofLetGo = 0.3f, RoofFall = 3f, CabinRoofNear = 10f;
+        private const float HutRoof = 2.72f, HutTop = 2.4f;
+
+        /// <summary>The names of the roofs' colliders: a station's wheel housing, its hut, a gondola cabin.</summary>
+        public const string HousingRoofName = "HousingRoof", HutRoofName = "HutRoof", CabinRoofName = "CabinRoof";
+
         // Hop and knock: the feet must be this far over the grip to clear it; the rider must be
         // this near the cable across; a line left this long ago still counts; one carrier pays once
         // in this long
@@ -103,6 +113,7 @@ namespace Shredsquatch.Lifts
         private readonly List<Transform> _chairs = new List<Transform>();
         private readonly List<Transform> _cabins = new List<Transform>();
         private readonly List<Renderer> _cabinBodies = new List<Renderer>();
+        private readonly List<Collider> _cabinRoofs = new List<Collider>();
         private readonly Material[] _cabinLooks = new Material[4];
         private readonly float[] _candidateKey = new float[MaxCandidates];
         private readonly int[] _candidateIndex = new int[MaxCandidates];
@@ -134,6 +145,7 @@ namespace Shredsquatch.Lifts
             public sbyte[] Kickers;
             public float[] PaidAt;
             public int TriedFrame;
+            public readonly List<Collider> HousingRoofs = new List<Collider>(2);
         }
 
         private struct Candidate
@@ -293,6 +305,7 @@ namespace Shredsquatch.Lifts
                 UpdateNight();
                 PlaceCarriers(rider);
                 MeetCarriers(rider, dt);
+                RoofsUnder(rider);
 
                 _lastRider = rider;
                 _haveLastRider = true;
@@ -655,8 +668,31 @@ namespace Shredsquatch.Lifts
             legs.center = new Vector3(0f, legTop * 0.5f, 0f);
             legs.size = new Vector3(2f * gauge - 0.4f, legTop, depth - 0.4f);
             BoxCollider hut = solid.AddComponent<BoxCollider>();
-            hut.center = new Vector3(-(gauge + 2.6f), 1.3f, 0f);
-            hut.size = new Vector3(2.8f, 2.6f, 3f);
+            float hutX = -(gauge + 2.6f);
+            hut.center = new Vector3(hutX, HutTop * 0.5f, 0f);
+            hut.size = new Vector3(2.8f, HutTop, 3f);
+            solid.AddComponent<RidableTop>();
+
+            // What is ridden: the snow on the hut and on the housing, as LiftArt.Terminal draws them
+            AddRoof(HutRoofName, holder.transform, new Vector3(hutX, HutRoof, 0f), new Vector2(3.1f, 3.3f));
+            Collider roof = AddRoof(HousingRoofName, holder.transform, new Vector3(0f, rounded + housing, 0f), new Vector2(2f * gauge + 1.4f, depth));
+            roof.enabled = false;
+            runtime.HousingRoofs.Add(roof);
+        }
+
+        // A roof to ride (Ground, a RoofDeck without a spring), its object at the middle of its top
+        private Collider AddRoof(string name, Transform parent, Vector3 top, Vector2 size)
+        {
+            var roof = new GameObject(name);
+            roof.layer = _groundLayer;
+            roof.transform.SetParent(parent, false);
+            roof.transform.localPosition = top;
+            roof.transform.rotation = Quaternion.Euler(RoofFall, 0f, 0f);
+            BoxCollider box = roof.AddComponent<BoxCollider>();
+            box.center = new Vector3(0f, -RoofThickness * 0.5f, 0f);
+            box.size = new Vector3(size.x, RoofThickness, size.y);
+            RoofDeck.Mark(roof, 0f);
+            return box;
         }
 
         private void AddMast(Runtime runtime, Vector3 foot, float height)
@@ -920,6 +956,15 @@ namespace Shredsquatch.Lifts
             if (light) NoShadows(art);
             Transform body = art != null ? art.Find("cabin") : null;
             _cabinBodies.Add(body != null ? body.GetComponent<Renderer>() : null);
+
+            // Its roof, which moves with it
+            Collider roof = AddRoof(CabinRoofName, cabin.transform, new Vector3(0f, LiftArt.CabinRoof, 0f), new Vector2(LiftArt.CabinRoofWidth, LiftArt.CabinRoofLength));
+            roof.transform.localRotation = Quaternion.identity;
+            var moves = roof.gameObject.AddComponent<Rigidbody>();
+            moves.isKinematic = true;
+            moves.useGravity = false;
+            roof.enabled = false;
+            _cabinRoofs.Add(roof);
             cabin.SetActive(false);
             _cabins.Add(cabin.transform);
             return cabin.transform;
@@ -948,6 +993,38 @@ namespace Shredsquatch.Lifts
                 Renderer renderer = art.GetChild(i).GetComponent<Renderer>();
                 if (renderer != null) renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             }
+        }
+
+        // The housings and the cabins the rider is over are there to land on, the others are not
+        private void RoofsUnder(Vector3 rider)
+        {
+            for (int r = 0; r < _runtimes.Count; r++)
+            {
+                List<Collider> roofs = _runtimes[r].HousingRoofs;
+                for (int i = 0; i < roofs.Count; i++) SetRoof(roofs[i], rider, true);
+            }
+
+            // On a cable or just off one the cabins are met as they always were
+            bool offTheCables = _rails == null || (!_rails.IsGrinding && (_rails.LastLine == null || _rails.SinceLeftLine > RecentLine));
+            bool any = false;
+            for (int i = 0; i < _cabinRoofs.Count; i++)
+            {
+                Vector3 at = _cabins[i].position;
+                bool near = _cabins[i].gameObject.activeSelf && Mathf.Abs(at.x - rider.x) < CabinRoofNear && Mathf.Abs(at.z - rider.z) < CabinRoofNear;
+                any |= SetRoof(_cabinRoofs[i], rider, near && offTheCables);
+            }
+
+            // They ride on under the rider: where they are drawn is where they are
+            if (any) Physics.SyncTransforms();
+        }
+
+        private static bool SetRoof(Collider roof, Vector3 rider, bool may)
+        {
+            if (roof == null) return false;
+            float over = may ? roof.transform.InverseTransformPoint(rider).y : float.NegativeInfinity;
+            bool there = over > (roof.enabled ? -RoofLetGo : 0f);
+            if (there != roof.enabled) roof.enabled = there;
+            return there;
         }
 
         // A chair or cabin meeting a rider on (or just off) its cable: a hop pays, anything lower is knocked off

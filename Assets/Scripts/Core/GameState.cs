@@ -16,7 +16,8 @@ namespace Shredsquatch.Core
         Standard,
         Avalanche,
         Storm,
-        Ghost       // the mountain again, against the rider's own best run
+        Ghost,      // the mountain again, against the rider's own best run
+        Rescue      // ski rescue: tow the injured down to the lodge, one after another
     }
 
     /// <summary>How a run finished. Add new reasons at the end.</summary>
@@ -25,7 +26,8 @@ namespace Shredsquatch.Core
         Caught,   // the Sasquatch got the rider
         Quit,     // ended, restarted or abandoned from the pause menu
         Crevasse, // fell into a crevasse on the glacier and was squashed in the dark
-        Coffee    // bought the coffee that finishes the game (CoffeeRules): the credits follow
+        Coffee,   // bought the coffee that finishes the game (CoffeeRules): the credits follow
+        PatientHurt // ski rescue: the rider wrecked with an injured skier on the sled
     }
 
     /// <summary>
@@ -67,6 +69,7 @@ namespace Shredsquatch.Core
         RockCloseCall,    // a boulder passed very close
         BoulderHop,       // over a rolling boulder
         Sweat,            // every 10 km
+        Rescue,           // an injured skier brought to the lodge
         Snowman,          // from here on, one for each ScoreTargetKind, in its order
         WarningSign,
         InfoSign,
@@ -118,6 +121,10 @@ namespace Shredsquatch.Core
         public int Herds;                // elk herds scattered
         public int Foxes;                // foxes that broke cover
         public int Powerups;             // golden boards, nitros and repellents picked up
+        public int Rescued;              // injured skiers brought in (ski rescue)
+        public int RescueScore;          // points: for those, and for how far the last one got
+        public bool Towing;              // a skier is on the sled, or was when the run ended...
+        public float RescueMetresLeft;   // ...and this is how far short of the lodge
 
         // Points and how often they came, by ScoreSource
         private readonly int[] _points = new int[SourceCount];
@@ -163,6 +170,10 @@ namespace Shredsquatch.Core
             Herds = 0;
             Foxes = 0;
             Powerups = 0;
+            Rescued = 0;
+            RescueScore = 0;
+            Towing = false;
+            RescueMetresLeft = 0f;
             System.Array.Clear(_points, 0, _points.Length);
             System.Array.Clear(_times, 0, _times.Length);
         }
@@ -207,10 +218,12 @@ namespace Shredsquatch.Core
         /// <summary>
         /// Ask for a coffee: judged on the run as it stands (CoffeeRules.Judge) and, if it is sold,
         /// paid for. The coin bonus and the lifetime coins go by CoinsCollected and lose nothing.
+        /// mayFinish false: a coffee like any other, however far the run has come.
         /// </summary>
-        public CoffeeSale BuyCoffee()
+        public CoffeeSale BuyCoffee(bool mayFinish = true)
         {
             CoffeeSale sale = CoffeeRules.Judge(CoinsHeld, Distance, TrickScore);
+            if (sale == CoffeeSale.SoldAndDone && !mayFinish) sale = CoffeeSale.Sold;
             if (sale == CoffeeSale.Sold || sale == CoffeeSale.SoldAndDone)
             {
                 CoinsSpent += CoffeeRules.Price;
@@ -341,7 +354,8 @@ namespace Shredsquatch.Core
 
     /// <summary>
     /// What a finished run changed in the saved progress. Captured when the run ends, before the
-    /// bests are overwritten, so the game-over screen can still tell a new best from an old one.
+    /// bests are overwritten, so the game-over screen can still tell a new best from an old one. The
+    /// bests are those of the run's difficulty.
     /// </summary>
     public class RunResult
     {
@@ -349,6 +363,9 @@ namespace Shredsquatch.Core
         public int PreviousBestTrickScore;
         public bool NewBestDistance;
         public bool NewBestTrickScore;
+        public int PreviousBestRescueScore;
+        public int PreviousBestRescued;
+        public bool NewBestRescue;      // a higher rescue score than the difficulty's best
         public readonly List<string> Unlocks = new List<string>();
     }
 
@@ -369,8 +386,23 @@ namespace Shredsquatch.Core
         /// <summary>What the results say of the run that opened the ghost's mode. Said nowhere before that.</summary>
         public const string GhostUnlock = "Ghost Mode. Race your best run.";
 
+        // The best on any difficulty: what unlocks things. Each difficulty's own is BestDistanceOn and BestTrickScoreOn
         public float BestDistance;
         public int BestTrickScore;
+        public float BestDistanceNormal;
+        public float BestDistanceEasy;
+        public float BestDistanceHard;
+        public int BestTrickScoreNormal;
+        public int BestTrickScoreEasy;
+        public int BestTrickScoreHard;
+
+        // Ski rescue's own, by difficulty: that mode counts toward no other best. BestRescueScoreOn and BestRescuedOn
+        public int BestRescueScoreEasy;
+        public int BestRescueScoreNormal;
+        public int BestRescueScoreHard;
+        public int BestRescuedEasy;
+        public int BestRescuedNormal;
+        public int BestRescuedHard;
         public int BestCombo;
         public int TotalRuns;
         public float TotalDistance;         // km, all runs
@@ -412,6 +444,7 @@ namespace Shredsquatch.Core
                 GameMode.Storm => StormModeUnlocked,
                 GameMode.Ghost => GhostModeUnlocked,
                 GameMode.Standard => true,
+                GameMode.Rescue => true,
                 _ => false
             };
         }
@@ -444,26 +477,127 @@ namespace Shredsquatch.Core
         }
 
         /// <summary>
-        /// Fold a finished run into the saved bests and totals, and report what it changed. A run that
-        /// ended with the coffee opens the race against the ghost.
+        /// The longest run of a difficulty. The best of all belongs to one of the three: when it is
+        /// neither Easy's nor Hard's it is Normal's, which is also how a save from before there was a
+        /// choice reads.
         /// </summary>
-        public RunResult RecordRun(RunStats run, RunEndReason reason = RunEndReason.Caught)
+        public float BestDistanceOn(Difficulty difficulty)
+        {
+            switch (difficulty)
+            {
+                case Difficulty.Easy: return BestDistanceEasy;
+                case Difficulty.Hard: return BestDistanceHard;
+                default: return BestDistanceEasy < BestDistance && BestDistanceHard < BestDistance ? BestDistance : BestDistanceNormal;
+            }
+        }
+
+        /// <summary>The highest trick score of a difficulty, found as BestDistanceOn finds the longest run.</summary>
+        public int BestTrickScoreOn(Difficulty difficulty)
+        {
+            switch (difficulty)
+            {
+                case Difficulty.Easy: return BestTrickScoreEasy;
+                case Difficulty.Hard: return BestTrickScoreHard;
+                default: return BestTrickScoreEasy < BestTrickScore && BestTrickScoreHard < BestTrickScore ? BestTrickScore : BestTrickScoreNormal;
+            }
+        }
+
+        /// <summary>The highest rescue score of a difficulty.</summary>
+        public int BestRescueScoreOn(Difficulty difficulty)
+        {
+            switch (difficulty)
+            {
+                case Difficulty.Easy: return BestRescueScoreEasy;
+                case Difficulty.Hard: return BestRescueScoreHard;
+                default: return BestRescueScoreNormal;
+            }
+        }
+
+        /// <summary>The most skiers brought in on one run of a difficulty.</summary>
+        public int BestRescuedOn(Difficulty difficulty)
+        {
+            switch (difficulty)
+            {
+                case Difficulty.Easy: return BestRescuedEasy;
+                case Difficulty.Hard: return BestRescuedHard;
+                default: return BestRescuedNormal;
+            }
+        }
+
+        private void KeepRescueBests(RunStats run, Difficulty difficulty)
+        {
+            int score = System.Math.Max(run.RescueScore, BestRescueScoreOn(difficulty));
+            int rescued = System.Math.Max(run.Rescued, BestRescuedOn(difficulty));
+            switch (difficulty)
+            {
+                case Difficulty.Easy:
+                    BestRescueScoreEasy = score;
+                    BestRescuedEasy = rescued;
+                    break;
+                case Difficulty.Hard:
+                    BestRescueScoreHard = score;
+                    BestRescuedHard = rescued;
+                    break;
+                default:
+                    BestRescueScoreNormal = score;
+                    BestRescuedNormal = rescued;
+                    break;
+            }
+        }
+
+        private void KeepBests(RunStats run, Difficulty difficulty)
+        {
+            // Normal's are written down before the best of all moves on and no longer says them
+            BestDistanceNormal = BestDistanceOn(Difficulty.Normal);
+            BestTrickScoreNormal = BestTrickScoreOn(Difficulty.Normal);
+
+            float distance = System.Math.Max(run.Distance, BestDistanceOn(difficulty));
+            int score = System.Math.Max(run.TrickScore, BestTrickScoreOn(difficulty));
+            switch (difficulty)
+            {
+                case Difficulty.Easy:
+                    BestDistanceEasy = distance;
+                    BestTrickScoreEasy = score;
+                    break;
+                case Difficulty.Hard:
+                    BestDistanceHard = distance;
+                    BestTrickScoreHard = score;
+                    break;
+                default:
+                    BestDistanceNormal = distance;
+                    BestTrickScoreNormal = score;
+                    break;
+            }
+        }
+
+        /// <summary>
+        /// Fold a finished run into the saved bests and totals, and report what it changed. A new best is
+        /// one of the run's own difficulty; what a distance unlocks counts from any. A run that ended
+        /// with the coffee opens the race against the ghost. A ski rescue has bests of its own: its
+        /// distance and its trick score count toward nothing but the totals (GameModes.CountsForBests).
+        /// </summary>
+        public RunResult RecordRun(RunStats run, RunEndReason reason = RunEndReason.Caught, Difficulty difficulty = Difficulty.Normal,
+            GameMode mode = GameMode.Standard)
         {
             var result = new RunResult
             {
-                PreviousBestDistance = BestDistance,
-                PreviousBestTrickScore = BestTrickScore
+                PreviousBestDistance = BestDistanceOn(difficulty),
+                PreviousBestTrickScore = BestTrickScoreOn(difficulty),
+                PreviousBestRescueScore = BestRescueScoreOn(difficulty),
+                PreviousBestRescued = BestRescuedOn(difficulty)
             };
             if (run == null) return result;
 
             // A run that never left the start line is not a record
-            result.NewBestDistance = run.Distance > BestDistance && run.Distance > 0f;
-            result.NewBestTrickScore = run.TrickScore > BestTrickScore;
+            bool counts = GameModes.CountsForBests(mode);
+            result.NewBestDistance = counts && run.Distance > result.PreviousBestDistance && run.Distance > 0f;
+            result.NewBestTrickScore = counts && run.TrickScore > result.PreviousBestTrickScore;
+            result.NewBestRescue = mode == GameMode.Rescue && run.RescueScore > result.PreviousBestRescueScore;
 
-            for (int i = 0; i < Unlocks.Length; i++)
+            for (int i = 0; counts && i < Unlocks.Length; i++)
             {
                 float threshold = Unlocks[i].DistanceKm;
-                if (result.PreviousBestDistance < threshold && run.Distance >= threshold)
+                if (BestDistance < threshold && run.Distance >= threshold)
                 {
                     result.Unlocks.Add(Unlocks[i].Description);
                 }
@@ -475,8 +609,13 @@ namespace Shredsquatch.Core
                 result.Unlocks.Insert(0, GhostUnlock);     // first: the panel shows only so many
             }
 
-            CheckUnlocks(run.Distance);
-            if (run.TrickScore > BestTrickScore) BestTrickScore = run.TrickScore;
+            if (counts)
+            {
+                KeepBests(run, difficulty);
+                CheckUnlocks(run.Distance);
+                if (run.TrickScore > BestTrickScore) BestTrickScore = run.TrickScore;
+            }
+            if (mode == GameMode.Rescue) KeepRescueBests(run, difficulty);
             if (run.MaxCombo > BestCombo) BestCombo = run.MaxCombo;
 
             TotalRuns++;

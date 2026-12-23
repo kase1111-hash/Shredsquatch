@@ -45,6 +45,7 @@ namespace Shredsquatch.Sasquatch
 
         // The chase's cycle (first Sasquatch, escape or give-up, a pause, a faster one) and the
         // watch that puts it back on the snow when it is stuck or off the ground
+        private ChaseTuning _tuning = ChaseTuning.Normal;   // the run's difficulty's numbers
         private ChaseCycle _cycle = new ChaseCycle(1);
         private readonly StuckWatch _stuck = new StuckWatch();
         private readonly SasquatchLeap _leap = new SasquatchLeap();    // off a cliff, or up a wall
@@ -258,9 +259,12 @@ namespace Shredsquatch.Sasquatch
             if (distanceKm >= ChaseRules.SpawnKm)
             {
                 if (_player == null) return;
+
+                GameManager run = GameManager.Instance;
+                if (run != null && !GameModes.HasSasquatch(run.CurrentMode, run.CurrentDifficulty)) return;
                 _cycle.Begin();
                 _hasSpawned = true;
-                SpawnAt(ChaseRules.FirstGap, ChaseMoment.Spawned);
+                SpawnAt(_cycle.StartGap, ChaseMoment.Spawned);
             }
         }
 
@@ -292,7 +296,7 @@ namespace Shredsquatch.Sasquatch
             _stuck.Restart();
             _leap.Reset();
             _velocity = Vector3.zero;
-            _currentSpeed = ChaseRules.Pace(RunKm(), _cycle.Generation, gap, false, GradeHere());
+            _currentSpeed = ChaseRules.Pace(RunKm(), _cycle.Generation, gap, false, GradeHere(), _tuning);
             _targetPace = _currentSpeed;
 
             // Known before anyone is told it has appeared: listeners read the distance at once
@@ -338,7 +342,7 @@ namespace Shredsquatch.Sasquatch
 
         private void UpdatePace()
         {
-            _targetPace = ChaseRules.Pace(RunKm(), _cycle.Generation, _gap, RiderDown(), GradeHere());
+            _targetPace = ChaseRules.Pace(RunKm(), _cycle.Generation, _gap, RiderDown(), GradeHere(), _tuning);
         }
 
         private void UpdateCycle(float dt)
@@ -377,7 +381,7 @@ namespace Shredsquatch.Sasquatch
             if (!_stuck.Tick(dt, p.x, p.y, p.z, snow, movedZ, pace)) return;
             _leap.Reset();
 
-            float gap = StuckWatch.PutBackGap(_gap);
+            float gap = StuckWatch.PutBackGap(_gap, _tuning);
             Vector3 rider = _player.position;
             float z = rider.z - gap;
             float x = RoundTheLodge(rider.x, z);
@@ -509,6 +513,10 @@ namespace Shredsquatch.Sasquatch
         {
             // Dazed, it cannot grab anyone; and a rider dropping into a crevasse is beyond its reach
             if (_stun.IsStunned || RiderIsFalling()) return;
+
+            // A rescue lost to a wreck is over already: it ends with how far from the lodge they were
+            Modes.RescueDirector rescue = Modes.RescueDirector.Instance;
+            if (rescue != null && rescue.IsOn && rescue.Run.State == Modes.RescueState.Hurt) return;
 
             if (_currentDistance <= _catchDistance)
             {
@@ -662,7 +670,6 @@ namespace Shredsquatch.Sasquatch
             _stun.Reset();
             _stuck.Restart();
             _leap.Reset();
-            _lodge.Reset();
             _gap = 0f;
             _targetPace = 0f;
             _repelTimer = 0f;
@@ -670,7 +677,9 @@ namespace Shredsquatch.Sasquatch
             // A run's chase cycle follows the course's seed, so the same seed gives the same respawns
             FindTerrain();
             _seed = _terrain != null ? _terrain.Seed : 1;
-            _cycle = new ChaseCycle(_seed);
+            _tuning = ChaseTuning.For(GameManager.Instance != null ? GameManager.Instance.CurrentDifficulty : Difficulty.Normal);
+            _cycle = new ChaseCycle(_seed, _tuning);
+            _lodge = new LodgeVisit(_tuning);
             _currentDistance = float.MaxValue;   // nowhere near, until it spawns again
             gameObject.SetActive(false);
         }
@@ -706,7 +715,7 @@ namespace Shredsquatch.Sasquatch
         private float SampleGroundHeight(Vector3 position, float fallback)
         {
             Vector3 origin = new Vector3(position.x, position.y + 200f, position.z);
-            if (Physics.Raycast(origin, Vector3.down, out RaycastHit hit, 600f, _groundMask))
+            if (Player.RoofDeck.TryGround(origin, 600f, _groundMask, out RaycastHit hit))
             {
                 return hit.point.y;
             }

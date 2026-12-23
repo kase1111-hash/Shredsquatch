@@ -15,6 +15,9 @@ namespace Shredsquatch.Player
     /// A board face is a picture of FaceWidth x FaceHeight pixels: a design (BoardGraphics), painted
     /// when it is first needed and again only when another is chosen, or the player's own. While a
     /// picture is being fitted, ShowFace puts the attempt on the board in its place.
+    /// The Classic jacket and pants are the body's own cloth in one colour. Every other has a pattern in two
+    /// colours (ClothesPaint), which is worked out when the style is first worn and dyed again, into the
+    /// same texture, whenever a colour changes.
     /// </remarks>
     public static class GearLook
     {
@@ -24,7 +27,7 @@ namespace Shredsquatch.Player
         // A face being fitted may be drawn smaller, to keep up with the finger; never this small
         private const int MinFitWidth = 16;
 
-        private const int SurfaceCount = (int)GearSurface.HatPom + 1;
+        private const int SurfaceCount = (int)GearSurface.Pants + 1;
 
         // What is on a face's texture, where it is not the number of a design
         private const int Nothing = -1;
@@ -49,9 +52,30 @@ namespace Shredsquatch.Player
             public GearSurface Surface => Top ? GearSurface.BoardTop : GearSurface.BoardBase;
         }
 
+        // A jacket or a pair of pants: the pattern of the style that is worn, and the texture it is dyed on
+        private sealed class Garment
+        {
+            public readonly bool Jacket;
+            public Texture2D Texture;
+            public byte[] Mask;             // ClothesPaint.Paint's, for the style Style
+            public byte[] Pixels;
+            public int Style = Nothing;
+            public uint Main, Trim;         // what it was dyed in last
+            public bool Dyed;
+
+            public Garment(bool jacket)
+            {
+                Jacket = jacket;
+            }
+        }
+
         private static readonly Material[] _materials = new Material[SurfaceCount];
         private static Face _top = new Face(true);
         private static Face _base = new Face(false);
+        private static Garment _jacket = new Garment(true);
+        private static Garment _pants = new Garment(false);
+        private static bool _plainClothes;
+        private static bool _dyeFailed;
         private static bool _listening;
         private static bool _paintFailed;
         private static bool _warnedSize;
@@ -71,6 +95,10 @@ namespace Shredsquatch.Player
             Array.Clear(_materials, 0, _materials.Length);
             _top = new Face(true);
             _base = new Face(false);
+            _jacket = new Garment(true);
+            _pants = new Garment(false);
+            _plainClothes = false;
+            _dyeFailed = false;
             _listening = false;
             _paintFailed = false;
             _warnedSize = false;
@@ -100,8 +128,8 @@ namespace Shredsquatch.Player
         }
 
         /// <summary>
-        /// Which surface a part of BoardArt, BindingArt, BootArt or HatArt is, by its name. False for the
-        /// parts that keep their own colour. Only for those models: an outfit's own gear has parts called
+        /// Which surface a part of BoardArt, BindingArt, BootArt, HatArt or the player's clothes (RiderLayer.Clothes)
+        /// is, by its name. False for the parts that keep their own colour. Only for those models: an outfit's own gear has parts called
         /// "Metal" and "Top" as well, which are no surface of these.
         /// </summary>
         public static bool TryGetSurface(string partName, out GearSurface surface)
@@ -120,6 +148,9 @@ namespace Shredsquatch.Player
                 case HatArt.TrimPart: surface = GearSurface.HatTrim; return true;
                 case HatArt.ShellPart: surface = GearSurface.HatShell; return true;
                 case HatArt.PomPart: surface = GearSurface.HatPom; return true;
+                case ClothesArt.JacketPart: surface = GearSurface.Jacket; return true;
+                case ClothesArt.JacketTrimPart: surface = GearSurface.JacketTrim; return true;
+                case ClothesArt.PantsPart: surface = GearSurface.Pants; return true;
                 default: surface = GearSurface.Metal; return false;
             }
         }
@@ -148,6 +179,18 @@ namespace Shredsquatch.Player
             if (_materials[(int)GearSurface.BootTrim] != null) Update(GearSurface.BootTrim);
         }
 
+        /// <summary>
+        /// The jackets and pants cannot be sewn: everybody wears the Classic ones from now on, and these are
+        /// their materials whatever is chosen.
+        /// </summary>
+        public static void WearPlainClothes()
+        {
+            if (_plainClothes) return;
+            _plainClothes = true;
+            if (_materials[(int)GearSurface.Jacket] != null) Update(GearSurface.Jacket);
+            if (_materials[(int)GearSurface.Pants] != null) Update(GearSurface.Pants);
+        }
+
         private static Material Make(GearSurface surface)
         {
             Material material = ProceduralRig.CreateMaterial(Template, Color.white);
@@ -165,6 +208,10 @@ namespace Shredsquatch.Player
                 case GearSurface.Bindings: smoothness = 0.4f; break;
                 case GearSurface.Straps: smoothness = 0.35f; break;
                 case GearSurface.HatShell: smoothness = 0.6f; break;
+                // As the Classic outfit's finishes have it
+                case GearSurface.Jacket:
+                case GearSurface.JacketTrim: smoothness = 0.25f; break;
+                case GearSurface.Pants: smoothness = 0.2f; break;
                 default: smoothness = 0.1f; break;
             }
             if (material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", smoothness);
@@ -186,6 +233,9 @@ namespace Shredsquatch.Player
                 case GearSurface.Hat: return ArtTexture.Knit;
                 case GearSurface.HatTrim: return ArtTexture.Rib;
                 case GearSurface.HatPom: return ArtTexture.Fleece;
+                case GearSurface.Jacket: return ArtTexture.Knit;
+                case GearSurface.JacketTrim: return ArtTexture.Rib;
+                case GearSurface.Pants: return ArtTexture.Weave;
                 default: return ArtTexture.None;
             }
         }
@@ -210,6 +260,9 @@ namespace Shredsquatch.Player
                 case GearSurface.HatShell: SetColor(surface, Hex(GearSettings.GetColor(GearSlot.Hat))); return;
                 case GearSurface.HatTrim:
                 case GearSurface.HatPom: SetColor(surface, Hex(GearSettings.GetColor(GearSlot.HatTrim))); return;
+                case GearSurface.Jacket: Dress(_jacket); return;
+                case GearSurface.JacketTrim: SetColor(surface, Hex(GearSettings.GetColor(GearSlot.JacketTrim))); return;
+                case GearSurface.Pants: Dress(_pants); return;
             }
         }
 
@@ -234,6 +287,74 @@ namespace Shredsquatch.Player
         {
             CosmeticColor c = CosmeticColor.FromHex(rgb);
             return new Color(c.R, c.G, c.B);
+        }
+
+        #endregion
+
+        #region Clothes
+
+        // Put on the garment's material what it is to look like: the plain cloth in one colour, or the
+        // style's pattern in two
+        private static void Dress(Garment garment)
+        {
+            GearSurface surface = garment.Jacket ? GearSurface.Jacket : GearSurface.Pants;
+            Material material = _materials[(int)surface];
+            uint main = GearSettings.GetColor(garment.Jacket ? GearSlot.Jacket : GearSlot.Pants);
+            uint trim = GearSettings.GetColor(garment.Jacket ? GearSlot.JacketTrim : GearSlot.PantsTrim);
+            int style = _plainClothes ? 0 : garment.Jacket ? (int)GearSettings.Jacket : (int)GearSettings.Pants;
+            if (style == 0)
+            {
+                Texture2D cloth = ArtTextureCache.Get(ClothOf(surface));
+                if (cloth != null) ArtMeshFactory.SetTexture(material, cloth);
+                SetColor(surface, Hex(main));
+                return;
+            }
+
+            bool dyed = Dye(garment, style, main, trim);
+            ArtMeshFactory.SetTexture(material, dyed ? garment.Texture : null);
+            material.color = dyed ? Color.white : Hex(main);
+        }
+
+        // False when there is no pattern to be had: the garment is then all in its main colour. Makes nothing
+        // new for another colour, which comes every frame while one is dragged
+        private static bool Dye(Garment garment, int style, uint main, uint trim)
+        {
+            if (_dyeFailed) return false;
+            if (garment.Dyed && garment.Texture != null && garment.Style == style && garment.Main == main && garment.Trim == trim) return true;
+            try
+            {
+                if (garment.Mask == null || garment.Style != style)
+                {
+                    garment.Mask = garment.Jacket ? ClothesPaint.Paint((JacketStyle)style) : ClothesPaint.Paint((PantsStyle)style);
+                    garment.Style = style;
+                }
+                if (garment.Pixels == null) garment.Pixels = new byte[ClothesPaint.Width * ClothesPaint.Height * 4];
+                if (garment.Texture == null)
+                {
+                    garment.Texture = new Texture2D(ClothesPaint.Width, ClothesPaint.Height, TextureFormat.RGBA32, true, false)
+                    {
+                        name = garment.Jacket ? "Jacket" : "Pants",
+                        wrapMode = TextureWrapMode.Clamp,
+                        filterMode = FilterMode.Trilinear,
+                        anisoLevel = 2,
+                        ignoreMipmapLimit = true    // Low quality halves other textures
+                    };
+                }
+
+                ClothesPaint.Dye(garment.Mask, main, trim, garment.Pixels);
+                garment.Texture.SetPixelData(garment.Pixels, 0);
+                garment.Texture.Apply(true, false);
+                garment.Main = main;
+                garment.Trim = trim;
+                garment.Dyed = true;
+                return true;
+            }
+            catch (Exception e)
+            {
+                _dyeFailed = true;
+                Debug.LogWarning("[GearLook] The clothes could not be painted; they are in one colour: " + e.Message);
+                return false;
+            }
         }
 
         #endregion

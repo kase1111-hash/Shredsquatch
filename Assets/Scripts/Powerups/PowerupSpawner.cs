@@ -169,8 +169,9 @@ namespace Shredsquatch.Powerups
             }
             else
             {
-                // Repellent only spawns after Sasquatch
-                if (GameManager.Instance.CurrentRun.Distance >= Constants.Sasquatch.SpawnDistance)
+                // Repellent only spawns after Sasquatch, and where there is one
+                GameManager gm = GameManager.Instance;
+                if (gm.CurrentRun.Distance >= Constants.Sasquatch.SpawnDistance && GameModes.HasSasquatch(gm.CurrentMode, gm.CurrentDifficulty))
                 {
                     prefab = _repellentPrefab;
                 }
@@ -344,7 +345,7 @@ namespace Shredsquatch.Powerups
 
         /// <summary>
         /// (x, z) lift metres over the snow as drawn and collided with, moguls included: the Ground layer's
-        /// colliders, triggers passed over. False where nothing is there (the chunk not built yet).
+        /// colliders, triggers and roofs passed over. False where nothing is there (the chunk not built yet).
         /// </summary>
         public bool OnSurface(float x, float z, float lift, out Vector3 at)
         {
@@ -353,7 +354,7 @@ namespace Shredsquatch.Powerups
             // The generated mountain spans hundreds of metres vertically, so cast from far above
             float fromY = _player != null ? _player.position.y : 0f;
             Vector3 origin = new Vector3(x, fromY + 300f, z);
-            if (!Physics.Raycast(origin, Vector3.down, out RaycastHit hit, 900f, GroundMask, QueryTriggerInteraction.Ignore))
+            if (!RoofDeck.TryGround(origin, 900f, GroundMask, out RaycastHit hit))
                 return false;
 
             at = hit.point + Vector3.up * lift;
@@ -367,7 +368,7 @@ namespace Shredsquatch.Powerups
         private float GroundHeightAt(Vector3 position)
         {
             Vector3 origin = new Vector3(position.x, _player.position.y + 300f, position.z);
-            if (Physics.Raycast(origin, Vector3.down, out RaycastHit hit, 900f, GroundMask, QueryTriggerInteraction.Ignore))
+            if (RoofDeck.TryGround(origin, 900f, GroundMask, out RaycastHit hit))
             {
                 return hit.point.y;
             }

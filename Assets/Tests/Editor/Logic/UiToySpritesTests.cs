@@ -244,10 +244,9 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
-        public void TouchRing_FillsRoundTheDiscsEdge()
+        public void TouchRing_LiesOnTheDiscsEdge()
         {
-            // JUMP's charge is the ring stretched over the button's disc, so wherever the ring's
-            // line is solid the disc's edge band is too: the charge never crosses the label
+            // The ring stretched over a button lies on its edge band, so it never crosses the label
             SpriteImage ring = ToySprites.Render(ToySprites.TouchRing);
             SpriteImage disc = ToySprites.Render(ToySprites.TouchDisc);
             Assert.AreEqual(disc.Width, ring.Width);
