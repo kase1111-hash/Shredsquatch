@@ -8,7 +8,8 @@ namespace Shredsquatch.Tests.Editor
     /// <summary>
     /// What the riders on the slope shout: short enough for one bubble, never twice the same,
     /// original and family-friendly, with lines for every archetype in every mood, and the
-    /// business mogul's shout once he has been mugged.
+    /// business mogul's shout once he has been mugged; and what the ski patrol calls out at its posts
+    /// and to the Sasquatch.
     /// </summary>
     [TestFixture]
     public class NpcLinesTests
@@ -41,6 +42,13 @@ namespace Shredsquatch.Tests.Editor
 
             // The business mogul's mugged shout keeps every rule the other lines keep
             for (int i = 0; i < NpcLines.MuggedCount; i++) yield return NpcLines.GetMugged(i);
+
+            // And so do the patrol's
+            for (int i = 0; i < NpcLines.DistractCount; i++) yield return NpcLines.GetDistract(i);
+            for (int post = 0; post < NpcLines.PostCount; post++)
+            {
+                for (int i = 0; i < NpcLines.PostLineCount; i++) yield return NpcLines.GetPost(post, i);
+            }
         }
 
         private static IEnumerable<string> Words(string text)
@@ -176,6 +184,23 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(0, NpcLines.Count((NpcArchetype)99, NpcMood.Chatter));
             Assert.AreEqual(string.Empty, NpcLines.Get((NpcArchetype)99, NpcMood.Chatter, 0));
             Assert.AreEqual(string.Empty, NpcLines.Get(NpcArchetype.HotDogger, (NpcMood)9, 0));
+        }
+
+        [Test]
+        public void ThePatrol_WarnsAtEveryPost_AndHasAChoiceOfShoutsForTheSasquatch()
+        {
+            Assert.AreEqual(PatrolRules.PostCount, NpcLines.PostCount, "a warning for every post");
+            Assert.GreaterOrEqual(NpcLines.PostLineCount, 2);
+            for (int post = 0; post < NpcLines.PostCount; post++)
+            {
+                Assert.AreEqual(NpcLines.GetPost(post, 0), NpcLines.GetPost(post, NpcLines.PostLineCount), "wraps, so each has as many");
+                Assert.AreEqual(NpcLines.GetPost(post, NpcLines.PostLineCount - 1), NpcLines.GetPost(post, -1));
+            }
+            Assert.AreEqual(string.Empty, NpcLines.GetPost(-1, 0));
+            Assert.AreEqual(string.Empty, NpcLines.GetPost(99, 0));
+
+            Assert.GreaterOrEqual(NpcLines.DistractCount, 3);
+            Assert.AreEqual(NpcLines.GetDistract(0), NpcLines.GetDistract(NpcLines.DistractCount), "wraps");
         }
 
         [Test]

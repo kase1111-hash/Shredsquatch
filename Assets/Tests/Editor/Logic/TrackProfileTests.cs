@@ -167,6 +167,24 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void ASnowmobile_PressesAWideBelt_WithTwoDeeperEdges()
+        {
+            TrackLook sled = TrackProfile.NpcSnowmobile(0.1f, 15f);
+            Assert.AreEqual(TrackKind.Snowmobile, sled.Kind);
+            Assert.AreEqual(TrackProfile.NpcLife, sled.Life);
+            Assert.AreEqual(1.04f, sled.Width, 1e-4f, "as wide as its skis stand");
+            Assert.AreEqual(sled.Width, TrackProfile.OnSurface(sled, true).Width, "on a groomed run");
+            Assert.AreEqual(sled.Width, TrackProfile.OnSurface(sled, false).Width, 1e-5f, "and in powder");
+            Assert.Less(TrackProfile.OnSurface(sled, true).Strength, TrackProfile.OnSurface(sled, false).Strength);
+
+            TrackProfile.Section(sled, sled.Strength, _offsets, _rows, _tilts);
+            float edge = Amount(_rows[1], TrackKind.Snowmobile), middle = Amount(_rows[2], TrackKind.Snowmobile);
+            Assert.Greater(edge, middle, "the edges of the belt cut deeper");
+            Assert.Greater(middle, 0.2f, "and the snow between them is pressed flat, not untouched");
+            Assert.That(_offsets[3], Is.InRange(0.15f, 0.25f), "a belt about 0.4 m wide");
+        }
+
+        [Test]
         public void AnNpcBoard_LeansIntoItsTurns()
         {
             TrackLook straight = TrackProfile.NpcBoard(0f, 20f);

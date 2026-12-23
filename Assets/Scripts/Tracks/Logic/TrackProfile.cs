@@ -75,6 +75,9 @@ namespace Shredsquatch.Tracks
         /// <summary>How far a ski's groove reaches out past its centre line.</summary>
         public const float SkiGroove = 0.06f;
 
+        /// <summary>A snowmobile's belt against the width over its skis.</summary>
+        private const float SledBelt = 0.38f;
+
         /// <summary>The rider's board and skid (seconds).</summary>
         public const float BoardLife = 24f;
 
@@ -220,6 +223,13 @@ namespace Shredsquatch.Tracks
             return new TrackLook(TrackKind.Skis, width, Lerp(0.5f, 0.8f, grip), 0f, NpcLife);
         }
 
+        /// <summary>The patrol's snowmobile: a belt pressed flat, as wide as its skis stand, deeper the harder it turns.</summary>
+        public static TrackLook NpcSnowmobile(float turnRate, float speed)
+        {
+            float grip = Clamp01(Math.Abs(turnRate * speed) / NpcSteering.LateralGrip);
+            return new TrackLook(TrackKind.Snowmobile, 2f * NpcRig.SledHalfWidth, Lerp(0.65f, 0.85f, grip), 0f, NpcLife);
+        }
+
         /// <summary>
         /// The snow underneath: a groomed run is firm, so boards and skis cut shallower and
         /// narrower there; off the runs it is powder, deeper and wider. Other marks are unchanged.
@@ -232,6 +242,7 @@ namespace Shredsquatch.Tracks
                 case TrackKind.Carve:
                 case TrackKind.Skid:
                 case TrackKind.Skis:
+                case TrackKind.Snowmobile:
                     if (groomed)
                     {
                         look.Strength *= 0.85f;
@@ -245,7 +256,9 @@ namespace Shredsquatch.Tracks
                     break;
             }
 
+            // These are as wide as what made them, whatever the snow
             if (look.Kind == TrackKind.Skis) look.Width = 2f * (NpcRig.SkiSpread + SkiGroove);
+            if (look.Kind == TrackKind.Snowmobile) look.Width = 2f * NpcRig.SledHalfWidth;
             return look;
         }
 
@@ -258,6 +271,7 @@ namespace Shredsquatch.Tracks
                 case TrackKind.Scratch: return 0.25f;
                 case TrackKind.Slide: return 0.6f;
                 case TrackKind.Skis: return 0.8f;
+                case TrackKind.Snowmobile: return 0.7f;
                 default: return 1f;
             }
         }
@@ -288,6 +302,17 @@ namespace Shredsquatch.Tracks
                     Set(rows, TrackPalette.V(clear, 0f), TrackPalette.V(clear, s), TrackPalette.V(clear, 0f),
                         TrackPalette.V(clear, s), TrackPalette.V(clear, 0f));
                     Set(tilts, LipTilt * depth, 0f, 0f, 0f, -LipTilt * depth);
+                    return;
+                }
+
+                case TrackKind.Snowmobile:
+                {
+                    // Clear outside its skis, darkest at the two edges of the belt, paler down the middle of it
+                    float belt = half * SledBelt;
+                    Set(offsets, -half, -belt, 0f, belt, half);
+                    Set(rows, TrackPalette.V(clear, 0f), TrackPalette.V(clear, s), TrackPalette.V(clear, 0.55f * s),
+                        TrackPalette.V(clear, s), TrackPalette.V(clear, 0f));
+                    Set(tilts, LipTilt * depth, -WallTilt * 0.5f * depth, 0f, WallTilt * 0.5f * depth, -LipTilt * depth);
                     return;
                 }
 

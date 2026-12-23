@@ -69,6 +69,38 @@ namespace Shredsquatch.Npc
                 new[] { "Hey! I just fluffed my hair!", "Rude! Totally rude!", "Ugh! Snow in my earmuffs!" },
                 new[] { "Eek! A giant teddy bear!", "Not cuddly! NOT CUDDLY!", "Somebody hold my board!" }
             },
+            // Ski-school kid
+            new[]
+            {
+                new[] { "Pizza! French fries! PIZZA!", "My class went THAT way!", "I'm faster than my teacher!" },
+                new[] { "Again! Again! Do it AGAIN!", "Whoa! Are you a superhero?", "I'm telling my whole class!" },
+                new[] { "No fair! I wasn't ready!", "Teacher! TEACHER!", "Hey! That went down my neck!" },
+                new[] { "It's fuzzier than my grandpa!", "I want hot cocoa! NOW!", "Is it snack time? For IT?!" }
+            },
+            // Wobbly beginner
+            new[]
+            {
+                new[] { "Which one's the brake?", "Day one! I'm basically a pro!", "How do you turn these things?" },
+                new[] { "You can do that ON PURPOSE?!", "Teach me! Slowly, please!", "My duck is very impressed!" },
+                new[] { "I was almost balanced!", "Hey! Mind the duck!", "That's not helping my wobble!" },
+                new[] { "Is THAT the ski instructor?!", "Paddle, ducky! PADDLE!", "I'd like to go back to bed!" }
+            },
+            // Retro racer
+            new[]
+            {
+                new[] { "On your left! Always on your left!", "New record! Probably!", "Aerodynamic since breakfast!" },
+                new[] { "Gold medal form, champ!", "Slow-motion replay, please!", "The judges all say WOW!" },
+                new[] { "You cost me half a second!", "Snow on my speed suit? Drag!", "I demand a second run!" },
+                new[] { "Now THAT is a fast starter!", "Personal best, coming up!", "It's gaining! Tuck! TUCK!" }
+            },
+            // Dinosaur
+            new[]
+            {
+                new[] { "My arms are too short for poles!", "Rawr! That means good morning!", "Extinct? Me? Not on this hill!" },
+                new[] { "Two tiny thumbs up!", "Dino-mite! Simply dino-mite!", "That one shook my tail!" },
+                new[] { "Not the good spikes!", "Careful! It's a rental!", "Mind the tail, mammal!" },
+                new[] { "Is that YOUR costume?!", "I only eat salad! SALAD!", "Mammals are scary! RUN!" }
+            },
             // Business mogul
             new[]
             {
@@ -76,7 +108,39 @@ namespace Shredsquatch.Npc
                 new[] { "Now that's a growth curve!", "Bullish! Very bullish!", "Promote that kid!" },
                 new[] { "This suit is tailored!", "I'm billing you for that!", "See you in court, kid!" },
                 new[] { "Sell! SELL! SELL!", "That yeti is not on the agenda!", "Somebody call my broker!" }
+            },
+            // Ski patrol, on skis
+            new[]
+            {
+                new[] { "Slow zone ahead, friends!", "Helmets on, smiles on!", "Follow the signs, not the goats!" },
+                new[] { "Patrol-approved landing!", "Writing that up as: AWESOME!", "Safe AND stylish! Love it!" },
+                new[] { "Snowballs? In MY slow zone?", "That's a warning, buckaroo!", "Easy there! I packed cocoa!" },
+                new[] { "Big fuzzy hazard! Stay clear!", "All units! It's the fuzzy one!", "This slope is CLOSED! Go go go!" }
+            },
+            // Ski patrol, on the snowmobile
+            new[]
+            {
+                new[] { "Beep beep! Patrol coming through!", "Need a hand? Give us a wave!", "Ease up at the slow signs, folks!" },
+                new[] { "Great run! Ten-four on that!", "That deserves a siren! Woo-woo!", "Base, we've got style out here!" },
+                new[] { "I just waxed this machine!", "Hey! No free sled washes!", "Snow on the windshield? Really?" },
+                new[] { "Full throttle! FULL THROTTLE!", "Base! Send marshmallows! Now!", "That thing has no lift pass!" }
             }
+        };
+
+        // What a patroller calls out to turn the Sasquatch's head, once a chase: said at once, past the
+        // line gate. Constant data, never changed at run time.
+        private static readonly string[] DistractLines =
+        {
+            "Hey, fuzzball! Over here!", "Yoo-hoo! Big feet! Look at me!", "Time out, big fuzzy! TIME OUT!",
+            "Lift pass, please! LIFT PASS!"
+        };
+
+        // What the patroller posted at the top of a section warns of: PatrolRules.PostSections' order
+        private static readonly string[][] PostLines =
+        {
+            new[] { "Slow zone! Mind the ice gaps!", "Glacier ahead! Watch your step!" },
+            new[] { "Steep and narrow! Take it easy!", "Slow zone ahead! Mind the walls!" },
+            new[] { "Big drops ahead! Pick your line!", "Slow zone! Cliffs coming up!" }
         };
 
         // The business mogul's shout as he is mugged for his gold skis: said at once, past the
@@ -92,10 +156,28 @@ namespace Shredsquatch.Npc
         /// <summary>The mugged line at index (wrapped).</summary>
         public static string GetMugged(int index)
         {
-            int n = MuggedLines.Length;
-            index %= n;
-            if (index < 0) index += n;
-            return MuggedLines[index];
+            return Wrapped(MuggedLines, index);
+        }
+
+        /// <summary>How many lines a patroller has for turning the Sasquatch's head.</summary>
+        public static int DistractCount => DistractLines.Length;
+
+        /// <summary>The distracting line at index (wrapped).</summary>
+        public static string GetDistract(int index)
+        {
+            return Wrapped(DistractLines, index);
+        }
+
+        /// <summary>How many sections have a patroller posted at their top (PatrolRules.PostSections).</summary>
+        public static int PostCount => PostLines.Length;
+
+        /// <summary>How many warnings each of them has.</summary>
+        public static int PostLineCount => PostLines[0].Length;
+
+        /// <summary>The warning at index (wrapped) of the patroller posted above section number post.</summary>
+        public static string GetPost(int post, int index)
+        {
+            return post < 0 || post >= PostLines.Length ? string.Empty : Wrapped(PostLines[post], index);
         }
 
         public static int Count(NpcArchetype archetype, NpcMood mood)
@@ -109,9 +191,7 @@ namespace Shredsquatch.Npc
         {
             string[] lines = Lines(archetype, mood);
             if (lines == null || lines.Length == 0) return string.Empty;
-            index %= lines.Length;
-            if (index < 0) index += lines.Length;
-            return lines[index];
+            return Wrapped(lines, index);
         }
 
         /// <summary>
@@ -130,6 +210,13 @@ namespace Shredsquatch.Npc
             if (pick >= choices) pick = choices - 1;
             if (skip && pick >= avoid) pick++;
             return pick;
+        }
+
+        private static string Wrapped(string[] lines, int index)
+        {
+            index %= lines.Length;
+            if (index < 0) index += lines.Length;
+            return lines[index];
         }
 
         private static string[] Lines(NpcArchetype archetype, NpcMood mood)

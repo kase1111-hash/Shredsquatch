@@ -53,16 +53,45 @@ namespace Shredsquatch.Npc
         /// <summary>
         /// 0..1 down in the snow: a skier sat on the snow with the knees up and the boots flat,
         /// leaning back, hands on the knees (the business mogul once he has been mugged). 0 rides.
-        /// Skiers only; boarders ignore it.
+        /// Skiers and those on foot; the others ignore it.
         /// </summary>
         public float Down;
+
+        /// <summary>
+        /// 0..1 a skier who can hardly keep upright: arms and poles out to the sides and never still, the
+        /// upper body swaying, the skis in a snowplow. Skiers only.
+        /// </summary>
+        public float Wobble;
+
+        /// <summary>
+        /// On foot: 0..1 walking (0 stands), and where in its walk the body is, radians: one full turn is two
+        /// steps and NpcPose.WalkStride metres, so a walker adds 2 pi * metres / WalkStride and its feet do
+        /// not slide.
+        /// </summary>
+        public float Walk;
+        public float Stride;
+
+        /// <summary>
+        /// On foot: 0..1 sat on a bench whose seat is SeatHeight metres over the floor (0 means
+        /// NpcPose.BenchHeight), with the floor at y = 0 and the seat right above the origin.
+        /// </summary>
+        public float Sit;
+        public float SeatHeight;
+
+        /// <summary>
+        /// On foot: 0..1 flat on the back (someone hurt, on a rescue sled): the bed at y = 0 with the pelvis over
+        /// the origin, the head toward -Z and the boots toward +Z (NpcPose.LieHead, LieFeet), face up, hands
+        /// on the belly. Gestures reach up off the bed; LookYaw turns the head toward +X.
+        /// </summary>
+        public float Lie;
     }
 
     /// <summary>
     /// Procedural riding poses: legs reach the skis or the board through two-bone reaches,
     /// the body leans into turns with the upper body counter-leaning a little (angulation),
-    /// skiers plant their poles, boarders ride sideways with their arms out for balance,
-    /// and gestures blend over the arms. Output per bone in the rider's own space: the joint
+    /// skiers plant their poles, boarders ride sideways with their arms out for balance, a
+    /// snowmobile's rider sits astride it with the hands on the bars, someone on foot stands,
+    /// walks, sits or lies, and gestures blend over the arms. Output per bone in the rider's own space: the joint
     /// position, the bone's axis (its +Y) and its front (its +Z), square to each other.
     /// </summary>
     public sealed class NpcPose
@@ -83,6 +112,32 @@ namespace Shredsquatch.Npc
         /// <summary>Sat in the snow the upper body leans back this far, radians.</summary>
         public const float SitPitch = -0.30f;
 
+        // On foot
+
+        /// <summary>Each foot goes this far ahead of and behind the hips in a full walk, metres...</summary>
+        private const float StepHalf = 0.26f;
+
+        /// <summary>...so two steps (Stride going once round) cover this much ground.</summary>
+        public const float WalkStride = 4f * StepHalf;
+
+        /// <summary>Standing: the pelvis joint over the floor. Walking it rides a little lower.</summary>
+        public const float FootPelvisHeight = 0.87f;
+        private const float WalkPelvisHeight = 0.842f;
+        private const float FootSpread = 0.105f;
+
+        /// <summary>The seat of a bench when none is given, and the pelvis joint over it.</summary>
+        public const float BenchHeight = 0.45f;
+        public const float BenchPelvis = 0.13f;
+
+        /// <summary>Lying: the pelvis joint over the bed, and how far the crown and the soles are from the pelvis.</summary>
+        public const float LiePelvisHeight = 0.135f;
+        public const float LieHead = 0.86f;
+        public const float LieFeet = 0.89f;
+
+        /// <summary>A wobbling skier's skis stand this much further apart, tips turned in by this (radians).</summary>
+        public const float PlowSpread = 0.10f;
+        public const float PlowTurn = 0.16f;
+
         public readonly Vec3[] Position = new Vec3[NpcRig.BoneCount];
         public readonly Vec3[] Axis = new Vec3[NpcRig.BoneCount];
         public readonly Vec3[] Front = new Vec3[NpcRig.BoneCount];
@@ -98,6 +153,9 @@ namespace Shredsquatch.Npc
         private Vec3 _torsoRight;
         private Vec3 _shoulderBase;
 
+        // The way gestures raise a hand: along the spine, but up off the bed for someone lying down
+        private Vec3 _raise;
+
         public NpcPose()
         {
             for (int i = 0; i < NpcRig.BoneCount; i++)
@@ -109,8 +167,13 @@ namespace Shredsquatch.Npc
 
         public void Solve(in NpcPoseInput input)
         {
-            if (input.Style == NpcStyle.Boarder) SolveBoarder(input);
-            else SolveSkier(input);
+            switch (input.Style)
+            {
+                case NpcStyle.Boarder: SolveBoarder(input); break;
+                case NpcStyle.Snowmobile: SolveSnowmobile(input); break;
+                case NpcStyle.OnFoot: SolveOnFoot(input); break;
+                default: SolveSkier(input); break;
+            }
         }
 
         private void SolveSkier(in NpcPoseInput input)
@@ -121,12 +184,15 @@ namespace Shredsquatch.Npc
             float crouch = NpcMath.Lerp(NpcMath.Clamp01(input.Crouch), 0.1f, stand);
             float tuck = NpcMath.Clamp01(input.Tuck) * (1f - stand) * (1f - down);
             float edge = lean * 0.8f;
+            float wobble = NpcMath.Clamp01(input.Wobble) * (1f - down);
+            float t = input.Time;
 
             // Skis flat on the snow under the hips, the inside ski a little ahead
             float lead = 0.06f * MathF.Abs(lean) / NpcSteering.MaxLean;
             float inside = lean >= 0f ? 1f : -1f;
-            Vec3 ankleL = new Vec3(-NpcRig.SkiSpread, NpcRig.AnkleHeight, inside < 0f ? lead : -lead);
-            Vec3 ankleR = new Vec3(NpcRig.SkiSpread, NpcRig.AnkleHeight, inside > 0f ? lead : -lead);
+            float spread = NpcRig.SkiSpread + PlowSpread * wobble;
+            Vec3 ankleL = new Vec3(-spread, NpcRig.AnkleHeight, inside < 0f ? lead : -lead);
+            Vec3 ankleR = new Vec3(spread, NpcRig.AnkleHeight, inside > 0f ? lead : -lead);
 
             // The hips swing inside the turn: the whole body tilts about the skis
             Vec3 bodyUp = NpcMath.RollZ(Up, lean);
@@ -155,8 +221,14 @@ namespace Shredsquatch.Npc
 
             // The upper body leans less than the legs and pitches forward as the rider crouches
             float pitch = NpcMath.Lerp(NpcMath.Lerp(0.2f, 0.62f, crouch) + 0.35f * tuck, SitPitch, down) + GesturePitch(input);
-            Vec3 axis = NpcMath.RollZ(NpcMath.PitchX(Up, pitch), lean * 0.5f);
-            Vec3 front = NpcMath.RollZ(NpcMath.PitchX(Fwd, pitch), lean * 0.5f);
+            float roll = lean * 0.5f;
+            if (wobble > 0f)
+            {
+                pitch += 0.09f * wobble * MathF.Sin(t * 2.3f);
+                roll += 0.13f * wobble * MathF.Sin(t * 3.1f);
+            }
+            Vec3 axis = NpcMath.RollZ(NpcMath.PitchX(Up, pitch), roll);
+            Vec3 front = NpcMath.RollZ(NpcMath.PitchX(Fwd, pitch), roll);
             SetTorso(axis, front);
 
             for (int s = -1; s <= 1; s += 2)
@@ -184,6 +256,15 @@ namespace Shredsquatch.Npc
                 hand = NpcMath.Lerp(hand, standHand, stand);
                 tip = NpcMath.Lerp(tip, new Vec3(side * 0.42f, 0f, 0.05f), stand);
 
+                // Hardly upright: arms out to the sides and never still, poles sticking out behind them
+                if (wobble > 0f)
+                {
+                    Vec3 outHand = shoulder + _torsoRight * (side * 0.44f) + _torsoFront * (0.10f + 0.07f * MathF.Cos(t * 4.3f + side))
+                        + Up * (0.04f + 0.13f * MathF.Sin(t * 5.1f + 1.4f * side));
+                    hand = NpcMath.Lerp(hand, outHand, wobble);
+                    tip = NpcMath.Lerp(tip, outHand + new Vec3(side * 0.28f, -0.35f, -0.90f), wobble);
+                }
+
                 // Sat in the snow: hands on the knees, poles lying out to the sides
                 Vec3 sitHand = _pelvis + Right * (side * 0.24f) + Fwd * 0.30f + Up * 0.24f;
                 hand = NpcMath.Lerp(hand, sitHand, down);
@@ -209,8 +290,8 @@ namespace Shredsquatch.Npc
             SetLimb(NpcBone.ShinR, kneeR, footR, Fwd);
 
             Vec3 skiUp = NpcMath.RollZ(Up, edge * (1f - down));
-            Set(NpcBone.FootL, footL, skiUp, NpcMath.Square(Fwd, skiUp, Fwd));
-            Set(NpcBone.FootR, footR, skiUp, NpcMath.Square(Fwd, skiUp, Fwd));
+            Set(NpcBone.FootL, footL, skiUp, NpcMath.Square(NpcMath.YawY(Fwd, PlowTurn * wobble), skiUp, Fwd));
+            Set(NpcBone.FootR, footR, skiUp, NpcMath.Square(NpcMath.YawY(Fwd, -PlowTurn * wobble), skiUp, Fwd));
             Set(NpcBone.Board, new Vec3(0f, 0f, 0f), Up, Fwd);
 
             SetHead(input, lean, -1.3f, 1.3f);
@@ -297,11 +378,213 @@ namespace Shredsquatch.Npc
             SetHead(input, lean, minYaw, maxYaw);
         }
 
+        // Astride the machine: it tips a little into the turn and the rider a lot, boots on the running
+        // boards, a hand on each grip unless a gesture takes it off
+        private void SolveSnowmobile(in NpcPoseInput input)
+        {
+            float stand = NpcMath.Clamp01(input.Stand);
+            float lean = NpcSteering.Clamp(input.Lean, -NpcSteering.MaxLean, NpcSteering.MaxLean) * (1f - stand);
+            float crouch = NpcMath.Clamp01(input.Crouch);
+            float tip = lean * 0.10f;
+
+            Vec3 up = NpcMath.RollZ(Up, tip);
+            Vec3 right = NpcMath.RollZ(Right, tip);
+            Set(NpcBone.Board, new Vec3(0f, 0f, 0f), up, Fwd);
+
+            // A nudge toward the inside of the turn; the engine shakes everyone a little
+            float shake = 0.004f * MathF.Sin(input.Time * 47f);
+            _pelvis = up * (NpcRig.SledSeatHeight + BenchPelvis + shake) + right * (0.07f * lean) + Fwd * NpcRig.SledSeatZ;
+            Vec3 hipL = _pelvis - right * NpcRig.HipHalfWidth;
+            Vec3 hipR = _pelvis + right * NpcRig.HipHalfWidth;
+            Vec3 ankleL = up * (NpcRig.SledBoardHeight + SitAnkleHeight) - right * NpcRig.SledBoardX + Fwd * NpcRig.SledBoardZ;
+            Vec3 ankleR = up * (NpcRig.SledBoardHeight + SitAnkleHeight) + right * NpcRig.SledBoardX + Fwd * NpcRig.SledBoardZ;
+            NpcMath.TwoBone(hipL, ankleL, NpcRig.ThighLength, NpcRig.ShinLength, Fwd - right * 0.55f + Up * 0.3f, out Vec3 kneeL, out Vec3 footL);
+            NpcMath.TwoBone(hipR, ankleR, NpcRig.ThighLength, NpcRig.ShinLength, Fwd + right * 0.55f + Up * 0.3f, out Vec3 kneeR, out Vec3 footR);
+
+            float pitch = NpcMath.Lerp(0.14f, 0.34f, crouch) * (1f - 0.5f * stand) + GesturePitch(input);
+            SetTorso(NpcMath.RollZ(NpcMath.PitchX(Up, pitch), tip + lean * 0.45f), NpcMath.RollZ(NpcMath.PitchX(Fwd, pitch), tip + lean * 0.45f));
+
+            for (int s = -1; s <= 1; s += 2)
+            {
+                float side = s;
+                Vec3 shoulder = Shoulder(side);
+                Vec3 hand = up * NpcRig.SledGripY + right * (side * NpcRig.SledGripX) + Fwd * NpcRig.SledGripZ;
+                Vec3 unused = hand;
+                ApplyGesture(input, side, shoulder, ref hand, ref unused);
+                SetArm(side, shoulder, hand, _torsoRight * side - _torsoFront * 0.2f - _torsoAxis * 0.7f);
+            }
+
+            SetLimb(NpcBone.ThighL, hipL, kneeL, Fwd);
+            SetLimb(NpcBone.ThighR, hipR, kneeR, Fwd);
+            SetLimb(NpcBone.ShinL, kneeL, footL, Fwd);
+            SetLimb(NpcBone.ShinR, kneeR, footR, Fwd);
+            Set(NpcBone.FootL, footL, up, Fwd);
+            Set(NpcBone.FootR, footR, up, Fwd);
+
+            // The flag bends back in the wind of going and whips about; the beacon turns twice a second
+            float wind = 1f - stand;
+            Vec3 flagUp = NpcMath.RollZ(NpcMath.PitchX(up, -0.22f * wind - 0.05f * MathF.Sin(input.Time * 6.1f)), 0.06f * MathF.Sin(input.Time * 7.7f));
+            Vec3 flagFoot = up * NpcRig.SledMastY + right * NpcRig.SledFlagX + Fwd * NpcRig.SledMastZ;
+            Set(NpcBone.PoleL, flagFoot, flagUp, NpcMath.Square(NpcMath.YawY(Fwd, 0.35f * MathF.Sin(input.Time * 8.3f)), flagUp, Fwd));
+            Vec3 beaconFoot = up * NpcRig.SledMastY + right * NpcRig.SledBeaconX + Fwd * NpcRig.SledMastZ;
+            float turn = input.Time * 4f * MathF.PI % (2f * MathF.PI);
+            Set(NpcBone.PoleR, beaconFoot, up, NpcMath.Square(NpcMath.YawY(Fwd, turn), up, Fwd));
+
+            SetHead(input, lean, -1.3f, 1.3f);
+        }
+
+        // In boots: standing or walking, sat on a bench, sat in the snow or flat on the back; each blends
+        // over the one before
+        private void SolveOnFoot(in NpcPoseInput input)
+        {
+            float lie = NpcMath.Clamp01(input.Lie);
+            float down = NpcMath.Clamp01(input.Down);
+            float sit = NpcMath.Clamp01(input.Sit);
+            float walk = NpcMath.Clamp01(input.Walk) * (1f - sit) * (1f - down) * (1f - lie);
+            float seat = (input.SeatHeight > 0f ? input.SeatHeight : BenchHeight) + BenchPelvis;
+
+            // The walk: each foot on the floor half the time, going back under the body, then swung forward
+            FootStep(input.Stride, walk, out float zL, out float liftL, out float tipL);
+            FootStep(input.Stride + MathF.PI, walk, out float zR, out float liftR, out float tipR);
+            Vec3 ankleL = new Vec3(-FootSpread, SitAnkleHeight + liftL, zL);
+            Vec3 ankleR = new Vec3(FootSpread, SitAnkleHeight + liftR, zR);
+
+            // Highest over the standing foot, lowest with the feet apart
+            float bob = 0.5f - 0.5f * MathF.Cos(2f * input.Stride);
+            float height = NpcMath.Lerp(FootPelvisHeight, WalkPelvisHeight + 0.02f * bob, walk) - 0.22f * NpcMath.Clamp01(input.Crouch);
+            _pelvis = new Vec3(-0.012f * walk * MathF.Sin(input.Stride), height, 0f);
+            Vec3 kneeHint = Fwd + Up * 0.1f;
+            float pitch = 0.03f + 0.05f * walk + 0.35f * NpcMath.Clamp01(input.Crouch);
+
+            // On the bench: the seat over the origin, the boots flat on the floor ahead
+            _pelvis = NpcMath.Lerp(_pelvis, new Vec3(0f, seat, 0f), sit);
+            ankleL = NpcMath.Lerp(ankleL, new Vec3(-0.12f, SitAnkleHeight, 0.44f), sit);
+            ankleR = NpcMath.Lerp(ankleR, new Vec3(0.12f, SitAnkleHeight, 0.44f), sit);
+            kneeHint = NpcMath.Lerp(kneeHint, Up + Fwd * 0.6f, sit);
+            pitch = NpcMath.Lerp(pitch, 0.02f, sit);
+
+            // Sat in the snow, as the mugged mogul
+            _pelvis = NpcMath.Lerp(_pelvis, new Vec3(0f, SitPelvisHeight, SitPelvisBack), down);
+            ankleL = NpcMath.Lerp(ankleL, new Vec3(-SitFeetSpread, SitAnkleHeight, SitFeetAhead), down);
+            ankleR = NpcMath.Lerp(ankleR, new Vec3(SitFeetSpread, SitAnkleHeight, SitFeetAhead), down);
+            kneeHint = NpcMath.Lerp(kneeHint, Up + Fwd * 0.3f, down);
+            pitch = NpcMath.Lerp(pitch, SitPitch, down);
+            tipL *= 1f - Math.Max(sit, down);
+            tipR *= 1f - Math.Max(sit, down);
+
+            // On the back: heels on the bed, one knee a little up
+            _pelvis = NpcMath.Lerp(_pelvis, new Vec3(0f, LiePelvisHeight, 0f), lie);
+            ankleL = NpcMath.Lerp(ankleL, new Vec3(-0.12f, 0.115f, 0.785f), lie);
+            ankleR = NpcMath.Lerp(ankleR, new Vec3(0.14f, 0.115f, 0.70f), lie);
+            kneeHint = NpcMath.Lerp(kneeHint, Up, lie);
+            pitch = NpcMath.Lerp(pitch + GesturePitch(input) * (1f - 0.5f * Math.Max(sit, down)), -0.5f * MathF.PI, lie);
+
+            Vec3 hipL = _pelvis - Right * NpcRig.HipHalfWidth;
+            Vec3 hipR = _pelvis + Right * NpcRig.HipHalfWidth;
+            NpcMath.TwoBone(hipL, ankleL, NpcRig.ThighLength, NpcRig.ShinLength, kneeHint, out Vec3 kneeL, out Vec3 footL);
+            NpcMath.TwoBone(hipR, ankleR, NpcRig.ThighLength, NpcRig.ShinLength, kneeHint, out Vec3 kneeR, out Vec3 footR);
+
+            // The shoulders turn against the hips as the legs swing
+            float twist = -0.35f * (zR - zL) / (2f * StepHalf) * 0.4f;
+            SetTorso(NpcMath.PitchX(Up, pitch), NpcMath.YawY(NpcMath.PitchX(Fwd, pitch), twist * (1f - lie)));
+            _raise = NpcMath.Normalize(NpcMath.Lerp(_torsoAxis, _torsoFront + _torsoAxis * 0.25f, lie), Up);
+
+            for (int s = -1; s <= 1; s += 2)
+            {
+                float side = s;
+                Vec3 shoulder = Shoulder(side);
+
+                // Arms hang, swinging with the other side's leg
+                float swing = (side < 0f ? zR : zL) / StepHalf;
+                Vec3 hand = shoulder - _torsoAxis * (0.52f - 0.05f * MathF.Abs(swing)) + _torsoRight * (side * 0.09f)
+                    + _torsoFront * (0.05f + 0.20f * swing);
+
+                hand = NpcMath.Lerp(hand, _pelvis + Right * (side * 0.13f) + Fwd * 0.27f + Up * 0.16f, sit);
+                hand = NpcMath.Lerp(hand, _pelvis + Right * (side * 0.24f) + Fwd * 0.30f + Up * 0.24f, down);
+                hand = NpcMath.Lerp(hand, _pelvis + Right * (side * 0.09f) + Fwd * -0.13f + Up * 0.19f, lie);
+
+                Vec3 unused = hand;
+                ApplyGesture(input, side, shoulder, ref hand, ref unused);
+                Vec3 elbowHint = _torsoRight * (side * NpcMath.Lerp(0.5f, 1f, Math.Max(lie, down))) - _torsoFront * (1f - lie) - _torsoAxis * (0.3f * lie);
+                SetArm(side, shoulder, hand, elbowHint);
+            }
+
+            Vec3 limbFront = NpcMath.Lerp(Fwd, Up, lie);
+            SetLimb(NpcBone.ThighL, hipL, kneeL, limbFront);
+            SetLimb(NpcBone.ThighR, hipR, kneeR, limbFront);
+            SetLimb(NpcBone.ShinL, kneeL, footL, limbFront);
+            SetLimb(NpcBone.ShinR, kneeR, footR, limbFront);
+            SetBoot(NpcBone.FootL, footL, tipL, -1f, lie);
+            SetBoot(NpcBone.FootR, footR, tipR, 1f, lie);
+            Set(NpcBone.Board, new Vec3(0f, 0f, 0f), Up, Fwd);
+
+            if (lie < 1f) SetHead(input, 0f, -1.4f, 1.4f);
+            if (lie > 0f) SetLyingHead(input, lie);
+        }
+
+        // Where one foot is, stride radians into its walk: z from the hips, off the floor, and heel up (radians)
+        private static void FootStep(float stride, float walk, out float z, out float lift, out float tip)
+        {
+            const float turn = 2f * MathF.PI;
+            float u = stride % turn;
+            if (u < 0f) u += turn;
+            u /= MathF.PI;
+
+            lift = tip = 0f;
+            if (u < 1f)
+            {
+                z = StepHalf * (1f - 2f * u) * walk;
+                return;
+            }
+
+            u -= 1f;
+            z = StepHalf * (2f * u * u * (3f - 2f * u) - 1f) * walk;
+            float arc = MathF.Sin(u * MathF.PI) * walk;
+            lift = 0.11f * arc;
+            tip = 0.45f * arc * (1f - u);
+        }
+
+        // A boot flat on the floor (tip: heel up), or heel down with the toes up and a little out on someone lying
+        private void SetBoot(NpcBone bone, Vec3 ankle, float tip, float side, float lie)
+        {
+            Vec3 up = NpcMath.Lerp(NpcMath.PitchX(Up, tip), Fwd * -1f, lie);
+            Vec3 toe = NpcMath.Lerp(NpcMath.PitchX(Fwd, tip), Up + Right * (side * 0.3f), lie);
+            up = NpcMath.Normalize(up, Up);
+            Set(bone, ankle, up, NpcMath.Square(toe, up, Fwd));
+        }
+
+        // Face up, the back of the head on the bed; LookYaw rolls it to one side
+        private void SetLyingHead(in NpcPoseInput input, float lie)
+        {
+            int head = (int)NpcBone.Head;
+            Vec3 neck = _pelvis + _torsoAxis * NpcRig.SpineLength;
+            float yaw = NpcSteering.Clamp(input.LookYaw, -1.2f, 1.2f);
+            Vec3 up = NpcMath.Normalize(Fwd * -1f + Up * 0.2f, Fwd * -1f);
+            Vec3 look = Up * MathF.Cos(yaw) + Right * MathF.Sin(yaw);
+            if (lie < 1f)
+            {
+                up = NpcMath.Normalize(NpcMath.Lerp(Axis[head], up, lie), Up);
+                look = NpcMath.Lerp(Front[head], look, lie);
+            }
+            Set(NpcBone.Head, neck, up, NpcMath.Square(look, up, _torsoFront));
+        }
+
+        // One arm from its shoulder to a hand, and the empty pole bone at the hand
+        private void SetArm(float side, Vec3 shoulder, Vec3 hand, Vec3 elbowHint)
+        {
+            NpcMath.TwoBone(shoulder, hand, NpcRig.UpperArmLength, NpcRig.ForearmLength, elbowHint, out Vec3 elbow, out Vec3 reached);
+            bool left = side < 0f;
+            SetLimb(left ? NpcBone.UpperArmL : NpcBone.UpperArmR, shoulder, elbow, _torsoFront);
+            SetLimb(left ? NpcBone.ForearmL : NpcBone.ForearmR, elbow, reached, _torsoFront);
+            Set(left ? NpcBone.PoleL : NpcBone.PoleR, reached, Up, Fwd);
+        }
+
         private void SetTorso(Vec3 axis, Vec3 front)
         {
             _torsoAxis = NpcMath.Normalize(axis, Up);
             _torsoFront = NpcMath.Square(front, _torsoAxis, Fwd);
             _torsoRight = Vec3.Cross(_torsoAxis, _torsoFront);
+            _raise = _torsoAxis;
             _shoulderBase = _pelvis + _torsoAxis * NpcRig.ShoulderUp;
             Set(NpcBone.Torso, _pelvis, _torsoAxis, _torsoFront);
         }
@@ -348,26 +631,26 @@ namespace Shredsquatch.Npc
             switch (input.Gesture)
             {
                 case NpcGesture.FistShake:
-                    targetHand = shoulder + _torsoAxis * (0.36f + 0.05f * MathF.Sin(t * 22f))
+                    targetHand = shoulder + _raise * (0.36f + 0.05f * MathF.Sin(t * 22f))
                         + _torsoFront * 0.12f + _torsoRight * (side * 0.06f);
                     targetTip = targetHand + Up * 0.55f - Fwd * 0.85f;
                     break;
                 case NpcGesture.Flail:
-                    targetHand = shoulder + _torsoAxis * (0.38f + 0.08f * MathF.Sin(t * 14f + side))
+                    targetHand = shoulder + _raise * (0.38f + 0.08f * MathF.Sin(t * 14f + side))
                         + _torsoRight * (side * (0.22f + 0.08f * MathF.Sin(t * 11f + 2f * side)))
                         + _torsoFront * (0.1f * MathF.Cos(t * 13f + side));
                     targetTip = targetHand + Up * 0.7f + _torsoRight * (side * 0.5f);
                     break;
                 case NpcGesture.Cheer:
-                    targetHand = shoulder + _torsoAxis * 0.5f + _torsoRight * (side * 0.2f) + _torsoFront * 0.06f;
+                    targetHand = shoulder + _raise * 0.5f + _torsoRight * (side * 0.2f) + _torsoFront * 0.06f;
                     targetTip = targetHand + Up * 1.0f + _torsoRight * (side * 0.35f);
                     break;
                 case NpcGesture.Flinch:
-                    targetHand = shoulder + _torsoAxis * 0.18f + _torsoFront * 0.28f - _torsoRight * (side * 0.04f);
+                    targetHand = shoulder + _raise * 0.18f + _torsoFront * 0.28f - _torsoRight * (side * 0.04f);
                     targetTip = targetHand + _torsoFront * 0.9f + Up * 0.2f;
                     break;
                 default:
-                    targetHand = shoulder + _torsoAxis * 0.46f
+                    targetHand = shoulder + _raise * 0.46f
                         + _torsoRight * (side * (0.16f + 0.09f * MathF.Sin(t * 9f))) + _torsoFront * 0.05f;
                     targetTip = targetHand + Up * 0.9f + _torsoRight * (side * 0.3f);
                     break;

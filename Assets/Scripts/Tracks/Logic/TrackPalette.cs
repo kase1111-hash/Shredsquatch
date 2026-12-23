@@ -34,7 +34,7 @@ namespace Shredsquatch.Tracks
                 case TrackKind.Scratch: return ScratchClear;
                 case TrackKind.Print: return PrintClear;
                 case TrackKind.Slide: return SlideClear;
-                default: return GrooveClear;   // Groove, Carve, Skis
+                default: return GrooveClear;   // Groove, Carve, Skis, Snowmobile
             }
         }
 
