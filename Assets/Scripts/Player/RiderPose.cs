@@ -159,28 +159,28 @@ namespace Shredsquatch.Player
 
         // Throwing and aiming happen in aim space: the chest, turned (relative to the torso) to
         // face where the rider looks. Right hand unless noted.
-        private static readonly Vector3 AimChest = new Vector3(0f, ShoulderHeight, 0f);
-        private static readonly Vector3 ThrowHold = new Vector3(0.2f, 0.07f, 0.45f);       // ready: the glove low in the right of the view
-        private static readonly Vector3 ThrowRelease = new Vector3(0.18f, 0.26f, 0.46f);   // let go ahead at eye height, in the arm's reach
-        private static readonly Vector3 ThrowFollow = new Vector3(0.02f, -0.16f, 0.42f);   // follow through low across the body
-        private static readonly Vector3 RifleGrip = new Vector3(0.17f, 0.02f, 0.32f);      // low in the right of the view
+        internal static readonly Vector3 AimChest = new Vector3(0f, ShoulderHeight, 0f);
+        internal static readonly Vector3 ThrowHold = new Vector3(0.2f, 0.07f, 0.45f);       // ready: the glove low in the right of the view
+        internal static readonly Vector3 ThrowRelease = new Vector3(0.18f, 0.26f, 0.46f);   // let go ahead at eye height, in the arm's reach
+        internal static readonly Vector3 ThrowFollow = new Vector3(0.02f, -0.16f, 0.42f);   // follow through low across the body
+        internal static readonly Vector3 RifleGrip = new Vector3(0.17f, 0.02f, 0.32f);      // low in the right of the view
         private static readonly Vector3 RifleFore = new Vector3(0.17f, -0.005f, 0.55f);    // left hand under the handguard
         private const float MinForeHand = 0.5f;         // of the way to RifleFore: never closer to the grip than this
         private const float ForeArmReach = (UpperArmLength + ForearmLength) * 0.97f;
-        private static readonly Vector3 RecoilKick = new Vector3(0f, 0.025f, -0.06f);
-        private const float ThrowDuration = 0.26f;
-        private const float ThrowReleaseShare = 0.3f;   // of the swing spent reaching the release
-        private const float RecoilDuration = 0.14f;
-        private const float RecoilPitch = 10f;          // muzzle flip, degrees
-        private const float RifleHoldTime = 0.6f;       // the rifle stays up this long after a shot
+        internal static readonly Vector3 RecoilKick = new Vector3(0f, 0.025f, -0.06f);
+        internal const float ThrowDuration = 0.26f;
+        internal const float ThrowReleaseShare = 0.3f;   // of the swing spent reaching the release
+        internal const float RecoilDuration = 0.14f;
+        internal const float RecoilPitch = 10f;          // muzzle flip, degrees
+        internal const float RifleHoldTime = 0.6f;       // the rifle stays up this long after a shot
         private const float AimTwistShare = 0.45f;      // how much of the aim the torso turns with
         private const float MaxAimTwist = 50f;
-        private const float MaxArmYaw = 110f;           // the arm's reach either side of the chest
+        internal const float MaxArmYaw = 110f;           // the arm's reach either side of the chest
         private const float AimHandRate = 30f;          // hands move quicker while aiming
         private const float SwingTwistShare = 0.75f;    // a quick throw turns the shoulders further, and fast
         private const float SwingTwistRate = 20f;
         private const float TwistRate = 8f;
-        private const float HeadYawLimit = 80f;         // the neck's reach either side of the chest
+        internal const float HeadYawLimit = 80f;         // the neck's reach either side of the chest
         private const float HeadTurnSpeed = 720f;       // degrees a second: keeps up with the shoulders, but a look
                                                         // swung round behind turns the head over a moment
         private const float LookRate = 12f;
@@ -223,6 +223,10 @@ namespace Shredsquatch.Player
         private const float HeelsBack = 0.3f;               // metres the board goes back behind a squared-up body that is down
         public const float EdgeBite = 0.035f;               // a board on edge cuts this far into the snow; past it the body rides up onto the edge
         private const float GrindLift = 0.42f;              // board up on top of the rail
+        private const float GrindRoll = 20f;                // the whole rider at the point of falling off a rail (degrees)...
+        private const float GrindBoardRoll = 8f;            // ...the board under them on top of that...
+        private const float GrindViewShare = 0.25f;         // ...and how much of the rider's roll the eyes follow
+        private const float GrindFlail = 0.6f;              // tilted further than this (0..1) the arms circle
         private const float BodyShiftPerDegree = 0.004f;
         private const float LandingNodPerMetre = 18f;
         private const float MaxChatter = 0.8f;              // degrees of board roll at top speed
@@ -604,7 +608,7 @@ namespace Shredsquatch.Player
                 {
                     float u = _wipeU;
                     _crashRot = TumbleRotation(_tumble, u, _groundPitch);
-                    _bounce = WipeoutRules.Bounce(u, _tumble.Bounces);
+                    _bounce = _tumble.Sink > 0f ? -WipeoutRules.Sink(u, _tumble.Sink) : WipeoutRules.Bounce(u, _tumble.Bounces);
                     turnRate = _tumble.Turn * 2f * (1f - u) / _tumble.Seconds;
 
                     // A touchdown between rolls flings the arms
@@ -629,6 +633,7 @@ namespace Shredsquatch.Player
                     pose = Quaternion.Slerp(pose, Quaternion.Euler(KneelPitch + 0.5f * _groundPitch, 0f, 0f), WipeoutRules.Knees(u));
                     pose = Quaternion.Slerp(pose, Quaternion.Euler(CrouchPitch, 0f, 0f), WipeoutRules.Push(u));
                     _crashRot = Quaternion.Slerp(pose, Quaternion.identity, WipeoutRules.Stand(u));
+                    if (_tumble.Sink > 0f) _crashRot = Quaternion.Euler(0f, WipeoutRules.ShakeOff(u), 0f) * _crashRot;
                     _bounce = 0f;
                     break;
                 }
@@ -658,10 +663,18 @@ namespace Shredsquatch.Player
         /// <summary>
         /// The body's turn at tumble progress u: head over heels about the right axis (Side 0), or rolled
         /// onto a side about the forward axis with a little forward pitch; in the second half it comes
-        /// to lie along the slope.
+        /// to lie along the slope. In a dunk it does not turn.
         /// </summary>
         private static Quaternion TumbleRotation(in TumblePlan plan, float u, float groundPitch)
         {
+            if (plan.Sink > 0f)
+            {
+                // Through the ice: upright and rocking in the water, then set down on hands and knees
+                if (u >= 1f) return Quaternion.Euler(KneelPitch + 0.5f * groundPitch, 0f, 0f);
+                float rock = Mathf.Sin(u * plan.Seconds * 7f);
+                return Quaternion.Euler(-10f + 4f * rock, 0f, 7f * Mathf.Cos(u * plan.Seconds * 5f));
+            }
+
             float share = WipeoutRules.TurnShare(u);
             float lie = groundPitch * Mathf.SmoothStep(0f, 1f, (u - 0.5f) / 0.5f);
             if (plan.Side == 0) return Quaternion.Euler(plan.Turn * share + lie, 0f, 0f);
@@ -711,6 +724,13 @@ namespace Shredsquatch.Player
                     float sprawl = Mathf.SmoothStep(0f, 1f, (u - 0.6f) / 0.4f);
                     handLeft = Vector3.Lerp(Vector3.Lerp(FlingHand, flailLeft, flail), SprawlHand, sprawl);
                     handRight = Vector3.Lerp(Vector3.Lerp(Mirror(FlingHand), flailRight, flail), Mirror(SprawlHand), sprawl);
+                    if (_tumble.Sink > 0f)
+                    {
+                        // In the water: both arms up out of it, paddling
+                        float paddle = 0.16f * Mathf.Sin(t * 12f);
+                        handLeft = FlingHand + new Vector3(0f, paddle, 0.1f);
+                        handRight = Mirror(FlingHand) + new Vector3(0f, -paddle, 0.1f);
+                    }
                 }
                 else
                 {
@@ -740,9 +760,16 @@ namespace Shredsquatch.Player
                 legBend = 0.3f;
                 hunch = 6f;
                 stanceYaw = -stance * GrindYaw;
-                boardEuler.z = -input.Balance * 18f;
-                handLeft = new Vector3(-0.4f, 0.48f + 0.14f * input.Balance, 0.5f);
-                handRight = new Vector3(0.4f, 0.48f - 0.14f * input.Balance, 0.5f);
+
+                // Leaning over the side the meter's marker is on (+ the left): that side's hand drops,
+                // the other flies up, and near the fall both go round and round
+                boardEuler.z = input.Balance * GrindBoardRoll;
+                float flail = Mathf.InverseLerp(GrindFlail, 1f, Mathf.Abs(input.Balance)) * 0.14f;
+                float round = _time * 15f;
+                var circle = new Vector3(0f, Mathf.Sin(round), Mathf.Cos(round)) * flail;
+                float reach = 0.4f + 0.1f * Mathf.Abs(input.Balance);
+                handLeft = new Vector3(-reach, 0.48f - 0.16f * input.Balance, 0.5f) + circle;
+                handRight = new Vector3(reach, 0.48f + 0.16f * input.Balance, 0.5f) - circle;
 
                 if (input.Charging)
                 {
@@ -918,7 +945,7 @@ namespace Shredsquatch.Player
             bool onRail = input.Grinding && !input.OnBox;
             _grindLift = ProceduralAnimation.Damp(_grindLift, onRail ? GrindLift : 0f, 12f, dt);
             _onBox = input.Grinding && input.OnBox;
-            _balanceRoll = ProceduralAnimation.Damp(_balanceRoll, input.Grinding ? -input.Balance * 9f : 0f, 10f, dt);
+            _balanceRoll = ProceduralAnimation.Damp(_balanceRoll, input.Grinding ? input.Balance * GrindRoll : 0f, 10f, dt);
             bool riding = input.Grounded && !input.Grinding && _wipe == WipeoutPhase.None;
             _onSnow = riding;
             _swayRoll = _wipe == WipeoutPhase.None && !float.IsNaN(input.SwayRoll) ? Mathf.Clamp(input.SwayRoll, -45f, 45f) : 0f;
@@ -1014,7 +1041,9 @@ namespace Shredsquatch.Player
             Quaternion cameraLean = Quaternion.Euler(0f, 0f, -_bodyRoll * CameraHunchFollow)
                                     * chestTurn * Quaternion.Euler(_hunch * CameraHunchFollow, 0f, 0f) * Quaternion.Inverse(chestTurn);
             pose.CameraPosition = pelvis + cameraLean * new Vector3(0f, _eyeOffset, 0.04f);
-            pose.CameraRotation = Quaternion.Euler(0f, _viewYawOffset, 0f)
+            // On a rail the body rolls a good deal further than the view should
+            pose.CameraRotation = Quaternion.Euler(0f, 0f, -_balanceRoll * (1f - GrindViewShare))
+                                  * Quaternion.Euler(0f, _viewYawOffset, 0f)
                                   * Quaternion.Euler(_nod + compression * LandingNodPerMetre, 0f, 0f);
             pose.ViewYaw = _viewYawOffset;
 
@@ -1254,7 +1283,7 @@ namespace Shredsquatch.Player
         /// the rifle swings round to the right or behind, as far along it as the left arm reaches,
         /// so the hand stays on the rifle rather than reaching for the air in front of it.
         /// </summary>
-        private static Vector3 ForeHand(Vector3 grip, Quaternion armAim)
+        internal static Vector3 ForeHand(Vector3 grip, Quaternion armAim)
         {
             Vector3 along = armAim * (RifleFore - RifleGrip);
             Vector3 fromShoulder = grip - new Vector3(-ShoulderHalfWidth, ShoulderHeight, 0f);

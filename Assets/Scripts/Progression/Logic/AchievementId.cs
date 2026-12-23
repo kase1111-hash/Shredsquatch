@@ -51,6 +51,15 @@ namespace Shredsquatch.Progression
         SlalomAce,      // ride a slalom course without missing a gate
 
         // The patrol
-        SkiPatrol       // bring in three hurt skiers in one ski rescue
+        SkiPatrol,      // bring in three hurt skiers in one ski rescue
+
+        // The lake
+        CurlingWin = 25, // beat the Keeper of the ice at curling
+
+        // The shop at the lodge
+        SnowBike = 26,  // get the snow bike
+
+        // The long rails
+        WholeRail = 27  // ride a 250 m rail from one end to the other
     }
 }

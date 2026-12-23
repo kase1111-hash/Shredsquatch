@@ -441,10 +441,27 @@ namespace Shredsquatch.Terrain
             Vec3[] line = TrickParkShapes.Rail(item, s.OriginX, s.OriginZ, s.Ground);
             var points = new Vector3[line.Length];
             for (int i = 0; i < points.Length; i++) points[i] = V(line[i]);
+
+            // Solid from the side where it stands on its legs, by the snow every two metres or so
+            var sides = new List<Vector3>();
+            var snow = new List<float>();
+            for (int i = 0; i < points.Length - 1; i++)
+            {
+                int steps = Mathf.Max(1, Mathf.RoundToInt((points[i + 1].z - points[i].z) / (float)TrickParkShapes.SideStep));
+                for (int k = i == 0 ? 0 : 1; k <= steps; k++)
+                {
+                    Vector3 p = Vector3.Lerp(points[i], points[i + 1], (float)k / steps);
+                    sides.Add(p);
+                    snow.Add(s.Ground(item.X, p.z + s.OriginZ));
+                }
+            }
             GrindLineBuilder.Build(s.Parent, new GrindLineSpec
             {
                 Kind = RailType.PipeRail,
                 Points = points,
+                SidePoints = sides.ToArray(),
+                Snow = snow.ToArray(),
+                SideMaterial = FenceMaterial.Metal,
                 PointsCap = RailCap,
                 Name = RailName,
                 DisplayName = "Park Rail"

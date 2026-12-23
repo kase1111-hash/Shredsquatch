@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using NUnit.Framework;
+using Shredsquatch.Core;
 using Shredsquatch.Modes;
 
 namespace Shredsquatch.Tests.Editor
@@ -532,10 +533,11 @@ namespace Shredsquatch.Tests.Editor
             GustPhase previous = wind.Phase;
             float warningTime = 0f;
             int gusts = 0;
+            float steadiest = WindTuning.Normal.SteadyPush;     // all of it, 8 km down
 
             for (float t = 0f; t < 300f; t += Dt)
             {
-                wind.Step(Dt, 5f);
+                wind.Step(Dt, 8f);
 
                 if (wind.Phase == GustPhase.Warning) warningTime += Dt;
                 if (wind.Phase == GustPhase.Blowing && previous != GustPhase.Blowing)
@@ -548,86 +550,194 @@ namespace Shredsquatch.Tests.Editor
                 }
                 if (wind.Phase == GustPhase.Warning && previous == GustPhase.Calm) Assert.IsTrue(wind.WarningStarted);
 
-                // No push until the gust actually blows
-                if (wind.Phase != GustPhase.Blowing) Assert.AreEqual(0f, wind.Push(false, false));
+                // Nothing but the steady wind until the gust actually blows
+                if (wind.Phase != GustPhase.Blowing)
+                {
+                    Assert.AreEqual(0f, wind.Strength);
+                    Assert.AreEqual(wind.Direction * steadiest * wind.Steady, wind.Push(), 1e-4f);
+                }
 
                 previous = wind.Phase;
             }
 
-            // Calm 3.5-8 s + warning 1.2 s + gust 2.2-3.6 s per cycle
+            // The longest and the shortest a round of calm, warning and gust can be
             Assert.Greater(gusts, 300f / (WindModel.MaxCalm + WindModel.WarningTime + WindModel.MaxGust) - 2);
             Assert.Less(gusts, 300f / (WindModel.MinCalm + WindModel.WarningTime + WindModel.MinGust) + 2);
         }
 
         [Test]
-        public void Wind_PushBuildsAndFadesWithoutJolts()
+        public void Wind_PushBuildsAndFadesWithoutJolts([Values] Difficulty difficulty)
         {
-            var wind = new WindModel(8);
-            float previous = 0f;
+            WindTuning tuning = WindTuning.For(difficulty);
+            var wind = new WindModel(8, tuning);
+            float previous = 0f, previousTurn = 0f;
             float strongest = 0f;
 
             for (float t = 0f; t < 300f; t += Dt)
             {
                 wind.Step(Dt, 4f);
-                float push = wind.Push(false, false);
+                float push = wind.Push(), turn = wind.Turn();
 
                 Assert.Less(Math.Abs(push - previous), 0.35f, $"push jumps at {t:F2} s");
-                Assert.LessOrEqual(Math.Abs(push), WindModel.PeakPush(4f) + 0.001f);
-                Assert.GreaterOrEqual(wind.Strength, 0f);
-                Assert.LessOrEqual(wind.Strength, 1f);
+                Assert.Less(Math.Abs(turn - previousTurn), 0.02f, $"turn jumps at {t:F2} s");
+                Assert.LessOrEqual(Math.Abs(push), tuning.PeakPush(4f) + 0.001f);
+                Assert.That(wind.Strength, Is.InRange(0f, 1f));
+                Assert.That(wind.Steady, Is.InRange(0f, 1f));
 
                 strongest = Math.Max(strongest, Math.Abs(push));
                 previous = push;
+                previousTurn = turn;
             }
 
-            Assert.Greater(strongest, 0.75f * WindModel.PeakPush(4f), "gusts reach close to their peak");
+            Assert.Greater(strongest, 0.75f * tuning.PeakPush(4f), "gusts reach close to their peak");
         }
 
         [Test]
-        public void Wind_BlowsBothWaysAndHarderFurtherDown()
+        public void Wind_KeepsItsSideForTwoOrThreeGusts_ThenDiesDownAndTurns()
         {
-            var wind = new WindModel(2);
-            bool left = false;
-            bool right = false;
-            for (float t = 0f; t < 600f; t += Dt)
+            for (int seed = 0; seed < 20; seed++)
             {
-                wind.Step(Dt, 2f);
-                float push = wind.Push(false, false);
-                if (push < -1f) left = true;
-                if (push > 1f) right = true;
+                var wind = new WindModel(seed);
+                int gusts = 0, turns = 0, side = 0;
+                for (float t = 0f; t < 300f; t += Dt)
+                {
+                    wind.Step(Dt, 2f);
+                    if (wind.GustStarted) gusts++;
+                    if (side != 0 && wind.Direction != side)
+                    {
+                        Assert.AreEqual(0f, wind.Steady, "it turns through still air");
+                        Assert.AreEqual(GustPhase.Calm, wind.Phase);
+                        Assert.That(gusts, Is.InRange(WindModel.MinGustsOneWay, WindModel.MinGustsOneWay + 1), "seed " + seed);
+                        gusts = 0;
+                        turns++;
+                    }
+                    side = wind.Direction;
+                    if (wind.WarningStarted) Assert.AreEqual(1f, wind.Steady, 1e-4f, "the steady wind is back before the next gust is called");
+                }
+                Assert.Greater(turns, 3, "it blows from both sides, seed " + seed);
             }
-            Assert.IsTrue(left && right, "gusts come from both sides");
-
-            Assert.AreEqual(WindModel.BasePush, WindModel.PeakPush(0f), 0.001f);
-            Assert.AreEqual(WindModel.MaxPush, WindModel.PeakPush(WindModel.FullStrengthKm), 0.001f);
-            Assert.AreEqual(WindModel.MaxPush, WindModel.PeakPush(100f), 0.001f);
-            Assert.Greater(WindModel.PeakPush(6f), WindModel.PeakPush(1f));
         }
 
         [Test]
-        public void Wind_TuckingResistsAndAirtimeDoesNot()
+        public void Wind_IsHarderFurtherDown_AndOnAHarderDifficulty()
+        {
+            foreach (Difficulty difficulty in new[] { Difficulty.Easy, Difficulty.Normal, Difficulty.Hard })
+            {
+                WindTuning t = WindTuning.For(difficulty);
+                Assert.AreEqual(t.GustPush * WindTuning.StartShare, t.PeakPush(0f), 0.001f);
+                Assert.AreEqual(t.GustPush, t.PeakPush(WindTuning.FullStrengthKm), 0.001f);
+                Assert.AreEqual(t.GustPush, t.PeakPush(100f), 0.001f);
+                Assert.Greater(t.PeakPush(6f), t.PeakPush(1f));
+                Assert.Greater(t.GustPush, 2f * t.SteadyPush, "a gust stands out");
+                Assert.GreaterOrEqual(t.GustTurn, 2f * t.SteadyTurn);
+            }
+
+            WindTuning easy = WindTuning.Easy, normal = WindTuning.Normal, hard = WindTuning.Hard;
+            foreach (Func<WindTuning, float> of in new Func<WindTuning, float>[]
+                { t => t.SteadyPush, t => t.GustPush, t => t.SteadyTurn, t => t.GustTurn, t => t.NoseLimit })
+            {
+                Assert.Less(of(easy), of(normal));
+                Assert.Less(of(normal), of(hard));
+            }
+
+            // Short of where steering hard starts to store a pull, so letting go as a gust drops throws nobody
+            Assert.Less(hard.GustTurn, Shredsquatch.Player.CarveRules.PullHard - 0.05f);
+        }
+
+        // The wind over a rider, from the same seed: the same gust, whatever they do
+        private static WindModel InAGust(WindRider rider)
         {
             var wind = new WindModel(6);
             for (float t = 0f; t < 120f; t += Dt)
             {
-                wind.Step(Dt, 5f);
-                if (wind.Phase != GustPhase.Blowing || wind.Strength < 0.5f) continue;
+                wind.Step(Dt, 5f, rider);
+                if (wind.Strength >= 1f) return wind;
+            }
+            Assert.Fail("no gust blew in two minutes");
+            return null;
+        }
 
-                float standing = Math.Abs(wind.Push(false, false));
-                float tucked = Math.Abs(wind.Push(true, false));
-                float airborne = Math.Abs(wind.Push(false, true));
-                float tuckedInAir = Math.Abs(wind.Push(true, true));
+        [Test]
+        public void Wind_WhatTheRiderDoesDecidesHowMuchOfItTheyCatch()
+        {
+            WindRider rider = WindRider.Standing(30f);
+            WindModel standing = InAGust(rider);
+            Assert.AreEqual(Math.Sign(standing.Push()), Math.Sign(standing.SnowDrift), "the snow leans the way the rider is pushed");
+            Assert.AreEqual(Math.Sign(standing.Push()), Math.Sign(standing.Turn()), "and the nose turns that way");
 
-                Assert.AreEqual(standing * WindModel.TuckFactor, tucked, 0.001f);
-                Assert.AreEqual(standing * WindModel.AirFactor, airborne, 0.001f);
-                Assert.AreEqual(airborne, tuckedInAir, 0.001f, "tucking does not help in the air");
-
-                // The snowfall leans the way the rider is pushed
-                Assert.AreEqual(Math.Sign(wind.Push(false, false)), Math.Sign(wind.SnowDrift));
-                return;
+            void Catches(WindRider doing, float push, float turn, string what)
+            {
+                WindModel wind = InAGust(doing);
+                Assert.AreEqual(push, WindModel.PushShare(doing), 1e-5f, what);
+                Assert.AreEqual(turn, WindModel.TurnShare(doing), 1e-5f, what);
+                Assert.AreEqual(standing.Push() * push, wind.Push(), 0.001f, what);
+                Assert.AreEqual(standing.Turn() * turn, wind.Turn(), 0.001f, what);
+                Assert.AreEqual(standing.SnowDrift, wind.SnowDrift, "the snow does not care");
             }
 
-            Assert.Fail("no gust blew in two minutes");
+            WindRider tuck = rider, carve = rider, half = rider, brake = rider;
+            tuck.Tucking = true;
+            carve.Carve = 1f;
+            half.Carve = 0.5f;
+            brake.Braking = true;
+            Catches(tuck, WindModel.TuckFactor, WindModel.TuckFactor, "tucked");
+            Catches(carve, WindModel.CarveFactor, WindModel.CarveFactor, "on a deep edge");
+            Catches(half, 0.75f, 0.75f, "half way on to it");
+            Catches(brake, WindModel.BrakeFactor, WindModel.BrakeFactor, "braking");
+            brake.Tucking = true;
+            Catches(brake, WindModel.BrakeFactor, WindModel.BrakeFactor, "braking beats the tuck");
+
+            // Off the snow there is no edge to answer a turn with, so none is given
+            WindRider grind = tuck, down = tuck;
+            grind.Grinding = grind.Airborne = true;
+            down.Down = down.Grinding = true;
+            Catches(grind, 0f, 0f, "on a rail");
+            Assert.AreEqual(WindModel.DownFactor, WindModel.PushShare(down));
+            Assert.AreEqual(0f, WindModel.TurnShare(down));
+            WindRider air = tuck;
+            air.Airborne = true;
+            Assert.AreEqual(WindModel.AirFactor, WindModel.PushShare(air), "tucking does not help in the air");
+            Assert.AreEqual(0f, WindModel.TurnShare(air));
+            Assert.Less(WindModel.AirFactor, WindModel.TuckFactor);
+        }
+
+        [Test]
+        public void Wind_LeavesASlowBoardNearlyAlone()
+        {
+            WindModel still = InAGust(WindRider.Standing(0f)), slow = InAGust(WindRider.Standing(5f)), fast = InAGust(WindRider.Standing(30f));
+            Assert.AreEqual(WindModel.StillPush, Math.Abs(still.Push()), 0.001f);
+            Assert.AreEqual(0f, still.Turn(), "a standing board is not turned");
+            Assert.Less(Math.Abs(slow.Push()), Math.Abs(fast.Push()));
+
+            // Between gusts a rider who has stopped hardly creeps
+            var wind = new WindModel(6);
+            for (float t = 0f; t < WindModel.MaxCalm; t += Dt)
+            {
+                wind.Step(Dt, 8f, WindRider.Standing(0f));
+                Assert.LessOrEqual(Math.Abs(wind.Push()), WindModel.StillSteady + 1e-4f);
+            }
+        }
+
+        [Test]
+        public void Wind_StopsTurningTheNose_AtItsLimit()
+        {
+            WindTuning tuning = WindTuning.Normal;
+            WindRider rider = WindRider.Standing(30f);
+            var wind = new WindModel(6);
+            while (wind.Strength < 1f) wind.Step(Dt, 5f, rider);
+
+            float Turn(float downwind)
+            {
+                rider.HeadingDeg = downwind * wind.Direction;
+                wind.Step(1e-6f, 5f, rider);
+                return wind.Turn() * wind.Direction;
+            }
+            float straight = Turn(0f);
+            Assert.Greater(straight, 0f);
+            Assert.AreEqual(straight, Turn(-30f), 0.001f, "all of it while the nose is held into the wind");
+            Assert.AreEqual(straight * 0.5f, Turn(tuning.NoseLimit * 0.5f), 0.001f);
+            Assert.AreEqual(0f, Turn(tuning.NoseLimit), 1e-5f);
+            Assert.AreEqual(0f, Turn(tuning.NoseLimit + 20f), 1e-5f, "it never turns a board back");
         }
 
         [Test]
@@ -642,76 +752,127 @@ namespace Shredsquatch.Tests.Editor
                 a.Step(Dt, 3f);
                 b.Step(Dt, 3f);
                 Assert.AreEqual(a.Phase, b.Phase);
-                Assert.AreEqual(a.Push(false, false), b.Push(false, false));
+                Assert.AreEqual(a.Push(), b.Push());
+                Assert.AreEqual(a.Turn(), b.Turn());
 
-                // The run opens with a grace period
+                // The run opens with still air, then a wind that builds; no gust is even called yet
+                if (t < WindModel.StartStill - 0.1f) Assert.AreEqual(0f, a.Push());
                 if (t < WindModel.MaxCalm - 0.1f) Assert.AreEqual(GustPhase.Calm, a.Phase);
             }
 
             a.Reset();
+            b = new WindModel(21);
             Assert.AreEqual(GustPhase.Calm, a.Phase);
-            Assert.AreEqual(0f, a.Push(false, false));
+            Assert.AreEqual(0f, a.Push());
+            for (float t = 0f; t < 60f; t += Dt)
+            {
+                a.Step(Dt, 3f);
+                b.Step(Dt, 3f);
+                Assert.AreEqual(a.Push(), b.Push(), "a reset is a new start");
+            }
         }
 
         [Test]
-        public void Wind_ExposureDependsOnWhatTheRiderIsDoing()
+        public void Wind_ACalledGustWaitsForTheRiderToLand_AndNoneIsCalledOnOneWhoIsDown()
         {
-            Assert.AreEqual(1f, WindModel.TargetExposure(false, false));
-            Assert.AreEqual(WindModel.TuckFactor, WindModel.TargetExposure(true, false));
-            Assert.AreEqual(WindModel.AirFactor, WindModel.TargetExposure(false, true));
-            Assert.AreEqual(WindModel.AirFactor, WindModel.TargetExposure(true, true), "tucking does not help in the air");
+            var wind = new WindModel(6);
+            WindRider rider = WindRider.Standing(25f);
+            while (!wind.WarningStarted) wind.Step(Dt, 5f, rider);
 
-            // On a rail the push is held under the speed the rider can correct at, and a rider
-            // lying in the snow is barely moved, whatever else is true of them
-            Assert.AreEqual(WindModel.RailFactor, WindModel.TargetExposure(false, true, false, true));
-            Assert.AreEqual(WindModel.DownFactor, WindModel.TargetExposure(true, true, true, true));
-            Assert.Less(WindModel.RailFactor, WindModel.TuckFactor);
-            Assert.Less(WindModel.DownFactor, WindModel.RailFactor);
+            rider.Airborne = true;
+            for (float t = 0f; t < 5f; t += Dt)
+            {
+                wind.Step(Dt, 5f, rider);
+                Assert.AreEqual(GustPhase.Warning, wind.Phase, "in the air");
+            }
+            rider.Airborne = false;
+            float landed = 0f;
+            while (wind.Phase != GustPhase.Blowing && landed < 5f)
+            {
+                wind.Step(Dt, 5f, rider);
+                landed += Dt;
+            }
+            Assert.AreEqual(WindModel.AfterAir, landed, 2f * Dt);
+
+            while (wind.Phase == GustPhase.Blowing) wind.Step(Dt, 5f, rider);
+            rider.Down = true;
+            for (float t = 0f; t < 20f; t += Dt)
+            {
+                wind.Step(Dt, 5f, rider);
+                Assert.AreEqual(GustPhase.Calm, wind.Phase, "lying in the snow");
+            }
+            rider.Down = false;
+            float up = 0f;
+            while (wind.Phase != GustPhase.Warning && up < 10f)
+            {
+                wind.Step(Dt, 5f, rider);
+                up += Dt;
+            }
+            Assert.AreEqual(WindModel.AfterDown, up, 2f * Dt);
         }
 
         [Test]
         public void Wind_ChangingStanceIsEasedNotStepped()
         {
-            // Tucked through the gust, then off a kicker at its peak: the exposure more than
-            // doubles, and the push has to follow over a few frames rather than in one
+            // Tucked through the gust, then off a kicker at its height: the push follows over a few
+            // frames rather than in one, and back on the snow the turn comes back by degrees
             var wind = new WindModel(6);
-            bool airborne = false;
-            float last = 0f;
-            float lastStrength = 0f;
-            int framesToSettle = 0;
+            WindRider rider = WindRider.Standing(30f);
+            rider.Tucking = true;
+            while (wind.Strength < 1f) wind.Step(Dt, 8f, rider);
+            Assert.AreEqual(WindModel.TuckFactor, wind.Exposure, 1e-4f, "settled in the tuck");
 
-            for (float t = 0f; t < 120f; t += Dt)
+            rider.Airborne = true;
+            float last = Math.Abs(wind.Push());
+            int frames = 0;
+            while (Math.Abs(wind.Exposure - WindModel.AirFactor) > 1e-4f)
             {
-                if (!airborne && wind.Phase == GustPhase.Blowing && wind.Strength > 0.95f) airborne = true;
-
-                wind.Step(Dt, 8f, WindModel.TargetExposure(!airborne, airborne));
+                wind.Step(Dt, 8f, rider);
                 float push = Math.Abs(wind.Push());
-
-                if (!airborne)
-                {
-                    Assert.AreEqual(Math.Abs(wind.Push(true, false)), push, 0.001f, "settled in the tuck");
-                }
-                else
-                {
-                    // Per frame: the exposure may move by its rate, and the gust itself a little
-                    float gust = WindModel.MaxPush * WindModel.AirFactor * Math.Abs(wind.Strength - lastStrength);
-                    Assert.LessOrEqual(Math.Abs(push - last), WindModel.MaxPush * WindModel.ExposureRate * Dt + gust + 0.001f);
-
-                    framesToSettle++;
-                    if (Math.Abs(wind.Exposure - WindModel.AirFactor) < 0.0001f) break;
-                    Assert.Less(framesToSettle, 60, "it settles well inside a second");
-                }
-
+                Assert.LessOrEqual(Math.Abs(push - last), WindTuning.Normal.GustPush * WindModel.ExposureRate * Dt + 0.001f);
                 last = push;
-                lastStrength = wind.Strength;
+                Assert.Less(++frames, 60, "it settles well inside a second");
             }
+            Assert.Greater(frames, 5, "and not in a single frame");
 
-            Assert.IsTrue(airborne, "no gust peaked in two minutes");
-            Assert.AreEqual(WindModel.AirFactor, wind.Exposure, 0.0001f);
-            Assert.Greater(framesToSettle, 5, "and not in a single frame");
+            for (float t = 0f; t < 1f; t += Dt) wind.Step(Dt, 8f, rider);
+            Assert.AreEqual(0f, wind.Turn());
+            rider.Airborne = false;
+            wind.Step(Dt, 8f, rider);
+            Assert.Less(Math.Abs(wind.Turn()), 0.02f, "a landing is not twisted round");
 
             wind.Reset();
             Assert.AreEqual(1f, wind.Exposure);
+        }
+
+        [Test]
+        public void Wind_HeldOff_DiesDownAndCallsNothing()
+        {
+            for (int seed = 0; seed < 20; seed++)
+            {
+                var wind = new WindModel(seed);
+                WindRider rider = WindRider.Standing(30f);
+                for (float t = 0f; t < 20f + seed * 1.7f || wind.Phase == GustPhase.Blowing; t += Dt) wind.Step(Dt, 8f, rider);
+
+                float last = wind.Push();
+                for (float t = 0f; t < 20f; t += Dt)
+                {
+                    wind.Hold(Dt, rider);
+                    Assert.IsFalse(wind.WarningStarted || wind.GustStarted);
+                    Assert.Less(Math.Abs(wind.Push() - last), 0.1f, "no jolt, seed " + seed);
+                    last = wind.Push();
+                    if (t > WindModel.Die + 0.1f) Assert.AreEqual(0f, last);
+                }
+
+                float calm = 0f;
+                while (wind.Phase == GustPhase.Calm)
+                {
+                    wind.Step(Dt, 8f, rider);
+                    calm += Dt;
+                }
+                Assert.AreEqual(WindModel.MinCalm, calm, 2f * Dt, "a calm spell first");
+                Assert.AreEqual(1f, wind.Steady, 1e-4f);
+            }
         }
 
         #endregion

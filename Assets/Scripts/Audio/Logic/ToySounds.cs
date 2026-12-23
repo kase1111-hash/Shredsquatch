@@ -57,7 +57,11 @@ namespace Shredsquatch.Audio
             new CueSound(SoundId.CrevasseFall, 1f, 1f, 1f, 6f, 80f, 0.5f),
             new CueSound(SoundId.CrevasseSquash, 1f, 1f, 1f, 6f, 80f, 0.5f),
             new CueSound(SoundId.AimIn, 0.6f, 0.97f, 1.03f, 4f, 30f, 0.04f),
-            new CueSound(SoundId.ViewSwitch, 0.6f, 1f, 1f, 4f, 30f, 0.04f)
+            new CueSound(SoundId.ViewSwitch, 0.6f, 1f, 1f, 4f, 30f, 0.04f),
+            new CueSound(SoundId.IceGroan, 0.85f, 0.94f, 1.06f, 10f, 120f, 0.5f),
+            new CueSound(SoundId.IceCrack, 0.9f, 0.86f, 1.18f, 8f, 90f, 0.05f),
+            new CueSound(SoundId.IceBreak, 1f, 1f, 1f, 10f, 120f, 0.5f),
+            new CueSound(SoundId.WaterBob, 0.85f, 1f, 1f, 5f, 40f, 0.3f)
         };
 
         /// <summary>How many cues have a sound.</summary>

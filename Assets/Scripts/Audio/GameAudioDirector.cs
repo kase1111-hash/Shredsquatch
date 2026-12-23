@@ -1,6 +1,7 @@
 using UnityEngine;
 using Shredsquatch.Audio.Synth;
 using Shredsquatch.Core;
+using Shredsquatch.Lake.Curling;
 using Shredsquatch.Player;
 using Shredsquatch.Powerups;
 using Shredsquatch.Progression;
@@ -23,6 +24,7 @@ namespace Shredsquatch.Audio
     {
         public static GameAudioDirector Instance { get; private set; }
 
+        private const float BeltSoundGap = 1.5f;    // a board that hops along a belt does not ring at every touch
         private const float TopSpeedKmh = 120f;
         private const float MinLandingAirtime = 0.25f;   // shorter hops over bumps stay quiet
         private const float HardLandingAirtime = 1.4f;
@@ -80,6 +82,9 @@ namespace Shredsquatch.Audio
         private float _landPendingAir;
         private bool _landPendingClean;
         private int _sketchyFrame = -1;
+        private bool _tipping;                 // on a rail and close to coming off it
+        private bool _onBelt;                  // on a snow belt, and when the board last came onto one
+        private float _beltSounded = -10f;
         private bool _squashed;
 
         private AchievementManager _achievements;
@@ -91,6 +96,11 @@ namespace Shredsquatch.Audio
         private float _lastAchievementTime = -10f;
         private float _rumble;
         private float _gust;
+        private float _stormWind;       // the steady wind under the gusts, 0-1
+        private float _stormSide;       // where it blows to, -1 to 1
+
+        // The howl is heard this far over on the side the wind comes from
+        private const float StormPan = 0.5f;
         private GameState _lastState = GameState.MainMenu;
         private bool _subscribed;
 
@@ -282,6 +292,16 @@ namespace Shredsquatch.Audio
         }
 
         /// <summary>
+        /// Storm mode's steady wind, 0-1, and the side the wind as a whole blows to, -1 (left) to 1
+        /// (right): the storm is heard from the other one. It stays as it was last set.
+        /// </summary>
+        public void SetStormWind(float steady, float side)
+        {
+            _stormWind = Mathf.Clamp01(steady);
+            _stormSide = Mathf.Clamp(side, -1f, 1f);
+        }
+
+        /// <summary>
         /// The rider has dropped into a crevasse: a scream, the ride's beds cut out and the music
         /// sinks away. ToyAudio calls this with the fall's sound, and the director also notices
         /// CrevasseWatcher.IsFalling by itself; calling it again changes nothing.
@@ -343,6 +363,9 @@ namespace Shredsquatch.Audio
             else
             {
                 audio.SilenceLoops();
+
+                // The ride stands still for a game of curling, which has beds of its own
+                if (gm.AtCurling && CurlingDirector.Instance != null) CurlingDirector.Instance.DriveLoops(audio);
             }
 
             UpdateMusic(audio, gm, state);
@@ -386,22 +409,41 @@ namespace Shredsquatch.Audio
 
                 snow = (Mathf.Lerp(0.08f, 0.3f, speed) + 0.45f * carve * carve + (braking ? 0.35f : 0f)) * (1f - icy);
                 snowPitch = 0.85f + 0.3f * speed + 0.12f * carve - (braking ? 0.1f : 0f);
+                if (_physics.Ride.Kind == RideKind.SnowBike) snowPitch *= 0.9f;     // heavier
 
                 // The edge chatters rather than bites: carving and braking scrape, but less than in snow
                 ice = (0.15f + 0.45f * speed + 0.3f * carve * carve + (braking ? 0.25f : 0f)) * icy;
                 icePitch = 0.85f + 0.35f * speed + 0.1f * carve;
             }
+
+            // On a snow belt the motor hums instead, higher as it picks the rider up
+            bool belt = grounded && !down && _physics.OnBelt;
+            if (belt && !_onBelt && Time.time - _beltSounded > BeltSoundGap)
+            {
+                _beltSounded = Time.time;
+                Play(SoundId.BeltOn, 0.6f);
+            }
+            _onBelt = belt;
+            if (belt) snow = 0f;
+            audio.SetLoop(AudioLoop.Belt, belt ? 0.35f : 0f, 0.8f + 0.4f * speed);
             audio.SetLoop(AudioLoop.Snow, Mathf.Clamp01(snow), snowPitch);
             audio.SetLoop(AudioLoop.Ice, Mathf.Clamp01(ice), icePitch);
 
             // Boxes are plastic and sound duller than steel rails
             float grindPitch = (0.8f + 0.5f * speed) * (grinding && _rails.IsBoxGrinding ? 0.8f : 1f);
+            // It sings higher as the rider tips to the right and lower to the left, and knocks once as they get close to going
+            float tilt = grinding ? _rails.Balance : 0f;
+            grindPitch *= 1f - 0.06f * tilt;
+            bool tipping = Mathf.Abs(tilt) > (_tipping ? 0.55f : 0.7f);
+            if (tipping && !_tipping) Play(SoundId.SignKnock, 0.3f);
+            _tipping = tipping;
             audio.SetLoop(AudioLoop.Grind, grinding && !down ? 0.6f : 0f, grindPitch);
 
             audio.SetLoop(AudioLoop.Rumble, _rumble, 1f);
 
             bool storm = gm.CurrentMode == GameMode.Storm;
-            audio.SetLoop(AudioLoop.Storm, storm ? Mathf.Clamp01(0.45f + 0.5f * _gust) : 0f, 1f + 0.15f * _gust);
+            audio.SetLoop(AudioLoop.Storm, storm ? Mathf.Clamp01(0.40f + 0.15f * _stormWind + 0.45f * _gust) : 0f, 1f + 0.15f * _gust);
+            if (storm) audio.SetLoopPan(AudioLoop.Storm, -StormPan * _stormSide);
         }
 
         private void UpdateChase(AudioManager audio, float dt)
@@ -595,6 +637,10 @@ namespace Shredsquatch.Audio
         {
             ResetRun();
             Play(SoundId.RunStart, 0.9f);
+
+            // The rider may be put on the bike only after this, so what is picked is asked, not what is ridden
+            GameManager gm = GameManager.Instance;
+            if (gm != null && Gear.ResolveRide(GearSettings.Ride, gm.Progress.SnowBikeUnlocked) == RideKind.SnowBike) Play(SoundId.BikeBell, 0.7f);
         }
 
         private void HandleReturnedToMenu() => ResetRun();
@@ -617,6 +663,7 @@ namespace Shredsquatch.Audio
             _wasRepelled = false;
             _rumble = 0f;
             _gust = 0f;
+            _stormWind = _stormSide = 0f;
 
             _mood.Reset();
             _trickWaiting = false;
@@ -765,7 +812,12 @@ namespace Shredsquatch.Audio
 
         private void HandleCrash()
         {
-            Play(SoundId.Crash);
+            // Through the ice there is a splash instead (ThinIceWatcher)
+            if (_crash == null || _crash.LastCause != WipeoutCause.Dunk)
+            {
+                Play(SoundId.Crash);
+                if (_physics != null && _physics.Ride.Kind == RideKind.SnowBike) Play(SoundId.BikeClatter, 0.8f);
+            }
 
             // The wipeout knocks the wind out of the rider, and any cheer still waiting with it
             if (IsRiding()) Say(_mood.Crashed());

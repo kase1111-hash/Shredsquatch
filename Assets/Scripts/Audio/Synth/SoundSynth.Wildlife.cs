@@ -1,7 +1,7 @@
 namespace Shredsquatch.Audio.Synth
 {
-    // The animals: birds bursting out of a tree, the elk herd, the bear the rider chases and the
-    // snow fox. Toy-sized calls, every one under 1.2 s and nearly all dry, so they can play often
+    // The animals: birds bursting out of a tree, the elk herd, the bear the rider chases, the
+    // snow fox and the rabbits. Toy-sized calls, every one under 1.2 s and nearly all dry, so they can play often
     // out in the world without crowding the toys. Each starts on a transient (a wing clap, a
     // snort, a hoof, a voice's first step) so it speaks at once.
     public static partial class SoundSynth
@@ -289,6 +289,57 @@ namespace Shredsquatch.Audio.Synth
             Mix(sound, crystals, 0f, 0.3f);
 
             return Finish(sound, 0.4f);
+        }
+
+        #endregion
+
+        #region Rabbit
+
+        /// <summary>A rabbit has heard the board: its hind foot drums twice on packed snow.</summary>
+        private static float[] RabbitThump(ref Rng rng)
+        {
+            var sound = new float[Samples(0.24f)];
+            for (int i = 0; i < 2; i++)
+            {
+                float at = 0.11f * i;
+                float gain = i == 0 ? 0.85f : 1f;
+
+                float[] knock = Tone(0.1f, 150f, 78f, 0.02f, Pure);
+                Perc(knock, 0.001f, 0.024f);
+                Mix(sound, knock, at, gain);
+
+                float[] pat = NoiseBand(0.05f, ref rng, Pass.Band, 1300f, 800f, 0.9f);
+                Perc(pat, 0.001f, 0.012f);
+                Mix(sound, pat, at, 0.35f * gain);
+            }
+            return Finish(sound, 0.5f);
+        }
+
+        /// <summary>Off it goes: five quick soft scuffs in the snow, each lighter and higher than the last, and a small swish.</summary>
+        private static float[] RabbitDash(ref Rng rng)
+        {
+            var sound = new float[Samples(0.36f)];
+
+            float[] swish = NoiseBand(0.34f, ref rng, Pass.Band, 2200f, 4200f, 0.8f);
+            Shape(swish, (0f, 0.2f), (0.05f, 1f), (0.34f, 0f));
+            Mix(sound, swish, 0f, 0.22f);
+
+            float at = 0f;
+            for (int i = 0; i < 5; i++)
+            {
+                float gain = 1f - 0.13f * i;
+                float lift = 1f + 0.12f * i;
+                float[] scuff = NoiseBand(0.06f, ref rng, Pass.Band, 1500f * lift, 950f * lift, 1.1f);
+                Granulate(scuff, ref rng, 500f, 0.003f);
+                Perc(scuff, 0.001f, 0.016f);
+                Mix(sound, scuff, at, gain);
+
+                float[] pad = Tone(0.05f, 210f * lift, 120f * lift, 0.012f, Pure);
+                Perc(pad, 0.001f, 0.012f);
+                Mix(sound, pad, at, 0.4f * gain);
+                at += 0.07f - 0.005f * i;
+            }
+            return Finish(sound, 0.45f);
         }
 
         #endregion

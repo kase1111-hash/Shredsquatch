@@ -170,6 +170,10 @@ namespace Shredsquatch.Art
                     b.Tube(P(0f, 0.465f, -0.01f), P(0f, 0.535f, -0.01f), 0.125f, 0.1f, 8);
                     for (int side = -1; side <= 1; side += 2) b.Push().Translate(side * 0.095f, 0.37f, front + 0.012f).Box(0.09f, 0.2f, 0.028f).Pop();
                     break;
+
+                default:
+                    SkaterDetail(b, o, front);
+                    break;
             }
         }
 
@@ -182,6 +186,12 @@ namespace Shredsquatch.Art
                     b.Push().Translate(0f, c + 0.045f, -0.02f).TaperedBox(0.325f, 0.31f, 0.13f, 0.24f, 0.24f).Pop();
                     b.Push().Translate(0f, c - 0.03f, -0.12f).Box(0.26f, 0.13f, 0.075f).Pop();
                     b.Push().Translate(0f, c + 0.17f, -0.10f).Ball(0.085f, 0).Pop();
+                    break;
+
+                case Hair.LowTail:
+                    // Out from under a helmet, down the back
+                    Paint(b, o.HairColour);
+                    b.Tube(P(0f, c - 0.05f, -0.15f), P(0f, c - 0.24f, -0.235f), 0.055f, 0.022f, 6);
                     break;
 
                 case Hair.Curls:
@@ -213,6 +223,10 @@ namespace Shredsquatch.Art
                     Paint(b, o.Stripe);
                     b.Tube(P(0f, c + 0.075f, 0f), P(0f, c + 0.135f, 0f), 0.158f, 0.15f, 8, false, false);
                     b.Push().Translate(0f, c + 0.195f, 0f).Scale(1f, 0.55f, 1f).Ball(0.19f, 0).Pop();
+                    break;
+
+                default:
+                    SkaterHat(b, o, c);
                     break;
             }
         }

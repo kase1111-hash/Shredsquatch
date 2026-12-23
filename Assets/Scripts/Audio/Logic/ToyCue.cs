@@ -22,6 +22,10 @@ namespace Shredsquatch.Audio
         CrevasseFall,       // the rider drops into a crevasse
         CrevasseSquash,     // ... and is squashed at the bottom, in the dark
         AimIn,              // the crosshair comes up
-        ViewSwitch          // the camera swaps between the rider's eyes and behind them
+        ViewSwitch,         // the camera swaps between the rider's eyes and behind them
+        IceGroan,           // thin ice ahead on the frozen lake
+        IceCrack,           // ... it cracks round the board
+        IceBreak,           // ... and gives way: into the water
+        WaterBob            // the rider bobbing in it
     }
 }

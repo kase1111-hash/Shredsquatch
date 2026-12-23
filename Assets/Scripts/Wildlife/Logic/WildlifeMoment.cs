@@ -15,6 +15,9 @@ namespace Shredsquatch.Wildlife
         BearAppeared,   // a bear breaks into a run ahead: the chase is on
         BearStumbled,   // a throw tripped the running bear
         BearTagged,     // the rider caught up and tagged it
-        BearGotAway     // the chase ended without a tag
+        BearGotAway,    // the chase ended without a tag
+        RabbitAlerted = 10,     // a rabbit by the rider's line has heard the board: it sits up
+        RabbitBolted = 11,      // ... and dashes out in front of the rider (or straight off to the side)
+        RabbitVanished = 12     // ... and is gone, nose first into the snow
     }
 }

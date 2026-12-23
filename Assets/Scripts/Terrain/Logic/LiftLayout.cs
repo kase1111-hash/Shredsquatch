@@ -13,12 +13,13 @@ namespace Shredsquatch.Terrain
     }
 
     /// <summary>
-    /// The ski lifts, fixed by the seed: chairlifts beside the groomed runs of the mountain stretch
-    /// and a gondola climbing from every town. A groomed stretch of run is cut into pieces of up to
-    /// four segments, counted from its bottom; each piece rolls for a chairlift standing 30 m to one
-    /// side of the run (60 m when neither near side fits). A gondola climbs 1080 m straight up the
-    /// fall line from the town's station lot (TownLayout.TryGetStationLot), or from just above the
-    /// town when there is no lot. Terminals and towers are seated on clear ground; lift kickers sit
+    /// The ski lifts, fixed by the seed: chairlifts beside the runs of the mountain stretch and a
+    /// gondola climbing from every town. The stretch is cut into pieces of up to seven segments, at a
+    /// place of each track's own so that the stations do not stand in rows; each piece rolls for a
+    /// chairlift 30 m or 60 m to one side of the run, wherever the longest one fits, about 1.4 km as a
+    /// rule and up to 2.6. A gondola climbs straight up the fall line from the town's station lot
+    /// (TownLayout.TryGetStationLot), or from just above the town when there is no lot: up to 2 km over
+    /// the mountain from the first town, the length of the moguls from the others. Terminals and towers are seated on clear ground; lift kickers sit
     /// under the up-going cable. Lines are built once per (seed, settings) and shared (a locked memo).
     /// Neither query ever calls TerrainFeatures.IsReserved or BlocksPark (they are part of them):
     /// lifts place themselves with IsReservedByTerrain, StructureLayout, TownLayout,
@@ -26,13 +27,15 @@ namespace Shredsquatch.Terrain
     /// </summary>
     public static class LiftLayout
     {
-        /// <summary>Run segments a chairlift may stand beside (z 768 to 7680).</summary>
-        public const int FirstSegment = 2, LastSegment = 19;
-        /// <summary>A piece of groomed run is at most this many segments long.</summary>
-        public const int MaxSegments = 4;
-        /// <summary>A piece of groomed run this short (in segments) still gets a line.</summary>
-        public const int MinSegments = 1;
-        /// <summary>The chance a piece of groomed run has a chairlift.</summary>
+        /// <summary>Run segments a chairlift may stand beside (z 768 to 6912; the first town's gondolas have the rest).</summary>
+        public const int FirstSegment = 2, LastSegment = 17;
+        /// <summary>A piece of a track is at most this many segments long.</summary>
+        public const int MaxSegments = 7;
+        /// <summary>A piece of a track shorter than this (in segments) gets no line.</summary>
+        public const int MinSegments = 2;
+        /// <summary>A place further from the run than another must seat a line this much longer to be taken.</summary>
+        public const double LongerBy = 1.25;
+        /// <summary>The chance a piece of a track has a chairlift.</summary>
         public const double ChairChance = 0.9;
         /// <summary>The chance a track has a gondola up from a town (a tuning knob; every track tries).</summary>
         public const double GondolaChance = 1.0;
@@ -54,13 +57,15 @@ namespace Shredsquatch.Terrain
         /// <summary>A tower's foot is checked clear on a 3x3 grid this far apart.</summary>
         public const double TowerCheck = 3;
         /// <summary>Chairlift tower spacing, its jitter, and the shortest and longest span.</summary>
-        public const double ChairSpacing = 60, ChairJitter = 4, MinChairSpan = 36, MaxChairSpan = 120;
+        public const double ChairSpacing = 60, ChairJitter = 4, MinChairSpan = 36, MaxChairSpan = 150;
         /// <summary>Gondola support spacing, its jitter, and the shortest and longest span.</summary>
         public const double GondolaSpacing = 100, GondolaJitter = 6, MinGondolaSpan = 60, MaxGondolaSpan = 180;
         /// <summary>Lines shorter than these are not built.</summary>
-        public const double MinChairLength = 300, MinGondolaLength = 800;
-        /// <summary>A gondola's length, and its bottom terminal's gap above the town when there is no station lot.</summary>
-        public const double GondolaLength = 1080, GondolaBaseGap = 20;
+        public const double MinChairLength = 500, MinGondolaLength = 800;
+        /// <summary>The longest a gondola may be: from the first town, over the open mountain, and from the others, over the moguls.</summary>
+        public const double FirstGondolaLength = 2000, GondolaLength = 1200;
+        /// <summary>A gondola's bottom terminal's gap above the town when there is no station lot.</summary>
+        public const double GondolaBaseGap = 20;
         /// <summary>A line stops this far short of a lodge's along-slope half on its side.</summary>
         public const double LodgeKeep = 20;
         /// <summary>Half the distance between the two cables.</summary>
@@ -68,7 +73,7 @@ namespace Shredsquatch.Terrain
         /// <summary>Half width of the cut reserved under a line.</summary>
         public const double CutHalfWidth = 6;
         /// <summary>Every KickerEvery-th span (from span 0, the station ramp) may have a kicker, at KickerChance, at most MaxKickers.</summary>
-        public const int KickerEvery = 4, MaxKickers = 4;
+        public const int KickerEvery = 4, MaxKickers = 7;
         public const double KickerChance = 0.5;
         /// <summary>A kicker's lip is this far downhill of its span's upper support.</summary>
         public const double ChairLipAfter = 16, GondolaLipAfter = 18;
@@ -80,7 +85,7 @@ namespace Shredsquatch.Terrain
         public const double ChairCarrierSpacing = 48, ChairCarrierSpeed = 2.5, GondolaCarrierSpacing = 80, GondolaCarrierSpeed = 5;
 
         public const int SaltChairOn = 200, SaltChairSide = 201, SaltTowerJitter = 202, SaltKicker = 203,
-            SaltCarrierPhase = 204, SaltGondolaOn = 205, SaltGondolaSide = 206, SaltLook = 207;
+            SaltCarrierPhase = 204, SaltGondolaOn = 205, SaltGondolaSide = 206, SaltLook = 207, SaltChairCut = 208;
 
         // A gondola's own cells for the jitter, kicker, phase and look salts (apart from the chairs' segments)
         private const int GondolaCell = 0x100000;
@@ -98,7 +103,20 @@ namespace Shredsquatch.Terrain
         // A gondola climbs from at most this far below a town's start (a station lot is at most
         // v 110 with a 40 m half length) and reaches this far above it
         private const double GondolaZoneBelow = 160;
-        private const double GondolaZoneAbove = GondolaLength + GondolaBaseGap + TerminalStep * 2 + ParkPadHalf + 8;
+        private const double GondolaZoneMore = GondolaBaseGap + TerminalStep * 2 + ParkPadHalf + 8;
+
+        // How far in the first and last pieces' ends are moved at most, and the length that leaves them (m)
+        private const double EndStagger = 600, StaggerKeep = 640;
+
+        // The lengths the first town's gondola tries, longest first, and the others'
+        private static readonly double[] FirstLengths = { FirstGondolaLength, 1800, 1600, 1400, 1080 };
+        private static readonly double[] LaterLengths = { GondolaLength, 1080 };
+
+        // How far above a town the gondolas from it may reach
+        private static double GondolaZoneAbove(int cycle)
+        {
+            return (cycle == 0 ? FirstGondolaLength : GondolaLength) + GondolaZoneMore;
+        }
 
         // Memo entry kinds
         private const int TagSegment = 0, TagPiece = 1, TagGondola = 2;
@@ -116,7 +134,7 @@ namespace Shredsquatch.Terrain
         /// <summary>
         /// The chairlift whose piece holds this run segment, if it was built. Deterministic per
         /// (seed, settings); the same instance is returned for every segment of the piece. False
-        /// when lifts are off (Enabled, Lifts, Runs), outside segments 2-19, or no line fitted.
+        /// when lifts are off (Enabled, Lifts, Runs), outside segments FirstSegment to LastSegment, or no line fitted.
         /// </summary>
         public static bool TryGetChairlift(int seed, TerrainFeatureSettings s, int track, int segment, out LiftLine line)
         {
@@ -195,11 +213,11 @@ namespace Shredsquatch.Terrain
                     double gondolaReach = GondolaFarOffset + 48 + ChairReach + 4;
                     int t0 = RunLayout.TrackOf(minX - gondolaReach), t1 = RunLayout.TrackOf(maxX + gondolaReach);
                     int c0 = Math.Max(0, CycleNear(minZ));
-                    int c1 = CycleNear(maxZ + GondolaZoneAbove + GondolaZoneBelow);
+                    int c1 = CycleNear(maxZ + GondolaZoneAbove(0) + GondolaZoneBelow);
                     for (int c = c0; c <= c1; c++)
                     {
                         double start = TownLayout.TownStart(c);
-                        if (start - GondolaZoneAbove > maxZ || start + GondolaZoneBelow < minZ) continue;
+                        if (start - GondolaZoneAbove(c) > maxZ || start + GondolaZoneBelow < minZ) continue;
                         for (int t = t0; t <= t1; t++)
                         {
                             LiftLine line = GondolaAt(memo, seed, s, t, c);
@@ -249,7 +267,7 @@ namespace Shredsquatch.Terrain
                 if (c >= 0)
                 {
                     double start = TownLayout.TownStart(c);
-                    if (z >= start - GondolaZoneAbove && z <= start + GondolaZoneBelow) cycle = c;
+                    if (z >= start - GondolaZoneAbove(c) && z <= start + GondolaZoneBelow) cycle = c;
                 }
             }
             if (!chairZone && cycle < 0) return false;
@@ -279,7 +297,8 @@ namespace Shredsquatch.Terrain
         private static int CycleNear(double z)
         {
             double first = TownLayout.TownStart(0);
-            return (int)Math.Floor((z - (first - GondolaZoneAbove)) / CourseMap.CycleLength);
+            int cycle = (int)Math.Floor((z - (first - GondolaZoneAbove(1))) / CourseMap.CycleLength);
+            return cycle < 0 && z >= first - GondolaZoneAbove(0) ? 0 : cycle;
         }
 
         private static bool Meets(LiftLine line, double minX, double minZ, double maxX, double maxZ)
@@ -292,12 +311,6 @@ namespace Shredsquatch.Terrain
 
         #region Chairlifts
 
-        private static bool Groomed(int seed, TerrainFeatureSettings s, int track, int segment)
-        {
-            RunKind kind = RunLayout.KindOf(seed, s, track, segment);
-            return kind == RunKind.Open || kind == RunKind.Fenced || kind == RunKind.Lit;
-        }
-
         // The memoised line of (track, segment): its piece's line, or null
         private static LiftLine ChairAt(Dictionary<long, LiftLine> memo, int seed, TerrainFeatureSettings s, int track, int segment)
         {
@@ -306,26 +319,19 @@ namespace Shredsquatch.Terrain
             long segKey = Key(TagSegment, track, segment);
             if (memo.TryGetValue(segKey, out LiftLine known)) return known;
 
-            LiftLine line = null;
-            if (Groomed(seed, s, track, segment))
-            {
-                // The groomed stretch [a, b] holding the segment, cut into pieces from its bottom
-                int a = segment;
-                while (a - 1 >= FirstSegment && Groomed(seed, s, track, a - 1)) a--;
-                int b = segment;
-                while (b + 1 <= LastSegment && Groomed(seed, s, track, b + 1)) b++;
-                int p = (b - segment) / MaxSegments;
-                int pb = b - MaxSegments * p;
-                int pt = Math.Max(a, pb - MaxSegments + 1);
+            // The track's piece [pt, pb] holding the segment, cut at a place of the track's own
+            int first = LastSegment - (int)(TerrainFeatures.U01(seed, track, 0, SaltChairCut) * MaxSegments);
+            int pb = segment > first ? LastSegment : first - MaxSegments * ((first - segment) / MaxSegments);
+            int pt = segment > first ? first + 1 : Math.Max(FirstSegment, pb - MaxSegments + 1);
 
-                if (pb - pt + 1 >= MinSegments)
+            LiftLine line = null;
+            if (pb - pt + 1 >= MinSegments)
+            {
+                long pieceKey = Key(TagPiece, track, pt);
+                if (!memo.TryGetValue(pieceKey, out line))
                 {
-                    long pieceKey = Key(TagPiece, track, pt);
-                    if (!memo.TryGetValue(pieceKey, out line))
-                    {
-                        line = BuildChair(seed, s, track, pt, pb);
-                        memo[pieceKey] = line;
-                    }
+                    line = BuildChair(seed, s, track, pt, pb);
+                    memo[pieceKey] = line;
                 }
             }
 
@@ -337,6 +343,8 @@ namespace Shredsquatch.Terrain
         {
             if (TerrainFeatures.U01(seed, track, pt, SaltChairOn) >= ChairChance) return null;
 
+            // The longest of the four places, unless one nearer the run is nearly as long
+            LiftLine best = null;
             int first = TerrainFeatures.U01(seed, track, pt, SaltChairSide) < 0.5 ? 1 : -1;
             for (int k = 0; k < 4; k++)
             {
@@ -346,14 +354,20 @@ namespace Shredsquatch.Terrain
                 double from = pt * RunLayout.SegmentLength + TerminalInset;
                 double to = (pb + 1) * RunLayout.SegmentLength - TerminalInset;
 
+                // The first and the last piece of every track end at the same z: those ends are moved in by a roll
+                double room = Math.Max(0, Math.Min(EndStagger, to - from - StaggerKeep));
+                if (pt == FirstSegment) from += room * TerrainFeatures.U01(seed, track, 1, SaltChairCut);
+                if (pb == LastSegment) to -= room * TerrainFeatures.U01(seed, track, 2, SaltChairCut);
+
                 // A lodge on this side stops a near line short: it keeps the longest stretch clear
                 // of them. A far line passes outside the lodges.
                 if (k < 2 && !ClipAroundLodges(seed, s, track, side, ref from, ref to)) continue;
 
+                if (best != null && to - from <= best.Length * LongerBy) continue;
                 LiftLine line = Seat(seed, s, LiftKind.Chairlift, track, pt, pt, side, x, from, to, TerminalSteps, false);
-                if (line != null) return line;
+                if (line != null && (best == null || line.Length > best.Length * LongerBy)) best = line;
             }
-            return null;
+            return best;
         }
 
         private static bool ClipAroundLodges(int seed, TerrainFeatureSettings s, int track, int side, ref double from, ref double to)
@@ -404,6 +418,7 @@ namespace Shredsquatch.Terrain
 
             double townStart = TownLayout.TownStart(cycle);
             int first = TerrainFeatures.U01(seed, track, cell, SaltGondolaSide) < 0.5 ? 1 : -1;
+            LiftLine best = null;
             for (int k = 0; k < 4; k++)
             {
                 int side = (k & 1) == 0 ? first : -first;
@@ -429,13 +444,19 @@ namespace Shredsquatch.Terrain
 
                 // A gondola must reach its town: a lodge on the near side is not clipped round, it moves the line
                 int lineSide = x >= RunLayout.BaseX(track) ? 1 : -1;
-                double top = bottom - GondolaLength;
-                if (Math.Abs(x - RunLayout.BaseX(track)) < 60 && LodgeOnSide(seed, s, track, lineSide, top, bottom)) continue;
+                double[] lengths = cycle == 0 ? FirstLengths : LaterLengths;
+                for (int i = 0; i < lengths.Length; i++)
+                {
+                    double top = bottom - lengths[i];
+                    if (Math.Abs(x - RunLayout.BaseX(track)) < 60 && LodgeOnSide(seed, s, track, lineSide, top, bottom)) continue;
 
-                LiftLine line = Seat(seed, s, LiftKind.Gondola, track, cycle, cell, lineSide, x, top, bottom, bottomSteps, inLot);
-                if (line != null) return line;
+                    LiftLine line = Seat(seed, s, LiftKind.Gondola, track, cycle, cell, lineSide, x, top, bottom, bottomSteps, inLot);
+                    if (line == null) continue;
+                    if (best == null || line.Length > best.Length * LongerBy) best = line;
+                    break;
+                }
             }
-            return null;
+            return best;
         }
 
         private static bool LodgeOnSide(int seed, TerrainFeatureSettings s, int track, int side, double top, double bottom)
@@ -507,10 +528,12 @@ namespace Shredsquatch.Terrain
                 }
             }
             supports.Add(bottom);
-            for (int i = 1; i < supports.Count; i++)
+            if (!SpansFit(seed, s, x, chair ? ChairGauge : GondolaGauge, supports, minSpan, maxSpan))
             {
-                double span = supports[i] - supports[i - 1];
-                if (span > maxSpan || span < minSpan) return null;
+                // A gondola that cannot reach its town is none; a chairlift is as long as it can be
+                if (!chair) return null;
+                supports = LongestStretch(seed, s, x, supports);
+                if (supports == null || supports[supports.Count - 1] - supports[0] < minLength) return null;
             }
 
             double[] supportZ = supports.ToArray();
@@ -539,6 +562,50 @@ namespace Shredsquatch.Terrain
             }
 
             return new LiftLine(kind, track, key, side, x, supportZ, kickers.ToArray(), phase, look);
+        }
+
+        private static bool SpansFit(int seed, TerrainFeatureSettings s, double x, double gauge, List<double> supports, double minSpan, double maxSpan)
+        {
+            for (int i = 1; i < supports.Count; i++)
+            {
+                double span = supports[i] - supports[i - 1];
+                if (span > maxSpan || span < minSpan || OverCabin(seed, s, x, gauge, supports[i - 1], supports[i])) return false;
+            }
+            return true;
+        }
+
+        // Would the cables between two supports pass over a snowed-in cabin? Its roof is there to be jumped off, and a
+        // chair hangs about as low as it stands high
+        private static bool OverCabin(int seed, TerrainFeatureSettings s, double x, double gauge, double from, double to)
+        {
+            const double Room = 2;
+            double half = gauge + StructureLayout.CabinRoofHalfWidth + Room, roof = StructureLayout.CabinZLip + StructureLayout.CabinEave;
+            _under.Clear();
+            StructureLayout.StructuresInRect(seed, s, x - half, from - roof, x + half, to, _under);
+            for (int i = 0; i < _under.Count; i++) if (_under[i].Kind == StructureKind.Cabin) return true;
+            return false;
+        }
+
+        private static readonly List<Structure> _under = new List<Structure>();     // under Gate
+
+        // The longest part of a chairlift with no span too long or over a cabin, both of its ends with room for a station; null for none
+        private static List<double> LongestStretch(int seed, TerrainFeatureSettings s, double x, List<double> supports)
+        {
+            int bestFrom = 0, bestTo = 0;
+            for (int from = 0; from < supports.Count - 1; from++)
+            {
+                int reach = from;
+                while (reach + 1 < supports.Count && supports[reach + 1] - supports[reach] <= MaxChairSpan
+                    && supports[reach + 1] - supports[reach] >= MinChairSpan
+                    && !OverCabin(seed, s, x, ChairGauge, supports[reach], supports[reach + 1])) reach++;
+                if (supports[reach] - supports[from] <= supports[bestTo] - supports[bestFrom]
+                    || !SpotClear(seed, s, false, x, supports[from], PadCheck)) continue;
+                while (reach > from && !SpotClear(seed, s, false, x, supports[reach], PadCheck)) reach--;
+                if (supports[reach] - supports[from] <= supports[bestTo] - supports[bestFrom]) continue;
+                bestFrom = from;
+                bestTo = reach;
+            }
+            return bestTo > bestFrom ? supports.GetRange(bestFrom, bestTo - bestFrom + 1) : null;
         }
 
         private static bool SpotClear(int seed, TerrainFeatureSettings s, bool keepOutOfTown, double x, double z, double r)

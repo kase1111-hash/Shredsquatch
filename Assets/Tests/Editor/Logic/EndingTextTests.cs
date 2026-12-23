@@ -175,7 +175,8 @@ namespace Shredsquatch.Tests.Editor
                 { nameof(RunStats.BestCleanStretch), "a distance, on the credits" },
                 { nameof(RunStats.Hits), "a share of the throws" },
                 { nameof(RunStats.Rescued), "skiers go by their source, as tricks do" },
-                { nameof(RunStats.RescueMetresLeft), "said while somebody is on the sled (Towing)" }
+                { nameof(RunStats.RescueMetresLeft), "said while somebody is on the sled (Towing)" },
+                { nameof(RunStats.CurlingGames), "games of curling go by their source, as tricks do" }
             };
             var plain = new RunStats { CoinsCollected = 500 };
             string without = Text(Receipt(plain));

@@ -1,4 +1,6 @@
 using UnityEngine;
+using Shredsquatch.Audio;
+using Shredsquatch.Audio.Synth;
 using Shredsquatch.Core;
 using Shredsquatch.Procedural;
 using Shredsquatch.Terrain;
@@ -15,7 +17,8 @@ namespace Shredsquatch.Player
     /// steered to end on open snow (PlayerController.TryFindOpenSnow), and the sitzmark goes where it
     /// stops (OnSlideStopped). Obstacle crashes, knockdowns (boulders, traffic, lift chairs) and
     /// landing crashes all come through here. Below crash speed an obstacle is only a graze; a wall in
-    /// a building or a park (LodgeWall) is judged by the speed into it alone.
+    /// a building or a park (LodgeWall) is judged by the speed into it alone, and so is a fence or the
+    /// side of a rail (BounceFence), which bounces the rider off.
     /// </summary>
     public class CrashHandler : MonoBehaviour
     {
@@ -30,6 +33,7 @@ namespace Shredsquatch.Player
         private Vector3 _slideTo;            // where it is planned to stop (world; y unused)
         private Vector3 _slideDirection;     // flat, unit: the way the body slid
         private bool _sliding;               // the planned slide is being followed
+        private Vector3 _thickIce;           // a dunk: where the rider is set down again (world, at the feet)
         private float _slideSpeed;           // m/s asked of the physics this frame
         private float _getUpYawFrom;         // the root's heading as the get-up starts, eased to straight downhill
         private float _lastGrazeTime = -10f;
@@ -42,6 +46,13 @@ namespace Shredsquatch.Player
         private bool _touchedIsWall;
         private bool _touchedIsBuilt;           // ground somebody built, not the mountain's snow, a wall or an obstacle
         private bool _touchedIsVehicle;         // what is ridden over a parked car or the like (a RoofDeck with a spring)
+
+        // The last fence touched, and when one was last heard
+        private Collider _fence;
+        private BounceFence _fenceMark;
+        private RailGrindController _rails;             // knows whether a snow bike is ridden (OnBike)
+        private float _fenceHeardAt = -10f;
+        private const float FenceQuiet = 0.25f;         // seconds between two knocks on a fence that are heard
 
         // The face of built ground leant on last, and the way along it that was found open
         private Collider _builtFace;
@@ -119,11 +130,13 @@ namespace Shredsquatch.Player
             if (_physics == null) _physics = GetComponent<SnowboardPhysics>();
             _player = GetComponent<PlayerController>();
             _controller = GetComponent<CharacterController>();
+            _rails = GetComponent<RailGrindController>();
             CourseOrigin.Shifted += HandleShifted;
         }
 
         private void Start()
         {
+            if (_player == null) _player = GetComponent<PlayerController>();   // it brings this one with it, before itself
             if (_physics != null)
             {
                 _physics.OnCrash += HandleCrash;
@@ -151,6 +164,7 @@ namespace Shredsquatch.Player
         {
             _slideFrom += delta;
             _slideTo += delta;
+            _thickIce += delta;
         }
 
         private void Update()
@@ -215,6 +229,12 @@ namespace Shredsquatch.Player
             _sliding = false;
             _slideSpeed = 0f;
             _physics.StopWipeoutSlide();
+            if (was && _cause == WipeoutCause.Dunk)
+            {
+                // Out of the water: set down on the thick ice, under ThinIceWatcher's white. No body's mark there
+                if (_player != null) _player.RelocateTo(_thickIce, 0f);
+                return;
+            }
             if (was) OnSlideStopped?.Invoke(transform.position, _slideDirection);
         }
 
@@ -263,6 +283,9 @@ namespace Shredsquatch.Player
             if (wasDown) OnRagdollEnd?.Invoke();
         }
 
+        /// <summary>Riding on after standing still (the curling): nothing knocks the rider down for a moment, as after a wipeout.</summary>
+        public void Shield() => _timeline.Shield();
+
         // Put down elsewhere mid-tumble (the held-up watchdog, the get-up's open snow): the body stays where it was put
         private void HandleRelocated()
         {
@@ -274,8 +297,115 @@ namespace Shredsquatch.Player
         {
             if (collision == null || collision.contactCount == 0) return;
             ContactPoint contact = collision.GetContact(0);
+            if (HitFence(collision.collider, contact.point, contact.normal)) return;
             if (HitWall(collision.collider, contact.point, contact.normal)) return;
             HandleObstacleHit(collision.gameObject, contact.point, contact.normal, currentSpeed);
+        }
+
+        /// <summary>
+        /// A fence or the side of a rail (BounceFence): too hard into it is a wipeout, anything less bounces
+        /// the rider off along it, and one met from above is clipped and crossed (BounceFenceRules). True when
+        /// the thing was a fence, whatever came of it.
+        /// </summary>
+        private bool HitFence(Collider solid, Vector3 point, Vector3 normal)
+        {
+            if (_physics == null || solid == null) return false;
+            if (solid != _fence)
+            {
+                _fence = solid;
+                _fenceMark = solid.GetComponentInParent<BounceFence>();
+            }
+            if (_fenceMark == null) return false;
+            if (IsDown || InCrevasse || _physics.CurrentGrindSurface != null) return true;
+
+            Vector3 v = _physics.Velocity;
+            Vector3 axis = solid.transform.forward;
+            if (normal.y <= BounceFenceRules.TopUp)
+            {
+                _pressedAt = Time.time;
+                if (!_physics.IsGrounded && RisesPast(solid, point, axis, v)) return true;
+            }
+
+            GameManager manager = GameManager.Instance;
+            Difficulty difficulty = manager != null ? manager.CurrentDifficulty : Difficulty.Normal;
+            Vector3 off = transform.position - solid.bounds.center;
+            float speedKmh = _physics.CurrentSpeedKmh;
+            bool bike = _rails != null && _rails.OnBike;
+            bool bouncing = _physics.IsBouncing;        // the first touch has judged this one
+            FenceMeeting met = BounceFenceRules.Meet(difficulty, Vulnerable && !bouncing, bike, v.x, v.z, speedKmh,
+                normal.x, normal.y, normal.z, axis.x, axis.z, off.x, off.z);
+            if (met.Hit == FenceHit.Wreck)
+            {
+                if (!GrazedInTrick(point))
+                {
+                    Vector3 push = Flat(normal).normalized;
+                    Vector3 local = transform.InverseTransformDirection(push);
+                    HearFence(point, 1f);
+                    Begin(WipeoutCause.Obstacle, point, WipeoutRules.PlanKnockdown(speedKmh, local.x, local.z),
+                        push, speedKmh, Vector3.zero, true);
+                    return true;
+                }
+                v = _physics.Velocity;
+                met = BounceFenceRules.Meet(difficulty, false, bike, v.x, v.z, speedKmh,
+                    normal.x, normal.y, normal.z, axis.x, axis.z, off.x, off.z);
+            }
+
+            var away = new Vector3(met.AwayX, 0f, met.AwayZ);
+            switch (met.Hit)
+            {
+                case FenceHit.Clip:
+                    _physics.HopOver(away, BounceFenceRules.ClipRise, met.Push);
+                    break;
+                case FenceHit.Bounce:
+                    if (!bouncing) _physics.BounceOff(away, met.Heading, met.Push);
+                    else _physics.SlideAlongWall(away, Vector3.zero);
+                    break;
+                default:
+                    _physics.SlideAlongWall(away, Vector3.zero);
+                    return true;
+            }
+
+            HearFence(point, Mathf.Clamp(met.IntoKmh / WallRules.CrashKmh, 0.25f, 1f));
+            bool firm = met.Hit == FenceHit.Clip || met.IntoKmh > WallRules.FreeKmh;
+            if (!Vulnerable || !firm || Time.time - _lastGrazeTime < GrazeCooldown) return true;
+            _lastGrazeTime = Time.time;
+            TriggerPowderSpray(point);
+            _physics.ApplyBoost((met.SpeedKmh - speedKmh) / 3.6f);
+            OnGraze?.Invoke();
+            return true;
+        }
+
+        // A hop that touched the fence's side on the way up, and will be over its top in a moment
+        private bool RisesPast(Collider solid, Vector3 point, Vector3 axis, Vector3 velocity)
+        {
+            var box = solid as BoxCollider;
+            if (box == null) return false;
+            Transform t = box.transform;
+            float top = t.TransformPoint(new Vector3(0f, box.size.y * 0.5f, t.InverseTransformPoint(point).z)).y;
+
+            // The fence falls away down the slope as the rider goes along it
+            float plan = axis.x * axis.x + axis.z * axis.z;
+            float along = plan > 1e-6f ? (velocity.x * axis.x + velocity.z * axis.z) / plan : 0f;
+            return BounceFenceRules.RisesPast(top - transform.position.y, velocity.y - along * axis.y, _physics.Gravity);
+        }
+
+        // The knock, where it was: once, however long the touch goes on
+        private void HearFence(Vector3 point, float volume)
+        {
+            if (Time.time - _fenceHeardAt < FenceQuiet) return;
+            _fenceHeardAt = Time.time;
+            switch (_fenceMark.Material)
+            {
+                case FenceMaterial.Metal:
+                    ToyAudio.PlayAt(ToyCue.SignClang, point, volume);
+                    break;
+                case FenceMaterial.Wood:
+                    ToyAudio.PlayAt(ToyCue.SignKnock, point, volume);
+                    break;
+                default:
+                    if (AudioManager.Instance != null) AudioManager.Instance.Play(SoundId.LandSoft, volume);
+                    break;
+            }
         }
 
         /// <summary>
@@ -317,7 +447,7 @@ namespace Shredsquatch.Player
             float intoKmh = WallRules.Into(v.x, v.z, normal.x, normal.z) * 3.6f;
             float speedKmh = _physics.CurrentSpeedKmh;
 
-            if (Vulnerable && WallRules.Crashes(intoKmh) && !GrazedInTrick(point))
+            if (Vulnerable && WallRules.Crashes(intoKmh, _physics.Ride.WallCrashKmh) && !GrazedInTrick(point))
             {
                 Vector3 push = Flat(normal).normalized;
                 Vector3 local = transform.InverseTransformDirection(push);
@@ -486,7 +616,7 @@ namespace Shredsquatch.Player
                 _lastGrazeTime = Time.time;
 
                 TriggerPowderSpray(contactPoint);
-                _physics.ApplyBoost((TreeBump.SpeedAfter(speedKmh) - speedKmh) / 3.6f);
+                _physics.ApplyBoost((TreeBump.SpeedAfter(speedKmh, _physics.Ride.BumpCostKmh) - speedKmh) / 3.6f);
                 RunStats run = GameManager.Instance != null ? GameManager.Instance.LiveRun : null;
                 if (run != null) run.NearMisses++;
                 OnGraze?.Invoke();
@@ -518,7 +648,7 @@ namespace Shredsquatch.Player
                 if (Time.time - _lastGrazeTime < GrazeCooldown) return false;
                 _lastGrazeTime = Time.time;
                 TriggerPowderSpray(impactPoint);
-                _physics.ApplyBoost((TreeBump.SpeedAfter(_physics.CurrentSpeedKmh) - _physics.CurrentSpeedKmh) / 3.6f);
+                _physics.ApplyBoost((TreeBump.SpeedAfter(_physics.CurrentSpeedKmh, _physics.Ride.BumpCostKmh) - _physics.CurrentSpeedKmh) / 3.6f);
                 OnGraze?.Invoke();
                 return false;
             }
@@ -529,6 +659,38 @@ namespace Shredsquatch.Player
             Vector3 local = transform.InverseTransformDirection(push);
             Begin(WipeoutCause.Knockdown, impactPoint, WipeoutRules.PlanKnockdown(tumbleKmh, local.x, local.z),
                 push, kmh, Vector3.zero, true);
+            return true;
+        }
+
+        /// <summary>
+        /// Through thin ice (ThinIceWatcher): the rider drops into the water where they are, bobs, and is set
+        /// down again on their knees at thickIce (world, at the feet), to get up and ride on as after any
+        /// wipeout. False, with nothing happening, when not Vulnerable.
+        /// </summary>
+        public bool Dunk(Vector3 thickIce)
+        {
+            if (_physics == null || !Vulnerable) return false;
+
+            _thickIce = thickIce;
+            Begin(WipeoutCause.Dunk, transform.position, WipeoutRules.PlanDunk(), Vector3.zero, _physics.CurrentSpeedKmh, Vector3.zero, true);
+            return true;
+        }
+
+        /// <summary>
+        /// The rider brushed somebody who gives way (a skater): the board swings past them and loses costKmh, but
+        /// never drops below keepKmh for it. No wipeout. False, and nothing paid, when not Vulnerable or just after
+        /// the last graze.
+        /// </summary>
+        public bool Bump(Vector3 point, float costKmh, float keepKmh)
+        {
+            if (_physics == null || !Vulnerable || Time.time - _lastGrazeTime < GrazeCooldown) return false;
+
+            _lastGrazeTime = Time.time;
+            float kmh = _physics.CurrentSpeedKmh;
+            _physics.SwingPast(Flat(transform.position - point));
+            TriggerPowderSpray(point);
+            _physics.ApplyBoost((Mathf.Max(kmh - costKmh, Mathf.Min(kmh, keepKmh)) - kmh) / 3.6f);
+            OnGraze?.Invoke();
             return true;
         }
 
@@ -624,7 +786,7 @@ namespace Shredsquatch.Player
         /// <summary>
         /// Where the slide stops, chosen before it starts: its natural end, or the nearest open snow
         /// to it when the natural end is not open and that is within reach (RiderRelocation.CanSteer),
-        /// so the body never snaps at the end.
+        /// so the body never snaps at the end. A dunk goes nowhere but into its hole.
         /// </summary>
         private void PlanSlide(float vx, float vz, float seconds, Vector3 travel)
         {
@@ -636,7 +798,7 @@ namespace Shredsquatch.Player
 
             _slideFrom = at;
             _slideTo = natural;
-            if (_player != null && _player.TryFindOpenSnow(natural, out Vector3 feet))
+            if (_cause != WipeoutCause.Dunk && _player != null && _player.TryFindOpenSnow(natural, out Vector3 feet))
             {
                 Vector3 d = feet - at;
                 if (RiderRelocation.CanSteer(length, d.x, d.z)) _slideTo = feet;
@@ -680,6 +842,7 @@ namespace Shredsquatch.Player
         private void OnControllerColliderHit(ControllerColliderHit hit)
         {
             if (_physics == null || hit.gameObject == null) return;
+            if (HitFence(hit.collider, hit.point, hit.normal)) return;
             if (HitWall(hit.collider, hit.point, hit.normal)) return;
             HandleObstacleHit(hit.gameObject, hit.point, hit.normal, _physics.CurrentSpeed);
         }

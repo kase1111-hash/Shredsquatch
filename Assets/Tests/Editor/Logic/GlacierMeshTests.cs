@@ -99,7 +99,7 @@ namespace Shredsquatch.Tests.Editor
                         GlacierCell[] plan = GlacierMesh.Plan(seed, s, 0, cz, ChunkSize, resolution);
                         if (plan == null) continue;
 
-                        GlacierMesh.Triangles(plan, resolution, out int[] snow, out int[] ice);
+                        GlacierMesh.Triangles(plan, resolution, out int[] snow, out int[] ice, out int[] thin);
 
                         int snowCells = 0, iceCells = 0;
                         foreach (GlacierCell cell in plan)
@@ -109,6 +109,7 @@ namespace Shredsquatch.Tests.Editor
                         }
                         Assert.AreEqual(snowCells * 6, snow.Length);
                         Assert.AreEqual(iceCells * 6, ice.Length);
+                        Assert.AreEqual(0, thin.Length, "thin ice is the lake's alone");
 
                         CheckQuads(snow, plan, resolution, GlacierCell.Snow);
                         CheckQuads(ice, plan, resolution, GlacierCell.Ice);
@@ -147,10 +148,10 @@ namespace Shredsquatch.Tests.Editor
             {
                 int n = resolution - 1;
                 var plan = new GlacierCell[n * n];
-                GlacierMesh.Triangles(plan, resolution, out int[] snow, out int[] ice);
+                GlacierMesh.Triangles(plan, resolution, out int[] snow, out int[] ice, out int[] thin);
 
                 CollectionAssert.AreEqual(LegacyTriangles(resolution), snow);
-                Assert.AreEqual(0, ice.Length);
+                Assert.AreEqual(0, ice.Length + thin.Length);
             }
         }
 
@@ -169,13 +170,14 @@ namespace Shredsquatch.Tests.Editor
                     }
                 }
 
-                // The snow between two ice fields too, but for the boulder field, whose creeks are ice
+                // The snow between two ice fields too, but for the boulder field, whose creeks are ice, and the frozen lake
                 double gapStart = GlacierLayout.FieldEnd(seed, 0) + 1;
                 double gapEnd = GlacierLayout.FieldStart(1) - 1;
                 for (int cz = (int)Math.Ceiling((gapStart + ChunkSize / 2) / ChunkSize);
                      (cz + 0.5) * ChunkSize <= gapEnd; cz++)
                 {
-                    if (BoulderFieldLayout.Reaches((cz - 0.5) * ChunkSize, (cz + 0.5) * ChunkSize)) continue;
+                    if (BoulderFieldLayout.Reaches((cz - 0.5) * ChunkSize, (cz + 0.5) * ChunkSize)
+                        || LakeLayout.Reaches((cz - 0.5) * ChunkSize, (cz + 0.5) * ChunkSize)) continue;
                     Assert.IsNull(GlacierMesh.Plan(seed, s, 0, cz, ChunkSize, 65), $"chunk (0,{cz}) between fields");
                 }
             }

@@ -164,6 +164,7 @@ namespace Shredsquatch.UI
         // The stomp's speed boost, and the kicker's "JUMP!": 0 hidden, 1 in the zone, 2 in the PERFECT window
         private bool _shownBoost;
         private int _shownJumpCue;
+        private int _shownPush;              // the balance meter's arrow: -1 left, +1 right
 
         // The slalom row, drawn into the bear meter's place while the rider is on a course
         private readonly SlalomMeter _slalom = new SlalomMeter();
@@ -242,6 +243,7 @@ namespace Shredsquatch.UI
                 _gameManager.OnBestDistanceBeaten += HandleBestBeaten;
                 _gameManager.OnCoinCollected += HandleCoinCollected;
                 _gameManager.OnCoffeeSale += HandleCoffeeSale;
+                _gameManager.OnBikeShop += HandleBikeShop;
                 _gameManager.OnTargetScored += HandleTargetScored;
                 HandleStateChanged(_gameManager.CurrentState);
             }
@@ -293,6 +295,7 @@ namespace Shredsquatch.UI
                 _gameManager.OnBestDistanceBeaten -= HandleBestBeaten;
                 _gameManager.OnCoinCollected -= HandleCoinCollected;
                 _gameManager.OnCoffeeSale -= HandleCoffeeSale;
+                _gameManager.OnBikeShop -= HandleBikeShop;
                 _gameManager.OnTargetScored -= HandleTargetScored;
                 _gameManager = null;
             }
@@ -569,9 +572,27 @@ namespace Shredsquatch.UI
             _view.SetTextColor(HudLayout.ModeLabel, tow ? SafeColor : AccentColor);
         }
 
+        // The storm's name with the wind's arrows, for every wind there is, and the one that is up
+        private string[] _windLabels;
+        private int _shownWind;
+
+        /// <summary>
+        /// Storm Mode's wind, as arrows on the line under the distance: the way it pushes (+ = right), and
+        /// as many as it is strong, up to WindText.Most. 0 for none. Call it as often as you like.
+        /// </summary>
+        public void ShowWind(int wind)
+        {
+            wind = Mathf.Clamp(wind, -WindText.Most, WindText.Most);
+            if (_view == null || _windLabels == null || wind == _shownWind) return;
+            _shownWind = wind;
+            _view.SetText(HudLayout.ModeLabel, _windLabels[wind + WindText.Most]);
+            _view.SetTextColor(HudLayout.ModeLabel, Mathf.Abs(wind) > 1 ? WarningColor : AccentColor);
+        }
+
         private void HandleRunStarted()
         {
             GameManager gm = GameManager.Instance;
+            _coinBonusTold = false;
 
             _shownDistance = _shownSpeed = _shownScore = _shownCoins = _shownChase = _shownMultiplierTenths = -1;
 
@@ -592,6 +613,8 @@ namespace Shredsquatch.UI
             _view.SetActive(HudLayout.ModeLabel, label.Length > 0);
             _view.SetText(HudLayout.ModeLabel, label);
             _view.SetTextColor(HudLayout.ModeLabel, AccentColor);
+            _windLabels = mode == GameMode.Storm ? WindText.Labels(label) : null;
+            _shownWind = 0;
             _shownGhostGap = null;
             _ghostGapIn = GhostText.RefreshSeconds;
             _shownRescueMetres = -1;
@@ -624,6 +647,9 @@ namespace Shredsquatch.UI
             _view.SetActive(HudLayout.Balance, false);
             _view.SetActive(HudLayout.JumpCue, false);
             _shownJumpCue = 0;
+            _view.SetActive(HudLayout.BalancePushLeft, false);
+            _view.SetActive(HudLayout.BalancePushRight, false);
+            _shownPush = 0;
             _view.SetActive(HudLayout.GhostCueLeft, false);
             _view.SetActive(HudLayout.GhostCueRight, false);
             _shownGhostCue = 0;
@@ -682,17 +708,31 @@ namespace Shredsquatch.UI
 
         private void HandleCoinCollected(int coins)
         {
-            // The coin that starts the bonus, not every coin after it
-            if (coins != Constants.Score.CoinBonusCoins) return;
-
-            Announce("COIN BONUS!", HudLayout.CoinBonusLine(coins), 3f, UiFactory.ToColor(UiColors.Gold));
+            TellCoinBonus();
         }
+
+        // Once a run: as the coin that starts it is picked up, or back on the snow after winning enough of them at curling
+        private void TellCoinBonus()
+        {
+            if (_coinBonusTold || _gameManager == null || !_gameManager.CurrentRun.CoinBonusActive) return;
+            _coinBonusTold = true;
+            Announce("COIN BONUS!", HudLayout.CoinBonusLine(Constants.Score.CoinBonusCoins), 3f, UiFactory.ToColor(UiColors.Gold));
+        }
+
+        private bool _coinBonusTold;
 
         private void HandleCoffeeSale(CoffeeSale sale)
         {
             // A sale has its receipt; only a rider short of coins needs telling
             if (sale != CoffeeSale.TooPoor || _gameManager == null) return;
             ShowPrompt(CoffeeText.TooPoor(_gameManager.CurrentRun.CoinsHeld));
+        }
+
+        private void HandleBikeShop(BikeSale has)
+        {
+            // The shop has a page for a rider who can buy; one who cannot yet is told how far off it is
+            if (has != BikeSale.TooPoor || _gameManager == null) return;
+            ShowPrompt(BikeShopText.TooPoor(BikeShopRules.Saved(_gameManager.Progress.Purse, _gameManager.CurrentRun.CoinsHeld)));
         }
 
         private void HandleStateChanged(GameState state)
@@ -704,6 +744,7 @@ namespace Shredsquatch.UI
             {
                 _canvas.gameObject.SetActive(visible);
             }
+            if (visible) TellCoinBonus();
 
             if (state == GameState.GameOver)
             {
@@ -849,6 +890,12 @@ namespace Shredsquatch.UI
         private void CacheGrindName(string railName)
         {
             _lastGrindName = railName;
+        }
+
+        // The whole of a long rail: its points come straight after, under these words
+        private void NameWholeRail(float metres)
+        {
+            _lastGrindName = "WHOLE RAIL!";
         }
 
         private void ShowGrindScore(int points)
@@ -1161,10 +1208,19 @@ namespace Shredsquatch.UI
 
                 // Turns red as the rider nears the edge, or stops correcting for too long
                 float offCentre = Mathf.Abs(_railController.Balance);
-                float edge = Mathf.InverseLerp(1f - 2.5f * HudLayout.BalanceDangerFraction, 1f, offCentre);
+                float edge = Mathf.InverseLerp(0.65f, 1f, offCentre);
                 float risk = Mathf.Max(edge, _railController.IdleFallProgress);
                 _view.SetColor(HudLayout.BalanceMarker,
                     Color.Lerp(UiFactory.ToColor(UiColors.Gold), UiFactory.ToColor(UiColors.Danger), risk));
+            }
+
+            // Once it is getting late, an arrow says which way to push
+            int push = grinding ? _railController.PushSide : 0;
+            if (push != _shownPush)
+            {
+                _view.SetActive(HudLayout.BalancePushLeft, push < 0);
+                _view.SetActive(HudLayout.BalancePushRight, push > 0);
+                _shownPush = push;
             }
         }
 
@@ -1838,16 +1894,23 @@ namespace Shredsquatch.UI
             _powerups = null;
         }
 
+        /// <summary>What the HUD says when a rider goes through thin ice.</summary>
+        public const string DunkTitle = "SPLASH!", DunkSubtitle = "Brrr! Speed is your friend.";
+
         private void HandleWipeout()
         {
+            // Through the lake's thin ice (ThinIceWatcher): a splash, and what to do about it
+            bool dunk = _crash != null && _crash.LastCause == WipeoutCause.Dunk;
+            string title = dunk ? DunkTitle : "WIPEOUT!";
+
             // With the Sasquatch on the chase, the line is about it: no animal's covers it
             if (_sasquatch != null && _sasquatch.IsActive)
             {
-                AnnounceAs(AnnounceSource.Sasquatch, "WIPEOUT!", ChaseText.WipeoutSubtitle, 1.6f, Color.white);
+                AnnounceAs(AnnounceSource.Sasquatch, title, ChaseText.WipeoutSubtitle, 1.6f, Color.white);
             }
             else
             {
-                Announce("WIPEOUT!", null, 1.6f);
+                Announce(title, dunk ? DunkSubtitle : null, dunk ? 2.6f : 1.6f);
             }
         }
 
@@ -1897,10 +1960,12 @@ namespace Shredsquatch.UI
         private void SubscribeRails(RailGrindController rails)
         {
             rails.OnGrindStart -= CacheGrindName;
+            rails.OnWholeRail -= NameWholeRail;
             rails.OnGrindComplete -= ShowGrindScore;
             rails.OnGrindFail -= ShowGrindFail;
 
             rails.OnGrindStart += CacheGrindName;
+            rails.OnWholeRail += NameWholeRail;
             rails.OnGrindComplete += ShowGrindScore;
             rails.OnGrindFail += ShowGrindFail;
         }
@@ -1909,6 +1974,7 @@ namespace Shredsquatch.UI
         {
             if (_railController == null) return;
             _railController.OnGrindStart -= CacheGrindName;
+            _railController.OnWholeRail -= NameWholeRail;
             _railController.OnGrindComplete -= ShowGrindScore;
             _railController.OnGrindFail -= ShowGrindFail;
         }

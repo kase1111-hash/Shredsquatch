@@ -41,9 +41,12 @@ namespace Shredsquatch.Player
         }
 
         /// <summary>The jump's height (m) at a share: HopHeight for a tap, up to the full jump's. bonus: metres a box or a rail adds to a full one's base.</summary>
-        public static float PlainHeight(float share, float bonus)
+        public static float PlainHeight(float share, float bonus) => PlainHeight(share, bonus, 1f);
+
+        /// <summary>The same for a ride whose full jump is only this share of the board's (RideProfile.JumpShare); a tap hops as high.</summary>
+        public static float PlainHeight(float share, float bonus, float fullShare)
         {
-            float full = (Constants.Jump.BaseHeight + Math.Max(0f, bonus)) * FullScale;
+            float full = (Constants.Jump.BaseHeight + Math.Max(0f, bonus)) * FullScale * fullShare;
             return HopHeight + (full - HopHeight) * Clamp01(share);
         }
 

@@ -1,18 +1,22 @@
 using System;
 using System.Collections.Generic;
 using Shredsquatch.Terrain;
+using static Shredsquatch.Art.CragParts;
 
 namespace Shredsquatch.Art
 {
     /// <summary>
-    /// A crag (CragLayout): a ridge of layered rock tipped up on edge and broken across. One flank is the
+    /// A crag (CragLayout) in any of its styles (CragStyle). The ridge is drawn here, the others in CragFinArt,
+    /// CragHoodooArt, CragArchArt, CragSplitArt and CragNeedleArt, all with CragParts.
+    ///
+    /// The ridge is of layered rock tipped up on edge and broken across. One flank is the
     /// scarp, where the beds end: steep, blocky, with thin dark beds eaten back and snow on the ledges. The
     /// other lies along the beds: long slanting slabs that step down to the snow. Each flank is cut across
     /// into slabs by cracks of its own, and every slab has its own height, its own ledges and a leaning point
     /// for a top, so the crest is a row of broken teeth that climbs to a peak or two and falls away. The beds
     /// run on through all the slabs at one slant, which is what makes it one ridge and not a heap.
     ///
-    /// Built also: the solid to ride into, a plain smooth skin round the crag's outline (Crag.HalfWidthAt)
+    /// Built also, for every style: the solid to ride into, a plain smooth skin round the crag's outline (Crag.HalfWidthAt)
     /// that stands outside all the rock at a rider's height, so a board slides along it and catches on nothing.
     /// Snow blown against the rock fills the narrow gap between the two, and the whole of the uphill point.
     /// </summary>
@@ -29,11 +33,6 @@ namespace Shredsquatch.Art
 
         public const int SaltCragRock = 386, SaltCragBed = 387, SaltCragSnow = 388;
 
-        private const double Sink = 1.2;            // the rock reaches this far under the snow
-        private const double Foot = 2;              // and the solid this far
-        private const int Rock = 0, Dark = 1, Snow = 2;
-        private static readonly ArtColor RockColor = new RockFaceSpec().Rock;
-
         // One corner of a slab's outline as cut across the ridge: how far out from the middle, how high, and what the
         // face from here to the next corner is of
         private struct Corner
@@ -48,14 +47,8 @@ namespace Shredsquatch.Art
             public double U, UpLean, OutLean;
         }
 
-        private sealed class Work
+        private sealed class Work : CragFrame
         {
-            public Crag Crag;
-            public int Seed;
-            public double OriginX, OriginZ;
-            public Func<double, double, double> Ground;
-            public bool Light;
-            public ArtPart[] Parts;
             public int Scarp;                   // the side (+1 or -1 across) the beds end on
             public double Slant, Band;          // the beds climb by this a metre down the ridge
             public double BaseY;                // the height the beds are counted from
@@ -65,37 +58,53 @@ namespace Shredsquatch.Art
 
         /// <summary>
         /// Builds the crag in a space whose origin stands at course (originX, originZ). snow gives the drawn
-        /// snow's height in that space for a course (x, z). light: half the slabs and no dark beds, for phones.
+        /// snow's height in that space for a course (x, z). light: about half the faces and no dark beds, for phones.
         /// Built.Cap stays empty: nobody rides on a crag.
         /// </summary>
         public static RockFaceArt.Built Build(string name, in Crag crag, double originX, double originZ, Func<double, double, double> snow, bool light)
         {
-            Work w = Begin(name, in crag, originX, originZ, snow, light, out RockFaceArt.Built built);
-            if (w == null) return built;
+            var built = new RockFaceArt.Built { Model = new ArtModel { Name = name } };
+            if (!(crag.Length > 0) || snow == null) return built;
 
-            AddFlank(w, -1);
-            AddFlank(w, 1);
-            AddDrift(w);
-            AddSolid(w, built.Solid);
+            CragFrame frame = crag.Style == CragStyle.Ridge ? new Work() : new CragFrame();
+            frame.Crag = crag;
+            frame.Seed = crag.Id;
+            frame.OriginX = originX;
+            frame.OriginZ = originZ;
+            frame.Ground = snow;
+            frame.Light = light;
+            AddParts(frame, built.Model, crag.Style == CragStyle.Hoodoos);
+            switch (crag.Style)
+            {
+                case CragStyle.Fins: CragFinArt.Add(frame, built); break;
+                case CragStyle.Hoodoos: CragHoodooArt.Add(frame, built); break;
+                case CragStyle.Arch: CragArchArt.Add(frame, built); break;
+                case CragStyle.Split: CragSplitArt.Add(frame, built); break;
+                case CragStyle.Needles: CragNeedleArt.Add(frame, built); break;
+                default: AddRidge((Work)frame, built); break;
+            }
             return built;
         }
 
-        private static Work Begin(string name, in Crag crag, double originX, double originZ, Func<double, double, double> snow, bool light, out RockFaceArt.Built built)
+        private static void AddRidge(Work w, RockFaceArt.Built built)
         {
-            built = new RockFaceArt.Built { Model = new ArtModel { Name = name } };
-            if (!(crag.Length > 0) || snow == null) return null;
+            Plan(w);
+            AddFlank(w, -1);
+            AddFlank(w, 1);
+            AddDrift(w);
 
-            var w = new Work { Crag = crag, Seed = crag.Id, OriginX = originX, OriginZ = originZ, Ground = snow, Light = light };
-            w.Parts = new[]
-            {
-                Part(built.Model, RockFaceArt.RockPart, RockColor, 0.1f, ArtTexture.Rock),
-                Part(built.Model, RockFaceArt.DarkPart, RockColor.Scaled(0.7f), 0.1f, ArtTexture.Rock),
-                Part(built.Model, GroundScatter.SnowPart, new ArtColor(0.95f, 0.97f, 1.00f), 0.3f, ArtTexture.None)
-            };
+            // The solid's roof runs near the crest's line; the first teeth stand out of it (AddSolid's keel), where only a flying rider comes
+            AddSolid(w, built.Solid, u => 0.92 * w.Crag.Height * Crest(w, u), w.Scarp * 0.3);
+        }
+
+        // Which way the beds run, how thick they are, and the peaks
+        private static void Plan(Work w)
+        {
+            Crag crag = w.Crag;
             w.Scarp = U(w, 0, 0, SaltCragRock) < 0.5 ? -1 : 1;
             double steep = 0.16 + 0.20 * U(w, 0, 1, SaltCragRock);
             w.Slant = U(w, 0, 2, SaltCragRock) < 0.6 ? steep : -steep - 0.24;
-            w.Band = (crag.Height < 11 ? 1.7 : crag.Height < 17 ? 2.1 : 2.6) * (light ? 1.9 : 1);
+            w.Band = (crag.Height < 11 ? 1.7 : crag.Height < 17 ? 2.1 : 2.6) * (w.Light ? 1.9 : 1);
             w.BaseY = GroundAt(w, 0, crag.Length * 0.5);
 
             // The peak, a lower one to one side of it and a shoulder on the other
@@ -103,26 +112,6 @@ namespace Shredsquatch.Art
             w.PeakAt = new[] { peak, peak + side * (0.20 + 0.06 * U(w, 1, 2, SaltCragRock)), peak - side * (0.24 + 0.06 * U(w, 1, 3, SaltCragRock)) };
             w.PeakHeight = new[] { 1.0, 0.62 + 0.18 * U(w, 1, 4, SaltCragRock), 0.36 + 0.16 * U(w, 1, 5, SaltCragRock) };
             w.PeakReach = new[] { 0.40, 0.22, 0.26 };
-            return w;
-        }
-
-        private static ArtPart Part(ArtModel model, string name, ArtColor color, float smoothness, ArtTexture texture)
-        {
-            var part = new ArtPart { Name = name, Color = color, Smoothness = smoothness, Texture = texture };
-            model.Parts.Add(part);
-            return part;
-        }
-
-        private static double U(Work w, int a, int b, int salt) => TerrainFeatures.U01(w.Seed, a, b, salt);
-
-        private static double Lerp(double a, double b, double t) => a + (b - a) * t;
-
-        // The snow's height, a metres across from the crag's middle and u metres down from its point
-        private static double GroundAt(Work w, double a, double u) => w.Ground(w.Crag.X + a, w.Crag.Z + u);
-
-        private static Vec3 At(Work w, double a, double y, double u)
-        {
-            return new Vec3((float)(w.Crag.X - w.OriginX + a), (float)y, (float)(w.Crag.Z - w.OriginZ + u));
         }
 
         #region The shape
@@ -148,9 +137,6 @@ namespace Shredsquatch.Art
             double wave = Math.Sin(u * 0.16 + 6.28 * U(w, 2, 0, SaltCragRock)) + 0.6 * Math.Sin(u * 0.41 + 6.28 * U(w, 2, 1, SaltCragRock));
             return Room(w, u) * (w.Scarp * 0.30 + 0.16 * wave);
         }
-
-        // The rock's own half width at the snow, inside the solid
-        private static double Room(Work w, double u) => Math.Max(0.15, w.Crag.HalfWidthAt(u) - Inside);
 
         #endregion
 
@@ -389,155 +375,7 @@ namespace Shredsquatch.Art
             }
         }
 
-        // A corner where its crack has carried it, drawn in to where the outline is by then
-        private static Vec3 Leant(Work w, int side, double across, double y, double u)
-        {
-            u = Math.Max(0.5, Math.Min(w.Crag.Length - 0.3, u));
-            double room = Math.Max(0.05, w.Crag.HalfWidthAt(u) - 0.1);
-            return At(w, side * Math.Max(-room, Math.Min(across, room)), y, u);
-        }
-
-        // Corners in order round the face as seen from outside on the +x side; the other side's are the mirror of them
-        private static void Face(ArtPart part, Vec3 a, Vec3 b, Vec3 c, int side)
-        {
-            Vec3 normal = Vec3.Cross(b - a, c - a);
-            if (normal.Length < 0.02f) return;
-            if (side < 0)
-            {
-                Vec3 swap = b;
-                b = c;
-                c = swap;
-                normal = normal * -1f;
-            }
-            normal = normal.Normalized();
-            part.Vertices.Add(a);
-            part.Vertices.Add(b);
-            part.Vertices.Add(c);
-            for (int k = 0; k < 3; k++) part.Normals.Add(normal);
-        }
-
         #endregion
 
-        #region Snow
-
-        // The snow blown against the foot: an apron from the outline up onto the rock, and the whole of the point above it
-        private static void AddDrift(Work w)
-        {
-            double length = w.Crag.Length, step = w.Light ? 6.5 : 3.6;
-            int rows = Math.Max(6, (int)Math.Ceiling(length / step));
-            for (int side = -1; side <= 1; side += 2)
-            {
-                Vec3 lastIn = default, lastOut = default, lastInUp = default, lastOutUp = default;
-                for (int r = 0; r <= rows; r++)
-                {
-                    double u = length * r / rows;
-                    u = r == 0 ? 0 : r == rows ? length : u + (U(w, 9, r, SaltCragSnow) - 0.5) * step * 0.4;
-                    double half = w.Crag.HalfWidthAt(u), inner = Math.Max(0, half - 1.9);
-
-                    // Deepest at the point, where it buries the first rock's foot
-                    double lee = Math.Min(1, u / 5) * Math.Min(1, (length - u) / 4);
-                    double deep = lee * (0.55 + 0.75 * U(w, side * 7, r, SaltCragSnow) + 0.8 * Math.Max(0, 1 - Math.Abs(u - 6) / 6));
-                    Vec3 into = At(w, side * inner, GroundAt(w, side * inner, u) + deep, u);
-                    Vec3 edge = At(w, side * half, GroundAt(w, side * half, u) - 0.04, u);
-
-                    double fall = (into.Y - edge.Y) / Math.Max(0.5, half - inner);
-                    double down = GroundAt(w, 0, u + 1) - GroundAt(w, 0, u - 1);
-                    var up = new Vec3((float)(side * fall), 1f, (float)(-down * 0.5)).Normalized();
-                    var flat = new Vec3((float)(side * fall * 0.35), 1f, (float)(-down * 0.5)).Normalized();
-                    if (r > 0)
-                    {
-                        Smooth(w.Parts[Snow], lastIn, lastOut, edge, lastInUp, lastOutUp, flat);
-                        Smooth(w.Parts[Snow], lastIn, edge, into, lastInUp, flat, up);
-                    }
-                    lastIn = into;
-                    lastOut = edge;
-                    lastInUp = up;
-                    lastOutUp = flat;
-                }
-            }
-        }
-
-        private static void Smooth(ArtPart part, Vec3 a, Vec3 b, Vec3 c, Vec3 na, Vec3 nb, Vec3 nc)
-        {
-            Vec3 normal = Vec3.Cross(b - a, c - a);
-            if (normal.Length < 1e-3f) return;
-            bool flip = normal.Y < 0f;
-            normal = normal.Normalized() * (flip ? -1f : 1f);
-            part.Vertices.Add(a);
-            part.Vertices.Add(flip ? c : b);
-            part.Vertices.Add(flip ? b : c);
-            part.Normals.Add(Near(na, normal));
-            part.Normals.Add(Near(flip ? nc : nb, normal));
-            part.Normals.Add(Near(flip ? nb : nc, normal));
-        }
-
-        // A smooth normal, or the face's own where the drift folds too sharply for one
-        private static Vec3 Near(Vec3 smooth, Vec3 face) => Vec3.Dot(smooth, face) > 0.3f ? smooth : face;
-
-        #endregion
-
-        #region The solid
-
-        // The point is a keel, not a post: its back climbs out of the snow at 27 degrees and its sides grow with it, so a
-        // rider who meets it dead centre runs up the drift and slides off to one side instead of hitting an edge head on
-        private const double Keel = 0.50, KeelSide = 0.30;
-
-        // Upright round the outline, then in to a closed roof along the crest
-        private static void AddSolid(Work w, List<Vec3> solid)
-        {
-            double length = w.Crag.Length;
-            const double step = 4;
-            int rows = (int)Math.Ceiling(length / step);
-            var points = new Vec3[rows + 1, 2, 4];
-            for (int r = 0; r <= rows; r++)
-            {
-                double u = length * r / rows, half = w.Crag.HalfWidthAt(u);
-                double tall = SolidHeight(w, u), wall = Math.Min(tall, Math.Min(Upright, KeelSide * Math.Min(u, 2 * (length - u)) + 0.35 * Math.Max(0, Math.Min(u, 2 * (length - u)) - 4)));
-                double middle = GroundAt(w, 0, u), ridge = w.Scarp * 0.3 * half;
-                double swell = 0.72 + 0.10 * Math.Max(0, Math.Min(1, (Math.Min(u, 2 * (length - u)) - 8) / 20));
-                double top = Math.Max(middle + tall, wall + Math.Max(GroundAt(w, -half, u), GroundAt(w, half, u)));
-                for (int e = 0; e < 2; e++)
-                {
-                    int side = e == 0 ? -1 : 1;
-                    double ground = GroundAt(w, side * half, u);
-                    points[r, e, 0] = At(w, side * half, Math.Min(ground, middle) - Foot, u);
-                    points[r, e, 1] = At(w, side * half, ground + wall, u);
-                    points[r, e, 2] = At(w, Lerp(side * half, ridge, 0.72), Lerp(ground + wall, top, swell), u);
-                    points[r, e, 3] = At(w, ridge, top, u);
-                }
-            }
-
-            for (int e = 0; e < 2; e++)
-            {
-                int side = e == 0 ? -1 : 1;
-                for (int r = 0; r < rows; r++)
-                {
-                    for (int k = 0; k < 3; k++)
-                    {
-                        SolidFace(solid, points[r, e, k], points[r, e, k + 1], points[r + 1, e, k + 1], side);
-                        SolidFace(solid, points[r, e, k], points[r + 1, e, k + 1], points[r + 1, e, k], side);
-                    }
-                }
-            }
-        }
-
-        // How high the solid's roof stands over the snow u metres down: near the crest's line, but it climbs from
-        // the point no faster than a rider can run up. A steeper roof would be a face square across the way of one who met
-        // the point dead centre; so the first teeth stand out of the solid, where only a flying rider comes
-        private static double SolidHeight(Work w, double u)
-        {
-            double keel = Keel * Math.Min(u, 2 * (w.Crag.Length - u));
-            return Math.Max(Math.Min(keel, 1.5), Math.Min(0.92 * w.Crag.Height * Crest(w, u), keel));
-        }
-
-        private static void SolidFace(List<Vec3> solid, Vec3 a, Vec3 b, Vec3 c, int side)
-        {
-            if (Vec3.Cross(b - a, c - a).Length < 1e-4f) return;
-            solid.Add(a);
-            solid.Add(side > 0 ? b : c);
-            solid.Add(side > 0 ? c : b);
-        }
-
-        #endregion
     }
 }

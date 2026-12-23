@@ -14,6 +14,7 @@ namespace Shredsquatch.Terrain
     /// - "LodgeDecks" (Ground layer, SignedDeck; LodgeWall for their sides): roofs, ramps, pads and kickers.
     /// - "LodgeZones": the IndoorZones under the roofs and the open air over the whole of the chunk's share.
     /// - "CoffeeMat": the box over the mat that sells the coffee.
+    /// - "BikeMat": the box over the mat before the snow bike shop.
     /// - "CrestTrunks" (tag Rock, Obstacles): the trunks a rider can reach in the band of trees between two lodges.
     /// - A grind line per handrail, ledge, bench and roof ridge, and a takeoff zone on each kicker's lip.
     /// Whatever is cut in lengths belongs to the chunk its middle stands on. The long hall handrail is a rail line
@@ -25,6 +26,7 @@ namespace Shredsquatch.Terrain
         public const string DecksName = "LodgeDecks";
         public const string ZonesName = "LodgeZones";
         public const string MatName = "CoffeeMat";
+        public const string BikeMatName = "BikeMat";
         public const string TrunksName = "CrestTrunks";
 
         /// <summary>A crest trunk's width and height (m), and how far it stands in the snow.</summary>
@@ -46,12 +48,12 @@ namespace Shredsquatch.Terrain
             private readonly List<LodgeZone> _zones = new List<LodgeZone>();
             private readonly List<LodgeSolid> _kickers = new List<LodgeSolid>();
             private readonly List<LodgeLayout.CrestTree> _trunks = new List<LodgeLayout.CrestTree>();
-            private readonly bool _mat;
+            private readonly bool _mat, _bikeMat;
 
             private readonly GameObject _walls, _decks, _zoneHolder, _trunkHolder;
             private int _next;
 
-            public int Count => _boxes.Count + _lines.Count + _zones.Count + _kickers.Count + _trunks.Count + (_mat ? 1 : 0);
+            public int Count => _boxes.Count + _lines.Count + _zones.Count + _kickers.Count + _trunks.Count + (_mat ? 1 : 0) + (_bikeMat ? 1 : 0);
             public bool Done => _next >= Count;
 
             /// <summary>
@@ -81,6 +83,7 @@ namespace Shredsquatch.Terrain
                     if (LodgePlan.OpenAir(_v0, _v1, out LodgeZone open)) _zones.Add(open);
                     foreach (LodgeSolid s in plan.Solids) if (s.Kind == LodgeSolidKind.Kicker && Mine(s.V0, s.V1)) _kickers.Add(s);
                     _mat = Mine(LodgePlan.MatV0, LodgePlan.MatV1);
+                    _bikeMat = Mine(LodgePlan.BikeMatV0, LodgePlan.BikeMatV1);
                 }
                 if (crest != null)
                 {
@@ -131,7 +134,17 @@ namespace Shredsquatch.Terrain
                 if (i < _kickers.Count) { AddTakeoff(_kickers[i]); return; }
                 i -= _kickers.Count;
                 if (i < _trunks.Count) { AddTrunk(_trunks[i]); return; }
-                AddMat();
+                i -= _trunks.Count;
+                if (_mat && i == 0)
+                {
+                    _plan.Mat(out double x0, out double x1);
+                    AddMat(MatName, x0, x1, LodgePlan.MatV0, LodgePlan.MatV1).AddComponent<CoffeeMat>();
+                }
+                else
+                {
+                    _plan.BikeMat(out double x0, out double x1);
+                    AddMat(BikeMatName, x0, x1, LodgePlan.BikeMatV0, LodgePlan.BikeMatV1).AddComponent<BikeMat>();
+                }
             }
 
             private Vector3 Local(double x, double y, double v)
@@ -218,18 +231,18 @@ namespace Shredsquatch.Terrain
                 box.size = new Vector3(TrunkWidth, TrunkHeight + TrunkFoot, TrunkWidth);
             }
 
-            private void AddMat()
+            // The trigger over a mat: a box lying along the floor
+            private GameObject AddMat(string name, double x0, double x1, double v0, double v1)
             {
-                _plan.Mat(out double x0, out double x1);
-                double v0 = LodgePlan.MatV0, v1 = LodgePlan.MatV1, floor = LodgeFloor.Height(v0) - LodgeFloor.Height(v1);
-                var go = new GameObject(MatName) { layer = ParkFeatureBuilder.TriggerLayer };
+                double floor = LodgeFloor.Height(v0) - LodgeFloor.Height(v1);
+                var go = new GameObject(name) { layer = ParkFeatureBuilder.TriggerLayer };
                 _chunk.AdoptObject(go, Local((x0 + x1) * 0.5, LodgePlan.F((v0 + v1) * 0.5), (v0 + v1) * 0.5),
                     Quaternion.Euler(Mathf.Atan2((float)floor, (float)(v1 - v0)) * Mathf.Rad2Deg, 0f, 0f));
                 BoxCollider box = go.AddComponent<BoxCollider>();
                 box.isTrigger = true;
                 box.size = new Vector3((float)(x1 - x0), (float)LodgePlan.MatHeight, (float)(v1 - v0));
                 box.center = new Vector3(0f, (float)LodgePlan.MatHeight * 0.5f, 0f);
-                go.AddComponent<CoffeeMat>();
+                return go;
             }
         }
     }

@@ -16,8 +16,8 @@ namespace Shredsquatch.Terrain
         public const double MaxKink = 12;
         /// <summary>The sharpest the path may bend in plan at a knot (degrees): sharper bends are eased.</summary>
         public const double MaxBend = 8;
-        /// <summary>A long rail's shortest and longest length (m).</summary>
-        public const double MinLength = 80, MaxLength = 120;
+        /// <summary>A long rail's shortest and longest length (m), and the longest of the ordinary ones.</summary>
+        public const double MinLength = 80, MaxLength = 275, MaxUsual = 120;
         /// <summary>The ramp's foot is this far over the snow (m), low enough to ride onto (GrindLineRules.StepUpHeight).</summary>
         public const double RampFoot = 0.1;
         /// <summary>The snow stays this far under the line between knots (m), and under the ramp.</summary>

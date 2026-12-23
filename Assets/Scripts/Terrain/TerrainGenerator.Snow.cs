@@ -77,11 +77,17 @@ namespace Shredsquatch.Terrain
             if (_snowTemplate != _terrainMaterial) TintDestroy(_snowTemplate);
             TintDestroy(_snowCover);
             TintDestroy(_ownIce);
+            TintDestroy(_ownLakeIce);
+            TintDestroy(_ownThinIce);
             SnowDestroyTextures();
             _snowTemplate = null;
             _snowCover = null;
             _ownIce = null;
             _iceMaterial = null;
+            _ownLakeIce = null;
+            _lakeIceMaterial = null;
+            _ownThinIce = null;
+            _thinIceMaterial = null;
         }
 
         private void SnowDestroyTextures()

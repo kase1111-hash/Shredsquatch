@@ -54,9 +54,9 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void ACouloirGully_BuiltAcrossAMoveOfTheWorld_IsTheSameRock([Range(0, 5)] int movedAfter)
         {
-            // The row of chunks that loads at the first shift in the couloir's reach
+            // The row of chunks that loads at the first shift in a couloir's reach: the third cycle's
             const int seed = 42;
-            const double oz = 13056, shiftAt = 12544;
+            const double oz = 37632, shiftAt = 37120;
             var gullies = new List<CouloirGully>();
             double ox = 0;
             for (int cx = -2; cx <= 2 && gullies.Count == 0; cx++)

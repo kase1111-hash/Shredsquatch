@@ -16,12 +16,12 @@ namespace Shredsquatch.Tests.Editor
     [TestFixture]
     public class CourseBannerTests
     {
-        private const double SweepTo = 40000;
+        private const double SweepTo = 43900;
 
         private static readonly CourseSection[] Announced =
         {
-            CourseSection.Town, CourseSection.Boulders, CourseSection.Couloir, CourseSection.TreeLine, CourseSection.Cliffs,
-            CourseSection.TrickPark, CourseSection.Lodge, CourseSection.Moguls
+            CourseSection.Town, CourseSection.Boulders, CourseSection.Lake, CourseSection.Couloir, CourseSection.TreeLine,
+            CourseSection.Cliffs, CourseSection.TrickPark, CourseSection.Lodge, CourseSection.Moguls
         };
 
         // The first whole metre of a section where it is a quarter there
@@ -52,8 +52,8 @@ namespace Shredsquatch.Tests.Editor
                 last = key;
             }
 
-            // Three whole cycles before 40.1 km, a banner for each of their eight announced sections, at its first due metre
-            Assert.AreEqual(24, shown.Count);
+            // Three whole cycles before 43.9 km, a banner for each of their nine announced sections, at its first due metre
+            Assert.AreEqual(27, shown.Count);
             for (int cycle = 0; cycle < 3; cycle++)
             {
                 foreach (CourseSection section in Announced)
@@ -64,7 +64,8 @@ namespace Shredsquatch.Tests.Editor
                 }
             }
 
-            // About as far in as the ramps put a quarter: 67 m into the couloir, 41 into the tree line, 27 into the moguls
+            // About as far in as the ramps put a quarter: 39 m into the lake, 67 into the couloir, 41 into the tree line, 27 into the moguls
+            Assert.AreEqual(40, shown[CourseBanner.Key(CourseSection.Lake, 0)] - CourseMap.SectionStart(CourseSection.Lake, 0), 2);
             Assert.AreEqual(67, shown[CourseBanner.Key(CourseSection.Couloir, 0)] - CourseMap.SectionStart(CourseSection.Couloir, 0), 2);
             Assert.AreEqual(41, shown[CourseBanner.Key(CourseSection.TreeLine, 0)] - CourseMap.SectionStart(CourseSection.TreeLine, 0), 2);
             Assert.AreEqual(27, shown[CourseBanner.Key(CourseSection.Moguls, 0)] - CourseMap.SectionStart(CourseSection.Moguls, 0), 2);
@@ -87,7 +88,7 @@ namespace Shredsquatch.Tests.Editor
                 Assert.AreEqual(announced ? CourseBanner.Key(span.Section, span.Cycle) : -1, key, $"z {z}");
                 if (expected) due++;
             }
-            Assert.Greater(due, 24 * 300);
+            Assert.Greater(due, 27 * 300);
         }
 
         [Test]

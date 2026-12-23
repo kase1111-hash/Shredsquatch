@@ -42,7 +42,10 @@ namespace Shredsquatch.Tests.Editor
                 MenuLayout.BuildHat(),
                 MenuLayout.BuildClothes(),
                 MenuLayout.BuildTint(),
-                MenuLayout.BuildPicture()
+                MenuLayout.BuildPicture(),
+                MenuLayout.BuildCurling(),
+                MenuLayout.BuildRide(),
+                MenuLayout.BuildShop()
             };
         }
 
@@ -244,7 +247,7 @@ namespace Shredsquatch.Tests.Editor
                 Dictionary<string, UiRect> rects = Solve(screen, ScreenSizes[0], out _);
                 foreach (UiNode node in screen.Nodes)
                 {
-                    if (node.Parent == null || node.Id == HudLayout.BalanceMarker) continue;
+                    if (node.Parent == null || node.Id == HudLayout.BalanceMarker || node.Id == MenuLayout.CurlNeedle) continue;
 
                     // Groups are only layout boxes; what they hold may be laid out relative to them
                     UiNode parent = screen.Find(node.Parent);
@@ -313,7 +316,8 @@ namespace Shredsquatch.Tests.Editor
                 HudLayout.ScoreLabel, HudLayout.Coins, HudLayout.Speed, HudLayout.SpeedBar, HudLayout.ChasePanel, HudLayout.ChaseLabel,
                 HudLayout.ChaseDistance, HudLayout.ChaseBar, HudLayout.BearPanel, HudLayout.BearLabel, HudLayout.BearDistance,
                 HudLayout.BearBar, HudLayout.Announce, HudLayout.AnnounceSub, HudLayout.TrickName,
-                HudLayout.TrickPoints, HudLayout.Combo, HudLayout.Balance, HudLayout.BalanceMarker, HudLayout.JumpCue,
+                HudLayout.TrickPoints, HudLayout.Combo, HudLayout.Balance, HudLayout.BalanceMarker, HudLayout.BalancePushLeft,
+                HudLayout.BalancePushRight, HudLayout.JumpCue,
                 HudLayout.JumpCueText, HudLayout.Toast, HudLayout.ToastTitle, HudLayout.ToastText, HudLayout.Prompt,
                 HudLayout.PromptText, HudLayout.HazardLeft, HudLayout.HazardLeftMark, HudLayout.HazardLeftLabel,
                 HudLayout.HazardRight, HudLayout.HazardRightMark, HudLayout.HazardRightLabel, HudLayout.Crosshair,
@@ -437,6 +441,13 @@ namespace Shredsquatch.Tests.Editor
             AssertMenuItems(MenuLayout.BuildClothes(), MenuLayout.ClothesItems);
             AssertMenuItems(MenuLayout.BuildTint(), MenuLayout.TintItems);
             AssertMenuItems(MenuLayout.BuildPicture(), MenuLayout.PictureItems);
+            // The curling's take turns: the buttons of one layer at a time
+            AssertMenuItems(MenuLayout.BuildCurling(), MenuLayout.CurlCardItems);
+            AssertMenuItems(MenuLayout.BuildCurling(), MenuLayout.CurlGameItems);
+            AssertMenuItems(MenuLayout.BuildCurling(), MenuLayout.CurlAskItems);
+            AssertMenuItems(MenuLayout.BuildCurling(), MenuLayout.CurlEndItems);
+            AssertMenuItems(MenuLayout.BuildRide(), MenuLayout.RideItems);
+            AssertMenuItems(MenuLayout.BuildShop(), MenuLayout.ShopItems);
         }
 
         private static void AssertMenuItems(UiScreen screen, string[] items)
@@ -476,6 +487,8 @@ namespace Shredsquatch.Tests.Editor
             AssertTextsClearOfItems(MenuLayout.BuildClothes(), MenuLayout.ClothesItems);
             AssertTextsClearOfItems(MenuLayout.BuildTint(), MenuLayout.TintItems);
             AssertTextsClearOfItems(MenuLayout.BuildPicture(), MenuLayout.PictureItems);
+            AssertTextsClearOfItems(MenuLayout.BuildRide(), MenuLayout.RideItems);
+            AssertTextsClearOfItems(MenuLayout.BuildShop(), MenuLayout.ShopItems);
         }
 
         /// <summary>

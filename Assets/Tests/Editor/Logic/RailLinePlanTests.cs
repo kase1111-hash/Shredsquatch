@@ -59,7 +59,7 @@ namespace Shredsquatch.Tests.Editor
             {
                 RailLinePlan plan = RailLinePlan.Make(spec);
                 Assert.IsNotNull(plan);
-                Assert.That(plan.Length, Is.InRange(RailLinePlan.MinLength, RailLinePlan.MaxLength), spec.Look.ToString());
+                Assert.That(plan.Length, Is.InRange(RailLinePlan.MinLength, RailLinePlan.MaxUsual), spec.Look.ToString());
                 for (int i = 1; i < plan.Count; i++)
                 {
                     double dx = plan.X[i] - plan.X[i - 1], dz = plan.Z[i] - plan.Z[i - 1];
@@ -188,6 +188,26 @@ namespace Shredsquatch.Tests.Editor
             }
             Assert.AreEqual(Looks.Length, Looks.Select(RailLineLooks.Name).Distinct().Count(), "each has a name of its own");
             Assert.AreEqual(4000, RailLineLooks.Cap);
+            Assert.AreEqual(4000, RailLineLooks.CapFor(85));
+            Assert.AreEqual(4000, RailLineLooks.CapFor(120));
+            Assert.AreEqual(8333, RailLineLooks.CapFor(250), "as much a metre");
+        }
+
+        [Test]
+        public void A250MetreLine_IsPlannedLikeTheOthers()
+        {
+            foreach (RailLineLook look in new[] { RailLineLook.Pipe, RailLineLook.SteelCable, RailLineLook.IceFin, RailLineLook.SnowFence, RailLineLook.RopeLine })
+            {
+                foreach (double run in new[] { LongRailSupers.MinRun, LongRailSupers.MaxRun })
+                {
+                    RailLineSpec spec = RailLineSpec.Straight(look, 0, 1000, run * LongRailSupers.MostSlant, 1000 + run);
+                    spec.Ground = Snow(0.6, 26);
+                    RailLinePlan plan = RailLinePlan.Make(spec);
+                    Assert.That(plan.Length, Is.InRange(GrindLineRules.WholeSuper, RailLinePlan.MaxLength), look.ToString());
+                    Assert.That(plan.Pieces.Length - 1, Is.InRange(7, 9), look.ToString());
+                    for (int i = 0; i < plan.Count; i++) Assert.LessOrEqual(plan.KinkAt(i), RailLinePlan.MaxKink + 0.01, look + " at " + i);
+                }
+            }
         }
 
         [Test]

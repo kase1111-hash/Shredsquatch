@@ -51,6 +51,80 @@ namespace Shredsquatch.Tests.Editor
             }
         }
 
+        private static RailLineSpec Long(RailLineLook look, bool light, bool gate = true)
+        {
+            RailLineSpec spec = RailLineSpec.Straight(look, 40, 1200, 50, 1455);
+            spec.OriginX = 0;
+            spec.OriginZ = 1280;
+            spec.Ground = RailLinePlanTests.Snow(0.8, 26);
+            spec.Light = light;
+            LongRailSupers.Dress(ref spec, 7);
+            spec.Gate = gate;
+            return spec;
+        }
+
+        private static readonly RailLineLook[] LongLooks =
+        {
+            RailLineLook.Pipe, RailLineLook.SteelCable, RailLineLook.IceFin, RailLineLook.SnowFence, RailLineLook.RopeLine
+        };
+
+        [Test]
+        public void A250MetreLine_IsDrawnInTwoHalves_ThatMeet()
+        {
+            foreach (RailLineLook look in LongLooks)
+            {
+                foreach (bool light in new[] { false, true })
+                {
+                    RailLineSpec spec = Long(look, light);
+                    RailLinePlan plan = RailLinePlan.Make(spec);
+                    Assert.AreEqual(2, RailLineArt.Parts(plan));
+                    ArtModel upper = RailLineArt.Build(spec, plan, 0, 2), lower = RailLineArt.Build(spec, plan, 1, 2);
+                    Assert.LessOrEqual(Math.Max(upper.TriangleCount, lower.TriangleCount), RailLineArt.MaxTriangles, look.ToString());
+                    Assert.LessOrEqual(upper.TriangleCount + lower.TriangleCount, 7000, look.ToString());
+                    Assert.LessOrEqual(upper.Parts.Count + lower.Parts.Count, 16, look + ": a draw call each");
+
+                    Assert.IsTrue(upper.Bounds(out Vec3 _, out Vec3 end));
+                    Assert.IsTrue(lower.Bounds(out Vec3 start, out Vec3 far));
+                    Assert.Greater(end.Z, start.Z - 0.4f, look + ": no hole between them");
+                    Assert.Less(end.Z - start.Z, 4f, look + ": and nothing drawn twice");
+                    Assert.Greater(far.Z, 1455 - 1280 - 0.6, look.ToString());
+                    foreach (Vec3 v in lower.Parts.SelectMany(p => p.Vertices))
+                    {
+                        double line = LineAt(plan, v.Z, v.X, out double across);
+                        if (across < 0.8) Assert.LessOrEqual(v.Y, line + 0.06, look + ": stands over the line");
+                    }
+                }
+            }
+            Assert.IsNotNull(Build(RailLineLook.Pipe, false, true, 0, out RailLinePlan usual));
+            Assert.AreEqual(1, RailLineArt.Parts(usual));
+        }
+
+        [Test]
+        public void ItsSign_StandsOverTheRamp_WellOverARidersHead()
+        {
+            Assert.IsTrue(PropArt.CanWrite(RailGateArt.Words));
+            foreach (bool light in new[] { false, true })
+            {
+                RailLineSpec spec = Long(RailLineLook.Pipe, light);
+                RailLinePlan plan = RailLinePlan.Make(spec);
+                ArtModel with = RailLineArt.Build(spec, plan, 0, 2), without = RailLineArt.Build(Long(RailLineLook.Pipe, light, false), plan, 0, 2);
+                Assert.That(with.TriangleCount - without.TriangleCount, Is.InRange(100, 500), "a small thing to draw");
+
+                bool letters = false;
+                foreach (ArtPart part in with.Parts.Where(p => p.Name.StartsWith("RailGate", StringComparison.Ordinal)))
+                {
+                    letters |= part.Name == "RailGateWhite" && part.TriangleCount > 12;
+                    foreach (Vec3 v in part.Vertices)
+                    {
+                        LineAt(plan, Math.Max(v.Z, 1200 - 1280 + 0.01), v.X, out double across);
+                        double over = v.Y - spec.Ground(v.X, v.Z + 1280);
+                        if (across < 1.9) Assert.Greater(over, RailGateArt.Headroom, part.Name + " is in the rider's way");
+                    }
+                }
+                Assert.IsTrue(letters, "it says what it is");
+            }
+        }
+
         [Test]
         public void NothingStands_InTheRidersWay()
         {

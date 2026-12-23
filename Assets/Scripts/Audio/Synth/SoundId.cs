@@ -129,6 +129,33 @@ namespace Shredsquatch.Audio.Synth
         // The rider's jump, held
         ChargeFull,         // it is as big as it gets: a soft tick
 
+        // The frozen lake's thin ice
+        IceGroan,           // thin ice ahead: the sheet sags with a low "wow"
+        IceCrack,           // it cracks round the board: a snap that runs off as a falling "pew"
+        IceBreak,           // it gives way: a crack and a splash
+        WaterBob,           // bobbing in the hole: three bloops
+
+        // The skaters and the hockey game on the lake
+        SkateScrape,        // a push of a blade over the ice
+        StickTap,           // a puck taken or passed on
+        PuckHit,            // a shot, a save, the puck off the boards
+        GoalHorn,           // a goal: a small friendly horn
+
+        // The curling on the lake
+        StoneClack,         // two stones meet: a deep, round knock
+        StonePush,          // a stone let go: a scrape and a sigh over the ice
+
+        // The snow bike
+        BikeBell,           // its bell, twice: bought, picked, and off at the start of a run
+        BikeClatter,        // it falls over without its rider
+
+        // The snow belt
+        BeltOn,             // hopping on: two soft notes and a motor picking up
+
+        // The rabbits, heard where they are (WildlifeSounds)
+        RabbitThump,        // a hind foot drumming twice on the snow: it has heard the board
+        RabbitDash,         // little feet scurrying off
+
         // Loops (seamless)
         WindLoop,
         SnowLoop,
@@ -136,6 +163,9 @@ namespace Shredsquatch.Audio.Synth
         BreathLoop,
         RumbleLoop,
         IceLoop,            // the board skittering on glacier ice
+        StoneLoop,          // a curling stone sliding: a low purr over pebbled ice
+        SweepLoop,          // a broom scrubbing to and fro in front of it
+        BeltLoop,           // a snow belt's motor and rollers under the board
         StormLoop
     }
 

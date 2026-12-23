@@ -2,6 +2,8 @@ using System;
 using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
+using Shredsquatch.Player;
+using Shredsquatch.Procedural;
 using Shredsquatch.Terrain;
 using Shredsquatch.Tricks;
 using Object = UnityEngine.Object;
@@ -74,14 +76,70 @@ namespace Shredsquatch.Tests.Editor
         {
             GameObject root = RailLineBuilder.Build(_parent.transform, Spec(RailLineLook.SplitRailFence));
             foreach (Transform t in root.GetComponentsInChildren<Transform>(true)) Assert.AreEqual("Untagged", t.tag, t.name);
-            Collider[] colliders = root.GetComponentsInChildren<Collider>(true);
-            Assert.Greater(colliders.Length, 0);
-            foreach (Collider c in colliders)
+            Collider[] decks = root.GetComponentsInChildren<Collider>(true).Where(c => c.GetComponentInParent<BounceFence>(true) == null).ToArray();
+            Assert.Greater(decks.Length, 0);
+            foreach (Collider c in decks)
             {
                 Assert.AreEqual(8, c.gameObject.layer, c.name);
                 Assert.IsFalse(c.enabled, c.name + " is closed until the rider is on it");
             }
             Assert.IsNull(root.GetComponentInChildren<Light>(true));
+        }
+
+        [Test]
+        public void ItsSide_IsSolid_OnTheObstaclesLayer_ButForItsRamp()
+        {
+            foreach (RailLineLook look in (RailLineLook[])Enum.GetValues(typeof(RailLineLook)))
+            {
+                RailLineSpec spec = Spec(look);
+                GameObject root = RailLineBuilder.Build(_parent.transform, spec);
+                BoxCollider[] sides = root.GetComponentsInChildren<BoxCollider>(true).Where(c => c.GetComponentInParent<BounceFence>(true) != null).ToArray();
+                if (RailLineLooks.BodyHalf(look) <= 0f)
+                {
+                    Assert.IsEmpty(sides, look + " has a roof under it");
+                    Object.DestroyImmediate(root);
+                    continue;
+                }
+                Assert.That(sides.Length, Is.InRange(10, 30), look.ToString());
+                foreach (BoxCollider side in sides)
+                {
+                    Assert.AreEqual(LayerMask.NameToLayer("Obstacles"), side.gameObject.layer, look.ToString());
+                    Assert.IsTrue(side.enabled && !side.isTrigger, look.ToString());
+                    Assert.AreEqual(RailLineLooks.Material(look), side.GetComponentInParent<BounceFence>(true).Material);
+                    Vector3 top = side.transform.TransformPoint(side.center + Vector3.up * side.size.y * 0.5f);
+                    float over = top.y - (float)spec.Ground(top.x, top.z + spec.OriginZ);
+                    Assert.That(over, Is.InRange(0.2f, 1.5f), look + ": a hop goes over it");
+                    Assert.Greater(top.z, 1200 - 1280 + 1f, look + ": its foot is open");
+                }
+                Object.DestroyImmediate(root);
+            }
+
+            RailLineSpec high = Spec(RailLineLook.SteelCable);
+            high.High = true;
+            Assert.IsNull(RailLineBuilder.Build(_parent.transform, high).GetComponentInChildren<BounceFence>(true), "a high line is ridden under");
+        }
+
+        [Test]
+        public void A250MetreLine_IsOneChain_InTwoHalves_WithMoreToWin()
+        {
+            RailLineSpec spec = RailLineSpec.Straight(RailLineLook.Pipe, 0, 1200, 10, 1450);
+            spec.OriginZ = 1280;
+            spec.Ground = (x, z) => -0.23 * (z - 1280) + 0.4 * Math.Sin(z / 5);
+            LongRailSupers.Dress(ref spec, 3);
+            var job = new RailLineBuilder.Job(_parent.transform, spec, null);
+            int steps = 0;
+            while (job.Step()) steps++;
+            Assert.Greater(steps, 10, "a little every frame");
+            GrindSurface[] pieces = job.Root.GetComponentsInChildren<GrindSurface>(true);
+            Assert.That(pieces.Length, Is.InRange(7, 9));
+            for (int i = 0; i < pieces.Length; i++)
+            {
+                Assert.AreSame(i + 1 < pieces.Length ? pieces[i + 1] : null, pieces[i].Next);
+                Assert.AreEqual("Pipeline", pieces[i].DisplayName);
+                Assert.That(pieces[i].PointsCap, Is.InRange(8000, 9200));
+                Assert.Greater(pieces[i].GroupLength, 230f);
+            }
+            Assert.AreEqual(2, job.Root.GetComponentsInChildren<GroundDetail>(true).Length, "drawn in two halves");
         }
 
         [Test]

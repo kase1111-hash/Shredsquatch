@@ -14,7 +14,7 @@ namespace Shredsquatch.Tests.Editor
     public class LodgeVisitTests
     {
         private const float Dt = 1f / 60f;
-        private const double LodgeStart = 17440.0, LodgeEnd = LodgeStart + 720.0;
+        private const double LodgeStart = 18720.0, LodgeEnd = LodgeStart + 720.0;
 
         [Test]
         public void SevenHundredSeconds_And720Metres_ChangeNothing()

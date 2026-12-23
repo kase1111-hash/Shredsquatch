@@ -3,7 +3,7 @@ using Shredsquatch.Wildlife;
 namespace Shredsquatch.UI
 {
     /// <summary>
-    /// The one-time hints for the throwing toys and the bear chase, shown on the HUD's prompt
+    /// The one-time hints for the throwing toys, the bear chase and the snow belts, shown on the HUD's prompt
     /// panel (two lines of 28 px at most, each under the panel's 840 px). Every rider sees them
     /// once, new or not: the first-runs tutorial only reaches riders with fewer than three runs.
     /// A rider on the on-screen touch controls is told about those instead (TouchText): the
@@ -15,6 +15,7 @@ namespace Shredsquatch.UI
         public const string ThrowSeenKey = "HintThrowSeen";
         public const string StunSeenKey = "HintStunSeen";
         public const string BearSeenKey = "HintBearSeen";
+        public const string BeltSeenKey = "HintBeltSeen";
 
         /// <summary>The throw hint comes on the first run that gets this far (km).</summary>
         public const float ThrowHintKm = 0.2f;
@@ -22,12 +23,16 @@ namespace Shredsquatch.UI
         /// <summary>The stun hint waits this long after the Sasquatch shows up, for its announcement to clear.</summary>
         public const float StunHintDelay = 4f;
 
+        /// <summary>The snow belt's hint comes when one lies this far ahead at the most, and this far to a side (m); never for the one at the start.</summary>
+        public const float BeltHintAhead = 70f, BeltHintAside = 30f, BeltHintFromZ = 600f;
+
         /// <summary>The bear hint waits this long after the bear being chased breaks into a run, for "BEAR!" to clear.</summary>
         public const float BearHintDelay = WildlifeText.BearSeconds;
 
         public const string ThrowAndAim = "F/left click/RT: tap short, hold far - right click/(Y) aims";
         public const string CrosshairAndView = "C or R3 shows the crosshair - V or SELECT for the chase view";
         public const string Stun = "Look back and hold a throw: hit the Sasquatch to daze it";
+        public const string Belt = "HOP ON! A snow belt gives you a push back up to speed";
         public const string Bear = "Catch the bear: ride into it - a throw makes it stumble";
 
         /// <summary>

@@ -134,18 +134,27 @@ namespace Shredsquatch.Tests.Editor
         {
             // Not pitched on the bunny slope, pitched for the main grade once on it, and never
             // more than a fraction of a degree further in 10 m, in the couloir's drop-in included. It
-            // leans back (below 0) only over the Alpine Lodge's floor, gentler than the bunny slope.
+            // leans back (below 0) only over the floors gentler than the bunny slope: the frozen lake's, never
+            // further than its grade asks, and the Alpine Lodge's.
             Assert.AreEqual(0f, SkyDome.TiltFor(SkyDome.GradeAhead(0.0)), 1e-3f);
             Assert.AreEqual(SkyModel.MainGrade, SkyDome.GradeAhead(3000.0), 1e-4f);
 
+            float flattest = SkyDome.TiltFor((float)CourseMap.LakeGrade);
+            Assert.Greater(flattest, -6.5f);
             float previous = SkyDome.TiltFor(SkyDome.GradeAhead(-100.0));
             for (int i = -9; i <= 3200; i++)
             {
                 double z = i * 10.0;
                 float tilt = SkyDome.TiltFor(SkyDome.GradeAhead(z));
-                Assert.That(tilt, Is.InRange(-4.5f, 16.5f), $"at z {z}");
-                Assert.Less(Math.Abs(tilt - previous), 0.35f, $"at z {z}");
-                if (z < CourseMap.SectionStart(CourseSection.TrickPark, 0) - SkyDome.GradeReach) Assert.GreaterOrEqual(tilt, -0.001f, $"at z {z}");
+                Assert.That(tilt, Is.InRange(flattest - 0.001f, 16.5f), $"at z {z}");
+
+                // At the lake's foot the flat gives way to the couloir's drop, the biggest change of slope of the course: the
+                // horizon sinks with it, still under two degrees a second at 120 km/h
+                double foot = CourseMap.SectionEnd(CourseSection.Lake, Math.Max(0, CourseMap.CycleOf(z)));
+                bool brink = z > foot - SkyDome.GradeReach && z < foot + SkyDome.GradeReach;
+                Assert.Less(Math.Abs(tilt - previous), brink ? 0.6f : 0.35f, $"at z {z}");
+                bool lake = z > CourseMap.SectionStart(CourseSection.Lake, 0) - SkyDome.GradeReach && z < CourseMap.SectionEnd(CourseSection.Lake, 0);
+                if (!lake && z < CourseMap.SectionStart(CourseSection.TrickPark, 0) - SkyDome.GradeReach) Assert.GreaterOrEqual(tilt, -0.001f, $"at z {z}");
                 previous = tilt;
             }
         }

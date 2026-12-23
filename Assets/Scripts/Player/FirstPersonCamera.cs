@@ -170,6 +170,12 @@ namespace Shredsquatch.Player
         private bool _towForced;
         private bool _towRefused;
 
+        // Lent out for a scene of its own (SetStage), the run paused behind it
+        private bool _staged;
+        private Vector3 _stagePosition;
+        private Quaternion _stageRotation = Quaternion.identity;
+        private float _stageFov;
+
         // View switch glide
         private float _viewBlend = 1f;
         private float _viewBlendSeconds = ViewBlendSeconds;
@@ -298,6 +304,7 @@ namespace Shredsquatch.Player
 
             ApplyViewBlend();
             ApplyFieldOfView();
+            ApplyStage();
             UpdateCameraAtHead();
         }
 
@@ -441,6 +448,43 @@ namespace Shredsquatch.Player
             }
 
             _speedFOV = Mathf.Lerp(_speedFOV, _targetFOV, Time.deltaTime * 5f);
+        }
+
+        /// <summary>
+        /// Look from here instead of from the rider, until ClearStage: the curling's cameras, with the run paused.
+        /// The place is the world's; the field of view is the picture's height in degrees, whatever its shape. Say
+        /// it again each frame that it moves.
+        /// </summary>
+        public void SetStage(Vector3 position, Quaternion rotation, float fieldOfView)
+        {
+            _staged = true;
+            _stagePosition = position;
+            _stageRotation = rotation;
+            _stageFov = fieldOfView;
+        }
+
+        /// <summary>Back to the rider at once, in the view the player had. Does nothing when nobody has the camera.</summary>
+        public void ClearStage()
+        {
+            if (!_staged) return;
+            _staged = false;
+            _viewBlend = 1f;
+            _chaseSnap = true;
+            _boomLength = -1f;
+            if (_cameraTransform == null || !_cameraIsChild) return;
+            _cameraTransform.localPosition = _cameraRestPosition;
+            _cameraTransform.localRotation = _cameraRestRotation;
+        }
+
+        /// <summary>True while something else has the camera (SetStage).</summary>
+        public bool IsStaged => _staged;
+
+        private void ApplyStage()
+        {
+            // The fallback rider's camera is the holder itself, and stays with the rider
+            if (!_staged || !_cameraIsChild || _camera == null) return;
+            _cameraTransform.SetPositionAndRotation(_stagePosition, _stageRotation);
+            _camera.fieldOfView = _stageFov;
         }
 
         private void ApplyFieldOfView()
@@ -1046,6 +1090,7 @@ namespace Shredsquatch.Player
 
         public void ResetRotation()
         {
+            ClearStage();
             _xRotation = 0f;
             _yRotation = 0f;
             _currentTilt = 0f;

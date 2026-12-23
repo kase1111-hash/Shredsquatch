@@ -82,6 +82,7 @@ namespace Shredsquatch.UI
                 if (run.Throws > 0) Row("Snowball hits", UiText.Percent(run.HitRate));
                 Tally("Slaloms finished", run.Slaloms);
                 Tally("Slaloms ridden clean", run.CleanSlaloms);
+                Tally("Curling games won", run.CurlingWins);
                 Tally("Flocks put up", run.Flocks);
                 Tally("Elk herds scattered", run.Herds);
                 Tally("Foxes found", run.Foxes);
@@ -91,6 +92,7 @@ namespace Shredsquatch.UI
                 Row("Longest without a wipeout", UiText.Km(run.LongestCleanStretch));
                 Tally("Coins collected", run.CoinsCollected);
                 Tally("Coins spent on coffee", run.CoinsSpent);
+                Tally("Coins spent on a snow bike", run.BikePrice);
 
                 // What the total below was multiplied by, as the results page says it
                 if (run.StreakMultiplier > 1f) Row("Streak bonus", UiText.Times(run.StreakMultiplier));
@@ -143,6 +145,9 @@ namespace Shredsquatch.UI
                 case ScoreSource.Bear: return "Bears tagged";
                 case ScoreSource.Mogul: return "Business moguls mugged";
                 case ScoreSource.SlalomGate: return "Slalom gates";
+                case ScoreSource.HockeyPass: return "Hockey games crossed";
+                case ScoreSource.HockeyGoal: return "Hockey goals";
+                case ScoreSource.Curling: return "Curling games";
                 default: return source.ToString();
             }
         }

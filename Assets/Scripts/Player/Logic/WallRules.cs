@@ -70,7 +70,10 @@ namespace Shredsquatch.Player
         }
 
         /// <summary>A wipeout at this speed into the wall.</summary>
-        public static bool Crashes(float intoKmh) => intoKmh > CrashKmh;
+        public static bool Crashes(float intoKmh) => Crashes(intoKmh, CrashKmh);
+
+        /// <summary>The same for a ride with a limit of its own (RideProfile.WallCrashKmh).</summary>
+        public static bool Crashes(float intoKmh, float limitKmh) => intoKmh > limitKmh;
 
         /// <summary>The board's speed (km/h) after a knock at intoKmh into the wall.</summary>
         public static float SpeedAfter(float kmh, float intoKmh)

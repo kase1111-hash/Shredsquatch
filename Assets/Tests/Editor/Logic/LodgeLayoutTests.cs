@@ -755,7 +755,7 @@ namespace Shredsquatch.Tests.Editor
         public void ALodgesCoffee_IsJustPastAHundredKilometres()
         {
             // Counted from the scene's start at z 0
-            double from = CourseMap.SectionStart(CourseSection.Lodge, 8);
+            double from = CourseMap.SectionStart(CourseSection.Lodge, 7);
             Assert.That(from + LodgePlan.MatV0, Is.InRange(100000.0, 101500.0));
             Assert.That(from + LodgePlan.MatV1, Is.InRange(100000.0, 101500.0));
         }

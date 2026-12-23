@@ -6,6 +6,7 @@ using UnityEngine.UI;
 using Shredsquatch.Audio;
 using Shredsquatch.Audio.Synth;
 using Shredsquatch.Core;
+using Shredsquatch.Lake.Curling;
 using Shredsquatch.Modes;
 using Shredsquatch.Progression;
 using Shredsquatch.Sasquatch;
@@ -43,7 +44,10 @@ namespace Shredsquatch.UI
             Hat,
             Clothes,
             Tint,
-            Picture
+            Picture,
+            Curling,
+            Ride,
+            Shop
         }
 
         private const int SortingOrder = 20;
@@ -136,6 +140,7 @@ namespace Shredsquatch.UI
                 gm.OnReturnedToMenu += HandleReturnedToMenu;
                 gm.OnTargetScored += HandleTargetScored;
                 gm.OnCoffeeSale += HandleCoffeeSale;
+                gm.OnBikeShop += HandleBikeShop;
                 gm.MenuOwnsPause = true;
 
                 int saved = PlayerPrefs.GetInt(LastModeKey, 0);
@@ -179,6 +184,7 @@ namespace Shredsquatch.UI
                 gm.OnReturnedToMenu -= HandleReturnedToMenu;
                 gm.OnTargetScored -= HandleTargetScored;
                 gm.OnCoffeeSale -= HandleCoffeeSale;
+                gm.OnBikeShop -= HandleBikeShop;
                 gm.MenuOwnsPause = false;
             }
 
@@ -280,15 +286,19 @@ namespace Shredsquatch.UI
             AddScreen(Page.Clothes, PageLayout(Page.Clothes, _format, _phone), MenuLayout.ClothesItems);
             AddScreen(Page.Tint, PageLayout(Page.Tint, _format, _phone), MenuLayout.TintItems);
             AddScreen(Page.Picture, PageLayout(Page.Picture, _format, _phone), MenuLayout.PictureItems);
+            AddScreen(Page.Curling, PageLayout(Page.Curling, _format, _phone), MenuLayout.CurlItems);
+            AddScreen(Page.Ride, PageLayout(Page.Ride, _format, _phone), MenuLayout.RideItems);
+            AddScreen(Page.Shop, PageLayout(Page.Shop, _format, _phone), MenuLayout.ShopItems);
             PlaceEndingPages();
 
             KeepOverTitleSize();
             _views[Page.Title].SetText(MenuLayout.TitleVersion, "v" + Constants.Version.Number);
             BuildPreview(_views[Page.Settings]);
             BuildGearPages();
+            BuildCurlingPage();
 
 #if UNITY_WEBGL && !UNITY_EDITOR
-            // A browser tab has nothing to quit to
+            // A browser tab has nothing to quit to (PageLayout gives its half of the row to the ride)
             _views[Page.Title].SetActive(MenuLayout.TitleQuit, false);
             _items[Page.Title].Remove(MenuLayout.TitleQuit);
 #endif
@@ -419,7 +429,11 @@ namespace Shredsquatch.UI
         {
             switch (page)
             {
+#if UNITY_WEBGL && !UNITY_EDITOR
+                case Page.Title: return MenuLayout.WithoutQuit(MenuLayout.BuildTitle(format, phone));
+#else
                 case Page.Title: return MenuLayout.BuildTitle(format, phone);
+#endif
                 case Page.Pause: return MenuLayout.BuildPause(format, phone);
                 case Page.GameOver: return MenuLayout.BuildGameOver(format, phone);
                 case Page.Settings: return MenuLayout.BuildSettings(format, phone);
@@ -430,7 +444,10 @@ namespace Shredsquatch.UI
                 case Page.Hat: return MenuLayout.BuildHat(format, phone);
                 case Page.Clothes: return MenuLayout.BuildClothes(format, phone);
                 case Page.Tint: return MenuLayout.BuildTint(format, phone);
+                case Page.Ride: return MenuLayout.BuildRide(format, phone);
+                case Page.Shop: return MenuLayout.BuildShop(format, phone);
                 case Page.Picture: return MenuLayout.BuildPicture(format, phone, PicturePicker.Source.HasFolder);
+                case Page.Curling: return MenuLayout.BuildCurling(format, phone);
                 default: return null;
             }
         }
@@ -491,8 +508,10 @@ namespace Shredsquatch.UI
             bool ending = screen == Page.GameOver || screen == Page.Credits;
             _fadeDuration = ending ? GameOverFadeTime : FadeTime;
             _groups[screen].alpha = 0f;
-            _inputLockedUntil = ending ? Time.unscaledTime + GameOverInputDelay
-                : screen == Page.Receipt ? Time.unscaledTime + ReceiptInputDelay : 0f;
+            // A mashed jump button must not buy a bike either
+            _inputLockedUntil = ending || screen == Page.Shop ? Time.unscaledTime + GameOverInputDelay
+                : screen == Page.Receipt ? Time.unscaledTime + ReceiptInputDelay
+                : screen == Page.Curling ? Time.unscaledTime + CurlingInputDelay : 0f;
 
             switch (screen)
             {
@@ -522,7 +541,14 @@ namespace Shredsquatch.UI
                 case Page.Clothes:
                 case Page.Tint:
                 case Page.Picture:
+                case Page.Ride:
                     RefreshGearPage();
+                    break;
+                case Page.Curling:
+                    RefreshCurling();
+                    break;
+                case Page.Shop:
+                    RefreshShop();
                     break;
             }
 
@@ -583,16 +609,19 @@ namespace Shredsquatch.UI
             _builder.Append('x').Append(progress.BestCombo).Append('\n');
             _builder.Append(progress.TotalRuns).Append('\n');
             _builder.Append(UiText.Tenths(progress.TotalDistance)).Append(" km\n");
-            _builder.Append(UiText.Number(progress.TotalCoins)).Append('\n');
+            _builder.Append(UiText.Number(progress.Purse)).Append('\n');
             AppendAchievementCount(_builder);
             view.SetText(MenuLayout.TitleRecordValues, _builder.ToString());
 
-            view.SetText(MenuLayout.TitleNextUnlock, gm.RunCutShort ? RunEndText.CutShort : progress.TryGetNextUnlock(out DistanceUnlock next)
+            view.SetText(MenuLayout.TitleNextUnlock, gm.RunCutShort ? RunEndText.CutShort
+                : BikeShopText.SaysCanBuy(progress) ? BikeShopText.CanBuy
+                : progress.TryGetNextUnlock(out DistanceUnlock next)
                 ? "NEXT UNLOCK: " + next.Description + " at " + UiText.Whole(next.DistanceKm) + " km"
                 : "Everything unlocked. The mountain is yours.");
 
             RefreshBoard(view);
             RefreshMode();
+            RefreshTitleRide();
         }
 
         private void AppendAchievementCount(StringBuilder builder)
@@ -682,7 +711,7 @@ namespace Shredsquatch.UI
             return mode switch
             {
                 GameMode.Avalanche => "Boulders roll down from behind. Watch the warnings and get out of their line.",
-                GameMode.Storm => "A blizzard: you can barely see, and gusts shove you sideways.",
+                GameMode.Storm => "A blizzard: you can barely see, and the wind pushes you. Steer into it.",
                 GameMode.Ghost => GhostText.Hint(gm.BestTapeFor(_difficulty) != null),
                 GameMode.Rescue => RescueText.Hint,
                 _ => "The mountain, the tricks, and something that wants to catch you."
@@ -780,7 +809,11 @@ namespace Shredsquatch.UI
             {
                 _builder.Append("\n...and ").Append(_runAchievements.Count - shownAchievements).Append(" more");
             }
-            if (!rescue && result.Unlocks.Count == 0 && _runAchievements.Count == 0
+            if (!rescue && result.Unlocks.Count == 0 && _runAchievements.Count == 0 && BikeShopText.SaysCanBuy(gm.Progress))
+            {
+                _builder.Append('\n').Append(BikeShopText.CanBuyResults);
+            }
+            else if (!rescue && result.Unlocks.Count == 0 && _runAchievements.Count == 0
                 && gm.Progress.TryGetNextUnlock(out DistanceUnlock next))
             {
                 _builder.Append("\nNext unlock at ").Append(UiText.Whole(next.DistanceKm)).Append(" km:\n").Append(next.Description);
@@ -1068,6 +1101,7 @@ namespace Shredsquatch.UI
         private bool WatchPageHidden(GameManager gm)
         {
             if (!WebPage.TakeHidden()) return false;
+            if (_screen == Page.Curling && CurlingDirector.Instance != null) CurlingDirector.Instance.LookAway();
             if (_screen != Page.None || gm.CurrentState != GameState.Playing) return false;
 
             PauseRun(gm);
@@ -1094,8 +1128,11 @@ namespace Shredsquatch.UI
             SetControlHint(Page.Gear, MenuLayout.GearNavHint, TouchText.GearNav, touch);
             SetControlHint(Page.Hat, MenuLayout.HatNavHint, TouchText.HatNav, touch);
             SetControlHint(Page.Clothes, MenuLayout.ClothesNavHint, TouchText.ClothesNav, touch);
+            SetControlHint(Page.Ride, MenuLayout.RideNavHint, TouchText.RideNav, touch);
+            SetControlHint(Page.Shop, MenuLayout.ShopNavHint, TouchText.ShopNav, touch);
             SetControlHint(Page.Tint, MenuLayout.TintNavHint, TouchText.TintNav, touch);
             SetControlHint(Page.Picture, MenuLayout.PicNavHint, TouchText.PictureNav, touch);
+            SetControlHint(Page.Curling, MenuLayout.CurlNavHint, TouchText.CurlingNav, touch);
         }
 
         private void SetControlHint(Page page, string id, string touchText, bool touch)
@@ -1354,6 +1391,13 @@ namespace Shredsquatch.UI
                 return;
             }
 
+            // Played on the page itself: a direction is held to point with, and SPACE to throw
+            if (_screen == Page.Curling)
+            {
+                UpdateCurling(gm, keyboard, gamepad, pausePressed, now);
+                return;
+            }
+
             if (now < _inputLockedUntil) return;
 
             bool back = pausePressed || (gamepad != null && gamepad.buttonEast.wasPressedThisFrame);
@@ -1419,7 +1463,7 @@ namespace Shredsquatch.UI
             {
                 if (up) MoveSelection(-1);
                 else if (down) MoveSelection(1);
-                if (horizontal != 0) Adjust(CurrentItem(), horizontal, false, _stepIsRepeat);
+                if (horizontal != 0 && _screen != Page.Shop) Adjust(CurrentItem(), horizontal, false, _stepIsRepeat);
             }
 
             if (confirm) Activate(CurrentItem());
@@ -1599,7 +1643,11 @@ namespace Shredsquatch.UI
                 case Page.Clothes:
                 case Page.Tint:
                 case Page.Picture:
+                case Page.Ride:
                     BackFromGear();
+                    break;
+                case Page.Shop:
+                    LeaveShop(gm);
                     break;
                 case Page.Pause:
                     PlayUi(SoundId.UiPause);
@@ -1623,7 +1671,7 @@ namespace Shredsquatch.UI
         {
             if (string.IsNullOrEmpty(id)) return;
             GameManager gm = GameManager.Instance;
-            if (gm == null) return;
+            if (gm == null || ActivateCurling(id)) return;
 
             switch (id)
             {
@@ -1686,7 +1734,7 @@ namespace Shredsquatch.UI
                     LeaveDisplay();
                     break;
                 default:
-                    if (ActivateGear(id)) break;
+                    if (ActivateShop(gm, id) || ActivateGear(id)) break;
                     // A settings row: confirming nudges it up, wrapping at the top
                     Adjust(id, 1, true);
                     break;

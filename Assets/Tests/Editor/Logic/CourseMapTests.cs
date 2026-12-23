@@ -19,14 +19,14 @@ namespace Shredsquatch.Tests.Editor
 
         private static readonly CourseSection[] HighCountry =
         {
-            CourseSection.Town, CourseSection.Glacier, CourseSection.Boulders, CourseSection.Couloir, CourseSection.TreeLine,
-            CourseSection.Cliffs, CourseSection.TrickPark, CourseSection.Lodge, CourseSection.Moguls
+            CourseSection.Town, CourseSection.Glacier, CourseSection.Boulders, CourseSection.Lake, CourseSection.Couloir,
+            CourseSection.TreeLine, CourseSection.Cliffs, CourseSection.TrickPark, CourseSection.Lodge, CourseSection.Moguls
         };
 
         // ---- Sections and the cycle ----------------------------------------------------------
 
         [Test]
-        public void Cycle_IsTheNineSectionsInOrder()
+        public void Cycle_IsTheTenSectionsInOrder()
         {
             Assert.AreEqual(GlacierLayout.StartZ, CourseMap.HighCountryZ, "the first cycle starts where the first town does");
             Assert.AreEqual(9000.0, CourseMap.HighCountryZ, "the town at 9 km");
@@ -35,8 +35,9 @@ namespace Shredsquatch.Tests.Editor
             var table = new (CourseSection section, double offset, double length)[]
             {
                 (CourseSection.Town, 0, 1200), (CourseSection.Glacier, 1200, 1440), (CourseSection.Boulders, 2640, 1000),
-                (CourseSection.Couloir, 3640, 1400), (CourseSection.TreeLine, 5040, 1400), (CourseSection.Cliffs, 6440, 1200),
-                (CourseSection.TrickPark, 7640, 800), (CourseSection.Lodge, 8440, 720), (CourseSection.Moguls, 9160, 1200)
+                (CourseSection.Lake, 3640, 1280), (CourseSection.Couloir, 4920, 1400), (CourseSection.TreeLine, 6320, 1400),
+                (CourseSection.Cliffs, 7720, 1200), (CourseSection.TrickPark, 8920, 800), (CourseSection.Lodge, 9720, 720),
+                (CourseSection.Moguls, 10440, 1200)
             };
             Assert.AreEqual(table.Length, CourseMap.SectionsPerCycle);
             for (int i = 0; i < table.Length; i++)
@@ -48,7 +49,7 @@ namespace Shredsquatch.Tests.Editor
                 Assert.AreEqual(i, CourseMap.OrderOf(section), $"{section} order");
                 Assert.AreEqual(section, CourseMap.SectionInOrder(i));
             }
-            Assert.AreEqual(10360.0, CourseMap.CycleLength);
+            Assert.AreEqual(11640.0, CourseMap.CycleLength);
             Assert.AreEqual(-1, CourseMap.OrderOf(CourseSection.Mountain));
             Assert.AreEqual(double.PositiveInfinity, CourseMap.LengthOf(CourseSection.Mountain));
         }
@@ -61,7 +62,7 @@ namespace Shredsquatch.Tests.Editor
             {
                 (CourseSection.Mountain, 0), (CourseSection.Glacier, 1), (CourseSection.Couloir, 2), (CourseSection.TreeLine, 3),
                 (CourseSection.Moguls, 4), (CourseSection.Town, 5), (CourseSection.Boulders, 6), (CourseSection.Cliffs, 7),
-                (CourseSection.TrickPark, 8), (CourseSection.Lodge, 9)
+                (CourseSection.TrickPark, 8), (CourseSection.Lodge, 9), (CourseSection.Lake, 10)
             };
             foreach (var (section, number) in numbers) Assert.AreEqual(number, (int)section, section.ToString());
             Assert.AreEqual(numbers.Length, Enum.GetValues(typeof(CourseSection)).Length);
@@ -70,17 +71,17 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void AnAlpineLodge_StandsJustPastAHundredKilometres()
         {
-            // The run starts at z 0. Lodges: the first at 17,440 m, then one every cycle
-            Assert.AreEqual(17440.0, CourseMap.SectionStart(CourseSection.Lodge, 0));
+            // The run starts at z 0. Lodges: the first at 18,720 m, then one every cycle
+            Assert.AreEqual(18720.0, CourseMap.SectionStart(CourseSection.Lodge, 0));
             int found = 0;
             for (int cycle = 0; cycle < 12; cycle++)
             {
                 double start = CourseMap.SectionStart(CourseSection.Lodge, cycle);
-                Assert.AreEqual(17440.0 + 10360.0 * cycle, start, 1e-9);
+                Assert.AreEqual(18720.0 + 11640.0 * cycle, start, 1e-9);
                 if (start >= 100000 && CourseMap.SectionEnd(CourseSection.Lodge, cycle) <= 101500) found++;
             }
             Assert.AreEqual(1, found, "one lodge lies whole between 100 and 101.5 km");
-            Assert.AreEqual(100320.0, CourseMap.SectionStart(CourseSection.Lodge, 8));
+            Assert.AreEqual(100200.0, CourseMap.SectionStart(CourseSection.Lodge, 7));
         }
 
         [Test]
@@ -94,6 +95,7 @@ namespace Shredsquatch.Tests.Editor
                 (CourseSection.Town, dressed | SectionFlags.NoCoins | SectionFlags.NoRollers | SectionFlags.NoProps | SectionFlags.Built),
                 (CourseSection.Glacier, SectionFlags.None),
                 (CourseSection.Boulders, dressed | SectionFlags.NoCoins | SectionFlags.NoRollers | SectionFlags.OwnGround),
+                (CourseSection.Lake, walled),
                 (CourseSection.Couloir, walled),
                 (CourseSection.TreeLine, dressed | SectionFlags.NoCoins | SectionFlags.NoProps),
                 (CourseSection.Cliffs, walled),
@@ -122,7 +124,7 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void AnyHasFlag_SeesASectionThatOnlyReachesIn()
         {
-            double c0 = CourseMap.SectionStart(CourseSection.Couloir, 0), m1 = CourseMap.SectionEnd(CourseSection.Moguls, 0);
+            double l0 = CourseMap.SectionStart(CourseSection.Lake, 0), m1 = CourseMap.SectionEnd(CourseSection.Moguls, 0);
             double b0 = CourseMap.SectionStart(CourseSection.Boulders, 0);
             Assert.IsFalse(CourseMap.AnyHasFlag(b0 - 300, b0 - 1, SectionFlags.OwnGround), "the glacier");
             Assert.IsTrue(CourseMap.AnyHasFlag(b0 - 300, b0 + 1, SectionFlags.OwnGround), "a metre of the boulder field");
@@ -131,8 +133,8 @@ namespace Shredsquatch.Tests.Editor
             Assert.IsTrue(CourseMap.AnyHasFlag(8000, 9000, SectionFlags.Built), "the first town from the mountain");
             Assert.IsFalse(CourseMap.AnyHasFlag(8000, 8999, SectionFlags.Built), "the mountain");
             Assert.IsTrue(CourseMap.AnyHasFlag(0, 1e6, SectionFlags.Built));
-            Assert.IsFalse(CourseMap.HasFlagAt(c0 - 1e-6, SectionFlags.NoProps), "the boulder field's last metre");
-            Assert.IsTrue(CourseMap.HasFlagAt(c0, SectionFlags.NoProps), "the couloir's first");
+            Assert.IsFalse(CourseMap.HasFlagAt(l0 - 1e-6, SectionFlags.NoProps), "the boulder field's last metre");
+            Assert.IsTrue(CourseMap.HasFlagAt(l0, SectionFlags.NoProps), "the lake's first");
         }
 
         [Test]
@@ -144,14 +146,15 @@ namespace Shredsquatch.Tests.Editor
                 (9000, CourseSection.Town, 0), (10199.999, CourseSection.Town, 0),
                 (10200, CourseSection.Glacier, 0), (11639.999, CourseSection.Glacier, 0),
                 (11640, CourseSection.Boulders, 0), (12639.999, CourseSection.Boulders, 0),
-                (12640, CourseSection.Couloir, 0), (14039.999, CourseSection.Couloir, 0),
-                (14040, CourseSection.TreeLine, 0), (15439.999, CourseSection.TreeLine, 0),
-                (15440, CourseSection.Cliffs, 0), (16639.999, CourseSection.Cliffs, 0),
-                (16640, CourseSection.TrickPark, 0), (17439.999, CourseSection.TrickPark, 0),
-                (17440, CourseSection.Lodge, 0), (18159.999, CourseSection.Lodge, 0),
-                (18160, CourseSection.Moguls, 0), (19359.999, CourseSection.Moguls, 0),
-                (19360, CourseSection.Town, 1), (20560, CourseSection.Glacier, 1), (23000, CourseSection.Couloir, 1),
-                (9000 + 7 * 10360 + 5500, CourseSection.TreeLine, 7)
+                (12640, CourseSection.Lake, 0), (13919.999, CourseSection.Lake, 0),
+                (13920, CourseSection.Couloir, 0), (15319.999, CourseSection.Couloir, 0),
+                (15320, CourseSection.TreeLine, 0), (16719.999, CourseSection.TreeLine, 0),
+                (16720, CourseSection.Cliffs, 0), (17919.999, CourseSection.Cliffs, 0),
+                (17920, CourseSection.TrickPark, 0), (18719.999, CourseSection.TrickPark, 0),
+                (18720, CourseSection.Lodge, 0), (19439.999, CourseSection.Lodge, 0),
+                (19440, CourseSection.Moguls, 0), (20639.999, CourseSection.Moguls, 0),
+                (20640, CourseSection.Town, 1), (21840, CourseSection.Glacier, 1), (24280, CourseSection.Lake, 1), (25560, CourseSection.Couloir, 1),
+                (9000 + 7 * 11640 + 6800, CourseSection.TreeLine, 7)
             };
 
             foreach (var row in table)
@@ -162,7 +165,7 @@ namespace Shredsquatch.Tests.Editor
             }
 
             Assert.AreEqual(9000.0, CourseMap.CycleStart(0));
-            Assert.AreEqual(19360.0, CourseMap.CycleStart(1));
+            Assert.AreEqual(20640.0, CourseMap.CycleStart(1));
         }
 
         [Test]
@@ -306,6 +309,8 @@ namespace Shredsquatch.Tests.Editor
                 Assert.AreEqual(0.20, CourseMap.Grade(c + CourseMap.TownOffset + 600), 1e-12, "town");
                 Assert.AreEqual(0.23, CourseMap.Grade(c + CourseMap.GlacierOffset + 500), "glacier");
                 Assert.AreEqual(0.22, CourseMap.Grade(c + CourseMap.BouldersOffset + 500), 1e-12, "boulder field");
+                Assert.AreEqual(0.04, CourseMap.Grade(c + CourseMap.LakeOffset + 120), 1e-12, "the frozen lake from the end of its entry");
+                Assert.AreEqual(0.04, CourseMap.Grade(c + CourseMap.LakeOffset + 1160), 1e-12, "the frozen lake to its exit");
                 Assert.AreEqual(0.42, CourseMap.Grade(c + CourseMap.CouloirOffset + 600), 1e-12, "couloir floor");
                 Assert.AreEqual(0.23, CourseMap.Grade(c + CourseMap.TreeLineOffset + 700), 1e-12, "tree line");
                 Assert.AreEqual(0.45, CourseMap.Grade(c + CourseMap.CliffsOffset + 600), 1e-12, "cliffs");
@@ -322,11 +327,12 @@ namespace Shredsquatch.Tests.Editor
                 lowest = Math.Min(lowest, g);
                 highest = Math.Max(highest, g);
             }
-            Assert.AreEqual(0.08, lowest, 1e-12, "never gentler than the Alpine Lodge's floor");
+            Assert.AreEqual(0.04, lowest, 1e-12, "never gentler than the frozen lake, which still starts a stopped rider");
             Assert.That(highest, Is.InRange(0.45, 0.47), "the couloir's entry is the steepest base slope (0.458)");
             for (double z = -1000; z < CourseMap.SectionStart(CourseSection.TrickPark, 0); z += 0.5)
             {
-                Assert.GreaterOrEqual(CourseMap.Grade(z), 0.15 - 1e-12, $"and down to the first trick park never gentler than the bunny slope ({z})");
+                if (CourseMap.SectionAt(z) == CourseSection.Lake) continue;
+                Assert.GreaterOrEqual(CourseMap.Grade(z), 0.15 - 1e-12, $"and but for the lake never gentler than the bunny slope down to the first trick park ({z})");
             }
         }
 
@@ -353,11 +359,11 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(90.0, CourseMap.Drop(600), 1e-9);
             Assert.AreEqual(261.0, CourseMap.Drop(1500), 1e-9);
             Assert.AreEqual(1986.0, CourseMap.Drop(9000), 1e-9);
-            Assert.AreEqual(4660.05, CourseMap.Drop(19360), 1e-6);
+            Assert.AreEqual(4734.05, CourseMap.Drop(20640), 1e-6);
             for (int cycle = 0; cycle < 50; cycle++)
             {
                 double fall = CourseMap.Drop(CourseMap.CycleStart(cycle + 1)) - CourseMap.Drop(CourseMap.CycleStart(cycle));
-                Assert.AreEqual(2674.05, fall, 1e-6, $"cycle {cycle} drops the same as every other");
+                Assert.AreEqual(2748.05, fall, 1e-6, $"cycle {cycle} drops the same as every other");
             }
         }
 
@@ -370,8 +376,9 @@ namespace Shredsquatch.Tests.Editor
                 double c = CourseMap.CycleStart(cycle);
                 var ramps = new (double start, double end, double entry, double exit)[]
                 {
-                    (0, 1200, 150, 100), (1200, 2640, 0, 0), (2640, 3640, 80, 80), (3640, 5040, 200, 160), (5040, 6440, 120, 100),
-                    (6440, 7640, 160, 160), (7640, 8440, 100, 80), (8440, 9160, 100, 100), (9160, 10360, 80, 80)
+                    (0, 1200, 150, 100), (1200, 2640, 0, 0), (2640, 3640, 80, 80), (3640, 4920, 120, 120),
+                    (4920, 6320, 200, 160), (6320, 7720, 120, 100), (7720, 8920, 160, 160), (8920, 9720, 100, 80),
+                    (9720, 10440, 100, 100), (10440, 11640, 80, 80)
                 };
                 foreach (var (start, end, entry, exit) in ramps)
                 {
@@ -430,6 +437,9 @@ namespace Shredsquatch.Tests.Editor
                                 break;
                             case CourseSection.Boulders:
                                 Assert.AreEqual(CourseMap.BoulderHeight(seed, span.Cycle, x, v), h, 1e-9, $"boulder field at ({x}, {z})");
+                                break;
+                            case CourseSection.Lake:
+                                Assert.AreEqual(CourseMap.LakePointHeight(x, v), h, $"lake at ({x}, {z})");
                                 break;
                             case CourseSection.Cliffs:
                                 Assert.AreEqual(CourseMap.CliffTerraceHeight(seed, span.Cycle, x, v), h, 1e-9, $"cliffs at ({x}, {z})");

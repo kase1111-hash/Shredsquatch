@@ -177,6 +177,7 @@ namespace Shredsquatch.Terrain
             if (GameManager.Instance?.CurrentState == GameState.Playing)
             {
                 UpdateChunks();
+                Fences_Continue();
 
                 // A frame that built a chunk has paid enough; its edge trees and the course
                 // dressing's leftover work wait for the next
@@ -189,6 +190,8 @@ namespace Shredsquatch.Terrain
                     Sections_Continue();
                     RailLines_Continue();
                     Crags_Continue();
+                    AFrames_Continue();
+                    Belts_Continue();
                 }
             }
         }
@@ -364,6 +367,8 @@ namespace Shredsquatch.Terrain
                 Sections_Add(chunk, coord);
                 RailLines_AddChunk(chunk, coord);
                 Crags_AddChunk(chunk, coord);
+                AFrames_AddChunk(chunk, coord);
+                Belts_AddChunk(chunk, coord);
             }
             catch (System.Exception ex)
             {
@@ -595,8 +600,9 @@ namespace Shredsquatch.Terrain
 
         /// <summary>
         /// The coins of the course's trails that stand in this chunk (TerrainFeatures.CoinTrailsInRect):
-        /// down the middle of the couloir's gully floors and along the tree line's tunnels, CoinLift
-        /// over the snow as drawn, each kept off reserved ground and noted as a coin spot. Hash placed,
+        /// down the middle of the couloir's gully floors, along the tree line's tunnels and across the frozen
+        /// lake, CoinLift over the snow as drawn, each kept off reserved ground (all but the lake's, which is
+        /// all reserved and lays its own) and noted as a coin spot. Hash placed,
         /// after every draw from the seeded stream, so nothing else moves.
         /// </summary>
         private void SpawnCoinTrails(TerrainChunk chunk, Vector2Int coord)
@@ -616,7 +622,7 @@ namespace Shredsquatch.Terrain
                 {
                     float x = (float)(_trailCoins[i].X - originX);
                     float z = (float)(_trailCoins[i].Z - originZ);
-                    if (IsReserved(chunk, x, z)) continue;
+                    if (CourseMap.SectionAt(_trailCoins[i].Z) == CourseSection.Lake ? !LakeLayout.On(_features) : IsReserved(chunk, x, z)) continue;
 
                     var localPos = new Vector3(x, chunk.SampleSurfaceHeight(x, z) + Constants.Powerup.CoinLift, z);
                     chunk.SpawnObject(_coinPrefab, localPos, Quaternion.identity, Vector3.one);
@@ -1035,7 +1041,10 @@ namespace Shredsquatch.Terrain
                 Ws0_ForgetSlalom(chunk);
                 Sections_Forget(chunk);
                 RailLines_ForgetChunk(chunk);
+                Fences_ForgetChunk(chunk);
                 Crags_ForgetChunk(chunk);
+                AFrames_ForgetChunk(chunk);
+                Belts_ForgetChunk(chunk);
                 chunk.Clear();
                 Destroy(chunk.gameObject);
                 _chunks.Remove(coord);

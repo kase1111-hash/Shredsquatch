@@ -8,8 +8,8 @@ namespace Shredsquatch.Npc
     /// Who is where in an Alpine Lodge: guests by the doors, at the front desk and the hearth, before the shops
     /// and the guest rooms' porches, round the two fires, in and by the hot tub, in the queue for the coffee
     /// bar and out on the terrace. The places are given in the plan's own frame and mirrored with it; each is
-    /// checked against the plan, so nobody stands in a wall, on a line to grind, over a coin or on the mat at the
-    /// counter. Pure functions of the plan. (Whoever serves behind the counter is part of the building.)
+    /// checked against the plan, so nobody stands in a wall, on a line to grind, over a coin or on either of the mats at the
+    /// counter and the bike shop. Pure functions of the plan. (Whoever serves behind the counter is part of the building.)
     /// </summary>
     public static class LodgePeopleLayout
     {
@@ -106,9 +106,12 @@ namespace Shredsquatch.Npc
             At(8.9, 556.8, 9, 566, PersonActivity.Queue, PersonCast.Kid, 0.85),
             At(8.9, 555, 9, 566, PersonActivity.Queue, PersonCast.Lodge, 0.75),
             At(8.9, 553.2, 9, 566, PersonActivity.Queue, PersonCast.Lodge, 0.5),
-            At(-8.6, 572, -8.5, 574, PersonActivity.Chat),
-            At(-8.5, 573.9, -8.6, 572, PersonActivity.Chat),
-            At(-8.6, 578, -2, 570, PersonActivity.Stand, PersonCast.Kid, 0.8),
+            At(-8.8, 598, -8.7, 600, PersonActivity.Chat),
+            At(-8.7, 599.9, -8.8, 598, PersonActivity.Chat),
+            At(-8.8, 604, -2, 596, PersonActivity.Stand, PersonCast.Kid, 0.8),
+
+            // Whoever looks after the snow bikes, just past their mat
+            At(-9.2, 592.6, -4, 584, PersonActivity.Keeper, PersonCast.Shopkeeper),
 
             // The terrace on the way out
             At(15.5, 640, 10, 632, PersonActivity.Stand),
@@ -209,7 +212,7 @@ namespace Shredsquatch.Npc
             }
         }
 
-        // A place on the open floor: nothing solid, no line, no coin near, and not the mat at the counter. x from the
+        // A place on the open floor: nothing solid, no line, no coin near, and not the mat at the counter or the bike shop's. x from the
         // lane's centre, mirrored as the plan is; within a hop of where LookAround looked
         private static bool Clear(LodgePlan plan, double x, double v)
         {
@@ -233,6 +236,7 @@ namespace Shredsquatch.Npc
                 if ((coin.X - x) * (coin.X - x) + (coin.V - v) * (coin.V - v) < CoinClear * CoinClear) return false;
             }
             double inner = x * plan.Side;
+            if (inner > LodgePlan.BikeMatOuter - 1 && inner < LodgePlan.BikeMatInner + 1 && v > LodgePlan.BikeMatV0 - 4 && v < LodgePlan.BikeMatV1 + 1) return false;
             return !(inner > LodgePlan.MatInner - 1 && inner < LodgePlan.MatOuter + 1 && v > LodgePlan.MatV0 - 4 && v < LodgePlan.MatV1 + 2);
         }
 

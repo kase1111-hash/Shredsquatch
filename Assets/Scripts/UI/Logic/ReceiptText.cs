@@ -86,6 +86,11 @@ namespace Shredsquatch.UI
             Count(labels, values, "Rescue score", run.RescueScore);
             if (run.Towing) Add(labels, values, "Short of the lodge", UiText.Number((int)System.Math.Ceiling(run.RescueMetresLeft)) + " m");
 
+            Count(labels, values, "Hockey games crossed", run.TimesFrom(ScoreSource.HockeyPass));
+            Count(labels, values, "Hockey goals", run.TimesFrom(ScoreSource.HockeyGoal));
+            Count(labels, values, "Curling games", run.TimesFrom(ScoreSource.Curling));
+            Count(labels, values, "Curling wins", run.CurlingWins);
+
             Count(labels, values, "Cars jumped", run.TimesFrom(ScoreSource.CarHop));
             Count(labels, values, "Plows jumped", run.TimesFrom(ScoreSource.PlowHop));
             Count(labels, values, "Chairs hopped", run.TimesFrom(ScoreSource.ChairHop));
@@ -110,6 +115,7 @@ namespace Shredsquatch.UI
             Count(labels, values, "Sweats worked up", run.TimesFrom(ScoreSource.Sweat));
             Count(labels, values, "Odds and ends", run.TimesFrom(ScoreSource.Other));
 
+            Count(labels, values, "Spent on a snow bike", run.BikePrice);
             // The one just bought has its line at the top
             if (run.Coffees > 1) Count(labels, values, "Coffees so far", run.Coffees);
             if (run.MaxSpeed > 0f) Add(labels, values, "Top speed", UiText.Whole(run.MaxSpeed) + " km/h");

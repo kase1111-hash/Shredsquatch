@@ -4,7 +4,7 @@ using Shredsquatch.Terrain;
 namespace Shredsquatch.Npc
 {
     /// <summary>
-    /// One rider's way round a crag on open snow. A crag comes to a point uphill, so the choice of side
+    /// One rider's way round a crag, or an A-frame cabin, on open snow. A crag comes to a point uphill, so the choice of side
     /// is made once, well above it, and kept until the rider is past: judged again every frame, a rider
     /// swinging across the point would change its mind and run into it. Course space, plain state,
     /// no engine.
@@ -38,19 +38,26 @@ namespace Shredsquatch.Npc
             if (Active && z < _z - 1) return;
 
             // Straight below, it goes round on the side it is on
-            Active = CragLayout.TryWayRound(seed, features, x, z, x, z + Look, out _x, out _z);
+            Active = TryWayRound(seed, features, x, z, x, z + Look, out _x, out _z);
             if (Active) return;
 
             // Straight below is free, but the turn it is in would swing it into one: it rides straight on past
             double reach = 1.5 * lookAhead;
-            if (CragLayout.TryWayRound(seed, features, x, z, x + Math.Tan(heading) * reach, z + reach, out _, out _z))
+            if (TryWayRound(seed, features, x, z, x + Math.Tan(heading) * reach, z + reach, out _, out _z))
             {
                 _x = x;
                 Active = true;
                 return;
             }
 
-            Active = CragLayout.TryWayRound(seed, features, x, z, homeX, z + Look, out _x, out _z);
+            Active = TryWayRound(seed, features, x, z, homeX, z + Look, out _x, out _z);
+        }
+
+        // A crag first, then an A-frame cabin
+        private static bool TryWayRound(int seed, TerrainFeatureSettings features, double fromX, double fromZ, double toX, double toZ, out double x, out double z)
+        {
+            return CragLayout.TryWayRound(seed, features, fromX, fromZ, toX, toZ, out x, out z)
+                || AFrameLayout.TryWayRound(seed, features, fromX, fromZ, toX, toZ, out x, out z);
         }
 
         /// <summary>The heading for the place the detour goes by, from course (x, z).</summary>

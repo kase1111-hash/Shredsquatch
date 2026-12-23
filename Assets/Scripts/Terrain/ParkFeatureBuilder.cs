@@ -1061,7 +1061,8 @@ namespace Shredsquatch.Terrain
             // Those rows sit up to 55 m apart past the lip, and a lodge keeps park lines off only
             // 37.6 m down the slope, so one can stand between them; riders also land anywhere in
             // the fan. So the whole landing, as TryBuildKicker reserves it, keeps
-            // CabinLandingMargin off every cabin's and lodge's solid parts, and off every crag.
+            // CabinLandingMargin off every cabin's and lodge's solid parts, and off every crag and A-frame, and never
+            // reaches a snow belt.
             if (IsKicker(piece))
             {
                 Vector2 lip = entry + dir * foot;
@@ -1073,6 +1074,8 @@ namespace Shredsquatch.Terrain
                 SetLandingCorner(in ctx, 3, far - right * landing.HalfWidthEnd);
                 if (StructureLayout.MeetsSolid(ctx.Seed, ctx.Settings, _landingCorners, StructureLayout.CabinLandingMargin)) return false;
                 if (CragLayout.Meets(ctx.Seed, ctx.Settings, _landingCorners, StructureLayout.CabinLandingMargin)) return false;
+                if (AFrameLayout.Meets(ctx.Seed, ctx.Settings, _landingCorners, StructureLayout.CabinLandingMargin)) return false;
+                if (SnowBeltLayout.Meets(ctx.Seed, ctx.Settings, _landingCorners, 0)) return false;
             }
 
             return true;

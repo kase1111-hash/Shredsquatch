@@ -126,13 +126,14 @@ namespace Shredsquatch.Terrain
 
         /// <summary>
         /// How icy the slope is at (x, z): 0 (snow) to 1 (bare ice). The same all the way across on the
-        /// glacier's own ice field; in the boulder field, whatever its creeks say (BoulderFieldLayout.IceAt:
-        /// 0 or 1, cell by cell). 0 everywhere else, and when the glacier is off.
+        /// glacier's own ice field; in the boulder field, whatever its creeks say (BoulderFieldLayout.IceAt), and
+        /// on the frozen lake, whatever its plan says (LakeLayout.IceAt): 0 or 1, cell by cell. 0 everywhere else,
+        /// and when the glacier is off.
         /// </summary>
         public static double IceAmount(int seed, TerrainFeatureSettings s, double x, double z)
         {
             if (!Enabled(s) || z < StartZ) return 0;
-            if (IceVariesAcross(s, z)) return BoulderFieldLayout.IceAt(seed, x, z);
+            if (IceVariesAcross(s, z)) return CourseMap.SectionAt(z) == CourseSection.Lake ? LakeLayout.IceAt(seed, x, z) : BoulderFieldLayout.IceAt(seed, x, z);
 
             int band = BandOf(z);
             double start = FieldStart(band);
@@ -143,12 +144,14 @@ namespace Shredsquatch.Terrain
         }
 
         /// <summary>
-        /// True where the ice at z depends on x (the boulder field, whose creeks are ice). Elsewhere
+        /// True where the ice at z depends on x (the boulder field, whose creeks are ice, and the frozen lake). Elsewhere
         /// IceAmount is the same for every x, so a row of points need ask it only once.
         /// </summary>
         public static bool IceVariesAcross(TerrainFeatureSettings s, double z)
         {
-            return s != null && s.Sections && CourseMap.SectionAt(z) == CourseSection.Boulders;
+            if (s == null || !s.Sections) return false;
+            CourseSection section = CourseMap.SectionAt(z);
+            return section == CourseSection.Boulders || section == CourseSection.Lake;
         }
 
         /// <summary>True where the surface is ice rather than snow (drawn as ice, slippery to ride).</summary>

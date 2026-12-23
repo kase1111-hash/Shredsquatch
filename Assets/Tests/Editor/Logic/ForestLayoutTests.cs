@@ -474,14 +474,15 @@ namespace Shredsquatch.Tests.Editor
             Assert.IsTrue(ForestLayout.InCourseSection(9500), "the town");
             Assert.IsFalse(ForestLayout.InCourseSection(10700), "the glacier");
             Assert.IsTrue(ForestLayout.InCourseSection(11700), "the boulder field");
-            Assert.IsTrue(ForestLayout.InCourseSection(12700), "the couloir");
-            Assert.IsTrue(ForestLayout.InCourseSection(14600), "the tree line");
-            Assert.IsTrue(ForestLayout.InCourseSection(16000), "the cliffs");
-            Assert.IsTrue(ForestLayout.InCourseSection(17000), "the trick park");
-            Assert.IsTrue(ForestLayout.InCourseSection(17800), "the Alpine Lodge");
-            Assert.IsTrue(ForestLayout.InCourseSection(18300), "the moguls");
-            Assert.IsTrue(ForestLayout.InCourseSection(19400), "the next cycle's town");
-            Assert.IsFalse(ForestLayout.InCourseSection(20600), "the next cycle's glacier");
+            Assert.IsTrue(ForestLayout.InCourseSection(13200), "the frozen lake");
+            Assert.IsTrue(ForestLayout.InCourseSection(14000), "the couloir");
+            Assert.IsTrue(ForestLayout.InCourseSection(15900), "the tree line");
+            Assert.IsTrue(ForestLayout.InCourseSection(17300), "the cliffs");
+            Assert.IsTrue(ForestLayout.InCourseSection(18300), "the trick park");
+            Assert.IsTrue(ForestLayout.InCourseSection(19100), "the Alpine Lodge");
+            Assert.IsTrue(ForestLayout.InCourseSection(19600), "the moguls");
+            Assert.IsTrue(ForestLayout.InCourseSection(20700), "the next cycle's town");
+            Assert.IsFalse(ForestLayout.InCourseSection(21900), "the next cycle's glacier");
             Assert.IsFalse(ForestLayout.InCourseSection(5000), "the mountain");
 
             // Thick groves everywhere, from the extreme slopes down through the first cycle: not a
@@ -490,7 +491,7 @@ namespace Shredsquatch.Tests.Editor
             int above = 0;
             foreach (int seed in Seeds)
             {
-                for (int cz = 31; cz <= 76; cz++)
+                for (int cz = 31; cz <= 81; cz++)
                 {
                     for (int cx = -4; cx <= 4; cx++)
                     {

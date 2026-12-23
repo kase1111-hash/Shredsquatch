@@ -169,7 +169,7 @@ namespace Shredsquatch.Tests.Editor
                 var wind = new WindModel(seed);
                 for (int i = 0; i < 60 * 60; i++)
                 {
-                    wind.Step(Dt, 8f, 1f);
+                    wind.Step(Dt, 8f);
                     if (wind.Phase == GustPhase.Blowing && wind.Strength > 0.9f) break;
                 }
                 Assert.That(MathF.Abs(wind.Push()), Is.GreaterThan(1f), "a gust is blowing as the rider goes in");
@@ -182,7 +182,7 @@ namespace Shredsquatch.Tests.Editor
                 bool warned = false;
                 while (wind.Phase != GustPhase.Blowing && calm < 20f)
                 {
-                    wind.Step(Dt, 8f, 1f);
+                    wind.Step(Dt, 8f);
                     warned |= wind.WarningStarted;
                     calm += Dt;
                 }

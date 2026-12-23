@@ -13,7 +13,7 @@ namespace Shredsquatch.Terrain
     /// outside the section by z first, and answers for nothing when the settings are missing or switch the
     /// course's sections off.
     ///
-    /// SectionLayouts asks all four of these layouts at once and is part of TerrainFeatures.IsReserved
+    /// SectionLayouts asks all of these layouts at once and is part of TerrainFeatures.IsReserved
     /// and BlocksPark and of LiftLayout's own clear test: nothing here may ask any of those, nor
     /// the long rails' layout. The terrain's own rules (TerrainFeatures.IsReservedByTerrain), StructureLayout
     /// and TownLayout may be asked.

@@ -196,14 +196,19 @@ namespace Shredsquatch.Tests.PlayMode
         [UnityTest]
         public IEnumerator AGust_DiesAtTheDoor()
         {
+            // Feet on the snow: no gust starts on a rider in the air
+            var body = _player.GetComponent<CharacterController>();
+            body.height = 1.8f;
+            body.radius = 0.3f;
+            body.center = new Vector3(0f, 0.9f, 0f);
             var director = Make("StormDirector").AddComponent<StormDirector>();
             director.SetPlayer(_player);
             yield return null;
             _manager.StartRun(GameMode.Storm);
 
             int frames = 0;
-            while (Mathf.Abs(_physics.ExternalVelocity.x) < 2f && frames++ < 1800) yield return null;
-            Assert.GreaterOrEqual(Mathf.Abs(_physics.ExternalVelocity.x), 2f, "a gust is pushing");
+            while (Mathf.Abs(_physics.ExternalVelocity.x) < 1f && frames++ < 1800) yield return null;
+            Assert.GreaterOrEqual(Mathf.Abs(_physics.ExternalVelocity.x), 1f, "a gust is pushing: the steady wind alone never moves a standing rider that fast");
 
             GoIn();
             yield return Frames(32);
@@ -228,21 +233,23 @@ namespace Shredsquatch.Tests.PlayMode
             eye.AddComponent<Camera>();
             Make("Environment").AddComponent<EnvironmentController>();
             yield return Frames(3);
-            GameObject snowfall = GameObject.Find("Snowfall");
-            if (snowfall == null) Assert.Ignore("no snowfall without a lit shader");
-            var snow = snowfall.GetComponent<ParticleSystem>();
-            var drawn = snowfall.GetComponent<ParticleSystemRenderer>();
-            Assert.IsTrue(snow.emission.enabled && drawn.enabled, "it snows on the mountain");
+            Snowfall snow = Snowfall.Instance;
+            Assert.IsNotNull(snow, "the environment makes it");
+            Assert.IsNotNull(snow.Renderer, "its shader is there");
+            Assert.IsTrue(snow.Renderer.enabled && snow.Share == 1f, "it snows on the mountain");
 
             GoIn(IndoorKind.LowRoof);
-            yield return Frames(2);
-            Assert.IsFalse(snow.emission.enabled || drawn.enabled, "not under a low roof");
+            yield return Frames(4);
+            Assert.That(snow.Share, Is.InRange(0.01f, 0.99f), "it thins out on the way in");
+            yield return Frames(20);
+            Assert.AreEqual(0f, snow.Share);
+            Assert.IsFalse(snow.Renderer.enabled, "not under a low roof");
             _lodge.Kind = IndoorKind.HighRoof;
-            yield return Frames(2);
-            Assert.IsFalse(snow.emission.enabled || drawn.enabled, "nor a high one");
+            yield return Frames(20);
+            Assert.IsFalse(snow.Renderer.enabled, "nor a high one");
             _lodge.Kind = IndoorKind.OpenAir;
-            yield return Frames(2);
-            Assert.IsTrue(snow.emission.enabled && drawn.enabled, "in the open hall it does");
+            yield return Frames(20);
+            Assert.IsTrue(snow.Renderer.enabled && snow.Share == 1f, "in the open hall it does");
         }
 
         #region The building, the rider and the Sasquatch

@@ -10,6 +10,9 @@ namespace Shredsquatch.Art
         NoSkis,
 
         /// <summary>Boots and nothing else: no skis, poles, board or machine. For anyone standing, walking, sitting or lying (NpcStyle.OnFoot).</summary>
-        OnFoot
+        OnFoot,
+
+        /// <summary>Boots on ice skates (NpcArt.BuildSkater).</summary>
+        Skates
     }
 }

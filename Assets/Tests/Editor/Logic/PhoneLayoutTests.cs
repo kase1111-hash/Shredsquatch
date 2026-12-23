@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using Shredsquatch.Core;
+using Shredsquatch.Lake.Curling;
 using Shredsquatch.UI;
 using Shredsquatch.UI.Layout;
 
@@ -128,7 +129,8 @@ namespace Shredsquatch.Tests.Editor
                 MenuLayout.BuildReceipt(format), MenuLayout.BuildCredits(format),
                 MenuLayout.BuildGear(format), MenuLayout.BuildHat(format),
                 MenuLayout.BuildTint(format), MenuLayout.BuildPicture(format),
-                MenuLayout.BuildClothes(format)
+                MenuLayout.BuildClothes(format), MenuLayout.BuildCurling(format),
+                MenuLayout.BuildRide(format), MenuLayout.BuildShop(format)
             };
         }
 
@@ -143,7 +145,8 @@ namespace Shredsquatch.Tests.Editor
                 MenuLayout.BuildReceipt(format, phone), MenuLayout.BuildCredits(format, phone),
                 MenuLayout.BuildGear(format, phone), MenuLayout.BuildHat(format, phone),
                 MenuLayout.BuildTint(format, phone), MenuLayout.BuildPicture(format, phone),
-                MenuLayout.BuildClothes(format, phone)
+                MenuLayout.BuildClothes(format, phone), MenuLayout.BuildCurling(format, phone),
+                MenuLayout.BuildRide(format, phone), MenuLayout.BuildShop(format, phone)
             };
         }
 
@@ -171,8 +174,28 @@ namespace Shredsquatch.Tests.Editor
                 case "Clothes": return MenuLayout.ClothesItems;
                 case "Tint": return MenuLayout.TintItems;
                 case "Picture": return MenuLayout.PictureItems;
+                case "Curling": return MenuLayout.CurlItems;
+                case "Ride": return MenuLayout.RideItems;
+                case "Shop": return MenuLayout.ShopItems;
                 default: return MenuLayout.SettingsItems;
             }
+        }
+
+        /// <summary>
+        /// The curling's page is made of layers over the ice (the card, the game, the question, the score, the
+        /// wait, the count), of which one is up at a time: parts of two of them are never seen together.
+        /// CurlingPageLayoutTests holds the parts of each apart.
+        /// </summary>
+        private static bool TakeTurns(UiScreen menu, string a, string b)
+        {
+            return menu.Name == "Curling" && Layer(menu, a) != Layer(menu, b);
+        }
+
+        private static string Layer(UiScreen menu, string id)
+        {
+            UiNode node = menu.Find(id);
+            while (node.Parent != null) node = menu.Find(node.Parent);
+            return node.Id;
         }
 
         private static Dictionary<string, UiRect> Solve(UiScreen screen, Case c)
@@ -326,6 +349,9 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(Placement(MenuLayout.BuildTint()), Placement(wideMenus[9]));
             Assert.AreEqual(Placement(MenuLayout.BuildPicture()), Placement(wideMenus[10]));
             Assert.AreEqual(Placement(MenuLayout.BuildClothes()), Placement(wideMenus[11]));
+            Assert.AreEqual(Placement(MenuLayout.BuildCurling()), Placement(wideMenus[12]));
+            Assert.AreEqual(Placement(MenuLayout.BuildRide()), Placement(wideMenus[13]));
+            Assert.AreEqual(Placement(MenuLayout.BuildShop()), Placement(wideMenus[14]));
 
             // ...and the HUD's format builders are its versions for anything but a phone
             Assert.AreEqual(Placement(HudLayout.Build(UiFormat.Wide)), Placement(HudLayout.Build(UiFormat.Wide, false)));
@@ -405,8 +431,8 @@ namespace Shredsquatch.Tests.Editor
                 Assert.Greater(rect.W, 0f, at);
                 Assert.Greater(rect.H, 0f, at);
 
-                // The balance marker is taller than its track on purpose
-                if (node.Id == HudLayout.BalanceMarker) continue;
+                // The balance marker is taller than its track on purpose, and so is the curling bar's needle
+                if (node.Id == HudLayout.BalanceMarker || node.Id == MenuLayout.CurlNeedle) continue;
                 Assert.IsTrue(rect.Inside(canvas, 0.5f), $"{at} leaves the canvas: x {rect.X:0}..{rect.Right:0}, y {rect.Y:0}..{rect.Top:0}");
 
                 // Groups are only layout boxes; what they hold may be laid out relative to them
@@ -603,6 +629,7 @@ namespace Shredsquatch.Tests.Editor
                             Assert.AreEqual(UiKind.Button, menu.Find(items[i]).Kind, $"{page}/{items[i]}");
                             for (int j = i + 1; j < items.Length; j++)
                             {
+                                if (TakeTurns(menu, items[i], items[j])) continue;
                                 Assert.IsFalse(rects[items[i]].Overlaps(rects[items[j]]), $"{page}: {items[i]} overlaps {items[j]} at {c}");
                             }
                         }
@@ -634,6 +661,7 @@ namespace Shredsquatch.Tests.Editor
                         {
                             for (int j = i + 1; j < parts.Count; j++)
                             {
+                                if (TakeTurns(menu, parts[i].Id, parts[j].Id)) continue;
                                 Assert.IsFalse(rects[parts[i].Id].Overlaps(rects[parts[j].Id]),
                                     $"{page}: {parts[i].Id} overlaps {parts[j].Id} at {c}");
                             }
@@ -641,6 +669,7 @@ namespace Shredsquatch.Tests.Editor
                             if (parts[i].Kind != UiKind.Text) continue;
                             foreach (string item in MenuItems(menu))
                             {
+                                if (TakeTurns(menu, parts[i].Id, item)) continue;
                                 Assert.IsFalse(rects[parts[i].Id].Overlaps(rects[item]), $"{page}: {parts[i].Id} sits on {item} at {c}");
                             }
                         }
@@ -679,7 +708,10 @@ namespace Shredsquatch.Tests.Editor
                 { "Hat", new[] { MenuLayout.HatNavHint, MenuLayout.HatHint } },
                 { "Clothes", new[] { MenuLayout.ClothesNavHint, MenuLayout.ClothesHint } },
                 { "Tint", new[] { MenuLayout.TintNavHint, MenuLayout.TintHint } },
-                { "Picture", new[] { MenuLayout.PicNavHint, MenuLayout.PicHint } }
+                { "Picture", new[] { MenuLayout.PicNavHint, MenuLayout.PicHint } },
+                { "Curling", new[] { MenuLayout.CurlNavHint } },
+                { "Ride", new[] { MenuLayout.RideNavHint, MenuLayout.RideHint } },
+                { "Shop", new[] { MenuLayout.ShopNavHint, MenuLayout.ShopHint } }
             };
 
             foreach (Case c in Upright())
@@ -857,6 +889,7 @@ namespace Shredsquatch.Tests.Editor
                         Assert.GreaterOrEqual(tall, RowPx, $"{menu.Name}/{items[i]} is {tall:0.0} px tall at {c}");
                         for (int j = i + 1; j < items.Length; j++)
                         {
+                            if (TakeTurns(menu, items[i], items[j])) continue;
                             float apart = Apart(row, rects[items[j]]) * c.Scale;
                             Assert.GreaterOrEqual(apart, RowGapPx, $"{menu.Name}: {items[i]} and {items[j]} are {apart:0.0} px apart at {c}");
                         }
@@ -1000,8 +1033,11 @@ namespace Shredsquatch.Tests.Editor
             { MenuLayout.CreditsNavHint, TouchText.CreditsNav },
             { MenuLayout.GearNavHint, TouchText.GearNav },
             { MenuLayout.HatNavHint, TouchText.HatNav },
+            { MenuLayout.RideNavHint, TouchText.RideNav },
+            { MenuLayout.ShopNavHint, TouchText.ShopNav },
             { MenuLayout.TintNavHint, TouchText.TintNav },
-            { MenuLayout.PicNavHint, TouchText.PictureNav }
+            { MenuLayout.PicNavHint, TouchText.PictureNav },
+            { MenuLayout.CurlNavHint, TouchText.CurlingNav }
         };
 
         // The line under the mode is GameFlowUI's (ModeDescription), 77 characters at the longest
@@ -1179,6 +1215,15 @@ namespace Shredsquatch.Tests.Editor
                         labels.Add("<  " + mode.ToString().ToUpperInvariant() + "  (LOCKED)  >");
                     }
                     break;
+                case MenuLayout.TitleRide:
+                    foreach (RideKind ride in System.Enum.GetValues(typeof(RideKind))) labels.Add(BikeShopText.TitleButton(ride));
+                    break;
+                case MenuLayout.ShopYes:
+                    labels.AddRange(new[] { BikeShopText.RideNow, BikeShopText.SwapToBike, BikeShopText.SwapToBoard });
+                    break;
+                case MenuLayout.ShopNo:
+                    labels.AddRange(new[] { BikeShopText.KeepBoard, BikeShopText.RideOn });
+                    break;
                 case MenuLayout.TitleQuit:
                     labels.Add(TouchText.ConfirmQuit);
                     break;
@@ -1193,6 +1238,10 @@ namespace Shredsquatch.Tests.Editor
                     break;
                 case MenuLayout.GearReset:
                     labels.Add(TouchText.ConfirmReset);
+                    break;
+                case MenuLayout.CurlTurn:
+                    labels.Add(CurlingText.CurlsLeft);
+                    labels.Add(CurlingText.CurlsRight);
                     break;
             }
             return labels;

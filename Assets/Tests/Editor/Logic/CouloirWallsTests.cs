@@ -322,7 +322,7 @@ namespace Shredsquatch.Tests.Editor
         public void TwoChunksOfOneWall_ShareTheirSeam()
         {
             Func<double, double, double> snow = Snow(42, 0);
-            double seam = 53 * Chunk - 128;
+            double seam = 58 * Chunk - 128;
             for (int side = -1; side <= 1; side += 2)
             {
                 for (int tier = 1; tier <= CouloirFaces.Tiers; tier++)
@@ -370,7 +370,7 @@ namespace Shredsquatch.Tests.Editor
             for (int cx = -8; cx <= 8; cx++)
             {
                 gullies.Clear();
-                CouloirFaces.GulliesOf(42, cx * Chunk - 128, cx * Chunk + 128, 52 * Chunk - 128, 52 * Chunk + 128, gullies);
+                CouloirFaces.GulliesOf(42, cx * Chunk - 128, cx * Chunk + 128, 57 * Chunk - 128, 57 * Chunk + 128, gullies);
                 foreach (CouloirGully g in gullies) Assert.IsTrue(seen.Add(g.Index), $"gully {g.Index} twice");
             }
             int low = int.MaxValue, high = int.MinValue;
@@ -382,7 +382,7 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(high - low + 1, seen.Count, "none left out");
 
             gullies.Clear();
-            CouloirFaces.GulliesOf(42, -128, 128, 45 * Chunk - 128, 45 * Chunk + 128, gullies);
+            CouloirFaces.GulliesOf(42, -128, 128, 50 * Chunk - 128, 50 * Chunk + 128, gullies);
             Assert.AreEqual(0, gullies.Count, "none above the couloir");
         }
 

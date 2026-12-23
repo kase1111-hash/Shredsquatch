@@ -9,23 +9,50 @@ namespace Shredsquatch.Npc
     /// The bodies of the people in the town and the lodge, one draw each: a skinned mesh a shape with a
     /// single submesh, whose every triangle points at its colour's place in one small palette texture, and a
     /// material a look that points at the look's row of it. Built on first use and kept until the director that
-    /// owns the cache is destroyed; the meshes stay readable so WebGL can skin them on the CPU.
+    /// owns the cache is destroyed; the meshes stay readable so WebGL can skin them on the CPU. The skaters on
+    /// the lake have a cache of their own with their shapes and colours (RinkLooks).
     /// </summary>
     public sealed class PersonBodyCache
     {
         /// <summary>The palette: a column a colour, a row a look, with room to spare in both.</summary>
         public const int PaletteWidth = 16, PaletteHeight = 32;
 
-        private readonly Mesh[] _meshes = new Mesh[PersonLooks.ShapeCount];
-        private readonly Material[] _materials = new Material[PersonLooks.Count];
+        private readonly string _name;
+        private readonly System.Func<int, int> _shapeOf;
+        private readonly System.Func<int, PersonTone, ArtColor> _toneOf;
+        private readonly System.Func<int, ArtModel[]> _build;
+        private readonly Mesh[] _meshes;
+        private readonly Material[] _materials;
         private Texture2D _palette;
+
+        /// <summary>The people of the town and the lodge.</summary>
+        public PersonBodyCache()
+            : this("Person", PersonLooks.ShapeCount, PersonLooks.Count, look => (int)PersonLooks.Get(look).Shape,
+                (look, tone) => PersonLooks.Get(look).Tone(tone), shape => NpcArt.BuildPerson((PersonShape)shape))
+        {
+        }
+
+        /// <summary>
+        /// Anybody else drawn the same way: how many shapes and looks (PaletteHeight at most), the shape of a look, its
+        /// colours, and a shape's models, one a bone, their parts named after the tones.
+        /// </summary>
+        public PersonBodyCache(string name, int shapes, int looks, System.Func<int, int> shapeOf, System.Func<int, PersonTone, ArtColor> toneOf,
+            System.Func<int, ArtModel[]> build)
+        {
+            _name = name;
+            _shapeOf = shapeOf;
+            _toneOf = toneOf;
+            _build = build;
+            _meshes = new Mesh[shapes];
+            _materials = new Material[looks];
+        }
 
         /// <summary>The body for a look; template is any URP/Lit material to copy (null: the shader by name).</summary>
         public bool TryGet(int look, Material template, out Mesh mesh, out Material material)
         {
-            if (look < 0 || look >= PersonLooks.Count) look = 0;
-            int shape = (int)PersonLooks.Get(look).Shape;
-            if (_meshes[shape] == null) _meshes[shape] = BuildMesh((PersonShape)shape);
+            if (look < 0 || look >= _materials.Length) look = 0;
+            int shape = _shapeOf(look);
+            if (_meshes[shape] == null) _meshes[shape] = BuildMesh(shape);
             if (_materials[look] == null) _materials[look] = BuildMaterial(look, template);
 
             mesh = _meshes[shape];
@@ -36,7 +63,7 @@ namespace Shredsquatch.Npc
         /// <summary>One shape's mesh made ahead of its first use.</summary>
         public void Warm(int shape)
         {
-            if (shape >= 0 && shape < _meshes.Length && _meshes[shape] == null) _meshes[shape] = BuildMesh((PersonShape)shape);
+            if (shape >= 0 && shape < _meshes.Length && _meshes[shape] == null) _meshes[shape] = BuildMesh(shape);
         }
 
         /// <summary>Destroy everything this cache made.</summary>
@@ -58,9 +85,9 @@ namespace Shredsquatch.Npc
             made = null;
         }
 
-        private static Mesh BuildMesh(PersonShape shape)
+        private Mesh BuildMesh(int shape)
         {
-            ArtModel[] bones = NpcArt.BuildPerson(shape);
+            ArtModel[] bones = _build(shape);
             int count = 0;
             for (int bone = 0; bone < bones.Length; bone++) count += bones[bone].TriangleCount * 3;
             if (count == 0) return null;
@@ -94,7 +121,7 @@ namespace Shredsquatch.Npc
             var bindposes = new Matrix4x4[NpcRig.BoneCount];
             for (int i = 0; i < bindposes.Length; i++) bindposes[i] = Matrix4x4.identity;
 
-            var mesh = new Mesh { name = "Person " + shape };
+            var mesh = new Mesh { name = _name + " " + shape };
             mesh.vertices = vertices;
             mesh.normals = normals;
             mesh.uv = uvs;
@@ -121,7 +148,7 @@ namespace Shredsquatch.Npc
         {
             if (_palette == null) _palette = BuildPalette();
             Material material = ProceduralRig.CreateMaterial(template, Color.white);
-            material.name = "Person " + look;
+            material.name = _name + " " + look;
             ArtMeshFactory.SetTexture(material, _palette);
             material.SetTextureOffset(material.HasProperty("_BaseMap") ? "_BaseMap" : "_MainTex", new Vector2(0f, (float)look / PaletteHeight));
             if (material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", NpcArt.PersonSmoothness);
@@ -131,15 +158,15 @@ namespace Shredsquatch.Npc
             return material;
         }
 
-        private static Texture2D BuildPalette()
+        private Texture2D BuildPalette()
         {
             var pixels = new Color32[PaletteWidth * PaletteHeight];
             for (int i = 0; i < pixels.Length; i++) pixels[i] = new Color32(255, 255, 255, 255);
-            for (int look = 0; look < PersonLooks.Count; look++)
+            for (int look = 0; look < _materials.Length; look++)
             {
                 for (int tone = 0; tone < PersonLooks.ToneCount; tone++)
                 {
-                    ArtColor c = PersonLooks.Get(look).Tone((PersonTone)tone);
+                    ArtColor c = _toneOf(look, (PersonTone)tone);
                     pixels[look * PaletteWidth + tone] = new Color(c.R, c.G, c.B);
                 }
             }
@@ -147,7 +174,7 @@ namespace Shredsquatch.Npc
             // Flat squares of colour: no blending between them, near or far
             var texture = new Texture2D(PaletteWidth, PaletteHeight, TextureFormat.RGBA32, false, false)
             {
-                name = "People palette",
+                name = _name + " palette",
                 wrapMode = TextureWrapMode.Repeat,
                 filterMode = FilterMode.Point
             };

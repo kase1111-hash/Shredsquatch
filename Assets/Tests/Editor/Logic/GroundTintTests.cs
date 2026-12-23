@@ -119,7 +119,7 @@ namespace Shredsquatch.Tests.Editor
             int span = Resolution - 1;
             double spacing = ChunkSize / span;
             int rock = 0, floor = 0;
-            foreach ((int cx, int cz) in new[] { (2, 52), (0, 52), (-1, 53) })
+            foreach ((int cx, int cz) in new[] { (2, 57), (0, 57), (-1, 58) })
             {
                 GroundTint.Build(seed, s, cx, cz, ChunkSize, Apron(seed, s, cx, cz), HeightMultiplier, Grove, uv);
                 int i = 0;

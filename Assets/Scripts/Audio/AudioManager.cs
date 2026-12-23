@@ -14,7 +14,10 @@ namespace Shredsquatch.Audio
         Grind,
         Rumble,
         Storm,
-        Ice         // the board on glacier ice, crossfaded with Snow
+        Ice,        // the board on glacier ice, crossfaded with Snow
+        Stone,      // a curling stone sliding, and the broom in front of it
+        Sweep,
+        Belt        // a snow belt's motor under the board
     }
 
     /// <summary>
@@ -42,7 +45,7 @@ namespace Shredsquatch.Audio
 
         // One source and one clip per MusicTrack
         private static readonly int MusicTrackCount = System.Enum.GetValues(typeof(MusicTrack)).Length;
-        private const int LoopCount = 6;
+        private const int LoopCount = 9;
         private const float SilentVolume = 0.001f;
 
         // Sounds at a pitch take turns over a few sources, so a new pitch never bends one still sounding
@@ -69,7 +72,8 @@ namespace Shredsquatch.Audio
         // In AudioLoop order
         private static readonly SoundId[] LoopSounds =
         {
-            SoundId.WindLoop, SoundId.SnowLoop, SoundId.GrindLoop, SoundId.RumbleLoop, SoundId.StormLoop, SoundId.IceLoop
+            SoundId.WindLoop, SoundId.SnowLoop, SoundId.GrindLoop, SoundId.RumbleLoop, SoundId.StormLoop, SoundId.IceLoop,
+            SoundId.StoneLoop, SoundId.SweepLoop, SoundId.BeltLoop
         };
 
         // What to synthesize first: the menu has to click and sing before anything else matters
@@ -244,11 +248,12 @@ namespace Shredsquatch.Audio
             yield return GenerateMusic(MusicTrack.Ride, watch);
 
             // Every one-shot but the town's, which wait for the rider to reach the town
-            // (PrepareTownClips), so a phone that never gets there never pays for them
+            // (PrepareTownClips), so a phone that never gets there never pays for them; and the
+            // frozen lake's likewise (PrepareLakeClips)
             for (int i = 0; i < SoundSynth.Count; i++)
             {
                 var id = (SoundId)i;
-                if (SoundSynth.IsLoop(id) || TownSounds.IsTownClip(id)) continue;
+                if (SoundSynth.IsLoop(id) || TownSounds.IsTownClip(id) || LakeSounds.IsLakeClip(id) || LakeLifeSounds.IsLakeLifeClip(id)) continue;
                 EnsureClip(id);
                 if (OverBudget(watch))
                 {
@@ -325,6 +330,50 @@ namespace Shredsquatch.Audio
                 yield return null;
             }
             _preparingTown = false;
+        }
+
+        /// <summary>The same for the frozen lake's clips (LakeSounds): ThinIceWatcher calls it as the rider comes to a lake.</summary>
+        public void PrepareLakeClips()
+        {
+            if (_lakePrepared || !isActiveAndEnabled) return;
+            _lakePrepared = true;
+            StartCoroutine(GenerateLakeClips());
+        }
+
+        private bool _lakePrepared;
+
+        private IEnumerator GenerateLakeClips()
+        {
+            for (int i = 0; i < SoundSynth.Count; i++)
+            {
+                var id = (SoundId)i;
+                if (!LakeSounds.IsLakeClip(id) || _clips[i] != null) continue;
+                EnsureClip(id);
+                yield return null;
+            }
+        }
+
+        /// <summary>
+        /// Render the skaters' and the hockey game's clips, one a frame, if they are not made yet: called as the
+        /// rider first comes near them. One asked for before then is simply rendered on the spot.
+        /// </summary>
+        public void PrepareLakeLifeClips()
+        {
+            if (_preparedLakeLife || !isActiveAndEnabled) return;
+            _preparedLakeLife = true;
+            StartCoroutine(GenerateLakeLifeClips());
+        }
+
+        private bool _preparedLakeLife;
+
+        private IEnumerator GenerateLakeLifeClips()
+        {
+            for (int i = 0; i < SoundSynth.Count; i++)
+            {
+                if (!LakeLifeSounds.IsLakeLifeClip((SoundId)i)) continue;
+                EnsureClip((SoundId)i);
+                yield return null;
+            }
         }
 
         /// <summary>The clip for a sound, synthesizing it now if the background pass hasn't reached it.</summary>
@@ -579,6 +628,13 @@ namespace Shredsquatch.Audio
 
             AudioSource source = _loopSources[index];
             if (source != null) source.pitch = Mathf.Clamp(pitch, 0.5f, 2f);
+        }
+
+        /// <summary>Which side a loop is heard from, -1 (left) to 1 (right). It stays there until it is set again.</summary>
+        public void SetLoopPan(AudioLoop loop, float pan)
+        {
+            AudioSource source = _loopSources[(int)loop];
+            if (source != null) source.panStereo = Mathf.Clamp(pan, -1f, 1f);
         }
 
         public void SilenceLoops()

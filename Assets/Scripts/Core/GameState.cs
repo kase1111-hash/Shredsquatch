@@ -78,7 +78,10 @@ namespace Shredsquatch.Core
         SasquatchStun,
         Bear,
         Mogul,
-        SlalomGate
+        SlalomGate,       // the last of the target kinds
+        Curling = 26,     // a game of curling played to its end
+        HockeyPass = 27,  // ridden right through a hockey game without touching anybody
+        HockeyGoal = 28   // the puck in a goal off the rider's board
     }
 
     public enum TimeOfDay
@@ -105,6 +108,8 @@ namespace Shredsquatch.Core
         public int TargetsHit;           // snowmen, signs, balloons, tree lights and stuns that paid points
         public int TargetPoints;         // what they paid (already inside TrickScore)
         public int CoinsSpent;           // on coffees; CoinsCollected never goes down
+        public int CoinsSpentOnGear;     // at the bike shop, from this run's own coins
+        public int BikePrice;            // what the snow bike bought in this run cost, wherever the coins came from
         public int Coffees;
         public int Throws;               // snowballs and pellets thrown
         public int Hits;                 // ...of them, the ones something reacted to
@@ -125,12 +130,21 @@ namespace Shredsquatch.Core
         public int RescueScore;          // points: for those, and for how far the last one got
         public bool Towing;              // a skier is on the sled, or was when the run ended...
         public float RescueMetresLeft;   // ...and this is how far short of the lodge
+        public int CurlingGames;         // games of curling played to the last stone
+        public int CurlingWins;          // ...of them, the ones won
 
         // Points and how often they came, by ScoreSource
         private readonly int[] _points = new int[SourceCount];
         private readonly int[] _times = new int[SourceCount];
 
-        private static readonly int SourceCount = System.Enum.GetValues(typeof(ScoreSource)).Length;
+        // Room for the highest number, whether or not every one below it is taken (GetValues comes in order)
+        private static readonly int SourceCount = LastSource() + 1;
+
+        private static int LastSource()
+        {
+            var all = (ScoreSource[])System.Enum.GetValues(typeof(ScoreSource));
+            return (int)all[all.Length - 1];
+        }
 
         /// <summary>The run's clock in seconds, as a float.</summary>
         public float RunTime
@@ -154,6 +168,8 @@ namespace Shredsquatch.Core
             TargetsHit = 0;
             TargetPoints = 0;
             CoinsSpent = 0;
+            CoinsSpentOnGear = 0;
+            BikePrice = 0;
             Coffees = 0;
             Throws = 0;
             Hits = 0;
@@ -174,6 +190,8 @@ namespace Shredsquatch.Core
             RescueScore = 0;
             Towing = false;
             RescueMetresLeft = 0f;
+            CurlingGames = 0;
+            CurlingWins = 0;
             System.Array.Clear(_points, 0, _points.Length);
             System.Array.Clear(_times, 0, _times.Length);
         }
@@ -212,8 +230,14 @@ namespace Shredsquatch.Core
             TargetPoints = TargetPoints <= int.MaxValue - points ? TargetPoints + points : int.MaxValue;
         }
 
+        /// <summary>Coins given all at once, for something won. They are worth no points of their own.</summary>
+        public void AddCoins(int coins)
+        {
+            if (coins > 0) CoinsCollected = CoinsCollected <= int.MaxValue - coins ? CoinsCollected + coins : int.MaxValue;
+        }
+
         /// <summary>The coins still in the rider's pocket: what a coffee is paid from.</summary>
-        public int CoinsHeld => CoinsCollected - CoinsSpent;
+        public int CoinsHeld => CoinsCollected - CoinsSpent - CoinsSpentOnGear;
 
         /// <summary>
         /// Ask for a coffee: judged on the run as it stands (CoffeeRules.Judge) and, if it is sold,
@@ -406,7 +430,9 @@ namespace Shredsquatch.Core
         public int BestCombo;
         public int TotalRuns;
         public float TotalDistance;         // km, all runs
-        public int TotalCoins;
+        public int TotalCoins;              // every coin ever collected: it never goes down
+        public int CoinsPaid;               // ...and what of them has been spent, on anything
+        public bool SnowBikeUnlocked;       // bought at the lodge's shop
         public bool NightModeUnlocked;      // 10km
         public bool AvalancheModeUnlocked;  // 15km
         public bool StormModeUnlocked;      // 20km
@@ -414,6 +440,27 @@ namespace Shredsquatch.Core
         public bool GhostModeUnlocked;      // not by distance: a run ended by the coffee opens it
         public string[] UnlockedSkins = System.Array.Empty<string>();
         public string[] UnlockedTrails = System.Array.Empty<string>();
+
+        /// <summary>The coins saved up over all the runs that are over: what the lodge's bike shop is paid from.</summary>
+        public int Purse => System.Math.Max(0, TotalCoins - CoinsPaid);
+
+        /// <summary>
+        /// Buy the snow bike with the coins saved up and then this run's own (BikeShopRules.Split). False,
+        /// and nothing is taken, when it is already owned or the coins fall short.
+        /// </summary>
+        public bool BuySnowBike(RunStats run)
+        {
+            int held = run != null ? run.CoinsHeld : 0;
+            if (SnowBikeUnlocked || !BikeShopRules.Split(Purse, held, out int fromPurse, out int fromPocket)) return false;
+            CoinsPaid += fromPurse;
+            if (run != null)
+            {
+                run.CoinsSpentOnGear += fromPocket;
+                run.BikePrice = BikeShopRules.Price;
+            }
+            SnowBikeUnlocked = true;
+            return true;
+        }
 
         public PlayerProgress()
         {
@@ -623,6 +670,8 @@ namespace Shredsquatch.Core
             if (run.CoinsCollected > 0 && TotalCoins <= int.MaxValue - run.CoinsCollected)
             {
                 TotalCoins += run.CoinsCollected;
+                // What was spent on the way does not come home
+                CoinsPaid += run.CoinsSpent + run.CoinsSpentOnGear;
             }
 
             return result;

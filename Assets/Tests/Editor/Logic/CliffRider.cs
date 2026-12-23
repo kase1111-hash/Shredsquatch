@@ -24,6 +24,9 @@ namespace Shredsquatch.Tests.Editor
         public double X, Z;
         public float Heading, Kmh;
 
+        /// <summary>What is hit is a building with its middle at 0, 0: judged and slid along by WallRules, not as rock.</summary>
+        public bool Building;
+
         /// <summary>solid, cap: a face's triangles; snow: the snow's height, all in the same space.</summary>
         public CliffRider(List<Vec3> solid, List<Vec3> cap, Func<double, double, double> snow)
         {
@@ -97,6 +100,15 @@ namespace Shredsquatch.Tests.Editor
                     X += nx * away;
                     Z += nz * away;
                     float swing = turn == 0 ? Dt : 0f;
+                    if (Building)
+                    {
+                        float into = WallRules.Into((float)(fx * speed), (float)(fz * speed), (float)nx, (float)nz) * 3.6f;
+                        Heading += WallRules.Turn(Heading, (float)nx, (float)nz, (float)X, (float)Z, swing);
+                        if (t - graze < 0.75f) continue;
+                        graze = t;
+                        Kmh = WallRules.SpeedAfter(Kmh, into);
+                        continue;
+                    }
                     Heading += corner.Touch(Heading, (float)nx, (float)nz, t) ? corner.Turn(Heading, TreeBump.SwingRate, swing) : TreeBump.Turn(Heading, (float)nx, (float)nz, swing);
                     if (t - graze < 0.75f) continue;
                     graze = t;

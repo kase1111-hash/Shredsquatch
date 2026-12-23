@@ -138,6 +138,22 @@ namespace Shredsquatch.Tests.Editor
             new Spec(SoundId.TillPrint, 0.1f, 0.14f, 0.35f),
             new Spec(SoundId.TillRing, 0.8f, 1f, 0.5f),
             new Spec(SoundId.ChargeFull, 0.05f, 0.09f, 0.25f),
+            new Spec(SoundId.IceGroan, 0.8f, 1f, 0.6f),
+            new Spec(SoundId.IceCrack, 0.12f, 0.25f, 0.6f),
+            new Spec(SoundId.IceBreak, 0.7f, 0.9f, 0.8f),
+            new Spec(SoundId.WaterBob, 0.7f, 0.9f, 0.5f),
+
+            new Spec(SoundId.SkateScrape, 0.3f, 0.34f, 0.45f),
+            new Spec(SoundId.StickTap, 0.14f, 0.18f, 0.6f),
+            new Spec(SoundId.PuckHit, 0.28f, 0.32f, 0.8f),
+            new Spec(SoundId.GoalHorn, 1.4f, 1.6f, 0.7f),
+            new Spec(SoundId.StoneClack, 0.35f, 0.45f, 0.8f),
+            new Spec(SoundId.StonePush, 0.5f, 0.65f, 0.5f),
+            new Spec(SoundId.BikeBell, 0.45f, 0.55f, 0.45f),
+            new Spec(SoundId.BikeClatter, 0.4f, 0.5f, 0.55f),
+            new Spec(SoundId.BeltOn, 0.5f, 0.6f, 0.45f),
+            new Spec(SoundId.RabbitThump, 0.2f, 0.28f, 0.5f),
+            new Spec(SoundId.RabbitDash, 0.32f, 0.4f, 0.45f),
 
             new Spec(SoundId.WindLoop, 4f, 4f, 0.5f),
             new Spec(SoundId.SnowLoop, 2f, 2f, 0.5f),
@@ -145,6 +161,9 @@ namespace Shredsquatch.Tests.Editor
             new Spec(SoundId.BreathLoop, 2.4f, 2.4f, 0.6f),
             new Spec(SoundId.RumbleLoop, 3f, 3f, 0.7f),
             new Spec(SoundId.IceLoop, 2f, 2f, 0.5f),
+            new Spec(SoundId.StoneLoop, 2f, 2f, 0.5f),
+            new Spec(SoundId.SweepLoop, 2f, 2f, 0.5f),
+            new Spec(SoundId.BeltLoop, 2f, 2f, 0.5f),
             new Spec(SoundId.StormLoop, 6f, 6f, 0.6f)
         };
 
@@ -499,7 +518,7 @@ namespace Shredsquatch.Tests.Editor
                 string problem = DescribeSeam(Sound(spec.Id), SoundSynth.SampleRate);
                 if (problem != null) failures.AppendLine(spec.Id + ": " + problem);
             }
-            Assert.AreEqual(7, loops);
+            Assert.AreEqual(10, loops);
             AssertNoFailures(failures);
         }
 

@@ -279,7 +279,7 @@ namespace Shredsquatch.Tests.Editor
                     if (rides) Assert.IsTrue(NpcSpawnRules.TryPlace((start + end) / 2, false, out _, out _), section + ": there is a place");
                 }
             }
-            Assert.AreEqual(15, zones, "five sections of the high country, three times over");
+            Assert.AreEqual(18, zones, "six sections of the high country, three times over");
 
             // Above it, as before
             Assert.IsTrue(NpcSpawnRules.TryPlace(2000, false, out float stop, out float top));

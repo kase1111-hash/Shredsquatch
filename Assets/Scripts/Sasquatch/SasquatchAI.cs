@@ -296,7 +296,7 @@ namespace Shredsquatch.Sasquatch
             _stuck.Restart();
             _leap.Reset();
             _velocity = Vector3.zero;
-            _currentSpeed = ChaseRules.Pace(RunKm(), _cycle.Generation, gap, false, GradeHere(), _tuning);
+            _currentSpeed = ChaseRules.Pace(RunKm(), _cycle.Generation, gap, false, GradeHere(), _tuning) * FootingHere();
             _targetPace = _currentSpeed;
 
             // Known before anyone is told it has appeared: listeners read the distance at once
@@ -342,7 +342,7 @@ namespace Shredsquatch.Sasquatch
 
         private void UpdatePace()
         {
-            _targetPace = ChaseRules.Pace(RunKm(), _cycle.Generation, _gap, RiderDown(), GradeHere(), _tuning);
+            _targetPace = ChaseRules.Pace(RunKm(), _cycle.Generation, _gap, RiderDown(), GradeHere(), _tuning) * FootingHere();
         }
 
         private void UpdateCycle(float dt)
@@ -411,6 +411,12 @@ namespace Shredsquatch.Sasquatch
         private float GradeHere()
         {
             return (float)CourseMap.Grade(CourseZHere());
+        }
+
+        // It slips on the frozen lake (ChaseRules.Footing)
+        private float FootingHere()
+        {
+            return _terrain != null ? ChaseRules.Footing(_terrain.Seed, _terrain.Features, transform.position.x, CourseZHere()) : 1f;
         }
 
         /// <summary>Its z down the course: what the last step left, or where something else has put it since.</summary>

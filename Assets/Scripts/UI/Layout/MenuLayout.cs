@@ -33,7 +33,7 @@ namespace Shredsquatch.UI.Layout
         public const string TitleControls = "titleControls";
         public const string TitleToyControls = "titleToyControls";
         public const string TitleNavHint = "titleNavHint";
-        public static readonly string[] TitleItems = { TitlePlay, TitleDifficulty, TitleMode, TitleGear, TitleSettings, TitleQuit };
+        public static readonly string[] TitleItems = { TitlePlay, TitleDifficulty, TitleMode, TitleGear, TitleSettings, TitleRide, TitleQuit };
 
         // Pause
         public const string PauseResume = "pauseResume";
@@ -227,7 +227,7 @@ namespace Shredsquatch.UI.Layout
 
             // Centre column: the menu
             s.Group("titleMenu", null, UiPlace.Center(0f, -80f, 560f, MenuHeight));
-            // Two rows are shared by two buttons each: a fifth and a sixth would not fit a phone
+            // Three rows are shared by two buttons each: a fifth would not fit a phone
             UiPlace first = UiPlace.TopStretch(0f, 0f, ItemHeight);
             s.Button(TitlePlay, "titleMenu", HalfRow(first, false, ItemPitch - ItemHeight), "DROP IN", ItemFont, UiColors.Button, UiColors.White);
             s.Button(TitleDifficulty, "titleMenu", HalfRow(first, true, ItemPitch - ItemHeight), "<  NORMAL  >", ItemFont, UiColors.Button, UiColors.White);
@@ -235,14 +235,16 @@ namespace Shredsquatch.UI.Layout
             UiPlace shared = UiPlace.TopStretch(0f, 2f * ItemPitch, ItemHeight);
             s.Button(TitleGear, "titleMenu", HalfRow(shared, false, ItemPitch - ItemHeight), "MY GEAR", ItemFont, UiColors.Button, UiColors.White);
             s.Button(TitleSettings, "titleMenu", HalfRow(shared, true, ItemPitch - ItemHeight), "SETTINGS", ItemFont, UiColors.Button, UiColors.White);
-            s.Button(TitleQuit, "titleMenu", UiPlace.TopStretch(0f, 3f * ItemPitch, ItemHeight), "QUIT", ItemFont, UiColors.Button, UiColors.White);
+            UiPlace last = UiPlace.TopStretch(0f, 3f * ItemPitch, ItemHeight);
+            s.Button(TitleRide, "titleMenu", HalfRow(last, false, ItemPitch - ItemHeight), BikeShopText.TitleButton(Core.RideKind.Snowboard), ItemFont, UiColors.Button, UiColors.White);
+            s.Button(TitleQuit, "titleMenu", HalfRow(last, true, ItemPitch - ItemHeight), "QUIT", ItemFont, UiColors.Button, UiColors.White);
             s.Text(TitleModeHint, null, UiPlace.Center(0f, -272f, 900f, 36f), "", 24, UiColors.Dim, UiAlign.Center);
 
             // Left column: the player's own records
             s.Panel("titleRecordsPanel", null, UiPlace.LeftCenter(50f, -80f, 440f, 306f), UiColors.Panel);
             s.Text("titleRecordsTitle", "titleRecordsPanel", UiPlace.TopStretch(22f, 14f, 34f), "YOUR MOUNTAIN", 24, UiColors.Ice, UiAlign.Left, true);
             s.Text("titleRecordLabels", "titleRecordsPanel", UiPlace.Stretch(22f, 14f, 22f, 60f),
-                "Best distance\nBest trick score\nBest combo\nRuns\nTotal distance\nCoins\nAchievements", 26, UiColors.Dim, UiAlign.TopLeft);
+                "Best distance\nBest trick score\nBest combo\nRuns\nTotal distance\nCoins saved\nAchievements", 26, UiColors.Dim, UiAlign.TopLeft);
             s.Text(TitleRecordValues, "titleRecordsPanel", UiPlace.Stretch(22f, 14f, 22f, 60f), "", 26, UiColors.White, UiAlign.TopRight, true);
 
             // Right column: the local leaderboard

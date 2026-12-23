@@ -54,8 +54,8 @@ namespace Shredsquatch.Tests.Editor
         // The sections with a row of signs before them
         private static readonly CourseSection[] SignedSections =
         {
-            CourseSection.Town, CourseSection.Boulders, CourseSection.Couloir, CourseSection.TreeLine, CourseSection.Cliffs,
-            CourseSection.TrickPark, CourseSection.Lodge, CourseSection.Moguls
+            CourseSection.Town, CourseSection.Boulders, CourseSection.Lake, CourseSection.Couloir, CourseSection.TreeLine,
+            CourseSection.Cliffs, CourseSection.TrickPark, CourseSection.Lodge, CourseSection.Moguls
         };
 
         // A warning of the course's sign rows (PropLayout.SectionRowZ)
@@ -90,7 +90,7 @@ namespace Shredsquatch.Tests.Editor
         {
             foreach (int seed in Seeds)
             {
-                foreach (double z0 in new[] { -128.0, 1920, 4992, 8832, 9856, 11392, 12416, 13824, 15232, 16384, 17152, 17920 })
+                foreach (double z0 in new[] { -128.0, 1920, 4992, 8832, 9856, 11392, 12416, 13696, 15104, 16512, 17664, 18432, 19200 })
                 {
                     var whole = new List<PropPlan>();
                     PropLayout.Plan(seed, Settings, -384, z0, 384, z0 + 512, null, null, whole);

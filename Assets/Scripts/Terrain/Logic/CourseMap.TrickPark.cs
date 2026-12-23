@@ -13,6 +13,12 @@ namespace Shredsquatch.Terrain
         /// </summary>
         public const double ParkNoiseFade = 240;
 
+        /// <summary>
+        /// The settling begins this far above the park (m), on the steep run-out of the cliffs: all of it inside the
+        /// park, on top of the valley's growing sides, left spots by the fences where a slow board stopped.
+        /// </summary>
+        public const double ParkNoiseAbove = 100;
+
         /// <summary>The bank of snow the park's fences stand on: its height, how far it reaches in from the fence, and out behind it (m).</summary>
         public const double ParkBermHeight = 2.2;
         public const double ParkBermInside = 16;

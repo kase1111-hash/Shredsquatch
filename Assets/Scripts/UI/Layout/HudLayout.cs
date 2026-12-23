@@ -33,6 +33,9 @@ namespace Shredsquatch.UI.Layout
         public const string Combo = "combo";
         public const string Balance = "balance";
         public const string BalanceMarker = "balanceMarker";
+        /// <summary>The arrows at the balance meter's ends: push this way, now.</summary>
+        public const string BalancePushLeft = "balancePushLeft";
+        public const string BalancePushRight = "balancePushRight";
         public const string JumpCue = "jumpCue";
         public const string JumpCueText = "jumpCueText";
         public const string GhostCueLeft = "paceCueLeft";
@@ -128,7 +131,7 @@ namespace Shredsquatch.UI.Layout
         }
 
         /// <summary>Fraction of the balance track at each end where the rider is about to fall.</summary>
-        public const float BalanceDangerFraction = 0.14f;
+        public const float BalanceDangerFraction = 0.2f;
 
         /// <summary>On a landscape phone the balance meter's top (the jump cue under it), from the canvas bottom.</summary>
         public const float PhoneWideMetersTop = 288f;
@@ -230,8 +233,11 @@ namespace Shredsquatch.UI.Layout
 
             // Below the horizon: grind balance, then the kicker's "JUMP!". Both sit on bare snow, so each
             // gets its own dark backing.
-            s.Panel(Balance, null, UiPlace.BottomCenter(0f, 262f, 500f, 70f), UiColors.Panel).Hide();
+            s.Panel(Balance, null, UiPlace.BottomCenter(0f, 262f, 380f, 70f), UiColors.Panel).Hide();
             s.Text("balanceLabel", Balance, UiPlace.TopStretch(0f, 6f, 24f), "BALANCE", 18, UiColors.Dim, UiAlign.Center, true);
+            // Each stands at the end the marker has gone to and points back at the middle
+            s.Text(BalancePushRight, Balance, UiPlace.TopLeft(16f, 3f, 70f, 30f), ">>", 26, UiColors.White, UiAlign.Center, true).Hide();
+            s.Text(BalancePushLeft, Balance, UiPlace.TopRight(16f, 3f, 70f, 30f), "<<", 26, UiColors.White, UiAlign.Center, true).Hide();
             s.Panel("balanceTrack", Balance, UiPlace.BottomStretch(20f, 12f, 18f), UiColors.Track);
             s.Panel("balanceDangerLeft", "balanceTrack", UiPlace.Span(0f, 0f, BalanceDangerFraction, 1f), UiColors.DangerZone);
             s.Panel("balanceDangerRight", "balanceTrack", UiPlace.Span(1f - BalanceDangerFraction, 0f, 1f, 1f), UiColors.DangerZone);
@@ -365,7 +371,7 @@ namespace Shredsquatch.UI.Layout
             s.Move(JumpCue, Column(-306f, 160f, 44f));
             s.Move(GhostCueLeft, UiPlace.Center(-GhostCueAside, -284f, 72f, 44f));
             s.Move(GhostCueRight, UiPlace.Center(GhostCueAside, -284f, 72f, 44f));
-            s.Move(Balance, Column(-384f, 420f, 70f));
+            s.Move(Balance, Column(-384f, 380f, 70f));
         }
 
         /// <summary>
@@ -430,8 +436,10 @@ namespace Shredsquatch.UI.Layout
             // sightline (317.5 up at 935 tall), over the prompt, which takes the width between the
             // toast and the speed panel: 882 at 5:4, more on every listed phone, so a gamepad's
             // longer lines fit too. Its words wrap rather than run off it
-            s.Move(Balance, UiPlace.BottomCenter(0f, PhoneWideMetersTop - 74f, 500f, 74f));
+            s.Move(Balance, UiPlace.BottomCenter(0f, PhoneWideMetersTop - 74f, 400f, 74f));
             s.Move("balanceLabel", UiPlace.TopStretch(0f, 4f, 36f)).Sized(31);
+            s.Move(BalancePushRight, UiPlace.TopLeft(16f, 4f, 70f, 36f)).Sized(31);
+            s.Move(BalancePushLeft, UiPlace.TopRight(16f, 4f, 70f, 36f)).Sized(31);
             s.Move(JumpCue, UiPlace.BottomCenter(0f, 166f, 160f, 44f));
             s.Move(JumpCueText, UiPlace.Stretch()).Sized(31);
             s.Move(GhostCueLeft, UiPlace.BottomCenter(-GhostCueAside, 166f, 72f, 44f));
@@ -524,8 +532,10 @@ namespace Shredsquatch.UI.Layout
             // narrowest canvas), the jump cue and the balance
             s.Move(PromptText, UiPlace.Stretch(20f, 8f, 20f, 8f)).Sized(30).Wrapped();
             s.Move(JumpCueText, UiPlace.Stretch()).Sized(31);
-            s.Move(Balance, Column(-PhoneTallMetersDrop, 420f, 74f));
+            s.Move(Balance, Column(-PhoneTallMetersDrop, 400f, 74f));
             s.Move("balanceLabel", UiPlace.TopStretch(0f, 4f, 36f)).Sized(31);
+            s.Move(BalancePushRight, UiPlace.TopLeft(16f, 4f, 70f, 36f)).Sized(31);
+            s.Move(BalancePushLeft, UiPlace.TopRight(16f, 4f, 70f, 36f)).Sized(31);
         }
 
         /// <summary>A box centred across the canvas with its bottom this far above the centre.</summary>

@@ -6,7 +6,7 @@ using Shredsquatch.Terrain;
 namespace Shredsquatch.Tests.Editor
 {
     /// <summary>
-    /// The base noise settling round the Alpine Lodges, on the terrain generator itself with the game
+    /// The base noise settling round the Alpine Lodges and the frozen lakes, on the terrain generator itself with the game
     /// scene's numbers and Unity's own noise: the lodge's floor is the plane of its grade, the way in
     /// and out always falls, and everywhere else the ground is what it was.
     /// </summary>
@@ -87,6 +87,40 @@ namespace Shredsquatch.Tests.Editor
                 }
             }
             TestContext.WriteLine($"the gentlest way in or out of lodges 0 to 9 falls {gentlest:F3} a metre");
+        }
+
+        [Test]
+        public void TheFrozenLake_IsThePlaneOfItsGrade_FromBankToBank()
+        {
+            for (int cycle = 0; cycle < 3; cycle++)
+            {
+                double start = CourseMap.SectionStart(CourseSection.Lake, cycle);
+                for (double v = 0; v <= CourseMap.LakeLength; v += 40)
+                {
+                    double level = Plain(0f, start + v);
+                    for (float x = -256f; x <= 256f; x += 32f)
+                    {
+                        Assert.AreEqual(level, Plain(x, start + v), 0.002, $"lake {cycle} ({x}, {v}): no hollow or hill under it");
+                    }
+                }
+                Assert.AreEqual(0.04 * 1040, Plain(0f, start + 120) - Plain(0f, start + 1160), 0.01, "and it falls 4 m in a hundred");
+            }
+        }
+
+        [Test]
+        public void TheWayDownToEveryLake_AndOffIt_Falls()
+        {
+            for (int cycle = 0; cycle < 10; cycle++)
+            {
+                double start = CourseMap.SectionStart(CourseSection.Lake, cycle), end = CourseMap.SectionEnd(CourseSection.Lake, cycle);
+                for (float x = -256f; x <= 256f; x += 16f)
+                {
+                    double above = (Plain(x, start - CourseMap.LakeNoiseFade) - Plain(x, start)) / CourseMap.LakeNoiseFade;
+                    double below = (Plain(x, end) - Plain(x, end + CourseMap.NoiseFade)) / CourseMap.NoiseFade;
+                    Assert.GreaterOrEqual(above, 0.08, $"lake {cycle}, x {x}: down to the near bank");
+                    Assert.GreaterOrEqual(below, 0.08, $"lake {cycle}, x {x}: on into the couloir");
+                }
+            }
         }
 
         [Test]

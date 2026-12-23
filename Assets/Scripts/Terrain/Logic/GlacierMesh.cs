@@ -8,12 +8,14 @@ namespace Shredsquatch.Terrain
     {
         Snow = 0,
         Ice = 1,
-        Hole = 2
+        Hole = 2,
+        /// <summary>The frozen lake's thin ice (LakeLayout.ThinAt): ice, but the dark kind that only carries who is fast.</summary>
+        Thin = 3
     }
 
     /// <summary>
     /// How the glacier, and the course sections past it, change a chunk's mesh, as pure functions
-    /// of world position: which cells are drawn as ice (the glacier and the boulder field's creeks),
+    /// of world position: which cells are drawn as ice (the glacier, the boulder field's creeks and the frozen lake),
     /// which are left out altogether (the crevasses, and CourseMap.CellHole's), and the triangle
     /// lists that follow. Every cell is judged at its world centre, so the two chunks either side of an
     /// edge always agree and a rebuilt chunk gets the same mesh. Crevasse edges lie on the 4 m
@@ -64,7 +66,7 @@ namespace Shredsquatch.Terrain
 
         /// <summary>
         /// True when some ice may lie between minZ and maxZ (so the chunk there needs a plan): an ice
-        /// field, or the boulder field, whose creeks are ice.
+        /// field, the boulder field, whose creeks are ice, or the frozen lake.
         /// </summary>
         public static bool MayHoldIce(int seed, TerrainFeatureSettings s, double minZ, double maxZ)
         {
@@ -81,6 +83,8 @@ namespace Shredsquatch.Terrain
                 if (!s.Sections) continue;
                 CourseSpan boulders = CourseMap.Span(CourseSection.Boulders, band);
                 if (boulders.Start < maxZ && boulders.End > minZ) return true;
+                CourseSpan lake = CourseMap.Span(CourseSection.Lake, band);
+                if (lake.Start < maxZ && lake.End > minZ) return true;
             }
             return false;
         }
@@ -99,7 +103,7 @@ namespace Shredsquatch.Terrain
         /// there is none, that is IceAmount alone. Across the fades at the ends of a field the
         /// edge is a ragged line: it wanders across the slope in long waves around IceAmount 0.5,
         /// and is decided quad by quad, so the snow gives way to the ice in bites, not along a ruler.
-        /// A creek has no fade: its cells are ice or they are not.
+        /// A creek and the lake have no fade: their cells are ice or they are not.
         /// </summary>
         public static bool IsIce(int seed, TerrainFeatureSettings s, double x, double z)
         {
@@ -178,6 +182,7 @@ namespace Shredsquatch.Terrain
                 // cell has its own
                 bool across = GlacierLayout.IceVariesAcross(s, z);
                 double rowIce = across ? 0 : GlacierLayout.IceAmount(seed, s, minX, z);
+                bool lake = across && LakeLayout.On(s) && CourseMap.SectionAt(z) == CourseSection.Lake;
                 bool holes = mayHoles && CourseMap.HasFlagAt(z, SectionFlags.OwnGround);
 
                 for (int i = 0; i < n; i++)
@@ -193,7 +198,7 @@ namespace Shredsquatch.Terrain
                     }
                     else if (ice >= 1 || (ice > 0 && ice >= EdgeThreshold(seed, x, z)))
                     {
-                        cell = GlacierCell.Ice;
+                        cell = lake && LakeLayout.ThinAt(seed, x, z) ? GlacierCell.Thin : GlacierCell.Ice;
                     }
 
                     cells[j * n + i] = cell;
@@ -215,25 +220,29 @@ namespace Shredsquatch.Terrain
 
         /// <summary>
         /// The triangles to keep for a plan, as indices into the chunk's row-major vertices and
-        /// wound like TerrainChunk's own (normals up): snow cells to snow, ice cells to ice, and
-        /// holes in neither, so they are missing from the drawn mesh and its collider alike.
+        /// wound like TerrainChunk's own (normals up): snow cells to snow, ice cells to ice, the lake's thin
+        /// ice to thin, and holes in none, so they are missing from the drawn mesh and its collider alike.
         /// With no ice and no holes, snow is exactly the chunk's usual triangle list.
         /// </summary>
-        public static void Triangles(GlacierCell[] cells, int resolution, out int[] snow, out int[] ice)
+        public static void Triangles(GlacierCell[] cells, int resolution, out int[] snow, out int[] ice, out int[] thin)
         {
             int n = resolution - 1;
             int snowCells = 0;
             int iceCells = 0;
+            int thinCells = 0;
             for (int c = 0; c < cells.Length; c++)
             {
                 if (cells[c] == GlacierCell.Snow) snowCells++;
                 else if (cells[c] == GlacierCell.Ice) iceCells++;
+                else if (cells[c] == GlacierCell.Thin) thinCells++;
             }
 
             snow = new int[snowCells * 6];
             ice = new int[iceCells * 6];
+            thin = new int[thinCells * 6];
             int s = 0;
             int k = 0;
+            int t = 0;
 
             for (int y = 0; y < n; y++)
             {
@@ -243,6 +252,7 @@ namespace Shredsquatch.Terrain
                     int v = y * resolution + x;
                     if (cell == GlacierCell.Snow) s = PutQuad(snow, s, v, resolution);
                     else if (cell == GlacierCell.Ice) k = PutQuad(ice, k, v, resolution);
+                    else if (cell == GlacierCell.Thin) t = PutQuad(thin, t, v, resolution);
                 }
             }
         }

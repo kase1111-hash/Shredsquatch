@@ -83,6 +83,43 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void AfterAGiveUp_TheNextComesInExactlyAMinute()
+        {
+            Assert.AreEqual(60f, ChaseRules.GiveUpRestSeconds);
+            foreach (ChaseTuning tuning in new[] { ChaseTuning.Easy, ChaseTuning.Normal })
+            {
+                for (int seed = 0; seed < 200; seed++)
+                {
+                    var cycle = new ChaseCycle(seed, tuning);
+                    cycle.Begin();
+                    for (int time = 0; time < 3; time++)
+                    {
+                        Assert.AreEqual(ChaseMoment.GaveUp, cycle.Tick(600f, 450f, false), "after ten minutes");
+                        Assert.AreEqual(60f, cycle.RespawnDelay, "seed " + seed + ", time " + time);
+                        Assert.That(cycle.StartGap, Is.InRange(tuning.RespawnMinGap, tuning.RespawnMaxGap));
+                        Assert.AreEqual(ChaseMoment.None, cycle.Tick(59.9f, 0f, false), "a minute's peace");
+                        Assert.AreEqual(ChaseMoment.Respawned, cycle.Tick(0.2f, 0f, false), "and not more");
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public void AfterAnEscape_TheBreakIsStillRolled()
+        {
+            float longest = 0f;
+            for (int seed = 0; seed < 200; seed++)
+            {
+                var cycle = new ChaseCycle(seed);
+                cycle.Begin();
+                Assert.AreEqual(ChaseMoment.Escaped, cycle.Tick(0.1f, 1100f, false));
+                Assert.AreEqual(ChaseRules.RespawnDelay(seed, 1), cycle.RespawnDelay);
+                longest = Math.Max(longest, cycle.RespawnDelay);
+            }
+            Assert.Greater(longest, 110f, "up to two minutes");
+        }
+
+        [Test]
         public void OnHard_ItNeverGivesUp_AndTheNextComesSoonerAndCloser()
         {
             for (int seed = 0; seed < 200; seed++)

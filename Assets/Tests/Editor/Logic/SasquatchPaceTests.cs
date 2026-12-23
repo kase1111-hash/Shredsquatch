@@ -4,6 +4,7 @@ using Shredsquatch.Core;
 using Shredsquatch.Player;
 using Shredsquatch.Powerups;
 using Shredsquatch.Sasquatch;
+using Shredsquatch.Terrain;
 
 namespace Shredsquatch.Tests.Editor
 {
@@ -19,8 +20,8 @@ namespace Shredsquatch.Tests.Editor
         private const float KmhToMs = 1f / 3.6f;
         private const float Grade = 0.23f;
 
-        // The gentlest and the steepest snow a course is built with
-        private const float GentlestGrade = 0.08f;
+        // The gentlest (the frozen lake's) and the steepest slope a course is built with
+        private const float GentlestGrade = 0.04f;
         private const float SteepestGrade = 0.4501f;
 
         // How long the claims about a flawless tuck are made for: the whole way to the lodge, and
@@ -46,6 +47,29 @@ namespace Shredsquatch.Tests.Editor
             {
                 Assert.AreEqual(1.07f, ChaseRules.Base(step * 10f, 0) / ChaseRules.Base(step * 10f - 10f, 0), 1e-4f, "step " + step);
             }
+        }
+
+        [Test]
+        public void OnTheLakesIce_ItSlips_AndNowhereElse()
+        {
+            var on = new TerrainFeatureSettings();
+            double lake = CourseMap.SectionStart(CourseSection.Lake, 0);
+            Assert.AreEqual(0.9f, ChaseRules.IceScale);
+            Assert.AreEqual(0.9f, ChaseRules.Footing(42, on, LakeLayout.SafeX(42, 0, lake + 640), lake + 640), "thick ice");
+            LakeLayout.TryArea(42, 0, 0, LakeAreaKind.CurlingApron, 0, out LakeArea apron);
+            Assert.AreEqual(1f, ChaseRules.Footing(42, on, apron.CentreX, apron.StartZ + 20), "the snow on the lake");
+            Assert.AreEqual(1f, ChaseRules.Footing(42, on, 0, lake + 40), "the bank");
+            Assert.AreEqual(1f, ChaseRules.Footing(42, on, 250, lake + 640), "a point");
+            Assert.AreEqual(1f, ChaseRules.Footing(42, new TerrainFeatureSettings { Sections = false }, 0, lake + 640));
+
+            var patches = new System.Collections.Generic.List<LakePatch>();
+            LakeLayout.PatchesInRect(42, -200, lake, 200, lake + CourseMap.LakeLength, patches);
+            Assert.AreEqual(0.9f, ChaseRules.Footing(42, on, 0.5 * (patches[0].MinX + patches[0].MaxX), patches[0].StartZ + 20), "thin ice, which holds it");
+
+            // The glacier's ice is steep, and it has always kept its feet there
+            double glacier = 0;
+            for (double z = CourseMap.SectionStart(CourseSection.Glacier, 0); glacier == 0; z += 4) if (GlacierLayout.IceAmount(42, on, 0, z) >= 1) glacier = z;
+            Assert.AreEqual(1f, ChaseRules.Footing(42, on, 0, glacier));
         }
 
         [Test]

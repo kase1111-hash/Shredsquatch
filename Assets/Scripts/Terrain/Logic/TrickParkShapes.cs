@@ -367,13 +367,24 @@ namespace Shredsquatch.Terrain
             }
         }
 
-        /// <summary>How many colliders those pieces come to; a chunk has at most MeshColliders more.</summary>
+        /// <summary>A rail is solid from the side in pieces no shorter than about this (m).</summary>
+        public const double SideStep = 2;
+
+        // A rail's ridden pieces, and at most one solid piece to a step under them
+        private static int RailColliders(double[] line)
+        {
+            int count = line.Length / 2 - 1;
+            for (int i = 0; i + 3 < line.Length; i += 2) count += Math.Max(1, (int)Math.Ceiling((line[i + 2] - line[i]) / SideStep));
+            return count;
+        }
+
+        /// <summary>The most colliders those pieces come to; a chunk has at most MeshColliders more.</summary>
         public static int Colliders(in TrickParkItem item)
         {
             switch (item.Kind)
             {
                 case TrickParkItemKind.Box: return 3 * BoxPieces(item.Size);
-                case TrickParkItemKind.Rail: return RailLines[item.Size].Length / 2 - 1;
+                case TrickParkItemKind.Rail: return RailColliders(RailLines[item.Size]);
                 default: return Parts(item);
             }
         }

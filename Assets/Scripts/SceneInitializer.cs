@@ -52,6 +52,7 @@ namespace Shredsquatch.Core
         private CourseAnnouncer _courseAnnouncer;
         private Npc.NpcDirector _npcs;
         private Npc.PeopleDirector _people;
+        private Lake.LakeLifeDirector _lakeLife;
         private Props.PropDirector _props;
         private Wildlife.WildlifeDirector _wildlife;
         private Tracks.SnowTrackSystem _tracks;
@@ -59,6 +60,7 @@ namespace Shredsquatch.Core
         private Town.TownFires _townFires;
         private Lifts.LiftDirector _lifts;
         private Slalom.SlalomDirector _slalom;
+        private Lake.Curling.CurlingDirector _curling;
         private SweatBonus _sweat;
         private ViewSurface _viewSurface;
 
@@ -295,6 +297,13 @@ namespace Shredsquatch.Core
             }
             _people.SetTraffic(_townTraffic);
 
+            // The skaters and the hockey game out on the frozen lake
+            _lakeLife = Lake.LakeLifeDirector.Instance;
+            if (_lakeLife == null)
+            {
+                _lakeLife = new GameObject("LakeLife").AddComponent<Lake.LakeLifeDirector>();
+            }
+
             // Snowmen, signs, decorated trees and balloons near the rider
             _props = Props.PropDirector.Instance;
             if (_props == null)
@@ -334,6 +343,13 @@ namespace Shredsquatch.Core
             if (_slalom == null)
             {
                 _slalom = new GameObject("SlalomDirector").AddComponent<Slalom.SlalomDirector>();
+            }
+
+            // The curling on the frozen lake: the sheet, the Keeper of the ice and the game against them
+            _curling = Lake.Curling.CurlingDirector.Instance;
+            if (_curling == null)
+            {
+                _curling = new GameObject("CurlingDirector").AddComponent<Lake.Curling.CurlingDirector>();
             }
 
             // The settings page's picture of the chosen rider skin
@@ -455,6 +471,12 @@ namespace Shredsquatch.Core
                 _playerInstance.AddComponent<Player.BoardTrail>();
             }
 
+            // On the board, or on the snow bike once it is owned and picked
+            if (_playerInstance.GetComponent<Player.RideSwitcher>() == null)
+            {
+                _playerInstance.AddComponent<Player.RideSwitcher>();
+            }
+
             // So are the throwing arm and the watch for crevasses
             if (_playerInstance.GetComponent<Throwing.ProjectileThrower>() == null)
             {
@@ -467,6 +489,11 @@ namespace Shredsquatch.Core
                 crevasses = _playerInstance.AddComponent<Player.CrevasseWatcher>();
             }
             crevasses.SetTerrain(_terrainGenerator);
+
+            // And the watch over the frozen lake's thin ice
+            var thinIce = _playerInstance.GetComponent<Player.ThinIceWatcher>();
+            if (thinIce == null) thinIce = _playerInstance.AddComponent<Player.ThinIceWatcher>();
+            thinIce.SetTerrain(_terrainGenerator);
 
             // Smooth edges for the player's camera
             if (_viewSurface != null) _viewSurface.SetCamera(_playerInstance.GetComponentInChildren<Camera>());
@@ -547,6 +574,12 @@ namespace Shredsquatch.Core
                 _npcs.SetSasquatch(sasquatchAI);
             }
 
+            // So do the skaters and the hockey players
+            if (_lakeLife != null && sasquatchAI != null)
+            {
+                _lakeLife.SetSasquatch(sasquatchAI);
+            }
+
             // The animals scatter from it, and a chased bear breaks off
             if (_wildlife != null && sasquatchAI != null)
             {
@@ -622,6 +655,7 @@ namespace Shredsquatch.Core
                 if (_courseAnnouncer != null) _courseAnnouncer.SetPlayer(_playerInstance);
                 if (_npcs != null) _npcs.SetPlayer(_playerInstance);
                 if (_people != null) _people.SetPlayer(_playerInstance);
+                if (_lakeLife != null) _lakeLife.SetPlayer(_playerInstance);
                 if (_props != null) _props.SetPlayer(_playerInstance);
                 if (_wildlife != null) _wildlife.SetPlayer(_playerInstance);
                 if (_tracks != null) _tracks.SetPlayer(_playerInstance);
@@ -629,12 +663,14 @@ namespace Shredsquatch.Core
                 if (_townFires != null) _townFires.SetPlayer(_playerInstance);
                 if (_lifts != null) _lifts.SetPlayer(_playerInstance);
                 if (_slalom != null) _slalom.SetPlayer(_playerInstance);
+                if (_curling != null) _curling.SetPlayer(_playerInstance);
             }
 
             if (_originShifter != null) _originShifter.SetTerrain(_terrainGenerator);
             if (_avalanche != null) _avalanche.SetTerrain(_terrainGenerator);
             if (_npcs != null) _npcs.SetTerrain(_terrainGenerator);
             if (_people != null) _people.SetTerrain(_terrainGenerator);
+            if (_lakeLife != null) _lakeLife.SetTerrain(_terrainGenerator);
             if (_wildlife != null) _wildlife.SetTerrain(_terrainGenerator);
             if (_tracks != null) _tracks.SetTerrain(_terrainGenerator);
             if (_townTraffic != null) _townTraffic.SetTerrain(_terrainGenerator);
@@ -643,11 +679,14 @@ namespace Shredsquatch.Core
             {
                 _ghost.SetTerrain(_terrainGenerator);
                 TerrainGenerator terrain = _terrainGenerator;
-                _ghost.Blocked = (x, courseZ, room) => terrain != null && CragLayout.Blocks(terrain.Seed, terrain.Features, x, courseZ, room);
+                _ghost.Blocked = (x, courseZ, room) => terrain != null
+                    && (CragLayout.Blocks(terrain.Seed, terrain.Features, x, courseZ, room) || AFrameLayout.Blocks(terrain.Seed, terrain.Features, x, courseZ, room)
+                        || SnowBeltLayout.Blocks(terrain.Seed, terrain.Features, x, courseZ, room));
             }
             if (_rescue != null) _rescue.SetTerrain(_terrainGenerator);
             if (_lifts != null) _lifts.SetTerrain(_terrainGenerator);
             if (_slalom != null) _slalom.SetTerrain(_terrainGenerator);
+            if (_curling != null) _curling.SetTerrain(_terrainGenerator);
 
             Debug.Log("[SceneInitializer] Managers wired");
         }

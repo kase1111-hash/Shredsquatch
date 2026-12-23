@@ -10,7 +10,8 @@ namespace Shredsquatch.Tracks
     /// deeper carve with the snow thrown up on the outside of the turn when leaning hard (deeper
     /// and darker still, its berm thrown further out, in a deep carve), a wide skid when braking
     /// across, a thin scratch on the glacier's ice, the smear of a body sliding in a wipeout and a
-    /// sitzmark where the slide came to rest (CrashHandler.OnSlideStopped). The line breaks in the
+    /// sitzmark where the slide came to rest (CrashHandler.OnSlideStopped). On the snow bike the marks are
+    /// its own (TrackProfile.Bike), and a boot's little ski draws a second line inside a turn. The line breaks in the
     /// air, on boxes, rails and kickers and on a teleport, and starts afresh on landing. A carving
     /// or braking board also throws snow (CarveSpray), and any board on loose snow raises dust, as a
     /// landing, a sliding body and its coming to rest do (SnowDust, SnowDustRules). Added to the
@@ -75,6 +76,8 @@ namespace Shredsquatch.Tracks
 
         private SnowTrackSystem _system;
         private int _stroke = -1;
+        private int _footStroke = -1;       // the snow bike's second line, opened the first time it is needed
+        private int _footSide;
 
         private void Awake()
         {
@@ -91,7 +94,7 @@ namespace Shredsquatch.Tracks
         private void OnDisable()
         {
             StopListening();
-            if (_system != null && _stroke >= 0) _system.Lift(_stroke);
+            LiftAll();
         }
 
         private void OnDestroy()
@@ -99,7 +102,8 @@ namespace Shredsquatch.Tracks
             CourseOrigin.Shifted -= HandleShifted;
             StopListening();
             if (_system != null && _stroke >= 0) _system.CloseStroke(_stroke);
-            _stroke = -1;
+            if (_system != null && _footStroke >= 0) _system.CloseStroke(_footStroke);
+            _stroke = _footStroke = -1;
             _spray?.Dispose();
             _spray = null;
         }
@@ -158,7 +162,7 @@ namespace Shredsquatch.Tracks
             if (state == GameState.Paused) return;   // the line waits where it is, and the spray hangs in the air
             if (state != GameState.Playing)
             {
-                system.Lift(_stroke);
+                LiftAll();
                 _spray?.Clear();
                 _landing = 0;
                 _stomped = false;
@@ -176,6 +180,7 @@ namespace Shredsquatch.Tracks
             bool braking = _input != null && _input.IsBraking;
             bool ice = system.IsIceAt(mark.x, mark.z);
 
+            bool bike = _physics.Ride.Kind == RideKind.SnowBike;
             TrackLook look;
             if (down)
             {
@@ -189,12 +194,41 @@ namespace Shredsquatch.Tracks
                 // cell by cell, while the physics' IceAmount fades evenly down the slope at its ends:
                 // by that, the board would cut grooves into drawn ice and scratch drawn snow.
                 // A deep carve cuts deeper and darker, its berm thrown further out (TrackLook.Deep)
-                look = TrackProfile.Board(_physics.LeanAngle, braking, ice, _physics.CarveDepth);
+                look = bike
+                    ? TrackProfile.Bike(_physics.LeanAngle, braking, ice, _physics.CarveDepth)
+                    : TrackProfile.Board(_physics.LeanAngle, braking, ice, _physics.CarveDepth);
             }
 
             system.Mark(_stroke, mark, heading, look, contact);
+            if (bike || _footStroke >= 0) MarkFootSki(system, travel, heading, bike && contact && !down, braking, ice);
             StepSpray(travel, contact && !down, braking, ice);
             StepDust(travel, contact, down, braking);
+        }
+
+        // The little ski under the boot the bike leans over, while it is down
+        private void MarkFootSki(SnowTrackSystem system, Vector3 travel, float heading, bool contact, bool braking, bool ice)
+        {
+            int side = contact ? TrackProfile.FootSkiSide(_physics.LeanAngle, braking) : 0;
+            if (_footStroke < 0)
+            {
+                if (side == 0) return;
+                _footStroke = system.OpenStroke();
+                if (_footStroke < 0) return;
+            }
+            // From one side to the other the line starts afresh
+            if (side != 0 && _footSide != 0 && side != _footSide) system.Lift(_footStroke);
+            if (side != 0) _footSide = side;
+
+            Vector3 aside = new Vector3(travel.z, 0f, -travel.x) * (_footSide * TrackProfile.FootSkiOut);
+            system.Mark(_footStroke, transform.position + aside, heading,
+                TrackProfile.FootSki(_physics.LeanAngle, ice), side != 0);
+        }
+
+        private void LiftAll()
+        {
+            if (_system == null) return;
+            if (_stroke >= 0) _system.Lift(_stroke);
+            if (_footStroke >= 0) _system.Lift(_footStroke);
         }
 
         /// <summary>
@@ -284,7 +318,7 @@ namespace Shredsquatch.Tracks
             if (system != _system)
             {
                 _system = system;
-                _stroke = -1;
+                _stroke = _footStroke = -1;
                 Listen();
             }
 
@@ -324,15 +358,14 @@ namespace Shredsquatch.Tracks
         // A teleport (run start, recovery, the capture's hold): break the line, keep what it laid
         private void HandleMotionReset()
         {
-            if (_system != null && _stroke >= 0) _system.Lift(_stroke);
+            LiftAll();
         }
 
         // A crash: the board's line ends here. The body slides on (its smear is drawn while it is
         // down and moving), and the sitzmark goes where the slide comes to rest (HandleSlideStopped).
         private void HandleCrash()
         {
-            if (!TryGetStroke(out SnowTrackSystem system)) return;
-            system.Lift(_stroke);
+            if (TryGetStroke(out _)) LiftAll();
         }
 
         // The wipeout's slide came to rest (CrashHandler.OnSlideStopped): a sitzmark where the body
@@ -341,7 +374,7 @@ namespace Shredsquatch.Tracks
         {
             if (!TryGetStroke(out SnowTrackSystem system) || !OnTheSnow()) return;
 
-            system.Lift(_stroke);
+            LiftAll();
             var flat = new Vector3(direction.x, 0f, direction.z);
             if (!(flat.sqrMagnitude > 1e-6f)) flat = transform.forward;
             float yaw = Mathf.Atan2(flat.x, flat.z);

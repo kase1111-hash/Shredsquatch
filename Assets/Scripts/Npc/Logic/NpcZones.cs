@@ -8,7 +8,8 @@ namespace Shredsquatch.Npc
     /// to the snow, so a section has them only where such a line runs clean from end to end:
     /// the moguls (open snow), the tree line (down the middle of a module: its tunnels, and the
     /// clear row of its glades), the couloir (down the middle of a gully), the boulder field (down
-    /// a frozen creek) and the trick park (the two lanes of plain snow either side of the jumps).
+    /// a frozen creek), the frozen lake (one, down its safe line) and the trick park (the two lanes of
+    /// plain snow either side of the jumps).
     /// Never on the glacier (crevasses), at the cliffs (drops), in the town or at the lodge.
     ///
     /// Pure functions of the seed and the course position. Engine-free.
@@ -29,6 +30,9 @@ namespace Shredsquatch.Npc
         /// <summary>Between two rows of trees, or in a creek's bed, a rider swings no further than this from the middle.</summary>
         public const float TreeSwing = 1.2f;
         public const float CreekSwing = 1.6f;
+
+        /// <summary>On the frozen lake a rider swings this far either side of the safe line, well inside its thick ice (LakeLayout.SafeHalf).</summary>
+        public const float LakeSwing = 6f;
 
         /// <summary>
         /// The trick park's plain snow: a lane this far either side of the jump line, between the
@@ -66,6 +70,7 @@ namespace Shredsquatch.Npc
             {
                 case CourseSection.Couloir: return 20f;
                 case CourseSection.TreeLine: return 26f;
+                case CourseSection.Lake: return 60f / 3.6f;
                 default: return NpcSteering.MaxSpeed;
             }
         }
@@ -79,6 +84,7 @@ namespace Shredsquatch.Npc
                 case CourseSection.TreeLine: return 3;
                 case CourseSection.Couloir: return 2;
                 case CourseSection.Boulders: return 2;
+                case CourseSection.Lake: return 1;
                 case CourseSection.TrickPark: return 2;
                 default: return 0;
             }
@@ -117,6 +123,11 @@ namespace Shredsquatch.Npc
                 case CourseSection.Boulders:
                     centreX = BoulderFieldLayout.NearestCreekX(seed, BoulderFieldLayout.NearestCreekX(seed, x, z), aheadZ);
                     swing = CreekSwing;
+                    return true;
+
+                case CourseSection.Lake:
+                    centreX = LakeLayout.SafeX(seed, x, aheadZ);
+                    swing = LakeSwing;
                     return true;
 
                 case CourseSection.TrickPark:

@@ -9,6 +9,7 @@ using Shredsquatch.Player;
 using Shredsquatch.Terrain;
 using Shredsquatch.Throwing;
 using Shredsquatch.Toys;
+using Shredsquatch.Wildlife;
 using PlayerInput = Shredsquatch.Player.PlayerInput;
 
 namespace Shredsquatch.Tests.PlayMode
@@ -213,7 +214,7 @@ namespace Shredsquatch.Tests.PlayMode
             MonoBehaviour[] all = Object.FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None);
             foreach (MonoBehaviour behaviour in all)
             {
-                if (behaviour is IShotTarget && !(behaviour is RunningTarget)) behaviour.gameObject.SetActive(false);
+                if (behaviour is IShotTarget && !(behaviour is RunningTarget) && !(behaviour is RabbitActor)) behaviour.gameObject.SetActive(false);
             }
         }
 
@@ -461,6 +462,32 @@ namespace Shredsquatch.Tests.PlayMode
 
             yield return UntilHit(runner, 3f);
             Assert.AreEqual(1, runner.Hits, "led, the throw meets it");
+        }
+
+        [UnityTest]
+        public IEnumerator ARabbitInFront_IsNeverPicked_ThoughARunnerBehindItIs()
+        {
+            yield return Ride(false);
+            var animals = new GameObject("Wildlife");
+            _things.Add(animals);
+            var wildlife = animals.AddComponent<WildlifeDirector>();
+            wildlife.SetPlayer(_rider);
+            wildlife.SetTerrain(_terrain);
+            wildlife.Spawning = false;
+            yield return null;
+
+            // The rabbit on the line itself and close, the runner further off and to the side (the rider goes on while F is held)
+            Vector3 travel = Travel();
+            var right = new Vector3(travel.z, 0f, -travel.x);
+            RabbitActor rabbit = wildlife.Rabbits.SpawnRabbits(_rider.transform.position + travel * 16f, 1, 0f);
+            RunningTarget runner = Runner(_rider.transform.position + travel * 40f + right * 3f, Vector3.zero);
+            yield return null;
+
+            yield return Throw();
+            ProjectileThrower.ThrowRecord thrown = _thrower.LastThrow;
+            Assert.AreNotEqual(RabbitState.Gone, rabbit.State, "the rabbit is still out in front");
+            Assert.IsTrue(thrown.Assisted);
+            Assert.AreSame(runner, thrown.Picked, "a decoy for the eye, not for the throw");
         }
 
         [UnityTest]

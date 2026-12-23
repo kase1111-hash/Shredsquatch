@@ -55,18 +55,30 @@ namespace Shredsquatch.Sasquatch
         }
 
         /// <summary>The rider is out: the hunt goes on straight up the course, at its pace, beside the building.</summary>
-        private void ComeRoundTheLodge()
+        private void ComeRoundTheLodge() => PutBehind(_lodge.ExitGap);
+
+        /// <summary>
+        /// The rider rides on after standing still for something (the curling): one that was nearer than this
+        /// (metres up the course) comes on again from there. One farther off, or gone, is left alone.
+        /// </summary>
+        public void HoldAtLeast(float gap)
+        {
+            if (!_isActive || _player == null || IsGone || IsWaitingOutside) return;
+            if (CourseOrigin.CourseZ(_player.position.z) - CourseZHere() < gap) PutBehind(gap);
+        }
+
+        private void PutBehind(float gap)
         {
             if (_player == null) return;
 
             Vector3 rider = _player.position;
-            float z = rider.z - _lodge.ExitGap;
+            float z = rider.z - gap;
             float x = RoundTheLodge(rider.x, z);
-            PlaceAt(x, GroundY(x, z, rider.y), CourseOrigin.CourseZ(rider.z) - _lodge.ExitGap);
+            PlaceAt(x, GroundY(x, z, rider.y), CourseOrigin.CourseZ(rider.z) - gap);
             _leap.Reset();
             LookAtPlayerHorizontally();
 
-            _gap = _lodge.ExitGap;
+            _gap = gap;
             _stuck.Restart();
             _targetPace = ChaseRules.Pace(RunKm(), _cycle.Generation, _gap, RiderDown(), GradeHere(), _tuning);
             _currentSpeed = _targetPace;
@@ -82,24 +94,27 @@ namespace Shredsquatch.Sasquatch
         // Whether the mountain has the course's couloir, whose bends the chase follows
         private bool FollowsGullies => _terrain != null && _terrain.Features != null && _terrain.Features.Enabled && _terrain.Features.Sections;
 
-        /// <summary>Where it runs to from a position: the rider, round a crag in between, or down the rider's gully (GullyChase), or down past the side of the building it is beside.</summary>
+        /// <summary>Where it runs to from a position: the rider, round a crag or a cabin in between, or down the rider's gully (GullyChase), or down past the side of the building it is beside.</summary>
         private Vector3 RunTo(Vector3 from)
         {
             if (!_lodge.Beside(CourseOrigin.CourseZ(from.z)))
             {
                 Vector3 rider = _player.position;
                 if (!FollowsGullies || !GullyChase.TrySteer(_terrain.Seed, from.x, CourseOrigin.CourseZ(from.z), rider.x,
-                    CourseOrigin.CourseZ(rider.z), out double toX, out double toZ)) return RoundACrag(from, rider);
+                    CourseOrigin.CourseZ(rider.z), out double toX, out double toZ)) return RoundWhatStands(from, rider);
                 return new Vector3((float)toX, from.y, CourseOrigin.WorldZ(toZ));
             }
             return new Vector3(RoundTheLodge(from.x, from.z), from.y, from.z + RoundLookAhead);
         }
 
-        /// <summary>The rider, or beside the crag that stands between (CragLayout.TryWayRound): it does not run through rock.</summary>
-        private Vector3 RoundACrag(Vector3 from, Vector3 rider)
+        /// <summary>The rider, or beside the crag, the A-frame cabin or the fishing shack that stands between (TryWayRound of each layout): it does not run through rock or walls.</summary>
+        private Vector3 RoundWhatStands(Vector3 from, Vector3 rider)
         {
-            if (_terrain == null || !CragLayout.TryWayRound(_terrain.Seed, _terrain.Features, from.x, CourseOrigin.CourseZ(from.z),
-                rider.x, CourseOrigin.CourseZ(rider.z), out double x, out double z)) return rider;
+            if (_terrain == null) return rider;
+            double fromZ = CourseOrigin.CourseZ(from.z), riderZ = CourseOrigin.CourseZ(rider.z);
+            if (!CragLayout.TryWayRound(_terrain.Seed, _terrain.Features, from.x, fromZ, rider.x, riderZ, out double x, out double z)
+                && !AFrameLayout.TryWayRound(_terrain.Seed, _terrain.Features, from.x, fromZ, rider.x, riderZ, out x, out z)
+                && !LakeLayout.TryWayRound(_terrain.Seed, _terrain.Features, from.x, fromZ, rider.x, riderZ, out x, out z)) return rider;
             return new Vector3((float)x, from.y, CourseOrigin.WorldZ(z));
         }
     }

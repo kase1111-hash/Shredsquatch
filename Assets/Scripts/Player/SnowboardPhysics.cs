@@ -32,6 +32,10 @@ namespace Shredsquatch.Player
         private Vector3 _velocity;
         private Vector3 _face;              // the last upright face the board turned along (flat, toward the rider)...
         private int _faceFrame = -1;        // ...and when
+        private float _bounceHeading;       // a fence bounce: the nose swings to this...
+        private bool _bounceTurning;        // ...while this is on
+        private Vector3 _shove;             // and the board is pushed this way (flat, m/s), dying over BounceFenceRules.PushSeconds
+        private float _shoveTime = BounceFenceRules.PushSeconds;
         private float _currentSpeed;
         private float _currentLeanAngle;
         private bool _isGrounded;
@@ -52,6 +56,9 @@ namespace Shredsquatch.Player
         private bool _groundIsTerrain;         // the collider under the ground ray is a terrain chunk
         private bool _groundIsSigned;          // ...or a built deck that pulls like snow (SignedDeck)
         private bool _groundIsIceDeck;         // ...or a built deck of ice (IceDeck)
+        private SnowBeltDeck _belt;            // ...or a moving walkway's (SnowBeltRules), and how long the board has been on it
+        private float _beltTime;
+        private float _beltShare;
         private float _grip = 1f;
         private Vector3 _travel = Vector3.forward;   // flat, one long
 
@@ -78,6 +85,8 @@ namespace Shredsquatch.Player
         // The deep carve and the pull (CarveRules), and the wipeout slide (SetWipeoutSlide): while it
         // is on, the body slides along _slideDir at _currentSpeed, and only while MovementLocked
         private CarveState _carve;
+        private RideProfile _ride = RideProfile.Board;
+        private float _steer;                 // the stick as the ride follows it (RideProfile.Steer)
         private bool _slideActive;
         private Vector3 _slideDir = Vector3.forward;   // flat, one long
         private bool _movementLocked;
@@ -188,6 +197,12 @@ namespace Shredsquatch.Player
         /// <summary>True while the ground under the ray is a built deck that pulls like snow (SignedDeck).</summary>
         public bool GroundIsSigned => _groundIsSigned;
 
+        /// <summary>True while the board rides on a snow belt.</summary>
+        public bool OnBelt => _belt != null;
+
+        /// <summary>How much of its push the belt underfoot gives, 0 (none, or no belt) to 1: less for a board that points across it, none while braking.</summary>
+        public float BeltPush => _belt != null ? _beltShare : 0f;
+
         // The pull and the top speed follow the grade along the board, signed
         private bool PullsLikeSnow => _groundIsTerrain || _groundIsSigned;
 
@@ -210,10 +225,18 @@ namespace Shredsquatch.Player
         }
 
         /// <summary>
-        /// Extra velocity (m/s) from outside the rider, added to every move: Storm Mode's gusts.
+        /// Extra velocity (m/s) from outside the rider, added to every move: Storm Mode's wind.
         /// Whoever sets it must keep it current and zero it when done. Cleared by ResetMotion.
         /// </summary>
         public Vector3 ExternalVelocity { get; set; }
+
+        /// <summary>
+        /// Extra turn from outside the rider while steering on the snow, as a share of the board's turn
+        /// at full steer just now (+ = right): Storm Mode's wind on the nose. Being a share, it always
+        /// leaves the rest of the steering, on ice too. The board turns and does not lean: the lean
+        /// follows the stick. Kept current and zeroed like ExternalVelocity.
+        /// </summary>
+        public float ExternalTurn { get; set; }
 
         /// <summary>How icy the ground underfoot is: 0 on snow, 1 on the glacier's bare ice (less grip).</summary>
         public float IceAmount { get; private set; }
@@ -289,6 +312,23 @@ namespace Shredsquatch.Player
             _speedScales[i] = BoardSpeed.ClampSource(scale);
             float target = BoardSpeed.Top(MaxSpeedMs, _gradeSmoothed, ScaleProduct());
             if (target > _heldTop) _heldTop = target;   // a rise counts this very frame (a kick from ApplyBoost holds)
+        }
+
+        /// <summary>
+        /// What is being ridden (RideSwitcher): the board unless told otherwise. A ride with no switch
+        /// always faces ahead.
+        /// </summary>
+        public RideProfile Ride
+        {
+            get => _ride;
+            set
+            {
+                _ride = value;
+                _steer = 0f;
+                if (value.HasSwitch || !RidingSwitch) return;
+                RidingSwitch = false;
+                OnSwitchChanged?.Invoke(false);
+            }
         }
 
         /// <summary>The scale last set for that source (1 if never set).</summary>
@@ -548,12 +588,15 @@ namespace Shredsquatch.Player
             {
                 HandleMovement();
                 HandleCarving();
+                TurnWithBelt();
                 SwingToFallLine();
             }
             else
             {
                 // A wipeout (or a crevasse) lets any deep carve go and clears the pull
                 EndCarve(CarveEnd.Cancelled, true);
+                _beltTime = 0f;
+                _beltShare = 0f;
             }
 
             // Grounded state is fresh here, so ramp lips can launch the rider before this frame's move
@@ -635,6 +678,7 @@ namespace Shredsquatch.Player
                     _groundIsTerrain = hit.collider.GetComponent<TerrainChunk>() != null;
                     _groundIsSigned = !_groundIsTerrain && hit.collider.GetComponentInParent<SignedDeck>() != null;
                     _groundIsIceDeck = !_groundIsTerrain && hit.collider.GetComponentInParent<IceDeck>() != null;
+                    _belt = _groundIsSigned ? hit.collider.GetComponentInParent<SnowBeltDeck>() : null;
                 }
 
                 // A crest whose far side falls away faster than the board can follow throws it off
@@ -706,6 +750,7 @@ namespace Shredsquatch.Player
             _groundIsTerrain = false;
             _groundIsSigned = false;
             _groundIsIceDeck = false;
+            _belt = null;
             _boxLocked = false;
             _lockedSurface = null;
         }
@@ -719,7 +764,7 @@ namespace Shredsquatch.Player
             if (!_isGrounded) IceAmount = 0f;
             else if (_groundIsIceDeck) IceAmount = 1f;
             else IceAmount = _groundIsTerrain ? SampleIce() : 0f;
-            _grip = IceGrip.Grip(IceAmount);
+            _grip = _ride.Grip(IceGrip.Grip(IceAmount));
         }
 
         private float SampleIce()
@@ -808,7 +853,9 @@ namespace Shredsquatch.Player
             heading = Mathf.Clamp(heading, -_maxHeadingAngle, _maxHeadingAngle);
 
             // Landed facing uphill (an odd number of half turns): now riding the other way round
-            if (turnedRound) RidingSwitch = !RidingSwitch;
+            // (a ride that has no switch hops round instead: the rider's pose sees to it)
+            bool switched = turnedRound && _ride.HasSwitch;
+            if (switched) RidingSwitch = !RidingSwitch;
 
             if (!Mathf.Approximately(heading, yaw))
             {
@@ -817,7 +864,7 @@ namespace Shredsquatch.Player
                 OnHeadingCorrected?.Invoke(Mathf.DeltaAngle(yaw, heading));
             }
 
-            if (turnedRound) OnSwitchChanged?.Invoke(RidingSwitch);
+            if (switched) OnSwitchChanged?.Invoke(RidingSwitch);
         }
 
         /// <summary>
@@ -858,9 +905,34 @@ namespace Shredsquatch.Player
             {
                 slopeAngle = Vector3.Angle(_groundNormal, Vector3.up);
             }
+            float before = _currentSpeed;
             _currentSpeed = BoardSpeed.Step(_currentSpeed, slopeAngle, _slopeAcceleration,
                 _input.IsTucking, _tuckSpeedBonus, _input.IsBraking, _brakeStrength, _isInPowder,
                 _heldTop, CruiseScale, Time.deltaTime, _grip);
+            RideBelt(before);
+        }
+
+        /// <summary>A snow belt underfoot brings the board up to speed (SnowBeltRules); nowhere else does this do anything.</summary>
+        private void RideBelt(float before)
+        {
+            if (_belt == null)
+            {
+                _beltTime = 0f;
+                _beltShare = 0f;
+                return;
+            }
+            bool easy = GameManager.Instance != null && GameManager.Instance.CurrentDifficulty == Difficulty.Easy;
+            _beltShare = _input.IsBraking ? 0f : SnowBeltRules.Share(Mathf.DeltaAngle(transform.eulerAngles.y, _belt.AxisYaw), easy);
+            _currentSpeed = SnowBeltRules.Speed(before, _currentSpeed, TopSpeedKmh, _beltShare, _beltTime, Time.deltaTime);
+            _beltTime += Time.deltaTime;
+        }
+
+        /// <summary>A board that nobody steers comes round to the way the belt under it runs.</summary>
+        private void TurnWithBelt()
+        {
+            if (_belt == null) return;
+            float turn = SnowBeltRules.Turn(transform.eulerAngles.y, _belt.AxisYaw, _input.SteerInput, _carve.Side != 0, _beltShare, Time.deltaTime);
+            if (turn != 0f) transform.Rotate(0f, turn, 0f, Space.World);
         }
 
         /// <summary>
@@ -897,9 +969,10 @@ namespace Shredsquatch.Player
 
             float dt = Time.deltaTime;
             int sideBefore = _carve.Side;
+            _steer = _ride.Steer(_steer, _input.SteerInput, dt);
             var frame = new CarveInput
             {
-                Steer = _input.SteerInput,
+                Steer = _steer,
                 Press = _input.BumperPressed,
                 Hold = _input.CarveHeld,
                 Braking = _input.IsBraking,
@@ -907,7 +980,8 @@ namespace Shredsquatch.Player
                 Grip = _grip,
                 Heading = Mathf.DeltaAngle(0f, transform.eulerAngles.y),
                 MaxHeading = _maxHeadingAngle,
-                TurnSpeed = _turnSpeed,
+                TurnSpeed = _turnSpeed * _ride.TurnShare,
+                TrimLess = _ride.TrimLess,
                 Dt = dt
             };
             CarveStep step = CarveRules.Step(ref _carve, in frame);
@@ -918,8 +992,9 @@ namespace Shredsquatch.Player
 
             // Lean and turn (RiderAnimator puts the board on edge from LeanAngle). With no deep carve
             // and no pull these are the plain steer's, lazier on ice, exactly as before.
-            _currentLeanAngle = Mathf.Lerp(_currentLeanAngle, step.TargetLean, dt * step.LeanRate);
+            _currentLeanAngle = Mathf.Lerp(_currentLeanAngle, step.TargetLean, dt * step.LeanRate * _ride.LeanShare);
             transform.Rotate(0, step.Yaw, 0);
+            if (ExternalTurn != 0f) transform.Rotate(0, ExternalTurn * IceGrip.Turn(frame.TurnSpeed, frame.Grip) * dt, 0);
 
             // A deep edge in the snow costs a little speed
             if (step.Scrub > 0f) _currentSpeed *= Mathf.Exp(-step.Scrub * dt);
@@ -1109,6 +1184,7 @@ namespace Shredsquatch.Player
             _currentLeanAngle = 0f;
             _carveBoostAccumulator = 0f;
             ExternalVelocity = Vector3.zero;
+            ExternalTurn = 0f;
             _velocity = new Vector3(drift.x, Mathf.Min(_velocity.y, 0f), drift.z);
 
             if (_controller != null && _controller.enabled)
@@ -1148,7 +1224,7 @@ namespace Shredsquatch.Player
 
         private void MovePlayer()
         {
-            Vector3 motion = (_velocity + ExternalVelocity) * Time.deltaTime;
+            Vector3 motion = (_velocity + ExternalVelocity + StepBounce(Time.deltaTime)) * Time.deltaTime;
             if (_controller != null && _controller.enabled)
             {
                 Vector3 from = transform.position;
@@ -1173,6 +1249,113 @@ namespace Shredsquatch.Player
                 transform.position += motion;
                 _supported = false;
             }
+        }
+
+        /// <summary>A fence has just thrown the board off (BounceOff), or the rider slipped off a rail (Shove): the push has not died away yet.</summary>
+        public bool IsBouncing => _shoveTime < BounceFenceRules.PushSeconds;
+
+        /// <summary>
+        /// The board bounces off a fence (BounceFenceRules): its nose swings quickly to heading (degrees from
+        /// straight downhill) and it is pushed away at push m/s, which dies over a quarter second. In the air
+        /// the flight itself is turned back from the fence. away: flat, one long. Costs no speed (CrashHandler
+        /// sees to that). Nothing on a box or a rail, or in a wipeout.
+        /// </summary>
+        public void BounceOff(Vector3 away, float heading, float push)
+        {
+            if (MovementLocked || InCrevasse || _boxLocked || !TryFlat(away, out Vector3 n)) return;
+            if (!_isGrounded)
+            {
+                BounceFenceRules.AirBounce(ref _velocity.x, ref _velocity.z, n.x, n.z);
+                return;
+            }
+
+            _bounceHeading = heading;
+            _bounceTurning = true;
+            Shove(n, push);
+            _face = n;
+            _faceFrame = Time.frameCount;
+
+            // On ice the board goes on the way it was sliding: that comes off the fence too
+            if (_grip < 1f)
+            {
+                double yaw = heading * System.Math.PI / 180.0;
+                _travel = new Vector3((float)System.Math.Sin(yaw), 0f, (float)System.Math.Cos(yaw));
+            }
+        }
+
+        /// <summary>Pushed sideways at push m/s (flat; dying over a quarter second) whatever the board does: off a fence, or off a rail.</summary>
+        public void Shove(Vector3 way, float push)
+        {
+            if (!TryFlat(way, out Vector3 n)) return;
+            _shove = n * push;
+            _shoveTime = 0f;
+        }
+
+        /// <summary>
+        /// Slipped off a rail, a ledge or a cable: pushed off it at push m/s, the nose turned turn degrees away
+        /// from it, keeping keep of the speed. way: flat, toward the side slipped to.
+        /// </summary>
+        public void SlipOff(Vector3 way, float push, float turn, float keep)
+        {
+            if (MovementLocked || InCrevasse || !TryFlat(way, out Vector3 n)) return;
+            _currentSpeed *= Mathf.Clamp01(keep);
+            Shove(n, push);
+            _velocity += n * push;      // off a high one the fall itself drifts away; on the snow this is set anew
+
+            float heading = Mathf.DeltaAngle(0f, transform.eulerAngles.y);
+            float side = n.x * transform.forward.z - n.z * transform.forward.x >= 0f ? 1f : -1f;
+            _bounceHeading = Mathf.Clamp(heading + side * turn, -_maxHeadingAngle, _maxHeadingAngle);
+            _bounceTurning = true;
+        }
+
+        /// <summary>
+        /// The top of a fence clipped: up at rise m/s and on across it at least at least m/s (across: flat, one
+        /// long). No jump and no trick of its own: a hop goes on, a rider on the snow is lifted over.
+        /// </summary>
+        public void HopOver(Vector3 across, float rise, float least)
+        {
+            if (MovementLocked || InCrevasse || _boxLocked || !TryFlat(across, out Vector3 way)) return;
+            if (_isGrounded)
+            {
+                _velocity = LaunchWay * _currentSpeed;
+                AirTime = 0f;
+            }
+            float over = Vector3.Dot(_velocity, way);
+            if (over < least) _velocity += way * (least - over);
+            _velocity.y = Mathf.Max(rise, _velocity.y);
+            _isGrounded = false;
+            _isJumping = true;
+            _launchFall = 0f;
+            _supported = false;
+            _leftSnowThisFrame = false;
+            ClearGroundSurface();
+        }
+
+        // This frame's share of a bounce: the nose swings on toward its new heading, and what is left of the push
+        private Vector3 StepBounce(float dt)
+        {
+            if (_bounceTurning)
+            {
+                float yaw = Mathf.DeltaAngle(0f, transform.eulerAngles.y);
+                float left = Mathf.DeltaAngle(yaw, _bounceHeading), most = BounceFenceRules.SwingRate * dt;
+                if (!_isGrounded || _boxLocked || MovementLocked) _bounceTurning = false;
+                else
+                {
+                    if (left != 0f) transform.Rotate(0f, Mathf.Clamp(left, -most, most), 0f, Space.World);
+                    if (Mathf.Abs(left) <= most) _bounceTurning = false;
+                }
+            }
+
+            if (!IsBouncing) return Vector3.zero;
+            Vector3 push = MovementLocked || _boxLocked ? Vector3.zero : _shove * BounceFenceRules.PushLeft(_shoveTime);
+            _shoveTime += dt;
+            return push;
+        }
+
+        private void EndBounce()
+        {
+            _bounceTurning = false;
+            _shoveTime = BounceFenceRules.PushSeconds;
         }
 
         /// <summary>
@@ -1340,6 +1523,7 @@ namespace Shredsquatch.Player
             _groundNormal = Vector3.up;
             MovementLocked = false;
             ExternalVelocity = Vector3.zero;
+            ExternalTurn = 0f;
             ClearGroundSurface();
             _carve = default;            // no carve and no pull, and no events: everything starts afresh
             _slideActive = false;
@@ -1362,11 +1546,13 @@ namespace Shredsquatch.Player
             _supported = false;
             _leftSnowThisFrame = false;
             _corner.Reset();
+            EndBounce();
             _swinging = false;
             _gradeSmoothed = 0f;
             _heldTop = BoardSpeed.Top(MaxSpeedMs, 0f, ScaleProduct());   // the scales themselves are kept: only their caller changes them
 
             // A run (or a teleport) starts regular
+            _steer = 0f;
             if (RidingSwitch)
             {
                 RidingSwitch = false;
@@ -1408,6 +1594,7 @@ namespace Shredsquatch.Player
             _supported = false;
             _leftSnowThisFrame = false;
             _corner.Reset();
+            EndBounce();
             _swinging = false;
 
             OnRelocated?.Invoke();

@@ -518,13 +518,17 @@ namespace Shredsquatch.Npc
                 height = 0f;
                 return true;
             }
-            return _terrain.TryGetSurfaceHeight(x, z, out height);
+            if (!_terrain.TryGetSurfaceHeight(x, z, out height)) return false;
+
+            // A snow belt lies on the snow, and they ride over it
+            height += (float)SnowBeltLayout.RiseAt(Seed, _terrain.Features, x, CourseOrigin.CourseZ(z));
+            return true;
         }
 
-        /// <summary>A terrain chunk's own collider: the snow the riders ride on, never something to steer round.</summary>
+        /// <summary>A terrain chunk's own collider, or a snow belt's deck: what the riders ride on, never something to steer round.</summary>
         internal static bool IsSnow(Collider collider)
         {
-            return collider.TryGetComponent(out TerrainChunk _);
+            return collider.TryGetComponent(out TerrainChunk _) || collider.TryGetComponent(out SnowBeltDeck _);
         }
 
         /// <summary>
@@ -595,10 +599,12 @@ namespace Shredsquatch.Npc
             detour.Update(Seed, _terrain.Features, rider.X, CourseOrigin.CourseZ(rider.Z), rider.Heading, rider.LookAhead, homeX);
         }
 
-        /// <summary>Is a point something was touched at on a crag?</summary>
+        /// <summary>Is a point something was touched at on a crag, or at an A-frame cabin?</summary>
         internal bool IsCrag(Vector3 point)
         {
-            return _terrain != null && CragLayout.Blocks(Seed, _terrain.Features, point.x, CourseOrigin.CourseZ(point.z), 1.0);
+            if (_terrain == null) return false;
+            double courseZ = CourseOrigin.CourseZ(point.z);
+            return CragLayout.Blocks(Seed, _terrain.Features, point.x, courseZ, 1.0) || AFrameLayout.Blocks(Seed, _terrain.Features, point.x, courseZ, 1.0);
         }
 
         /// <summary>Heading change that keeps a rider off the riders ahead of it.</summary>
@@ -822,8 +828,12 @@ namespace Shredsquatch.Npc
         {
             const float room = 1.2f;
 
-            // A crag's collider is only a skin: well inside the rock the sphere below touches nothing
+            // Nor on a moving belt, nor in its cabin's way
+            if (_terrain != null && SnowBeltLayout.IsReserved(Seed, _terrain.Features, ground.x, CourseOrigin.CourseZ(ground.z))) return true;
+
+            // A crag's collider is only a skin, and an A-frame's: well inside, the sphere below touches nothing
             if (_terrain != null && CragLayout.Blocks(Seed, _terrain.Features, ground.x, CourseOrigin.CourseZ(ground.z), room)) return true;
+            if (_terrain != null && AFrameLayout.Blocks(Seed, _terrain.Features, ground.x, CourseOrigin.CourseZ(ground.z), room)) return true;
 
             int count = Physics.OverlapSphereNonAlloc(ground + Vector3.up, room, _overlaps, NpcRider.ObstacleMask,
                 QueryTriggerInteraction.Ignore);
