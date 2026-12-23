@@ -568,7 +568,8 @@ that there is an ending**: not the README, the changelog, a sign, a hint, an ach
 bubble or a commit message shown in the game. This file is the one place that explains it.
 - `CoffeeMat` calls `GameManager.BuyCoffee` once a visit (`CoffeeVisit`: the same lodge does not sell twice in a run). `CoffeeRules.Judge` answers `TooPoor` (under 100
   coins: the HUD says so and the ride goes on), `Sold`, or `SoldAndDone` when the run is past 100 km
-  (`FinishKm`) with 100,000 trick points or more (`FinishScore`).
+  (`FinishKm`) with 100,000 trick points or more (`FinishScore`). `RunStats.BuyCoffee(mayFinish)` turns the last into
+  `Sold` in a run without a Sasquatch (`GameModes.HasSasquatch`: Ski Rescue below Hard), which could be ridden for ever.
 - A sale takes the coins, raises `OnCoffeeSale` and pauses, and `GameFlowUI.PausedPage` shows the
   receipt in place of the pause page. After `Sold`, CONTINUE resumes the ride. After `SoldAndDone` it
   calls `EndRun(RunEndReason.Coffee)`, and the credits, the results and the title follow. That run is
@@ -585,7 +586,7 @@ bubble or a commit message shown in the game. This file is the one place that ex
 - Both pages run on unscaled time. A press that closes a page must not reach the rider as a jump:
   `JumpController` ignores the button until it has been let go once (`ReleaseFirst`).
 
-**The ghost.** A run that ends with the coffee, in any mode, opens Ghost Mode for good
+**The ghost.** A run that ends with the coffee, in any mode with a Sasquatch, opens Ghost Mode for good
 (`PlayerProgress.RecordRun` sets `GhostModeUnlocked` on `RunEndReason.Coffee`). The results page says so
 once, and until then the title does not list the mode (`GameModes.IsListed`, `Next`). It is as secret as the
 ending: `GhostSecrecyTests` fails if the README or the changelog names it, but cannot catch a hint.
@@ -894,7 +895,9 @@ items' boulders, stumps and logs, the cabins' walls and plinths, and the lodges'
 new one the same. A long wall the rider is meant to brush past also gets a `LodgeWall` (the couloir's
 rock, the trick park, the Alpine Lodge and the crags have it). A roof to land on is a separate object on
 `Ground`, untagged, with a `RoofDeck` on the collider's own object. The solid under it is `Rock` with a
-`RidableTop` and stops at least 0.2 m below it, so the board meets the roof first. Put no `SignedDeck` on
+`RidableTop` and stops at least 0.2 m below it, so the board meets the roof first. A deck with a spring crashes a
+rider who goes straight into its side (`CrashHandler.HitsVehicle`), as the solid does: a board stepping
+up meets the deck first. Put no `SignedDeck` on
 a roof with a valley: other decks pull a board both ways, so nobody gets stuck in one. Whatever looks for
 the snow uses `RoofDeck.TryGround`, not a bare ray, or it finds a roof. The Sasquatch knocks over or
 destroys what is tagged `Tree` when it runs into it, and Avalanche Mode's boulders destroy it, so a shared
