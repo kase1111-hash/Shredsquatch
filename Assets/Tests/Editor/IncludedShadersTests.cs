@@ -16,6 +16,7 @@ namespace Shredsquatch.Tests.Editor
         [TestCase("Shredsquatch/Soft Trail", "Assets/Shaders/SoftTrail.shader")]
         [TestCase("Shredsquatch/Ghost Rider", "Assets/Shaders/GhostRider.shader")]
         [TestCase("Shredsquatch/View", "Assets/Shaders/View.shader")]
+        [TestCase("Shredsquatch/Snowfall", "Assets/Shaders/Snowfall.shader")]
         public void Shader_IsInEveryBuild_WithOneVariant(string name, string path)
         {
             Shader shader = Shader.Find(name);
