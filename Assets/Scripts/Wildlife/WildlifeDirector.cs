@@ -582,10 +582,10 @@ namespace Shredsquatch.Wildlife
             return found;
         }
 
-        /// <summary>A terrain chunk's own collider: the snow, never something to steer round.</summary>
+        /// <summary>A terrain chunk's own collider, or a snow belt's deck: ground, never something to steer round.</summary>
         internal static bool IsSnow(Collider collider)
         {
-            return collider.TryGetComponent(out TerrainChunk _);
+            return collider.TryGetComponent(out TerrainChunk _) || collider.TryGetComponent(out SnowBeltDeck _);
         }
 
         /// <summary>

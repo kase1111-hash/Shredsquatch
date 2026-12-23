@@ -25,8 +25,10 @@ namespace Shredsquatch.Tests.Editor
                 for (double z = -500; z <= 319; z += 7)
                 {
                     Assert.AreEqual(0.0, TerrainFeatures.HeightOffset(42, s, x, z), $"height at ({x}, {z})");
-                    Assert.AreEqual(AFrameLayout.IsReserved(42, s, x, z), TerrainFeatures.IsReserved(42, s, x, z), $"reserved at ({x}, {z}), and not by an A-frame");
-                    Assert.AreEqual(AFrameLayout.BlocksPark(42, s, x, z), TerrainFeatures.BlocksPark(42, s, x, z), $"blocks park at ({x}, {z}), and not by an A-frame");
+                    Assert.AreEqual(AFrameLayout.IsReserved(42, s, x, z) || SnowBeltLayout.IsReserved(42, s, x, z), TerrainFeatures.IsReserved(42, s, x, z),
+                        $"reserved at ({x}, {z}), and not by an A-frame or the belt at the start");
+                    Assert.AreEqual(AFrameLayout.BlocksPark(42, s, x, z) || SnowBeltLayout.BlocksPark(42, s, x, z), TerrainFeatures.BlocksPark(42, s, x, z),
+                        $"blocks park at ({x}, {z}), and not by an A-frame or the belt at the start");
                 }
             }
         }

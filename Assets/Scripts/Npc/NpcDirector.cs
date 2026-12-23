@@ -518,13 +518,17 @@ namespace Shredsquatch.Npc
                 height = 0f;
                 return true;
             }
-            return _terrain.TryGetSurfaceHeight(x, z, out height);
+            if (!_terrain.TryGetSurfaceHeight(x, z, out height)) return false;
+
+            // A snow belt lies on the snow, and they ride over it
+            height += (float)SnowBeltLayout.RiseAt(Seed, _terrain.Features, x, CourseOrigin.CourseZ(z));
+            return true;
         }
 
-        /// <summary>A terrain chunk's own collider: the snow the riders ride on, never something to steer round.</summary>
+        /// <summary>A terrain chunk's own collider, or a snow belt's deck: what the riders ride on, never something to steer round.</summary>
         internal static bool IsSnow(Collider collider)
         {
-            return collider.TryGetComponent(out TerrainChunk _);
+            return collider.TryGetComponent(out TerrainChunk _) || collider.TryGetComponent(out SnowBeltDeck _);
         }
 
         /// <summary>
@@ -823,6 +827,9 @@ namespace Shredsquatch.Npc
         private bool Blocked(Vector3 ground)
         {
             const float room = 1.2f;
+
+            // Nor on a moving belt, nor in its cabin's way
+            if (_terrain != null && SnowBeltLayout.IsReserved(Seed, _terrain.Features, ground.x, CourseOrigin.CourseZ(ground.z))) return true;
 
             // A crag's collider is only a skin, and an A-frame's: well inside, the sphere below touches nothing
             if (_terrain != null && CragLayout.Blocks(Seed, _terrain.Features, ground.x, CourseOrigin.CourseZ(ground.z), room)) return true;
