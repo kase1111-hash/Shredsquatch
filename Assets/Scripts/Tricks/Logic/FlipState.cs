@@ -22,8 +22,8 @@ namespace Shredsquatch.Tricks
         public float PitchTarget;
         /// <summary>Finishing a rodeo: signed yaw still to turn to come round onto a whole half turn.</summary>
         public float YawLeft;
-        /// <summary>Finishing a rodeo: degrees a second for YawLeft.</summary>
-        public float YawFinishRate;
+        /// <summary>Finishing a rodeo: degrees of YawLeft to each degree of pitch, so that both end together at any rate.</summary>
+        public float YawFinishShare;
 
         /// <summary>A rodeo was started this air.</summary>
         public bool IsRodeo => RodeoSide != 0;

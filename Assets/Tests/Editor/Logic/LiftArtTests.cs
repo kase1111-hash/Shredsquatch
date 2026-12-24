@@ -1,6 +1,8 @@
+using System;
 using System.Linq;
 using NUnit.Framework;
 using Shredsquatch.Art;
+using Shredsquatch.Player;
 using Shredsquatch.Terrain;
 
 namespace Shredsquatch.Tests.Editor
@@ -107,6 +109,41 @@ namespace Shredsquatch.Tests.Editor
             Assert.IsTrue(chair.Bounds(out min, out max));
             Assert.AreEqual(2.08, max.Y, 0.01, "its grip at y 2");
             Assert.Less(chair.TriangleCount, 100);
+        }
+
+        [Test]
+        public void ATerminalsLegs_ReachTheSnow_AndLeaveRoomToRideBetween()
+        {
+            foreach (LiftKind kind in new[] { LiftKind.Chairlift, LiftKind.Gondola })
+            {
+                float opening = 2f * (LiftArt.LegX(kind) - LiftArt.LegRadius), side = 2f * (LiftArt.LegZ(kind) - LiftArt.LegRadius);
+                Assert.Greater(opening, 3.5f, kind + ": across the hill, for a rider a metre wide");
+                Assert.Greater(side, 2.2f, kind + ": and in from the side");
+
+                // The steepest ground a station stands on falls less than the legs reach down
+                Assert.Greater(LiftArt.LegSink, 0.25f * (LiftArt.LegZ(kind) + LiftArt.LegRadius), kind.ToString());
+                ArtModel terminal = LiftArt.Terminal(kind, kind == LiftKind.Gondola ? 7f : 5.5f, 0);
+                Assert.IsTrue(terminal.Bounds(out Vec3 min, out _));
+                Assert.AreEqual(-LiftArt.LegSink, min.Y, 0.01);
+                ArtPart steel = terminal.Parts.First(p => p.Name == "steel");
+                Assert.AreEqual(4, steel.Vertices.Where(v => v.Y < 0f).Select(v => (v.X > 0f, v.Z > 0f)).Distinct().Count(), kind + ": a leg at each corner");
+                Assert.IsTrue(steel.Vertices.Where(v => v.Y < 0f).All(v => Math.Abs(Math.Abs(v.X) - LiftArt.LegX(kind)) <= LiftArt.LegRadius + 1e-3f
+                    && Math.Abs(Math.Abs(v.Z) - LiftArt.LegZ(kind)) <= LiftArt.LegRadius + 1e-3f), kind + ": where the solid ones stand, and nothing else at the snow");
+            }
+        }
+
+        [Test]
+        public void AnArchsBanner_HangsOverAFullJump_AndOverTheCamera()
+        {
+            const float rider = 1.8f, camera = 0.9f + 1.8f;     // over the snow (FirstPersonCamera's chase view)
+            const float drift = 2.4f;                           // the most the run's snow lay over the arch's foot in 124 of them
+            float cloth = SlalomArt.BannerY - SlalomArt.BannerHeight * 0.5f;
+            Assert.Greater(cloth, JumpRules.FullHeight + rider + 0.5f, "a rider at the top of a full jump");
+            Assert.Greater(cloth - drift, camera + 0.5f, "and the camera, where the snow lies highest");
+            Assert.Greater(SlalomArt.PostTop, SlalomArt.BannerY + SlalomArt.BannerHeight * 0.5f, "the posts carry it");
+            Assert.IsTrue(SlalomArt.Arch("SLALOM").Bounds(out Vec3 min, out Vec3 max));
+            Assert.AreEqual(0, min.Y, 0.01);
+            Assert.AreEqual(SlalomArt.PostTop, max.Y, 0.01);
         }
 
         [Test]

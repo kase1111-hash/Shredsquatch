@@ -1861,6 +1861,7 @@ namespace Shredsquatch.UI
                     if (repeat) break;
                     GameSettings.Haptics = !GameSettings.Haptics;
                     AfterSettingChanged();
+                    if (GameSettings.Haptics && GameFeedback.Instance != null) GameFeedback.Instance.TestBuzz();
                     break;
 
                 case MenuLayout.SetRider:

@@ -42,9 +42,6 @@ namespace Shredsquatch.Slalom
         private const float FlashWhite = 0.55f;
         private static readonly Color MissedGrey = new Color(0.55f, 0.56f, 0.58f);
 
-        // The arch posts are solid (the poles are not)
-        private const float PostRadius = 0.16f;
-
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         private static readonly int ColorId = Shader.PropertyToID("_Color");
         private static readonly Func<ArtModel> RedPole = () => SlalomArt.Pole(true);
@@ -422,11 +419,10 @@ namespace Shredsquatch.Slalom
                 if (_obstacleLayer >= 0) post.layer = _obstacleLayer;
                 post.tag = "Rock";
                 CapsuleCollider capsule = post.AddComponent<CapsuleCollider>();
-                float height = SlalomArt.BannerY + SlalomArt.BannerHeight * 0.5f + 0.2f;
                 capsule.direction = 1;
-                capsule.radius = PostRadius;
-                capsule.height = height;
-                capsule.center = new Vector3(0f, height * 0.5f, 0f);
+                capsule.radius = SlalomArt.PostRadius;
+                capsule.height = SlalomArt.PostTop;
+                capsule.center = new Vector3(0f, SlalomArt.PostTop * 0.5f, 0f);
             }
             return arch.transform;
         }

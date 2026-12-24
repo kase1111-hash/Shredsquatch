@@ -10,8 +10,16 @@ namespace Shredsquatch.Art
         /// <summary>The pole's height and radius.</summary>
         public const float PoleHeight = 1.9f, PoleRadius = 0.035f;
 
-        /// <summary>The arch posts' distance from its centre, the banner's centre height and its height.</summary>
-        public const float PostSpread = 12f, BannerY = 3.6f, BannerHeight = 1.3f;
+        /// <summary>
+        /// The arch posts' distance from its centre, the banner's centre height and its height. The arch
+        /// stands on the lowest snow of its middle and its posts, and the snow between them may lie well
+        /// over that (up to 2.4 m where measured), so the cloth hangs high: a full jump and the camera
+        /// behind the rider pass under it.
+        /// </summary>
+        public const float PostSpread = 12f, BannerY = 6.4f, BannerHeight = 1.3f;
+
+        /// <summary>A post's radius at its foot (its solid's too, SlalomDirector) and at its top, and that top's height.</summary>
+        public const float PostRadius = 0.16f, PostTopRadius = 0.12f, PostTop = BannerY + BannerHeight * 0.5f + 0.2f;
 
         /// <summary>The block font's cell on the banner.</summary>
         public const float LetterCell = 0.22f;
@@ -46,10 +54,9 @@ namespace Shredsquatch.Art
             var b = new ModelBuilder("SlalomArch");
 
             b.Paint("steel", Steel, 0.5f, 0.4f);
-            float postTop = BannerY + BannerHeight * 0.5f + 0.2f;
             for (int side = -1; side <= 1; side += 2)
             {
-                b.Tube(new Vec3(side * PostSpread, 0f, 0f), new Vec3(side * PostSpread, postTop, 0f), 0.12f, 0.1f, 6, false, true);
+                b.Tube(new Vec3(side * PostSpread, 0f, 0f), new Vec3(side * PostSpread, PostTop, 0f), PostRadius, PostTopRadius, 6, false, true);
             }
 
             b.Paint("banner", Banner, 0.2f);

@@ -8,6 +8,8 @@ namespace Shredsquatch.Core
 {
     /// <summary>
     /// Centralized system for game feedback effects including screen shake and haptic/rumble feedback.
+    /// RumbleMixer decides what the pad's motors do; here it is told what happens, and the pad what it decides:
+    /// through the Input System, and in a browser through the page (WebPage).
     /// </summary>
     public class GameFeedback : MonoBehaviour
     {
@@ -31,16 +33,16 @@ namespace Shredsquatch.Core
 
         // Haptic state
         private Gamepad _activeGamepad;
-        private float _rumbleTimer;
-        private float _lowFreqTarget;
-        private float _highFreqTarget;
+        private readonly RumbleMixer _rumble = new RumbleMixer();
+        private bool _onWeb;
+
+        // The window is not the one in front. A desktop build rides on behind it, but not in the player's hands.
+        // (A browser's run pauses then, so nothing is felt there either)
+        private bool _away;
 
         // Tracked references for proper unsubscription
         private CrashHandler _crashHandler;
         private SasquatchAI _sasquatch;
-
-        // True while the Sasquatch-is-close rumble is holding the motors on
-        private bool _proximityRumble;
 
         // Listening to the animals (a bear tag is felt in the hands)
         private bool _hearingWildlife;
@@ -57,6 +59,7 @@ namespace Shredsquatch.Core
                 return;
             }
             Instance = this;
+            _onWeb = Application.platform == RuntimePlatform.WebGLPlayer;
         }
 
         private void OnEnable()
@@ -110,10 +113,14 @@ namespace Shredsquatch.Core
         {
             if (state == GameState.Playing) return;
 
-            // The chase rumble is refreshed every frame while riding; nothing would stop it in a
-            // menu. A timed rumble (the catch itself) is left to run out on its own clock
-            _proximityRumble = false;
-            if (_rumbleTimer <= 0f) StopRumble();
+            // The results leave a timed rumble (the catch itself) to run out; a pause or the menu ends it all
+            if (state != GameState.GameOver)
+            {
+                StopAllRumble();
+                return;
+            }
+            _rumble.Chase(0f);
+            SendRumble();
         }
 
         /// <summary>
@@ -174,19 +181,39 @@ namespace Shredsquatch.Core
 
         private void UpdateGamepad()
         {
-            _activeGamepad = Gamepad.current;
+            Gamepad pad = Gamepad.current;
+            if (pad == _activeGamepad) return;
+
+            // Whoever put the pad down does not want it buzzing on the table; the new one takes over from here
+            // (in a browser PadRumble.jslib sees to both)
+            if (!_onWeb)
+            {
+                if (_activeGamepad != null && _activeGamepad.added) _activeGamepad.SetMotorSpeeds(0f, 0f);
+                _rumble.Forget();
+            }
+            _activeGamepad = pad;
         }
 
         private void UpdateRumble()
         {
-            if (_rumbleTimer > 0)
-            {
-                _rumbleTimer -= Time.unscaledDeltaTime;
+            _rumble.Tick(Time.unscaledDeltaTime);
+            SendRumble();
+        }
 
-                if (_rumbleTimer <= 0)
-                {
-                    StopRumble();
-                }
+        // Tell the pad, if there is anything new to tell it
+        private void SendRumble()
+        {
+            if (_onWeb)
+            {
+                RumbleCall call = _rumble.NextEffect(out float strong, out float weak, out float seconds);
+                if (call == RumbleCall.Play) WebPage.PlayRumble(strong, weak, seconds);
+                else if (call == RumbleCall.Stop) WebPage.StopRumble();
+                return;
+            }
+
+            if (_activeGamepad != null && _activeGamepad.added && _rumble.TakeChange(out float low, out float high))
+            {
+                _activeGamepad.SetMotorSpeeds(low, high);
             }
         }
 
@@ -241,19 +268,12 @@ namespace Shredsquatch.Core
                     _camera.AddShake(_sasquatchCloseShakeIntensity * intensity);
                 }
 
-                // Low frequency rumble that intensifies
-                if (_hapticsEnabled && _activeGamepad != null)
-                {
-                    float lowFreq = Mathf.Lerp(0.1f, 0.5f, intensity);
-                    _activeGamepad.SetMotorSpeeds(lowFreq, 0f);
-                    _proximityRumble = true;
-                }
+                // Low frequency rumble that intensifies, under whatever else is felt. UpdateRumble sends it
+                if (CanRumble) _rumble.Chase(Mathf.Lerp(0.1f, 0.5f, intensity));
             }
-            else if (_proximityRumble)
+            else
             {
-                // It fell back: nothing else would ever switch the motors off again
-                _proximityRumble = false;
-                if (_rumbleTimer <= 0f) StopRumble();
+                _rumble.Chase(0f);
             }
         }
 
@@ -327,38 +347,37 @@ namespace Shredsquatch.Core
         }
 
         /// <summary>
-        /// Triggers controller rumble/haptic feedback.
+        /// Triggers controller rumble/haptic feedback, over the chase's and any still running: the louder is felt.
         /// </summary>
         /// <param name="lowFrequency">Left motor (0-1), heavy/slow rumble</param>
         /// <param name="highFrequency">Right motor (0-1), light/fast rumble</param>
         /// <param name="duration">Duration in seconds</param>
         public void TriggerRumble(float lowFrequency, float highFrequency, float duration)
         {
-            if (!_hapticsEnabled) return;
-            if (_activeGamepad == null) return;
+            if (!CanRumble) return;
 
-            _lowFreqTarget = lowFrequency;
-            _highFreqTarget = highFrequency;
-            _rumbleTimer = duration;
-
-            _activeGamepad.SetMotorSpeeds(lowFrequency, highFrequency);
+            _rumble.Shoot(lowFrequency, highFrequency, duration);
+            SendRumble();
         }
 
-        private void StopRumble()
+        private bool CanRumble => _hapticsEnabled && !_away && _activeGamepad != null;
+
+        /// <summary>What the pad's motors are doing now: the heavy left one, the light right one.</summary>
+        public Vector2 Rumble => new Vector2(_rumble.Low, _rumble.High);
+
+        /// <summary>
+        /// A short buzz for the settings page as the rumble is switched on: whoever feels nothing knows at once
+        /// that their pad or browser has no motors to offer.
+        /// </summary>
+        public void TestBuzz()
         {
-            if (_activeGamepad != null)
-            {
-                _activeGamepad.SetMotorSpeeds(0f, 0f);
-            }
-            _lowFreqTarget = 0f;
-            _highFreqTarget = 0f;
+            TriggerRumble(0.5f, 0.5f, 0.2f);
         }
 
         private void StopAllRumble()
         {
-            _rumbleTimer = 0f;
-            _proximityRumble = false;
-            StopRumble();
+            _rumble.Clear();
+            SendRumble();
         }
 
         public void SetHapticsEnabled(bool enabled)
@@ -380,6 +399,7 @@ namespace Shredsquatch.Core
 
         private void OnApplicationFocus(bool hasFocus)
         {
+            _away = !hasFocus && !_onWeb;
             if (!hasFocus)
             {
                 StopAllRumble();

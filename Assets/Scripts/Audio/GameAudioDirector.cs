@@ -32,9 +32,7 @@ namespace Shredsquatch.Audio
         private const float CoinStreakWindow = 1.2f;     // coins along a line are 8-14 m apart: up to a second at cruise
         private const float TargetStreakWindow = 2f;     // targets stand further apart, and a throw takes time to land
         private const float AchievementGap = 0.25f;      // two unlocked together must not play as one doubled sting
-        private const float ChaseMusicEnter = 300f;      // m
-        private const float ChaseMusicExit = 450f;
-        private const float HeartbeatDistance = 150f;
+        private const float HeartbeatDistance = 150f;      // m
         private const float FootstepDistance = 260f;
         private const float GrowlDistance = 180f;
         private const float DazedGrowlDelay = 2.5f;      // no snarl over its birdies; it wakes up cross
@@ -60,7 +58,7 @@ namespace Shredsquatch.Audio
         private float _footstepTimer;
         private float _growlTimer;
         private float _heartbeatTimer;
-        private bool _chaseMusic;
+        private readonly ChaseMusicRule _chaseMusic = new ChaseMusicRule();
         private bool _wasRepelled;
 
         // The music follows the time of day the run has reached, so being put back up the slope
@@ -250,7 +248,7 @@ namespace Shredsquatch.Audio
             _sasquatchVoice = null;
 
             _sasquatch = sasquatch;
-            _chaseMusic = false;
+            _chaseMusic.Reset();
 
             if (_sasquatch == null) return;
 
@@ -452,10 +450,8 @@ namespace Shredsquatch.Audio
             float distance = active ? _sasquatch.DistanceToPlayer : float.MaxValue;
             bool stunned = active && _sasquatch.IsStunned;
 
-            // Hysteresis so the music doesn't flap at the threshold
-            if (!active) _chaseMusic = false;
-            else if (distance < ChaseMusicEnter) _chaseMusic = true;
-            else if (distance > ChaseMusicExit) _chaseMusic = false;
+            // Its music as it closes in, for a while: the day's tracks have their turn too
+            _chaseMusic.Tick(dt, active, distance);
 
             // The rider's nerves: a gasp at its first close approach, yelps while it is right behind
             Say(_mood.UpdateChase(Time.time, active, distance, stunned));
@@ -535,9 +531,9 @@ namespace Shredsquatch.Audio
                     break;
                 case GameState.Playing:
                     // The day's track for the time of day reached (Morning, Ride, Evening, Night),
-                    // the chase over all of them
+                    // the chase's over all of them while it is on
                     _day.Reach(gm.CurrentRun.Distance);
-                    AskForMusic(audio, MusicChoice.ForRide(_day.Phase, _chaseMusic));
+                    AskForMusic(audio, MusicChoice.ForRide(_day.Phase, _chaseMusic.On));
                     audio.SetMusicDuck(_squashed ? 0f : (_falling ? FallMusicDuck : 1f));
                     break;
                 case GameState.Paused:
@@ -654,7 +650,7 @@ namespace Shredsquatch.Audio
             _lastCoinTime = -10f;
             _targetStreak = 0;
             _lastTargetTime = -10f;
-            _chaseMusic = false;
+            _chaseMusic.Reset();
             _day.Reset();
             _musicAsked = null;
             _heartbeatTimer = 0f;
