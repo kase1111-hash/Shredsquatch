@@ -24,19 +24,19 @@ namespace Shredsquatch.Rendering
             public FogWispSpot[] Spots;
         }
 
-        // A wisp about to be crowded out by a nearer one thins over this many metres
-        private const float CrowdedOver = 14f;
+        // Under a roof it goes in this many seconds, and comes back
+        private const float RoofedOver = 0.4f;
 
         // From the middle of a chunk to its corner, and a little (m)
         private const float ChunkReach = 185f;
 
         private readonly List<Patch> _patches = new List<Patch>();
         private readonly FogWisp[] _near = new FogWisp[FogWispRules.Most + 1];
-        private readonly float[] _far = new float[FogWispRules.Most + 1];
         private SoftMeshView _view;
         private Camera _camera;
         private float _time;
         private float _slid;
+        private float _open = 1f;
         private bool _failed;
 
         /// <summary>How many wisps lie on the snow that is loaded (for tests).</summary>
@@ -121,11 +121,12 @@ namespace Shredsquatch.Rendering
                 }
 
                 bool roofed = IndoorZone.Current != null && IndoorZone.Current.Kind != IndoorKind.OpenAir;
+                _open = Mathf.MoveTowards(_open, roofed ? 0f : 1f, Time.deltaTime / RoofedOver);
                 float km = sky != null && sky.DayKm.HasValue ? sky.DayKm.Value : gm != null && gm.CurrentState != GameState.MainMenu ? gm.CurrentRun.Distance : 0f;
-                float amount = roofed ? 0f : FogWispRules.Hour(km) * (1f - storm);
+                float amount = _open * FogWispRules.Hour(km) * (1f - storm);
                 float sight = FogWispRules.Sight(sky != null ? sky.Visibility : FogWispRules.Far);
-                bool light = TerrainGenerator.LightTreeLine;
-                int count = _camera != null && amount > 0.01f ? FindNear(_camera.transform, sight, light ? FogWispRules.MostLight : FogWispRules.Most) : 0;
+                SoftEye eye = _camera != null ? SoftMeshView.Eye(_camera, null) : default;
+                int count = _camera != null && amount > 0.01f ? FindNear(eye, sight) : 0;
                 if (count == 0)
                 {
                     if (_view.IsShown) _view.Hide();
@@ -135,10 +136,9 @@ namespace Shredsquatch.Rendering
                 ArtColor lit = sky != null ? Linear(sky.SnowLightNow.Lit) : new ArtColor(0.95f, 0.95f, 0.95f);
                 ArtColor shade = sky != null ? Linear(sky.SnowLightNow.Shade) : new ArtColor(0.4f, 0.45f, 0.55f);
                 ArtColor haze = Linear(RenderSettings.fogColor.linear);
-                SoftEye eye = SoftMeshView.Eye(_camera, null);
                 _view.Mesh.Clear();
                 FogWispRules.Draw(_view.Mesh, eye, _near, count, _time, _slid,
-                    FogWispRules.Foot(haze, lit, shade), FogWispRules.Crest(lit, shade), amount, sight, light);
+                    FogWispRules.Foot(haze, lit, shade), FogWispRules.Crest(lit, shade), amount, sight, TerrainGenerator.LightTreeLine);
                 _view.Upload(eye);
             }
             catch (Exception e)
@@ -150,53 +150,35 @@ namespace Shredsquatch.Rendering
         // A colour that is linear light already
         private static ArtColor Linear(Color c) => new ArtColor(c.r, c.g, c.b);
 
-        // The nearest wisps ahead within sight, nearest first, into _near; how many
-        private int FindNear(Transform camera, float sight, int most)
+        // The wisps in the picture and within sight, nearest first, into _near; how many
+        private int FindNear(in SoftEye eye, float sight)
         {
-            Vector3 eye = camera.position, ahead = camera.forward;
-            ahead.y = 0f;
-            float reach = sight + ChunkReach;
-
-            // One more than are drawn: how near the next one is tells how much of the last is left
-            int count = 0, keep = most + 1;
+            // As far as the corners of the picture at the end of sight
+            float side = eye.TanHalfFov * eye.Aspect, reach = sight * Mathf.Sqrt(1f + side * side) + FogWispRules.Reach + ChunkReach;
+            int count = 0;
             for (int p = 0; p < _patches.Count; p++)
             {
                 Transform chunk = _patches[p].Chunk;
                 if (chunk == null) continue;
                 Vector3 origin = chunk.position;
-                float dx = origin.x - eye.x, dz = origin.z - eye.z;
+                float dx = origin.x - eye.Position.X, dz = origin.z - eye.Position.Z;
                 if (dx * dx + dz * dz > reach * reach) continue;
 
                 FogWispSpot[] spots = _patches[p].Spots;
                 for (int i = 0; i < spots.Length; i++)
                 {
                     ref FogWispSpot spot = ref spots[i];
-                    float x = dx + spot.X, z = dz + spot.Z;
-                    float far = Mathf.Sqrt(x * x + z * z);
-                    if (far >= sight || x * ahead.x + z * ahead.z <= 0f || count == keep && far >= _far[count - 1]) continue;
-
-                    int at = count < keep ? count++ : count - 1;
-                    for (; at > 0 && _far[at - 1] > far; at--)
-                    {
-                        _far[at] = _far[at - 1];
-                        _near[at] = _near[at - 1];
-                    }
-                    _far[at] = far;
-                    _near[at] = new FogWisp
+                    count = FogWispRules.Take(_near, count, eye, sight, new FogWisp
                     {
                         At = new Vec3(origin.x + spot.X, origin.y + spot.Y, origin.z + spot.Z),
                         RiseX = spot.RiseX,
                         RiseZ = spot.RiseZ,
                         Strength = spot.Strength,
-                        Fade = 1f,
                         Id = spot.Id
-                    };
+                    });
                 }
             }
-
-            if (count < keep) return count;
-            for (int i = 0; i < most; i++) _near[i].Fade = Mathf.Clamp01((_far[most] - _far[i]) / CrowdedOver);
-            return most;
+            return FogWispRules.Crowd(_near, count);
         }
 
         private void Fail(Exception e)

@@ -37,6 +37,12 @@ namespace Shredsquatch.Terrain
         /// <summary>The thick of a wisp reaches this far to either side of its place (m).</summary>
         public const double Broad = 16;
 
+        /// <summary>
+        /// No thin ice as far as this from a wisp's place: to either side, which is as far as a puff slides and reaches
+        /// (FogWispRules.Reach), up the mountain, and down it, where a rider has to see it over the wisp (m).
+        /// </summary>
+        public const double ThinAside = 36, ThinAbove = 14, ThinBelow = 62;
+
         /// <summary>From one wisp to the next along a creek (m).</summary>
         public const double CreekStep = 48;
 
@@ -183,14 +189,15 @@ namespace Shredsquatch.Terrain
             return !TerrainFeatures.IsReserved(seed, s, x, z) && !TerrainFeatures.IsReserved(seed, s, x - Broad, z) && !TerrainFeatures.IsReserved(seed, s, x + Broad, z);
         }
 
-        // Thin ice has to be seen in time: no wisp slides over it
+        [ThreadStatic] private static List<LakePatch> _thin;
+
+        // Thin ice has to be seen in time: no puff slides over it, and none hangs between it and a rider who comes down to it
         private static bool NearThinIce(int seed, double x, double z)
         {
-            for (int a = -2; a <= 2; a++)
-            {
-                for (int b = -1; b <= 1; b++) if (LakeLayout.ThinAt(seed, x + a * 0.5 * Broad, z + b * 9)) return true;
-            }
-            return false;
+            List<LakePatch> thin = _thin ??= new List<LakePatch>();
+            thin.Clear();
+            LakeLayout.PatchesInRect(seed, x - ThinAside, z - ThinAbove, x + ThinAside, z + ThinBelow, thin);
+            return thin.Count > 0;
         }
 
         private static FogWispSpot Spot(Func<float, float, float> snow, float half, float x, float z, float strength, int id)

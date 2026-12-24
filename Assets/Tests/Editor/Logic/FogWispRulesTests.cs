@@ -128,7 +128,11 @@ namespace Shredsquatch.Tests.Editor
                         here++;
                         double x = cx * (double)Chunk + spot.X;
                         Assert.That(LakeLayout.Shore(42, x, z), Is.InRange(FogWispLayout.LakeOut, FogWispLayout.LakeUp));
-                        for (int side = -1; side <= 1; side++) Assert.IsFalse(LakeLayout.ThinAt(42, x + side * FogWispLayout.Broad, z), "over thin ice");
+                        // As far as its puffs slide and reach, and down to where a rider who comes along has to see it
+                        for (double a = -FogWispRules.Reach; a <= FogWispRules.Reach; a += 2.5)
+                        {
+                            for (double b = -12; b <= 60; b += 2) Assert.IsFalse(LakeLayout.ThinAt(42, x + a, z + b), "over thin ice, or in front of it");
+                        }
                     }
                     Assert.LessOrEqual(here, FogWispLayout.LakePerChunk);
                     shore += here;
@@ -243,42 +247,21 @@ namespace Shredsquatch.Tests.Editor
             const float nearView = 20f, farView = 120f;
             float visibility = SkyModel.VisibilityAt(hourKm, true), sight = FogWispRules.Sight(visibility), density = SkyModel.FogDensity(visibility);
             var mesh = new SoftMesh(FogWispRules.Vertices, FogWispRules.Indices);
-            int views = 0, seen = 0, most = light ? FogWispRules.MostLight : FogWispRules.Most;
+            int views = 0, seen = 0;
             covered = 0f;
+            var near = new FogWisp[FogWispRules.Most + 1];
             for (int line = -1; line <= 1; line++)
             {
                 for (double z = fromKm * 1000.0 + 5; z < toKm * 1000.0; z += 60)
                 {
                     double x = line * 70;
-                    SoftEye eye = Eye(12f);
-                    eye.Position = new Vec3((float)x, snow.At(x, z) + 3.2f, (float)z - 4.2f);
-
-                    var near = new List<FogWisp>();
-                    int cx = (int)Math.Round(x / Chunk), cz = (int)Math.Round(z / Chunk);
-                    for (int i = 0; i < 9; i++)
-                    {
-                        (int, int) at = (cx + i % 3 - 1, cz + i / 3 - 1);
-                        if (!plans.TryGetValue(at, out List<FogWispSpot> spots))
-                        {
-                            double ox = at.Item1 * (double)Chunk, oz = at.Item2 * (double)Chunk;
-                            FogWispLayout.Plan(seed, On, ox, oz, Chunk, (a, b) => snow.At(ox + a, oz + b), spots = plans[at] = new List<FogWispSpot>());
-                        }
-                        foreach (FogWispSpot spot in spots)
-                        {
-                            var wisp = new FogWisp
-                            {
-                                At = new Vec3(at.Item1 * Chunk + spot.X, spot.Y, at.Item2 * Chunk + spot.Z), RiseX = spot.RiseX, RiseZ = spot.RiseZ,
-                                Strength = spot.Strength, Fade = 1f, Id = spot.Id
-                            };
-                            if (wisp.At.Z > eye.Position.Z && Far(wisp, eye) < sight) near.Add(wisp);
-                        }
-                    }
-                    FogWisp[] drawn = near.OrderBy(w => Far(w, eye)).Take(most).ToArray();
+                    SoftEye eye = Rider(snow, x, z);
+                    int count = Near(seed, snow, plans, eye, sight, near);
                     mesh.Clear();
-                    covered += FogWispRules.Draw(mesh, eye, drawn, drawn.Length, 3f, 5f, Grey, Grey, FogWispRules.Hour(hourKm), sight, light);
+                    covered += FogWispRules.Draw(mesh, eye, near, count, 3f, 5f, Grey, Grey, FogWispRules.Hour(hourKm), sight, light);
 
                     views++;
-                    if (drawn.Any(w => InView(w))) seen++;
+                    if (near.Take(count).Any(w => InView(w))) seen++;
 
                     bool InView(FogWisp wisp)
                     {
@@ -299,10 +282,40 @@ namespace Shredsquatch.Tests.Editor
             return seen / (float)views;
         }
 
-        private static float Far(in FogWisp wisp, in SoftEye eye)
+        // The rider's camera at (x, z) on the snow
+        private static SoftEye Rider(Snow snow, double x, double z)
         {
-            float x = wisp.At.X - eye.Position.X, z = wisp.At.Z - eye.Position.Z;
-            return MathF.Sqrt(x * x + z * z);
+            SoftEye eye = Eye(12f);
+            eye.Position = new Vec3((float)x, snow.At(x, z) + 3.2f, (float)z - 4.2f);
+            return eye;
+        }
+
+        // The wisps FogWisps would draw from there, into near; how many
+        private static int Near(int seed, Snow snow, Dictionary<(int, int), List<FogWispSpot>> plans, in SoftEye eye, float sight, FogWisp[] near)
+        {
+            int cx = (int)MathF.Round(eye.Position.X / Chunk), cz = (int)MathF.Round(eye.Position.Z / Chunk), count = 0;
+            for (int i = 0; i < 9; i++)
+            {
+                (int, int) at = (cx + i % 3 - 1, cz + i / 3 - 1);
+                if (!plans.TryGetValue(at, out List<FogWispSpot> spots)) spots = plans[at] = PlanOn(seed, snow, at.Item1, at.Item2);
+                foreach (FogWispSpot spot in spots)
+                {
+                    count = FogWispRules.Take(near, count, eye, sight, new FogWisp
+                    {
+                        At = new Vec3(at.Item1 * Chunk + spot.X, spot.Y, at.Item2 * Chunk + spot.Z), RiseX = spot.RiseX, RiseZ = spot.RiseZ,
+                        Strength = spot.Strength, Id = spot.Id
+                    });
+                }
+            }
+            return FogWispRules.Crowd(near, count);
+        }
+
+        private static List<FogWispSpot> PlanOn(int seed, Snow snow, int cx, int cz)
+        {
+            var spots = new List<FogWispSpot>();
+            double ox = cx * (double)Chunk, oz = cz * (double)Chunk;
+            FogWispLayout.Plan(seed, On, ox, oz, Chunk, (x, z) => snow.At(ox + x, oz + z), spots);
+            return spots;
         }
 
         // It was one view in three at dawn, one in five at dusk and one in fourteen at night: hardly anybody noticed it
@@ -326,6 +339,198 @@ namespace Shredsquatch.Tests.Editor
                 Assert.Greater(dawn, 0.5f, $"light {light}");
                 Assert.Greater(dusk, 0.5f, $"light {light}");
                 Assert.Greater(night, 0.45f, $"light {light}");
+            }
+        }
+
+        // The stretches with the most fog: from, to (m) and the hour (km; below 0 the place's own)
+        private static readonly (string Name, double From, double To, float Hour)[] Rides =
+        {
+            ("dawn", 0, 3000, 1f), ("dusk", 6000, 9000, 8f), ("night", 3000, 4500, 11.5f),
+            ("glacier", CourseMap.SectionStart(CourseSection.Glacier, 0), CourseMap.SectionEnd(CourseSection.Glacier, 0), -1f),
+            ("boulders", CourseMap.SectionStart(CourseSection.Boulders, 0), CourseMap.SectionEnd(CourseSection.Boulders, 0), -1f),
+            ("lake", CourseMap.SectionStart(CourseSection.Lake, 0), CourseMap.SectionEnd(CourseSection.Lake, 0), -1f),
+            ("gullies", CourseMap.SectionStart(CourseSection.Couloir, 0) + FogWispLayout.GullyFrom - 150, CourseMap.SectionEnd(CourseSection.Couloir, 0), -1f),
+            ("tree line", CourseMap.SectionStart(CourseSection.TreeLine, 0), CourseMap.SectionEnd(CourseSection.TreeLine, 0), -1f)
+        };
+
+        // Wisps that had no room any more went out in one frame, and those behind them came on: twenty to fifty times a kilometre
+        [Test]
+        public void NoWisp_BlinksOnOrOff_AnywhereOnTheRide()
+        {
+            const double step = 0.4;   // a frame at 90 km/h
+            const float most = 0.1f;
+            var mesh = new SoftMesh(FogWispRules.Vertices, FogWispRules.Indices);
+            FogWisp[] now = new FogWisp[FogWispRules.Most + 1], before = new FogWisp[FogWispRules.Most + 1];
+            foreach (int seed in new[] { 42, 7 })
+            {
+                var snow = new Snow(seed);
+                var plans = new Dictionary<(int, int), List<FogWispSpot>>();
+                foreach ((string name, double from, double to, float hour) in Rides)
+                {
+                    foreach (bool light in new[] { false, true })
+                    {
+                        foreach (double x in new[] { -70.0, 20.0 })
+                        {
+                            int had = -1, shown = 0;
+                            for (double z = from + 5; z < to; z += step)
+                            {
+                                SoftEye eye = Rider(snow, x, z);
+                                float km = hour < 0f ? (float)(z / 1000) : hour, sight = FogWispRules.Sight(SkyModel.VisibilityAt(km, true));
+                                int count = Near(seed, snow, plans, eye, sight, now);
+                                Assert.Less(count, FogWispRules.Most, "one has to give way");
+                                mesh.Clear();
+                                float covered = FogWispRules.Draw(mesh, eye, now, count, 3f, 5f, Grey, Grey, FogWispRules.Hour(km), sight, light);
+                                if (covered > FogWispRules.FillLimit(light)) Assert.Fail($"{name}, seed {seed}, light {light}, {x} {z:0.0}: covers {covered}");
+                                if (count > 0) shown++;
+
+                                for (int i = 0; had >= 0 && i < count + had; i++)
+                                {
+                                    // Every one there is, and every one there was
+                                    FogWisp wisp = i < count ? now[i] : before[i - count];
+                                    FogWisp a = Of(before, had, wisp), b = Of(now, count, wisp);
+                                    float jump = MathF.Max(MathF.Abs(a.Shown - b.Shown), MathF.Abs(a.Shown * a.Size * a.Size - b.Shown * b.Size * b.Size));
+                                    if (jump > most) Assert.Fail($"{name}, seed {seed}, light {light}, {x} {z:0.0}: a wisp {wisp.At.Z - eye.Position.Z:0} m ahead goes from {a.Shown:0.00} x {a.Size:0.00} to {b.Shown:0.00} x {b.Size:0.00}");
+                                }
+                                (now, before) = (before, now);
+                                had = count;
+                            }
+                            Assert.Greater(shown, 100, name);
+                        }
+                    }
+                }
+            }
+        }
+
+        // The same wisp among the first count of these; one that is not there shows nothing
+        private static FogWisp Of(FogWisp[] wisps, int count, in FogWisp wisp)
+        {
+            for (int i = 0; i < count; i++) if (wisps[i].Id == wisp.Id && wisps[i].At.X == wisp.At.X && wisps[i].At.Z == wisp.At.Z) return wisps[i];
+            return default;
+        }
+
+        // Behind two or three of them a boulder was gone, though each one could be seen through
+        [Test]
+        public void AllTheWispsTogether_AreSeenThrough_EverywhereOnTheRide()
+        {
+            byte[] atlas = SoftAtlas.Build();
+            foreach (bool light in new[] { false, true })
+            {
+                float thickest = 1f;
+                foreach (int seed in new[] { 42, 7, 1234 })
+                {
+                    var snow = new Snow(seed);
+                    var plans = new Dictionary<(int, int), List<FogWispSpot>>();
+                    foreach ((string name, double from, double to, float hour) in Rides)
+                    {
+                        foreach (double x in new[] { -70.0, 0.0, 70.0 })
+                        {
+                            for (double z = from + 5; z < to; z += 20)
+                            {
+                                SoftMesh mesh = View(seed, snow, plans, x, z, hour, light, out SoftEye eye);
+                                for (int ahead = 15; ahead <= 110; ahead += 5)
+                                {
+                                    for (int aside = -ahead; aside <= ahead; aside += Math.Max(2, ahead / 15))
+                                    {
+                                        float through = Through(mesh, atlas, eye, new Vec3((float)x + aside, snow.At(x + aside, z + ahead) + 0.8f, (float)z + ahead));
+                                        thickest = MathF.Min(thickest, through);
+                                        if (through <= 0.2f) Assert.Fail($"{name}, seed {seed}, light {light}, {x} {z:0}: {through:0.000} is seen of what stands {ahead} m ahead, {aside} m aside");
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                TestContext.WriteLine($"light {light}: at least {thickest:0.000} is seen through");
+                Assert.Less(thickest, 0.4f, "hardly any fog");
+            }
+        }
+
+        [Test]
+        public void ThinIce_IsSeenInTime()
+        {
+            byte[] atlas = SoftAtlas.Build();
+            int cells = 0;
+            foreach (int seed in new[] { 42, 7, 1234 })
+            {
+                var snow = new Snow(seed);
+                var plans = new Dictionary<(int, int), List<FogWispSpot>>();
+                for (double x = -120; x <= 120; x += 20)
+                {
+                    for (double z = CourseMap.SectionStart(CourseSection.Lake, 0) + 5; z < CourseMap.SectionEnd(CourseSection.Lake, 0); z += 12)
+                    {
+                        SoftMesh mesh = null;
+                        SoftEye eye = default;
+                        for (int ahead = 10; ahead <= 60; ahead += 5)
+                        {
+                            for (int aside = -12; aside <= 12; aside += 4)
+                            {
+                                if (!LakeLayout.ThinAt(seed, x + aside, z + ahead)) continue;
+                                mesh ??= View(seed, snow, plans, x, z, -1f, false, out eye);
+                                float through = Through(mesh, atlas, eye, new Vec3((float)x + aside, snow.At(x + aside, z + ahead), (float)z + ahead));
+                                if (through < 0.85f) Assert.Fail($"seed {seed}, {x} {z:0}: only {through:0.00} is seen of the thin ice {ahead} m ahead, {aside} m aside");
+                                cells++;
+                            }
+                        }
+                    }
+                }
+            }
+            Assert.Greater(cells, 5000);
+        }
+
+        // The fog a rider at (x, z) sees, as far on in its slide as the place is down the mountain
+        private static SoftMesh View(int seed, Snow snow, Dictionary<(int, int), List<FogWispSpot>> plans, double x, double z, float hour, bool light, out SoftEye eye)
+        {
+            var mesh = new SoftMesh(FogWispRules.Vertices, FogWispRules.Indices);
+            var near = new FogWisp[FogWispRules.Most + 1];
+            eye = Rider(snow, x, z);
+            float km = hour < 0f ? (float)(z / 1000) : hour, sight = FogWispRules.Sight(SkyModel.VisibilityAt(km, true));
+            int count = Near(seed, snow, plans, eye, sight, near);
+            FogWispRules.Draw(mesh, eye, near, count, (float)z, (float)z * 1.3f, Grey, Grey, FogWispRules.Hour(km), sight, light);
+            return mesh;
+        }
+
+        // How much is seen of a point through every puff in front of it. The puffs stand straight across the view
+        private static float Through(SoftMesh mesh, byte[] atlas, in SoftEye eye, Vec3 point)
+        {
+            float through = 1f;
+            for (int p = 0; p < mesh.VertexCount; p += FogWispRules.PuffVertices)
+            {
+                SoftVertex left = mesh.Vertices[p], right = mesh.Vertices[p + 1];
+                float t = (left.Z - eye.Position.Z) / (point.Z - eye.Position.Z);
+                if (t <= 0f || t >= 1f) continue;
+                Vec3 at = eye.Position + (point - eye.Position) * t;
+                float along = (at.X - left.X) / (right.X - left.X);
+                if (along < 0f || along > 1f) continue;
+
+                for (int row = 0; row < 4; row += 2)
+                {
+                    SoftVertex low = mesh.Vertices[p + row], high = mesh.Vertices[p + row + 2];
+                    float foot = low.Y + (mesh.Vertices[p + row + 1].Y - low.Y) * along, top = high.Y + (mesh.Vertices[p + row + 3].Y - high.Y) * along;
+                    float up = (at.Y - foot) / (top - foot);
+                    if (up < 0f || up >= 1f) continue;
+                    int px = (int)((left.U + (right.U - left.U) * along) * SoftAtlas.Size), py = (int)((low.V + (high.V - low.V) * up) * SoftAtlas.Size);
+                    through *= 1f - (low.A + (high.A - low.A) * up) * atlas[(py * SoftAtlas.Size + px) * 4 + 3] / 255f;
+                }
+            }
+            return through;
+        }
+
+        // Its picture is no larger than it has room for, and it goes as gently in size as in thickness
+        [Test]
+        public void ANearWisp_TakesNoRoomFromTheOthers_AllAtOnce()
+        {
+            foreach (bool light in new[] { false, true })
+            {
+                float before = -1f;
+                for (float ahead = 60f; ahead > 0f; ahead -= 0.4f)
+                {
+                    var spots = new[] { At(-8f, ahead, 7), At(20f, ahead + 45f, 90), At(-40f, ahead + 80f, 55) };
+                    Draw(spots, 1f, light, out _);
+                    float now = spots[1].Shown * spots[1].Size;
+                    if (before >= 0f) Assert.AreEqual(before, now, 0.05f, $"light {light}, {ahead} m");
+                    Assert.Greater(now, 0.2f, $"light {light}, {ahead} m");
+                    before = now;
+                }
             }
         }
 
@@ -428,7 +633,7 @@ namespace Shredsquatch.Tests.Editor
             {
                 for (float ahead = 6f; ahead < 60f; ahead += 1f)
                 {
-                    var spots = new FogWisp[light ? FogWispRules.MostLight : FogWispRules.Most];
+                    var spots = new FogWisp[FogWispRules.Most];
                     for (int i = 0; i < spots.Length; i++) spots[i] = At((i % 3 - 1) * 6f, ahead + i * 0.5f, i * 77);
                     SoftMesh mesh = Draw(spots, 1f, light, out float fill);
                     Assert.LessOrEqual(fill, FogWispRules.FillLimit(light), $"{ahead} m");
