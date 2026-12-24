@@ -131,7 +131,8 @@ namespace Shredsquatch.Tests.Editor
                 MenuLayout.BuildTint(format), MenuLayout.BuildPicture(format),
                 MenuLayout.BuildClothes(format), MenuLayout.BuildCurling(format),
                 MenuLayout.BuildRide(format), MenuLayout.BuildShop(format),
-                MenuLayout.BuildTitle(format, false, true)
+                MenuLayout.BuildTitle(format, false, true), MenuLayout.BuildFilm(format),
+                Encore(format, false, false), Encore(format, false, true)
             };
         }
 
@@ -148,14 +149,27 @@ namespace Shredsquatch.Tests.Editor
                 MenuLayout.BuildTint(format, phone), MenuLayout.BuildPicture(format, phone),
                 MenuLayout.BuildClothes(format, phone), MenuLayout.BuildCurling(format, phone),
                 MenuLayout.BuildRide(format, phone), MenuLayout.BuildShop(format, phone),
-                MenuLayout.BuildTitle(format, phone, true)
+                MenuLayout.BuildTitle(format, phone, true), MenuLayout.BuildFilm(format, phone),
+                Encore(format, phone, false), Encore(format, phone, true)
             };
+        }
+
+        /// <summary>The title of somebody who has finished it all: one button more beside the ride.</summary>
+        private static UiScreen Encore(UiFormat format, bool phone, bool cutOff)
+        {
+            return MenuLayout.WithEncore(MenuLayout.BuildTitle(format, phone, cutOff), true);
+        }
+
+        private static string[] TitleRowsOf(UiScreen title)
+        {
+            string[] rows = HasContinue(title) ? MenuLayout.TitleItemsCutOff : MenuLayout.TitleItems;
+            return title.Find(MenuLayout.TitleEncore).Hidden ? rows : rows.Append(MenuLayout.TitleEncore).ToArray();
         }
 
         // Each format's pages come in two versions: the standard one and the phone's
         private static readonly bool[] Versions = { false, true };
 
-        // The title with a run to ride on, last of Menus
+        // The title with a run to ride on, among Menus
         private const int CutOffTitle = 15;
 
         /// <summary>The title in its version with the CONTINUE row (the other has the row too, hidden).</summary>
@@ -176,7 +190,7 @@ namespace Shredsquatch.Tests.Editor
         {
             switch (menu.Name)
             {
-                case "Title": return HasContinue(menu) ? MenuLayout.TitleItemsCutOff : MenuLayout.TitleItems;
+                case "Title": return TitleRowsOf(menu);
                 case "Pause": return MenuLayout.PauseItems;
                 case "GameOver": return MenuLayout.OverItems;
                 case "Display": return MenuLayout.DisplayItems;
@@ -190,6 +204,7 @@ namespace Shredsquatch.Tests.Editor
                 case "Curling": return MenuLayout.CurlItems;
                 case "Ride": return MenuLayout.RideItems;
                 case "Shop": return MenuLayout.ShopItems;
+                case "Film": return MenuLayout.FilmItems;
                 default: return MenuLayout.SettingsItems;
             }
         }
@@ -365,6 +380,7 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(Placement(MenuLayout.BuildCurling()), Placement(wideMenus[12]));
             Assert.AreEqual(Placement(MenuLayout.BuildRide()), Placement(wideMenus[13]));
             Assert.AreEqual(Placement(MenuLayout.BuildShop()), Placement(wideMenus[14]));
+            Assert.AreEqual(Placement(MenuLayout.BuildFilm()), Placement(wideMenus[16]));
 
             // The title goes from four rows to five and back where it stands as well
             foreach (UiFormat format in new[] { UiFormat.Wide, UiFormat.Tall })
@@ -734,6 +750,7 @@ namespace Shredsquatch.Tests.Editor
                 { "Tint", new[] { MenuLayout.TintNavHint, MenuLayout.TintHint } },
                 { "Picture", new[] { MenuLayout.PicNavHint, MenuLayout.PicHint } },
                 { "Curling", new[] { MenuLayout.CurlNavHint } },
+                { "Film", new[] { MenuLayout.FilmNavHint } },
                 { "Ride", new[] { MenuLayout.RideNavHint, MenuLayout.RideHint } },
                 { "Shop", new[] { MenuLayout.ShopNavHint, MenuLayout.ShopHint } }
             };
@@ -1117,7 +1134,8 @@ namespace Shredsquatch.Tests.Editor
             { MenuLayout.ShopNavHint, TouchText.ShopNav },
             { MenuLayout.TintNavHint, TouchText.TintNav },
             { MenuLayout.PicNavHint, TouchText.PictureNav },
-            { MenuLayout.CurlNavHint, TouchText.CurlingNav }
+            { MenuLayout.CurlNavHint, TouchText.CurlingNav },
+            { MenuLayout.FilmNavHint, TouchText.FilmNav }
         };
 
         // The line under the mode is GameFlowUI's (ModeDescription), 77 characters at the longest

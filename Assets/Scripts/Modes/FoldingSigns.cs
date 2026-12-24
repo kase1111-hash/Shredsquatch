@@ -141,7 +141,7 @@ namespace Shredsquatch.Modes
         private void Update()
         {
             GameManager game = GameManager.Instance;
-            if (game == null || _rider == null || _physics == null || _terrain == null || game.CurrentState == GameState.MainMenu)
+            if (game == null || _rider == null || _physics == null || _terrain == null || game.CurrentState == GameState.MainMenu || game.CurrentState == GameState.Film)
             {
                 PutAway();
                 _tracked = false;

@@ -58,6 +58,7 @@ namespace Shredsquatch.UI
         private void ShowTitleAgain()
         {
             string at = CurrentItem();
+            PlaceEncore();
             PlaceContinueRow();
             int index = _items[Page.Title].IndexOf(at);
             // Only CONTINUE can have gone from under the cursor, and DROP IN is what is left of it

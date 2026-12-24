@@ -241,6 +241,7 @@ namespace Shredsquatch.UI.Layout
             UiPlace last = UiPlace.TopStretch(0f, 3f * ItemPitch, ItemHeight);
             s.Button(TitleRide, "titleMenu", HalfRow(last, false, ItemPitch - ItemHeight), BikeShopText.TitleButton(Core.RideKind.Snowboard), ItemFont, UiColors.Button, UiColors.White);
             s.Button(TitleQuit, "titleMenu", HalfRow(last, true, ItemPitch - ItemHeight), "QUIT", ItemFont, UiColors.Button, UiColors.White);
+            s.Button(TitleEncore, "titleMenu", last, EncoreLabel, ItemFont, UiColors.Button, UiColors.White).Hide();
             s.Text(TitleModeHint, null, UiPlace.Center(0f, -272f, 900f, 36f), "", 24, UiColors.Dim, UiAlign.Center);
 
             // Left column: the player's own records

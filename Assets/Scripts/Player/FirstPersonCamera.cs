@@ -1091,6 +1091,7 @@ namespace Shredsquatch.Player
                 case GameState.Paused:
                 case GameState.MainMenu:
                 case GameState.GameOver:
+                case GameState.Film:
                     LockCursor(false);
                     break;
             }

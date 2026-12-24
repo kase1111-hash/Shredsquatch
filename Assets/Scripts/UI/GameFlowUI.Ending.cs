@@ -74,11 +74,11 @@ namespace Shredsquatch.UI
             return sold ? Page.Receipt : shop ? Page.Shop : Page.Pause;
         }
 
-        /// <summary>The first page of a finished run: the credits before the results of a finished game.</summary>
+        /// <summary>The first page of a finished run: the credits before the results of a finished game, unless they and the film have been.</summary>
         private static Page EndPage()
         {
             GameManager gm = GameManager.Instance;
-            return gm != null && gm.LastEndReason == RunEndReason.Coffee ? Page.Credits : Page.GameOver;
+            return gm != null && gm.LastEndReason == RunEndReason.Coffee && !gm.FilmSeen ? Page.Credits : Page.GameOver;
         }
 
         /// <summary>What these two pages place over their layouts, after they are built or laid out anew.</summary>
@@ -360,12 +360,6 @@ namespace Shredsquatch.UI
             if (film && OpenFilm(gm)) return;
             Show(Page.GameOver);
         }
-
-        /// <summary>
-        /// Start the film, whose own end is the results. False when there is none to be had: the results then
-        /// follow the credits at once, so nobody is ever held up by it.
-        /// </summary>
-        private bool OpenFilm(GameManager gm) => false;
 
         #endregion
     }

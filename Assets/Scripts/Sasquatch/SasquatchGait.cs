@@ -18,6 +18,14 @@ namespace Shredsquatch.Sasquatch
         public Vector3 HipRight, KneeRight, FootRight;
         public Vector3 ShoulderLeft, ElbowLeft, HandLeft;
         public Vector3 ShoulderRight, ElbowRight, HandRight;
+
+        /// <summary>
+        /// The torso, the hands and the feet turn as the pose says (BodyRotation and the four below), for a
+        /// Sasquatch that stands side-on or upside down. Without it (a gait's pose) they stay square to +Z.
+        /// </summary>
+        public bool Turned;
+        public Quaternion HandRotationLeft, HandRotationRight;
+        public Quaternion FootRotationLeft, FootRotationRight;
     }
 
     /// <summary>

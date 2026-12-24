@@ -239,6 +239,7 @@ namespace Shredsquatch.Sasquatch
                     break;
 
                 case GameState.MainMenu:
+                case GameState.Film:
                     Reset();
                     break;
             }

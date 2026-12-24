@@ -121,7 +121,7 @@ namespace Shredsquatch.Rendering
                 }
 
                 bool roofed = IndoorZone.Current != null && IndoorZone.Current.Kind != IndoorKind.OpenAir;
-                float km = gm != null && gm.CurrentState != GameState.MainMenu ? gm.CurrentRun.Distance : 0f;
+                float km = sky != null && sky.DayKm.HasValue ? sky.DayKm.Value : gm != null && gm.CurrentState != GameState.MainMenu ? gm.CurrentRun.Distance : 0f;
                 float amount = roofed ? 0f : FogWispRules.Hour(km) * (1f - storm);
                 float sight = FogWispRules.Sight(sky != null ? sky.Visibility : FogWispRules.Far);
                 bool light = TerrainGenerator.LightTreeLine;

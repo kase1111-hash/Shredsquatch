@@ -180,7 +180,7 @@ namespace Shredsquatch.Modes
         {
             GameManager gm = GameManager.Instance;
             bool run = gm != null && _rider != null && _physics != null && EnsureSim();
-            if (!run || gm.CurrentState == GameState.MainMenu)
+            if (!run || gm.CurrentState == GameState.MainMenu || gm.CurrentState == GameState.Film)
             {
                 if (_active)
                 {
