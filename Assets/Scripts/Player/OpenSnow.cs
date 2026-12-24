@@ -46,6 +46,8 @@ namespace Shredsquatch.Player
 
                 // In town: never in a traffic lane, a shop or a parked car's slot (sidewalks and back lanes are fine)
                 if (!TownLayout.IsOpenGround(seed, snow.x, z)) return false;
+                // Nor on a road across the slope, there or in a resort: the spots a few metres further down are clear of it
+                if (StreetPlans.OnCrossRoad(terrain.Features, z, 1)) return false;
 
                 // As PowerupSpawner.MayNearCrevasse: no crevasse comes near anything above the glacier
                 if (z >= GlacierLayout.StartZ + GlacierLayout.CrevasseInset - GlacierLayout.KeepOut

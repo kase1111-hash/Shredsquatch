@@ -9,14 +9,14 @@ namespace Shredsquatch.Art
 {
     /// <summary>
     /// A town chunk's look (TownLayout's items) as two merged models in chunk space: "TownSolids"
-    /// (the shops, terraces, parked cars, lamps, arches, boards, the plaza's tree and bandstand and most of
-    /// what stands in the back alleys, which cast shadows) and "TownFlat" (the street's ruts and snowbanks, the snow ramps up to the roofs, the car drifts with their lip
+    /// (the shops, terraces, parked cars, lamps, arches, boards, the traffic signals' posts, the plaza's tree and bandstand and most of
+    /// what stands in the back alleys, which cast shadows) and "TownFlat" (the street's ruts and snowbanks, the painted crossings, the snow ramps up to the roofs, the car drifts with their lip
     /// stripes and lime takeoff bands, the benches, the garden sets, the string lights and the
     /// snowmen, the alleys' kickers, planks and flames, which do not). One renderer per part, so a chunk
     /// costs about two dozen draws. Items
     /// are drawn in priority tiers while the triangles stay under the budget: tier 0 always (the
     /// street and everything solid or ridden), then tier 1 in order (string lights and their
-    /// garlands, the shops' backs, the alleys' lights and lamps, garden sets, snowmen, shop signs) until the budget is spent. The Light look
+    /// garlands, the trim of the shop fronts, the shops' backs, the alleys' lights and lamps, garden sets, snowmen, shop signs) until the budget is spent. The Light look
     /// (Low quality and phones, which draw no shadows) is lighter shapes on a smaller budget with
     /// fewer colours, all in "TownSolids" ("TownFlat" is empty), about 15 draws a chunk. Every
     /// colour is the town's own, so the glow parts' shared materials can be dimmed by day
@@ -25,13 +25,13 @@ namespace Shredsquatch.Art
     public static partial class TownArt
     {
         /// <summary>
-        /// The most triangles a chunk's extras (tier 1) may take it to, and in the Light look. The back
-        /// alleys brought them up from 28000 and 18000: what stands in them is solid and so always drawn, up
-        /// to some 4500 triangles a chunk (2100 in the Light look), and without the room it pushed out the
-        /// garden sets and the snowmen. The number of draws a chunk is one more (the flames), none in the Light look.
+        /// The most triangles a chunk's extras (tier 1) may take it to, and in the Light look. A chunk at the
+        /// town's end holds up to 83 shops and is at 27500 (17200) with what is always drawn alone, so this leaves
+        /// room there for every shop's string lights and most of the trim. The town pays for it by being built
+        /// only near the rider (TerrainGenerator.TownNear), and by adding no draw.
         /// </summary>
-        public const int MaxTriangles = 31000;
-        public const int LightMaxTriangles = 19500;
+        public const int MaxTriangles = 40000;
+        public const int LightMaxTriangles = 23000;
         public const float ShowDistance = 288f;
         /// <summary>
         /// The Light look's draw distance (m): no more than six chunks' art can be within it at once
@@ -131,6 +131,8 @@ namespace Shredsquatch.Art
             public int Tier0Triangles;
             /// <summary>Tier 1 items left out for the budget.</summary>
             public int LeftOut;
+            /// <summary>Shops whose fronts got their trim.</summary>
+            public int Trimmed;
         }
 
         /// <summary>
@@ -251,6 +253,7 @@ namespace Shredsquatch.Art
                         _job.Rollback();
                         Stats.LeftOut++;
                     }
+                    else if (Tier1Order[_pass] == ShopTrim) Stats.Trimmed++;
                 }
 
                 Stats.Triangles = _job.Triangles;
@@ -260,11 +263,11 @@ namespace Shredsquatch.Art
             }
         }
 
-        // The tier-1 kinds in the order they are drawn; a shop has its string lights, its back (what the alley sees of it) and its sign word
-        private const int StringLights = 100, ShopSign = 101, ShopBack = 102;
+        // The tier-1 kinds in the order they are drawn; a shop has its string lights, its front's trim (TownArt.Trim), its back (what the alley sees of it) and its sign word
+        private const int StringLights = 100, ShopSign = 101, ShopBack = 102, ShopTrim = 103;
         private static readonly int[] Tier1Order =
         {
-            StringLights, ShopBack, (int)TownItemKind.AlleyLights, (int)TownItemKind.BackLamp,
+            StringLights, ShopTrim, ShopBack, (int)TownItemKind.AlleyLights, (int)TownItemKind.BackLamp,
             (int)TownItemKind.GardenSet, (int)TownItemKind.Snowman, ShopSign
         };
 
@@ -567,7 +570,10 @@ namespace Shredsquatch.Art
 
             #region Tier 0
 
-            /// <summary>Every street's ruts in its lanes and the snowbanks along its kerbs, cut at the chunk's edges and the town's.</summary>
+            /// <summary>
+            /// Every street's ruts in its lanes and the snowbanks along its kerbs, and at the crossings the ruts of the
+            /// road across and what is painted there, cut at the chunk's edges and the town's.
+            /// </summary>
             public void Drape(int seed)
             {
                 double half = _half;
@@ -582,6 +588,7 @@ namespace Shredsquatch.Art
                     double start = TownLayout.TownStart(c);
                     double z0 = Math.Max(minZ, start), z1 = Math.Min(maxZ, start + TownLayout.RoadEnd);
                     if (z1 <= z0) continue;
+                    for (int i = 0; i < TownLayout.Crossings; i++) RoadAcross(start + TownLayout.CrossingV(i), minX, maxX, z0, z1);
 
                     int k0 = TownLayout.NearestStreet(seed, c, minX), k1 = TownLayout.NearestStreet(seed, c, maxX);
                     for (int k = k0; k <= k1; k++)
@@ -597,6 +604,8 @@ namespace Shredsquatch.Art
                             Along(z0, z1, (a, e) => Lay(Flat, cx + d - 0.22, cx + d + 0.22, a, e, DrapeLift));
                         }
 
+                        for (int i = 0; i < TownLayout.Crossings; i++) Paint(cx, start + TownLayout.CrossingV(i), z0, z1);
+
                         // Snowbanks along the kerbs, in the blocks only (the cross streets are open)
                         P(Flat, "Snow");
                         for (int b = 0; b <= TownLayout.FullBlocks; b++)
@@ -611,6 +620,53 @@ namespace Shredsquatch.Art
                                 Along(s0, s1, (a, e) => Bank(inner, ridge, outer, a, e));
                             }
                         }
+                    }
+                }
+            }
+
+            // The road across from a crossing's top on: two wheel tracks a lane (the Light look: one wide one), as far as the chunk goes
+            private void RoadAcross(double top, double minX, double maxX, double z0, double z1)
+            {
+                P(Flat, "Ruts");
+                int tracks = _light ? 1 : 2;
+                double half = _light ? 0.5 : 0.22;
+                for (int r = 0; r < 2 * tracks; r++)
+                {
+                    double lane = r < tracks ? TownLayout.CrossLanePlusX : TownLayout.CrossLaneMinusX;
+                    double z = top + lane + (tracks == 1 ? 0 : (r % 2 == 0 ? -0.85 : 0.85));
+                    if (z < z0 || z >= z1) continue;
+                    Along(minX, maxX, (a, e) => Lay(Flat, a, e, z - half, z + half, DrapeLift));
+                }
+            }
+
+            // The middles and half widths of what is painted beside a street's ruts, not over them: the lines and the bars of the walk
+            private static readonly double[] LineX = { 0.4, 1.75, 3.2 }, LineHalf = { 0.2, 0.52, 0.28 };
+            private static readonly double[] BarX = { 0, 1.75, 3.35, 4.75, 6.15 };
+
+            // A crossing's lines where the hill street's cars wait, and the red bars of the walk over it
+            private void Paint(double cx, double top, double z0, double z1)
+            {
+                P(Flat, "Stripe");
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    double line = top + (side > 0 ? TownLayout.StopDown + 0.2 : TownLayout.StopUp - 0.2);
+                    if (line < z0 || line >= z1) continue;
+                    for (int i = 0; i < LineX.Length; i++)
+                    {
+                        double x = cx + side * LineX[i];
+                        Lay(Flat, x - LineHalf[i], x + LineHalf[i], line - 0.2, line + 0.2, DrapeLift);
+                    }
+                }
+
+                double walk = top + (TownLayout.CrosswalkFrom + TownLayout.CrosswalkTo) * 0.5;
+                if (walk < z0 || walk >= z1) return;
+                P(Flat, "Accent");
+                for (int i = 0; i < BarX.Length; i++)
+                {
+                    for (int side = i == 0 ? 1 : -1; side <= 1; side += 2)
+                    {
+                        double x = cx + side * BarX[i];
+                        Lay(Flat, x - 0.42, x + 0.42, top + TownLayout.CrosswalkFrom, top + TownLayout.CrosswalkTo, DrapeLift);
                     }
                 }
             }
@@ -650,6 +706,7 @@ namespace Shredsquatch.Art
                     case TownItemKind.PlazaTree: PlazaTree(item); break;
                     case TownItemKind.Bandstand: Bandstand(item); break;
                     case TownItemKind.RoofRamp: RoofRamp(item); break;
+                    case TownItemKind.Signal: Signal(item); break;
                     default: Alley(item); break;
                 }
             }
@@ -852,6 +909,13 @@ namespace Shredsquatch.Art
                 b.Pop();
             }
 
+            private void Signal(in TownItem post)
+            {
+                Solids.Push().Translate(LX(post.X), H(post.X, post.Z), LZ(post.Z));
+                StreetSignalArt.Add(Solids, post.Variant, _light, P);
+                Solids.Pop();
+            }
+
             private void Arch(in TownItem arch)
             {
                 float half = (float)(arch.Width * 0.5);
@@ -973,7 +1037,7 @@ namespace Shredsquatch.Art
 
             public bool WantsTier1(in TownItem item, int pass)
             {
-                if (pass == StringLights || pass == ShopSign || pass == ShopBack)
+                if (pass == StringLights || pass == ShopTrim || pass == ShopSign || pass == ShopBack)
                 {
                     if (item.Kind != TownItemKind.Shop) return false;
                     if (pass == ShopSign) return !_light && item.Variant % 3 == 0;
@@ -985,6 +1049,7 @@ namespace Shredsquatch.Art
             public void Tier1(in TownItem item, int pass)
             {
                 if (pass == StringLights) StringLightsOn(item);
+                else if (pass == ShopTrim) Trimmed(item);
                 else if (pass == ShopSign) Sign(item);
                 else if (pass == ShopBack) BackOf(item);
                 else if (item.Kind == TownItemKind.AlleyLights) AlleyLights(item);

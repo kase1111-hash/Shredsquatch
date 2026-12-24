@@ -294,10 +294,14 @@ namespace Shredsquatch.Tests.Editor
                 {
                     foreach (bool light in new[] { false, true })
                     {
-                        TownArt.BuildChunk(a.Seed, new List<TownItem> { i }, a.X, a.Z0, (x, z) => 0f, light, out ArtModel solids, out ArtModel flat, out TownArt.Stats stats, 40);
+                        TownArt.BuildChunk(a.Seed, new List<TownItem> { i }, a.X, a.Z0, (x, z) => 0f, light, out ArtModel solids, out ArtModel flat, out _, 40);
+                        // The road across above the alley is in the same patch of snow
+                        solids.Parts.RemoveAll(p => p.Name == "Ruts");
+                        flat.Parts.RemoveAll(p => p.Name == "Ruts");
+                        int triangles = solids.TriangleCount + flat.TriangleCount;
                         string what = Say(a, i) + (light ? " (Light)" : "");
-                        Assert.Greater(stats.Triangles, 0, what);
-                        Assert.LessOrEqual(stats.Triangles, light ? 72 : 130, what + " is cheap");
+                        Assert.Greater(triangles, 0, what);
+                        Assert.LessOrEqual(triangles, light ? 72 : 130, what + " is cheap");
                         if (i.Kind == TownItemKind.AlleyLights) continue;
 
                         List<Vec3> points = solids.Parts.Concat(flat.Parts).SelectMany(p => p.Vertices).ToList();

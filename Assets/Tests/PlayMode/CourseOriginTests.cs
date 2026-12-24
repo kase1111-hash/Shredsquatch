@@ -6,6 +6,7 @@ using UnityEngine;
 using UnityEngine.TestTools;
 using Shredsquatch.Art;
 using Shredsquatch.Core;
+using Shredsquatch.Modes;
 using Shredsquatch.Player;
 using Shredsquatch.Sasquatch;
 using Shredsquatch.Terrain;
@@ -426,6 +427,75 @@ namespace Shredsquatch.Tests.PlayMode
                 GrindLineIndex.Unregister(line);
                 boardTrail.Dispose();
             }
+        }
+
+        [UnityTest]
+        public IEnumerator AMove_TakesTheTownsTrafficAndSignalsWithIt()
+        {
+            // Beside street 0's second crossing in Hollypine, in a paused run
+            double crossing = TownLayout.TownStart(0) + TownLayout.CrossingV(1);
+            _manager = Make(new GameObject("GameManager")).AddComponent<GameManager>();
+            yield return null;
+            _terrain = Make(new GameObject("TerrainGenerator")).AddComponent<TerrainGenerator>();
+            ShortReach(_terrain);
+            float x = (float)TownLayout.StreetCentreX(42, 0, 0) + 10f, z = (float)crossing - 40f;
+            _rider = Make(new GameObject("Player"));
+            _rider.tag = "Player";
+            _rider.transform.position = new Vector3(x, 0f, z);
+            _terrain.SetPlayerReference(_rider.transform);
+            _terrain.GenerateInitialChunks();
+            Assert.IsTrue(_terrain.TryGetSurfaceHeight(x, z, out float snow));
+            AddRider(new Vector3(x, snow + 0.05f, z));
+            _manager.SetPlayerReference(_rider.transform);
+            Transform eye = Make(new GameObject("MainCamera") { tag = "MainCamera" }).AddComponent<Camera>().transform;
+
+            GameObject modes = Make(new GameObject("GameModes"));
+            TownTraffic traffic = modes.AddComponent<TownTraffic>();
+            StreetSignalLamps lamps = modes.AddComponent<StreetSignalLamps>();
+            traffic.SetPlayer(_rider);
+            traffic.SetTerrain(_terrain);
+            lamps.SetPlayer(_rider);
+            lamps.SetTerrain(_terrain);
+            yield return null;
+            _manager.StartRun(GameMode.Standard);
+            yield return null;
+            _player.TeleportTo(new Vector3(x, snow + 0.05f, z), Quaternion.identity);
+            eye.position = new Vector3(x - 10f, snow + 6f, z - 10f);
+            eye.SetParent(_rider.transform, true);
+            yield return null;
+            traffic.Sim.Launch(0, 0, 1, VehicleKind.Car, z + 20f, 8f);
+            yield return null;
+            yield return null;
+            _manager.PauseGame();
+            yield return null;
+
+            var bodies = new Dictionary<Transform, Vector3>();
+            foreach (Transform body in modes.transform)
+            {
+                if (body.gameObject.activeSelf) bodies[body] = body.position;
+            }
+            Assert.Greater(bodies.Count, 0, "a car on the street");
+            Assert.IsTrue(lamps.Renderer != null && lamps.Renderer.enabled, "lit signals");
+            Mesh drawn = lamps.Renderer.GetComponent<MeshFilter>().sharedMesh;
+            drawn.GetVertices(_vertices);
+            Vector3 lamp = _vertices[0];
+            float gap = traffic.Sim.NearestDistance(_rider.transform.position.x, _rider.transform.position.z);
+
+            CourseOrigin.Shift(CourseOriginMath.Step, CourseOriginMath.OffsetYFor(CourseOriginMath.Step));
+            var delta = new Vector3(0f, -(float)CourseOriginMath.OffsetYFor(CourseOriginMath.Step), -(float)CourseOriginMath.Step);
+            foreach (KeyValuePair<Transform, Vector3> pair in bodies) AssertNear(pair.Value + delta, pair.Key.position, "a car");
+            drawn.GetVertices(_vertices);
+            AssertNear(lamp + delta, _vertices[0], "a lamp");
+            Vector3 now = _rider.transform.position;
+            Assert.AreEqual(gap, traffic.Sim.NearestDistance(now.x, now.z), 0.05f, "and the traffic itself knows");
+
+            // Looked for afresh in the moved world, the lamps are in the same places
+            for (float until = Time.unscaledTime + StreetSignalLamps.LookEvery + 0.1f; Time.unscaledTime < until;) yield return null;
+            yield return null;
+            Assert.IsTrue(lamps.Renderer.enabled);
+            drawn.GetVertices(_vertices);
+            Assert.Less((lamp + delta - _vertices[0]).magnitude, 0.05f, "the crossing is found again where it is now");
+            _manager.ResumeGame();
         }
 
         // The top of the snow's collider under a point (the chunks only, not the rider)
