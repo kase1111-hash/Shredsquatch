@@ -162,6 +162,12 @@ namespace Shredsquatch.Audio.Synth
         // The resort's hot springs
         SpringSplash,       // a board into knee-deep water: a slap, a sheet of water and its drops
 
+        // The end of a chase, and the slippery things
+        SasquatchMunch,     // the Sasquatch at its meal: cracks and crunches, unevenly, a few seconds
+        SecretJingle,       // two square voices and a tick of noise: something has been found
+        BananaSplat,        // a banana that has hit something: a wet slap
+        PeelSlip,           // somebody on a peel: a slide whistle going up, and a squeak
+
         // Loops (seamless)
         WindLoop,
         SnowLoop,

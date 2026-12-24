@@ -765,8 +765,8 @@ MY GEAR, beside SETTINGS on the title and pause pages, is where you put your boa
 
 | Row | What it does |
 |-----|--------------|
-| BOARD TOP | ALIBI (the first one you ride), SUNRISE, PINES, BIGFOOT, TOPO, RETRO, SPLATTER, AURORA, WOODGRAIN or HEARTS |
-| BOARD BASE | ALIBI (the first one you ride), RACING, FLAMES, DOTS, WAVES, PAWS, PLAID, NIGHT, MELT or BOLT |
+| BOARD TOP | SUNRISE (the first one you ride), PINES, BIGFOOT, TOPO, RETRO, SPLATTER, AURORA, WOODGRAIN or HEARTS |
+| BOARD BASE | RACING (the first one you ride), FLAMES, DOTS, WAVES, PAWS, PLAID, NIGHT, MELT or BOLT |
 | TOP PICTURE, BASE PICTURE | Put a picture of your own on either face. Once there is one, MY PICTURE stands after the last design on the row above |
 | HAT | Opens the hats: OUTFIT'S OWN, BOBBLE, EAR FLAPS, BEANIE, SLOUCH, STRIPED, TRAPPER or HELMET, ten pairs of colours that go together, and a colour of your own for the hat and for its trim |
 | CLOTHES | Beside HAT. Opens the jackets (CLASSIC, PUFFER, ANORAK, BLOCKS, FLANNEL, HOODIE, VARSITY or ZIGZAG) and the pants (CLASSIC, BAGGY, CARGO, BIBS, STRIPES, PATCHES, CAMO or PLAID), each with a colour and a trim of your own |

@@ -432,9 +432,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   saved, and shows at once on a turning picture of the rider that goes to the
   board, the feet, the head or the clothes as the cursor does
   (`GameFlowUI.Gear`, `Gear`, `GearSettings`, `GearLook`)
-- Ten designs for the top of the board (ALIBI, SUNRISE, PINES, BIGFOOT, TOPO,
-  RETRO, SPLATTER, AURORA, WOODGRAIN, HEARTS) and ten for its base (ALIBI,
-  RACING, FLAMES, DOTS, WAVES, PAWS, PLAID, NIGHT, MELT, BOLT), all painted in
+- Designs for the top of the board (SUNRISE, PINES, BIGFOOT, TOPO,
+  RETRO, SPLATTER, AURORA, WOODGRAIN, HEARTS) and for its base (RACING, FLAMES,
+  DOTS, WAVES, PAWS, PLAID, NIGHT, MELT, BOLT), all painted in
   code (`BoardGraphics`)
 - **Your own picture** on the top, the base or both: a JPG or a PNG of up to
   25 MB, or a WebP in a browser, dragged, zoomed, turned and flipped into

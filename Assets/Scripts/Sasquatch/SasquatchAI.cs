@@ -673,6 +673,9 @@ namespace Shredsquatch.Sasquatch
         /// <summary>How long a snowball dazes it on this run's difficulty (s): what a throw gives Stun.</summary>
         public float StunSeconds => _tuning.StunSeconds;
 
+        /// <summary>A banana hit it a moment ago: it is faster for that, and looks it.</summary>
+        public bool IsAngry => false;
+
         /// <summary>
         /// Daze it for a moment after a snowball or pellet hit. Returns true when the hit dazed it
         /// (it is chasing and neither dazed already nor in the immunity window after a daze);

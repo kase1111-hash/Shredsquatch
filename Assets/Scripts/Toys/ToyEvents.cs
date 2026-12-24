@@ -76,11 +76,13 @@ namespace Shredsquatch.Toys
     {
         private static Action<ShoutInfo> _shouted;
         private static Action<ShotLanded> _shotLanded;
+        private static Action<Vector3> _peelDropped;
 
         // Each event's listeners one by one, rebuilt only when one subscribes or unsubscribes, so
         // raising an event (every landed shot, every shouted line) allocates nothing
         private static Delegate[] _shoutedList = Array.Empty<Delegate>();
         private static Delegate[] _shotLandedList = Array.Empty<Delegate>();
+        private static Delegate[] _peelDroppedList = Array.Empty<Delegate>();
 
         /// <summary>A line was shouted (the speech bubbles and the voices listen).</summary>
         public static event Action<ShoutInfo> Shouted
@@ -112,14 +114,31 @@ namespace Shredsquatch.Toys
             }
         }
 
+        /// <summary>A banana came down on the snow here (whoever looks after the peels listens).</summary>
+        public static event Action<Vector3> PeelDropped
+        {
+            add
+            {
+                _peelDropped += value;
+                _peelDroppedList = Listeners(_peelDropped);
+            }
+            remove
+            {
+                _peelDropped -= value;
+                _peelDroppedList = Listeners(_peelDropped);
+            }
+        }
+
         // With domain reload off in the editor, statics outlive the objects that subscribed
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()
         {
             _shouted = null;
             _shotLanded = null;
+            _peelDropped = null;
             _shoutedList = Array.Empty<Delegate>();
             _shotLandedList = Array.Empty<Delegate>();
+            _peelDroppedList = Array.Empty<Delegate>();
         }
 
         public static void Shout(ShoutInfo shout)
@@ -131,6 +150,11 @@ namespace Shredsquatch.Toys
         public static void ReportShot(ShotLanded shot)
         {
             Raise(_shotLandedList, shot, "ToyEvents.ShotLandedAt");
+        }
+
+        public static void DropPeel(Vector3 point)
+        {
+            Raise(_peelDroppedList, point, "ToyEvents.PeelDropped");
         }
 
         private static Delegate[] Listeners(Delegate handlers)

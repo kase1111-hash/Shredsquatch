@@ -84,7 +84,9 @@ namespace Shredsquatch.Art
         Body,
         Face,
         Hat,
-        Clothes
+        Clothes,
+        Eyewear,    // goggles or glasses: come off when the player has picked other goggles, or none
+        Hair        // comes off when the player has picked other hair
     }
 
     /// <summary>The colour and finish of one body slot.</summary>
@@ -151,6 +153,12 @@ namespace Shredsquatch.Art
         /// costume it stays, and the player's hat waits for another outfit.
         /// </summary>
         public bool TakesHat;
+
+        /// <summary>
+        /// The goggles, the gloves and the hair are the player's to choose (GoggleArt, GloveArt, HairArt). The
+        /// same outfits as TakesHat: a costume keeps all of its own.
+        /// </summary>
+        public bool TakesExtras => TakesHat;
 
         /// <summary>
         /// Which of HatArt's hats the outfit's own is, or OutfitsOwn when it is a model of its own. Whoever

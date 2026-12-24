@@ -52,6 +52,38 @@ namespace Shredsquatch.Core
         Helmet
     }
 
+    /// <summary>What the rider has over his eyes. Saved by number: add new ones at the end.</summary>
+    public enum GoggleStyle
+    {
+        OutfitsOwn,
+        None,           // his own two eyes
+        Classic,        // a framed pair with one wide lens
+        Wide,           // a big frameless lens from cheek to cheek
+        Retro,          // two round lenses in one thick frame
+        Visor,          // a slim, straight one that wraps round
+        Shades          // sunglasses, with arms and no strap
+    }
+
+    /// <summary>What the rider has on his hands. Saved by number: add new ones at the end.</summary>
+    public enum GloveStyle
+    {
+        OutfitsOwn,
+        Mittens,        // thumb and paddle, a ribbed wrist
+        Gloves,         // four fingers and a thumb, a strap at the wrist
+        Gauntlets,      // gloves with a long flared cuff over the sleeve
+        Fingerless,     // knit, bare fingertips
+        PipeMitts       // slim, flat trigger mitts: a finger of its own beside the thumb
+    }
+
+    /// <summary>The rider's hair. Saved by number: add new ones at the end.</summary>
+    public enum HairStyle
+    {
+        OutfitsOwn,
+        Ponytail,       // out from under the back of the hat
+        Pigtails,       // one out to each side
+        Long            // loose, down over the shoulders
+    }
+
     /// <summary>The jacket the Classic outfit wears. Saved by number: add new ones at the end.</summary>
     public enum JacketStyle
     {
