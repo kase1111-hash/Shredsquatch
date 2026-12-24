@@ -354,6 +354,7 @@ namespace Shredsquatch.Terrain
                 if (_groundDetail) AddGroundDetail(chunk, coord);
                 AddForest(chunk, coord);
                 AddGroundItems(chunk, coord);
+                AddPlants(chunk, coord);
                 AddCourseDressing(chunk, coord);
                 AddRunLining(chunk, coord);
                 AddGlacierDetail(chunk, coord);

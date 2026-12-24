@@ -447,6 +447,22 @@ namespace Shredsquatch.Terrain
             return plan.NearTree(x, z, 3);
         }
 
+        /// <summary>
+        /// True on the strip of snow between the ice (from near metres off it) and ShoreClear where only that strip is
+        /// reserved: off every place kept here, the signs and the trunks. Reeds may stand there (PlantLayout).
+        /// </summary>
+        public static bool OpenShore(int seed, TerrainFeatureSettings s, double x, double z, double near)
+        {
+            if (!On(s) || !TryGetPlace(x, z, out int cycle, out int lane, out double u, out double v)) return false;
+            double shore = ShoreAcross(seed, cycle, lane, u, v);
+            if (shore < near || shore > ShoreClear) return false;
+
+            LakePlan plan = PlanAt(seed, cycle, lane);
+            foreach (LakeArea a in plan.Areas) if (a.Contains(x, z, 2)) return false;
+            foreach (LakeSign sign in plan.Signs) if (Near(sign.X, sign.Z, x, z, 4)) return false;
+            return !plan.NearTree(x, z, 1.5);
+        }
+
         /// <summary>The whole section: the mountain's own park lines keep off.</summary>
         public static bool BlocksPark(int seed, TerrainFeatureSettings s, double x, double z)
         {
