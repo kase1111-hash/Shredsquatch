@@ -18,7 +18,9 @@ namespace Shredsquatch.Npc
     /// light tree line) and takes it back once they are behind. Each is one draw (PersonBodyCache), casts a
     /// shadow on the High quality level only, and is hidden while the snow under them is not loaded. They share
     /// the riders' line gate, so the slope and the street never talk over each other. A fault takes them all
-    /// away with one warning. Nothing allocated a frame.
+    /// away with one warning. Nothing allocated a frame. The hiker in red and white stripes (HikerLayout) is one of
+    /// them, on the open mountain too: he is given a body before anybody else, on a phone as well, and is
+    /// found once a place a run (HikerEvents).
     /// </summary>
     public sealed class PeopleDirector : MonoBehaviour
     {
@@ -27,6 +29,9 @@ namespace Shredsquatch.Npc
 
         // Who gets a body is settled this often, not every frame (s)
         private const float SettleSeconds = 0.2f;
+
+        // The hiker waits this far ahead of everybody else in the queue for a body (m of score)
+        private const float HikerFirst = 1000f;
 
         private const float CheerRange = 40f, StreetReach = 45f;
         private const int HighQuality = 2;
@@ -50,12 +55,14 @@ namespace Shredsquatch.Npc
         private bool _templateSearched;
         private Vector3 _riderPosition, _riderVelocity;
         private bool _hasRider;
+        private readonly List<int> _tagged = new List<int>(16);     // where the hiker was found on this run
+        private Func<double, double, double> _cover;
         private double _askedX, _askedZ;
         private int _askedSeed;
         private bool _asked, _fresh;
         private float _nextSettle;
         private int _warmed;
-        private int _groundMask;
+        private int _groundMask, _obstacleMask;
         private bool _light;
         private bool _quiet, _muted, _failed;
         private uint _rng = 0x9E3779B9u;
@@ -98,6 +105,9 @@ namespace Shredsquatch.Npc
             return _terrain != null && _terrain.TryGetSurfaceHeight(x, z, out height);
         }
 
+        /// <summary>Whether a tree, a rock or anything else to run into stands within radius of a point.</summary>
+        internal bool IsSolid(Vector3 at, float radius) => Physics.CheckSphere(at, radius, _obstacleMask, QueryTriggerInteraction.Ignore);
+
         /// <summary>The deck built under a point; false until it is.</summary>
         internal bool TryGetDeck(Vector3 from, float reach, out float height)
         {
@@ -126,6 +136,7 @@ namespace Shredsquatch.Npc
             }
             Instance = this;
             _groundMask = LayerMask.GetMask("Ground");
+            _obstacleMask = LayerMask.GetMask("Obstacles");
             TownPeopleLayout.AlleyFires = TownAlley.BarrelsInRect;
             ResetLines();
             CourseOrigin.Shifted += HandleShifted;
@@ -171,6 +182,7 @@ namespace Shredsquatch.Npc
         public void SetTerrain(TerrainGenerator terrain)
         {
             _terrain = terrain;
+            _cover = terrain != null ? terrain.PropCover : (Func<double, double, double>)null;
             _asked = false;
         }
 
@@ -209,6 +221,7 @@ namespace Shredsquatch.Npc
                 if (_people[i].IsActive) _people[i].Leave();
             }
             _spots.Clear();
+            _tagged.Clear();
             _asked = false;
             _hasRider = false;
             _nextSettle = 0f;
@@ -365,12 +378,20 @@ namespace Shredsquatch.Npc
             // The fishers of the frozen lake, by their holes
             if (LakeLayout.Reaches(from, to)) LakeLayout.Fishers(_askedSeed, x - across, from, x + across, to, _light, _spots);
 
+            AskTheLodge(x, z, from, to);
+
+            // Last, and after a phone's half have gone: he takes the place of whoever stands where he hides
+            HikerLayout.Join(new HikerAsk(_askedSeed, features, _cover, x - across, from, x + across, to), _spots);
+        }
+
+        private void AskTheLodge(double x, double z, double from, double to)
+        {
             int cycle = CourseMap.CycleOf(z);
             if (cycle < 0) return;
             double lodge = CourseMap.SectionStart(CourseSection.Lodge, cycle);
             if (to < lodge || from > lodge + CourseMap.LodgeLength) return;
             double lane = CourseMap.LodgeLane(x);
-            if (Math.Abs(x - lane) > LodgeLayout.Footprint + across) return;
+            if (Math.Abs(x - lane) > LodgeLayout.Footprint + PersonRules.Across + AskAcross) return;
             LodgePeopleLayout.Spots(LodgeLayout.PlanAt(_askedSeed, cycle, (int)Math.Round(lane / CourseMap.LodgeLanePitch)), _spots);
         }
 
@@ -397,7 +418,7 @@ namespace Shredsquatch.Npc
                     person.Leave();
                     free++;
                 }
-                else if (score > worstScore && !person.IsTalking(Time.time))
+                else if (score > worstScore && !person.IsTalking(Time.time) && !person.Spot.Hiker)
                 {
                     worstScore = score;
                     worst = person;
@@ -436,6 +457,8 @@ namespace Shredsquatch.Npc
             {
                 PersonSpot spot = _spots[i];
                 float dx = (float)(spot.X - x), dz = (float)(spot.Z - z), s = PersonRules.Score(dx, dz);
+                // One in a crowd, and the only one of all of them who must not be missing
+                if (spot.Hiker) s -= HikerFirst;
                 if (s >= score) continue;
                 // Nobody comes out of nowhere near the rider, unless the rider has
                 if (!_fresh && PersonRules.Sudden(dx, dz, spot.Activity == PersonActivity.Walk ? (float)(spot.WalkToZ - z) : dz)) continue;
@@ -561,6 +584,14 @@ namespace Shredsquatch.Npc
         internal void Splat(in ShotInfo shot)
         {
             if (NpcDirector.Instance != null) NpcDirector.Instance.Splat(shot, Vector3.zero);
+        }
+
+        /// <summary>The hiker at a place (its key) was found, by a throw or by the board: news the first time on a run.</summary>
+        internal void HikerFound(int key)
+        {
+            if (_tagged.Contains(key)) return;
+            _tagged.Add(key);
+            HikerEvents.RaiseTagged();
         }
 
         /// <summary>Snow thrown up where somebody goes over.</summary>

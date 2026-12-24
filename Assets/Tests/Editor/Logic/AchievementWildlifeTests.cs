@@ -84,7 +84,8 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(25, (int)AchievementId.CurlingWin);
             Assert.AreEqual(26, (int)AchievementId.SnowBike);
             Assert.AreEqual(27, (int)AchievementId.WholeRail);
-            Assert.AreEqual(28, Enum.GetValues(typeof(AchievementId)).Length);
+            Assert.AreEqual(28, (int)AchievementId.NotWaldo);
+            Assert.AreEqual(29, Enum.GetValues(typeof(AchievementId)).Length);
         }
 
         [Test]

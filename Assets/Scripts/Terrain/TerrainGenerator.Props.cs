@@ -78,8 +78,8 @@ namespace Shredsquatch.Terrain
             }
         }
 
-        // How thickly the trees stand at a world point (0 glade to 1 grove)
-        private double PropCover(double worldX, double worldZ)
+        /// <summary>How thickly the trees stand at a world point (0 glade to 1 grove); for the hiker's hiding places too (HikerLayout).</summary>
+        internal double PropCover(double worldX, double worldZ)
         {
             return GroveCover((float)worldX, (float)worldZ);
         }

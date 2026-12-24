@@ -60,6 +60,9 @@ namespace Shredsquatch.Progression
         SnowBike = 26,  // get the snow bike
 
         // The long rails
-        WholeRail = 27  // ride a 250 m rail from one end to the other
+        WholeRail = 27, // ride a 250 m rail from one end to the other
+
+        // Somebody who hides
+        NotWaldo = 28   // tag the hiker in red and white stripes
     }
 }
