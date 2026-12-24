@@ -138,7 +138,7 @@ namespace Shredsquatch.Rendering
                 SoftEye eye = SoftMeshView.Eye(_camera, null);
                 _view.Mesh.Clear();
                 FogWispRules.Draw(_view.Mesh, eye, _near, count, _time, _slid,
-                    FogWispRules.Foot(haze, lit), FogWispRules.Crest(lit, shade), amount, sight, light);
+                    FogWispRules.Foot(haze, lit, shade), FogWispRules.Crest(lit, shade), amount, sight, light);
                 _view.Upload(eye);
             }
             catch (Exception e)

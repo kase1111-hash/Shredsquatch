@@ -17,8 +17,9 @@ namespace Shredsquatch.Terrain
 
     /// <summary>
     /// The low places fog gathers in: the hollows of the open mountain and the tree line, the creeks of the boulder field, the
-    /// lake's shore, and here and there the glacier's ice. Found once for a chunk, on a coarse grid of its own snow. None on
-    /// ground kept clear for a run-up or a landing, and none in the sections that are built up, walled in or raced through.
+    /// lake's shore, the foot of the couloir's gullies, the lowest hot spring of every court, and here and there the glacier's ice.
+    /// Found once for a chunk, on a coarse grid of its own snow. None on ground kept clear for a run-up or a landing, and none in
+    /// the other sections, which are built up or raced through.
     /// </summary>
     public static class FogWispLayout
     {
@@ -26,24 +27,32 @@ namespace Shredsquatch.Terrain
         public const float Grid = 32f;
 
         /// <summary>This far under the snow round it (m) a place begins to gather fog, and from here it holds all it can.</summary>
-        public const float Shallow = 1.0f, Deep = 2.2f;
+        public const float Shallow = 0.3f, Deep = 1.6f;
 
         /// <summary>At least this far from one wisp to the next (m).</summary>
         public const float Apart = 40f;
 
-        public const int HollowsPerChunk = 6, LakePerChunk = 4, IcePerChunk = 3;
+        public const int HollowsPerChunk = 12, LakePerChunk = 8, IcePerChunk = 6;
+
+        /// <summary>The thick of a wisp reaches this far to either side of its place (m).</summary>
+        public const double Broad = 16;
 
         /// <summary>From one wisp to the next along a creek (m).</summary>
         public const double CreekStep = 48;
 
-        /// <summary>The lake's fog lies from this far out on the ice to this far up the shore (m from its edge).</summary>
-        public const double LakeOut = -60, LakeUp = 5;
+        /// <summary>Fog lies in the couloir's gullies from here to here (m into the section), one wisp to every GullyStep of each.</summary>
+        public const double GullyFrom = 880, GullyTo = CourseMap.CouloirLength - 40, GullyStep = 64;
 
-        public const float GroomedShare = 0.5f, IceShare = 0.5f, IceChance = 0.25f;
+        /// <summary>The lake's fog lies from this far out on the ice to this far up the shore (m from its edge).</summary>
+        public const double LakeOut = -110, LakeUp = 5;
+
+        public const float GroomedShare = 0.6f, IceShare = 0.6f, IceChance = 0.5f, SpringShare = 0.7f;
 
         // 530-539 are the fog's and the clouds'
         public const int SaltPick = 530;
         public const int SaltCreek = 531;
+        public const int SaltGully = 532;
+        public const int SaltSpring = 533;
 
         private enum Low
         {
@@ -51,7 +60,9 @@ namespace Shredsquatch.Terrain
             Hollows,
             Ice,
             Creeks,
-            Shore
+            Shore,
+            Gullies,
+            Springs
         }
 
         // One row for every section there is
@@ -63,13 +74,13 @@ namespace Shredsquatch.Terrain
             (CourseSection.Glacier, Low.Ice),
             (CourseSection.Boulders, Low.Creeks),
             (CourseSection.Lake, Low.Shore),
-            (CourseSection.Couloir, Low.None),
+            (CourseSection.Couloir, Low.Gullies),
             (CourseSection.Moguls, Low.None),
             (CourseSection.Town, Low.None),
             (CourseSection.Cliffs, Low.None),
             (CourseSection.Lodge, Low.None),
             (CourseSection.LightShow, Low.None),
-            (CourseSection.Resort, Low.None)
+            (CourseSection.Resort, Low.Springs)
         };
 
         public static int SectionRows => Sections.Length;
@@ -110,14 +121,14 @@ namespace Shredsquatch.Terrain
                     float x = (i - 0.5f) * Grid - half, z = (j - 0.5f) * Grid - half;
                     double worldX = originX + x, worldZ = originZ + z;
                     Low low = Of(CourseMap.SectionAt(worldZ));
-                    if (low == Low.None || low == Low.Creeks) continue;
+                    if (low != Low.Hollows && low != Low.Shore && low != Low.Ice) continue;
 
                     double roll = TerrainFeatures.U01(seed, (int)Math.Floor(worldX / Grid), (int)Math.Floor(worldZ / Grid), SaltPick);
                     float worth, strength;
                     if (low == Low.Shore)
                     {
                         double shore = LakeLayout.Shore(seed, worldX, worldZ);
-                        if (shore < LakeOut || shore > LakeUp) continue;
+                        if (shore < LakeOut || shore > LakeUp || NearThinIce(seed, worldX, worldZ)) continue;
                         // Nearest the water's edge first, but not all in a row
                         worth = (float)(2 - Math.Abs(shore) / -LakeOut + roll);
                         strength = 1f;
@@ -132,12 +143,12 @@ namespace Shredsquatch.Terrain
                     {
                         worth = Hollow(heights, across + 2, i, j);
                         if (worth < Shallow) continue;
-                        strength = 0.6f + 0.4f * Math.Min(1f, (worth - Shallow) / (Deep - Shallow));
+                        strength = 0.55f + 0.45f * Math.Min(1f, (worth - Shallow) / (Deep - Shallow));
                         if (RunLayout.IsOnGroomedRun(seed, s, worldX, worldZ)) strength *= GroomedShare;
                     }
 
                     // Last, as it costs the most: nobody may ride into fog off a drop or onto a landing
-                    if (low != Low.Shore && TerrainFeatures.IsReserved(seed, s, worldX, worldZ)) continue;
+                    if (low != Low.Shore && !Open(seed, s, worldX, worldZ)) continue;
                     found.Add((worth, Spot(snow, half, x, z, strength, (int)(roll * 65536)), low));
                 }
             }
@@ -147,6 +158,11 @@ namespace Shredsquatch.Terrain
             Keep(found, Low.Shore, LakePerChunk, before, output);
             Keep(found, Low.Ice, IcePerChunk, before, output);
             Creeks(seed, originX, originZ, half, snow, output);
+            if (s.Sections)
+            {
+                Gullies(seed, s, originX, originZ, half, snow, output);
+                Springs(seed, originX, originZ, half, snow, output);
+            }
             return output.Count - before;
         }
 
@@ -161,10 +177,26 @@ namespace Shredsquatch.Terrain
             return sum / 8f - heights[j * row + i];
         }
 
+        // No run-up or landing under the wisp, nor under the thick of it to either side
+        private static bool Open(int seed, TerrainFeatureSettings s, double x, double z)
+        {
+            return !TerrainFeatures.IsReserved(seed, s, x, z) && !TerrainFeatures.IsReserved(seed, s, x - Broad, z) && !TerrainFeatures.IsReserved(seed, s, x + Broad, z);
+        }
+
+        // Thin ice has to be seen in time: no wisp slides over it
+        private static bool NearThinIce(int seed, double x, double z)
+        {
+            for (int a = -2; a <= 2; a++)
+            {
+                for (int b = -1; b <= 1; b++) if (LakeLayout.ThinAt(seed, x + a * 0.5 * Broad, z + b * 9)) return true;
+            }
+            return false;
+        }
+
         private static FogWispSpot Spot(Func<float, float, float> snow, float half, float x, float z, float strength, int id)
         {
             // As far as its puffs slide: they follow the lie of the land and not one bank
-            const float reach = 12f;
+            const float reach = 20f;
             float ax = Math.Max(-half, x - reach), bx = Math.Min(half, x + reach), az = Math.Max(-half, z - reach), bz = Math.Min(half, z + reach);
             return new FogWispSpot
             {
@@ -194,6 +226,47 @@ namespace Shredsquatch.Terrain
                 if (!room) continue;
                 output.Add(spot);
                 kept++;
+            }
+        }
+
+        // Where the couloir's gullies come out: on the middle of their floors
+        private static void Gullies(int seed, TerrainFeatureSettings s, double originX, double originZ, float half, Func<float, float, float> snow, List<FogWispSpot> output)
+        {
+            for (int cycle = Math.Max(0, CourseMap.CycleOf(originZ - half)); cycle <= CourseMap.CycleOf(originZ + half); cycle++)
+            {
+                double start = CourseMap.SectionStart(CourseSection.Couloir, cycle);
+                double from = Math.Max(GullyFrom, originZ - half - start), to = Math.Min(GullyTo, originZ + half - start);
+                for (int k = (int)Math.Ceiling(from / GullyStep); k * GullyStep < to; k++)
+                {
+                    double z = start + k * GullyStep;
+                    if (!CourseMap.TryGetGully(seed, originX, z, out CouloirGully here)) continue;
+                    int reach = (int)Math.Ceiling(half / CourseMap.GullyPitch) + 1;
+                    for (int gully = here.Index - reach; gully <= here.Index + reach; gully++)
+                    {
+                        double x = CourseMap.GullyCentreX(seed, cycle, gully, z) - originX;
+                        if (x < -half || x >= half || TerrainFeatures.IsReserved(seed, s, originX + x, z)) continue;
+                        double roll = TerrainFeatures.U01(seed, gully, cycle * 64 + k, SaltGully);
+                        if (roll < 0.25) continue;
+                        output.Add(Spot(snow, half, (float)x, (float)(z - originZ), 1f, (int)(roll * 65536)));
+                    }
+                }
+            }
+        }
+
+        [ThreadStatic] private static List<ResortItem> _built;
+
+        // Round the lowest hot spring of every court of the resort: the houses either side hold it in
+        private static void Springs(int seed, double originX, double originZ, float half, Func<float, float, float> snow, List<FogWispSpot> output)
+        {
+            if (!ResortLayout.Reaches(originZ - half, originZ + half)) return;
+            List<ResortItem> built = _built ??= new List<ResortItem>();
+            built.Clear();
+            ResortLayout.ItemsInRect(seed, originX - half, originZ - half, originX + half, originZ + half, built);
+            foreach (ResortItem pool in built)
+            {
+                if (pool.Kind != ResortItemKind.Pool || pool.Index != HotSpringLayout.PerCourt - 1) continue;
+                double roll = TerrainFeatures.U01(seed, pool.Street, pool.Cycle * 16 + pool.Block, SaltSpring);
+                output.Add(Spot(snow, half, (float)(pool.X - originX), (float)(pool.Z - originZ), SpringShare, (int)(roll * 65536)));
             }
         }
 

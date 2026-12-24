@@ -305,7 +305,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the shores. They puff and rustle as you ride through; only a tall dwarf pine
   is solid (`PlantLayout`)
 - A few clouds that drift in the colours of the hour, and wisps of fog in the
-  hollows, over the creeks and along the lake (`SkyClouds`, `FogWisps`)
+  hollows, over the creeks, along the lake, at the foot of the couloir and by the
+  hot springs, blue against the snow of the hour (`SkyClouds`, `FogWisps`)
 - The trick park has four more long rails a lane, a line of its own down each
   edge, a snow cat to ride over, a two-tier box, a 40 m box, a stair rail, a
   rail that climbs, and padded barrels to tap in the air (`TrickParkLayout`,

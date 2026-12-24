@@ -13,7 +13,7 @@ namespace Shredsquatch.Rendering
     public static class FogWispRules
     {
         /// <summary>The puffs of a wisp, and how many wisps are drawn at once; fewer on light settings.</summary>
-        public const int Puffs = 5, Most = 10, MostLight = 4;
+        public const int Puffs = 5, Most = 10, MostLight = 6;
 
         /// <summary>A puff is three rows of two points, so that it can be clear at its foot.</summary>
         public const int PuffVertices = 6, PuffIndices = 12;
@@ -26,20 +26,20 @@ namespace Shredsquatch.Rendering
         /// <summary>It begins to fade into the distance here and is not there past Far (m)...</summary>
         public const float FadeFrom = 90f, Far = 150f;
 
-        /// <summary>...or past this share of what can be seen.</summary>
-        public const float SightShare = 0.8f;
+        /// <summary>...or past this many times the visibility (where the haze hides half): some of it is still seen there, and at night that is not far.</summary>
+        public const float SightShare = 1.5f;
 
         /// <summary>How thick a puff is at its thickest, 0 to 1.</summary>
         public const float Strength = 0.42f;
 
         /// <summary>How long and how tall a puff is (m).</summary>
-        public const float MinLong = 9f, MaxLong = 14f, MinTall = 2.2f, MaxTall = 3.4f;
+        public const float MinLong = 15f, MaxLong = 23f, MinTall = 2.6f, MaxTall = 3.8f;
 
         /// <summary>A puff slides this far through its wisp, coming up at one end and going at the other (m).</summary>
-        public const float Slide = 24f;
+        public const float Slide = 40f;
 
         /// <summary>From one puff to the next, nearer or further off (m): together they lie over the hollow and not in a line.</summary>
-        public const float Deep = 3f;
+        public const float Deep = 4.5f;
 
         /// <summary>Metres a second it slides in still air, and in a wind at most.</summary>
         public const float SlowSlide = 0.3f, FastSlide = 0.8f;
@@ -54,7 +54,7 @@ namespace Shredsquatch.Rendering
         public static float Hour(float distanceKm)
         {
             float km = DayCycle.DayKmAt(distanceKm);
-            const float dawn = 1f, midday = 0.45f, dusk = 0.8f, night = 0.6f;
+            const float dawn = 1f, midday = 0.45f, dusk = 0.9f, night = 0.85f;
             if (km < DayCycle.DuskStartKm) return dawn + (midday - dawn) * Smooth((km - 2f) / 1.6f);
             if (km < DayCycle.NightStartKm) return midday + (dusk - midday) * Smooth((km - DayCycle.DuskStartKm) / 1.2f);
             float first = dusk + (night - dusk) * Smooth((km - DayCycle.NightStartKm) / 0.6f);
@@ -122,13 +122,22 @@ namespace Shredsquatch.Rendering
         }
 
         /// <summary>
-        /// The colour a wisp has low down: the haze's own, with a good share of the light on the snow in it, or it would lie
-        /// there like a stain. All colours are linear light.
+        /// The colour a wisp has low down: as bright as the snow about it, but the blue of a hollow the sun has not reached, with a
+        /// little of the hour's haze. The snow is peach at dawn and pink at dusk: fog of the snow's own colour is seen by nobody.
+        /// All colours are linear light.
         /// </summary>
-        public static ArtColor Foot(ArtColor haze, ArtColor lit) => ArtColor.Lerp(haze, lit, 0.45f * TrailLight.Dark(lit.R, lit.G, lit.B));
+        public static ArtColor Foot(ArtColor haze, ArtColor lit, ArtColor shade) => ArtColor.Lerp(Cool(lit, shade), haze, 0.1f).Scaled(0.84f);
 
-        /// <summary>The colour of its crest: loose snow in the hour's light, a little brighter than the snow behind it at night.</summary>
-        public static ArtColor Crest(ArtColor lit, ArtColor shade) => DustCloud.Sunny(lit, shade);
+        /// <summary>The colour of its crest: paler, with some of the light on loose snow in it.</summary>
+        public static ArtColor Crest(ArtColor lit, ArtColor shade) => ArtColor.Lerp(Cool(lit, shade), DustCloud.Sunny(lit, shade), 0.4f);
+
+        private static ArtColor Cool(ArtColor lit, ArtColor shade)
+        {
+            // Sunny has the brightness right at every hour, a little over the snow's at night
+            ArtColor snow = DustCloud.Sunny(lit, shade);
+            float bright = 0.2126f * snow.R + 0.7152f * snow.G + 0.0722f * snow.B;
+            return new ArtColor(0.66f * bright, 0.80f * bright, MathF.Min(1f, 1.2f * bright));
+        }
 
         // Straight ahead of the eye over level ground: the way a wisp's distance is measured, so that looking up or down moves none
         private static Vec3 Ahead(in SoftEye eye)
@@ -178,7 +187,7 @@ namespace Shredsquatch.Rendering
                 int first = mesh.VertexCount;
                 for (int row = 0; row < 3; row++)
                 {
-                    float up = row == 0 ? 0f : row == 1 ? 0.34f : 1f;
+                    float up = row == 0 ? 0f : row == 1 ? 0.2f : 1f;
                     // Clear where it meets the snow, or it would be cut off there in a hard line
                     float there = row == 0 ? 0f : alpha;
                     // It lies on the snow: its thickest part low down, not halfway up

@@ -49,7 +49,7 @@ Along the way you can throw snowballs: snowmen, signs, balloons and decorated Ch
 - Sound: every effect, loop and music track is synthesized at runtime and wired to gameplay (see [Audio](#audio))
 - A day as long as one lap of the course (13.4km), so every section keeps its hour,, driving the sun, ambient light and fog, with a headlamp at night once unlocked, and its own music for the morning, midday, evening and night
 - A sky: a gradient from the haze at the horizon up to a deeper colour overhead, a sun and moon you can see, stars at night and three layers of far ridges with the summit behind you, and a few clouds that drift in the colours of the hour and are gone in a storm
-- Wisps of fog in the hollows, over the creeks and along the lake, thickest at dawn, which thin out before you reach them
+- Wisps of fog in the hollows, over the creeks, along the lake, at the foot of the couloir and by the hot springs, thickest at dawn, which thin out before you reach them
 - Snowfall across the whole view, in flakes of three kinds: soft clumps, six-armed stars and small grains, a few on a clear morning and thick flurries toward evening
 - Wooded foothills in front of the far ridges, rising out of the haze: green by day, olive at dusk and dark at night, with broken, pointed peaks of rock and snow above the trees
 - A light that changes through the day: a peach dawn that turns lilac, a clear blue day under a warm white sun, an amber dusk, and ambient light in three colours (the sky's blue from above, a duller mix of sky and haze from the side, the snow's bounce from below) written straight into Unity's ambient probe
