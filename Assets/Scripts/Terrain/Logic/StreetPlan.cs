@@ -152,9 +152,10 @@ namespace Shredsquatch.Terrain
     public static class StreetPlans
     {
         public static readonly StreetPlan Town = new TownStreetPlan();
+        public static readonly StreetPlan Resort = new ResortStreetPlan();
 
         /// <summary>Every plan. No two may share a stretch of the course.</summary>
-        public static readonly IReadOnlyList<StreetPlan> All = new[] { Town };
+        public static readonly IReadOnlyList<StreetPlan> All = new[] { Town, Resort };
 
         /// <summary>The place whose streets course z is among, and which lap's; false on the open mountain, or when the terrain is built without it.</summary>
         public static bool TryAt(TerrainFeatureSettings s, double z, out StreetPlan plan, out int cycle)

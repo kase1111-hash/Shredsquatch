@@ -127,6 +127,7 @@ namespace Shredsquatch.Npc
             _greeted = _inSomething = false;
             _duckFrom = float.PositiveInfinity;
             _duck = 0f;
+            _dive = 0f;
             _asking = false;
             _lastLine = NpcLineGate.Never;
             _riderDistance = float.PositiveInfinity;
@@ -176,11 +177,27 @@ namespace Shredsquatch.Npc
 
             // A child's boots hang clear of the ground when they sit
             float hang = Mathf.Max(0f, _mind.Spot.SeatHeight - SeatMost * _size) * _mind.Sit;
-            transform.SetPositionAndRotation(new Vector3(x, floor + _mind.Spot.Lift + hang + _mind.Lift, z), Quaternion.Euler(0f, _mind.Yaw * Mathf.Rad2Deg, 0f));
+            transform.SetPositionAndRotation(new Vector3(x, floor + _mind.Spot.Lift + hang + _mind.Lift - Dive(dt), z), Quaternion.Euler(0f, _mind.Yaw * Mathf.Rad2Deg, 0f));
 
             React(now);
             Pose(dt, now);
             TrySpeak(now);
+        }
+
+        private const float DiveRange = 3.2f, DiveDepth = 0.95f;
+        private float _dive;
+
+        // In a pool nobody can hop aside: they hold their hat and duck under until the board has gone over
+        private float Dive(float dt)
+        {
+            bool under = _mind.Spot.Activity == PersonActivity.Soak && _riderDistance < DiveRange && !_director.Quiet;
+            if (under && _dive <= 0f)
+            {
+                _director.Sound(ToyCue.WaterBob, transform.position, 0.5f * Loudness);
+                Ask(PersonMoment.Aside, Time.time, UpPatience);
+            }
+            _dive = Mathf.MoveTowards(_dive, under ? 1f : 0f, dt * (under ? 7f : 2f));
+            return DiveDepth * _dive;
         }
 
         // The snow under them, or the terrace built over it; false until it is there

@@ -23,7 +23,7 @@ namespace Shredsquatch.Art
             public float Metallic;
         }
 
-        private enum Hat { None, Headband, Beanie, Helmet, FurHat, BobbleCap, Earmuffs, DinoHood, FlatCap, BakerCap, HockeyHelmet, StripedCap }
+        private enum Hat { None, Headband, Beanie, Helmet, FurHat, BobbleCap, Earmuffs, DinoHood, FlatCap, BakerCap, HockeyHelmet, StripedCap, SteamHat }
 
         private enum Hair { None, Mullet, Tufts, Ponytail, SideTufts, Slicked, Bun, Curls, LowTail }
 

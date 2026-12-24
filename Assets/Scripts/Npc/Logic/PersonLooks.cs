@@ -41,7 +41,9 @@ namespace Shredsquatch.Npc
         /// <summary>Bare arms, a towel round the neck and, in the snow, a bobble cap.</summary>
         Bather,
         /// <summary>A jumper and a bobble cap in stripes, round dark glasses, a beard, a rucksack with a stick: somebody who hides (HikerLayout).</summary>
-        Hiker
+        Hiker,
+        /// <summary>Bare arms, a towel round the neck and a tall felt hat against the steam (the resort's hot springs).</summary>
+        Soaker
     }
 
     /// <summary>The colours of a person's palette: a shape's parts are named after them.</summary>
@@ -66,7 +68,7 @@ namespace Shredsquatch.Npc
     /// </summary>
     public static class PersonLooks
     {
-        public const int ShapeCount = (int)PersonShape.Hiker + 1;
+        public const int ShapeCount = (int)PersonShape.Soaker + 1;
         public const int ToneCount = (int)PersonTone.Lens + 1;
 
         /// <summary>A child's size against a grown-up's.</summary>
@@ -144,7 +146,13 @@ namespace Shredsquatch.Npc
             new Look(PersonShape.Snowsuit, PersonCast.Kid, KidSize, 4, 0x1FB5A6, 0x1FB5A6, 0xFF8A2B, 0xFFFFFF, 0xFF8A2B, 0x263044, Tan, Black),
 
             // The hiker, in the Lost Hiker's own colours (RiderGearArt): there is only the one
-            new Look(PersonShape.Hiker, PersonCast.Town, 1f, 6, 0xF5F2EB, 0x3857AD, 0xDB1A24, 0x786138, 0x6B4529, 0x754724, Fair, 0x803D1A, 0x1F1714, 0x0F0F14)
+            new Look(PersonShape.Hiker, PersonCast.Town, 1f, 6, 0xF5F2EB, 0x3857AD, 0xDB1A24, 0x786138, 0x6B4529, 0x754724, Fair, 0x803D1A, 0x1F1714, 0x0F0F14),
+
+            // More for the hot springs, with a hat against the steam but for the one
+            new Look(PersonShape.Soaker, PersonCast.Lodge, 1f, 7, Pale, 0x7A4FD0, 0xFFE46B, 0xE9443A, Pale, Pale, Pale, Silver),
+            new Look(PersonShape.Soaker, PersonCast.Lodge, 1.03f, 2, Olive, 0x2E8B57, 0xF4F4FF, 0xFF8A2B, Olive, Olive, Olive, Black),
+            new Look(PersonShape.Soaker, PersonCast.Lodge, 0.97f, 4, Deep, 0xFF5FA2, 0x4FD6FF, 0xFFD23C, Deep, Deep, Deep, Black),
+            new Look(PersonShape.Bather, PersonCast.Lodge, 0.98f, 3, Deep, 0xFFC93C, 0x35E0C0, Deep, Deep, Deep, Deep, Black)
         };
 
         public static int Count => Table.Length;
@@ -157,6 +165,9 @@ namespace Shredsquatch.Npc
 
         /// <summary>The hiker in red and white stripes: never picked, only HikerLayout puts him anywhere.</summary>
         public const int Hiker = KidTo;
+
+        /// <summary>The first of those who are only ever in a hot spring, after the hiker, and how many there are.</summary>
+        public const int FirstSoaker = Hiker + 1, Soakers = 4;
 
         public static Look Get(int look)
         {
