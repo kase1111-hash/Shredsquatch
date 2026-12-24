@@ -27,7 +27,7 @@ Along the way you can throw snowballs: snowmen, signs, balloons and decorated Ch
 - A side-on rider: left foot forward, riding switch after a landed half turn, on a smooth, rounded, matte body
 - Spins, grabs, flips that count every whole turn, and rodeos on the bumpers, in any air: a jump, a crest, a drop or a deck. Combo multipliers link real tricks only, and every landing is judged: stomped, clean, sketchy or a crash. On Easy no trick can make you wreck
 - Easy, Normal and Hard, picked beside DROP IN, with bests of their own (see [Difficulty](#difficulty))
-- A course that changes as you go (see [The Course](#the-course)): a bunny slope, a steeper main slope from 1.5km, and from 9km an 11,640m cycle of ski town, glacier, boulder field, frozen lake, couloir, tree line, cliffs, trick park, Alpine Lodge and moguls
+- A course that changes as you go (see [The Course](#the-course)): a bunny slope, a steeper main slope from 1.5km, and from 9km a 13,432m cycle of ski town, glacier, light show, boulder field, frozen lake, couloir, tree line, cliffs, trick park, Alpine Lodge, mountain resort and moguls
 - Procedural infinite terrain with seeded generation and chunk streaming
 - Hollypine, a ski town at the head of every cycle: streets that run downhill between painted shops with lit windows and string lights, parked cars whose snow banks are ramps, benches and garden walls to grind, cars and snow plows to dodge or bounce off, snow ramps up to the shop roofs, back alleys full of things to ride over, and people on the sidewalks (see [Hollypine](#hollypine))
 - Chairlifts beside the groomed runs and a gondola above each town, with moving chairs and cabins, and cables you can grind (see [Ski Lifts](#ski-lifts))
@@ -47,8 +47,9 @@ Along the way you can throw snowballs: snowmen, signs, balloons and decorated Ch
 - A HUD built in code: distance and best, trick score and coins, speed, the Sasquatch chase meter with a danger tint, a bear meter while a bear runs from you, trick and combo popups, a grind balance meter, a JUMP! cue at a ramp's lip, powerup timers, announcements, achievement toasts, hazard warnings (CREVASSE on the glacier and THIN ICE on the lake among them), arrows that show the wind in Storm Mode, a crosshair with a reload arc and a hit marker, first-run how-to prompts and one-time hints for throwing, for dazing the Sasquatch, for catching the bear and for the snow belts. Phones get their own version of it, sideways and upright, with no text under 10 CSS px, and a GOLD SKIS tag shows while a run has the gold skis
 - Points that pop up over hit targets and speech bubbles over the other riders, placed in the world on their own canvas under the HUD
 - Sound: every effect, loop and music track is synthesized at runtime and wired to gameplay (see [Audio](#audio))
-- A day that loops every 12km of descent, driving the sun, ambient light and fog, with a headlamp at night once unlocked, and its own music for the morning, midday, evening and night
-- A sky: a gradient from the haze at the horizon up to a deeper colour overhead, a sun and moon you can see, stars at night and three layers of far ridges with the summit behind you
+- A day as long as one lap of the course (13.4km), so every section keeps its hour,, driving the sun, ambient light and fog, with a headlamp at night once unlocked, and its own music for the morning, midday, evening and night
+- A sky: a gradient from the haze at the horizon up to a deeper colour overhead, a sun and moon you can see, stars at night and three layers of far ridges with the summit behind you, and a few clouds that drift in the colours of the hour and are gone in a storm
+- Wisps of fog in the hollows, over the creeks and along the lake, thickest at dawn, which thin out before you reach them
 - Snowfall across the whole view, in flakes of three kinds: soft clumps, six-armed stars and small grains, a few on a clear morning and thick flurries toward evening
 - Wooded foothills in front of the far ridges, rising out of the haze: green by day, olive at dusk and dark at night, with broken, pointed peaks of rock and snow above the trees
 - A light that changes through the day: a peach dawn that turns lilac, a clear blue day under a warm white sun, an amber dusk, and ambient light in three colours (the sky's blue from above, a duller mix of sky and haze from the side, the snow's bounce from below) written straight into Unity's ambient probe
@@ -58,15 +59,16 @@ Along the way you can throw snowballs: snowmen, signs, balloons and decorated Ch
 - Snow dust in the air behind the board and round every landing and fall
 - Forest bands of three rows of trees down both sides of every groomed run, with glades and saplings, and thickets of 6-12 trees in the thick groves: pines, spruces, firs and a few bare broadleaf trees
 - Ground items: warm grey rock outcrops on skirts of earth and dry grass out on the open mountain, stumps and half-sunk logs on the groomed runs' margins, and split-rail fences along the open runs
-- Crags: rocks of six shapes, 8-30m high, that stand out of the snow from 600m down: ridges, leaning fins, capped columns, needles, and arches and split boulders to ride through (see [Procedural Terrain Generation](#procedural-terrain-generation))
+- Crags: rocks of twelve shapes, up to 30m high, that stand out of the snow from 600m down: ridges, leaning fins, capped columns, needles, basalt pipes, balanced tors and blue seracs, arches, tunnels and split boulders to ride through, ledges to ride over and slabs that kick you into the air. And four huge ones: the Great Table, the Bridge, the Narrows and the Prow (see [Procedural Terrain Generation](#procedural-terrain-generation))
+- Twelve kinds of small plants in patches over the open mountain, the banks and the shores: grasses, dogwood, willow, holly, juniper, heather, ferns, cattails and more. They puff and rustle as you ride through; only a tall dwarf pine is solid
 - A-frame cabins beside the start, in the glades by the groomed runs, in the clearings of the tree line and on the lake's shore, with lit windows and smoking chimneys
 - A tinted ground with more shape to it: earth on steep ground and sharp crests, blue-white hollows, packed snow on the runs and a darker forest floor under the trees, and from about 0.5km spurs, gullies and knolls where there are no rollers
 - A Sasquatch with a face (scowling brow, muzzle, fangs), a crest and beard, a shoulder mane and claws
 - Avalanche Mode (waves of boulders from behind) and Storm Mode (blizzard visibility, and a wind to steer against), and Ski Rescue (tow hurt skiers down to the lodge on a sled)
-- 28 achievements, and local leaderboards for each difficulty
+- 29 achievements, and local leaderboards for each difficulty
 - Wipeouts: a short sliding tumble down the slope with loose limbs, seen from behind, then an automatic get-up at 35 km/h, with controls back in about 2 seconds and invincibility frames; the rider always gets up on open snow, never on a rock
 - Procedural animation: the rider carves, tucks, crouches and pops jumps, absorbs landings, grabs, spins, flips, boardslides, wipes out and gets back up, aims and throws; the Sasquatch runs, roars, swats when repelled, lunges, and sways about seeing stars when dazed
-- Screen shake and controller haptic feedback
+- Screen shake and controller rumble, in the browser too (Chrome, Edge, and Safari on a Mac; Firefox and iPhones have none). Switching CONTROLLER RUMBLE on in the settings gives a short buzz to test it
 - Error recovery system with automatic reset
 - Powerups (Golden Board, Nitro, Repellent) and coin collectibles
 - A total run score with its multipliers: no-crash streak, average speed and the 10-coin trick bonus
@@ -76,16 +78,18 @@ Along the way you can throw snowballs: snowmen, signs, balloons and decorated Ch
 - A chase view behind the rider as well as first person (V), remembered between runs
 - Throwing: snowballs, or plastic pellets for the Toy Soldier, with an aim mode and a crosshair. A tap tosses short and a longer hold throws further. Snowmen, signs, balloons and Christmas trees react and pay trick points once each, and a hit dazes the Sasquatch for a second
 - Other riders: eleven characters who ski or board near you, overtake you, shout lines in speech bubbles over a babbling voice, cheer your tricks, flee the Sasquatch and get cross when hit, and in every mogul section a business mogul on gold skis to bump into for his skis. The ski patrol rides among them and stands guard above the glacier, the couloir and the cliffs
-- People in Hollypine and the Alpine Lodge who stroll, sit, chat, warm their hands at the fires, cheer your tricks and jump out of your way
+- People in Hollypine, the Alpine Lodge, the resort and the light show who stroll, sit, chat, warm their hands at the fires, cheer your tricks and jump out of your way
 - Groomed runs (open, fenced or lit) and narrow tree runs with trail signs, cliff jumps from 2km, and warning and info signs where they mean something
-- The glacier: below the town in every course cycle, first at 10.2km, a field of slippery ice torn by long, ragged crevasses, some with one lip well above the other. Fall into one and the run ends (SQUASHED!)
+- The glacier: below the town in every course cycle, first at 10.2km, a field of slippery ice torn by ragged crevasses of five kinds: long slots, winding snakes, forks, ladders of short rungs, and great bowls with a snow bridge over the middle. Fall into one and the run ends (SQUASHED!)
+- The light show: a lit drive through tunnels of light and past hedge animals wrapped in bulbs, down to Santa's North Pole, always at night (see [The Light Show](#the-light-show))
 - The boulder field: boulders packed too close to ride between, with icy creeks for a way through and ice ramps over the rocks between one creek and the next
 - The frozen lake: ice from shore to shore, with fields of thin ice that hold you only while you keep your speed, fishing shacks, ice skaters, a hockey game to ride through and a game of curling to stop for (see [The Frozen Lake](#the-frozen-lake))
 - The couloir: steep gullies that zig-zag down between jagged walls of rock, with boulders on the floors and, in Standard runs, groups of falling rocks that knock you down, with always a way past
 - The tree line: conifers 18-28m tall in tunnel runs and tight glades, every trunk solid
 - The cliffs: four lips of 15-25m one below the other, with marked lanes to land in between trees, cabins and boulders
-- The trick park: LOOSE ANTLER, a fenced park with a line of kickers, a rail line and a half pipe
+- The trick park: LOOSE ANTLER, a fenced park with a line of kickers, rail lines, long rails, a half pipe and a snow cat to ride over
 - The Alpine Lodge: a building you ride through from the front doors to the slopes on the far side, with a hall of shops, roofs to ride, places to grind and a coffee bar that takes 100 coins
+- The mountain resort: tall apartment houses you ride straight through, busy streets, little folding signs to dodge or knock flat, and hot springs that slow you down (see [The Mountain Resort](#the-mountain-resort))
 - The moguls: a field of bumps across the whole slope, and a businessman on gold skis to mug for his skis and a small speed boost
 - Tracks in the snow: the board's groove, carves with a berm, skids, scratches on the ice, the smear of a sliding body and a sitzmark where a crash stopped you; the other riders' ski and board lines, the Sasquatch's footprints and the animals' prints and hollows. They fade out after a while and are cleared at each run start and at the title
 - Wildlife from 0.5km down to the first town, and again in every tree line and mogul field: flocks of birds that burst from the trees, elk herds that watch you and scatter, snow foxes that lie down and blend into the snow, and in Standard runs a bear that runs from you and pays 2,000 points when you ride into it (a throw makes it stumble). Rabbits run ahead of your board for a few seconds and dive into the snow. Each animal is a low-poly model built and animated in code (elk, foxes and the bear share one four-legged rig), with synthesized calls of its own
@@ -167,7 +171,7 @@ The owner reports that the web build runs fine on their phone. Apart from that, 
 - **Your Own Gear:** Ten board tops, ten bases, or a picture of your own on either; seven hats, a pom-pom and braids that swing among them; eight jackets and eight pairs of pants for the Classic rider; and any colour you can mix for boots, bindings, straps, hat and clothes.
 - **Snow Bikes:** Save up 1,000 coins, buy one at the Alpine Lodge, paint it, and ride it instead of the board: steadier on ice, heavier in the air, with four grabs of its own.
 - **Other Riders:** Eleven skiers and snowboarders who share the slope, shout, cheer your tricks and scatter from the Sasquatch, a business mogul on gold skis in every mogul field, the ski patrol, and people about the town and the lodge.
-- **Runs, Cliffs & the Course:** Groomed runs and tree runs with trail signs, cliff jumps from 2km, and from 9km a repeating cycle of a ski town with traffic, glacier ice torn by crevasses, a boulder field, a frozen lake, a rocky couloir with rockfall, a tree line of tunnel runs, a cliff section, a trick park, the Alpine Lodge to ride through and a mogul field.
+- **Runs, Cliffs & the Course:** Groomed runs and tree runs with trail signs, cliff jumps from 2km, and from 9km a repeating cycle of a ski town with traffic, glacier ice torn by crevasses, a drive-through light show, a boulder field, a frozen lake, a rocky couloir with rockfall, a tree line of tunnel runs, a cliff section, a trick park, the Alpine Lodge to ride through, a mountain resort with hot springs and a mogul field.
 - **The Frozen Lake:** Keep your speed over the thin ice, weave through the skaters, ride through the hockey game or put the puck in the net, and stop for three stones of curling against the Keeper of the ice.
 - **Ski Town, Lifts & Slalom:** Hollypine's streets, cars, benches, roofs and back alleys; chairlifts and gondolas with cables to grind; and scored courses of ten slalom gates.
 - **Tracks in the Snow:** The board cuts a groove, a deeper carve with a berm on hard turns and a wide skid when braking; the other riders leave ski and board lines, the Sasquatch and the animals leave prints, and every mark fades out after a while.
@@ -176,7 +180,7 @@ The owner reports that the web build runs fine on their phone. Apart from that, 
 - **Collectibles & Powerups:** Golden boards (trick multipliers), speed bursts, "Yeti Repellent" (temp slow for beast), and gold skis won from the business mogul.
 - **UI/Meters:** Clean HUD—distance/speed, trick combo/counter/score, a grind balance meter, a JUMP! cue on ramps, powerup timers, a Sasquatch proximity bar (green >600m, yellow 300-600m, red <300m, pulsing red with a red screen-edge tint <150m; on Hard, where it runs closer, >300m, 150-300m, <150m and <80m), and a bear meter under it while a bear runs from you.
 - **Menus:** Title screen with mode and difficulty, records and top runs; pause, results and settings screens, with a frame rate limit, smooth edges and an FPS counter; a MY GEAR page to put your board together, and a RIDE page for the snow bike.
-- **Achievements/Leaderboards:** 28 achievements with local leaderboard tracking. Platform integration (Steam, itch.io) planned.
+- **Achievements/Leaderboards:** 29 achievements with local leaderboard tracking. Platform integration (Steam, itch.io) planned.
 - **Difficulty & Ski Rescue:** Easy, Normal and Hard keep their own bests, and Ski Rescue has you tow hurt skiers down to the lodge.
 
 ## Controls
@@ -422,7 +426,7 @@ Grindable surfaces appear throughout the mountain. Approach and jump onto rails 
 | Log Line | Over the boulders of the boulder field | 35 |
 | Steel Cable | Beside the middle of a couloir's gully, about one every 700m | 30 |
 | Fallen Trees | Every second lane of the tree line | 30 |
-| Long Pipe | The trick park, 100m | 50 |
+| Long Pipe, Fence Line, Steel Cable, Log Line | The trick park, five to a lane, 91-121m | 50, 40, 30, 35 |
 | Hall Handrail | Down the lodge's hall of shops, 104m | 50 |
 | Snow Fence | Across the tops of the moguls | 40 |
 
@@ -461,8 +465,9 @@ A long grind pays more by the metre: x1.33 after 2s and x2 after 5s. The cap is 
 - A crooked landing, or a spin onto the rail, starts you off leaning. A grab wobbles you a quarter more
 - A hop that lands back on the rail halves the lean and rests your legs, but it takes 3 seconds of riding between hops to earn all of that: hopping all the way does not help
 - Boxes, benches and garden walls lean half as fast, lift cables and roof ridges three quarters
-- The meter starts to redden before it is too late, and shows << or >> for the way to push
-- Lean too far and you slip off beside the rail and ride on, a little slower. Only on Hard can it be a wipeout: when you were not steering against it, or were going very fast
+- About to come off, you always get a warning first: for at least 0.6s the whole meter flashes red with a big arrow for the way to push, knocks come faster and faster, your arms go round and the view tips. Push that way in time and you stay on
+- A light tick tells you a sharp bend is coming
+- Lean too far and you slip off beside the rail and ride on, a little slower. Only on Hard can it be a wipeout: when you were not steering against it, or were going faster than 120 km/h
 - In Storm Mode the gusts lean on you too
 
 **Grind Combos:**
@@ -511,7 +516,7 @@ Park lines carry three box types. They have solid decks you ride on top of, rath
 | Landing mid-rotation, more than 45° off your line or upright | Wipeout. Closer landings only slow and sway you, and on Easy you are always set down straight (see [Landings](#landings)) |
 | Hollypine's traffic | A car, van or snow plow knocks you down. Jump it for a hop bonus, or come down on its roof and bounce off (see [Hollypine](#hollypine)) |
 | A chair or cabin while you grind a lift cable | Knocks you off the cable; hop it for points |
-| A lift tower, a station's leg, the wall of a shop, the side of a parked car | Solid, so it crashes you like any rock. The roofs of stations, shops and cars can be landed on and ridden |
+| A lift tower, one of a station's four legs, the wall of a shop, the side of a parked car | Solid, so it crashes you like any rock. The roofs of stations, shops and cars can be landed on and ridden |
 | Things in Hollypine's back alleys | Riding into the side of one at more than 40 km/h is a wipeout; slower, you slide off it. Their tops can be landed on, and cardboard boxes are ridden straight through |
 | A fence beside a run, or the side of a rail | Riding into it at more than 40 km/h, measured straight at it, is a wipeout (55 on Easy, 35 on Hard); slower, you bounce off along it (see [Rails & Grinds](#rails--grinds)) |
 | The lodge's walls and the trick park's fences | You slide along them. Only riding into one at more than 40 km/h, measured straight at the wall, is a wipeout |
@@ -550,16 +555,16 @@ On a snow bike a wall wrecks you from 45 km/h instead of 40, and a bump costs up
 
 ### Day/Night Cycle
 
-The mountain lives through a day as you descend, and the day loops every 12km (`DayCycle`). `SkyModel` turns the distance into a sun (or moon) direction, light colour and strength, ambient light from above, from the side and from below, haze and sky colours and a visibility range, blending smoothly from one phase to the next over the half kilometre either side of each boundary:
+The mountain lives through a day as you descend, and the day is one lap of the course long, 13,432m (`DayCycle`). `SkyModel` turns the distance into a sun (or moon) direction, light colour and strength, ambient light from above, from the side and from below, haze and sky colours and a visibility range, blending smoothly from one phase to the next over the half kilometre either side of each boundary:
 
 | Distance | Time of Day | Visibility | Notes |
 |----------|-------------|------------|-------|
 | 0-3km | Dawn | 150m | Low warm sun square across the run, long shadows; a peach haze that turns lilac by 1km and clear blue by 2km |
 | 3-6km | Midday | 200m (max) | Sun 40° up in a warm white light, blue haze, clearest view |
 | 6-10km | Dusk | 120m | A lilac haze, then an amber one with a low golden sun ahead of you over blue-violet shade, then red, then gone |
-| 10-12km | Night | 80m with the headlamp, 40m without | Dim blue moonlight. Near 11km the moon sets and the sun comes up ahead |
+| 10-13.4km | Night | 80m with the headlamp, 40m without | Dim blue moonlight. Near 12.9km the moon sets and the sun comes up ahead. Over the light show the air clears to 220m, headlamp or not |
 
-At 12km a new day begins with a DAWN banner ("Day 2. You rode out the night.") and the day runs round again: dawn to 15km, midday to 18km, and so on. A banner announces each part of the day once per run, waiting up to 8s for the HUD's banner slot so it never covers another announcement. The music and the banners follow the furthest point the run has reached, so a recovery or a teleport back up the slope never switches them back; the sky follows where you are. Every run starts again at dawn.
+At 13.4km a new day begins with a DAWN banner ("Day 2. You rode out the night.") and the day runs round again: dawn to 16.4km, midday to 19.4km, and so on. A banner announces each part of the day once per run, waiting up to 8s for the HUD's banner slot so it never covers another announcement. The music and the banners follow the furthest point the run has reached, so a recovery or a teleport back up the slope never switches them back; the sky follows where you are. Every run starts again at dawn.
 
 **What is implemented:**
 - The sun moves and changes colour with distance, so shadows swing round and lengthen through the day; it fades out completely at sunset before the moon takes over. It is kept where it actually lights the slope you are on (never low behind the hill), and at a level where sunlit snow stays just inside white and keeps its shape, on grades up to about 0.36 (the two dusk keys' light is 1.35 at 6.25km and 1.62 at 7km); on the steeper couloir and cliff section only its red goes over. Through the morning and the afternoon it is only a little warm, so the snow reads as a warm white. From the start line to 7.5km the sunlit slope gets at least 2.5 times the light of its shade, so a bump turned to the sun stands clear of one turned away
@@ -606,7 +611,7 @@ Fog is what limits how far you can see, so you react rather than plan.
 - 0-2km: Tutorial slopes, sparse trees (about 3 per hectare)
 - 2-5km: Dense forests (about 10 trees per hectare), jumps
 - 5km+: Extreme terrain (about 5 trees and up to 2 rocks per hectare), powder fields
-- 9km+: The course's cycle of ten sections, from the ski town to the moguls. No scattered trees or rocks stand on the ice, and past it each section places its own trees, rocks, ramps and rails: none are scattered from the boulder field down to the moguls
+- 9km+: The course's cycle of twelve sections, from the ski town to the moguls. No scattered trees or rocks stand on the ice, and past it each section places its own trees, rocks, ramps and rails: none are scattered from the light show down to the moguls
 
 Trees stand in groves some 60-90m across, with open glades between them to ride through. These scattered trees are mostly evergreens: 70% evergreens, 20% birches and 10% dead trees to 2km, 75%, 15% and 10% to 5km, and 70%, 8% and 22% beyond, where dead snags in a weathered brown grow commoner toward the tree line. The forest bands and thickets below come in addition to them.
 
@@ -614,11 +619,11 @@ Trees stand in groves some 60-90m across, with open glades between them to ride 
 - **Bands:** Three staggered rows of trees down both sides of every open, fenced and lit run, the trunks 22-37m from the run's centre and the crowns out to about 40m, so a groomed run reads as a lane cut through the forest. Each row has a spot every 5.5-8m, and 80% of the spots hold a tree to 2km, 85% to 5km and 70% beyond, except that 22% of each side's 48m blocks are left as glades, and 22% of the front row are saplings. Before anything is cleared that comes to about 55 trees per 100m of run to 2km, 59 to 5km and 49 beyond
 - **Mix:** Pines, spruces, firs and a few bare broadleaf trees: 40%, 22%, 30% and 8% of the band trees to 2km, 42%, 32%, 18% and 8% to 5km, and 34%, 50%, 10% and 6% beyond, the dark spruces growing commoner toward the tree line. Before they are scaled (0.85-1.3 times), spruces stand 10-11.5m tall, pines 7.8-9m, firs 6.7-7.8m and the broadleaf trees 5.4-7m; saplings are young firs under 4m
 - **Thickets:** Tight clumps of 6-12 trees within 10m of a centre, 45% spruce, 30% pine and 25% fir, with saplings on the rim. They stand in 64m cells where the groves are thick: a quarter of such cells to 2km (60% in the first 600m, so the opening view has trees in it), 45% to 5km and 35% beyond, and never within 22m of a groomed run's centre
-- No band or thicket tree stands in the sections from the boulder field down to the moguls, on a run or its cleared strip, on the ice, on the start lane, on reserved ground (chutes, drops, cliffs, park features, rails, cabins and lodges), on a park line's snow (6m either side of the line, from its first piece through the gaps between pieces to the end of the last one's run-out), on a coin's spot or on a prop's. Trees of 4m or more have a trunk to crash into; saplings have none. The trunks are tagged as rock, so the Sasquatch and avalanche boulders do not knock them down as they do the scattered trees, and birds do not perch in them
+- No band or thicket tree stands in the sections from the light show down to the moguls, on a run or its cleared strip, on the ice, on the start lane, on reserved ground (chutes, drops, cliffs, park features, rails, cabins and lodges), on a park line's snow (6m either side of the line, from its first piece through the gaps between pieces to the end of the last one's run-out), on a coin's spot or on a prop's. Trees of 4m or more have a trunk to crash into; saplings have none. The trunks are tagged as rock, so the Sasquatch and avalanche boulders do not knock them down as they do the scattered trees, and birds do not perch in them
 - Pines and firs wear yellow greens and spruces a darker green, each tier of boughs closed underneath, with snow only where it shows past the tier above. The art kit's pines among the scattered trees wear the same yellow greens, with snow on the upper half of each tier
 
 **Ground items:** Rock, wood and fences placed from the seed (`GroundItemsLayout`), so the slopes are not all white:
-- **Rock outcrops:** Two or three warm grey boulders squashed into the snow, each with a cap of snow, on a skirt of bare earth with clumps of dry grass; the lead boulder is 1.6-2.6m in radius. One may stand in each 64m square of the open mountain: 12% of squares to 2km, 25% to 5km and 45% beyond, more often on a crest, none deep in a grove or in the same square as a thicket, and no more than 8 to a chunk. Each stays inside its square, at least 41m from a groomed run's centre and 12m from a tree run's edge, and none stands in the sections from the boulder field down to the moguls. The boulders are solid, cast shadows and are drawn out to 400m
+- **Rock outcrops:** Two or three warm grey boulders squashed into the snow, each with a cap of snow, on a skirt of bare earth with clumps of dry grass; the lead boulder is 1.6-2.6m in radius. One may stand in each 64m square of the open mountain: 12% of squares to 2km, 25% to 5km and 45% beyond, more often on a crest, none deep in a grove or in the same square as a thicket, and no more than 8 to a chunk. Each stays inside its square, at least 41m from a groomed run's centre and 12m from a tree run's edge, and none stands in the sections from the light show down to the moguls. The boulders are solid, cast shadows and are drawn out to 400m
 - **Couloir boulders:** Bare boulders, with no grass or earth round them, lie on the couloir's gully floors, always clear of each gully's centre line. They are solid
 - **Stumps and logs:** On the margins of every groomed run, between its cleared strip and the forest bands (18.5-21m from its centre), there is a spot every 22-40m down each side. 60% of the spots hold one to three stumps 1.6m apart, 25% a half-sunk log lying within 20° of the run's line, and the rest nothing. Stumps and logs are solid
 - **Split-rail fences:** Along both edges of every open run, 17.6m from its centre (1.6m outside the edge): a post every 3m, 1.1m tall, carrying split rails at 0.48m and 0.9m, in stretches of 30-90m with gaps of 30-100m. They break where the ground is reserved. They are solid: hit one hard and you wreck, more gently and you bounce off along it (see [Rails & Grinds](#rails--grinds)). A tap of the jump button clears one
@@ -649,7 +654,7 @@ Trees stand in groves some 60-90m across, with open glades between them to ride 
 **Chairlifts** run beside the groomed runs, 30m from the run's middle (or 60m where something is in the way), from about 0.8km down to the first town. They are anything from 500m to about 2.6km long, and more than half are over 1.2km. **Gondolas** climb above every town, for up to 2km above the first and 1.2km above the later ones, so you ride down beside one into Hollypine.
 
 - Towers stand about 60m apart on a chairlift and 100m on a gondola, with a station at each end. Two-seat chairs and cabins ride round the loop, up one side and down the other
-- Masts and station legs are solid; the cables, chairs and cabins pass overhead. A station's roofs and a cabin's roof hold you up if you come down on one
+- Masts are solid, and so is each of a station's four legs, but you can ride between them; the cables, chairs and cabins pass overhead. A station's roofs and a cabin's roof hold you up if you come down on one
 - By night the stations' lamps are lit and red beacons blink on the towers
 
 **Grinding the cable:**
@@ -659,7 +664,7 @@ Trees stand in groves some 60-90m across, with open glades between them to ride 
 
 ### Slalom Courses
 
-About one stretch of groomed run in four carries a slalom course, about one every 1.9km between 1.2km and 7.7km: ten red and blue flag gates 30m apart, between a SLALOM arch and a FINISH arch.
+About one stretch of groomed run in four carries a slalom course, about one every 1.9km between 1.2km and 7.7km: ten red and blue flag gates 30m apart, between a SLALOM arch and a FINISH arch, whose banners hang 5.75m up, over a full jump.
 
 | Scoring | Points |
 |---------|--------|
@@ -683,7 +688,8 @@ A snow belt is a moving belt laid flat in the snow, 32m long and 4.4m wide, with
 
 From 9km, and at the head of every course cycle, the mountain runs through Hollypine, a ski town dressed for the holidays (`TownLayout`). Its streets run straight down the slope, 96m apart across the whole width, for 1,150m.
 
-- **The look:** Shops painted in six colours with snowy roofs, lit windows, awnings and wreaths; a garland with red, green and gold bulbs along the eaves; lamps along the sidewalks; a candy-striped HOLLYPINE arch over each street; snowmen, a bandstand and a tall lit tree on the plaza halfway down. The windows and bulbs are soft by day and bright at night. People are out and about (see [Townspeople](#townspeople))
+- **The look:** Shops painted in six colours and dressed in six styles, with snowy roofs and icicles, lit windows, bays, shutters, shop signs, awnings and wreaths; a garland with red, green and gold bulbs along the eaves; lamps along the sidewalks; a candy-striped HOLLYPINE arch over each street; snowmen, a bandstand and a tall lit tree on the plaza halfway down. The windows and bulbs are soft by day and bright at night. People are out and about (see [Townspeople](#townspeople))
+- **Traffic lights:** Every crossing has four, one for each way in. While your light is green or yellow nothing crosses in front of you; on red, watch for cars from both sides. Cars wait at their red lights, queue and pull away again, and the ones on the cross streets can be hopped and bounced on like any other
 - **Ramps:** Cars and vans parked at the kerb have snow banked against them. Each bank is a kicker with a lime band: jump over the car, or land on its roof and bounce off
 - **Bouncy roofs:** Come down on a car, a van or a plow, parked or moving, and it throws you back up, higher after a harder fall (up to about 0.75m). You slide on across it, and a trick off the bounce counts (`BounceRules`). Riding into its side is still a crash
 - **Shop roofs:** At the top of each block of shops, except at the plaza, a snow ramp with red edges leads from the cross street up to the roofs on one side of the street. It is 14.6m long and 7m wide. The roofs run on from shop to shop, their eaves 6.5m over the shop floors, and past the block's end you drop to the street in line with the next ramp. Below the plaza the ramps change sides
@@ -699,7 +705,7 @@ From 9km, and at the head of every course cycle, the mountain runs through Holly
 
 ### Townspeople
 
-People live in Hollypine and the Alpine Lodge (`PeopleDirector`). They stroll the sidewalks, sit on the benches and the terraces, chat, queue, warm their hands at the alley fires, soak in the hot tub, and cross the street when no car is coming.
+People live in Hollypine, the Alpine Lodge and the resort, and come to see the light show (`PeopleDirector`). They stroll the sidewalks, sit on the benches and the terraces, chat, queue, warm their hands at the alley fires, soak in the hot tub, and cross the street when no car is coming.
 
 - They wave as you pass, cheer a trick and laugh when a snowball hits them
 - Ride at one and they hop out of the way. If there is no time, they tumble over unhurt and get up with something to say
@@ -792,6 +798,7 @@ A snow bike is a little bike with skis for wheels, and two short skis on your bo
 | A bump into a tree | Costs up to 20 km/h | Costs up to 14 km/h |
 | Straight into a wall or a crag | A wipeout from 40 km/h | From 45 km/h |
 | On a rail | | Leans a little more slowly, and is slower to put right |
+| Away from a stand on the flat | Not by itself | 0-30 km/h in about 1.9s, 0-50 in about 4.7s, never while braking |
 | Top speed | The same | The same |
 
 There is no riding switch on a bike: it lands facing forward. Its grabs are the Ski Grab, the Seat Grab, No Hands and the Flyer (see [Trick System](#trick-system)). It rings its bell as you set off, leaves tracks of its own, and in a wipeout it tumbles down the slope beside you. In first person you look over the handlebars.
@@ -917,35 +924,46 @@ The mountain is laid out as a course (`CourseMap`), the same for every seed. Eac
 | 0-600m | Bunny slope | 0.15 (about 8.5°) | The start lane, BUNNY HILL boards and the first park line |
 | 600m-1.5km | Main grade | Easing from 0.15 to 0.23 | The slope steepens to the main grade |
 | 1.5-9km | Main slope | 0.23 (about 13°) | The forest, the park, the runs, cabins and lodges, and cliffs from 2km |
-| From 9km, then every 11,640m | Hollypine, 1,200m | 0.20 | A ski town: streets, traffic, parked cars and benches (see [Hollypine](#hollypine)) |
+| From 9km, then every 13,432m | Hollypine, 1,200m | 0.20 | A ski town: streets, traffic, parked cars and benches (see [Hollypine](#hollypine)) |
 | Next, first at 10.2km | Glacier, 1,440m | 0.23 | An ice field torn by crevasses, then snow (see [The Glacier](#the-glacier)) |
-| 11.64km | Boulder field, 1,000m | 0.22 | Packed boulders, icy creeks and ice ramps (see [The Boulder Field](#the-boulder-field)) |
-| 12.64km | Frozen lake, 1,280m | 0.04 (about 2.3°) | Ice with thin places, skaters, hockey and curling (see [The Frozen Lake](#the-frozen-lake)) |
-| 13.92km | Couloir, 1,400m | 0.42 (about 23°) | Zig-zag gullies between walls of rock, with rockfall (see [The Couloir](#the-couloir)) |
-| 15.32km | Tree line, 1,400m | 0.23 | Tall trees in tunnel runs and tight glades (see [The Tree Line](#the-tree-line)) |
-| 16.72km | Cliffs, 1,200m | 0.45 on average | Four lips and the landings below them (see [The Cliffs](#the-cliffs)) |
-| 17.92km | Trick park, 800m | 0.20 | Kickers, rails and a half pipe between two fences (see [The Trick Park](#the-trick-park)) |
-| 18.72km | Alpine Lodge, 720m | 0.08 on average | A building to ride through (see [The Alpine Lodge](#the-alpine-lodge)) |
-| 19.44km | Moguls, 1,200m | 0.20 | A field of bumps and the business mogul (see [The Moguls](#the-moguls)) |
+| 11.64km | Light show, 1,024m | 0.16 (about 9°) | A lit drive and Santa's North Pole (see [The Light Show](#the-light-show)) |
+| 12.66km | Boulder field, 1,000m | 0.22 | Packed boulders, icy creeks and ice ramps (see [The Boulder Field](#the-boulder-field)) |
+| 13.66km | Frozen lake, 1,280m | 0.04 (about 2.3°) | Ice with thin places, skaters, hockey and curling (see [The Frozen Lake](#the-frozen-lake)) |
+| 14.94km | Couloir, 1,400m | 0.42 (about 23°) | Zig-zag gullies between walls of rock, with rockfall (see [The Couloir](#the-couloir)) |
+| 16.34km | Tree line, 1,400m | 0.23 | Tall trees in tunnel runs and tight glades (see [The Tree Line](#the-tree-line)) |
+| 17.74km | Cliffs, 1,200m | 0.45 on average | Four lips and the landings below them (see [The Cliffs](#the-cliffs)) |
+| 18.94km | Trick park, 800m | 0.20 | Kickers, rails and a half pipe between two fences (see [The Trick Park](#the-trick-park)) |
+| 19.74km | Alpine Lodge, 720m | 0.08 on average | A building to ride through (see [The Alpine Lodge](#the-alpine-lodge)) |
+| 20.46km | The Resort, 768m | 0.15 (about 8.5°) | Apartment houses, busy streets and hot springs (see [The Mountain Resort](#the-mountain-resort)) |
+| 21.23km | Moguls, 1,200m | 0.20 | A field of bumps and the business mogul (see [The Moguls](#the-moguls)) |
 
-From 9km the ten sections repeat for ever in an 11,640m cycle, and the town comes round again at 20.64km. Each section spans the whole width of the slope; the lake, the trick park and the lodge come once in every 512m of it, side by side. Every section but the glacier comes in and goes out over a short ramp at either end, the longest the couloir's 200m, and the couloir's floor drops 12m further over its entry and 8m further where it runs out into the tree line.
+From 9km the twelve sections repeat for ever in a 13,432m cycle, and the town comes round again at 22.43km. Each section spans the whole width of the slope; the lake, the trick park and the lodge come once in every 512m of it, side by side. Every section but the glacier comes in and goes out over a short ramp at either end, the longest the couloir's 200m, and the couloir's floor drops 12m further over its entry and 8m further where it runs out into the tree line.
 
-- **Signs and banners:** A row of the section's own signs (HOLLYPINE, BOULDER FIELD, FROZEN LAKE, THE COULOIR, TREE LINE, THE CLIFFS, TRICK PARK, ALPINE LODGE, MOGULS) stands at the top of every section but the glacier, spaced like the GLACIER rows. Entering one shows a banner, in every mode, once per entry: BOULDER FIELD ("Follow the icy creeks."), FROZEN LAKE ("Keep moving on thin ice."), THE CLIFFS ("Line up your landing."), ALPINE LODGE ("Ride right on in.") and so on. A banner waits for a free banner slot and never covers the Sasquatch's line
+- **Signs and banners:** A row of the section's own signs (HOLLYPINE, LIGHT SHOW, BOULDER FIELD, FROZEN LAKE, THE COULOIR, TREE LINE, THE CLIFFS, TRICK PARK, ALPINE LODGE, THE RESORT, MOGULS) stands at the top of every section but the glacier, spaced like the GLACIER rows. Entering one shows a banner, in every mode, once per entry: BOULDER FIELD ("Follow the icy creeks."), FROZEN LAKE ("Keep moving on thin ice."), THE CLIFFS ("Line up your landing."), ALPINE LODGE ("Ride right on in.") and so on. A banner waits for a free banner slot and never covers the Sasquatch's line
 - **Coins:** In the couloir and the tree line the coins run as trails of 8 coins 10m apart, down the gully floors and the tunnels' clear lines. The boulder field, the lake, the cliffs, the trick park and the lodge lay their own: down the creeks, across the ice, along the lanes, over the kickers and across the roofs. The seeded coin lines stay out of all seven
 - **What follows the course:** The sky's horizon is pitched to the grade ahead and the headlamp dips with it (see [Day/Night Cycle](#daynight-cycle)). The rollers grow with the grade, the ground's earth tint starts on steeper ground as the grade rises, and rock shows bare on the walls of the couloir and the cliffs (see [Procedural Terrain Generation](#procedural-terrain-generation))
 
 ### The Glacier
 
-Below the town, from 10.2km the first time (at night), the mountain turns to glacier (see [The Course](#the-course)): a 1,440m section that is an ice field for its first 1,160-1,300m, then snow down to the boulder field. The ice spans the whole slope and fades in and out over 64m at either end of a field, along a ragged edge.
+Below the town, from 10.2km the first time (at night), the mountain turns to glacier (see [The Course](#the-course)): a 1,440m section that is an ice field for its first 1,160-1,300m, then snow down to the light show. The ice spans the whole slope and fades in and out over 64m at either end of a field, along a ragged edge.
 
 - **The ice:** Pale blue and glossy, broken by pale cracks into plates a few metres across, with grain in it and a faint glow so it still reads at night. No trees, loose rocks or ground cover stand on it, only a crag here and there, and the scattered props keep to the snow between the fields. A row of GLACIER warning signs, about one every 96m across the slope, stands on the snow 150m above the first field's ice, and 40m above each later field's, in the town's last stretch.
 - **Before it:** No cornice drops, cliffs, park lines or runs from 200m above the first ice, and the chutes fill in between 400m and 100m above it. The other riders stay off it, and a ski patroller stands 30m above it to warn you.
 - **Riding on ice:** The edges barely bite. On bare ice the board has 20% of its grip: the slope pulls 30% harder, the brakes keep 35% of their strength, it turns 65% as fast, carving builds speed at 20% of the snow's rate, an untucked board settles at 70 km/h instead of 50 km/h, and top speed is 8% higher. The way the board is going swings round to the way it points only slowly, so turns slide wide. Grip changes smoothly across the edge of a field, and only the slope itself is ice: on a box, a ramp or in the air the board grips as on snow. Bare ice throws up no spray, and the board's hiss turns into a glassy scrape.
-- **Crevasses:** Long tears in the ice down the fall line, 152-208m long and 12-24m across at their widest, their edges wandering, pinching in and closing to a crack at either end. They open only well inside a field (at least 96m from either end), on a grid of 96m columns and 240m rows: a cell holds one 64% of the time at the top of a field, rising to 76% at its foot. There is always solid ice to ride down between one and the next, and on some of it a rope line or a fin of ice to grind (see [Rails & Grinds](#rails--grinds)).
-- **Raised lips:** On four crevasses in ten one side stands 1.5-4m higher than the other, so from the high side it is a jump down and from the low side a wall of ice across the gap.
-- **What they look like:** Torn walls of ice drop 26m in layers, pale at the lip and darkening through blue to black, under broken snow cornices hung with icicles, with the stumps of snow bridges here and there. Bamboo marker wands with glowing tips stand about every 16m, 3m outside both long edges, their pennants flying away from the hole, so a crevasse can be seen coming at night. A CREVASSE warning sign stands beside the top of every one. No coin or powerup is placed over one or within 6m of it: they step sideways to clear it, or are left out.
-- **The warning:** A crevasse on your line within 25m shows CREVASSE on the HUD with an arrow pointing the quicker way round; one close beside your line raises the alarm on that side instead. It keeps its side of the HUD over a gust or boulder warning. The ice creaks once for each crevasse.
+- **Crevasses:** Tears in the ice on a grid of 96m columns and 240m rows, with a shorter row at the foot of each field. **Slots** run 152-208m down the slope, 12-24m across, wandering and closing to a crack. **Snakes** swing from side to side. **Forks** part into two arms, always opening downhill. **Ladders** are short rungs across the slope, 40-52m wide and at most 8m deep, by turns left and right. **Bowls** have a 12m wide bridge of snow over the middle, with a line of coins to follow; it grips as snow. The first 96m of a field are always clear. A way 24m wide leads straight down between the columns, there is always a way out of wherever the ice lets you ride, and on some of it there is a rope line or a fin of ice to grind (see [Rails & Grinds](#rails--grinds)).
+- **Raised lips:** On four slots in ten one side stands 1.5-4m higher than the other, so from the high side it is a jump down and from the low side a wall of ice across the gap.
+- **What they look like:** Torn walls of ice drop 26m in layers, pale at the lip and darkening through blue to black, under broken snow cornices hung with icicles, with the stumps of snow bridges here and there. Bamboo marker wands with glowing tips stand about every 16m, 3m outside both long edges and in a row above rungs and bowls, their pennants flying away from the hole, so a crevasse can be seen coming at night. A CREVASSE warning sign stands beside the top of each group of holes. No coin or powerup is placed over a hole or within 6m of it, but for those on a bridge: they step sideways to clear it, or are left out.
+- **The warning:** A crevasse on your line within 25m, or 1.25 seconds ahead when you ride faster (up to 45m), shows CREVASSE on the HUD with an arrow pointing the quicker way round; one close beside your line raises the alarm on that side instead. It keeps its side of the HUD over a gust or boulder warning. The ice creaks once for each hole.
+- **Skimming:** A gap short enough to cross in a third of a second is skimmed: at 90 km/h or more you ride straight over a ladder's rung. Slower, hop it or go round.
 - **The fall:** Sink more than 1.2m below the rim over a crevasse (the lower rim, where one side is raised), or hang on its lip with nothing under the board for 0.35s, and you fall in; a jump across is fine as long as it reaches the far lip. On the way down the view stares into the dark, and the dark closes in over 0.8s but leaves a little light. Your combo is lost, and the Sasquatch cannot reach you. At the bottom (12m down, or 1.3s after the drop at the latest) comes a dead stop, a thump and a hard shake in the last of the light, then the screen goes black within 0.4s, and 2s after the drop the run ends. The results screen's title is SQUASHED! in ice blue, over "Lost in the dark at the bottom of a crevasse" and the distance. The run is recorded like any other.
+
+### The Light Show
+
+Between the glacier and the boulder field, always at night: a groomed drive under a big lit gate, one in every 256m of the slope, through tunnels of running light and past hedge animals wrapped in bulbs. The back half is Santa's North Pole, with its toy workshop, a striped pole, a sleigh and its team, nutcrackers as tall as a house, and a 29m tree you can steer by from far up the hill.
+
+- Nothing on the drive can hurt you. The hedges, the gifts and the nutcrackers burst into snow and sparkles if you ride through them or hit them with a throw. The trunks, the pole, the ticket booths, the stable, the workshop and the sleigh are solid, and all stand off the drive
+- Coins lead the way down it, and families, elves and Santa have something to say
+- It has its own carol, "Jingle Bells" in an arrangement of its own, which fades in as you arrive. The chase music still comes first
 
 ### The Boulder Field
 
@@ -1034,9 +1052,12 @@ Below the tree line the mountain breaks up into cliffs: four lips, one every 240
 LOOSE ANTLER, a snow park between two tall fences. The fences stand 512m apart at the top and close in to 80m at the foot, where the lodge's doors are, so every line ends there. Past an arch of antlers at the top, three gates name the lines:
 
 - **JUMPS (orange):** Six kickers down the middle, small to large, each with a table and a landing marked in blue. They are ordinary kickers: jump in the lime band. Two small ones off to the sides turn wide riders in
-- **RAILS (blue):** Boxes, down rails, a kinked rail and rainbow rails, a second line beside them, and a 100m steel pipe to finish
+- **RAILS (blue):** Boxes, down rails, a kinked rail and rainbow rails, a second line beside them that ends in a two-tier box, and four long rails: a fence and a cable with a gap to hop between them, a line of logs and a 100m steel pipe
 - **PIPE (pink):** A long box, then a half pipe 240m long, 5.5m deep and 32m from lip to lip, then a spine and two wallrides. Jump on the pipe's upper wall for the Half-pipe Lip bonus
+- **The outer lines:** Down the left edge a stair rail, a rail that climbs and a box; down the right edge a 40m box and a parked snow cat with ramps to ride over it. A long pipe runs beside the half pipe. Coins lead to them
+- **Barrels:** Tap a padded barrel with your board in the air for +200, once each. Ride into one and it just falls over
 - The fences are solid but turn you: you slide along them, and only riding hard straight into one is a wipeout
+- **Behind the fences:** Jump the fence and you are among tree stumps and broken trunks. There is always a way through at an easy pace; at full speed there hardly ever is
 
 ### The Alpine Lodge
 
@@ -1052,11 +1073,21 @@ At the foot of the park stands the Alpine Lodge. The front doors are open: ride 
 - **Weather and monsters stay outside:** The Sasquatch waits while you are in there and is behind you again once you leave. Avalanche Mode's boulders and Storm Mode's gusts stop at the door and start again about 3 seconds after you come out
 - **The coffee bar:** Ride over the mat along the counter with 100 coins to buy a coffee, once a visit. The run holds still while the till prints a receipt of it so far: the coins, the time, the distance, the trick score, the longest air, how many of your snowballs hit, the bears tagged, the snowmen knocked down and everything else it kept count of. With fewer than 100 coins the HUD says how many you have, and you ride on
 
+### The Mountain Resort
+
+Below the lodge's slopes stand the tall houses of the resort, on streets 128m apart across the whole width.
+
+- **The apartment houses** are built like an H, in four looks, and a breezeway 10m wide leads through the middle of each: ride straight on in and out again. Lanterns light it, and some have a kicker or a handrail on the way
+- **The streets** are busy, with two lanes each way and traffic lights at every crossing that work as Hollypine's do. The pavements are wide and nothing is parked on them
+- **Folding signs** stand out in front of the shops. Above 50 km/h one puts you down; slower, it is a bump that costs 12 km/h. A snowball or a pellet lays it flat first, for 150 points, and a jump of a metre clears it. There is always 4m of pavement free beside one
+- **Hot springs** steam behind the houses, in stepped pools ringed with stone. Ride through one and the water slows you, the faster you go the more, but never below 25 km/h. Guests sit in them up to their shoulders
+- The bath house has a roof to ride, and coins lead through the breezeways and past the pools
+
 ### The Moguls
 
-The last section of each cycle, below the lodge, is a mogul field across the whole width: bumps 1.2-1.6m from trough to crest, 16m apart in rows 12m apart, on a 0.20 grade. At speed a crest pops the board into a short hop, which steers at the carve rate rather than spinning (see [Jump Mechanics](#jump-mechanics)). Snow fences stretched over the bumps are there to grind. Soak up the bumps.
+The last section of each cycle, below the resort, is a mogul field across the whole width: bumps 1.2-1.6m from trough to crest, 16m apart in rows 12m apart, on a 0.20 grade. At speed a crest pops the board into a short hop, which steers at the carve rate rather than spinning (see [Jump Mechanics](#jump-mechanics)). Snow fences stretched over the bumps are there to grind. Soak up the bumps.
 
-**The business mogul:** In every mogul section (the first at 19.44km, then every 11.64km) a businessman in a dark suit, shades and a tie, with a briefcase, rides the bumps ahead on gold skis, in every mode.
+**The business mogul:** In every mogul section (the first at 21.23km, then every 13.43km) a businessman in a dark suit, shades and a tie, with a briefcase, rides the bumps ahead on gold skis, in every mode.
 - He appears just beyond the fog, 90-300m ahead, rides at 55-80% of your speed and never over 72 km/h, and waits 12m before the section ends
 - Bump into him (within 3m, not while you are down) to mug him for +1,000 points, straight into the trick score like a target, with a violet "MUGGED!" popup and announcement. He shouts, loses his skis, somersaults once, sits in the snow and shakes his fist
 - The first mug of a run wins his gold skis for the rest of it: 8% more top and cruise speed (129.6 km/h tucked, 54 km/h cruising). You wear them crossed on your back, and a GOLD SKIS tag shows in the speed panel. Later moguls pay points only, and a new run or the title takes the skis back
@@ -1241,14 +1272,14 @@ They pay the same.
 
 Only whole turns count, and each one does. Land part-way round and see [Landings](#landings).
 
-**Rodeos (hold a bumper, or Q/E, in the air):** An off-axis flip that spins one and a half turns for every flip: RB or E goes backside, LB or Q frontside. It finishes upright on a whole half turn, so you may ride away switch.
+**Rodeos (hold a bumper, or Q/E, in the air):** An off-axis flip, a little slower than a plain one, that spins one whole turn for every flip: RB or E goes backside, LB or Q frontside. The stick adds nothing to it. It finishes upright on a whole half turn, and near the snow it hurries just enough to come round if it can.
 
 | Trick | Points |
 |-------|--------|
-| Rodeo 540 | 3,500 |
-| Double Rodeo 1080 | 8,000 |
+| Rodeo 360 | 3,500 |
+| Double Rodeo 720 | 8,000 |
 
-A rodeo pays its flips plus 500 for each half turn, and counts as a flip with a spin for the style bonus (x2, or x3 with a grab).
+A rodeo pays its flips plus 750 for each half turn, and counts as a flip with a spin for the style bonus (x2, or x3 with a grab).
 
 ### Landings
 
@@ -1345,7 +1376,7 @@ The streak and speed multipliers apply to the total at the end of the run; the r
 - **Golden Board:** x2 trick and grind points (10s duration).
 - **Nitro Tuck:** Raises the top speed to 170 km/h for 5s (180 km/h at most with the gold skis), easing it back to 120 km/h over the last 1.5s; the board sheds the extra speed at 10 km/h a second from the start of that ease, settling about 3.5s after Nitro ends (5s after it starts easing back).
 - **Gold Skis:** Won from the business mogul by the first mug of a run (see [The Moguls](#the-moguls)): 8% more top and cruise speed for the rest of the run, with a GOLD SKIS tag in the speed panel.
-- **Repellent Cloud:** Sasquatch slows 50% (15s duration). Does not stack.
+- **Repellent Cloud:** Sasquatch slows 50% (5s duration). Does not stack.
 - **Coins:** 50 trick pts each. They float 0.5m over the snow as it is drawn, moguls included (powerups 1.5m), and in the couloir and the tree line they run as trails of 8 coins 10m apart, with trails of their own in the boulder field, the lake, the cliffs, the trick park and the lodge, and through the arches among the rocks (see [The Course](#the-course)). The HUD shows the coins you hold; 100 of them buy a coffee in [the Alpine Lodge](#the-alpine-lodge). During active combo, coins within 5m are magnetically pulled toward you. The 10th coin of a run doubles trick and grind points for the rest of it (see [Scoring System](#scoring-system)). Coins you still hold when a run ends are saved up toward a snow bike (see [Snow Bikes](#snow-bikes)).
 - **Placement:** The powerups and the coin lines laid ahead of the rider (`PowerupSpawner`) are never placed over a crevasse or within 6m of one, inside the solid parts of a cabin or lodge, or within 1.5m of a tree or rock. In the sections with ground of their own they keep to the lanes that are clear to ride. A blocked powerup, or a whole coin line, steps sideways by 8m, 16m or 24m to either side to clear it. A powerup that still cannot clear is left out, and so is any coin of a line that is still blocked.
 
@@ -1481,9 +1512,10 @@ Hurt skiers are waiting down the mountain, and you have the sled. It is open fro
 | Sweeping Victory | Win a game of curling on the lake |
 | No Wheels Needed | Get the snow bike at the Alpine Lodge |
 | End to End | Ride a 250m rail from start to finish |
+| You're not Waldo! | Tag the hiker in red and white stripes |
 | *(hidden)* | One more, for bailing out at the right moment |
 
-Distance achievements unlock as you pass the mark, with a toast on the HUD; the rest unlock when their condition is met. Runs you end, restart or quit from the pause menu count too. Night Owl unlocks on reaching 12km, the next dawn, once the headlamp is unlocked, since the night is 10-12km of every 12km day. Bear Tracker and Birdwatcher count over all your runs, and any flock that bursts out of its tree during a run counts, whatever startled it. Sharp Eyes needs a fox whose coat had blended at least halfway into the snow when you flushed it (by riding within its bolt range, or with a throw); one that ran before it could hide, or that the Sasquatch flushed on its own, does not count.
+Distance achievements unlock as you pass the mark, with a toast on the HUD; the rest unlock when their condition is met. Runs you end, restart or quit from the pause menu count too. Night Owl unlocks on reaching 13.4km, the next dawn, once the headlamp is unlocked, since the night is the last 3.4km of every 13.4km day. Bear Tracker and Birdwatcher count over all your runs, and any flock that bursts out of its tree during a run counts, whatever startled it. Sharp Eyes needs a fox whose coat had blended at least halfway into the snow when you flushed it (by riding within its bolt range, or with a throw); one that ran before it could hide, or that the Sasquatch flushed on its own, does not count.
 
 ---
 
@@ -1546,7 +1578,7 @@ Assets/
 ├── Audio/                 # Music/ and SFX/ placeholder WAVs (silent, unused)
 ├── Materials/             # 14 materials
 ├── Input/                 # Input action mappings
-├── Plugins/WebGL/         # The browser page's part: WebGLBridge.jslib, PicturePicker.jslib (the file window for a board picture), KeptRun.jslib (the page's own copy of the run) and AccountSave.jslib (the save's way to an account)
+├── Plugins/WebGL/         # The browser page's part: WebGLBridge.jslib, PicturePicker.jslib (the file window for a board picture), KeptRun.jslib (the page's own copy of the run), AccountSave.jslib (the save's way to an account) and PadRumble.jslib (the controller's rumble)
 └── Settings/              # Project configuration
 ```
 
@@ -1598,7 +1630,7 @@ The project ships no recorded audio (the WAV files under `Assets/Audio` are sile
 - **Voices:** the rider's lines in the voice of the outfit worn, and the other riders' babble under their speech bubbles (see [Voices & Sound](#voices--sound))
 - **The animals:** a flock's wings and alarm chirps, the elk's snort, the bull's bugle and the herd's hooves, the fox's yips and the fwump of powder as it hides, and the bear's roar, breathing, growl and huff and the bonk, "oof", thump and skid of its stumble. They are placed where the animal is, and the bear has a voice of its own
 - **The toys:** throws and hits, each target's reaction, the points pop (climbing through a streak of hits in steps that keep it in the music's key), the other riders' carve-by whoosh, and the glacier's creak, fall and squash. Hits, reactions, whooshes and creaks are placed where they happen and fade out 55-120m away, up to eight at once
-- **Music:** a menu theme, four tracks for the parts of the day and a chase track, all in A minor: Morning at dawn (112 BPM), the riding track at midday, Evening at dusk (116 BPM) and Night (96 BPM). The music follows the part of the day the run has reached, so going back up the slope never switches it back. The chase track takes over from any of them when the Sasquatch is within 300m and hands back beyond 450m. The day's tracks crossfade over 4s; every other change (into or out of the chase, the menu, a new run) takes 1.5s. Music ducks under the pause menu and stops for the results. A fall into a crevasse sinks it away to nothing, and no game-over sting follows. A loop or a track that falls silent stops at a volume of 0, so it never starts again at a stale level
+- **Music:** a menu theme, four tracks for the parts of the day and a chase track, all in A minor, and a carol for the light show: Morning at dawn (112 BPM), the riding track at midday, Evening at dusk (116 BPM) and Night (96 BPM). The music follows the part of the day the run has reached, so going back up the slope never switches it back. The chase track comes on when the Sasquatch is within 200m, plays for about 40s (longer while it is right behind you) and then gives the day's track at least a minute; it goes off beyond 300m. The day's tracks crossfade over 4s; every other change (into or out of the chase, the menu, a new run) takes 1.5s. Music ducks under the pause menu and stops for the results. A fall into a crevasse sinks it away to nothing, and no game-over sting follows. A loop or a track that falls silent stops at a volume of 0, so it never starts again at a stale level
 
 Clips are generated a few milliseconds per frame behind the title screen: the menu's sounds and theme first, then the loops, the dawn's track (Morning) and the riding track, then the effects (an effect asked for early is rendered on the spot). If a run starts before the dawn's track is ready, the menu theme carries on until it is. The three day tracks add about 0.27s of synthesis while loading, spread over frames, and about 9 MiB of audio memory. Volumes (master, music, effects) are in Settings.
 
@@ -1767,7 +1799,7 @@ Clips are generated a few milliseconds per frame behind the title screen: the me
 - `ToyAudio` plays what throwing, the props, the other riders and the glacier ask for by name (`ToyCue`), at the level, pitch and carry `ToySounds` gives each cue, and says the other riders' lines in their babble voices (`NpcVoices`)
 
 **EnvironmentController and SkyModel (`Rendering/`)**
-- `SkyModel` is the day/night curve as pure functions of distance within a 12 km day (`DayCycle`); the phase banners follow the furthest point the run has reached (`DayProgress`, `PhaseBanners`); `EnvironmentController` applies it to the sun, ambient light, fog and sky, runs the headlamp, and applies Storm Mode's visibility
+- `SkyModel` is the day/night curve as pure functions of distance within a day one lap long (`DayCycle`); the phase banners follow the furthest point the run has reached (`DayProgress`, `PhaseBanners`); `EnvironmentController` applies it to the sun, ambient light, fog and sky, runs the headlamp, and applies Storm Mode's visibility
 - `Snowfall` draws the falling snow: one mesh that fills the view at any shape of screen, its flakes painted in code (`FlakeAtlas`) and moved in `Snowfall.shader`. `SnowfallMix` says how much of each kind there is by the time of day and in a storm
 - The ambient light is three colours, from above, from the side and from below. `AmbientGradient` turns them into the nine numbers per colour channel of Unity's ambient probe, and `EnvironmentController` writes the probe every frame (`AmbientMode.Custom`), so nothing is baked and each direction gets exactly its colour. With its `_trilightAmbient` setting off, the sky's colour alone lights every side (flat ambient)
 - `SkyDome` is the sky's geometry and colours as pure functions of the sky state (dome gradient, sun and moon disc, stars, ridges), measured from the slope's tilted horizon; `SkyBackdrop` draws it around the camera after the opaque geometry, unlit and behind everything. After the ridges it draws the ring of foothills (`SkyFoothills`), recoloured whenever the sky's light changes and turned about the slope's up as the rider crosses the mountain. The dome, ridges and foothills are pitched to the course's mean grade over the next 400 m, and the headlamp dips with the grade ahead

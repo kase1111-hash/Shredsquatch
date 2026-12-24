@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The four legs of a lift station can be ridden between. An unseen wall used to
+  stand across them (`LiftArt`, `LiftDirector`)
+- The controller rumbles in the browser too, in Chrome and Edge, and in Safari on
+  a Mac. Unity itself cannot do that there, so the page does (`PadRumble.jslib`,
+  `RumbleMixer`)
+- The evening, night and morning tracks can be heard: the chase track used to
+  play over them for nearly the whole ride. It now takes turns with the day's
+  track (`ChaseMusicRule`)
+- A slow rider pushing against a rock or a tree side that leans uphill no longer
+  stands there for ever (`TreeBump`)
+- String lights were missing on the last row of shops in Hollypine
 - A finished run is not lost any more when the browser closes before it has
   written its file: the page keeps a copy, and the run counts at the next start
 - In a run started within half a minute of loading the game, the Sasquatch
@@ -265,6 +276,44 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **The mountain resort**, between the Alpine Lodge and the moguls: tall
+  apartment houses in four looks with a way straight through the middle, 44
+  shops, busy streets with signals, wide pavements with little folding signs to
+  dodge or to knock flat with a snowball (150 points), and hot springs with
+  steam, bathers and real drag. With planter kickers, handrails and a roof to
+  ride (`ResortLayout`, `HotSpringLayout`, `FoldingSigns`)
+- **The light show**, between the glacier and the boulder field, always at
+  night: a lit drive in every lane, nine hedge figures wrapped in bulbs, three
+  tunnels of light, and Santa's North Pole with a toy workshop, a sleigh and a
+  29 m tree. Families, elves and Santa have lines of their own, and coins lead
+  the way (`LightShowLayout`, `LightShowLamps`)
+- A carol over the light show, "Jingle Bells" (1857) in an arrangement of its own
+- **Traffic lights** at every crossing in Hollypine, four to a crossing, and
+  cars both ways on the cross streets that keep to them: nothing crosses while
+  your light is green or yellow. With stop lines, crosswalks and brake lights
+  (`StreetPlan`, `CrossTraffic`)
+- Six styles of shop front in Hollypine, with icicles, shutters, bays and signs
+- Six new shapes of crag (ledges to ride over, slabs that kick you into the air,
+  tunnels, basalt pipes, balanced tors and blue seracs) and four huge rocks: the
+  Great Table with three decks to hop down, the Bridge, the Narrows and the Prow
+  (`CragStyle`, `GreatRockLayout`)
+- Four new kinds of crevasse: snakes, forks, ladders of short rungs, and bowls
+  with a snow bridge and a line of coins over it. The foot of the ice is no
+  longer empty (`CrevasseKind`)
+- A fast board skims over a gap too short to fall into (`CrevasseCarry`)
+- Twelve kinds of small plants in patches over the open mountain, the banks and
+  the shores. They puff and rustle as you ride through; only a tall dwarf pine
+  is solid (`PlantLayout`)
+- A few clouds that drift in the colours of the hour, and wisps of fog in the
+  hollows, over the creeks and along the lake (`SkyClouds`, `FogWisps`)
+- The trick park has four more long rails a lane, a line of its own down each
+  edge, a snow cat to ride over, a two-tier box, a 40 m box, a stair rail, a
+  rail that climbs, and padded barrels to tap in the air (`TrickParkLayout`,
+  `BonkBarrel`)
+- Tree stumps and broken trunks stand behind the trick park's fences
+- A hiker in red and white stripes hides somewhere along the course. There is an
+  achievement for tagging him with a snowball, a pellet or your board
+  (`HikerLayout`, `HikerAchievements`)
 - **Your run is saved while you ride**, every few seconds. Close the page, or
   have it closed for you, and the title says CONTINUE with how far you had
   come: ride on from the same place with your distance, time, score, coins, gold
@@ -1439,6 +1488,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- A lap of the course is 13,432 m with twelve sections, and the day is one lap
+  long, so every section keeps its hour. Night Owl unlocks at 13.4 km. A run
+  saved before this update is counted but cannot be ridden on
+- Nobody comes off a rail without a warning any more: the meter flashes red with
+  a large arrow, knocks speed up, the view tips and the pad rumbles for at least
+  0.6 s, and steering back in that time works. Bends tip you over a moment
+  instead of in one frame, and a sharp one ticks before you reach it (`GrindTilt`,
+  `GrindWarning`)
+- On Hard, a rider steering against the fall slips off beside the rail up to
+  120 km/h instead of 95 (`GrindFallRules`)
+- Rodeos turn more slowly: a Rodeo 360 and a Double Rodeo 720 take the places of
+  the 540 and the 1080, for the same points (`FlipRules`)
+- **Repellent Cloud** lasts 5 seconds (was 15)
+- The snow bike pulls away from a stand on flat ground (`RideProfile`)
+- The banners of the slalom's arches hang higher, over a full jump
+- The CREVASSE warning comes earlier the faster you ride
 - Rails and lift cables have to be balanced on Normal and Hard. The rider leans
   further and further until you push the other way, early and a little at a
   time, and an arrow by the meter shows which way. A hop helps only after some
