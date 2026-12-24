@@ -132,22 +132,35 @@ namespace Shredsquatch.Core
         /// </summary>
         public void MoveCourseTo(double courseZ)
         {
-            if (_rider == null || double.IsNaN(courseZ) || double.IsInfinity(courseZ)) return;
+            if (_rider != null) MoveCourseTo(courseZ, _rider.position.x);
+        }
+
+        /// <summary>
+        /// The same at another x across the slope: where a run that was cut off is ridden on from
+        /// (GameManager.ContinueRun). True when the rider was put on open snow; without any near it they stand
+        /// at the place itself.
+        /// </summary>
+        public bool MoveCourseTo(double courseZ, float x)
+        {
+            if (_rider == null || double.IsNaN(courseZ) || double.IsInfinity(courseZ) || float.IsNaN(x) || float.IsInfinity(x)) return false;
 
             MoveOriginFor(courseZ);
 
             Vector3 at = _rider.position;
+            at.x = x;
             at.z = CourseOrigin.WorldZ(courseZ);
             if (_terrain != null) at.y = _terrain.GroundHeightAt(at.x, at.z) + DropIn;
             PutRider(at);
-            if (_terrain == null) return;
+            if (_terrain == null) return false;
 
             // The colliders of chunks built just now are not in the physics scene until it is told
             _terrain.GenerateInitialChunks();
             Physics.SyncTransforms();
             at.y = _terrain.GroundHeightAt(at.x, at.z) + DropIn;
-            if (_controller != null && _controller.TryFindOpenSnow(at, out Vector3 feet)) at = feet;
-            PutRider(at);
+            Vector3 feet = at;
+            bool open = _controller != null && _controller.TryFindOpenSnow(at, out feet);
+            PutRider(open ? feet : at);
+            return open;
         }
 
         private void PutRider(Vector3 at)

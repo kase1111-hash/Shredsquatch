@@ -146,7 +146,7 @@ namespace Shredsquatch.Core
         private readonly bool[] _tapeLoaded = new bool[Difficulties.Order.Length];
 
         // Shorter runs than this that the player abandoned are not worth a leaderboard entry
-        private const float MinRecordedDistanceKm = 0.05f;
+        private const float MinRecordedDistanceKm = KeptRunRules.LeastKm;
 
         private bool _runRecorded = true;   // nothing to record until a run starts
 
@@ -165,6 +165,7 @@ namespace Shredsquatch.Core
             DontDestroyOnLoad(gameObject);
 
             LoadProgress();
+            FindCutOffRun();
             _counter.Listen(this);
         }
 
@@ -175,6 +176,8 @@ namespace Shredsquatch.Core
             {
                 ErrorRecoveryManager.Instance.RegisterRecoverable(this);
             }
+
+            if (KeptRunStore.Enabled) KeptRunKeeper.Ensure();
         }
 
         private void OnDestroy()
@@ -193,6 +196,10 @@ namespace Shredsquatch.Core
             {
                 UpdateRunStats();
             }
+            else if (_cutOffWaits)
+            {
+                BankWhatCannotBeRiddenOn();
+            }
         }
 
         public void StartRun(GameMode mode = GameMode.Standard, Difficulty difficulty = Difficulty.Normal)
@@ -202,7 +209,16 @@ namespace Shredsquatch.Core
             {
                 RecordRun(RunEndReason.Quit);
             }
+            else
+            {
+                // Nor one that was cut off and not ridden on
+                BankAllCutOff();
+            }
+            BeginRun(mode, difficulty);
+        }
 
+        private void BeginRun(GameMode mode, Difficulty difficulty)
+        {
             // Restarting from pause would otherwise leave the new run frozen
             Time.timeScale = 1f;
 
@@ -218,6 +234,7 @@ namespace Shredsquatch.Core
             LastSale = CoffeeSale.None;
             AtCurling = false;
             RunCutShort = false;
+            ForgetKept();
 
             // Every run starts where the world began, before anyone hears that one has started
             CourseOrigin.Reset();
@@ -238,6 +255,7 @@ namespace Shredsquatch.Core
             {
                 SetState(GameState.Paused);
                 Time.timeScale = 0f;
+                KeepRun();
             }
         }
 
@@ -297,6 +315,7 @@ namespace Shredsquatch.Core
             AddBonusScore(CurlingPay.Points(result), ScoreSource.Curling);
             CurrentRun.AddCoins(CurlingPay.Coins(result));
             SafeExecution.TryInvoke(OnCurlingFinished, result, "OnCurlingFinished");
+            KeepRun();
         }
 
         /// <summary>Another for every run started since the game was: tells one run from the next.</summary>
@@ -329,6 +348,8 @@ namespace Shredsquatch.Core
             if (_currentState != GameState.Playing && _currentState != GameState.Paused) return false;
             if (!Progress.BuySnowBike(CurrentRun)) return false;
 
+            // What the run paid towards it goes to disk with it, or a closed page would give the coins back
+            WriteRunDown();
             try
             {
                 SaveProgress();
@@ -373,8 +394,9 @@ namespace Shredsquatch.Core
             LastEndReason = reason;
 
             // Only a run the player gave up on can be too short to count: being caught or
-            // falling into a crevasse always ends a real run
-            if (reason == RunEndReason.Quit && CurrentRun.Distance < MinRecordedDistanceKm)
+            // falling into a crevasse always ends a real run. Nor is one that has been kept: ridden on from a
+            // place a little up the hill from where it had come to, it can have fallen short again
+            if (reason == RunEndReason.Quit && CurrentRun.Distance < MinRecordedDistanceKm && _serial == 0)
             {
                 LastRunResult = new RunResult
                 {
@@ -399,6 +421,7 @@ namespace Shredsquatch.Core
 
             // Beside the progress, so that both are written out together
             KeepTape();
+            KeepTheEnd(reason);
 
             try
             {
@@ -581,6 +604,7 @@ namespace Shredsquatch.Core
         {
             string json = JsonUtility.ToJson(Progress);
             PlayerPrefs.SetString("PlayerProgress", json);
+            if (_runRecorded) KeptRunStore.Settle(_runId, _cutOff);     // in the same write, so a run counts once
             PlayerPrefs.Save();
         }
 

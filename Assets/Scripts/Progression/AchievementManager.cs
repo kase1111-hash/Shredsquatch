@@ -278,6 +278,7 @@ namespace Shredsquatch.Progression
             if (GameManager.Instance != null)
             {
                 GameManager.Instance.OnRunRecorded += OnRunRecorded;
+                GameManager.Instance.OnRunKept += OnRunKept;
                 GameManager.Instance.OnDistanceChanged += OnDistanceChanged;
                 GameManager.Instance.OnRunStarted += OnRunStarted;
                 GameManager.Instance.OnTargetScored += OnTargetScored;
@@ -357,6 +358,7 @@ namespace Shredsquatch.Progression
             if (GameManager.Instance != null)
             {
                 GameManager.Instance.OnRunRecorded -= OnRunRecorded;
+                GameManager.Instance.OnRunKept -= OnRunKept;
                 GameManager.Instance.OnDistanceChanged -= OnDistanceChanged;
                 GameManager.Instance.OnRunStarted -= OnRunStarted;
                 GameManager.Instance.OnTargetScored -= OnTargetScored;
@@ -413,6 +415,12 @@ namespace Shredsquatch.Progression
 
             // Save progress
             SaveProgress();
+        }
+
+        // The tricks and rail metres of a run that is cut off count too: beside the kept run, which PlayerPrefs.Save follows
+        private void OnRunKept(KeptRun run)
+        {
+            PlayerPrefs.SetString("Achievements", JsonUtility.ToJson(_saveData));
         }
 
         private void OnDistanceChanged(float distance)

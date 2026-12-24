@@ -41,6 +41,28 @@ namespace Shredsquatch.Core
             _stopped = false;
         }
 
+        /// <summary>
+        /// Record on from a run that was cut off and is ridden on, whose tape so far this is. Without one (it was
+        /// damaged, or could not be kept) the run gets no tape: one that began in the middle would show a run
+        /// nobody rode.
+        /// </summary>
+        public void Restore(GhostTape tape)
+        {
+            Reset();
+            if (tape == null)
+            {
+                _stopped = true;
+                return;
+            }
+
+            int count = Math.Min(tape.Count, MaxMarks);
+            if (count > _marks.Length) Array.Resize(ref _marks, Math.Min(Math.Max(_marks.Length * 2, count), MaxMarks));
+            for (int i = 0; i < count; i++) _marks[i] = tape.Mark(i);
+            _count = count;
+            _seconds = tape.Seconds;
+            _metres = tape.Metres;
+        }
+
         /// <summary>Where the run is now: its clock (s) and how far down it is (m).</summary>
         public void Add(double seconds, double metres)
         {
