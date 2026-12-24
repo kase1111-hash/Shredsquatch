@@ -358,6 +358,7 @@ namespace Shredsquatch.Rendering
             {
                 // The sky meets the land in the fog's own colour, storm and all
                 var fog = new SkyColor(horizon.r, horizon.g, horizon.b);
+                _sky.Blow(Time.deltaTime, WindX);
                 _sky.Show(SkyDome.Overcast(_applied, fog, _appliedStorm), 1f - _appliedStorm, _appliedGrade);
             }
 
