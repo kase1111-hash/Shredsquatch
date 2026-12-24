@@ -100,10 +100,11 @@ namespace Shredsquatch.Tests.Editor
                 foreach (NpcGesture gesture in new[] { NpcGesture.None, NpcGesture.Wave, NpcGesture.Cheer, NpcGesture.Flail, NpcGesture.Warm, NpcGesture.Talk })
                 foreach (float sit in new[] { 0f, 1f })
                 foreach (float down in new[] { 0f, 1f })
+                foreach (float crouch in new[] { 0f, 1f })
                 {
                     pose.Solve(new NpcPoseInput
                     {
-                        Style = NpcStyle.OnFoot, Sit = sit, SeatHeight = 0.5f, Down = down, Walk = 1f - sit, Stride = 1.2f, Gesture = gesture, GestureWeight = 1f, GestureSide = 1f, Time = 0.7f
+                        Style = NpcStyle.OnFoot, Sit = sit, SeatHeight = 0.5f, Down = down, Walk = 1f - sit, Stride = 1.2f, Gesture = gesture, GestureWeight = 1f, GestureSide = 1f, Crouch = crouch, Time = 0.7f
                     });
                     for (int b = 0; b < body.Length; b++)
                     {
@@ -113,7 +114,7 @@ namespace Shredsquatch.Tests.Editor
                             foreach (Vec3 v in part.Vertices)
                             {
                                 Vec3 w = p + x * v.X + y * v.Y + z * v.Z;
-                                if (!bounds.Contains(new Vector3(w.X, w.Y, w.Z))) Assert.Fail($"{(PersonShape)s} {gesture} sit {sit} down {down}: {(NpcBone)b} at {w.X:0.00}, {w.Y:0.00}, {w.Z:0.00}");
+                                if (!bounds.Contains(new Vector3(w.X, w.Y, w.Z))) Assert.Fail($"{(PersonShape)s} {gesture} sit {sit} down {down} crouch {crouch}: {(NpcBone)b} at {w.X:0.00}, {w.Y:0.00}, {w.Z:0.00}");
                             }
                         }
                     }

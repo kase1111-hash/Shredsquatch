@@ -48,9 +48,12 @@ namespace Shredsquatch.Tests.Editor
                 Assert.GreaterOrEqual(seen.Count, 4, cast.ToString());
                 // The desk, the robe and the tub are asked for, never picked
                 Assert.IsFalse(seen.Contains(PersonLooks.Concierge) || seen.Contains(PersonLooks.Robe) || seen.Contains(PersonLooks.FirstBather));
+                Assert.IsFalse(seen.Contains(PersonLooks.Hiker), "there is only one of him, and he hides");
             }
             Assert.AreEqual(PersonShape.Concierge, PersonLooks.Get(PersonLooks.Concierge).Shape);
             Assert.AreEqual(PersonShape.Robe, PersonLooks.Get(PersonLooks.Robe).Shape);
+            Assert.AreEqual(PersonShape.Hiker, PersonLooks.Get(PersonLooks.Hiker).Shape);
+            Assert.AreEqual(1, Enumerable.Range(0, PersonLooks.Count).Count(l => PersonLooks.Get(l).Shape == PersonShape.Hiker));
             for (int b = 0; b < PersonLooks.Bathers; b++) Assert.AreEqual(PersonShape.Bather, PersonLooks.Get(PersonLooks.FirstBather + b).Shape);
 
             for (int i = 0; i < PersonLooks.Count; i++)
@@ -81,7 +84,7 @@ namespace Shredsquatch.Tests.Editor
                 "yeti", "dude", "sasquatch", "gun", "blood"
             };
             var all = new HashSet<string>();
-            // The casts, and the fishers after them
+            // The casts, and the fishers and the hiker after them
             for (int cast = 0; cast < PersonLines.SpeakerCount; cast++)
             {
                 Assert.GreaterOrEqual(PersonLines.Count(cast, PersonMoment.Hello), 8, "speaker " + cast);
@@ -108,6 +111,7 @@ namespace Shredsquatch.Tests.Editor
             {
                 Assert.AreEqual((int)cast, PersonLines.SpeakerOf(new PersonSpot { Cast = cast }));
                 Assert.AreEqual(PersonLines.Fishers, PersonLines.SpeakerOf(new PersonSpot { Cast = cast, Fishing = true }), "a fisher first");
+                Assert.AreEqual(PersonLines.Hiker, PersonLines.SpeakerOf(new PersonSpot { Cast = cast, Fishing = true, Hiker = true }), "himself, whoever's place he has");
                 Assert.AreEqual(PersonLines.Get(cast, PersonMoment.Hello, 1), PersonLines.Get((int)cast, PersonMoment.Hello, 1));
             }
             Assert.AreEqual(PersonLines.CastCount, Casts.Length);

@@ -24,8 +24,8 @@ namespace Shredsquatch.Npc
         public const int CastCount = 4;
         public const int MomentCount = 5;
 
-        /// <summary>Everybody whose words are their own: the casts, by their number, then the lake's fishers, whatever cast they are of.</summary>
-        public const int Fishers = CastCount, SpeakerCount = CastCount + 1;
+        /// <summary>Everybody whose words are their own: the casts, by their number, then the lake's fishers and the hiker, whatever cast they are of.</summary>
+        public const int Fishers = CastCount, Hiker = CastCount + 1, SpeakerCount = CastCount + 2;
 
         // [cast][moment][line], in the order of PersonCast and PersonMoment. Constant data, never changed at run time.
         private static readonly string[][][] Table =
@@ -168,10 +168,40 @@ namespace Shredsquatch.Npc
             }
         };
 
-        /// <summary>Whose words somebody at this spot has: their cast's number, or Fishers.</summary>
-        public static int SpeakerOf(in PersonSpot spot) => spot.Fishing ? Fishers : (int)spot.Cast;
+        // The hiker, who thinks nobody can see him: [moment][line]
+        private static readonly string[][] HikerTable =
+        {
+            new[]
+            {
+                "Nobody here! Just a candy cane.", "Shh! I'm being a lamppost.", "Keep moving. Nothing stripy here.",
+                "You looked right at me. Twice!", "I blend in. It's a gift.", "Lovely crowd! Easy to stand in.",
+                "Pretend I'm a signpost.", "If anyone asks, I'm a barber pole.", "I have not moved since breakfast."
+            },
+            new[]
+            {
+                "I'd clap, but I'm hiding!", "Quietly: hooray!", "Good! Now they'll all look at YOU!", "My stripes stood on end!", "Ooh! I nearly waved!"
+            },
+            new[]
+            {
+                "Careful! Hiker standing still!", "Eek! I'm not even here!", "Wrong way! There's no me here!", "Nope! Just scenery!", "Go round! Go round the pole!"
+            },
+            new[]
+            {
+                "You found me with your board!", "Glasses? Still on. Phew!", "My bobble! It's fine. All fine.", "Best hiding place ever. Was.", "Stripes all straight? Good."
+            },
+            new[]
+            {
+                "Okay, okay! You spotted me!", "Wrong name, right stripes!", "How? I was SO still!", "Fine. Your turn to hide!", "Found! It took you long enough!"
+            }
+        };
 
-        private static string[] Lines(int speaker, PersonMoment moment) => (speaker == Fishers ? FisherTable : Table[speaker])[(int)moment];
+        /// <summary>Whose words somebody at this spot has: their cast's number, Fishers or Hiker.</summary>
+        public static int SpeakerOf(in PersonSpot spot) => spot.Hiker ? Hiker : spot.Fishing ? Fishers : (int)spot.Cast;
+
+        private static string[] Lines(int speaker, PersonMoment moment)
+        {
+            return (speaker == Hiker ? HikerTable : speaker == Fishers ? FisherTable : Table[speaker])[(int)moment];
+        }
 
         /// <summary>How many lines a cast has for a moment.</summary>
         public static int Count(PersonCast cast, PersonMoment moment) => Count((int)cast, moment);

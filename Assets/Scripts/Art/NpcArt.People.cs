@@ -112,6 +112,16 @@ namespace Shredsquatch.Art
                     o.HatBand = o.Bottom;
                     o.Bulk = 0.92f;
                     break;
+                case PersonShape.Hiker:
+                    // The Lost Hiker's clothes (RiderGearArt), red over white
+                    o.Detail = Detail.Stripes;
+                    o.Hat = Hat.StripedCap;
+                    o.Hair = Hair.Tufts;
+                    o.Eyewear = Eyewear.Round;
+                    o.Beard = true;
+                    o.Smile = false;
+                    o.Cuffs = accent;
+                    break;
                 default:
                     o.Detail = Detail.Scarf;
                     o.Hat = Hat.BobbleCap;
@@ -171,6 +181,26 @@ namespace Shredsquatch.Art
                     for (int side = -1; side <= 1; side += 2) b.Push().Translate(side * 0.095f, 0.37f, front + 0.012f).Box(0.09f, 0.2f, 0.028f).Pop();
                     break;
 
+                case Detail.Stripes:
+                    // Red rings round a white jumper and a red roll neck; a rucksack, and a stick strapped behind it
+                    Paint(b, o.Accent);
+                    for (int i = 0; i < 4; i++)
+                    {
+                        float y = 0.075f + 0.107f * i, up = Math.Min(1f, (y - 0.04f) / 0.34f);
+                        b.Push().Scale((0.352f + 0.095f * up) * k, 1f, (0.256f + 0.014f * up) * k).RotateY(45f);
+                        b.Tube(P(0f, y, 0f), P(0f, y + 0.046f, 0f), SquareRadius, SquareRadius, 4, false, false);
+                        b.Pop();
+                    }
+                    b.Tube(P(0f, 0.475f, 0f), P(0f, 0.545f, 0f), 0.084f, 0.077f, 6, false, false);
+                    Paint(b, o.Stripe);
+                    b.Push().Translate(0f, 0.27f, -front - 0.075f).Box(0.27f, 0.30f, 0.13f).Pop();
+                    Paint(b, o.Gloves);
+                    b.Push().Translate(0f, 0.40f, -front - 0.076f).Box(0.28f, 0.065f, 0.142f).Pop();
+                    for (int side = -1; side <= 1; side += 2) Panel(b, side * 0.13f, 0.29f, front + 0.016f, 0.018f, 0.17f, 4, 45f);
+                    Paint(b, o.HairColour);
+                    b.Tube(P(0.17f, -0.10f, -front - 0.165f), P(-0.17f, 0.74f, -front - 0.165f), 0.018f, 0.016f, 3);
+                    break;
+
                 default:
                     SkaterDetail(b, o, front);
                     break;
@@ -225,10 +255,54 @@ namespace Shredsquatch.Art
                     b.Push().Translate(0f, c + 0.195f, 0f).Scale(1f, 0.55f, 1f).Ball(0.19f, 0).Pop();
                     break;
 
+                case Hat.StripedCap:
+                    // Knitted in rings, red, white and red again, with a red bobble
+                    Paint(b, o.Top);
+                    b.Push().Translate(0f, c + 0.05f, 0f).Cone(0.172f, 0.045f, 0.175f, 8, false).Pop();
+                    Paint(b, o.Accent);
+                    b.Tube(P(0f, c + 0.045f, 0f), P(0f, c + 0.09f, 0f), 0.178f, 0.170f, 8, false, false);
+                    b.Tube(P(0f, c + 0.132f, 0f), P(0f, c + 0.172f, 0f), 0.120f, 0.090f, 8, false, false);
+                    b.Push().Translate(0f, c + 0.245f, 0f).Ball(0.058f, 0).Pop();
+                    break;
+
                 default:
                     SkaterHat(b, o, c);
                     break;
             }
+        }
+
+        // A square of this radius is a metre a side
+        private const float SquareRadius = 0.70710678f;
+
+        // Round dark lenses in rims, on the bridge of the nose
+        private static void RoundGlasses(ModelBuilder b, Outfit o, float c, float r)
+        {
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Paint(b, o.Dark);
+                Panel(b, side * 0.056f, c + 0.024f, r + 0.006f, 0.052f, 0.052f, 8, 22.5f);
+                Paint(b, o.Lens);
+                Panel(b, side * 0.056f, c + 0.024f, r + 0.011f, 0.038f, 0.038f, 8, 22.5f);
+            }
+        }
+
+        // A flat piece that looks ahead, cut with this many corners, halfWide by halfHigh (a square's by its sides, not its corners)
+        private static void Panel(ModelBuilder b, float x, float y, float z, float halfWide, float halfHigh, int corners, float turnDegrees)
+        {
+            float reach = corners == 4 ? 2f * SquareRadius : 1f, turn = turnDegrees * MathF.PI / 180f;
+            Vec3 At(int i)
+            {
+                float a = turn + 2f * MathF.PI * i / corners;
+                return P(x + halfWide * reach * MathF.Cos(a), y + halfHigh * reach * MathF.Sin(a), z);
+            }
+            for (int i = 1; i + 1 < corners; i++) b.Triangle(At(0), At(i), At(i + 1), P(0f, 0f, 1f));
+        }
+
+        // A red ring round a white sleeve, at metres along it
+        private static void SleeveStripe(ModelBuilder b, Outfit o, float at, float radius)
+        {
+            Paint(b, o.Accent);
+            b.Tube(P(0f, at, 0f), P(0f, at + 0.05f, 0f), radius, radius - 0.002f, 6, false, false);
         }
     }
 }

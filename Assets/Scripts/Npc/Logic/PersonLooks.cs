@@ -39,7 +39,9 @@ namespace Shredsquatch.Npc
         /// <summary>A bath robe with a belt, hair up.</summary>
         Robe,
         /// <summary>Bare arms, a towel round the neck and, in the snow, a bobble cap.</summary>
-        Bather
+        Bather,
+        /// <summary>A jumper and a bobble cap in stripes, round dark glasses, a beard, a rucksack with a stick: somebody who hides (HikerLayout).</summary>
+        Hiker
     }
 
     /// <summary>The colours of a person's palette: a shape's parts are named after them.</summary>
@@ -64,7 +66,7 @@ namespace Shredsquatch.Npc
     /// </summary>
     public static class PersonLooks
     {
-        public const int ShapeCount = (int)PersonShape.Bather + 1;
+        public const int ShapeCount = (int)PersonShape.Hiker + 1;
         public const int ToneCount = (int)PersonTone.Lens + 1;
 
         /// <summary>A child's size against a grown-up's.</summary>
@@ -139,16 +141,22 @@ namespace Shredsquatch.Npc
             new Look(PersonShape.Snowsuit, PersonCast.Kid, KidSize, 3, 0xFFCE2E, 0xFFCE2E, 0xE8413B, 0xFFFFFF, 0x2F7DE0, 0x2F7DE0, Fair, Blond),
             new Look(PersonShape.Snowsuit, PersonCast.Kid, KidSize * 1.06f, 1, 0x7D4FE0, 0x7D4FE0, 0x5BE38A, 0xFFFFFF, 0x5BE38A, 0x2E2940, Brown, Black),
             new Look(PersonShape.Snowsuit, PersonCast.Kid, KidSize * 0.95f, 3, 0xFF5C8D, 0xFF5C8D, 0x4AC8FF, 0xFFFFFF, 0x4AC8FF, 0xFFFFFF, Pale, Auburn),
-            new Look(PersonShape.Snowsuit, PersonCast.Kid, KidSize, 4, 0x1FB5A6, 0x1FB5A6, 0xFF8A2B, 0xFFFFFF, 0xFF8A2B, 0x263044, Tan, Black)
+            new Look(PersonShape.Snowsuit, PersonCast.Kid, KidSize, 4, 0x1FB5A6, 0x1FB5A6, 0xFF8A2B, 0xFFFFFF, 0xFF8A2B, 0x263044, Tan, Black),
+
+            // The hiker, in the Lost Hiker's own colours (RiderGearArt): there is only the one
+            new Look(PersonShape.Hiker, PersonCast.Town, 1f, 6, 0xF5F2EB, 0x3857AD, 0xDB1A24, 0x786138, 0x6B4529, 0x754724, Fair, 0x803D1A, 0x1F1714, 0x0F0F14)
         };
 
         public static int Count => Table.Length;
 
         // Where each cast's looks begin (the bathers and the concierge are asked for by name)
-        private const int LodgeFrom = 11, RobeAt = 17, BatherAt = 18, ConciergeAt = 20, KeeperFrom = 21, KidFrom = 25;
+        private const int LodgeFrom = 11, RobeAt = 17, BatherAt = 18, ConciergeAt = 20, KeeperFrom = 21, KidFrom = 25, KidTo = 29;
 
         /// <summary>The robe at the hot tub, the first of the two in it, and the one at the front desk.</summary>
         public const int Robe = RobeAt, FirstBather = BatherAt, Bathers = ConciergeAt - BatherAt, Concierge = ConciergeAt;
+
+        /// <summary>The hiker in red and white stripes: never picked, only HikerLayout puts him anywhere.</summary>
+        public const int Hiker = KidTo;
 
         public static Look Get(int look)
         {
@@ -162,7 +170,7 @@ namespace Shredsquatch.Npc
             {
                 case PersonCast.Lodge: return Range(LodgeFrom, RobeAt, roll);
                 case PersonCast.Shopkeeper: return Range(KeeperFrom, KidFrom, roll);
-                case PersonCast.Kid: return Range(KidFrom, Table.Length, roll);
+                case PersonCast.Kid: return Range(KidFrom, KidTo, roll);
                 default: return Range(0, LodgeFrom, roll);
             }
         }
