@@ -18,7 +18,8 @@ namespace Shredsquatch.Tests.Editor.Logic
         [Test]
         public void Order_ListsEveryDifficulty_EasiestFirst()
         {
-            Assert.AreEqual(System.Enum.GetValues(typeof(Difficulty)).Length, Difficulties.Order.Length);
+            // All but Extreme, which the title does not step to yet
+            Assert.AreEqual(System.Enum.GetValues(typeof(Difficulty)).Length - 1, Difficulties.Order.Length);
             CollectionAssert.AreEqual(new[] { Difficulty.Easy, Difficulty.Normal, Difficulty.Hard }, Difficulties.Order);
         }
 

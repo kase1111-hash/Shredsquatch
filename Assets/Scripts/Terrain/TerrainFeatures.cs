@@ -38,6 +38,9 @@ namespace Shredsquatch.Terrain
         /// <summary>Tall rock beside the way down, in six styles (CragLayout).</summary>
         public bool Crags = true;
 
+        /// <summary>The few very big rocks in the bare country, placed before the crags (GreatRockLayout).</summary>
+        public bool GreatRocks = true;
+
         /// <summary>The little A-frame cabins among the trees and on the lake's points (AFrameLayout).</summary>
         public bool AFrames = true;
 

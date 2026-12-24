@@ -8,7 +8,9 @@ namespace Shredsquatch.Core
     {
         Normal = 0,
         Easy = 1,
-        Hard = 2
+        Hard = 2,
+        /// <summary>Past Hard: everything Hard does, and more of it.</summary>
+        Extreme = 3
     }
 
     /// <summary>The difficulties in the title's order, and what each one changes.</summary>
@@ -53,6 +55,9 @@ namespace Shredsquatch.Core
                 default: return "The mountain as it comes. Land your tricks, and keep moving.";
             }
         }
+
+        /// <summary>Hard or past it. Ask this, not == Hard: what is said of Hard goes for Extreme too unless Extreme has its own number.</summary>
+        public static bool IsHardOrMore(Difficulty difficulty) => difficulty == Difficulty.Hard || difficulty == Difficulty.Extreme;
 
         /// <summary>
         /// Whether a trick can end in a wreck. On Easy it cannot: a landing is always ridden away, and
