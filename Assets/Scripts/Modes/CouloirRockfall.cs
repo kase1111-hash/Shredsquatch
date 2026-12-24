@@ -106,15 +106,15 @@ namespace Shredsquatch.Modes
         {
             _terrainSought = false;
             _bodies.Clear();
-            SetGroupSize();
+            SetDifficulty();
             if (_sim != null) _sim.Reset();
             if (FallsIn(GameManager.Instance)) _bodies.Warm();
         }
 
-        // Fewer rocks to a group on Easy, more on Hard
-        private void SetGroupSize()
+        // Fewer rocks to a group on Easy, more from Hard on
+        private void SetDifficulty()
         {
-            if (_sim != null && GameManager.Instance != null) _sim.SetGroupSize(GameManager.Instance.CurrentDifficulty);
+            if (_sim != null && GameManager.Instance != null) _sim.SetDifficulty(GameManager.Instance.CurrentDifficulty);
         }
 
         /// <summary>
@@ -138,7 +138,7 @@ namespace Shredsquatch.Modes
             {
                 _sim = new RockfallSim(_seed, courseSeed);
                 _sim.SetOrigin(CourseOrigin.OffsetZ);
-                SetGroupSize();
+                SetDifficulty();
                 _bodies.Clear();
             }
             return true;

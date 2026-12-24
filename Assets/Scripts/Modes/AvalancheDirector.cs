@@ -122,7 +122,11 @@ namespace Shredsquatch.Modes
 
         private void HandleRunStarted()
         {
-            if (_sim != null) _sim.Reset();
+            if (_sim != null)
+            {
+                _sim.SetDifficulty(GameManager.Instance != null ? GameManager.Instance.CurrentDifficulty : Difficulty.Normal);
+                _sim.Reset();
+            }
             _indoors.Reset();
             _bodies.Clear();
             if (GameManager.Instance != null && GameManager.Instance.CurrentMode == GameMode.Avalanche) _bodies.Warm();

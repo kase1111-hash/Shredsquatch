@@ -270,7 +270,7 @@ namespace Shredsquatch.UI
             GameManager gm = GameManager.Instance;
             if (gm == null) return;
 
-            var credits = new CreditsText(gm.CurrentRun);
+            var credits = new CreditsText(gm.CurrentRun, gm.CurrentDifficulty);
             UiView view = _views[Page.Credits];
             view.SetText(MenuLayout.CreditsCentre, credits.Centre);
             view.SetText(MenuLayout.CreditsLabels, credits.Labels);
@@ -334,13 +334,13 @@ namespace Shredsquatch.UI
             UpdateCast(roll.rect.height * 0.5f / _creditLineHeight);
         }
 
-        /// <summary>SKIP goes to the thank-you at the end, and from there (CONTINUE) on to the results.</summary>
+        /// <summary>SKIP goes to the thank-you at the end, and from there (CONTINUE) on to what follows the credits.</summary>
         private void SkipCredits()
         {
             PlayUi(SoundId.UiSelect);
             if (_roll.Done)
             {
-                Show(Page.GameOver);
+                AfterCredits(GameManager.Instance);
                 return;
             }
 
@@ -349,6 +349,23 @@ namespace Shredsquatch.UI
             _views[Page.Credits].SetText(MenuLayout.CreditsSkip, MenuLayout.CreditsDoneLabel);
             _inputLockedUntil = Time.unscaledTime + HurriedInputDelay;
         }
+
+        /// <summary>
+        /// The one way out of the credits, whether they were read to their end, skipped or left with Back: the
+        /// film of a run it is the thank-you for, and otherwise the results.
+        /// </summary>
+        private void AfterCredits(GameManager gm)
+        {
+            bool film = gm != null && SasquatchFilmGate.Wanted(gm.CurrentDifficulty, gm.LastEndReason == RunEndReason.Coffee);
+            if (film && OpenFilm(gm)) return;
+            Show(Page.GameOver);
+        }
+
+        /// <summary>
+        /// Start the film, whose own end is the results. False when there is none to be had: the results then
+        /// follow the credits at once, so nobody is ever held up by it.
+        /// </summary>
+        private bool OpenFilm(GameManager gm) => false;
 
         #endregion
     }

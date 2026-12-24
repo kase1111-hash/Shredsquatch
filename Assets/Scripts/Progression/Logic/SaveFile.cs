@@ -25,7 +25,15 @@ namespace Shredsquatch.Progression
         public LocalLeaderboardData Board = new LocalLeaderboardData();
 
         /// <summary>The best run's pace by Difficulty (GhostCodec, base64), empty where there is none.</summary>
-        public string[] Tapes = { string.Empty, string.Empty, string.Empty };
+        public string[] Tapes = NoTapes();
+
+        /// <summary>A place for every difficulty's tape, all of them empty.</summary>
+        public static string[] NoTapes()
+        {
+            var tapes = new string[Difficulties.Order.Length];
+            for (int i = 0; i < tapes.Length; i++) tapes[i] = string.Empty;
+            return tapes;
+        }
 
         /// <summary>The one-time hints that were shown (their PlayerPrefs keys), in order.</summary>
         public List<string> Hints = new List<string>();

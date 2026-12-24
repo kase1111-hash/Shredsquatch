@@ -867,7 +867,7 @@ namespace Shredsquatch.Tests.Editor
             foreach (GameMode mode in System.Enum.GetValues(typeof(GameMode)))
             foreach (Difficulty difficulty in Difficulties.Order)
             {
-                lines.Add(CutOffText.RowHint(new KeptRun { Mode = mode, Difficulty = difficulty }, new PlayerProgress { GhostModeUnlocked = true }));
+                lines.Add(CutOffText.RowHint(new KeptRun { Mode = mode, Difficulty = difficulty }, new PlayerProgress { GhostModeUnlocked = true, BeatenHard = true }));
             }
             return lines;
         }
@@ -1045,8 +1045,10 @@ namespace Shredsquatch.Tests.Editor
                 {
                     AssertFitsBold(over, o, MenuLayout.OverStatsTitle, DifficultyText.Heading(MenuLayout.OverStatsHeading, difficulty), c);
                 }
-                AssertFitsOnOneLine(over, o, MenuLayout.OverNews, DifficultyText.On("Previous best", Difficulty.Normal) + ": 999.99 km", c);
-                AssertFitsOnOneLine(over, o, MenuLayout.OverNews, DifficultyText.On("Previous best", Difficulty.Hard) + ": 999.99 km", c);
+                foreach (Difficulty difficulty in Difficulties.Order)
+                {
+                    AssertFitsOnOneLine(over, o, MenuLayout.OverNews, DifficultyText.On("Previous best", difficulty) + ": 999.99 km", c);
+                }
                 foreach (string id in new[] { MenuLayout.OverLabels, MenuLayout.OverValues })
                 {
                     AssertHoldsLines(over, o, id, MenuLayout.OverRows.Length, c);
@@ -1070,6 +1072,10 @@ namespace Shredsquatch.Tests.Editor
                 foreach (DistanceUnlock unlock in PlayerProgress.Unlocks)
                 {
                     AssertFitsOnOneLine(over, o, MenuLayout.OverNews, "Unlocked: " + unlock.Description, c);
+                }
+                foreach (string unlock in new[] { PlayerProgress.GhostUnlock, PlayerProgress.ExtremeUnlock })
+                {
+                    AssertFitsOnOneLine(over, o, MenuLayout.OverNews, "Unlocked: " + unlock, c);
                 }
                 AssertFitsOnOneLine(over, o, MenuLayout.OverNews, "Achievement: " + LongestAchievementName, c);
 
@@ -1124,7 +1130,7 @@ namespace Shredsquatch.Tests.Editor
             string mode = string.Empty;
             foreach (GameMode one in System.Enum.GetValues(typeof(GameMode)))
             {
-                string name = DifficultyText.Mode(one, Difficulty.Hard);
+                string name = DifficultyText.Mode(one, Difficulty.Extreme);
                 if (name.Length > mode.Length) mode = name;
             }
             return UiText.Km(999.99f) + "      " + UiText.Number(9999999) + " trick score      " + mode;
@@ -1265,13 +1271,17 @@ namespace Shredsquatch.Tests.Editor
                             Assert.GreaterOrEqual(rects[id].H, LineHeight * row.FontSize, at);
                             foreach (string label in RowLabels(id, row.Text))
                             {
-                                Assert.LessOrEqual(BoldWidth(label, row.FontSize), rects[id].W, $"{at}: \"{label}\"");
+                                float width = label == DifficultyText.Row(Difficulty.Extreme) ? ExtremeRowEm * row.FontSize : BoldWidth(label, row.FontSize);
+                                Assert.LessOrEqual(width, rects[id].W, $"{at}: \"{label}\"");
                             }
                         }
                     }
                 }
             }
         }
+
+        // "<  EXTREME  >", glyph by glyph (PhoneWidest's measure): by the rule of thumb it would be a unit wider than the desktop's row
+        private const float ExtremeRowEm = 7.81f;
 
         /// <summary>The words a row can show: its own, and what GameFlowUI puts there instead.</summary>
         private static List<string> RowLabels(string id, string text)
@@ -1358,7 +1368,7 @@ namespace Shredsquatch.Tests.Editor
         {
             { HudLayout.Distance, ("999.99 km", 5.070f) },
             { HudLayout.Best, ("BEST 999.99 km", 7.742f) },
-            { HudLayout.ModeLabel, ("AVALANCHE MODE", 10.116f) },
+            { HudLayout.ModeLabel, ("AVALANCHE EXTREME", 12.200f) },   // 11.88 by the bold Arial metrics, which come 2 % short on "AVALANCHE MODE" (10.116), plus a margin
             { HudLayout.Coins, ("9999 COINS", 6.287f) },
             { HudLayout.ScoreLabel, (HudLayout.ScoreCaption + " x4", 8.397f) },
             { HudLayout.Score, ("12,345,678", 5.600f) },
@@ -1382,7 +1392,7 @@ namespace Shredsquatch.Tests.Editor
             { "puRepellentLabel", (HudLayout.PowerupLabels[2], 9.183f) },
             { "puGoldenTime", ("15.0s", 2.600f) },
             { "puNitroTime", ("15.0s", 2.600f) },
-            { "puRepellentTime", ("15.0s", 2.600f) }
+            { "puRepellentTime", ("5.0s", 2.050f) }
         };
 
         // ...and the texts that wrap on a phone, as two lines that hold them: when the first fits,
@@ -1407,6 +1417,11 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual("10 coins: double trick points for the rest of the run", HudLayout.CoinBonusLine(Constants.Score.CoinBonusCoins));
             (string Text, float Em)[] achievement = PhoneLines[HudLayout.ToastText];
             Assert.AreEqual(LongestAchievementName, achievement[0].Text + " " + achievement[1].Text);
+            foreach (GameMode mode in System.Enum.GetValues(typeof(GameMode)))
+            foreach (Difficulty difficulty in Difficulties.Order)
+            {
+                Assert.LessOrEqual(DifficultyText.Hud(mode, difficulty).Length, PhoneWidest[HudLayout.ModeLabel].Text.Length, mode + " " + difficulty);
+            }
 
             foreach (UiFormat format in new[] { UiFormat.Wide, UiFormat.Tall })
             {

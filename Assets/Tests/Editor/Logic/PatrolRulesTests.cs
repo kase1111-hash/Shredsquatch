@@ -110,14 +110,18 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
-        public void TheSasquatchsHead_IsTurnedOnceAChase_NearAPatroller_AndNeverOnHard()
+        public void TheSasquatchsHead_IsTurnedOnceAChase_NearAPatroller_AndNeverFromHardOn()
         {
             Assert.IsTrue(PatrolRules.Distracts(Difficulty.Normal, 0, -1, 10f));
             Assert.IsTrue(PatrolRules.Distracts(Difficulty.Easy, 0, -1, PatrolRules.DistractRange));
             Assert.IsFalse(PatrolRules.Distracts(Difficulty.Normal, 0, -1, PatrolRules.DistractRange + 1f), "too far off");
             Assert.IsFalse(PatrolRules.Distracts(Difficulty.Normal, 2, 2, 10f), "once a chase");
             Assert.IsTrue(PatrolRules.Distracts(Difficulty.Normal, 3, 2, 10f), "and again in the next");
-            for (int chase = 0; chase < 5; chase++) Assert.IsFalse(PatrolRules.Distracts(Difficulty.Hard, chase, -1, 0f), "never on Hard");
+            for (int chase = 0; chase < 5; chase++)
+            {
+                Assert.IsFalse(PatrolRules.Distracts(Difficulty.Hard, chase, -1, 0f), "never on Hard");
+                Assert.IsFalse(PatrolRules.Distracts(Difficulty.Extreme, chase, -1, 0f), "nor on Extreme");
+            }
             Assert.That(PatrolRules.DistractSeconds, Is.InRange(0.5f, 2f), "a moment, not an escape");
         }
     }

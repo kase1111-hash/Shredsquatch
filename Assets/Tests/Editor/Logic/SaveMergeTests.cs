@@ -112,6 +112,50 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void ExtremesBests_AreItsOwn_AndDoNotPassForNormals()
+        {
+            var normal = new SaveFile { Progress = { BestDistance = 12f, BestTrickScore = 900 } };
+            var extreme = new SaveFile
+            {
+                Progress =
+                {
+                    BestDistance = 80f, BestDistanceExtreme = 80f, BestTrickScore = 7000, BestTrickScoreExtreme = 7000,
+                    BestRescueScoreExtreme = 300, BestRescuedExtreme = 2
+                }
+            };
+            foreach (SaveFile merged in new[] { SaveMerge.Merge(normal, extreme), SaveMerge.Merge(extreme, normal) })
+            {
+                PlayerProgress progress = merged.Progress;
+                Assert.AreEqual(80f, progress.BestDistance);
+                Assert.AreEqual(80f, progress.BestDistanceOn(Difficulty.Extreme));
+                Assert.AreEqual(12f, progress.BestDistanceOn(Difficulty.Normal));
+                Assert.AreEqual(0f, progress.BestDistanceOn(Difficulty.Hard));
+                Assert.AreEqual(7000, progress.BestTrickScore);
+                Assert.AreEqual(7000, progress.BestTrickScoreOn(Difficulty.Extreme));
+                Assert.AreEqual(900, progress.BestTrickScoreOn(Difficulty.Normal));
+                Assert.AreEqual(300, progress.BestRescueScoreOn(Difficulty.Extreme));
+                Assert.AreEqual(2, progress.BestRescuedOn(Difficulty.Extreme));
+            }
+
+            // Its own best counts toward the best of all, should a save have lost that
+            Assert.AreEqual(80f, SaveMerge.Merge(new SaveFile { Progress = { BestDistanceExtreme = 80f } }, new SaveFile()).Progress.BestDistance);
+        }
+
+        [Test]
+        public void WhatWasBeatenOnEither_IsBeaten()
+        {
+            foreach (Difficulty difficulty in Difficulties.Order)
+            {
+                var won = new SaveFile();
+                won.Progress.RecordRun(new RunStats { Distance = 100.5f }, RunEndReason.Coffee, difficulty);
+                foreach (SaveFile merged in new[] { SaveMerge.Merge(won, new SaveFile()), SaveMerge.Merge(new SaveFile(), won) })
+                {
+                    foreach (Difficulty other in Difficulties.Order) Assert.AreEqual(other == difficulty, merged.Progress.HasBeaten(other), difficulty + " " + other);
+                }
+            }
+        }
+
+        [Test]
         public void Achievements_AreAllOfThem_AndWhatTheTwoHaveEarnedTogether()
         {
             var a = new SaveFile { Achievements = { 20, 3, 99 }, Devices = { new DeviceCounts { Id = "a", Tricks = 60, RailMm = 700000, Bears = 3, Flocks = 13 } } };
@@ -167,12 +211,19 @@ namespace Shredsquatch.Tests.Editor
 
         private static string Better(string a, string b)
         {
-            string better = SaveMerge.Merge(With(a), With(b)).Tapes[(int)Difficulty.Hard];
-            Assert.AreEqual(better, SaveMerge.Merge(With(b), With(a)).Tapes[(int)Difficulty.Hard]);
+            string better = Better(a, b, Difficulty.Hard);
+            Assert.AreEqual(better, Better(a, b, Difficulty.Extreme), "every difficulty's by the same rule");
             return better;
         }
 
-        private static SaveFile With(string tape) => new SaveFile { Tapes = { [(int)Difficulty.Hard] = tape } };
+        private static string Better(string a, string b, Difficulty difficulty)
+        {
+            string better = SaveMerge.Merge(With(a, difficulty), With(b, difficulty)).Tapes[(int)difficulty];
+            Assert.AreEqual(better, SaveMerge.Merge(With(b, difficulty), With(a, difficulty)).Tapes[(int)difficulty]);
+            return better;
+        }
+
+        private static SaveFile With(string tape, Difficulty difficulty) => new SaveFile { Tapes = { [(int)difficulty] = tape } };
 
         [Test]
         public void LifetimeCounts_CatchUpWithACutOffRun_AndNoFurther()

@@ -3,6 +3,7 @@ using UnityEngine.Serialization;
 using System.Collections.Generic;
 using Shredsquatch.Core;
 using Shredsquatch.Player;
+using Shredsquatch.Sasquatch;
 using Shredsquatch.Terrain;
 
 namespace Shredsquatch.Powerups
@@ -173,7 +174,7 @@ namespace Shredsquatch.Powerups
             {
                 // Repellent only spawns after Sasquatch, and where there is one
                 GameManager gm = GameManager.Instance;
-                if (gm.CurrentRun.Distance >= Constants.Sasquatch.SpawnDistance && GameModes.HasSasquatch(gm.CurrentMode, gm.CurrentDifficulty))
+                if (gm.CurrentRun.Distance >= ChaseTuning.For(gm.CurrentDifficulty).SpawnKm && GameModes.HasSasquatch(gm.CurrentMode, gm.CurrentDifficulty))
                 {
                     prefab = _repellentPrefab;
                 }

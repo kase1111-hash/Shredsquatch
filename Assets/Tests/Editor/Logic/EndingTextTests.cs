@@ -510,9 +510,44 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
-        public void TheCredits_FitTheirColumns_InEveryVersion()
+        public void FromHardOn_TheCreditsEndWithANoteFromTheHunters()
         {
-            var credits = new CreditsText(LongRun());
+            CollectionAssert.AreEqual(new CreditsText(LongRun()).Centre.Split('\n'), new CreditsText(LongRun(), Difficulty.Normal).Centre.Split('\n'));
+            Assert.AreSame(CreditsText.ThankYou, CreditsText.NoteFor(Difficulty.Easy));
+            Assert.AreSame(CreditsText.ThankYou, CreditsText.NoteFor(Difficulty.Normal));
+            Assert.AreNotSame(CreditsText.NoteFor(Difficulty.Hard), CreditsText.NoteFor(Difficulty.Extreme));
+            Assert.Less(CreditsText.ExtremeNote.Length, CreditsText.HardNote.Length, "Extreme's is short: more comes after it");
+
+            foreach (Difficulty difficulty in new[] { Difficulty.Hard, Difficulty.Extreme })
+            {
+                var credits = new CreditsText(LongRun(), difficulty);
+                string[] centre = credits.Centre.Split('\n');
+                string[] note = CreditsText.NoteFor(difficulty);
+                Assert.AreEqual(credits.Lines, centre.Length);
+                CollectionAssert.IsSubsetOf(CreditsText.Names, centre, "who made it is still said");
+                CollectionAssert.AreEqual(note, new List<string>(centre).GetRange(centre.Length - note.Length, note.Length));
+                Assert.AreEqual("the Sasquatch and all the yetis", centre[centre.Length - 1], "signed by them");
+                CollectionAssert.DoesNotContain(centre, CreditsText.ThankYou[0]);
+
+                // At rest on the narrowest view, and no line longer than the one from the makers
+                Assert.LessOrEqual(credits.LastBlock * LineHeight * 32f, 935f - 160f, difficulty.ToString());
+                foreach (string line in note)
+                {
+                    Assert.LessOrEqual(line.Length, 37, line);
+
+                    // The results say what is open now, and nothing here says it before them
+                    foreach (string secret in new[] { "extreme", "unlock", "mode", "film", "again" })
+                    {
+                        Assert.Less(line.IndexOf(secret, StringComparison.OrdinalIgnoreCase), 0, line);
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public void TheCredits_FitTheirColumns_InEveryVersion([Values] Difficulty difficulty)
+        {
+            var credits = new CreditsText(LongRun(), difficulty);
             string[] centre = credits.Centre.Split('\n');
             string[] labels = credits.Labels.Split('\n');
             string[] counts = credits.Counts.Split('\n');

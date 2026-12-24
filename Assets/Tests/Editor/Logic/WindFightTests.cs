@@ -18,7 +18,7 @@ namespace Shredsquatch.Tests.Editor
     {
         private const int Seeds = 8;
         private static readonly float[] Speeds = { 40f, 80f, 120f };
-        private static readonly Difficulty[] All = { Difficulty.Easy, Difficulty.Normal, Difficulty.Hard };
+        private static readonly Difficulty[] All = { Difficulty.Easy, Difficulty.Normal, Difficulty.Hard, Difficulty.Extreme };
 
         /// <summary>m off the line after so long in a gust with the stick let go, on average.</summary>
         private static float LetGo(Difficulty difficulty, float kmh, float seconds, out float nose)
@@ -45,17 +45,20 @@ namespace Shredsquatch.Tests.Editor
             float easy = LetGo(Difficulty.Easy, kmh, 4f, out float easyNose);
             float normal = LetGo(Difficulty.Normal, kmh, 4f, out float normalNose);
             float hard = LetGo(Difficulty.Hard, kmh, 4f, out float hardNose);
+            float extreme = LetGo(Difficulty.Extreme, kmh, 4f, out float extremeNose);
 
             // Easy can be felt and is no more than a slant; Normal has to be fought
             Assert.That(easy, Is.InRange(10f, 45f), "Easy");
             Assert.Greater(normal, 30f, "Normal");
             Assert.Greater(normal, 1.6f * easy);
             Assert.Greater(hard, 1.1f * normal, "Hard");
+            Assert.Greater(extreme, 1.05f * hard, "Extreme");
 
             // The wind sets a board aslant and never spins it round
             Assert.LessOrEqual(easyNose, WindTuning.Easy.NoseLimit);
             Assert.LessOrEqual(normalNose, WindTuning.Normal.NoseLimit);
             Assert.LessOrEqual(hardNose, WindTuning.Hard.NoseLimit);
+            Assert.LessOrEqual(extremeNose, WindTuning.Extreme.NoseLimit);
         }
 
         [Test]
@@ -119,7 +122,7 @@ namespace Shredsquatch.Tests.Editor
                     for (float t = 0f; t < 120f; t += WindRide.Dt)
                     {
                         wind.Step(WindRide.Dt, 20f);
-                        Assert.LessOrEqual(Math.Abs(wind.Turn()), 0.6f + 1e-4f);
+                        Assert.LessOrEqual(Math.Abs(wind.Turn()), 0.64f + 1e-4f);
                     }
                 }
             }
@@ -141,16 +144,17 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
-        public void ATree_CanBeSteeredRound_EitherWay_InTheHardestGust([Values(40f, 80f, 120f)] float kmh, [Values] bool tuck)
+        public void ATree_CanBeSteeredRound_EitherWay_InTheHardestGust([Values(Difficulty.Hard, Difficulty.Extreme)] Difficulty difficulty,
+            [Values(40f, 80f, 120f)] float kmh, [Values] bool tuck)
         {
             for (int seed = 1; seed <= Seeds; seed++)
             {
-                float calm = ToDodge(Difficulty.Hard, kmh, tuck, seed, 1, true);
+                float calm = ToDodge(difficulty, kmh, tuck, seed, 1, true);
                 Assert.Less(calm, 12f);
                 foreach (int side in new[] { -1, 1 })
                 {
                     // A storm shows 50 m of the slope
-                    float needs = ToDodge(Difficulty.Hard, kmh, tuck, seed, side, false);
+                    float needs = ToDodge(difficulty, kmh, tuck, seed, side, false);
                     Assert.Less(needs, calm + 3f, side < 0 ? "into the wind" : "with it");
                 }
             }
@@ -181,7 +185,7 @@ namespace Shredsquatch.Tests.Editor
             var edge = new WindRider { SpeedMs = 25f, Carve = 1f };
             var flat = new WindRider { SpeedMs = 25f };
             Assert.AreEqual(0.5f * WindModel.PushShare(flat), WindModel.PushShare(edge), 1e-5f);
-            Assert.Greater(CarveRules.DeepRate(90f), 2f * WindTuning.Hard.GustTurn * WindModel.CarveFactor * 100f);
+            Assert.Greater(CarveRules.DeepRate(90f), 2f * WindTuning.Extreme.GustTurn * WindModel.CarveFactor * 100f);
         }
 
         [Test]

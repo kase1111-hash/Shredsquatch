@@ -12,28 +12,32 @@ namespace Shredsquatch.Tests.Editor.Logic
             Assert.AreEqual(0, (int)Difficulty.Normal);
             Assert.AreEqual(1, (int)Difficulty.Easy);
             Assert.AreEqual(2, (int)Difficulty.Hard);
+            Assert.AreEqual(3, (int)Difficulty.Extreme);
             Assert.AreEqual(Difficulty.Normal, default(Difficulty));
         }
 
         [Test]
         public void Order_ListsEveryDifficulty_EasiestFirst()
         {
-            // All but Extreme, which the title does not step to yet
-            Assert.AreEqual(System.Enum.GetValues(typeof(Difficulty)).Length - 1, Difficulties.Order.Length);
-            CollectionAssert.AreEqual(new[] { Difficulty.Easy, Difficulty.Normal, Difficulty.Hard }, Difficulties.Order);
+            Assert.AreEqual(System.Enum.GetValues(typeof(Difficulty)).Length, Difficulties.Order.Length);
+            CollectionAssert.AreEqual(new[] { Difficulty.Easy, Difficulty.Normal, Difficulty.Hard, Difficulty.Extreme }, Difficulties.Order);
         }
 
         [Test]
         public void Next_StepsBothWays_AndWrapsRound()
         {
-            Assert.AreEqual(Difficulty.Hard, Difficulties.Next(Difficulty.Normal, 1));
-            Assert.AreEqual(Difficulty.Easy, Difficulties.Next(Difficulty.Hard, 1));
-            Assert.AreEqual(Difficulty.Easy, Difficulties.Next(Difficulty.Normal, -1));
-            Assert.AreEqual(Difficulty.Hard, Difficulties.Next(Difficulty.Easy, -1));
+            // What the last step does while it is not open: ExtremeSecrecyTests
+            var open = new PlayerProgress { BeatenHard = true };
+            Assert.AreEqual(Difficulty.Hard, Difficulties.Next(Difficulty.Normal, 1, open));
+            Assert.AreEqual(Difficulty.Extreme, Difficulties.Next(Difficulty.Hard, 1, open));
+            Assert.AreEqual(Difficulty.Easy, Difficulties.Next(Difficulty.Extreme, 1, open));
+            Assert.AreEqual(Difficulty.Easy, Difficulties.Next(Difficulty.Normal, -1, open));
+            Assert.AreEqual(Difficulty.Extreme, Difficulties.Next(Difficulty.Easy, -1, open));
+            Assert.AreEqual(Difficulty.Hard, Difficulties.Next(Difficulty.Extreme, -1, open));
         }
 
         [TestCase(-1)]
-        [TestCase(3)]
+        [TestCase(4)]
         [TestCase(99)]
         public void Resolve_AnUnknownNumber_IsNormal(int saved)
         {
@@ -57,6 +61,7 @@ namespace Shredsquatch.Tests.Editor.Logic
             Assert.IsTrue(Difficulties.TricksCannotWreck(Difficulty.Easy));
             Assert.IsFalse(Difficulties.TricksCannotWreck(Difficulty.Normal));
             Assert.IsFalse(Difficulties.TricksCannotWreck(Difficulty.Hard));
+            Assert.IsFalse(Difficulties.TricksCannotWreck(Difficulty.Extreme));
         }
     }
 }

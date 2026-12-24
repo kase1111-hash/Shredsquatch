@@ -226,7 +226,8 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreSame(CurlingLevel.Easy, CurlingLevel.For(Difficulty.Easy));
             Assert.AreSame(CurlingLevel.Normal, CurlingLevel.For(Difficulty.Normal));
             Assert.AreSame(CurlingLevel.Hard, CurlingLevel.For(Difficulty.Hard));
-            var levels = new[] { CurlingLevel.Easy, CurlingLevel.Normal, CurlingLevel.Hard };
+            Assert.AreSame(CurlingLevel.Extreme, CurlingLevel.For(Difficulty.Extreme));
+            var levels = new[] { CurlingLevel.Easy, CurlingLevel.Normal, CurlingLevel.Hard, CurlingLevel.Extreme };
             for (int i = 1; i < levels.Length; i++)
             {
                 Assert.Less(levels[i].FillSeconds, levels[i - 1].FillSeconds);

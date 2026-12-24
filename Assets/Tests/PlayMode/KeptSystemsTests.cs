@@ -27,7 +27,7 @@ namespace Shredsquatch.Tests.PlayMode
     {
         private static readonly string[] Keys =
         {
-            "PlayerProgress", "Achievements", "LocalLeaderboard", "RunTape", "RunTapeEasy", "RunTapeHard",
+            "PlayerProgress", "Achievements", "LocalLeaderboard", "RunTape", "RunTapeEasy", "RunTapeHard", "RunTapeExtreme",
             KeptRunStore.Key, "LastBankedRun"
         };
 

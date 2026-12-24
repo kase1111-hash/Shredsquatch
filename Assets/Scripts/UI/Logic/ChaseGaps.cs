@@ -5,12 +5,14 @@ namespace Shredsquatch.UI
     /// <summary>
     /// The course gaps (m) the HUD's chase meter goes by. On Hard the Sasquatch settles about 200 m
     /// behind, which on Normal is already red with the screen's edges tinted: there the meter starts
-    /// amber, and keeps the red and the pulse for the moments that are worse than that.
+    /// amber, and keeps the red and the pulse for the moments that are worse than that. So it does on
+    /// Extreme, where it settles about 130 m behind.
     /// </summary>
     public sealed class ChaseGaps
     {
         public static readonly ChaseGaps Normal = new ChaseGaps(1000f, 600f, 300f, 150f);
         public static readonly ChaseGaps Hard = new ChaseGaps(500f, 300f, 150f, 80f);
+        public static readonly ChaseGaps Extreme = new ChaseGaps(350f, 200f, 100f, 55f);
 
         /// <summary>The bar is empty from here on: on Normal, the escape gap.</summary>
         public readonly float Bar;
@@ -36,7 +38,15 @@ namespace Shredsquatch.UI
         }
 
         /// <summary>The gaps for a difficulty.</summary>
-        public static ChaseGaps For(Difficulty difficulty) => difficulty == Difficulty.Hard ? Hard : Normal;
+        public static ChaseGaps For(Difficulty difficulty)
+        {
+            switch (difficulty)
+            {
+                case Difficulty.Hard: return Hard;
+                case Difficulty.Extreme: return Extreme;
+                default: return Normal;
+            }
+        }
 
         /// <summary>The bar's fill for a course gap: 1 with none, 0 at Bar or further.</summary>
         public float FillOf(float gap)

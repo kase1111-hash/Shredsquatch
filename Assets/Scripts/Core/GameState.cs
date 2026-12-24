@@ -311,13 +311,13 @@ namespace Shredsquatch.Core
         public int CoinsHeld => CoinsCollected - CoinsSpent - CoinsSpentOnGear;
 
         /// <summary>
-        /// Ask for a coffee: judged on the run as it stands (CoffeeRules.Judge) and, if it is sold,
+        /// Ask for a coffee: judged on the run as it stands and its difficulty (CoffeeRules.Judge) and, if it is sold,
         /// paid for. The coin bonus and the lifetime coins go by CoinsCollected and lose nothing.
         /// mayFinish false: a coffee like any other, however far the run has come.
         /// </summary>
-        public CoffeeSale BuyCoffee(bool mayFinish = true)
+        public CoffeeSale BuyCoffee(bool mayFinish = true, Difficulty difficulty = Difficulty.Normal)
         {
-            CoffeeSale sale = CoffeeRules.Judge(CoinsHeld, Distance, TrickScore);
+            CoffeeSale sale = CoffeeRules.Judge(CoinsHeld, Distance, TrickScore, difficulty);
             if (sale == CoffeeSale.SoldAndDone && !mayFinish) sale = CoffeeSale.Sold;
             if (sale == CoffeeSale.Sold || sale == CoffeeSale.SoldAndDone)
             {
@@ -481,23 +481,30 @@ namespace Shredsquatch.Core
         /// <summary>What the results say of the run that opened the ghost's mode. Said nowhere before that.</summary>
         public const string GhostUnlock = "Ghost Mode. Race your best run.";
 
+        /// <summary>...and of the one that opened Extreme. Said nowhere before that either.</summary>
+        public const string ExtremeUnlock = "Extreme. One more way down.";
+
         // The best on any difficulty: what unlocks things. Each difficulty's own is BestDistanceOn and BestTrickScoreOn
         public float BestDistance;
         public int BestTrickScore;
         public float BestDistanceNormal;
         public float BestDistanceEasy;
         public float BestDistanceHard;
+        public float BestDistanceExtreme;
         public int BestTrickScoreNormal;
         public int BestTrickScoreEasy;
         public int BestTrickScoreHard;
+        public int BestTrickScoreExtreme;
 
         // Ski rescue's own, by difficulty: that mode counts toward no other best. BestRescueScoreOn and BestRescuedOn
         public int BestRescueScoreEasy;
         public int BestRescueScoreNormal;
         public int BestRescueScoreHard;
+        public int BestRescueScoreExtreme;
         public int BestRescuedEasy;
         public int BestRescuedNormal;
         public int BestRescuedHard;
+        public int BestRescuedExtreme;
         public int BestCombo;
         public int TotalRuns;
         public float TotalDistance;         // km, all runs
@@ -509,6 +516,13 @@ namespace Shredsquatch.Core
         public bool StormModeUnlocked;      // 20km
         public bool GoldenSasquatchUnlocked; // 30km
         public bool GhostModeUnlocked;      // not by distance: a run ended by the coffee opens it
+
+        // The difficulties a run was ended on by the coffee. A save from before these were kept has none, even
+        // with the ghost open: it cannot say which it was, and Hard's asked for less then
+        public bool BeatenEasy;
+        public bool BeatenNormal;
+        public bool BeatenHard;
+        public bool BeatenExtreme;
         public string[] UnlockedSkins = System.Array.Empty<string>();
         public string[] UnlockedTrails = System.Array.Empty<string>();
 
@@ -567,6 +581,35 @@ namespace Shredsquatch.Core
             };
         }
 
+        /// <summary>Whether a difficulty can be ridden: all of them from the start but Extreme, which the finish on Hard opens.</summary>
+        public bool IsDifficultyUnlocked(Difficulty difficulty)
+        {
+            return difficulty != Difficulty.Extreme || BeatenHard || BeatenExtreme;
+        }
+
+        /// <summary>Whether a run of this difficulty was ended by the coffee.</summary>
+        public bool HasBeaten(Difficulty difficulty)
+        {
+            switch (difficulty)
+            {
+                case Difficulty.Easy: return BeatenEasy;
+                case Difficulty.Hard: return BeatenHard;
+                case Difficulty.Extreme: return BeatenExtreme;
+                default: return BeatenNormal;
+            }
+        }
+
+        private void KeepBeaten(Difficulty difficulty)
+        {
+            switch (difficulty)
+            {
+                case Difficulty.Easy: BeatenEasy = true; break;
+                case Difficulty.Hard: BeatenHard = true; break;
+                case Difficulty.Extreme: BeatenExtreme = true; break;
+                default: BeatenNormal = true; break;
+            }
+        }
+
         /// <summary>The distance a mode unlocks at, or 0 when it is not distance that unlocks it.</summary>
         public static float ModeUnlockDistance(GameMode mode)
         {
@@ -595,9 +638,8 @@ namespace Shredsquatch.Core
         }
 
         /// <summary>
-        /// The longest run of a difficulty. The best of all belongs to one of the three: when it is
-        /// neither Easy's nor Hard's it is Normal's, which is also how a save from before there was a
-        /// choice reads.
+        /// The longest run of a difficulty. The best of all belongs to one of them: when it is none of
+        /// the others' it is Normal's, which is also how a save from before there was a choice reads.
         /// </summary>
         public float BestDistanceOn(Difficulty difficulty)
         {
@@ -605,7 +647,10 @@ namespace Shredsquatch.Core
             {
                 case Difficulty.Easy: return BestDistanceEasy;
                 case Difficulty.Hard: return BestDistanceHard;
-                default: return BestDistanceEasy < BestDistance && BestDistanceHard < BestDistance ? BestDistance : BestDistanceNormal;
+                case Difficulty.Extreme: return BestDistanceExtreme;
+                default:
+                    return BestDistanceEasy < BestDistance && BestDistanceHard < BestDistance && BestDistanceExtreme < BestDistance
+                        ? BestDistance : BestDistanceNormal;
             }
         }
 
@@ -616,7 +661,10 @@ namespace Shredsquatch.Core
             {
                 case Difficulty.Easy: return BestTrickScoreEasy;
                 case Difficulty.Hard: return BestTrickScoreHard;
-                default: return BestTrickScoreEasy < BestTrickScore && BestTrickScoreHard < BestTrickScore ? BestTrickScore : BestTrickScoreNormal;
+                case Difficulty.Extreme: return BestTrickScoreExtreme;
+                default:
+                    return BestTrickScoreEasy < BestTrickScore && BestTrickScoreHard < BestTrickScore && BestTrickScoreExtreme < BestTrickScore
+                        ? BestTrickScore : BestTrickScoreNormal;
             }
         }
 
@@ -627,6 +675,7 @@ namespace Shredsquatch.Core
             {
                 case Difficulty.Easy: return BestRescueScoreEasy;
                 case Difficulty.Hard: return BestRescueScoreHard;
+                case Difficulty.Extreme: return BestRescueScoreExtreme;
                 default: return BestRescueScoreNormal;
             }
         }
@@ -638,6 +687,7 @@ namespace Shredsquatch.Core
             {
                 case Difficulty.Easy: return BestRescuedEasy;
                 case Difficulty.Hard: return BestRescuedHard;
+                case Difficulty.Extreme: return BestRescuedExtreme;
                 default: return BestRescuedNormal;
             }
         }
@@ -655,6 +705,10 @@ namespace Shredsquatch.Core
                 case Difficulty.Hard:
                     BestRescueScoreHard = score;
                     BestRescuedHard = rescued;
+                    break;
+                case Difficulty.Extreme:
+                    BestRescueScoreExtreme = score;
+                    BestRescuedExtreme = rescued;
                     break;
                 default:
                     BestRescueScoreNormal = score;
@@ -681,6 +735,10 @@ namespace Shredsquatch.Core
                     BestDistanceHard = distance;
                     BestTrickScoreHard = score;
                     break;
+                case Difficulty.Extreme:
+                    BestDistanceExtreme = distance;
+                    BestTrickScoreExtreme = score;
+                    break;
                 default:
                     BestDistanceNormal = distance;
                     BestTrickScoreNormal = score;
@@ -691,7 +749,7 @@ namespace Shredsquatch.Core
         /// <summary>
         /// Fold a finished run into the saved bests and totals, and report what it changed. A new best is
         /// one of the run's own difficulty; what a distance unlocks counts from any. A run that ended
-        /// with the coffee opens the race against the ghost. A ski rescue has bests of its own: its
+        /// with the coffee opens the race against the ghost, and on Hard Extreme too. A ski rescue has bests of its own: its
         /// distance and its trick score count toward nothing but the totals (GameModes.CountsForBests).
         /// </summary>
         public RunResult RecordRun(RunStats run, RunEndReason reason = RunEndReason.Caught, Difficulty difficulty = Difficulty.Normal,
@@ -725,6 +783,12 @@ namespace Shredsquatch.Core
             {
                 GhostModeUnlocked = true;
                 result.Unlocks.Insert(0, GhostUnlock);     // first: the panel shows only so many
+            }
+            if (reason == RunEndReason.Coffee)
+            {
+                bool wasOpen = IsDifficultyUnlocked(Difficulty.Extreme);
+                KeepBeaten(difficulty);
+                if (!wasOpen && IsDifficultyUnlocked(Difficulty.Extreme)) result.Unlocks.Insert(0, ExtremeUnlock);
             }
 
             if (counts)

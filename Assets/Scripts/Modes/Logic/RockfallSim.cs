@@ -104,6 +104,10 @@ namespace Shredsquatch.Modes
         private int _nextGroup;
         private int _sizeMost = RockfallFormation.MaxRocks;
         private int _sizeExtra;
+        private float _intervalScale = 1f;
+
+        /// <summary>On Extreme the groups come this much of the time after one another that they do elsewhere.</summary>
+        public const float ExtremeInterval = 0.75f;
 
         public RockfallSim(int seed, int courseSeed)
         {
@@ -175,10 +179,26 @@ namespace Shredsquatch.Modes
             _sizeExtra = extra;
         }
 
-        /// <summary>A run's difficulty: at most MinGroup rocks at once on Easy, one more than usual on Hard.</summary>
-        public void SetGroupSize(Difficulty difficulty)
+        /// <summary>A run's difficulty: at most MinGroup rocks at once on Easy, one more than usual on Hard, two more and sooner on Extreme. Reset keeps it.</summary>
+        public void SetDifficulty(Difficulty difficulty)
         {
-            SetGroupSize(difficulty == Difficulty.Easy ? MinGroup : RockfallFormation.MaxRocks, difficulty == Difficulty.Hard ? 1 : 0);
+            _intervalScale = 1f;
+            switch (difficulty)
+            {
+                case Difficulty.Easy:
+                    SetGroupSize(MinGroup);
+                    break;
+                case Difficulty.Hard:
+                    SetGroupSize(RockfallFormation.MaxRocks, 1);
+                    break;
+                case Difficulty.Extreme:
+                    SetGroupSize(RockfallFormation.MaxRocks, 2);
+                    _intervalScale = ExtremeInterval;
+                    break;
+                default:
+                    SetGroupSize(RockfallFormation.MaxRocks);
+                    break;
+            }
         }
 
         /// <summary>Seconds between groups in a cycle's couloir, before jitter: MaxInterval in the first, MinInterval from the fourth.</summary>
@@ -406,7 +426,7 @@ namespace Shredsquatch.Modes
             int room = MaxRocks - _boulders.Count;
             if (_groups.Count < MaxGroups && room >= MinGroup && Spawn(rider, gully, cycle, room))
             {
-                _nextIn = Interval(cycle) + _random.Range(-IntervalJitter, IntervalJitter);
+                _nextIn = Interval(cycle) * _intervalScale + _random.Range(-IntervalJitter, IntervalJitter);
             }
             else
             {

@@ -17,7 +17,7 @@ namespace Shredsquatch.Tests.Editor
     {
         private static readonly string[] Texts =
         {
-            "PlayerProgress", "Achievements", "LocalLeaderboard", GhostTapeStore.Key, GhostTapeStore.EasyKey, GhostTapeStore.HardKey,
+            "PlayerProgress", "Achievements", "LocalLeaderboard", GhostTapeStore.Key, GhostTapeStore.EasyKey, GhostTapeStore.HardKey, GhostTapeStore.ExtremeKey,
             AccountShelf.LinkKey, AccountShelf.DeviceKey
         };
         private static readonly string[] Numbers =
@@ -86,7 +86,7 @@ namespace Shredsquatch.Tests.Editor
                     file.Board.DistanceEntries.Add(new LeaderboardEntry
                     {
                         PlayerName = "Player \"é\"", Score = (float)(random.NextDouble() * 200.0), TimestampTicks = DateTime.Now.Ticks + random.Next(),
-                        Difficulty = (Difficulty)random.Next(3)
+                        Difficulty = (Difficulty)random.Next(4)
                     });
                 }
                 file.Progress.BestDistanceHard = (float)(random.NextDouble() * 100.0);
@@ -96,7 +96,7 @@ namespace Shredsquatch.Tests.Editor
                 Assert.AreEqual(SaveTextKind.Good, SaveText.Read(text, shelf.FromJson, out SaveFile back));
                 Assert.AreEqual(SaveProbe.Dump(SaveMerge.Normal(file)), SaveProbe.Dump(back));
             }
-            Assert.AreEqual(SaveTextKind.Damaged, SaveText.Read("SQ1." + Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes("{\"Devices\":[}")),
+            Assert.AreEqual(SaveTextKind.Damaged, SaveText.Read("SQ2." + Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes("{\"Devices\":[}")),
                 shelf.FromJson, out _));
         }
 
@@ -115,6 +115,7 @@ namespace Shredsquatch.Tests.Editor
             save.Achievements.TotalRailMeters = 12.7f;
             save.Board.DistanceEntries.Add(new LeaderboardEntry { PlayerName = "Player", Score = 12.345f, Timestamp = DateTime.Now, Difficulty = Difficulty.Hard });
             save.Tapes[(int)Difficulty.Hard] = SaveProbe.Tape(500, 20);
+            save.Tapes[(int)Difficulty.Extreme] = SaveProbe.Tape(300, 20);
             save.Hints.Add("HintBearSeen");
             save.Looks["GearHatColor"] = 0;
             save.Looks["RiderSkin"] = 2;

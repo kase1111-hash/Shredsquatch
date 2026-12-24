@@ -15,19 +15,19 @@ namespace Shredsquatch.Core
         /// </summary>
         public static bool CountsForBests(GameMode mode) => mode != GameMode.Rescue;
 
-        /// <summary>Whether the Sasquatch hunts the rider. Not in a ski rescue, except on Hard.</summary>
+        /// <summary>Whether the Sasquatch hunts the rider. Not in a ski rescue, except on Hard and past it.</summary>
         public static bool HasSasquatch(GameMode mode, Difficulty difficulty)
         {
-            return mode != GameMode.Rescue || difficulty == Difficulty.Hard;
+            return mode != GameMode.Rescue || Difficulties.IsHardOrMore(difficulty);
         }
 
         /// <summary>
-        /// Whether rocks come rolling down the couloir. In a ski rescue only on Hard: a rock out of
+        /// Whether rocks come rolling down the couloir. In a ski rescue only from Hard on: a rock out of
         /// nowhere is no way to lose a patient unless the rider has asked for it.
         /// </summary>
         public static bool HasRockfall(GameMode mode, Difficulty difficulty)
         {
-            return IsMountain(mode) || (mode == GameMode.Rescue && difficulty == Difficulty.Hard);
+            return IsMountain(mode) || (mode == GameMode.Rescue && Difficulties.IsHardOrMore(difficulty));
         }
 
         /// <summary>

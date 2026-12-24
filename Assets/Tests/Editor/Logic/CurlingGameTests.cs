@@ -407,6 +407,10 @@ namespace Shredsquatch.Tests.Editor
             Assert.That(adult, Is.InRange(0.6f, 0.97f), "an adult on Normal");
             Assert.That(adultHard, Is.InRange(0.35f, 0.75f), "an adult on Hard");
             Assert.Less(adultHard, adult);
+
+            float adultExtreme = WinShare(CurlingLevel.Extreme, 0.012f, 0.08f, true);
+            Assert.That(adultExtreme, Is.InRange(0.15f, 0.6f), "an adult on Extreme: some of them");
+            Assert.Less(adultExtreme, adultHard);
         }
 
         private sealed class Keeper : IAchievementKeeper

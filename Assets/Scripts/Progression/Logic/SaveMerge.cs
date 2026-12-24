@@ -84,15 +84,19 @@ namespace Shredsquatch.Progression
                 BestDistanceNormal = Longer(a.BestDistanceOn(Difficulty.Normal), b.BestDistanceOn(Difficulty.Normal)),
                 BestDistanceEasy = Longer(a.BestDistanceEasy, b.BestDistanceEasy),
                 BestDistanceHard = Longer(a.BestDistanceHard, b.BestDistanceHard),
+                BestDistanceExtreme = Longer(a.BestDistanceExtreme, b.BestDistanceExtreme),
                 BestTrickScoreNormal = Higher(a.BestTrickScoreOn(Difficulty.Normal), b.BestTrickScoreOn(Difficulty.Normal)),
                 BestTrickScoreEasy = Higher(a.BestTrickScoreEasy, b.BestTrickScoreEasy),
                 BestTrickScoreHard = Higher(a.BestTrickScoreHard, b.BestTrickScoreHard),
+                BestTrickScoreExtreme = Higher(a.BestTrickScoreExtreme, b.BestTrickScoreExtreme),
                 BestRescueScoreEasy = Higher(a.BestRescueScoreEasy, b.BestRescueScoreEasy),
                 BestRescueScoreNormal = Higher(a.BestRescueScoreNormal, b.BestRescueScoreNormal),
                 BestRescueScoreHard = Higher(a.BestRescueScoreHard, b.BestRescueScoreHard),
+                BestRescueScoreExtreme = Higher(a.BestRescueScoreExtreme, b.BestRescueScoreExtreme),
                 BestRescuedEasy = Higher(a.BestRescuedEasy, b.BestRescuedEasy),
                 BestRescuedNormal = Higher(a.BestRescuedNormal, b.BestRescuedNormal),
                 BestRescuedHard = Higher(a.BestRescuedHard, b.BestRescuedHard),
+                BestRescuedExtreme = Higher(a.BestRescuedExtreme, b.BestRescuedExtreme),
                 BestCombo = Higher(a.BestCombo, b.BestCombo),
                 SnowBikeUnlocked = a.SnowBikeUnlocked || b.SnowBikeUnlocked,
                 NightModeUnlocked = a.NightModeUnlocked || b.NightModeUnlocked,
@@ -100,13 +104,17 @@ namespace Shredsquatch.Progression
                 StormModeUnlocked = a.StormModeUnlocked || b.StormModeUnlocked,
                 GoldenSasquatchUnlocked = a.GoldenSasquatchUnlocked || b.GoldenSasquatchUnlocked,
                 GhostModeUnlocked = a.GhostModeUnlocked || b.GhostModeUnlocked,
+                BeatenEasy = a.BeatenEasy || b.BeatenEasy,
+                BeatenNormal = a.BeatenNormal || b.BeatenNormal,
+                BeatenHard = a.BeatenHard || b.BeatenHard,
+                BeatenExtreme = a.BeatenExtreme || b.BeatenExtreme,
                 UnlockedSkins = Words(a.UnlockedSkins, b.UnlockedSkins).ToArray(),
                 UnlockedTrails = Words(a.UnlockedTrails, b.UnlockedTrails).ToArray()
             };
             best.BestDistance = Longer(Longer(a.BestDistance, b.BestDistance),
-                Longer(best.BestDistanceNormal, Longer(best.BestDistanceEasy, best.BestDistanceHard)));
+                Longer(Longer(best.BestDistanceNormal, best.BestDistanceEasy), Longer(best.BestDistanceHard, best.BestDistanceExtreme)));
             best.BestTrickScore = Higher(Higher(a.BestTrickScore, b.BestTrickScore),
-                Higher(best.BestTrickScoreNormal, Higher(best.BestTrickScoreEasy, best.BestTrickScoreHard)));
+                Higher(Higher(best.BestTrickScoreNormal, best.BestTrickScoreEasy), Higher(best.BestTrickScoreHard, best.BestTrickScoreExtreme)));
             return best;
         }
 

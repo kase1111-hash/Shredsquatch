@@ -132,11 +132,11 @@ namespace Shredsquatch.Npc
 
         /// <summary>
         /// Does a patroller this far from the Sasquatch (metres) turn its head now? Once a chase (chase: its
-        /// number, SasquatchAI.Generation; lastChase: the last one somebody did it in), and never on Hard.
+        /// number, SasquatchAI.Generation; lastChase: the last one somebody did it in), and never from Hard on.
         /// </summary>
         public static bool Distracts(Difficulty difficulty, int chase, int lastChase, float distance)
         {
-            return difficulty != Difficulty.Hard && chase != lastChase && distance <= DistractRange;
+            return !Difficulties.IsHardOrMore(difficulty) && chase != lastChase && distance <= DistractRange;
         }
     }
 }

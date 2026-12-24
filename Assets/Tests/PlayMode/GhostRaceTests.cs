@@ -32,7 +32,7 @@ namespace Shredsquatch.Tests.PlayMode
             }
         }
 
-        private static readonly string[] Kept = { "PlayerProgress", GhostTapeStore.Key, GhostTapeStore.EasyKey, GhostTapeStore.HardKey };
+        private static readonly string[] Kept = { "PlayerProgress", GhostTapeStore.Key, GhostTapeStore.EasyKey, GhostTapeStore.HardKey, GhostTapeStore.ExtremeKey };
 
         private readonly string[] _saved = new string[Kept.Length];
         private float _savedCaptureDeltaTime;

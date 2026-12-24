@@ -55,6 +55,12 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(CoffeeSale.Sold, Run(100, 100.01f, 99999).BuyCoffee());
             Assert.AreEqual(CoffeeSale.SoldAndDone, Run(100, 100.01f, 100000).BuyCoffee());
 
+            // The run's difficulty has its say
+            Assert.AreEqual(CoffeeSale.Sold, Run(100, 100.01f, 999999).BuyCoffee(true, Difficulty.Hard));
+            Assert.AreEqual(CoffeeSale.SoldAndDone, Run(100, 100.01f, 1000000).BuyCoffee(true, Difficulty.Hard));
+            Assert.AreEqual(CoffeeSale.Sold, Run(100, 100.01f, 999999).BuyCoffee(true, Difficulty.Extreme));
+            Assert.AreEqual(CoffeeSale.SoldAndDone, Run(100, 100.01f, 1000000).BuyCoffee(true, Difficulty.Extreme));
+
             // In a mode with nothing giving chase it is a coffee like any other, paid for all the same
             RunStats run = Run(100, 100.01f, 100000);
             Assert.AreEqual(CoffeeSale.Sold, run.BuyCoffee(false));

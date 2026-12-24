@@ -136,7 +136,8 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(45f, SkaterRules.WipeoutKmh(Difficulty.Easy, false));
             Assert.AreEqual(35f, SkaterRules.WipeoutKmh(Difficulty.Normal, false));
             Assert.AreEqual(28f, SkaterRules.WipeoutKmh(Difficulty.Hard, false));
-            foreach (Difficulty d in new[] { Difficulty.Easy, Difficulty.Normal, Difficulty.Hard }) Assert.AreEqual(45f, SkaterRules.WipeoutKmh(d, true));
+            Assert.AreEqual(22f, SkaterRules.WipeoutKmh(Difficulty.Extreme, false));
+            foreach (Difficulty d in Difficulties.Order) Assert.AreEqual(45f, SkaterRules.WipeoutKmh(d, true));
 
             Assert.AreEqual(SkateHit.Bump, SkaterRules.Judge(34.9f, 35f, false, false));
             Assert.AreEqual(SkateHit.Wipeout, SkaterRules.Judge(35f, 35f, false, false));
@@ -308,7 +309,11 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(SkaterGroup.DodgeNormal, Miss(Difficulty.Normal, false, SkaterGroupKind.Family), 0.15f);
             Assert.Less(Miss(Difficulty.Normal, false, SkaterGroupKind.Star), 0.05f, "in the middle of a figure");
             Assert.Less(Miss(Difficulty.Normal, false, SkaterGroupKind.Learner), 0.05f, "too small to look round");
-            Assert.Less(Miss(Difficulty.Hard, false, SkaterGroupKind.Star), 0.05f);
+            foreach (SkaterGroupKind kind in new[] { SkaterGroupKind.Star, SkaterGroupKind.Family })
+            {
+                Assert.Less(Miss(Difficulty.Hard, false, kind), 0.05f, "on Hard nobody gets out of the way");
+                Assert.Less(Miss(Difficulty.Extreme, false, kind), 0.05f, "nor past it");
+            }
             Assert.Greater(SkaterGroup.DodgeEasy, SkaterRules.TouchRadius * 2f, "on Easy, right out of the way");
         }
 

@@ -25,7 +25,7 @@ namespace Shredsquatch.Progression
     public static class SaveText
     {
         /// <summary>Raise it when anything is added to SaveFile, or a rule of SaveMerge changes.</summary>
-        public const int Version = 1;
+        public const int Version = 2;
 
         /// <summary>The longest text the account is given (characters).</summary>
         public const int Longest = 200000;

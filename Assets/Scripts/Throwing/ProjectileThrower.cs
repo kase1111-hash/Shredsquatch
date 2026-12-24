@@ -1278,7 +1278,7 @@ namespace Shredsquatch.Throwing
 
         private static bool Daze(SasquatchAI sasquatch)
         {
-            if (!sasquatch.Stun(Constants.Targets.StunSeconds)) return false;
+            if (!sasquatch.Stun(sasquatch.StunSeconds)) return false;
 
             GameManager game = GameManager.Instance;
             if (game != null)

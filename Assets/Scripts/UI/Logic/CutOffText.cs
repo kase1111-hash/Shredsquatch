@@ -19,12 +19,13 @@ namespace Shredsquatch.UI
 
         /// <summary>
         /// The line under the rows with the cursor on that one: what the run was, and that it counts whichever is
-        /// picked. A mode the title does not list goes without its name.
+        /// picked. One in a mode, or on a difficulty, that the title does not list goes without its name.
         /// </summary>
         public static string RowHint(KeptRun run, PlayerProgress progress)
         {
-            string what = run != null && GameModes.IsListed(run.Mode, progress)
-                ? " (" + DifficultyText.Mode(run.Mode, Difficulties.Resolve((int)run.Difficulty)) + ")" : string.Empty;
+            Difficulty difficulty = Difficulties.Resolve(run != null ? (int)run.Difficulty : 0);
+            string what = run != null && GameModes.IsListed(run.Mode, progress) && Difficulties.IsListed(difficulty, progress)
+                ? " (" + DifficultyText.Mode(run.Mode, difficulty) + ")" : string.Empty;
             return "Your last run" + what + " was cut off. Ride on, or start a new run: it still counts.";
         }
     }

@@ -278,7 +278,7 @@ namespace Shredsquatch.Lake
         public static float DodgeOf(Skater s, in SkateWorld world)
         {
             if (world.Towing || world.Difficulty == Difficulty.Easy) return DodgeEasy;
-            if (world.Difficulty == Difficulty.Hard || s.IsSmall || s.Role == SkaterRole.Star) return 0f;
+            if (Difficulties.IsHardOrMore(world.Difficulty) || s.IsSmall || s.Role == SkaterRole.Star) return 0f;
             return DodgeNormal;
         }
 

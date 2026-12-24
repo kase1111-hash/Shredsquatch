@@ -12,7 +12,7 @@ namespace Shredsquatch.Progression
         public LocalLeaderboardData Board = new LocalLeaderboardData();
 
         /// <summary>By Difficulty, base64; empty where there is none.</summary>
-        public string[] Tapes = { string.Empty, string.Empty, string.Empty };
+        public string[] Tapes = SaveFile.NoTapes();
 
         /// <summary>The keys of the hints that were shown.</summary>
         public List<string> Hints = new List<string>();
