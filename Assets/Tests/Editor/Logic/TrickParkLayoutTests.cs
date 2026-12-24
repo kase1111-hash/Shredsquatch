@@ -397,6 +397,35 @@ namespace Shredsquatch.Tests.Editor
             }
         }
 
+        [TestCase(1)]
+        [TestCase(7)]
+        [TestCase(42)]
+        [TestCase(2026)]
+        public void NoFoldOfTheSnow_HidesAStump(int seed)
+        {
+            // Whatever a rider would run into first has nothing standing before it. The snow may not hide it either: from
+            // a second and more uphill at 100 km/h, whichever way they come, its upper half is over the snow between
+            var scene = new TrickParkScene(seed);
+            double start = TrickParkScene.Start(0);
+            foreach (var (w, v, r, h) in Wedge(0, Length))
+            {
+                double x = 256 + w, z = start + v, sight = scene.Snow(x, z) + h * 0.5;
+                foreach (double away in new[] { 28.0, 40 })
+                {
+                    foreach (double slope in new[] { -0.4, 0, 0.4 })
+                    {
+                        double ex = x - slope * away, ez = z - away;
+                        if (ez < start + 5 || Math.Abs(ex - 256) > 256 - TrickParkLayout.FenceHalf(ez - start)) continue;
+                        double eye = scene.Snow(ex, ez) + 1.6;
+                        for (double t = 0.05; t < 0.97; t += 0.03)
+                        {
+                            Assert.Less(scene.Snow(ex + (x - ex) * t, ez + (z - ez) * t), eye + (sight - eye) * t, $"the stump at w {w:F0}, v {v:F0} from {away} m");
+                        }
+                    }
+                }
+            }
+        }
+
         [Test]
         public void TheStumps_AreTheSame_FromEitherLane()
         {
