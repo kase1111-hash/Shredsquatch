@@ -284,7 +284,6 @@ namespace Shredsquatch.Progression
                 GameManager.Instance.OnTargetScored += OnTargetScored;
                 GameManager.Instance.OnCurlingFinished += OnCurling;
                 GameManager.Instance.OnSnowBikeBought += OnSnowBikeBought;
-                GameManager.Instance.OnRunKept += OnRunKept;
             }
 
             // The animals report what they do through one static event
@@ -365,7 +364,6 @@ namespace Shredsquatch.Progression
                 GameManager.Instance.OnTargetScored -= OnTargetScored;
                 GameManager.Instance.OnCurlingFinished -= OnCurling;
                 GameManager.Instance.OnSnowBikeBought -= OnSnowBikeBought;
-                GameManager.Instance.OnRunKept -= OnRunKept;
             }
 
             WildlifeEvents.Happened -= OnWildlife;
@@ -417,12 +415,6 @@ namespace Shredsquatch.Progression
 
             // Save progress
             SaveProgress();
-        }
-
-        // The tricks and rail metres of a run that is cut off count too: beside the kept run, which PlayerPrefs.Save follows
-        private void OnRunKept(KeptRun run)
-        {
-            PlayerPrefs.SetString("Achievements", JsonUtility.ToJson(_saveData));
         }
 
         private void OnDistanceChanged(float distance)
