@@ -252,7 +252,13 @@ namespace Shredsquatch.Core
             PlayerPrefs.Save();
         }
 
-        /// <summary>Read everything again from PlayerPrefs, for whoever changed it there behind this class (tests do).</summary>
+        /// <summary>The next reader reads PlayerPrefs again. Nobody is told (Reload does that).</summary>
+        internal static void Forget()
+        {
+            _loaded = false;
+        }
+
+        /// <summary>Read everything again from PlayerPrefs, for whoever changed it there behind this class (AccountSave, tests).</summary>
         public static void Reload()
         {
             _loaded = false;
