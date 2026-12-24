@@ -103,6 +103,7 @@ namespace Shredsquatch.Player
             {
                 GameManager.Instance.OnRunStarted += HandleRunStarted;
                 GameManager.Instance.OnReturnedToMenu += HandleReturnedToMenu;
+                GameManager.Instance.OnRunKept += HandleRunKept;
                 _subscribed = true;
             }
 
@@ -117,6 +118,7 @@ namespace Shredsquatch.Player
             {
                 GameManager.Instance.OnRunStarted -= HandleRunStarted;
                 GameManager.Instance.OnReturnedToMenu -= HandleReturnedToMenu;
+                GameManager.Instance.OnRunKept -= HandleRunKept;
             }
 
             if (_physics != null) _physics.OnMotionReset -= HandleMotionReset;
@@ -140,6 +142,14 @@ namespace Shredsquatch.Player
         {
             ResetState();
             ForgetCreaks();
+        }
+
+        // Nobody comes out of one: from the edge on the run is over, whatever becomes of the page
+        private void HandleRunKept(KeptRun run)
+        {
+            if (!IsFalling || run.Over) return;
+            run.Over = true;
+            run.EndReason = RunEndReason.Crevasse;
         }
 
         /// <summary>Teleport, run start or recovery: whatever fall there was is over.</summary>
@@ -308,6 +318,8 @@ namespace Shredsquatch.Player
 
             ToyAudio.Play(ToyCue.CrevasseFall);
             if (GameFeedback.Instance != null) GameFeedback.Instance.TriggerRumble(0.4f, 0.2f, 0.35f);
+
+            if (GameManager.Instance != null) GameManager.Instance.KeepRun();
         }
 
         /// <summary>The crevasse the rider went into: the one over (or nearest to) x and course z.</summary>

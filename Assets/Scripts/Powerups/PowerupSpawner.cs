@@ -68,6 +68,7 @@ namespace Shredsquatch.Powerups
             if (GameManager.Instance != null)
             {
                 GameManager.Instance.OnRunStarted += Reset;
+                GameManager.Instance.OnRunContinued += HandleRunContinued;
 
                 // Nothing from the last run is left lying around the start line under the title
                 GameManager.Instance.OnReturnedToMenu += Reset;
@@ -93,6 +94,7 @@ namespace Shredsquatch.Powerups
             if (GameManager.Instance != null)
             {
                 GameManager.Instance.OnRunStarted -= Reset;
+                GameManager.Instance.OnRunContinued -= HandleRunContinued;
                 GameManager.Instance.OnReturnedToMenu -= Reset;
             }
         }
@@ -432,6 +434,12 @@ namespace Shredsquatch.Powerups
 
             // A terrain that was missing is looked for again
             if (_terrain == null) _terrainSought = false;
+        }
+
+        // The way behind a kept run has had its power-ups: the next is as far off as after any other
+        private void HandleRunContinued(KeptRun run)
+        {
+            _lastPowerupDistance = GameManager.Instance.CurrentRun.Distance;
         }
 
         public void SetPlayerReference(Transform player)

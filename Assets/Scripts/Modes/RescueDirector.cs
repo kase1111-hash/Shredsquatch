@@ -148,6 +148,8 @@ namespace Shredsquatch.Modes
             if (_manager == null) return;
             _manager.OnRunStarted += HandleRunStarted;
             _manager.OnReturnedToMenu += HandleReturnedToMenu;
+            _manager.OnRunKept += HandleRunKept;
+            _manager.OnRunContinued += HandleRunContinued;
         }
 
         private void OnDestroy()
@@ -158,6 +160,8 @@ namespace Shredsquatch.Modes
             {
                 _manager.OnRunStarted -= HandleRunStarted;
                 _manager.OnReturnedToMenu -= HandleReturnedToMenu;
+                _manager.OnRunKept -= HandleRunKept;
+                _manager.OnRunContinued -= HandleRunContinued;
             }
             SetPlayer(null);
             _bodies.Clear();
@@ -227,6 +231,26 @@ namespace Shredsquatch.Modes
             _clearFrom = double.NegativeInfinity;
             _nextAirLine = 0f;
             _lines = Mathf.Abs(_terrain != null ? _terrain.Seed : 0) % 97;
+        }
+
+        // A patient hurt is the end of the run, and it was that already a moment before the results
+        private void HandleRunKept(KeptRun run)
+        {
+            if (!_on) return;
+            run.RescueLeg = _run.Leg.Index;
+            if (_run.State != RescueState.Hurt || run.Over) return;
+            run.Over = true;
+            run.EndReason = RunEndReason.PatientHurt;
+        }
+
+        // The skiers brought in are the run's. Nobody is on the sled any more: whoever was waits further down
+        private void HandleRunContinued(KeptRun run)
+        {
+            if (!_on) return;
+            Vector3 rider = _rider.position;
+            _run.Restore(run.Stats.Rescued, run.RescueLeg, run.Stats.RescueScore, rider.x, CourseOrigin.CourseZ(rider.z));
+            _fresh = true;
+            Count(_manager.CurrentRun);
         }
 
         /// <summary>No rescue any more: nothing in tow, nothing standing on the mountain.</summary>
@@ -422,6 +446,7 @@ namespace Shredsquatch.Modes
             _hurtFor = 0f;
             _tow.Release();
             Count(gm.CurrentRun);
+            gm.KeepRun();       // it ends in a moment: closing the page now must not undo it
             Tell(RescueMoment.Hurt, 0, _run.MetresToGo, _run.Leg.AtAlpineLodge);
             if (_bare || _sled == null) return;
             _sled.HideRope();

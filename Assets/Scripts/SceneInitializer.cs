@@ -99,6 +99,9 @@ namespace Shredsquatch.Core
             {
                 GameManager.Instance.OnRunStarted += HandleRunStarted;
                 GameManager.Instance.OnReturnedToMenu += HandleReturnedToMenu;
+                GameManager.Instance.OnRunContinued += HandleRunContinued;
+                GameManager.Instance.OnRunKept += CoffeeMat.Keep;
+                GameManager.Instance.OnRunContinued += CoffeeMat.Restore;
             }
 
             Debug.Log("[SceneInitializer] Scene initialization complete");
@@ -110,6 +113,9 @@ namespace Shredsquatch.Core
             {
                 GameManager.Instance.OnRunStarted -= HandleRunStarted;
                 GameManager.Instance.OnReturnedToMenu -= HandleReturnedToMenu;
+                GameManager.Instance.OnRunContinued -= HandleRunContinued;
+                GameManager.Instance.OnRunKept -= CoffeeMat.Keep;
+                GameManager.Instance.OnRunContinued -= CoffeeMat.Restore;
             }
         }
 
@@ -117,6 +123,16 @@ namespace Shredsquatch.Core
         {
             ResetToStartLine();
             _mountainRidden = true;
+        }
+
+        // The Sasquatch is made half a minute after the page has loaded. A kept run ridden on before that may have
+        // had one on the hunt already: it is made now, and handed the run, which it was not there to hear of itself
+        private void HandleRunContinued(KeptRun run)
+        {
+            if (!_initializeSasquatch || _sasquatchInstance != null) return;
+            SpawnSasquatch();
+            var sasquatchAI = _sasquatchInstance != null ? _sasquatchInstance.GetComponent<SasquatchAI>() : null;
+            if (sasquatchAI != null) sasquatchAI.TakeUp(run);
         }
 
         private void HandleReturnedToMenu()
@@ -524,6 +540,9 @@ namespace Shredsquatch.Core
                 Debug.LogWarning("[SceneInitializer] Cannot spawn Sasquatch - no player");
                 return;
             }
+
+            // Made early (a kept run ridden on at once), there is no second one when its time comes
+            CancelInvoke(nameof(SpawnSasquatch));
 
             // Spawn behind and above player
             Vector3 spawnPos = _playerInstance.transform.position + new Vector3(0, 10, -50);

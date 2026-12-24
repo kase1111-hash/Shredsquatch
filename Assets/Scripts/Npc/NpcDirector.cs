@@ -125,6 +125,7 @@ namespace Shredsquatch.Npc
         private PowerupManager _powerups;
         private NpcRider _mogul;
         private int _mogulCycle = -1;           // the last mogul section (cycle) that had him this run
+        private int _muggedCycle = -1;          // ...and the last where he was mugged
         private float _mogulWaitSince = -1f;    // when he first found only spots in view
         private float _nextMogulTry;
         private Vector3 _lastMogulOffset;       // the player against him last frame, for the swept bump
@@ -216,6 +217,8 @@ namespace Shredsquatch.Npc
             {
                 _manager.OnRunStarted -= HandleRunStarted;
                 _manager.OnReturnedToMenu -= HandleReturnedToMenu;
+                _manager.OnRunKept -= HandleRunKept;
+                _manager.OnRunContinued -= HandleRunContinued;
                 _manager = null;
             }
             if (_tricks != null) _tricks.OnTrickCompleted -= HandleTrickCompleted;
@@ -263,6 +266,8 @@ namespace Shredsquatch.Npc
             {
                 _manager.OnRunStarted -= HandleRunStarted;
                 _manager.OnReturnedToMenu -= HandleReturnedToMenu;
+                _manager.OnRunKept -= HandleRunKept;
+                _manager.OnRunContinued -= HandleRunContinued;
             }
 
             _manager = manager;
@@ -270,6 +275,8 @@ namespace Shredsquatch.Npc
             {
                 _manager.OnRunStarted += HandleRunStarted;
                 _manager.OnReturnedToMenu += HandleReturnedToMenu;
+                _manager.OnRunKept += HandleRunKept;
+                _manager.OnRunContinued += HandleRunContinued;
             }
         }
 
@@ -281,6 +288,17 @@ namespace Shredsquatch.Npc
         private void HandleReturnedToMenu()
         {
             ResetRun();
+        }
+
+        private void HandleRunKept(KeptRun run)
+        {
+            run.MogulCycle = _muggedCycle;
+        }
+
+        // The business mogul is mugged once on a slope, also by a rider who takes a kept run up again on it
+        private void HandleRunContinued(KeptRun run)
+        {
+            _mogulCycle = _muggedCycle = run.MogulCycle;
         }
 
         /// <summary>A clean slope: every rider gone, the gate open and the rolls back at the start.</summary>
@@ -297,7 +315,7 @@ namespace Shredsquatch.Npc
             _playerSpeed = 0f;
             _sasquatchActive = false;
             _mogul = null;
-            _mogulCycle = -1;
+            _mogulCycle = _muggedCycle = -1;
             _mogulWaitSince = -1f;
             _nextMogulTry = 0f;
             _hasMogulOffset = false;
@@ -1252,6 +1270,7 @@ namespace Shredsquatch.Npc
             GameManager manager = GameManager.Instance;
             Vector3 top = _mogul.transform.position + _mogul.transform.up * 2.1f;
             if (manager == null || !manager.ScoreTarget(ScoreTargetKind.Mogul, MogulRules.MugPoints, top, MogulText.MuggedLabel)) return;
+            _muggedCycle = _mogulCycle;
 
             // The prize and the news are others' code: a fault there must not take the riders off the slope
             bool skis = false;

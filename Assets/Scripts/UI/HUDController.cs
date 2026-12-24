@@ -1284,7 +1284,7 @@ namespace Shredsquatch.UI
             }
             ShowChase(0f);
 
-            bool next = _sasquatch != null && _sasquatch.Generation > 0;
+            bool next = _sasquatch != null && _sasquatch.Generation > 0 && !_sasquatch.IsTheSameAgain;
             AnnounceAs(AnnounceSource.Sasquatch, ChaseText.SpawnTitle, next ? ChaseText.NextSubtitle : ChaseText.FirstSubtitle,
                 ChaseText.SpawnSeconds, DangerColor);
         }

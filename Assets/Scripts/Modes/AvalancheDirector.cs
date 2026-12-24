@@ -69,6 +69,7 @@ namespace Shredsquatch.Modes
             if (GameManager.Instance != null)
             {
                 GameManager.Instance.OnRunStarted += HandleRunStarted;
+                GameManager.Instance.OnRunContinued += HandleRunContinued;
             }
         }
 
@@ -78,6 +79,7 @@ namespace Shredsquatch.Modes
             if (GameManager.Instance != null)
             {
                 GameManager.Instance.OnRunStarted -= HandleRunStarted;
+                GameManager.Instance.OnRunContinued -= HandleRunContinued;
             }
 
             _bodies?.Dispose();
@@ -110,6 +112,12 @@ namespace Shredsquatch.Modes
         {
             if (_sim != null) _sim.Clear();
             if (_bodies != null) _bodies.Clear();
+        }
+
+        // Nothing is on its way at a rider who has only just been put down again
+        private void HandleRunContinued(KeptRun run)
+        {
+            ClearSlope();
         }
 
         private void HandleRunStarted()

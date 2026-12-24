@@ -70,6 +70,10 @@ namespace Shredsquatch.Core
         public int CurledCycle = -1;
         public int CurledLane = -1;
         public int CoffeeCycle = -1;
+        public int CoffeeLane;
+        public int MogulCycle = -1;             // the business mogul mugged there
+        public long HockeyPassLake = -1;        // LakeLifeDirector's own numbers of the lakes
+        public long HockeyGoalLake = -1;
 
         // The results page's news
         public int BearsTagged;

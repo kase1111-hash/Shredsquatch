@@ -24,16 +24,24 @@ namespace Shredsquatch.Sasquatch
         private void Start()
         {
             _gameManager = GameManager.Instance;
-            if (_gameManager != null) _gameManager.OnRunStarted += HandleRunStarted;
+            if (_gameManager == null) return;
+            _gameManager.OnRunStarted += HandleRunStarted;
+            _gameManager.OnRunContinued += HandleRunContinued;
         }
 
         private void OnDestroy()
         {
-            if (_gameManager != null) _gameManager.OnRunStarted -= HandleRunStarted;
+            if (_gameManager != null)
+            {
+                _gameManager.OnRunStarted -= HandleRunStarted;
+                _gameManager.OnRunContinued -= HandleRunContinued;
+            }
             _gameManager = null;
         }
 
         private void HandleRunStarted() { _steps.Reset(); }
+
+        private void HandleRunContinued(KeptRun run) { _steps.Restore(run); }
 
         private void Update()
         {
