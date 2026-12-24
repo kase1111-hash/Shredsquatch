@@ -13,8 +13,9 @@ using Shredsquatch.Tricks;
 namespace Shredsquatch.Npc
 {
     /// <summary>
-    /// The people of the town, the lodge, the light show and the resort, and the frozen lake's fishers, in every mode:
-    /// TownPeopleLayout, LodgePeopleLayout, PeopleInRect of the two layouts and LakeLayout.Fishers say who belongs where, this gives a body to those nearest the rider (PersonRules.Pool of them, LightPool with the
+    /// The people of the town, the lodge, the light show and the resort, and the frozen lake's fishers, in every
+    /// mode: TownPeopleLayout, LodgePeopleLayout, PeopleInRect of the two layouts and LakeLayout.Fishers say who
+    /// belongs where, this gives a body to those nearest the rider (PersonRules.Pool of them, LightPool with the
     /// light tree line) and takes it back once they are behind. Each is one draw (PersonBodyCache), casts a
     /// shadow on the High quality level only, and is hidden while the snow under them is not loaded. They share
     /// the riders' line gate, so the slope and the street never talk over each other. A fault takes them all
