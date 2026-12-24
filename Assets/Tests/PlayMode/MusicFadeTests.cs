@@ -109,5 +109,26 @@ namespace Shredsquatch.Tests.PlayMode
             Assert.AreEqual(full * MusicChoice.Gain(MusicTrack.Menu), Source(MusicTrack.Menu).volume, full * 0.02f);
             Assert.Less(MusicChoice.Gain(MusicTrack.Menu), 1f);
         }
+
+        [UnityTest]
+        public IEnumerator TheCarol_IsMadeOnlyWhenItIsAskedFor_AndTheMusicGoesOnUntilThen()
+        {
+            Assume.That(GameSettings.MusicVolume, Is.GreaterThan(0f), "music is muted in this player's settings");
+            Assert.IsTrue(_audio.IsFullyGenerated, "all that is made at the start, and the carol is not of it");
+
+            yield return Hold(MusicTrack.Night, MusicChoice.FadeSeconds, 2f);
+            float full = Source(MusicTrack.Night).volume;
+            yield return Hold(MusicTrack.Carol, MusicChoice.FadeSeconds, 1f);
+            Assert.IsTrue(Source(MusicTrack.Carol).clip == null, "nobody has come near the light show yet");
+            Assert.AreEqual(full, Source(MusicTrack.Night).volume, full * 0.02f, "the night's track goes on");
+
+            _audio.PrepareCarol();
+            _audio.PrepareCarol();
+            for (float waited = 0f; Source(MusicTrack.Carol).clip == null && waited < 60f; waited += Time.unscaledDeltaTime) yield return null;
+            Assert.IsTrue(Source(MusicTrack.Carol).clip != null, "made within a minute");
+            yield return Hold(MusicTrack.Carol, MusicChoice.FadeSeconds, 2f);
+            Assert.AreEqual(full, Source(MusicTrack.Carol).volume, full * 0.02f, "and faded in");
+            Assert.Less(Source(MusicTrack.Night).volume, full * 0.02f);
+        }
     }
 }

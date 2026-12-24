@@ -356,6 +356,7 @@ namespace Shredsquatch.Audio
                 UpdateChase(audio, Time.deltaTime);
                 UpdateWildlife(audio);
                 UpdateTown(Time.deltaTime);
+                UpdateLightShow(audio);
 
                 // A trick whose combo count never followed it still gets its cheer
                 if (_trickWaiting) LandTrick(1);
@@ -533,9 +534,9 @@ namespace Shredsquatch.Audio
                     break;
                 case GameState.Playing:
                     // The day's track for the time of day reached (Morning, Ride, Evening, Night),
-                    // the chase's over all of them while it is on
+                    // the light show's carol while in it, the chase's over all of them while it is on
                     _day.Reach(gm.CurrentRun.Distance);
-                    AskForMusic(audio, MusicChoice.ForRide(_day.Phase, _chaseMusic.On));
+                    AskForMusic(audio, MusicChoice.ForRide(_day.Phase, _chaseMusic.On, _inLightShow));
                     audio.SetMusicDuck(_squashed ? 0f : (_falling ? FallMusicDuck : 1f));
                     break;
                 case GameState.Paused:
