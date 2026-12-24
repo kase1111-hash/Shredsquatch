@@ -86,6 +86,7 @@ namespace Shredsquatch.Player
         // is on, the body slides along _slideDir at _currentSpeed, and only while MovementLocked
         private CarveState _carve;
         private RideProfile _ride = RideProfile.Board;
+        private bool _startPush;               // getting away from a stand (RideProfile.Started)
         private float _steer;                 // the stick as the ride follows it (RideProfile.Steer)
         private bool _slideActive;
         private Vector3 _slideDir = Vector3.forward;   // flat, one long
@@ -220,6 +221,7 @@ namespace Shredsquatch.Player
             set
             {
                 _movementLocked = value;
+                _startPush = false;
                 if (!value) _slideActive = false;
             }
         }
@@ -909,6 +911,8 @@ namespace Shredsquatch.Player
             _currentSpeed = BoardSpeed.Step(_currentSpeed, slopeAngle, _slopeAcceleration,
                 _input.IsTucking, _tuckSpeedBonus, _input.IsBraking, _brakeStrength, _isInPowder,
                 _heldTop, CruiseScale, Time.deltaTime, _grip);
+            // The bike gets away from a stand by itself, flat ground or not (on the board this does nothing)
+            _currentSpeed = _ride.Started(ref _startPush, before, _currentSpeed, slopeAngle, _input.IsBraking, Time.deltaTime);
             RideBelt(before);
         }
 

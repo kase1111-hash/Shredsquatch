@@ -8,8 +8,9 @@ namespace Shredsquatch.Player
     /// How what the rider is on differs from the snowboard, whose numbers live where they always have:
     /// everything here is a share of them, or a limit that is the board's own on the board. The board's
     /// shares are exactly 1, so it rides bit for bit as it did. The snow bike is steady and strong: easy to
-    /// hold and hard to knock over, but slow to turn and to spin. It is never faster: the Sasquatch, the
-    /// bests and the slalom are all tuned to one speed. No UnityEngine.
+    /// hold and hard to knock over, but slow to turn and to spin. It gets away from a stand by itself, up to
+    /// cruising speed, and is never faster: the Sasquatch, the bests and the slalom are all tuned to one
+    /// speed. No UnityEngine.
     /// </summary>
     public readonly struct RideProfile
     {
@@ -37,9 +38,20 @@ namespace Shredsquatch.Player
         public readonly float SlipShare;
         /// <summary>It can be ridden either way round. A bike landed backwards hops round to face ahead.</summary>
         public readonly bool HasSwitch;
+        /// <summary>The push away from a stand, at a standstill (m/s per second); 0 for none (Started).</summary>
+        public readonly float StartPush;
+
+        /// <summary>Slower than this (km/h) is a stand to be pushed away from...</summary>
+        public const float StandKmh = 10f;
+
+        /// <summary>...up to this speed (km/h), with this share of the push left when it gets there.</summary>
+        public const float StartPushKmh = Constants.Speed.Cruise, StartPushLeft = 0.2f;
+
+        /// <summary>No push up a slope steeper than this (degrees; below 0 climbs): BoardSpeed has its own rule for a climb.</summary>
+        public const float StartPushClimb = -3f;
 
         private RideProfile(RideKind kind, float turn, float steerEase, float lean, float trimLess, float jump, float spin,
-            float flip, float clean, float sketchy, float bump, float wall, float slip, bool hasSwitch)
+            float flip, float clean, float sketchy, float bump, float wall, float slip, bool hasSwitch, float startPush)
         {
             Kind = kind;
             TurnShare = turn;
@@ -55,14 +67,15 @@ namespace Shredsquatch.Player
             WallCrashKmh = wall;
             SlipShare = slip;
             HasSwitch = hasSwitch;
+            StartPush = startPush;
         }
 
         public static readonly RideProfile Board = new RideProfile(RideKind.Snowboard, 1f, 0f, 1f, 0f, 1f, 1f, 1f,
-            LandingJudge.CleanLimit, LandingJudge.SketchyLimit, TreeBump.CostKmh, WallRules.CrashKmh, 1f, true);
+            LandingJudge.CleanLimit, LandingJudge.SketchyLimit, TreeBump.CostKmh, WallRules.CrashKmh, 1f, true, 0f);
 
-        /// <summary>88 degrees a second of steering for the board's 100, a full jump of 2.64 m for its 3, spins at 210 for 270 and flips at 260 for 300.</summary>
+        /// <summary>88 degrees a second of steering for the board's 100, a full jump of 2.64 m for its 3, spins at 210 for 270 and flips at 260 for 300; from a stand to 50 km/h in under 5 seconds on the flat.</summary>
         public static readonly RideProfile SnowBike = new RideProfile(RideKind.SnowBike, 0.88f, 0.1f, 0.8f, 10f, 0.88f, 210f / 270f, 260f / 300f,
-            32f, 55f, 14f, 45f, 0.85f, false);
+            32f, 55f, 14f, 45f, 0.85f, false, 6f);
 
         public static RideProfile Of(RideKind ride) => ride == RideKind.SnowBike ? SnowBike : Board;
 
@@ -74,6 +87,27 @@ namespace Shredsquatch.Player
             float to = steer + (stick - steer) * (1f - MathF.Exp(-dt / SteerEase));
             // All the way there, so a stick let go leaves no trace of a turn
             return MathF.Abs(stick - to) < 0.002f ? stick : to;
+        }
+
+        /// <summary>
+        /// The speed (m/s) after a frame of getting away from a stand. before: the speed the frame began
+        /// with; after: what the slope made of it, and it is never less than that: the stronger of the two
+        /// counts, so once the slope pulls harder all is as it was. The push begins under StandKmh, carries on to
+        /// StartPushKmh and ends for a rider who brakes: one who has slowed down on purpose and
+        /// rolls on is left alone. pushing: the state, kept by the caller.
+        /// </summary>
+        public float Started(ref bool pushing, float before, float after, float slopeAngle, bool braking, float dt)
+        {
+            const float most = StartPushKmh / 3.6f;
+            if (!(StartPush > 0f) || braking || !(before < most))
+            {
+                pushing = false;
+                return after;
+            }
+            if (before < StandKmh / 3.6f) pushing = true;
+            if (!pushing || slopeAngle < StartPushClimb || !(dt > 0f)) return after;
+            float push = StartPush * (1f - (1f - StartPushLeft) * before / most);
+            return MathF.Max(after, MathF.Min(most, before + push * dt));
         }
 
         /// <summary>The grip left where the board has this much (IceGrip.Grip).</summary>

@@ -1,4 +1,5 @@
 using NUnit.Framework;
+using Shredsquatch.Player;
 using Shredsquatch.Terrain;
 
 namespace Shredsquatch.Tests.Editor
@@ -55,6 +56,31 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(0, Cross(visit, -8, Shop(0), 1, true, 0f, BikeShopVisit.StopSeconds - 0.1f), "not stopped for long enough");
             Assert.AreEqual(1, Cross(visit, -8, Shop(0), 1, true, 0f, 5f));
             Assert.AreEqual(1, Cross(visit, -8, Shop(0), 1, true, 0f, 5f), "each time");
+        }
+
+        // An owner comes on to the mat at 15 km/h, brakes down to a speed and lets go; whether the shop is asked before
+        // the mat's end, by the bike's own ride over the lodge's floor
+        private static bool AsksWhenBraked(float downToKmh)
+        {
+            var visit = new BikeShopVisit();
+            float angle = BoardSpeed.SlopeAngle(0.08f), speed = 15f / 3.6f;
+            bool pushing = false, braking = true;
+            for (double along = 0; along < LodgePlan.BikeMatV1 - LodgePlan.BikeMatV0; along += speed * Dt)
+            {
+                braking = braking && speed * 3.6f > downToKmh;
+                float after = BoardSpeed.Step(speed, angle, 15f, false, 1.5f, braking, 0.5f, false, 120f / 3.6f, 1f, Dt, 1f);
+                speed = RideProfile.SnowBike.Started(ref pushing, speed, after, angle, braking, Dt);
+                if (visit.Step(-8, Shop(0), 1, true, speed * 3.6f, Dt)) return true;
+            }
+            return false;
+        }
+
+        [Test]
+        public void ARiderOnTheBike_WhoBrakes_IsStoppedAtTheShop_ThoughItPushesOffByItself()
+        {
+            Assert.IsTrue(AsksWhenBraked(0f), "held until the shop asks");
+            Assert.IsTrue(AsksWhenBraked(6f), "or let go at a crawl");
+            Assert.IsFalse(AsksWhenBraked(12f), "slowing down a little is not stopping");
         }
 
         [Test]
