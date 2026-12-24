@@ -3,6 +3,7 @@ using Shredsquatch.Audio;
 using Shredsquatch.Core;
 using Shredsquatch.Procedural;
 using Shredsquatch.Throwing;
+using Shredsquatch.Tricks;
 
 namespace Shredsquatch.Player
 {
@@ -69,6 +70,13 @@ namespace Shredsquatch.Player
         private const float ChasePitchMin = -15f;
         private const float ChasePitchMax = 50f;
         private const float ChaseTiltShare = 0.5f;
+
+        // Tilting off a rail rolls the view: up to so many degrees from the rider's eyes, where there is no
+        // board to see it on, and a hint of it from behind; and while they teeter it shivers
+        private const float RailRoll = 6f;
+        private const float RailRollRate = 12f;
+        private const float RailShiver = 1.2f;
+        private const float ChaseRailShare = 0.3f;
         private const float ChaseRecentreDelay = 1.2f;  // seconds of no look input before it drifts back behind
         private const float ChaseRecentreRate = 1.5f;
         private const float ChaseClearance = 0.5f;      // above the snow
@@ -132,6 +140,8 @@ namespace Shredsquatch.Player
         private Vector2 _smoothedInput;
         private Vector2 _inputVelocity;
         private float _currentTilt;
+        private RailGrindController _rails;
+        private float _railRoll;
         private float _shakeIntensity;
         private float _targetFOV;
         private float _speedFOV;
@@ -197,6 +207,7 @@ namespace Shredsquatch.Player
             // re-parents the holder under its rig, so look up the player through the ancestors.
             _physics = GetComponentInParent<SnowboardPhysics>();
             _crash = GetComponentInParent<CrashHandler>();
+            _rails = GetComponentInParent<RailGrindController>();
             if (_cameraHolder == null) _cameraHolder = transform;
             if (_input == null) _input = GetComponentInParent<PlayerInput>();
 
@@ -447,6 +458,16 @@ namespace Shredsquatch.Player
                 _currentTilt = Mathf.Lerp(_currentTilt, targetTilt, Time.deltaTime * _tiltSpeed);
             }
 
+            // + balance leans left, as + roll does
+            float roll = 0f;
+            if (_rails != null && _rails.IsGrinding)
+            {
+                float over = _rails.Balance;
+                roll = RailRoll * Mathf.InverseLerp(GrindTilt.WarnFrom, 1f, Mathf.Abs(over)) * Mathf.Sign(over);
+                if (_rails.Teetering) roll += RailShiver * Mathf.Sin(Time.time * 50f);
+            }
+            _railRoll = ProceduralAnimation.Damp(_railRoll, roll, RailRollRate, Time.deltaTime);
+
             _speedFOV = Mathf.Lerp(_speedFOV, _targetFOV, Time.deltaTime * 5f);
         }
 
@@ -519,7 +540,7 @@ namespace Shredsquatch.Player
 
             // Base rotation, the throw's kick nodding it up, and the shake
             Vector2 shake = ShakeOffset();
-            Vector3 rotation = new Vector3(_xRotation - _kickPitch + shake.x, _yRotation + shake.y, _currentTilt);
+            Vector3 rotation = new Vector3(_xRotation - _kickPitch + shake.x, _yRotation + shake.y, _currentTilt + _railRoll);
 
             // Local rotation: the holder sits under the player body (via RiderAnimator's rig),
             // whose yaw is driven by steering and whose flips and wipeouts turn the view.
@@ -589,7 +610,7 @@ namespace Shredsquatch.Player
             Quaternion rotation = Quaternion.Slerp(rideRotation, aimFrame, aim);
 
             Vector2 shake = ShakeOffset();
-            rotation *= Quaternion.Euler(-_kickPitch + shake.x, shake.y, _currentTilt * ChaseTiltShare);
+            rotation *= Quaternion.Euler(-_kickPitch + shake.x, shake.y, _currentTilt * ChaseTiltShare + _railRoll * ChaseRailShare);
 
             if (IsFinite(position))
             {
@@ -1094,6 +1115,7 @@ namespace Shredsquatch.Player
             _xRotation = 0f;
             _yRotation = 0f;
             _currentTilt = 0f;
+            _railRoll = 0f;
             _smoothedInput = Vector2.zero;
             _inputVelocity = Vector2.zero;
             _shakeIntensity = 0f;

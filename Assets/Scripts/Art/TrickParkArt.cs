@@ -7,12 +7,13 @@ namespace Shredsquatch.Art
     /// <summary>
     /// A trick park chunk's look (TrickParkLayout's items) as two merged models in chunk space:
     /// "TrickParkSolids" (the arch, the gates, the kickers, the boxes and rails, the wallrides and the
-    /// spine, the fences, lamps and flags, which cast shadows) and "TrickParkFlat" (what is painted on
+    /// spine, the snow cat, the stumps, the fences, lamps and flags, which cast shadows) and "TrickParkFlat" (what is painted on
     /// the snow and the decks: lip stripes, lime takeoff bands and the dyed lines of the landings, which
     /// do not). One renderer to each part, so a whole chunk is at most sixteen draws. Everything ridden
     /// comes from TrickParkShapes, as its colliders do. Each of the three lines has its colour: orange
     /// jumps, blue rails, pink half pipe. The Light look (Low quality and phones) has rounder things
-    /// drawn with fewer sides and no fence backs. No engine.
+    /// drawn with fewer sides and no fence backs. The barrels a rider knocks about are no part of it: each is an
+    /// object of its own (Barrel). No engine.
     /// </summary>
     public static class TrickParkArt
     {
@@ -59,11 +60,15 @@ namespace Shredsquatch.Art
         public static readonly ArtColor Ink = new ArtColor(0.09f, 0.12f, 0.26f);
         public static readonly ArtColor Lamp = new ArtColor(1f, 0.92f, 0.72f);
         public static readonly ArtColor LampGlow = new ArtColor(1f, 0.83f, 0.52f);
+        public static readonly ArtColor Bark = new ArtColor(0.27f, 0.18f, 0.12f);
+        public static readonly ArtColor Cut = new ArtColor(0.90f, 0.72f, 0.46f);
         public static readonly ArtColor Band = new ArtColor(0.62f, 1f, 0.18f);
 
         /// <summary>The words on the gates, by line.</summary>
         public static readonly string[] GateWords = { "JUMPS", "RAILS", "PIPE" };
         public const string ArchWord = "TRICK PARK";
+        /// <summary>On the boards over the fences, for whoever thinks of jumping one.</summary>
+        public const string StumpWord = "STUMPS";
 
         private static readonly string[] LineParts = { "ParkOrange", "ParkBlue", "ParkPink" };
 
@@ -146,7 +151,9 @@ namespace Shredsquatch.Art
                     case TrickParkItemKind.Arch: DrawArch(item); break;
                     case TrickParkItemKind.Gate: DrawGate(item); break;
                     case TrickParkItemKind.Kicker: DrawKicker(item); break;
-                    case TrickParkItemKind.Box: DrawBox(item); break;
+                    case TrickParkItemKind.Box:
+                    case TrickParkItemKind.SnowCat: DrawBox(item); break;
+                    case TrickParkItemKind.Stump: DrawStump(item); break;
                     case TrickParkItemKind.Rail: DrawRail(item); break;
                     case TrickParkItemKind.Wallride: DrawWallride(item); break;
                     case TrickParkItemKind.Spine: DrawSpine(item); break;
@@ -500,13 +507,14 @@ namespace Shredsquatch.Art
             {
                 TrickParkShapes.BoxSeat(item, _ox, _oz, _ground, out Vec3 at, out float pitch);
                 Solids.Push().Translate(at.X, at.Y, at.Z).RotateX(pitch);
-                float half = (float)TrickParkShapes.BoxHalfWidth;
+                bool cat = item.Kind == TrickParkItemKind.SnowCat;
+                float half = (float)TrickParkShapes.BoxHalf(item.Size);
                 float a = (float)(TrickParkShapes.BoxWingAngle * Math.PI / 180), cos = MathF.Cos(a), sin = MathF.Sin(a);
                 int pieces = TrickParkShapes.BoxPieces(item.Size);
                 for (int i = 0; i < pieces; i++)
                 {
                     TrickParkShapes.BoxPiece(item.Size, i, out float z0, out float y0, out float z1, out float y1);
-                    bool deck = i > 0 && !(i == 2 && y1 < 0f);
+                    bool deck = i > 0 && !(i == pieces - 1 && y1 < 0f);
 
                     // The deck: white with an edge of the line's colour each side; the ways up and down all colour
                     const float edge = 0.16f;
@@ -515,6 +523,12 @@ namespace Shredsquatch.Art
                     Quad(Solids, new Vec3(half - edge, y0, z0), new Vec3(half - edge, y1, z1), new Vec3(half, y1, z1), new Vec3(half, y0, z0), Up);
                     if (deck) PaintWhite();
                     Quad(Solids, new Vec3(-half + edge, y0, z0), new Vec3(-half + edge, y1, z1), new Vec3(half - edge, y1, z1), new Vec3(half - edge, y0, z0), Up);
+
+                    if (cat && i == TrickParkShapes.CatBody)
+                    {
+                        CatSides(half, y0, z0, z1);
+                        continue;
+                    }
 
                     // The sides: a lip of colour, then the wing of snow
                     for (int side = -1; side <= 1; side += 2)
@@ -538,6 +552,49 @@ namespace Shredsquatch.Art
                     }
                 }
                 Solids.Pop();
+            }
+
+            // The snow cat itself, between its ramps in the box's own frame: a track along each side, a band of
+            // colour, the cab's windows in the front half and the bed's boards behind, under the deck's edge
+            private void CatSides(float half, float top, float z0, float z1)
+            {
+                float cab = z0 + (z1 - z0) * 0.55f;
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    var outward = new Vec3(side, 0f, 0f);
+                    float x = side * half, track = x + side * 0.08f;
+
+                    PaintLine(Solids, TrickParkLine.Jumps);
+                    Side(x, 0.72f, top, z0, z1, outward);
+                    PaintInk();
+                    Side(x + side * 0.02f, 1.02f, 1.44f, z0 + 0.2f, cab, outward);
+                    PaintWhite();
+                    Side(x + side * 0.03f, 0.98f, 1.48f, z0 + (cab - z0) * 0.55f, z0 + (cab - z0) * 0.55f + 0.14f, outward);
+                    if (!_light)
+                    {
+                        for (int k = 0; k < 3; k++) Side(x + side * 0.02f, 0.98f + 0.17f * k, 1.06f + 0.17f * k, cab + 0.3f, z1 - 0.2f, outward);
+                    }
+
+                    // The track: dark, with its wheels, as far down as the snow
+                    PaintDark();
+                    Side(track, -0.4f, 0.76f, z0 + 0.05f, z1 - 0.05f, outward);
+                    Quad(Solids, new Vec3(x, 0.76f, z0 + 0.05f), new Vec3(track, 0.76f, z0 + 0.05f), new Vec3(track, 0.76f, z1 - 0.05f), new Vec3(x, 0.76f, z1 - 0.05f), Up);
+                    PaintSteel();
+                    for (int k = 0; k < 4; k++)
+                    {
+                        float z = z0 + 0.85f + (z1 - z0 - 1.7f) * k / 3f;
+                        Solids.Tube(new Vec3(track - side * 0.05f, 0.34f, z), new Vec3(track + side * 0.03f, 0.34f, z), 0.3f, 0.3f, _light ? 6 : 9, false, true);
+                    }
+                }
+
+                // Its exhaust, on the left behind the cab, out of the way of the deck
+                PaintSteel();
+                Solids.Tube(new Vec3(-half - 0.14f, 0.7f, cab + 0.3f), new Vec3(-half - 0.14f, top + 0.75f, cab + 0.3f), 0.08f, 0.08f, _light ? 4 : 6);
+            }
+
+            private void Side(float x, float y0, float y1, float z0, float z1, Vec3 outward)
+            {
+                Quad(Solids, new Vec3(x, y0, z0), new Vec3(x, y0, z1), new Vec3(x, y1, z1), new Vec3(x, y1, z0), outward);
             }
 
             private void DrawRail(in TrickParkItem item)
@@ -656,6 +713,52 @@ namespace Shredsquatch.Art
                 }
             }
 
+            // ---- Behind the fences ---------------------------------------------------------------
+
+            // Dark bark on white snow, to be seen from far up the hill: a stump has a pale cut top with snow on its
+            // uphill side, a snag two broken points and a band of the orange that marks what is in the way
+            private void DrawStump(in TrickParkItem item)
+            {
+                Vec3 at = At(item.X, item.Z, 0f);
+                float radius = (float)item.Half, tall = (float)item.Height;
+                int sides = _light ? 5 : 7;
+                bool snag = item.Size == 1;
+                float turn = (float)item.Yaw;
+
+                Solids.Push().Translate(at.X, at.Y, at.Z).RotateY(turn);
+                Solids.Paint("ParkBark", Bark, 0.05f).Texture(ArtTexture.Bark);
+                Solids.Grain(0f, 1f, 0f);
+                float knee = snag ? 0.7f : 0.3f, trunk = snag ? radius * 0.86f : radius * 0.96f;
+                Solids.Tube(new Vec3(0f, -0.5f, 0f), new Vec3(0f, knee, 0f), radius * 1.35f, trunk, sides, false, false);
+                if (snag)
+                {
+                    float neck = tall * 0.78f, thin = radius * 0.6f;
+                    Solids.Tube(new Vec3(0f, knee, 0f), new Vec3(0f, neck, 0f), trunk, thin, sides, false, false);
+                    // Broken off, not sawn: a tall splinter and a short one, and the stub of a branch
+                    Solids.Tube(new Vec3(thin * 0.3f, neck - 0.1f, 0f), new Vec3(thin * 0.55f, tall, 0f), thin * 0.62f, 0.02f, 4, false, false);
+                    Solids.Tube(new Vec3(-thin * 0.35f, neck - 0.1f, 0f), new Vec3(-thin * 0.6f, neck + (tall - neck) * 0.55f, 0f), thin * 0.6f, 0.02f, 4, false, false);
+                    Solids.Tube(new Vec3(0f, tall * 0.55f, 0f), new Vec3(radius + 0.5f, tall * 0.55f + 0.45f, 0f), 0.1f, 0.05f, 3, false, true);
+                    Solids.GrainAsDrawn();
+                    Solids.Paint("ParkCut", Cut, 0.1f);
+                    Solids.Tube(new Vec3(0f, neck - 0.02f, 0f), new Vec3(0f, neck, 0f), thin, thin * 0.98f, sides, false, true);
+                    PaintLine(Solids, TrickParkLine.Jumps);
+                    float low = 1.35f, high = 1.75f, along = (tall * 0.78f - knee);
+                    Solids.Tube(new Vec3(0f, low, 0f), new Vec3(0f, high, 0f), trunk + (thin - trunk) * (low - knee) / along + 0.03f,
+                        trunk + (thin - trunk) * (high - knee) / along + 0.03f, sides, false, false);
+                }
+                else
+                {
+                    float rim = radius * 0.94f;
+                    Solids.Tube(new Vec3(0f, knee, 0f), new Vec3(0f, tall, 0f), trunk, rim, sides, false, true);
+                    Solids.GrainAsDrawn();
+                    Solids.Paint("ParkCut", Cut, 0.1f);
+                    Solids.Tube(new Vec3(0f, tall, 0f), new Vec3(0f, tall + 0.03f, 0f), rim * 0.86f, rim * 0.84f, sides, false, true);
+                    PaintWhite();
+                    Solids.Tube(new Vec3(-rim * 0.32f, tall, 0f), new Vec3(-rim * 0.32f, tall + 0.16f, 0f), rim * 0.6f, rim * 0.34f, sides, false, true);
+                }
+                Solids.Pop();
+            }
+
             // ---- Round the edge ----------------------------------------------------------------
 
             private void DrawFence(in TrickParkItem item)
@@ -746,6 +849,15 @@ namespace Shredsquatch.Art
                 Solids.Paint("ParkLamp", Lamp, LampGlow, 0.2f);
                 Solids.Push().Translate(at.X + inward * 2.6f, at.Y + LampHeight + 0.14f, at.Z).Box(1.3f, 0.2f, 0.66f);
                 Solids.Pop();
+                if (item.Size != 1) return;
+
+                // What is behind the fence, on a board over its top that whoever comes down reads from afar
+                const float cell = 0.19f, height = 1.5f;
+                float cx = at.X - inward * 1.4f, foot = at.Y + FenceTop + 0.45f;
+                float width = PropArt.TextWidth(StumpWord, cell) + 0.8f;
+                PaintLine(Solids, TrickParkLine.Jumps);
+                Board(cx, foot, at.Z - 0.2f, width, height, 0.14f);
+                Words(StumpWord, cx, foot + height * 0.5f, at.Z - 0.3f, cell);
             }
 
             // A feather flag: a pole bent over at the top and a tall sail flying down the slope
@@ -769,6 +881,27 @@ namespace Shredsquatch.Art
                     Sheet(Solids, p0, p0 + fly * w[i], p1 + fly * w[i + 1], p1, outward);
                 }
             }
+        }
+
+        /// <summary>The padded barrel a rider taps in the air, standing on y = 0: orange with a white band, dark ends.</summary>
+        public static ArtModel Barrel()
+        {
+            float r = (float)TrickParkShapes.BonkRadius, h = (float)TrickParkShapes.BonkHeight;
+            const int sides = 10;
+            var b = new ModelBuilder("ParkBarrel");
+            for (int k = 0; k < 3; k++)
+            {
+                bool band = k == 1;
+                if (band) b.Paint("ParkWhite", White, 0.15f);
+                else b.Paint(LineParts[0], LineColours[0], 0.2f);
+                float y0 = k == 0 ? -0.1f : k == 1 ? h * 0.42f : h * 0.66f, y1 = k == 0 ? h * 0.42f : k == 1 ? h * 0.66f : h;
+                // A little round in the belly
+                float r0 = k == 0 ? r * 0.88f : r, r1 = k == 2 ? r * 0.88f : r;
+                b.Tube(new Vec3(0f, y0, 0f), new Vec3(0f, y1, 0f), r0, r1, sides, k == 0, k == 2);
+            }
+            b.Paint("ParkWhite", White, 0.15f);
+            b.Tube(new Vec3(0f, h, 0f), new Vec3(0f, h + 0.02f, 0f), r * 0.6f, r * 0.55f, sides, false, true);
+            return b.Build();
         }
 
         /// <summary>The stripe along a kicker's lip, down its deck (m).</summary>

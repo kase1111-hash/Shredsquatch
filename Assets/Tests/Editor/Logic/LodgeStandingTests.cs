@@ -345,7 +345,7 @@ namespace Shredsquatch.Tests.Editor
                 TrickParkLayout.ItemsInRect(p.Seed, S, c - 256, park, c + 256, lodge, items);
                 foreach (TrickParkItem t in items)
                 {
-                    if (t.Kind != TrickParkItemKind.Box && t.Kind != TrickParkItemKind.Rail && t.Kind != TrickParkItemKind.Spine
+                    if (t.Kind != TrickParkItemKind.Box && t.Kind != TrickParkItemKind.Stump && t.Kind != TrickParkItemKind.SnowCat && t.Kind != TrickParkItemKind.Rail && t.Kind != TrickParkItemKind.Spine
                         && t.Kind != TrickParkItemKind.Wallride && t.Kind != TrickParkItemKind.Fence && t.Kind != TrickParkItemKind.Kicker) continue;
                     double along = t.Kind == TrickParkItemKind.Fence ? 0 : t.Kind == TrickParkItemKind.Kicker ? -1 : t.Length * 0.5;
                     Assert.IsTrue(SectionLayouts.BlocksRider(p.Seed, S, t.X, t.Z + along), t.Kind.ToString());

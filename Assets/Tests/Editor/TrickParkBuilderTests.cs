@@ -4,6 +4,7 @@ using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
 using Shredsquatch.Player;
+using Shredsquatch.Props;
 using Shredsquatch.Terrain;
 using Shredsquatch.Tricks;
 using Object = UnityEngine.Object;
@@ -42,24 +43,25 @@ namespace Shredsquatch.Tests.Editor
             return (x, z) => (float)(-(z - oz) * Grade);
         }
 
-        private static List<TrickParkItem> Items(int row)
+        // column 0 is the middle of a lane, 1 the wedge between two with the field of stumps
+        private static List<TrickParkItem> Items(int row, int column = 0)
         {
             var items = new List<TrickParkItem>();
-            double half = ChunkSize * 0.5;
-            TrickParkLayout.ItemsInRect(Seed, new TerrainFeatureSettings(), -half, OriginZ(row) - half, half, OriginZ(row) + half, items);
+            double half = ChunkSize * 0.5, x = column * ChunkSize;
+            TrickParkLayout.ItemsInRect(Seed, new TerrainFeatureSettings(), x - half, OriginZ(row) - half, x + half, OriginZ(row) + half, items);
             return items;
         }
 
         // The first of the first park's four rows of chunks
         private static int Top => (int)Math.Floor(CourseMap.SectionStart(CourseSection.TrickPark, 0) / ChunkSize + 0.5);
 
-        private GameObject Build(int row, out List<TrickParkItem> items)
+        private GameObject Build(int row, out List<TrickParkItem> items, int column = 0)
         {
-            items = Items(row);
-            Assert.Greater(items.Count, 10, $"chunk (0, {row}) is in the park");
+            items = Items(row, column);
+            Assert.Greater(items.Count, 10, $"chunk ({column}, {row}) is in the park");
             var parent = new GameObject("ParkChunk");
             _made.Add(parent);
-            TrickParkBuilder.ParkSolids solids = TrickParkBuilder.BuildChunkSolids(parent.transform, items, 0, OriginZ(row), Ground(row), null);
+            TrickParkBuilder.ParkSolids solids = TrickParkBuilder.BuildChunkSolids(parent.transform, items, column * ChunkSize, OriginZ(row), Ground(row), null);
             _made.AddRange(solids.Meshes);
             int guard = 0;
             while (!solids.Done && guard++ < 1000) Assert.LessOrEqual(TrickParkBuilder.AddPending(solids, 7), 7);
@@ -77,18 +79,27 @@ namespace Shredsquatch.Tests.Editor
         private static List<TrickParkItem> Of(List<TrickParkItem> items, TrickParkItemKind kind) => items.Where(i => i.Kind == kind).ToList();
 
         [Test]
-        public void EveryChunk_KeepsToItsColliders_OnItsLayersAndTags([Values(0, 1, 2, 3)] int down)
+        public void EveryChunk_KeepsToItsColliders_OnItsLayersAndTags([Values(0, 1, 2, 3)] int down, [Values(0, 1)] int column)
         {
             int row = Top + down;
-            GameObject parent = Build(row, out List<TrickParkItem> items);
+            if (column == 1 && down == 3)
+            {
+                Assert.IsEmpty(Items(row, column), "down there the slope behind the fences is the forest's again");
+                return;
+            }
+            GameObject parent = Build(row, out List<TrickParkItem> items, column);
             Collider[] all = parent.GetComponentsInChildren<Collider>(true);
-            Assert.LessOrEqual(all.Length, 200);
+            Assert.LessOrEqual(all.Length, 240);
             Assert.LessOrEqual(all.Length, TrickParkShapes.MeshColliders + items.Sum(i => TrickParkShapes.Colliders(i)), "as TrickParkShapes counts them");
-            TestContext.WriteLine($"chunk (0, {row}): {all.Length} colliders");
+            TestContext.WriteLine($"chunk ({column}, {row}): {all.Length} colliders");
 
             foreach (Collider c in all)
             {
-                if (c.isTrigger)
+                if (c.GetComponent<BonkBarrel>() != null)
+                {
+                    Assert.IsTrue(c.isTrigger, "a barrel stops nobody");
+                }
+                else if (c.isTrigger)
                 {
                     Assert.IsNotNull(c.GetComponent<RampZone>(), c.name);
                     Assert.AreEqual(ParkFeatureBuilder.TriggerLayer, c.gameObject.layer, c.name);
@@ -101,7 +112,8 @@ namespace Shredsquatch.Tests.Editor
                 else if (c.gameObject.layer == StructureBuilder.ObstaclesLayer)
                 {
                     Assert.AreEqual("Rock", c.tag, c.name);
-                    Assert.IsNotNull(c.GetComponentInParent<LodgeWall>(), c.name + ": judged by the speed into it");
+                    if (c.name == TrickParkBuilder.StumpsName) Assert.IsNull(c.GetComponentInParent<LodgeWall>(), "a stump leads nobody along it");
+                    else Assert.IsNotNull(c.GetComponentInParent<LodgeWall>(), c.name + ": judged by the speed into it");
                 }
                 else
                 {
@@ -218,7 +230,7 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void EveryPost_WearsABow()
         {
-            GameObject parent = Build(70, out List<TrickParkItem> items);
+            GameObject parent = Build(Top, out List<TrickParkItem> items);
             var x = new double[2];
             var z = new double[2];
             int posts = 0;
@@ -230,7 +242,7 @@ namespace Shredsquatch.Tests.Editor
                     posts++;
                     for (int side = -1; side <= 1; side += 2)
                     {
-                        Vector3 from = Local(70, x[i] + side * TrickParkShapes.PadHalf * 0.6, 1, z[i] - 8);
+                        Vector3 from = Local(Top, x[i] + side * TrickParkShapes.PadHalf * 0.6, 1, z[i] - 8);
                         Assert.IsTrue(Physics.Raycast(from, Vector3.forward, out RaycastHit hit, 9f, ~0, QueryTriggerInteraction.Ignore), "a post to hit");
                         Assert.AreEqual(TrickParkBuilder.PadName, hit.collider.name);
                         Assert.Greater(hit.normal.x * side, 0.9f, "it turns a rider aside");
@@ -244,7 +256,7 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void BoxesAndRails_AreGrindSurfaces()
         {
-            GameObject parent = Build(71, out List<TrickParkItem> items);
+            GameObject parent = Build(Top + 1, out List<TrickParkItem> items);
             GrindSurface[] surfaces = parent.GetComponentsInChildren<GrindSurface>(true);
             Assert.AreEqual(Of(items, TrickParkItemKind.Rail).Count, surfaces.Count(s => s.IsLine));
             Assert.AreEqual(Of(items, TrickParkItemKind.Box).Count, surfaces.Count(s => !s.IsLine));
@@ -267,9 +279,47 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void EveryStump_IsASolidOfItsHeight()
+        {
+            int row = Top + 1;
+            GameObject parent = Build(row, out List<TrickParkItem> items, 1);
+            List<TrickParkItem> stumps = Of(items, TrickParkItemKind.Stump);
+            Assert.Greater(stumps.Count, 50);
+            Assert.AreEqual(stumps.Count, parent.transform.Find(TrickParkBuilder.StumpsName).GetComponents<BoxCollider>().Length);
+            foreach (TrickParkItem item in stumps)
+            {
+                var above = new Vector3((float)(item.X - ChunkSize), Ground(row)(item.X, item.Z) + 9f, (float)(item.Z - OriginZ(row)));
+                Assert.IsTrue(Physics.Raycast(above, Vector3.down, out RaycastHit hit, 12f, 1 << StructureBuilder.ObstaclesLayer, QueryTriggerInteraction.Ignore));
+                Assert.AreEqual(9f - (float)item.Height, hit.distance, 0.01f);
+            }
+        }
+
+        [Test]
+        public void TheSnowCat_IsRiddenOverItsTop_AndHasSides()
+        {
+            int row = Top + 1;
+            GameObject parent = Build(row, out List<TrickParkItem> items, 1);
+            // Its lane is the left one of the two the wedge lies between
+            TrickParkItem cat = Of(items, TrickParkItemKind.SnowCat).Single();
+            GrindSurface surface = parent.GetComponentsInChildren<GrindSurface>(true).Single(s => s.name == TrickParkBuilder.CatName);
+            Assert.AreEqual("Snow Cat", surface.DisplayName);
+            float middle = (surface.DeckStartZ + surface.DeckEndZ) * 0.5f;
+            Vector3 on = surface.transform.TransformPoint(new Vector3(0f, 5f, middle));
+            Assert.IsTrue(Physics.Raycast(on, Vector3.down, out RaycastHit hit, 9f, 1 << ParkFeatureBuilder.GroundLayer, QueryTriggerInteraction.Ignore));
+            Assert.That(5f - hit.distance, Is.InRange(1.4f, 1.8f));
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Vector3 beside = surface.transform.TransformPoint(new Vector3(side * 6f, 0.7f, middle));
+                Assert.IsTrue(Physics.Raycast(beside, surface.transform.right * -side, out hit, 8f, ~0, QueryTriggerInteraction.Ignore));
+                Assert.AreEqual(TrickParkBuilder.CatSideName, hit.collider.name);
+            }
+            Assert.Greater(cat.Length, 12);
+        }
+
+        [Test]
         public void TheHalfPipesLips_HaveTheirZones()
         {
-            GameObject parent = Build(71, out List<TrickParkItem> items);
+            GameObject parent = Build(Top + 1, out List<TrickParkItem> items);
             List<TrickParkItem> lips = Of(items, TrickParkItemKind.PipeLip);
             Assert.Greater(lips.Count, 6);
             RampZone[] zones = parent.GetComponentsInChildren<RampZone>(true).Where(z => z.name == TrickParkBuilder.PipeZoneName).ToArray();

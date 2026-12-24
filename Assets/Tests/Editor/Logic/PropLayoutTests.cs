@@ -628,6 +628,27 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void Rock_SwingsBothWays_LessEachTime_AndEndsUpright()
+        {
+            const float seconds = 0.9f, most = 16f;
+            Assert.AreEqual(0f, PropMotion.Rock(0f, seconds, most));
+            Assert.AreEqual(0f, PropMotion.Rock(seconds, seconds, most));
+            Assert.AreEqual(0f, PropMotion.Rock(1f, 0f, most));
+            float first = 0f, back = 0f, late = 0f;
+            for (float t = 0f; t < seconds; t += 0.005f)
+            {
+                float angle = PropMotion.Rock(t, seconds, most);
+                Assert.LessOrEqual(System.Math.Abs(angle), most);
+                if (t < seconds / 6f) first = System.Math.Max(first, angle);
+                else if (t < seconds / 3f) back = System.Math.Min(back, angle);
+                else if (t > seconds * 2f / 3f) late = System.Math.Max(late, System.Math.Abs(angle));
+            }
+            Assert.Greater(first, most * 0.6f, "away from the tap first");
+            Assert.Less(back, -first * 0.4f, "then back past upright");
+            Assert.Less(late, first * 0.2f, "and to rest");
+        }
+
+        [Test]
         public void Topple_GoesOverSpeedingUpThenRocksBackAndLiesStill()
         {
             Assert.AreEqual(0f, PropMotion.Topple(0f, 90f));

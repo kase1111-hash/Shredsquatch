@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using Shredsquatch.Art;
 using Shredsquatch.Player;
+using Shredsquatch.Props;
 using Shredsquatch.Tricks;
 
 namespace Shredsquatch.Terrain
@@ -20,6 +21,10 @@ namespace Shredsquatch.Terrain
     /// - a convex "ParkPad" (Rock, Obstacles, LodgeWall) before every post in a rider's way.
     /// - a takeoff zone to each kicker, along the top of each bank and along the half pipe's lips.
     /// - a GrindSurface with its slabs to each box, a grind line to each rail (GrindLineBuilder).
+    /// - the snow cat: a box's deck and ramps with a Rock "ParkCatSide" down each side of it.
+    /// - "ParkStumps" (Rock, Obstacles layer, no LodgeWall: riding into a stump is riding into a tree's
+    ///   foot): a box to each stump and snag behind the fences.
+    /// - a "ParkBonk" to each padded barrel (BonkBarrel): a trigger, solid for nobody.
     /// Lamps, flags and signs overhead have no collider: the lamps stand behind the fences. Nothing is
     /// ever tagged Tree or Rail. Every position is chunk-local.
     /// </summary>
@@ -35,6 +40,10 @@ namespace Shredsquatch.Terrain
         public const string PipeZoneName = "ParkPipeZone";
         public const string BoxName = "ParkSlideBox";
         public const string RailName = "ParkSlideRail";
+        public const string CatName = "ParkSnowCat";
+        public const string CatSideName = "ParkCatSide";
+        public const string StumpsName = "ParkStumps";
+        public const string BonkName = "ParkBonk";
 
         /// <summary>A fence's solid reaches this high over its snow (a full jump off the snow rises 3 m) and is this thick (m).</summary>
         public const float FenceHeight = 4.6f, FenceThickness = (float)TrickParkLayout.FenceThickness;
@@ -63,7 +72,8 @@ namespace Shredsquatch.Terrain
             internal Func<double, double, float> Ground;
             internal double OriginX, OriginZ;
             internal ParkMaterials Materials;
-            internal GameObject FenceLeft, FenceRight;
+            internal Material Plain;
+            internal GameObject FenceLeft, FenceRight, Stumps;
             internal readonly List<Piece> Work = new List<Piece>();
             internal int Next;
 
@@ -85,10 +95,11 @@ namespace Shredsquatch.Terrain
         /// The chunk's holders under parent (a TerrainChunk adopts them) with their mesh colliders, and
         /// the list of the rest for AddPending. items are the chunk's own (TrickParkLayout.ItemsInRect)
         /// and must not change until it is Done; ground gives the snow's height (chunk-local) at a course x
-        /// and z. originX and originZ are the chunk's centre (course m).
+        /// and z. originX and originZ are the chunk's centre (course m); plain is a lit material the barrels'
+        /// own are made from.
         /// </summary>
         public static ParkSolids BuildChunkSolids(Transform parent, IReadOnlyList<TrickParkItem> items, double originX, double originZ,
-            Func<double, double, float> ground, ParkMaterials materials)
+            Func<double, double, float> ground, ParkMaterials materials, Material plain = null)
         {
             var solids = new ParkSolids
             {
@@ -97,7 +108,8 @@ namespace Shredsquatch.Terrain
                 Ground = ground,
                 OriginX = originX,
                 OriginZ = originZ,
-                Materials = materials
+                Materials = materials,
+                Plain = plain
             };
 
             try
@@ -147,8 +159,8 @@ namespace Shredsquatch.Terrain
         }
 
         /// <summary>
-        /// Adds up to budget of the chunk's pieces (a fence panel's box, a pad, a takeoff zone, a box or a
-        /// rail); returns how many it added. Nothing once Done or when the chunk is gone.
+        /// Adds up to budget of the chunk's pieces (a fence panel's box, a pad, a takeoff zone, a box, a
+        /// rail, a stump or a barrel); returns how many it added. Nothing once Done or when the chunk is gone.
         /// </summary>
         public static int AddPending(ParkSolids solids, int budget)
         {
@@ -234,7 +246,10 @@ namespace Shredsquatch.Terrain
                 case TrickParkItemKind.Gate:
                 case TrickParkItemKind.Arrows: AddPad(s, item, part); break;
                 case TrickParkItemKind.Kicker: AddKickerZone(s, item); break;
-                case TrickParkItemKind.Box: AddBox(s, item); break;
+                case TrickParkItemKind.Box:
+                case TrickParkItemKind.SnowCat: AddBox(s, item); break;
+                case TrickParkItemKind.Stump: AddStump(s, item); break;
+                case TrickParkItemKind.Bonk: AddBonk(s, item); break;
                 case TrickParkItemKind.Rail: AddRail(s, item); break;
                 case TrickParkItemKind.PipeLip: AddPipeZone(s, item); break;
                 case TrickParkItemKind.Wallride: AddBankZone(s, item, item.Side, part); break;
@@ -386,19 +401,27 @@ namespace Shredsquatch.Terrain
                 new Vector3(0f, 0.5f, 0f), new Vector3(12f, 7f, (float)item.Length));
         }
 
-        private static readonly RailType[] BoxTypes = { RailType.FunBox, RailType.FlatBox, RailType.DownBox };
+        // By TrickParkShapes' box shapes: what each grinds as, and what the HUD calls it (null: the type's own name)
+        private static readonly RailType[] BoxTypes =
+        {
+            RailType.FunBox, RailType.FlatBox, RailType.DownBox, RailType.FunBox, RailType.FlatBox, RailType.FlatBox
+        };
+        private static readonly string[] BoxNames = { null, null, null, "Wedding Cake", "Long Box", "Snow Cat" };
 
-        // A slide box: its surface on the root, a deck and two wings to each piece of its profile
+        // A slide box: its surface on the root, a deck and two wings to each piece of its profile. The snow cat is one
+        // with its own upright sides where it stands between its ramps
         private static void AddBox(ParkSolids s, in TrickParkItem item)
         {
             TrickParkShapes.BoxSeat(item, s.OriginX, s.OriginZ, s.Ground, out Vec3 at, out float pitch);
-            var root = new GameObject(BoxName);
+            bool cat = item.Kind == TrickParkItemKind.SnowCat;
+            var root = new GameObject(cat ? CatName : BoxName);
             root.layer = ParkFeatureBuilder.GroundLayer;
             Adopt(s.Parent, root, V(at), Quaternion.Euler(pitch, 0f, 0f));
 
-            float half = (float)TrickParkShapes.BoxHalfWidth;
+            float half = (float)TrickParkShapes.BoxHalf(item.Size);
             GrindSurface surface = root.AddComponent<GrindSurface>();
             surface.Type = BoxTypes[item.Size];
+            surface.DisplayName = BoxNames[item.Size];
             TrickParkShapes.BoxDeck(item.Size, out surface.DeckStartZ, out surface.DeckEndZ);
             surface.DeckHalfWidth = half;
 
@@ -411,6 +434,11 @@ namespace Shredsquatch.Terrain
                 float length = along.magnitude, top = Mathf.Max(y0, y1);
 
                 AddSlab(root.transform, "Deck" + i, start + Vector3.left * half, along / length, length, Vector3.right, 2f * half, top + 0.5f);
+                if (cat && i == TrickParkShapes.CatBody)
+                {
+                    for (int side = -1; side <= 1; side += 2) AddCatSide(root.transform, side * half, z0, z1, top);
+                    continue;
+                }
                 for (int side = 1; side >= -1; side -= 2)
                 {
                     // Sized so that its outer edge ends under the snow
@@ -420,6 +448,39 @@ namespace Shredsquatch.Terrain
                         across, (top + 0.35f) / Mathf.Abs(across.y) + 0.1f, 0.3f);
                 }
             }
+        }
+
+        // One side of the snow cat, a hair outside its deck's own edge and a hand under its top: nobody rides on it
+        private static void AddCatSide(Transform root, float x, float z0, float z1, float top)
+        {
+            var go = new GameObject(CatSideName);
+            go.transform.SetParent(root, false);
+            MakeWall(go);
+            const float thick = 0.4f, proud = 0.04f, below = 0.12f;
+            BoxCollider box = go.AddComponent<BoxCollider>();
+            box.size = new Vector3(thick, top - below + Footing, z1 - z0);
+            box.center = new Vector3(x + Mathf.Sign(x) * (proud - thick * 0.5f), (top - below - Footing) * 0.5f, (z0 + z1) * 0.5f);
+        }
+
+        // A box inside the trunk's own round, on one holder a chunk: Rock without a LodgeWall, for a stump does not
+        // lead a rider along it as a fence does
+        private static void AddStump(ParkSolids s, in TrickParkItem item)
+        {
+            if (s.Stumps == null)
+            {
+                s.Stumps = new GameObject(StumpsName) { layer = StructureBuilder.ObstaclesLayer, tag = "Rock" };
+                Adopt(s.Parent, s.Stumps, Vector3.zero, Quaternion.identity);
+            }
+            float width = (float)item.Half * 1.8f, tall = (float)item.Height;
+            BoxCollider box = s.Stumps.AddComponent<BoxCollider>();
+            box.size = new Vector3(width, tall + Footing, width);
+            box.center = new Vector3((float)(item.X - s.OriginX), s.Ground(item.X, item.Z) + (tall - Footing) * 0.5f, (float)(item.Z - s.OriginZ));
+        }
+
+        private static void AddBonk(ParkSolids s, in TrickParkItem item)
+        {
+            GameObject bonk = BonkBarrel.Build(BonkName, s.Plain);
+            Adopt(s.Parent, bonk, new Vector3((float)(item.X - s.OriginX), s.Ground(item.X, item.Z), (float)(item.Z - s.OriginZ)), Quaternion.identity);
         }
 
         // A box collider whose top face starts at corner and runs along one way and across the other (unit, square to each other)

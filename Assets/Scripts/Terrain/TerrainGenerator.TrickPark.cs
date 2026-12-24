@@ -165,7 +165,7 @@ namespace Shredsquatch.Terrain
                 if (work.Solids == null)
                 {
                     work.Solids = TrickParkBuilder.BuildChunkSolids(work.Chunk.transform, work.Items, work.OriginX, work.OriginZ,
-                        work.Ground, GetParkMaterials());
+                        work.Ground, GetParkMaterials(), PlainMaterial);
                     _trickParkMeshes[work.Chunk] = work.Solids.Meshes;
                 }
                 else

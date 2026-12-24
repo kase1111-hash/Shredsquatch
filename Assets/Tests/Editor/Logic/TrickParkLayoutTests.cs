@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
+using Shredsquatch.Art;
 using Shredsquatch.Player;
 using Shredsquatch.Terrain;
 
@@ -11,7 +12,7 @@ namespace Shredsquatch.Tests.Editor
     /// The trick park above the lodge: every lane of every cycle has the same one, everything in it stands
     /// inside its fences, the fences lead whoever rides straight down to the lodge's forecourt, the ground
     /// always falls, and each kicker of the jump line lands a rider at 60 to 100 km/h on its landing with
-    /// time left for the next.
+    /// time left for the next. Behind the fences a field of stumps: slowly there is a way through it, fast there is none.
     /// </summary>
     [TestFixture]
     public class TrickParkLayoutTests
@@ -68,7 +69,7 @@ namespace Shredsquatch.Tests.Editor
             }
             Assert.AreEqual(coins.Count, parts.Count);
             Assert.Greater(coins.Count, 60, "two lanes' worth");
-            Assert.AreEqual(2, rails.Count, "one steel pipe a lane");
+            Assert.AreEqual(2 * TrickParkLayout.LongRailCount, rails.Count, "each of them once a lane");
         }
 
         [Test]
@@ -246,6 +247,11 @@ namespace Shredsquatch.Tests.Editor
                 double v = item.Z - start;
                 if (item.Kind == TrickParkItemKind.Fence || item.Kind == TrickParkItemKind.Arrows) continue;
                 double room = TrickParkLayout.FenceHalf(v + item.Length) - Math.Abs(item.X);
+                if (item.Kind == TrickParkItemKind.Stump)
+                {
+                    Assert.LessOrEqual(room, -TrickParkLayout.SnagClear + 1e-6, $"a stump at x {item.X}, v {v}: behind the fence");
+                    continue;
+                }
                 if (item.Kind == TrickParkItemKind.Lamp)
                 {
                     Assert.That(TrickParkLayout.FenceHalf(v) - Math.Abs(item.X), Is.InRange(-2.0, -0.6), "a lamp stands behind the fence");
@@ -272,10 +278,11 @@ namespace Shredsquatch.Tests.Editor
         public void RailsAndBoxes_LeaveTimeForTheNext()
         {
             double start = TrickParkScene.Start(0);
-            foreach (double x in new[] { TrickParkLayout.RailX, TrickParkLayout.SecondRailX })
+            foreach (double x in new[] { TrickParkLayout.RailX, TrickParkLayout.SecondRailX, TrickParkLayout.OuterLeftX, TrickParkLayout.OuterRightX })
             {
                 var line = new TrickParkScene(42).Lane()
-                    .Where(i => i.X == x && (i.Kind == TrickParkItemKind.Box || i.Kind == TrickParkItemKind.Rail)).OrderBy(i => i.Z).ToList();
+                    .Where(i => i.X == x && (i.Kind == TrickParkItemKind.Box || i.Kind == TrickParkItemKind.Rail || i.Kind == TrickParkItemKind.SnowCat)).OrderBy(i => i.Z).ToList();
+                Assert.GreaterOrEqual(line.Count, 2, $"the line at x {x}");
                 for (int i = 0; i + 1 < line.Count; i++)
                 {
                     double gap = line[i + 1].Z - line[i].Z - line[i].Length;
@@ -283,14 +290,348 @@ namespace Shredsquatch.Tests.Editor
                 }
             }
 
-            var pipe = new List<RailLineSpec>();
-            TrickParkLayout.RailLines(42, new TerrainFeatureSettings(), -100, start, 100, start + Length, pipe);
-            Assert.AreEqual(1, pipe.Count);
-            Assert.AreEqual(RailLineLook.Pipe, pipe[0].Look);
-            int last = pipe[0].X.Length - 1;
-            double dx = pipe[0].X[last] - pipe[0].X[0], dz = pipe[0].Z[last] - pipe[0].Z[0];
-            Assert.AreEqual(100, Math.Sqrt(dx * dx + dz * dz), 1.0, "a hundred metres of steel");
-            Assert.Greater(TrickParkLayout.FenceHalf(pipe[0].Z[last] - start) - Math.Abs(pipe[0].X[last]), 20, "it ends inside the fences");
+        }
+
+        [Test]
+        public void FiveLongRails_StandClearOfEverything_AndEndWellInsideTheFences()
+        {
+            double start = TrickParkScene.Start(0);
+            var rails = new List<RailLineSpec>();
+            TrickParkLayout.RailLines(42, new TerrainFeatureSettings(), -256, start, 256, start + Length, rails);
+            Assert.AreEqual(5, rails.Count);
+            Assert.GreaterOrEqual(rails.Select(r => r.Look).Distinct().Count(), 4, "not all of one make");
+            List<TrickParkItem> lane = new TrickParkScene(42).Lane();
+            foreach (RailLineSpec rail in rails)
+            {
+                int last = rail.X.Length - 1;
+                double dx = rail.X[last] - rail.X[0], dz = rail.Z[last] - rail.Z[0];
+                double length = Math.Sqrt(dx * dx + dz * dz);
+                Assert.That(length, Is.InRange(80, 122), "a long rail");
+                Assert.Less(Math.Atan2(Math.Abs(dx), dz) * 180 / Math.PI, 13, "down the slope");
+                Assert.Greater(TrickParkLayout.FenceHalf(rail.Z[last] - start) - Math.Abs(rail.X[last]), 20, "it ends inside the fences");
+
+                // 14 m to ride onto it and 30 m to ride away on, straight on from both ends
+                for (double t = -14; t <= length + 30; t += 0.5)
+                {
+                    double x = rail.X[0] + dx * t / length, z = rail.Z[0] + dz * t / length;
+                    Assert.Greater(TrickParkLayout.FenceHalf(z - start) - Math.Abs(x), 12, $"{rail.Look} at v {z - start:F0}: the fence");
+                    foreach (TrickParkItem item in lane)
+                    {
+                        if (item.Kind != TrickParkItemKind.Kicker && item.Kind != TrickParkItemKind.Box && item.Kind != TrickParkItemKind.Rail
+                            && item.Kind != TrickParkItemKind.SnowCat && item.Kind != TrickParkItemKind.Spine && item.Kind != TrickParkItemKind.Wallride) continue;
+                        double oz = Math.Max(0, Math.Max(item.Z - z, z - item.Z - item.Length)), ox = item.X - x;
+                        Assert.Greater(Math.Sqrt(ox * ox + oz * oz), 10, $"{rail.Look} at v {z - start:F0}: {item.Kind} at x {item.X}, v {item.Z - start}");
+                    }
+                    foreach (RailLineSpec other in rails)
+                    {
+                        if (other.X[0] == rail.X[0] && other.Z[0] == rail.Z[0]) continue;
+                        // On from one onto the next is meant, with a second to do it in: only beside each other they keep apart
+                        double s = (z - other.Z[0]) / (other.Z[1] - other.Z[0]);
+                        if (s < 0 || s > 1 || t > length || t < 0) continue;
+                        Assert.Greater(Math.Abs(other.X[0] + (other.X[1] - other.X[0]) * s - x), 15, $"{rail.Look} and {other.Look} at v {z - start:F0}");
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public void ThereIsMoreToPlayOn()
+        {
+            List<TrickParkItem> lane = new TrickParkScene(42).Lane();
+            foreach (int shape in new[] { TrickParkShapes.StairRail, TrickParkShapes.UpRail })
+            {
+                Assert.AreEqual(1, lane.Count(i => i.Kind == TrickParkItemKind.Rail && i.Size == shape), "rail " + shape);
+            }
+            foreach (int shape in new[] { TrickParkShapes.CakeBox, TrickParkShapes.FlatBox })
+            {
+                Assert.AreEqual(1, lane.Count(i => i.Kind == TrickParkItemKind.Box && i.Size == shape), "box " + shape);
+            }
+            Assert.AreEqual(1, lane.Count(i => i.Kind == TrickParkItemKind.SnowCat));
+
+            // The barrels: off the way of whoever pops off a lip, and out of the riders' own lanes beside the jumps
+            List<TrickParkItem> barrels = lane.Where(i => i.Kind == TrickParkItemKind.Bonk).ToList();
+            Assert.That(barrels.Count, Is.InRange(6, 10));
+            foreach (TrickParkItem b in barrels)
+            {
+                Assert.Greater(Math.Abs(Math.Abs(b.X) - NpcZonesLane) - TrickParkShapes.BonkReach, 3, "not where the other riders ride");
+            }
+        }
+
+        private const double NpcZonesLane = Shredsquatch.Npc.NpcZones.ParkLane;
+
+        // ---- Behind the fences ---------------------------------------------------------------
+
+        // The stumps between two lanes, w metres right of the line halfway between them and v into the park
+        private static List<(double w, double v, double r, double h)> Wedge(double from, double to)
+        {
+            double start = TrickParkScene.Start(0);
+            var items = new List<TrickParkItem>();
+            TrickParkLayout.ItemsInRect(42, new TerrainFeatureSettings(), 0, start + from, 512, start + to, items);
+            return items.Where(i => i.Kind == TrickParkItemKind.Stump).Select(i => (i.X - 256, i.Z - start, i.Half, i.Height)).ToList();
+        }
+
+        private const double FieldEnd = TrickParkLayout.StumpTop + (TrickParkLayout.StumpRows - 1) * TrickParkLayout.StumpRow;
+
+        [Test]
+        public void TheStumps_AreSeenFromAfar_AndStandInNobodysWayInside()
+        {
+            var stumps = Wedge(0, Length);
+            TestContext.WriteLine($"{stumps.Count} stumps between two lanes, {Wedge(0, FieldEnd + 5).Count} of them in the field");
+            Assert.Greater(stumps.Count, 180);
+            Assert.That(stumps.Count(s => s.h > 3.5), Is.InRange(stumps.Count / 5, stumps.Count / 2), "snags among them");
+            foreach (var (w, v, r, h) in stumps)
+            {
+                // Dark and as big as this it is seen ten seconds ahead, and nothing stands before it for the last one:
+                // the rows are 9 m apart with gaps, and only a snag is taller than a rider
+                Assert.GreaterOrEqual(r, 0.4);
+                Assert.LessOrEqual(r, TrickParkLayout.StumpWidest);
+                Assert.IsTrue(h >= 0.6 && h <= 1.15 || h > TrickParkArt.FenceTop, $"{h} m: under a hop, or over the fence for whoever is inside");
+                double behind = 256 - Math.Abs(w) - TrickParkLayout.FenceHalf(v);
+                Assert.Greater(behind, h > 3.5 ? TrickParkLayout.SnagClear - 0.5 : TrickParkLayout.StumpClear - 1e-6, "room behind the fence");
+                Assert.Less(v, 396, "none among the crest's trees");
+            }
+            foreach (TrickParkItem lamp in new TrickParkScene(42).Lane().Where(i => i.Kind == TrickParkItemKind.Lamp))
+            {
+                double w = lamp.X > 0 ? lamp.X - 256 : lamp.X + 256, v = lamp.Z - TrickParkScene.Start(0);
+                Assert.IsFalse(stumps.Any(s => Math.Abs(s.w - w) < 1.5 && Math.Abs(s.v - v) < 1.5), "a stump in a lamp's foot, v " + v);
+            }
+        }
+
+        [TestCase(1)]
+        [TestCase(7)]
+        [TestCase(42)]
+        [TestCase(2026)]
+        public void NoFoldOfTheSnow_HidesAStump(int seed)
+        {
+            // Whatever a rider would run into first has nothing standing before it. The snow may not hide it either: from
+            // a second and more uphill at 100 km/h, whichever way they come, its upper half is over the snow between
+            var scene = new TrickParkScene(seed);
+            double start = TrickParkScene.Start(0);
+            foreach (var (w, v, r, h) in Wedge(0, Length))
+            {
+                double x = 256 + w, z = start + v, sight = scene.Snow(x, z) + h * 0.5;
+                foreach (double away in new[] { 28.0, 40 })
+                {
+                    foreach (double slope in new[] { -0.4, 0, 0.4 })
+                    {
+                        double ex = x - slope * away, ez = z - away;
+                        if (ez < start + 5 || Math.Abs(ex - 256) > 256 - TrickParkLayout.FenceHalf(ez - start)) continue;
+                        double eye = scene.Snow(ex, ez) + 1.6;
+                        for (double t = 0.05; t < 0.97; t += 0.03)
+                        {
+                            Assert.Less(scene.Snow(ex + (x - ex) * t, ez + (z - ez) * t), eye + (sight - eye) * t, $"the stump at w {w:F0}, v {v:F0} from {away} m");
+                        }
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public void TheStumps_AreTheSame_FromEitherLane()
+        {
+            // Both sides of the wedge are laid from one plan: nothing twice, nothing missing in the middle
+            var stumps = Wedge(0, Length);
+            for (int i = 0; i < stumps.Count; i++)
+            {
+                for (int j = i + 1; j < stumps.Count; j++)
+                {
+                    double dw = stumps[i].w - stumps[j].w, dv = stumps[i].v - stumps[j].v;
+                    Assert.Greater(Math.Sqrt(dw * dw + dv * dv), stumps[i].r + stumps[j].r, $"two in one place, v {stumps[i].v:F0}");
+                }
+            }
+        }
+
+        [Test]
+        public void EveryRowOfStumps_LeavesAWay()
+        {
+            for (int row = 1; row < TrickParkLayout.StumpRows; row++)
+            {
+                double v = TrickParkLayout.StumpTop + row * TrickParkLayout.StumpRow;
+                double edge = 256 - TrickParkLayout.FenceHalf(v) - TrickParkLayout.FenceThickness;
+                var line = Wedge(v - 3, v + 3).OrderBy(s => s.w).ToList();
+                double widest = 0, last = -edge;
+                int ways = 0;
+                foreach (var s in line)
+                {
+                    double gap = s.w - s.r - last;
+                    if (gap >= 4) ways++;
+                    // (but for the snags close to the fence, which have a neighbour)
+                    bool close = edge - Math.Abs(s.w) < 2.6, first = last < -edge + 3;
+                    if (!close && !first) Assert.GreaterOrEqual(gap, 3.99, $"v {v}: between any two");
+                    widest = Math.Max(widest, gap);
+                    last = s.w + s.r;
+                }
+                Assert.GreaterOrEqual(ways, Math.Max(1, (int)(edge / 8)), $"v {v}: four metres wide in many places");
+                Assert.Less(widest, 11, $"v {v}: but no gate");
+            }
+        }
+
+        // Whether a rider half a metre wide who starts at (w, v) with a slope of w a metre of v rides through the field
+        private static bool Through(List<(double w, double v, double r, double h)> stumps, double w, double v, double slope)
+        {
+            foreach (var s in stumps)
+            {
+                if (s.v < v) continue;
+                double off = (s.w - w - slope * (s.v - v)) / Math.Sqrt(1 + slope * slope);
+                if (Math.Abs(off) < s.r * 0.9 + 0.5) return false;
+            }
+            double end = w + slope * (FieldEnd - v);
+            return Math.Abs(end) < 256 - TrickParkLayout.FenceHalf(FieldEnd) - 1;
+        }
+
+        [Test]
+        public void NobodyBlastsThroughTheStumps()
+        {
+            var stumps = Wedge(0, FieldEnd + 4);
+            int tried = 0, through = 0;
+            foreach (double v in new[] { 20.0, 40, 60, 80 })
+            {
+                double edge = 256 - TrickParkLayout.FenceHalf(v) - 1;
+                for (double w = -edge; w <= edge; w += 0.5)
+                {
+                    for (double slope = -0.45; slope <= 0.45; slope += 0.03)
+                    {
+                        double end = w + slope * (FieldEnd - v);
+                        if (Math.Abs(end) > 256 - TrickParkLayout.FenceHalf(FieldEnd) - 1) continue;
+                        tried++;
+                        if (Through(stumps, w, v, slope)) through++;
+                    }
+                }
+            }
+            TestContext.WriteLine($"{through} of {tried} straight lines come through");
+            Assert.LessOrEqual(through, tried * 0.04, "with closed eyes one in twenty-five at the most");
+        }
+
+        // A good rider in the field: sees a second and a third ahead, rides pairs of headings in the head and takes the
+        // clearest, a quarter of a second late and a little off
+        private static bool Weaves(List<(double w, double v, double r, double h)> stumps, double kmh, double w, double v, Random random)
+        {
+            const double delay = 0.25, turn = 1.2, dt = 1 / 60.0;
+            double speed = kmh / 3.6, see = Math.Max(24, speed * 1.3), heading = 0, want = 0, plan = 0, next = 0;
+            var decided = new Queue<(double at, double heading)>();
+            var near = new (double w, double v, double r, double h)[0];
+            for (double time = 0; v < FieldEnd; time += dt)
+            {
+                if (time >= next)
+                {
+                    next += 0.15;
+                    near = stumps.Where(s => s.v > v - 3 && s.v < v + see && Math.Abs(s.w - w) < see * 0.8 + 2).ToArray();
+                    double best = double.MinValue, take = plan;
+                    for (int i = -1; i <= 16; i++)
+                    {
+                        double first = i < 0 ? plan : -0.8 + 0.1 * i;
+                        for (int j = -2; j <= 2; j++)
+                        {
+                            double second = first + j * 0.35;
+                            if (Math.Abs(second) > 0.9) continue;
+                            double far = Look(near, w, v, heading, want, first, second, speed, see, out double margin);
+                            double worth = far + Math.Min(margin, 1.2) * 4 - Math.Abs(first - plan) - 0.7 * Math.Abs(first) - 0.3 * Math.Abs(second - first);
+                            if (worth <= best) continue;
+                            best = worth;
+                            take = first;
+                        }
+                    }
+                    plan = take;
+                    decided.Enqueue((time + delay, plan + (random.NextDouble() + random.NextDouble() - 1) * 0.08));
+                }
+                while (decided.Count > 0 && decided.Peek().at <= time) want = decided.Dequeue().heading;
+                heading += Math.Max(-turn * dt, Math.Min(turn * dt, want - heading));
+                w += Math.Sin(heading) * speed * dt;
+                v += Math.Cos(heading) * speed * dt;
+                double edge = 256 - TrickParkLayout.FenceHalf(v) - 1;
+                w = Math.Max(-edge, Math.Min(edge, w));
+                foreach (var s in near)
+                {
+                    double reach = s.r * 0.9 + 0.5;
+                    if ((s.w - w) * (s.w - w) + (s.v - v) * (s.v - v) < reach * reach) return false;
+                }
+            }
+            return true;
+
+            static double Look((double w, double v, double r, double h)[] stumps, double w, double v, double heading, double want,
+                double first, double second, double speed, double see, out double margin)
+            {
+                double step = Math.Min(0.1, 1 / speed), time = 0;
+                margin = 9;
+                for (double gone = 0; gone < see - 3; gone += speed * step, time += step)
+                {
+                    double to = time < delay ? want : gone < delay * speed + see * 0.45 ? first : second;
+                    heading += Math.Max(-turn * step, Math.Min(turn * step, to - heading));
+                    w += Math.Sin(heading) * speed * step;
+                    v += Math.Cos(heading) * speed * step;
+                    if (Math.Abs(w) > 256 - TrickParkLayout.FenceHalf(v) - 1.1) return gone * 0.8;
+                    foreach (var s in stumps)
+                    {
+                        if (Math.Abs(s.v - v) > 3 || Math.Abs(s.w - w) > 3) continue;
+                        double clear = Math.Sqrt((s.w - w) * (s.w - w) + (s.v - v) * (s.v - v)) - s.r * 0.9 - 0.5;
+                        if (clear < 0.1) return gone;
+                        margin = Math.Min(margin, clear);
+                    }
+                }
+                return see;
+            }
+        }
+
+        [Test]
+        public void SlowlyThereIsAWayThroughTheStumps_AtFullSpeedSeldom()
+        {
+            var stumps = Wedge(0, FieldEnd + 4);
+            var share = new Dictionary<int, double>();
+            foreach (int kmh in new[] { 30, 45, 110 })
+            {
+                var random = new Random(5);
+                const int rides = 30;
+                int through = 0;
+                for (int i = 0; i < rides; i++)
+                {
+                    double v, w;
+                    do
+                    {
+                        v = 35 + 35 * random.NextDouble();
+                        w = (random.NextDouble() * 2 - 1) * (256 - TrickParkLayout.FenceHalf(v) - 4);
+                    }
+                    while (stumps.Any(s => Math.Abs(s.w - w) < 3 && s.v > v - 2 && s.v < v + 15));
+                    if (Weaves(stumps, kmh, w, v, random)) through++;
+                }
+                share[kmh] = through / (double)rides;
+                TestContext.WriteLine($"{kmh} km/h: {share[kmh]:P0} of good riders come through the field");
+            }
+            Assert.GreaterOrEqual(share[30], 0.95);
+            Assert.GreaterOrEqual(share[45], 0.7);
+            Assert.LessOrEqual(share[110], 0.4);
+        }
+
+        [Test]
+        public void TheStumps_KeepOthersClear()
+        {
+            var s = new TerrainFeatureSettings();
+            double start = TrickParkScene.Start(0);
+            foreach (var (w, v, r, h) in Wedge(0, Length))
+            {
+                foreach (double x in new[] { 256 + w, 256 + w - 512 })
+                {
+                    Assert.IsTrue(TrickParkLayout.IsReserved(42, s, x, start + v), "nothing else is laid there");
+                    Assert.IsTrue(TrickParkLayout.BlocksRider(42, s, x, start + v), "nobody gets up in one");
+                    Assert.IsTrue(TrickParkLayout.BlocksStump(42, s, x + r + 0.4, start + v, 0.5), "a boulder breaks on it");
+
+                    // The Sasquatch goes round it, and is on its way again past it
+                    Assert.IsTrue(TrickParkLayout.TryWayRound(42, s, x + 0.1, start + v - 4, x + 0.1, start + v + 4, out double wx, out double wz));
+                    Assert.IsFalse(TrickParkLayout.BlocksStump(42, s, wx, wz, 0.8), $"a free place, v {v}");
+                    Assert.AreEqual(start + v, wz, 3.0);
+                    Assert.AreEqual(x, wx, 4.0);
+                }
+            }
+            Assert.IsFalse(TrickParkLayout.BlocksStump(42, s, 0, start + 100, 1), "not inside the park");
+            Assert.IsFalse(TrickParkLayout.TryWayRound(42, s, 0, start + 100, 0, start + 180, out _, out _));
+            Assert.IsFalse(TrickParkLayout.BlocksStump(42, null, 256, start + 100, 50));
+
+            // Whoever fell among them gets up close by
+            for (double v = 60; v < FieldEnd; v += 7)
+            {
+                bool free = false;
+                for (double x = 250; x <= 262 && !free; x += 1) free = !TrickParkLayout.BlocksRider(42, s, x, start + v);
+                Assert.IsTrue(free, $"v {v}");
+            }
         }
 
         // ---- The ground -----------------------------------------------------------------------
@@ -437,6 +778,7 @@ namespace Shredsquatch.Tests.Editor
                 Assert.IsTrue(TrickParkLayout.Blocks(42, s, item.X, item.Z), $"{item.Kind} at v {item.Z - start}: nobody is put down on it");
             }
             Assert.IsFalse(TrickParkLayout.IsReserved(42, s, 200, start + 700), "the slope behind the fences keeps its trees");
+            Assert.IsFalse(TrickParkLayout.IsReserved(42, s, 256, start + 213), "and between the thin rows of stumps");
             Assert.IsTrue(TrickParkLayout.BlocksPark(42, s, 0, start - 30), "and no kicker above lands in the arch");
 
             // There is always somewhere to put a rider down
@@ -454,13 +796,44 @@ namespace Shredsquatch.Tests.Editor
             double start = TrickParkScene.Start(0);
             var coins = new List<TrickParkCoin>();
             TrickParkLayout.CoinsInRect(42, new TerrainFeatureSettings(), -256, start, 256, start + Length, coins);
-            int air = coins.Count(c => c.X == TrickParkLayout.JumpX), pipe = coins.Count(c => c.X != TrickParkLayout.JumpX);
+            int air = coins.Count(c => c.X == TrickParkLayout.JumpX);
+            int pipe = coins.Count(c => Math.Abs(c.X - TrickParkLayout.PipeX) < TrickParkLayout.PipeLip && c.Lift == 0);
             Assert.AreEqual(TrickParkLayout.JumpCount * TrickParkLayout.ArcCoins, air);
             Assert.GreaterOrEqual(pipe, 15);
+            foreach (TrickParkCoin c in coins.Where(c => c.X == TrickParkLayout.JumpX)) Assert.That(c.Lift, Is.InRange(1.0, 12.0));
+        }
+
+        [Test]
+        public void Coins_LeadToTheOuterLines_AndAlongTheLongRails()
+        {
+            var s = new TerrainFeatureSettings();
+            double start = TrickParkScene.Start(0);
+            var coins = new List<TrickParkCoin>();
+            TrickParkLayout.CoinsInRect(42, s, -256, start, 256, start + Length, coins);
+            foreach (double x in new[] { TrickParkLayout.OuterLeftX, TrickParkLayout.OuterRightX })
+            {
+                Assert.GreaterOrEqual(coins.Count(c => Math.Abs(c.X - x) < 3 && c.Z - start < 250 && c.Z - start > 200), 4, "a trail to its head");
+                Assert.GreaterOrEqual(coins.Count(c => Math.Abs(c.X - x) < 3 && c.Z - start > 280), 4, "and on along it");
+            }
+            var rails = new List<RailLineSpec>();
+            TrickParkLayout.RailLines(42, s, -256, start, 256, start + Length, rails);
+            int along = 0;
+            foreach (RailLineSpec rail in rails)
+            {
+                foreach (TrickParkCoin c in coins.Where(c => c.Z > rail.Z[0] && c.Z < rail.Z[1]))
+                {
+                    double x = rail.X[0] + (rail.X[1] - rail.X[0]) * (c.Z - rail.Z[0]) / (rail.Z[1] - rail.Z[0]);
+                    if (Math.Abs(c.X - x) > 0.5) continue;
+                    along++;
+                    Assert.AreEqual(RailLineLooks.Height(rail.Look), c.Lift, 0.01, "at the height it is ridden");
+                }
+            }
+            Assert.AreEqual(4 * TrickParkLayout.LongRailCoins, along);
             foreach (TrickParkCoin c in coins)
             {
-                if (c.X == TrickParkLayout.JumpX) Assert.That(c.Lift, Is.InRange(1.0, 12.0));
-                else Assert.Less(Math.Abs(c.X - TrickParkLayout.PipeX), TrickParkLayout.PipeLip, "between the lips");
+                Assert.Greater(TrickParkLayout.FenceHalf(c.Z - start) - Math.Abs(c.X), 8, "all between the fences");
+                // None in a solid: only over one
+                if (c.Lift == 0) Assert.IsFalse(TrickParkLayout.BlocksRider(42, s, c.X, c.Z), $"x {c.X}, v {c.Z - start}");
             }
         }
 
