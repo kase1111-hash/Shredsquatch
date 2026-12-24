@@ -58,7 +58,12 @@ namespace Shredsquatch.Tests.Editor
                 Assert.IsTrue(_cache.TryGet(look, null, out Mesh again, out Material same));
                 Assert.AreSame(mesh, again);
                 Assert.AreSame(material, same);
+
+                // Only Santa and his elves have some light of their own, in their own colours
+                Assert.AreEqual(PersonLooks.IsLampLit(look), material.IsKeywordEnabled("_EMISSION"), "look " + look);
+                if (PersonLooks.IsLampLit(look)) Assert.AreSame(palette, material.GetTexture("_EmissionMap"));
             }
+            Assert.IsTrue(PersonLooks.IsLampLit(PersonLooks.Santa) && !PersonLooks.IsLampLit(PersonLooks.Santa - 1));
             Assert.AreEqual((int)PersonTone.Skin, PersonBodyCache.ToneOf("Skin"));
 
             Assert.IsTrue(_cache.TryGet(0, null, out Mesh first, out Material worn));

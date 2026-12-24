@@ -244,7 +244,7 @@ namespace Shredsquatch.Tests.Editor
                     Assert.AreEqual(1, HikerLayout.Join(Ask(seed, his.X - 30, his.Z - 30, his.X + 30, his.Z + 30), street), who);
                 }
             }
-            Assert.GreaterOrEqual(kinds.Count, 3, "the town, the lake and the lodge");
+            Assert.GreaterOrEqual(kinds.Count, 4, "the town, the light show, the lake and the lodge");
             Assert.Greater(crowds, 30);
             Assert.Greater(company, (crowds - alone) * 3 / 4, "where there is a crowd he is in it");
         }
@@ -254,6 +254,7 @@ namespace Shredsquatch.Tests.Editor
             var people = new List<PersonSpot>();
             if (section == CourseSection.Town) TownPeopleLayout.SpotsInRect(seed, near.X - 30, near.Z - 60, near.X + 30, near.Z + 60, people);
             else if (section == CourseSection.Lake) LakeLayout.Fishers(seed, near.X - 60, near.Z - 60, near.X + 60, near.Z + 60, true, people);
+            else if (section == CourseSection.LightShow) LightShowLayout.PeopleInRect(seed, near.X - 30, near.Z - 60, near.X + 30, near.Z + 60, true, people);
             else if (section == CourseSection.Lodge) LodgePeopleLayout.Spots(LodgeLayout.PlanAt(seed, CourseMap.CycleOf(near.Z), (int)Math.Round(CourseMap.LodgeLane(near.X) / CourseMap.LodgeLanePitch)), people);
             return people;
         }

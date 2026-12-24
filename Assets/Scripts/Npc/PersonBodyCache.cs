@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using Shredsquatch.Art;
 using Shredsquatch.Procedural;
+using Shredsquatch.Terrain;
 
 namespace Shredsquatch.Npc
 {
@@ -21,6 +22,7 @@ namespace Shredsquatch.Npc
         private readonly System.Func<int, int> _shapeOf;
         private readonly System.Func<int, PersonTone, ArtColor> _toneOf;
         private readonly System.Func<int, ArtModel[]> _build;
+        private readonly System.Func<int, float> _litOf;   // the share of a look's colours that shines at night; null for none
         private readonly Mesh[] _meshes;
         private readonly Material[] _materials;
         private Texture2D _palette;
@@ -30,6 +32,7 @@ namespace Shredsquatch.Npc
             : this("Person", PersonLooks.ShapeCount, PersonLooks.Count, look => (int)PersonLooks.Get(look).Shape,
                 (look, tone) => PersonLooks.Get(look).Tone(tone), shape => NpcArt.BuildPerson((PersonShape)shape))
         {
+            _litOf = look => PersonLooks.IsLampLit(look) ? PersonLooks.LampLit : 0f;
         }
 
         /// <summary>
@@ -155,6 +158,14 @@ namespace Shredsquatch.Npc
             if (material.HasProperty("_Metallic")) material.SetFloat("_Metallic", 0f);
             material.DisableKeyword("_EMISSION");
             if (material.HasProperty("_EmissionColor")) material.SetColor("_EmissionColor", Color.black);
+
+            float lit = _litOf != null ? _litOf(look) : 0f;
+            if (lit > 0f && material.HasProperty("_EmissionMap"))
+            {
+                // It is read at the same place as the palette. Brighter at night than by day, as every lamp's light
+                material.SetTexture("_EmissionMap", _palette);
+                TownBuilder.RegisterGlow(material, Color.white * lit);
+            }
             return material;
         }
 

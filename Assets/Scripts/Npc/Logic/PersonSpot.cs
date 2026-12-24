@@ -51,6 +51,9 @@ namespace Shredsquatch.Npc
         /// <summary>It is the hiker who stands here (HikerLayout): his words, and finding him counts (HikerEvents).</summary>
         public bool Hiker;
 
+        /// <summary>They are at the light show, to look or to work: whoever they are, they have words about that (PersonLines.ShowGuests, Elves and Santa).</summary>
+        public bool Show;
+
         public int Key;
 
         /// <summary>Clear ground beside them, toward -x and toward +x (m): how far they may hop out of the way.</summary>

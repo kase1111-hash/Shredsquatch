@@ -16,7 +16,7 @@ namespace Shredsquatch.Npc
     }
 
     /// <summary>
-    /// The words of the people in the town, the lodge and by their holes in the lake: short (NpcLines.MaxLength at most), kind and a
+    /// The words of the people in the town, the lodge, by their holes in the lake and at the light show: short (NpcLines.MaxLength at most), kind and a
     /// little silly, never cross, whatever has just happened to them. Every cast has its own.
     /// </summary>
     public static class PersonLines
@@ -24,8 +24,8 @@ namespace Shredsquatch.Npc
         public const int CastCount = 4;
         public const int MomentCount = 5;
 
-        /// <summary>Everybody whose words are their own: the casts, by their number, then the lake's fishers and the hiker, whatever cast they are of.</summary>
-        public const int Fishers = CastCount, Hiker = CastCount + 1, SpeakerCount = CastCount + 2;
+        /// <summary>Everybody whose words are their own: the casts, by their number, then the lake's fishers, the hiker, and at the light show who came to look, the elves and Santa, whatever cast they are of.</summary>
+        public const int Fishers = CastCount, Hiker = CastCount + 1, ShowGuests = CastCount + 2, Elves = CastCount + 3, Santa = CastCount + 4, SpeakerCount = CastCount + 5;
 
         // [cast][moment][line], in the order of PersonCast and PersonMoment. Constant data, never changed at run time.
         private static readonly string[][][] Table =
@@ -195,12 +195,108 @@ namespace Shredsquatch.Npc
             }
         };
 
-        /// <summary>Whose words somebody at this spot has: their cast's number, Fishers or Hiker.</summary>
-        public static int SpeakerOf(in PersonSpot spot) => spot.Hiker ? Hiker : spot.Fishing ? Fishers : (int)spot.Cast;
+        // Families who came to look at the lights, big and small: [moment][line]
+        private static readonly string[][] ShowTable =
+        {
+            new[]
+            {
+                "Ooooh! Aaaah! Ooooh again!", "I counted 4,012 bulbs. So far.", "That hedge winked at me!", "Which one's your favorite? ALL?",
+                "Follow the lights! That way!", "Wave at Santa! He waves back!", "We only came for five minutes!", "I want one for our front yard!",
+                "Who plugs all this in?", "Go through the tunnel! GO!"
+            },
+            new[]
+            {
+                "Best light in the show: YOU!", "Even the snowman clapped!", "Ooooh! Do they do that hourly?", "The star on top is jealous!", "Put a bulb on that one!"
+            },
+            new[]
+            {
+                "Drive's all yours! Sparkle on!", "Eep! I was looking up!", "Hop! Like a reindeer!", "Mind my tickets! And my toes!", "Whee! Lights AND a breeze!"
+            },
+            new[]
+            {
+                "I saw even MORE lights!", "Do I still sparkle? I sparkle!", "All good! I landed on a mitten!", "Is my nose red? It feels red!", "Snow angel! Meant that!"
+            },
+            new[]
+            {
+                "It's snowing sideways! Ha!", "Hee! Straight down the collar!", "A present? For ME?", "Snowballs AND lights! Perfect!", "Bullseye! You win a wave!"
+            }
+        };
+
+        // The elves, who have a great deal to do: [moment][line]
+        private static readonly string[][] ElfTable =
+        {
+            new[]
+            {
+                "Tickets! They're free! Tickets!", "Three gifts behind. THREE!", "This bow? Took me a week.", "Who shook the train? It whistled!",
+                "Test rider? Test THIS sled!", "Break's in March. Can't wait!", "I'm tall for an elf. Ask anyone.", "One bulb goes out: my whole day.",
+                "The boss likes cookies. Just saying.", "Squeaky toys: squeaked. All 900."
+            },
+            new[]
+            {
+                "That goes STRAIGHT on the nice list!", "Jingle! I mean: bravo!", "The reindeer want a go at that!", "Ding ding ding! Elf approved!", "Can we wrap that? Wrap that!"
+            },
+            new[]
+            {
+                "Boing! Bell shoes!", "Beep beep! Elf in reverse!", "Mind the gifts! Mind the elf!", "Hup! We train for this!", "Jingle jingle jump!"
+            },
+            new[]
+            {
+                "My bell still rings! Listen!", "One elf, slightly rolled!", "I've been gift-wrapped worse!", "Hat? On. Ears? Two. All good!", "Do I get a bow for that?"
+            },
+            new[]
+            {
+                "Return to sender! Ha!", "That one's not on the list!", "Ooh, handmade!", "I'll file that under 'fun'!", "Snowball inspected. Passed!"
+            }
+        };
+
+        // Santa, standing up in his sleigh: [moment][line]
+        private static readonly string[][] SantaTable =
+        {
+            new[]
+            {
+                "Ho ho ho! Lovely night for it!", "Ho ho hello down there!", "You're on the list! The good one!", "Got your letter! Nice spelling!",
+                "The reindeer say hi. Loudly.", "Cookies first. Then the rooftops!", "Keep right for the big tree!", "New sleigh! Same old suit!",
+                "Need a lift? One night a year!"
+            },
+            new[]
+            {
+                "Ho ho WHOA!", "I felt that in my boots! Ho ho!", "Now that's how you use a roof!", "Double gifts for that one!", "Even my beard stood up!"
+            },
+            new[]
+            {
+                "Ho! Steady, team!", "Room for all! Ho ho!", "Whoa there, little one!", "I'm quick for my size!", "Ho ho hop!"
+            },
+            new[]
+            {
+                "The belly bounces! Ho ho!", "That's what the padding's for!", "Hat first! Then boots. Good!", "I've had rougher chimneys!", "Up we get! Ho!"
+            },
+            new[]
+            {
+                "Ho ho! Right in the beard!", "That one's still on the nice list!", "A white one! How did you know?", "The team saw that! Ho ho!", "Good arm! Come and help!"
+            }
+        };
+
+        /// <summary>Whose words somebody at this spot has: their cast's number, or one of the speakers' after them.</summary>
+        public static int SpeakerOf(in PersonSpot spot)
+        {
+            if (spot.Hiker) return Hiker;
+            if (spot.Fishing) return Fishers;
+            if (!spot.Show) return (int)spot.Cast;
+            PersonShape shape = PersonLooks.Get(spot.Look).Shape;
+            return shape == PersonShape.Santa ? Santa : shape == PersonShape.Elf ? Elves : ShowGuests;
+        }
 
         private static string[] Lines(int speaker, PersonMoment moment)
         {
-            return (speaker == Hiker ? HikerTable : speaker == Fishers ? FisherTable : Table[speaker])[(int)moment];
+            switch (speaker)
+            {
+                case Fishers: return FisherTable[(int)moment];
+                case Hiker: return HikerTable[(int)moment];
+                case ShowGuests: return ShowTable[(int)moment];
+                case Elves: return ElfTable[(int)moment];
+                case Santa: return SantaTable[(int)moment];
+                default: return Table[speaker][(int)moment];
+            }
         }
 
         /// <summary>How many lines a cast has for a moment.</summary>

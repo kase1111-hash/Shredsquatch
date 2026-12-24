@@ -122,6 +122,18 @@ namespace Shredsquatch.Art
                     o.Smile = false;
                     o.Cuffs = accent;
                     break;
+                case PersonShape.Santa:
+                    o.Detail = Detail.Santa;
+                    o.Hat = Hat.SantaHat;
+                    o.Hair = Hair.SideTufts;
+                    o.Beard = o.Moustache = true;
+                    o.Bulk = 1.42f;
+                    break;
+                case PersonShape.Elf:
+                    o.Detail = Detail.Elf;
+                    o.Hat = Hat.ElfHat;
+                    o.Hair = Hair.Tufts;
+                    break;
                 default:
                     o.Detail = Detail.Scarf;
                     o.Hat = Hat.BobbleCap;
@@ -201,6 +213,43 @@ namespace Shredsquatch.Art
                     b.Tube(P(0.17f, -0.10f, -front - 0.165f), P(-0.17f, 0.74f, -front - 0.165f), 0.018f, 0.016f, 3);
                     break;
 
+                case Detail.Santa:
+                    // White fur down the front, round the hem and the neck, a wide belt with a gold buckle, and a beard to the chest
+                    Paint(b, o.Stripe);
+                    b.Tube(P(0f, 0.455f, 0f), P(0f, 0.555f, 0f), 0.135f, 0.115f, 6, false, true);
+                    b.Push().Translate(0f, 0.27f, front + 0.008f).Box(0.07f, 0.36f, 0.03f).Pop();
+                    b.Push().Translate(0f, -0.06f, 0f).Box(0.365f * k, 0.085f, 0.275f * k).Pop();
+                    Paint(b, o.Dark);
+                    b.Push().Translate(0f, 0.1f, 0f).Box(0.375f * k, 0.075f, 0.28f * k).Pop();
+                    Paint(b, o.Accent);
+                    b.Push().Translate(0f, 0.1f, front + 0.018f).Box(0.13f, 0.105f, 0.02f).Pop();
+                    Paint(b, o.HairColour);
+                    b.Push().Translate(0f, 0.475f, front - 0.01f).Scale(1.2f, 1.25f, 0.6f).Ball(0.13f, 0).Pop();
+                    break;
+
+                case Detail.Elf:
+                    // A jagged collar and a jagged hem in the other colour, a belt and two gold buttons
+                    Paint(b, o.Accent);
+                    b.Tube(P(0f, 0.47f, 0f), P(0f, 0.535f, 0f), 0.1f, 0.08f, 8);
+                    for (int i = 0; i < 8; i++)
+                    {
+                        b.Push().RotateY(45f * i);
+                        Vec3 outward = P(0f, 0.2f, 1f).Normalized();
+                        Vec3 tip = P(0f, 0.43f, 0.225f), l = P(-0.07f, 0.505f, 0.1f), r = P(0.07f, 0.505f, 0.1f);
+                        b.Triangle(l, r, tip, outward);
+                        l = P(-0.085f, 0.06f, 0.17f); r = P(0.085f, 0.06f, 0.17f); tip = P(0f, -0.13f, 0.235f);
+                        b.Triangle(l, r, tip, outward);
+                        // Its inside, for who looks up at it from behind
+                        b.Triangle(l, r, tip, P(0f, -0.2f, -1f).Normalized());
+                        b.Pop();
+                    }
+                    Paint(b, o.Dark);
+                    b.Push().Translate(0f, 0.085f, 0f).Box(0.35f * k, 0.05f, 0.25f * k).Pop();
+                    Paint(b, o.Stripe);
+                    for (int i = 0; i < 2; i++) b.Push().Translate(0f, 0.22f + 0.11f * i, front + 0.012f).RotateZ(45f).Box(0.036f, 0.036f, 0.016f).Pop();
+                    b.Push().Translate(0f, 0.085f, front + 0.008f).Box(0.07f, 0.065f, 0.016f).Pop();
+                    break;
+
                 default:
                     SkaterDetail(b, o, front);
                     break;
@@ -263,6 +312,29 @@ namespace Shredsquatch.Art
                     b.Tube(P(0f, c + 0.045f, 0f), P(0f, c + 0.09f, 0f), 0.178f, 0.170f, 8, false, false);
                     b.Tube(P(0f, c + 0.132f, 0f), P(0f, c + 0.172f, 0f), 0.120f, 0.090f, 8, false, false);
                     b.Push().Translate(0f, c + 0.245f, 0f).Ball(0.058f, 0).Pop();
+                    break;
+
+                case Hat.SantaHat:
+                    // Fur round the brim, the top flopped over to one side with its bobble
+                    Paint(b, o.Top);
+                    b.Tube(P(0f, c + 0.08f, 0f), P(0.03f, c + 0.225f, -0.02f), 0.158f, 0.095f, 8, false, true);
+                    b.Tube(P(0.025f, c + 0.205f, -0.02f), P(0.175f, c + 0.2f, -0.05f), 0.085f, 0.03f, 5, false, false);
+                    Paint(b, o.Stripe);
+                    b.Tube(P(0f, c + 0.045f, 0f), P(0f, c + 0.105f, 0f), 0.183f, 0.183f, 8, false, true);
+                    b.Push().Translate(0.2f, c + 0.175f, -0.055f).Ball(0.058f, 0).Pop();
+                    break;
+
+                case Hat.ElfHat:
+                    // Tall and pointed, bent at the top, a bell on the end; the ears stick out from under it
+                    Paint(b, o.Top);
+                    b.Tube(P(0f, c + 0.075f, 0f), P(0f, c + 0.25f, -0.015f), 0.16f, 0.085f, 8, false, false);
+                    b.Tube(P(0f, c + 0.25f, -0.015f), P(0.06f, c + 0.385f, -0.06f), 0.085f, 0.018f, 6, false, true);
+                    Paint(b, o.Accent);
+                    b.Tube(P(0f, c + 0.045f, 0f), P(0f, c + 0.095f, 0f), 0.176f, 0.17f, 8, false, true);
+                    Paint(b, o.Stripe);
+                    b.Push().Translate(0.07f, c + 0.405f, -0.07f).Ball(0.034f, 0).Pop();
+                    Paint(b, o.Skin);
+                    for (int side = -1; side <= 1; side += 2) b.Tube(P(side * 0.135f, c - 0.005f, 0f), P(side * 0.265f, c + 0.055f, -0.03f), 0.04f, 0.006f, 4, false, false);
                     break;
 
                 default:
