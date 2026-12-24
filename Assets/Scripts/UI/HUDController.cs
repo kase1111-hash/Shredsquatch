@@ -239,6 +239,7 @@ namespace Shredsquatch.UI
             {
                 _gameManager.OnStateChanged += HandleStateChanged;
                 _gameManager.OnRunStarted += HandleRunStarted;
+                _gameManager.OnRunContinued += HandleRunContinued;
                 _gameManager.OnReturnedToMenu += HandleReturnedToMenu;
                 _gameManager.OnBestDistanceBeaten += HandleBestBeaten;
                 _gameManager.OnCoinCollected += HandleCoinCollected;
@@ -291,6 +292,7 @@ namespace Shredsquatch.UI
             {
                 _gameManager.OnStateChanged -= HandleStateChanged;
                 _gameManager.OnRunStarted -= HandleRunStarted;
+                _gameManager.OnRunContinued -= HandleRunContinued;
                 _gameManager.OnReturnedToMenu -= HandleReturnedToMenu;
                 _gameManager.OnBestDistanceBeaten -= HandleBestBeaten;
                 _gameManager.OnCoinCollected -= HandleCoinCollected;
@@ -624,6 +626,13 @@ namespace Shredsquatch.UI
             ResetTransients();
         }
 
+        /// <summary>A run that was cut off is ridden on: what it was told before is not news again, and its best still stands.</summary>
+        private void HandleRunContinued(KeptRun run)
+        {
+            _coinBonusTold = _gameManager.CurrentRun.CoinBonusActive;
+            if (run.BestBeaten) ShowBestBeaten();
+        }
+
         /// <summary>
         /// Back on the title (error recovery comes here too): nothing from the run may be left
         /// up, half way through, when the next one starts.
@@ -699,10 +708,15 @@ namespace Shredsquatch.UI
             ResetCrosshair();
         }
 
-        private void HandleBestBeaten()
+        private void ShowBestBeaten()
         {
             _view.SetText(HudLayout.Best, "NEW BEST!");
             _view.SetTextColor(HudLayout.Best, UiFactory.ToColor(UiColors.Gold));
+        }
+
+        private void HandleBestBeaten()
+        {
+            ShowBestBeaten();
             Announce("NEW BEST!", "Every metre from here is a record", 2.5f, UiFactory.ToColor(UiColors.Gold));
         }
 
