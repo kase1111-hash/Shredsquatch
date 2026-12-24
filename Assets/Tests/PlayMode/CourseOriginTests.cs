@@ -498,6 +498,47 @@ namespace Shredsquatch.Tests.PlayMode
             _manager.ResumeGame();
         }
 
+        [UnityTest]
+        public IEnumerator AMove_TakesTheLightShowsLampsWithIt()
+        {
+            // On the drive of the first light show, with its chunk built and the giant tree still far ahead
+            double at = CourseMap.SectionStart(CourseSection.LightShow, 0) + 60.0;
+            float x = (float)LightShowLayout.DriveX(42, 0, at), z = (float)at;
+            _terrain = Make(new GameObject("TerrainGenerator")).AddComponent<TerrainGenerator>();
+            ShortReach(_terrain);
+            _rider = Make(new GameObject("Player"));
+            _rider.transform.position = new Vector3(x, 0f, z);
+            _terrain.SetPlayerReference(_rider.transform);
+            _terrain.GenerateInitialChunks();
+            Assert.IsTrue(_terrain.TryGetSurfaceHeight(x, z, out float snow));
+            Transform eye = Make(new GameObject("MainCamera") { tag = "MainCamera" }).AddComponent<Camera>().transform;
+            eye.position = new Vector3(x, snow + 2.5f, z);
+            eye.rotation = Quaternion.LookRotation(new Vector3(0f, -0.16f, 1f));
+            eye.SetParent(_rider.transform, true);
+
+            LightShowLamps lamps = Make(new GameObject("GameModes")).AddComponent<LightShowLamps>();
+            lamps.SetTerrain(_terrain);
+            yield return null;
+            yield return null;
+            Assert.Greater(lamps.TreeCount, 0, "the giant tree ahead");
+            Assert.IsTrue(lamps.Renderer != null && lamps.Renderer.enabled);
+            Mesh drawn = lamps.Renderer.GetComponent<MeshFilter>().sharedMesh;
+            drawn.GetVertices(_vertices);
+            Vector3 lamp = _vertices[0];
+
+            // The tree's star is drawn first. In the same frame it is where the world went; looked for afresh, still there
+            CourseOrigin.Shift(CourseOriginMath.Step, CourseOriginMath.OffsetYFor(CourseOriginMath.Step));
+            var delta = new Vector3(0f, -(float)CourseOriginMath.OffsetYFor(CourseOriginMath.Step), -(float)CourseOriginMath.Step);
+            drawn.GetVertices(_vertices);
+            AssertNear(lamp + delta, _vertices[0], "a lamp");
+            _rider.transform.position += delta;
+            yield return new WaitForSecondsRealtime(0.7f);
+            yield return null;
+            Assert.Greater(lamps.TreeCount, 0);
+            drawn.GetVertices(_vertices);
+            Assert.Less((lamp + delta - _vertices[0]).magnitude, 0.5f, "the tree is found again where it is now");
+        }
+
         // The top of the snow's collider under a point (the chunks only, not the rider)
         private bool SnowUnder(Vector3 point, out float height)
         {
