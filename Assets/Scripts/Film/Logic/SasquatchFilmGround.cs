@@ -13,7 +13,7 @@ namespace Shredsquatch.Film
         /// <summary>Metres to either side of a reel's line that the two of them use, arms and boards included.</summary>
         public const double HalfWidth = 7;
 
-        /// <summary>Clear snow beyond that, all along.</summary>
+        /// <summary>Clear snow beyond that, all along, but among the lights.</summary>
         public const double Room = 2.5;
 
         /// <summary>Rows this far apart are looked at (m), and places in a row.</summary>
@@ -39,24 +39,33 @@ namespace Shredsquatch.Film
         public bool RowClear(in SasquatchFilmReel reel, double z)
         {
             double x = reel.LineX(_seed, z);
+
+            // Among the lights there is a drive to go down, or it is not worth the way
+            bool lights = reel.Place == SasquatchFilmPlace.LightShow;
+            if (lights && LightShowLayout.Packed(_seed, x, z) < 0.9) return false;
+
+            // They stand close along it, for that is what they are for, and the show itself keeps its drive free
+            double room = lights ? 0 : Room;
             for (double u = -HalfWidth; u <= HalfWidth + 0.01; u += Across)
             {
-                if (!Clear(x + u, z)) return false;
+                if (!Clear(x + u, z, room)) return false;
             }
             return true;
         }
 
-        public bool Clear(double x, double z)
+        public bool Clear(double x, double z) => Clear(x, z, Room);
+
+        private bool Clear(double x, double z, double room)
         {
-            if (CragLayout.BlocksWithGap(_seed, _settings, x, z, Room) || AFrameLayout.Blocks(_seed, _settings, x, z, Room)
-                || SnowBeltLayout.Blocks(_seed, _settings, x, z, Room)) return false;
-            if (!Free(x, z) || !Free(x - Room, z) || !Free(x + Room, z)) return false;
+            if (CragLayout.BlocksWithGap(_seed, _settings, x, z, room) || AFrameLayout.Blocks(_seed, _settings, x, z, room)
+                || SnowBeltLayout.Blocks(_seed, _settings, x, z, room)) return false;
+            if (!Free(x, z) || !Free(x - room, z) || !Free(x + room, z)) return false;
             if (z < CourseMap.HighCountryZ) return true;
 
             if (GlacierLayout.NearCrevasse(_seed, _settings, x, z, CrevasseRoom)) return false;
             switch (CourseMap.SectionAt(z))
             {
-                case CourseSection.TreeLine: return !(CourseMap.NearestTree(_seed, x, z, Room + 1, _trees) < Room + 1);
+                case CourseSection.TreeLine: return !(CourseMap.NearestTree(_seed, x, z, room + 1, _trees) < room + 1);
                 case CourseSection.Lake: return !LakeLayout.ThinAt(_seed, x, z);
                 default: return true;
             }

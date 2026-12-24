@@ -13,7 +13,7 @@ namespace Shredsquatch.Film
         public const int SaltSpot = 654, SaltLine = 655, SaltStart = 656;
 
         /// <summary>A stretch shorter than this is no reel (m); one this long will do, and no reel is longer than the last.</summary>
-        public const double Shortest = 380, LongEnough = 560, Longest = 940;
+        public const double Shortest = 330, LongEnough = 560, Longest = 940;
 
         // Snow kept clear before the first of it and after the last (m)
         private const double LeadIn = 16, RunOut = 36;

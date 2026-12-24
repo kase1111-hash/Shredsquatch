@@ -32,16 +32,24 @@ namespace Shredsquatch.Film
         public static int Count => All.Length;
 
         private const double LineStep = 20;
-        private const int LinesEachWay = 10;
+        private const int LinesEachWay = 10, ShowsEachWay = 1;
 
         /// <summary>Lines there are to try down a spot.</summary>
-        public static int LinesOf(int spot) => All[spot].Place == SasquatchFilmPlace.Run ? 1 : 2 * LinesEachWay + 1;
+        public static int LinesOf(int spot)
+        {
+            switch (All[spot].Place)
+            {
+                case SasquatchFilmPlace.Run: return 1;
+                case SasquatchFilmPlace.LightShow: return 2 * ShowsEachWay + 1;
+                default: return 2 * LinesEachWay + 1;
+            }
+        }
 
         public static SasquatchFilmPlace PlaceOf(int spot) => All[spot].Place;
 
         /// <summary>
-        /// Line n of a spot, over all of its length. The first is the one the roll points at; a light show is
-        /// tried from its middle out, as that is where its drive should be.
+        /// Line n of a spot, over all of its length. The first is the one the roll points at. Every
+        /// lane of a light show has a drive of its own, and the lines there are those.
         /// </summary>
         public static SasquatchFilmReel Line(int spot, int n, double roll)
         {
@@ -56,8 +64,8 @@ namespace Shredsquatch.Film
             }
 
             int lines = LinesOf(spot);
-            int step = at.Place == SasquatchFilmPlace.LightShow ? n : (n + (int)(roll * lines)) % lines;
-            reel.X = (step % 2 == 0 ? -(step / 2) : step / 2 + 1) * LineStep;
+            int step = (n + (int)(roll * lines)) % lines;
+            reel.X = (step % 2 == 0 ? -(step / 2) : step / 2 + 1) * (at.Place == SasquatchFilmPlace.LightShow ? LightShowLayout.LanePitch : LineStep);
             reel.StartZ = CourseMap.SectionStart(at.Section, at.Which);
             reel.EndZ = CourseMap.SectionEnd(at.Section, at.Which);
             return reel;

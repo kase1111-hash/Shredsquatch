@@ -54,7 +54,8 @@ namespace Shredsquatch.Tests.Editor
             for (double z = reel.StartZ - 8; z <= reel.EndZ + 24; z += 1.5)
             {
                 double x = reel.LineX(Seed, z);
-                for (double u = -SasquatchFilmGround.HalfWidth - 1; u <= SasquatchFilmGround.HalfWidth + 1; u += 1)
+                double wide = SasquatchFilmGround.HalfWidth + (reel.Place == SasquatchFilmPlace.LightShow ? 0 : 1);
+                for (double u = -wide; u <= wide; u += 1)
                 {
                     string where = reel.Place + " x " + (x + u) + " z " + z;
                     Assert.IsFalse(StructureLayout.Blocks(Seed, s, x + u, z), where);
@@ -92,6 +93,36 @@ namespace Shredsquatch.Tests.Editor
                 scout.Drop(reel.Spot);
             }
             Assert.AreEqual(0, scout.Alive);
+        }
+
+        // Down the middle of the packed snow wherever there is a drive, in every lane, and never with a jolt
+        [Test]
+        public void ReelsAmongTheLights_KeepToTheDrive_AndThereAreNoneWithoutOne()
+        {
+            var ground = new SasquatchFilmGround(Seed, new TerrainFeatureSettings());
+            for (int spot = 0; spot < SasquatchFilmSpots.Count; spot++)
+            {
+                if (SasquatchFilmSpots.PlaceOf(spot) != SasquatchFilmPlace.LightShow) continue;
+                for (int n = 0; n < SasquatchFilmSpots.LinesOf(spot); n++)
+                {
+                    SasquatchFilmReel reel = SasquatchFilmSpots.Line(spot, n, 0);
+                    Assert.AreEqual(0, reel.X % LightShowLayout.LanePitch, 1e-9);
+                    double last = double.NaN;
+                    for (double z = reel.StartZ; z < reel.EndZ; z += 2)
+                    {
+                        double x = reel.LineX(Seed, z);
+                        if (LightShowLayout.Packed(Seed, x, z) < 0.9)
+                        {
+                            Assert.IsFalse(ground.RowClear(reel, z), "no drive at " + z);
+                            last = double.NaN;
+                            continue;
+                        }
+                        Assert.AreEqual(LightShowLayout.Packed(Seed, x - 6, z), LightShowLayout.Packed(Seed, x + 6, z), 0.1, "the middle at " + z);
+                        if (!double.IsNaN(last)) Assert.Less(Math.Abs(x - last), 1.2, "a jolt at " + z);
+                        last = x;
+                    }
+                }
+            }
         }
 
         [Test]
