@@ -190,6 +190,8 @@ namespace Shredsquatch.Lake.Curling
             _gameManager = GameManager.Instance;
             _gameManager.OnRunStarted += StartOver;
             _gameManager.OnReturnedToMenu += StartOver;
+            _gameManager.OnRunKept += _visit.Keep;
+            _gameManager.OnRunContinued += _visit.Restore;
         }
 
         private void Unhook()
@@ -197,6 +199,8 @@ namespace Shredsquatch.Lake.Curling
             if (_gameManager == null) return;
             _gameManager.OnRunStarted -= StartOver;
             _gameManager.OnReturnedToMenu -= StartOver;
+            _gameManager.OnRunKept -= _visit.Keep;
+            _gameManager.OnRunContinued -= _visit.Restore;
             _gameManager = null;
         }
 

@@ -78,6 +78,8 @@ namespace Shredsquatch.Powerups
             {
                 GameManager.Instance.OnRunStarted += ClearAllPowerups;
                 GameManager.Instance.OnReturnedToMenu += ClearAllPowerups;
+                GameManager.Instance.OnRunKept += HandleRunKept;
+                GameManager.Instance.OnRunContinued += HandleRunContinued;
             }
         }
 
@@ -96,6 +98,8 @@ namespace Shredsquatch.Powerups
             {
                 GameManager.Instance.OnRunStarted -= ClearAllPowerups;
                 GameManager.Instance.OnReturnedToMenu -= ClearAllPowerups;
+                GameManager.Instance.OnRunKept -= HandleRunKept;
+                GameManager.Instance.OnRunContinued -= HandleRunContinued;
             }
         }
 
@@ -198,13 +202,32 @@ namespace Shredsquatch.Powerups
         /// </summary>
         public bool AwardGoldSkis()
         {
+            if (!PutOnGoldSkis()) return false;
+
+            if (AudioManager.Instance != null) AudioManager.Instance.Play(SoundId.GoldenBoardOn);
+            if (GameFeedback.Instance != null) GameFeedback.Instance.TriggerBoost();
+            return true;
+        }
+
+        private bool PutOnGoldSkis()
+        {
             if (!_goldSkis.Award()) return false;
 
             if (_physics != null) _physics.SetSpeedScale(SpeedSource.GoldSkis, SpeedPerks.GoldSkisScale);
-            if (AudioManager.Instance != null) AudioManager.Instance.Play(SoundId.GoldenBoardOn);
-            if (GameFeedback.Instance != null) GameFeedback.Instance.TriggerBoost();
             SafeExecution.TryInvoke(OnGoldSkis, true, "OnGoldSkis");
             return true;
+        }
+
+        // The gold skis are the run's, and go with it when it is cut off. What lasts seconds is not kept
+        private void HandleRunKept(KeptRun run)
+        {
+            run.GoldSkis = HasGoldSkis;
+        }
+
+        // On again without the fanfare: they were won before
+        private void HandleRunContinued(KeptRun run)
+        {
+            if (run.GoldSkis) PutOnGoldSkis();
         }
 
         private void UpdateGoldenBoard()

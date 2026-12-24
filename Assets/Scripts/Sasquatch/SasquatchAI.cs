@@ -38,6 +38,7 @@ namespace Shredsquatch.Sasquatch
         // State
         private bool _isActive;
         private bool _hasSpawned;
+        private bool _begun;
         private float _currentDistance = float.MaxValue;   // nowhere near until it has spawned
         private float _currentSpeed;
         private bool _isRepelled;
@@ -176,6 +177,15 @@ namespace Shredsquatch.Sasquatch
 
         private void Start()
         {
+            Begin();
+        }
+
+        // Once: as it starts, or before that when a kept run that has it on the hunt is ridden on at once
+        private void Begin()
+        {
+            if (_begun) return;
+            _begun = true;
+
             // Hide until spawn
             gameObject.SetActive(false);
 
@@ -184,6 +194,11 @@ namespace Shredsquatch.Sasquatch
                 GameManager.Instance.OnDistanceChanged += CheckSpawnCondition;
                 GameManager.Instance.OnRunStarted += Reset;
                 GameManager.Instance.OnStateChanged += HandleStateChanged;
+                GameManager.Instance.OnRunKept += HandleRunKept;
+                GameManager.Instance.OnRunContinued += TakeUp;
+
+                // It is made half a minute into the session: a run already on has its difficulty and its course
+                Reset();
             }
         }
 
@@ -198,6 +213,8 @@ namespace Shredsquatch.Sasquatch
                 GameManager.Instance.OnDistanceChanged -= CheckSpawnCondition;
                 GameManager.Instance.OnRunStarted -= Reset;
                 GameManager.Instance.OnStateChanged -= HandleStateChanged;
+                GameManager.Instance.OnRunKept -= HandleRunKept;
+                GameManager.Instance.OnRunContinued -= TakeUp;
             }
         }
 
@@ -270,13 +287,15 @@ namespace Shredsquatch.Sasquatch
 
         /// <summary>
         /// Bring it on gap metres up the course from the rider, already running at its pace: the
-        /// run's first (Spawned) or the next one after an escape or a give-up (Respawned).
+        /// run's first (Spawned), the next one after an escape or a give-up (Respawned), or a kept run's
+        /// own again (None).
         /// </summary>
         private void SpawnAt(float gap, ChaseMoment why)
         {
             if (_player == null) return;
 
             _isActive = true;
+            IsTheSameAgain = why == ChaseMoment.None;
             gameObject.SetActive(true);
             FindTerrain();
 
@@ -311,6 +330,7 @@ namespace Shredsquatch.Sasquatch
             }
 
             OnSpawn?.Invoke();
+            if (why == ChaseMoment.None) return;    // the one the rider knew already: no turn in the chase
             ChaseEvents.Raise(new ChaseNews(why, _cycle.Generation, 0, gap, _cycle.Escapes, _cycle.GiveUps));
         }
 

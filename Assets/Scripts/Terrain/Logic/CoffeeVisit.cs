@@ -33,6 +33,22 @@ namespace Shredsquatch.Terrain
             _coffees = 0;
         }
 
+        /// <summary>Write down where this run's last coffee was sold, if it has had one.</summary>
+        public void Keep(KeptRun kept, RunStats run)
+        {
+            bool sold = _coffees > 0 && run != null && run.Coffees >= _coffees;
+            kept.CoffeeCycle = sold ? _cycle : -1;
+            kept.CoffeeLane = sold ? _lane : 0;
+        }
+
+        /// <summary>A kept run is ridden on: the lodge that sold its last coffee sells it no second one.</summary>
+        public void Restore(KeptRun kept)
+        {
+            _cycle = kept.CoffeeCycle;
+            _lane = kept.CoffeeLane;
+            _coffees = kept.CoffeeCycle >= 0 ? kept.Stats.Coffees : 0;
+        }
+
         private static int LaneOf(double x) => (int)Math.Round(CourseMap.LodgeLane(x) / CourseMap.LodgeLanePitch);
     }
 }

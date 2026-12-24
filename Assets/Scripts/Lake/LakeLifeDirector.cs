@@ -185,6 +185,8 @@ namespace Shredsquatch.Lake
             if (_manager == null) return;
             _manager.OnRunStarted += HandleRun;
             _manager.OnReturnedToMenu += HandleRun;
+            _manager.OnRunKept += HandleRunKept;
+            _manager.OnRunContinued += HandleRunContinued;
         }
 
         private void Unsubscribe()
@@ -192,7 +194,22 @@ namespace Shredsquatch.Lake
             if (_manager == null) return;
             _manager.OnRunStarted -= HandleRun;
             _manager.OnReturnedToMenu -= HandleRun;
+            _manager.OnRunKept -= HandleRunKept;
+            _manager.OnRunContinued -= HandleRunContinued;
             _manager = null;
+        }
+
+        // Each lake's hockey pays once in a run, also in one that is cut off and ridden on
+        private void HandleRunKept(KeptRun run)
+        {
+            run.HockeyPassLake = _paidPass;
+            run.HockeyGoalLake = _paidGoal;
+        }
+
+        private void HandleRunContinued(KeptRun run)
+        {
+            _paidPass = run.HockeyPassLake;
+            _paidGoal = run.HockeyGoalLake;
         }
 
         // A run begins or is over and done with: empty ice

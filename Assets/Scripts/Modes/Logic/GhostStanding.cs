@@ -67,6 +67,21 @@ namespace Shredsquatch.Modes
             IsOver = false;
         }
 
+        /// <summary>
+        /// A kept run is ridden on, its clock and its metres as they were: a ghost beaten before is not beaten
+        /// again, and one whose time was up then stays gone.
+        /// </summary>
+        public void Restore(GhostTape tape, double seconds, double metres)
+        {
+            Reset();
+            IsBeaten = IsPast(tape, seconds, metres);
+            IsOver = IsBeaten && seconds >= tape.Seconds;
+            if (IsOver) _fade = 1.0;
+        }
+
+        private static bool IsPast(GhostTape tape, double seconds, double metres)
+            => metres - tape.Metres > (seconds < tape.Seconds ? 0.0 : tape.SameEnd);
+
         /// <summary>One frame on: the run's clock (s) and how far down the rider is (m).</summary>
         public GhostNews Step(GhostTape tape, double seconds, double metres, double dt)
         {
@@ -75,7 +90,7 @@ namespace Shredsquatch.Modes
             BeatenBy = metres - tape.Metres;
             _sinceNews += dt;
 
-            if (!IsBeaten && BeatenBy > (seconds < tape.Seconds ? 0.0 : tape.SameEnd))
+            if (!IsBeaten && IsPast(tape, seconds, metres))
             {
                 IsBeaten = true;
                 IsOver = seconds >= tape.Seconds;

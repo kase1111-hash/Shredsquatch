@@ -1,3 +1,6 @@
+using System;
+using Shredsquatch.Core;
+
 namespace Shredsquatch.Sasquatch
 {
     /// <summary>Where the chase is: no Sasquatch yet, one hunting the rider, or none between one and the next.</summary>
@@ -141,5 +144,62 @@ namespace Shredsquatch.Sasquatch
             RespawnDelay = why == ChaseMoment.GaveUp ? _tuning.GiveUpRest : ChaseRules.RespawnDelay(_seed, Lost, _tuning);
             StartGap = ChaseRules.RespawnGap(_seed, Lost, _tuning);
         }
+
+        /// <summary>Write down how the chase stands; gap: the one hunting is this far behind the rider (m).</summary>
+        public void Keep(KeptRun run, float gap)
+        {
+            run.Hunted = Phase != ChasePhase.Waiting;
+            run.HuntActive = Phase == ChasePhase.Hunting;
+            run.HuntGap = gap;
+            run.HuntGeneration = Generation;
+            run.HuntEscapes = Escapes;
+            run.HuntGiveUps = GiveUps;
+            run.HuntSeconds = HuntSeconds;
+            run.GoneSeconds = GoneSeconds;
+            run.RespawnDelay = RespawnDelay;
+        }
+
+        /// <summary>
+        /// Take a kept run's chase up where it was: the same one on the hunt with its patience as far gone, or the
+        /// rest of the wait for the next one. What was paid for the ones before is not paid again.
+        /// </summary>
+        public void Restore(KeptRun run)
+        {
+            Reset();
+            if (!run.Hunted) return;
+
+            Generation = Math.Max(0, run.HuntGeneration);
+            Escapes = Math.Max(0, run.HuntEscapes);
+            GiveUps = Math.Max(0, run.HuntGiveUps);
+            if (run.HuntActive)
+            {
+                Phase = ChasePhase.Hunting;
+                HuntSeconds = Seconds(run.HuntSeconds);
+                StartGap = RideOnGap(run.HuntGap, _tuning);
+                return;
+            }
+
+            Phase = ChasePhase.Gone;
+            GoneSeconds = Seconds(run.GoneSeconds);
+            RespawnDelay = run.RespawnDelay > 0f && run.RespawnDelay <= LongestRest
+                ? run.RespawnDelay
+                : ChaseRules.RespawnDelay(_seed, Lost, _tuning);
+            StartGap = ChaseRules.RespawnGap(_seed, Lost, _tuning);
+        }
+
+        /// <summary>
+        /// How far behind (m) one that was on the hunt comes on again as the run is ridden on: where it was, but no
+        /// nearer than it is after the lodge, for the rider starts anew, and not so far off that it is escaped.
+        /// </summary>
+        public static float RideOnGap(float kept, ChaseTuning tuning)
+        {
+            if (!(kept > tuning.LodgeMinGap)) return tuning.LodgeMinGap;
+            return kept < ChaseRules.EscapeGap ? kept : ChaseRules.EscapeGap;
+        }
+
+        // s: no break between two is anywhere near this long
+        private const float LongestRest = 3600f;
+
+        private static float Seconds(float kept) => kept > 0f && !float.IsInfinity(kept) ? kept : 0f;
     }
 }

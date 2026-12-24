@@ -116,14 +116,20 @@ namespace Shredsquatch.Modes
 
         private void Start()
         {
-            if (GameManager.Instance != null) GameManager.Instance.OnRunStarted += HandleRunStarted;
+            if (GameManager.Instance == null) return;
+            GameManager.Instance.OnRunStarted += HandleRunStarted;
+            GameManager.Instance.OnRunContinued += HandleRunContinued;
         }
 
         private void OnDestroy()
         {
             if (Instance == this) Instance = null;
             CourseOrigin.Shifted -= HandleShifted;
-            if (GameManager.Instance != null) GameManager.Instance.OnRunStarted -= HandleRunStarted;
+            if (GameManager.Instance != null)
+            {
+                GameManager.Instance.OnRunStarted -= HandleRunStarted;
+                GameManager.Instance.OnRunContinued -= HandleRunContinued;
+            }
             _figure?.Destroy();
             _figure = null;
             _beacon?.Destroy();
@@ -171,6 +177,12 @@ namespace Shredsquatch.Modes
             _tape = gm.BestTape;
             IsRacing = _tape != null;
             if (IsRacing) Dress(gm);
+        }
+
+        // What was said of the race before the run was cut off is not said again
+        private void HandleRunContinued(KeptRun run)
+        {
+            if (IsRacing) _standing.Restore(_tape, run.Stats.RunSeconds, run.Metres);
         }
 
         // A figure that cannot be made costs the figure: the gap is on the HUD all the same
