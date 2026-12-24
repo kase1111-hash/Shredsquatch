@@ -15,7 +15,7 @@ namespace Shredsquatch.Npc
     public sealed class PersonBodyCache
     {
         /// <summary>The palette: a column a colour, a row a look, with room to spare in both.</summary>
-        public const int PaletteWidth = 16, PaletteHeight = 32;
+        public const int PaletteWidth = 16, PaletteHeight = 64;
 
         private readonly string _name;
         private readonly System.Func<int, int> _shapeOf;

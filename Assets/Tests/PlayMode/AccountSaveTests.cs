@@ -5,6 +5,7 @@ using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
 using Shredsquatch.Core;
+using Shredsquatch.Npc;
 using Shredsquatch.Progression;
 using Object = UnityEngine.Object;
 
@@ -317,6 +318,28 @@ namespace Shredsquatch.Tests.PlayMode
             Assert.AreEqual(2, _game.Progress.TotalRuns);
             Assert.AreEqual(45, JsonUtility.FromJson<AchievementSaveData>(PlayerPrefs.GetString("Achievements")).TotalTricksLanded);
             Assert.IsTrue(_achievements.GetAchievement(AchievementId.SnowBike).IsUnlocked);
+        }
+
+        [UnityTest]
+        public IEnumerator FindingTheHiker_IsShownOnce_Saved_AndSentToTheAccount()
+        {
+            StartGame();
+            yield return null;
+            Achievement achievement = _achievements.GetAchievement(AchievementId.NotWaldo);
+            Assert.AreEqual("You're not Waldo!", achievement.Name);
+            Assert.AreEqual("Tag the hiker in red and white stripes", achievement.Description);
+            Assert.IsFalse(achievement.IsUnlocked);
+
+            var shown = new List<AchievementId>();
+            _achievements.OnAchievementUnlocked += unlocked => shown.Add(unlocked.Id);
+            HikerEvents.RaiseTagged();
+            HikerEvents.RaiseTagged();
+            CollectionAssert.AreEqual(new[] { AchievementId.NotWaldo }, shown, "one toast");
+            CollectionAssert.Contains(JsonUtility.FromJson<AchievementSaveData>(PlayerPrefs.GetString("Achievements")).UnlockedIdValues, 28);
+
+            Tell(string.Empty);
+            yield return UntilSent(1);
+            CollectionAssert.Contains(Read(_page.Sent[0]).Achievements, 28);
         }
 
         [UnityTest]

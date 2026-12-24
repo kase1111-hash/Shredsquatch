@@ -49,6 +49,7 @@ namespace Shredsquatch.Tests.Editor
         public void Rails_FencesLiftsAndTheLongRails_KeepTheirSharedNumbers()
         {
             Assert.AreEqual(27, (int)AchievementId.WholeRail);
+            Assert.AreEqual(28, (int)AchievementId.NotWaldo);
             Assert.AreEqual(208, LiftLayout.SaltChairCut);
             Assert.AreEqual(460, LongRailSupers.SaltLongRail);
             Assert.AreEqual(new[] { 0, 1, 2 }, new[] { (int)FenceMaterial.Wood, (int)FenceMaterial.Metal, (int)FenceMaterial.Net });

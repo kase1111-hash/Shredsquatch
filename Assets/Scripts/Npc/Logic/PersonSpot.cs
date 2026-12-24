@@ -48,6 +48,9 @@ namespace Shredsquatch.Npc
         /// <summary>They sit at a hole in the frozen lake: whoever they are, they have a fisher's words (PersonLines.Fishers).</summary>
         public bool Fishing;
 
+        /// <summary>It is the hiker who stands here (HikerLayout): his words, and finding him counts (HikerEvents).</summary>
+        public bool Hiker;
+
         public int Key;
 
         /// <summary>Clear ground beside them, toward -x and toward +x (m): how far they may hop out of the way.</summary>

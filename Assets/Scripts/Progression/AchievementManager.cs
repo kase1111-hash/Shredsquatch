@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using Shredsquatch.Core;
 using Shredsquatch.Lake.Curling;
 using Shredsquatch.Modes;
+using Shredsquatch.Npc;
 using Shredsquatch.Player;
 using Shredsquatch.Tricks;
 using Shredsquatch.Sasquatch;
@@ -269,6 +270,14 @@ namespace Shredsquatch.Progression
                     "No Wheels Needed",
                     "Get the snow bike at the Alpine Lodge",
                     AchievementType.Single
+                ),
+
+                // Somebody who hides. The name is the owner's own, and stands nowhere else in the game
+                [AchievementId.NotWaldo] = new Achievement(
+                    AchievementId.NotWaldo,
+                    "You're not Waldo!",
+                    "Tag the hiker in red and white stripes",
+                    AchievementType.Single
                 )
             };
         }
@@ -292,6 +301,7 @@ namespace Shredsquatch.Progression
             ChaseEvents.Happened += OnChase;
             SlalomEvents.OnNews += OnSlalom;
             RescueEvents.OnNews += OnRescue;
+            HikerEvents.OnTagged += OnHikerTagged;
         }
 
         /// <summary>
@@ -372,6 +382,7 @@ namespace Shredsquatch.Progression
             ChaseEvents.Happened -= OnChase;
             SlalomEvents.OnNews -= OnSlalom;
             RescueEvents.OnNews -= OnRescue;
+            HikerEvents.OnTagged -= OnHikerTagged;
 
             if (_trickController != null)
             {
@@ -520,6 +531,14 @@ namespace Shredsquatch.Progression
             if (_saveData == null) return;
 
             RescueAchievements.OnNews(in news, this);
+        }
+
+        /// <summary>The hiker who hides on the mountain, found with a throw or by riding into him.</summary>
+        private void OnHikerTagged()
+        {
+            if (_saveData == null) return;
+
+            HikerAchievements.OnTagged(this);
         }
 
         /// <summary>The Keeper of the ice beaten at curling unlocks Sweeping Victory.</summary>

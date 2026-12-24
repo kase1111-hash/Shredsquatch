@@ -16,7 +16,7 @@ namespace Shredsquatch.Tests.PlayMode
     /// <summary>
     /// The people of the town and the lodge on real chunks: a body for the nearest of them and no more, on the
     /// snow, one draw each and nothing solid; out of sight where no snow is loaded; out of the way of a rider, or
-    /// over and up again with a word; and with the world when it moves. The player is a bare object the test moves.
+    /// over and up again with a word; the hiker among them, found once a run; and with the world when it moves. The player is a bare object the test moves.
     /// </summary>
     [TestFixture]
     public class PeopleTests
@@ -111,16 +111,35 @@ namespace Shredsquatch.Tests.PlayMode
             for (int i = 0; i < frames; i++) yield return null;
         }
 
+        // The hiker in Hollypine: his turn there with this seed, and on the snow
+        private static PersonSpot Hiding()
+        {
+            // As the director will have it, before there is one
+            TownPeopleLayout.AlleyFires = TownAlley.BarrelsInRect;
+            double centre = TownLayout.StreetCentreX(Seed, 0, 0), start = TownLayout.TownStart(0);
+            var his = new List<PersonSpot>();
+            HikerLayout.SpotsInRect(new HikerAsk(Seed, new TerrainFeatureSettings(), null, centre - 600, start + 210, centre + 600, start + TownLayout.RoadEnd - 210), his);
+            foreach (PersonSpot spot in his)
+            {
+                if (!spot.Raised) return spot;
+            }
+            Assert.Fail("he is nowhere in town");
+            return default;
+        }
+
         // Somebody stood on the snow by the town's street, with a wall on neither side or on both
         private static PersonSpot Standing(bool room)
         {
             double centre = TownLayout.StreetCentreX(Seed, 0, 0), start = TownLayout.TownStart(0);
             var spots = new List<PersonSpot>();
+            TownPeopleLayout.AlleyFires = TownAlley.BarrelsInRect;
             TownPeopleLayout.SpotsInRect(Seed, centre - 60, start + 150, centre + 60, start + TownLayout.RoadEnd - 100, spots);
+            // Whoever's place the hiker has is not there
+            HikerLayout.Join(new HikerAsk(Seed, new TerrainFeatureSettings(), null, centre - 60, start + 150, centre + 60, start + TownLayout.RoadEnd - 100), spots);
             foreach (PersonSpot spot in spots)
             {
                 bool still = spot.Activity == PersonActivity.Stand || spot.Activity == PersonActivity.Keeper || spot.Activity == PersonActivity.Chat || spot.Activity == PersonActivity.Sit;
-                if (!still || spot.Raised || !PersonRules.KeptWhenLight(spot.Key)) continue;
+                if (!still || spot.Raised || spot.Hiker || !PersonRules.KeptWhenLight(spot.Key)) continue;
                 if (!room || Mathf.Max(spot.RoomLeft, spot.RoomRight) > 1.5f) return spot;
             }
             Assert.Fail("nobody stands anywhere in town");
@@ -274,6 +293,96 @@ namespace Shredsquatch.Tests.PlayMode
             _game.ReturnToMenu();
             yield return Wait(2);
             Assert.IsFalse(person.OnShot(shot), "somebody who is not there is not hit");
+        }
+
+        [UnityTest]
+        public IEnumerator TheHiker_WavesAndDucks_AndASnowballFindsHim_OnceARun()
+        {
+            PersonSpot spot = Hiding();
+            int found = 0;
+            Action count = () => found++;
+            HikerEvents.OnTagged += count;
+            try
+            {
+                yield return Begin(spot.X - 8, spot.Z - 60, spot.Z - 70, spot.Z + 60);
+                yield return Wait(30);
+                PersonActor person = At(spot);
+                Assert.IsTrue(person.IsShown);
+                Assert.AreEqual(PersonLooks.Hiker, person.Spot.Look);
+                Assert.AreEqual(1, new List<PersonActor>(_people.People).FindAll(p => p.IsActive && (p.transform.position - person.transform.position).magnitude < 0.6f).Count, "nobody else in his place");
+
+                // Past him, as anybody would: a hand goes up, and then he goes down
+                Transform[] bones = person.GetComponentInChildren<SkinnedMeshRenderer>().bones;
+                Transform head = bones[(int)NpcBone.Head];
+                float still = head.position.y - person.transform.position.y, lowest = still, resting = Highest(bones, person), highest = resting;
+                for (double z = spot.Z - 60; z < spot.Z + 15; z += 14.0 / 60.0)
+                {
+                    Stand(spot.X - 8, z);
+                    yield return null;
+                    lowest = Mathf.Min(lowest, head.position.y - person.transform.position.y);
+                    highest = Mathf.Max(highest, Highest(bones, person));
+                }
+                Assert.Greater(highest, resting + 0.15f, "a wave");
+                if (spot.Activity != PersonActivity.Sit) Assert.Less(lowest, still - 0.12f, "a duck");
+                Assert.AreEqual(0, found, "seeing him is not finding him");
+
+                Stand(spot.X - 8, spot.Z - 12);
+                yield return Wait(30);
+                person = At(spot);
+                Vector3 chest = person.transform.position + Vector3.up * 1.1f;
+                var shot = new ShotInfo(AmmoKind.Pellet, chest, Vector3.back, Vector3.forward, 25f, Color.white, _player.position);
+                Assert.IsTrue(person.OnShot(shot));
+                Assert.IsTrue(person.OnShot(shot));
+                Assert.AreEqual(1, found, "once");
+
+                // Another run, and he is hiding there again
+                _game.ReturnToMenu();
+                yield return Wait(5);
+                _game.StartRun(GameMode.Standard, Difficulty.Normal);
+                Stand(spot.X - 8, spot.Z - 12);
+                yield return Wait(30);
+                Assert.IsTrue(At(spot).OnShot(shot));
+                Assert.AreEqual(2, found);
+            }
+            finally
+            {
+                HikerEvents.OnTagged -= count;
+            }
+        }
+
+        // The higher of their two elbows
+        private static float Highest(Transform[] bones, PersonActor person)
+        {
+            return Mathf.Max(bones[(int)NpcBone.ForearmL].position.y, bones[(int)NpcBone.ForearmR].position.y) - person.transform.position.y;
+        }
+
+        [UnityTest]
+        public IEnumerator RidingIntoTheHiker_FindsHimToo()
+        {
+            PersonSpot spot = Hiding();
+            int found = 0;
+            Action count = () => found++;
+            HikerEvents.OnTagged += count;
+            try
+            {
+                yield return Begin(spot.X, spot.Z - 60, spot.Z - 70, spot.Z + 60);
+                yield return Wait(20);
+                PersonActor person = At(spot);
+                for (double z = spot.Z - 60; z < spot.Z + 5; z += 14.0 / 60.0)
+                {
+                    Stand(spot.X, z);
+                    yield return null;
+                }
+                Assert.AreEqual(PersonStage.Tumbling, person.Mind.Stage);
+                Assert.AreEqual(1, found);
+                yield return Wait(300);
+                Assert.AreEqual(PersonStage.Living, person.Mind.Stage, "up again, and none the worse");
+                Assert.AreEqual(GameState.Playing, _game.CurrentState);
+            }
+            finally
+            {
+                HikerEvents.OnTagged -= count;
+            }
         }
 
         [UnityTest]
