@@ -27,10 +27,10 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
-        public void TenOfEach_AllFree_NamesShortAndDifferent()
+        public void SixteenBoards_AllFree_NamesShortAndDifferent()
         {
-            Assert.AreEqual(10, Gear.Tops.Length);
-            Assert.AreEqual(10, Gear.Bases.Length);
+            Assert.AreEqual(16, Gear.Tops.Length);
+            Assert.AreEqual(16, Gear.Bases.Length);
             Assert.AreEqual(10, Gear.HatColors.Length);
             Check(Gear.Tops, 10);
             Check(Gear.Bases, 10);
@@ -58,9 +58,13 @@ namespace Shredsquatch.Tests.Editor
         {
             Assert.AreEqual(0, (int)BoardTop.Alibi);
             Assert.AreEqual(9, (int)BoardTop.Hearts);
+            Assert.AreEqual(10, (int)BoardTop.Koi);
+            Assert.AreEqual(15, (int)BoardTop.Comet);
             Assert.AreEqual(100, (int)BoardTop.Picture);
             Assert.AreEqual(0, (int)BoardBase.Alibi);
             Assert.AreEqual(9, (int)BoardBase.Bolt);
+            Assert.AreEqual(10, (int)BoardBase.Swirl);
+            Assert.AreEqual(15, (int)BoardBase.Donuts);
             Assert.AreEqual(100, (int)BoardBase.Picture);
             Assert.AreEqual(7, (int)HatStyle.Helmet);
             Assert.AreEqual(0, (int)JacketStyle.Classic);
@@ -104,9 +108,9 @@ namespace Shredsquatch.Tests.Editor
         public void Next_StepsOffAPictureThatIsGone()
         {
             Assert.AreEqual(BoardTop.Alibi, Gear.Next(BoardTop.Picture, 1, false));
-            Assert.AreEqual(BoardTop.Hearts, Gear.Next(BoardTop.Picture, -1, false));
+            Assert.AreEqual(BoardTop.Comet, Gear.Next(BoardTop.Picture, -1, false));
             Assert.AreEqual(BoardBase.Alibi, Gear.Next(BoardBase.Picture, 1, true));
-            Assert.AreEqual(BoardBase.Bolt, Gear.Next(BoardBase.Picture, -1, true));
+            Assert.AreEqual(BoardBase.Donuts, Gear.Next(BoardBase.Picture, -1, true));
             Assert.AreEqual(BoardBase.Picture, Gear.Next(BoardBase.Alibi, -1, true));
             Assert.AreEqual(BoardBase.Picture, Gear.Next(BoardBase.Picture, 0, false), "no step is no step");
         }

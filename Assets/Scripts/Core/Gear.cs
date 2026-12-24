@@ -20,6 +20,12 @@ namespace Shredsquatch.Core
         Aurora,
         Woodgrain,
         Hearts,
+        Koi,
+        Dragon,
+        Tropic,
+        Yeti,
+        Stained,        // a church window
+        Comet,
         Picture = 100   // the player's own
     }
 
@@ -36,6 +42,12 @@ namespace Shredsquatch.Core
         Night,
         Melt,
         Bolt,
+        Swirl,
+        Sunburst,
+        Scales,
+        Tiger,
+        Shark,
+        Donuts,
         Picture = 100   // the player's own
     }
 
@@ -232,7 +244,13 @@ namespace Shredsquatch.Core
             new BoardDesign("SPLATTER", "Paint, thrown."),
             new BoardDesign("AURORA", "Green light on a black sky."),
             new BoardDesign("WOODGRAIN", "Bare wood, as the first boards were."),
-            new BoardDesign("HEARTS", "Soft on the outside.")
+            new BoardDesign("HEARTS", "Soft on the outside."),
+            new BoardDesign("KOI", "Two old fish in a deep pond."),
+            new BoardDesign("DRAGON", "It guards the pearl and the board."),
+            new BoardDesign("TROPIC", "A beach day for a cold day."),
+            new BoardDesign("YETI", "He only wants a hug."),
+            new BoardDesign("STAINED", "Coloured glass. Do land softly."),
+            new BoardDesign("COMET", "Seen once in a hundred years.")
         };
 
         /// <summary>Every design for the base, in enum order. The picture is not one of them.</summary>
@@ -247,7 +265,13 @@ namespace Shredsquatch.Core
             new BoardDesign("PLAID", "Flannel for the snow."),
             new BoardDesign("NIGHT", "Stars and a moon."),
             new BoardDesign("MELT", "It runs."),
-            new BoardDesign("BOLT", "One streak of lightning.")
+            new BoardDesign("BOLT", "One streak of lightning."),
+            new BoardDesign("SWIRL", "Do not look at it for long."),
+            new BoardDesign("SUNBURST", "A sun too cool to squint."),
+            new BoardDesign("SCALES", "Off a very large fish."),
+            new BoardDesign("TIGER", "It is looking at you."),
+            new BoardDesign("SHARK", "What the snow sees coming."),
+            new BoardDesign("DONUTS", "Glazed, with sprinkles.")
         };
 
         /// <summary>Every hat, in enum order.</summary>
