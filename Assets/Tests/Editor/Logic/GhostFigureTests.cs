@@ -10,7 +10,7 @@ namespace Shredsquatch.Tests.Editor
     [TestFixture]
     public class GhostFigureTests
     {
-        private const int Budget = 10200;
+        private const int Budget = 11700;
 
         [Test]
         public void EveryOutfitInEveryHat_IsWhole_AndWithinItsBudget()

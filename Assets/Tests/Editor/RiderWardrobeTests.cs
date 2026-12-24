@@ -250,17 +250,17 @@ namespace Shredsquatch.Tests.Editor
         {
             GearSettings.Hat = HatStyle.Bobble;
             Wear(RiderLook.Classic);
-            // Thirty-seven of them since the pants' seat became a part of its own
-            AssertDraws(37, 10000, "the classic rider as he comes");
+            // Thirty-eight of them since the face has eyes behind its goggles
+            AssertDraws(38, 10200, "the classic rider as he comes");
 
-            // The most today, both with ear flaps: 42 renderers on the lost hiker, 10,076 triangles on the classic rider
+            // The most today, both with ear flaps, is on the lost hiker; the rest is room for goggles, gloves and hair
             foreach (RiderLook look in Riders)
             {
                 foreach (HatStyle hat in System.Enum.GetValues(typeof(HatStyle)))
                 {
                     GearSettings.Hat = hat;
                     Wear(look);
-                    AssertDraws(43, 10200, look + " in " + hat);
+                    AssertDraws(47, 11700, look + " in " + hat);
                 }
             }
 
@@ -273,7 +273,7 @@ namespace Shredsquatch.Tests.Editor
                     GearSettings.Jacket = jacket.Type;
                     GearSettings.Pants = pants.Type;
                     Wear(RiderLook.Classic);
-                    AssertDraws(43, 10200, jacket.Name + " and " + pants.Name);
+                    AssertDraws(47, 11700, jacket.Name + " and " + pants.Name);
                 }
             }
         }

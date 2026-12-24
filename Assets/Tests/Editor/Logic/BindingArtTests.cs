@@ -114,7 +114,7 @@ namespace Shredsquatch.Tests.Editor
                     }
                 }
                 TestContext.Out.WriteLine(look + ": " + (worn + hat));
-                Assert.LessOrEqual(worn + hat, 10200, look.ToString());
+                Assert.LessOrEqual(worn + hat, 10300, look.ToString());
             }
         }
     }

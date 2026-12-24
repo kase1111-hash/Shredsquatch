@@ -244,7 +244,12 @@ namespace Shredsquatch.Tests.Editor
                 List<RiderGear> head = GearOn(outfit, RiderSocket.Head);
                 Assert.AreEqual(1, head.FindAll(g => g.Layer == RiderLayer.Face).Count, look + " face");
                 Assert.AreEqual(1, head.FindAll(g => g.Layer == RiderLayer.Hat).Count, look + " hat");
-                Assert.AreEqual(2, head.Count, look + " head");
+
+                // Where the player may pick goggles and hair of his own, the outfit's come off one by one
+                int extras = outfit.TakesExtras ? 1 : 0;
+                Assert.AreEqual(extras, head.FindAll(g => g.Layer == RiderLayer.Eyewear).Count, look + " eyewear");
+                Assert.AreEqual(extras, head.FindAll(g => g.Layer == RiderLayer.Hair).Count, look + " hair");
+                Assert.AreEqual(2 + 2 * extras, head.Count, look + " head");
             }
         }
 
@@ -290,10 +295,12 @@ namespace Shredsquatch.Tests.Editor
                 Assert.AreEqual(knit ? ArtTexture.Knit : woven ? ArtTexture.Weave : ArtTexture.None, classic.Fabric(slot), slot.ToString());
             }
 
-            // The face under its goggles and the hat, the jacket's collar, hem and zip, its cuffs, the seat of the pants, and the snowball
+            // The face, its goggles, its hair and the hat, the jacket's collar, hem and zip, its cuffs, the seat of the pants, and the snowball
             var expected = new (string Key, RiderSocket Socket, RiderGearShow Show)[]
             {
                 ("Rider/Classic/Face", RiderSocket.Head, RiderGearShow.Always),
+                ("Rider/Classic/Goggles", RiderSocket.Head, RiderGearShow.Always),
+                ("Rider/Classic/Hair", RiderSocket.Head, RiderGearShow.Always),
                 ("Rider/Classic/Hat", RiderSocket.Head, RiderGearShow.Always),
                 ("Rider/Classic/Jacket", RiderSocket.Torso, RiderGearShow.Always),
                 ("Rider/Classic/Cuff", RiderSocket.ForearmLeft, RiderGearShow.Always),
@@ -309,13 +316,48 @@ namespace Shredsquatch.Tests.Editor
                 Assert.AreEqual(expected[i].Show, classic.Gear[i].Show, "gear " + i);
             }
 
-            var parts = new HashSet<string>();
-            foreach (ArtPart part in classic.Gear[0].Build().Parts) parts.Add(part.Name);
-            Assert.IsTrue(parts.SetEquals(new[] { "Frame", "Lens", "Skin", "Mouth", "Hair", "Gaiter" }), string.Join(", ", parts));
+            var names = new[]
+            {
+                new[] { "Eyes", "Skin", "Mouth", "Gaiter" }, new[] { "Frame", "Lens" }, new[] { "Hair" }, new[] { "OwnHat", "OwnHatTrim", "OwnHatPom" }
+            };
+            for (int i = 0; i < names.Length; i++)
+            {
+                List<string> parts = classic.Gear[i].Build().Parts.ConvertAll(p => p.Name);
+                CollectionAssert.AreEquivalent(names[i], parts, classic.Gear[i].Key);
+            }
+        }
 
-            parts.Clear();
-            foreach (ArtPart part in classic.Gear[1].Build().Parts) parts.Add(part.Name);
-            Assert.IsTrue(parts.SetEquals(new[] { "OwnHat", "OwnHatTrim", "OwnHatPom" }), string.Join(", ", parts));
+        [Test]
+        public void AFaceWhoseGogglesComeOff_HasEyes_BehindThem()
+        {
+            foreach (RiderOutfitArt outfit in AllOutfits())
+            {
+                if (!outfit.TakesExtras) continue;
+
+                ArtModel face = outfit.Gear.Find(g => g.Layer == RiderLayer.Face).Build();
+                ArtModel glasses = outfit.Gear.Find(g => g.Layer == RiderLayer.Eyewear).Build();
+                ArtPart eyes = face.Parts.Find(p => p.Name == "Eyes");
+                Assert.IsNotNull(eyes, outfit.Look + " has eyes");
+                int left = 0, right = 0;
+                Vec3 low = eyes.Vertices[0], high = low;
+                foreach (Vec3 v in eyes.Vertices)
+                {
+                    low = new Vec3(Math.Min(low.X, v.X), Math.Min(low.Y, v.Y), Math.Min(low.Z, v.Z));
+                    high = new Vec3(Math.Max(high.X, v.X), Math.Max(high.Y, v.Y), Math.Max(high.Z, v.Z));
+                    if (v.X < 0f) left++;
+                    else right++;
+                    Assert.Greater(v.Z, 0.08f, outfit.Look + "'s eyes look ahead");
+                }
+                Assert.AreEqual(left, right, outfit.Look + " has two of them");
+
+                // Seen from in front, all that is looked at is the glasses
+                glasses.Bounds(out Vec3 min, out Vec3 max);
+                Assert.Greater(low.X, min.X, outfit.Look.ToString());
+                Assert.Less(high.X, max.X, outfit.Look.ToString());
+                Assert.Greater(low.Y, min.Y - 0.002f, outfit.Look.ToString());
+                Assert.Less(high.Y, max.Y + 0.002f, outfit.Look.ToString());
+                Assert.Less(high.Z, max.Z, outfit.Look.ToString());
+            }
         }
 
         [Test]
@@ -456,6 +498,22 @@ namespace Shredsquatch.Tests.Editor
                         Assert.Greater(max.Z, RiderProportions.HeadRadius, where + " is in front");
                         Assert.Less(max.Z, 0.2f, where);
                         Assert.Greater(min.Y, -0.2f, where);
+                        Assert.Less(max.Y, RiderProportions.HeadRadius, where + " leaves the top of the head to the hat");
+                        continue;
+                    }
+
+                    if (gear.Layer == RiderLayer.Eyewear)
+                    {
+                        Assert.Greater(max.Z, RiderProportions.HeadRadius, where + " is in front");
+                        Assert.Less(max.Z, 0.2f, where);
+                        Assert.That(max.Y - min.Y, Is.InRange(0.03f, 0.1f), where + " is over the eyes, not the face");
+                        continue;
+                    }
+                    if (gear.Layer == RiderLayer.Hair)
+                    {
+                        Assert.Less(min.Z, -RiderProportions.HeadRadius * 0.9f, where + " is at the back");
+                        Assert.Less(max.Z, 0.05f, where + " is off the face");
+                        Assert.Greater(min.Y, -0.26f, where);
                         Assert.Less(max.Y, RiderProportions.HeadRadius, where + " leaves the top of the head to the hat");
                         continue;
                     }

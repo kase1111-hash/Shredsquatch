@@ -400,6 +400,8 @@ namespace Shredsquatch.Art
             outfit.Set(RiderSlot.Foot, new Finish("Boots", new ArtColor(0.2f, 0.16f, 0.12f), 0.3f).Surface);
 
             outfit.Add("Rider/Classic/Face", RiderSocket.Head, RiderGearShow.Always, RiderLayer.Face, ClassicFace);
+            outfit.Add("Rider/Classic/Goggles", RiderSocket.Head, RiderGearShow.Always, RiderLayer.Eyewear, ClassicGoggles);
+            outfit.Add("Rider/Classic/Hair", RiderSocket.Head, RiderGearShow.Always, RiderLayer.Hair, ClassicHair);
             outfit.Add("Rider/Classic/Hat", RiderSocket.Head, RiderGearShow.Always, RiderLayer.Hat, ClassicHat);
             if (clothes.Jacket == JacketStyle.Classic)
             {
@@ -507,6 +509,8 @@ namespace Shredsquatch.Art
             outfit.Set(RiderSlot.Foot, boot.Surface);
 
             outfit.Add("Rider/LostHiker/Face", RiderSocket.Head, RiderGearShow.Always, RiderLayer.Face, HikerFace);
+            outfit.Add("Rider/LostHiker/Glasses", RiderSocket.Head, RiderGearShow.Always, RiderLayer.Eyewear, HikerGlasses);
+            outfit.Add("Rider/LostHiker/Hair", RiderSocket.Head, RiderGearShow.Always, RiderLayer.Hair, HikerHair);
             outfit.Add("Rider/LostHiker/Hat", RiderSocket.Head, RiderGearShow.Always, RiderLayer.Hat, () => HikerHat(red, wool));
             outfit.Add("Rider/LostHiker/Torso", RiderSocket.Torso, RiderGearShow.Always, () => HikerTorso(red));
             outfit.AddPair("Rider/LostHiker/Sleeve", RiderSocket.UpperArmLeft, RiderSocket.UpperArmRight, () => HikerUpperSleeve(red));
@@ -534,6 +538,8 @@ namespace Shredsquatch.Art
             outfit.Set(RiderSlot.Foot, white.Surface);
 
             outfit.Add("Rider/NeonRad/Face", RiderSocket.Head, RiderGearShow.Always, RiderLayer.Face, NeonFace);
+            outfit.Add("Rider/NeonRad/Shades", RiderSocket.Head, RiderGearShow.Always, RiderLayer.Eyewear, NeonShades);
+            outfit.Add("Rider/NeonRad/Hair", RiderSocket.Head, RiderGearShow.Always, RiderLayer.Hair, NeonMullet);
             outfit.Add("Rider/NeonRad/Hat", RiderSocket.Head, RiderGearShow.Always, RiderLayer.Hat, () => NeonHair(yellow));
             outfit.Add("Rider/NeonRad/Torso", RiderSocket.Torso, RiderGearShow.Always, () => NeonTorso(cyan, yellow));
             outfit.AddPair("Rider/NeonRad/Cuff", RiderSocket.ForearmLeft, RiderSocket.ForearmRight, () => NeonCuff(magenta));

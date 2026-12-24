@@ -3,9 +3,11 @@ using Shredsquatch.Core;
 
 namespace Shredsquatch.Art
 {
-    // The outfits' heads. Each is two models: the face, which stays whatever is on the head, and the hat
-    // (or hair, or hood), which comes off for one the player has picked. The chase view looks at the back
-    // of a head nearly all of the time, so the nape has as much care as the face.
+    // The outfits' heads. Each is the face, which stays whatever is on the head, and the hat (or big hair,
+    // or hood), which comes off for one the player has picked. The three that take the player's things
+    // have their eyewear and the hair at the nape as models of their own too, for the same reason, and
+    // eyes behind the glass. The chase view looks at the back of a head nearly all of the time, so the
+    // nape has as much care as the face.
     public static partial class RiderGearArt
     {
         private const float HeadCrease = 70f;
@@ -17,7 +19,7 @@ namespace Shredsquatch.Art
 
         // A point just over the head's surface: azimuth in degrees (0 is the nose, 90 the right ear), at
         // height y, proud of the skin by that much
-        private static Vec3 OnHead(float azimuth, float y, float proud)
+        internal static Vec3 OnHead(float azimuth, float y, float proud)
         {
             float a = azimuth * MathF.PI / 180f, r = RiderProportions.HeadRadius;
             float across = MathF.Sqrt(MathF.Max(0f, r * r - y * y)) / r, k = r + proud;
@@ -26,7 +28,7 @@ namespace Shredsquatch.Art
 
         // A patch of surface over part of the head, across by up quads: at(s, t) is where it is, s from
         // the left as the rider has it (0) to the right (1), t from the bottom to the top
-        private static void Patch(ModelBuilder b, int across, int up, Func<float, float, Vec3> at)
+        internal static void Patch(ModelBuilder b, int across, int up, Func<float, float, Vec3> at)
         {
             for (int i = 0; i < across; i++)
             {
@@ -51,13 +53,13 @@ namespace Shredsquatch.Art
         }
 
         // 0 at both ends of 0-1 and nearly 1 in between: the round edge of a cushion
-        private static float Cushion(float t, float edge)
+        internal static float Cushion(float t, float edge)
         {
             float k = MathF.Min(1f, MathF.Min(t, 1f - t) / edge);
             return MathF.Sqrt(MathF.Max(0f, 1f - (1f - k) * (1f - k)));
         }
 
-        private static float Blend(float a, float b, float t) => a + (b - a) * t;
+        internal static float Blend(float a, float b, float t) => a + (b - a) * t;
 
         private static void NoseAndEars(ModelBuilder b, bool ears)
         {
@@ -141,6 +143,48 @@ namespace Shredsquatch.Art
             }
         }
 
+        // The eyes of a face that wears glasses until the player takes them off: low enough to look out from
+        // under a hat, and no taller or prouder than the slimmest pair of glasses covers
+        private static void EyesUnderGlass(ModelBuilder b)
+        {
+            b.Paint("Eyes", EyeColor, 0.7f).Soft(180f);
+            const int Sides = 10;
+            for (int side = -1; side <= 1; side += 2)
+            {
+                // The front of a ball let into the face: no one sees round the back of it
+                b.Push().Translate(side * 0.041f, 0.0075f, 0.1135f).RotateY(side * 14f).Scale(0.013f, 0.0162f, 0.0068f);
+                Vec3 At(int j, float r)
+                {
+                    float angle = MathF.PI * 2f * j / Sides;
+                    return new Vec3(MathF.Sin(angle) * r, MathF.Cos(angle) * r, MathF.Sqrt(MathF.Max(0f, 1f - r * r)));
+                }
+                var ahead = new Vec3(0f, 0f, 1f);
+                for (int j = 0; j < Sides; j++)
+                {
+                    b.Triangle(ahead, At(j, 0.6f), At(j + 1, 0.6f), ahead);
+                    b.Triangle(At(j, 0.6f), At(j, 1f), At(j + 1, 1f), At(j, 1f) + ahead);
+                    b.Triangle(At(j, 0.6f), At(j + 1, 1f), At(j + 1, 0.6f), At(j, 1f) + ahead);
+                }
+                b.Pop();
+            }
+        }
+
+        // Brows close over those eyes, in whatever paint there is: a part of their own would be a draw of
+        // its own. y is how high they are, half is half their height in the middle.
+        private static void BrowsUnderGlass(ModelBuilder b, float y, float half)
+        {
+            for (int side = -1; side <= 1; side += 2)
+            {
+                int k = side;
+                Patch(b, 4, 1, (s, t) =>
+                {
+                    float along = s * 2f - 1f;                      // -1 and 1 are its ends
+                    float at = y - 0.004f * along * along + (t - 0.5f) * 2f * half * (1f - 0.55f * along * along);
+                    return OnHead(k * 20f + along * 9.5f, at, 0.003f);
+                });
+            }
+        }
+
         private static void Brows(ModelBuilder b, ArtColor color, float slant)
         {
             b.Paint("Brows", color, 0.3f);
@@ -154,12 +198,23 @@ namespace Shredsquatch.Art
 
         #region Classic
 
-        // Goggles pulled down over the eyes, a nose and a smile under them, a gaiter round the neck and
-        // hair at the nape. The goggles' top follows the line of a hat's brim, so that any hat comes down
-        // over them and none is cut by them.
+        // Two eyes, a nose and a smile, and a gaiter round the neck
         private static ArtModel ClassicFace()
         {
             var b = new ModelBuilder("ClassicFace");
+            EyesUnderGlass(b);
+            BrowsUnderGlass(b, 0.0275f, 0.0032f);
+            NoseAndEars(b, true);
+            Smile(b);
+            Gaiter(b, new ArtColor(0.13f, 0.36f, 0.42f));
+            return b.Build();
+        }
+
+        // Goggles pulled down over the eyes. Their top follows the line of a hat's brim, so that any hat
+        // comes down over them and none is cut by them.
+        private static ArtModel ClassicGoggles()
+        {
+            var b = new ModelBuilder("ClassicGoggles");
 
             const float Half = 72f;
             b.Paint("Frame", new ArtColor(0.12f, 0.12f, 0.14f), 0.35f).Soft(HeadCrease);
@@ -170,11 +225,14 @@ namespace Shredsquatch.Art
 
             b.Paint("Lens", new ArtColor(0.3f, 0.45f, 0.85f), 0.85f, 0.3f).Soft(HeadCrease);
             Patch(b, 12, 3, (s, t) => Goggle(s, t, Half - 8f, 0.0055f, 0.0305f, 0.16f));
+            return b.Build();
+        }
 
-            NoseAndEars(b, true);
-            Smile(b);
+        // Hair at the nape, under any hat
+        private static ArtModel ClassicHair()
+        {
+            var b = new ModelBuilder("ClassicHair");
             Nape(b, BrownHair, -0.068f, 0.014f, 0.015f);
-            Gaiter(b, new ArtColor(0.13f, 0.36f, 0.42f));
             return b.Build();
         }
 
@@ -348,8 +406,35 @@ namespace Shredsquatch.Art
         private static ArtModel HikerFace()
         {
             var b = new ModelBuilder("LostHikerFace");
+            EyesUnderGlass(b);
+            NoseAndEars(b, true);
 
-            // Round dark glasses
+            // Weeks of beard, from ear to ear and round the mouth he keeps shut in it, and brows to go with it
+            b.Paint("Hair", HikerHairColor, 0.3f).Soft(60f);
+            BrowsUnderGlass(b, 0.0265f, 0.003f);
+            Patch(b, 14, 3, (s, t) =>
+            {
+                float side = s * 2f - 1f, away = side * side;
+                int corner = (int)MathF.Round(s * 14f);
+                float bottom = -0.108f + 0.05f * away + ((corner & 1) == 0 ? -0.004f : 0.006f), top = -0.05f + 0.042f * away * away;
+                return OnHead(side * 84f, Blend(bottom, top, t), 0.019f * Cushion(Blend(0.12f, 0.88f, t), 0.35f) * Cushion(Blend(0.03f, 0.97f, s), 0.15f));
+            });
+            return b.Build();
+        }
+
+        private static readonly ArtColor HikerHairColor = new ArtColor(0.5f, 0.24f, 0.1f);
+
+        private static ArtModel HikerHair()
+        {
+            var b = new ModelBuilder("LostHikerHair");
+            Nape(b, HikerHairColor, -0.072f, 0.016f, 0.017f);
+            return b.Build();
+        }
+
+        // Round dark glasses
+        private static ArtModel HikerGlasses()
+        {
+            var b = new ModelBuilder("LostHikerGlasses");
             var lens = new Finish("Lens", new ArtColor(0.06f, 0.06f, 0.08f), 0.92f);
             var frame = new Finish("Frame", new ArtColor(0.12f, 0.09f, 0.08f), 0.5f);
             for (int side = -1; side <= 1; side += 2)
@@ -364,18 +449,6 @@ namespace Shredsquatch.Art
                 b.Push().Translate(side * 0.122f, 0.006f, 0.065f).Box(0.006f, 0.008f, 0.11f).Pop();
             }
             b.Push().Translate(0f, 0.01f, 0.128f).Box(0.024f, 0.008f, 0.008f).Pop();
-
-            NoseAndEars(b, true);
-            Nape(b, new ArtColor(0.5f, 0.24f, 0.1f), -0.072f, 0.016f, 0.017f);
-
-            // Weeks of beard, from ear to ear and round the mouth he keeps shut in it
-            Patch(b, 14, 3, (s, t) =>
-            {
-                float side = s * 2f - 1f, away = side * side;
-                int corner = (int)MathF.Round(s * 14f);
-                float bottom = -0.108f + 0.05f * away + ((corner & 1) == 0 ? -0.004f : 0.006f), top = -0.05f + 0.042f * away * away;
-                return OnHead(side * 84f, Blend(bottom, top, t), 0.019f * Cushion(Blend(0.12f, 0.88f, t), 0.35f) * Cushion(Blend(0.03f, 0.97f, s), 0.15f));
-            });
             return b.Build();
         }
 
@@ -391,10 +464,19 @@ namespace Shredsquatch.Art
 
         private static readonly ArtColor RadHair = new ArtColor(0.42f, 0.24f, 0.12f);
 
-        // Mirrored wraparound shades, a nose, a grin, and a mullet that no hat can hide
         private static ArtModel NeonFace()
         {
             var b = new ModelBuilder("NeonRadFace");
+            EyesUnderGlass(b);
+            NoseAndEars(b, true);
+            Smile(b);
+            return b.Build();
+        }
+
+        // Mirrored wraparound shades
+        private static ArtModel NeonShades()
+        {
+            var b = new ModelBuilder("NeonRadShades");
             b.Paint("Shades", new ArtColor(0.8f, 0.88f, 0.98f), new ArtColor(0.04f, 0.12f, 0.16f), 0.92f, 0.5f).Soft(HeadCrease);
             Patch(b, 12, 3, (s, t) =>
             {
@@ -402,10 +484,13 @@ namespace Shredsquatch.Art
                 float bottom = -0.012f + 0.013f * away + 0.012f * MathF.Exp(-away * 40f), top = 0.026f - 0.008f * away;
                 return OnHead(side * 68f, Blend(bottom, top, t), Blend(0.001f, 0.016f, Cushion(t, 0.3f) * MathF.Max(0.1f, Cushion(s, 0.06f))));
             });
-            NoseAndEars(b, true);
-            Smile(b);
+            return b.Build();
+        }
 
-            // Business round the ears, a party behind
+        // A mullet that no hat can hide: business round the ears, a party behind
+        private static ArtModel NeonMullet()
+        {
+            var b = new ModelBuilder("NeonRadMullet");
             b.Paint("Hair", RadHair, 0.3f).Soft(60f);
             const int Locks = 8;
             Patch(b, Locks * 2, 4, (s, t) =>
