@@ -82,7 +82,6 @@ namespace Shredsquatch.Audio
         private float _landPendingAir;
         private bool _landPendingClean;
         private int _sketchyFrame = -1;
-        private bool _tipping;                 // on a rail and close to coming off it
         private bool _onBelt;                  // on a snow belt, and when the board last came onto one
         private float _beltSounded = -10f;
         private bool _squashed;
@@ -180,6 +179,8 @@ namespace Shredsquatch.Audio
                 _rails.OnGrindStart -= HandleGrindStart;
                 _rails.OnGrindComplete -= HandleGrindComplete;
                 _rails.OnGrindFail -= HandleGrindFail;
+                _rails.OnTeeterKnock -= HandleTeeterKnock;
+                _rails.OnBendAhead -= HandleBendAhead;
             }
             if (_powerups != null)
             {
@@ -223,6 +224,8 @@ namespace Shredsquatch.Audio
                 _rails.OnGrindStart += HandleGrindStart;
                 _rails.OnGrindComplete += HandleGrindComplete;
                 _rails.OnGrindFail += HandleGrindFail;
+                _rails.OnTeeterKnock += HandleTeeterKnock;
+                _rails.OnBendAhead += HandleBendAhead;
             }
             if (_powerups != null)
             {
@@ -431,12 +434,11 @@ namespace Shredsquatch.Audio
 
             // Boxes are plastic and sound duller than steel rails
             float grindPitch = (0.8f + 0.5f * speed) * (grinding && _rails.IsBoxGrinding ? 0.8f : 1f);
-            // It sings higher as the rider tips to the right and lower to the left, and knocks once as they get close to going
+            // It sings higher as the rider tips to the right and lower to the left, and is heard from that side
+            // (the knocks of the warning are HandleTeeterKnock's)
             float tilt = grinding ? _rails.Balance : 0f;
             grindPitch *= 1f - 0.06f * tilt;
-            bool tipping = Mathf.Abs(tilt) > (_tipping ? 0.55f : 0.7f);
-            if (tipping && !_tipping) Play(SoundId.SignKnock, 0.3f);
-            _tipping = tipping;
+            audio.SetLoopPan(AudioLoop.Grind, -0.6f * tilt);
             audio.SetLoop(AudioLoop.Grind, grinding && !down ? 0.6f : 0f, grindPitch);
 
             audio.SetLoop(AudioLoop.Rumble, _rumble, 1f);
@@ -627,6 +629,11 @@ namespace Shredsquatch.Audio
         #endregion
 
         #region Event sounds
+
+        private static void PlayPitched(SoundId id, float pitch, float volume)
+        {
+            if (AudioManager.Instance != null) AudioManager.Instance.PlayPitched(id, pitch, volume);
+        }
 
         private static void Play(SoundId id, float volume = 1f)
         {
@@ -867,6 +874,12 @@ namespace Shredsquatch.Audio
         }
 
         private void HandleGrindFail() => Play(SoundId.GrindFail);
+
+        // Teetering on a rail: a knock over and over, louder and higher as the time to steer back runs out
+        private void HandleTeeterKnock(float left) => PlayPitched(SoundId.SignKnock, 1.35f - 0.3f * left, 0.75f - 0.2f * left);
+
+        // A sharp bend under the board in a moment: one light tick
+        private void HandleBendAhead(float degrees) => PlayPitched(SoundId.ChargeFull, 1.5f, 0.35f);
 
         private void HandlePowerupOn(PowerupType type)
         {

@@ -75,6 +75,7 @@ namespace Shredsquatch.UI
 
         // The landing's grade on the points, the slalom row's caption and bar, and the speed
         private static readonly Color WhiteColor = UiFactory.ToColor(UiColors.White);
+        private static readonly Color TeeterColor = UiFactory.ToColor(UiColors.Danger), TeeterDark = new Color(0.25f, 0.02f, 0.02f, 0.9f);
         private static readonly Color AccentColor = UiFactory.ToColor(UiColors.Accent);
         private static readonly Color IceColor = UiFactory.ToColor(UiColors.Ice);
         private static readonly Color BearBarColor = UiFactory.ToColor(LabelStyle.BearColor);
@@ -165,6 +166,8 @@ namespace Shredsquatch.UI
         private bool _shownBoost;
         private int _shownJumpCue;
         private int _shownPush;              // the balance meter's arrow: -1 left, +1 right
+        private int _shownTeeter;            // ...and its warning's
+        private float _teeterTime;           // seconds the warning has been showing
 
         // The slalom row, drawn into the bear meter's place while the rider is on a course
         private readonly SlalomMeter _slalom = new SlalomMeter();
@@ -659,6 +662,7 @@ namespace Shredsquatch.UI
             _view.SetActive(HudLayout.BalancePushLeft, false);
             _view.SetActive(HudLayout.BalancePushRight, false);
             _shownPush = 0;
+            ShowTeeter(0);
             _view.SetActive(HudLayout.GhostCueLeft, false);
             _view.SetActive(HudLayout.GhostCueRight, false);
             _shownGhostCue = 0;
@@ -923,7 +927,9 @@ namespace Shredsquatch.UI
 
         private void ShowGrindFail()
         {
-            _view.SetText(HudLayout.TrickName, "Slipped off");
+            // Which way it went, so that the next time they know what to push against
+            int side = _railController != null ? _railController.LastFallSide : 0;
+            _view.SetText(HudLayout.TrickName, side == 0 ? "Slipped off" : side < 0 ? "Tipped off left" : "Tipped off right");
             // A fall off a long line keeps the metres ridden
             int kept = _railController != null ? _railController.LastFailPoints : 0;
             _view.SetText(HudLayout.TrickPoints, kept > 0 ? "+" + UiText.Number(kept) : "no points");
@@ -1209,6 +1215,7 @@ namespace Shredsquatch.UI
             // Grind balance: the marker moves the way the stick is pushed, so the player steers it
             // back to the middle (RailGrindController's balance runs the other way)
             bool grinding = _railController != null && _railController.IsGrinding;
+            int teeter = 0;
             _view.SetActive(HudLayout.Balance, grinding);
             if (grinding)
             {
@@ -1220,22 +1227,57 @@ namespace Shredsquatch.UI
                     marker.anchorMax = new Vector2(position, 0.5f);
                 }
 
+                // About to come off: the whole meter flashes, the marker shakes in it, and the arrow swells
+                // with every knock. Not a shade redder: something else altogether, from one frame to the next
+                teeter = _railController.Teetering ? _railController.PushSide : 0;
+                if (teeter != 0)
+                {
+                    _teeterTime = _shownTeeter == 0 ? 0f : _teeterTime + Time.deltaTime;
+                    bool lit = GrindWarning.Lit(_teeterTime);
+                    _view.SetColor(HudLayout.Balance, lit ? TeeterColor : TeeterDark);
+                    _view.SetColor(HudLayout.BalanceMarker, lit ? WhiteColor : TeeterColor);
+                    float swell = lit ? 1.12f : 0.94f;
+                    RectTransform arrow = _view.Rect(HudLayout.BalanceTeeter);
+                    if (arrow != null) arrow.localScale = new Vector3(swell, swell, 1f);
+                    if (marker != null) marker.anchoredPosition = new Vector2(lit ? 2.5f : -2.5f, 0f);
+                }
+
                 // Turns red as the rider nears the edge, or stops correcting for too long
                 float offCentre = Mathf.Abs(_railController.Balance);
                 float edge = Mathf.InverseLerp(0.65f, 1f, offCentre);
                 float risk = Mathf.Max(edge, _railController.IdleFallProgress);
-                _view.SetColor(HudLayout.BalanceMarker,
-                    Color.Lerp(UiFactory.ToColor(UiColors.Gold), UiFactory.ToColor(UiColors.Danger), risk));
+                if (teeter == 0)
+                {
+                    _view.SetColor(HudLayout.BalanceMarker,
+                        Color.Lerp(UiFactory.ToColor(UiColors.Gold), UiFactory.ToColor(UiColors.Danger), risk));
+                }
             }
 
             // Once it is getting late, an arrow says which way to push
-            int push = grinding ? _railController.PushSide : 0;
+            if (teeter != _shownTeeter) ShowTeeter(teeter);
+            int push = grinding && teeter == 0 ? _railController.PushSide : 0;
             if (push != _shownPush)
             {
                 _view.SetActive(HudLayout.BalancePushLeft, push < 0);
                 _view.SetActive(HudLayout.BalancePushRight, push > 0);
                 _shownPush = push;
             }
+        }
+
+        // The meter's warning, to push right (+1) or left (-1), or 0: the meter as it was
+        private void ShowTeeter(int push)
+        {
+            _shownTeeter = push;
+            _view.SetActive(HudLayout.BalanceTeeter, push != 0);
+            _view.SetActive(HudLayout.BalanceLabel, push == 0);
+            if (push != 0)
+            {
+                _view.SetText(HudLayout.BalanceTeeter, push > 0 ? HudLayout.TeeterRight : HudLayout.TeeterLeft);
+                return;
+            }
+            _view.SetColor(HudLayout.Balance, UiFactory.ToColor(UiColors.Panel));
+            RectTransform marker = _view.Rect(HudLayout.BalanceMarker);
+            if (marker != null) marker.anchoredPosition = Vector2.zero;
         }
 
         private void UpdatePowerups()

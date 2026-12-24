@@ -318,7 +318,7 @@ namespace Shredsquatch.Tests.Editor
                 HudLayout.ChaseDistance, HudLayout.ChaseBar, HudLayout.BearPanel, HudLayout.BearLabel, HudLayout.BearDistance,
                 HudLayout.BearBar, HudLayout.Announce, HudLayout.AnnounceSub, HudLayout.TrickName,
                 HudLayout.TrickPoints, HudLayout.Combo, HudLayout.Balance, HudLayout.BalanceMarker, HudLayout.BalancePushLeft,
-                HudLayout.BalancePushRight, HudLayout.JumpCue,
+                HudLayout.BalancePushRight, HudLayout.BalanceTeeter, HudLayout.BalanceLabel, HudLayout.JumpCue,
                 HudLayout.JumpCueText, HudLayout.Toast, HudLayout.ToastTitle, HudLayout.ToastText, HudLayout.Prompt,
                 HudLayout.PromptText, HudLayout.HazardLeft, HudLayout.HazardLeftMark, HudLayout.HazardLeftLabel,
                 HudLayout.HazardRight, HudLayout.HazardRightMark, HudLayout.HazardRightLabel, HudLayout.Crosshair,

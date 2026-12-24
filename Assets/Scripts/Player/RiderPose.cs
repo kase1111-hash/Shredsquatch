@@ -226,7 +226,8 @@ namespace Shredsquatch.Player
         private const float GrindRoll = 20f;                // the whole rider at the point of falling off a rail (degrees)...
         private const float GrindBoardRoll = 8f;            // ...the board under them on top of that...
         private const float GrindViewShare = 0.25f;         // ...and how much of the rider's roll the eyes follow
-        private const float GrindFlail = 0.6f;              // tilted further than this (0..1) the arms circle
+        public const float GrindFlail = 0.45f;              // tilted further than this (0..1) the arms circle...
+        private const float GrindFlailReach = 0.22f;        // ...this wide (m) at the point of falling
         private const float BodyShiftPerDegree = 0.004f;
         private const float LandingNodPerMetre = 18f;
         private const float MaxChatter = 0.8f;              // degrees of board roll at top speed
@@ -764,7 +765,7 @@ namespace Shredsquatch.Player
                 // Leaning over the side the meter's marker is on (+ the left): that side's hand drops,
                 // the other flies up, and near the fall both go round and round
                 boardEuler.z = input.Balance * GrindBoardRoll;
-                float flail = Mathf.InverseLerp(GrindFlail, 1f, Mathf.Abs(input.Balance)) * 0.14f;
+                float flail = Mathf.InverseLerp(GrindFlail, 1f, Mathf.Abs(input.Balance)) * GrindFlailReach * Mathf.Sign(input.Balance);
                 float round = _time * 15f;
                 var circle = new Vector3(0f, Mathf.Sin(round), Mathf.Cos(round)) * flail;
                 float reach = 0.4f + 0.1f * Mathf.Abs(input.Balance);

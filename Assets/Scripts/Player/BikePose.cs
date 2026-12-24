@@ -401,6 +401,10 @@ namespace Shredsquatch.Player
                 to.BodyRoll = -10f * input.Balance;
                 lean = -14f * input.Balance;       // + balance is tilting left, + lean is right
                 bars = -12f * input.Balance;
+                // Close to coming off, the bars and the body are thrown about
+                float flail = Mathf.InverseLerp(RiderPoseSolver.GrindFlail, 1f, Mathf.Abs(input.Balance));
+                bars += 14f * flail * Mathf.Sin(_time * 19f);
+                to.BodyRoll += 9f * flail * Mathf.Sin(_time * 15f);
                 if (input.Charging) to.Hips = Vector3.Lerp(to.Hips, Crouched, Mathf.Clamp01(input.Charge));
             }
             else if (airborne)
