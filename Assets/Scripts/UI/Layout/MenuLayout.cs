@@ -213,6 +213,7 @@ namespace Shredsquatch.UI.Layout
             {
                 PlaceWidePhoneTitle(s);
             }
+            s.Find(TitleContinue).Sized(s.Find(TitlePlay).FontSize);
             return s;
         }
 
@@ -227,8 +228,10 @@ namespace Shredsquatch.UI.Layout
 
             // Centre column: the menu
             s.Group("titleMenu", null, UiPlace.Center(0f, -80f, 560f, MenuHeight));
-            // Three rows are shared by two buttons each: a fifth would not fit a phone
+            // Three rows are shared by two buttons each: a fifth fits a phone only by making room for it, which the
+            // title does while it has CONTINUE to offer (BuildTitle with cutOff, MenuLayout.Continue)
             UiPlace first = UiPlace.TopStretch(0f, 0f, ItemHeight);
+            s.Button(TitleContinue, "titleMenu", first, CutOffText.Row(0f), ItemFont, UiColors.Button, UiColors.White).Hide();
             s.Button(TitlePlay, "titleMenu", HalfRow(first, false, ItemPitch - ItemHeight), "DROP IN", ItemFont, UiColors.Button, UiColors.White);
             s.Button(TitleDifficulty, "titleMenu", HalfRow(first, true, ItemPitch - ItemHeight), "<  NORMAL  >", ItemFont, UiColors.Button, UiColors.White);
             s.Button(TitleMode, "titleMenu", UiPlace.TopStretch(0f, ItemPitch, ItemHeight), "<  STANDARD  >", ItemFont, UiColors.Button, UiColors.White);
@@ -784,16 +787,16 @@ namespace Shredsquatch.UI.Layout
 
         /// <summary>
         /// Row index of count, from the top, in a group whose height follows the canvas's (Band):
-        /// an equal share of the group each, the full width, TallPhoneGap apart.
+        /// an equal share of the group each, the full width, gap apart.
         /// </summary>
-        private static UiPlace ShareRow(int index, int count)
+        private static UiPlace ShareRow(int index, int count, float gap = TallPhoneGap)
         {
             return new UiPlace
             {
                 AnchorMinX = 0f, AnchorMinY = (count - 1 - index) / (float)count,
                 AnchorMaxX = 1f, AnchorMaxY = (count - index) / (float)count,
                 PivotX = 0.5f, PivotY = 0.5f,
-                X = 0f, Y = 0f, W = 0f, H = -TallPhoneGap
+                X = 0f, Y = 0f, W = 0f, H = -gap
             };
         }
 
