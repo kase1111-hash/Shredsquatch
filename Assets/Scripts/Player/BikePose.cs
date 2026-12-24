@@ -271,7 +271,7 @@ namespace Shredsquatch.Player
             // The bike in the world, not in the hands of a body that rolls over and over
             WipeoutPhase phase = input.Wipeout;
             if (phase == WipeoutPhase.None && input.Crashed) phase = WipeoutPhase.Settle;
-            BikeThrowPlace thrown = BikeThrow.At(phase, input.WipeoutProgress, input.Tumble.Side, input.Tumble.Seconds, input.Tumble.Sink);
+            BikeThrowPlace thrown = BikeThrow.At(phase, input.WipeoutProgress, input.Tumble.Side, input.Tumble.Seconds, input.Tumble.Sink, input.Tumble.Spin);
             float slope = Mathf.Clamp(float.IsNaN(input.GroundPitch) ? 0f : input.GroundPitch, -60f, 60f);
             var at = new Vector3(thrown.X, thrown.Y - thrown.Z * Mathf.Tan(slope * Mathf.Deg2Rad), thrown.Z);
             Quaternion turn = Quaternion.Euler(slope, 0f, 0f) * Quaternion.Euler(0f, thrown.Yaw, 0f) * Quaternion.Euler(0f, 0f, -thrown.Roll);

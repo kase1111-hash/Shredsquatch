@@ -57,6 +57,28 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void Slipped_TheBikeGoesRoundBesideTheRider_AndBackUnderThem([Values(-1, 1)] int side)
+        {
+            float spin = side * 720f;
+            BikeThrowPlace last = BikeThrow.At(WipeoutPhase.Tumble, 0f, side, Tumble, 0f, spin);
+            Assert.AreEqual(0.0, Off(last), 1e-4);
+            foreach (WipeoutPhase phase in new[] { WipeoutPhase.Tumble, WipeoutPhase.Settle, WipeoutPhase.GetUp })
+            for (float u = 0f; u <= 1f; u += 0.01f)
+            {
+                BikeThrowPlace now = BikeThrow.At(phase, u, side, Tumble, 0f, spin);
+                Assert.GreaterOrEqual(now.Y, 0f, phase + " " + u);
+                Assert.Less(Math.Abs(now.X - last.X) + Math.Abs(now.Z - last.Z), 0.15, phase + " " + u);
+                Assert.LessOrEqual(Math.Abs(now.Roll), BikeThrow.SlipTip + 1e-3f, "on its skis");
+                // Whole turns: from the end of the spin to the settle it faces the same way
+                float turn = Math.Abs(now.Yaw - last.Yaw) % 360f;
+                Assert.Less(Math.Min(turn, 360f - turn), 25f, phase + " " + u);
+                last = now;
+            }
+            Assert.AreEqual(0.0, Off(last), 0.05);
+            Assert.AreEqual(spin, BikeThrow.At(WipeoutPhase.Tumble, 1f, side, Tumble, 0f, spin).Yaw, 0.1f);
+        }
+
+        [Test]
         public void NonsenseIn_IsNoNonsenseOut()
         {
             foreach (float u in new[] { float.NaN, -1f, 5f })

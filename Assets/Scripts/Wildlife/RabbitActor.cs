@@ -85,6 +85,7 @@ namespace Shredsquatch.Wildlife
         private bool _airborne;
         private Vector3 _normal = Vector3.up;
         private float _heading;
+        private float _skid = -1f;      // seconds since it slipped, below 0 for not at all
         private float _turnRate;
         private float _riderDistance = float.MaxValue;
         private bool _wentIn;
@@ -118,6 +119,15 @@ namespace Shredsquatch.Wildlife
         {
             if (!_active || _director == null) return;
             if (_brain.Bolt(_group != null ? _group.TakenSide : 0) != RabbitSignal.None) WentAside();
+        }
+
+        /// <summary>Something slippery under its feet: it skids round once and shoots off. False while it is skidding already, or diving into its hole.</summary>
+        internal bool Slip()
+        {
+            if (!_active || _unseen || _director == null || _skid >= 0f || _brain.State >= RabbitState.Diving) return false;
+            _skid = 0f;
+            Bolt();
+            return true;
         }
 
         #endregion
@@ -183,6 +193,7 @@ namespace Shredsquatch.Wildlife
         internal void Deactivate()
         {
             _active = false;
+            _skid = -1f;
             _brain.Leave();
             if (_body != null) _body.Velocity = Vector3.zero;
             gameObject.SetActive(false);
@@ -258,6 +269,7 @@ namespace Shredsquatch.Wildlife
             }
 
             Turn(dt, vx, vz, speed);
+            if (_skid >= 0f && (_skid += dt) >= SlipRules.AnimalSeconds) _skid = -1f;
             Settle(dt, ground, normal, speed);
             Dress(dt, rider, speed);
             if (_brain.State <= RabbitState.Alert) CheckLeave(rider);
@@ -487,7 +499,7 @@ namespace Shredsquatch.Wildlife
 
         private Quaternion Rotation()
         {
-            return Quaternion.FromToRotation(Vector3.up, _normal) * Quaternion.Euler(0f, _heading * Mathf.Rad2Deg, 0f);
+            return Quaternion.FromToRotation(Vector3.up, _normal) * Quaternion.Euler(0f, _heading * Mathf.Rad2Deg + SlipRules.Skid(_skid, SlipRules.AnimalSeconds, 1, Order % 2 * 2 - 1), 0f);
         }
 
         // On snow that is not loaded the body is put away until the snow is there again

@@ -6,6 +6,7 @@ using Shredsquatch.Player;
 using Shredsquatch.Rendering;
 using Shredsquatch.Terrain;
 using Shredsquatch.Town;
+using Shredsquatch.Toys;
 
 namespace Shredsquatch.Modes
 {
@@ -73,6 +74,9 @@ namespace Shredsquatch.Modes
             /// <summary>The roof's collider, off but for a rider above it; and whether the rider is on it, or has not got clear since.</summary>
             public Collider Deck;
             public bool Ridden;
+            /// <summary>Seconds since it slipped on something, below 0 while it does not skid; and which way round.</summary>
+            public float Skid = -1f;
+            public int SkidSide = 1;
         }
 
         /// <summary>The name of a body's roof collider.</summary>
@@ -103,6 +107,25 @@ namespace Shredsquatch.Modes
 
         /// <summary>The traffic itself (null until the terrain is known): its vehicles, or one put on a street with TrafficSim.Launch.</summary>
         public TrafficSim Sim => _sim;
+
+        /// <summary>There are cars about: the rider is by a town.</summary>
+        internal bool IsOut => _active && _inTown;
+
+        /// <summary>
+        /// A car or a plow went over something slippery: it goes round once in its lane and drives on. Only its body
+        /// turns; the traffic never hears of it, so the lights, the queues and what it can hit stay as they are.
+        /// False for one with the rider on its roof, for one that is skidding already and for one that is not drawn.
+        /// </summary>
+        internal bool Slip(int id)
+        {
+            if (!_bodies.TryGetValue(id, out Body body) || body.Root == null || body.Ridden || body.Skid >= 0f) return false;
+            body.Skid = 0f;
+            body.SkidSide = (id & 1) == 0 ? 1 : -1;
+            return true;
+        }
+
+        /// <summary>Whether that car is skidding now (for tests).</summary>
+        internal bool IsSkidding(int id) => _bodies.TryGetValue(id, out Body body) && body.Skid >= 0f;
 
         /// <summary>Wired by SceneInitializer.WirePlayerInstance.</summary>
         public void SetPlayer(GameObject player)
@@ -450,7 +473,14 @@ namespace Shredsquatch.Modes
                     up = Vector3.Cross(side, forward);
                     if (up.y < 0f) up = -up;
                 }
-                body.Root.SetPositionAndRotation(new Vector3(v.X, (front + back) * 0.5f, v.Z), Quaternion.LookRotation(forward, up));
+                Quaternion facing = Quaternion.LookRotation(forward, up);
+                if (body.Skid >= 0f)
+                {
+                    body.Skid += Time.deltaTime;
+                    facing *= Quaternion.Euler(0f, SlipRules.Skid(body.Skid, SlipRules.CarSeconds, 1, body.SkidSide), 0f);
+                    if (body.Skid >= SlipRules.CarSeconds) body.Skid = -1f;
+                }
+                body.Root.SetPositionAndRotation(new Vector3(v.X, (front + back) * 0.5f, v.Z), facing);
 
                 // Down the hill the street ends in open snow, in sight of who rides behind: it dwindles there rather than going out like a lamp
                 double left = v.Axis == 0 && v.Lane > 0 ? _sim.Plan.Start(v.Cycle) + _sim.Plan.RoadEnd + TrafficSim.PastTheEnd - CourseOrigin.CourseZ(v.Z) : Dwindle;
@@ -499,6 +529,7 @@ namespace Shredsquatch.Modes
             if (!_bodies.TryGetValue(id, out Body body)) return;
             _bodies.Remove(id);
             body.Ridden = false;
+            body.Skid = -1f;
             if (body.Root == null) return;
 
             if (body.Deck != null) body.Deck.enabled = false;

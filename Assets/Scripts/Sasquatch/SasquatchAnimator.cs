@@ -191,6 +191,8 @@ namespace Shredsquatch.Sasquatch
             if (_daze > 0.001f) pose = Dazed(pose, _daze, _dazeTime);
 
             ApplyPose(pose);
+            // Only what is seen spins round after a slip: the way it runs stays as it was
+            if (_model != null) _model.localRotation = Quaternion.Euler(0f, _ai != null ? _ai.SlipYaw : 0f, 0f);
             PlaceStars(pose, dt);
         }
 

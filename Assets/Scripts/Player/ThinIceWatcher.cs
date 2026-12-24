@@ -30,11 +30,10 @@ namespace Shredsquatch.Player
         private const float HoleKept = 320f;        // metres behind the rider before the hole is put away
         private const int FadeSortingOrder = 15;    // over the HUD, under the menus (20), as CrevasseWatcher's
 
-        // The white: from FadeFrom seconds after the ice broke, all there by FadeFull (the rider is moved at
-        // WipeoutRules.DunkSeconds), and gone FadeOut after FadeHeld
-        private const float FadeFull = WipeoutRules.DunkSeconds - 0.12f, FadeFrom = FadeFull - 0.5f;
-        private const float FadeHeld = WipeoutRules.DunkSeconds + 0.12f, FadeOut = 0.5f;
-        private const float BobSound = 0.7f;
+        // The white: coming in for FadeIn seconds, all there FadeSpare before the rider is moved (at the dunk's
+        // own length, _dunkSeconds), kept as long after it, and gone FadeOut later
+        private const float FadeSpare = 0.12f, FadeIn = 0.5f, FadeOut = 0.5f;
+        private const float BobSound = 0.7f / WipeoutRules.DunkSeconds;     // share of the dunk
         private static readonly Color White = new Color(0.86f, 0.95f, 1f);
 
         private SnowboardPhysics _physics;
@@ -51,6 +50,7 @@ namespace Shredsquatch.Player
 
         private ThinIceWater _water;
         private bool _waterFailed;
+        private float _dunkSeconds = WipeoutRules.DunkSeconds;      // how long this one is
         private float _dunkTime = -1f;              // seconds since the ice broke; below 0 for no dunk going on
         private bool _bobbed;
 
@@ -273,22 +273,24 @@ namespace Shredsquatch.Player
 
             // Last: the wipeout may end the run (RescueDirector) or be refused
             if (!_crash.Dunk(new Vector3(x, y, worldZ))) EndDunk();
+            else _dunkSeconds = _crash.Tumble.Seconds;      // not always DunkSeconds: a wipeout can be cut short
         }
 
         private void UpdateDunk(float dt)
         {
             _dunkTime += dt;
-            if (!_bobbed && _dunkTime >= BobSound)
+            if (!_bobbed && _dunkTime >= BobSound * _dunkSeconds)
             {
                 _bobbed = true;
                 ToyAudio.Play(ToyCue.WaterBob);
             }
 
-            float white = _dunkTime < FadeHeld
-                ? Mathf.Clamp01((_dunkTime - FadeFrom) / (FadeFull - FadeFrom))
-                : 1f - Mathf.Clamp01((_dunkTime - FadeHeld) / FadeOut);
+            float full = _dunkSeconds - FadeSpare, held = _dunkSeconds + FadeSpare;
+            float white = _dunkTime < held
+                ? Mathf.Clamp01((_dunkTime - full + FadeIn) / FadeIn)
+                : 1f - Mathf.Clamp01((_dunkTime - held) / FadeOut);
             SetFade(white);
-            if (_dunkTime >= FadeHeld + FadeOut) EndDunk();
+            if (_dunkTime >= held + FadeOut) EndDunk();
         }
 
         private void EndDunk()

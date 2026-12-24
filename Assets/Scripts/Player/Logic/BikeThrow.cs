@@ -27,6 +27,9 @@ namespace Shredsquatch.Player
         public const float BounceHeight = 0.25f;
         public const float SpinRate = 200f;                 // degrees a second as it lets go, slowing to nothing
 
+        public const float SlipAside = 2f;                  // slipped: this far from the rider, both going round
+        public const float SlipTip = 24f;                   // degrees: it leans out of the spin on its skis
+
         private const float TipShare = 0.45f;       // of the tumble: on its side by here, and down on the snow
         private const float BounceShare = 0.8f;     // and still after the one bounce by here
 
@@ -34,9 +37,10 @@ namespace Shredsquatch.Player
         /// Where the bike is, a share (0..1) through a part of the wipeout. bodySide is the side the
         /// rider rolls onto (TumblePlan.Side: +1 right, -1 left, 0 head over heels): the bike goes the
         /// other way. sink: how deep the rider goes into the water (TumblePlan.Sink), 0 on the snow; then the
-        /// bike goes down with them, a little to one side, and is not thrown.
+        /// bike goes down with them, a little to one side, and is not thrown. spin: the whole turns the rider
+        /// goes round flat on the snow (TumblePlan.Spin): the bike goes round as often beside them, on its skis.
         /// </summary>
-        public static BikeThrowPlace At(WipeoutPhase phase, float progress, int bodySide, float tumbleSeconds, float sink = 0f)
+        public static BikeThrowPlace At(WipeoutPhase phase, float progress, int bodySide, float tumbleSeconds, float sink = 0f, float spin = 0f)
         {
             var place = new BikeThrowPlace();
             if (phase == WipeoutPhase.None) return place;
@@ -73,6 +77,16 @@ namespace Shredsquatch.Player
                 place.Roll = side * 15f * tip;
                 place.Y = -WipeoutRules.Sink(u, sink);
                 return place;
+            }
+
+            if (spin != 0f)
+            {
+                place.X = side * SlipAside * gone;
+                place.Z = 0f;
+                place.Roll = side * SlipTip * tip * (1f - gone * gone);
+                place.Y = Hop(u, 0f, TipShare, BounceHeight * 0.5f);
+                // Whole turns, so it has nothing to turn back as it slides under the rider again
+                place.Yaw = phase == WipeoutPhase.Tumble ? spin * WipeoutRules.SpinShare(u) : 0f;
             }
 
             if (back > 0f)

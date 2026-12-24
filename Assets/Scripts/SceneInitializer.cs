@@ -60,6 +60,7 @@ namespace Shredsquatch.Core
         private Town.TownFires _townFires;
         private Modes.StreetSignalLamps _signalLamps;
         private Modes.FoldingSigns _foldingSigns;
+        private Toys.PeelDirector _peels;
         private Modes.LightShowLamps _showLamps;
         private Lifts.LiftDirector _lifts;
         private Slalom.SlalomDirector _slalom;
@@ -291,6 +292,7 @@ namespace Shredsquatch.Core
             _townFires = modes.AddComponent<Town.TownFires>();             // and the fires in its alleys
             _signalLamps = modes.AddComponent<StreetSignalLamps>();        // and the lamps of its traffic signals
             _foldingSigns = modes.AddComponent<FoldingSigns>();            // the little signs on the resort's pavements
+            _peels = modes.AddComponent<Toys.PeelDirector>();              // what is left lying on the snow to slip on
             _showLamps = modes.AddComponent<LightShowLamps>();             // the bulbs of the light show, and the glow round them
             _ghost = modes.AddComponent<GhostRace>();                      // the rider's best run, ridden beside them
             _rescue = modes.AddComponent<RescueDirector>();                // hurt skiers, and the sled to bring them down on
@@ -616,6 +618,12 @@ namespace Shredsquatch.Core
                 _lakeLife.SetSasquatch(sasquatchAI);
             }
 
+            // It slips as well as anybody
+            if (_peels != null && sasquatchAI != null)
+            {
+                _peels.SetSasquatch(sasquatchAI);
+            }
+
             // The animals scatter from it, and a chased bear breaks off
             if (_wildlife != null && sasquatchAI != null)
             {
@@ -699,6 +707,7 @@ namespace Shredsquatch.Core
                 if (_townFires != null) _townFires.SetPlayer(_playerInstance);
                 if (_signalLamps != null) _signalLamps.SetPlayer(_playerInstance);
                 if (_foldingSigns != null) _foldingSigns.SetPlayer(_playerInstance);
+                if (_peels != null) _peels.SetPlayer(_playerInstance);
                 if (_lifts != null) _lifts.SetPlayer(_playerInstance);
                 if (_slalom != null) _slalom.SetPlayer(_playerInstance);
                 if (_curling != null) _curling.SetPlayer(_playerInstance);
@@ -715,6 +724,7 @@ namespace Shredsquatch.Core
             if (_townFires != null) _townFires.SetTerrain(_terrainGenerator);
             if (_signalLamps != null) _signalLamps.SetTerrain(_terrainGenerator);
             if (_foldingSigns != null) _foldingSigns.SetTerrain(_terrainGenerator);
+            if (_peels != null) _peels.SetTerrain(_terrainGenerator);
             if (_showLamps != null) _showLamps.SetTerrain(_terrainGenerator);
             if (_ghost != null)
             {

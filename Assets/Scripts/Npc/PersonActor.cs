@@ -312,6 +312,14 @@ namespace Shredsquatch.Npc
 
         private float _laughUntil;
 
+        /// <summary>They walked over something slippery (PersonMind.Slip). Whoever looks for the hiker has not found him by it.</summary>
+        internal bool Slip()
+        {
+            if (!IsShown || _director == null || !_mind.Slip()) return false;
+            _gesture = NpcGesture.None;
+            return true;
+        }
+
         private void Gesture(NpcGesture gesture, float seconds, float now)
         {
             _gesture = gesture;

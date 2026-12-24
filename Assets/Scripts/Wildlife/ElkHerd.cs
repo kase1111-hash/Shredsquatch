@@ -86,6 +86,7 @@ namespace Shredsquatch.Wildlife
             public float TurnRate;
             public float Speed;
             public Vector3 Normal = Vector3.up;
+            public float Skid = -1f;            // seconds since its hooves went from under it, below 0 for not at all
             public float Unloaded;
             public float RiderDistance;
 
@@ -175,6 +176,23 @@ namespace Shredsquatch.Wildlife
             ElkNews news = _mind.Startle();
             Break(threat);
             if (news == ElkNews.Scattered) Tell(WildlifeMoment.HerdScattered);
+        }
+
+        /// <summary>One of them trod on something slippery: it skids round once, and off they all go. False when it is skidding already.</summary>
+        internal bool Slip(CritterBody body)
+        {
+            if (!_out || _director == null || body == null) return false;
+            for (int i = 0; i < _count; i++)
+            {
+                Elk elk = _herd[i];
+                if (!elk.Out || elk.Body != body) continue;
+                if (elk.Skid >= 0f) return false;
+                elk.Skid = 0f;
+                _director.Puff(body.transform.position + Vector3.up * 0.2f, elk.Body.Velocity * 0.5f + Vector3.up, 9, 2.2f, 0.08f, elk.Y);
+                Scatter(body.transform.position + Forward(elk.Yaw) * 2f);
+                return true;
+            }
+            return false;
         }
 
         /// <summary>A throw hit one of the elk: a puff of snow off its coat and the herd scatters. No points.</summary>
@@ -706,6 +724,7 @@ namespace Shredsquatch.Wildlife
             elk.RunLeft = 0f;
             elk.Kicks = 0;
             elk.Launched = false;
+            elk.Skid = -1f;
         }
 
         // Along the way it faces, then onto the snow
@@ -729,13 +748,20 @@ namespace Shredsquatch.Wildlife
                 elk.Unloaded += dt;
             }
 
+            if (elk.Skid >= 0f)
+            {
+                elk.Skid += dt;
+                if (elk.Skid >= SlipRules.AnimalSeconds) elk.Skid = -1f;
+            }
             PlaceBody(elk);
             elk.Body.Velocity = way * elk.Speed;
         }
 
         private void PlaceBody(Elk elk)
         {
-            elk.Body.transform.SetPositionAndRotation(new Vector3(elk.X, elk.Y, elk.Z), Facing(elk.Yaw, elk.Normal));
+            Quaternion facing = Facing(elk.Yaw, elk.Normal);
+            if (elk.Skid >= 0f) facing *= Quaternion.Euler(0f, SlipRules.Skid(elk.Skid, SlipRules.AnimalSeconds, 1, (elk.Slot & 1) == 0 ? 1 : -1), 0f);
+            elk.Body.transform.SetPositionAndRotation(new Vector3(elk.X, elk.Y, elk.Z), facing);
         }
 
         // Pose the body (always close by, else only while somebody sees it), then its prints and the snow its first strides throw up
@@ -773,7 +799,8 @@ namespace Shredsquatch.Wildlife
                 LookYaw = elk.LookYaw,
                 LookPitch = elk.LookPitch,
                 Graze = elk.GrazeAmount,
-                Alert = elk.AlertAmount
+                Alert = elk.AlertAmount,
+                Stumble = elk.Skid >= 0f ? SlipRules.Stagger(elk.Skid, SlipRules.AnimalSeconds) : 0f
             };
         }
 

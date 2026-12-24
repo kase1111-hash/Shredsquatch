@@ -402,6 +402,36 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void Wipeout_ASlip_SitsDown_GoesRoundFlat_AndStandsUp([Values(false, true)] bool hastened)
+        {
+            Run(_rider, Riding, 1f);
+            TumblePlan plan = WipeoutRules.PlanSlip(60f, 1);
+            if (hastened) plan = WipeoutRules.Hasten(plan, WipeoutRules.HastenedShare);
+
+            float turned = 0f, facing = 0f, lowest = float.MaxValue;
+            bool begun = false;
+            Wipeout(_rider, plan, 15f, 0.5f, (p, phase, u) =>
+            {
+                if (phase != WipeoutPhase.Tumble) return;
+                Vector3 across = p.RigRotation * Vector3.right;
+                float yaw = Mathf.Atan2(across.x, across.z) * Mathf.Rad2Deg;
+                if (begun) turned += Mathf.DeltaAngle(facing, yaw);
+                facing = yaw;
+                begun = true;
+
+                if (u < 0.6f) return;
+                float seat = OverSlope(p, p.Pelvis, 15f);
+                lowest = Mathf.Min(lowest, seat);
+                Assert.Less(seat, 0.45f, "on the seat");
+                Assert.Greater(seat, 0f, "and not in the snow");
+                Assert.Greater(OverSlope(p, p.Head, 15f), seat + 0.25f, "sitting up, not lying");
+            });
+            Assert.AreEqual(720f, Mathf.Abs(turned), 60f, "round twice");
+            Assert.Less(lowest, 0.35f);
+            Assert.Greater(ToRoot(_rider.Pose, _rider.Pose.Head).y, 1.2f, "standing on the board again");
+        }
+
+        [Test]
         public void Wipeout_LimbsMoveDuringTheTumble()
         {
             Run(_rider, Riding, 1f);

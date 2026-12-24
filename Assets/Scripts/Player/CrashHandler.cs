@@ -677,6 +677,23 @@ namespace Shredsquatch.Player
         }
 
         /// <summary>
+        /// The rider's board (or bike) went over something slippery lying at point: down on the seat and round
+        /// flat while sliding on, a proper wipeout but the shortest. False, with nothing happening, when not
+        /// Vulnerable, in the air, on a rail or slower than a crawl.
+        /// </summary>
+        public bool Slip(Vector3 point)
+        {
+            if (_physics == null || !Vulnerable || !_physics.IsGrounded || _physics.CurrentGrindSurface != null) return false;
+            float kmh = _physics.CurrentSpeedKmh;
+            if (!WipeoutRules.Slips(kmh)) return false;
+
+            // Round to the side they were leaning to
+            Begin(WipeoutCause.Slip, point, WipeoutRules.PlanSlip(kmh, _physics.LeanAngle >= 0f ? 1 : -1),
+                Vector3.zero, kmh, Vector3.zero, true);
+            return true;
+        }
+
+        /// <summary>
         /// The rider brushed somebody who gives way (a skater): the board swings past them and loses costKmh, but
         /// never drops below keepKmh for it. No wipeout. False, and nothing paid, when not Vulnerable or just after
         /// the last graze.
@@ -756,7 +773,8 @@ namespace Shredsquatch.Player
             if (travel.sqrMagnitude < 0.5f) travel = Vector3.forward;
 
             _cause = cause;
-            _timeline.Begin(plan);
+            // Every wipeout comes through here: this is where the old button sequence cuts them all short
+            _timeline.Begin(SecretCode.On ? WipeoutRules.Hasten(plan, WipeoutRules.HastenedShare) : plan);
             _physics.MovementLocked = true;
 
             // Every wipeout comes through here, so this is where the run's no-crash streak is broken

@@ -244,6 +244,25 @@ namespace Shredsquatch.Npc
             JustTouched = true;
         }
 
+        /// <summary>
+        /// Their own feet go from under them as they walk (the rider had nothing to do with it): over they go on the way they
+        /// were going, sit there a moment and get up as after any fall. False unless they are on their feet and walking.
+        /// </summary>
+        public bool Slip()
+        {
+            if (Stage != PersonStage.Living && Stage != PersonStage.Returning) return false;
+            float speed = MathF.Sqrt(VX * VX + VZ * VZ);
+            if (!(speed > 0.2f) || Sit > 0.5f) return false;
+
+            float off = (float)(X - PathX());
+            _carryX = Math.Max(-Math.Max(0f, _spot.RoomLeft + off), Math.Min(Math.Max(0f, _spot.RoomRight - off), VX / speed * PersonRules.SlipCarry));
+            _carryZ = _spot.Raised ? 0f : VZ / speed * PersonRules.SlipCarry;
+            Yaw = _heading = MathF.Atan2(VX, VZ);
+            Lift = 0f;
+            Enter(PersonStage.Tumbling);
+            return true;
+        }
+
         private void Tumbling()
         {
             float t = PersonRules.Clamp01(_timer / MogulRules.TumbleSeconds);

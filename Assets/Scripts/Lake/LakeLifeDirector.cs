@@ -652,6 +652,21 @@ namespace Shredsquatch.Lake
             if (paid && HUDController.Instance != null) HUDController.Instance.ShowCallout(LakeLifeText.Bumped, 0);
         }
 
+        /// <summary>
+        /// One of them skated over something slippery: down on the seat and round, on the way they were going, as a knock
+        /// does it (a hockey player loses the puck). False for one who is not on their feet.
+        /// </summary>
+        internal bool Slip(int index)
+        {
+            if (index < 0 || index >= _count) return false;
+            ref Slot slot = ref _slots[index];
+            SkateBody body = slot.Body;
+            if (!slot.Actor.IsShown || body.IsDown || body.Stage == SkateStage.Sliding) return false;
+            if (slot.Player != null) _game.Knock(index, body.VX, body.VZ);
+            else body.Knock(body.VX, body.VZ);
+            return true;
+        }
+
         // The rider's board over the ice this frame, and the puck
         private bool KickPuck(Vector3 origin, Vector3 before)
         {

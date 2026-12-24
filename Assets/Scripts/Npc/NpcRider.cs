@@ -139,6 +139,8 @@ namespace Shredsquatch.Npc
         private bool _isMogul;
         private bool _hailed;
         private bool _mugged;
+        private float _slippedAt = NpcLineGate.Never;
+        private int _slipSide = 1;
         private float _muggedAt;
         private bool _sat;
 
@@ -160,6 +162,9 @@ namespace Shredsquatch.Npc
 
         /// <summary>The business mogul has been mugged: tumbling, or sat in the snow without his skis.</summary>
         public bool IsMugged => _active && _mugged;
+
+        /// <summary>Slipped on something, and not riding again yet.</summary>
+        public bool IsSlipping => _active && _slippedAt != NpcLineGate.Never;
 
         /// <summary>One of the ski patrol, riding or posted.</summary>
         public bool IsPatrol => _active && _info != null && _info.IsPatrol;
@@ -229,6 +234,7 @@ namespace Shredsquatch.Npc
             _isMogul = info.Kind == NpcArchetype.BusinessMogul;
             _hailed = false;
             _mugged = false;
+            _slippedAt = NpcLineGate.Never;
             _sat = false;
             _posted = plan.Posted;
             _post = plan.Post;
@@ -346,6 +352,11 @@ namespace Shredsquatch.Npc
             if (_mugged)
             {
                 TickMugged(dt, now, player);
+                return;
+            }
+            if (IsSlipping)
+            {
+                TickSlipped(dt, now, player);
                 return;
             }
             React(now, dt, player);
@@ -780,7 +791,7 @@ namespace Shredsquatch.Npc
         /// </summary>
         internal void Distract(string line, float now)
         {
-            if (!_active) return;
+            if (!_active || IsSlipping) return;
             SetGesture(NpcGesture.Flail, PatrolRules.DistractGesture, 1f, now);
             ShoutNow(line, NpcMood.Angry, now);
         }
@@ -799,7 +810,8 @@ namespace Shredsquatch.Npc
             _grudgeUntil = now + GrudgeSeconds;
 
             // A mugged mogul mid-somersault is a curled ball: an arm out would swing through the snow
-            if (!_mugged || now - _muggedAt >= MogulRules.TumbleSeconds)
+            bool rolling = (_mugged && now - _muggedAt < MogulRules.TumbleSeconds) || (IsSlipping && now - _slippedAt < SlipRules.SpinSeconds);
+            if (!rolling)
             {
                 float side = SideToward(shot.ShooterPosition);
                 SetGesture(NpcGesture.Flinch, 0.3f, side, now);
@@ -1076,6 +1088,75 @@ namespace Shredsquatch.Npc
 
         #endregion
 
+        #region Something slippery
+
+        /// <summary>
+        /// Over something slippery: down on the seat, round twice while sliding on (a snowmobile goes round on its own
+        /// belt, the rider holding on), a moment in the snow, up again and on. False for one who stands at a post, is not
+        /// drawn, is as good as stopped, or is down already.
+        /// </summary>
+        internal bool Slip(float now)
+        {
+            if (!_active || _hidden || _mugged || _posted || IsSlipping || !(_carver.Speed > PeelRules.LeastSpeed)) return false;
+
+            _slippedAt = now;
+            _slipSide = _lean < 0f ? -1 : 1;
+            _sat = false;
+            LiftTrack();
+            _swerve = 0f;
+            _burst = 1f;
+            _tuck = 0f;
+            _overtaking = false;
+            _gesture = NpcGesture.None;
+            _gestureWeight = 0f;
+            _queued = NpcGesture.None;
+            RequestLine(NpcMood.Angry, now);
+            return true;
+        }
+
+        // No steering and no reactions until they are up again; then the ride goes on from a standing start
+        private void TickSlipped(float dt, float now, Vector3 player)
+        {
+            float t = now - _slippedAt;
+            _carver.Speed = SlipRules.Slide(_carver.Speed, t, dt);
+            _carver.Step(dt, _carver.Heading, _carver.Speed);
+            float stopZ = CourseOrigin.WorldZ(_stopZ);
+            if (_carver.Z > stopZ) _carver.Z = stopZ;
+
+            // Over snow that is still loading they wait, as when they ride
+            if (_director.TryGetGround(_carver.X, _carver.Z, out float ground, out Vector3 normal))
+            {
+                _normal = Vector3.Slerp(_normal, normal, 1f - Mathf.Exp(-10f * dt));
+                PlaceRoot(ground);
+                if (_hidden) SetHidden(false);
+            }
+            else
+            {
+                _unloadedFor += dt;
+            }
+
+            if (t >= SlipRules.RiderSeconds)
+            {
+                _slippedAt = NpcLineGate.Never;
+                _rig.localRotation = Quaternion.identity;
+                _homeX = _carver.X;
+            }
+            else
+            {
+                _rig.localRotation = Quaternion.Euler(0f, SlipRules.Turned(t, _slipSide), 0f);
+                if (!_sat && t >= SlipRules.SpinSeconds)
+                {
+                    _sat = true;
+                    if (_info.Style != NpcStyle.Snowmobile) StampSeat();
+                }
+            }
+
+            TrySpeak(now);
+            Pose(now, dt, player);
+        }
+
+        #endregion
+
         #region Body language
 
         private static int Rank(NpcGesture gesture)
@@ -1167,7 +1248,8 @@ namespace Shredsquatch.Npc
             _poseInput.GestureSide = _gestureSide;
             _poseInput.LookYaw = _lookYaw;
             _poseInput.Wobble = _info.Wobble;
-            _poseInput.Down = _mugged ? MogulRules.Curl(now - _muggedAt) : 0f;
+            _poseInput.Down = _mugged ? MogulRules.Curl(now - _muggedAt)
+                : IsSlipping && _info.Style != NpcStyle.Snowmobile ? SlipRules.Down(now - _slippedAt) : 0f;
             _pose.Solve(_poseInput);
 
             ApplyPose(dt);

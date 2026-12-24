@@ -660,6 +660,36 @@ namespace Shredsquatch.Npc
 
         #endregion
 
+        #region Something slippery
+
+        /// <summary>The places for riders; many of them are empty (RiderAt null, or one that is not active).</summary>
+        internal int RiderCount => _riders.Length;
+
+        internal NpcRider RiderAt(int index) => _riders[index];
+
+        /// <summary>
+        /// A rider went over something slippery: round on the seat, a moment in the snow, up and on. The business mogul
+        /// falls as when he is mugged, skis and all, but nobody is paid for it. False when it did nothing to them.
+        /// </summary>
+        internal bool Slip(NpcRider rider)
+        {
+            if (rider == null || !rider.IsActive || _failed) return false;
+            float now = Time.time;
+            if (!rider.IsBusinessMogul) return rider.Slip(now);
+            if (rider.IsMugged || rider.IsHidden) return false;
+
+            if (!_bodies.TryGetMugged(Template(), out Mesh body, out Material[] materials))
+            {
+                body = null;
+                materials = null;
+            }
+            rider.Mug(now, body, materials, null);
+            rider.RequestLine(NpcMood.Angry, now);
+            return true;
+        }
+
+        #endregion
+
         #region Tricks
 
         private void HandleTrickCompleted(string trickName, int points)
