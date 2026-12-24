@@ -231,6 +231,8 @@ Key test files:
 - `RabbitRulesTests.cs`, `RabbitBrainTests.cs`, `RabbitScheduleTests.cs`, `RabbitPoseTests.cs`, `RabbitArtTests.cs` (Edit Mode, engine-free), `RabbitTests.cs` (Play Mode) - The rabbits
 - `CourseOriginMathTests.cs` (Edit Mode, engine-free), `CourseOriginTests.cs` (Play Mode) - The origin's steps; the course and a ride are the same wherever the origin is, and everything that remembers a place moves with it
 - `IndoorTests.cs`, `IndoorChaseTests.cs` (Play Mode) - The camera, the walls and the rescue indoors; the Sasquatch, boulders and gusts staying out
+- `KeptRunRulesTests.cs`, `KeptRunOrderTests.cs`, `KeptSystemsLogicTests.cs`, `CutOffTextTests.cs`, `RunStatsCopyTests.cs`, `GhostRecorderRestoreTests.cs` (Edit Mode, engine-free), `KeptRunStoreTests.cs` (Edit Mode), `KeptRunTests.cs`, `KeptSystemsTests.cs`, `UiContinueTests.cs` (Play Mode) - A run that is cut off: which copy counts, that it counts once whatever write was lost, what everybody takes back up, and the title's CONTINUE row
+- `SaveMergeTests.cs`, `SaveTextTests.cs`, `AccountCopyTests.cs` (Edit Mode, engine-free), `AccountShelfTests.cs` (Edit Mode), `AccountSaveTests.cs` (Play Mode) - The account's copy: two saves added up in any order, a damaged or newer text, random devices with and without a connection, and a stand-in page
 - `CoffeeSaleTests.cs`, `SweatBonusTests.cs`, `FrameRateLimitTests.cs`, `UiDisplayPageTests.cs` (Play Mode) - A sale, its receipt and the coffee that ends the game; the 10 km bonus; the frame limit; the display page
 - `TownLayoutTests.cs`, `TrafficSimTests.cs`, `TownArtTests.cs`, `LiftLayoutTests.cs`, `LiftPathTests.cs`, `Slalom*Tests.cs` (Edit Mode, engine-free) - The town, its traffic, the lifts and the slalom: placement, budgets, scoring; `TownAlleyTests.cs`, `TownRoofTests.cs`, `CarDeckTests.cs`, `BarrelFireTests.cs` - The alleys, the way up to the roofs and over them, the cars' tops, the fires; `TownBuilderTests.cs`, `LiftBuildTests.cs` (Edit Mode), `TownDressingTests.cs`, `TownTrafficTests.cs`, `TownFiresTests.cs`, `RoofRideTests.cs`, `SlalomAndLiftTests.cs` (Play Mode) build and ride them. `RoofRideTests` lands on every kind of roof: a new one belongs in it
 - `FlipRulesTests.cs`, `LandingJudgeTests.cs`, `ComboRulesTests.cs`, `CarveRulesTests.cs`, `TakeoffRulesTests.cs`, `WipeoutRulesTests.cs`, `ChaseBalanceTests.cs` (Edit Mode, engine-free) - The riding, landing, crash and chase rules; `JumpRulesTests.cs`, `BounceRulesTests.cs`, `AirMercyTests.cs`, `LandingSettleTests.cs` the hop, the bounce and Easy; `WipeoutTests.cs`, `GamepadControlsTests.cs`, `DeepCarveTests.cs` and `HopAndEasyLandingTests.cs` (Play Mode) ride them
@@ -739,6 +741,23 @@ The board, or the snow bike that is sold at the Alpine Lodge.
 - If only the drawing fails, the rules and the HUD go on without a sled; if the rules fail, the ride goes on as
   a plain run. One warning each.
 - The patrol wears the word PATROL and no other sign.
+
+### Saving
+
+Three things are saved, each by its own rules:
+
+- **The progress**: `PlayerProgress`, achievements, boards, looks and tapes, JSON in PlayerPrefs. In a browser PlayerPrefs is a file that reaches the disk some time after `Save()`, so a closing page can lose the last write.
+- **The run** (`KeptRun`, `GameManager.Kept.cs`): `KeptRunKeeper` has it written down every 5 s, on pause, when the page is hidden and after a purchase. PlayerPrefs `KeptRun`, and in a browser also localStorage `shred.run`, which is written at once. `KeptRunRules.Pick` takes the newer. Every run has a name; as it is recorded its name goes into `LastBankedRun` (the last 8) in the same write as the progress, so it counts once. An ended run stays in the page's copy, marked `Over`, until the next one.
+  - Whoever holds run state outside `CurrentRun` writes it in `OnRunKept` and takes it back in `OnRunContinued`. The rules are `Keep`/`Restore` methods on the engine-free class. Whatever pays once per place needs a `KeptRun` field, or it pays again after a reload.
+  - `OnRunFound` comes once per run left behind, a few frames after the start, before it is counted or ridden on. Nothing from elsewhere may come into the progress before that (`CutOffWaits`).
+  - Raise `KeptRun.CurrentVersion` when old runs can no longer be ridden on. They are then counted instead.
+- **The account's copy** (`AccountSave`, web only): the page hands the game a text and is handed one back. `AccountCopy` decides, `SaveMerge` adds two saves up, `SaveText` writes and reads the text. Counts are kept for each device (`DeviceCounts`), so the sum never counts a run twice. It is taken over at the title only.
+  - A new field in `PlayerProgress`, `LeaderboardEntry`, `LocalLeaderboardData` or `DeviceCounts` needs a rule in `SaveMerge` and a higher `SaveText.Version`; two tests fail until both are done. A new look goes into `SaveLooks.Keys`, a new hint into `AccountShelf.HintKeys`.
+  - A build that meets a newer version leaves the account alone.
+  - Page to game: `SendMessage('AccountSave', 'Take', text)`, empty when the account has nothing. Game to page: `shredsquatchSaveReady()`, `shredsquatchSave(text)`, `shredsquatchSaveAgreed()`.
+  - Board pictures never leave the device.
+
+`NoKeptRuns` turns the keeping of runs off for every test; tests of it turn it on and off again themselves.
 
 ### Error Handling
 - `ErrorRecoveryManager` counts exceptions, and when they go on (5 or more in 10 s, at least 2 s from the

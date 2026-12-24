@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A finished run is not lost any more when the browser closes before it has
+  written its file: the page keeps a copy, and the run counts at the next start
+- In a run started within half a minute of loading the game, the Sasquatch
+  hunted as on Normal, whatever the difficulty (`SasquatchAI`)
 - The rider leans the same way as the marker of the balance meter on a rail,
   and falls off on that side. The body used to lean the other way (`RiderPose`)
 - Slow riders no longer get caught on ledges in the rock faces of the cliff
@@ -261,6 +265,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Your run is saved while you ride**, every few seconds. Close the page, or
+  have it closed for you, and the title says CONTINUE with how far you had
+  come: ride on from the same place with your distance, time, score, coins, gold
+  skis and the Sasquatch where it was. Start a new run instead and the old one
+  still counts (`KeptRun`, `KeptRunKeeper`, `CutOffText`)
+- **Progress that follows you** in the web build, where the page around it has
+  an account to save to: runs, coins, bests, boards, achievements, unlocks and
+  looks. What two devices have is added together and nothing counts twice.
+  Board pictures, volumes and display settings stay on each device
+  (`AccountSave`, `SaveMerge`)
 - **A frozen lake** between the boulder field and the couloir, the first
   12.6 km down: 1.3 km, nearly flat, and most of it ice. Pale ice is thick. Dark
   ice with orange flags is thin: it holds a fast rider and gives way under a
