@@ -88,7 +88,8 @@ namespace Shredsquatch.Core
         public event Action OnRunStarted;
 
         /// <summary>
-        /// The game is back at the title (from the results, the pause menu or an error recovery)
+        /// The slope is cleared: the closing film is about to have it to itself (the state is Film), or
+        /// the game is back at the title (from the results, the pause menu or an error recovery)
         /// and no run is starting. Raised after the state change. Whatever a run start puts back
         /// at the top of the mountain (the rider, the terrain around them, the camera, what the
         /// last run left lying on the slope) listens to this as well, so the title is shown over
@@ -234,6 +235,7 @@ namespace Shredsquatch.Core
             LastSale = CoffeeSale.None;
             AtCurling = false;
             RunCutShort = false;
+            FilmSeen = false;
             ForgetKept();
 
             // Every run starts where the world began, before anyone hears that one has started
@@ -474,6 +476,37 @@ namespace Shredsquatch.Core
             SafeExecution.TryInvoke(OnReturnedToMenu, "OnReturnedToMenu");
         }
 
+        /// <summary>The closing film has been on since the last run ended: its credits lead to the results now.</summary>
+        public bool FilmSeen { get; private set; }
+
+        // Where it was asked for, and so where it leads back to
+        private bool _filmFromTitle;
+
+        /// <summary>
+        /// Show the closing film: from the results of a finish, or again from the title. Nothing about the
+        /// run that ended is touched; what it left on the slope is cleared as for the title. False from anywhere else.
+        /// </summary>
+        public bool StartFilm()
+        {
+            if (_currentState != GameState.GameOver && _currentState != GameState.MainMenu) return false;
+
+            _filmFromTitle = _currentState == GameState.MainMenu;
+            FilmSeen = !_filmFromTitle;
+            Time.timeScale = 1f;
+            SetState(GameState.Film);
+            SafeExecution.TryInvoke(OnReturnedToMenu, "OnReturnedToMenu");
+            return true;
+        }
+
+        /// <summary>Leave the film for the page it was asked for from: the title, or the results, which are not announced again.</summary>
+        public void EndFilm()
+        {
+            if (_currentState != GameState.Film) return;
+
+            if (_filmFromTitle) ReturnToMenu();
+            else SetState(GameState.GameOver);
+        }
+
         private void SetState(GameState newState)
         {
             _currentState = newState;
@@ -659,6 +692,12 @@ namespace Shredsquatch.Core
                 _currentState = GameState.MainMenu;
                 SafeExecution.TryInvoke(OnStateChanged, _currentState, "RecoveryStateChange");
                 SafeExecution.TryInvoke(OnReturnedToMenu, "RecoveryReturnToMenu");
+            }
+
+            // Its run was over and saved before it began: there is only the way back
+            else if (_currentState == GameState.Film)
+            {
+                ReturnToMenu();
             }
 
             // Reset run stats

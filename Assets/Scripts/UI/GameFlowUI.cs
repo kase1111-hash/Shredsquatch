@@ -47,7 +47,8 @@ namespace Shredsquatch.UI
             Picture,
             Curling,
             Ride,
-            Shop
+            Shop,
+            Film
         }
 
         private const int SortingOrder = 20;
@@ -231,6 +232,8 @@ namespace Shredsquatch.UI
 
         private void HandleReturnedToMenu()
         {
+            // The film comes between a run and its results, which have its news to tell yet
+            if (GameManager.Instance != null && GameManager.Instance.CurrentState == GameState.Film) return;
             ClearRunNews();
         }
 
@@ -283,6 +286,8 @@ namespace Shredsquatch.UI
             _phone = false;
             AddScreen(Page.Title, PageLayout(Page.Title, _format, _phone), MenuLayout.TitleItemsCutOff);
             _items[Page.Title].Remove(MenuLayout.TitleContinue);    // until there is a run to ride on (PlaceContinueRow)
+            _views[Page.Title].Clickable(MenuLayout.TitleEncore).Hovered = () => HoverItem(Page.Title, MenuLayout.TitleEncore);
+            _views[Page.Title].Clickable(MenuLayout.TitleEncore).Clicked = () => ClickItem(Page.Title, MenuLayout.TitleEncore);
             AddScreen(Page.Pause, PageLayout(Page.Pause, _format, _phone), MenuLayout.PauseItems);
             AddScreen(Page.GameOver, PageLayout(Page.GameOver, _format, _phone), MenuLayout.OverItems);
             AddScreen(Page.Settings, PageLayout(Page.Settings, _format, _phone), MenuLayout.SettingsItems);
@@ -297,6 +302,7 @@ namespace Shredsquatch.UI
             AddScreen(Page.Curling, PageLayout(Page.Curling, _format, _phone), MenuLayout.CurlItems);
             AddScreen(Page.Ride, PageLayout(Page.Ride, _format, _phone), MenuLayout.RideItems);
             AddScreen(Page.Shop, PageLayout(Page.Shop, _format, _phone), MenuLayout.ShopItems);
+            AddScreen(Page.Film, PageLayout(Page.Film, _format, _phone), MenuLayout.FilmItems);
             PlaceEndingPages();
 
             KeepOverTitleSize();
@@ -304,6 +310,7 @@ namespace Shredsquatch.UI
             BuildPreview(_views[Page.Settings]);
             BuildGearPages();
             BuildCurlingPage();
+            BuildFilmPage();
 
 #if UNITY_WEBGL && !UNITY_EDITOR
             // A browser tab has nothing to quit to (PageLayout gives its half of the row to the ride)
@@ -437,11 +444,7 @@ namespace Shredsquatch.UI
         {
             switch (page)
             {
-#if UNITY_WEBGL && !UNITY_EDITOR
-                case Page.Title: return MenuLayout.WithoutQuit(MenuLayout.BuildTitle(format, phone, _continueShown));
-#else
-                case Page.Title: return MenuLayout.BuildTitle(format, phone, _continueShown);
-#endif
+                case Page.Title: return TitleLayout(format, phone);
                 case Page.Pause: return MenuLayout.BuildPause(format, phone);
                 case Page.GameOver: return MenuLayout.BuildGameOver(format, phone);
                 case Page.Settings: return MenuLayout.BuildSettings(format, phone);
@@ -456,6 +459,7 @@ namespace Shredsquatch.UI
                 case Page.Shop: return MenuLayout.BuildShop(format, phone);
                 case Page.Picture: return MenuLayout.BuildPicture(format, phone, PicturePicker.Source.HasFolder);
                 case Page.Curling: return MenuLayout.BuildCurling(format, phone);
+                case Page.Film: return MenuLayout.BuildFilm(format, phone);
                 default: return null;
             }
         }
@@ -476,6 +480,9 @@ namespace Shredsquatch.UI
                     break;
                 case GameState.GameOver:
                     Show(EndPage());
+                    break;
+                case GameState.Film:
+                    Show(Page.Film);
                     break;
                 default:
                     Show(Page.None);
@@ -513,7 +520,11 @@ namespace Shredsquatch.UI
             if (screen == Page.None) return;
 
             // Its rows are in order before the cursor is put on one
-            if (screen == Page.Title) PlaceContinueRow();
+            if (screen == Page.Title)
+            {
+                PlaceEncore();
+                PlaceContinueRow();
+            }
             if (selectedItem != null) _selected = Mathf.Max(0, _items[screen].IndexOf(selectedItem));
 
             bool ending = screen == Page.GameOver || screen == Page.Credits;
@@ -522,6 +533,7 @@ namespace Shredsquatch.UI
             // A mashed jump button must not buy a bike either
             _inputLockedUntil = ending || screen == Page.Shop ? Time.unscaledTime + GameOverInputDelay
                 : screen == Page.Receipt ? Time.unscaledTime + ReceiptInputDelay
+                : screen == Page.Film ? Time.unscaledTime + FilmInputDelay
                 : screen == Page.Curling ? Time.unscaledTime + CurlingInputDelay : 0f;
 
             switch (screen)
@@ -557,6 +569,9 @@ namespace Shredsquatch.UI
                     break;
                 case Page.Curling:
                     RefreshCurling();
+                    break;
+                case Page.Film:
+                    RefreshFilm();
                     break;
                 case Page.Shop:
                     RefreshShop();
@@ -1151,6 +1166,7 @@ namespace Shredsquatch.UI
             SetControlHint(Page.Tint, MenuLayout.TintNavHint, TouchText.TintNav, touch);
             SetControlHint(Page.Picture, MenuLayout.PicNavHint, TouchText.PictureNav, touch);
             SetControlHint(Page.Curling, MenuLayout.CurlNavHint, TouchText.CurlingNav, touch);
+            SetControlHint(Page.Film, MenuLayout.FilmNavHint, TouchText.FilmNav, touch);
         }
 
         private void SetControlHint(Page page, string id, string touchText, bool touch)
@@ -1413,6 +1429,11 @@ namespace Shredsquatch.UI
             if (_screen == Page.Curling)
             {
                 UpdateCurling(gm, keyboard, gamepad, pausePressed, now);
+                return;
+            }
+            if (_screen == Page.Film)
+            {
+                UpdateFilm(gm, keyboard, gamepad, pausePressed, now, dt);
                 return;
             }
 
@@ -1699,6 +1720,9 @@ namespace Shredsquatch.UI
                 case MenuLayout.TitlePlay:
                     StartSelectedMode(gm);
                     break;
+                case MenuLayout.TitleEncore:
+                    PlayEncore(gm);
+                    break;
                 case MenuLayout.TitleDifficulty:
                 case MenuLayout.TitleMode:
                     Adjust(id, 1);
@@ -1794,7 +1818,7 @@ namespace Shredsquatch.UI
         {
             if (string.IsNullOrEmpty(id) || direction == 0) return;
 
-            if (StepToOtherHalf(id, repeat)) return;
+            if (StepAcrossEncore(id, direction, repeat) || StepToOtherHalf(id, repeat)) return;
             if (IsGearPage(_screen))
             {
                 AdjustGear(id, direction, repeat);

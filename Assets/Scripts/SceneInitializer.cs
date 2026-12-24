@@ -138,6 +138,12 @@ namespace Shredsquatch.Core
 
         private void HandleReturnedToMenu()
         {
+            // The film goes all over the mountain and makes it as it goes: it is the start's again after that
+            if (GameManager.Instance != null && GameManager.Instance.CurrentState == GameState.Film)
+            {
+                _mountainRidden = true;
+                return;
+            }
             ResetToStartLine();
             _mountainRidden = false;
         }

@@ -10,9 +10,6 @@ namespace Shredsquatch.Film
     {
         public const double FadeSeconds = 0.35;
 
-        /// <summary>However slowly the mountain comes, it is not held longer than this (s).</summary>
-        public const double LongestHold = 8;
-
         private enum Phase
         {
             Off,
@@ -42,8 +39,8 @@ namespace Shredsquatch.Film
         /// <summary>The picture is hidden: anything may move.</summary>
         public bool IsHeld => _phase == Phase.Held;
 
-        /// <summary>Held longer than anybody should wait.</summary>
-        public bool IsOverdue => _phase == Phase.Held && _time > LongestHold;
+        /// <summary>Seconds the picture has been hidden for.</summary>
+        public double HeldFor => _phase == Phase.Held ? _time : 0;
 
         public bool IsBusy => _phase != Phase.Off;
 

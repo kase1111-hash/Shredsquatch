@@ -7,7 +7,8 @@ namespace Shredsquatch.Core
         MainMenu,
         Playing,
         Paused,
-        GameOver
+        GameOver,
+        Film        // the closing film, after the credits of a finish on Extreme (SasquatchFilmDirector)
     }
 
     /// <summary>How the mountain is played. Saved by number: add new modes at the end.</summary>

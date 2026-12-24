@@ -5,6 +5,7 @@ using System.Text.RegularExpressions;
 using NUnit.Framework;
 using Shredsquatch.Core;
 using Shredsquatch.UI;
+using Shredsquatch.UI.Layout;
 
 namespace Shredsquatch.Tests.Editor
 {
@@ -165,6 +166,46 @@ namespace Shredsquatch.Tests.Editor
                 })
                 {
                     Assert.IsFalse(Regex.IsMatch(text, secret, RegexOptions.IgnoreCase), name + ": " + secret);
+                }
+            }
+        }
+
+        /// <summary>What comes after the credits there has no name in the game: not on its own page, nor on the button that shows it again.</summary>
+        [Test]
+        public void TheFilmsOwnWords_GiveNothingAway()
+        {
+            var words = new List<string> { MenuLayout.EncoreLabel, TouchText.FilmNav };
+            foreach (UiFormat format in new[] { UiFormat.Wide, UiFormat.Tall })
+            foreach (bool phone in new[] { false, true })
+            {
+                foreach (UiNode node in MenuLayout.BuildFilm(format, phone).Nodes) if (!string.IsNullOrEmpty(node.Text)) words.Add(node.Text);
+            }
+            foreach (string word in words)
+            {
+                AssertSilent(word);
+                Assert.IsFalse(Regex.IsMatch(word, @"film|movie|squatch|budd(y|ies)|friend|coffee|credits|finish|secret|thank", RegexOptions.IgnoreCase), word);
+            }
+
+            // The page's words are on no other: no menu, hint, achievement or sign that a player has before it
+            string root = GameSources.Root();
+            if (root == null) Assert.Ignore("the game's code is not beside the tests");
+            foreach (string file in Directory.GetFiles(Path.Combine(root, "Assets", "Scripts"), "*.cs", SearchOption.AllDirectories))
+            {
+                string at = Path.GetFileName(file);
+                foreach (string line in File.ReadAllLines(file))
+                {
+                    if (line.TrimStart().StartsWith("//", StringComparison.Ordinal)) continue;
+                    foreach (Match text in Regex.Matches(line, "\"((?:[^\"\\\\]|\\\\.)*)\""))
+                    {
+                        string said = text.Groups[1].Value;
+                        if (said.Contains(MenuLayout.EncoreLabel)) Assert.AreEqual("MenuLayout.Film.cs", at, said);
+
+                        // The nodes of the page and the parts of its models have it in their names, one word long,
+                        // and the log has it in the name of the class
+                        if (!Regex.IsMatch(said, @"\bfilms?\b", RegexOptions.IgnoreCase)) continue;
+                        if (said.Contains("an old ski film")) continue;      // where a jacket of the gear page is from
+                        Assert.IsTrue(said == "Film" || said.StartsWith("Film/", StringComparison.Ordinal), at + ": " + said);
+                    }
                 }
             }
         }

@@ -158,11 +158,12 @@ namespace Shredsquatch.Tests.Editor
                 last = cut.Alpha;
             }
             Assert.IsTrue(cut.IsHeld);
-            Assert.IsFalse(cut.IsOverdue);
-            cut.Step(SasquatchFilmCut.LongestHold + 1);
+            double held = cut.HeldFor;
+            cut.Step(9);
             Assert.IsTrue(cut.IsHeld);
-            Assert.IsTrue(cut.IsOverdue);
+            Assert.AreEqual(held + 9, cut.HeldFor, 1e-9);
             cut.Open();
+            Assert.AreEqual(0, cut.HeldFor);
             Assert.AreEqual(1, cut.Alpha);
             for (int i = 0; i < 40; i++) cut.Step(1.0 / 60);
             Assert.AreEqual(0, cut.Alpha);

@@ -82,6 +82,15 @@ namespace Shredsquatch.Rendering
         private readonly DayProgress _day = new DayProgress();
         private readonly PhaseBanners _banners = new PhaseBanners();
 
+        /// <summary>
+        /// The closing film's own day (SasquatchFilmClock), in km as a run would have come to it; its nights are
+        /// clear, and there is no storm in it. Null: the run's.
+        /// </summary>
+        public float? DayKm { get; set; }
+
+        /// <summary>The light of the hour at once, behind something that hides the change.</summary>
+        public void SnapSky() => _snapSky = true;
+
         /// <summary>Sideways wind on the snowfall in m/s (+X = blowing right). Set by Storm mode.</summary>
         public float WindX { get; set; }
 
@@ -225,8 +234,8 @@ namespace Shredsquatch.Rendering
 
             // The title screen always shows the top of the mountain at dawn
             bool inMenu = gm.CurrentState == GameState.MainMenu;
-            float distance = inMenu ? 0f : gm.CurrentRun.Distance;
-            SkyState state = SkyModel.Evaluate(distance, gm.Progress.NightModeUnlocked);
+            float distance = DayKm ?? (inMenu ? 0f : gm.CurrentRun.Distance);
+            SkyState state = SkyModel.Evaluate(distance, gm.Progress.NightModeUnlocked || DayKm.HasValue);
 
             // The air is clear over the light show, headlamp or not (but not in a storm)
             if (!inMenu && _camera != null)
@@ -234,7 +243,7 @@ namespace Shredsquatch.Rendering
                 state.Visibility = LightShowSight.Over(state.Visibility, CourseOrigin.CourseZ(_camera.transform.position.z));
             }
 
-            if (!inMenu && gm.CurrentMode == GameMode.Storm)
+            if (!inMenu && !DayKm.HasValue && gm.CurrentMode == GameMode.Storm)
             {
                 storm = 1f;
                 state.Visibility = Mathf.Min(state.Visibility, SkyModel.StormVisibility);

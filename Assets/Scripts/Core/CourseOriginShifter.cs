@@ -104,8 +104,9 @@ namespace Shredsquatch.Core
             return _jump == null || !_jump.IsInRampZone;
         }
 
-        // The origin a rider at courseZ should have; the physics is told of the move at once
-        private static void MoveOriginFor(double courseZ)
+        // The origin a rider at courseZ should have (the closing film puts its two there as well); the physics is
+        // told of the move at once
+        internal static void MoveOriginFor(double courseZ)
         {
             double z = CourseOriginMath.OffsetZFor(courseZ);
             double y = CourseOriginMath.OffsetYFor(z);

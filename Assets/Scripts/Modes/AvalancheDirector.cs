@@ -138,7 +138,7 @@ namespace Shredsquatch.Modes
             GameManager gm = GameManager.Instance;
             bool run = gm != null && gm.CurrentMode == GameMode.Avalanche && _rider != null && _physics != null && _sim != null;
 
-            if (!run || gm.CurrentState == GameState.MainMenu)
+            if (!run || gm.CurrentState == GameState.MainMenu || gm.CurrentState == GameState.Film)
             {
                 if (_active)
                 {

@@ -174,7 +174,9 @@ namespace Shredsquatch.Terrain
 
         private void Update()
         {
-            if (GameManager.Instance?.CurrentState == GameState.Playing)
+            // The closing film rides it too, with the player's rider going along unseen
+            GameState? state = GameManager.Instance?.CurrentState;
+            if (state == GameState.Playing || state == GameState.Film)
             {
                 UpdateChunks();
                 Fences_Continue();
@@ -195,6 +197,9 @@ namespace Shredsquatch.Terrain
                 }
             }
         }
+
+        /// <summary>Everything within reach of the rider is made (as of the last Update).</summary>
+        public bool IsSettled => _chunksToGenerate.Count == 0;
 
         private void UpdateChunks()
         {

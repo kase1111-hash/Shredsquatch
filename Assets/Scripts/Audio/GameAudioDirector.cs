@@ -1,6 +1,7 @@
 using UnityEngine;
 using Shredsquatch.Audio.Synth;
 using Shredsquatch.Core;
+using Shredsquatch.Film;
 using Shredsquatch.Lake.Curling;
 using Shredsquatch.Player;
 using Shredsquatch.Powerups;
@@ -367,6 +368,7 @@ namespace Shredsquatch.Audio
 
                 // The ride stands still for a game of curling, which has beds of its own
                 if (gm.AtCurling && CurlingDirector.Instance != null) CurlingDirector.Instance.DriveLoops(audio);
+                if (state == GameState.Film && SasquatchFilmDirector.Instance != null) SasquatchFilmDirector.Instance.DriveLoops(audio);
             }
 
             UpdateMusic(audio, gm, state);
@@ -540,6 +542,11 @@ namespace Shredsquatch.Audio
                     break;
                 case GameState.Paused:
                     audio.SetMusicDuck(0.4f);
+                    break;
+                case GameState.Film:
+                    // The day's own tracks, by the film's hour
+                    if (SasquatchFilmDirector.Instance != null) AskForMusic(audio, MusicChoice.ForPhase(SasquatchFilmDirector.Instance.Phase));
+                    audio.SetMusicDuck(1f);
                     break;
                 case GameState.GameOver:
                     // The credits, and the results after them, have the menu theme, turned down
