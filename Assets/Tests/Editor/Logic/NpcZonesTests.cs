@@ -204,7 +204,7 @@ namespace Shredsquatch.Tests.Editor
             Assert.Greater(found, 5);
 
             var clear = new NpcDetour();
-            clear.Update(42, new TerrainFeatureSettings { Crags = false }, 0, 2000, 0f, 15f, 0);
+            clear.Update(42, new TerrainFeatureSettings { Crags = false, GreatRocks = false }, 0, 2000, 0f, 15f, 0);
             Assert.IsFalse(clear.Active, "nothing to go round");
         }
 

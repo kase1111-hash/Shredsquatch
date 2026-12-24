@@ -406,14 +406,14 @@ namespace Shredsquatch.Terrain
             return high - low <= MostFall + 1;
         }
 
-        // Everything else the course has but the crags, asked one by one
+        // Everything else the course has but the crags, asked one by one, the great rocks with it
         private static bool Free(int seed, TerrainFeatureSettings s, AFramePlace place, double x, double z)
         {
             if (z < 400 && Math.Abs(x) < 24) return false;      // the start lane, and whoever stands beside it
             if (TerrainFeatures.IsReservedByTerrain(seed, s, x, z) || StructureLayout.IsReserved(seed, s, x, z)
                 || TownLayout.IsReserved(seed, s, x, z) || LiftLayout.IsReserved(seed, s, x, z)
                 || SlalomLayout.IsReserved(seed, s, x, z) || RailLineLayout.IsReserved(seed, s, x, z)
-                || RunLayout.ClearsTrees(seed, s, x, z))
+                || RunLayout.ClearsTrees(seed, s, x, z) || GreatRockLayout.IsReserved(seed, s, x, z))
             {
                 return false;
             }

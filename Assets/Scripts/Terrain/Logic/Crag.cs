@@ -6,7 +6,9 @@ namespace Shredsquatch.Terrain
     /// One crag (CragLayout): tall rock that stands out of the snow along the fall line. Its
     /// outline is a boat's: it comes to a point uphill, so a rider heading down meets a wall that turns them
     /// aside and never one that stops them, and it closes again at its foot. An arch and a split boulder are two such
-    /// boats side by side (Legs), with the way through between them.
+    /// boats side by side (Legs), with the way through between them. A rock that is ridden (CragDeck) begins and ends
+    /// blunt instead (Mouth, Stern): it starts level with the snow there, so there is no side to run into, and it keeps the
+    /// snow below its end clear to come down on (Landing).
     /// </summary>
     public struct Crag
     {
@@ -32,6 +34,24 @@ namespace Shredsquatch.Terrain
         /// <summary>From X to the middle line of either leg (m); 0 for a crag of one body.</summary>
         public double LegOffset;
 
+        /// <summary>Half its width at the very point and at the very foot (m): 0 but for a rock that is ridden.</summary>
+        public double Mouth, Stern;
+
+        /// <summary>The clear snow under the end of a ridden rock: how long it is (0 for none), how far down from the point it begins, and its middle and half its width there (m, from X).</summary>
+        public double Landing, LandingFrom, LandingX, LandingHalf;
+
+        /// <summary>The landing widens by this much (m to each side) a metre.</summary>
+        public const double LandingFan = 0.12;
+
+        /// <summary>The snow this far above the point of a ridden rock is kept clear too, a little wider than its mouth: the way on (m).</summary>
+        public const double Approach = 16;
+
+        /// <summary>From the point to the end of all the ground it takes, its landing with it (m).</summary>
+        public double Down => Landing > 0 ? Math.Max(Length, LandingFrom + Landing) : Length;
+
+        /// <summary>From X to the outermost ground it takes (m).</summary>
+        public double Side => Landing > 0 ? Math.Max(Reach, Math.Abs(LandingX) + LandingHalf + LandingFan * Landing) : Reach;
+
         /// <summary>How many bodies it stands on: 1, or 2 with the way through between them.</summary>
         public int Legs => LegOffset > 0 ? 2 : 1;
 
@@ -50,11 +70,25 @@ namespace Shredsquatch.Terrain
             return leg;
         }
 
-        /// <summary>Half a leg's outline's width, u metres down from its point: 0 at both ends and past them.</summary>
+        /// <summary>Half a leg's outline's width, u metres down from its point: 0 past both ends, and Mouth and Stern at them.</summary>
         public double HalfWidthAt(double u)
         {
-            if (!(u > 0) || !(u < Length)) return 0;
-            return Math.Min(HalfWidth, Math.Min(NoseSpread * u, TailSpread * (Length - u)));
+            if (!(u >= 0) || !(u <= Length)) return 0;
+            return Math.Min(HalfWidth, Math.Min(Mouth + NoseSpread * u, Stern + TailSpread * (Length - u)));
+        }
+
+        /// <summary>Metres down from the point to where it is at its widest, and to where it begins to close.</summary>
+        public double Shoulder => (HalfWidth - Mouth) / NoseSpread;
+        public double Hip => Length - (HalfWidth - Stern) / TailSpread;
+
+        /// <summary>True on the snow that a ridden rock keeps clear, or within margin of it: the way on above its point, and the landing below its end.</summary>
+        public bool OnRide(double x, double z, double margin)
+        {
+            if (!(Landing > 0)) return false;
+            double u = z - Z;
+            if (u > -Approach - margin && u <= 0 && Math.Abs(x - X) < Mouth + 2 + margin) return true;
+            u -= LandingFrom;
+            return u > -margin && u < Landing + margin && Math.Abs(x - X - LandingX) < LandingHalf + LandingFan * Math.Max(0, u) + margin;
         }
 
         /// <summary>True on the rock's outline or within about margin of it (never less than margin away when false). The way through a pair is not rock (InGap).</summary>
@@ -83,8 +117,11 @@ namespace Shredsquatch.Terrain
             }
 
             // The outline is convex: its corners in order, down the right side and back up the left
-            double shoulder = HalfWidth / NoseSpread, hip = Length - HalfWidth / TailSpread;
-            var outline = new[] { X, Z, X + HalfWidth, Z + shoulder, X + HalfWidth, Z + hip, X, Z + Length, X - HalfWidth, Z + hip, X - HalfWidth, Z + shoulder };
+            double shoulder = Z + Shoulder, hip = Z + Hip, foot = Z + Length;
+            var outline = new[]
+            {
+                X + Mouth, Z, X + HalfWidth, shoulder, X + HalfWidth, hip, X + Stern, foot, X - Stern, foot, X - HalfWidth, hip, X - HalfWidth, shoulder, X - Mouth, Z
+            };
             return !Parted(outline, polygon, margin) && !Parted(polygon, outline, margin);
         }
 
