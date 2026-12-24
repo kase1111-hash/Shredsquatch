@@ -26,6 +26,10 @@ namespace Shredsquatch.Tests.Editor
         // What differs on Easy alone, by design
         private static readonly HashSet<string> EasyAlone = new HashSet<string> { "Difficulties.TricksCannotWreck", "GrindTilt.Applies" };
 
+        // What this machine has saved, and no rule: with no run ridden on it, there is nothing for any of them.
+        // Where each is kept (GhostTapeStore.KeyFor) is asked like the rest
+        private static readonly HashSet<string> Saved = new HashSet<string> { "GhostTapeStore.Load" };
+
         /// <summary>From Normal on each is harder than the one before in all of these, and Easy is in none of them harder than Normal.</summary>
         [Test]
         public void EachIsHarderThanTheOneBefore_Everywhere()
@@ -86,7 +90,7 @@ namespace Shredsquatch.Tests.Editor
                     if (takes.Length != 1 || takes[0].ParameterType != typeof(Difficulty) || method.ReturnType == typeof(void)) continue;
                     if (method.Name.StartsWith("<", StringComparison.Ordinal)) continue;     // a lambda or a local function
                     string name = type.Name + "." + method.Name;
-                    if (EasyAlone.Contains(name)) continue;
+                    if (EasyAlone.Contains(name) || Saved.Contains(name)) continue;
 
                     asked++;
                     object normal = method.Invoke(null, new object[] { Difficulty.Normal });
