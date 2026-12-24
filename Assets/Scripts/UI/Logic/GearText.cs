@@ -28,6 +28,12 @@ namespace Shredsquatch.UI
 
         public static string Hat(HatStyle hat) => Gear.Hats[(int)Gear.Resolve(hat)].Name;
 
+        public static string Goggles(GoggleStyle goggles) => Gear.Goggles[(int)Gear.Resolve(goggles)].Name;
+
+        public static string Gloves(GloveStyle gloves) => Gear.Gloves[(int)Gear.Resolve(gloves)].Name;
+
+        public static string Hair(HairStyle hair) => Gear.Hairs[(int)Gear.Resolve(hair)].Name;
+
         public static string Jacket(JacketStyle jacket) => Gear.Jackets[(int)Gear.Resolve(jacket)].Name;
 
         public static string Pants(PantsStyle pants) => Gear.Pants[(int)Gear.Resolve(pants)].Name;
@@ -61,6 +67,11 @@ namespace Shredsquatch.UI
                 case GearSlot.BikeFrame: return "FRAME COLOUR";
                 case GearSlot.BikeSkis: return "SKI COLOUR";
                 case GearSlot.BikeSeat: return "SEAT COLOUR";
+                case GearSlot.GoggleFrame: return "GOGGLE FRAME";
+                case GearSlot.GoggleLens: return "GOGGLE LENS";
+                case GearSlot.Glove: return "GLOVE COLOUR";
+                case GearSlot.GloveTrim: return "GLOVE TRIM";
+                case GearSlot.Hair: return "HAIR COLOUR";
                 default: return "TRIM COLOUR";
             }
         }
@@ -99,6 +110,12 @@ namespace Shredsquatch.UI
         }
 
         /// <summary>
+        /// Whether the outfit lets the player's goggles, gloves and hair on: where his hat goes on, so do they
+        /// (RiderOutfitArt.TakesExtras).
+        /// </summary>
+        public static bool TakesExtras(RiderSkinType rider) => TakesHat(rider);
+
+        /// <summary>
         /// Whether the hat page's colours change anything: on every hat it lists, and on the classic rider's
         /// own, which is one of them. Another outfit's own hat keeps its colours.
         /// </summary>
@@ -120,6 +137,17 @@ namespace Shredsquatch.UI
             return OutfitsOwn(rider, hat);
         }
 
+        /// <summary>The same for the goggles, the gloves or the hair; whose names them as the line does ("GLOVES").</summary>
+        public static string ExtrasCaption(RiderSkinDefinition rider, string whose, string shown)
+        {
+            if (TakesExtras(rider.Type)) return shown;
+            return rider.Name.ToUpperInvariant() + (rider.Type == RiderSkinType.ToySoldier ? "\nWEARS HIS OWN" : "\nKEEPS ITS " + whose);
+        }
+
+        public const string TheGoggles = "GOGGLES";
+        public const string TheGloves = "GLOVES";
+        public const string TheHair = "HAIR";
+
         /// <summary>The same for the jacket and the pants.</summary>
         public static string ClothesCaption(RiderSkinDefinition rider, string shown)
         {
@@ -136,7 +164,7 @@ namespace Shredsquatch.UI
 
         #endregion
 
-        #region MY GEAR, HAT and CLOTHES
+        #region MY GEAR and the pages that open from it
 
         public const string OwnPictureHint = "Put a picture of your own here, from this device";
         public const string OwnPictureAgainHint = "Fit your picture again, or put another one here";
@@ -150,6 +178,12 @@ namespace Shredsquatch.UI
         public static string BaseHint(BoardBase face) => face == BoardBase.Picture ? "Your own picture" : Gear.Bases[(int)Gear.Resolve(face)].Blurb;
 
         public static string HatHint(HatStyle hat) => Gear.Hats[(int)Gear.Resolve(hat)].Blurb;
+
+        public static string GogglesHint(GoggleStyle goggles) => Gear.Goggles[(int)Gear.Resolve(goggles)].Blurb;
+
+        public static string GlovesHint(GloveStyle gloves) => Gear.Gloves[(int)Gear.Resolve(gloves)].Blurb;
+
+        public static string HairHint(HairStyle hair) => Gear.Hairs[(int)Gear.Resolve(hair)].Blurb;
 
         public static string JacketHint(JacketStyle jacket) => Gear.Jackets[(int)Gear.Resolve(jacket)].Blurb;
 
@@ -172,11 +206,18 @@ namespace Shredsquatch.UI
                 case GearSlot.BikeFrame: return "The snow bike's frame and its front fork";
                 case GearSlot.BikeSkis: return "The two skis under the bike and the little ones on your boots";
                 case GearSlot.BikeSeat: return "The seat and the grips you hold on to";
+                case GearSlot.GoggleFrame: return "The frame and the strap";
+                case GearSlot.GoggleLens: return "What you see the mountain through";
+                case GearSlot.Glove: return "The gloves' own colour";
+                case GearSlot.GloveTrim: return "The cuff, or the strap at the wrist";
+                case GearSlot.Hair: return "Your own colour, or one no hair has ever had";
                 default: return "The cuff, the ball on top and the stripes";
             }
         }
 
         public const string HatPairsHint = "Two colours that go together. Or mix your own below";
+        public const string BootsHint = "Boots, bindings and straps, each in a colour of its own";
+        public const string NoStyleHint = "Nothing here to colour yet: pick a style first";
         public const string ClothesHint = "Eight jackets and eight pairs of pants, in your own colours";
         public const string ClothesWaitHint = "Only the Classic outfit wears these. It is under RIDER in SETTINGS";
         public const string NoTrimHint = "These pants are all one colour: pick another style first";
@@ -239,7 +280,7 @@ namespace Shredsquatch.UI
         /// <summary>The lines above, for checks that every one of them fits.</summary>
         public static readonly string[] Hints =
         {
-            OwnPictureHint, OwnPictureAgainHint, ResetHint, ResetArmedHint, ResetDoneHint, HatPairsHint, NoHatHint, ClothesHint, ClothesWaitHint, NoTrimHint,
+            OwnPictureHint, OwnPictureAgainHint, ResetHint, ResetArmedHint, ResetDoneHint, HatPairsHint, NoHatHint, NoStyleHint, BootsHint, ClothesHint, ClothesWaitHint, NoTrimHint,
             FitHint, FitTouchHint, NeedPicture, TurnHint, FlipHint, AcrossFullHint, AlongFullHint, UseHint, CancelHint, FolderHint, NoFilesHint, FilesHint, BrowserHint, BrowserPadHint, FileHint, Reading,
             NotAPicture, TooBig, Failed, CannotOpen, NotKept
         };

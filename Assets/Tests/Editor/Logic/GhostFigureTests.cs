@@ -76,6 +76,72 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void WhatHisHeadAndHandsWear_IsOnItToo_WithinItsBudget()
+        {
+            foreach (RiderLook look in Enum.GetValues(typeof(RiderLook)))
+            foreach (HairDefinition hair in Gear.Hairs)
+            foreach (GloveDefinition gloves in Gear.Gloves)
+            {
+                // Which goggles go with which gloves makes no difference to either: each is seen a few times
+                var goggles = (GoggleStyle)(((int)hair.Type * Gear.Gloves.Length + (int)gloves.Type) % Gear.Goggles.Length);
+                var extras = new RiderExtras(goggles, gloves.Type, hair.Type);
+                GhostFigure figure = GhostFigure.Build(look, HatStyle.EarFlap, default, extras);
+                string name = look + " in " + extras;
+                Assert.LessOrEqual(figure.Triangles.Count / 3, Budget, name);
+                Assert.Less(figure.Positions.Count, 65536, name);
+                Assert.AreEqual(figure.Positions.Count, figure.Normals.Count, name);
+                Assert.AreEqual(figure.Positions.Count, figure.Bones.Count, name);
+
+                bool takes = GhostFigure.ExtrasOf(look, extras).Equals(extras);
+                Assert.AreEqual(takes ? HairArt.Strands(hair.Type).Count : 0, figure.Strands.Count, name);
+                var used = new bool[GhostFigure.BoneCount];
+                foreach (int v in figure.Triangles) used[figure.Bones[v]] = true;
+                for (int i = 0; i < HairArt.MostStrands; i++)
+                {
+                    bool hangs = i < figure.Strands.Count && figure.Strands[i].Model.TriangleCount > 0;
+                    Assert.AreEqual(hangs, used[GhostFigure.HairBone + i], name + ", strand " + i);
+                }
+            }
+        }
+
+        [Test]
+        public void TheExtras_AreTheOutfitsOwn_WhereItTakesNoOthers()
+        {
+            var chosen = new RiderExtras(GoggleStyle.Retro, GloveStyle.Fingerless, HairStyle.Long);
+            foreach (RiderLook look in Enum.GetValues(typeof(RiderLook)))
+            {
+                bool takes = look == RiderLook.Classic || look == RiderLook.LostHiker || look == RiderLook.NeonRad;
+                Assert.IsTrue(GhostFigure.ExtrasOf(look, chosen).Equals(takes ? chosen : default), look.ToString());
+            }
+            Assert.IsTrue(new RiderExtras((GoggleStyle)99, (GloveStyle)(-1), (HairStyle)50).Equals(default), "unknown numbers");
+        }
+
+        // The body's own mittens go where the gloves come: a hand is in one of them
+        [Test]
+        public void Gloves_TakeTheMittensPlace()
+        {
+            int own = OnHands(GhostFigure.Build(RiderLook.Classic, HatStyle.OutfitsOwn));
+            foreach (GloveDefinition gloves in Gear.Gloves)
+            {
+                if (gloves.Type == GloveStyle.OutfitsOwn) continue;
+                int worn = OnHands(GhostFigure.Build(RiderLook.Classic, HatStyle.OutfitsOwn, default, new RiderExtras(default, gloves.Type, default)));
+                Assert.AreEqual(GloveArt.Build(gloves.Type, true).TriangleCount + GloveArt.Build(gloves.Type, false).TriangleCount, worn, gloves.Name);
+            }
+            Assert.Greater(own, 0);
+        }
+
+        private static int OnHands(GhostFigure figure)
+        {
+            int count = 0;
+            for (int i = 0; i < figure.Triangles.Count; i += 3)
+            {
+                int bone = figure.Bones[figure.Triangles[i]];
+                if (bone == (int)RiderSocket.HandLeft || bone == (int)RiderSocket.HandRight) count++;
+            }
+            return count;
+        }
+
+        [Test]
         public void Hat_IsTheOutfitsOwn_WhereItTakesNoOther()
         {
             foreach (RiderLook look in Enum.GetValues(typeof(RiderLook)))

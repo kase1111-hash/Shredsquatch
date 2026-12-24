@@ -231,6 +231,13 @@ namespace Shredsquatch.Player
             SetVisible(_bootRight, visible);
         }
 
+        /// <summary>Show or hide the body's own mittens (hidden where the player's gloves have the hands in them).</summary>
+        public void SetHandsVisible(bool visible)
+        {
+            SetVisible(_gloveLeft, visible);
+            SetVisible(_gloveRight, visible);
+        }
+
         /// <summary>Show or hide the board block (hidden when a modelled board or the toy soldier's base is there).</summary>
         public void SetBoardVisible(bool visible)
         {

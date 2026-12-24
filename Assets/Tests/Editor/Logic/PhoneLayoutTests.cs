@@ -132,7 +132,9 @@ namespace Shredsquatch.Tests.Editor
                 MenuLayout.BuildClothes(format), MenuLayout.BuildCurling(format),
                 MenuLayout.BuildRide(format), MenuLayout.BuildShop(format),
                 MenuLayout.BuildTitle(format, false, true), MenuLayout.BuildFilm(format),
-                Encore(format, false, false), Encore(format, false, true)
+                Encore(format, false, false), Encore(format, false, true),
+                MenuLayout.BuildHair(format), MenuLayout.BuildGoggle(format),
+                MenuLayout.BuildGlove(format), MenuLayout.BuildBoots(format)
             };
         }
 
@@ -150,7 +152,9 @@ namespace Shredsquatch.Tests.Editor
                 MenuLayout.BuildClothes(format, phone), MenuLayout.BuildCurling(format, phone),
                 MenuLayout.BuildRide(format, phone), MenuLayout.BuildShop(format, phone),
                 MenuLayout.BuildTitle(format, phone, true), MenuLayout.BuildFilm(format, phone),
-                Encore(format, phone, false), Encore(format, phone, true)
+                Encore(format, phone, false), Encore(format, phone, true),
+                MenuLayout.BuildHair(format, phone), MenuLayout.BuildGoggle(format, phone),
+                MenuLayout.BuildGlove(format, phone), MenuLayout.BuildBoots(format, phone)
             };
         }
 
@@ -199,6 +203,10 @@ namespace Shredsquatch.Tests.Editor
                 case "Gear": return MenuLayout.GearItems;
                 case "Hat": return MenuLayout.HatItems;
                 case "Clothes": return MenuLayout.ClothesItems;
+                case "Hair": return MenuLayout.HairItems;
+                case "Goggle": return MenuLayout.GoggleItems;
+                case "Glove": return MenuLayout.GloveItems;
+                case "Boots": return MenuLayout.BootsItems;
                 case "Tint": return MenuLayout.TintItems;
                 case "Picture": return MenuLayout.PictureItems;
                 case "Curling": return MenuLayout.CurlItems;
@@ -381,6 +389,10 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(Placement(MenuLayout.BuildRide()), Placement(wideMenus[13]));
             Assert.AreEqual(Placement(MenuLayout.BuildShop()), Placement(wideMenus[14]));
             Assert.AreEqual(Placement(MenuLayout.BuildFilm()), Placement(wideMenus[16]));
+            Assert.AreEqual(Placement(MenuLayout.BuildHair()), Placement(wideMenus[19]));
+            Assert.AreEqual(Placement(MenuLayout.BuildGoggle()), Placement(wideMenus[20]));
+            Assert.AreEqual(Placement(MenuLayout.BuildGlove()), Placement(wideMenus[21]));
+            Assert.AreEqual(Placement(MenuLayout.BuildBoots()), Placement(wideMenus[22]));
 
             // The title goes from four rows to five and back where it stands as well
             foreach (UiFormat format in new[] { UiFormat.Wide, UiFormat.Tall })
@@ -747,6 +759,10 @@ namespace Shredsquatch.Tests.Editor
                 { "Gear", new[] { MenuLayout.GearNavHint, MenuLayout.GearHint } },
                 { "Hat", new[] { MenuLayout.HatNavHint, MenuLayout.HatHint } },
                 { "Clothes", new[] { MenuLayout.ClothesNavHint, MenuLayout.ClothesHint } },
+                { "Hair", new[] { MenuLayout.HairNavHint, MenuLayout.HairHint } },
+                { "Goggle", new[] { MenuLayout.GoggleNavHint, MenuLayout.GoggleHint } },
+                { "Glove", new[] { MenuLayout.GloveNavHint, MenuLayout.GloveHint } },
+                { "Boots", new[] { MenuLayout.BootsNavHint, MenuLayout.BootsHint } },
                 { "Tint", new[] { MenuLayout.TintNavHint, MenuLayout.TintHint } },
                 { "Picture", new[] { MenuLayout.PicNavHint, MenuLayout.PicHint } },
                 { "Curling", new[] { MenuLayout.CurlNavHint } },
@@ -1130,6 +1146,11 @@ namespace Shredsquatch.Tests.Editor
             { MenuLayout.CreditsNavHint, TouchText.CreditsNav },
             { MenuLayout.GearNavHint, TouchText.GearNav },
             { MenuLayout.HatNavHint, TouchText.HatNav },
+            { MenuLayout.HairNavHint, TouchText.HairNav },
+            { MenuLayout.GoggleNavHint, TouchText.GoggleNav },
+            { MenuLayout.GloveNavHint, TouchText.GloveNav },
+            { MenuLayout.BootsNavHint, TouchText.BootsNav },
+            { MenuLayout.ClothesNavHint, TouchText.ClothesNav },
             { MenuLayout.RideNavHint, TouchText.RideNav },
             { MenuLayout.ShopNavHint, TouchText.ShopNav },
             { MenuLayout.TintNavHint, TouchText.TintNav },

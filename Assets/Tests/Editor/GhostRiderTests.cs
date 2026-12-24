@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -90,6 +91,34 @@ namespace Shredsquatch.Tests.Editor
             Mesh hiker = Skin().sharedMesh;
             _ghost.Dress(RiderLook.LostHiker, HatStyle.Bobble);
             Assert.AreSame(hiker, Skin().sharedMesh);
+
+            // So are other gloves, on whoever takes them
+            var gloves = new RiderExtras(GoggleStyle.None, GloveStyle.Gauntlets, HairStyle.Long);
+            _ghost.Dress(RiderLook.LostHiker, HatStyle.Bobble, puffer, gloves);
+            Mesh gloved = Skin().sharedMesh;
+            Assert.AreNotSame(hiker, gloved);
+            _ghost.Dress(RiderLook.LostHiker, HatStyle.Bobble, default, gloves);
+            Assert.AreSame(gloved, Skin().sharedMesh);
+        }
+
+        [Test]
+        public void ItsHair_HangsAsTheRidersDoes_AndIsGoneWithTheNextOutfit()
+        {
+            foreach (HairStyle hair in new[] { HairStyle.Long, HairStyle.Pigtails, HairStyle.OutfitsOwn })
+            {
+                _ghost.Dress(RiderLook.Classic, HatStyle.Bobble, default, new RiderExtras(default, default, hair));
+                Transform[] bones = Skin().bones;
+                IReadOnlyList<HairStrand> strands = HairArt.Strands(hair);
+                for (int i = 0; i < HairArt.MostStrands; i++)
+                {
+                    Transform bone = bones[GhostFigure.HairBone + i];
+                    bool used = i < strands.Count;
+                    Transform parent = used && strands[i].Parent >= 0 ? bones[GhostFigure.HairBone + strands[i].Parent] : bones[(int)RiderSocket.Head];
+                    Assert.AreSame(parent, bone.parent, hair + " " + i);
+                    Vec3 at = used ? strands[i].Anchor : default;
+                    Assert.Less(Vector3.Distance(new Vector3(at.X, at.Y, at.Z), bone.localPosition), 1e-4f, hair + " " + i);
+                }
+            }
         }
 
         [Test]

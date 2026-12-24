@@ -24,6 +24,13 @@ namespace Shredsquatch.Tests.Editor
             for (int i = 0; i < Gear.Jackets.Length; i++) Assert.AreEqual((JacketStyle)i, Gear.Jackets[i].Type);
             Assert.AreEqual(Enum.GetValues(typeof(PantsStyle)).Length, Gear.Pants.Length);
             for (int i = 0; i < Gear.Pants.Length; i++) Assert.AreEqual((PantsStyle)i, Gear.Pants[i].Type);
+
+            Assert.AreEqual(Enum.GetValues(typeof(GoggleStyle)).Length, Gear.Goggles.Length);
+            for (int i = 0; i < Gear.Goggles.Length; i++) Assert.AreEqual((GoggleStyle)i, Gear.Goggles[i].Type);
+            Assert.AreEqual(Enum.GetValues(typeof(GloveStyle)).Length, Gear.Gloves.Length);
+            for (int i = 0; i < Gear.Gloves.Length; i++) Assert.AreEqual((GloveStyle)i, Gear.Gloves[i].Type);
+            Assert.AreEqual(Enum.GetValues(typeof(HairStyle)).Length, Gear.Hairs.Length);
+            for (int i = 0; i < Gear.Hairs.Length; i++) Assert.AreEqual((HairStyle)i, Gear.Hairs[i].Type);
         }
 
         [Test]
@@ -40,6 +47,9 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(8, Gear.Pants.Length);
             Check(Gear.Jackets, 10);
             Check(Gear.Pants, 10);
+            Check(Gear.Goggles, 12);
+            Check(Gear.Gloves, 12);
+            Check(Gear.Hairs, 12);
         }
 
         private static void Check(CosmeticDefinition[] items, int longest)
@@ -71,48 +81,133 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(7, (int)JacketStyle.Zigzag);
             Assert.AreEqual(0, (int)PantsStyle.Classic);
             Assert.AreEqual(7, (int)PantsStyle.Plaid);
+            Assert.AreEqual(0, (int)GoggleStyle.OutfitsOwn);
+            Assert.AreEqual(1, (int)GoggleStyle.None);
+            Assert.AreEqual(6, (int)GoggleStyle.Shades);
+            Assert.AreEqual(0, (int)GloveStyle.OutfitsOwn);
+            Assert.AreEqual(5, (int)GloveStyle.PipeMitts);
+            Assert.AreEqual(0, (int)HairStyle.OutfitsOwn);
+            Assert.AreEqual(3, (int)HairStyle.Long);
         }
 
         [Test]
         public void UnknownNumbers_GiveTheDefault()
         {
-            Assert.AreEqual(BoardTop.Alibi, Gear.Resolve((BoardTop)57));
+            Assert.AreEqual(BoardTop.Sunrise, Gear.Resolve((BoardTop)57));
+            Assert.AreEqual(BoardTop.Alibi, Gear.Resolve((BoardTop)0), "a saved nought is what it always was");
+            Assert.AreEqual(BoardBase.Alibi, Gear.Resolve((BoardBase)0));
             Assert.AreEqual(BoardTop.Picture, Gear.Resolve(BoardTop.Picture));
-            Assert.AreEqual(BoardBase.Alibi, Gear.Resolve((BoardBase)(-1)));
+            Assert.AreEqual(BoardBase.Racing, Gear.Resolve((BoardBase)(-1)));
             Assert.AreEqual(HatStyle.OutfitsOwn, Gear.Resolve((HatStyle)8));
             Assert.AreEqual(JacketStyle.Classic, Gear.Resolve((JacketStyle)8));
             Assert.AreEqual(JacketStyle.Classic, Gear.Resolve((JacketStyle)(-1)));
             Assert.AreEqual(PantsStyle.Classic, Gear.Resolve((PantsStyle)99));
+            Assert.AreEqual(GoggleStyle.OutfitsOwn, Gear.Resolve((GoggleStyle)7));
+            Assert.AreEqual(GloveStyle.OutfitsOwn, Gear.Resolve((GloveStyle)(-1)));
+            Assert.AreEqual(HairStyle.OutfitsOwn, Gear.Resolve((HairStyle)4));
         }
 
-        [TestCase(1)]
-        [TestCase(-1)]
-        public void Next_VisitsEveryTopOnce_AndThePictureOnlyWhenThereIsOne(int direction)
+        // The two faces have the same list, whatever is on it: these are its ends
+        private const int First = 1, Picture = 100;
+
+        private static int Last(bool top) => (top ? Gear.Tops.Length : Gear.Bases.Length) - 1;
+
+        private static int Step(bool top, int at, int direction, bool hasPicture, ref int lefts)
         {
-            foreach (bool hasPicture in new[] { false, true })
-            {
-                var seen = new HashSet<BoardTop>();
-                BoardTop at = BoardTop.Alibi;
-                int stops = Gear.Tops.Length + (hasPicture ? 1 : 0);
-                for (int i = 0; i < stops; i++)
-                {
-                    Assert.IsTrue(seen.Add(at), at + " twice");
-                    at = Gear.Next(at, direction, hasPicture);
-                }
-                Assert.AreEqual(BoardTop.Alibi, at, "round again");
-                Assert.AreEqual(hasPicture, seen.Contains(BoardTop.Picture));
-            }
+            return top ? (int)Gear.Step((BoardTop)at, direction, hasPicture, ref lefts) : (int)Gear.Step((BoardBase)at, direction, hasPicture, ref lefts);
         }
 
         [Test]
-        public void Next_StepsOffAPictureThatIsGone()
+        public void Right_GoesRoundEveryDesignInTheList_AndThePictureOnlyWhenThereIsOne([Values] bool top, [Values] bool hasPicture)
         {
-            Assert.AreEqual(BoardTop.Alibi, Gear.Next(BoardTop.Picture, 1, false));
-            Assert.AreEqual(BoardTop.Comet, Gear.Next(BoardTop.Picture, -1, false));
-            Assert.AreEqual(BoardBase.Alibi, Gear.Next(BoardBase.Picture, 1, true));
-            Assert.AreEqual(BoardBase.Donuts, Gear.Next(BoardBase.Picture, -1, true));
-            Assert.AreEqual(BoardBase.Picture, Gear.Next(BoardBase.Alibi, -1, true));
-            Assert.AreEqual(BoardBase.Picture, Gear.Next(BoardBase.Picture, 0, false), "no step is no step");
+            var seen = new HashSet<int>();
+            int at = First, lefts = 0, stops = Last(top) + (hasPicture ? 1 : 0);
+            for (int i = 0; i < stops; i++)
+            {
+                Assert.IsTrue(seen.Add(at), at + " twice");
+                at = Step(top, at, 1, hasPicture, ref lefts);
+            }
+            Assert.AreEqual(First, at, "round again");
+            Assert.AreEqual(hasPicture, seen.Contains(Picture));
+            Assert.IsFalse(seen.Contains(0), "one is not in the list");
+        }
+
+        [Test]
+        public void Left_GoesBackToTheFirst_AndStaysThere([Values] bool top, [Values] bool hasPicture)
+        {
+            int at = hasPicture ? Picture : Last(top), lefts = 0;
+            for (int before = hasPicture ? Last(top) + 1 : Last(top); before > First; before--)
+            {
+                at = Step(top, at, -1, hasPicture, ref lefts);
+                Assert.AreEqual(before - 1, at);
+                Assert.AreEqual(0, lefts, "none of these count");
+            }
+            Assert.AreEqual(First, Step(top, at, -1, hasPicture, ref lefts));
+            Assert.AreEqual(First, Step(top, at, -1, hasPicture, ref lefts));
+        }
+
+        [Test]
+        public void TheThirdLeftInARow_AtTheFirst_IsTheOneThatIsNotInTheList([Values] bool top, [Values] bool hasPicture)
+        {
+            int lefts = 0;
+            Step(top, First, -1, hasPicture, ref lefts);
+            Step(top, First, -1, hasPicture, ref lefts);
+            Assert.AreEqual(0, Step(top, First, -1, hasPicture, ref lefts));
+            Assert.AreEqual(0, lefts);
+
+            Assert.AreEqual(First, Step(top, 0, 1, hasPicture, ref lefts), "right of it is the first");
+            Assert.AreEqual(hasPicture ? Picture : Last(top), Step(top, 0, -1, hasPicture, ref lefts), "left of it is the last");
+        }
+
+        [Test]
+        public void AnythingElseBetween_StartsTheCountAgain([Values] bool top)
+        {
+            int lefts = 0;
+            Step(top, First, -1, false, ref lefts);
+            Step(top, First, -1, false, ref lefts);
+            int at = Step(top, First, 1, false, ref lefts);
+            Assert.AreEqual(2, at);
+            at = Step(top, at, -1, false, ref lefts);
+            Assert.AreEqual(First, at);
+            for (int i = 1; i < Gear.LeftsToAlibi; i++) Assert.AreEqual(First, Step(top, at, -1, false, ref lefts), "left " + i);
+
+            // The player looked elsewhere, which only the menu knows
+            lefts = 0;
+            for (int i = 1; i < Gear.LeftsToAlibi; i++) Assert.AreEqual(First, Step(top, at, -1, false, ref lefts), "left again " + i);
+            Assert.AreEqual(0, Step(top, at, -1, false, ref lefts));
+        }
+
+        [Test]
+        public void Step_LeavesAPictureThatIsGone([Values] bool top)
+        {
+            int lefts = 0;
+            Assert.AreEqual(First, Step(top, Picture, 1, false, ref lefts));
+            Assert.AreEqual(Last(top), Step(top, Picture, -1, false, ref lefts));
+            Assert.AreEqual(Picture, Step(top, Picture, 0, false, ref lefts), "no step is no step");
+            Assert.AreEqual(2, Step(top, 57, 1, false, ref lefts), "from an unknown number as from the default, which is the first");
+        }
+
+        [Test]
+        public void Next_GoesRoundTheGoggles_TheGloves_AndTheHair()
+        {
+            Assert.AreEqual(GoggleStyle.None, Gear.Next(GoggleStyle.OutfitsOwn, 1));
+            Assert.AreEqual(GoggleStyle.OutfitsOwn, Gear.Next(GoggleStyle.Shades, 1));
+            Assert.AreEqual(GoggleStyle.Shades, Gear.Next(GoggleStyle.OutfitsOwn, -1));
+            Assert.AreEqual(GloveStyle.Mittens, Gear.Next(GloveStyle.OutfitsOwn, 1));
+            Assert.AreEqual(GloveStyle.OutfitsOwn, Gear.Next(GloveStyle.PipeMitts, 1));
+            Assert.AreEqual(GloveStyle.PipeMitts, Gear.Next(GloveStyle.OutfitsOwn, -1));
+            Assert.AreEqual(HairStyle.Ponytail, Gear.Next(HairStyle.OutfitsOwn, 1));
+            Assert.AreEqual(HairStyle.OutfitsOwn, Gear.Next(HairStyle.Long, 1));
+            Assert.AreEqual(HairStyle.Long, Gear.Next(HairStyle.OutfitsOwn, -1));
+        }
+
+        [Test]
+        public void OnlyWhatThePlayerPicked_IsInHisColours()
+        {
+            foreach (GoggleDefinition d in Gear.Goggles) Assert.AreEqual(d.Type != GoggleStyle.OutfitsOwn && d.Type != GoggleStyle.None, Gear.HasColors(d.Type), d.Name);
+            foreach (GloveDefinition d in Gear.Gloves) Assert.AreEqual(d.Type != GloveStyle.OutfitsOwn, Gear.HasColors(d.Type), d.Name);
+            foreach (HairDefinition d in Gear.Hairs) Assert.AreEqual(d.Type != HairStyle.OutfitsOwn, Gear.HasColors(d.Type), d.Name);
+            Assert.IsFalse(Gear.HasColors((GoggleStyle)70));
         }
 
         [Test]
@@ -160,6 +255,12 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(0xF2661Au, Gear.DefaultColor(GearSlot.Jacket));
             Assert.AreEqual(0x1F2640u, Gear.DefaultColor(GearSlot.JacketTrim));
             Assert.AreEqual(0x1F2640u, Gear.DefaultColor(GearSlot.Pants));
+
+            Assert.AreEqual(0x20242Cu, Gear.DefaultColor(GearSlot.GoggleFrame));
+            Assert.AreEqual(0xFF8A1Eu, Gear.DefaultColor(GearSlot.GoggleLens));
+            Assert.AreEqual(0x20242Cu, Gear.DefaultColor(GearSlot.Glove));
+            Assert.AreEqual(0x5A6170u, Gear.DefaultColor(GearSlot.GloveTrim));
+            Assert.AreEqual(0x6B4226u, Gear.DefaultColor(GearSlot.Hair));
         }
 
         // Black boots and white ones alike: the trim is told from the boot

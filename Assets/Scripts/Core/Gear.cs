@@ -136,7 +136,12 @@ namespace Shredsquatch.Core
         PantsTrim,
         BikeFrame,
         BikeSkis,
-        BikeSeat
+        BikeSeat,
+        GoggleFrame,
+        GoggleLens,
+        Glove,
+        GloveTrim,
+        Hair
     }
 
     /// <summary>The surfaces of the rider's gear that change with the player's choices: one material each.</summary>
@@ -159,7 +164,12 @@ namespace Shredsquatch.Core
         Pants,          // both colours: the Classic pair, of one colour, has no trim
         BikeFrame,
         BikeSkis,       // all four: the frame's two and the ones on the boots
-        BikeSeat        // and the grips
+        BikeSeat,       // and the grips
+        GoggleFrame,    // and the strap
+        GoggleLens,
+        Glove,
+        GloveTrim,      // the cuff or the strap at the wrist
+        Hair
     }
 
     /// <summary>A board design: its name (at most ten letters, for the menu's row) and one line about it.</summary>
@@ -206,6 +216,45 @@ namespace Shredsquatch.Core
         public readonly string Blurb;
 
         public PantsDefinition(PantsStyle type, string name, string blurb) : base(name, 0f)
+        {
+            Type = type;
+            Blurb = blurb;
+        }
+    }
+
+    /// <summary>A pair of goggles: its name and one line about it.</summary>
+    public sealed class GoggleDefinition : CosmeticDefinition
+    {
+        public readonly GoggleStyle Type;
+        public readonly string Blurb;
+
+        public GoggleDefinition(GoggleStyle type, string name, string blurb) : base(name, 0f)
+        {
+            Type = type;
+            Blurb = blurb;
+        }
+    }
+
+    /// <summary>A pair of gloves: its name and one line about it.</summary>
+    public sealed class GloveDefinition : CosmeticDefinition
+    {
+        public readonly GloveStyle Type;
+        public readonly string Blurb;
+
+        public GloveDefinition(GloveStyle type, string name, string blurb) : base(name, 0f)
+        {
+            Type = type;
+            Blurb = blurb;
+        }
+    }
+
+    /// <summary>A head of hair: its name and one line about it.</summary>
+    public sealed class HairDefinition : CosmeticDefinition
+    {
+        public readonly HairStyle Type;
+        public readonly string Blurb;
+
+        public HairDefinition(HairStyle type, string name, string blurb) : base(name, 0f)
         {
             Type = type;
             Blurb = blurb;
@@ -287,6 +336,38 @@ namespace Shredsquatch.Core
             new HatDefinition(HatStyle.Helmet, "HELMET", "For those who read the signs.")
         };
 
+        /// <summary>All there is for the eyes, in enum order.</summary>
+        public static readonly GoggleDefinition[] Goggles =
+        {
+            new GoggleDefinition(GoggleStyle.OutfitsOwn, "OUTFIT'S OWN", "What the outfit comes with."),
+            new GoggleDefinition(GoggleStyle.None, "NONE", "Two eyes and the wind."),
+            new GoggleDefinition(GoggleStyle.Classic, "CLASSIC", "One wide lens in a proper frame."),
+            new GoggleDefinition(GoggleStyle.Wide, "WIDE", "Nearly all lens, from cheek to cheek."),
+            new GoggleDefinition(GoggleStyle.Retro, "RETRO", "Two round windows, as the first pilots had."),
+            new GoggleDefinition(GoggleStyle.Visor, "VISOR", "Slim, straight, and faster standing still."),
+            new GoggleDefinition(GoggleStyle.Shades, "SHADES", "For the terrace, and for those who never fall.")
+        };
+
+        /// <summary>Every pair of gloves, in enum order.</summary>
+        public static readonly GloveDefinition[] Gloves =
+        {
+            new GloveDefinition(GloveStyle.OutfitsOwn, "OUTFIT'S OWN", "What the outfit comes with."),
+            new GloveDefinition(GloveStyle.Mittens, "MITTENS", "A thumb, and the rest keeps company."),
+            new GloveDefinition(GloveStyle.Gloves, "GLOVES", "Five fingers and a strap at the wrist."),
+            new GloveDefinition(GloveStyle.Gauntlets, "GAUNTLETS", "A long cuff over the sleeve: no snow gets in."),
+            new GloveDefinition(GloveStyle.Fingerless, "FINGERLESS", "Knit, for whoever ties his own knots."),
+            new GloveDefinition(GloveStyle.PipeMitts, "PIPE MITTS", "Slim, with one finger let out.")
+        };
+
+        /// <summary>All the hair there is, in enum order.</summary>
+        public static readonly HairDefinition[] Hairs =
+        {
+            new HairDefinition(HairStyle.OutfitsOwn, "OUTFIT'S OWN", "What the outfit comes with."),
+            new HairDefinition(HairStyle.Ponytail, "PONYTAIL", "Out from under the hat, and never still."),
+            new HairDefinition(HairStyle.Pigtails, "PIGTAILS", "One to each side, for balance."),
+            new HairDefinition(HairStyle.Long, "LONG", "Loose, and all of it in the wind.")
+        };
+
         /// <summary>Colours for a hat, two and two. The first pair is what a hat has until the player picks.</summary>
         public static readonly HatColorPair[] HatColors =
         {
@@ -347,6 +428,11 @@ namespace Shredsquatch.Core
                 case GearSlot.BikeFrame: return 0xE2483D;
                 case GearSlot.BikeSkis: return 0xF2C230;
                 case GearSlot.BikeSeat: return 0x23262E;
+                case GearSlot.GoggleFrame: return 0x20242C;
+                case GearSlot.GoggleLens: return 0xFF8A1E;
+                case GearSlot.Glove: return 0x20242C;
+                case GearSlot.GloveTrim: return 0x5A6170;
+                case GearSlot.Hair: return 0x6B4226;
                 default: return HatColors[0].Trim;
             }
         }
@@ -357,16 +443,20 @@ namespace Shredsquatch.Core
             return chosen == RideKind.SnowBike && bikeUnlocked ? RideKind.SnowBike : RideKind.Snowboard;
         }
 
-        /// <summary>The top to ride for a saved choice: the choice while it is one, otherwise ALIBI.</summary>
+        /// <summary>What a board has on it until the player picks, and in place of what is not there.</summary>
+        public const BoardTop DefaultTop = BoardTop.Sunrise;
+        public const BoardBase DefaultBase = BoardBase.Racing;
+
+        /// <summary>The top to ride for a saved choice: the choice while it is one, otherwise the default.</summary>
         public static BoardTop Resolve(BoardTop chosen)
         {
-            return chosen == BoardTop.Picture || IsIn(Tops, (int)chosen) ? chosen : BoardTop.Alibi;
+            return chosen == BoardTop.Picture || IsIn(Tops, (int)chosen) ? chosen : DefaultTop;
         }
 
-        /// <summary>The base for a saved choice: the choice while it is one, otherwise ALIBI.</summary>
+        /// <summary>The base for a saved choice: the choice while it is one, otherwise the default.</summary>
         public static BoardBase Resolve(BoardBase chosen)
         {
-            return chosen == BoardBase.Picture || IsIn(Bases, (int)chosen) ? chosen : BoardBase.Alibi;
+            return chosen == BoardBase.Picture || IsIn(Bases, (int)chosen) ? chosen : DefaultBase;
         }
 
         /// <summary>The hat for a saved choice: the choice while it is one, otherwise the outfit's own.</summary>
@@ -387,38 +477,89 @@ namespace Shredsquatch.Core
             return IsIn(Pants, (int)chosen) ? chosen : PantsStyle.Classic;
         }
 
-        /// <summary>
-        /// The top after (+1) or before (-1) the current one, wrapping round. The player's picture comes
-        /// after the last design, and only once there is one.
-        /// </summary>
-        public static BoardTop Next(BoardTop current, int direction, bool hasPicture)
+        /// <summary>The goggles for a saved choice: the choice while it is one, otherwise the outfit's own.</summary>
+        public static GoggleStyle Resolve(GoggleStyle chosen)
         {
-            return (BoardTop)Step((int)Resolve(current), (int)BoardTop.Picture, Tops.Length, direction, hasPicture);
+            return IsIn(Goggles, (int)chosen) ? chosen : GoggleStyle.OutfitsOwn;
         }
 
-        /// <summary>The base after or before the current one (see the top's overload).</summary>
-        public static BoardBase Next(BoardBase current, int direction, bool hasPicture)
+        /// <summary>The gloves for a saved choice: the choice while it is one, otherwise the outfit's own.</summary>
+        public static GloveStyle Resolve(GloveStyle chosen)
         {
-            return (BoardBase)Step((int)Resolve(current), (int)BoardBase.Picture, Bases.Length, direction, hasPicture);
+            return IsIn(Gloves, (int)chosen) ? chosen : GloveStyle.OutfitsOwn;
+        }
+
+        /// <summary>The hair for a saved choice: the choice while it is one, otherwise the outfit's own.</summary>
+        public static HairStyle Resolve(HairStyle chosen)
+        {
+            return IsIn(Hairs, (int)chosen) ? chosen : HairStyle.OutfitsOwn;
+        }
+
+        /// <summary>How many steps left in a row, taken at the first design, lead to the one that is not in the list.</summary>
+        public const int LeftsToAlibi = 3;
+
+        /// <summary>
+        /// The top a step to the right (+1) or to the left (-1) leads to. The list begins after ALIBI and ends
+        /// with the player's picture, once there is one; right goes round it. Left stops at its first design,
+        /// and the third step left in a row there is ALIBI, which nothing else leads to. lefts is how many
+        /// there were: whoever calls keeps it, and sets it to 0 when the player does anything else.
+        /// </summary>
+        public static BoardTop Step(BoardTop current, int direction, bool hasPicture, ref int lefts)
+        {
+            return (BoardTop)StepBoard((int)Resolve(current), (int)BoardTop.Picture, Tops.Length, direction, hasPicture, ref lefts);
+        }
+
+        /// <summary>The base a step leads to (see the top's overload).</summary>
+        public static BoardBase Step(BoardBase current, int direction, bool hasPicture, ref int lefts)
+        {
+            return (BoardBase)StepBoard((int)Resolve(current), (int)BoardBase.Picture, Bases.Length, direction, hasPicture, ref lefts);
         }
 
         /// <summary>The hat after (+1) or before (-1) the current one, wrapping round.</summary>
         public static HatStyle Next(HatStyle current, int direction)
         {
-            return (HatStyle)Step((int)Resolve(current), -1, Hats.Length, direction, false);
+            return (HatStyle)Round((int)Resolve(current), Hats.Length, direction);
         }
 
         /// <summary>The jacket after (+1) or before (-1) the current one, wrapping round.</summary>
         public static JacketStyle Next(JacketStyle current, int direction)
         {
-            return (JacketStyle)Step((int)Resolve(current), -1, Jackets.Length, direction, false);
+            return (JacketStyle)Round((int)Resolve(current), Jackets.Length, direction);
         }
 
         /// <summary>The pants after (+1) or before (-1) the current ones, wrapping round.</summary>
         public static PantsStyle Next(PantsStyle current, int direction)
         {
-            return (PantsStyle)Step((int)Resolve(current), -1, Pants.Length, direction, false);
+            return (PantsStyle)Round((int)Resolve(current), Pants.Length, direction);
         }
+
+        /// <summary>The goggles after (+1) or before (-1) the current ones, wrapping round.</summary>
+        public static GoggleStyle Next(GoggleStyle current, int direction)
+        {
+            return (GoggleStyle)Round((int)Resolve(current), Goggles.Length, direction);
+        }
+
+        /// <summary>The gloves after (+1) or before (-1) the current ones, wrapping round.</summary>
+        public static GloveStyle Next(GloveStyle current, int direction)
+        {
+            return (GloveStyle)Round((int)Resolve(current), Gloves.Length, direction);
+        }
+
+        /// <summary>The hair after (+1) or before (-1) the current one, wrapping round.</summary>
+        public static HairStyle Next(HairStyle current, int direction)
+        {
+            return (HairStyle)Round((int)Resolve(current), Hairs.Length, direction);
+        }
+
+        /// <summary>
+        /// Whether these are in the player's colours. What an outfit comes with has its own, and bare eyes
+        /// have none to pick.
+        /// </summary>
+        public static bool HasColors(GoggleStyle goggles) => Resolve(goggles) > GoggleStyle.None;
+
+        public static bool HasColors(GloveStyle gloves) => Resolve(gloves) != GloveStyle.OutfitsOwn;
+
+        public static bool HasColors(HairStyle hair) => Resolve(hair) != HairStyle.OutfitsOwn;
 
         /// <summary>Whether these pants have anything in the trim's colour. The Classic ones are all of one.</summary>
         public static bool HasTrim(PantsStyle pants) => Resolve(pants) != PantsStyle.Classic;
@@ -430,7 +571,7 @@ namespace Shredsquatch.Core
         public static int NextHatColor(int index, int direction)
         {
             if (index < 0 || index >= HatColors.Length) return direction < 0 ? HatColors.Length - 1 : 0;
-            return Step(index, -1, HatColors.Length, direction, false);
+            return Round(index, HatColors.Length, direction);
         }
 
         /// <summary>Which pair two colours are, or -1 when the player mixed his own.</summary>
@@ -460,19 +601,37 @@ namespace Shredsquatch.Core
             return index >= 0 && index < items.Length;
         }
 
-        // One stop on through count designs, with picture (its own number) as one more stop after them
-        private static int Step(int current, int picture, int count, int direction, bool hasPicture)
+        // One on or one back through count things, round the ends
+        private static int Round(int current, int count, int direction)
         {
+            int step = direction > 0 ? 1 : direction < 0 ? -1 : 0;
+            return (current + step + count) % count;
+        }
+
+        // Through the designs from 1 on, with picture (its own number) as one more stop after them; 0 is hidden
+        private static int StepBoard(int current, int picture, int count, int direction, bool hasPicture, ref int lefts)
+        {
+            const int Hidden = 0, First = 1;
             if (direction == 0) return current;
 
-            int stops = hasPicture ? count + 1 : count;
-            int at = current == picture ? count : current;
-            int step = direction > 0 ? 1 : -1;
-            // Off a picture that is gone: forward to the first design, back to the last
-            if (at >= stops) return step > 0 ? 0 : count - 1;
+            int last = hasPicture ? picture : count - 1;
+            if (direction > 0)
+            {
+                lefts = 0;
+                if (current == last || current == picture) return First;
+                return current == count - 1 ? picture : current + 1;
+            }
 
-            at = ((at + step) % stops + stops) % stops;
-            return at == count ? picture : at;
+            if (current == First)
+            {
+                if (++lefts < LeftsToAlibi) return First;
+                lefts = 0;
+                return Hidden;
+            }
+
+            lefts = 0;
+            if (current == Hidden) return last;
+            return current == picture ? count - 1 : current - 1;
         }
     }
 }

@@ -48,7 +48,11 @@ namespace Shredsquatch.UI
             Curling,
             Ride,
             Shop,
-            Film
+            Film,
+            Hair,
+            Goggles,
+            Gloves,
+            Boots
         }
 
         private const int SortingOrder = 20;
@@ -303,6 +307,10 @@ namespace Shredsquatch.UI
             AddScreen(Page.Ride, PageLayout(Page.Ride, _format, _phone), MenuLayout.RideItems);
             AddScreen(Page.Shop, PageLayout(Page.Shop, _format, _phone), MenuLayout.ShopItems);
             AddScreen(Page.Film, PageLayout(Page.Film, _format, _phone), MenuLayout.FilmItems);
+            AddScreen(Page.Hair, PageLayout(Page.Hair, _format, _phone), MenuLayout.HairItems);
+            AddScreen(Page.Goggles, PageLayout(Page.Goggles, _format, _phone), MenuLayout.GoggleItems);
+            AddScreen(Page.Gloves, PageLayout(Page.Gloves, _format, _phone), MenuLayout.GloveItems);
+            AddScreen(Page.Boots, PageLayout(Page.Boots, _format, _phone), MenuLayout.BootsItems);
             PlaceEndingPages();
 
             KeepOverTitleSize();
@@ -454,6 +462,10 @@ namespace Shredsquatch.UI
                 case Page.Gear: return MenuLayout.BuildGear(format, phone);
                 case Page.Hat: return MenuLayout.BuildHat(format, phone);
                 case Page.Clothes: return MenuLayout.BuildClothes(format, phone);
+                case Page.Hair: return MenuLayout.BuildHair(format, phone);
+                case Page.Goggles: return MenuLayout.BuildGoggle(format, phone);
+                case Page.Gloves: return MenuLayout.BuildGlove(format, phone);
+                case Page.Boots: return MenuLayout.BuildBoots(format, phone);
                 case Page.Tint: return MenuLayout.BuildTint(format, phone);
                 case Page.Ride: return MenuLayout.BuildRide(format, phone);
                 case Page.Shop: return MenuLayout.BuildShop(format, phone);
@@ -515,6 +527,7 @@ namespace Shredsquatch.UI
             _repeatDirection = 0;
             _requireRelease = true;
             _hintFlash = 0f;
+            KeepLefts(null);
             MovePreview(screen);
             SetPreviewActive(PreviewBoxOf(screen) != null);
             if (screen == Page.None) return;
@@ -562,6 +575,10 @@ namespace Shredsquatch.UI
                 case Page.Gear:
                 case Page.Hat:
                 case Page.Clothes:
+                case Page.Hair:
+                case Page.Goggles:
+                case Page.Gloves:
+                case Page.Boots:
                 case Page.Tint:
                 case Page.Picture:
                 case Page.Ride:
@@ -1161,6 +1178,10 @@ namespace Shredsquatch.UI
             SetControlHint(Page.Gear, MenuLayout.GearNavHint, TouchText.GearNav, touch);
             SetControlHint(Page.Hat, MenuLayout.HatNavHint, TouchText.HatNav, touch);
             SetControlHint(Page.Clothes, MenuLayout.ClothesNavHint, TouchText.ClothesNav, touch);
+            SetControlHint(Page.Hair, MenuLayout.HairNavHint, TouchText.HairNav, touch);
+            SetControlHint(Page.Goggles, MenuLayout.GoggleNavHint, TouchText.GoggleNav, touch);
+            SetControlHint(Page.Gloves, MenuLayout.GloveNavHint, TouchText.GloveNav, touch);
+            SetControlHint(Page.Boots, MenuLayout.BootsNavHint, TouchText.BootsNav, touch);
             SetControlHint(Page.Ride, MenuLayout.RideNavHint, TouchText.RideNav, touch);
             SetControlHint(Page.Shop, MenuLayout.ShopNavHint, TouchText.ShopNav, touch);
             SetControlHint(Page.Tint, MenuLayout.TintNavHint, TouchText.TintNav, touch);
@@ -1680,6 +1701,10 @@ namespace Shredsquatch.UI
                 case Page.Gear:
                 case Page.Hat:
                 case Page.Clothes:
+                case Page.Hair:
+                case Page.Goggles:
+                case Page.Gloves:
+                case Page.Boots:
                 case Page.Tint:
                 case Page.Picture:
                 case Page.Ride:

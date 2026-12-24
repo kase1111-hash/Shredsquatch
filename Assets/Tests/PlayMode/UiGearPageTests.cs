@@ -90,6 +90,9 @@ namespace Shredsquatch.Tests.PlayMode
         private HatStyle _hat;
         private JacketStyle _jacket;
         private PantsStyle _pants;
+        private GoggleStyle _goggles;
+        private GloveStyle _gloves;
+        private HairStyle _hair;
         private RiderSkinType _skin;
         private string _topFit, _baseFit;
         private readonly uint[] _colours = new uint[Slots.Length];
@@ -106,6 +109,9 @@ namespace Shredsquatch.Tests.PlayMode
             _hat = GearSettings.Hat;
             _jacket = GearSettings.Jacket;
             _pants = GearSettings.Pants;
+            _goggles = GearSettings.Goggles;
+            _gloves = GearSettings.Gloves;
+            _hair = GearSettings.Hair;
             _skin = GameSettings.RiderSkin;
             GameSettings.RiderSkin = RiderSkinType.Classic;
             _topFit = GearSettings.TopFit;
@@ -162,6 +168,9 @@ namespace Shredsquatch.Tests.PlayMode
             GearSettings.Hat = _hat;
             GearSettings.Jacket = _jacket;
             GearSettings.Pants = _pants;
+            GearSettings.Goggles = _goggles;
+            GearSettings.Gloves = _gloves;
+            GearSettings.Hair = _hair;
             GameSettings.RiderSkin = _skin;
             GearSettings.TopFit = _topFit;
             GearSettings.BaseFit = _baseFit;
@@ -200,17 +209,17 @@ namespace Shredsquatch.Tests.PlayMode
             Assert.IsTrue(IsUp(MenuLayout.GearTop), "MY GEAR is beside SETTINGS on the title");
 
             yield return Tap(_keyboard.rightArrowKey);
-            Assert.AreEqual(Gear.Next(BoardTop.Alibi, 1, false), GearSettings.Top);
+            Assert.AreEqual((BoardTop)2, GearSettings.Top, "the one after the first");
             StringAssert.Contains(GearText.Top(GearSettings.Top), Words(MenuLayout.GearTop + MenuLayout.ValueSuffix));
             Assert.AreEqual(GearText.TopHint(GearSettings.Top), Words(MenuLayout.GearHint));
             yield return Tap(_keyboard.leftArrowKey);
-            Assert.AreEqual(BoardTop.Alibi, GearSettings.Top);
+            Assert.AreEqual(Gear.DefaultTop, GearSettings.Top);
             yield return Tap(_keyboard.leftArrowKey);
-            Assert.AreNotEqual(BoardTop.Picture, GearSettings.Top, "no picture, so none to choose");
+            Assert.AreEqual(Gear.DefaultTop, GearSettings.Top, "left of the first there is nothing");
 
             yield return Tap(_keyboard.downArrowKey);
             yield return Tap(_keyboard.enterKey);
-            Assert.AreEqual(Gear.Next(BoardBase.Alibi, 1, false), GearSettings.Base);
+            Assert.AreEqual((BoardBase)2, GearSettings.Base);
 
             // Over the two picture halves to the hat, and into its page
             yield return Tap(_keyboard.downArrowKey);
@@ -242,14 +251,133 @@ namespace Shredsquatch.Tests.PlayMode
             Assert.IsTrue(IsUp(MenuLayout.TitlePlay));
         }
 
+        // Three lefts in a row on the first design, of either face, and nothing said about it
         [UnityTest]
-        public IEnumerator TheClothes_ByTheKeysAlone()
+        public IEnumerator TheThirdLeftOnTheFirstDesign_GoesOneFurther([Values] bool top)
+        {
+            yield return null;
+            Click(MenuLayout.TitleGear);
+            yield return null;      // a page that has just opened waits for a frame with no arrow held
+            if (!top) yield return Tap(_keyboard.downArrowKey);
+            string hint = Words(MenuLayout.GearHint);
+            Assert.AreEqual(top ? GearText.TopHint(Gear.DefaultTop) : GearText.BaseHint(Gear.DefaultBase), hint, "like any other's");
+
+            // Two, and away and back: the count starts again
+            for (int i = 0; i < 2; i++) yield return Tap(_keyboard.leftArrowKey);
+            yield return Tap(_keyboard.downArrowKey);
+            yield return Tap(_keyboard.upArrowKey);
+            for (int i = 0; i < 2; i++) yield return Tap(_keyboard.leftArrowKey);
+            Assert.AreEqual(1, Face(top));
+            Assert.AreEqual(hint, Words(MenuLayout.GearHint));
+
+            // So does the page, left and opened again
+            yield return Tap(_keyboard.escapeKey);
+            Click(MenuLayout.TitleGear);
+            yield return null;
+            if (!top) yield return Tap(_keyboard.downArrowKey);
+            for (int i = 0; i < 2; i++) yield return Tap(_keyboard.leftArrowKey);
+            Assert.AreEqual(1, Face(top));
+
+            // A held key is one press; the pad counts as the keys do
+            Press(_gamepad.dpad.left, queueEventOnly: true);
+            yield return null;
+            Assert.AreEqual(0, Face(top), "the third");
+            float until = Time.unscaledTime + 0.6f;
+            while (Time.unscaledTime < until) yield return null;
+            Release(_gamepad.dpad.left, queueEventOnly: true);
+            yield return null;
+            Assert.AreEqual(0, Face(top), "a held key steps once");
+            yield return Tap(_keyboard.rightArrowKey);
+            Assert.AreEqual(1, Face(top), "and right of it is the first again");
+        }
+
+        private static int Face(bool top) => top ? (int)GearSettings.Top : (int)GearSettings.Base;
+
+        [UnityTest]
+        public IEnumerator TheHair_TheGoggles_AndTheGloves_ByTheKeysAlone()
         {
             yield return null;
             Click(MenuLayout.TitleGear);
             for (int i = 0; i < 4; i++) yield return Tap(_keyboard.downArrowKey);
             yield return Tap(_keyboard.rightArrowKey);
-            Assert.AreEqual(GearText.ClothesHint, Words(MenuLayout.GearHint), "beside the hat");
+            Assert.AreEqual(GearText.HairHint(HairStyle.OutfitsOwn), Words(MenuLayout.GearHint), "beside the hat");
+            yield return Tap(_keyboard.enterKey);
+            Assert.IsTrue(IsUp(MenuLayout.HairStyle));
+
+            // What the outfit came with has no colour to pick
+            yield return Tap(_keyboard.downArrowKey);
+            yield return Tap(_keyboard.enterKey);
+            Assert.IsTrue(IsUp(MenuLayout.HairStyle));
+            Assert.AreEqual(GearText.NoStyleHint, Words(MenuLayout.HairHint));
+            yield return Tap(_keyboard.upArrowKey);
+            yield return Tap(_keyboard.rightArrowKey);
+            Assert.AreEqual(HairStyle.Ponytail, GearSettings.Hair);
+            StringAssert.Contains(GearText.Hair(HairStyle.Ponytail), Words(MenuLayout.HairStyle + MenuLayout.ValueSuffix));
+            Assert.AreEqual(GearText.Hair(HairStyle.Ponytail), Words(MenuLayout.HairCaption));
+            yield return Tap(_keyboard.downArrowKey);
+            yield return Tap(_keyboard.enterKey);
+            Assert.AreEqual(GearText.ColourTitle(GearSlot.Hair), Words(MenuLayout.TintTitle));
+            yield return Tap(_keyboard.rightArrowKey);
+            Assert.IsTrue(GearSettings.HasColor(GearSlot.Hair));
+            yield return Tap(_keyboard.escapeKey);
+            Assert.IsTrue(IsUp(MenuLayout.HairStyle));
+            Assert.AreEqual(GearText.ColourHint(GearSlot.Hair, true), Words(MenuLayout.HairHint), "the cursor is where it left");
+            yield return Tap(_keyboard.escapeKey);
+            Assert.AreEqual(GearText.HairHint(HairStyle.Ponytail), Words(MenuLayout.GearHint));
+
+            yield return Tap(_keyboard.downArrowKey);
+            Assert.AreEqual(GearText.GogglesHint(GoggleStyle.OutfitsOwn), Words(MenuLayout.GearHint));
+            yield return Tap(_keyboard.enterKey);
+            Assert.IsTrue(IsUp(MenuLayout.GoggleStyle));
+            yield return Tap(_keyboard.rightArrowKey);
+            Assert.AreEqual(GoggleStyle.None, GearSettings.Goggles);
+            yield return Tap(_keyboard.downArrowKey);
+            Assert.AreEqual(GearText.NoStyleHint, Words(MenuLayout.GoggleHint), "nor have bare eyes");
+            yield return Tap(_keyboard.upArrowKey);
+            yield return Tap(_keyboard.rightArrowKey);
+            Assert.AreEqual(GoggleStyle.Classic, GearSettings.Goggles);
+            Click(MenuLayout.GoggleLens);
+            Assert.AreEqual(GearText.ColourTitle(GearSlot.GoggleLens), Words(MenuLayout.TintTitle));
+            Click(MenuLayout.TintBack);
+            Click(MenuLayout.GoggleBack);
+
+            Click(MenuLayout.GearGloves);
+            Assert.IsTrue(IsUp(MenuLayout.GloveStyle));
+            yield return null;
+            yield return Tap(_gamepad.dpad.left);
+            Assert.AreEqual(GloveStyle.PipeMitts, GearSettings.Gloves);
+            Click(MenuLayout.GloveTrim);
+            Assert.AreEqual(GearText.ColourTitle(GearSlot.GloveTrim), Words(MenuLayout.TintTitle));
+            yield return Tap(_gamepad.buttonEast);
+            Assert.IsTrue(IsUp(MenuLayout.GloveStyle));
+            yield return Tap(_gamepad.buttonEast);
+            Assert.AreEqual(GearText.GlovesHint(GloveStyle.PipeMitts), Words(MenuLayout.GearHint));
+        }
+
+        [UnityTest]
+        public IEnumerator ACostume_SaysThatItKeepsItsOwn()
+        {
+            GameSettings.RiderSkin = RiderSkinType.SpikyMerc;
+            yield return null;
+            RiderSkinDefinition merc = Cosmetics.RiderSkin(RiderSkinType.SpikyMerc);
+            Click(MenuLayout.TitleGear);
+            Click(MenuLayout.GearGoggles);
+            Assert.AreEqual(GearText.ExtrasCaption(merc, GearText.TheGoggles, string.Empty), Words(MenuLayout.GoggleCaption));
+            Click(MenuLayout.GoggleBack);
+            Click(MenuLayout.GearHair);
+            Assert.AreEqual(GearText.ExtrasCaption(merc, GearText.TheHair, string.Empty), Words(MenuLayout.HairCaption));
+            Click(MenuLayout.HairBack);
+            Click(MenuLayout.GearGloves);
+            Assert.AreEqual(GearText.ExtrasCaption(merc, GearText.TheGloves, string.Empty), Words(MenuLayout.GloveCaption));
+        }
+
+        [UnityTest]
+        public IEnumerator TheClothes_ByTheKeysAlone()
+        {
+            yield return null;
+            Click(MenuLayout.TitleGear);
+            for (int i = 0; i < 8; i++) yield return Tap(_keyboard.downArrowKey);
+            Assert.AreEqual(GearText.ClothesHint, Words(MenuLayout.GearHint), "below the hat and the goggles");
             yield return Tap(_keyboard.enterKey);
             Assert.IsTrue(IsUp(MenuLayout.ClothesJacket));
 
@@ -344,7 +472,8 @@ namespace Shredsquatch.Tests.PlayMode
         {
             yield return null;
             Click(MenuLayout.TitleGear);
-            Click(MenuLayout.GearStraps);
+            Click(MenuLayout.GearBoots);
+            Click(MenuLayout.BootsStraps);
             Assert.AreEqual(GearText.ColourTitle(GearSlot.Straps), Words(MenuLayout.TintTitle));
             Assert.IsFalse(GearSettings.HasColor(GearSlot.Straps));
             yield return null;      // a page that has just opened waits for a frame with no arrow held
@@ -371,7 +500,11 @@ namespace Shredsquatch.Tests.PlayMode
             yield return Tap(_keyboard.enterKey);
             Assert.IsFalse(GearSettings.HasColor(GearSlot.Straps), "ORIGINAL is as it came");
             yield return Tap(_keyboard.escapeKey);
+            Assert.IsTrue(IsUp(MenuLayout.BootsStraps));
+            Assert.AreEqual(GearText.ColourHint(GearSlot.Straps, true), Words(MenuLayout.BootsHint), "the cursor is where it left");
+            yield return Tap(_keyboard.escapeKey);
             Assert.IsTrue(IsUp(MenuLayout.GearTop));
+            Assert.AreEqual(GearText.BootsHint, Words(MenuLayout.GearHint));
         }
 
         [UnityTest]
@@ -381,6 +514,7 @@ namespace Shredsquatch.Tests.PlayMode
             ControlScheme.SetTouch(true);
             Click(MenuLayout.TitleGear);
             Click(MenuLayout.GearBoots);
+            Click(MenuLayout.BootsMain);
             yield return null;
             Canvas.ForceUpdateCanvases();
 
@@ -502,7 +636,7 @@ namespace Shredsquatch.Tests.PlayMode
             Up(MenuLayout.PicStage, 1);
 
             Click(MenuLayout.PicCancel);
-            Assert.AreEqual(BoardBase.Alibi, GearSettings.Base, "cancelled is as it was");
+            Assert.AreEqual(Gear.DefaultBase, GearSettings.Base, "cancelled is as it was");
             Assert.IsFalse(GearFiles.Exists(false));
         }
 
@@ -557,7 +691,7 @@ namespace Shredsquatch.Tests.PlayMode
                 else roads[i]();
                 Assert.IsFalse(Fitting(true), "road " + i);
                 Assert.AreEqual(disarmed + 1, _pictures.Disarmed, "road " + i);
-                Assert.AreEqual(BoardTop.Alibi, GearSettings.Top, "road " + i);
+                Assert.AreEqual(Gear.DefaultTop, GearSettings.Top, "road " + i);
                 yield return null;
                 Assert.AreEqual(default(Rect), _pictures.Box, "and nothing arms it again, road " + i);
             }
@@ -613,7 +747,7 @@ namespace Shredsquatch.Tests.PlayMode
             // With no picture there is nothing to use
             Click(MenuLayout.PicUse);
             Assert.IsTrue(IsUp(MenuLayout.PicUse));
-            Assert.AreEqual(BoardTop.Alibi, GearSettings.Top);
+            Assert.AreEqual(Gear.DefaultTop, GearSettings.Top);
         }
 
         [UnityTest]
@@ -630,7 +764,7 @@ namespace Shredsquatch.Tests.PlayMode
             for (int i = 0; i < 5; i++) yield return null;
             Assert.IsTrue(GearLook.HasPicture(true));
             Assert.AreEqual(BoardTop.Picture, GearSettings.Top);
-            Assert.AreEqual(BoardBase.Alibi, GearSettings.Base, "its file is gone");
+            Assert.AreEqual(Gear.DefaultBase, GearSettings.Base, "its file is gone");
         }
 
         #endregion

@@ -60,7 +60,18 @@ namespace Shredsquatch.Player
         private const float FeetFieldOfView = 36f;
         private static readonly Vector3 HeadCamera = new Vector3(0f, 0.16f, 1.05f);     // from the head
         private const float HeadTargetHeight = 0.05f;
+        private static readonly Vector3 HairCamera = new Vector3(0f, 0.2f, 1.75f);     // from the head
+        private const float HairTargetHeight = -0.1f;
         private const float CloseNearClip = 0.15f;
+
+        // The gloves are held up before the chest and seen from in front: he only turns a
+        // little to either side. The hands are placed from the shoulders, by the chest
+        private static readonly Vector3 HandsCamera = new Vector3(0f, 0.1f, 1.3f);      // from between the hands
+        private const float HandsInward = 0.03f, HandsUp = 0.03f, HandsForward = 0.32f;
+        private static readonly Vector3 HandsElbowLeft = new Vector3(-0.35f, -1f, 0f);  // down, for the fingers to be up
+        private static readonly Vector3 HandsElbowRight = new Vector3(0.35f, -1f, 0f);
+        private const float HandsSwayDegrees = 38f;
+        private const float HandsSwayRate = 0.8f;           // radians a second
         private static readonly Vector3 ClothesCamera = new Vector3(0f, 1.05f, 3.55f);
         private const float ClothesTargetHeight = 0.93f;
 
@@ -314,14 +325,14 @@ namespace Shredsquatch.Player
             _boardAngle = ShowsTop ? 0f : 180f;
             _boardTurn = 0f;
 
-            bool close = View == PreviewView.Feet || View == PreviewView.Head;
+            bool close = View == PreviewView.Feet || View == PreviewView.Head || View == PreviewView.Hair || View == PreviewView.Hands;
             _camera.nearClipPlane = close ? CloseNearClip : NearClip;
             _camera.backgroundColor = Whole ? NoBackdrop : Backdrop;
             _camera.fieldOfView = View == PreviewView.Feet ? FeetFieldOfView : FieldOfView;
             _camera.orthographic = View == PreviewView.Face;
             _camera.orthographicSize = RiderProportions.BoardLength * 0.5f / FaceFill;
 
-            // The head is followed as it turns (AimAtHead); the rest stays where it is
+            // The head and the hands are followed as they turn (Stand); the rest stays where it is
             if (alone) Aim(new Vector3(0f, BoardHeight, BoardDistance), new Vector3(0f, BoardHeight, 0f));
             else if (View == PreviewView.Feet) Aim(FeetCamera, new Vector3(0f, FeetTargetHeight, 0f));
             else if (View == PreviewView.Clothes) Aim(ClothesCamera, new Vector3(0f, ClothesTargetHeight, 0f));
@@ -396,15 +407,15 @@ namespace Shredsquatch.Player
             NoShadows();
         }
 
-        // Every frame while a colour is dragged: only another hat, jacket or pair of pants is something to put on
+        // Every frame while a colour is dragged: only another style is something to put on
         private void HandleGearChanged()
         {
             if (_outfit == null || _failed) return;
 
-            bool hat = _outfit.HatChanged;
-            if (!hat && !_outfit.ClothesChanged) return;
+            bool head = _outfit.HatChanged || _outfit.ExtrasChanged;
+            if (!head && !_outfit.ClothesChanged) return;
             Refresh();
-            if (hat && !_failed) _outfit.KickHat(NewHatKick);
+            if (head && !_failed) _outfit.KickHat(NewHatKick);
         }
 
         // Nothing on the stage casts or takes shadows: no shadow map is drawn for the preview
@@ -453,21 +464,47 @@ namespace Shredsquatch.Player
             _stand.localRotation = Quaternion.Euler(0f, _boardAngle + sway, 0f) * Quaternion.LookRotation(Vector3.up, Vector3.forward);
         }
 
-        // The rider at ease on his board, turning, for a look at his boots, his clothes or his hat
+        // The rider at ease on his board, turning, for a look at his boots, his clothes or his head
         private void Stand(float dt)
         {
-            bool head = View == PreviewView.Head;
+            if (View == PreviewView.Hands)
+            {
+                HoldUpHands(dt);
+                return;
+            }
+
+            bool hair = View == PreviewView.Hair;
             _turntable.localRotation = Quaternion.Euler(0f, StartAngle + _time * TurnDegreesPerSecond, 0f);
             RiderPose pose = _solver.Step(new RiderPoseInput { Grounded = true }, dt);
             Pose(pose);
             _outfit.SetGearState(false, false);
-            if (!head) return;
+            if (!hair && View != PreviewView.Head) return;
 
             // The camera goes round with the head but does not nod with it
             Vector3 at = _stage.InverseTransformPoint(_body.Socket(RiderSocket.Head).position);
-            at.y += HeadTargetHeight;
-            Aim(at + HeadCamera, at);
+            at.y += hair ? HairTargetHeight : HeadTargetHeight;
+            Aim(at + (hair ? HairCamera : HeadCamera), at);
             _rig.localRotation = pose.RigRotation * Quaternion.Euler(0f, 0f, NodDegrees * Mathf.Sin(_time * NodRate));
+        }
+
+        // Both hands up before the chest, and the chest to the camera, whichever way the stance has it
+        private void HoldUpHands(float dt)
+        {
+            RiderPose pose = _solver.Step(new RiderPoseInput { Grounded = true }, dt);
+            Quaternion chest = pose.UpperBody;
+            pose.ElbowLeft = ProceduralAnimation.SolveTwoBone(pose.ShoulderLeft, pose.ShoulderLeft + chest * new Vector3(HandsInward, HandsUp, HandsForward),
+                RiderPoseSolver.UpperArmLength, RiderPoseSolver.ForearmLength, chest * HandsElbowLeft, out pose.HandLeft);
+            pose.ElbowRight = ProceduralAnimation.SolveTwoBone(pose.ShoulderRight, pose.ShoulderRight + chest * new Vector3(-HandsInward, HandsUp, HandsForward),
+                RiderPoseSolver.UpperArmLength, RiderPoseSolver.ForearmLength, chest * HandsElbowRight, out pose.HandRight);
+
+            Vector3 front = pose.RigRotation * chest * Vector3.forward;
+            float facing = Mathf.Atan2(front.x, front.z) * Mathf.Rad2Deg;
+            _turntable.localRotation = Quaternion.Euler(0f, HandsSwayDegrees * Mathf.Sin(_time * HandsSwayRate) - facing, 0f);
+            Pose(pose);
+            _outfit.SetGearState(false, false);
+
+            Vector3 at = _stage.InverseTransformPoint((_body.Socket(RiderSocket.HandLeft).position + _body.Socket(RiderSocket.HandRight).position) * 0.5f);
+            Aim(at + HandsCamera, at);
         }
 
         private void Pose(in RiderPose pose)

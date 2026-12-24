@@ -6,7 +6,7 @@ using System.Text;
 namespace Shredsquatch.Progression
 {
     /// <summary>
-    /// The looks a player picked (outfit, trail, the Sasquatch's skin, hat, clothes, colours, board, and which
+    /// The looks a player picked (outfit, trail, the Sasquatch's skin, hat, hair, goggles, gloves, clothes, colours, board, and which
     /// ride) as one line of text, by their PlayerPrefs keys: "GearHat=3;RiderSkin=1;". A key that is not
     /// there has not been picked. They travel together, and the last ones picked anywhere win.
     /// The player's own picture stays on the device it is on: a board that shows one is "GearTop=?" here,
@@ -25,7 +25,9 @@ namespace Shredsquatch.Progression
             TopKey, BaseKey, "GearHat", "GearJacket", "GearPants", "GearRide",
             "GearBoots", "GearBindings", "GearStraps", "GearHatColor", "GearHatTrim",
             "GearJacketColor", "GearJacketTrim", "GearPantsColor", "GearPantsTrim",
-            "GearBikeFrame", "GearBikeSkis", "GearBikeSeat"
+            "GearBikeFrame", "GearBikeSkis", "GearBikeSeat",
+            "GearGoggles", "GearGloves", "GearHair",
+            "GearGoggleFrame", "GearGoggleLens", "GearGloveColor", "GearGloveTrim", "GearHairColor"
         };
 
         /// <summary>The line for what is picked here. Empty when nothing is.</summary>

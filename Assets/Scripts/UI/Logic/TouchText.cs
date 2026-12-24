@@ -37,8 +37,12 @@ namespace Shredsquatch.UI
         public const string ResultsNav = "Tap RIDE AGAIN or MENU";
         public const string ReceiptNav = "Drag a long slip to read it      Tap CONTINUE to ride on";
         public const string CreditsNav = "Hold the screen to go faster";
-        public const string GearNav = "Tap < or > to change a design, a colour to mix your own";
+        public const string GearNav = "Tap < or > to change a design, a button to open its page";
         public const string HatNav = "Tap < or > to change the hat, a colour to mix your own";
+        public const string HairNav = "Tap < or > to change the hair, the colour to mix your own";
+        public const string GoggleNav = "Tap < or > to change the goggles, a colour to mix your own";
+        public const string GloveNav = "Tap < or > to change the gloves, a colour to mix your own";
+        public const string BootsNav = "Tap a colour to mix your own";
         public const string ClothesNav = "Tap < or > to change a style, a colour to mix your own";
         public const string RideNav = "Tap < or > to change the ride, a colour to mix your own";
         public const string ShopNav = "Tap a button to choose";
@@ -66,7 +70,7 @@ namespace Shredsquatch.UI
         public static readonly string[] Footers =
         {
             TitleControls, TitleToyControls, TitleNav, PauseNav, ResultsNav, SettingsNav, ReceiptNav, CreditsNav,
-            GearNav, HatNav, ClothesNav, RideNav, ShopNav, TintNav, PictureNav, CurlingNav
+            GearNav, HatNav, HairNav, GoggleNav, GloveNav, BootsNav, ClothesNav, RideNav, ShopNav, TintNav, PictureNav, CurlingNav
         };
 
         /// <summary>What the rows that take two taps say after the first, for checks on them.</summary>

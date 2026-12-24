@@ -403,10 +403,10 @@ namespace Shredsquatch.Player
             }
         }
 
-        // Every frame while a colour is dragged: only another hat, jacket or pair of pants is something to put on
+        // Every frame while a colour is dragged: only another style is something to put on
         private void HandleGearChanged()
         {
-            if (_outfit != null && (_outfit.HatChanged || _outfit.ClothesChanged)) RefreshOutfit();
+            if (_outfit != null && _outfit.GearChanged) RefreshOutfit();
         }
 
         /// <summary>Wear what the settings say. Cheap when nothing changed.</summary>

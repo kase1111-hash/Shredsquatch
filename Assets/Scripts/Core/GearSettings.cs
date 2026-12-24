@@ -4,8 +4,8 @@ using UnityEngine;
 namespace Shredsquatch.Core
 {
     /// <summary>
-    /// The gear the player picked, persisted with PlayerPrefs: the board's two faces, the hat, the
-    /// jacket, the pants, and the colours. Nothing here is unlocked by anything. It has an event of its own, because a
+    /// The gear the player picked, persisted with PlayerPrefs: the board's two faces, the hat, the hair, the
+    /// goggles, the gloves, the jacket, the pants, and the colours. Nothing here is unlocked by anything. It has an event of its own, because a
     /// dragged colour raises it every frame, and GameSettings.Changed reaches half the game.
     /// </summary>
     public static class GearSettings
@@ -16,6 +16,9 @@ namespace Shredsquatch.Core
         private const string JacketKey = "GearJacket";
         private const string PantsKey = "GearPants";
         private const string RideKey = "GearRide";
+        private const string GogglesKey = "GearGoggles";
+        private const string GlovesKey = "GearGloves";
+        private const string HairKey = "GearHair";
         private const string TopFitKey = "GearTopFit";
         private const string BaseFitKey = "GearBaseFit";
 
@@ -24,7 +27,8 @@ namespace Shredsquatch.Core
         {
             "GearBoots", "GearBindings", "GearStraps", "GearHatColor", "GearHatTrim",
             "GearJacketColor", "GearJacketTrim", "GearPantsColor", "GearPantsTrim",
-            "GearBikeFrame", "GearBikeSkis", "GearBikeSeat"
+            "GearBikeFrame", "GearBikeSkis", "GearBikeSeat",
+            "GearGoggleFrame", "GearGoggleLens", "GearGloveColor", "GearGloveTrim", "GearHairColor"
         };
 
         private static bool _loaded;
@@ -34,6 +38,9 @@ namespace Shredsquatch.Core
         private static JacketStyle _jacket;
         private static PantsStyle _pants;
         private static RideKind _ride;
+        private static GoggleStyle _goggles;
+        private static GloveStyle _gloves;
+        private static HairStyle _hair;
         private static string _topFit = string.Empty;
         private static string _baseFit = string.Empty;
         private static readonly bool[] _picked = new bool[ColorKeys.Length];
@@ -51,7 +58,7 @@ namespace Shredsquatch.Core
 
         /// <summary>
         /// The design on the board's top; Picture for the player's own. As chosen: until the picture is
-        /// there GearLook shows ALIBI, and the choice stays.
+        /// there GearLook shows the default, and the choice stays.
         /// </summary>
         public static BoardTop Top
         {
@@ -123,6 +130,51 @@ namespace Shredsquatch.Core
                 if (_pants == value) return;
                 _pants = value;
                 PlayerPrefs.SetInt(PantsKey, (int)value);
+                Changed?.Invoke();
+            }
+        }
+
+        /// <summary>The goggles as chosen. They wait, as the hat does, while an outfit keeps its own.</summary>
+        public static GoggleStyle Goggles
+        {
+            get { EnsureLoaded(); return _goggles; }
+            set
+            {
+                EnsureLoaded();
+                value = Gear.Resolve(value);
+                if (_goggles == value) return;
+                _goggles = value;
+                PlayerPrefs.SetInt(GogglesKey, (int)value);
+                Changed?.Invoke();
+            }
+        }
+
+        /// <summary>The gloves as chosen; they wait as the goggles do.</summary>
+        public static GloveStyle Gloves
+        {
+            get { EnsureLoaded(); return _gloves; }
+            set
+            {
+                EnsureLoaded();
+                value = Gear.Resolve(value);
+                if (_gloves == value) return;
+                _gloves = value;
+                PlayerPrefs.SetInt(GlovesKey, (int)value);
+                Changed?.Invoke();
+            }
+        }
+
+        /// <summary>The hair as chosen; it waits as the goggles do.</summary>
+        public static HairStyle Hair
+        {
+            get { EnsureLoaded(); return _hair; }
+            set
+            {
+                EnsureLoaded();
+                value = Gear.Resolve(value);
+                if (_hair == value) return;
+                _hair = value;
+                PlayerPrefs.SetInt(HairKey, (int)value);
                 Changed?.Invoke();
             }
         }
@@ -223,21 +275,28 @@ namespace Shredsquatch.Core
         public static void Reset()
         {
             EnsureLoaded();
-            bool same = _top == BoardTop.Alibi && _base == BoardBase.Alibi && _hat == HatStyle.OutfitsOwn
-                && _jacket == JacketStyle.Classic && _pants == PantsStyle.Classic;
+            bool same = _top == Gear.DefaultTop && _base == Gear.DefaultBase && _hat == HatStyle.OutfitsOwn
+                && _jacket == JacketStyle.Classic && _pants == PantsStyle.Classic
+                && _goggles == GoggleStyle.OutfitsOwn && _gloves == GloveStyle.OutfitsOwn && _hair == HairStyle.OutfitsOwn;
             for (int i = 0; i < _picked.Length; i++) same &= !_picked[i];
             if (same) return;
 
-            _top = BoardTop.Alibi;
-            _base = BoardBase.Alibi;
+            _top = Gear.DefaultTop;
+            _base = Gear.DefaultBase;
             _hat = HatStyle.OutfitsOwn;
             _jacket = JacketStyle.Classic;
             _pants = PantsStyle.Classic;
+            _goggles = GoggleStyle.OutfitsOwn;
+            _gloves = GloveStyle.OutfitsOwn;
+            _hair = HairStyle.OutfitsOwn;
             PlayerPrefs.DeleteKey(TopKey);
             PlayerPrefs.DeleteKey(BaseKey);
             PlayerPrefs.DeleteKey(HatKey);
             PlayerPrefs.DeleteKey(JacketKey);
             PlayerPrefs.DeleteKey(PantsKey);
+            PlayerPrefs.DeleteKey(GogglesKey);
+            PlayerPrefs.DeleteKey(GlovesKey);
+            PlayerPrefs.DeleteKey(HairKey);
             for (int i = 0; i < _picked.Length; i++)
             {
                 _picked[i] = false;
@@ -287,11 +346,14 @@ namespace Shredsquatch.Core
             if (_loaded) return;
             _loaded = true;
 
-            _top = Gear.Resolve((BoardTop)PlayerPrefs.GetInt(TopKey, (int)BoardTop.Alibi));
-            _base = Gear.Resolve((BoardBase)PlayerPrefs.GetInt(BaseKey, (int)BoardBase.Alibi));
+            _top = Gear.Resolve((BoardTop)PlayerPrefs.GetInt(TopKey, (int)Gear.DefaultTop));
+            _base = Gear.Resolve((BoardBase)PlayerPrefs.GetInt(BaseKey, (int)Gear.DefaultBase));
             _hat = Gear.Resolve((HatStyle)PlayerPrefs.GetInt(HatKey, (int)HatStyle.OutfitsOwn));
             _jacket = Gear.Resolve((JacketStyle)PlayerPrefs.GetInt(JacketKey, (int)JacketStyle.Classic));
             _pants = Gear.Resolve((PantsStyle)PlayerPrefs.GetInt(PantsKey, (int)PantsStyle.Classic));
+            _goggles = Gear.Resolve((GoggleStyle)PlayerPrefs.GetInt(GogglesKey, (int)GoggleStyle.OutfitsOwn));
+            _gloves = Gear.Resolve((GloveStyle)PlayerPrefs.GetInt(GlovesKey, (int)GloveStyle.OutfitsOwn));
+            _hair = Gear.Resolve((HairStyle)PlayerPrefs.GetInt(HairKey, (int)HairStyle.OutfitsOwn));
             _ride = Gear.ResolveRide((RideKind)PlayerPrefs.GetInt(RideKey, (int)RideKind.Snowboard), true);
             _topFit = PlayerPrefs.GetString(TopFitKey, string.Empty);
             _baseFit = PlayerPrefs.GetString(BaseFitKey, string.Empty);

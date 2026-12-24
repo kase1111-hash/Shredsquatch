@@ -52,7 +52,7 @@ namespace Shredsquatch.UI
             if (gm != null) _difficulty = Difficulties.ResolveListed((int)_difficulty, gm.Progress);
             if (_screen == Page.Title) ShowTitleAgain();
             else if (_screen == Page.Settings) RefreshSettings();
-            else if (_screen == Page.Ride || _screen == Page.Gear || _screen == Page.Hat || _screen == Page.Clothes) RefreshGearPage();
+            else if (IsGearPage(_screen) && _screen != Page.Tint && _screen != Page.Picture) RefreshGearPage();
         }
 
         private void ShowTitleAgain()

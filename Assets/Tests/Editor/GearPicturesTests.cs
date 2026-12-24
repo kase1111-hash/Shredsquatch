@@ -134,7 +134,7 @@ namespace Shredsquatch.Tests.Editor
             BoardFit fit = BoardFit.Default(p.Width, p.Height).WithZoomShare(p.Width, p.Height, 0.5f).WithAcrossShare(p.Width, p.Height, 1f);
             Assert.IsTrue(GearPictures.Use(true, p, fit));
             Assert.AreEqual(BoardTop.Picture, GearSettings.Top);
-            Assert.AreEqual(BoardBase.Alibi, GearSettings.Base);
+            Assert.AreEqual(Gear.DefaultBase, GearSettings.Base);
             Assert.IsTrue(GearLook.HasPicture(true));
             Assert.IsFalse(GearPictures.Has(false));
 

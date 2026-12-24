@@ -41,7 +41,7 @@ namespace Shredsquatch.Tests.Editor
         private static readonly Func<UiFormat, bool, UiScreen>[] Pages =
         {
             MenuLayout.BuildGear, MenuLayout.BuildHat, MenuLayout.BuildTint, MenuLayout.BuildPicture, (f, p) => MenuLayout.BuildPicture(f, p, false),
-            MenuLayout.BuildClothes, MenuLayout.BuildRide
+            MenuLayout.BuildClothes, MenuLayout.BuildRide, MenuLayout.BuildHair, MenuLayout.BuildGoggle, MenuLayout.BuildGlove, MenuLayout.BuildBoots
         };
 
         private static List<string> AllHints()
@@ -52,6 +52,9 @@ namespace Shredsquatch.Tests.Editor
             foreach (HatDefinition d in Gear.Hats) all.Add(d.Blurb);
             foreach (JacketDefinition d in Gear.Jackets) all.Add(d.Blurb);
             foreach (PantsDefinition d in Gear.Pants) all.Add(d.Blurb);
+            foreach (GoggleDefinition d in Gear.Goggles) all.Add(d.Blurb);
+            foreach (GloveDefinition d in Gear.Gloves) all.Add(d.Blurb);
+            foreach (HairDefinition d in Gear.Hairs) all.Add(d.Blurb);
             foreach (GearSlot slot in (GearSlot[])Enum.GetValues(typeof(GearSlot)))
             {
                 all.Add(GearText.ColourHint(slot, true));
@@ -66,7 +69,11 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void EveryLine_FitsUnderTheRowsOfEveryPage()
         {
-            string[] hints = { MenuLayout.GearHint, MenuLayout.HatHint, MenuLayout.TintHint, MenuLayout.PicHint, MenuLayout.PicHint, MenuLayout.ClothesHint, MenuLayout.RideHint };
+            string[] hints =
+            {
+                MenuLayout.GearHint, MenuLayout.HatHint, MenuLayout.TintHint, MenuLayout.PicHint, MenuLayout.PicHint, MenuLayout.ClothesHint, MenuLayout.RideHint,
+                MenuLayout.HairHint, MenuLayout.GoggleHint, MenuLayout.GloveHint, MenuLayout.BootsHint
+            };
             for (int page = 0; page < Pages.Length; page++)
             {
                 string id = hints[page];
@@ -94,6 +101,11 @@ namespace Shredsquatch.Tests.Editor
             Assert.Less(nameEnd + 6f, valueStart - chip, at + ": " + row + " " + value);
         }
 
+        private static void ColoursApart(UiScreen s, Dictionary<string, UiRect> r, string at, params string[] rows)
+        {
+            foreach (string row in rows) Apart(s, r, row, "DARK BROWN", null, 0f, at);
+        }
+
         [Test]
         public void NamesAndValues_KeepApart()
         {
@@ -102,10 +114,22 @@ namespace Shredsquatch.Tests.Editor
                 foreach (BoardDesign d in Gear.Tops) Apart(s, r, MenuLayout.GearTop, SettingsText.Choice(d.Name, true), null, 0f, at);
                 foreach (BoardDesign d in Gear.Bases) Apart(s, r, MenuLayout.GearBase, SettingsText.Choice(d.Name, true), null, 0f, at);
                 Apart(s, r, MenuLayout.GearTop, SettingsText.Choice(GearText.YourPicture, true), null, 0f, at);
-                foreach (string row in new[] { MenuLayout.GearBoots, MenuLayout.GearBindings, MenuLayout.GearStraps })
-                {
-                    Apart(s, r, row, "DARK BROWN", null, 0f, at);
-                }
+            });
+            Everywhere(MenuLayout.BuildBoots, (s, r, at) => ColoursApart(s, r, at, MenuLayout.BootsMain, MenuLayout.BootsBindings, MenuLayout.BootsStraps));
+            Everywhere(MenuLayout.BuildHair, (s, r, at) =>
+            {
+                foreach (HairDefinition d in Gear.Hairs) Apart(s, r, MenuLayout.HairStyle, SettingsText.Choice(d.Name, true), null, 0f, at);
+                ColoursApart(s, r, at, MenuLayout.HairMain);
+            });
+            Everywhere(MenuLayout.BuildGoggle, (s, r, at) =>
+            {
+                foreach (GoggleDefinition d in Gear.Goggles) Apart(s, r, MenuLayout.GoggleStyle, SettingsText.Choice(d.Name, true), null, 0f, at);
+                ColoursApart(s, r, at, MenuLayout.GoggleFrame, MenuLayout.GoggleLens);
+            });
+            Everywhere(MenuLayout.BuildGlove, (s, r, at) =>
+            {
+                foreach (GloveDefinition d in Gear.Gloves) Apart(s, r, MenuLayout.GloveStyle, SettingsText.Choice(d.Name, true), null, 0f, at);
+                ColoursApart(s, r, at, MenuLayout.GloveMain, MenuLayout.GloveTrim);
             });
             Everywhere(MenuLayout.BuildHat, (s, r, at) =>
             {
@@ -156,7 +180,15 @@ namespace Shredsquatch.Tests.Editor
                 { MenuLayout.GearReset, new[] { GearText.Sure, TouchText.ConfirmReset } },
                 { MenuLayout.PicPick, new[] { GearText.Choose, GearText.ChooseAgain } }
             };
-            Everywhere((f, p) => MenuLayout.BuildGear(f, p), (s, r, at) => FitRow(s, r, MenuLayout.GearReset, words[MenuLayout.GearReset], at));
+            Everywhere((f, p) => MenuLayout.BuildGear(f, p), (s, r, at) =>
+            {
+                FitRow(s, r, MenuLayout.GearReset, words[MenuLayout.GearReset], at);
+                foreach (string id in new[] { MenuLayout.GearTopPicture, MenuLayout.GearBasePicture, MenuLayout.GearHat, MenuLayout.GearHair, MenuLayout.GearGoggles,
+                    MenuLayout.GearGloves, MenuLayout.GearClothes, MenuLayout.GearBoots })
+                {
+                    FitRow(s, r, id, new[] { s.Find(id).Text }, at);
+                }
+            });
             Everywhere((f, p) => MenuLayout.BuildPicture(f, p, false), (s, r, at) => FitRow(s, r, MenuLayout.PicPick, words[MenuLayout.PicPick], at));
         }
 
@@ -177,6 +209,20 @@ namespace Shredsquatch.Tests.Editor
             });
             Everywhere(MenuLayout.BuildGear, (s, r, at) => CaptionsFit(s, r, MenuLayout.GearCaption, at));
             Everywhere(MenuLayout.BuildHat, (s, r, at) => CaptionsFit(s, r, MenuLayout.HatCaption, at));
+            Everywhere(MenuLayout.BuildBoots, (s, r, at) => CaptionsFit(s, r, MenuLayout.BootsCaption, at));
+            foreach (RiderSkinDefinition rider in Cosmetics.RiderSkins)
+            {
+                string hair = GearText.ExtrasCaption(rider, GearText.TheHair, GearText.Hair(HairStyle.OutfitsOwn));
+                string goggles = GearText.ExtrasCaption(rider, GearText.TheGoggles, GearText.Goggles(GoggleStyle.OutfitsOwn));
+                string gloves = GearText.ExtrasCaption(rider, GearText.TheGloves, GearText.Gloves(GloveStyle.OutfitsOwn));
+                Everywhere(MenuLayout.BuildHair, (s, r, at) => CaptionFits(s, r, MenuLayout.HairCaption, hair, at));
+                Everywhere(MenuLayout.BuildGoggle, (s, r, at) => CaptionFits(s, r, MenuLayout.GoggleCaption, goggles, at));
+                Everywhere(MenuLayout.BuildGlove, (s, r, at) => CaptionFits(s, r, MenuLayout.GloveCaption, gloves, at));
+                Everywhere(MenuLayout.BuildGear, (s, r, at) =>
+                {
+                    foreach (string caption in new[] { hair, goggles, gloves }) CaptionFits(s, r, MenuLayout.GearCaption, caption, at);
+                });
+            }
             foreach (bool owned in new[] { false, true })
             foreach (bool bike in new[] { false, true })
             {
@@ -217,7 +263,11 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void TheRidersBoxes_HaveHisPicturesShape()
         {
-            string[] boxes = { MenuLayout.GearPreview, MenuLayout.HatPreview, MenuLayout.TintPreview, MenuLayout.PicPreview, MenuLayout.PicPreview, MenuLayout.ClothesPreview, MenuLayout.RidePreview };
+            string[] boxes =
+            {
+                MenuLayout.GearPreview, MenuLayout.HatPreview, MenuLayout.TintPreview, MenuLayout.PicPreview, MenuLayout.PicPreview, MenuLayout.ClothesPreview, MenuLayout.RidePreview,
+                MenuLayout.HairPreview, MenuLayout.GogglePreview, MenuLayout.GlovePreview, MenuLayout.BootsPreview
+            };
             for (int page = 0; page < Pages.Length; page++)
             {
                 string id = boxes[page];
@@ -262,6 +312,31 @@ namespace Shredsquatch.Tests.Editor
                 Assert.IsTrue(GearText.HatTakesColours(rider.Type, HatStyle.Slouch), rider.Name);
                 Assert.AreEqual(!outfit.CoveredBoard, GearText.ShowsGear(rider.Type), rider.Name);
                 Assert.AreEqual(outfit.TakesHat, GearText.Caption(rider, true, "X") == "X", rider.Name);
+                Assert.AreEqual(outfit.TakesExtras, GearText.TakesExtras(rider.Type), rider.Name);
+                Assert.AreEqual(outfit.TakesExtras, GearText.ExtrasCaption(rider, GearText.TheGloves, "X") == "X", rider.Name);
+            }
+        }
+
+        // There is a design that no text may lead to: the line about the first one is its own, like any other's
+        [Test]
+        public void NothingSaidOnThesePages_NamesTheBoardThatIsNotInTheList()
+        {
+            string hidden = Gear.Tops[0].Name;
+            foreach (string line in GearText.Hints) StringAssert.DoesNotContain(hidden, line.ToUpperInvariant());
+            foreach (string line in TouchText.Footers) StringAssert.DoesNotContain(hidden, line.ToUpperInvariant());
+            Assert.AreEqual(Gear.Tops[1].Blurb, GearText.TopHint(Gear.DefaultTop));
+            Assert.AreEqual(Gear.Bases[1].Blurb, GearText.BaseHint(Gear.DefaultBase));
+        }
+
+        [Test]
+        public void EverySlot_HasATitleAndALineOfItsOwn()
+        {
+            var titles = new HashSet<string>();
+            var lines = new HashSet<string>();
+            foreach (GearSlot slot in (GearSlot[])Enum.GetValues(typeof(GearSlot)))
+            {
+                Assert.IsTrue(titles.Add(GearText.ColourTitle(slot)), slot.ToString());
+                Assert.IsTrue(lines.Add(GearText.ColourHint(slot, true)), slot.ToString());
             }
         }
 

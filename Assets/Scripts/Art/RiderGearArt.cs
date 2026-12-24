@@ -160,6 +160,9 @@ namespace Shredsquatch.Art
         /// </summary>
         public bool TakesExtras => TakesHat;
 
+        /// <summary>The goggles, gloves and hair it wears when these are picked: the default for a costume.</summary>
+        public RiderExtras ExtrasWorn(RiderExtras picked) => TakesExtras ? picked : default;
+
         /// <summary>
         /// Which of HatArt's hats the outfit's own is, or OutfitsOwn when it is a model of its own. Whoever
         /// dresses the rider wears that hat as if it had been picked, in the picked colours and with its

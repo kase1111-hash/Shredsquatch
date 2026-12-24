@@ -14,7 +14,9 @@ namespace Shredsquatch.Tests.Editor
         {
             "GearTop", "GearBase", "GearHat", "GearBoots", "GearBindings", "GearStraps", "GearHatColor", "GearHatTrim",
             "GearJacket", "GearPants", "GearJacketColor", "GearJacketTrim", "GearPantsColor", "GearPantsTrim",
-            "GearRide", "GearBikeFrame", "GearBikeSkis", "GearBikeSeat"
+            "GearRide", "GearBikeFrame", "GearBikeSkis", "GearBikeSeat",
+            "GearGoggles", "GearGloves", "GearHair",
+            "GearGoggleFrame", "GearGoggleLens", "GearGloveColor", "GearGloveTrim", "GearHairColor"
         };
         private static readonly string[] Texts = { "GearTopFit", "GearBaseFit" };
 

@@ -9,8 +9,8 @@ using Shredsquatch.UI.Layout;
 namespace Shredsquatch.UI
 {
     /// <summary>
-    /// MY GEAR: the board's two faces, the boots, the bindings and the straps, and from there the hat's
-    /// page, the clothes' (jacket and pants), the colour page every piece shares (its wheel and its three bars), and the rider beside
+    /// MY GEAR: the board's two faces, and from there the pages of the hat, the hair, the goggles, the gloves,
+    /// the clothes (jacket and pants) and the boots with their bindings and straps, the colour page every piece shares (its wheel and its three bars), and the rider beside
     /// them all. The page that fits a picture is in GameFlowUI.Picture.
     /// </summary>
     public partial class GameFlowUI
@@ -25,7 +25,8 @@ namespace Shredsquatch.UI
         {
             GearSlot.Boots, GearSlot.Bindings, GearSlot.Straps, GearSlot.Hat, GearSlot.HatTrim,
             GearSlot.Jacket, GearSlot.JacketTrim, GearSlot.Pants, GearSlot.PantsTrim,
-            GearSlot.BikeFrame, GearSlot.BikeSkis, GearSlot.BikeSeat
+            GearSlot.BikeFrame, GearSlot.BikeSkis, GearSlot.BikeSeat,
+            GearSlot.GoggleFrame, GearSlot.GoggleLens, GearSlot.Glove, GearSlot.GloveTrim, GearSlot.Hair
         };
 
         private Page _gearReturn = Page.Title;
@@ -40,7 +41,7 @@ namespace Shredsquatch.UI
         private static bool IsGearPage(Page page)
         {
             return page == Page.Gear || page == Page.Hat || page == Page.Clothes || page == Page.Tint || page == Page.Picture
-                || page == Page.Ride;
+                || page == Page.Ride || page == Page.Hair || page == Page.Goggles || page == Page.Gloves || page == Page.Boots;
         }
 
         private void HandleGearChanged()
@@ -165,8 +166,12 @@ namespace Shredsquatch.UI
                 case MenuLayout.PauseSettings: return MenuLayout.PauseGear;
                 case MenuLayout.GearTopPicture: return MenuLayout.GearBasePicture;
                 case MenuLayout.GearBasePicture: return MenuLayout.GearTopPicture;
-                case MenuLayout.GearHat: return MenuLayout.GearClothes;
-                case MenuLayout.GearClothes: return MenuLayout.GearHat;
+                case MenuLayout.GearHat: return MenuLayout.GearHair;
+                case MenuLayout.GearHair: return MenuLayout.GearHat;
+                case MenuLayout.GearGoggles: return MenuLayout.GearGloves;
+                case MenuLayout.GearGloves: return MenuLayout.GearGoggles;
+                case MenuLayout.GearClothes: return MenuLayout.GearBoots;
+                case MenuLayout.GearBoots: return MenuLayout.GearClothes;
                 case MenuLayout.GearReset: return MenuLayout.GearBack;
                 case MenuLayout.GearBack: return MenuLayout.GearReset;
                 case MenuLayout.TintOriginal: return MenuLayout.TintBack;
@@ -218,6 +223,9 @@ namespace Shredsquatch.UI
                 case MenuLayout.GearBase:
                 case MenuLayout.HatStyle:
                 case MenuLayout.HatColours:
+                case MenuLayout.HairStyle:
+                case MenuLayout.GoggleStyle:
+                case MenuLayout.GloveStyle:
                 case MenuLayout.ClothesJacket:
                 case MenuLayout.ClothesPants:
                 case MenuLayout.RideWhat:
@@ -257,20 +265,21 @@ namespace Shredsquatch.UI
                     OpenPicture(id == MenuLayout.GearTopPicture);
                     return true;
                 case MenuLayout.GearHat:
-                    PlayUi(SoundId.UiSelect);
-                    Show(Page.Hat);
-                    return true;
+                case MenuLayout.GearHair:
+                case MenuLayout.GearGoggles:
+                case MenuLayout.GearGloves:
                 case MenuLayout.GearClothes:
-                    PlayUi(SoundId.UiSelect);
-                    Show(Page.Clothes);
-                    return true;
                 case MenuLayout.GearBoots:
+                    PlayUi(SoundId.UiSelect);
+                    Show(PageBehind(id));
+                    return true;
+                case MenuLayout.BootsMain:
                     OpenTint(GearSlot.Boots);
                     return true;
-                case MenuLayout.GearBindings:
+                case MenuLayout.BootsBindings:
                     OpenTint(GearSlot.Bindings);
                     return true;
-                case MenuLayout.GearStraps:
+                case MenuLayout.BootsStraps:
                     OpenTint(GearSlot.Straps);
                     return true;
                 case MenuLayout.HatMain:
@@ -278,6 +287,21 @@ namespace Shredsquatch.UI
                     return true;
                 case MenuLayout.HatTrim:
                     OpenTint(GearSlot.HatTrim);
+                    return true;
+                case MenuLayout.HairMain:
+                    OpenTint(GearSlot.Hair);
+                    return true;
+                case MenuLayout.GoggleFrame:
+                    OpenTint(GearSlot.GoggleFrame);
+                    return true;
+                case MenuLayout.GoggleLens:
+                    OpenTint(GearSlot.GoggleLens);
+                    return true;
+                case MenuLayout.GloveMain:
+                    OpenTint(GearSlot.Glove);
+                    return true;
+                case MenuLayout.GloveTrim:
+                    OpenTint(GearSlot.GloveTrim);
                     return true;
                 case MenuLayout.ClothesJacketMain:
                     OpenTint(GearSlot.Jacket);
@@ -307,7 +331,11 @@ namespace Shredsquatch.UI
 
                 case MenuLayout.GearBack:
                 case MenuLayout.HatBack:
+                case MenuLayout.HairBack:
+                case MenuLayout.GoggleBack:
+                case MenuLayout.GloveBack:
                 case MenuLayout.ClothesBack:
+                case MenuLayout.BootsBack:
                 case MenuLayout.TintBack:
                 case MenuLayout.RideBack:
                     BackFromGear();
@@ -315,6 +343,20 @@ namespace Shredsquatch.UI
 
                 default:
                     return ActivatePicture(id);
+            }
+        }
+
+        /// <summary>The page a button of MY GEAR opens.</summary>
+        private static Page PageBehind(string id)
+        {
+            switch (id)
+            {
+                case MenuLayout.GearHair: return Page.Hair;
+                case MenuLayout.GearGoggles: return Page.Goggles;
+                case MenuLayout.GearGloves: return Page.Gloves;
+                case MenuLayout.GearClothes: return Page.Clothes;
+                case MenuLayout.GearBoots: return Page.Boots;
+                default: return Page.Hat;
             }
         }
 
@@ -330,11 +372,23 @@ namespace Shredsquatch.UI
                 case Page.Hat:
                     Show(Page.Gear, MenuLayout.GearHat);
                     break;
+                case Page.Hair:
+                    Show(Page.Gear, MenuLayout.GearHair);
+                    break;
+                case Page.Goggles:
+                    Show(Page.Gear, MenuLayout.GearGoggles);
+                    break;
+                case Page.Gloves:
+                    Show(Page.Gear, MenuLayout.GearGloves);
+                    break;
+                case Page.Boots:
+                    Show(Page.Gear, MenuLayout.GearBoots);
+                    break;
                 case Page.Clothes:
                     Show(Page.Gear, MenuLayout.GearClothes);
                     break;
                 case Page.Tint:
-                    Show(IsBike(_tintSlot) ? Page.Ride : IsHat(_tintSlot) ? Page.Hat : IsClothes(_tintSlot) ? Page.Clothes : Page.Gear, RowOf(_tintSlot));
+                    Show(PageOf(_tintSlot), RowOf(_tintSlot));
                     break;
                 case Page.Picture:
                     Show(Page.Gear, _picTop ? MenuLayout.GearTopPicture : MenuLayout.GearBasePicture);
@@ -352,13 +406,35 @@ namespace Shredsquatch.UI
             return slot == GearSlot.Jacket || slot == GearSlot.JacketTrim || slot == GearSlot.Pants || slot == GearSlot.PantsTrim;
         }
 
+        private static bool IsGoggles(GearSlot slot) => slot == GearSlot.GoggleFrame || slot == GearSlot.GoggleLens;
+
+        private static bool IsGloves(GearSlot slot) => slot == GearSlot.Glove || slot == GearSlot.GloveTrim;
+
+        private static bool IsBoots(GearSlot slot) => slot == GearSlot.Boots || slot == GearSlot.Bindings || slot == GearSlot.Straps;
+
+        /// <summary>The page a piece's colour is chosen on.</summary>
+        private static Page PageOf(GearSlot slot)
+        {
+            if (IsBike(slot)) return Page.Ride;
+            if (IsClothes(slot)) return Page.Clothes;
+            if (IsGoggles(slot)) return Page.Goggles;
+            if (IsGloves(slot)) return Page.Gloves;
+            if (IsBoots(slot)) return Page.Boots;
+            return slot == GearSlot.Hair ? Page.Hair : Page.Hat;
+        }
+
         private static string RowOf(GearSlot slot)
         {
             switch (slot)
             {
-                case GearSlot.Boots: return MenuLayout.GearBoots;
-                case GearSlot.Bindings: return MenuLayout.GearBindings;
-                case GearSlot.Straps: return MenuLayout.GearStraps;
+                case GearSlot.Boots: return MenuLayout.BootsMain;
+                case GearSlot.Bindings: return MenuLayout.BootsBindings;
+                case GearSlot.Straps: return MenuLayout.BootsStraps;
+                case GearSlot.Hair: return MenuLayout.HairMain;
+                case GearSlot.GoggleFrame: return MenuLayout.GoggleFrame;
+                case GearSlot.GoggleLens: return MenuLayout.GoggleLens;
+                case GearSlot.Glove: return MenuLayout.GloveMain;
+                case GearSlot.GloveTrim: return MenuLayout.GloveTrim;
                 case GearSlot.Hat: return MenuLayout.HatMain;
                 case GearSlot.Jacket: return MenuLayout.ClothesJacketMain;
                 case GearSlot.JacketTrim: return MenuLayout.ClothesJacketTrim;
@@ -408,6 +484,18 @@ namespace Shredsquatch.UI
                     GearSettings.Hat = Gear.Next(GearSettings.Hat, direction);
                     AfterSettingChanged();
                     break;
+                case MenuLayout.HairStyle:
+                    GearSettings.Hair = Gear.Next(GearSettings.Hair, direction);
+                    AfterSettingChanged();
+                    break;
+                case MenuLayout.GoggleStyle:
+                    GearSettings.Goggles = Gear.Next(GearSettings.Goggles, direction);
+                    AfterSettingChanged();
+                    break;
+                case MenuLayout.GloveStyle:
+                    GearSettings.Gloves = Gear.Next(GearSettings.Gloves, direction);
+                    AfterSettingChanged();
+                    break;
                 case MenuLayout.ClothesJacket:
                     GearSettings.Jacket = Gear.Next(GearSettings.Jacket, direction);
                     AfterSettingChanged();
@@ -433,19 +521,33 @@ namespace Shredsquatch.UI
             }
         }
 
+        // How many steps left in a row there have been on _leftsRow (Gear.Step), which starts again with
+        // the cursor on another row and with a page
+        private int _lefts;
+        private string _leftsRow;
+
+        private void KeepLefts(string row)
+        {
+            if (row == _leftsRow) return;
+            _leftsRow = row;
+            _lefts = 0;
+        }
+
         private void StepTop(int direction)
         {
-            BoardTop next = Gear.Next(GearSettings.Top, direction, GearPictures.Has(true));
+            BoardTop next = Gear.Step(GearSettings.Top, direction, GearPictures.Has(true), ref _lefts);
             // A file that turns out to be no picture any more is passed over
-            if (next == BoardTop.Picture && !GearPictures.Load(true)) next = Gear.Next(next, direction, false);
+            if (next == BoardTop.Picture && !GearPictures.Load(true)) next = Gear.Step(next, direction, false, ref _lefts);
+            if (next == GearSettings.Top) return;   // at the end of the list, where there is nothing to hear
             GearSettings.Top = next;
             AfterSettingChanged();
         }
 
         private void StepBase(int direction)
         {
-            BoardBase next = Gear.Next(GearSettings.Base, direction, GearPictures.Has(false));
-            if (next == BoardBase.Picture && !GearPictures.Load(false)) next = Gear.Next(next, direction, false);
+            BoardBase next = Gear.Step(GearSettings.Base, direction, GearPictures.Has(false), ref _lefts);
+            if (next == BoardBase.Picture && !GearPictures.Load(false)) next = Gear.Step(next, direction, false, ref _lefts);
+            if (next == GearSettings.Base) return;
             GearSettings.Base = next;
             AfterSettingChanged();
         }
@@ -458,6 +560,22 @@ namespace Shredsquatch.UI
             if (HatTakesColours()) return false;
             PlayUi(SoundId.UiBack);
             Note(GearText.NoHatHint, true);
+            return true;
+        }
+
+        /// <summary>Whether the piece this colour is for has the player's colours: what an outfit comes with keeps its own.</summary>
+        private static bool TakesColour(GearSlot slot)
+        {
+            if (IsGoggles(slot)) return Gear.HasColors(GearSettings.Goggles);
+            if (IsGloves(slot)) return Gear.HasColors(GearSettings.Gloves);
+            return slot != GearSlot.Hair || Gear.HasColors(GearSettings.Hair);
+        }
+
+        private bool NoStyleYet(GearSlot slot)
+        {
+            if (TakesColour(slot)) return false;
+            PlayUi(SoundId.UiBack);
+            Note(GearText.NoStyleHint, true);
             return true;
         }
 
@@ -487,6 +605,19 @@ namespace Shredsquatch.UI
                 case Page.Clothes:
                     RefreshClothes();
                     break;
+                case Page.Hair:
+                    RefreshExtras(MenuLayout.HairStyle, GearText.Hair(GearSettings.Hair));
+                    break;
+                case Page.Goggles:
+                    RefreshExtras(MenuLayout.GoggleStyle, GearText.Goggles(GearSettings.Goggles));
+                    break;
+                case Page.Gloves:
+                    RefreshExtras(MenuLayout.GloveStyle, GearText.Gloves(GearSettings.Gloves));
+                    break;
+                case Page.Boots:
+                    RefreshChips(_views[Page.Boots]);
+                    RefreshGearHint();
+                    break;
                 case Page.Tint:
                     RefreshTint();
                     break;
@@ -504,6 +635,19 @@ namespace Shredsquatch.UI
             UiView view = _views[Page.Gear];
             view.SetText(MenuLayout.GearTop + MenuLayout.ValueSuffix, SettingsText.Choice(GearText.Top(GearSettings.Top), true));
             view.SetText(MenuLayout.GearBase + MenuLayout.ValueSuffix, SettingsText.Choice(GearText.Base(GearSettings.Base), true));
+            RefreshGearHint();
+        }
+
+        /// <summary>The page of the hair, the goggles or the gloves: a style, and its colours while it has any.</summary>
+        private void RefreshExtras(string style, string name)
+        {
+            UiView view = _views[_screen];
+            view.SetText(style + MenuLayout.ValueSuffix, SettingsText.Choice(name, true));
+            for (int i = 0; i < ChipSlots.Length; i++)
+            {
+                if (PageOf(ChipSlots[i]) != _screen) continue;
+                view.SetTextColor(RowOf(ChipSlots[i]), UiFactory.ToColor(TakesColour(ChipSlots[i]) ? UiColors.White : UiColors.Dim));
+            }
             RefreshChips(view);
             RefreshGearHint();
         }
@@ -550,8 +694,8 @@ namespace Shredsquatch.UI
                 edge.a = 1f;
                 view.SetColor(id + MenuLayout.ChipSuffix, edge);
                 view.SetColor(id + MenuLayout.ChipSuffix + MenuLayout.FaceSuffix, face);
-                // The first colours of a hat and of clothes are colours like the others: only what an outfit or the board came with has no name
-                view.SetText(id + MenuLayout.ValueSuffix, GearText.Colour(IsHat(slot) || IsClothes(slot) || IsBike(slot) || GearSettings.HasColor(slot), rgb));
+                // The first colours of a hat, of clothes and so on are colours like the others: only what an outfit or the board came with has no name
+                view.SetText(id + MenuLayout.ValueSuffix, GearText.Colour(!IsBoots(slot) || GearSettings.HasColor(slot), rgb));
             }
         }
 
@@ -567,11 +711,15 @@ namespace Shredsquatch.UI
         private void RefreshGearHint()
         {
             string id = CurrentItem();
+            KeepLefts(id);
             switch (_screen)
             {
                 case Page.Gear:
                     SetGearLine(Page.Gear, MenuLayout.GearHint, GearHintFor(id));
                     if (id == MenuLayout.GearClothes) SetClothesCaption(MenuLayout.GearCaption);
+                    else if (id == MenuLayout.GearHair) SetHairCaption(MenuLayout.GearCaption);
+                    else if (id == MenuLayout.GearGoggles) SetGogglesCaption(MenuLayout.GearCaption);
+                    else if (id == MenuLayout.GearGloves) SetGlovesCaption(MenuLayout.GearCaption);
                     else SetCaption(MenuLayout.GearCaption, id == MenuLayout.GearHat, GearCaptionFor(id));
                     break;
                 case Page.Hat:
@@ -581,6 +729,22 @@ namespace Shredsquatch.UI
                 case Page.Clothes:
                     SetGearLine(Page.Clothes, MenuLayout.ClothesHint, ClothesHintFor(id));
                     SetClothesCaption(MenuLayout.ClothesCaption);
+                    break;
+                case Page.Hair:
+                    SetGearLine(Page.Hair, MenuLayout.HairHint, ExtrasHintFor(id));
+                    SetHairCaption(MenuLayout.HairCaption);
+                    break;
+                case Page.Goggles:
+                    SetGearLine(Page.Goggles, MenuLayout.GoggleHint, ExtrasHintFor(id));
+                    SetGogglesCaption(MenuLayout.GoggleCaption);
+                    break;
+                case Page.Gloves:
+                    SetGearLine(Page.Gloves, MenuLayout.GloveHint, ExtrasHintFor(id));
+                    SetGlovesCaption(MenuLayout.GloveCaption);
+                    break;
+                case Page.Boots:
+                    SetGearLine(Page.Boots, MenuLayout.BootsHint, BootsHintFor(id));
+                    SetCaption(MenuLayout.BootsCaption, false, BootsCaptionFor(id));
                     break;
                 case Page.Tint:
                     SetGearLine(Page.Tint, MenuLayout.TintHint,
@@ -614,6 +778,17 @@ namespace Shredsquatch.UI
             SetCaption(id, GearText.ClothesCaption(CurrentRider(BestDistance()), shown), shown);
         }
 
+        private void SetHairCaption(string id) => SetExtrasCaption(id, GearText.TheHair, GearText.Hair(GearSettings.Hair));
+
+        private void SetGogglesCaption(string id) => SetExtrasCaption(id, GearText.TheGoggles, GearText.Goggles(GearSettings.Goggles));
+
+        private void SetGlovesCaption(string id) => SetExtrasCaption(id, GearText.TheGloves, GearText.Gloves(GearSettings.Gloves));
+
+        private void SetExtrasCaption(string id, string whose, string shown)
+        {
+            SetCaption(id, GearText.ExtrasCaption(CurrentRider(BestDistance()), whose, shown), shown);
+        }
+
         // In the warning colour where the outfit keeps its own and the caption says so
         private void SetCaption(string id, string caption, string shown)
         {
@@ -641,9 +816,10 @@ namespace Shredsquatch.UI
                 case MenuLayout.GearBasePicture: return GearText.PictureHint(GearPictures.Has(false));
                 case MenuLayout.GearHat: return GearText.HatHint(GearSettings.Hat);
                 case MenuLayout.GearClothes: return WearsClothes() ? GearText.ClothesHint : GearText.ClothesWaitHint;
-                case MenuLayout.GearBoots: return GearText.ColourHint(GearSlot.Boots, GearSettings.HasColor(GearSlot.Boots));
-                case MenuLayout.GearBindings: return GearText.ColourHint(GearSlot.Bindings, true);
-                case MenuLayout.GearStraps: return GearText.ColourHint(GearSlot.Straps, true);
+                case MenuLayout.GearHair: return GearText.HairHint(GearSettings.Hair);
+                case MenuLayout.GearGoggles: return GearText.GogglesHint(GearSettings.Goggles);
+                case MenuLayout.GearGloves: return GearText.GlovesHint(GearSettings.Gloves);
+                case MenuLayout.GearBoots: return GearText.BootsHint;
                 case MenuLayout.GearReset: return IsArmed(Page.Gear, id) ? GearText.ResetArmedHint : GearText.ResetHint;
                 default: return string.Empty;
             }
@@ -659,6 +835,40 @@ namespace Shredsquatch.UI
                 case MenuLayout.HatTrim: return GearText.ColourHint(GearSlot.HatTrim, true);
                 default: return string.Empty;
             }
+        }
+
+        private static string ExtrasHintFor(string id)
+        {
+            switch (id)
+            {
+                case MenuLayout.HairStyle: return GearText.HairHint(GearSettings.Hair);
+                case MenuLayout.HairMain: return SlotHint(GearSlot.Hair);
+                case MenuLayout.GoggleStyle: return GearText.GogglesHint(GearSettings.Goggles);
+                case MenuLayout.GoggleFrame: return SlotHint(GearSlot.GoggleFrame);
+                case MenuLayout.GoggleLens: return SlotHint(GearSlot.GoggleLens);
+                case MenuLayout.GloveStyle: return GearText.GlovesHint(GearSettings.Gloves);
+                case MenuLayout.GloveMain: return SlotHint(GearSlot.Glove);
+                case MenuLayout.GloveTrim: return SlotHint(GearSlot.GloveTrim);
+                default: return string.Empty;
+            }
+        }
+
+        private static string SlotHint(GearSlot slot) => TakesColour(slot) ? GearText.ColourHint(slot, true) : GearText.NoStyleHint;
+
+        private static string BootsHintFor(string id)
+        {
+            switch (id)
+            {
+                case MenuLayout.BootsMain: return GearText.ColourHint(GearSlot.Boots, GearSettings.HasColor(GearSlot.Boots));
+                case MenuLayout.BootsBindings: return GearText.ColourHint(GearSlot.Bindings, true);
+                case MenuLayout.BootsStraps: return GearText.ColourHint(GearSlot.Straps, true);
+                default: return string.Empty;
+            }
+        }
+
+        private static string BootsCaptionFor(string id)
+        {
+            return id == MenuLayout.BootsBindings ? "BINDINGS" : id == MenuLayout.BootsStraps ? "STRAPS" : "BOOTS";
         }
 
         private static bool WearsClothes() => GearText.TakesClothes(CurrentRider(BestDistance()).Type);
@@ -691,8 +901,6 @@ namespace Shredsquatch.UI
                 case MenuLayout.GearBasePicture: return GearText.Base(GearSettings.Base);
                 case MenuLayout.GearHat: return GearText.Hat(GearSettings.Hat);
                 case MenuLayout.GearBoots: return "BOOTS";
-                case MenuLayout.GearBindings: return "BINDINGS";
-                case MenuLayout.GearStraps: return "STRAPS";
                 default: return CurrentRider(BestDistance()).Name.ToUpperInvariant();
             }
         }
@@ -710,6 +918,10 @@ namespace Shredsquatch.UI
                 case Page.Gear: return MenuLayout.GearPreview;
                 case Page.Hat: return MenuLayout.HatPreview;
                 case Page.Clothes: return MenuLayout.ClothesPreview;
+                case Page.Hair: return MenuLayout.HairPreview;
+                case Page.Goggles: return MenuLayout.GogglePreview;
+                case Page.Gloves: return MenuLayout.GlovePreview;
+                case Page.Boots: return MenuLayout.BootsPreview;
                 case Page.Tint: return MenuLayout.TintPreview;
                 case Page.Picture: return MenuLayout.PicPreview;
                 case Page.Ride: return MenuLayout.RidePreview;
@@ -729,7 +941,7 @@ namespace Shredsquatch.UI
             FitPreview();
         }
 
-        /// <summary>Turn the preview to what the cursor is on: the whole rider, the board, the boots, the hat, the clothes, or the face being fitted.</summary>
+        /// <summary>Turn the preview to what the cursor is on: the whole rider, the board, the boots, his head, his hands, the clothes, or the face being fitted.</summary>
         private void AimPreview()
         {
             if (_previewSource == null || _previewFailed) return;
@@ -751,26 +963,25 @@ namespace Shredsquatch.UI
                             top = false;
                             break;
                         case MenuLayout.GearHat:
-                            look = PreviewView.Head;
-                            break;
+                        case MenuLayout.GearHair:
+                        case MenuLayout.GearGoggles:
+                        case MenuLayout.GearGloves:
                         case MenuLayout.GearClothes:
-                            look = PreviewView.Clothes;
-                            break;
                         case MenuLayout.GearBoots:
-                        case MenuLayout.GearBindings:
-                        case MenuLayout.GearStraps:
-                            look = PreviewView.Feet;
+                            look = LookFor(PageBehind(CurrentItem()));
                             break;
                     }
                     break;
                 case Page.Hat:
-                    look = PreviewView.Head;
-                    break;
+                case Page.Hair:
+                case Page.Goggles:
+                case Page.Gloves:
                 case Page.Clothes:
-                    look = PreviewView.Clothes;
+                case Page.Boots:
+                    look = LookFor(_screen);
                     break;
                 case Page.Tint:
-                    look = IsBike(_tintSlot) ? PreviewView.Bike : IsHat(_tintSlot) ? PreviewView.Head : IsClothes(_tintSlot) ? PreviewView.Clothes : PreviewView.Feet;
+                    look = LookFor(PageOf(_tintSlot));
                     break;
                 case Page.Picture:
                     look = PreviewView.Face;
@@ -795,6 +1006,22 @@ namespace Shredsquatch.UI
             }
         }
 
+        /// <summary>What to look at while something of this page is chosen.</summary>
+        private static PreviewView LookFor(Page page)
+        {
+            switch (page)
+            {
+                case Page.Hat:
+                case Page.Goggles: return PreviewView.Head;
+                case Page.Hair: return PreviewView.Hair;
+                case Page.Gloves: return PreviewView.Hands;
+                case Page.Clothes: return PreviewView.Clothes;
+                case Page.Boots: return PreviewView.Feet;
+                case Page.Ride: return PreviewView.Bike;
+                default: return PreviewView.Rider;
+            }
+        }
+
         #endregion
 
         #region A colour
@@ -813,6 +1040,7 @@ namespace Shredsquatch.UI
             if (IsBike(slot) && NoBikeYet()) return;
             if (IsHat(slot) && NoHatOfHisOwn()) return;
             if (slot == GearSlot.PantsTrim && NoTrim()) return;
+            if (NoStyleYet(slot)) return;
             PlayUi(SoundId.UiSelect);
             _tintSlot = slot;
             StartTint();

@@ -41,6 +41,10 @@ namespace Shredsquatch.Tests.Editor
                 MenuLayout.BuildGear(),
                 MenuLayout.BuildHat(),
                 MenuLayout.BuildClothes(),
+                MenuLayout.BuildHair(),
+                MenuLayout.BuildGoggle(),
+                MenuLayout.BuildGlove(),
+                MenuLayout.BuildBoots(),
                 MenuLayout.BuildTint(),
                 MenuLayout.BuildPicture(),
                 MenuLayout.BuildCurling(),
@@ -442,6 +446,10 @@ namespace Shredsquatch.Tests.Editor
             AssertMenuItems(MenuLayout.BuildGear(), MenuLayout.GearItems);
             AssertMenuItems(MenuLayout.BuildHat(), MenuLayout.HatItems);
             AssertMenuItems(MenuLayout.BuildClothes(), MenuLayout.ClothesItems);
+            AssertMenuItems(MenuLayout.BuildHair(), MenuLayout.HairItems);
+            AssertMenuItems(MenuLayout.BuildGoggle(), MenuLayout.GoggleItems);
+            AssertMenuItems(MenuLayout.BuildGlove(), MenuLayout.GloveItems);
+            AssertMenuItems(MenuLayout.BuildBoots(), MenuLayout.BootsItems);
             AssertMenuItems(MenuLayout.BuildTint(), MenuLayout.TintItems);
             AssertMenuItems(MenuLayout.BuildPicture(), MenuLayout.PictureItems);
             // The curling's take turns: the buttons of one layer at a time
@@ -490,6 +498,10 @@ namespace Shredsquatch.Tests.Editor
             AssertTextsClearOfItems(MenuLayout.BuildGear(), MenuLayout.GearItems);
             AssertTextsClearOfItems(MenuLayout.BuildHat(), MenuLayout.HatItems);
             AssertTextsClearOfItems(MenuLayout.BuildClothes(), MenuLayout.ClothesItems);
+            AssertTextsClearOfItems(MenuLayout.BuildHair(), MenuLayout.HairItems);
+            AssertTextsClearOfItems(MenuLayout.BuildGoggle(), MenuLayout.GoggleItems);
+            AssertTextsClearOfItems(MenuLayout.BuildGlove(), MenuLayout.GloveItems);
+            AssertTextsClearOfItems(MenuLayout.BuildBoots(), MenuLayout.BootsItems);
             AssertTextsClearOfItems(MenuLayout.BuildTint(), MenuLayout.TintItems);
             AssertTextsClearOfItems(MenuLayout.BuildPicture(), MenuLayout.PictureItems);
             AssertTextsClearOfItems(MenuLayout.BuildRide(), MenuLayout.RideItems);

@@ -202,7 +202,8 @@ namespace Shredsquatch.Modes
                     return;
                 }
                 _figure.Dress(RiderOutfit.LookOf(Cosmetics.Resolve(GameSettings.RiderSkin, gm.Progress.BestDistance)), GearSettings.Hat,
-                    new RiderClothes(GearSettings.Jacket, GearSettings.Pants));
+                    new RiderClothes(GearSettings.Jacket, GearSettings.Pants),
+                    new RiderExtras(GearSettings.Goggles, GearSettings.Gloves, GearSettings.Hair));
             }
             catch (Exception ex)
             {

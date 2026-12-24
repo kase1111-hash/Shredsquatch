@@ -160,13 +160,17 @@ namespace Shredsquatch.Tests.Editor
             GearSettings.Jacket = JacketStyle.Puffer;
             GearSettings.Pants = PantsStyle.Cargo;
             GearSettings.Ride = RideKind.SnowBike;
+            GearSettings.Goggles = GoggleStyle.Retro;
+            GearSettings.Gloves = GloveStyle.Gauntlets;
+            GearSettings.Hair = HairStyle.Pigtails;
             foreach (GearSlot slot in Enum.GetValues(typeof(GearSlot))) GearSettings.SetColor(slot, 0x102030u + (uint)slot);
 
             Dictionary<string, int> looks = new AccountShelf(new NoPage()).Read().Looks;
-            Assert.AreEqual(6 + Enum.GetValues(typeof(GearSlot)).Length, looks.Count);
+            Assert.AreEqual(9 + Enum.GetValues(typeof(GearSlot)).Length, looks.Count);
             Assert.AreEqual((int)BoardTop.Pines, looks["GearTop"]);
             Assert.AreEqual((int)BoardBase.Dots, looks["GearBase"]);
             Assert.AreEqual((int)RideKind.SnowBike, looks["GearRide"]);
+            Assert.AreEqual((int)HairStyle.Pigtails, looks["GearHair"]);
             CollectionAssert.IsSubsetOf(new[] { "SasquatchSkin", "BoardTrail", "RiderSkin", "RiderColor" }, SaveLooks.Keys);
             Assert.AreEqual(looks.Count + 4, SaveLooks.Keys.Length);
         }

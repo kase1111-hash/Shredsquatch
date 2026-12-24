@@ -91,6 +91,49 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(lifted.R, hat.color.r, 0.01f);
         }
 
+        // One style of gloves is knit and another is not: their material follows, and the hat's never does
+        [Test]
+        public void TheClothOfWhatIsWorn_IsItsModels()
+        {
+            GearLook.SetCloth(GearSurface.Glove, ArtTexture.None);
+            GearSettings.SetColor(GearSlot.Glove, 0x804020);
+            Material glove = GearLook.For(GearSurface.Glove);
+            Assert.IsNull(glove.GetTexture("_BaseMap"));
+            Assert.AreEqual(0x80 / 255f, glove.color.r, 0.01f);
+
+            GearLook.SetCloth(GearSurface.Glove, ArtTexture.Knit);
+            Assert.AreSame(glove, GearLook.For(GearSurface.Glove));
+            Assert.IsNotNull(glove.GetTexture("_BaseMap"));
+            ArtColor lifted = ArtTextureArt.Lift(new ArtColor(0x80 / 255f, 0x40 / 255f, 0x20 / 255f), ArtTexture.Knit);
+            Assert.AreEqual(lifted.R, glove.color.r, 0.01f, "no darker for it");
+
+            Texture hat = Shown(GearSurface.HatTrim);
+            GearLook.SetCloth(GearSurface.HatTrim, ArtTexture.None);
+            Assert.AreSame(hat, Shown(GearSurface.HatTrim));
+
+            GearLook.SetCloth(GearSurface.Glove, ArtTexture.None);
+            Assert.IsNull(glove.GetTexture("_BaseMap"));
+            Assert.AreEqual(0x80 / 255f, glove.color.r, 0.01f);
+        }
+
+        [Test]
+        public void ThePartsOfHisHeadAndHands_AreSurfaces()
+        {
+            AssertSurface(GoggleArt.FramePart, GearSurface.GoggleFrame);
+            AssertSurface(GoggleArt.LensPart, GearSurface.GoggleLens);
+            AssertSurface(GloveArt.GlovePart, GearSurface.Glove);
+            AssertSurface(GloveArt.CuffPart, GearSurface.GloveTrim);
+            AssertSurface(HairArt.HairPart, GearSurface.Hair);
+            AssertSurface(HairArt.TiePart, GearSurface.HatTrim);
+            Assert.IsFalse(GearLook.TryGetSurface(GloveArt.SkinPart, out _), "skin keeps its own colour");
+        }
+
+        private static void AssertSurface(string part, GearSurface expected)
+        {
+            Assert.IsTrue(GearLook.TryGetSurface(part, out GearSurface surface), part);
+            Assert.AreEqual(expected, surface, part);
+        }
+
         [Test]
         public void AFace_IsPaintedAgainOnlyForAnotherDesign()
         {
@@ -103,7 +146,7 @@ namespace Shredsquatch.Tests.Editor
             GearSettings.Base = BoardBase.Waves;
             Assert.AreSame(first, Shown(GearSurface.BoardTop), "nothing of the top changed");
 
-            GearSettings.Top = BoardTop.Sunrise;
+            GearSettings.Top = BoardTop.Pines;
             Assert.AreNotSame(first, Shown(GearSurface.BoardTop));
             Assert.IsTrue(first == null, "the old picture is not kept");
         }
@@ -111,16 +154,16 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void ThePicture_ShowsWhenItIsThereAndAskedFor()
         {
-            Texture alibi = Shown(GearSurface.BoardBase);
+            Texture plain = Shown(GearSurface.BoardBase);
             GearSettings.Base = BoardBase.Picture;
-            Assert.AreSame(alibi, Shown(GearSurface.BoardBase), "none yet: ALIBI stays");
+            Assert.AreSame(plain, Shown(GearSurface.BoardBase), "none yet: the default stays");
             Assert.IsFalse(GearLook.HasPicture(false));
 
             GearLook.SetPicture(false, Pixels(GearLook.FaceWidth, GearLook.FaceHeight, 200));
             Assert.IsTrue(GearLook.HasPicture(false));
             Assert.IsFalse(GearLook.HasPicture(true), "the top has none");
             Texture picture = Shown(GearSurface.BoardBase);
-            Assert.AreNotSame(alibi, picture);
+            Assert.AreNotSame(plain, picture);
 
             GearSettings.SetColor(GearSlot.Straps, 0x445566);
             Assert.AreSame(picture, Shown(GearSurface.BoardBase));
