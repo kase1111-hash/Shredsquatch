@@ -93,8 +93,8 @@ namespace Shredsquatch.Npc
         }
 
         /// <summary>
-        /// The mountain first, then the sections in the order a lap meets them. To hide him in another section,
-        /// give it a row here: a column for each way a rider may take through it (its streets' or its lanes'
+        /// The mountain first, then the sections in the order a lap meets them, but for what came later. To hide him in
+        /// another section, give it a row here, the last: a column for each way a rider may take through it (its streets' or its lanes'
         /// pitch), and what lists its people's spots. Nothing else needs to know: who stood there makes way for
         /// him (Join), and the turns and the distances see to themselves.
         /// </summary>
@@ -109,7 +109,10 @@ namespace Shredsquatch.Npc
             new Ground(CourseSection.TreeLine, 2 * CourseMap.TreeModuleWidth, CourseMap.TreeModuleWidth, 100, TallTrees),
             new Ground(CourseSection.Lodge, CourseMap.LodgeLanePitch, LodgeLayout.Footprint, CourseMap.LodgeLength, Guests),
             new Ground(CourseSection.Resort, ResortLayout.StreetPitch, ResortLayout.StreetPitch * 0.5, 120,
-                (in HikerAsk ask, List<PersonSpot> output) => ResortLayout.PeopleInRect(ask.Seed, ask.MinX, ask.MinZ, ask.MaxX, ask.MaxZ, true, output))
+                (in HikerAsk ask, List<PersonSpot> output) => ResortLayout.PeopleInRect(ask.Seed, ask.MinX, ask.MinZ, ask.MaxX, ask.MaxZ, true, output)),
+            // At the end though a lap meets it earlier: a row's number is part of its rolls, and he stays where he was in the others
+            new Ground(CourseSection.LightShow, LightShowLayout.LanePitch, LightShowLayout.LanePitch * 0.5, 160,
+                (in HikerAsk ask, List<PersonSpot> output) => LightShowLayout.PeopleInRect(ask.Seed, ask.MinX, ask.MinZ, ask.MaxX, ask.MaxZ, true, output))
         };
 
         /// <summary>His place in one column of one ground, if he has one there.</summary>

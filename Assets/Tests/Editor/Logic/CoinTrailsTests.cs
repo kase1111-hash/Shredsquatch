@@ -167,6 +167,14 @@ namespace Shredsquatch.Tests.Editor
             Assert.Less(closest, 10, "trunks line the tunnels");
         }
 
+        // Where the line a coin is on has got to dz further down: round the couloir's bends, and the light show's drive's
+        private static double Along(int seed, TerrainFeatures.TrailCoin c, double dz)
+        {
+            return CourseMap.SectionAt(c.Z) == CourseSection.LightShow && CourseMap.SectionAt(c.Z + dz) == CourseSection.LightShow
+                ? c.X + LightShowLayout.DriveX(seed, c.X, c.Z + dz) - LightShowLayout.DriveX(seed, c.X, c.Z)
+                : CourseMap.AlongGully(seed, c.X, c.Z, c.Z + dz);
+        }
+
         [Test]
         public void Trails_AreRowsOfCoinsTenMetresApart()
         {
@@ -189,7 +197,7 @@ namespace Shredsquatch.Tests.Editor
                     foreach (double dz in new[] { -TerrainFeatures.CoinTrailSpacing, TerrainFeatures.CoinTrailSpacing })
                     {
                         if (!byZ.TryGetValue((long)Math.Round((c.Z + dz) * 1000), out List<TerrainFeatures.TrailCoin> near)) continue;
-                        double line = CourseMap.AlongGully(seed, c.X, c.Z, c.Z + dz);     // round the couloir's bends
+                        double line = Along(seed, c, dz);
                         if (near.Exists(o => Math.Abs(o.X - line) < 2)) found = true;
                     }
                     if (found) partnered++;
@@ -204,7 +212,7 @@ namespace Shredsquatch.Tests.Editor
                 {
                     int run = 1;
                     while (byZ.TryGetValue((long)Math.Round((c.Z + run * TerrainFeatures.CoinTrailSpacing) * 1000), out List<TerrainFeatures.TrailCoin> next)
-                        && next.Exists(o => Math.Abs(o.X - CourseMap.AlongGully(seed, c.X, c.Z, c.Z + run * TerrainFeatures.CoinTrailSpacing)) < 2 * run))
+                        && next.Exists(o => Math.Abs(o.X - Along(seed, c, run * TerrainFeatures.CoinTrailSpacing)) < 2 * run))
                     {
                         run++;
                     }

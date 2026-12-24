@@ -63,11 +63,12 @@ namespace Shredsquatch.Audio.Synth
     }
 
     /// <summary>
-    /// The six compositions. All are in A minor (or its relative, C major) on a strict
+    /// The seven compositions. All are in A minor (or its relative, C major) on a strict
     /// sixteenth-note grid, built from chord tones and the A minor pentatonic scale, so they are
     /// consonant by construction and can be crossfaded into one another at any point. Only the
     /// chase leaves the white keys, for its E major chord's G sharp; the four the day rides to
-    /// (Morning, Ride, Evening, Night) never do, since they fade into one another over seconds.
+    /// (Morning, Ride, Evening, Night) never do, since they fade into one another over seconds, and
+    /// nor does the light show's carol, the one tune that is not the game's own.
     /// </summary>
     internal static class MusicScores
     {
@@ -89,6 +90,7 @@ namespace Shredsquatch.Audio.Synth
                 case MusicTrack.Morning: return Morning(sampleRate);
                 case MusicTrack.Evening: return Evening(sampleRate);
                 case MusicTrack.Night: return Night(sampleRate);
+                case MusicTrack.Carol: return Carol(sampleRate);
                 default: throw new ArgumentOutOfRangeException(nameof(track));
             }
         }
@@ -553,6 +555,94 @@ namespace Shredsquatch.Audio.Synth
                     score.Add(Instrument.Bell, bar, 10f, 6f, figure[1], 0.2f, 0.7f);
                 }
             }
+            return score;
+        }
+
+        /// <summary>
+        /// 192 BPM, 32 bars: the light show's. "Jingle Bells" (1857, long nobody's), arranged for this
+        /// synth in C major: the verse on bells over an oom-pah of bass and plucked chords, then the
+        /// chorus on the lead with the bells above it and a small drum kit, and sleigh bells all along.
+        /// Where the tune has its one chord off the white keys (D major) this has D minor.
+        /// </summary>
+        private static Score Carol(int sampleRate)
+        {
+            var score = new Score(192, 32, sampleRate)
+            {
+                Peak = 0.66f,
+                Drive = 0.95f,
+                EchoSteps = 4f,
+                EchoFeedback = 0.25f,
+                EchoMix = 0.35f,
+                ReverbSeconds = 1.8f,
+                ReverbMix = 0.6f
+            };
+
+            // (note, length in sixteenths): sixteen bars of verse, sixteen of chorus
+            (int note, int steps)[][] tune =
+            {
+                new[] { (G4, 4), (E5, 4), (D5, 4), (C5, 4) }, new[] { (G4, 12), (G4, 2), (G4, 2) },
+                new[] { (G4, 4), (E5, 4), (D5, 4), (C5, 4) }, new[] { (A4, 14), (Rest, 2) },
+                new[] { (A4, 4), (F5, 4), (E5, 4), (D5, 4) }, new[] { (B4, 14), (Rest, 2) },
+                new[] { (G5, 4), (G5, 4), (F5, 4), (D5, 4) }, new[] { (E5, 14), (Rest, 2) },
+                new[] { (G4, 4), (E5, 4), (D5, 4), (C5, 4) }, new[] { (G4, 14), (Rest, 2) },
+                new[] { (G4, 4), (E5, 4), (D5, 4), (C5, 4) }, new[] { (A4, 12), (A4, 4) },
+                new[] { (A4, 4), (F5, 4), (E5, 4), (D5, 4) }, new[] { (G5, 4), (G5, 4), (G5, 4), (G5, 4) },
+                new[] { (A5, 4), (G5, 4), (F5, 4), (D5, 4) }, new[] { (C5, 8), (G5, 8) },
+
+                new[] { (E5, 4), (E5, 4), (E5, 8) }, new[] { (E5, 4), (E5, 4), (E5, 8) },
+                new[] { (E5, 4), (G5, 4), (C5, 6), (D5, 2) }, new[] { (E5, 14), (Rest, 2) },
+                new[] { (F5, 4), (F5, 4), (F5, 6), (F5, 2) }, new[] { (F5, 4), (E5, 4), (E5, 4), (E5, 2), (E5, 2) },
+                new[] { (E5, 4), (D5, 4), (D5, 4), (E5, 4) }, new[] { (D5, 8), (G5, 8) },
+                new[] { (E5, 4), (E5, 4), (E5, 8) }, new[] { (E5, 4), (E5, 4), (E5, 8) },
+                new[] { (E5, 4), (G5, 4), (C5, 6), (D5, 2) }, new[] { (E5, 14), (Rest, 2) },
+                new[] { (F5, 4), (F5, 4), (F5, 6), (F5, 2) }, new[] { (F5, 4), (E5, 4), (E5, 4), (E5, 2), (E5, 2) },
+                new[] { (G5, 4), (G5, 4), (F5, 4), (D5, 4) }, new[] { (C5, 12), (Rest, 4) }
+            };
+
+            // A chord a bar: C, F, G, D minor. Its bass and the fifth the bass steps to, and the chord plucked between them
+            const string harmony = "CCCFDGGCCCCFDGGC" + "CCCCFCDGCCCCFCGC";
+            const string names = "CFGD";
+            int[] roots = { C3, F2, G2, D3 }, fifths = { G2, C3, D3, A2 };
+            int[][] chords = { new[] { G3, C4, E4 }, new[] { A3, C4, F4 }, new[] { G3, B3, D4 }, new[] { A3, D4, F4 } };
+
+            for (int bar = 0; bar < score.Bars; bar++)
+            {
+                int chord = names.IndexOf(harmony[bar]);
+                bool chorus = bar >= 16, fill = bar % 8 == 7;
+
+                // Oom on 1 and 3, pah on 2 and 4
+                score.Add(Instrument.SubBass, bar, 0f, 3.5f, roots[chord], 0.2f, 0f);
+                score.Add(Instrument.SubBass, bar, 8f, 3.5f, fifths[chord], 0.17f, 0f);
+                foreach (int note in chords[chord])
+                {
+                    score.Add(Instrument.Pluck, bar, 4f, 3f, note, 0.13f, 0.4f);
+                    score.Add(Instrument.Pluck, bar, 12f, 3f, note, 0.13f, 0.4f);
+                }
+
+                // The sleigh bells: a shake on every beat with a lighter one between
+                Drums(score, Instrument.HatOpen, bar, "x...x...x...x...", 0.1f, 0.2f);
+                Drums(score, Instrument.HatClosed, bar, "x.o.x.o.x.o.x.o.", 0.2f, 0.15f);
+
+                if (chorus)
+                {
+                    Drums(score, Instrument.Kick, bar, "x.......x.......", 0.42f, 0f);
+                    Drums(score, Instrument.Snare, bar, fill ? "....x.......x.x." : "....x.......x...", 0.2f, 0.15f);
+                    Melody(score, Instrument.Lead, bar, tune[bar], 0.13f, 0.4f);
+                    Melody(score, Instrument.Bell, bar, tune[bar], 0.24f, 0.5f);
+                }
+                else
+                {
+                    if (bar >= 8) Drums(score, Instrument.Kick, bar, "x.......x.......", 0.3f, 0f);
+                    Melody(score, Instrument.Bell, bar, tune[bar], 0.34f, 0.5f);
+                }
+            }
+
+            // Back up to the verse's first note over the chorus's held last one
+            score.Add(Instrument.Bell, score.Bars - 1, 8f, 4f, E5, 0.22f, 0.5f);
+            score.Add(Instrument.Bell, score.Bars - 1, 12f, 4f, G5, 0.26f, 0.5f);
+            // Two soft toms turn it over, so that the loop's tail is not much quieter than its downbeat (the seam)
+            score.Add(Instrument.Tom, score.Bars - 1, 14f, 1f, D3, 0.3f, 0.15f);
+            score.Add(Instrument.Tom, score.Bars - 1, 15f, 1f, G2, 0.42f, 0.15f);
             return score;
         }
 

@@ -116,7 +116,7 @@ namespace Shredsquatch.Audio
         private float _musicDuck = 1f;
         private float _musicDuckTarget = 1f;
 
-        /// <summary>True once every clip has been synthesized (or given up on: SynthGuard).</summary>
+        /// <summary>True once every clip that is made at the start has been synthesized (or given up on: SynthGuard).</summary>
         public bool IsFullyGenerated { get; private set; }
 
         private void Awake()
@@ -273,11 +273,12 @@ namespace Shredsquatch.Audio
             yield return GenerateMusic(MusicTrack.Chase, watch);
 
             // Last the dusk's and the night's tracks, 6 and 10 km into a run at the soonest (and
-            // any other track not made yet), in MusicTrack order; then once more, for one that failed
+            // any other track not made yet), in MusicTrack order; then once more, for one that failed.
+            // Not the light show's carol: PrepareCarol
             for (int n = 0; n < SynthGuard.MostTries * MusicTrackCount; n++)
             {
                 int i = n % MusicTrackCount;
-                if (_musicClips[i] == null) yield return GenerateMusic((MusicTrack)i, watch);
+                if (_musicClips[i] == null && !MusicChoice.IsMadeOnTheWay((MusicTrack)i)) yield return GenerateMusic((MusicTrack)i, watch);
             }
 
             IsFullyGenerated = true;
@@ -343,6 +344,32 @@ namespace Shredsquatch.Audio
                 yield return null;
             }
             _preparingTown = false;
+        }
+
+        /// <summary>
+        /// Render the light show's carol a few milliseconds at a time: called on the way down to the show. Until it is done the
+        /// music that plays goes on. One that fails is tried again once, like every track.
+        /// </summary>
+        public void PrepareCarol()
+        {
+            if (_carolPrepared || !isActiveAndEnabled) return;
+            _carolPrepared = true;
+            StartCoroutine(GenerateCarol());
+        }
+
+        private bool _carolPrepared;
+
+        private IEnumerator GenerateCarol()
+        {
+            // The rest first: two at once would take twice a frame's share
+            while (!IsFullyGenerated) yield return null;
+
+            var watch = new Stopwatch();
+            watch.Start();
+            for (int n = 0; n < SynthGuard.MostTries && _musicClips[(int)MusicTrack.Carol] == null; n++)
+            {
+                yield return GenerateMusic(MusicTrack.Carol, watch);
+            }
         }
 
         /// <summary>The same for the frozen lake's clips (LakeSounds): ThinIceWatcher calls it as the rider comes to a lake.</summary>

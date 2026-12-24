@@ -177,8 +177,8 @@ namespace Shredsquatch.Audio.Synth
 
     /// <summary>
     /// The music loops. All are in A minor so they can be crossfaded. The day rides to Morning
-    /// (dawn), Ride (midday), Evening (dusk) and Night; Chase is for the Sasquatch. Appended
-    /// only: AudioManager keeps one source per value, in this order. Nothing saves these numbers.
+    /// (dawn), Ride (midday), Evening (dusk) and Night; Chase is for the Sasquatch, Carol for the
+    /// light show, and made only on the way there. Appended only: AudioManager keeps one source per value, in this order. Nothing saves these numbers.
     /// </summary>
     public enum MusicTrack
     {
@@ -187,6 +187,7 @@ namespace Shredsquatch.Audio.Synth
         Chase,
         Morning,
         Evening,
-        Night
+        Night,
+        Carol
     }
 }

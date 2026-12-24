@@ -60,6 +60,7 @@ namespace Shredsquatch.Core
         private Town.TownFires _townFires;
         private Modes.StreetSignalLamps _signalLamps;
         private Modes.FoldingSigns _foldingSigns;
+        private Modes.LightShowLamps _showLamps;
         private Lifts.LiftDirector _lifts;
         private Slalom.SlalomDirector _slalom;
         private Lake.Curling.CurlingDirector _curling;
@@ -284,6 +285,7 @@ namespace Shredsquatch.Core
             _townFires = modes.AddComponent<Town.TownFires>();             // and the fires in its alleys
             _signalLamps = modes.AddComponent<StreetSignalLamps>();        // and the lamps of its traffic signals
             _foldingSigns = modes.AddComponent<FoldingSigns>();            // the little signs on the resort's pavements
+            _showLamps = modes.AddComponent<LightShowLamps>();             // the bulbs of the light show, and the glow round them
             _ghost = modes.AddComponent<GhostRace>();                      // the rider's best run, ridden beside them
             _rescue = modes.AddComponent<RescueDirector>();                // hurt skiers, and the sled to bring them down on
             _sweat = modes.AddComponent<SweatBonus>();                     // the bonus every ten kilometres, in every mode
@@ -707,6 +709,7 @@ namespace Shredsquatch.Core
             if (_townFires != null) _townFires.SetTerrain(_terrainGenerator);
             if (_signalLamps != null) _signalLamps.SetTerrain(_terrainGenerator);
             if (_foldingSigns != null) _foldingSigns.SetTerrain(_terrainGenerator);
+            if (_showLamps != null) _showLamps.SetTerrain(_terrainGenerator);
             if (_ghost != null)
             {
                 _ghost.SetTerrain(_terrainGenerator);

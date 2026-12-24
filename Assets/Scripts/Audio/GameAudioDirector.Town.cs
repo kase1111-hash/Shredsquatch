@@ -14,7 +14,7 @@ namespace Shredsquatch.Audio
     // raisers never call the audio themselves): the Sasquatch's fading howl as it loses the
     // trail, a missed gate's buzz and the finish, the horns and the plows' scrape from where they
     // are, the hops and close calls, and the bells over the town's streets. The town's clips are
-    // rendered when the rider first gets there.
+    // rendered when the rider first gets there, and the light show's carol on the way to it.
     public partial class GameAudioDirector
     {
         private const float HornVolume = 0.9f;
@@ -163,6 +163,18 @@ namespace Shredsquatch.Audio
             _bells = _bells < int.MaxValue ? _bells + 1 : 0;
         }
 
+        /// <summary>Every frame of a run: the light show's carol is made on the way down to it, and heard in it (UpdateMusic).</summary>
+        private void UpdateLightShow(AudioManager audio)
+        {
+            if (_physics == null || _falling) return;
+
+            double z = CourseOrigin.CourseZ(_physics.transform.position.z);
+            _inLightShow = LightShowSounds.Hears(z);
+            if (LightShowSounds.IsNear(z)) audio.PrepareCarol();
+        }
+
+        private bool _inLightShow;
+
         private void PrepareTownClips()
         {
             if (_townClipsAsked || AudioManager.Instance == null) return;
@@ -175,6 +187,7 @@ namespace Shredsquatch.Audio
         {
             _bellTimer = TownSounds.FirstBell;
             _bells = 0;
+            _inLightShow = false;
             TerrainGenerator terrain = FindAnyObjectByType<TerrainGenerator>();
             _bellSeed = terrain != null ? terrain.Seed : 1;
         }

@@ -54,6 +54,9 @@ namespace Shredsquatch.Npc
         /// <summary>They are in the mountain resort: a guest there has a guest's words, and one in a hot spring a bather's (PersonLines.SpeakerOf).</summary>
         public bool Resort;
 
+        /// <summary>They are at the light show, to look or to work: whoever they are, they have words about that (PersonLines.ShowGuests, Elves and Santa).</summary>
+        public bool Show;
+
         public int Key;
 
         /// <summary>Clear ground beside them, toward -x and toward +x (m): how far they may hop out of the way.</summary>
