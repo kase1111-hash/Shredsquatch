@@ -441,10 +441,14 @@ namespace Shredsquatch.Terrain
 
         #region Coins
 
-        private const double CoinStep = 10;
+        private const double CoinStep = TerrainFeatures.CoinTrailSpacing;
+
+        // The line down a pavement between its two rows of signs, how far its coins swing off it, and how many there are
+        private const double PavementMiddle = 11.2, CoinSwing = 0.6;
+        private const int CoinsPerPavement = (int)(BlockLength / CoinStep);
 
         /// <summary>
-        /// The coins laid in [minX, maxX) x [minZ, maxZ), added to output: a row through every other breezeway, one
+        /// The coins laid in [minX, maxX) x [minZ, maxZ), added to output: a row through every other breezeway, two
         /// weaving down a pavement of each block, and one down the free side of every other court.
         /// </summary>
         public static void CoinsInRect(int seed, double minX, double minZ, double maxX, double maxZ, List<TerrainFeatures.TrailCoin> output)
@@ -468,12 +472,13 @@ namespace Shredsquatch.Terrain
                         house += top;
                         for (int i = 0; i < 6; i++) Coin(cx + side * CourtD, house + 5 + i * CoinStep, minX, minZ, maxX, maxZ, output);
 
-                        // On the other pavement, round its signs: always on the free row
-                        for (int i = 0; i < SignsPerSide; i++)
+                        // Down the other pavement between its two rows of signs, swinging away from the one beside each coin: two rows
+                        for (int i = 0; i < CoinsPerPavement; i++)
                         {
-                            double d = 11.2;
-                            if (TrySign(seed, cycle, k, -side, b, i, top, out ResortSign sign)) d = Math.Abs(sign.X - cx) < d ? 12.6 : 9.6;
-                            Coin(cx - side * d, top + (i + 0.5) * SignStretch, minX, minZ, maxX, maxZ, output);
+                            if (i == CoinsPerPavement / 2) continue;
+                            double down = (i + 0.5) * CoinStep, d = PavementMiddle;
+                            if (TrySign(seed, cycle, k, -side, b, (int)(down / SignStretch), top, out ResortSign sign)) d += Math.Abs(sign.X - cx) < d ? CoinSwing : -CoinSwing;
+                            Coin(cx - side * d, top + down, minX, minZ, maxX, maxZ, output);
                         }
 
                         if ((turn & 2) != 0) continue;
@@ -481,7 +486,7 @@ namespace Shredsquatch.Terrain
                         for (int i = 0; i < HotSpringLayout.PerCourt; i++)
                         {
                             if (!HotSpringLayout.TryPlace(seed, cycle, k, b, i, bath, s, out double off, out double v)) continue;
-                            for (int c = -1; c <= 1; c++) Coin(cx + SpringD - Math.Sign(off) * 3.5, top + v + c * CoinStep * 0.8, minX, minZ, maxX, maxZ, output);
+                            for (int c = -1; c <= 1; c++) Coin(cx + SpringD - Math.Sign(off) * 3.5, top + v + c * CoinStep, minX, minZ, maxX, maxZ, output);
                         }
                     }
                 }
