@@ -135,19 +135,44 @@ namespace Shredsquatch.Terrain
 
         // ---- Boxes ---------------------------------------------------------------------------
 
-        public const int FunBox = 0, LongBox = 1, DownBox = 2;
+        public const int FunBox = 0, LongBox = 1, DownBox = 2, CakeBox = 3, FlatBox = 4;
 
-        /// <summary>Half the breadth of a box's deck, and the fall of the wings either side of it (degrees).</summary>
+        /// <summary>The snow cat's row among the boxes: a ramp up over its nose, its roof and its bed in one deck, a ramp off its tail.</summary>
+        public const int CatDeck = 5;
+
+        /// <summary>The piece of the snow cat's profile that is the cat itself, between the two ramps.</summary>
+        public const int CatBody = 1;
+
+        /// <summary>Half the breadth of a box's deck and of the snow cat's, and the fall of the wings either side of it (degrees).</summary>
         public const double BoxHalfWidth = 0.9;
+        public const double CatHalfWidth = 1.5;
         public const double BoxWingAngle = 25;
+
+        /// <summary>Half the breadth of a deck, by its shape (m).</summary>
+        public static double BoxHalf(int shape) => shape == CatDeck ? CatHalfWidth : BoxHalfWidth;
 
         // Each box's profile over the snow under it: metres along, metres up, in pairs
         private static readonly double[][] BoxProfiles =
         {
             new[] { 0, -0.10, 3, 0.70, 15, 0.70, 18, -0.10 },
             new[] { 0, -0.10, 3, 0.80, 22, 0.80 },
-            new[] { 0, -0.10, 4, 1.20, 18, 0.35 }
+            new[] { 0, -0.10, 4, 1.20, 18, 0.35 },
+            // The wedding cake: up, level, up again, level, and down the same two steps
+            new[] { 0, -0.10, 3, 0.70, 10, 0.70, 13, 1.50, 20, 1.50, 23, 0.70, 30, 0.70, 32.5, -0.10 },
+            // Forty metres of it
+            new[] { 0, -0.10, 3, 0.70, 37, 0.70, 40, -0.10 },
+            // The snow cat
+            new[] { 0, -0.10, 5.5, 1.60, 11.5, 1.60, 15.5, -0.10 }
         };
+
+        /// <summary>From a box's middle to where its wings go under the snow beside its highest deck (m).</summary>
+        public static double BoxFoot(int shape)
+        {
+            double[] p = BoxProfiles[shape];
+            double high = 0;
+            for (int i = 1; i < p.Length; i += 2) high = Math.Max(high, p[i]);
+            return BoxHalf(shape) + high / Math.Tan(BoxWingAngle * Math.PI / 180);
+        }
 
         /// <summary>How far a box runs (m).</summary>
         public static double BoxLength(int shape) => BoxProfiles[shape][BoxProfiles[shape].Length - 2];
@@ -170,7 +195,8 @@ namespace Shredsquatch.Terrain
         {
             double[] p = BoxProfiles[shape];
             from = (float)p[2];
-            to = (float)p[4];
+            int last = p.Length - 2;
+            to = (float)(p[last + 1] < 0 ? p[last - 2] : p[last]);
         }
 
         /// <summary>
@@ -187,7 +213,7 @@ namespace Shredsquatch.Terrain
 
         // ---- Rails ---------------------------------------------------------------------------
 
-        public const int DownRail = 0, KinkRail = 1, RainbowRail = 2;
+        public const int DownRail = 0, KinkRail = 1, RainbowRail = 2, StairRail = 3, UpRail = 4;
 
         // Each rail's line over the snow under it: metres along, metres up, in pairs. Every one starts
         // a hand above the snow and is its own way up, so it can be ridden straight onto
@@ -195,7 +221,11 @@ namespace Shredsquatch.Terrain
         {
             new[] { 0, 0.10, 4, 0.90, 24, 0.90 },
             new[] { 0, 0.10, 4, 0.95, 12, 0.95, 20, 2.05, 30, 0.85 },
-            new[] { 0, 0.10, 4, 1.00, 9, 1.90, 14, 2.25, 19, 2.05, 24, 1.25, 27, 0.70 }
+            new[] { 0, 0.10, 4, 1.00, 9, 1.90, 14, 2.25, 19, 2.05, 24, 1.25, 27, 0.70 },
+            // Level, down, level, down, like the handrail of two flights of stairs
+            new[] { 0, 0.10, 4, 0.90, 11, 2.00, 17, 1.20, 24, 2.20, 32, 0.80 },
+            // Away from the slope all the way: off its end is a jump
+            new[] { 0, 0.10, 4, 0.90, 14, 1.90, 20, 2.40 }
         };
 
         /// <summary>How far a rail runs (m).</summary>
@@ -342,7 +372,7 @@ namespace Shredsquatch.Terrain
 
         /// <summary>
         /// How many pieces of an item the terrain adds one by one (TrickParkBuilder.AddPending): its fence
-        /// box, pads, takeoffs, box or rail. Its share of a chunk's merged meshes is not one of them.
+        /// box, pads, takeoffs, box or rail, stump, barrel. Its share of a chunk's merged meshes is not one of them.
         /// </summary>
         public static int Parts(in TrickParkItem item)
         {
@@ -357,6 +387,9 @@ namespace Shredsquatch.Terrain
                 case TrickParkItemKind.Rail:
                 case TrickParkItemKind.PipeLip:
                 case TrickParkItemKind.Fence:
+                case TrickParkItemKind.Stump:
+                case TrickParkItemKind.Bonk:
+                case TrickParkItemKind.SnowCat:
                     return 1;
                 case TrickParkItemKind.Wallride:
                     return BankZones(item);
@@ -383,7 +416,10 @@ namespace Shredsquatch.Terrain
         {
             switch (item.Kind)
             {
-                case TrickParkItemKind.Box: return 3 * BoxPieces(item.Size);
+                case TrickParkItemKind.Box:
+                case TrickParkItemKind.SnowCat:
+                    // A deck and two wings to each piece; the cat's own sides stand where two of its wings would
+                    return 3 * BoxPieces(item.Size);
                 case TrickParkItemKind.Rail: return RailColliders(RailLines[item.Size]);
                 default: return Parts(item);
             }
@@ -391,6 +427,16 @@ namespace Shredsquatch.Terrain
 
         /// <summary>A chunk's merged meshes: its kickers, its banks, and the backs of its wallrides.</summary>
         public const int MeshColliders = 3;
+
+        // ---- Barrels -----------------------------------------------------------------------------
+
+        /// <summary>A padded barrel's radius and height (m).</summary>
+        public const double BonkRadius = 0.45;
+        public const double BonkHeight = 1.2;
+
+        /// <summary>How near a rider's body must come to tap one: this far round it, and with the board no higher over its snow than this (m).</summary>
+        public const double BonkReach = 0.85;
+        public const double BonkCeiling = 1.9;
 
         // ---- Pads ------------------------------------------------------------------------------
 

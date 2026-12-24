@@ -150,16 +150,28 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void BoxesAndRails_CanBeRiddenStraightOnto()
         {
-            foreach (TrickParkItem item in Of(TrickParkItemKind.Box))
+            foreach (TrickParkItem item in Of(TrickParkItemKind.Box).Concat(Of(TrickParkItemKind.SnowCat)))
             {
                 TrickParkShapes.BoxPiece(item.Size, 0, out float z0, out float y0, out float z1, out float y1);
                 Assert.LessOrEqual(y0, 0f, "its way up starts in the snow");
                 Assert.Less(Math.Atan2(y1 - y0, z1 - z0) * 180 / Math.PI, 20.0);
                 TrickParkShapes.BoxDeck(item.Size, out float from, out float to);
-                Assert.Greater(to - from, 10f);
+                Assert.Greater(to - from, item.Kind == TrickParkItemKind.SnowCat ? 5f : 10f);
+                for (int i = 0; i < TrickParkShapes.BoxPieces(item.Size); i++)
+                {
+                    TrickParkShapes.BoxPiece(item.Size, i, out float a, out float ya, out float b, out float yb);
+                    Assert.IsTrue(b <= from || a >= to || Math.Min(ya, yb) > 0.3f, "its whole deck is over the snow");
+                }
                 TrickParkShapes.BoxSeat(item, 0, _originZ, _scene.Snow, out Vec3 at, out float pitch);
                 Assert.AreEqual(_scene.Snow(item.X, item.Z), at.Y, 1e-3f);
                 Assert.That(pitch, Is.InRange(5f, 16f), "nose down along the slope");
+
+                // Straight as it is, no hump of the slope under it comes through its deck
+                for (double t = from; t < to; t += 1)
+                {
+                    double down = Math.Tan(pitch * Math.PI / 180) * t;
+                    Assert.Less(_scene.Snow(item.X, item.Z + t) - (at.Y - down), 0.45, $"box {item.Size}, {t} m along");
+                }
             }
             foreach (TrickParkItem item in Of(TrickParkItemKind.Rail))
             {
@@ -167,7 +179,12 @@ namespace Shredsquatch.Tests.Editor
                 Assert.LessOrEqual(line[0].Y - _scene.Snow(item.X, item.Z), 0.25f, "a low end is its own way up");
                 for (int i = 0; i + 1 < line.Length; i++) Assert.Greater(line[i + 1].Z, line[i].Z);
                 Assert.AreEqual(item.Length, line[line.Length - 1].Z - line[0].Z, 1e-3);
-                Assert.Less(line[line.Length - 1].Y - _scene.Snow(item.X, item.Z + item.Length), 1.0f, "off its end is a short drop");
+                Assert.Less(line[line.Length - 1].Y - _scene.Snow(item.X, item.Z + item.Length), item.Size == TrickParkShapes.UpRail ? 2.5f : 1.0f, "off its end is a short drop");
+                for (int i = 1; i + 1 < line.Length; i++)
+                {
+                    double before = Math.Atan2(line[i].Y - line[i - 1].Y, line[i].Z - line[i - 1].Z), after = Math.Atan2(line[i + 1].Y - line[i].Y, line[i + 1].Z - line[i].Z);
+                    Assert.Less(Math.Abs(after - before) * 180 / Math.PI, 24, $"rail {item.Size}: no kink a board jumps off");
+                }
             }
         }
     }

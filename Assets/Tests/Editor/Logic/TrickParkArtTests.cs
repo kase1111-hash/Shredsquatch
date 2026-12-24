@@ -9,7 +9,7 @@ namespace Shredsquatch.Tests.Editor
 {
     /// <summary>
     /// The trick park's look and what a chunk of it costs: at most 20,000 triangles (12,000 in the
-    /// Light look), 16 draws and 200 colliders, every number of it sound, its signs in letters the block
+    /// Light look), 16 draws and 240 colliders, every number of it sound, its signs in letters the block
     /// font has.
     /// </summary>
     [TestFixture]
@@ -32,7 +32,7 @@ namespace Shredsquatch.Tests.Editor
                 TestContext.WriteLine($"chunk ({cx}, {cz}){(light ? " light" : "")}: {items.Count} items, {triangles} triangles, {parts} draws, {pieces} colliders");
                 Assert.LessOrEqual(triangles, light ? TrickParkArt.LightMaxTriangles : TrickParkArt.MaxTriangles);
                 Assert.LessOrEqual(parts, TrickParkArt.MaxParts);
-                Assert.LessOrEqual(pieces, 200);
+                Assert.LessOrEqual(pieces, 240);
                 most = Math.Max(most, triangles);
                 draws = Math.Max(draws, parts);
                 colliders = Math.Max(colliders, pieces);
@@ -79,7 +79,7 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void TheSigns_CanBeWritten()
         {
-            foreach (string text in TrickParkArt.GateWords.Append(TrickParkArt.ArchWord).Append(TrickParkLayout.ParkName))
+            foreach (string text in TrickParkArt.GateWords.Append(TrickParkArt.ArchWord).Append(TrickParkArt.StumpWord).Append(TrickParkLayout.ParkName))
             {
                 foreach (char c in text)
                 {
@@ -89,6 +89,30 @@ namespace Shredsquatch.Tests.Editor
                     Assert.Greater(one.Build().TriangleCount, 0, $"'{c}' of {text}");
                 }
             }
+        }
+
+        [Test]
+        public void EveryKind_IsDrawn_AndSoIsTheBarrel()
+        {
+            var scene = new TrickParkScene(42);
+            foreach (TrickParkItem item in scene.Lane())
+            {
+                TrickParkArt.Build(new[] { item }, item.X, item.Z, scene.Snow, true, out ArtModel solids, out ArtModel flat);
+                int triangles = solids.TriangleCount + flat.TriangleCount;
+                if (item.Kind == TrickParkItemKind.Bonk) Assert.AreEqual(0, triangles, "a barrel is an object of its own");
+                else Assert.Greater(triangles, 0, item.Kind.ToString());
+                if (item.Kind != TrickParkItemKind.Stump) continue;
+
+                // As tall and as broad as its solid says, and in the snow
+                float high = solids.Parts.SelectMany(p => p.Vertices).Max(p => p.Y), low = solids.Parts.SelectMany(p => p.Vertices).Min(p => p.Y);
+                float snow = scene.Snow(item.X, item.Z);
+                Assert.AreEqual(item.Height, high - snow, 0.25);
+                Assert.Less(low, snow - 0.4f);
+                Assert.Less(triangles, 80);
+            }
+            ArtModel barrel = TrickParkArt.Barrel();
+            Assert.LessOrEqual(barrel.Parts.Count, 2);
+            Assert.Less(barrel.TriangleCount, 150);
         }
 
         [Test]

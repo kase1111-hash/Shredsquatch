@@ -37,6 +37,17 @@ namespace Shredsquatch.Props
             return end - ReboundDegrees * MathF.Sin(MathF.PI * k) * (1f - k);
         }
 
+        /// <summary>
+        /// The angle (degrees) something that was tapped leans t seconds after the tap: away from it by up to most,
+        /// back past upright, and two or three times more, each less, until it stands still after seconds.
+        /// </summary>
+        public static float Rock(float t, float seconds, float most)
+        {
+            if (t <= 0f || t >= seconds || seconds <= 0f) return 0f;
+            float left = 1f - t / seconds;
+            return most * left * left * MathF.Sin(MathF.PI * 6f * t / seconds);
+        }
+
         /// <summary>How far the base has skidded t seconds after the hit (eases out to Skid).</summary>
         public static float SkidDistance(float t)
         {

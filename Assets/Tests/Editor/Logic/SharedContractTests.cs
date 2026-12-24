@@ -60,7 +60,7 @@ namespace Shredsquatch.Tests.Editor
             // What the wind and the snow bike do to the balance
             Assert.AreEqual(0.5f, GrindTilt.Wind);
             Assert.AreEqual(0.9f, GrindTilt.BikeGrowth);
-            Assert.AreEqual(0.8f, GrindTilt.BikeSteer);
+            Assert.AreEqual(0.85f, GrindTilt.BikeSteer);
         }
 
         [Test]

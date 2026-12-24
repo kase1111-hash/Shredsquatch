@@ -92,7 +92,7 @@ namespace Shredsquatch.Modes
             _crash = player != null ? player.GetComponent<CrashHandler>() : null;
         }
 
-        /// <summary>The terrain whose crags, A-frame cabins and snow belts' cabins the boulders break on.</summary>
+        /// <summary>The terrain whose crags, A-frame cabins, snow belts' cabins and trick park stumps the boulders break on.</summary>
         public void SetTerrain(TerrainGenerator terrain)
         {
             _terrain = terrain;
@@ -104,7 +104,8 @@ namespace Shredsquatch.Modes
             double courseZ = CourseOrigin.CourseZ(z);
             return CragLayout.Blocks(_terrain.Seed, _terrain.Features, x, courseZ, radius * CragShare)
                 || AFrameLayout.Blocks(_terrain.Seed, _terrain.Features, x, courseZ, radius * CragShare)
-                || SnowBeltLayout.Blocks(_terrain.Seed, _terrain.Features, x, courseZ, radius * CragShare);
+                || SnowBeltLayout.Blocks(_terrain.Seed, _terrain.Features, x, courseZ, radius * CragShare)
+                || TrickParkLayout.BlocksStump(_terrain.Seed, _terrain.Features, x, courseZ, radius * CragShare);
         }
 
         /// <summary>The boulders on their way are gone: the rider rides on after standing still among them (the curling).</summary>

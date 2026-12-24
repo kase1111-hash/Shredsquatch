@@ -13,10 +13,15 @@ namespace Shredsquatch.Terrain
     /// - the jumps down the middle, six kickers with a table and a steeper landing each (CourseMap's
     ///   ParkLandings), spaced so that a rider at 60 to 100 km/h lands every one with the snow to
     ///   set up the next;
-    /// - rails and boxes on the left, ending in a 100 m steel pipe;
-    /// - the half pipe on the right, then a spine and two wallrides;
+    /// - rails and boxes on the left, ending in a 100 m steel pipe; three more long rails beside them;
+    /// - the half pipe on the right, then a spine and two wallrides, and a long rail beside it;
+    /// - outside both, down either edge, a short line of its own: a stair rail, a rail that climbs and a box
+    ///   on the left, forty metres of box and a parked snow cat on the right;
+    /// - padded barrels to tap in the air beside the jumps and between two long rails;
     /// - a fence down each side from the line between two lanes to 40 m from the lane's centre, where
-    ///   the lodge's own go on. No solid in between stands square to a rider coming straight down.
+    ///   the lodge's own go on. No solid in between stands square to a rider coming straight down;
+    /// - behind the fences, where two lanes' parks part, a field of tree stumps and snags: over the fence is
+    ///   allowed, but it is a slow way round the park.
     /// Pure functions of the seed, the settings and the course position (metres, doubles), so
     /// every chunk agrees and a rebuilt chunk gets the same ones. Every question is asked for the whole
     /// mountain, so each turns away what is outside the section by z first, and answers for nothing
@@ -34,6 +39,7 @@ namespace Shredsquatch.Terrain
 
         /// <summary>Salts of this layout (TerrainFeatures.U01): 340 to 354 are the trick park's.</summary>
         public const int SaltFlag = 340;
+        private const int SaltStumpX = 341, SaltStumpV = 342, SaltStumpWide = 343, SaltStumpHigh = 344;
 
         // ---- The fences ----------------------------------------------------------------------
 
@@ -109,13 +115,112 @@ namespace Shredsquatch.Terrain
         /// <summary>A bank rises out of the snow, and a spine goes back into it, over this many metres.</summary>
         public const double BankTwist = 9;
 
-        // ---- The long pipe -------------------------------------------------------------------
+        // ---- The long rails ------------------------------------------------------------------
 
-        /// <summary>The 100 m steel pipe at the end of the rail line, from its uphill end to its last metre.</summary>
-        public const double SteelTopX = -58;
-        public const double SteelTopV = 530;
-        public const double SteelEndX = -46;
-        public const double SteelEndV = 629;
+        /// <summary>One of the park's long rails, straight from its uphill end to its last metre, in lane metres.</summary>
+        public readonly struct LongRail
+        {
+            public readonly RailLineLook Look;
+            public readonly TrickParkLine Line;
+            public readonly double X0, V0, X1, V1;
+
+            public LongRail(RailLineLook look, TrickParkLine line, double x0, double v0, double x1, double v1)
+            {
+                Look = look;
+                Line = line;
+                X0 = x0;
+                V0 = v0;
+                X1 = x1;
+                V1 = v1;
+            }
+
+            /// <summary>The square of the distance from (dx, v) to it.</summary>
+            public double Distance2(double dx, double v)
+            {
+                double rx = X1 - X0, rv = V1 - V0;
+                double t = Math.Max(0, Math.Min(1, ((dx - X0) * rx + (v - V0) * rv) / (rx * rx + rv * rv)));
+                double ox = dx - X0 - t * rx, ov = v - V0 - t * rv;
+                return ox * ox + ov * ov;
+            }
+        }
+
+        // First the 100 m steel pipe the rail line ends in. The fence and the cable follow each other with 30 m
+        // to hop from one to the next, and the logs go on from there beside the steel pipe
+        private static readonly LongRail[] Longs =
+        {
+            new LongRail(RailLineLook.Pipe, TrickParkLine.Rails, -58, 530, -46, 629),
+            new LongRail(RailLineLook.SplitRailFence, TrickParkLine.Rails, -112, 250, -112, 350),
+            new LongRail(RailLineLook.SteelCable, TrickParkLine.Rails, -112, 380, -100, 500),
+            new LongRail(RailLineLook.BoulderLogs, TrickParkLine.Rails, -88, 520, -68, 610),
+            new LongRail(RailLineLook.Pipe, TrickParkLine.Pipe, 124, 235, 118, 345)
+        };
+
+        /// <summary>The number of long rails in a park, and rail i of them.</summary>
+        public static int LongRailCount => Longs.Length;
+        public static LongRail LongRailAt(int i) => Longs[i];
+
+        // The rail line's own dashes run on down to the steel pipe and along it
+        private static double RailLineX(double v)
+        {
+            LongRail steel = Longs[0];
+            return v < steel.V0 ? RailX : RailX + (v - steel.V0) * (steel.X1 - steel.X0) / (steel.V1 - steel.V0);
+        }
+
+        // ---- The outer lines -----------------------------------------------------------------
+
+        /// <summary>
+        /// The short lines down the park's edges, outside the long rails (m from the lane's centre). The side
+        /// kickers throw their riders in above them.
+        /// </summary>
+        public const double OuterLeftX = -136;
+        public const double OuterRightX = 140;
+
+        // ---- Behind the fences ---------------------------------------------------------------
+
+        /// <summary>
+        /// The stumps stand in rows across the wedge between two lanes' fences. StumpRows of them from
+        /// StumpTop down, StumpRow apart, are the field: a quarter of a stump's place, half and three quarters
+        /// shift them against each other, so that hardly a straight line comes through, and between any two in a row
+        /// stay more than four metres. Whoever threads it at 30 km/h all but always comes through, at 100 km/h
+        /// one good rider in three. Below it a thinner row every ThinRow as far as ThinBottom, where the crest's
+        /// trees begin and the crags have their room.
+        /// </summary>
+        public const double StumpTop = 26;
+        public const double StumpRow = 9;
+        public const int StumpRows = 19;
+        public const double StumpPitch = 7;
+        public const double ThinRow = 50;
+        public const double ThinPitch = 19;
+        public const double ThinBottom = 400;
+
+        /// <summary>
+        /// Whoever comes down right behind a fence has this much free snow (m), but for a snag close to it in every
+        /// third row: along the fence is no way through either.
+        /// </summary>
+        public const double StumpClear = 3.5;
+        public const double SnagClear = 1.9;
+
+        // By row, the share of a place it is shifted
+        private static readonly double[] StumpShift = { 0, 0.5, 0.25, 0.75 };
+
+        /// <summary>The first lamps down each fence, all along the field, carry a board that says what is behind it.</summary>
+        public const int StumpSigns = 4;
+
+        /// <summary>The widest a stump is (its radius, m).</summary>
+        public const double StumpWidest = 0.8;
+
+        /// <summary>One stump by where it is in the wedge between two lanes: w metres right of the line halfway between them.</summary>
+        private readonly struct Standing
+        {
+            public readonly double W, V, Radius;
+
+            public Standing(double w, double v, double radius)
+            {
+                W = w;
+                V = v;
+                Radius = radius;
+            }
+        }
 
         // The whole park once, x from the lane's centre and z from the section's first metre
         private static readonly TrickParkItem[] Plan = Lay();
@@ -125,6 +230,12 @@ namespace Shredsquatch.Terrain
 
         // What a rider cannot stand in or on: x0, x1, v0, v1 of each solid
         private static readonly double[][] Solid = Solids();
+
+        // Both lanes' stumps, on either side of the line between them
+        private static readonly Standing[] Field = Stumps();
+
+        // Its coins, in lane metres
+        private static readonly TrickParkCoin[] CoinPlan = LayCoins();
 
         /// <summary>How far the fences stand from the lane's centre, v metres into the park (m).</summary>
         public static double FenceHalf(double v)
@@ -220,8 +331,9 @@ namespace Shredsquatch.Terrain
 
         /// <summary>
         /// Adds the park's coins in [minX, maxX) x [minZ, maxZ) to output (not cleared first): an arc over
-        /// each kicker's table, along the way a rider who pops at 80 km/h flies, and a line that swings from
-        /// wall to wall down the half pipe. Returns how many.
+        /// each kicker's table, along the way a rider who pops at 80 km/h flies, a line that swings from
+        /// wall to wall down the half pipe, a trail to each outer line and on over it, and a few along every long
+        /// rail but the steel pipe. Returns how many.
         /// </summary>
         public static int CoinsInRect(int seed, TerrainFeatureSettings s, double minX, double minZ, double maxX, double maxZ,
             List<TrickParkCoin> output)
@@ -240,24 +352,69 @@ namespace Shredsquatch.Terrain
                 for (int k = k0; k <= k1; k++)
                 {
                     double centre = k * CourseMap.LodgeLanePitch;
-                    for (int i = 0; i < LipV.Length; i++)
+                    for (int i = 0; i < CoinPlan.Length; i++)
                     {
-                        for (int n = 1; n <= ArcCoins; n++)
-                        {
-                            double u = TableRun[LipSize[i]] * n / ArcCoins;
-                            AddCoin(centre + JumpX, start + LipV[i] + u, ArcLift(LipSize[i], u) - LandingAt(LipV[i] + u),
-                                minX, minZ, maxX, maxZ, output);
-                        }
-                    }
-                    for (double v = PipeTop + PipeRamp; v <= PipeBottom - PipeRamp; v += PipeCoinStep)
-                    {
-                        double swing = Math.Sin((v - PipeTop - PipeRamp) / PipeCoinSwing * 2 * Math.PI);
-                        AddCoin(centre + PipeX + swing * (PipeLip - 3), start + v, 0, minX, minZ, maxX, maxZ, output);
+                        TrickParkCoin coin = CoinPlan[i];
+                        coin.X += centre;
+                        coin.Z += start;
+                        if (coin.X < minX || coin.X >= maxX || coin.Z < minZ || coin.Z >= maxZ) continue;
+                        output.Add(coin);
                     }
                 }
             }
             return output.Count - before;
         }
+
+        private static TrickParkCoin[] LayCoins()
+        {
+            var coins = new List<TrickParkCoin>();
+            for (int i = 0; i < LipV.Length; i++)
+            {
+                for (int n = 1; n <= ArcCoins; n++)
+                {
+                    double u = TableRun[LipSize[i]] * n / ArcCoins;
+                    AddCoin(coins, JumpX, LipV[i] + u, ArcLift(LipSize[i], u) - LandingAt(LipV[i] + u));
+                }
+            }
+            for (double v = PipeTop + PipeRamp; v <= PipeBottom - PipeRamp; v += PipeCoinStep)
+            {
+                double swing = Math.Sin((v - PipeTop - PipeRamp) / PipeCoinSwing * 2 * Math.PI);
+                AddCoin(coins, PipeX + swing * (PipeLip - 3), v, 0);
+            }
+
+            // From where the side kickers throw their riders to the head of each outer line, and from piece to
+            // piece of it: off the climbing rail's end along the way down, and over the snow cat's roof
+            for (int i = 0; i < 4; i++)
+            {
+                AddCoin(coins, OuterLeftX - 0.9 * (3 - i), 208 + 11 * i, 0);
+                AddCoin(coins, OuterRightX - 0.6 * (3 - i), 208 + 11 * i, 0);
+            }
+            AddCoin(coins, OuterLeftX, 290, 0);
+            AddCoin(coins, OuterLeftX, 302, 0);
+            AddCoin(coins, OuterLeftX, 336, 2.4);
+            AddCoin(coins, OuterLeftX, 342, 1.6);
+            AddCoin(coins, OuterRightX, 299, 0);
+            AddCoin(coins, OuterRightX, 311, 0);
+            AddCoin(coins, OuterRightX, CatV + 7, 1.6);
+            AddCoin(coins, OuterRightX, CatV + 10, 1.6);
+
+            // Along the long rails at a rider's height on them, and across the gap between the fence and the cable
+            for (int i = 1; i < Longs.Length; i++)
+            {
+                LongRail rail = Longs[i];
+                for (int n = 1; n <= LongRailCoins; n++)
+                {
+                    double t = n / (LongRailCoins + 1.0);
+                    AddCoin(coins, rail.X0 + (rail.X1 - rail.X0) * t, rail.V0 + (rail.V1 - rail.V0) * t, RailLineLooks.Height(rail.Look));
+                }
+            }
+            AddCoin(coins, Longs[1].X1, Longs[1].V1 + 6, 1.6);
+            AddCoin(coins, Longs[2].X0, Longs[2].V0 - 10, 0.6);
+            return coins.ToArray();
+        }
+
+        /// <summary>Coins along each long rail but the steel pipe.</summary>
+        public const int LongRailCoins = 4;
 
         /// <summary>Coins over each kicker's table, and the metres between the half pipe's and from wall to wall and back.</summary>
         public const int ArcCoins = 5;
@@ -274,10 +431,9 @@ namespace Shredsquatch.Terrain
             return TrickParkShapes.LipOverSnow(size) + (up + CourseMap.TrickParkGrade * speed) * t - 10 * t * t;
         }
 
-        private static void AddCoin(double x, double z, double lift, double minX, double minZ, double maxX, double maxZ, List<TrickParkCoin> output)
+        private static void AddCoin(List<TrickParkCoin> coins, double x, double v, double lift)
         {
-            if (x < minX || x >= maxX || z < minZ || z >= maxZ) return;
-            output.Add(new TrickParkCoin { X = x, Z = z, Lift = Math.Max(0, lift) });
+            coins.Add(new TrickParkCoin { X = x, Z = v, Lift = Math.Max(0, lift) });
         }
 
         /// <summary>
@@ -293,10 +449,91 @@ namespace Shredsquatch.Terrain
 
         // ---- What keeps off ------------------------------------------------------------------
 
-        /// <summary>True where scattered things must not stand: everywhere between the park's fences and on them. Part of TerrainFeatures.IsReserved.</summary>
+        /// <summary>
+        /// True where scattered things must not stand: everywhere between the park's fences and on them, in the field
+        /// of stumps behind them and close to each one below it. Part of TerrainFeatures.IsReserved.
+        /// </summary>
         public static bool IsReserved(int seed, TerrainFeatureSettings s, double x, double z)
         {
-            return Enabled(s) && Within(x, z, out double dx, out double v) && Math.Abs(dx) < FenceHalf(v) + 3;
+            if (!Enabled(s) || !Within(x, z, out double dx, out double v)) return false;
+            return Math.Abs(dx) < FenceHalf(v) + 3 || AmongStumps(dx, v);
+        }
+
+        // Behind the fences: anywhere in the field, and by a stump of a row below it
+        private static bool AmongStumps(double dx, double v)
+        {
+            const double room = 2, reach = StumpJitterV + StumpWidest + room;
+            double last = StumpTop + (StumpRows - 1) * StumpRow;
+            if (v < last + reach) return v > StumpTop - reach;
+            double row = Math.Round((v - last) / ThinRow);
+            return Math.Abs(v - last - row * ThinRow) < reach && last + row * ThinRow <= ThinBottom && OnStump(dx, v, room);
+        }
+
+        /// <summary>
+        /// True where something this wide (its radius, m) on the snow at course (x, z) touches a stump or a snag behind
+        /// the fences: the avalanche's boulders break there.
+        /// </summary>
+        public static bool BlocksStump(int seed, TerrainFeatureSettings s, double x, double z, double radius)
+        {
+            if (!Enabled(s) || !Within(x, z, out double dx, out double v)) return false;
+            if (Math.Abs(dx) + radius < FenceHalf(v)) return false;
+            return OnStump(dx, v, radius);
+        }
+
+        private static bool OnStump(double dx, double v, double radius)
+        {
+            return Among(OffLine(dx), v, radius);
+        }
+
+        private static bool Among(double w, double v, double radius)
+        {
+            for (int i = 0; i < Field.Length; i++)
+            {
+                double ow = Field[i].W - w, ov = Field[i].V - v, reach = Field[i].Radius + radius;
+                if (ow * ow + ov * ov < reach * reach) return true;
+            }
+            return false;
+        }
+
+        // Metres right of the line halfway between the lane dx is measured in and its neighbour on that side
+        private static double OffLine(double dx) => dx < 0 ? dx + FenceTop : dx - FenceTop;
+
+        /// <summary>
+        /// Something runs from (fromX, fromZ) for (toX, toZ) and a stump stands on the straight line, less than 30 m
+        /// ahead: true with a place beside it to run for first, on the side the line passes on already. False when the
+        /// way is free, and for who runs for somebody at that stump. CragLayout.TryWayRound for the park.
+        /// </summary>
+        public static bool TryWayRound(int seed, TerrainFeatureSettings s, double fromX, double fromZ, double toX, double toZ, out double x, out double z)
+        {
+            const double lookAhead = 30, wayClear = 1.8, brush = 1;
+            x = toX;
+            z = toZ;
+            double dx = toX - fromX, dz = toZ - fromZ, far = Math.Sqrt(dx * dx + dz * dz);
+            if (!Enabled(s) || !(far > 1) || !(far < 1e6) || !Within(fromX, fromZ, out double lane, out double v)) return false;
+            if (Math.Abs(lane) + lookAhead < FenceHalf(v)) return false;
+            dx /= far;
+            dz /= far;
+
+            // The field's own frame, moved out to course metres
+            double line = fromX - OffLine(lane), start = fromZ - v;
+            double nearest = Math.Min(far, lookAhead);
+            bool found = false;
+            for (int i = 0; i < Field.Length; i++)
+            {
+                double sx = line + Field[i].W, sz = start + Field[i].V, reach = Field[i].Radius + brush;
+                double along = (sx - fromX) * dx + (sz - fromZ) * dz, off = (sx - fromX) * dz - (sz - fromZ) * dx;
+                if (along <= 0 || along >= nearest || Math.Abs(off) >= reach) continue;
+                if ((sx - toX) * (sx - toX) + (sz - toZ) * (sz - toZ) < reach * reach) continue;
+                nearest = along;
+                found = true;
+                double way = off > 0 ? -1 : 1;
+                double aside = Field[i].Radius + wayClear;
+                // A snag close to the fence may have its neighbour on that side: then round the other
+                if (Among(OffLine(lane) + sx + way * dz * aside - fromX, sz - way * dx * aside - start, brush)) way = -way;
+                x = sx + way * dz * aside;
+                z = sz - way * dx * aside;
+            }
+            return found;
         }
 
         /// <summary>IsReserved with room round it: the mountain's own park lines keep off, from their landings above the park to behind its fences.</summary>
@@ -326,8 +563,8 @@ namespace Shredsquatch.Terrain
 
         /// <summary>
         /// True where a rider may not be put down on the snow: within RiderRelocation.Reach of something solid
-        /// (a fence, a post's pad, a kicker, a box, a rail, a bank). The half pipe, the landings and the snow behind
-        /// the fences are open; where the pipe's walls are too steep to stand on is the snow's own business
+        /// (a fence, a post's pad, a kicker, a box, a rail, a bank, a snow cat, a stump). The half pipe, the landings and
+        /// the snow between the stumps are open; where the pipe's walls are too steep to stand on is the snow's own business
         /// (RiderRelocation.MinSnowUp).
         /// </summary>
         public static bool BlocksRider(int seed, TerrainFeatureSettings s, double x, double z)
@@ -337,6 +574,7 @@ namespace Shredsquatch.Terrain
             const double room = RiderRelocation.Reach;
             double inside = (FenceHalf(v) - Math.Abs(dx)) / Math.Sqrt(1 + FenceSlope * FenceSlope);
             if (inside < room && inside > -FenceThickness - room) return true;
+            if (inside < 0 && OnStump(dx, v, room)) return true;
 
             for (int i = 0; i < Solid.Length; i++)
             {
@@ -345,15 +583,16 @@ namespace Shredsquatch.Terrain
                 if (ox * ox + ov * ov < room * room) return true;
             }
 
-            double t = Math.Max(0, Math.Min(1, (v - SteelTopV) / (SteelEndV - SteelTopV)));
-            double sx = dx - SteelTopX - t * (SteelEndX - SteelTopX), sv = v - SteelTopV - t * (SteelEndV - SteelTopV);
-            return sx * sx + sv * sv < (room + 0.3) * (room + 0.3);
+            for (int i = 0; i < Longs.Length; i++)
+            {
+                if (Longs[i].Distance2(dx, v) < (room + 0.35) * (room + 0.35)) return true;
+            }
+            return false;
         }
 
         /// <summary>
-        /// Adds the park's long grind lines (a steel pipe) to output
-        /// (not cleared first): those whose top end stands in the course rectangle [minX, maxX) x
-        /// [minZ, maxZ), so neighbouring chunks never both have one.
+        /// Adds the park's long grind lines (LongRailAt) to output (not cleared first): those whose top end stands in
+        /// the course rectangle [minX, maxX) x [minZ, maxZ), so neighbouring chunks never both have one.
         /// </summary>
         public static void RailLines(int seed, TerrainFeatureSettings s, double minX, double minZ, double maxX, double maxZ,
             List<RailLineSpec> output)
@@ -364,15 +603,20 @@ namespace Shredsquatch.Terrain
             int c0 = CourseMap.CycleOf(Math.Max(minZ, CourseMap.HighCountryZ)), c1 = CourseMap.CycleOf(maxZ);
             for (int c = c0; c <= c1; c++)
             {
-                double z = CourseMap.SectionStart(CourseSection.TrickPark, c) + SteelTopV;
-                if (z < minZ || z >= maxZ) continue;
-
-                int k0 = (int)Math.Floor((minX - SteelTopX) / CourseMap.LodgeLanePitch), k1 = (int)Math.Ceiling((maxX - SteelTopX) / CourseMap.LodgeLanePitch);
-                for (int k = k0; k <= k1; k++)
+                double start = CourseMap.SectionStart(CourseSection.TrickPark, c);
+                for (int i = 0; i < Longs.Length; i++)
                 {
-                    double centre = k * CourseMap.LodgeLanePitch;
-                    if (centre + SteelTopX < minX || centre + SteelTopX >= maxX) continue;
-                    output.Add(RailLineSpec.Straight(RailLineLook.Pipe, centre + SteelTopX, z, centre + SteelEndX, z + SteelEndV - SteelTopV));
+                    LongRail rail = Longs[i];
+                    double z = start + rail.V0;
+                    if (z < minZ || z >= maxZ) continue;
+
+                    int k0 = (int)Math.Floor((minX - rail.X0) / CourseMap.LodgeLanePitch), k1 = (int)Math.Ceiling((maxX - rail.X0) / CourseMap.LodgeLanePitch);
+                    for (int k = k0; k <= k1; k++)
+                    {
+                        double centre = k * CourseMap.LodgeLanePitch;
+                        if (centre + rail.X0 < minX || centre + rail.X0 >= maxX) continue;
+                        output.Add(RailLineSpec.Straight(rail.Look, centre + rail.X0, z, centre + rail.X1, start + rail.V1));
+                    }
                 }
             }
         }
@@ -414,6 +658,29 @@ namespace Shredsquatch.Terrain
             AddRail(plan, SecondRailX, 234, TrickParkShapes.RainbowRail);
             AddBox(plan, TrickParkLine.Rails, SecondRailX, 306, TrickParkShapes.FunBox);
             AddRail(plan, SecondRailX, 372, TrickParkShapes.DownRail);
+            AddBox(plan, TrickParkLine.Rails, SecondRailX, 426, TrickParkShapes.CakeBox);
+
+            // The outer lines, down either edge
+            AddRail(plan, OuterLeftX, 250, TrickParkShapes.StairRail);
+            AddRail(plan, OuterLeftX, 312, TrickParkShapes.UpRail);
+            AddBox(plan, TrickParkLine.Rails, OuterLeftX, 362, TrickParkShapes.FunBox);
+            AddBox(plan, TrickParkLine.Pipe, OuterRightX, 250, TrickParkShapes.FlatBox);
+            plan.Add(new TrickParkItem
+            {
+                Kind = TrickParkItemKind.SnowCat, Line = TrickParkLine.Jumps, X = OuterRightX, Z = CatV,
+                Size = TrickParkShapes.CatDeck, Length = TrickParkShapes.BoxLength(TrickParkShapes.CatDeck)
+            });
+
+            // The barrels: a pair on the table of every second jump, off the way of whoever pops and under whoever
+            // rolls off the lip, and one after each of two long rails
+            for (int i = 1; i < LipV.Length; i += 2)
+            {
+                double v = LipV[i] + TableRun[LipSize[i]] * 0.55;
+                AddBonk(plan, TrickParkLine.Jumps, JumpX - BonkAside, v);
+                AddBonk(plan, TrickParkLine.Jumps, JumpX + BonkAside, v);
+            }
+            AddBonk(plan, TrickParkLine.Rails, Longs[1].X1, Longs[1].V1 + 13);
+            AddBonk(plan, TrickParkLine.Pipe, Longs[4].X1, Longs[4].V1 + 12);
 
             // The half pipe's line: a box to start on, the pipe's lips, then the spine and the wallrides
             AddBox(plan, TrickParkLine.Pipe, PipeX, 148, TrickParkShapes.LongBox);
@@ -454,18 +721,88 @@ namespace Shredsquatch.Terrain
                 double v = 28 + i * 64;
                 for (int side = -1; side <= 1; side += 2)
                 {
-                    plan.Add(new TrickParkItem { Kind = TrickParkItemKind.Lamp, X = side * (FenceHalf(v) + 1.2), Z = v, Side = side });
+                    plan.Add(new TrickParkItem { Kind = TrickParkItemKind.Lamp, X = side * (FenceHalf(v) + 1.2), Z = v, Side = side, Size = i < StumpSigns ? 1 : 0 });
                 }
             }
             plan.Add(new TrickParkItem { Kind = TrickParkItemKind.Arrows, X = -FenceTop, Z = ArrowsV, Side = 1 });
 
+            LayStumps(plan);
             LayFlags(plan);
 
             // Dashes down both sides of each line wherever nothing else of it stands
-            LayDashes(plan, TrickParkLine.Jumps, v => JumpX, 8, LipV[LipV.Length - 1] + 80);
-            LayDashes(plan, TrickParkLine.Rails, v => v < SteelTopV ? RailX : RailX + (v - SteelTopV) * (SteelEndX - SteelTopX) / (SteelEndV - SteelTopV), 5.5, SteelTopV - 16);
-            LayDashes(plan, TrickParkLine.Pipe, PipeLineX, 7, 720);
+            LayDashes(plan, TrickParkLine.Jumps, v => JumpX, 8, GateV + 10, LipV[LipV.Length - 1] + 80);
+            LayDashes(plan, TrickParkLine.Rails, RailLineX, 5.5, GateV + 10, Longs[0].V0 - 16);
+            LayDashes(plan, TrickParkLine.Pipe, PipeLineX, 7, GateV + 10, 720);
+            LayDashes(plan, TrickParkLine.Rails, v => OuterLeftX, 5, 214, 360);
+            LayDashes(plan, TrickParkLine.Pipe, v => OuterRightX, 5, 214, 320);
             return plan.ToArray();
+        }
+
+        /// <summary>The snow cat's first metre, down the right outer line.</summary>
+        public const double CatV = 324;
+
+        // The barrels on the tables stand this far either side of the jumps' middle
+        private const double BonkAside = 4.2;
+
+        private static void AddBonk(List<TrickParkItem> plan, TrickParkLine line, double x, double v)
+        {
+            plan.Add(new TrickParkItem { Kind = TrickParkItemKind.Bonk, Line = line, X = x, Z = v });
+        }
+
+        // How far a stump stands off its place in the row, across and along
+        private const double StumpJitterX = 0.6, StumpJitterV = 1.4;
+
+        // The stumps of the whole wedge between two lanes, each laid by the lane whose side of the middle line it is on:
+        // w is metres right of that line, so the lane left of it has the negative ones at its own right edge
+        private static void LayStumps(List<TrickParkItem> plan)
+        {
+            double last = StumpTop + (StumpRows - 1) * StumpRow;
+            for (int row = 0; row < StumpRows; row++) LayStumpRow(plan, row, StumpTop + row * StumpRow, StumpPitch);
+            for (int row = StumpRows; last + (row - StumpRows + 1) * ThinRow <= ThinBottom; row++)
+            {
+                LayStumpRow(plan, row, last + (row - StumpRows + 1) * ThinRow, ThinPitch);
+            }
+        }
+
+        private static void LayStumpRow(List<TrickParkItem> plan, int row, double middle, double pitch)
+        {
+            bool thin = row >= StumpRows;
+            for (int k = -40; k <= 40; k++)
+            {
+                double w = (k + StumpShift[row & 3]) * pitch + (TerrainFeatures.U01(0, row, k, SaltStumpX) * 2 - 1) * StumpJitterX;
+                double v = middle + (TerrainFeatures.U01(0, row, k, SaltStumpV) * 2 - 1) * StumpJitterV;
+                if (Math.Abs(w) > FenceTop - FenceHalf(v) - StumpClear) continue;
+                AddStump(plan, row, k, w, v, ((k + 2 * row) & 3) == 0);
+            }
+            if (thin || row % 3 != 1) return;
+            for (int side = -1; side <= 1; side += 2) AddStump(plan, row, 100 * side, side * (FenceTop - FenceHalf(middle) - SnagClear), middle, true);
+        }
+
+        private static void AddStump(List<TrickParkItem> plan, int row, int k, double w, double v, bool snag)
+        {
+            double wide = TerrainFeatures.U01(0, row, k, SaltStumpWide), high = TerrainFeatures.U01(0, row, k, SaltStumpHigh);
+            plan.Add(new TrickParkItem
+            {
+                Kind = TrickParkItemKind.Stump,
+                X = w < 0 ? FenceTop + w : w - FenceTop,
+                Z = v,
+                Side = w < 0 ? 1 : -1,
+                Size = snag ? 1 : 0,
+                Half = snag ? 0.42 + 0.16 * wide : 0.5 + (StumpWidest - 0.5) * wide,
+                // A snag's top shows over the fence from inside the park
+                Height = snag ? 3.8 + 1.8 * high : 0.65 + 0.45 * high,
+                Yaw = 360 * high
+            });
+        }
+
+        private static Standing[] Stumps()
+        {
+            var field = new List<Standing>();
+            for (int i = 0; i < Plan.Length; i++)
+            {
+                if (Plan[i].Kind == TrickParkItemKind.Stump) field.Add(new Standing(OffLine(Plan[i].X), Plan[i].Z, Plan[i].Half));
+            }
+            return field.ToArray();
         }
 
         /// <summary>The middle of the half pipe's line v metres into the park: straight down the pipe, then in past the spine and the wallrides.</summary>
@@ -481,9 +818,9 @@ namespace Shredsquatch.Terrain
         public const double DashLength = 6;
         public const double DashStep = 14;
 
-        private static void LayDashes(List<TrickParkItem> plan, TrickParkLine line, Func<double, double> middle, double half, double until)
+        private static void LayDashes(List<TrickParkItem> plan, TrickParkLine line, Func<double, double> middle, double half, double from, double until)
         {
-            for (double v = GateV + 10; v < until; v += DashStep)
+            for (double v = from; v < until; v += DashStep)
             {
                 for (int side = -1; side <= 1; side += 2)
                 {
@@ -511,6 +848,7 @@ namespace Shredsquatch.Terrain
                         half = LandingCore;
                         break;
                     case TrickParkItemKind.Box: half = 4; break;
+                    case TrickParkItemKind.SnowCat: half = 6; break;
                     case TrickParkItemKind.Rail: half = 1.5; break;
                     case TrickParkItemKind.Spine: half = BankWidth + 1; break;
                     case TrickParkItemKind.Wallride: half = BankWidth + 2; break;
@@ -544,8 +882,9 @@ namespace Shredsquatch.Terrain
             plan.Add(new TrickParkItem { Kind = TrickParkItemKind.Flag, Line = TrickParkLine.Pipe, X = 65, Z = 551, Side = 1 });
             plan.Add(new TrickParkItem { Kind = TrickParkItemKind.Flag, Line = TrickParkLine.Pipe, X = 51, Z = 629, Side = 1 });
 
-            // At the head of the steel pipe
-            AddFlags(plan, TrickParkLine.Rails, SteelTopX, SteelTopV - 12, 4);
+            // At the head of each long rail, and beside the snow cat's nose
+            for (int i = 0; i < Longs.Length; i++) AddFlags(plan, Longs[i].Line, Longs[i].X0, Longs[i].V0 - 12, 4);
+            AddFlags(plan, TrickParkLine.Jumps, OuterRightX, CatV + 1, 5.4);
         }
 
         private static TrickParkLine LineOf(int i) => (TrickParkLine)(((i % 3) + 3) % 3);
@@ -590,8 +929,15 @@ namespace Shredsquatch.Terrain
                         rooms.Add(new[] { t.X - LandingCore, t.X + LandingCore, t.Z - 24, t.Z + flight });
                         break;
                     case TrickParkItemKind.Box:
+                    case TrickParkItemKind.SnowCat:
+                        double beside = TrickParkShapes.BoxFoot(t.Size) + 1.6;
+                        rooms.Add(new[] { t.X - beside, t.X + beside, t.Z - 12, t.Z + t.Length + 12 });
+                        break;
                     case TrickParkItemKind.Rail:
                         rooms.Add(new[] { t.X - 4, t.X + 4, t.Z - 12, t.Z + t.Length + 12 });
+                        break;
+                    case TrickParkItemKind.Bonk:
+                        rooms.Add(new[] { t.X - 3, t.X + 3, t.Z - 6, t.Z + 6 });
                         break;
                     case TrickParkItemKind.Spine:
                     case TrickParkItemKind.Wallride:
@@ -600,7 +946,10 @@ namespace Shredsquatch.Terrain
                 }
             }
             rooms.Add(new[] { PipeX - PipeReach, PipeX + PipeReach, PipeTop, PipeBottom });
-            rooms.Add(new[] { Math.Min(SteelTopX, SteelEndX) - 4, Math.Max(SteelTopX, SteelEndX) + 4, SteelTopV - 14, SteelEndV + 14 });
+            foreach (LongRail rail in Longs)
+            {
+                rooms.Add(new[] { Math.Min(rail.X0, rail.X1) - 4, Math.Max(rail.X0, rail.X1) + 4, rail.V0 - 14, rail.V1 + 14 });
+            }
             return rooms.ToArray();
         }
 
@@ -626,8 +975,10 @@ namespace Shredsquatch.Terrain
                         solids.Add(new[] { t.X - body - run * turned, t.X + body + run * turned, t.Z - run - body * turned, t.Z + body * turned });
                         break;
                     case TrickParkItemKind.Box:
+                    case TrickParkItemKind.SnowCat:
                         // Its deck, and the wings down from it to the snow
-                        solids.Add(new[] { t.X - 2.4, t.X + 2.4, t.Z, t.Z + t.Length });
+                        double foot = TrickParkShapes.BoxFoot(t.Size);
+                        solids.Add(new[] { t.X - foot, t.X + foot, t.Z, t.Z + t.Length });
                         break;
                     case TrickParkItemKind.Rail:
                         solids.Add(new[] { t.X - 0.3, t.X + 0.3, t.Z, t.Z + t.Length });
