@@ -785,7 +785,7 @@ MY GEAR, beside SETTINGS on the title and pause pages, is where you put your boa
 A snow bike is a little bike with skis for wheels, and two short skis on your boots to steady it. Once it is yours you can ride it instead of the board, in every mode and on every difficulty.
 
 - **Saving up:** It costs 1,000 coins. Every coin you still hold when a run ends is saved, and the title shows the pile as "Coins saved". The shop takes the price from there first, and from the coins you hold only for what is missing
-- **The shop:** In the last court of [the Alpine Lodge](#the-alpine-lodge), about 19km down the first time. Ride over its mat and the run holds still: BUY IT or NOT NOW, then RIDE IT NOW or KEEP THE BOARD. With too few coins it tells you how many you have saved, and you ride on. Once the bike is yours, stop on the mat to swap rides
+- **The shop:** In the last court of [the Alpine Lodge](#the-alpine-lodge), about 20.3km down the first time. Ride over its mat and the run holds still: BUY IT or NOT NOW, then RIDE IT NOW or KEEP THE BOARD. With too few coins it tells you how many you have saved, and you ride on. Once the bike is yours, stop on the mat to swap rides
 - **Picking it:** RIDE on the title (see [Menus](#menus)). The page also has FRAME COLOUR, SKI COLOUR and SEAT COLOUR, each with the colour wheel. Until you own it the bike shows as LOCKED
 
 | | Snowboard | Snow bike |
