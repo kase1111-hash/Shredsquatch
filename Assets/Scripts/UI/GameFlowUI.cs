@@ -204,6 +204,7 @@ namespace Shredsquatch.UI
             SetAchievementManager(null);
             SetPreviewActive(false);
             DestroyGearPages();
+            CloseCast();
             if (_canvas != null) Destroy(_canvas.gameObject);
         }
 
@@ -488,6 +489,7 @@ namespace Shredsquatch.UI
             if ((_screen == Page.Settings || _screen == Page.Display) && screen != _screen) GameSettings.Save();
             if (IsGearPage(_screen) && screen != _screen) SaveGear();
             if (_screen == Page.Picture && screen != Page.Picture) EndPicture();
+            if (_screen == Page.Credits && screen != Page.Credits) CloseCast();
 
             // A row armed by a tap waits on its own page only
             Disarm();

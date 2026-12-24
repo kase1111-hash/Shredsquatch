@@ -95,6 +95,7 @@ namespace Shredsquatch.UI
             CutPaper();
 
             _creditLineHeight = 0f;
+            LayOutCast();
             if (_screen == Page.Credits) PlaceCredits();
         }
 
@@ -280,6 +281,7 @@ namespace Shredsquatch.UI
             _creditLines = credits.Lines;
             _creditLineHeight = 0f;
             _roll.Start(credits.Lines, credits.LastBlock);
+            OpenCast(credits.CastLine);
             PlaceCredits();
         }
 
@@ -329,6 +331,7 @@ namespace Shredsquatch.UI
             Vector2 at = page.anchoredPosition;
             at.y = (float)(_roll.Line * _creditLineHeight) - roll.rect.height * 0.5f;
             page.anchoredPosition = at;
+            UpdateCast(roll.rect.height * 0.5f / _creditLineHeight);
         }
 
         /// <summary>SKIP goes to the thank-you at the end, and from there (CONTINUE) on to the results.</summary>

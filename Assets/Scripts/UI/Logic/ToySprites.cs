@@ -88,9 +88,12 @@ namespace Shredsquatch.UI
         public const string TouchRing = "touchRing";
         public const string TouchDisc = "touchDisc";
 
+        /// <summary>A big low sun, sliced by wider and wider gaps toward its foot (behind the credits' cast).</summary>
+        public const string RetroSun = "retroSun";
+
         public static readonly string[] All =
         {
-            CrossRing, CrossArc, CrossDot, CrossHit, Bubble, Tail, Arrow, Chip, ChipShine, Glow, TouchRing, TouchDisc
+            CrossRing, CrossArc, CrossDot, CrossHit, Bubble, Tail, Arrow, Chip, ChipShine, Glow, TouchRing, TouchDisc, RetroSun
         };
 
         /// <summary>The crosshair sprites are drawn into this many pixels for the HUD's 36 px box.</summary>
@@ -154,6 +157,8 @@ namespace Shredsquatch.UI
                     // 61 px out) and its rim the ring's outer rim, so a ring stretched over a button
                     // lies exactly round its edge
                     return Disc(name, TouchPixels, 61f, 6f, TouchFaceAlpha, 2f, RimAlpha);
+                case RetroSun:
+                    return SlicedSun(name, 128, 62f, 5);
                 default:
                     return null;
             }
@@ -203,6 +208,28 @@ namespace Shredsquatch.UI
                 for (int x = 0; x < size; x++)
                 {
                     Shade(image, x, y, Length(x + 0.5f - c, y + 0.5f - c) - radius, rimWidth, rimAlpha);
+                }
+            }
+            return image;
+        }
+
+        /// <summary>A disc whose lower half is cut by level gaps, each wider than the one above it.</summary>
+        private static SpriteImage SlicedSun(string name, int size, float radius, int gaps)
+        {
+            var image = new SpriteImage(name, size, size, 0, true);
+            float c = size * 0.5f;
+            float step = radius / gaps;
+            for (int y = 0; y < size; y++)
+            {
+                // Signed distance to the nearest gap, whose middle is a step's end under the disc's middle
+                float cut = float.MaxValue;
+                for (int i = 1; i <= gaps; i++)
+                {
+                    cut = Math.Min(cut, Math.Abs(y + 0.5f - (c - step * (i - 0.5f))) - (0.6f + i * 0.75f));
+                }
+                for (int x = 0; x < size; x++)
+                {
+                    Shade(image, x, y, Math.Max(Length(x + 0.5f - c, y + 0.5f - c) - radius, -cut), 0f, 0f);
                 }
             }
             return image;

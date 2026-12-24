@@ -49,6 +49,9 @@ namespace Shredsquatch.Npc
         /// <summary>The arm a one-armed gesture uses: -1 left, +1 right.</summary>
         public float GestureSide;
 
+        /// <summary>A skier's poles hang from their wrists while they gesture, and do not go up with the hands (a snapshot has no room for them there).</summary>
+        public bool PolesHang;
+
         /// <summary>Head turn from the travel direction, radians, positive toward +X.</summary>
         public float LookYaw;
 
@@ -272,6 +275,7 @@ namespace Shredsquatch.Npc
                 hand = NpcMath.Lerp(hand, sitHand, down);
                 tip = NpcMath.Lerp(tip, new Vec3(side * 0.75f, 0f, sitHand.Z + 0.75f), down);
 
+                Vec3 lowTip = tip;
                 ApplyGesture(input, side, shoulder, ref hand, ref tip);
 
                 Vec3 elbowHint = _torsoRight * side - _torsoFront * 0.35f - _torsoAxis * 0.5f;
@@ -282,6 +286,11 @@ namespace Shredsquatch.Npc
                 SetLimb(left ? NpcBone.UpperArmL : NpcBone.UpperArmR, shoulder, elbow, _torsoFront);
                 SetLimb(left ? NpcBone.ForearmL : NpcBone.ForearmR, elbow, reached, _torsoFront);
 
+                if (input.PolesHang)
+                {
+                    Vec3 hanging = reached + new Vec3(side * 0.22f, -1f, -0.12f);
+                    tip = NpcMath.Lerp(lowTip, hanging, NpcMath.Clamp01(input.GestureWeight));
+                }
                 Vec3 poleAxis = PoleAxis(reached, tip);
                 Set(left ? NpcBone.PoleL : NpcBone.PoleR, reached, poleAxis, NpcMath.Square(_torsoFront, poleAxis, Fwd));
             }

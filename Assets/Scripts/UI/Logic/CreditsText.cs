@@ -6,10 +6,12 @@ using Shredsquatch.UI.Layout;
 namespace Shredsquatch.UI
 {
     /// <summary>
-    /// The credits of a finished game: everything the run was paid for, how often and how much, then
-    /// what else it counted, then who made the game and a thank-you from both. Four columns of the
-    /// same number of lines, laid over one another so that they read as one page: Centre (headings,
-    /// names, the note), Labels at the left, Counts in the middle and Values at the right.
+    /// The credits of a finished game: what became of everybody on the slope (CreditsCast), then
+    /// everything the run was paid for, how often and how much, then what else it counted, then who
+    /// made the game and a thank-you from both. Four columns of the same number of lines, laid over
+    /// one another so that they read as one page: Centre (headings, names, the note), Labels at the
+    /// left, Counts in the middle and Values at the right. The cast's cards are no text: the columns
+    /// leave their lines empty (CastLine).
     /// Engine-free.
     /// </summary>
     public sealed class CreditsText
@@ -47,9 +49,17 @@ namespace Shredsquatch.UI
         /// <summary>The lines at the end that stay on the screen: the names and the note.</summary>
         public int LastBlock { get; private set; }
 
+        /// <summary>The line the first of the cast's cards begins at; the next is CreditsCast.BlockLines on.</summary>
+        public int CastLine { get; }
+
         public CreditsText(RunStats run)
         {
             Heading("SHREDSQUATCH");
+            Gap();
+            Heading(CreditsCast.Heading);
+            Gap();
+            CastLine = Lines;
+            for (int i = 0; i < CreditsCast.Count * CreditsCast.BlockLines; i++) Gap();
             Gap();
             if (run != null)
             {

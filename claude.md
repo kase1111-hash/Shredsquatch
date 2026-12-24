@@ -101,7 +101,7 @@ Assets/
 │   │                  # the bear meter and the animals' wording; the touch controls' rules
 │   │                  # (TouchPad) and wording (TouchText); section banners (CourseBanner), the
 │   │                  # mogul's wording (MogulText), the results' news (ResultsNews), the coffee, its receipt and the credits
-│   │                  # (CoffeeText, ReceiptText, ReceiptPrinter, CreditRoll, CreditsText), DisplayText, the gear
+│   │                  # (CoffeeText, ReceiptText, ReceiptPrinter, CreditRoll, CreditsText, CreditsCast), DisplayText, the gear
 │   │                  # pages (GearText, ColourWheel, BoardFit), the difficulties (DifficultyText, ChaseGaps), RescueText, GhostText,
 │   │                  # the wind's arrows (WindText). The snow bike's shop (BikeShopText)
 │   ├── Audio/         # AudioManager, GameAudioDirector (+ .Wildlife partial), ToyAudio
@@ -233,6 +233,7 @@ Key test files:
 - `IndoorTests.cs`, `IndoorChaseTests.cs` (Play Mode) - The camera, the walls and the rescue indoors; the Sasquatch, boulders and gusts staying out
 - `KeptRunRulesTests.cs`, `KeptRunOrderTests.cs`, `KeptSystemsLogicTests.cs`, `CutOffTextTests.cs`, `RunStatsCopyTests.cs`, `GhostRecorderRestoreTests.cs` (Edit Mode, engine-free), `KeptRunStoreTests.cs` (Edit Mode), `KeptRunTests.cs`, `KeptSystemsTests.cs`, `UiContinueTests.cs` (Play Mode) - A run that is cut off: which copy counts, that it counts once whatever write was lost, what everybody takes back up, and the title's CONTINUE row
 - `SaveMergeTests.cs`, `SaveTextTests.cs`, `AccountCopyTests.cs` (Edit Mode, engine-free), `AccountShelfTests.cs` (Edit Mode), `AccountSaveTests.cs` (Play Mode) - The account's copy: two saves added up in any order, a damaged or newer text, random devices with and without a connection, and a stand-in page
+- `CreditsCastTests.cs`, `CreditsCastStageTests.cs` (Play Mode) - The people on the credits: everybody is there with a line of their own, their words fit every version, their pictures freeze in sight / each rides in and freezes whole in the picture, textures are used again and let go
 - `CoffeeSaleTests.cs`, `SweatBonusTests.cs`, `FrameRateLimitTests.cs`, `UiDisplayPageTests.cs` (Play Mode) - A sale, its receipt and the coffee that ends the game; the 10 km bonus; the frame limit; the display page
 - `TownLayoutTests.cs`, `TrafficSimTests.cs`, `TownArtTests.cs`, `LiftLayoutTests.cs`, `LiftPathTests.cs`, `Slalom*Tests.cs` (Edit Mode, engine-free) - The town, its traffic, the lifts and the slalom: placement, budgets, scoring; `TownAlleyTests.cs`, `TownRoofTests.cs`, `CarDeckTests.cs`, `BarrelFireTests.cs` - The alleys, the way up to the roofs and over them, the cars' tops, the fires; `TownBuilderTests.cs`, `LiftBuildTests.cs` (Edit Mode), `TownDressingTests.cs`, `TownTrafficTests.cs`, `TownFiresTests.cs`, `RoofRideTests.cs`, `SlalomAndLiftTests.cs` (Play Mode) build and ride them. `RoofRideTests` lands on every kind of roof: a new one belongs in it
 - `FlipRulesTests.cs`, `LandingJudgeTests.cs`, `ComboRulesTests.cs`, `CarveRulesTests.cs`, `TakeoffRulesTests.cs`, `WipeoutRulesTests.cs`, `ChaseBalanceTests.cs` (Edit Mode, engine-free) - The riding, landing, crash and chase rules; `JumpRulesTests.cs`, `BounceRulesTests.cs`, `AirMercyTests.cs`, `LandingSettleTests.cs` the hop, the bounce and Easy; `WipeoutTests.cs`, `GamepadControlsTests.cs`, `DeepCarveTests.cs` and `HopAndEasyLandingTests.cs` (Play Mode) ride them
@@ -340,6 +341,8 @@ Tricks), which per-feature assemblies cannot express.
 | `RiderGearArt` | Engine-free outfits, one per `RiderLook` (the same names and order as `RiderSkinType`): body colours and gear models |
 | `RiderClothes` / `ClothesArt` / `ClothesPaint` | Engine-free jackets and pants of the Classic rider: which body parts a `RiderGarment` replaces / their shapes (at most 4,700 triangles for a jacket and pants together) / their patterns, a mask that is dyed with the two picked colours |
 | `RiderPreview` | The settings and gear pages' turntable of the chosen outfit (`PreviewView`: Rider, Board, Feet, Head, Face, Clothes, Bike; the close views show Classic for the Toy Soldier, and Clothes always does), rendered to a texture only while the page shows it; its stage is lit by its own lamps alone at any hour, with a key light that every quality level draws. For its draw it swaps the runs' ambient probe for a flat one of its own (`EnvironmentController.FlatProbe`) and then puts the world's back |
+| `StageLighting` | Plain class: the light of a small stage far under the world (key, rim, daylight fill) for its own camera's draws only; shared by `RiderPreview` and `CastStage` |
+| `CastStage` | Takes the snapshots of the credits' cast, one figure at a time, with a camera, bodies and textures of its own that go with it |
 | `FirstPersonCamera` | The rider's view: from their eyes, or the chase view behind them (the view key; kept in `GameSettings.ThirdPerson`); aiming narrows it, and in the chase view moves it over the right shoulder. `SetTowing` goes to the chase view for as long as a sled is behind the rider and leaves the saved setting alone; the view key still works. `SetStage` and `ClearStage` lend the camera to a scene of its own (the curling). The chase view leans with the slope of the line ridden (`ChaseSlope`), and its boom keeps out of the snow, trees, rocks and ramps. The look drifts back to straight ahead after `FirstPersonRecentreDelay` (1.5 s) without look input in first person, 1.2 s in the chase view and 0.5 s on touch, at the same rate, never while aiming (`LookYaw`, `SetLook`). The view widens with speed up to 180 km/h and no further, 82.5° (`SpeedFov`) |
 | `ProjectileThrower` / `ThrowTuning` | The rider's throwing arm (snowballs, or pellets in the toy soldier's colour that keep firing while held). A snowball leaves on the release (`ThrowCharge`: the button and THROW by how long they are held, full after 0.45 s; the trigger by its pull too), or by itself at full, from 17 to 38 m/s. A quick throw goes along the rider's travel to a mark by its strength (`QuickAim.SnowballMark`: 8 m ahead for a tap, 48 m for a full one at rest, further at speed; pellets `PelletMark`, 1 m over the snow), or the way the view looks once it is turned `QuickAim.LookAwayDegrees` (60°) away, and a cone along that line (10° and 1.5-8 m either side, 2-70 m, the Sasquatch to 120 m, and no further than 6 m past the mark for a weak throw) steers it onto a target, steady and led (`QuickAim`). An aimed throw goes through the middle of the screen, along the aim line when nothing in reach is there (`Ballistics.SolveAimed`, `LaunchAlong`; `SolveLaunch` keeps its 45° fallback for `ThrowAt`). Either leads the Sasquatch, an NPC rider or a running animal over the snow ahead (`Ballistics.LeadOverSnow`, which over a brow keeps the throw its own radius and `SnowClearanceMargin` above the snow). Throws leave in `LateUpdate`, after the rider and the view are placed, from the hand (in first person at least 0.6 m ahead of the eyes); `LastThrow` records the last (`ThrowKind`, `ThrowRecord`). Crosshair, a fixed pool of throws swept with sphere casts / its numbers |
 | `IShotTarget` / `IMovingTarget` / `ShotInfo` / `ToyEvents` | The toy-box contracts in `Toys/`: what a thing that reacts to hits implements, what a moving one adds so the aim leads it (its `Velocity`, how it goes on from where it is, and `GoesLikeABoard` for one the slope slows as it slows a board: the running bear), what a hit carries, and the static `Shouted` and `ShotLandedAt` events |
@@ -639,6 +642,13 @@ bubble or a commit message shown in the game. This file is the one place that ex
 - The receipt and the credits show what `RunStats` counted; the credits list the points source by
   source, with the streak and speed bonuses, down to the run's total. A new `ScoreSource` goes in with
   its name in `CreditsText.LabelOf` (`EndingTextTests` fails without one), or the sum does not add up.
+- The credits open with everybody on the slope (`CreditsCast`, one `CastMember` for each `NpcArchetype` and the
+  Sasquatch last): a card each, `BlockLines` of the roll apart, on lines `CreditsText` leaves empty. Where a card is on
+  the roll says how long ago its picture froze (`SecondsSinceFreeze`), and everything on it goes by that: the
+  ride in, the flash, the bubble, the epilogue. The caption must be one of their own `NpcLines`. The epilogues are
+  original, corny and kind, with no real names or film lines, and know nothing of the coffee.
+- `GameFlowUI.Cast.cs` builds the cards from `MenuLayout.BuildCastCard` under the credits' page the first time it
+  opens, and `CastStage` is made when the first picture is due and destroyed as the page closes.
 - `RunStats.CoinsHeld` is `CoinsCollected - CoinsSpent - CoinsSpentOnGear`. The HUD and the till use what is held; the
   coin bonus and the lifetime total go by what was collected, so a coffee never costs score. `RunStats.CoinsSpent` is
   the coffee's alone; what is bought elsewhere goes in `CoinsSpentOnGear` (see What Is Ridden).
@@ -1189,7 +1199,9 @@ Outfits and toy colours are saved by number, so their enums only grow at the END
    (`NpcLinesTests`)
 3. Dress it in `NpcArt.OutfitFor` with at most `NpcArt.MaxParts` (8) surfaces and 500-1,800 triangles,
    inside `NpcRider.BodyBounds` (`NpcArtTests`)
-4. How it rides a section of the high country is up to `NpcZones`, not the archetype
+4. Give it a caption (one of its own lines), a pose and an epilogue in `CreditsCast`, in the same place
+   (`CreditsCastTests`; `CreditsCastStageTests` fails if it does not fit its picture)
+5. How it rides a section of the high country is up to `NpcZones`, not the archetype
 
 ### Adding a Person or a Line for One
 1. A look is a row in `PersonLooks` (a shape, tones and who they are cast as); the palette has room for 32 rows

@@ -1,10 +1,12 @@
 using System.Collections;
+using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.TestTools;
 using UnityEngine.UI;
 using Shredsquatch.Core;
+using Shredsquatch.Npc;
 using Shredsquatch.UI;
 using Shredsquatch.UI.Layout;
 using Shredsquatch.Wildlife;
@@ -224,6 +226,72 @@ namespace Shredsquatch.Tests.PlayMode
             Click(MenuLayout.OverMenu);
             Assert.AreEqual(GameState.MainMenu, _gameManager.CurrentState);
             Assert.AreEqual(1, _runsRecorded, "and never saved again");
+        }
+
+        [UnityTest]
+        public IEnumerator TheCredits_BringBackTheSlopesPeople_AndLetThemGoAgain()
+        {
+            Has(100, 100.5f, CoffeeRules.FinishScore);
+            _gameManager.BuyCoffee();
+            yield return new WaitForSecondsRealtime(0.7f);
+            Click(MenuLayout.ReceiptContinue);
+            yield return new WaitForSecondsRealtime(0.5f);
+            Click(MenuLayout.ReceiptContinue);
+
+            Transform page = Node(MenuLayout.CreditsPage);
+            Transform card = page.Find("CastCard");
+            Assert.IsNotNull(card, "the first card");
+            Assert.AreEqual(CreditsCast.Count, Cards(page));
+            Assert.AreEqual(CreditsCast.Get(0).Name, Find(card, MenuLayout.CastName).GetComponent<Text>().text);
+            Assert.IsFalse(Find(card, MenuLayout.CastBubble).gameObject.activeSelf, "nothing said before the picture");
+
+            // In the picture, and then their line and what became of them
+            RawImage picture = Find(card, MenuLayout.CastPicture).GetComponentInChildren<RawImage>(true);
+            var tale = Find(card, MenuLayout.CastEpilogue).GetComponent<CanvasGroup>();
+            float until = Time.realtimeSinceStartup + 20f;
+            while (tale.alpha < 1f && Time.realtimeSinceStartup < until) yield return null;
+            Assert.AreEqual(1f, tale.alpha);
+            Assert.IsTrue(picture.enabled);
+            Assert.IsNotNull(picture.texture);
+            Assert.IsTrue(Find(card, MenuLayout.CastBubble).gameObject.activeInHierarchy);
+            Assert.AreEqual(CreditsCast.Get(0).Caption, Find(card, MenuLayout.CastCaption).GetComponent<Text>().text);
+            Assert.IsNotNull(Object.FindAnyObjectByType<CastStage>());
+
+            // A card that comes back into sight (a turned phone sees more of the roll) has its picture taken again
+            var update = typeof(GameFlowUI).GetMethod("UpdateCast", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.IsNotNull(update);
+            update.Invoke(_menus, new object[] { -100f });
+            Assert.IsFalse(picture.enabled, "out of sight");
+            Assert.IsTrue(picture.texture == null);
+            update.Invoke(_menus, new object[] { 100f });
+            Assert.IsTrue(picture.enabled, "back again");
+            Assert.IsNotNull(picture.texture);
+            yield return null;
+
+            // Past them all, the pictures are let go; on the results the stage is gone
+            Click(MenuLayout.CreditsSkip);
+            yield return null;
+            Assert.IsFalse(picture.enabled);
+            Assert.IsTrue(picture.texture == null);
+            yield return new WaitForSecondsRealtime(0.5f);
+            Click(MenuLayout.CreditsSkip);
+            yield return null;
+            Assert.IsTrue(IsUp(MenuLayout.OverAgain));
+            Assert.IsNull(Object.FindAnyObjectByType<CastStage>());
+        }
+
+        private static int Cards(Transform page)
+        {
+            int cards = 0;
+            foreach (Transform child in page) if (child.name == "CastCard") cards++;
+            return cards;
+        }
+
+        private static Transform Find(Transform card, string id)
+        {
+            foreach (Transform child in card.GetComponentsInChildren<Transform>(true)) if (child.name == id) return child;
+            Assert.Fail("no " + id);
+            return null;
         }
 
         [UnityTest]
