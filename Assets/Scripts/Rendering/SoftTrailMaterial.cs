@@ -15,8 +15,9 @@ namespace Shredsquatch.Rendering
 
         /// <summary>
         /// Draw order: over the marks in the snow (SnowTrackSystem.RenderQueue) and under the falling
-        /// snow (3000). The dust veils the trail.
+        /// snow (3000). The dust veils the trail, and both lie over the fog in the hollows.
         /// </summary>
+        public const int FogQueue = 2994;
         public const int TrailQueue = 2995;
         public const int DustQueue = 2996;
 
