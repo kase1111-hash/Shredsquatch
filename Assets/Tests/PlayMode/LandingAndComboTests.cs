@@ -225,11 +225,11 @@ namespace Shredsquatch.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator ARodeoOnE_IsABacksideRodeo540_AndLandsSwitch()
+        public IEnumerator ARodeoOnE_IsABacksideRodeo360_AndLandsAsItLeft()
         {
             yield return Ready();
 
-            _physics.ApplyJumpForce(14.5f);   // about 1.4 s of air: a turn takes 1.25 s
+            _physics.ApplyJumpForce(17f);   // about 1.7 s of air: a turn takes 1.55 s
             yield return Until(() => _tricks.IsAirborne, 0.2f);
             Assert.IsTrue(_tricks.IsAirborne, "a launch is trick air at once");
             Press(_keyboard[Key.E], queueEventOnly: true);
@@ -237,14 +237,40 @@ namespace Shredsquatch.Tests.PlayMode
             Assert.IsTrue(_tricks.IsRodeo, "E in the air rodeos");
             Assert.IsTrue(_tricks.IsFlipping);
             Release(_keyboard[Key.E], queueEventOnly: true);
+
+            // The stick adds nothing to it
+            Press(_keyboard.dKey, queueEventOnly: true);
+            yield return Frames(30);
+            Assert.AreEqual(0f, _tricks.SpinRate, "the rodeo has a yaw of its own");
+            Release(_keyboard.dKey, queueEventOnly: true);
             yield return Until(() => _physics.IsGrounded, 2f);
             yield return Frames(2);
 
             Assert.AreEqual(1, _landings, "one landing");
-            Assert.AreEqual("Backside Rodeo 540", _trickName);
+            Assert.AreEqual("Backside Rodeo 360", _trickName);
             Assert.AreEqual(LandingGrade.Stomp, _landing.Grade, "it finishes upright on a whole half turn");
-            Assert.AreEqual(9500, _trickPoints, "(3000 + 500 a half turn) x 2 as a flip with a spin, x 1.25 + 750");
-            Assert.IsTrue(_physics.RidingSwitch, "three half turns land switch");
+            Assert.AreEqual(9500, _trickPoints, "(2000 + 750 a half turn) x 2 as a flip with a spin, x 1.25 + 750");
+            Assert.IsFalse(_physics.RidingSwitch, "a whole turn lands as it left");
+        }
+
+        [UnityTest]
+        public IEnumerator ARodeoWithNoTimeToSpare_IsHurriedHomeNearTheSnow()
+        {
+            yield return Ready();
+
+            _physics.ApplyJumpForce(14f);   // about 1.4 s of air: at its own rate a rodeo would come down 40 degrees short
+            yield return Until(() => _tricks.IsAirborne, 0.2f);
+            Assert.IsTrue(_tricks.IsAirborne, "a launch is trick air at once");
+            Press(_keyboard[Key.E], queueEventOnly: true);
+            yield return Frames(6);
+            Release(_keyboard[Key.E], queueEventOnly: true);
+            yield return Until(() => _physics.IsGrounded, 2f);
+            yield return Frames(2);
+
+            Assert.AreEqual(1, _landings, "one landing");
+            Assert.AreEqual("Backside Rodeo 360", _trickName);
+            Assert.Less(_landing.TiltError, LandingJudge.CleanLimit, "round in time");
+            Assert.Less(_landing.YawError, LandingJudge.CleanLimit, "and square");
         }
 
         [UnityTest]

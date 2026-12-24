@@ -8,7 +8,8 @@ namespace Shredsquatch.Tests.Editor
     /// <summary>
     /// Flips and rodeos anywhere in the air (FlipRules, batch 8): a held push turns at the flip rate after
     /// a short ease-in, a release finishes to the next upright and stops, every whole turn counts, and a
-    /// rodeo is a back flip with 540 of yaw to each flip that also finishes on a whole half turn.
+    /// rodeo is a slower back flip with 360 of yaw to each flip that also finishes on a whole half turn, and
+    /// is hurried just enough near the snow.
     /// </summary>
     [TestFixture]
     public class FlipRulesTests
@@ -136,37 +137,126 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
-        public void ARodeoTap_IsABacksideRodeo540()
+        public void ARodeoTap_IsABacksideRodeo360()
         {
             var s = new FlipState();
-            float yaw = Run(ref s, 0, 1, 1, 76);
+            float yaw = Run(ref s, 0, 1, 1, 94);      // 1.55 s
             Assert.That(s.Phase, Is.EqualTo(FlipPhase.Upright));
             Assert.That(s.Pitch, Is.EqualTo(-360f), "a back flip");
-            Assert.That(yaw, Is.EqualTo(540f).Within(1e-3f), "with 540 of yaw");
+            Assert.That(yaw, Is.EqualTo(360f).Within(1e-3f), "with a whole turn of yaw");
             int flips = FlipRules.Flips(s.Pitch), half = FlipRules.HalfTurns(yaw);
-            Assert.That(FlipRules.RodeoName(flips, s.RodeoSide, half), Is.EqualTo("Backside Rodeo 540"));
+            Assert.That(FlipRules.RodeoName(flips, s.RodeoSide, half), Is.EqualTo("Backside Rodeo 360"));
             Assert.That(FlipRules.RodeoPoints(flips, half), Is.EqualTo(3500));
         }
 
         [Test]
-        public void ARodeoHeldPastAFlip_IsADouble1080_OnTheLeftFrontside()
+        public void ARodeoHeldPastAFlip_IsADouble720_OnTheLeftFrontside()
         {
             var s = new FlipState();
-            float yaw = Run(ref s, 0, -1, 78, 170);
+            float yaw = Run(ref s, 0, -1, 98, 190);
             Assert.That(s.Pitch, Is.EqualTo(-720f));
-            Assert.That(yaw, Is.EqualTo(-1080f).Within(1e-3f));
-            Assert.That(FlipRules.RodeoName(2, s.RodeoSide, FlipRules.HalfTurns(yaw)), Is.EqualTo("Double Frontside Rodeo 1080"));
-            Assert.That(FlipRules.RodeoPoints(2, 6), Is.EqualTo(8000));
+            Assert.That(yaw, Is.EqualTo(-720f).Within(1e-3f));
+            Assert.That(FlipRules.RodeoName(2, s.RodeoSide, FlipRules.HalfTurns(yaw)), Is.EqualTo("Double Frontside Rodeo 720"));
+            Assert.That(FlipRules.RodeoPoints(2, 4), Is.EqualTo(8000));
         }
 
         [Test]
-        public void TheStickAddsToARodeo_AndItStillFinishesOnAHalfTurn()
+        public void ARodeo_TurnsAThirdSlowerThanItDid_AndNoFasterThanAFlipAboutEitherAxis()
         {
-            foreach (float stick in new[] { 6f, -6f, 3f })
-            foreach (int hold in new[] { 15, 30, 42 })
+            foreach (float rate in new[] { FlipRules.FlipRate, FlipRules.FlipRate * RideProfile.SnowBike.FlipShare })
+            foreach (int hold in new[] { 1, 6, 20, 60, 78 })
             {
                 var s = new FlipState();
-                float yaw = Run(ref s, 0, -1, hold, 120, stick);
+                float yaw = 0f, pitch = 0f;
+                for (int i = 0; i < 94; i++)
+                {
+                    float turned = FlipRules.Step(ref s, 0, i < hold ? 1 : 0, yaw, Dt, rate);
+                    yaw += turned;
+                    Assert.That(System.Math.Abs(turned) / Dt, Is.LessThanOrEqualTo(FlipRules.RodeoRate + 0.5f), "yaw at frame " + i);
+                    Assert.That(System.Math.Abs(s.Pitch - pitch) / Dt, Is.LessThanOrEqualTo(FlipRules.RodeoRate + 0.5f), "pitch at frame " + i);
+                    pitch = s.Pitch;
+                }
+                Assert.That(s.Phase, Is.EqualTo(FlipPhase.Upright), $"held {hold} frames: 1.55 s all the same");
+                Assert.That(yaw, Is.EqualTo(360f).Within(1e-3f));
+            }
+
+            // Both axes together: 541 before
+            double both = System.Math.Sqrt(1 + FlipRules.RodeoYawShare * FlipRules.RodeoYawShare) * FlipRules.RodeoRate;
+            Assert.That(both, Is.InRange(330, 345));
+
+            var flip = new FlipState { Direction = -1, Phase = FlipPhase.Driving };
+            Assert.That(FlipRules.RateOf(flip, 260f), Is.EqualTo(260f), "a flip turns as it is told");
+            Assert.That(FlipRules.RateOf(flip, 300f, 0.3f), Is.EqualTo(300f), "whatever is under it");
+        }
+
+        // An air of so many seconds with a rodeo begun after start seconds, a bumper held for hold frames:
+        // how it comes down. The rider is told the time to the snow as TrickController is, or never
+        private static LandingGrade Land(float air, float start, int hold, float flipRate, bool helped, out float fastest)
+        {
+            var s = new FlipState();
+            float yaw = 0f, before = 0f;
+            fastest = 0f;
+            int first = (int)System.Math.Round(start / Dt);
+            for (int i = first; i * Dt < air; i++)
+            {
+                float left = air - i * Dt;
+                yaw += FlipRules.Step(ref s, 0, i - first < hold ? 1 : 0, yaw, Dt, flipRate, helped && left <= FlipRules.HurryWithin ? left : float.PositiveInfinity);
+                fastest = System.Math.Max(fastest, System.Math.Abs(s.Pitch - before) / Dt);
+                before = s.Pitch;
+            }
+            return LandingJudge.Grade(LandingJudge.YawError(yaw), LandingJudge.TiltError(s.Pitch), true);
+        }
+
+        // Seconds of a full jump over a slope at a speed (jumps leave level): 2 (vy + grade v) / g
+        private static float FullJump(float grade, float kmh, float share = 1f)
+        {
+            const float g = 20f;
+            return 2f * ((float)System.Math.Sqrt(2f * g * JumpRules.FullHeight * share) + grade * kmh / 3.6f) / g;
+        }
+
+        [Test]
+        public void ARodeoBegunEarlyInAFullJump_ComesRoundInTime()
+        {
+            foreach (int hold in new[] { 1, 20, 200 })
+            {
+                foreach (float start in new[] { 0.05f, 0.1f, 0.15f, 0.2f })
+                {
+                    LandingGrade grade = Land(FullJump(0.23f, 60f), start, hold, FlipRules.FlipRate, true, out float fastest);
+                    Assert.That(grade, Is.LessThanOrEqualTo(LandingGrade.Stomp), $"main slope at 60 km/h, begun at {start}, held {hold}");
+                    Assert.That(fastest, Is.LessThanOrEqualTo(FlipRules.FlipRate + 0.5f), "and never faster than a flip");
+                }
+                Assert.That(Land(FullJump(0.23f, 80f), 0.3f, hold, FlipRules.FlipRate, true, out _), Is.LessThanOrEqualTo(LandingGrade.Stomp), "with 80 there is more time");
+                Assert.That(Land(FullJump(0.15f, 60f), 0.1f, hold, FlipRules.FlipRate, true, out _), Is.LessThanOrEqualTo(LandingGrade.Stomp), "on the bunny slope only at once");
+                Assert.That(Land(FullJump(0.23f, 60f, RideProfile.SnowBike.JumpShare), 0.1f, hold, 260f, true, out _), Is.LessThanOrEqualTo(LandingGrade.Stomp), "on the bike");
+            }
+
+            Assert.That(Land(FullJump(0.23f, 60f), 0.15f, 1, FlipRules.FlipRate, false, out _), Is.GreaterThan(LandingGrade.Stomp), "what the help is for");
+            Assert.That(Land(FullJump(0.23f, 60f), 0.6f, 1, FlipRules.FlipRate, true, out _), Is.EqualTo(LandingGrade.Crash), "far too late is still too late");
+        }
+
+        [Test]
+        public void WithTimeToSpare_ARodeoIsNotHurried()
+        {
+            Land(1.9f, 0.1f, 1, FlipRules.FlipRate, true, out float fastest);
+            Assert.That(fastest, Is.LessThanOrEqualTo(FlipRules.RodeoRate + 0.5f));
+
+            // Just past upright with the snow close: no racing into a second turn that cannot be made
+            var held = new FlipState { Phase = FlipPhase.Driving, Direction = -1, RodeoSide = 1, Pitch = -362f };
+            Assert.That(FlipRules.RateOf(held, FlipRules.FlipRate, 0.3f), Is.EqualTo(FlipRules.RodeoRate));
+            held.Pitch = -500f;
+            Assert.That(FlipRules.RateOf(held, FlipRules.FlipRate, 0.75f), Is.EqualTo(FlipRules.FlipRate), "one that can be made");
+            held.Pitch = -360f;
+            Assert.That(FlipRules.RateOf(held, FlipRules.FlipRate, 0.75f), Is.EqualTo(FlipRules.RodeoRate));
+        }
+
+        [Test]
+        public void ARodeo_FinishesOnAHalfTurn_WhateverSpinCameWithIt()
+        {
+            foreach (float stick in new[] { 6f, -6f, 3f })
+            foreach (int hold in new[] { 15, 30, 42, 60 })
+            {
+                var s = new FlipState();
+                float yaw = Run(ref s, 0, -1, hold, 150, stick);
                 Assert.That(s.Phase, Is.EqualTo(FlipPhase.Upright), $"stick {stick} hold {hold}");
                 Assert.That(LandingJudge.YawError(yaw), Is.LessThan(1e-3f), $"stick {stick} hold {hold}: on a whole half turn");
                 Assert.That(FlipRules.Flips(s.Pitch), Is.EqualTo(1));
