@@ -85,6 +85,10 @@ namespace Shredsquatch.Audio
         private readonly AudioClip[] _clips = new AudioClip[SoundSynth.Count];
         private readonly AudioClip[] _musicClips = new AudioClip[MusicTrackCount];
 
+        // One that cannot be made is passed over, not the end of the coroutine that makes the rest
+        private readonly SynthGuard _clipGuard = new SynthGuard(SoundSynth.Count, Debug.LogWarning);
+        private readonly SynthGuard _musicGuard = new SynthGuard(MusicTrackCount, Debug.LogWarning);
+
         private AudioSource _sfx;       // gameplay one-shots
         private AudioSource _ui;        // menu one-shots
         private AudioSource _voice;     // the rider's mouth: one line at a time
@@ -112,7 +116,7 @@ namespace Shredsquatch.Audio
         private float _musicDuck = 1f;
         private float _musicDuckTarget = 1f;
 
-        /// <summary>True once every clip has been synthesized.</summary>
+        /// <summary>True once every clip has been synthesized (or given up on: SynthGuard).</summary>
         public bool IsFullyGenerated { get; private set; }
 
         private void Awake()
@@ -269,9 +273,10 @@ namespace Shredsquatch.Audio
             yield return GenerateMusic(MusicTrack.Chase, watch);
 
             // Last the dusk's and the night's tracks, 6 and 10 km into a run at the soonest (and
-            // any other track not made yet), in MusicTrack order
-            for (int i = 0; i < MusicTrackCount; i++)
+            // any other track not made yet), in MusicTrack order; then once more, for one that failed
+            for (int n = 0; n < SynthGuard.MostTries * MusicTrackCount; n++)
             {
+                int i = n % MusicTrackCount;
                 if (_musicClips[i] == null) yield return GenerateMusic((MusicTrack)i, watch);
             }
 
@@ -288,8 +293,17 @@ namespace Shredsquatch.Audio
 
         private IEnumerator GenerateMusic(MusicTrack track, Stopwatch watch)
         {
-            var renderer = new MusicRenderer(track);
-            while (!renderer.Step(4))
+            MusicRenderer renderer = null;
+            string clipName = "Music_" + track;
+            System.Func<bool> work = () =>
+            {
+                renderer ??= new MusicRenderer(track);
+                if (!renderer.Step(4)) return false;
+                _musicClips[(int)track] = CreateClip(clipName, renderer.Samples, MusicRenderer.SampleRate);
+                return true;
+            };
+
+            while (_musicGuard.Run((int)track, clipName, work, out bool finished) && !finished)
             {
                 if (OverBudget(watch))
                 {
@@ -298,7 +312,6 @@ namespace Shredsquatch.Audio
                 }
             }
 
-            _musicClips[(int)track] = CreateClip("Music_" + track, renderer.Samples, MusicRenderer.SampleRate);
             yield return null;
             watch.Restart();
         }
@@ -376,17 +389,24 @@ namespace Shredsquatch.Audio
             }
         }
 
-        /// <summary>The clip for a sound, synthesizing it now if the background pass hasn't reached it.</summary>
+        /// <summary>The clip for a sound, synthesizing it now if the background pass hasn't reached it. Null if it cannot be made.</summary>
         public AudioClip EnsureClip(SoundId id)
         {
             int index = (int)id;
             if (index < 0 || index >= _clips.Length) return null;
 
-            if (_clips[index] == null)
-            {
-                _clips[index] = CreateClip(id.ToString(), SoundSynth.Render(id), SoundSynth.SampleRate);
-            }
+            if (_clips[index] == null && _clipGuard.Allows(index)) MakeClip(id);
             return _clips[index];
+        }
+
+        // Apart from EnsureClip, whose every call would otherwise pay for the closure
+        private void MakeClip(SoundId id)
+        {
+            _clipGuard.Run((int)id, id.ToString(), () =>
+            {
+                _clips[(int)id] = CreateClip(id.ToString(), SoundSynth.Render(id), SoundSynth.SampleRate);
+                return true;
+            }, out _);
         }
 
         private static AudioClip CreateClip(string clipName, float[] samples, int sampleRate)
