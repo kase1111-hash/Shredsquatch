@@ -216,6 +216,77 @@ namespace Shredsquatch.Core
         /// <summary>How many times one source has paid in this run.</summary>
         public int TimesFrom(ScoreSource source) => _times[(int)source];
 
+        /// <summary>
+        /// Become the same as another run's stats, sources and all. RunStatsCopyTests fills every field, so one
+        /// that is added and forgotten here is found there.
+        /// </summary>
+        public void CopyFrom(RunStats other)
+        {
+            if (other == null || other == this) return;
+            Distance = other.Distance;
+            TrickCount = other.TrickCount;
+            TrickScore = other.TrickScore;
+            MaxSpeed = other.MaxSpeed;
+            MaxCombo = other.MaxCombo;
+            CoinsCollected = other.CoinsCollected;
+            RunSeconds = other.RunSeconds;
+            Wipeouts = other.Wipeouts;
+            CleanSince = other.CleanSince;
+            BestCleanStretch = other.BestCleanStretch;
+            TargetsHit = other.TargetsHit;
+            TargetPoints = other.TargetPoints;
+            CoinsSpent = other.CoinsSpent;
+            CoinsSpentOnGear = other.CoinsSpentOnGear;
+            BikePrice = other.BikePrice;
+            Coffees = other.Coffees;
+            Throws = other.Throws;
+            Hits = other.Hits;
+            BestAir = other.BestAir;
+            Grabs = other.Grabs;
+            BestTrick = other.BestTrick;
+            Grinds = other.Grinds;
+            GrindMetres = other.GrindMetres;
+            LongestGrind = other.LongestGrind;
+            NearMisses = other.NearMisses;
+            Slaloms = other.Slaloms;
+            CleanSlaloms = other.CleanSlaloms;
+            Flocks = other.Flocks;
+            Herds = other.Herds;
+            Foxes = other.Foxes;
+            Powerups = other.Powerups;
+            Rescued = other.Rescued;
+            RescueScore = other.RescueScore;
+            Towing = other.Towing;
+            RescueMetresLeft = other.RescueMetresLeft;
+            CurlingGames = other.CurlingGames;
+            CurlingWins = other.CurlingWins;
+            SetSources(other._points, other._times);
+        }
+
+        /// <summary>The points and the counts of every source, by number, in arrays of their own: for a run that is written down.</summary>
+        public void CopySources(out int[] points, out int[] times)
+        {
+            points = (int[])_points.Clone();
+            times = (int[])_times.Clone();
+        }
+
+        /// <summary>
+        /// Put back what CopySources gave. An array of another length was written before a source was added (or
+        /// after): what is missing is 0, what there is no room for is left out. The trick score is not touched.
+        /// </summary>
+        public void SetSources(int[] points, int[] times)
+        {
+            Fill(_points, points);
+            Fill(_times, times);
+        }
+
+        private static void Fill(int[] into, int[] from)
+        {
+            int count = from != null ? System.Math.Min(from.Length, into.Length) : 0;
+            if (count > 0) System.Array.Copy(from, into, count);
+            System.Array.Clear(into, count, into.Length - count);
+        }
+
         /// <summary>The source a target's points are kept under.</summary>
         public static ScoreSource SourceOf(ScoreTargetKind kind) => ScoreSource.Snowman + (int)kind;
 

@@ -48,6 +48,9 @@ namespace Shredsquatch.Player
         private const float MostCarried = 6f;
         private const float AnyDistance = float.MaxValue;
 
+        // Further down the mountain than this from the last open snow (m), a kept run is not taken back to it
+        private const float LongWithoutOpenSnow = 100f;
+
         // Metres ahead at least, when the last rescue did not get the rider going
         private const float RescueFurther = 12f;
 
@@ -455,6 +458,22 @@ namespace Shredsquatch.Player
                 return true;
             }
             return OpenSnow.TryFind(_physics, from, transform, _overlap, _trees, radius, skin, out feet);
+        }
+
+        /// <summary>
+        /// Where a run that is kept should be ridden on from (world): the last open snow ridden over. Where there
+        /// is none for a long way (down the middle of the town's street), the snow the rider is on now: open snow
+        /// is looked for near it when it comes to that. False when there is neither.
+        /// </summary>
+        public bool TryPlaceToRideOnFrom(out Vector3 at)
+        {
+            at = _lastOpenSnow;
+            Vector3 here = transform.position;
+            if (_hasOpenSnow && here.z - _lastOpenSnow.z < LongWithoutOpenSnow) return true;
+            if (_physics == null || !_physics.IsGrounded || !_physics.GroundIsTerrain || _physics.InCrevasse) return _hasOpenSnow;
+            if (IndoorZone.Current != null || (_crashHandler != null && _crashHandler.IsDown)) return _hasOpenSnow;
+            at = here;
+            return true;
         }
 
         /// <summary>Every RiderRelocation.SafeEvery seconds of riding on open snow, remember where (StandOnOpenSnow's fallback).</summary>

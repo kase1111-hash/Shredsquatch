@@ -25,7 +25,9 @@ namespace Shredsquatch.Core
         /// <summary>The course it was ridden on. On another one the place means nothing, so the run is only banked.</summary>
         public int Seed;
 
-        /// <summary>The run is lost already (falling down a crevasse, a patient hurt): it can only be banked, as EndReason.</summary>
+        /// <summary>
+        /// The run is lost already (falling down a crevasse, a patient hurt) or over: it can only be banked, as EndReason.
+        /// </summary>
         public bool Over;
         public RunEndReason EndReason = RunEndReason.Quit;
 
@@ -37,6 +39,7 @@ namespace Shredsquatch.Core
         /// <summary>How far the run had come (m), which can be a little further than that place.</summary>
         public double Metres;
 
+        /// <summary>A copy: whoever puts a part in can change it without changing the run being ridden.</summary>
         public RunStats Stats = new RunStats();
 
         /// <summary>The run's points and counts by ScoreSource, which RunStats keeps to itself.</summary>
