@@ -26,9 +26,6 @@ namespace Shredsquatch.Tests.Editor
         // What differs on Easy alone, by design
         private static readonly HashSet<string> EasyAlone = new HashSet<string> { "Difficulties.TricksCannotWreck", "GrindTilt.Applies" };
 
-        // The rails' feel is told apart by the rails' own tests
-        private static readonly HashSet<string> TheirOwnTests = new HashSet<string> { "GrindTilt.FeelOf" };
-
         /// <summary>From Normal on each is harder than the one before in all of these, and Easy is in none of them harder than Normal.</summary>
         [Test]
         public void EachIsHarderThanTheOneBefore_Everywhere()
@@ -89,7 +86,7 @@ namespace Shredsquatch.Tests.Editor
                     if (takes.Length != 1 || takes[0].ParameterType != typeof(Difficulty) || method.ReturnType == typeof(void)) continue;
                     if (method.Name.StartsWith("<", StringComparison.Ordinal)) continue;     // a lambda or a local function
                     string name = type.Name + "." + method.Name;
-                    if (EasyAlone.Contains(name) || TheirOwnTests.Contains(name)) continue;
+                    if (EasyAlone.Contains(name)) continue;
 
                     asked++;
                     object normal = method.Invoke(null, new object[] { Difficulty.Normal });
@@ -140,7 +137,6 @@ namespace Shredsquatch.Tests.Editor
                 string code = File.ReadAllText(file);
                 if (!code.Contains("Difficulty.Hard")) continue;
                 looked++;
-                if (Path.GetFileName(file) == "GrindTilt.cs") continue;     // TheirOwnTests
                 Assert.IsTrue(code.Contains("Difficulty.Extreme") || code.Contains("IsHardOrMore"), Path.GetFileName(file) + " stops at Hard");
             }
             Assert.GreaterOrEqual(looked, 12);
