@@ -386,9 +386,10 @@ namespace Shredsquatch.UI.Layout
         /// </summary>
         private static void PlaceWidePhone(UiScreen s)
         {
-            // Top left: the distance (54 units already) over its best, then the mode
+            // Top left: the distance (54 units already) over its best, then the mode, as wide as
+            // "AVALANCHE EXTREME" and the storm's name with its arrows need
             s.Move(Best, UiPlace.TopLeft(20f, 72f, 310f, 36f)).Sized(31);
-            s.Move(ModeLabel, UiPlace.TopLeft(28f, 138f, 340f, 36f)).Sized(31);
+            s.Move(ModeLabel, UiPlace.TopLeft(28f, 138f, 390f, 36f)).Sized(31);
 
             // Top right: the panel grows to the left so the coins and the caption keep one line
             s.Move("scorePanel", UiPlace.TopRight(24f, 20f, 500f, 112f));
@@ -464,7 +465,8 @@ namespace Shredsquatch.UI.Layout
         /// The portrait HUD on a phone: canvases 900 to 1610 wide, drawn at a third of a CSS px a
         /// unit on the smallest listed phones, so every text is 30 units or more. The top row
         /// shares its 900 units between a narrower distance and score and a wider speed panel,
-        /// whose tag gets a line under the bar; the powerups climb to just under the mode, the
+        /// whose tag gets a line under the number and its unit; the mode's line and the powerups
+        /// climb to just under the panels and pass below the speed's, the
         /// toast (title and name each on two lines) goes to the right lane under VIEW and PAUSE,
         /// both hazard warnings under them, and the column over the sightline closes up a size
         /// down, with a slimmer chase panel on top, so it passes the lanes on squatter canvases.
@@ -475,13 +477,15 @@ namespace Shredsquatch.UI.Layout
             s.Move("distancePanel", UiPlace.TopLeft(24f, 20f, 300f, 112f));
             s.Move(Distance, UiPlace.TopLeft(14f, 6f, 278f, 64f));
             s.Move(Best, UiPlace.TopLeft(16f, 72f, 276f, 36f)).Sized(31);
-            s.Move(ModeLabel, UiPlace.TopLeft(24f, 136f, 316f, 36f)).Sized(31);
+            s.Move(ModeLabel, UiPlace.TopLeft(24f, 136f, 424f, 36f)).Sized(31);
 
-            // The speed panel stops above the powerups (176 down), which pass under it at 900 wide
-            s.Move("speedPanel", UiPlace.TopCenter(0f, 20f, 220f, 154f));
-            s.Move("speedUnit", UiPlace.TopStretch(8f, 64f, 36f)).Sized(31);
-            s.Move(SpeedBar, UiPlace.TopStretch(18f, 103f, 8f));
-            s.Move(GoldSkis, UiPlace.TopStretch(8f, 114f, 36f)).Sized(31);
+            // The speed panel is no taller than the distance's: the unit stands beside the number, on its
+            // baseline, so that the mode's long line (136 down) passes under it at 900 wide
+            s.Move("speedPanel", UiPlace.TopCenter(0f, 20f, 220f, 112f));
+            s.Move(Speed, UiPlace.TopLeft(8f, 1f, 116f, 63f)).Aligned(UiAlign.Right);
+            s.Move("speedUnit", UiPlace.TopRight(10f, 23f, 80f, 36f)).Sized(31).Aligned(UiAlign.Left);
+            s.Move(GoldSkis, UiPlace.TopStretch(8f, 64f, 36f)).Sized(31);
+            s.Move(SpeedBar, UiPlace.TopStretch(18f, 101f, 7f));
 
             // The caption over the score over the coins; VIEW and PAUSE hang from 148 down
             s.Move("scorePanel", UiPlace.TopRight(24f, 20f, 300f, 128f));

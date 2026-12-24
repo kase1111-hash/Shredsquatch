@@ -66,7 +66,7 @@ namespace Shredsquatch.Sasquatch
         private int _groundMask;
 
         // A snowball or a pellet in the face dazes it for a moment (then it shrugs hits off for a while)
-        private readonly StunWindow _stun = new StunWindow(Constants.Targets.StunImmunitySeconds);
+        private StunWindow _stun = new StunWindow(ChaseTuning.Normal.StunRest);   // a run's own (Reset)
         private Vector3 _velocity;
 
         private const float StunSpeedKept = 0.2f;   // knocked off its stride at once...
@@ -273,7 +273,7 @@ namespace Shredsquatch.Sasquatch
         {
             if (_hasSpawned || _lodge.Held || Player.IndoorZone.Current != null) return;
 
-            if (distanceKm >= ChaseRules.SpawnKm)
+            if (distanceKm >= _tuning.SpawnKm)
             {
                 if (_player == null) return;
 
@@ -669,6 +669,9 @@ namespace Shredsquatch.Sasquatch
         /// <summary>True while it is dazed by a hit and has stopped chasing.</summary>
         public bool IsStunned => _stun.IsStunned;
 
+        /// <summary>How long a snowball dazes it on this run's difficulty (s): what a throw gives Stun.</summary>
+        public float StunSeconds => _tuning.StunSeconds;
+
         /// <summary>
         /// Daze it for a moment after a snowball or pellet hit. Returns true when the hit dazed it
         /// (it is chasing and neither dazed already nor in the immunity window after a daze);
@@ -693,7 +696,6 @@ namespace Shredsquatch.Sasquatch
             _isRepelled = false;
             _currentSpeed = 0f;
             _velocity = Vector3.zero;
-            _stun.Reset();
             _stuck.Restart();
             _leap.Reset();
             _gap = 0f;
@@ -706,6 +708,7 @@ namespace Shredsquatch.Sasquatch
             _tuning = ChaseTuning.For(GameManager.Instance != null ? GameManager.Instance.CurrentDifficulty : Difficulty.Normal);
             _cycle = new ChaseCycle(_seed, _tuning);
             _lodge = new LodgeVisit(_tuning);
+            _stun = new StunWindow(_tuning.StunRest);
             _currentDistance = float.MaxValue;   // nowhere near, until it spawns again
             gameObject.SetActive(false);
         }

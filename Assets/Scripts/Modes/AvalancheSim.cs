@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Shredsquatch.Core;
 
 namespace Shredsquatch.Modes
 {
@@ -83,6 +84,9 @@ namespace Shredsquatch.Modes
         public const float AimSpread = 5f;              // m of scatter around where the rider is heading
         public const float LeadFactor = 0.6f;           // how much of the rider's sideways drift is anticipated
 
+        /// <summary>On Extreme the waves come this much of the time after one another that they do elsewhere.</summary>
+        public const float ExtremeInterval = 0.75f;
+
         private readonly List<Boulder> _boulders = new List<Boulder>();
         private readonly List<BoulderEvent> _events = new List<BoulderEvent>();
         private readonly List<int> _spawned = new List<int>();
@@ -92,6 +96,7 @@ namespace Shredsquatch.Modes
         private float _nextWaveIn;
         private bool _started;
         private int _nextId;
+        private float _intervalScale = 1f;
 
         public AvalancheSim(int seed)
         {
@@ -151,6 +156,12 @@ namespace Shredsquatch.Modes
             _nextId = 1;
         }
 
+        /// <summary>A run's difficulty: the same on all but Extreme, where the waves come sooner. Reset keeps it.</summary>
+        public void SetDifficulty(Difficulty difficulty)
+        {
+            _intervalScale = difficulty == Core.Difficulty.Extreme ? ExtremeInterval : 1f;
+        }
+
         /// <summary>
         /// The rider is in a building: every boulder out is gone, with nothing to pay, and the clock of
         /// the next wave stands still until Step is called again.
@@ -196,7 +207,7 @@ namespace Shredsquatch.Modes
                     if (_boulders.Count + MaxWaveSize <= MaxActive)
                     {
                         SpawnWave(rider, distanceKm);
-                        _nextWaveIn = WaveInterval(distanceKm) + Range(-IntervalJitter, IntervalJitter);
+                        _nextWaveIn = WaveInterval(distanceKm) * _intervalScale + Range(-IntervalJitter, IntervalJitter);
                     }
                     else
                     {

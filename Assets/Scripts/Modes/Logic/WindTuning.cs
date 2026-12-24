@@ -24,6 +24,9 @@ namespace Shredsquatch.Modes
         /// <summary>A gale: more than half the steering goes on it at the height of a gust.</summary>
         public static readonly WindTuning Hard = new WindTuning(3.5f, 10f, 0.30f, 0.60f, 50f);
 
+        /// <summary>The worst there is that a board can still be steered round a tree in, either way.</summary>
+        public static readonly WindTuning Extreme = new WindTuning(4.2f, 11.5f, 0.32f, 0.64f, 58f);
+
         /// <summary>m/s sideways of the wind that never stops, and at the height of the strongest gust.</summary>
         public readonly float SteadyPush;
         public readonly float GustPush;
@@ -52,6 +55,7 @@ namespace Shredsquatch.Modes
             {
                 case Difficulty.Easy: return Easy;
                 case Difficulty.Hard: return Hard;
+                case Difficulty.Extreme: return Extreme;
                 default: return Normal;
             }
         }

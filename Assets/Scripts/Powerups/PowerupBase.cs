@@ -7,7 +7,7 @@ namespace Shredsquatch.Powerups
     {
         GoldenBoard,    // x2 trick points for 10s
         NitroTuck,      // +50 km/h boost for 5s
-        Repellent,      // Sasquatch slows 50% for 15s
+        Repellent,      // Sasquatch slows 50% for 5s
         Coin            // 50 trick points
     }
 

@@ -139,6 +139,8 @@ namespace Shredsquatch.Tests.Editor
             int normal = Touched(Difficulty.Normal, false, 18f), hard = Touched(Difficulty.Hard, false, 18f);
             Assert.That(normal, Is.InRange(3, 40), "Normal: mostly, even without steering");
             Assert.That(hard, Is.InRange(10, 60), "Hard: pick your way");
+            Assert.That(Touched(Difficulty.Extreme, false, 18f), Is.InRange(hard, 75), "Extreme: no better, and there is still a way");
+            Assert.LessOrEqual(Touched(Difficulty.Extreme, true, 18f), 3, "with a hurt skier in tow it is as anywhere");
         }
 
         // A game with the puck loose or held, some way from both goals

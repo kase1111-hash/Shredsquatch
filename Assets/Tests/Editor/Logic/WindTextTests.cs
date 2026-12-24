@@ -36,7 +36,7 @@ namespace Shredsquatch.Tests.Editor
             {
                 case ' ': return 0.278f;
                 case '<': case '>': return 0.584f;
-                case 'S': case 'E': case 'A': case 'Y': return 0.667f;
+                case 'S': case 'E': case 'A': case 'X': case 'Y': return 0.667f;
                 case 'T': return 0.611f;
                 case 'O': return 0.778f;
                 case 'R': case 'H': case 'D': return 0.722f;
@@ -49,7 +49,7 @@ namespace Shredsquatch.Tests.Editor
         public void TheLongestLine_FitsEveryLayout()
         {
             float widest = 0f;
-            foreach (Difficulty difficulty in new[] { Difficulty.Easy, Difficulty.Normal, Difficulty.Hard })
+            foreach (Difficulty difficulty in Difficulties.Order)
             {
                 float ems = 0f;
 

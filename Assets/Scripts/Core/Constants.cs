@@ -130,7 +130,7 @@ namespace Shredsquatch.Core
             public const float GoldenBoardDuration = 10f;
             public const float NitroDuration = 5f;
             public const float NitroBoost = 50f;       // km/h
-            public const float RepellentDuration = 15f;
+            public const float RepellentDuration = 5f;
             public const float RepellentSlowdown = 0.5f;
             public const float ComboMagnetRadius = 5f;
 

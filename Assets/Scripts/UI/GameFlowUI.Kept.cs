@@ -48,6 +48,8 @@ namespace Shredsquatch.UI
         /// </summary>
         private void HandleProgressReplaced()
         {
+            GameManager gm = GameManager.Instance;
+            if (gm != null) _difficulty = Difficulties.ResolveListed((int)_difficulty, gm.Progress);
             if (_screen == Page.Title) ShowTitleAgain();
             else if (_screen == Page.Settings) RefreshSettings();
             else if (_screen == Page.Ride || _screen == Page.Gear || _screen == Page.Hat || _screen == Page.Clothes) RefreshGearPage();

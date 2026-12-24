@@ -24,6 +24,9 @@ namespace Shredsquatch.Tests.Editor
         [TestCase(GameMode.Avalanche, Difficulty.Normal, "AVALANCHE MODE")]
         [TestCase(GameMode.Avalanche, Difficulty.Hard, "AVALANCHE HARD")]
         [TestCase(GameMode.Storm, Difficulty.Easy, "STORM EASY")]
+        [TestCase(GameMode.Standard, Difficulty.Extreme, "EXTREME")]
+        [TestCase(GameMode.Avalanche, Difficulty.Extreme, "AVALANCHE EXTREME")]
+        [TestCase(GameMode.Storm, Difficulty.Extreme, "STORM EXTREME")]
         public void TheHudsLabel(GameMode mode, Difficulty difficulty, string words)
         {
             Assert.AreEqual(words, DifficultyText.Hud(mode, difficulty));

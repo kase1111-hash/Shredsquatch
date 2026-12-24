@@ -431,7 +431,7 @@ namespace Shredsquatch.Tests.Editor
         {
             var device = new Device(new World());
             device.Ride();
-            Assert.AreEqual(SaveTextKind.Newer, device.Copy.Take("SQ2.AAAA"));
+            Assert.AreEqual(SaveTextKind.Newer, device.Copy.Take("SQ3.AAAA"));
             device.Copy.Changed();
             Assert.IsNull(device.Copy.Answer());
             Assert.IsFalse(device.Copy.Agreed, "what was ridden here is not in it");
@@ -444,7 +444,7 @@ namespace Shredsquatch.Tests.Editor
         {
             var device = new Device(new World());
             device.Ride();
-            Assert.AreEqual(SaveTextKind.Damaged, device.Copy.Take("SQ1.AAAA"));
+            Assert.AreEqual(SaveTextKind.Damaged, device.Copy.Take("SQ2.AAAA"));
             Assert.IsNull(device.Copy.Answer());
             Assert.IsFalse(device.Copy.Agreed);
             device.Ride();

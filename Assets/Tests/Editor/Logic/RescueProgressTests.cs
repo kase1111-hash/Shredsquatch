@@ -47,6 +47,11 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(0, progress.BestRescueScoreOn(Difficulty.Normal));
             Assert.AreEqual(0, progress.BestRescueScoreOn(Difficulty.Hard));
 
+            progress.RecordRun(Run(1, 1100), RunEndReason.PatientHurt, Difficulty.Extreme, GameMode.Rescue);
+            Assert.AreEqual(1100, progress.BestRescueScoreOn(Difficulty.Extreme));
+            Assert.AreEqual(1, progress.BestRescuedOn(Difficulty.Extreme));
+            Assert.AreEqual(0, progress.BestRescueScoreOn(Difficulty.Normal));
+
             RunResult worse = progress.RecordRun(Run(1, 1700), RunEndReason.PatientHurt, Difficulty.Easy, GameMode.Rescue);
             Assert.IsFalse(worse.NewBestRescue);
             Assert.AreEqual(2400, worse.PreviousBestRescueScore);

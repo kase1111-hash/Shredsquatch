@@ -81,14 +81,26 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(3600.0, run.RunSeconds, 0.001);
         }
 
-        [TestCase(99, 150f, 500000, CoffeeSale.TooPoor)]
+        [TestCase(99, 150f, 5000000, CoffeeSale.TooPoor)]
         [TestCase(100, 12f, 500000, CoffeeSale.Sold)]
         [TestCase(100, 100f, 500000, CoffeeSale.Sold)]
         [TestCase(100, 100.3f, 99999, CoffeeSale.Sold)]
         [TestCase(100, 100.3f, 100000, CoffeeSale.SoldAndDone)]
         public void ACoffee_IsJudgedByCoinsDistanceAndScore(int coins, float km, int score, CoffeeSale expected)
         {
-            Assert.AreEqual(expected, CoffeeRules.Judge(coins, km, score));
+            Assert.AreEqual(expected, CoffeeRules.Judge(coins, km, score, Difficulty.Easy));
+            Assert.AreEqual(expected, CoffeeRules.Judge(coins, km, score, Difficulty.Normal));
+        }
+
+        [TestCase(99, 150f, 5000000, CoffeeSale.TooPoor)]
+        [TestCase(100, 100f, 5000000, CoffeeSale.Sold)]
+        [TestCase(100, 100.3f, 100000, CoffeeSale.Sold)]
+        [TestCase(100, 100.3f, 999999, CoffeeSale.Sold)]
+        [TestCase(100, 100.3f, 1000000, CoffeeSale.SoldAndDone)]
+        public void FromHardOn_ItTakesTenTimesTheScore(int coins, float km, int score, CoffeeSale expected)
+        {
+            Assert.AreEqual(expected, CoffeeRules.Judge(coins, km, score, Difficulty.Hard));
+            Assert.AreEqual(expected, CoffeeRules.Judge(coins, km, score, Difficulty.Extreme));
         }
     }
 }

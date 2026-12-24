@@ -151,7 +151,7 @@ namespace Shredsquatch.UI
                 {
                     _mode = Modes[saved];
                 }
-                _difficulty = Difficulties.Resolve(PlayerPrefs.GetInt(LastDifficultyKey, 0));
+                _difficulty = Difficulties.ResolveListed(PlayerPrefs.GetInt(LastDifficultyKey, 0), gm.Progress);
 
                 HandleStateChanged(gm.CurrentState);
             }
@@ -1680,7 +1680,7 @@ namespace Shredsquatch.UI
                     break;
                 case Page.Credits:
                     PlayUi(SoundId.UiBack);
-                    Show(Page.GameOver);
+                    AfterCredits(gm);
                     break;
             }
         }
@@ -1780,6 +1780,8 @@ namespace Shredsquatch.UI
             }
 
             PlayerPrefs.SetInt(LastModeKey, System.Array.IndexOf(Modes, _mode));
+            // Whatever the row came to stand on: one that is not open is never started
+            _difficulty = Difficulties.ResolveListed((int)_difficulty, gm.Progress);
             PlayerPrefs.SetInt(LastDifficultyKey, (int)_difficulty);
             gm.StartRun(_mode, _difficulty);
         }
@@ -1814,7 +1816,8 @@ namespace Shredsquatch.UI
                 case MenuLayout.TitleDifficulty:
                     // A choice too, and whose runs the board lists
                     if (repeat) break;
-                    _difficulty = Difficulties.Next(_difficulty, direction);
+                    GameManager manager = GameManager.Instance;
+                    _difficulty = Difficulties.Next(_difficulty, direction, manager != null ? manager.Progress : null);
                     _hintFlash = 0f;
                     RefreshMode();
                     RefreshBoard(_views[Page.Title]);

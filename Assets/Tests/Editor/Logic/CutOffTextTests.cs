@@ -42,6 +42,11 @@ namespace Shredsquatch.Tests.Editor
                 StringAssert.StartsWith("Your last run was cut off.", line);
             }
             StringAssert.StartsWith("Your last run was cut off.", CutOffText.RowHint(null, new PlayerProgress()));
+
+            // Nor a difficulty
+            run = new KeptRun { Mode = GameMode.Storm, Difficulty = Difficulty.Extreme };
+            StringAssert.StartsWith("Your last run was cut off.", CutOffText.RowHint(run, new PlayerProgress()));
+            StringAssert.Contains("(Storm, Extreme)", CutOffText.RowHint(run, new PlayerProgress { BeatenHard = true }));
         }
     }
 }

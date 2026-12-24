@@ -103,7 +103,7 @@ namespace Shredsquatch.Lake
         public const float CheerSeconds = 3f, LineUpSeconds = 4.5f;
 
         /// <summary>They keep this far to either side of the rider's line clear (m).</summary>
-        public const float LaneEasy = 2.6f, LaneNormal = 1.7f, LaneHard = 1f;
+        public const float LaneEasy = 2.6f, LaneNormal = 1.7f, LaneHard = 1f, LaneExtreme = 0.7f;
 
         /// <summary>They see the rider this long before (s).</summary>
         public const float SeeLead = 2.4f;
@@ -462,11 +462,22 @@ namespace Shredsquatch.Lake
             if (p.Act == HockeyAct.Save && p.ActTime > 0.9f) p.Do(HockeyAct.Play);
         }
 
+        private static float LaneOf(Difficulty difficulty)
+        {
+            switch (difficulty)
+            {
+                case Difficulty.Easy: return LaneEasy;
+                case Difficulty.Hard: return LaneHard;
+                case Difficulty.Extreme: return LaneExtreme;
+                default: return LaneNormal;
+            }
+        }
+
         // Out of the rider's line, to the side they are on already: all but the ones who only have eyes for the puck
         private void MakeWay(HockeyPlayer p, int index, float dt, in SkateWorld world, ref float tx, ref float tz, ref float pace)
         {
             bool kind = world.Towing || world.Difficulty == Difficulty.Easy;
-            float half = kind ? LaneEasy : world.Difficulty == Difficulty.Hard ? LaneHard : LaneNormal;
+            float half = kind ? LaneEasy : LaneOf(world.Difficulty);
             bool busy = !kind && (index == Carrier || p.Chases);
             if (!world.Riding || p.Keeper || busy || IsScared
                 || !SkaterRules.ComingMyWay(world.RiderX - p.Body.X, world.RiderZ - p.Body.Z, world.RiderVX, world.RiderVZ, half, SeeLead, out float miss))

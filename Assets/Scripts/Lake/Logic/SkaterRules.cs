@@ -25,7 +25,7 @@ namespace Shredsquatch.Lake
         public const float TouchRadius = 0.85f, JumpOver = 1.75f;
 
         /// <summary>From this closing speed (km/h) running into somebody is a wipeout.</summary>
-        public const float WipeoutEasy = 45f, WipeoutNormal = 35f, WipeoutHard = 28f;
+        public const float WipeoutEasy = 45f, WipeoutNormal = 35f, WipeoutHard = 28f, WipeoutExtreme = 22f;
 
         /// <summary>With a hurt skier in tow the rider cannot swerve as well: as on Easy, whatever the difficulty.</summary>
         public const float WipeoutTowing = 45f;
@@ -45,8 +45,19 @@ namespace Shredsquatch.Lake
         /// <summary>From this closing speed (km/h) running into somebody is a wipeout.</summary>
         public static float WipeoutKmh(Difficulty difficulty, bool towing)
         {
-            float kmh = difficulty == Difficulty.Easy ? WipeoutEasy : difficulty == Difficulty.Hard ? WipeoutHard : WipeoutNormal;
+            float kmh = WipeoutOf(difficulty);
             return towing ? Math.Max(WipeoutTowing, kmh) : kmh;
+        }
+
+        private static float WipeoutOf(Difficulty difficulty)
+        {
+            switch (difficulty)
+            {
+                case Difficulty.Easy: return WipeoutEasy;
+                case Difficulty.Hard: return WipeoutHard;
+                case Difficulty.Extreme: return WipeoutExtreme;
+                default: return WipeoutNormal;
+            }
         }
 
         /// <summary>

@@ -29,7 +29,7 @@ namespace Shredsquatch.Tests.PlayMode
         // The player's own, set aside
         private static readonly string[] Keys =
         {
-            ProgressKey, "Achievements", "LocalLeaderboard", GhostTapeStore.Key, GhostTapeStore.EasyKey, GhostTapeStore.HardKey,
+            ProgressKey, "Achievements", "LocalLeaderboard", GhostTapeStore.Key, GhostTapeStore.EasyKey, GhostTapeStore.HardKey, GhostTapeStore.ExtremeKey,
             KeptRunStore.Key, KeptRunStore.BankedKey
         };
 

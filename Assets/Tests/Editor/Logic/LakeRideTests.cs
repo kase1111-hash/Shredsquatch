@@ -10,7 +10,7 @@ namespace Shredsquatch.Tests.Editor
     /// <summary>
     /// The frozen lake as it rides, with the board's own arithmetic (BoardSpeed.Step, IceGrip) on the lake's own
     /// slope and ice: nobody is ever stuck on the flat, whoever comes in at a ride crosses every thin patch faster
-    /// than any difficulty asks (50 km/h, Hard's), and whoever starts again after a fall has the room to get there.
+    /// than any difficulty asks (58 km/h, Extreme's), and whoever starts again after a fall has the room to get there.
     /// </summary>
     [TestFixture]
     public class LakeRideTests
@@ -18,8 +18,8 @@ namespace Shredsquatch.Tests.Editor
         private const float Dt = 1f / 30f;
         private const float Pull = 15f, TuckBonus = 1.5f, Kmh = 3.6f;
 
-        // The speed each difficulty's thin ice holds from (km/h): Easy, Normal, Hard
-        private const double Easy = 25, Normal = 40, Hard = 50;
+        // The speed each difficulty's thin ice holds from (km/h)
+        private const double Easy = 25, Normal = 40, Hard = 50, Extreme = 58;
 
         private static readonly TerrainFeatureSettings On = new TerrainFeatureSettings();
         private static readonly int[] Seeds = { 1, 7, 42, 2026 };
@@ -78,7 +78,7 @@ namespace Shredsquatch.Tests.Editor
                         foreach (double kmh in new[] { 50.0, 80, 120 })
                         {
                             Ride(seed, x, CourseMap.SectionStart(CourseSection.Lake, cycle), kmh, false, out double thin, out _);
-                            Assert.GreaterOrEqual(thin, Hard, $"seed {seed} lake {cycle}, x {x}, in at {kmh} km/h");
+                            Assert.GreaterOrEqual(thin, Extreme, $"seed {seed} lake {cycle}, x {x}, in at {kmh} km/h");
                             slowest = Math.Min(slowest, thin);
                         }
                     }
@@ -126,9 +126,9 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
-        public void OnHard_AStartFromTheSafeLine_NeedsNoThinIceAtAll()
+        public void FromHardOn_AStartFromTheSafeLine_NeedsNoThinIceAtAll()
         {
-            // Hard's 50 takes longer to reach than the Runway: there the way on is a gate, and one is always near
+            // Hard's 50, let alone Extreme's 58, takes longer to reach than the Runway: there the way on is a gate, and one is always near
             foreach (int seed in Seeds)
             {
                 double start = CourseMap.SectionStart(CourseSection.Lake, 0);
@@ -149,6 +149,7 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(Easy, ThinIceRules.Holds(Difficulty.Easy));
             Assert.AreEqual(Normal, ThinIceRules.Holds(Difficulty.Normal));
             Assert.AreEqual(Hard, ThinIceRules.Holds(Difficulty.Hard));
+            Assert.AreEqual(Extreme, ThinIceRules.Holds(Difficulty.Extreme));
         }
 
         [Test]
@@ -157,7 +158,7 @@ namespace Shredsquatch.Tests.Editor
             foreach (int seed in Seeds)
             {
                 double start = CourseMap.SectionStart(CourseSection.Lake, 0);
-                foreach (Difficulty difficulty in new[] { Difficulty.Easy, Difficulty.Normal, Difficulty.Hard })
+                foreach (Difficulty difficulty in Difficulties.Order)
                 {
                     // Held at a walk down the middle of a patch: in it goes, long before its far edge
                     var patches = new List<LakePatch>();

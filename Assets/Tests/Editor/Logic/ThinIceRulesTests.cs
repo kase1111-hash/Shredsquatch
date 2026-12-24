@@ -12,7 +12,7 @@ namespace Shredsquatch.Tests.Editor
     [TestFixture]
     public class ThinIceRulesTests
     {
-        private static readonly Difficulty[] All = { Difficulty.Easy, Difficulty.Normal, Difficulty.Hard };
+        private static readonly Difficulty[] All = { Difficulty.Easy, Difficulty.Normal, Difficulty.Hard, Difficulty.Extreme };
 
         // Seconds until it breaks at a steady speed, or -1 if it has not in a minute
         private static float Breaks(Difficulty difficulty, bool towing, float kmh, float fps)

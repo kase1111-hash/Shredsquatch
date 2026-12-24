@@ -19,7 +19,7 @@ namespace Shredsquatch.Tests.PlayMode
     {
         private static readonly string[] Texts =
         {
-            "PlayerProgress", "Achievements", "LocalLeaderboard", GhostTapeStore.Key, GhostTapeStore.EasyKey, GhostTapeStore.HardKey,
+            "PlayerProgress", "Achievements", "LocalLeaderboard", GhostTapeStore.Key, GhostTapeStore.EasyKey, GhostTapeStore.HardKey, GhostTapeStore.ExtremeKey,
             AccountShelf.LinkKey, AccountShelf.DeviceKey, KeptRunStore.Key, KeptRunStore.BankedKey
         };
         private static readonly string[] Hints = { "HintThrowSeen", "HintStunSeen", "HintBearSeen", "HintBeltSeen" };

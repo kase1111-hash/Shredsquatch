@@ -34,7 +34,7 @@ namespace Shredsquatch.Tests.PlayMode
         private static readonly string[] Saves =
         {
             KeptRunStore.Key, "LastBankedRun", "PlayerProgress", "Achievements", "LocalLeaderboard",
-            GhostTapeStore.Key, GhostTapeStore.EasyKey, GhostTapeStore.HardKey
+            GhostTapeStore.Key, GhostTapeStore.EasyKey, GhostTapeStore.HardKey, GhostTapeStore.ExtremeKey
         };
 
         private readonly string[] _saved = new string[Saves.Length];

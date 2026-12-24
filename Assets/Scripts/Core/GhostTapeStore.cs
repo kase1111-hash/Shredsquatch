@@ -13,6 +13,7 @@ namespace Shredsquatch.Core
         public const string Key = "RunTape";
         public const string EasyKey = "RunTapeEasy";
         public const string HardKey = "RunTapeHard";
+        public const string ExtremeKey = "RunTapeExtreme";
 
         /// <summary>Where a difficulty's is kept.</summary>
         public static string KeyFor(Difficulty difficulty)
@@ -21,6 +22,7 @@ namespace Shredsquatch.Core
             {
                 case Difficulty.Easy: return EasyKey;
                 case Difficulty.Hard: return HardKey;
+                case Difficulty.Extreme: return ExtremeKey;
                 default: return Key;
             }
         }

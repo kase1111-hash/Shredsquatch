@@ -22,7 +22,7 @@ namespace Shredsquatch.Tests.Editor
             {
                 SaveFile file = SaveProbe.Random(random);
                 string text = SaveText.Write(file, SaveProbe.ToJson, out _, int.MaxValue);
-                StringAssert.StartsWith("SQ1.", text);
+                StringAssert.StartsWith("SQ2.", text);
                 StringAssert.DoesNotContain("Unlocked", text);
                 Assert.AreEqual(SaveTextKind.Good, Read(text, out SaveFile back));
                 Assert.AreEqual(SaveProbe.Dump(SaveMerge.Normal(file)), SaveProbe.Dump(back));
@@ -36,11 +36,11 @@ namespace Shredsquatch.Tests.Editor
             string good = SaveText.Write(new SaveFile { Hints = { "a" } }, SaveProbe.ToJson, out _);
             string body = good.Substring(good.IndexOf('.'));
             foreach (string empty in new[] { null, string.Empty, " \n" }) Assert.AreEqual(SaveTextKind.Empty, Read(empty, out _));
-            foreach (string newer in new[] { "SQ2" + body, "SQ17.whatever it is like by then" }) Assert.AreEqual(SaveTextKind.Newer, Read(newer, out _));
+            foreach (string newer in new[] { "SQ3" + body, "SQ17.whatever it is like by then" }) Assert.AreEqual(SaveTextKind.Newer, Read(newer, out _));
             foreach (string damaged in new[]
             {
-                "SQ1", "SQ.", "SQ1.", "SQ1.not base64", "SQ-1" + body, "SQ0" + body, "sq1" + body, "SQ99999999999" + body, "{}", "null",
-                good.Substring(0, good.Length - 8), good.Substring(0, good.Length / 2), "SQ1." + Convert.ToBase64String(Encoding.UTF8.GetBytes("{\"half"))
+                "SQ2", "SQ.", "SQ2.", "SQ2.not base64", "SQ-1" + body, "SQ0" + body, "sq2" + body, "SQ99999999999" + body, "{}", "null",
+                good.Substring(0, good.Length - 8), good.Substring(0, good.Length / 2), "SQ2." + Convert.ToBase64String(Encoding.UTF8.GetBytes("{\"half"))
             })
             {
                 Assert.AreEqual(SaveTextKind.Damaged, Read(damaged, out SaveFile file), damaged);
@@ -78,20 +78,42 @@ namespace Shredsquatch.Tests.Editor
             Assert.IsNull(SaveText.Write(file, SaveProbe.ToJson, out _, 100), "rather nothing than less than the counts");
         }
 
+        [Test]
+        public void TextOfTheVersionBefore_StillReads_WithNothingBeaten_AndRoomForEveryTape()
+        {
+            // As version 1 is read: three tapes, and what it does not know at its default
+            var old = new SaveFile
+            {
+                Progress = { BestDistance = 104f, BestDistanceHard = 104f, BestTrickScore = 1200000, BestTrickScoreHard = 1200000, GhostModeUnlocked = true },
+                Tapes = new[] { SaveProbe.Tape(800, 20), string.Empty, SaveProbe.Tape(900, 20) }
+            };
+            string text = "SQ1." + Convert.ToBase64String(Encoding.UTF8.GetBytes(SaveProbe.ToJson(old)));
+
+            Assert.AreEqual(SaveTextKind.Good, Read(text, out SaveFile file));
+            Assert.AreEqual(Difficulties.Order.Length, file.Tapes.Length);
+            Assert.AreEqual(old.Tapes[2], file.Tapes[(int)Difficulty.Hard]);
+            Assert.IsEmpty(file.Tapes[(int)Difficulty.Extreme]);
+            Assert.AreEqual(104f, file.Progress.BestDistanceOn(Difficulty.Hard));
+            Assert.IsTrue(file.Progress.IsModeUnlocked(GameMode.Ghost));
+            foreach (Difficulty difficulty in Difficulties.Order) Assert.IsFalse(file.Progress.HasBeaten(difficulty), "it cannot say which it was");
+            Assert.IsFalse(file.Progress.IsDifficultyUnlocked(Difficulty.Extreme));
+        }
+
         // JsonUtility says nothing of a field it does not know: an older build would drop it from the account.
         // Whoever changes this list raises SaveText.Version
         [Test]
         public void WhatIsInAFile_BelongsToItsVersion()
         {
-            Assert.AreEqual(1, SaveText.Version);
+            Assert.AreEqual(2, SaveText.Version);
             Assert.AreEqual("Progress Devices Achievements Board Tapes Hints LooksStamp Looks", Names(typeof(SaveFile)));
             Assert.AreEqual("Id Runs DistanceMm Coins Paid Tricks Bears Flocks RailMm Bike", Names(typeof(DeviceCounts)));
             Assert.AreEqual("PlayerName Score Rank TimestampTicks GameMode Difficulty", Names(typeof(LeaderboardEntry)));
             Assert.AreEqual("DistanceEntries TrickScoreEntries DailyEntries", Names(typeof(LocalLeaderboardData)));
-            Assert.AreEqual("BestDistance BestTrickScore BestDistanceNormal BestDistanceEasy BestDistanceHard BestTrickScoreNormal BestTrickScoreEasy "
-                + "BestTrickScoreHard BestRescueScoreEasy BestRescueScoreNormal BestRescueScoreHard BestRescuedEasy BestRescuedNormal BestRescuedHard "
+            Assert.AreEqual("BestDistance BestTrickScore BestDistanceNormal BestDistanceEasy BestDistanceHard BestDistanceExtreme BestTrickScoreNormal BestTrickScoreEasy "
+                + "BestTrickScoreHard BestTrickScoreExtreme BestRescueScoreEasy BestRescueScoreNormal BestRescueScoreHard BestRescueScoreExtreme "
+                + "BestRescuedEasy BestRescuedNormal BestRescuedHard BestRescuedExtreme "
                 + "BestCombo TotalRuns TotalDistance TotalCoins CoinsPaid SnowBikeUnlocked NightModeUnlocked AvalancheModeUnlocked StormModeUnlocked "
-                + "GoldenSasquatchUnlocked GhostModeUnlocked UnlockedSkins UnlockedTrails", Names(typeof(PlayerProgress)));
+                + "GoldenSasquatchUnlocked GhostModeUnlocked BeatenEasy BeatenNormal BeatenHard BeatenExtreme UnlockedSkins UnlockedTrails", Names(typeof(PlayerProgress)));
         }
 
         private static string Names(Type type) => string.Join(" ", SaveProbe.Fields(type).Select(field => field.Name));
