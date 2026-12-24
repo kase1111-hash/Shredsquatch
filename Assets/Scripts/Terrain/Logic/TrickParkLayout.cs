@@ -648,7 +648,7 @@ namespace Shredsquatch.Terrain
             AddKicker(plan, -152, 136, 12, 0);
             AddKicker(plan, 152, 136, -12, 0);
 
-            // The rails and boxes: a line of six and a second of three beside it
+            // The rails and boxes: a line of six and a second of four beside it
             AddBox(plan, TrickParkLine.Rails, RailX, 150, TrickParkShapes.FunBox);
             AddRail(plan, RailX, 202, TrickParkShapes.DownRail);
             AddBox(plan, TrickParkLine.Rails, RailX, 264, TrickParkShapes.LongBox);
