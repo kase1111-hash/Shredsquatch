@@ -13,14 +13,21 @@ namespace Shredsquatch.Terrain
     /// place). The rest waits for frames that built no chunk (Town_ContinueDressing), one piece a
     /// frame: the art TownArt.ItemsPerStep items at a time, then drawing it, then the holders and
     /// the roofs' and cars' colliders, then TownCollidersPerFrame colliders, grind lines and takeoff
-    /// zones a frame. Chunks are built well ahead of the rider, so all of it is in place long
-    /// before they get there. Nothing here draws from the shared seeded stream. A fault switches
+    /// zones a frame. Chunks are loaded 2 km ahead, and most of a town's memory is its art, which is drawn
+    /// to 288 m at the most: so only chunks within TownNear of the rider are begun, the nearest first, and
+    /// all of it is still in place long before the rider gets there. Nothing here draws from the shared seeded stream. A fault switches
     /// the town's dressing off with one warning (as the course dressing).
     /// </summary>
     public partial class TerrainGenerator
     {
         /// <summary>Colliders, grind lines and takeoff zones added on a frame that built no chunk.</summary>
         private const int TownCollidersPerFrame = 48;
+
+        /// <summary>
+        /// A chunk's town waits until the chunk's middle is this near the rider (m). Even its nearest corner is
+        /// then 280 m further than it is drawn from, 7 s at 40 m/s, and a chunk takes a few dozen idle frames.
+        /// </summary>
+        public const float TownNear = 750f;
 
         /// <summary>How far in from a chunk's edge the snow's slope is read, to carry it past the edge (m).</summary>
         private const float TownSlopeStep = 4f;
@@ -29,7 +36,7 @@ namespace Shredsquatch.Terrain
         private readonly List<TownItem> _townItems = new List<TownItem>();
         private readonly List<TownCoin> _townCoins = new List<TownCoin>();
 
-        // Chunks whose town is still on its way, first come first served
+        // Chunks whose town is still on its way or not begun
         private readonly List<TownWork> _townWork = new List<TownWork>();
 
         // The roofs' and the cars' collider meshes, which go when their chunk does
@@ -160,60 +167,77 @@ namespace Shredsquatch.Terrain
             }
         }
 
-        // The first waiting chunk one piece on
-        private void TownNextPiece()
+        // The chunk to go on with: the one that is begun, else the nearest to the rider within TownNear; -1 for
+        // none. With no rider yet, first come first served
+        private int TownNextChunk()
         {
-            while (_townWork.Count > 0)
+            int best = -1;
+            float nearest = TownNear;
+            for (int i = 0; i < _townWork.Count; i++)
             {
-                TownWork work = _townWork[0];
+                TownWork work = _townWork[i];
                 if (work.Chunk == null)
                 {
-                    _townWork.RemoveAt(0);
+                    _townWork.RemoveAt(i--);
                     continue;
                 }
+                if (_player == null || work.Art != null || work.Drawn) return i;
 
-                if (!work.Drawn)
+                float away = HorizontalDistanceToChunk(work.Chunk.ChunkCoord);
+                if (away > nearest) continue;
+                nearest = away;
+                best = i;
+            }
+            return best;
+        }
+
+        // That chunk one piece on
+        private void TownNextPiece()
+        {
+            int at = TownNextChunk();
+            if (at < 0) return;
+
+            TownWork work = _townWork[at];
+            if (!work.Drawn)
+            {
+                if (work.Art == null)
                 {
-                    if (work.Art == null)
-                    {
-                        work.Art = new TownArt.ChunkBuild(_seed, work.Items,
-                            work.Chunk.ChunkCoord.x * (double)_chunkSize, work.Chunk.ChunkCoord.y * (double)_chunkSize,
-                            work.Ground, work.Light, _chunkSize);
-                    }
-
-                    if (!work.Art.Done)
-                    {
-                        work.Art.Step();
-                        return;
-                    }
-
-                    // Drawn once, then the built models are let go
-                    work.Drawn = true;
-                    TownDraw(work.Chunk, work.Art.Solids, work.Art.Flat, work.Light);
-                    work.Art = null;
-                    return;
-                }
-
-                if (work.Solids == null)
-                {
-                    TownBuilder.TownSolids solids = TownBuilder.BuildChunkSolids(work.Chunk.transform, work.Items,
+                    work.Art = new TownArt.ChunkBuild(_seed, work.Items,
                         work.Chunk.ChunkCoord.x * (double)_chunkSize, work.Chunk.ChunkCoord.y * (double)_chunkSize,
-                        work.Ground, GetParkMaterials());
-                    work.Solids = solids;
-                    if (solids.GroundMesh != null || solids.CarMesh != null)
-                    {
-                        // A chunk is built once, but its meshes must never be lost if it were built again
-                        TownDropMeshes(work.Chunk);
-                        _townMeshes[work.Chunk] = new[] { solids.GroundMesh, solids.CarMesh };
-                    }
-                    if (solids.Done) _townWork.RemoveAt(0);
+                        work.Ground, work.Light, _chunkSize);
+                }
+
+                if (!work.Art.Done)
+                {
+                    work.Art.Step();
                     return;
                 }
 
-                TownBuilder.AddPending(work.Solids, TownCollidersPerFrame);
-                if (work.Solids.Done || work.Solids.Rock == null) _townWork.RemoveAt(0);
+                // Drawn once, then the built models are let go
+                work.Drawn = true;
+                TownDraw(work.Chunk, work.Art.Solids, work.Art.Flat, work.Light);
+                work.Art = null;
                 return;
             }
+
+            if (work.Solids == null)
+            {
+                TownBuilder.TownSolids solids = TownBuilder.BuildChunkSolids(work.Chunk.transform, work.Items,
+                    work.Chunk.ChunkCoord.x * (double)_chunkSize, work.Chunk.ChunkCoord.y * (double)_chunkSize,
+                    work.Ground, GetParkMaterials());
+                work.Solids = solids;
+                if (solids.GroundMesh != null || solids.CarMesh != null)
+                {
+                    // A chunk is built once, but its meshes must never be lost if it were built again
+                    TownDropMeshes(work.Chunk);
+                    _townMeshes[work.Chunk] = new[] { solids.GroundMesh, solids.CarMesh };
+                }
+                if (solids.Done) _townWork.RemoveAt(at);
+                return;
+            }
+
+            TownBuilder.AddPending(work.Solids, TownCollidersPerFrame);
+            if (work.Solids.Done || work.Solids.Rock == null) _townWork.RemoveAt(at);
         }
 
         // The chunk's art drawn: the solids with shadows (not in the light town), the flat things without
