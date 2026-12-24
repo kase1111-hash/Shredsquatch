@@ -331,7 +331,7 @@ namespace Shredsquatch.Tests.PlayMode
             controller.height = 1.8f;
             controller.radius = 0.3f;
             controller.center = new Vector3(0f, 0.9f, 0f);
-            _rider.AddComponent<PlayerInput>();
+            _rider.AddComponent<Shredsquatch.Player.PlayerInput>();
             _rider.AddComponent<SnowboardPhysics>();
             _rider.AddComponent<JumpController>();
             _rider.AddComponent<CrashHandler>();
