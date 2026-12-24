@@ -10,6 +10,9 @@ namespace Shredsquatch.Progression
     /// </summary>
     public static class LeaderboardRules
     {
+        /// <summary>Runs kept of each difficulty on a board.</summary>
+        public const int Most = 100;
+
         /// <summary>
         /// Add a run to the list, best first, and keep no more than most of its difficulty. Returns its
         /// rank among them, 1 the best, or 0 when it did not make the board. A run as good as an older

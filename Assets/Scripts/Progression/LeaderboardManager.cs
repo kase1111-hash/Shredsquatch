@@ -23,7 +23,7 @@ namespace Shredsquatch.Progression
 
         // Local leaderboard storage
         private LocalLeaderboardData _localData;
-        private const int MaxLocalEntries = 100;    // of each difficulty
+        private const int MaxLocalEntries = LeaderboardRules.Most;    // of each difficulty
 
         // Status
         public bool IsConnected { get; private set; }
@@ -198,6 +198,12 @@ namespace Shredsquatch.Progression
             {
                 _localData = new LocalLeaderboardData();
             }
+        }
+
+        /// <summary>Read the boards from PlayerPrefs again, for whoever changed them there (AccountSave).</summary>
+        internal void Reload()
+        {
+            LoadLocalLeaderboard();
         }
 
         /// <summary>

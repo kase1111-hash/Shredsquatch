@@ -214,6 +214,23 @@ namespace Shredsquatch.Core
             PlayerPrefs.Save();
         }
 
+        /// <summary>The next reader reads PlayerPrefs again. Nobody is told (Reload does that).</summary>
+        internal static void Forget()
+        {
+            _loaded = false;
+        }
+
+        /// <summary>
+        /// Read everything again from PlayerPrefs, for whoever changed it there (AccountSave, tests), and have
+        /// everyone who listens look again: what is worn also hangs on the player's best distance.
+        /// </summary>
+        public static void Reload()
+        {
+            Forget();
+            EnsureLoaded();
+            Changed?.Invoke();
+        }
+
         private static void Set(ref float field, float value, string key)
         {
             if (Mathf.Approximately(field, value)) return;

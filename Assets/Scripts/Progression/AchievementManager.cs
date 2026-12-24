@@ -108,14 +108,14 @@ namespace Shredsquatch.Progression
                     "Trick Novice",
                     "Land 100 tricks",
                     AchievementType.Cumulative,
-                    100
+                    LifetimeAchievements.TricksForNovice
                 ),
                 [AchievementId.TrickMaster] = new Achievement(
                     AchievementId.TrickMaster,
                     "Trick Master",
                     "Land 1,000 tricks",
                     AchievementType.Cumulative,
-                    1000
+                    LifetimeAchievements.TricksForMaster
                 ),
                 [AchievementId.ComboKing] = new Achievement(
                     AchievementId.ComboKing,
@@ -130,7 +130,7 @@ namespace Shredsquatch.Progression
                     "Rail Rider",
                     "Grind for 1,000 total meters",
                     AchievementType.Cumulative,
-                    1000
+                    LifetimeAchievements.RailMetersForRider
                 ),
 
                 // Game mode achievements
@@ -284,6 +284,7 @@ namespace Shredsquatch.Progression
                 GameManager.Instance.OnTargetScored += OnTargetScored;
                 GameManager.Instance.OnCurlingFinished += OnCurling;
                 GameManager.Instance.OnSnowBikeBought += OnSnowBikeBought;
+                GameManager.Instance.OnRunKept += OnRunKept;
             }
 
             // The animals report what they do through one static event
@@ -364,6 +365,7 @@ namespace Shredsquatch.Progression
                 GameManager.Instance.OnTargetScored -= OnTargetScored;
                 GameManager.Instance.OnCurlingFinished -= OnCurling;
                 GameManager.Instance.OnSnowBikeBought -= OnSnowBikeBought;
+                GameManager.Instance.OnRunKept -= OnRunKept;
             }
 
             WildlifeEvents.Happened -= OnWildlife;
@@ -690,9 +692,33 @@ namespace Shredsquatch.Progression
 
         private void SaveProgress()
         {
+            KeepCounts();
+            PlayerPrefs.Save();
+        }
+
+        /// <summary>
+        /// Put what has been counted so far into PlayerPrefs. Most of a run's tricks and grinds are otherwise only
+        /// written once it is recorded. PlayerPrefs.Save is the caller's.
+        /// </summary>
+        internal void KeepCounts()
+        {
             string json = JsonUtility.ToJson(_saveData);
             PlayerPrefs.SetString("Achievements", json);
-            PlayerPrefs.Save();
+        }
+
+        // The run is written down as it is ridden, and what was counted on it goes along
+        private void OnRunKept(KeptRun run)
+        {
+            if (_saveData != null) KeepCounts();
+        }
+
+        /// <summary>
+        /// Read the achievements from PlayerPrefs again, for whoever changed them there (AccountSave). What has
+        /// come in is simply unlocked: nobody hears of it, as it was earned some other time.
+        /// </summary>
+        internal void Reload()
+        {
+            LoadProgress();
         }
 
         private void LoadProgress()
@@ -789,49 +815,6 @@ namespace Shredsquatch.Progression
         {
             IsUnlocked = false;
             CurrentProgress = 0f;
-        }
-    }
-
-    /// <summary>
-    /// Serializable save data for achievements.
-    /// JsonUtility cannot serialize List of enums directly, so we store them as ints.
-    /// </summary>
-    [Serializable]
-    public class AchievementSaveData
-    {
-        public List<int> UnlockedIdValues = new List<int>();
-        public int TotalTricksLanded;
-        public int TotalBearsTagged;
-        public int TotalFlocksFlushed;
-        public float TotalRailMeters;
-
-        [NonSerialized]
-        private List<AchievementId> _cachedIds;
-
-        public List<AchievementId> UnlockedIds
-        {
-            get
-            {
-                if (_cachedIds == null)
-                {
-                    _cachedIds = new List<AchievementId>();
-                    foreach (int val in UnlockedIdValues)
-                    {
-                        _cachedIds.Add((AchievementId)val);
-                    }
-                }
-                return _cachedIds;
-            }
-        }
-
-        public void Add(AchievementId id)
-        {
-            int val = (int)id;
-            if (!UnlockedIdValues.Contains(val))
-            {
-                UnlockedIdValues.Add(val);
-                _cachedIds?.Add(id);
-            }
         }
     }
 }
