@@ -898,7 +898,7 @@ namespace Shredsquatch.Npc
             if (_director.Muted) return;
             try
             {
-                ToyCue cue = shot.Ammo == AmmoKind.Pellet ? ToyCue.PelletHit : ToyCue.SnowballHit;
+                ToyCue cue = ToyAudio.HitOf(shot.Ammo);
                 float volume = Mathf.Lerp(0.7f, 0.12f, Mathf.Clamp01(_playerDistance / 90f));
                 ToyAudio.PlayAt(cue, shot.Point, volume);
             }

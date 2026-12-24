@@ -58,6 +58,8 @@ namespace Shredsquatch.Player
         private float _freeFor = TakeInHand;
         private RiderCape _cape;
         private bool _capeFailed;
+        private bool _showBanana;               // it is a banana that is held (SecretCode)
+        private GameObject _banana;             // made the first time one is
         private GameObject _goldSkis;
         private bool _wantGoldSkis;
         private bool _goldSkisFailed;
@@ -550,14 +552,17 @@ namespace Shredsquatch.Player
         }
 
         /// <summary>
-        /// Rifle in the hands (else on the back), the held snowball, and whether the right hand is free for a
-        /// cane (RiderPose.RightHandFree; else that is on the back). Cheap when unchanged.
+        /// Rifle in the hands (else on the back), the held snowball (a banana while SecretCode is on), and
+        /// whether the right hand is free for a cane (RiderPose.RightHandFree; else that is on the back).
+        /// Cheap when unchanged.
         /// </summary>
         public void SetGearState(bool drawn, bool snowball, bool handFree = true)
         {
-            if (drawn == _showDrawn && snowball == _showSnowball && handFree == _handFree) return;
+            bool banana = snowball && SecretCode.On;
+            if (drawn == _showDrawn && snowball == _showSnowball && banana == _showBanana && handFree == _handFree) return;
             _showDrawn = drawn;
             _showSnowball = snowball;
+            _showBanana = banana;
             if (handFree != _handFree) _freeFor = 0f;
             _handFree = handFree;
             ApplyGearState();
@@ -594,6 +599,7 @@ namespace Shredsquatch.Player
             _inHand.Clear();
             _slung.Clear();
             _cape = null;
+            _banana = null;
             DetachGoldSkis();
             _worn = false;
         }
@@ -678,7 +684,16 @@ namespace Shredsquatch.Player
         {
             SetActive(_stowed, !_showDrawn);
             SetActive(_drawn, _showDrawn);
-            SetActive(_snowball, _showSnowball);
+            SetActive(_snowball, _showSnowball && !_showBanana);
+
+            if (_showBanana && _banana == null && _worn)
+            {
+                Transform root = ArtMeshFactory.AttachModel("Rider/HeldCrescent", ProjectileArt.HeldBanana, _body.Socket(RiderSocket.HandRight), _template);
+                Throwing.BananaSkin.PutOn(root);
+                AddGear(root, RiderSocket.HandRight);
+                _banana = root.gameObject;
+            }
+            if (_banana != null) _banana.SetActive(_showBanana);
 
             bool inHand = _handFree && _freeFor >= TakeInHand;
             SetActive(_inHand, inHand);

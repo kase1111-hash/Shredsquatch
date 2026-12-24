@@ -243,6 +243,7 @@ namespace Shredsquatch.Audio
             {
                 _sasquatch.OnSpawn -= HandleSasquatchSpawn;
                 _sasquatch.OnStunned -= HandleSasquatchStunned;
+                _sasquatch.OnAngered -= HandleSasquatchAngered;
                 _sasquatch.OnCatchPlayer -= HandleSasquatchCatch;
             }
 
@@ -259,6 +260,7 @@ namespace Shredsquatch.Audio
 
             _sasquatch.OnSpawn += HandleSasquatchSpawn;
             _sasquatch.OnStunned += HandleSasquatchStunned;
+            _sasquatch.OnAngered += HandleSasquatchAngered;
             _sasquatch.OnCatchPlayer += HandleSasquatchCatch;
 
             AudioManager audio = AudioManager.Instance;
@@ -943,6 +945,20 @@ namespace Shredsquatch.Audio
 
             _growlTimer = Mathf.Max(_growlTimer, DazedGrowlDelay);
             _mood.SasquatchDazed(Time.time, _sasquatch.DistanceToPlayer);
+        }
+
+        private void HandleSasquatchAngered()
+        {
+            if (_sasquatch == null || !IsRiding()) return;
+
+            // Its entrance roar once more, this time from where it is, over whatever it was grumbling
+            AudioManager audio = AudioManager.Instance;
+            AudioClip roar = audio != null ? audio.EnsureClip(SoundId.SasquatchRoar) : null;
+            if (roar == null || _sasquatchVoice == null) return;
+            _sasquatchVoice.Stop();
+            _sasquatchVoice.volume = GameSettings.SfxVolume;
+            _sasquatchVoice.PlayOneShot(roar, 1f);
+            _growlTimer = Mathf.Max(_growlTimer, DazedGrowlDelay);
         }
 
         /// <summary>

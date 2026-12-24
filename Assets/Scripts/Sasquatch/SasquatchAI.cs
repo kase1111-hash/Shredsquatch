@@ -254,6 +254,7 @@ namespace Shredsquatch.Sasquatch
             if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameState.Playing) return;
 
             float dt = Time.deltaTime;
+            _anger.Tick(dt);    // outside a building it cools off too
             if (WaitsForTheLodge(dt)) return;
             UpdateDistance();
             if (_player != null) _gap = (float)(CourseOrigin.CourseZ(_player.position.z) - CourseZHere());
@@ -330,6 +331,7 @@ namespace Shredsquatch.Sasquatch
             _isRepelled = false;
             _repelTimer = 0f;
             _stun.Reset();
+            _anger.Clear();
             _stuck.Restart();
             _leap.Reset();
             _velocity = Vector3.zero;
@@ -380,7 +382,7 @@ namespace Shredsquatch.Sasquatch
 
         private void UpdatePace()
         {
-            _targetPace = ChaseRules.Pace(RunKm(), _cycle.Generation, _gap, RiderDown(), GradeHere(), _tuning) * FootingHere();
+            _targetPace = Hurried(ChaseRules.Pace(RunKm(), _cycle.Generation, _gap, RiderDown(), GradeHere(), _tuning)) * FootingHere();
         }
 
         private void UpdateCycle(float dt)
@@ -398,6 +400,7 @@ namespace Shredsquatch.Sasquatch
             ChaseEvents.Raise(new ChaseNews(why, _cycle.Generation, points, _gap, _cycle.Escapes, _cycle.GiveUps));
 
             _isActive = false;
+            _anger.Clear();
             _velocity = Vector3.zero;
             _currentSpeed = 0f;
             _currentDistance = float.MaxValue;   // nowhere near while it is gone
@@ -687,9 +690,6 @@ namespace Shredsquatch.Sasquatch
         /// <summary>How long a snowball dazes it on this run's difficulty (s): what a throw gives Stun.</summary>
         public float StunSeconds => _tuning.StunSeconds;
 
-        /// <summary>A banana hit it a moment ago: it is faster for that, and looks it.</summary>
-        public bool IsAngry => false;
-
         /// <summary>
         /// Daze it for a moment after a snowball or pellet hit. Returns true when the hit dazed it
         /// (it is chasing and neither dazed already nor in the immunity window after a daze);
@@ -727,6 +727,7 @@ namespace Shredsquatch.Sasquatch
             _cycle = new ChaseCycle(_seed, _tuning);
             _lodge = new LodgeVisit(_tuning);
             _stun = new StunWindow(_tuning.StunRest);
+            _anger.Clear();
             _currentDistance = float.MaxValue;   // nowhere near, until it spawns again
             Hush();
             gameObject.SetActive(false);

@@ -418,7 +418,7 @@ namespace Shredsquatch.UI
         }
 
         /// <summary>Generated sprites by name; unknown names give a plain rectangle.</summary>
-        private static Sprite GetSprite(string name)
+        internal static Sprite GetSprite(string name)
         {
             if (string.IsNullOrEmpty(name)) return null;
             if (_sprites.TryGetValue(name, out Sprite sprite) && sprite != null) return sprite;

@@ -101,6 +101,7 @@ namespace Shredsquatch.Npc
         private bool _templateSearched;
         private int _warmed;
         private Material _snowBits;
+        private Material _mushBits;
         private Material _plasticBits;
         private Color _plasticTint;
         private bool _splatsOff;
@@ -550,7 +551,7 @@ namespace Shredsquatch.Npc
         }
 
         /// <summary>
-        /// A shot's hit on a rider: a puff of snow, or a few chips of a pellet's plastic, knocked
+        /// A shot's hit on a rider: a puff of snow (mush, off a banana), or a few chips of a pellet's plastic, knocked
         /// off where it struck. They fly on with the rider (velocity) and drop into the snow
         /// wherever it has carried them, so they get no floor of their own.
         /// </summary>
@@ -567,7 +568,7 @@ namespace Shredsquatch.Npc
                 }
                 else
                 {
-                    PropDirector.Burst(shot.Point, velocity + shot.Direction * 1.5f, SnowBits(), 9, 2.2f, 0.08f,
+                    PropDirector.Burst(shot.Point, velocity + shot.Direction * 1.5f, shot.Ammo == AmmoKind.Banana ? MushBits() : SnowBits(), 9, 2.2f, 0.08f,
                         float.NegativeInfinity, 1.5f);
                 }
             }
@@ -951,6 +952,13 @@ namespace Shredsquatch.Npc
                 if (snowball.Parts.Count > 0) _snowBits = ArtMeshFactory.GetPlainMaterial(snowball.Parts[0], Template());
             }
             return _snowBits;
+        }
+
+        // What a banana bursts into, likewise
+        private Material MushBits()
+        {
+            if (_mushBits == null) _mushBits = ArtMeshFactory.GetPlainMaterial(ProjectileArt.BananaSplat().Parts[0], Template());
+            return _mushBits;
         }
 
         // A pellet's plastic in the shot's colour (one per outfit), likewise the thrower's own

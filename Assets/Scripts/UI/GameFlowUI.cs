@@ -207,6 +207,7 @@ namespace Shredsquatch.UI
             GearSettings.Changed -= HandleGearChanged;
 
             SetAchievementManager(null);
+            LetTouchGo();
             SetPreviewActive(false);
             DestroyGearPages();
             CloseCast();
@@ -1439,6 +1440,8 @@ namespace Shredsquatch.UI
             // do), and WatchBrowserLetGo pauses the run instead
             bool pausePressed = (keyboard != null && (keyboard.escapeKey.wasPressedThisFrame || keyboard.pKey.wasPressedThisFrame))
                 || (gamepad != null && gamepad.startButton.wasPressedThisFrame);
+
+            if (WatchSequence(gm, keyboard, gamepad, now)) return;
 
             if (_screen == Page.None)
             {

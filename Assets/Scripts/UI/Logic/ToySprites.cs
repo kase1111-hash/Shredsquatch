@@ -91,9 +91,12 @@ namespace Shredsquatch.UI
         /// <summary>A big low sun, sliced by wider and wider gaps toward its foot (behind the credits' cast).</summary>
         public const string RetroSun = "retroSun";
 
+        /// <summary>A four-pointed glint of light.</summary>
+        public const string Glint = "glint";
+
         public static readonly string[] All =
         {
-            CrossRing, CrossArc, CrossDot, CrossHit, Bubble, Tail, Arrow, Chip, ChipShine, Glow, TouchRing, TouchDisc, RetroSun
+            CrossRing, CrossArc, CrossDot, CrossHit, Bubble, Tail, Arrow, Chip, ChipShine, Glow, TouchRing, TouchDisc, RetroSun, Glint
         };
 
         /// <summary>The crosshair sprites are drawn into this many pixels for the HUD's 36 px box.</summary>
@@ -159,6 +162,8 @@ namespace Shredsquatch.UI
                     return Disc(name, TouchPixels, 61f, 6f, TouchFaceAlpha, 2f, RimAlpha);
                 case RetroSun:
                     return SlicedSun(name, 128, 62f, 5);
+                case Glint:
+                    return FourPoints(name, 64, 30f);
                 default:
                     return null;
             }
@@ -208,6 +213,24 @@ namespace Shredsquatch.UI
                 for (int x = 0; x < size; x++)
                 {
                     Shade(image, x, y, Length(x + 0.5f - c, y + 0.5f - c) - radius, rimWidth, rimAlpha);
+                }
+            }
+            return image;
+        }
+
+        /// <summary>A star of four points with hollow sides (an astroid), round a small full middle.</summary>
+        private static SpriteImage FourPoints(string name, int size, float reach)
+        {
+            var image = new SpriteImage(name, size, size, 0, true);
+            float c = size * 0.5f;
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float px = Math.Abs(x + 0.5f - c) / reach, py = Math.Abs(y + 0.5f - c) / reach;
+                    float hollow = (float)(Math.Pow(px, 0.6) + Math.Pow(py, 0.6)) - 1f;
+                    float middle = Length(px, py) - 0.26f;
+                    Shade(image, x, y, Math.Min(hollow * 0.62f, middle) * reach, 0f, 0f);
                 }
             }
             return image;

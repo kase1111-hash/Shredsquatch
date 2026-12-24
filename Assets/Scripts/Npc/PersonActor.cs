@@ -304,7 +304,7 @@ namespace Shredsquatch.Npc
                 _laughUntil = now + 2f;
             }
             _director.Splat(shot);
-            _director.Sound(shot.Ammo == AmmoKind.Pellet ? ToyCue.PelletHit : ToyCue.SnowballHit, shot.Point, 0.7f * Loudness);
+            _director.Sound(ToyAudio.HitOf(shot.Ammo), shot.Point, 0.7f * Loudness);
             Ask(PersonMoment.Snowball, now);
             if (_mind.Spot.Hiker) _director.HikerFound(Key);
             return true;

@@ -187,7 +187,7 @@ namespace Shredsquatch.Lake
             Gesture(NpcGesture.Flinch, 0.45f, now);
             _laughUntil = now + 2f;
             _director.Splat(shot);
-            _director.Sound(shot.Ammo == AmmoKind.Pellet ? ToyCue.PelletHit : ToyCue.SnowballHit, shot.Point, 0.7f * (1f - 0.8f * Mathf.Clamp01(_riderDistance / 60f)));
+            _director.Sound(ToyAudio.HitOf(shot.Ammo), shot.Point, 0.7f * (1f - 0.8f * Mathf.Clamp01(_riderDistance / 60f)));
             Ask(LakeMoment.Snowball, now);
             return true;
         }
