@@ -20,6 +20,9 @@ namespace Shredsquatch.Player
         Stomp = 2,
 
         /// <summary>The weight of the sled behind the rider in a ski rescue: it scales the top speed only.</summary>
-        Tow = 3
+        Tow = 3,
+
+        /// <summary>Wading through a hot spring (HotSpringRules, HotSpringWatcher): it scales the top speed only, and is gone with the water.</summary>
+        Water = 4
     }
 }

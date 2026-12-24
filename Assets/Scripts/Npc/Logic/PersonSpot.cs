@@ -19,7 +19,7 @@ namespace Shredsquatch.Npc
         Queue,
         /// <summary>Minds a shop's door or a desk, and waves whoever comes by in.</summary>
         Keeper,
-        /// <summary>Sits up to the chest in a hot tub: nobody rides through it, so nothing moves them.</summary>
+        /// <summary>Sits up to the chest in a hot tub or a hot spring: nothing knocks them over; whoever comes too near rides over them, for they duck under.</summary>
         Soak
     }
 
@@ -50,6 +50,9 @@ namespace Shredsquatch.Npc
 
         /// <summary>It is the hiker who stands here (HikerLayout): his words, and finding him counts (HikerEvents).</summary>
         public bool Hiker;
+
+        /// <summary>They are in the mountain resort: a guest there has a guest's words, and one in a hot spring a bather's (PersonLines.SpeakerOf).</summary>
+        public bool Resort;
 
         public int Key;
 

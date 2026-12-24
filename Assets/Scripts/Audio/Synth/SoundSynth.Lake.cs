@@ -2,7 +2,7 @@ namespace Shredsquatch.Audio.Synth
 {
     // The frozen lake's sounds: thin ice groaning, cracking and giving way, and a rider bobbing in the water.
     // Ice on a lake sings more than it creaks: a snap runs off through the sheet as a falling "pew". The splash
-    // is a bath's, not a sea's.
+    // is a bath's, not a sea's. And the bath's own: a board through one of the resort's hot springs.
     public static partial class SoundSynth
     {
         /// <summary>The sheet sagging a little under the board: a round, low "wow", with a tick as it starts.</summary>
@@ -74,6 +74,34 @@ namespace Shredsquatch.Audio.Synth
             }
 
             return Finish(sound, 0.8f, 0.08f);
+        }
+
+        /// <summary>A board into knee-deep warm water: a slap, a sheet of water thrown up, and drops and a bubble coming back down.</summary>
+        private static float[] SpringSplash(ref Rng rng)
+        {
+            var sound = new float[Samples(0.62f)];
+
+            float[] slap = NoiseBand(0.06f, ref rng, Pass.Band, 900f, 500f, 0.8f);
+            Perc(slap, 0.001f, 0.018f);
+            Mix(sound, slap, 0f, 0.9f);
+
+            float[] sheet = NoiseBand(0.5f, ref rng, Pass.Band, 1500f, 3400f, 0.55f);
+            Shape(sheet, (0f, 0f), (0.035f, 1f), (0.12f, 0.6f), (0.28f, 0.28f), (0.5f, 0f));
+            Mix(sound, sheet, 0.012f, 1.2f);
+
+            float[] bubble = Tone(0.12f, 190f, 380f, 0.05f, Pure);
+            Fade(bubble, 0.004f, 0.05f);
+            Mix(sound, bubble, 0.1f, 0.45f);
+
+            for (int i = 0; i < 6; i++)
+            {
+                float hz = rng.Range(800f, 1900f);
+                float[] drop = Tone(0.04f, hz, hz * 1.6f, 0.016f, Pure);
+                Fade(drop, 0.003f, 0.016f);
+                Mix(sound, drop, 0.2f + 0.055f * i + rng.Range(0f, 0.03f), rng.Range(0.08f, 0.18f));
+            }
+
+            return Finish(sound, 0.65f, 0.06f);
         }
 
         /// <summary>Bobbing up and down in the hole: three bloops and a slosh.</summary>

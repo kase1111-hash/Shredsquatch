@@ -255,6 +255,7 @@ namespace Shredsquatch.Tests.Editor
             if (section == CourseSection.Town) TownPeopleLayout.SpotsInRect(seed, near.X - 30, near.Z - 60, near.X + 30, near.Z + 60, people);
             else if (section == CourseSection.Lake) LakeLayout.Fishers(seed, near.X - 60, near.Z - 60, near.X + 60, near.Z + 60, true, people);
             else if (section == CourseSection.Lodge) LodgePeopleLayout.Spots(LodgeLayout.PlanAt(seed, CourseMap.CycleOf(near.Z), (int)Math.Round(CourseMap.LodgeLane(near.X) / CourseMap.LodgeLanePitch)), people);
+            else if (section == CourseSection.Resort) ResortLayout.PeopleInRect(seed, near.X - 30, near.Z - 60, near.X + 30, near.Z + 60, true, people);
             return people;
         }
 

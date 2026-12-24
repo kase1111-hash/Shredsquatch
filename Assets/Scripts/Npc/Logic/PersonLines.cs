@@ -16,7 +16,7 @@ namespace Shredsquatch.Npc
     }
 
     /// <summary>
-    /// The words of the people in the town, the lodge and by their holes in the lake: short (NpcLines.MaxLength at most), kind and a
+    /// The words of the people in the town, the lodge, the resort and by their holes in the lake: short (NpcLines.MaxLength at most), kind and a
     /// little silly, never cross, whatever has just happened to them. Every cast has its own.
     /// </summary>
     public static class PersonLines
@@ -24,8 +24,8 @@ namespace Shredsquatch.Npc
         public const int CastCount = 4;
         public const int MomentCount = 5;
 
-        /// <summary>Everybody whose words are their own: the casts, by their number, then the lake's fishers and the hiker, whatever cast they are of.</summary>
-        public const int Fishers = CastCount, Hiker = CastCount + 1, SpeakerCount = CastCount + 2;
+        /// <summary>Everybody whose words are their own: the casts, by their number, then the lake's fishers, the hiker, the resort's guests and those in its hot springs, whatever cast they are of.</summary>
+        public const int Fishers = CastCount, Hiker = CastCount + 1, ResortGuests = CastCount + 2, Bathers = CastCount + 3, SpeakerCount = CastCount + 4;
 
         // [cast][moment][line], in the order of PersonCast and PersonMoment. Constant data, never changed at run time.
         private static readonly string[][][] Table =
@@ -195,12 +195,82 @@ namespace Shredsquatch.Npc
             }
         };
 
-        /// <summary>Whose words somebody at this spot has: their cast's number, Fishers or Hiker.</summary>
-        public static int SpeakerOf(in PersonSpot spot) => spot.Hiker ? Hiker : spot.Fishing ? Fishers : (int)spot.Cast;
+        // In the mountain resort, out on the pavements: [moment][line]
+        private static readonly string[][] ResortTable =
+        {
+            new[]
+            {
+                "Mind the signs! They fold!", "My balcony faces my other balcony!", "We're on floor nine. Hello, floor one!", "Ride right through! It's an H!",
+                "I booked a pool view. It's steamy!", "The green light's for you! Go, go!", "Nine floors and I forgot my hat.", "That sign winked at me. I think.",
+                "I came to relax. FASTER!", "Which way to the warm water?"
+            },
+            new[]
+            {
+                "Front desk! Did you see THAT?", "The whole ninth floor is waving!", "Worth every step of the stairs!", "Send that one up to my room!", "I spilled my cocoa! Bravo!"
+            },
+            new[]
+            {
+                "Wide pavement! Phew!", "Wheee! Valet parking!", "I dodged! So did my hat!", "Priority boarding! Get it? Board!", "I'll use the other three metres!"
+            },
+            new[]
+            {
+                "Now I really need that warm bath!", "Late check-out! From my boots!", "Ha! The sign warned me. I read it!", "Spin class! Finally went to one!", "Housekeeping! Snow on aisle me!"
+            },
+            new[]
+            {
+                "Hit the SIGNS, silly! Ha!", "Complimentary snow! How lovely!", "Ooh! Turn-down service!", "I'll have that one framed!", "Bit to the left! That's my sign!"
+            }
+        };
+
+        // Up to the shoulders in a hot spring: [moment][line]
+        private static readonly string[][] BatherTable =
+        {
+            new[]
+            {
+                "Boots off! Oh. Too late.", "Room for one more! And a board!", "I've been in here since Tuesday.", "My toes are raisins! Happy raisins!",
+                "Is that your duck? It's a good duck.", "Don't tell them we close at nine!", "The hat? Keeps my ideas warm.", "No running! Riding's fine, I suppose."
+            },
+            new[]
+            {
+                "Splash marks: ten out of ten!", "I'd stand up and clap. No!", "The duck saw everything!", "Again! We need a new wave!", "I felt that one in the bubbles!"
+            },
+            new[]
+            {
+                "Blub!", "Man the duck!", "Cannonball! Oh, it's you!", "Going under! Bye!", "Watch the hat!"
+            },
+            new[]
+            {
+                "Lost my towel. Found a sock!", "And now I'm wide awake!", "The water's half snow now!", "That was a wave! We have waves!", "Still warm! Still here!"
+            },
+            new[]
+            {
+                "Ice for the water! How thoughtful!", "It melted! Try again!", "Ooh! Hot AND cold!", "Right on the hat! It's felt!", "Fssss! Hear that? Lovely!"
+            }
+        };
+
+        /// <summary>
+        /// Whose words somebody at this spot has: their cast's number, Fishers, Hiker, or the resort's own, where the
+        /// shopkeepers and the children keep to theirs.
+        /// </summary>
+        public static int SpeakerOf(in PersonSpot spot)
+        {
+            if (spot.Hiker) return Hiker;
+            if (spot.Fishing) return Fishers;
+            if (!spot.Resort) return (int)spot.Cast;
+            if (spot.Activity == PersonActivity.Soak) return Bathers;
+            return spot.Cast == PersonCast.Town || spot.Cast == PersonCast.Lodge ? ResortGuests : (int)spot.Cast;
+        }
 
         private static string[] Lines(int speaker, PersonMoment moment)
         {
-            return (speaker == Hiker ? HikerTable : speaker == Fishers ? FisherTable : Table[speaker])[(int)moment];
+            switch (speaker)
+            {
+                case Fishers: return FisherTable[(int)moment];
+                case Hiker: return HikerTable[(int)moment];
+                case ResortGuests: return ResortTable[(int)moment];
+                case Bathers: return BatherTable[(int)moment];
+                default: return Table[speaker][(int)moment];
+            }
         }
 
         /// <summary>How many lines a cast has for a moment.</summary>

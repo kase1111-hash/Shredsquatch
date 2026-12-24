@@ -159,6 +159,9 @@ namespace Shredsquatch.Audio.Synth
         // The small plants
         PlantRustle,        // the board runs through one: a dry swish
 
+        // The resort's hot springs
+        SpringSplash,       // a board into knee-deep water: a slap, a sheet of water and its drops
+
         // Loops (seamless)
         WindLoop,
         SnowLoop,

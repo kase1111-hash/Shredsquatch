@@ -316,6 +316,9 @@ namespace Shredsquatch.Player
             if (target > _heldTop) _heldTop = target;   // a rise counts this very frame (a kick from ApplyBoost holds)
         }
 
+        /// <summary>The board is in the water of a hot spring, which takes its speed (HotSpringRules). HotSpringWatcher says so, and says when it is out.</summary>
+        public bool InWater { get; set; }
+
         /// <summary>
         /// What is being ridden (RideSwitcher): the board unless told otherwise. A ride with no switch
         /// always faces ahead.
@@ -914,6 +917,7 @@ namespace Shredsquatch.Player
             // The bike gets away from a stand by itself, flat ground or not (on the board this does nothing)
             _currentSpeed = _ride.Started(ref _startPush, before, _currentSpeed, slopeAngle, _input.IsBraking, Time.deltaTime);
             RideBelt(before);
+            if (InWater) _currentSpeed = HotSpringRules.Speed(_currentSpeed, Time.deltaTime);
         }
 
         /// <summary>A snow belt underfoot brings the board up to speed (SnowBeltRules); nowhere else does this do anything.</summary>

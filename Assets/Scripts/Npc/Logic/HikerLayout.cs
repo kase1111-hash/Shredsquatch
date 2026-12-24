@@ -40,7 +40,7 @@ namespace Shredsquatch.Npc
 
     /// <summary>
     /// Where the hiker in red and white stripes hides: beside a trunk at the edge of the trees on the mountain
-    /// and in the tree line, among the people of Hollypine and of the lodge, by a fisherman's hole on the lake. Every
+    /// and in the tree line, among the people of Hollypine, of the lodge and of the resort, by a fisherman's hole on the lake. Every
     /// ground he may be in (Grounds) is cut into columns down the hill, and he has at most one place in each. Of
     /// the grounds of a lap every other one has him, turn about from lap to lap, and never are two of his
     /// places within Apart of each other, so a rider comes by him once or twice in ten kilometres and never
@@ -107,7 +107,9 @@ namespace Shredsquatch.Npc
             new Ground(CourseSection.Lake, CourseMap.LodgeLanePitch, CourseMap.LodgeLanePitch * 0.5, CourseMap.LakeLength,
                 (in HikerAsk ask, List<PersonSpot> output) => LakeLayout.Fishers(ask.Seed, ask.MinX, ask.MinZ, ask.MaxX, ask.MaxZ, true, output)),
             new Ground(CourseSection.TreeLine, 2 * CourseMap.TreeModuleWidth, CourseMap.TreeModuleWidth, 100, TallTrees),
-            new Ground(CourseSection.Lodge, CourseMap.LodgeLanePitch, LodgeLayout.Footprint, CourseMap.LodgeLength, Guests)
+            new Ground(CourseSection.Lodge, CourseMap.LodgeLanePitch, LodgeLayout.Footprint, CourseMap.LodgeLength, Guests),
+            new Ground(CourseSection.Resort, ResortLayout.StreetPitch, ResortLayout.StreetPitch * 0.5, 120,
+                (in HikerAsk ask, List<PersonSpot> output) => ResortLayout.PeopleInRect(ask.Seed, ask.MinX, ask.MinZ, ask.MaxX, ask.MaxZ, true, output))
         };
 
         /// <summary>His place in one column of one ground, if he has one there.</summary>

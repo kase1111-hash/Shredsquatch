@@ -112,6 +112,12 @@ namespace Shredsquatch.Art
                     o.HatBand = o.Bottom;
                     o.Bulk = 0.92f;
                     break;
+                case PersonShape.Soaker:
+                    o.Detail = Detail.Towel;
+                    o.Hat = Hat.SteamHat;
+                    o.Beard = true;
+                    o.Bulk = 0.98f;
+                    break;
                 case PersonShape.Hiker:
                     // The Lost Hiker's clothes (RiderGearArt), red over white
                     o.Detail = Detail.Stripes;
@@ -253,6 +259,18 @@ namespace Shredsquatch.Art
                     Paint(b, o.Stripe);
                     b.Tube(P(0f, c + 0.075f, 0f), P(0f, c + 0.135f, 0f), 0.158f, 0.15f, 8, false, false);
                     b.Push().Translate(0f, c + 0.195f, 0f).Scale(1f, 0.55f, 1f).Ball(0.19f, 0).Pop();
+                    break;
+
+                case Hat.SteamHat:
+                    // A tall felt bell with a turned-up brim, tipped back a little, a loop on top to hang it up by
+                    b.Push().Translate(0f, c + 0.06f, -0.005f).RotateX(-7f);
+                    Paint(b, o.Accent);
+                    b.Tube(P(0f, 0f, 0f), P(0f, 0.13f, 0f), 0.18f, 0.15f, 8, false, false);
+                    b.Push().Translate(0f, 0.13f, 0f).Cone(0.15f, 0.045f, 0.16f, 8, false).Pop();
+                    Paint(b, o.Stripe);
+                    b.Tube(P(0f, -0.02f, 0f), P(0f, 0.035f, 0f), 0.2f, 0.212f, 8, false, false);
+                    b.Push().Translate(0f, 0.31f, 0f).Ball(0.035f, 0).Pop();
+                    b.Pop();
                     break;
 
                 case Hat.StripedCap:

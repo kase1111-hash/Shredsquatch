@@ -11,6 +11,7 @@ using Shredsquatch.Player;
 using Shredsquatch.Rendering;
 using Shredsquatch.Sasquatch;
 using Shredsquatch.Terrain;
+using Shredsquatch.Toys;
 using Shredsquatch.Tracks;
 using Shredsquatch.Tricks;
 
@@ -532,6 +533,86 @@ namespace Shredsquatch.Tests.PlayMode
             drawn.GetVertices(_vertices);
             AssertNear(puff + delta, _vertices[0], "a puff of fog, drawn again");
             _manager.ResumeGame();
+        }
+
+        [UnityTest]
+        public IEnumerator AMove_TakesTheResortsSignsAndSplashesWithIt()
+        {
+            // On a pavement of the mountain resort, in a paused run, a sign just knocked flat and a board's splash in the air
+            var signs = new List<ResortSign>();
+            double top = ResortLayout.Start(0);
+            ResortLayout.SignsInRect(42, -20, top + 200, 20, top + 300, signs);
+            Assert.Greater(signs.Count, 0);
+            float x = (float)signs[0].X, z = (float)signs[0].Z - 6f;
+            _manager = Make(new GameObject("GameManager")).AddComponent<GameManager>();
+            yield return null;
+            _terrain = Make(new GameObject("TerrainGenerator")).AddComponent<TerrainGenerator>();
+            ShortReach(_terrain);
+            _rider = Make(new GameObject("Player"));
+            _rider.tag = "Player";
+            _rider.transform.position = new Vector3(x, 0f, z);
+            _terrain.SetPlayerReference(_rider.transform);
+            _terrain.GenerateInitialChunks();
+            Assert.IsTrue(_terrain.TryGetSurfaceHeight(x, z, out float snow));
+            AddRider(new Vector3(x, snow + 0.05f, z));
+            _manager.SetPlayerReference(_rider.transform);
+            GameObject modes = Make(new GameObject("GameModes"));
+            FoldingSigns folding = modes.AddComponent<FoldingSigns>();
+            folding.SetPlayer(_rider);
+            folding.SetTerrain(_terrain);
+            var water = new HotSpringWater(_terrain.PlainMaterial);
+            yield return null;
+            _manager.StartRun(GameMode.Standard);
+            yield return null;
+            _player.TeleportTo(new Vector3(x, snow + 0.05f, z), Quaternion.identity);
+            for (int i = 0; i < 100; i++)
+            {
+                _physics.ResetMotion();
+                yield return null;
+            }
+
+            FoldingSign hit = null;
+            foreach (FoldingSign one in modes.GetComponentsInChildren<FoldingSign>())
+            {
+                if (Vector2.Distance(new Vector2(one.transform.position.x, one.transform.position.z), new Vector2(x, z + 6f)) < 0.1f) hit = one;
+            }
+            Assert.IsNotNull(hit, "the sign stands there");
+            Assert.IsTrue(hit.OnShot(new ShotInfo(AmmoKind.Pellet, hit.transform.position, Vector3.back, Vector3.forward, 20f, Color.white, _rider.transform.position)));
+            water.Splash(new Vector3(x, snow, z), 1f);
+            water.Step(0.1f);
+            Transform splash = GameObject.Find("HotSpringWater/Splash").transform;
+            yield return null;
+            _manager.PauseGame();
+            yield return null;
+
+            var bodies = new Dictionary<Transform, Vector3>();
+            foreach (FoldingSign one in modes.GetComponentsInChildren<FoldingSign>()) bodies[one.transform] = one.transform.position;
+            Assert.Greater(bodies.Count, 1);
+            Vector3 thrown = splash.position;
+            double offsetY = CourseOriginMath.OffsetYFor(CourseOriginMath.Step);
+            var delta = new Vector3(0f, -(float)offsetY, -(float)CourseOriginMath.Step);
+            CourseOrigin.Shifted += water.Shift;
+            try
+            {
+                CourseOrigin.Shift(CourseOriginMath.Step, offsetY);
+            }
+            finally
+            {
+                CourseOrigin.Shifted -= water.Shift;
+            }
+            foreach (KeyValuePair<Transform, Vector3> pair in bodies) AssertNear(pair.Value + delta, pair.Key.position, "a sign");
+            AssertNear(thrown + delta, splash.position, "a splash");
+
+            // The one that was falling goes on falling where it is now
+            _manager.ResumeGame();
+            for (int i = 0; i < 60; i++)
+            {
+                _physics.ResetMotion();
+                yield return null;
+            }
+            Assert.Less((hit.transform.position - bodies[hit.transform] - delta).magnitude, 4f, "it came to rest near by");
+            Assert.AreEqual(bodies.Count, folding.Out, "and none was put out twice");
+            water.Destroy();
         }
 
         // The top of the snow's collider under a point (the chunks only, not the rider)
