@@ -8,6 +8,7 @@ using Shredsquatch.Art;
 using Shredsquatch.Core;
 using Shredsquatch.Modes;
 using Shredsquatch.Player;
+using Shredsquatch.Rendering;
 using Shredsquatch.Sasquatch;
 using Shredsquatch.Terrain;
 using Shredsquatch.Tracks;
@@ -497,6 +498,39 @@ namespace Shredsquatch.Tests.PlayMode
             float nearest = float.MaxValue;     // not always the first: more snow, and with it a farther crossing, may be there by now
             foreach (Vector3 vertex in _vertices) nearest = Mathf.Min(nearest, (lamp + delta - vertex).magnitude);
             Assert.Less(nearest, 0.05f, "the crossing is found again where it is now");
+            _manager.ResumeGame();
+        }
+
+        [UnityTest]
+        public IEnumerator AMove_TakesTheFogInTheHollowsWithIt()
+        {
+            _manager = Make(new GameObject("GameManager")).AddComponent<GameManager>();
+            Transform eye = Make(new GameObject("MainCamera") { tag = "MainCamera" }).AddComponent<Camera>().transform;
+            eye.position = new Vector3(0f, 2.7f, 0f);
+            Transform chunk = Make(new GameObject("Chunk")).transform;
+            var fog = Make(new GameObject("Fog")).AddComponent<FogWisps>();
+            fog.Add(chunk, new[] { new FogWispSpot { X = 2f, Z = 40f, Strength = 1f, Id = 11 } });
+            yield return null;
+            _manager.StartRun(GameMode.Standard);
+            yield return null;
+            _manager.PauseGame();
+            yield return null;
+            yield return null;
+            Assert.IsTrue(fog.Renderer.enabled);
+            Mesh drawn = fog.Renderer.GetComponent<MeshFilter>().sharedMesh;
+            drawn.GetVertices(_vertices);
+            Vector3 puff = _vertices[0];
+
+            // At once, before it is next drawn, and where it belongs when it is
+            CourseOrigin.Shift(CourseOriginMath.Step, CourseOriginMath.OffsetYFor(CourseOriginMath.Step));
+            var delta = new Vector3(0f, -(float)CourseOriginMath.OffsetYFor(CourseOriginMath.Step), -(float)CourseOriginMath.Step);
+            drawn.GetVertices(_vertices);
+            AssertNear(puff + delta, _vertices[0], "a puff of fog");
+            chunk.position += delta;
+            eye.position += delta;
+            yield return null;
+            drawn.GetVertices(_vertices);
+            AssertNear(puff + delta, _vertices[0], "a puff of fog, drawn again");
             _manager.ResumeGame();
         }
 

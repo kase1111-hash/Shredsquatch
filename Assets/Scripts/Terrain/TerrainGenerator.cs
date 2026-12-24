@@ -355,6 +355,8 @@ namespace Shredsquatch.Terrain
                 if (_groundDetail) AddGroundDetail(chunk, coord);
                 AddForest(chunk, coord);
                 AddGroundItems(chunk, coord);
+                AddPlants(chunk, coord);
+                Fog_AddChunk(chunk, coord);
                 AddCourseDressing(chunk, coord);
                 AddRunLining(chunk, coord);
                 AddGlacierDetail(chunk, coord);
@@ -1048,6 +1050,7 @@ namespace Shredsquatch.Terrain
                 Crags_ForgetChunk(chunk);
                 AFrames_ForgetChunk(chunk);
                 Belts_ForgetChunk(chunk);
+                Fog_ForgetChunk(chunk);
                 chunk.Clear();
                 Destroy(chunk.gameObject);
                 _chunks.Remove(coord);
