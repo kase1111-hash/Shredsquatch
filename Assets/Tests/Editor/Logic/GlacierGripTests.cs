@@ -2,6 +2,7 @@ using System;
 using NUnit.Framework;
 using Shredsquatch.Core;
 using Shredsquatch.Player;
+using Shredsquatch.Terrain;
 
 namespace Shredsquatch.Tests.Editor
 {
@@ -274,6 +275,31 @@ namespace Shredsquatch.Tests.Editor
             // less far across the slope, because the turn is lazier and the motion lags the heading
             Assert.Less(Across(IceGrip.Grip(1f)), Across(1f) - 2f);
             Assert.Less(Across(IceGrip.Grip(1f)), Across(IceGrip.Grip(0.3f)));
+        }
+
+        [Test]
+        public void ASnowBridge_GripsAsSnow_AndTheIceBesideItAsIce()
+        {
+            var s = new TerrainFeatureSettings();
+            int bridges = 0;
+            for (int column = -12; column < 12; column++)
+            {
+                for (int row = 0; row < GlacierLayout.RowsPerField; row++)
+                {
+                    if (!GlacierLayout.TryGetBridge(GlacierLayout.PiecesOf(42, s, column, row), out int left, out int top, out int bottom)) continue;
+                    bridges++;
+                    double x = (left + 0.5 * GlacierLayout.BridgeWidth) * GlacierLayout.Quad;
+                    for (double z = top * GlacierLayout.Quad + 1; z < bottom * GlacierLayout.Quad; z += 3)
+                    {
+                        AssertSame(1f, IceGrip.Grip((float)GlacierLayout.IceUnderfoot(42, s, x, z)), $"on the bridge at ({x}, {z})");
+                    }
+
+                    // A rider lined up with it comes onto snow before the holes begin on either side
+                    Assert.IsFalse(GlacierLayout.NearCrevasse(42, s, x, top * GlacierLayout.Quad, 12), "the apron begins above them");
+                    Assert.AreEqual(IceGrip.BareIceGrip, IceGrip.Grip((float)GlacierLayout.IceUnderfoot(42, s, x, top * GlacierLayout.Quad - 1)));
+                }
+            }
+            Assert.Greater(bridges, 3);
         }
 
         private static float Across(float grip)

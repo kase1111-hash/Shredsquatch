@@ -710,7 +710,7 @@ namespace Shredsquatch.Props
             }
         }
 
-        // A CREVASSE warning on the ice beside the top of every crevasse
+        // A CREVASSE warning on the ice beside the top of every crevasse; one for all the holes of a cell, by its first
         private static void AddCrevasseSigns(int seed, TerrainFeatureSettings s, double minX, double minZ, double maxX, double maxZ,
             List<PropPlan> signs)
         {
@@ -723,7 +723,13 @@ namespace Shredsquatch.Props
             for (int i = 0; i < crevasses.Count; i++)
             {
                 Crevasse c = crevasses[i];
+                if (i > 0 && crevasses[i - 1].Column == c.Column && crevasses[i - 1].Row == c.Row) continue;
+                Crevasse[] cell = GlacierLayout.PiecesOf(seed, s, c.Column, c.Row);
                 int first = TerrainFeatures.U01(seed, c.Column, c.Row, SaltSide) < 0.5 ? -1 : 1;
+
+                // A rung leaves the ice open on one side of it: the board stands on the other
+                if (c.Kind == CrevasseKind.Ladder)
+                    first = cell[0].MinX + cell[0].MaxX < (2 * c.Column + 1) * GlacierLayout.ColumnQuads * GlacierLayout.Quad ? -1 : 1;
                 bool placed = false;
 
                 for (int turn = 0; turn < 2 && !placed; turn++)
@@ -732,11 +738,11 @@ namespace Shredsquatch.Props
                     for (int step = 0; step < 2 && !placed; step++)
                     {
                         // Out from the edge beside the board, not from the widest place of a hole that wanders
-                        double reach = 7 + half + step * 4, z = c.MinZ + 6;
+                        double reach = 7 + half + step * 4, z = cell[0].MinZ + 6;
                         var sign = new PropPlan
                         {
                             Kind = PropKind.WarningSign, Count = 1, Text = CrevasseWord,
-                            X = c.EdgeX(side, z, 12) + side * reach,
+                            X = CrevasseEdge(cell, side, z, 12) + side * reach,
                             Z = z,
                             Yaw = side * 8f
                         };
@@ -747,6 +753,19 @@ namespace Shredsquatch.Props
                     }
                 }
             }
+        }
+
+        // The edge furthest out to that side of whichever of a cell's holes lie within reach metres of z
+        private static double CrevasseEdge(Crevasse[] cell, int side, double z, double reach)
+        {
+            double edge = cell[0].EdgeX(side, z, reach);
+            for (int k = 1; k < cell.Length; k++)
+            {
+                if (cell[k].MinZ > z + reach || cell[k].MaxZ < z - reach) continue;
+                double other = cell[k].EdgeX(side, z, reach);
+                edge = side < 0 ? Math.Min(edge, other) : Math.Max(edge, other);
+            }
+            return edge;
         }
 
         /// <summary>

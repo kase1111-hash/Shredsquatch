@@ -774,7 +774,7 @@ namespace Shredsquatch.Player
 
             TerrainGenerator terrain = FindTerrain();
             if (terrain == null) return 0f;
-            return (float)GlacierLayout.IceAmount(terrain.Seed, terrain.Features, transform.position.x, z);
+            return (float)GlacierLayout.IceUnderfoot(terrain.Seed, terrain.Features, transform.position.x, z);
         }
 
         /// <summary>The terrain is looked for once (and again after a reset if it was missing).</summary>

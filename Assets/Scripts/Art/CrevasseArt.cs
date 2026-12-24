@@ -55,8 +55,15 @@ namespace Shredsquatch.Art
         /// <summary>Marker wands stand this far outside the edge beside them...</summary>
         public const double WandOffset = 3;
 
-        /// <summary>... this far apart down its length (metres)...</summary>
+        /// <summary>... this far apart down its length (metres), and across the slope above a hole that lies across it...</summary>
         public const double WandSpacing = 16;
+        public const double FrontSpacing = 13;
+
+        /// <summary>... but on a snow bridge only this far from its edge, to leave the middle clear...</summary>
+        public const double BridgeWandOffset = 1.5;
+
+        // Between a fork's arms, a wand of one is this far from the other: far enough for that one's own to stand apart from it
+        private const double InForkRoom = 6;
 
         /// <summary>... and this tall above the snow, tip included.</summary>
         public const float WandHeight = 2.7f;
@@ -83,6 +90,9 @@ namespace Shredsquatch.Art
         // The cornice: where its back edge is buried in the snow, and the longest straight piece of it
         private const float OverhangBack = 0.9f;
         private const float OverhangPiece = 2f;
+
+        // The other kinds have half as much edge again as a slot, and so longer pieces: a chunk of them costs no more
+        private const float OtherOverhangPiece = 4f;
 
         // The bands of a wall from the rim down: how deep each corner line is, and how far it stands out
         // into the hole at least and at most (m). The dark band's foot is a ledge
@@ -119,33 +129,96 @@ namespace Shredsquatch.Art
 
             for (int k = 0; k < crevasses.Count; k++)
             {
-                Walls(b, seed, crevasses[k], chunk, height);
-                Bridges(b, seed, crevasses[k], chunk, height);
-                Wands(b, seed, crevasses[k], chunk, height);
+                Crevasse c = crevasses[k];
+                Walls(b, seed, c, chunk, height);
+                Bridges(b, seed, c, chunk, height);
+                Wands(b, seed, c, GlacierLayout.PiecesOf(seed, s, c.Column, c.Row), chunk, height);
             }
 
             return b.Build();
         }
 
-        /// <summary>
-        /// The marker wands of a crevasse (world X and Z of each foot), every WandSpacing down
-        /// both long sides, WandOffset outside the edge there as it wanders. All of them, in whatever chunk.
-        /// </summary>
-        public static void WandFeet(Crevasse c, List<double> xs, List<double> zs)
+        /// <summary>Where a marker wand stands: its foot (world X and Z), and the way out from the hole beside it (one long).</summary>
+        public struct WandFoot
         {
+            public double X, Z;
+            public int AwayX, AwayZ;
+        }
+
+        /// <summary>
+        /// Fills feet with the marker wands of one hole of a cell (GlacierLayout.PiecesOf): all of them, in whatever
+        /// chunk. A long hole has one every WandSpacing down both sides, WandOffset outside the edge there as it wanders;
+        /// a rung one at each end; and one that lies across the slope a row of them above it too, for that is the
+        /// side a rider comes from. On a bridge they stand nearer the edge (BridgeWandOffset), and never between
+        /// two holes with no room for them.
+        /// </summary>
+        public static void WandFeet(Crevasse c, Crevasse[] cell, List<WandFoot> feet)
+        {
+            feet.Clear();
+            if (c.Kind == CrevasseKind.Ladder)
+            {
+                double middle = (c.MinZ + c.MaxZ) * 0.5;
+                Plant(feet, c, cell, c.MinX - WandOffset, middle, -1, 0, WandOffset);
+                Plant(feet, c, cell, c.MaxX + WandOffset, middle, 1, 0, WandOffset);
+                WandsAbove(c, cell, feet);
+                return;
+            }
+
             double length = c.MaxZ - c.MinZ;
             int count = Math.Max(2, (int)Math.Floor((length - 8) / WandSpacing) + 1);
             double first = c.MinZ + (length - (count - 1) * WandSpacing) * 0.5;
 
             for (int side = -1; side <= 1; side += 2)
             {
+                bool onBridge = c.Kind == CrevasseKind.Bowl && side < 0 == (c.Piece == 1);
+                bool inFork = c.Kind == CrevasseKind.Fork && side < 0 == (c.Piece == 1);
+                double offset = onBridge ? BridgeWandOffset : WandOffset;
                 for (int k = 0; k < count; k++)
                 {
                     double z = first + k * WandSpacing;
-                    xs.Add(c.EdgeX(side, z, 2.4) + side * WandOffset);
-                    zs.Add(z);
+
+                    // Nobody rides down between a fork's arms who has not jumped in: every other one will do
+                    if (inFork && (k & 1) == 1 && z > cell[1].MinZ) continue;
+                    double x = c.EdgeX(side, z, c.Kind == CrevasseKind.Slot ? 2.4 : WandOffset) + side * offset;
+                    Plant(feet, c, cell, x, z, side, 0, inFork ? InForkRoom : offset);
                 }
             }
+            if (c.Kind == CrevasseKind.Bowl) WandsAbove(c, cell, feet);
+        }
+
+        // A row of wands along the uphill edge of a hole that lies across the slope
+        private static void WandsAbove(Crevasse c, Crevasse[] cell, List<WandFoot> feet)
+        {
+            const double q = GlacierLayout.Quad;
+            double width = c.MaxX - c.MinX;
+            int count = Math.Max(2, (int)Math.Round(width / FrontSpacing));
+            for (int k = 0; k < count; k++)
+            {
+                double x = c.MinX + (k + 0.5) * width / count;
+                int top = c.Bottom;
+                for (int qa = (int)Math.Floor((x - WandOffset) / q); qa <= (int)Math.Floor((x + WandOffset) / q); qa++)
+                {
+                    for (int qb = c.Top; qb < top; qb++)
+                    {
+                        if (c.ContainsQuad(qa, qb)) top = qb;
+                    }
+                }
+                Plant(feet, c, cell, x, top * q - WandOffset, 0, -1, WandOffset);
+            }
+        }
+
+        // Stands a wand there, unless another hole of the cell is nearer than room to it or one of this hole's stands there already
+        private static void Plant(List<WandFoot> feet, Crevasse c, Crevasse[] cell, double x, double z, int awayX, int awayZ, double room)
+        {
+            for (int k = 0; k < cell.Length; k++)
+            {
+                if (k != c.Piece && cell[k].Distance(x, z) < room - 1e-6) return;
+            }
+            foreach (WandFoot foot in feet)
+            {
+                if (Math.Abs(foot.X - x) < WandOffset && Math.Abs(foot.Z - z) < WandOffset) return;
+            }
+            feet.Add(new WandFoot { X = x, Z = z, AwayX = awayX, AwayZ = awayZ });
         }
 
         #region Walls
@@ -186,6 +259,7 @@ namespace Shredsquatch.Art
             int j0 = Math.Max(0, (int)Math.Floor((c.MinZ - chunk.MinZ) / chunk.Spacing));
             int j1 = Math.Min(n - 1, (int)Math.Ceiling((c.MaxZ - chunk.MinZ) / chunk.Spacing));
 
+            float piece = c.Kind == CrevasseKind.Slot ? OverhangPiece : OtherOverhangPiece;
             for (int j = j0; j <= j1; j++)
             {
                 // The black floor, far below: the row's open cells in one piece, level across
@@ -203,10 +277,10 @@ namespace Shredsquatch.Art
                 {
                     // A wall wherever the next cell is solid, facing into the hole. Two holes of a cell may
                     // meet: then there is none between them
-                    if (!chunk.Open(i - 1, j)) Wall(b, seed, chunk, i, j, i, j + 1, 1, 0, height);
-                    if (!chunk.Open(i + 1, j)) Wall(b, seed, chunk, i + 1, j, i + 1, j + 1, -1, 0, height);
-                    if (!chunk.Open(i, j - 1)) Wall(b, seed, chunk, i, j, i + 1, j, 0, 1, height);
-                    if (!chunk.Open(i, j + 1)) Wall(b, seed, chunk, i, j + 1, i + 1, j + 1, 0, -1, height);
+                    if (!chunk.Open(i - 1, j)) Wall(b, seed, piece, chunk, i, j, i, j + 1, 1, 0, height);
+                    if (!chunk.Open(i + 1, j)) Wall(b, seed, piece, chunk, i + 1, j, i + 1, j + 1, -1, 0, height);
+                    if (!chunk.Open(i, j - 1)) Wall(b, seed, piece, chunk, i, j, i + 1, j, 0, 1, height);
+                    if (!chunk.Open(i, j + 1)) Wall(b, seed, piece, chunk, i, j + 1, i + 1, j + 1, 0, -1, height);
                 }
             }
         }
@@ -250,7 +324,7 @@ namespace Shredsquatch.Art
         private static int Key(double world) => (int)Math.Round(world * 2);
 
         /// <summary>One edge of a hole, corner (i0, j0) to corner (i1, j1): the torn wall below it, the cornice and icicles over it.</summary>
-        private static void Wall(ModelBuilder b, int seed, Grid chunk, int i0, int j0, int i1, int j1, int inX, int inZ,
+        private static void Wall(ModelBuilder b, int seed, float piece, Grid chunk, int i0, int j0, int i1, int j1, int inX, int inZ,
             Func<float, float, float> height)
         {
             var inward = new Vec3(inX, 0f, inZ);
@@ -274,7 +348,7 @@ namespace Shredsquatch.Art
             }
 
             // The rim is straight between the two corners, so the places between them are on it too
-            int pieces = Math.Max(1, (int)Math.Round(chunk.Spacing / OverhangPiece));
+            int pieces = Math.Max(1, (int)Math.Round(chunk.Spacing / piece));
             Station a = p;
             for (int k = 1; k <= pieces; k++)
             {
@@ -360,10 +434,12 @@ namespace Shredsquatch.Art
 
         /// <summary>
         /// Where a crevasse's snow bridges have fallen in: the first row of each on the quad grid (their
-        /// middle stands two metres into it). None on most, one or two on some, always well inside it.
+        /// middle stands two metres into it). None on most, one or two on some, always well inside it; only on
+        /// the long kinds, for a rung is too short and a bowl has a bridge that stands.
         /// </summary>
         public static int BridgeRows(int seed, Crevasse c, int[] rows)
         {
+            if (c.Kind == CrevasseKind.Ladder || c.Kind == CrevasseKind.Bowl || c.Piece > 0) return 0;
             double u = TerrainFeatures.U01(seed, c.Column, c.Row, SaltBridge);
             int count = u < 0.45 ? 0 : (u < 0.85 ? 1 : 2);
             int length = c.Bottom - c.Top;
@@ -461,15 +537,14 @@ namespace Shredsquatch.Art
 
         #region Wands
 
-        private static void Wands(ModelBuilder b, int seed, Crevasse c, Grid chunk, Func<float, float, float> height)
+        private static void Wands(ModelBuilder b, int seed, Crevasse c, Crevasse[] cell, Grid chunk, Func<float, float, float> height)
         {
-            var xs = new List<double>(16);
-            var zs = new List<double>(16);
-            WandFeet(c, xs, zs);
+            var feet = new List<WandFoot>(32);
+            WandFeet(c, cell, feet);
 
-            for (int k = 0; k < xs.Count; k++)
+            foreach (WandFoot foot in feet)
             {
-                double wx = xs[k], wz = zs[k];
+                double wx = foot.X, wz = foot.Z;
 
                 // Every wand belongs to the one chunk its foot is in
                 if (wx < chunk.MinX || wx >= chunk.MaxX || wz < chunk.MinZ || wz >= chunk.MaxZ) continue;
@@ -480,15 +555,15 @@ namespace Shredsquatch.Art
                 if (float.IsNaN(y) || float.IsInfinity(y)) continue;
 
                 var look = new ArtRandom(unchecked((int)TerrainFeatures.Hash(seed, (int)Math.Floor(wx), (int)Math.Floor(wz), WandSalt)));
-                Wand(b, ref look, x, y, z, k < xs.Count / 2 ? -1f : 1f);
+                Wand(b, ref look, x, y, z, foot.AwayX < 0 ? 180f : foot.AwayX > 0 ? 0f : 90f, c.Kind == CrevasseKind.Slot);
             }
         }
 
         /// <summary>
-        /// A bamboo marker wand: a pole with a knuckle, its top painted and glowing, a pennant
-        /// and a knob. The pennant flies away from the crevasse, so the tips read as a fence line.
+        /// A bamboo marker wand: a pole, with a knuckle where there are only a few of them, its top painted and glowing, a pennant
+        /// and a knob. The pennant flies away from the crevasse (away: degrees from +x), so the tips read as a fence line.
         /// </summary>
-        private static void Wand(ModelBuilder b, ref ArtRandom look, float x, float y, float z, float side)
+        private static void Wand(ModelBuilder b, ref ArtRandom look, float x, float y, float z, float away, bool knuckle)
         {
             float lean = look.Range(-5f, 5f);
             float tilt = look.Range(-4f, 4f);
@@ -502,7 +577,7 @@ namespace Shredsquatch.Art
             // Ends buried in the snow or hidden under the tip need no caps
             b.Paint(PolePart, PoleColor, 0.45f);
             b.Tube(new Vec3(0f, -0.3f, 0f), new Vec3(0f, 2.2f, 0f), 0.08f, 0.065f, 4, false, false);
-            b.Tube(new Vec3(0f, 1.1f, 0f), new Vec3(0f, 1.2f, 0f), 0.1f, 0.1f, 4, false, false);
+            if (knuckle) b.Tube(new Vec3(0f, 1.1f, 0f), new Vec3(0f, 1.2f, 0f), 0.1f, 0.1f, 4, false, false);
 
             b.Paint(TipPart, TipColor, TipGlow, 0.5f);
             b.Tube(new Vec3(0f, 2.2f, 0f), new Vec3(0f, WandHeight - 0.08f, 0f), 0.075f, 0.065f, 4, false, false);
@@ -511,7 +586,7 @@ namespace Shredsquatch.Art
 
             // The pennant, flying outward from the crevasse
             b.Push();
-            b.RotateY((side < 0f ? 180f : 0f) + flagYaw);
+            b.RotateY(away + flagYaw);
             Vec3 high = new Vec3(0.05f, WandHeight - 0.1f, 0f);
             Vec3 low = new Vec3(0.05f, WandHeight - 0.55f, 0f);
             Vec3 point = new Vec3(0.72f, WandHeight - 0.34f, 0f);
