@@ -272,7 +272,7 @@ namespace Shredsquatch.Player
             return mesh;
         }
 
-        private static Mesh MeshOf(string name, BodyMesh body)
+        internal static Mesh MeshOf(string name, BodyMesh body)
         {
             var vertices = new List<Vector3>(body.Vertices.Count);
             var normals = new List<Vector3>(body.Normals.Count);

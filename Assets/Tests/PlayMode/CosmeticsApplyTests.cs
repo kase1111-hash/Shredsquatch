@@ -57,18 +57,19 @@ namespace Shredsquatch.Tests.PlayMode
             return _sasquatchObj.AddComponent<SasquatchSkinManager>();
         }
 
-        private Color FurColor()
+        private Material Fur()
         {
             Transform torso = _sasquatchObj.transform.Find("SasquatchModel/Torso");
             Assert.IsNotNull(torso, "the animated body should have been built");
-            return torso.GetComponent<Renderer>().sharedMaterial.color;
+            return torso.GetComponent<Renderer>().sharedMaterial;
         }
 
-        private static void AssertSameColor(CosmeticColor expected, Color actual, string what)
+        // A skin is a painted coat over the whole body, and nothing tints it while the Sasquatch is calm
+        private void AssertWears(SasquatchSkinType skin)
         {
-            Assert.AreEqual(expected.R, actual.r, 0.01f, what + " (red)");
-            Assert.AreEqual(expected.G, actual.g, 0.01f, what + " (green)");
-            Assert.AreEqual(expected.B, actual.b, 0.01f, what + " (blue)");
+            Assert.IsNotNull(SasquatchLook.Coat(skin), skin.ToString());
+            Assert.AreSame(SasquatchLook.Coat(skin), Fur().GetTexture("_BaseMap"), skin.ToString());
+            Assert.AreEqual(1f, Fur().color.g, 0.01f, skin.ToString());
         }
 
         [UnityTest]
@@ -79,19 +80,47 @@ namespace Shredsquatch.Tests.PlayMode
             yield return null;
 
             Assert.AreEqual(SasquatchSkinType.Default, skins.CurrentSkin);
-            Color original = FurColor();
+            AssertWears(SasquatchSkinType.Default);
 
             GameSettings.SasquatchSkin = SasquatchSkinType.Golden;
             Assert.AreEqual(SasquatchSkinType.Golden, skins.CurrentSkin);
-            AssertSameColor(Cosmetics.Skin(SasquatchSkinType.Golden).Fur, FurColor(), "golden fur");
+            AssertWears(SasquatchSkinType.Golden);
 
             GameSettings.SasquatchSkin = SasquatchSkinType.ClassicYeti;
             Assert.AreEqual(SasquatchSkinType.ClassicYeti, skins.CurrentSkin);
-            AssertSameColor(Cosmetics.Skin(SasquatchSkinType.ClassicYeti).Fur, FurColor(), "yeti fur");
+            AssertWears(SasquatchSkinType.ClassicYeti);
 
             GameSettings.SasquatchSkin = SasquatchSkinType.Default;
             Assert.AreEqual(SasquatchSkinType.Default, skins.CurrentSkin);
-            Assert.AreEqual(original, FurColor(), "the original fur should be back");
+            AssertWears(SasquatchSkinType.Default);
+        }
+
+        [UnityTest]
+        public IEnumerator TheBody_IsWhole_AndItsMouthOpens()
+        {
+            CreateSasquatch();
+            yield return null;
+
+            Transform model = _sasquatchObj.transform.Find("SasquatchModel");
+            Renderer[] renderers = model.GetComponentsInChildren<Renderer>(true);
+            Assert.That(renderers.Length, Is.InRange(16, 25));
+            foreach (Renderer renderer in renderers)
+            {
+                Assert.IsNotNull(renderer.GetComponent<MeshFilter>().sharedMesh, renderer.name);
+                Assert.Greater(renderer.bounds.size.magnitude, 0.05f, renderer.name);
+            }
+
+            // Held by someone else's gait, as on the credits' stage
+            var animator = _sasquatchObj.GetComponent<SasquatchAnimator>();
+            animator.enabled = false;
+            var gait = new SasquatchGait();
+            Transform jaw = model.Find("Head/Jaw");
+            animator.Hold(gait.Pose);
+            Assert.Less(Quaternion.Angle(Quaternion.identity, jaw.localRotation), 1f);
+            gait.Roar();
+            for (int i = 0; i < 30; i++) gait.Step(0f, false, 1f / 60f);
+            animator.Hold(gait.Pose);
+            Assert.Greater(Quaternion.Angle(Quaternion.identity, jaw.localRotation), 15f);
         }
 
         [UnityTest]
@@ -101,18 +130,18 @@ namespace Shredsquatch.Tests.PlayMode
             SasquatchSkinManager skins = CreateSasquatch();
             yield return null;
 
-            Color original = FurColor();
+            AssertWears(SasquatchSkinType.Default);
 
             GameSettings.SasquatchSkin = SasquatchSkinType.Abominable;
             Assert.AreEqual(SasquatchSkinType.Default, skins.CurrentSkin);
-            Assert.AreEqual(original, FurColor());
+            AssertWears(SasquatchSkinType.Default);
 
             // Riding far enough is what makes the saved choice show: the next time it appears
             _gameManager.Progress.BestDistance = 6f;
             _sasquatchObj.SetActive(false);
             _sasquatchObj.SetActive(true);
             Assert.AreEqual(SasquatchSkinType.Abominable, skins.CurrentSkin);
-            AssertSameColor(Cosmetics.Skin(SasquatchSkinType.Abominable).Fur, FurColor(), "abominable fur");
+            AssertWears(SasquatchSkinType.Abominable);
         }
 
         [UnityTest]

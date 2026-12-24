@@ -220,6 +220,9 @@ namespace Shredsquatch.Sasquatch
             // Wide open to roar, half open for breath in a full bound, and shut on its food with every bite
             pose.Jaw = Mathf.Lerp(Mathf.Max(roar, 0.3f * _run), bite, meal);
 
+            // Wide open to roar, and half open for breath in a full bound
+            pose.Jaw = Mathf.Max(roar, 0.3f * _run);
+
             // Legs: feet trace a stride loop, planted while moving back, lifted swinging forward
             pose.HipLeft = pose.Pelvis + pose.BodyRotation * new Vector3(-HipHalfWidth, -0.05f, 0f);
             pose.HipRight = pose.Pelvis + pose.BodyRotation * new Vector3(HipHalfWidth, -0.05f, 0f);

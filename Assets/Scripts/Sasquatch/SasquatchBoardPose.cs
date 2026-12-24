@@ -444,7 +444,8 @@ namespace Shredsquatch.Sasquatch
 
         private void Build(in SasquatchBoardInput input)
         {
-            var pose = new SasquatchPose { Turned = true };
+            // The mouth shut tight: its grin is worn over it (SasquatchFilmArt)
+            var pose = new SasquatchPose { Turned = true, Jaw = -0.2f };
             Quaternion lean = Quaternion.Euler(0f, 0f, -_lean) * Quaternion.Euler(0f, _now.FallYaw, 0f);
 
             // The board stands on its edge in a turn: what is under the snow is lifted out but for the bite
@@ -525,8 +526,8 @@ namespace Shredsquatch.Sasquatch
                 chest * new Vector3(-0.7f, -0.5f, -0.8f), out pose.HandLeft);
             pose.ElbowRight = ProceduralAnimation.SolveTwoBone(pose.ShoulderRight, right, SasquatchGait.UpperArmLength, SasquatchGait.ForearmLength,
                 chest * new Vector3(0.7f, -0.5f, -0.8f), out pose.HandRight);
-            pose.HandRotationLeft = Along(pose.HandLeft - pose.ElbowLeft, chest);
-            pose.HandRotationRight = Along(pose.HandRight - pose.ElbowRight, chest);
+            pose.HandRotationLeft = SasquatchStance.Along(pose.HandLeft - pose.ElbowLeft, chest);
+            pose.HandRotationRight = SasquatchStance.Along(pose.HandRight - pose.ElbowRight, chest);
 
             BoardPosition = middle;
             BoardRotation = board;
@@ -557,16 +558,6 @@ namespace Shredsquatch.Sasquatch
                 case SasquatchBoardGrab.Method: return new Vector3(-BoardHalfWidth, 0.04f, 0.12f);
                 default: return new Vector3(BoardHalfWidth, 0.04f, 0.1f);
             }
-        }
-
-        /// <summary>A hand in line with its arm: its claws curl on from the end of it. The back of it keeps to the chest's side.</summary>
-        private static Quaternion Along(Vector3 forearm, Quaternion chest)
-        {
-            Vector3 down = forearm.normalized;
-            Vector3 ahead = chest * Vector3.forward;
-            ahead -= down * Vector3.Dot(ahead, down);
-            if (ahead.sqrMagnitude < 1e-4f) ahead = chest * Vector3.up - down * Vector3.Dot(chest * Vector3.up, down);
-            return Quaternion.LookRotation(ahead, -down);
         }
 
         /// <summary>

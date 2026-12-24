@@ -189,7 +189,7 @@ namespace Shredsquatch.Art
             for (int i = 0; i < sides; i++)
             {
                 float a = 2f * MathF.PI * i / sides, c = 2f * MathF.PI * (i + 1) / sides;
-                Vec3 At(float angle, float y, float r) => new Vec3((0.325f + r) * MathF.Sin(angle), y + 0.02f * MathF.Cos(angle), (0.345f + r) * MathF.Cos(angle));
+                Vec3 At(float angle, float y, float r) => new Vec3((0.350f + r) * MathF.Sin(angle), y + 0.02f * MathF.Cos(angle), (0.366f + r) * MathF.Cos(angle));
                 float mid = 0.5f * (a + c);
                 var outward = new Vec3(MathF.Sin(mid), 0f, MathF.Cos(mid));
                 Four(b, At(a, 0.03f, 0f), At(c, 0.03f, 0f), At(c, 0.12f, 0f), At(a, 0.12f, 0f), outward);
@@ -222,12 +222,13 @@ namespace Shredsquatch.Art
         // Up at the corners, all teeth
         private static void Grin(ModelBuilder b)
         {
-            const int steps = 12;
+            const int steps = 16;
             Vec3 At(float t, float down, float proud)
             {
                 float a = t * 1.02f;    // round the muzzle and up the cheeks
                 float y = -0.165f + 0.135f * t * t - down * (1f - t * t);
-                return new Vec3(0.235f * MathF.Sin(a) * 1.02f, y, 0.262f + 0.155f * MathF.Cos(a) + proud);
+                float x = 0.24f * MathF.Sin(a);
+                return new Vec3(x, y, SasquatchBodyArt.MouthFront(x) + 0.010f + proud);
             }
             void Band(float from, float to, float proud, float share)
             {
@@ -255,7 +256,7 @@ namespace Shredsquatch.Art
 
             // Cheeks round with it
             b.Paint("Cheeks", new ArtColor(0.93f, 0.46f, 0.38f), 0.1f);
-            for (int side = -1; side <= 1; side += 2) b.Push().Translate(side * 0.232f, -0.055f, 0.295f).Scale(1f, 0.85f, 0.7f).Ball(0.062f, 1).Pop();
+            for (int side = -1; side <= 1; side += 2) b.Push().Translate(side * 0.226f, -0.050f, 0.252f).Scale(1f, 0.85f, 0.7f).Ball(0.062f, 1).Pop();
         }
 
         /// <summary>The scarf's turn round the neck, about the neck's own middle, +Y up it: striped, as thick as an arm.</summary>
