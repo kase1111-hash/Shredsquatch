@@ -71,13 +71,22 @@ namespace Shredsquatch.Film
             if (input.ReachWeight > 0f) _reachAt = input.Reach;
 
             Quaternion chest = pose.UpperBody;
-            Vector3 left = Vector3.Lerp(pose.HandLeft, pose.ShoulderLeft + chest * (_left * ArmLength), _leftShare);
+            Vector3 held = pose.HandLeft;
+            if (pose.HatWeight > 0f)
+            {
+                // The head has turned since the hand was put on the hat
+                float yaw = Mathf.DeltaAngle(Yaw(chest * Vector3.forward), Yaw(pose.HeadRotation * Vector3.forward));
+                held = Vector3.Lerp(held, RiderPoseSolver.HatBrim(pose, yaw), pose.HatWeight);
+            }
+            Vector3 left = Vector3.Lerp(held, pose.ShoulderLeft + chest * (_left * ArmLength), _leftShare);
             Vector3 right = Vector3.Lerp(pose.HandRight, pose.ShoulderRight + chest * (_right * ArmLength), _rightShare);
             if (rightLeads) right = Vector3.Lerp(right, _reachAt, _reach);
             else left = Vector3.Lerp(left, _reachAt, _reach);
 
+            if (_rightShare > Idle || (rightLeads && _reach > Idle) || _sit > Idle) pose.RightHandFree = false;
+
             // An arm nothing moves stays exactly where the ride has it
-            if (_leftShare > 0.001f || (!rightLeads && _reach > 0.001f))
+            if (_leftShare > 0.001f || (!rightLeads && _reach > 0.001f) || pose.HatWeight > 0f)
             {
                 pose.ElbowLeft = ProceduralAnimation.SolveTwoBone(pose.ShoulderLeft, left, RiderPoseSolver.UpperArmLength,
                     RiderPoseSolver.ForearmLength, chest * RiderPoseSolver.ElbowHintLeft, out pose.HandLeft);
@@ -88,6 +97,9 @@ namespace Shredsquatch.Film
                     RiderPoseSolver.ForearmLength, chest * RiderPoseSolver.ElbowHintRight, out pose.HandRight);
             }
         }
+
+        // Too little to be seen of a hand's way to somewhere else
+        private const float Idle = 0.05f;
 
         // Where the arms and the head are heading for what it does
         private void Gesture(in SasquatchFilmBuddyInput input, float dt)

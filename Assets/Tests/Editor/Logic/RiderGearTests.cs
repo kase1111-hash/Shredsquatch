@@ -180,12 +180,24 @@ namespace Shredsquatch.Tests.Editor
             {
                 // Both of a pair are drawn, so both count. The hat has a budget of its own, as the one
                 // the player picks in its place has.
-                int triangles = 0, hat = 0;
+                int triangles = 0, hat = 0, renderers = 0, snowball = 0;
                 foreach (RiderGear gear in outfit.Gear)
                 {
-                    if (gear.Layer == RiderLayer.Hat) hat += gear.Build().TriangleCount;
-                    else triangles += gear.Build().TriangleCount;
+                    // What is on the back while the hand is busy is the same thing again, never both at once
+                    if (gear.Show == RiderGearShow.Slung) continue;
+                    ArtModel model = gear.Build();
+                    if (gear.Show != RiderGearShow.Snowball) renderers += model.Parts.Count;
+                    else snowball = model.TriangleCount;
+                    if (gear.Layer == RiderLayer.Hat) hat += model.TriangleCount;
+                    else triangles += model.TriangleCount;
                 }
+                if (outfit.HasCape)
+                {
+                    triangles += CapeArt.Build().TriangleCount;
+                    renderers++;
+                }
+                Assert.LessOrEqual(renderers, 22, outfit.Look + " has " + renderers + " renderers of its own");
+                Assert.LessOrEqual(triangles + hat - snowball, 2900, outfit.Look + " has " + (triangles + hat - snowball) + " triangles with its hat");
                 Assert.LessOrEqual(triangles, RiderGearArt.TriangleBudget, outfit.Look + " has " + triangles + " triangles");
                 Assert.LessOrEqual(hat, HatArt.TriangleBudget, outfit.Look + "'s hat has " + hat + " triangles");
                 Assert.Greater(triangles + hat, 300, outfit.Look + " is more than a recolour");
@@ -476,6 +488,68 @@ namespace Shredsquatch.Tests.Editor
 
                 snowballs[0].Build().Bounds(out Vec3 min, out Vec3 max);
                 Assert.That(max.X - min.X, Is.InRange(0.1f, 0.18f), look + ": a snowball fills the glove");
+            }
+        }
+
+        [Test]
+        public void ACane_IsInTheHandOrOnTheBack_AndIsTheSameCane()
+        {
+            foreach (RiderLook look in Looks())
+            {
+                RiderOutfitArt outfit = RiderGearArt.Outfit(look, Green, GreenShade);
+                List<RiderGear> held = outfit.Gear.FindAll(g => g.Show == RiderGearShow.InHand);
+                List<RiderGear> slung = outfit.Gear.FindAll(g => g.Show == RiderGearShow.Slung);
+                bool cane = look == RiderLook.Scrooge;
+                Assert.AreEqual(cane ? 1 : 0, held.Count, look.ToString());
+                Assert.AreEqual(cane ? 1 : 0, slung.Count, look.ToString());
+                if (!cane) continue;
+
+                Assert.AreEqual(RiderSocket.HandRight, held[0].Socket);
+                Assert.AreEqual(RiderSocket.Torso, slung[0].Socket);
+                ArtModel inHand = held[0].Build(), onBack = slung[0].Build();
+                Assert.AreEqual(inHand.TriangleCount, onBack.TriangleCount);
+
+                // It goes through the fist, and lies behind him from hip to shoulder
+                inHand.Bounds(out Vec3 min, out Vec3 max);
+                Assert.That(0f, Is.InRange(min.X, max.X));
+                Assert.That(0f, Is.InRange(min.Y, max.Y));
+                onBack.Bounds(out min, out max);
+                Assert.Less(max.Z, -0.08f, "behind his back");
+                Assert.Greater(max.Y, RiderProportions.ShoulderHeight, "over the shoulder");
+                Assert.Less(min.Y, 0f, "to the hip");
+            }
+        }
+
+        [Test]
+        public void TheNewcomers_AreDressedAsTheyAre()
+        {
+            RiderOutfitArt grump = RiderGearArt.Outfit(RiderLook.YuleGrump, Green, GreenShade);
+            RiderOutfitArt scrooge = RiderGearArt.Outfit(RiderLook.Scrooge, Green, GreenShade);
+            Assert.IsFalse(grump.TakesHat);
+            Assert.IsFalse(scrooge.TakesHat);
+            Assert.IsFalse(grump.HoldsHat, "a cap that is pulled down stays on");
+            Assert.IsTrue(scrooge.HoldsHat);
+            Assert.IsFalse(grump.HasCape);
+            Assert.IsTrue(scrooge.HasCape);
+
+            // Fur on every limb that the coat leaves bare, and under it
+            foreach (RiderSlot slot in new[] { RiderSlot.Head, RiderSlot.Hand, RiderSlot.Thigh, RiderSlot.Shin })
+            {
+                ArtColor fur = grump.Surface(slot).Color;
+                Assert.IsTrue(fur.G > fur.R && fur.G > fur.B, slot + " is mossy");
+            }
+
+            // The place a hand takes the tall hat by is on its brim, all the way round
+            ArtModel hat = GearOn(scrooge, RiderSocket.Head).Find(g => g.Layer == RiderLayer.Hat).Build();
+            for (int azimuth = -180; azimuth < 180; azimuth += 20)
+            {
+                Vec3 brim = RiderGearArt.TopHatBrim(azimuth);
+                float nearest = float.MaxValue;
+                foreach (ArtPart part in hat.Parts)
+                {
+                    foreach (Vec3 v in part.Vertices) nearest = Math.Min(nearest, (v - brim).Length);
+                }
+                Assert.Less(nearest, 0.035f, azimuth + " degrees");
             }
         }
 

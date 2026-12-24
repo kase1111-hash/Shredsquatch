@@ -112,6 +112,13 @@ namespace Shredsquatch.Player
         private const float ThrowAt = 4.7f;
         private static readonly float[] ShotsAt = { 4.6f, 4.85f, 5.1f };
 
+        // How fast he is meant to go. An outfit with a hat to hold goes faster for the first part of each
+        // round, so that he is seen to hold it
+        private const float RideKmh = 45f;
+        private const float HoldHatKmh = 88f;
+        private const float HoldHatTo = 2.9f;
+        private const float SpeedUp = 70f;          // km/h a second
+
         // The same thresholds as the rider's: the rifle comes off the back once the arms are
         // most of the way up; the snowball shows once the hand is, and again after a throw
         private const float RifleDrawnWeight = 0.4f;
@@ -131,6 +138,7 @@ namespace Shredsquatch.Player
         private BikePoseSolver _bikeSolver;
         private BikeRig _bike;
         private bool _onBike;
+        private float _speedKmh = RideKmh;
         private RiderBody _body;
         private RiderOutfit _outfit;
         private readonly List<Renderer> _renderers = new List<Renderer>();
@@ -217,6 +225,7 @@ namespace Shredsquatch.Player
             {
                 // Every opening starts the show from the top, riding regular, in a three-quarter view
                 _time = 0f;
+                _speedKmh = RideKmh;
                 _sinceThrow = SnowballRegrowSeconds;
                 _solver.Reset();
                 _bikeSolver.Reset();
@@ -467,6 +476,7 @@ namespace Shredsquatch.Player
         // The rider at ease on his board, turning, for a look at his boots, his clothes or his head
         private void Stand(float dt)
         {
+            _outfit.Wind = Vector3.zero;
             if (View == PreviewView.Hands)
             {
                 HoldUpHands(dt);
@@ -543,14 +553,16 @@ namespace Shredsquatch.Player
             }
 
             float carve = Mathf.Sin(_time * CarveRate);
+            _speedKmh = Mathf.MoveTowards(_speedKmh, _outfit.HoldsHat && t < HoldHatTo ? HoldHatKmh : RideKmh, SpeedUp * dt);
             var input = new RiderPoseInput
             {
                 Grounded = true,
-                SpeedKmh = 45f,
+                SpeedKmh = _speedKmh,
                 Lean = (_onBike ? 18f : 9f) * carve,
                 Steer = 0.7f * carve,
                 Aiming = aiming,
-                Rifle = _shootsPellets
+                Rifle = _shootsPellets,
+                HoldsHat = _outfit.HoldsHat
             };
             RiderPose pose = _onBike ? _bikeSolver.Step(input, dt) : _solver.Step(input, dt);
 
@@ -559,7 +571,10 @@ namespace Shredsquatch.Player
 
             bool drawn = _shootsPellets && pose.AimWeight > RifleDrawnWeight;
             bool snowball = !_shootsPellets && aiming && pose.AimWeight > SnowballHeldWeight && _sinceThrow >= SnowballRegrowSeconds;
-            _outfit.SetGearState(drawn, snowball);
+            _outfit.SetGearState(drawn, snowball, pose.RightHandFree);
+
+            // He goes nowhere, so a cape has to be told
+            _outfit.Wind = _turntable.forward * (_speedKmh / 3.6f);
         }
 
         private void Shoot()

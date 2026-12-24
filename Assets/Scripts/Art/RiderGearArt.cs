@@ -15,7 +15,9 @@ namespace Shredsquatch.Art
         SpikyMerc,
         SnowBunny,
         LostHiker,
-        NeonRad
+        NeonRad,
+        YuleGrump,
+        Scrooge
     }
 
     /// <summary>
@@ -71,7 +73,9 @@ namespace Shredsquatch.Art
         Always,
         Stowed,     // carried (the toy rifle on the back) except while it is in the hands
         Drawn,      // in the hands while aiming and shooting
-        Snowball    // the snowball held up ready to throw
+        Snowball,   // the snowball held up ready to throw
+        InHand,     // in the right hand while that has nothing else to do (the cane)...
+        Slung       // ...and on the back while it has
     }
 
     /// <summary>
@@ -116,10 +120,18 @@ namespace Shredsquatch.Art
         public readonly RiderSocket Socket;
         public readonly RiderGearShow Show;
         public readonly RiderLayer Layer;
+
+        /// <summary>
+        /// Drawn on the smooth body itself, and so worn exactly where it is: a leg's is not lifted over the
+        /// cuff of the player's boots (BootArt.OverTheBoot), which its maker has reckoned with.
+        /// </summary>
+        public readonly bool Fitted;
+
         private readonly Func<ArtModel> _build;
 
-        public RiderGear(string key, RiderSocket socket, RiderGearShow show, RiderLayer layer, Func<ArtModel> build)
+        public RiderGear(string key, RiderSocket socket, RiderGearShow show, RiderLayer layer, Func<ArtModel> build, bool fitted = false)
         {
+            Fitted = fitted;
             Key = key;
             Socket = socket;
             Show = show;
@@ -179,6 +191,15 @@ namespace Shredsquatch.Art
             if (!TakesHat) return HatStyle.OutfitsOwn;
             return picked != HatStyle.OutfitsOwn ? picked : OwnHat;
         }
+
+        /// <summary>Whether his hat would blow off: he holds it by the brim when he goes fast (HatHold).</summary>
+        public bool HoldsHat;
+
+        /// <summary>
+        /// Whether a cape hangs from the shoulders (CapeArt). It is not one of the Gear, because it is one mesh
+        /// on a chain of bones that swings (RiderCape); for whoever cannot swing it there is CapeArt.Still.
+        /// </summary>
+        public bool HasCape;
 
         /// <summary>
         /// The jacket and the pants are the player's to choose, and so are their colours. Every other outfit
@@ -262,6 +283,15 @@ namespace Shredsquatch.Art
             Gear.Add(new RiderGear(key, socket, RiderGearShow.Always, RiderLayer.Clothes, build));
         }
 
+        /// <summary>
+        /// Gear drawn on the smooth body itself (OnTorso, OnLoft), and so not refitted. Both of a pair may have
+        /// one key: then they are one model, alike on both sides.
+        /// </summary>
+        public void AddFitted(string key, RiderSocket socket, RiderGearShow show, Func<ArtModel> build)
+        {
+            Gear.Add(new RiderGear(key, socket, show, RiderLayer.Body, build, true));
+        }
+
         public void AddPair(string key, RiderSocket left, RiderSocket right, Func<ArtModel> build)
         {
             Gear.Add(new RiderGear(key, left, RiderGearShow.Always, RiderLayer.Body, Fitted(left, build)));
@@ -314,7 +344,7 @@ namespace Shredsquatch.Art
     }
 
     /// <summary>
-    /// The six rider outfits as plain data and toy-style models: chunky, saturated and readable
+    /// The rider's outfits as plain data and toy-style models: chunky, saturated and readable
     /// from the chase camera. Every model is built in its socket's space (see RiderSocket).
     /// </summary>
     public static partial class RiderGearArt
@@ -322,8 +352,11 @@ namespace Shredsquatch.Art
         public const int SlotCount = 9;
         public const int SocketCount = 16;
 
-        /// <summary>Most triangles one outfit's gear may have, counting both of a pair and not its hat (HatArt.TriangleBudget).</summary>
-        public const int TriangleBudget = 1500;
+        /// <summary>
+        /// Most triangles one outfit's gear may have, counting both of a pair, a cape, and what is in the hands
+        /// or on the back once, and not its hat (HatArt.TriangleBudget).
+        /// </summary>
+        public const int TriangleBudget = 2500;
 
         /// <summary>Where a pellet leaves the toy rifle, in Weapon socket space.</summary>
         public static readonly Vec3 Muzzle = new Vec3(0f, 0.012f, 0.47f);
@@ -378,6 +411,8 @@ namespace Shredsquatch.Art
                 case RiderLook.SnowBunny: return SnowBunny();
                 case RiderLook.LostHiker: return LostHiker();
                 case RiderLook.NeonRad: return NeonRad();
+                case RiderLook.YuleGrump: return YuleGrump();
+                case RiderLook.Scrooge: return Scrooge();
                 default: return Classic(clothes);
             }
         }

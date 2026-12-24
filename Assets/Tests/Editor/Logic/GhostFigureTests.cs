@@ -142,6 +142,22 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void Scrooge_HasHisCapeOnHim_HisCaneInHisHand_AndHoldsHisHat()
+        {
+            GhostFigure figure = GhostFigure.Build(RiderLook.Scrooge, HatStyle.OutfitsOwn);
+            Assert.IsTrue(figure.HoldsHat);
+            float behind = 0f, along = 0f;
+            for (int i = 0; i < figure.Positions.Count; i++)
+            {
+                if (figure.Bones[i] == (int)RiderSocket.Torso) behind = Math.Min(behind, figure.Positions[i].Z);
+                if (figure.Bones[i] == (int)RiderSocket.HandRight) along = Math.Max(along, figure.Positions[i].Length);
+            }
+            Assert.Less(behind, -0.4f, "it streams out behind him");
+            Assert.Greater(along, 0.6f, "the cane");
+            Assert.IsFalse(GhostFigure.Build(RiderLook.YuleGrump, HatStyle.OutfitsOwn).HoldsHat);
+        }
+
+        [Test]
         public void Hat_IsTheOutfitsOwn_WhereItTakesNoOther()
         {
             foreach (RiderLook look in Enum.GetValues(typeof(RiderLook)))

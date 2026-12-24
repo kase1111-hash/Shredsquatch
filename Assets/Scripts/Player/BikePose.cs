@@ -145,6 +145,7 @@ namespace Shredsquatch.Player
         private Vector3 _swingFrom;
         private Vector3 _throwHand;     // upper-body space: where a throw has the hand
         private bool _rifle;
+        private HatHold _hatHold;       // the left hand off the bars, to a hat that would blow off
 
         private float _riding = 1f;     // 1 on the bike, 0 the wipeout's body
         private bool _down;             // a wipeout is on
@@ -175,6 +176,7 @@ namespace Shredsquatch.Player
             _aimWeight = 0f;
             _throwTime = _shotTime = -1f;
             _sinceShot = RiderPoseSolver.RifleHoldTime;
+            _hatHold.Reset();
             _riding = 1f;
             _down = false;
             Pose = Build(0f, out BikePlace bike);
@@ -354,6 +356,11 @@ namespace Shredsquatch.Player
             _rifle = input.Rifle;
             float aim = !busy && (input.Aiming || (_rifle && _sinceShot < RiderPoseSolver.RifleHoldTime)) ? 1f : 0f;
             _aimWeight = ProceduralAnimation.Damp(_aimWeight, aim, aim > _aimWeight ? 14f : 8f, dt);
+
+            // One hand stays on the bars: not while the other throws, nor in anything done with the bike
+            bool leftFree = !busy && !input.LookFromView && !input.Flipping && !input.Grinding && !_rifle
+                && input.Grab == GrabType.None && _aimWeight < 0.05f && _throwTime < 0f;
+            _hatHold.Step(input.HoldsHat && leftFree, input.SpeedKmh, dt);
         }
 
         private float LookYawInRig() => _lookFromView ? Mathf.DeltaAngle(0f, _viewYaw + _lookYaw) : _lookYaw;
@@ -696,17 +703,24 @@ namespace Shredsquatch.Player
             pose.WeaponRotation = upper * arm * Quaternion.Euler(-RiderPoseSolver.RecoilPitch * kick, 0f, 0f);
             pose.ReleasePoint = pelvis + upper * (RiderPoseSolver.AimChest + arm * RiderPoseSolver.ThrowRelease);
 
+            // The head turns to the look within a neck's reach, level in a curve
+            _headYaw = Mathf.MoveTowards(_headYaw, Mathf.Clamp(yaw, -RiderPoseSolver.HeadYawLimit, RiderPoseSolver.HeadYawLimit), 720f * dt);
+            float headPitch = pitch * Mathf.Lerp(0.8f, 1f, _aimWeight);
+            pose.HeadRotation = upper * Quaternion.Euler(Mathf.Clamp(headPitch, -62f, 45f), _headYaw, 0f);
+
+            // One hand off the bars for a tall hat
+            if (_hatHold.Weight > 0f)
+            {
+                pose.HatWeight = _hatHold.Weight;
+                left = pelvis + upper * RiderPoseSolver.HandOnHat(_hatHold, fromBody * (left - pelvis), pose, _headYaw);
+            }
+
             pose.ShoulderLeft = pelvis + upper * new Vector3(-RiderPoseSolver.ShoulderHalfWidth, RiderPoseSolver.ShoulderHeight, 0f);
             pose.ShoulderRight = pelvis + upper * new Vector3(RiderPoseSolver.ShoulderHalfWidth, RiderPoseSolver.ShoulderHeight, 0f);
             pose.ElbowLeft = ProceduralAnimation.SolveTwoBone(pose.ShoulderLeft, left,
                 RiderPoseSolver.UpperArmLength, RiderPoseSolver.ForearmLength, upper * RiderPoseSolver.ElbowHintLeft, out pose.HandLeft);
             pose.ElbowRight = ProceduralAnimation.SolveTwoBone(pose.ShoulderRight, right,
                 RiderPoseSolver.UpperArmLength, RiderPoseSolver.ForearmLength, upper * RiderPoseSolver.ElbowHintRight, out pose.HandRight);
-
-            // The head turns to the look within a neck's reach, level in a curve
-            _headYaw = Mathf.MoveTowards(_headYaw, Mathf.Clamp(yaw, -RiderPoseSolver.HeadYawLimit, RiderPoseSolver.HeadYawLimit), 720f * dt);
-            float headPitch = pitch * Mathf.Lerp(0.8f, 1f, _aimWeight);
-            pose.HeadRotation = upper * Quaternion.Euler(Mathf.Clamp(headPitch, -62f, 45f), _headYaw, 0f);
         }
 
         private void Eyes(ref RiderPose pose, float dt, Quaternion upper, Vector3 pelvis, float nod)

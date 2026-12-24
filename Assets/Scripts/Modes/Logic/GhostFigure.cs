@@ -37,6 +37,9 @@ namespace Shredsquatch.Modes
         /// <summary>What it is a figure of, for the hair to lie over what is on his back.</summary>
         public RiderOutfitArt Outfit { get; private set; }
 
+        /// <summary>Whether the hat has to be held on at speed (RiderOutfitArt.HoldsHat).</summary>
+        public bool HoldsHat;
+
         // Vertices that are the same in every way are one: most of a smooth part's are
         private readonly Dictionary<Corner, int> _corners = new Dictionary<Corner, int>();
 
@@ -63,7 +66,7 @@ namespace Shredsquatch.Modes
             RiderOutfitArt outfit = RiderGearArt.Outfit(look, ArtColor.Black, ArtColor.Black, clothes);
             HatStyle hat = outfit.HatWorn(chosen);
             RiderExtras extras = outfit.ExtrasWorn(chosenExtras);
-            var figure = new GhostFigure();
+            var figure = new GhostFigure { HoldsHat = outfit.HoldsHat };
 
             // The toy soldier is moulded in one with his own boots and base; everyone else wears what is modelled
             bool moulded = look == RiderLook.ToySoldier;
@@ -71,16 +74,19 @@ namespace Shredsquatch.Modes
             for (int i = 0; i < outfit.Gear.Count; i++)
             {
                 RiderGear gear = outfit.Gear[i];
-                if (gear.Show == RiderGearShow.Drawn || gear.Show == RiderGearShow.Snowball) continue;
+                if (gear.Show == RiderGearShow.Drawn || gear.Show == RiderGearShow.Snowball || gear.Show == RiderGearShow.Slung) continue;
                 if (gear.Layer == RiderLayer.Hat && hat != HatStyle.OutfitsOwn) continue;
                 if (extras.Replaces(gear.Layer)) continue;
                 if (gear.Socket == RiderSocket.Board && !moulded) continue;
                 if ((gear.Socket == RiderSocket.FootLeft || gear.Socket == RiderSocket.FootRight) && !moulded) continue;
 
                 ArtModel model = gear.Build();
-                bool cuff = !moulded && (gear.Socket == RiderSocket.ShinLeft || gear.Socket == RiderSocket.ShinRight);
+                bool cuff = !moulded && !gear.Fitted && (gear.Socket == RiderSocket.ShinLeft || gear.Socket == RiderSocket.ShinRight);
                 figure.Add(cuff ? BootArt.OverTheBoot(model) : model, (int)gear.Socket);
             }
+
+            // Seen through as he is, a cape that streams out behind and never moves will do
+            if (outfit.HasCape) figure.Add(CapeArt.Still(), (int)RiderSocket.Torso);
 
             if (!moulded)
             {

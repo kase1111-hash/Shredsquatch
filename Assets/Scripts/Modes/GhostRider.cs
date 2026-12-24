@@ -50,6 +50,7 @@ namespace Shredsquatch.Modes
         private HatStyle _hat;
         private RiderClothes _clothes;
         private RiderExtras _extras;
+        private bool _holdsHat;
         private float _lean;
         private float _solid = -1f;
 
@@ -138,6 +139,7 @@ namespace Shredsquatch.Modes
             _hat = hat;
             _clothes = clothes;
             _extras = extras;
+            _holdsHat = figure.HoldsHat;
             Triangles = figure.Triangles.Count / 3;
 
             _pom.localPosition = ToVector(figure.PomAnchor);
@@ -222,7 +224,8 @@ namespace Shredsquatch.Modes
                 SpeedKmh = speedKmh,
                 Lean = _lean,
                 Steer = Mathf.Clamp(_lean / MostLean, -1f, 1f),
-                Tucking = grounded && speedKmh > TuckKmh
+                Tucking = grounded && speedKmh > TuckKmh,
+                HoldsHat = _holdsHat
             };
             RiderPose pose = _solver.Step(input, dt);
             _rig.localPosition = pose.RigPosition;

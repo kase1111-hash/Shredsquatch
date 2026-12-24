@@ -39,6 +39,7 @@ namespace Shredsquatch.Player
         public bool LookFromView;   // AimDirection is relative to the first-person view, which glides after a heading snap
         public bool Switch;         // riding switch (SnowboardPhysics.RidingSwitch): right foot forward, the stance mirrored
         public float SwayRoll;      // degrees of landing sway (TrickController.SwayRoll), + toward the right; 0 = none
+        public bool HoldsHat;       // the outfit's hat would blow off (RiderOutfitArt.HoldsHat): the left hand keeps it on at speed
     }
 
     /// <summary>
@@ -82,6 +83,8 @@ namespace Shredsquatch.Player
         public Vector3 KneeHintLeft;        // which way each knee bends, rig space
         public Vector3 KneeHintRight;
         public Vector3 ReleasePoint;        // where a throw lets go of the ball this frame, rig space
+        public float HatWeight;             // 1 = the left hand holds the hat on, 0 = it does what the ride wants of it
+        public bool RightHandFree;          // it has nothing to do but keep his balance, so a cane can be in it
     }
 
     /// <summary>
@@ -283,6 +286,7 @@ namespace Shredsquatch.Player
         private float _sinceShot;
         private Vector3 _swingFrom;             // upper-body space: where the hand began the throw
         private bool _rifle;
+        private bool _rightHandFree;
 
         // Impulses
         private DampedSpring _compression;
@@ -306,6 +310,8 @@ namespace Shredsquatch.Player
         private float _restLift;                // metres the rig is moved so the body lies on the snow
         private float _bounce;
         private int _bounceCount;               // touchdowns so far in this tumble
+        private HatHold _hatHold;
+        private Vector3 _handLeftShown;         // where the left hand is, with a hat to hold: upper-body space
         private Spring3 _handSpringLeft;        // upper-body space
         private Spring3 _handSpringRight;
         private DampedSpring _legSpring;
@@ -361,6 +367,8 @@ namespace Shredsquatch.Player
             Stance(RideLead, RideRear, out _handLeft, out _handRight);
             _handLeftTarget = _handLeft;
             _handRightTarget = _handRight;
+            _handLeftShown = _handLeft;
+            _hatHold.Reset();
             _grabbing = false;
 
             _aimWeight = 0f;
@@ -526,6 +534,16 @@ namespace Shredsquatch.Player
             float aim = !busy && (input.Aiming || rifleUp) ? 1f : 0f;
             _aimWeight = ProceduralAnimation.Damp(_aimWeight, aim, aim > _aimWeight ? 14f : 8f, dt);
             _headWeight = ProceduralAnimation.Damp(_headWeight, _wipe != WipeoutPhase.None ? 0f : 1f, 6f, dt);
+
+            // On a rail both arms are out for balance, and head over heels nobody holds a hat. The hand that
+            // is not drawn in first person has nothing to hold there.
+            bool turning = busy || input.Flipping || input.Grinding;
+            bool leftFree = !turning && !input.LookFromView && !_rifle
+                && (input.Grab == GrabType.None || GetGrabStyle(input.Grab, _switch).RightHand);
+            _hatHold.Step(input.HoldsHat && leftFree, input.SpeedKmh, dt);
+
+            // Down low or with the knees up, what is in the hand would be through a leg or the board
+            _rightHandFree = !turning && !input.Tucking && input.Grab == GrabType.None && !(input.Charging && input.Charge > 0.5f);
         }
 
         /// <summary>
@@ -596,7 +614,8 @@ namespace Shredsquatch.Player
             if (_wipe == WipeoutPhase.Tumble && was != WipeoutPhase.Tumble)
             {
                 _bounceCount = 0;
-                _handSpringLeft = new Spring3 { Value = _handLeft };
+                _handSpringLeft = new Spring3 { Value = _handLeftShown };
+                _hatHold.Reset();
                 _handSpringRight = new Spring3 { Value = _handRight };
                 _legSpring.Value = Mathf.Max(_legBend, TumbleLegBend);
                 _legSpring.Velocity = 0f;
@@ -1156,9 +1175,15 @@ namespace Shredsquatch.Player
             pose.AimWeight = _aimWeight;
             pose.WeaponRotation = upper * armAim * Quaternion.Euler(-RecoilPitch * kick, 0f, 0f);
 
+            // A hat to hold on to: the hand is put on the brim last of all, so that it stays there however
+            // the head turns
+            _handLeftShown = _hatHold.Weight > 0f ? HandOnHat(_hatHold, _handLeft, pose, _headYaw) : _handLeft;
+            pose.HatWeight = _hatHold.Weight;
+            pose.RightHandFree = _rightHandFree && _aimWeight < 0.05f && _throwTime < 0f;
+
             pose.ShoulderLeft = pelvis + upper * new Vector3(-ShoulderHalfWidth, ShoulderHeight, 0f);
             pose.ShoulderRight = pelvis + upper * new Vector3(ShoulderHalfWidth, ShoulderHeight, 0f);
-            pose.ElbowLeft = ProceduralAnimation.SolveTwoBone(pose.ShoulderLeft, pelvis + upper * _handLeft,
+            pose.ElbowLeft = ProceduralAnimation.SolveTwoBone(pose.ShoulderLeft, pelvis + upper * _handLeftShown,
                 UpperArmLength, ForearmLength, upper * ElbowHintLeft, out pose.HandLeft);
             pose.ElbowRight = ProceduralAnimation.SolveTwoBone(pose.ShoulderRight, pelvis + upper * _handRight,
                 UpperArmLength, ForearmLength, upper * ElbowHintRight, out pose.HandRight);
@@ -1167,6 +1192,24 @@ namespace Shredsquatch.Player
             if (_plantWeight > 0.001f) PlantHands(ref pose, upper);
 
             return pose;
+        }
+
+        /// <summary>
+        /// Where the left hand is while it holds the hat, or is on its way to it: hand is where it would be
+        /// otherwise, and the pose has its head. All in upper-body space.
+        /// </summary>
+        internal static Vector3 HandOnHat(in HatHold hold, Vector3 hand, in RiderPose pose, float headYaw)
+        {
+            Vector3 brim = Quaternion.Inverse(pose.UpperBody) * (HatBrim(pose, headYaw) - pose.Pelvis);
+            Vec3 at = hold.Between(new Vec3(hand.x, hand.y, hand.z), new Vec3(brim.x, brim.y, brim.z));
+            return new Vector3(at.X, at.Y, at.Z);
+        }
+
+        /// <summary>The place on the hat's brim for the left hand, in rig space, the head turned so far from the chest.</summary>
+        public static Vector3 HatBrim(in RiderPose pose, float headYaw)
+        {
+            Vec3 grip = HatHold.Grip(headYaw);
+            return pose.Head + pose.HeadRotation * new Vector3(grip.X, grip.Y, grip.Z);
         }
 
         /// <summary>

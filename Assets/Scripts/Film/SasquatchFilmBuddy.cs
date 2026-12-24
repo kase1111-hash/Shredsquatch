@@ -122,7 +122,8 @@ namespace Shredsquatch.Film
                 AimDirection = back * frame.Look,
                 Switch = frame.Switch,
                 SwayRoll = 22f * wobble * Mathf.Sin(Time.time * 13f),
-                Tumble = _tumble
+                Tumble = _tumble,
+                HoldsHat = _outfit.HoldsHat
             };
             switch (rider.Fall)
             {
@@ -163,7 +164,7 @@ namespace Shredsquatch.Film
             _board.localPosition = pose.BoardPosition;
             _board.localRotation = pose.BoardRotation;
             _body.Place(pose);
-            _outfit.SetGearState(false, frame.Aiming && pose.AimWeight > HeldFrom);
+            _outfit.SetGearState(false, frame.Aiming && pose.AimWeight > HeldFrom, pose.RightHandFree);
             _outfit.StepHat(dt);
         }
 

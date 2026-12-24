@@ -16,7 +16,7 @@ namespace Shredsquatch.Tests.Editor
     [TestFixture]
     public class RiderWardrobeTests
     {
-        private static readonly RiderLook[] Riders = { RiderLook.Classic, RiderLook.SpikyMerc, RiderLook.SnowBunny, RiderLook.LostHiker, RiderLook.NeonRad };
+        private static readonly RiderLook[] Riders = { RiderLook.Classic, RiderLook.SpikyMerc, RiderLook.SnowBunny, RiderLook.LostHiker, RiderLook.NeonRad, RiderLook.YuleGrump, RiderLook.Scrooge };
 
         private GearPrefsKeeper _kept;
         private GameObject _root;
@@ -415,7 +415,7 @@ namespace Shredsquatch.Tests.Editor
             {
                 Material material = renderer.sharedMaterial;
                 if (material == null || !material.HasProperty("_BaseMap") || material.GetTexture("_BaseMap") == null) continue;
-                Mesh mesh = renderer.GetComponent<MeshFilter>().sharedMesh;
+                Mesh mesh = MeshOf(renderer);
                 Assert.IsTrue(mesh.HasVertexAttribute(VertexAttribute.TexCoord0), who + ": " + renderer.name);
             }
         }
@@ -479,8 +479,61 @@ namespace Shredsquatch.Tests.Editor
             Assert.LessOrEqual(drawn.Count, renderers, who);
 
             long corners = 0;
-            foreach (Renderer renderer in drawn) corners += (long)renderer.GetComponent<MeshFilter>().sharedMesh.GetIndexCount(0);
+            foreach (Renderer renderer in drawn)
+            {
+                Mesh mesh = MeshOf(renderer);
+                for (int i = 0; i < mesh.subMeshCount; i++) corners += (long)mesh.GetIndexCount(i);
+            }
             Assert.LessOrEqual(corners / 3, triangles, who);
+        }
+
+        // A cape is a skin on its joints, everything else a mesh of its own
+        private static Mesh MeshOf(Renderer renderer)
+        {
+            return renderer is SkinnedMeshRenderer skin ? skin.sharedMesh : renderer.GetComponent<MeshFilter>().sharedMesh;
+        }
+
+        private int Shown(string socket) => _rig.Find(socket).GetComponentsInChildren<Renderer>(false).Length;
+
+        [Test]
+        public void TheCane_IsInTheHandWhileItIsFree_AndOnTheBackElse()
+        {
+            Wear(RiderLook.Scrooge);
+            int hand = Shown("Socket_HandRight"), back = Shown("Socket_Torso");
+            Assert.IsTrue(_outfit.HoldsHat);
+
+            _outfit.SetGearState(false, true, false);
+            Assert.AreEqual(back + 2, Shown("Socket_Torso"), "at once onto the back");
+            _outfit.SetGearState(false, false, true);
+            Assert.AreEqual(back + 2, Shown("Socket_Torso"), "not back in the hand between two throws");
+            for (int i = 0; i < 40; i++) _outfit.StepHat(1f / 60f);
+            Assert.AreEqual(hand, Shown("Socket_HandRight"));
+            Assert.AreEqual(back, Shown("Socket_Torso"));
+
+            Wear(RiderLook.Classic);
+            Assert.IsFalse(_outfit.HoldsHat);
+        }
+
+        [Test]
+        public void TheCape_HangsFromTheTorso_AndIsFoldedAwayUnderTheGoldSkis()
+        {
+            Wear(RiderLook.Scrooge);
+            Transform cape = _rig.Find("Socket_Torso/" + RiderCape.Name);
+            Assert.IsNotNull(cape);
+            var skin = cape.GetComponentInChildren<SkinnedMeshRenderer>();
+            Assert.AreEqual(2, skin.sharedMesh.subMeshCount);
+            Assert.AreEqual(CapeArt.Joints + 1, skin.bones.Length);
+            Assert.AreEqual(skin.bones.Length, skin.sharedMesh.bindposes.Length);
+
+            _outfit.SetFirstPerson(true);
+            Assert.AreEqual(ShadowCastingMode.ShadowsOnly, skin.shadowCastingMode);
+            _outfit.SetFirstPerson(false);
+
+            _outfit.ShowGoldSkis(true);
+            Assert.IsFalse(cape.gameObject.activeSelf);
+
+            Wear(RiderLook.Classic);
+            Assert.AreEqual(0, _rig.GetComponentsInChildren<SkinnedMeshRenderer>(false).Length);
         }
     }
 }

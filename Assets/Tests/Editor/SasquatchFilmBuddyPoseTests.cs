@@ -59,6 +59,22 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void ItsHand_StaysOnATallHat_WhereverItLooks_UntilTheArmIsWanted()
+        {
+            RiderPoseInput fast = Riding;
+            fast.SpeedKmh = 95f;
+            fast.HoldsHat = true;
+            RiderPose pose = Run(fast, new SasquatchFilmBuddyInput { Look = new Vector3(-0.4f, 0.1f, 1f) }, 2f);
+            Assert.AreEqual(1f, pose.HatWeight, 1e-4f);
+            Vector3 fromHead = pose.HandLeft - pose.Head;
+            Assert.That(fromHead.magnitude, Is.InRange(0.15f, 0.27f), "on the brim");
+
+            pose = Run(fast, new SasquatchFilmBuddyInput { Act = SasquatchFilmAct.Howl }, 1f);
+            Assert.Greater((pose.HandLeft - pose.Head).magnitude, 0.3f, "both arms up to howl");
+            Assert.IsFalse(pose.RightHandFree);
+        }
+
+        [Test]
         public void EveryThingItDoes_KeepsItsArmsOnIt_AtAnyFrameRate()
         {
             foreach (float dt in new[] { 1f / 240f, 1f / 60f, 1f / 15f })
