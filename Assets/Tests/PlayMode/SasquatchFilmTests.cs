@@ -190,6 +190,7 @@ namespace Shredsquatch.Tests.PlayMode
 
             // They ride, down the hill, on the snow, with the camera on them and the rider out of sight
             SasquatchFilmDirector film = SasquatchFilmDirector.Instance;
+            AssertDrawable(film);
             double from = CourseOrigin.CourseZ(film.Feet.z);
             for (int i = 0; i < 90; i++) yield return null;
             Assert.Greater(CourseOrigin.CourseZ(film.Feet.z) - from, 20.0);
@@ -238,6 +239,20 @@ namespace Shredsquatch.Tests.PlayMode
             Assert.IsTrue(_terrain.TryGetGroundHeight(feet.x, feet.z, out _), "with snow under it");
             Assert.Less(_manager.CurrentRun.Distance, 0.01f);
             AssertRestored(shown);
+        }
+
+        // Unity's complaint about a mesh with a corner nowhere goes unheard here: failing messages are let by
+        private static void AssertDrawable(SasquatchFilmDirector film)
+        {
+            MeshFilter[] shapes = film.GetComponentsInChildren<MeshFilter>(true);
+            Assert.Greater(shapes.Length, 10, "they are dressed");
+            foreach (MeshFilter shape in shapes)
+            {
+                if (shape.sharedMesh == null) continue;
+                Bounds bounds = shape.sharedMesh.bounds;
+                Vector3 min = bounds.min, max = bounds.max;
+                Assert.IsTrue(float.IsFinite(min.x + min.y + min.z) && float.IsFinite(max.x + max.y + max.z), shape.sharedMesh.name);
+            }
         }
 
         // Nothing of it is left, and what it had is back

@@ -155,8 +155,9 @@ namespace Shredsquatch.Art
             Vec3 last = default;
             for (int i = 0; i <= steps; i++)
             {
-                float a = MathF.PI * i / steps;
-                var at = new Vec3(-(WidthAt(z) + 0.01f) * MathF.Cos(a), 0.215f * MathF.Pow(MathF.Sin(a), 0.7f), z + 0.02f * MathF.Sin(2f * a));
+                // The sine of a float's pi is a hair under nothing, and a power of that is not a number
+                float a = MathF.PI * i / steps, up = MathF.Max(0f, MathF.Sin(a));
+                var at = new Vec3(-(WidthAt(z) + 0.01f) * MathF.Cos(a), 0.215f * MathF.Pow(up, 0.7f), z + 0.02f * MathF.Sin(2f * a));
                 if (i > 0) b.Tube(last, at, 0.022f, 0.022f, 5);
                 last = at;
             }
