@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Shredsquatch.Core;
+using Shredsquatch.Terrain;
 
 namespace Shredsquatch.Progression
 {
@@ -205,9 +206,9 @@ namespace Shredsquatch.Progression
 
         // Runs that end in the same stretch of this length came as far as each other. GhostTape.Beats allows as
         // much, but by how far apart two runs are, and by that rule a can beat b, b beat c and c beat a: which
-        // one is left would depend on who met whom first. The stretches are laid so that the mat every finished
-        // run ends on (24 m long, 26 to 50 m past a multiple of 30 in every cycle) is in the middle of one.
-        private const double Stretch = 30.0, FirstStretch = 23.0;
+        // one is left would depend on who met whom first. Every lap of the course has its own, laid so that the
+        // mat a finished run ends on (LodgePlan.MatV0 to MatV1, 24 m) is in the middle of one.
+        private const double Stretch = 30.0;
 
         private static string BetterTape(string a, string b)
         {
@@ -229,7 +230,10 @@ namespace Shredsquatch.Progression
         // Where the stretch the run ended in begins (m); at the start of the course for the shortest
         private static double StretchOf(GhostTape tape)
         {
-            return Math.Max(0.0, FirstStretch + Stretch * Math.Floor((tape.Metres - FirstStretch) / Stretch));
+            int cycle = Math.Max(0, CourseMap.CycleOf(tape.Metres));
+            double lap = cycle > 0 ? CourseMap.CycleStart(cycle) : 0.0;
+            double mat = CourseMap.SectionStart(CourseSection.Lodge, cycle) + 0.5 * (LodgePlan.MatV0 + LodgePlan.MatV1 - Stretch);
+            return Math.Max(lap, mat + Stretch * Math.Floor((tape.Metres - mat) / Stretch));
         }
 
         private static long Milliseconds(GhostTape tape, double metres) => (long)Math.Round(tape.TimeAt(metres) * 1000.0);
