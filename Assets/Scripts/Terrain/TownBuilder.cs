@@ -710,6 +710,14 @@ namespace Shredsquatch.Terrain
             }
         }
 
+        /// <summary>The same for a material of its own, whose emission is this at full glow.</summary>
+        public static void RegisterGlow(Material material, Color emission)
+        {
+            if (material == null) return;
+            _glow[material] = emission;
+            ProceduralRig.SetEmission(material, emission * _glowLevel);
+        }
+
         /// <summary>Sets the town's glow (0.25 by day to 1 at night, TownArt.GlowAt): each registered material at its own emission times glow.</summary>
         public static void SetGlow(float glow)
         {

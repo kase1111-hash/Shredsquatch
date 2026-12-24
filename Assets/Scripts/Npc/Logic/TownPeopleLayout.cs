@@ -138,12 +138,13 @@ namespace Shredsquatch.Npc
             }
         }
 
-        // Somebody who crosses the street half way down the cross street above block b: well clear of the snow ramps, which start further out
+        // Somebody who crosses the street on the painted walk above block b, below the road across and in front of
+        // the cars that wait there on their way up. The snow ramps start further out, and the signals' posts stand above it
         private static void Crossing(in Area area, int cycle, int k, int b, double cx, double top)
         {
             int key = Key(area.Seed, cx, top, 3);
             if (Roll(area.Seed, key, 0) >= CrossChance) return;
-            double z = top + TownLayout.CrossWidth * (0.35 + 0.3 * Roll(area.Seed, key, 1));
+            double z = top + TownLayout.CrosswalkFrom + 0.8 + 0.7 * Roll(area.Seed, key, 1);
             int side = Roll(area.Seed, key, 2) < 0.5 ? -1 : 1;
             var spot = new PersonSpot
             {

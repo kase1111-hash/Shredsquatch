@@ -217,7 +217,46 @@ namespace Shredsquatch.Tests.PlayMode
                 Assert.AreEqual(TownTraffic.DeckName, c.name, "nothing but a roof is ever solid");
                 Assert.IsFalse(c.enabled, "and not for a rider on the street");
             }
-            Assert.Greater(_traffic.GetComponentsInChildren<Renderer>(true).Length, 10);
+            foreach (Transform body in _traffic.transform)
+            {
+                Assert.AreEqual(1, body.GetComponentsInChildren<Renderer>(true).Length, body.name + " is one draw");
+                Assert.AreEqual(1, body.GetComponent<MeshRenderer>().sharedMaterials.Length);
+                Assert.Greater(body.GetComponent<MeshFilter>().sharedMesh.triangles.Length, 300);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator OnTheRoadAcross_CarsDriveSideways_ByTheRunsClock()
+        {
+            // Above the crossing 318 m into the town, clear of the lanes, the cross road just turned green there
+            yield return StandInTown(GameMode.Standard, UphillLane + 8f);
+            _player.TeleportTo(new Vector3(UphillLane + 12f, 0.05f, (float)(TownLayout.TownStart(0) + TownLayout.CrossingV(1) - 12)), Quaternion.identity);
+            _gameManager.CurrentRun.RunSeconds = 20 * 7 + 12;
+            yield return null;
+            yield return null;
+
+            int across = 0;
+            foreach (TownVehicle v in _traffic.Sim.Vehicles) across += v.Axis;
+            Assert.Greater(across, 0, "something crosses");
+
+            int sideways = 0;
+            foreach (Transform body in _traffic.transform)
+            {
+                if (!body.gameObject.activeSelf) continue;
+                float turned = Mathf.Abs(Vector3.Dot(body.forward, Vector3.right));
+                if (turned > 0.95f) sideways++;
+                else Assert.Less(turned, 0.05f, body.name + " is on a street or on a road across it");
+            }
+            Assert.AreEqual(across, sideways, "each points the way it goes");
+
+            // The clock stands still, and so do they
+            _gameManager.PauseGame();
+            yield return null;
+            var at = new Dictionary<Transform, Vector3>();
+            foreach (Transform body in _traffic.transform) at[body] = body.position;
+            for (int i = 0; i < 10; i++) yield return null;
+            foreach (KeyValuePair<Transform, Vector3> pair in at) Assert.AreEqual(pair.Value, pair.Key.position, pair.Key.name + " moved while the game was paused");
+            _gameManager.ResumeGame();
         }
 
         [UnityTest]

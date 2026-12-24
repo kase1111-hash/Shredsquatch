@@ -161,8 +161,8 @@ namespace Shredsquatch.Tests.Editor
                     idsAtMove = ids.Count;
                 }
 
-                still.Step(Dt, Rider(x, z, before, 18f));
-                moved.Step(Dt, Rider(x, z, origin, 18f));
+                still.Step(Dt, 5000 + step * Dt, Rider(x, z, before, 18f));
+                moved.Step(Dt, 5000 + step * Dt, Rider(x, z, origin, 18f));
 
                 foreach (TownVehicle b in still.Vehicles) compare.Still(b.Id, b.X, b.Z + before);
                 foreach (TownVehicle b in moved.Vehicles)

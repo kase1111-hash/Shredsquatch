@@ -24,7 +24,7 @@ namespace Shredsquatch.Terrain
         Shop = 7,
         /// <summary>Open snow between two rows of shops.</summary>
         BackLane = 8,
-        /// <summary>An open cross street between two blocks (no traffic).</summary>
+        /// <summary>An open cross street between two blocks: a road with two lanes of traffic across it (InCrossRoad), snow the rest.</summary>
         CrossStreet = 9,
         /// <summary>The plaza block beside a street (open, rideable).</summary>
         Plaza = 10,
@@ -92,7 +92,11 @@ namespace Shredsquatch.Terrain
         /// <summary>A ramp of planks (rideable).</summary>
         PlankRamp = 25,
         /// <summary>A string of lights from wall to wall over the alley (drawn only).</summary>
-        AlleyLights = 26
+        AlleyLights = 26,
+
+        // At the crossings
+        /// <summary>A traffic signal's post, its arm and its one head (drawn only; StreetSignalLamps lights it). Variant: which way in it is for (StreetSignalHead.Way).</summary>
+        Signal = 27
     }
 
     /// <summary>One planned town item, in world metres. Long items run along z (down the street).</summary>
@@ -141,7 +145,8 @@ namespace Shredsquatch.Terrain
     /// line every StreetSpacing metres across x; each is mirrored about its centre line: two lanes,
     /// parked cars in the snowbanks, a kerb, a sidewalk with benches and lamps, a retaining wall
     /// with a coping ledge, a raised garden terrace and a row of shops; open back lanes lie between
-    /// the rows, dressed by TownAlley. Blocks are BlockLength long with an open cross street after each; block
+    /// the rows, dressed by TownAlley. Blocks are BlockLength long with a cross street above each, which has a
+    /// road across all the streets, traffic signals and painted walks (TownStreetPlan); block
     /// PlazaBlock is the plaza. v is the distance down from the town's start and d the distance
     /// across from a street's centre line. Seeded from salts 180-189 (190-199 kept for the town).
     /// </summary>
@@ -162,18 +167,30 @@ namespace Shredsquatch.Terrain
         // ---- Along z (v, metres from the town's start) ---------------------------------------
         /// <summary>Where the gate ends and the first cross street begins.</summary>
         public const double GateEnd = 150;
-        public const double CrossWidth = 18;
-        public const double BlockLength = 150;
+        public const double CrossWidth = 27;
+        public const double BlockLength = 141;
         public const double BlockPitch = BlockLength + CrossWidth;   // 168
-        public const double FirstBlock = GateEnd + CrossWidth;       // 168
-        /// <summary>Full blocks 0-4 (168 to 990); block 5 is the short last one, 1008 to 1100.</summary>
+        public const double FirstBlock = GateEnd + CrossWidth;       // 177
+        /// <summary>Full blocks 0-4 (177 to 990); block 5 is the short last one, 1017 to 1100.</summary>
         public const int FullBlocks = 5;
         public const double LastBlockEnd = 1100;
         /// <summary>Where the lanes run out (50 m before the glacier's ice).</summary>
         public const double RoadEnd = 1150;
-        public const int PlazaBlock = 2;                             // 504..654
+        public const int PlazaBlock = 2;                             // 513..654
         public const double ArchV = 90;
         public const double WelcomeV = 20;
+
+        // ---- Down a cross street (metres below its top) ------------------------------------------
+        /// <summary>One cross street above every block.</summary>
+        public const int Crossings = FullBlocks + 1;
+        /// <summary>Where a car on its way down waits with its nose, and one on its way up.</summary>
+        public const double StopDown = 1.0, StopUp = 13.2;
+        /// <summary>The road across: its two lanes, and the middle of the one for cars bound for +x and for -x (they keep to the right, as on the hill).</summary>
+        public const double CrossRoadFrom = 2.5, CrossRoadTo = 9.5, CrossLanePlusX = 4.25, CrossLaneMinusX = 7.75;
+        /// <summary>The signal posts stand on the furniture line, above the road and below it.</summary>
+        public const double SignalAbove = 1.6, SignalBelow = 10.0;
+        /// <summary>The painted walk over the hill street.</summary>
+        public const double CrosswalkFrom = 10.2, CrosswalkTo = 12.4;
 
         // ---- Across x (d, metres from a street's centre line) --------------------------------
         public const double StreetSpacing = 96;
@@ -219,7 +236,7 @@ namespace Shredsquatch.Terrain
         public const double MinFrontage = 12, MaxFrontage = 20;
         /// <summary>The gate and steps at the downhill end of each terrace: the ledge stops this short.</summary>
         public const double LedgeGap = 2.0;
-        /// <summary>A long ledge takes in as many of a block's first shops as fit in this (m): it comes out 80 to 118 m long.</summary>
+        /// <summary>A long ledge takes in as many of a block's first shops as fit in this (m): it comes out some 75 to 118 m long.</summary>
         public const double LongLedgeMost = 120;
         /// <summary>Parked cars keep this far inside a block's ends.</summary>
         public const double BlockInset = 3.0;
@@ -231,7 +248,7 @@ namespace Shredsquatch.Terrain
         // ---- The snow ramps up to the shop roofs ------------------------------------------------
         /// <summary>
         /// A roof ramp's run down the street, its deck's width and how far each side flares out under the
-        /// lip (m). It starts 4 m into the cross street, which stays open above it.
+        /// lip (m). It starts 13 m into the cross street, below the road across, which stays open.
         /// </summary>
         public const double RoofRampLength = 14.6, RoofRampWidth = 7, RoofRampFlare = 3;
         /// <summary>The shops' roofs reach this far past their walls along the street (m): where the ramp's lip is.</summary>
@@ -361,12 +378,37 @@ namespace Shredsquatch.Terrain
         /// <summary>
         /// True where no pickup may go (PowerupSpawner): wherever a built town is not open ground
         /// (IsOpenGround): a lane, a shop, a terrace or its wall, a parked car with its drift, the
-        /// sidewalk furniture, and the solid things at the gate and in the plaza.
+        /// sidewalk furniture, and the solid things at the gate and in the plaza; and the roads across.
         /// </summary>
         public static bool Blocks(int seed, TerrainFeatureSettings s, double x, double z)
         {
             if (!IsReserved(seed, s, x, z)) return false;
-            return !IsOpenGround(seed, x, z);
+            return !IsOpenGround(seed, x, z) || InCrossRoad(z, 0.5);
+        }
+
+        /// <summary>
+        /// True on a road across the town, or within margin m of it up or down the hill. Not part of
+        /// IsOpenGround: NearestSafeX looks along the slope only, and such a road runs right across.
+        /// Whoever puts a rider down asks this as well (OpenSnow) and goes on to another row.
+        /// </summary>
+        public static bool InCrossRoad(double z, double margin)
+        {
+            if (!TryGetTown(z, out _, out double v)) return false;
+            int i = (int)Math.Floor((v - GateEnd + margin) / BlockPitch);
+            if (i < 0 || i >= Crossings) return false;
+            double down = v - CrossingV(i);
+            return down > CrossRoadFrom - margin && down < CrossRoadTo + margin;
+        }
+
+        /// <summary>Where cross street i (0 to Crossings - 1) begins, in v: above block i.</summary>
+        public static double CrossingV(int i) => GateEnd + i * BlockPitch;
+
+        // By a signal's post, at v in a cross street and d across from the street's centre
+        private static bool AtSignalPost(double v, double d)
+        {
+            if (Math.Abs(d - FurnitureD) >= 0.6) return false;
+            double down = v - CrossingV((int)Math.Floor((v - GateEnd) / BlockPitch));
+            return Math.Abs(down - SignalAbove) < 0.6 || Math.Abs(down - SignalBelow) < 0.6;
         }
 
         /// <summary>
@@ -401,7 +443,7 @@ namespace Shredsquatch.Terrain
                     return !TownAlley.Blocks(seed, x, z, AlleyClear);
 
                 case TownStrip.CrossStreet:
-                    return !OnRoofRamp(cycle, k, side, v, d, 0.5);
+                    return !OnRoofRamp(cycle, k, side, v, d, 0.5) && !AtSignalPost(v, d);
 
                 case TownStrip.Parking:
                     return v < GateEnd || !ParkedAt(seed, cycle, k, side, v);
@@ -651,6 +693,16 @@ namespace Shredsquatch.Terrain
             for (int side = -1; side <= 1; side += 2)
             {
                 Add(output, new TownItem { Kind = TownItemKind.WelcomeBoard, X = cx + side * FurnitureD, Z = start + WelcomeV, Length = 0.3, Width = 4.8, Street = k, Side = side, Cycle = c }, minX, minZ, maxX, maxZ);
+            }
+
+            // The signals: four posts to a crossing, a head each
+            for (int i = 0; i < Crossings; i++)
+            {
+                for (int way = 0; way < StreetSignalHead.Count; way++)
+                {
+                    StreetSignalHead.Post(way, out int side, out bool below);
+                    Add(output, new TownItem { Kind = TownItemKind.Signal, X = cx + side * FurnitureD, Z = start + CrossingV(i) + (below ? SignalBelow : SignalAbove), Length = 0.3, Width = 0.3, Street = k, Side = side, Cycle = c, Variant = way }, minX, minZ, maxX, maxZ);
+                }
             }
 
             for (int b = 0; b <= FullBlocks; b++)

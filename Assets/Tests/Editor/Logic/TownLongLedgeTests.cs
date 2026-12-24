@@ -24,7 +24,7 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
-        public void LongLedges_AreEightyToATwentyMetres_WithNoGapInTheCoping()
+        public void LongLedges_AreSeventyToATwentyMetres_WithNoGapInTheCoping()
         {
             foreach (int seed in Seeds)
             {
@@ -43,7 +43,7 @@ namespace Shredsquatch.Tests.Editor
                         at = coping.Z + coping.Length / 2;
                         Assert.AreEqual(i < line.Count - 1, line[i].RailOn, "all but the last carry on");
                     }
-                    Assert.That(at - start, Is.InRange(80, 120), "seed " + seed + " street " + line[0].Street);
+                    Assert.That(at - start, Is.InRange(70, 120), "seed " + seed + " street " + line[0].Street);
                     foreach (TownItem l in line) Assert.AreEqual(at - start, l.RailLength, 1e-6);
                 }
             }
