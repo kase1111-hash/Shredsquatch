@@ -295,6 +295,14 @@ namespace Shredsquatch.Tests.PlayMode
 
             Click(MenuLayout.TitleEncore);
             Assert.AreEqual(GameState.Film, _manager.CurrentState);
+
+            // The first card may stay longer than the line at the foot does: that wait begins with the picture
+            var foot = Node(MenuLayout.FilmFoot).GetComponent<CanvasGroup>();
+            yield return new WaitForSecondsRealtime(5f);
+            for (int i = 0; i < 60 * 120 && SasquatchFilmDirector.Instance.Card >= 0.5f; i++) yield return null;
+            yield return null;
+            Assert.Less(SasquatchFilmDirector.Instance.Card, 0.5f, "the card has lifted");
+            Assert.Greater(foot.alpha, 0.9f, "and the line of controls can be read over the picture");
             yield return UntilReel(1);
 
             // A hitch, or a tab that was out of sight, only makes them later

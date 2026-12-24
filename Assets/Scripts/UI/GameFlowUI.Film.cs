@@ -27,6 +27,7 @@ namespace Shredsquatch.UI
 
         private CanvasGroup _filmButtons, _filmFoot;
         private float _filmTouched;                         // when, in unscaled time
+        private bool _filmSeen;                             // the first card has lifted: the wait begins with the picture
         private bool _encoreShown;
 
         /// <summary>What the page has beyond its layout: the pad that is dragged, pinched and scrolled, and what fades.</summary>
@@ -59,6 +60,7 @@ namespace Shredsquatch.UI
             // Whatever was on the screen a frame ago is gone at once, behind the card
             _groups[Page.Film].alpha = 1f;
             _filmTouched = Time.unscaledTime;
+            _filmSeen = false;
             ShowFilmCard(1f);
         }
 
@@ -88,6 +90,11 @@ namespace Shredsquatch.UI
             }
 
             ShowFilmCard(film.Card);
+            if (!_filmSeen)
+            {
+                _filmTouched = now;
+                _filmSeen = film.Card < 0.5f;
+            }
             float away = now - _filmTouched;
             float rest = Mathf.Clamp01((away - FilmRestAfter) * FilmFade);
             _filmButtons.alpha = Mathf.Lerp(1f, FilmRest, rest);
@@ -140,6 +147,8 @@ namespace Shredsquatch.UI
         // The same drag turns as far on any screen
         private void TurnFilm(Vector2 at, Vector2 was)
         {
+            // A tap turns nothing, and brings the buttons back all the same
+            _filmTouched = Time.unscaledTime;
             if (at == was) return;
             float side = Mathf.Max(1, Mathf.Min(Screen.width, Screen.height));
             TurnFilmBy((at - was) * (FilmDegreesPerScreen / side * GameSettings.LookSensitivity));
