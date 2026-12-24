@@ -6,8 +6,8 @@ using static Shredsquatch.Art.CragParts;
 namespace Shredsquatch.Art
 {
     /// <summary>
-    /// A crag (CragLayout) in any of its styles (CragStyle). The ridge is drawn here, the others in CragFinArt,
-    /// CragHoodooArt, CragArchArt, CragSplitArt and CragNeedleArt, all with CragParts.
+    /// A crag (CragLayout) in any of its styles (CragStyle). The ridge is drawn here, every other style in a file of
+    /// its own (CragFinArt, CragHoodooArt and so on), all with CragParts, and the ones that are ridden with CragDeckArt as well.
     ///
     /// The ridge is of layered rock tipped up on edge and broken across. One flank is the
     /// scarp, where the beds end: steep, blocky, with thin dark beds eaten back and snow on the ledges. The
@@ -59,7 +59,7 @@ namespace Shredsquatch.Art
         /// <summary>
         /// Builds the crag in a space whose origin stands at course (originX, originZ). snow gives the drawn
         /// snow's height in that space for a course (x, z). light: about half the faces and no dark beds, for phones.
-        /// Built.Cap stays empty: nobody rides on a crag.
+        /// Built.Cap stays empty but for a ledge's and a slab's deck: nobody rides on the others.
         /// </summary>
         public static RockFaceArt.Built Build(string name, in Crag crag, double originX, double originZ, Func<double, double, double> snow, bool light)
         {
@@ -73,7 +73,7 @@ namespace Shredsquatch.Art
             frame.OriginZ = originZ;
             frame.Ground = snow;
             frame.Light = light;
-            AddParts(frame, built.Model, crag.Style == CragStyle.Hoodoos);
+            AddParts(frame, built.Model);
             switch (crag.Style)
             {
                 case CragStyle.Fins: CragFinArt.Add(frame, built); break;
@@ -81,6 +81,12 @@ namespace Shredsquatch.Art
                 case CragStyle.Arch: CragArchArt.Add(frame, built); break;
                 case CragStyle.Split: CragSplitArt.Add(frame, built); break;
                 case CragStyle.Needles: CragNeedleArt.Add(frame, built); break;
+                case CragStyle.Ledge: CragLedgeArt.Add(frame, built); break;
+                case CragStyle.Slab: CragSlabArt.Add(frame, built); break;
+                case CragStyle.Tunnel: CragTunnelArt.Add(frame, built); break;
+                case CragStyle.Pipes: CragPipeArt.Add(frame, built); break;
+                case CragStyle.Tors: CragTorArt.Add(frame, built); break;
+                case CragStyle.Serac: CragSeracArt.Add(frame, built); break;
                 default: AddRidge((Work)frame, built); break;
             }
             return built;

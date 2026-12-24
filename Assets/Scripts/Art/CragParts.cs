@@ -38,24 +38,80 @@ namespace Shredsquatch.Art
         /// <summary>The hoodoos' rock, in place of the dark one.</summary>
         public const string WarmPart = "CragWarm";
 
-        private const double Foot = 2;              // the solid reaches this far under the snow
-        private const float Snowy = 0.60f;          // a face of a ring that looks up more than this has snow on it
-        private static readonly ArtColor RockColor = new RockFaceSpec().Rock, WarmColor = new ArtColor(0.66f, 0.52f, 0.43f);
-
-        /// <summary>The model's three parts: the cliffs' rock, a second rock and the terrain's snow. On light settings all the rock goes into one.</summary>
-        public static void AddParts(CragFrame w, ArtModel model, bool warm)
+        /// <summary>What a kind of face is drawn in. Ice has a glow of its own, as the crevasses' walls do, and no grain.</summary>
+        public struct Finish
         {
-            ArtPart rock = Part(model, RockFaceArt.RockPart, RockColor, 0.1f, ArtTexture.Rock);
-            ArtPart other = warm ? Part(model, WarmPart, WarmColor, 0.1f, ArtTexture.Rock) : Part(model, RockFaceArt.DarkPart, RockColor.Scaled(0.7f), 0.1f, ArtTexture.Rock);
-            ArtPart snow = Part(model, GroundScatter.SnowPart, new ArtColor(0.95f, 0.97f, 1.00f), 0.3f, ArtTexture.None);
-            if (w.Light && warm) rock = other;
-            else if (w.Light) other = rock;
-            w.Parts = new[] { rock, other, snow };
+            public string Name;
+            public ArtColor Color, Glow;
+            public bool Ice;
+
+            public Finish(string name, float r, float g, float b)
+            {
+                Name = name;
+                Color = new ArtColor(r, g, b);
+                Glow = ArtColor.Black;
+                Ice = false;
+            }
         }
 
-        private static ArtPart Part(ArtModel model, string name, ArtColor color, float smoothness, ArtTexture texture)
+        private const double Foot = 2;              // the solid reaches this far under the snow
+        private const float Snowy = 0.60f;          // a face of a ring that looks up more than this has snow on it
+        private static readonly ArtColor RockColor = new RockFaceSpec().Rock;
+        private static readonly Finish Grey = new Finish(RockFaceArt.RockPart, RockColor.R, RockColor.G, RockColor.B);
+        private static readonly Finish Shade = new Finish(RockFaceArt.DarkPart, 0.7f * RockColor.R, 0.7f * RockColor.G, 0.7f * RockColor.B);
+
+        /// <summary>The two kinds of rock that a style is of. Every style has a mix of its own, so that two crags in a row are told apart from far off.</summary>
+        public static void Finishes(CragStyle style, out Finish rock, out Finish other)
         {
-            var part = new ArtPart { Name = name, Color = color, Smoothness = smoothness, Texture = texture };
+            rock = Grey;
+            other = Shade;
+            switch (style)
+            {
+                case CragStyle.Hoodoos: other = new Finish(WarmPart, 0.66f, 0.52f, 0.43f); break;
+                case CragStyle.Ledge: other = new Finish("CragLichen", 0.90f, 0.55f, 0.16f); break;
+                case CragStyle.Slab:
+                    rock = new Finish("CragPink", 0.80f, 0.53f, 0.50f);
+                    other = new Finish("CragSand", 0.93f, 0.77f, 0.55f);
+                    break;
+                case CragStyle.Tunnel:
+                    rock = new Finish("CragBlue", 0.40f, 0.45f, 0.60f);
+                    other = new Finish("CragEmber", 0.86f, 0.47f, 0.24f);
+                    break;
+                case CragStyle.Pipes:
+                    rock = new Finish("CragBasalt", 0.27f, 0.29f, 0.40f);
+                    other = new Finish("CragBasaltPale", 0.47f, 0.50f, 0.66f);
+                    break;
+                case CragStyle.Tors:
+                    rock = new Finish("CragTan", 0.80f, 0.64f, 0.47f);
+                    other = new Finish("CragRose", 0.72f, 0.46f, 0.42f);
+                    break;
+                case CragStyle.Serac:
+                    rock = new Finish("CragIce", 0.42f, 0.76f, 0.97f) { Glow = new ArtColor(0.03f, 0.09f, 0.15f), Ice = true };
+                    other = new Finish("CragIceDeep", 0.14f, 0.40f, 0.76f) { Glow = new ArtColor(0.01f, 0.05f, 0.12f), Ice = true };
+                    break;
+            }
+        }
+
+        /// <summary>The model's three parts: the style's two kinds of rock and the terrain's snow. On light settings all the rock goes into one.</summary>
+        public static void AddParts(CragFrame w, ArtModel model)
+        {
+            Finishes(w.Crag.Style, out Finish rock, out Finish other);
+            AddParts(w, model, in rock, in other, w.Crag.Style == CragStyle.Hoodoos);
+        }
+
+        /// <summary>lead: on light settings the rock is all of the second kind, not the first.</summary>
+        public static void AddParts(CragFrame w, ArtModel model, in Finish rock, in Finish other, bool lead)
+        {
+            ArtPart one = AddPart(model, in rock), two = AddPart(model, in other), snow = new ArtPart { Name = GroundScatter.SnowPart, Color = new ArtColor(0.95f, 0.97f, 1.00f), Smoothness = 0.3f };
+            model.Parts.Add(snow);
+            if (w.Light && lead) one = two;
+            else if (w.Light) two = one;
+            w.Parts = new[] { one, two, snow };
+        }
+
+        public static ArtPart AddPart(ArtModel model, in Finish finish)
+        {
+            var part = new ArtPart { Name = finish.Name, Color = finish.Color, Emission = finish.Glow, Smoothness = finish.Ice ? 0.55f : 0.1f, Texture = finish.Ice ? ArtTexture.None : ArtTexture.Rock };
             model.Parts.Add(part);
             return part;
         }
@@ -191,7 +247,8 @@ namespace Shredsquatch.Art
             Close(w, last, 0.3, snow ? Snow : Rock);
         }
 
-        private static void Lay(CragFrame w, Vec3 a, Vec3 b, Vec3 c, int of, bool bare)
+        /// <summary>The face a, b, c of a kind of rock, or of snow where it looks up, unless bare.</summary>
+        public static void Lay(CragFrame w, Vec3 a, Vec3 b, Vec3 c, int of, bool bare)
         {
             Vec3 normal = Vec3.Cross(b - a, c - a);
             bool snow = !bare && normal.Y > Snowy * normal.Length;
@@ -202,8 +259,11 @@ namespace Shredsquatch.Art
 
         #region Snow
 
-        /// <summary>Adds the snow blown against the foot: an apron from the outline up onto the rock, and the whole of the point above it.</summary>
-        public static void AddDrift(CragFrame w)
+        /// <summary>
+        /// Adds the snow blown against the foot: an apron from the outline up onto the rock, and the whole of the point above it. most: the deepest it
+        /// may lie so many metres across and down, or null; against a rock that is ridden it stays under the deck.
+        /// </summary>
+        public static void AddDrift(CragFrame w, Func<double, double, double> most = null)
         {
             double length = w.Crag.Length, step = w.Light ? 6.5 : 3.6;
             int rows = Math.Max(6, (int)Math.Ceiling(length / step));
@@ -219,6 +279,7 @@ namespace Shredsquatch.Art
                     // Deepest at the point, where it buries the first rock's foot
                     double lee = Math.Min(1, u / 5) * Math.Min(1, (length - u) / 4);
                     double deep = lee * (0.55 + 0.75 * U(w, side * 7, r, CragArt.SaltCragSnow) + 0.8 * Math.Max(0, 1 - Math.Abs(u - 6) / 6));
+                    if (most != null) deep = Math.Max(0, Math.Min(deep, most(side * half, u)));
                     Vec3 into = At(w, side * inner, GroundAt(w, side * inner, u) + deep, u);
                     Vec3 edge = At(w, side * half, GroundAt(w, side * half, u) - 0.04, u);
 

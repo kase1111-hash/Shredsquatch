@@ -19,7 +19,8 @@ namespace Shredsquatch.Tests.Editor
                 var all = new List<Crag>();
                 CragLayout.InRect(seed, scene.Settings, -700, 0, 700, CourseMap.CycleStart(1), all);
                 var left = new[] { 2 * each, each, each, each, each, each, each, each };
-                var styles = new[] { each, each, 2 * each, each, each, each };
+                var styles = new int[Enum.GetValues(typeof(CragStyle)).Length];
+                for (int k = 0; k < styles.Length; k++) styles[k] = k == (int)CragStyle.Hoodoos ? 2 * each : each;
                 for (int k = 0; k < all.Count; k += 3)
                 {
                     bool place = left[(int)all[k].Place]-- > 0, style = styles[(int)all[k].Style]-- > 0;
@@ -57,12 +58,13 @@ namespace Shredsquatch.Tests.Editor
                 RockFaceArt.Built full = Build(in c, scene), light = Build(in c, scene, true);
                 most = Math.Max(most, full.Model.TriangleCount);
                 mostLight = Math.Max(mostLight, light.Model.TriangleCount);
-                Assert.That(full.Model.TriangleCount, Is.InRange(250, 1300), "length " + c.Length);
+                Assert.That(full.Model.TriangleCount, Is.InRange(250, 1300), c.Style + " of length " + c.Length);
                 Assert.That(light.Model.TriangleCount, Is.LessThan(full.Model.TriangleCount * 0.7));
                 Assert.That(light.Model.TriangleCount, Is.LessThan(c.Legs > 1 ? 600 : 470), c.Style.ToString());
                 foreach (List<Vec3> solid in Solids(full)) Assert.That(solid.Count / 3, Is.InRange(40, 259));
-                Assert.That(full.MoreSolids.Count, Is.EqualTo(c.Style == CragStyle.Arch ? 2 : c.Style == CragStyle.Split ? 1 : 0), "a solid to each leg and the bow");
-                Assert.That(full.Cap, Is.Empty, "nobody rides on a crag");
+                Assert.That(full.MoreSolids.Count, Is.EqualTo(c.Style == CragStyle.Arch || c.Style == CragStyle.Tunnel ? 2 : c.Style == CragStyle.Split ? 1 : 0), "a solid to each leg and the bow");
+                if (!CragMix.IsRidden(c.Style)) Assert.That(full.Cap, Is.Empty, "nobody rides on a crag");
+                else Assert.That(full.Cap.Count / 3, Is.InRange(60, 260), "but on a ledge and on a slab");
             }
             TestContext.WriteLine("Most triangles: " + most + ", light " + mostLight);
         }
@@ -83,10 +85,23 @@ namespace Shredsquatch.Tests.Editor
         {
             foreach (var (c, scene) in Some(1))
             {
+                // The older styles are of the cliffs' rock; every newer one brings a mix of its own. Ice has no grain
                 ArtModel model = Build(in c, scene).Model;
-                Assert.That(model.Parts.ConvertAll(p => p.Name), Is.EqualTo(new[] { RockFaceArt.RockPart, c.Style == CragStyle.Hoodoos ? "CragWarm" : RockFaceArt.DarkPart, GroundScatter.SnowPart }));
-                Assert.That(model.Parts[0].Texture, Is.EqualTo(ArtTexture.Rock));
-                Assert.That(model.Parts[1].Texture, Is.EqualTo(ArtTexture.Rock));
+                string rock = RockFaceArt.RockPart, other = RockFaceArt.DarkPart;
+                switch (c.Style)
+                {
+                    case CragStyle.Hoodoos: other = "CragWarm"; break;
+                    case CragStyle.Ledge: other = "CragLichen"; break;
+                    case CragStyle.Slab: rock = "CragPink"; other = "CragSand"; break;
+                    case CragStyle.Tunnel: rock = "CragBlue"; other = "CragEmber"; break;
+                    case CragStyle.Pipes: rock = "CragBasalt"; other = "CragBasaltPale"; break;
+                    case CragStyle.Tors: rock = "CragTan"; other = "CragRose"; break;
+                    case CragStyle.Serac: rock = "CragIce"; other = "CragIceDeep"; break;
+                }
+                Assert.That(model.Parts.ConvertAll(p => p.Name), Is.EqualTo(new[] { rock, other, GroundScatter.SnowPart }));
+                ArtTexture grain = c.Style == CragStyle.Serac ? ArtTexture.None : ArtTexture.Rock;
+                Assert.That(model.Parts[0].Texture, Is.EqualTo(grain));
+                Assert.That(model.Parts[1].Texture, Is.EqualTo(grain));
                 Assert.That(model.Parts[2].Texture, Is.EqualTo(ArtTexture.None));
             }
         }
@@ -124,12 +139,12 @@ namespace Shredsquatch.Tests.Editor
                     foreach (Vec3 v in part.Vertices)
                     {
                         Assert.That(v.Z, Is.InRange(-0.01, c.Length + 0.01));
-                        if (c.Style == CragStyle.Arch && v.Y - (scene.Snow(c.X + v.X, c.Z + v.Z) - scene.Snow(c.X, c.Z)) > 5)
+                        if ((c.Style == CragStyle.Arch || c.Style == CragStyle.Tunnel) && v.Y - (scene.Snow(c.X + v.X, c.Z + v.Z) - scene.Snow(c.X, c.Z)) > 5)
                         {
                             Assert.That(Math.Abs(v.X), Is.LessThanOrEqualTo(c.Reach + 0.12), "the bow");
                             continue;
                         }
-                        Assert.That(Math.Abs(Math.Abs(v.X) - c.LegOffset), Is.LessThanOrEqualTo(c.HalfWidthAt(v.Z) + 0.12), c.Style + " " + part.Name + " " + v.Z + " m down a crag of " + c.Length);
+                        Assert.That(Math.Abs(Math.Abs(v.X) - c.LegOffset), Is.LessThanOrEqualTo(c.HalfWidthAt(Math.Max(0, Math.Min(c.Length, v.Z))) + 0.12), c.Style + " " + part.Name + " " + v.Z + " m down a crag of " + c.Length);
                     }
                 }
             }
@@ -176,19 +191,25 @@ namespace Shredsquatch.Tests.Editor
                 {
                     foreach (Vec3 v in part.Vertices) highest = Math.Max(highest, v.Y - (scene.Snow(c.X + v.X, c.Z + v.Z) - lift));
                 }
-                Assert.That(highest, Is.InRange(0.85 * c.Height, 1.25 * c.Height), c.Style + " of " + c.Height);
+
+                // How high a deck ends follows from the fall of the snow it is given (CragDeck), which the layout only knows nearly
+                if (CragMix.IsRidden(c.Style)) Assert.That(highest, Is.InRange(2, 10), c.Style + " of " + c.Height);
+                else Assert.That(highest, Is.InRange(0.85 * c.Height, 1.25 * c.Height), c.Style + " of " + c.Height);
             }
         }
 
         [Test]
         public void TheWayThrough_IsOpenOverhead()
         {
-            double lowest = double.MaxValue, middle = double.MaxValue;
-            int arches = 0;
+            // A tunnel is a little lower than an arch, and still three riders high
+            double[] lowest = { double.MaxValue, double.MaxValue }, middle = { double.MaxValue, double.MaxValue };
+            int arches = 0, tunnels = 0;
             foreach (var (c, scene) in Some())
             {
                 if (c.Legs < 2) continue;
                 if (c.Style == CragStyle.Arch) arches++;
+                if (c.Style == CragStyle.Tunnel) tunnels++;
+                int t = c.Style == CragStyle.Tunnel ? 1 : 0;
                 double lift = scene.Snow(c.X, c.Z);
                 RockFaceArt.Built built = Build(in c, scene);
                 var bodies = new List<List<Vec3>>(Solids(built));
@@ -202,16 +223,19 @@ namespace Shredsquatch.Tests.Editor
                             // Along the triangle's sides
                             Vec3 a = body[i + k % 3], b = body[i + (k + 1) % 3], v = Vec3.Lerp(a, b, k / 9f);
                             double over = v.Y - (scene.Snow(c.X + v.X, c.Z + v.Z) - lift);
-                            if (Math.Abs(v.X) <= 4) lowest = Math.Min(lowest, over);
-                            if (Math.Abs(v.X) <= 1) middle = Math.Min(middle, over);
+                            if (Math.Abs(v.X) <= 4) lowest[t] = Math.Min(lowest[t], over);
+                            if (Math.Abs(v.X) <= 1) middle[t] = Math.Min(middle[t], over);
                         }
                     }
                 }
             }
-            TestContext.WriteLine("Lowest over the middle 8 m: " + lowest.ToString("F1") + ", over the middle 2 m: " + middle.ToString("F1"));
+            TestContext.WriteLine("Lowest over the middle 8 m: " + lowest[0].ToString("F1") + ", over the middle 2 m: " + middle[0].ToString("F1") + "; in a tunnel " + lowest[1].ToString("F1") + " and " + middle[1].ToString("F1"));
             Assert.That(arches, Is.GreaterThan(5));
-            Assert.That(lowest, Is.GreaterThan(7.5));
-            Assert.That(middle, Is.GreaterThan(10.5));
+            Assert.That(lowest[0], Is.GreaterThan(7.5));
+            Assert.That(middle[0], Is.GreaterThan(10.5));
+            Assert.That(tunnels, Is.GreaterThan(5));
+            Assert.That(lowest[1], Is.GreaterThan(7));
+            Assert.That(middle[1], Is.GreaterThan(8.5));
         }
 
         [Test]
@@ -219,7 +243,7 @@ namespace Shredsquatch.Tests.Editor
         {
             foreach (var (c, scene) in Some())
             {
-                if (c.Style != CragStyle.Arch) continue;
+                if (c.Style != CragStyle.Arch && c.Style != CragStyle.Tunnel) continue;
                 List<Vec3> bow = Build(in c, scene).MoreSolids[1];
                 for (int i = 0; i < bow.Count; i += 3)
                 {
@@ -276,6 +300,7 @@ namespace Shredsquatch.Tests.Editor
                 {
                     // Only the drift reaches up above the first rock
                     if (v.Z > 3) continue;
+                    if (CragMix.IsRidden(c.Style) && v.Z < 0.01) Assert.That(v.Y - (scene.Snow(c.X + v.X, c.Z + v.Z) - lift), Is.LessThan(0.01), "a deck begins in the snow");
                     Assert.That(v.Y - (scene.Snow(c.X + v.X, c.Z + v.Z) - lift), Is.LessThan(1.7));
                 }
             }

@@ -12,6 +12,7 @@ namespace Shredsquatch.Tests.Editor
     {
         private const double Side = 1024;
         private static readonly double End = CourseMap.CycleStart(1);
+        private static readonly int Styles = Enum.GetValues(typeof(CragStyle)).Length;
 
         private static TerrainFeatureSettings On() => new TerrainFeatureSettings();
         private static TerrainFeatureSettings Off() => new TerrainFeatureSettings { Crags = false };
@@ -24,7 +25,7 @@ namespace Shredsquatch.Tests.Editor
         }
 
         // How far down it a crag comes to its full width
-        private static double Widest(in Crag c) => c.HalfWidth / Crag.NoseSpread + 0.1;
+        private static double Widest(in Crag c) => c.Shoulder + 0.1;
 
         [Test]
         public void EveryPlaceHasItsCrags()
@@ -58,10 +59,11 @@ namespace Shredsquatch.Tests.Editor
                 foreach (Crag c in All(seed, On()))
                 {
                     string where = c.Place + (c.Place != CragPlace.Mountain ? "" : c.Z < 2000 ? " low" : c.Z < 5000 ? " middle" : " high");
-                    if (!seen.TryGetValue(where, out int[] n)) seen[where] = n = new int[6];
+                    if (!seen.TryGetValue(where, out int[] n)) seen[where] = n = new int[Styles];
                     n[(int)c.Style]++;
                     double[] shares = CragMix.Shares(c.Place, c.Z);
-                    bool instead = c.Style == CragStyle.Ridge && (shares[(int)CragStyle.Arch] > 0 || shares[(int)CragStyle.Split] > 0);
+                    bool instead = false;       // the little ridge where a pair, or a ridden rock and its landing, had no room
+                    for (int k = 0; k < Styles; k++) instead |= c.Style == CragStyle.Ridge && shares[k] > 0 && (CragMix.IsPair((CragStyle)k) || CragMix.IsRidden((CragStyle)k));
                     bool gateway = c.Place == CragPlace.Lake && c.Style == CragStyle.Arch;
                     Assert.That(shares[(int)c.Style] > 0 || instead || gateway, c.Style + " in " + where);
                 }
@@ -74,7 +76,7 @@ namespace Shredsquatch.Tests.Editor
                 double[] shares = CragMix.Shares(kind, place.Key.EndsWith("low") ? 1000 : place.Key.EndsWith("middle") ? 3000 : 7000);
                 int all = 0;
                 foreach (int n in place.Value) all += n;
-                for (int k = 0; k < 6; k++)
+                for (int k = 0; k < Styles; k++)
                 {
                     if (shares[k] > 0) Assert.That((double)place.Value[k] / all, Is.GreaterThan(0.35 * shares[k]), (CragStyle)k + " in " + place.Key);
                 }
@@ -115,7 +117,7 @@ namespace Shredsquatch.Tests.Editor
                     }
                     pairs++;
                     string at = "seed " + seed + ": " + c.Style + " at " + c.X.ToString("F0") + ", " + c.Z.ToString("F0");
-                    Assert.That(2 * c.GapHalf, Is.GreaterThanOrEqualTo(c.Style == CragStyle.Arch ? 13 : 9), at);
+                    Assert.That(2 * c.GapHalf, Is.GreaterThanOrEqualTo(c.Style == CragStyle.Split ? 9 : 13), at);
                     for (double u = -10; u <= c.Length + 10; u += 2)
                     {
                         for (double x = -c.GapHalf + 0.6; x <= c.GapHalf - 0.5; x += 1)
@@ -149,17 +151,25 @@ namespace Shredsquatch.Tests.Editor
             {
                 var coins = new List<TerrainFeatures.TrailCoin>();
                 for (double z = 0; z < End; z += 256) for (double x = -Side; x < Side; x += 256) CragLayout.CoinsInRect(seed, s, x, z, x + 256, z + 256, coins);
-                int pairs = 0;
+                int all = 0, ridden = 0;
                 foreach (Crag c in All(seed, s))
                 {
-                    if (c.Legs < 2) continue;
-                    pairs++;
+                    if (c.Legs < 2 && !(c.Landing > 0)) continue;
                     var mine = coins.FindAll(o => o.X == c.X && o.Z > c.Z && o.Z < c.Z + c.Length);
-                    Assert.That(mine.Count, Is.EqualTo(CragLayout.GapCoins));
+                    all += mine.Count;
+                    if (c.Legs > 1) Assert.That(mine.Count, Is.EqualTo(CragLayout.GapCoins));
+                    else
+                    {
+                        // Over a ledge or a slab, from where its deck begins to near its end
+                        ridden++;
+                        Assert.That(mine.Count, Is.EqualTo((int)Math.Ceiling((c.Length - 2) / CragDeck.CoinSpacing) - 1), c.Style + " of " + c.Length);
+                    }
                     mine.Sort((a, b) => a.Z.CompareTo(b.Z));
-                    for (int k = 1; k < mine.Count; k++) Assert.That(mine[k].Z - mine[k - 1].Z, Is.EqualTo(CragLayout.GapCoinSpacing).Within(1e-6));
+                    double apart = c.Legs > 1 ? CragLayout.GapCoinSpacing : CragDeck.CoinSpacing;
+                    for (int k = 1; k < mine.Count; k++) Assert.That(mine[k].Z - mine[k - 1].Z, Is.EqualTo(apart).Within(1e-6));
                 }
-                Assert.That(coins.Count, Is.EqualTo(pairs * CragLayout.GapCoins));
+                Assert.That(ridden, Is.GreaterThan(20));
+                Assert.That(coins.Count, Is.EqualTo(all), "and none anywhere else");
             }
             var none = new List<TerrainFeatures.TrailCoin>();
             CragLayout.CoinsInRect(1, Off(), -Side, 0, Side, End, none);
@@ -356,9 +366,15 @@ namespace Shredsquatch.Tests.Editor
         {
             foreach (Crag c in All(5, On()))
             {
-                Assert.That(c.HalfWidthAt(0), Is.Zero);
-                Assert.That(c.HalfWidthAt(c.Length), Is.Zero);
-                Assert.That(c.HalfWidthAt(10), Is.EqualTo(2.2).Within(1e-9));
+                // A ridden one is blunt, and level with the snow where it begins
+                bool ridden = CragMix.IsRidden(c.Style);
+                Assert.That(c.Landing > 0, Is.EqualTo(ridden));
+                Assert.That(c.HalfWidthAt(0), Is.EqualTo(c.Mouth));
+                Assert.That(c.HalfWidthAt(c.Length), Is.EqualTo(c.Stern));
+                Assert.That(c.Mouth > 0, Is.EqualTo(ridden));
+                Assert.That(c.Stern > 0, Is.EqualTo(ridden));
+                if (!ridden) Assert.That(c.HalfWidthAt(10), Is.EqualTo(2.2).Within(1e-9));
+                Assert.That(c.Down, Is.LessThanOrEqualTo(CragLayout.MaxDown));
                 Assert.That(c.HalfWidthAt(Widest(c)), Is.EqualTo(c.HalfWidth).Within(1e-9), "its full width somewhere");
                 Assert.That(c.Length, Is.LessThanOrEqualTo(CragLayout.MaxLength));
                 Assert.That(c.HalfWidth, Is.LessThanOrEqualTo(CragLayout.MaxHalfWidth));
@@ -448,6 +464,7 @@ namespace Shredsquatch.Tests.Editor
                 if (Math.Abs(x) > Side - 80 || z > End - 200) continue;
                 bool expected = false;
                 foreach (Crag k in all) expected |= k.Covers(x, z, margin);
+                expected |= GreatRockLayout.Blocks(9, s, x, z, margin);
                 Assert.That(CragLayout.Blocks(9, s, x, z, margin), Is.EqualTo(expected), x + ", " + z);
                 if (expected) on++;
             }
@@ -517,7 +534,7 @@ namespace Shredsquatch.Tests.Editor
             Assert.That(round, Is.GreaterThan(1000));
             Assert.That(CragLayout.TryWayRound(1, s, 0, 5000, 0, 4000, out double upX, out double upZ), Is.False, "up the hill");
             Assert.That(upX == 0 && upZ == 4000, "and then the place asked for comes back");
-            Assert.That(CragLayout.TryWayRound(1, Off(), 0, 5000, 0, 6000, out _, out _), Is.False);
+            Assert.That(CragLayout.TryWayRound(1, new TerrainFeatureSettings { Crags = false, GreatRocks = false }, 0, 5000, 0, 6000, out _, out _), Is.False);
         }
 
         [Test]

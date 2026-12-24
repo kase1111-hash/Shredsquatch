@@ -10,8 +10,9 @@ namespace Shredsquatch.Terrain
 {
     /// <summary>
     /// The crags' share of building a chunk (CragLayout, CragArt). A chunk's own frame only asks which
-    /// crags have their uphill point in it, and lays the coins through the arches and split boulders; frames that built no chunk then make them, a crag in two
-    /// steps: its shape and the solid to ride into, then its look. A crag may run on over the
+    /// crags have their uphill point in it, and lays the coins that lead through and over them; frames that
+    /// built no chunk then make them, a crag in two steps: its shape, the deck to ride on and the solid to
+    /// ride into, then its look. A crag may run on over the
     /// next chunk down the slope: its heights come from the same snow whether that chunk is there yet or not,
     /// and it goes when the chunk it starts in does. A fault switches the crags off with one warning.
     /// </summary>
@@ -21,6 +22,9 @@ namespace Shredsquatch.Terrain
         private const float CragShowDistance = 560f, CragShowDistanceLight = 400f;
 
         private const string CragName = "Crag";
+
+        /// <summary>Metres back from a slab's lip that count as its takeoff, the length of its lime band, and how far over the lip the band's straight line ends.</summary>
+        private const float SlabTakeoffLength = 9f, SlabBandLength = 2.2f, SlabBandLift = 0.05f;
 
         private readonly List<Crag> _crags = new List<Crag>();
         private readonly List<TerrainFeatures.TrailCoin> _cragCoins = new List<TerrainFeatures.TrailCoin>();
@@ -48,16 +52,10 @@ namespace Shredsquatch.Terrain
                 CragLayout.InRect(_seed, _features, originX - half, originZ - half, originX + half, originZ + half, _crags);
                 for (int i = 0; i < _crags.Count; i++) _cragWork.Add(new CragWork { Chunk = chunk, Crag = _crags[i] });
 
-                // The coins that lead through the arches and the split boulders: each chunk lays its own
+                // The coins that lead through the arches and over the ledges: each chunk lays its own
                 _cragCoins.Clear();
                 if (_coinPrefab != null) CragLayout.CoinsInRect(_seed, _features, originX - half, originZ - half, originX + half, originZ + half, _cragCoins);
-                for (int i = 0; i < _cragCoins.Count; i++)
-                {
-                    float x = (float)(_cragCoins[i].X - originX), z = (float)(_cragCoins[i].Z - originZ);
-                    var at = new Vector3(x, chunk.SampleSurfaceHeight(x, z) + Constants.Powerup.CoinLift, z);
-                    chunk.SpawnObject(_coinPrefab, at, Quaternion.identity, Vector3.one);
-                    ReserveCoin(chunk, at);
-                }
+                Crags_LayCoins(chunk);
             }
             catch (Exception ex)
             {
@@ -67,6 +65,49 @@ namespace Shredsquatch.Terrain
             {
                 _crags.Clear();
             }
+        }
+
+        // Lays _cragCoins, on the snow or on the deck of the rock that a coin is on (CragLayout.TryDeck)
+        private void Crags_LayCoins(TerrainChunk chunk)
+        {
+            double originX = chunk.ChunkCoord.x * (double)_chunkSize, originZ = chunk.ChunkCoord.y * (double)_chunkSize;
+            Func<double, double, double> snow = null;
+            CragDeck deck = null;
+            Crag rock = default;
+            for (int i = 0; i < _cragCoins.Count; i++)
+            {
+                double courseX = _cragCoins[i].X, courseZ = _cragCoins[i].Z;
+                float x = (float)(courseX - originX), z = (float)(courseZ - originZ), y = chunk.SampleSurfaceHeight(x, z);
+                if (snow == null) snow = RockFaces_Snow(chunk);
+
+                // The coins of one rock follow each other
+                if (deck == null || !rock.Covers(courseX, courseZ, 0)) CragLayout.TryDeck(_seed, _features, courseX, courseZ, snow, out deck, out rock);
+                if (deck != null) y = Mathf.Max(y, (float)deck.Ridden(courseX - rock.X, courseZ - rock.Z));
+                var at = new Vector3(x, y + Constants.Powerup.CoinLift, z);
+                chunk.SpawnObject(_coinPrefab, at, Quaternion.identity, Vector3.one);
+                ReserveCoin(chunk, at);
+            }
+        }
+
+        // The takeoff on a slab's lip, that of the boulder field's ramps: the lime band and the jump that pays
+        private void Crags_AddTakeoff(CragWork work)
+        {
+            if (work.Crag.Style != CragStyle.Slab) return;
+
+            CragDeck deck = CragDeck.For(in work.Crag, RockFaces_Snow(work.Chunk));
+            double end = deck.End;
+            ParkFeatureBuilder.AddTakeoffZone(work.Face.transform, new TakeoffSpec
+            {
+                Ramp = JumpController.RampType.MediumRamp,
+
+                // The deck bends up under the straight band: a little higher, and it is not cut off
+                Lip = new Vector3((float)(work.Crag.X - work.Chunk.ChunkCoord.x * (double)_chunkSize), (float)deck.At(0, 0, end) + SlabBandLift, (float)(work.Crag.Z + end - work.Chunk.ChunkCoord.y * (double)_chunkSize)),
+                DeckAngle = Mathf.Atan((float)deck.Flights[0].Slope(end)) * Mathf.Rad2Deg,
+                DeckLength = SlabTakeoffLength,
+                Width = 2f * (float)(work.Crag.Stern),
+                BandLength = SlabBandLength,
+                NoStripe = true     // the bare stone of the lip is the mark
+            }, GetParkMaterials());
         }
 
         // One step of the first crag still on its way, on a frame that built no chunk
@@ -86,13 +127,14 @@ namespace Shredsquatch.Terrain
                     TerrainChunk chunk = work.Chunk;
                     work.Built = CragArt.Build("Crag_" + chunk.ChunkCoord.x + "_" + chunk.ChunkCoord.y, in work.Crag,
                         chunk.ChunkCoord.x * (double)_chunkSize, chunk.ChunkCoord.y * (double)_chunkSize, RockFaces_Snow(chunk), LightTreeLine);
-                    work.Face = RockFaceBuilder.Begin(work.Built, chunk);
+                    work.Face = RockFaceBuilder.Begin(work.Built, chunk, true);
                     if (work.Face == null) return;
 
                     // Judged by the speed into it, as the couloir's walls: a rider who only brushes it slides along
                     work.Face.gameObject.name = CragName;
                     work.Face.gameObject.AddComponent<LodgeWall>();
                     work.Face.AddSolid(work.Built);
+                    Crags_AddTakeoff(work);
                 }
                 else
                 {

@@ -30,10 +30,14 @@ namespace Shredsquatch.Tests.Editor
         }
 
         // All that a crag has to hit, in a space that begins at its point
-        private static List<Vec3> Solid(CliffScene scene, in Crag c)
+        private static List<Vec3> Solid(CliffScene scene, in Crag c) => Solid(scene, in c, out _);
+
+        // And what there is on it to ride on
+        private static List<Vec3> Solid(CliffScene scene, in Crag c, out List<Vec3> cap)
         {
             double lift = scene.Snow(c.X, c.Z);
             RockFaceArt.Built built = CragArt.Build("crag", in c, c.X, c.Z, (x, z) => scene.Snow(x, z) - lift, false);
+            cap = built.Cap;
             var all = new List<Vec3>(built.Solid);
             foreach (List<Vec3> more in built.MoreSolids) all.AddRange(more);
             return all;
@@ -84,7 +88,7 @@ namespace Shredsquatch.Tests.Editor
                 Crag c = crag;
                 double lift = scene.Snow(c.X, c.Z);
                 double Snow(double x, double z) => scene.Snow(c.X + x, c.Z + z) - lift;
-                var rider = new CliffRider(Solid(scene, in c), new List<Vec3>(), Snow);
+                var rider = new CliffRider(Solid(scene, in c, out List<Vec3> cap), cap, Snow);
                 foreach (float speed in speeds)
                 {
                     foreach (float heading in headings)
@@ -111,7 +115,7 @@ namespace Shredsquatch.Tests.Editor
                 Crag c = crag;
                 double lift = scene.Snow(c.X, c.Z);
                 double Snow(double x, double z) => scene.Snow(c.X + x, c.Z + z) - lift;
-                var rider = new CliffRider(Solid(scene, in c), new List<Vec3>(), Snow);
+                var rider = new CliffRider(Solid(scene, in c, out List<Vec3> cap), cap, Snow);
                 foreach (int side in new[] { -1, 1 })
                 {
                     // Beside its middle, turning in towards it for a second and a half, then letting go
@@ -134,7 +138,7 @@ namespace Shredsquatch.Tests.Editor
                 Crag c = crag;
                 double lift = scene.Snow(c.X, c.Z);
                 double Snow(double x, double z) => scene.Snow(c.X + x, c.Z + z) - lift;
-                var rider = new CliffRider(Solid(scene, in c), new List<Vec3>(), Snow);
+                var rider = new CliffRider(Solid(scene, in c, out List<Vec3> cap), cap, Snow);
                 foreach (float kmh in new[] { 12f, 30f, 48f })
                 {
                     foreach (float heading in new[] { 0f, 8f, -8f })
