@@ -18,7 +18,7 @@ namespace Shredsquatch.Terrain
     /// down, and at least 32 m of ice bridges each one from the next in its column. Four in ten have
     /// one lip 1.5-4 m higher than the other (LipRise, which the terrain adds to its height).
     /// </summary>
-    public static class GlacierLayout
+    public static partial class GlacierLayout
     {
         /// <summary>Where the first ice field begins: late in a run, at dusk.</summary>
         public const double StartZ = 9000;
@@ -38,6 +38,9 @@ namespace Shredsquatch.Terrain
 
         /// <summary>Rows of crevasses in every ice field: the shortest field (MinIce) has room for all of them.</summary>
         public const int RowsPerField = 4;
+
+        /// <summary>No cell of the grid is torn open in more holes than this.</summary>
+        public const int MostPieces = 8;
 
         /// <summary>Quads of solid ice a crevasse keeps on each side within its column, and at each end within its row.</summary>
         public const int SideQuads = 3;
@@ -93,13 +96,14 @@ namespace Shredsquatch.Terrain
         private const int KeptCells = 512;
         private static readonly Kept[] Lately = new Kept[KeptCells];
 
-        /// <summary>One cell of the crevasse grid: its crevasse, or that it has none.</summary>
+        // One cell of the crevasse grid and its crevasses
         private sealed class Kept
         {
             public int Seed, Column, Row;
-            public bool Has;
-            public Crevasse Crevasse;
+            public Crevasse[] Pieces;
         }
+
+        private static readonly Crevasse[] Whole = new Crevasse[0];
 
         public static bool Enabled(TerrainFeatureSettings s)
         {
@@ -210,24 +214,26 @@ namespace Shredsquatch.Terrain
         }
 
         /// <summary>
-        /// The crevasse of grid cell (column, row), if it has one. Rows are counted down the fields one
+        /// The holes of grid cell (column, row), none where its ice is whole. Rows are counted down the fields one
         /// after the other, RowsPerField to each: row 4 b + r is band b's r-th, and its first metre is RowTop.
+        /// The array is shared by everyone who asks: never write to it.
         /// </summary>
-        public static bool TryGetCrevasse(int seed, TerrainFeatureSettings s, int column, int row, out Crevasse c)
+        public static Crevasse[] PiecesOf(int seed, TerrainFeatureSettings s, int column, int row)
         {
-            c = default;
-            if (!Enabled(s) || row < 0) return false;
+            if (!Enabled(s) || row < 0) return Whole;
 
             int slot = unchecked((int)(((uint)column * 73856093u) ^ ((uint)row * 19349663u)) & (KeptCells - 1));
             Kept kept = Lately[slot];
             if (kept == null || kept.Column != column || kept.Row != row || kept.Seed != seed)
             {
-                kept = new Kept { Seed = seed, Column = column, Row = row };
-                kept.Has = Open(seed, column, row, out kept.Crevasse);
+                kept = new Kept
+                {
+                    Seed = seed, Column = column, Row = row,
+                    Pieces = Open(seed, column, row, out Crevasse c) ? new[] { c } : Whole
+                };
                 Lately[slot] = kept;
             }
-            c = kept.Crevasse;
-            return kept.Has;
+            return kept.Pieces;
         }
 
         /// <summary>World z where a row of the crevasse grid begins.</summary>
@@ -337,7 +343,9 @@ namespace Shredsquatch.Terrain
             double rise = 0;
             for (int column = c0; column <= c1; column++)
             {
-                if (TryGetCrevasse(seed, s, column, row, out Crevasse c)) rise += c.LipRiseAt(x, z);
+                // Only the first hole of a cell may have a raised lip
+                Crevasse[] pieces = PiecesOf(seed, s, column, row);
+                if (pieces.Length > 0 && pieces[0].LipRise > 0) rise += pieces[0].LipRiseAt(x, z);
             }
             return rise;
         }
@@ -346,7 +354,11 @@ namespace Shredsquatch.Terrain
         public static bool IsCrevasseQuad(int seed, TerrainFeatureSettings s, int qa, int qb)
         {
             if (!Enabled(s) || !TryGetRow((qb + 0.5) * Quad, out int row)) return false;
-            return TryGetCrevasse(seed, s, FloorDiv(qa, ColumnQuads), row, out Crevasse c) && c.ContainsQuad(qa, qb);
+            foreach (Crevasse c in PiecesOf(seed, s, FloorDiv(qa, ColumnQuads), row))
+            {
+                if (c.ContainsQuad(qa, qb)) return true;
+            }
+            return false;
         }
 
         /// <summary>True when world (x, z) is over a crevasse (the quad it is in is open).</summary>
@@ -370,8 +382,10 @@ namespace Shredsquatch.Terrain
             {
                 for (int column = c0; column <= c1; column++)
                 {
-                    if (TryGetCrevasse(seed, s, column, row, out Crevasse c) && c.BoxDistance(x, z) < margin
-                        && c.Distance(x, z) < margin) return true;
+                    foreach (Crevasse c in PiecesOf(seed, s, column, row))
+                    {
+                        if (c.BoxDistance(x, z) < margin && c.Distance(x, z) < margin) return true;
+                    }
                 }
             }
             return false;
@@ -413,10 +427,12 @@ namespace Shredsquatch.Terrain
             {
                 for (int column = c0; column <= c1; column++)
                 {
-                    if (!TryGetCrevasse(seed, s, column, row, out Crevasse c)) continue;
-                    if (c.MaxX <= minX || c.MinX >= maxX || c.MaxZ <= minZ || c.MinZ >= maxZ) continue;
-                    output.Add(c);
-                    added++;
+                    foreach (Crevasse c in PiecesOf(seed, s, column, row))
+                    {
+                        if (c.MaxX <= minX || c.MinX >= maxX || c.MaxZ <= minZ || c.MinZ >= maxZ) continue;
+                        output.Add(c);
+                        added++;
+                    }
                 }
             }
             return added;

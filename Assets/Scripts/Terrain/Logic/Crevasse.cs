@@ -35,11 +35,14 @@ namespace Shredsquatch.Terrain
         /// <summary>The side the higher lip is on: 1 for the right (+x), -1 for the left, 0 for neither.</summary>
         public int HighSide;
 
+        /// <summary>Which hole of its cell it is: some cells are torn open in several (GlacierLayout.PiecesOf).</summary>
+        public int Piece;
+
         // The open quads of each row, first and end by turns. Shared by every copy of this crevasse: never written to
         private readonly int[] _spans;
 
         /// <summary>spans holds the open quads [first, end) of every row from top down, two numbers a row. It is kept, not copied.</summary>
-        public Crevasse(int column, int row, int top, int[] spans, double lipRise, int highSide)
+        public Crevasse(int column, int row, int top, int[] spans, double lipRise, int highSide, int piece = 0)
         {
             if (spans == null || spans.Length < 2 || (spans.Length & 1) != 0)
                 throw new ArgumentException("Two numbers for every row, and at least one row.", nameof(spans));
@@ -50,6 +53,7 @@ namespace Shredsquatch.Terrain
             Bottom = top + spans.Length / 2;
             LipRise = lipRise;
             HighSide = highSide;
+            Piece = piece;
             _spans = spans;
 
             Left = int.MaxValue;

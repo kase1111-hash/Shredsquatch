@@ -95,6 +95,9 @@ namespace Shredsquatch.Art
         private const float NotchReach = 1.6f;
         private const float JutReach = 0.45f;
 
+        // How far past the chunk's edges holes are looked for (m): its wands' feet and its walls' next cells
+        private const double NextCells = 5;
+
         /// <summary>
         /// Build a chunk's crevasses. height gives the surface height at chunk-local (x, z), as the
         /// chunk's SampleHeight does; resolution is the chunk mesh's vertices per side.
@@ -109,9 +112,10 @@ namespace Shredsquatch.Art
             if (chunk.MaxZ < GlacierLayout.StartZ + GlacierLayout.CrevasseInset) return b.Build();
 
             var crevasses = new List<Crevasse>(8);
-            GlacierLayout.CrevassesInRect(seed, s, chunk.MinX - WandOffset - 1, chunk.MinZ,
-                chunk.MaxX + WandOffset + 1, chunk.MaxZ, crevasses);
+            GlacierLayout.CrevassesInRect(seed, s, chunk.MinX - NextCells, chunk.MinZ - NextCells,
+                chunk.MaxX + NextCells, chunk.MaxZ + NextCells, crevasses);
             if (crevasses.Count == 0) return b.Build();
+            chunk.Tear(crevasses);
 
             for (int k = 0; k < crevasses.Count; k++)
             {
@@ -188,7 +192,7 @@ namespace Shredsquatch.Art
                 int from = -1, to = -1;
                 for (int i = i0; i <= i1; i++)
                 {
-                    if (!Open(c, chunk.CellX(i), chunk.CellZ(j))) continue;
+                    if (!Holds(c, chunk.CellX(i), chunk.CellZ(j))) continue;
                     if (from < 0) from = i;
                     to = i + 1;
                 }
@@ -197,12 +201,12 @@ namespace Shredsquatch.Art
 
                 for (int i = from; i < to; i++)
                 {
-                    // A wall wherever the next cell is solid, facing into the hole
-                    double step = chunk.Spacing;
-                    if (!Open(c, chunk.CellX(i) - step, chunk.CellZ(j))) Wall(b, seed, c, chunk, i, j, i, j + 1, 1, 0, height);
-                    if (!Open(c, chunk.CellX(i) + step, chunk.CellZ(j))) Wall(b, seed, c, chunk, i + 1, j, i + 1, j + 1, -1, 0, height);
-                    if (!Open(c, chunk.CellX(i), chunk.CellZ(j) - step)) Wall(b, seed, c, chunk, i, j, i + 1, j, 0, 1, height);
-                    if (!Open(c, chunk.CellX(i), chunk.CellZ(j) + step)) Wall(b, seed, c, chunk, i, j + 1, i + 1, j + 1, 0, -1, height);
+                    // A wall wherever the next cell is solid, facing into the hole. Two holes of a cell may
+                    // meet: then there is none between them
+                    if (!chunk.Open(i - 1, j)) Wall(b, seed, chunk, i, j, i, j + 1, 1, 0, height);
+                    if (!chunk.Open(i + 1, j)) Wall(b, seed, chunk, i + 1, j, i + 1, j + 1, -1, 0, height);
+                    if (!chunk.Open(i, j - 1)) Wall(b, seed, chunk, i, j, i + 1, j, 0, 1, height);
+                    if (!chunk.Open(i, j + 1)) Wall(b, seed, chunk, i, j + 1, i + 1, j + 1, 0, -1, height);
                 }
             }
         }
@@ -217,10 +221,10 @@ namespace Shredsquatch.Art
             b.Triangle(f00, f11, f10, Vec3.Up);
         }
 
-        // The corner (i, j) of the ground's grid as a place on the rim of c: the hole lies toward its open cells
-        private static Station Corner(int seed, Crevasse c, Grid chunk, int i, int j, Func<float, float, float> height)
+        // The corner (i, j) of the ground's grid as a place on a hole's rim: the hole lies toward its open cells
+        private static Station Corner(int seed, Grid chunk, int i, int j, Func<float, float, float> height)
         {
-            double wx = chunk.VertexX(i), wz = chunk.VertexZ(j), half = chunk.Spacing * 0.5;
+            double wx = chunk.VertexX(i), wz = chunk.VertexZ(j);
             float x = chunk.LocalX(i), z = chunk.LocalZ(j);
             var station = new Station { Rim = new Vec3(x, height(x, z), z), Seed = seed, KeyX = Key(wx), KeyZ = Key(wz) };
 
@@ -230,7 +234,7 @@ namespace Shredsquatch.Art
             {
                 for (int sz = -1; sz <= 1; sz += 2)
                 {
-                    if (!Open(c, wx + sx * half, wz + sz * half)) continue;
+                    if (!chunk.Open(sx < 0 ? i - 1 : i, sz < 0 ? j - 1 : j)) continue;
                     open++;
                     ix += sx;
                     iz += sz;
@@ -246,11 +250,11 @@ namespace Shredsquatch.Art
         private static int Key(double world) => (int)Math.Round(world * 2);
 
         /// <summary>One edge of a hole, corner (i0, j0) to corner (i1, j1): the torn wall below it, the cornice and icicles over it.</summary>
-        private static void Wall(ModelBuilder b, int seed, Crevasse c, Grid chunk, int i0, int j0, int i1, int j1, int inX, int inZ,
+        private static void Wall(ModelBuilder b, int seed, Grid chunk, int i0, int j0, int i1, int j1, int inX, int inZ,
             Func<float, float, float> height)
         {
             var inward = new Vec3(inX, 0f, inZ);
-            Station p = Corner(seed, c, chunk, i0, j0, height), q = Corner(seed, c, chunk, i1, j1, height);
+            Station p = Corner(seed, chunk, i0, j0, height), q = Corner(seed, chunk, i1, j1, height);
 
             Vec3 pt = p.Line(0), qt = q.Line(0);
             for (int k = 1; k < LineDepth.Length; k++)
@@ -520,7 +524,7 @@ namespace Shredsquatch.Art
 
         #endregion
 
-        private static bool Open(Crevasse c, double x, double z)
+        private static bool Holds(Crevasse c, double x, double z)
         {
             return c.ContainsQuad((int)Math.Floor(x / GlacierLayout.Quad), (int)Math.Floor(z / GlacierLayout.Quad));
         }
@@ -538,6 +542,9 @@ namespace Shredsquatch.Art
             public readonly double MinX, MaxX, MinZ, MaxZ;
             public readonly double CentreX, CentreZ;
 
+            // Which cells are holes, with a row of the neighbours' all round
+            private readonly bool[] _open;
+
             public Grid(int chunkX, int chunkZ, double size, int resolution)
             {
                 _chunkX = chunkX;
@@ -552,7 +559,28 @@ namespace Shredsquatch.Art
                 MaxZ = GlacierMesh.VertexCoord(chunkZ, size, resolution, Cells);
                 CentreX = chunkX * size;
                 CentreZ = chunkZ * size;
+                _open = new bool[(Cells + 2) * (Cells + 2)];
             }
+
+            /// <summary>Marks the cells these holes leave out of the mesh.</summary>
+            public void Tear(List<Crevasse> holes)
+            {
+                for (int j = -1; j <= Cells; j++)
+                {
+                    double z = CellZ(j);
+                    foreach (Crevasse c in holes)
+                    {
+                        if (z < c.MinZ || z > c.MaxZ) continue;
+                        for (int i = -1; i <= Cells; i++)
+                        {
+                            if (Holds(c, CellX(i), z)) _open[(j + 1) * (Cells + 2) + i + 1] = true;
+                        }
+                    }
+                }
+            }
+
+            /// <summary>True where cell (i, j) is a hole: a chunk's own, or one of the row round it (-1 or Cells).</summary>
+            public bool Open(int i, int j) => _open[(j + 1) * (Cells + 2) + i + 1];
 
             public double VertexX(int i) => GlacierMesh.VertexCoord(_chunkX, _size, _resolution, i);
             public double VertexZ(int j) => GlacierMesh.VertexCoord(_chunkZ, _size, _resolution, j);

@@ -27,7 +27,7 @@ namespace Shredsquatch.Player
         public bool Found => OnLine || Left || Right;
 
         /// <summary>The same number for the same crevasse every time, so it creaks once.</summary>
-        public long Id => ((long)Crevasse.Column << 32) ^ (uint)Crevasse.Row;
+        public long Id => ((long)Crevasse.Column << 32) ^ (uint)(Crevasse.Row * GlacierLayout.MostPieces + Crevasse.Piece);
     }
 
     /// <summary>
