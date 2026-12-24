@@ -1,0 +1,77 @@
+using System;
+
+namespace Shredsquatch.Core
+{
+    /// <summary>
+    /// A run as it stood a moment ago, written down while it is ridden so that a closed page, a reload or a
+    /// crash does not lose it: the title offers to ride on from it, and a new run banks it first. JsonUtility
+    /// writes it, so everything here is a public field. Places are on the course (CourseOrigin), not in the world.
+    /// </summary>
+    [Serializable]
+    public sealed class KeptRun
+    {
+        /// <summary>Raise it when an older one can no longer be ridden on. One of another version is only banked.</summary>
+        public const int CurrentVersion = 1;
+
+        public int Version = CurrentVersion;
+
+        /// <summary>One of its own for every run, and how many times it was written: tells two copies of one run apart.</summary>
+        public string RunId = string.Empty;
+        public int Serial;
+
+        public GameMode Mode;
+        public Difficulty Difficulty;
+
+        /// <summary>The course it was ridden on. On another one the place means nothing, so the run is only banked.</summary>
+        public int Seed;
+
+        /// <summary>The run is lost already (falling down a crevasse, a patient hurt): it can only be banked, as EndReason.</summary>
+        public bool Over;
+        public RunEndReason EndReason = RunEndReason.Quit;
+
+        /// <summary>Where the run started, and the last open snow the rider stood on: the place to ride on from (m).</summary>
+        public double StartCourseZ;
+        public double CourseZ;
+        public float X;
+
+        /// <summary>How far the run had come (m), which can be a little further than that place.</summary>
+        public double Metres;
+
+        public RunStats Stats = new RunStats();
+
+        /// <summary>The run's points and counts by ScoreSource, which RunStats keeps to itself.</summary>
+        public int[] Points = Array.Empty<int>();
+        public int[] Times = Array.Empty<int>();
+
+        public bool BestBeaten;
+        public bool GoldSkis;
+
+        /// <summary>The run's pace so far (GhostCodec, base64), empty when the mode keeps none.</summary>
+        public string Tape = string.Empty;
+
+        // The chase (ChaseCycle)
+        public bool Hunted;             // one had come out already
+        public bool HuntActive;         // and was after the rider
+        public float HuntGap;           // m behind
+        public int HuntGeneration;
+        public int HuntEscapes;
+        public int HuntGiveUps;
+        public float HuntSeconds;
+        public float GoneSeconds;
+        public float RespawnDelay;
+
+        // Ski Rescue (RescueRun): the skiers brought in are in Stats; a tow is given up, not its points so far
+        public int RescueLeg;
+
+        // What has been visited on this cycle of the course, so that it does not pay twice (-1: nothing)
+        public int CurledCycle = -1;
+        public int CurledLane = -1;
+        public int CoffeeCycle = -1;
+
+        // The results page's news
+        public int BearsTagged;
+        public int MogulsMugged;
+        public int Escapes;
+        public int GiveUps;
+    }
+}
