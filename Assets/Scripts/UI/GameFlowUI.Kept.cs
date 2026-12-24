@@ -43,14 +43,14 @@ namespace Shredsquatch.UI
 
         /// <summary>
         /// The saved progress is another one now. The title says so at once, with the cursor on the row it was on;
-        /// so do the two pages off it that show what is unlocked. Any other page is left alone: the title is
-        /// written afresh whenever it comes up.
+        /// so do the pages off it that show what is unlocked or worn. Any other page is left alone, as a finger can
+        /// be on one of its sliders: the title is written afresh whenever it comes up.
         /// </summary>
         private void HandleProgressReplaced()
         {
             if (_screen == Page.Title) ShowTitleAgain();
             else if (_screen == Page.Settings) RefreshSettings();
-            else if (_screen == Page.Ride) RefreshGearPage();
+            else if (_screen == Page.Ride || _screen == Page.Gear || _screen == Page.Hat || _screen == Page.Clothes) RefreshGearPage();
         }
 
         private void ShowTitleAgain()

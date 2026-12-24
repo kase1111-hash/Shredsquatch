@@ -175,6 +175,31 @@ namespace Shredsquatch.Tests.Editor
         private static SaveFile With(string tape) => new SaveFile { Tapes = { [(int)Difficulty.Hard] = tape } };
 
         [Test]
+        public void LifetimeCounts_CatchUpWithACutOffRun_AndNoFurther()
+        {
+            var saved = new AchievementSaveData { TotalTricksLanded = 40, TotalBearsTagged = 2, TotalFlocksFlushed = 6, TotalRailMeters = 100f };
+            var run = new KeptRun
+            {
+                LifeTricks = 45, LifeBears = 2, LifeFlocks = 5, LifeRailMeters = 130f,
+                Stats = new RunStats { TrickCount = 12, Flocks = 1, GrindMetres = 60f }
+            };
+            Assert.IsTrue(saved.CatchUp(run));
+            Assert.AreEqual(45, saved.TotalTricksLanded);
+            Assert.AreEqual(2, saved.TotalBearsTagged);
+            Assert.AreEqual(6, saved.TotalFlocksFlushed, "never down");
+            Assert.AreEqual(130f, saved.TotalRailMeters);
+            Assert.IsFalse(saved.CatchUp(run), "once");
+
+            // A browser that lost its file: the run brings what it did itself, not all there ever was
+            var lost = new AchievementSaveData();
+            Assert.IsTrue(lost.CatchUp(run));
+            Assert.AreEqual(12, lost.TotalTricksLanded);
+            Assert.AreEqual(1, lost.TotalFlocksFlushed);
+            Assert.AreEqual(60f, lost.TotalRailMeters);
+            Assert.IsFalse(lost.CatchUp(new KeptRun()), "one written down by an earlier version");
+        }
+
+        [Test]
         public void Looks_AreTheLastOnesPicked()
         {
             var old = new SaveFile { LooksStamp = 5, Looks = "RiderSkin=2;" };

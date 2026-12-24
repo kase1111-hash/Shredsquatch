@@ -72,6 +72,9 @@ namespace Shredsquatch.Tests.Editor
                 else if (type == typeof(double)) field.SetValue(target, from + 0.123456789012);
                 else if (type == typeof(bool)) field.SetValue(target, true);
                 else if (type == typeof(string)) field.SetValue(target, "text " + from);
+                else if (type == typeof(long)) field.SetValue(target, 640000000000000001L + from);
+                else if (type == typeof(string[])) field.SetValue(target, new[] { "one " + from, "two" });
+                else Assert.IsTrue(type.IsEnum || type == typeof(RunStats) || type == typeof(int[]), field.Name + ": Full() has to fill a " + type.Name);
                 from += 7;
             }
         }

@@ -36,6 +36,9 @@ namespace Shredsquatch.Core
         public double CourseZ;
         public float X;
 
+        /// <summary>When it was over (DateTime.Ticks, local time), 0 while it is not: the boards tell runs apart by it.</summary>
+        public long EndedTicks;
+
         /// <summary>How far the run had come (m), which can be a little further than that place.</summary>
         public double Metres;
 
@@ -74,6 +77,12 @@ namespace Shredsquatch.Core
         public int MogulCycle = -1;             // the business mogul mugged there
         public long HockeyPassLake = -1;        // LakeLifeDirector's own numbers of the lakes
         public long HockeyGoalLake = -1;
+
+        // The lifetime counts as they stood (AchievementSaveData), which can be ahead of the file by some seconds of riding
+        public int LifeTricks;
+        public int LifeBears;
+        public int LifeFlocks;
+        public float LifeRailMeters;
 
         // The results page's news
         public int BearsTagged;

@@ -25,7 +25,7 @@ namespace Shredsquatch.UI
         {
             string what = run != null && GameModes.IsListed(run.Mode, progress)
                 ? " (" + DifficultyText.Mode(run.Mode, Difficulties.Resolve((int)run.Difficulty)) + ")" : string.Empty;
-            return "Your last run" + what + " was cut off. Ride on, or DROP IN anew: it counts either way.";
+            return "Your last run" + what + " was cut off. Ride on, or start a new run: it still counts.";
         }
     }
 }

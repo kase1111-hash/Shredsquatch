@@ -20,8 +20,9 @@ namespace Shredsquatch.Core
         private const int MostBanked = 8;
         private const char Between = ';';
 
-        // Off the mountain, or further down it than anybody rides: not a place that was written down
-        private const double WidestX = 2000.0, FurthestZ = 1e7;
+        // Further than anybody rides: not a place that was written down. The mountain has no sides, and a long run
+        // can drift some kilometres across it
+        private const double WidestX = 1e5, FurthestZ = 1e7;
 
         /// <summary>
         /// The run that was cut off, null when there is none: the file's copy, unless the page's is of the same

@@ -25,7 +25,7 @@ namespace Shredsquatch.Tests.Editor
             var progress = new PlayerProgress();
             string hard = CutOffText.RowHint(new KeptRun { Mode = GameMode.Storm, Difficulty = Difficulty.Hard }, progress);
             StringAssert.Contains("(Storm, Hard)", hard);
-            StringAssert.Contains("counts either way", hard);
+            StringAssert.Contains("it still counts", hard);
             StringAssert.Contains("(Standard)", CutOffText.RowHint(new KeptRun(), progress));
             StringAssert.Contains("(Ski Rescue, Easy)", CutOffText.RowHint(new KeptRun { Mode = GameMode.Rescue, Difficulty = Difficulty.Easy }, progress));
             StringAssert.Contains("counted first", CutOffText.DropInHint);

@@ -1,6 +1,6 @@
 // The game's side of the player's account: the text of the save goes to the page, which keeps it in the
 // account and hands the account's text back with SendMessage('AccountSave', 'Take', text). A page without
-// these two functions has no account, and the game keeps its save in the browser alone.
+// these functions has no account, and the game keeps its save in the browser alone.
 // Called by Assets/Scripts/Progression/AccountSave.cs.
 mergeInto(LibraryManager.library, {
   // The game is there to be told. The page answers when it knows what the account holds
@@ -27,6 +27,15 @@ mergeInto(LibraryManager.library, {
       if (window.shredsquatchSave) window.shredsquatchSave(text);
     } catch (e) {
       console.warn('AccountSave: the page did not take the save', e);
+    }
+  },
+
+  // The account has all of it: the page may say so
+  AccountSaveAgree: function () {
+    try {
+      if (window.shredsquatchSaveAgreed) window.shredsquatchSaveAgreed();
+    } catch (e) {
+      // The page has nothing to say then
     }
   },
 

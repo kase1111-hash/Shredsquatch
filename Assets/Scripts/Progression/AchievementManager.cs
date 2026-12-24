@@ -279,6 +279,7 @@ namespace Shredsquatch.Progression
             {
                 GameManager.Instance.OnRunRecorded += OnRunRecorded;
                 GameManager.Instance.OnRunKept += OnRunKept;
+                GameManager.Instance.OnRunFound += OnRunFound;
                 GameManager.Instance.OnDistanceChanged += OnDistanceChanged;
                 GameManager.Instance.OnRunStarted += OnRunStarted;
                 GameManager.Instance.OnTargetScored += OnTargetScored;
@@ -359,6 +360,7 @@ namespace Shredsquatch.Progression
             {
                 GameManager.Instance.OnRunRecorded -= OnRunRecorded;
                 GameManager.Instance.OnRunKept -= OnRunKept;
+                GameManager.Instance.OnRunFound -= OnRunFound;
                 GameManager.Instance.OnDistanceChanged -= OnDistanceChanged;
                 GameManager.Instance.OnRunStarted -= OnRunStarted;
                 GameManager.Instance.OnTargetScored -= OnTargetScored;
@@ -406,6 +408,9 @@ namespace Shredsquatch.Progression
 
             // Check game mode achievements
             CheckGameModeAchievements(distance);
+
+            // The purchase says so as it is made, but a page closed on that moment keeps the bike and not this
+            if (GameManager.Instance.Progress.SnowBikeUnlocked) TryUnlock(AchievementId.SnowBike);
 
             // "Get me off this mountain!": bailing out of a run with the Sasquatch already hunting
             if (GameManager.Instance.LastEndReason == RunEndReason.Quit && _sasquatch != null && _sasquatch.IsActive)
@@ -701,7 +706,17 @@ namespace Shredsquatch.Progression
         // The run is written down as it is ridden, and what was counted on it goes along
         private void OnRunKept(KeptRun run)
         {
-            if (_saveData != null) KeepCounts();
+            if (_saveData == null) return;
+            KeepCounts();
+            run.LifeTricks = _saveData.TotalTricksLanded;
+            run.LifeBears = _saveData.TotalBearsTagged;
+            run.LifeFlocks = _saveData.TotalFlocksFlushed;
+            run.LifeRailMeters = _saveData.TotalRailMeters;
+        }
+
+        private void OnRunFound(KeptRun run)
+        {
+            if (_saveData != null && _saveData.CatchUp(run)) KeepCounts();
         }
 
         /// <summary>

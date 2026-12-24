@@ -139,6 +139,7 @@ namespace Shredsquatch.Rendering
             if (GameManager.Instance != null)
             {
                 GameManager.Instance.OnRunStarted += HandleRunStarted;
+                GameManager.Instance.OnRunContinued += HandleRunContinued;
                 GameManager.Instance.OnReturnedToMenu += HandleReturnedToMenu;
             }
 
@@ -153,6 +154,7 @@ namespace Shredsquatch.Rendering
             if (GameManager.Instance != null)
             {
                 GameManager.Instance.OnRunStarted -= HandleRunStarted;
+                GameManager.Instance.OnRunContinued -= HandleRunContinued;
                 GameManager.Instance.OnReturnedToMenu -= HandleReturnedToMenu;
             }
 
@@ -171,6 +173,12 @@ namespace Shredsquatch.Rendering
                 if (best == null || lights[i].intensity > best.intensity) best = lights[i];
             }
             return best;
+        }
+
+        // The time of day it is there began before the run was cut off: it is no news
+        private void HandleRunContinued(KeptRun run)
+        {
+            if (GameManager.Instance != null) _day.Reach(GameManager.Instance.CurrentRun.Distance);
         }
 
         private void HandleRunStarted()

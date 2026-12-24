@@ -96,7 +96,11 @@ namespace Shredsquatch.Progression
                 throw;
             }
 
-            foreach (string key in save.Hints) PlayerPrefs.SetInt(key, 1);
+            // The names come from outside, and a key of another kind must not be written over
+            foreach (string key in HintKeys)
+            {
+                if (save.Hints.Contains(key)) PlayerPrefs.SetInt(key, 1);
+            }
             foreach (string key in SaveLooks.Keys)
             {
                 // No key is "not picked", which 0 is not

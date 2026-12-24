@@ -30,6 +30,7 @@ namespace Shredsquatch.Tests.Editor
             public string Note { get; set; } = string.Empty;
             public void Ready() { }
             public void Send(string text) { }
+            public void Agree() { }
         }
 
         private readonly Dictionary<string, string> _texts = new Dictionary<string, string>();
@@ -131,6 +132,19 @@ namespace Shredsquatch.Tests.Editor
             GearSettings.Reload();
             Assert.IsTrue(GearSettings.HasColor(GearSlot.Hat));
             Assert.AreEqual(0u, GearSettings.GetColor(GearSlot.Hat));
+        }
+
+        [Test]
+        public void OnlyHints_AreWrittenAsHints()
+        {
+            PlayerPrefs.SetString("PlayerProgress", "{\"TotalRuns\":7}");
+            var shelf = new AccountShelf(new NoPage());
+            LocalSave save = shelf.Read();
+            save.Hints.Add("PlayerProgress");
+            save.Hints.Add("HintStunSeen");
+            shelf.Keep(save);
+            Assert.AreEqual(1, PlayerPrefs.GetInt("HintStunSeen"));
+            Assert.AreEqual(7, shelf.Read().Progress.TotalRuns);
         }
 
         // A look that is not in the list would stay behind without a word

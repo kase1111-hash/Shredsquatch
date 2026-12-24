@@ -404,13 +404,17 @@ namespace Shredsquatch.Tests.Editor
             device.Copy.Take(string.Empty);
             string first = device.Copy.Answer();
             Assert.IsNotNull(first);
+            Assert.IsFalse(device.Copy.Agreed, "it is on its way");
             Assert.IsNull(device.Copy.Answer(), "it is known to be there");
             device.Copy.Take(first);
+            Assert.IsFalse(device.Copy.Agreed, "that has still to be looked at");
             Assert.IsNull(device.Copy.Answer());
+            Assert.IsTrue(device.Copy.Agreed);
             Assert.IsFalse(device.Copy.Apply(), "and it changes nothing here");
 
             device.Ride();
             Assert.IsNotNull(device.Copy.Answer());
+            Assert.IsFalse(device.Copy.Agreed);
         }
 
         [Test]
@@ -419,6 +423,7 @@ namespace Shredsquatch.Tests.Editor
             var device = new Device(new World());
             device.Copy.Take(string.Empty);
             Assert.IsNull(device.Copy.Answer());
+            Assert.IsFalse(device.Copy.Agreed, "nothing is saved there");
         }
 
         [Test]
@@ -429,6 +434,7 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(SaveTextKind.Newer, device.Copy.Take("SQ2.AAAA"));
             device.Copy.Changed();
             Assert.IsNull(device.Copy.Answer());
+            Assert.IsFalse(device.Copy.Agreed, "what was ridden here is not in it");
             Assert.IsFalse(device.Copy.Apply());
             Assert.AreEqual(1, device.Save.Progress.TotalRuns);
         }
@@ -440,6 +446,7 @@ namespace Shredsquatch.Tests.Editor
             device.Ride();
             Assert.AreEqual(SaveTextKind.Damaged, device.Copy.Take("SQ1.AAAA"));
             Assert.IsNull(device.Copy.Answer());
+            Assert.IsFalse(device.Copy.Agreed);
             device.Ride();
             device.Copy.Changed();
             Assert.AreEqual(SaveTextKind.Good, SaveText.Read(device.Copy.Answer(), SaveProbe.FromJson, out SaveFile file));

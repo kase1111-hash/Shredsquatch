@@ -85,13 +85,18 @@ namespace Shredsquatch.UI
 
         private void Start()
         {
+            ReadHintsSeen();
+            Subscribe();
+            WildlifeEvents.Happened += HandleWildlife;
+            ControlScheme.Changed += HandleSchemeChanged;
+        }
+
+        private void ReadHintsSeen()
+        {
             _throwHintSeen = PlayerPrefs.GetInt(ToyHints.ThrowSeenKey, 0) != 0;
             _stunHintSeen = PlayerPrefs.GetInt(ToyHints.StunSeenKey, 0) != 0;
             _bearHintSeen = PlayerPrefs.GetInt(ToyHints.BearSeenKey, 0) != 0;
             _beltHintSeen = PlayerPrefs.GetInt(ToyHints.BeltSeenKey, 0) != 0;
-            Subscribe();
-            WildlifeEvents.Happened += HandleWildlife;
-            ControlScheme.Changed += HandleSchemeChanged;
         }
 
         private void OnDestroy()
@@ -141,6 +146,8 @@ namespace Shredsquatch.UI
 
         private void HandleRunStarted()
         {
+            // Another device's can have come in at the title (AccountSave)
+            ReadHintsSeen();
             GameManager gm = GameManager.Instance;
             ResetRun(gm != null && gm.Progress.TotalRuns < _runsWithPrompts);
         }

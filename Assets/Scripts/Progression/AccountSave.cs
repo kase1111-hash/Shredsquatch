@@ -88,7 +88,8 @@ namespace Shredsquatch.Progression
             if (_game != GameManager.Instance) Listen(GameManager.Instance);
             if (_achievements != AchievementManager.Instance) Listen(AchievementManager.Instance);
 
-            if (_copy.HasNews && _game != null && _game.CurrentState == GameState.MainMenu) Try(TakeOver);
+            // A run of the last visit that has still to be counted may be in what has come in already
+            if (_copy.HasNews && _game != null && _game.CurrentState == GameState.MainMenu && !_game.CutOffWaits) Try(TakeOver);
 
             if (_sendIn <= 0f || (!_owesAnswer && _game != null && _game.CurrentState == GameState.Playing)) return;
             _sendIn -= Time.unscaledDeltaTime;
@@ -124,6 +125,7 @@ namespace Shredsquatch.Progression
             {
                 string text = _copy.Answer();
                 if (text != null) _pipe.Send(text);
+                else if (_copy.Agreed) _pipe.Agree();
             });
         }
 

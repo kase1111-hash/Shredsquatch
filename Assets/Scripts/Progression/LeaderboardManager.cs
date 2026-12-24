@@ -72,8 +72,9 @@ namespace Shredsquatch.Progression
             if (!GameModes.CountsForBests(GameManager.Instance.CurrentMode)) return;
 
             var run = GameManager.Instance.CurrentRun;
-            SubmitScore(LeaderboardType.Distance, run.Distance);
-            SubmitScore(LeaderboardType.TrickScore, run.TrickScore);
+            DateTime ended = GameManager.Instance.RunEndedAt;
+            Submit(LeaderboardType.Distance, run.Distance, ended);
+            Submit(LeaderboardType.TrickScore, run.TrickScore, ended);
         }
 
         /// <summary>
@@ -81,11 +82,16 @@ namespace Shredsquatch.Progression
         /// </summary>
         public void SubmitScore(LeaderboardType type, float score)
         {
+            Submit(type, score, DateTime.Now);
+        }
+
+        private void Submit(LeaderboardType type, float score, DateTime at)
+        {
             var entry = new LeaderboardEntry
             {
                 PlayerName = GetLocalPlayerName(),
                 Score = score,
-                Timestamp = DateTime.Now,
+                Timestamp = at,
                 GameMode = GameManager.Instance?.CurrentMode ?? GameMode.Standard,
                 Difficulty = GameManager.Instance?.CurrentDifficulty ?? Difficulty.Normal
             };

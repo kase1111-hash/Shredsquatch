@@ -26,6 +26,12 @@ namespace Shredsquatch.Core
         /// </summary>
         public event Action<KeptRun> OnRunContinued;
 
+        /// <summary>
+        /// The last visit left this run behind, and nothing has been done with it yet: it is not counted, nor ridden
+        /// on, and nothing has come from the player's account. Whoever saved less than it knows can catch up.
+        /// </summary>
+        public event Action<KeptRun> OnRunFound;
+
         /// <summary>The saved progress was replaced (another device's was merged in, at the title): show it again.</summary>
         public event Action OnProgressReplaced;
 
@@ -58,6 +64,18 @@ namespace Shredsquatch.Core
         private bool _cutOffWaits;      // to be looked at once everyone listens
         private int _cutOffFrame;
         private TerrainGenerator _mountain;
+
+        /// <summary>
+        /// The runs of the last visit have not been looked at yet, for the first few frames. Until then nothing may
+        /// come into the progress from elsewhere: it could have one of them in it, which would then count again.
+        /// </summary>
+        internal bool CutOffWaits => _cutOffWaits;
+
+        /// <summary>
+        /// When the run recorded last was over, which can be long ago for one that was cut off. The same each time
+        /// that run is recorded, should the browser forget that it was.
+        /// </summary>
+        public DateTime RunEndedAt { get; private set; } = DateTime.Now;
 
         /// <summary>
         /// The run that was cut off and can be ridden on, null when there is none. At the title only, from Awake on.
@@ -104,11 +122,19 @@ namespace Shredsquatch.Core
         private void BankWhatCannotBeRiddenOn()
         {
             if (_currentState != GameState.MainMenu || Time.frameCount < _cutOffFrame + FramesToListen) return;
-            _cutOffWaits = false;
+            LookAtWhatIsLeft();
 
             bool banked = Bank(ref _alsoCutOff);
             if (!CutOffCanBeRiddenOn()) banked |= Bank(ref _cutOff);
             if (banked) SafeExecution.TryInvoke(OnProgressReplaced, "OnProgressReplaced");
+        }
+
+        private void LookAtWhatIsLeft()
+        {
+            if (!_cutOffWaits) return;
+            _cutOffWaits = false;
+            if (_alsoCutOff != null) SafeExecution.TryInvoke(OnRunFound, _alsoCutOff, "OnRunFound");
+            if (_cutOff != null) SafeExecution.TryInvoke(OnRunFound, _cutOff, "OnRunFound");
         }
 
         /// <summary>Write the run down now, as well as every few seconds. The page calls it as it is hidden. Nothing outside a run.</summary>
@@ -211,8 +237,18 @@ namespace Shredsquatch.Core
             if (_currentState != GameState.Playing && _currentState != GameState.Paused) return;
 
             KeptRun run = DescribeRun();
+            SafeExecution.TryInvoke(OnRunKept, run, "OnRunKept");
+            // Its numbers are final: what one of them would add for a run to be ridden on is not in what counts
+            run.Stats.CopyFrom(CurrentRun);
+            run.Stats.CopySources(out run.Points, out run.Times);
+            WriteEnd(run, reason);
+        }
+
+        private void WriteEnd(KeptRun run, RunEndReason reason)
+        {
             run.Over = true;
             run.EndReason = reason;
+            run.EndedTicks = RunEndedAt.Ticks;
             KeptRunStore.WritePage(run);
         }
 
@@ -231,10 +267,10 @@ namespace Shredsquatch.Core
             KeptRun run = CutOffRun;
             if (run == null) return false;
 
+            LookAtWhatIsLeft();
             // The one before it counts first: it is not in anyone's way after that
             Bank(ref _alsoCutOff);
             _cutOff = null;
-            _cutOffWaits = false;
 
             // As every run starts, from the top. What is written down stays until this run is written down again
             // or recorded
@@ -242,6 +278,8 @@ namespace Shredsquatch.Core
             PutRiderBack(run);
             TakeUp(run);
             SetPlace(run.CourseZ, run.X);
+            // Another device can have brought in a longer one since
+            run.BestBeaten = run.BestBeaten && run.Metres / 1000.0 > Progress.BestDistanceOn(CurrentDifficulty);
             _bestBeaten = run.BestBeaten;
             if (_player != null)
             {
@@ -301,7 +339,7 @@ namespace Shredsquatch.Core
         private bool BankAllCutOff()
         {
             if (_currentState == GameState.Playing || _currentState == GameState.Paused) return false;
-            _cutOffWaits = false;
+            LookAtWhatIsLeft();
             bool banked = Bank(ref _alsoCutOff);
             return Bank(ref _cutOff) || banked;
         }
@@ -318,7 +356,11 @@ namespace Shredsquatch.Core
             _recorder.Reset();
             TakeUp(run);
             _runRecorded = false;
-            RecordRun(run.Over ? run.EndReason : RunEndReason.Quit);
+            RunEndReason reason = run.Over ? run.EndReason : RunEndReason.Quit;
+            RunEndedAt = run.EndedTicks > 0 && run.EndedTicks <= DateTime.MaxValue.Ticks ? new DateTime(run.EndedTicks) : DateTime.Now;
+            // The page has the later one of two. It is over now, should the file with that in it not reach the disk
+            if (_cutOff == null) WriteEnd(run, reason);
+            RecordRun(reason);
 
             // The title stands at the top of a new day
             CurrentRun.Reset();

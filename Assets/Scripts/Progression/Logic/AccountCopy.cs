@@ -70,11 +70,15 @@ namespace Shredsquatch.Progression
         /// <summary>Something has come from the account that the game has not taken over yet (Apply).</summary>
         public bool HasNews => _toApply;
 
+        /// <summary>The account is known to hold all there is to save here: the last Answer was null for that reason.</summary>
+        public bool Agreed { get; private set; }
+
         /// <summary>The account's text, as it is now. Empty when it has none.</summary>
         public SaveTextKind Take(string text)
         {
             SaveTextKind kind = SaveText.Read(text, _shelf.FromJson, out SaveFile file);
             _heard = true;
+            Agreed = false;
             _newer = kind == SaveTextKind.Newer;
             _waitForOwn = kind == SaveTextKind.Damaged;
             _held = file;
@@ -99,6 +103,7 @@ namespace Shredsquatch.Progression
         /// </summary>
         public string Answer()
         {
+            Agreed = false;
             LocalSave local = _shelf.Read();
             if (!Advance(local)) return null;
             if (!_heard || _newer || _waitForOwn) return null;
@@ -107,7 +112,12 @@ namespace Shredsquatch.Progression
             string text = SaveText.Write(all, _shelf.ToJson, out SaveFile kept, _longest);
             // Not what is different from it but what it lacks: a text that had to be cut says less than another
             // device's may, and the two would answer each other for ever
-            if (text == null || Same(SaveMerge.Merge(kept, _held), SaveMerge.Normal(_held))) return null;
+            if (text == null) return null;
+            if (Same(SaveMerge.Merge(kept, _held), SaveMerge.Normal(_held)))
+            {
+                Agreed = _held != null;
+                return null;
+            }
 
             _sent = string.Equals(text, _lastSent, StringComparison.Ordinal) ? _sent + 1 : 1;
             _lastSent = text;

@@ -247,6 +247,7 @@ namespace Shredsquatch.Modes
         private void HandleRunContinued(KeptRun run)
         {
             if (!_on) return;
+            _startLineIn = 0f;
             Vector3 rider = _rider.position;
             _run.Restore(run.Stats.Rescued, run.RescueLeg, run.Stats.RescueScore, rider.x, CourseOrigin.CourseZ(rider.z));
             _fresh = true;

@@ -9,6 +9,9 @@ namespace Shredsquatch.Progression
         /// <summary>The account should hold this.</summary>
         void Send(string text);
 
+        /// <summary>The account holds all there is.</summary>
+        void Agree();
+
         /// <summary>A device id kept at once in this browser, beside the save (IAccountShelf.FirstId). Empty for none.</summary>
         string Note { get; set; }
     }
@@ -24,6 +27,9 @@ namespace Shredsquatch.Progression
         private static extern void AccountSaveSend(string text);
 
         [System.Runtime.InteropServices.DllImport("__Internal")]
+        private static extern void AccountSaveAgree();
+
+        [System.Runtime.InteropServices.DllImport("__Internal")]
         private static extern void AccountSaveNote(string text);
 
         [System.Runtime.InteropServices.DllImport("__Internal")]
@@ -32,6 +38,8 @@ namespace Shredsquatch.Progression
         public void Ready() => AccountSaveReady();
 
         public void Send(string text) => AccountSaveSend(text);
+
+        public void Agree() => AccountSaveAgree();
 
         public string Note
         {

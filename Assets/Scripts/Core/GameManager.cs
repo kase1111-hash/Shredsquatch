@@ -419,6 +419,9 @@ namespace Shredsquatch.Core
                 Debug.LogError($"[GameManager] Recording the run failed — progress may be incomplete: {ex.Message}");
             }
 
+            // One that was cut off has its own time (Bank)
+            if (_currentState == GameState.Playing || _currentState == GameState.Paused) RunEndedAt = System.DateTime.Now;
+
             // Beside the progress, so that both are written out together
             KeepTape();
             KeepTheEnd(reason);

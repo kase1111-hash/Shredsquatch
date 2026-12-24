@@ -134,6 +134,16 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void KilometresToTheSide_IsStillTheMountain()
+        {
+            KeptRun run = Run("a", 1);
+            run.X = 5000f;
+            Assert.IsTrue(KeptRunRules.CanRideOn(run, 42));
+            run.X = -5000f;
+            Assert.IsTrue(KeptRunRules.CanRideOn(run, 42));
+        }
+
+        [Test]
         public void ABikeTheProgressNeverHeardOf_IsPaidForOnce()
         {
             // The shop, and the page closing before the progress was on the disk

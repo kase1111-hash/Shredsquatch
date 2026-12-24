@@ -279,6 +279,29 @@ namespace Shredsquatch.Tests.PlayMode
             StringAssert.Contains("\n77\n", Words(MenuLayout.TitleRecordValues));
         }
 
+        [UnityTest]
+        public IEnumerator ALongerBestThatCameInMeanwhile_TakesNewBestAway_AndSeenHintsStaySeen()
+        {
+            int seen = PlayerPrefs.GetInt(ToyHints.BearSeenKey, 0);
+            PlayerPrefs.DeleteKey(ToyHints.BearSeenKey);
+            KeptRun run = CutOff();
+            run.BestBeaten = true;
+            AddRider();
+            Open(run);
+            Make("HUD").AddComponent<HUDController>();
+            TutorialPrompts prompts = Make("TutorialPrompts").AddComponent<TutorialPrompts>();
+            yield return null;
+            Replace(new PlayerProgress { TotalRuns = 9, BestDistance = 9f, BestDistanceHard = 9f });
+            PlayerPrefs.SetInt(ToyHints.BearSeenKey, 1);
+
+            yield return Tap(_keyboard.enterKey);
+            Assert.AreEqual(GameState.Playing, _gameManager.CurrentState);
+            Assert.AreNotEqual("NEW BEST!", Words(HudLayout.Best, "HUD Canvas"));
+            FieldInfo known = typeof(TutorialPrompts).GetField("_bearHintSeen", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.IsTrue((bool)known.GetValue(prompts));
+            PlayerPrefs.SetInt(ToyHints.BearSeenKey, seen);
+        }
+
         /// <summary>As the account's copy does it: written over the saved progress, then read again.</summary>
         private void Replace(PlayerProgress progress)
         {

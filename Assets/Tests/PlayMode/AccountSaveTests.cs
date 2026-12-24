@@ -20,7 +20,7 @@ namespace Shredsquatch.Tests.PlayMode
         private static readonly string[] Texts =
         {
             "PlayerProgress", "Achievements", "LocalLeaderboard", GhostTapeStore.Key, GhostTapeStore.EasyKey, GhostTapeStore.HardKey,
-            AccountShelf.LinkKey, AccountShelf.DeviceKey, KeptRunStore.Key
+            AccountShelf.LinkKey, AccountShelf.DeviceKey, KeptRunStore.Key, KeptRunStore.BankedKey
         };
         private static readonly string[] Hints = { "HintThrowSeen", "HintStunSeen", "HintBearSeen", "HintBeltSeen" };
 
@@ -32,6 +32,8 @@ namespace Shredsquatch.Tests.PlayMode
             public string Note { get; set; } = string.Empty;
             public void Ready() => Readied++;
             public void Send(string text) => Sent.Add(text);
+            public int Agreed;
+            public void Agree() => Agreed++;
         }
 
         private readonly Dictionary<string, string> _texts = new Dictionary<string, string>();
@@ -77,6 +79,9 @@ namespace Shredsquatch.Tests.PlayMode
             }
             _made.Clear();
             Time.timeScale = 1f;
+            KeptRunStore.Enabled = false;
+            KeptRunStore.HasPage = false;
+            KeptRunStore.PageText = string.Empty;
 
             foreach (string key in Texts)
             {
@@ -208,9 +213,11 @@ namespace Shredsquatch.Tests.PlayMode
             CollectionAssert.Contains(sent.Achievements, (int)AchievementId.TrickNovice);
 
             // It comes round again, as a page tells of every change, and nothing counts twice
+            Assert.AreEqual(0, _page.Agreed);
             Tell(_page.Sent[0]);
             yield return new WaitForSecondsRealtime(1.5f);
             Assert.AreEqual(1, _page.Sent.Count);
+            Assert.AreEqual(1, _page.Agreed, "the page can say it is saved");
             Assert.AreEqual(1, told);
             Assert.AreEqual(11, _game.Progress.TotalRuns);
         }
@@ -246,6 +253,70 @@ namespace Shredsquatch.Tests.PlayMode
             Assert.AreEqual(44.5f, _game.Progress.TotalDistance);
             Assert.AreEqual(630, _game.Progress.Purse);
             Assert.AreEqual(1, _board.GetTopEntries(LeaderboardType.Distance).Count, "this run on Normal's board");
+        }
+
+        [UnityTest]
+        public IEnumerator FinishedRunTheBrowserLost_ButTheAccountAndThePageHave_CountsOnce()
+        {
+            KeptRunStore.Enabled = true;
+            KeptRunStore.HasPage = true;
+            PlayerPrefs.SetString("PlayerProgress", JsonUtility.ToJson(new PlayerProgress { TotalRuns = 3, TotalCoins = 100, TotalDistance = 6f }));
+            StartGame();
+            yield return null;
+            Tell(string.Empty);
+            yield return UntilSent(1);
+            var file = new Dictionary<string, string>();
+            foreach (string key in Texts)
+            {
+                if (PlayerPrefs.HasKey(key)) file[key] = PlayerPrefs.GetString(key);
+            }
+
+            _game.StartRun();
+            _game.CurrentRun.Distance = 2f;
+            _game.CurrentRun.CoinsCollected = 30;
+            _game.EndRun(RunEndReason.Caught);
+            yield return UntilSent(2);
+            string account = _page.Sent[1], note = _page.Note;
+            Assert.AreEqual(4, DeviceCounts.Sum(Read(account).Devices).Runs);
+            Assert.IsNotEmpty(KeptRunStore.PageText);
+            foreach (GameObject obj in _made) Object.DestroyImmediate(obj);
+            _made.Clear();
+
+            // The page closed before the browser had written its file, and the account answers before anything else
+            foreach (string key in Texts)
+            {
+                if (file.TryGetValue(key, out string text)) PlayerPrefs.SetString(key, text);
+                else PlayerPrefs.DeleteKey(key);
+            }
+            StartGame();
+            _page.Note = note;
+            Tell(account);
+            for (int i = 0; i < 8; i++) yield return null;
+            Assert.AreEqual(4, _game.Progress.TotalRuns);
+            Assert.AreEqual(130, _game.Progress.TotalCoins);
+            Assert.AreEqual(8f, _game.Progress.TotalDistance, 1e-4f);
+            Assert.AreEqual(1, _board.GetTopEntries(LeaderboardType.Distance).Count, "one line on the board");
+            yield return new WaitForSecondsRealtime(1.5f);
+            foreach (string sent in _page.Sent) Assert.AreEqual(4, DeviceCounts.Sum(Read(sent).Devices).Runs);
+        }
+
+        [UnityTest]
+        public IEnumerator CutOffRun_BringsItsTricks_AndTheBikesMedal()
+        {
+            PlayerPrefs.SetString("Achievements", JsonUtility.ToJson(new AchievementSaveData { TotalTricksLanded = 40 }));
+            PlayerPrefs.SetString("PlayerProgress", JsonUtility.ToJson(new PlayerProgress { TotalRuns = 1, SnowBikeUnlocked = true }));
+            KeptRunStore.Enabled = true;
+            KeptRunStore.Write(new KeptRun
+            {
+                RunId = "cut off", Serial = 9, Metres = 2000.0, CourseZ = 2000.0, LifeTricks = 45,
+                Stats = new RunStats { Distance = 2f, TrickCount = 8 }
+            });
+            StartGame();
+            for (int i = 0; i < 8; i++) yield return null;
+            _game.BankCutOffRun();
+            Assert.AreEqual(2, _game.Progress.TotalRuns);
+            Assert.AreEqual(45, JsonUtility.FromJson<AchievementSaveData>(PlayerPrefs.GetString("Achievements")).TotalTricksLanded);
+            Assert.IsTrue(_achievements.GetAchievement(AchievementId.SnowBike).IsUnlocked);
         }
 
         [UnityTest]
