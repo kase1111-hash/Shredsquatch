@@ -40,6 +40,7 @@ namespace Shredsquatch.Sasquatch
 
         // The foot models sit this far ahead of the ankle; each print is the foot's size
         private static readonly Vector3 FootReach = new Vector3(0f, 0f, 0.12f);
+        private static readonly Vector3 FootOffset = new Vector3(0f, -0.05f, 0.12f);     // the box's middle from the ankle
         private const float PrintStrength = 0.9f;
 
         // Dazed: a slow sway round in a loop, the head lolling faster, stars wheeling overhead
@@ -542,6 +543,7 @@ namespace Shredsquatch.Sasquatch
         private void ApplyPose(SasquatchPose pose)
         {
             ProceduralRig.PlaceCapsule(_torso, pose.Pelvis, pose.Chest, TorsoWidth, TorsoDepth);
+            if (pose.Turned) _torso.localRotation = pose.BodyRotation;
 
             _head.localPosition = pose.Head;
             _head.localRotation = pose.HeadRotation;
@@ -557,10 +559,48 @@ namespace Shredsquatch.Sasquatch
 
             ProceduralRig.PlaceCapsule(_thighLeft, pose.HipLeft, pose.KneeLeft, ThighThickness);
             ProceduralRig.PlaceCapsule(_shinLeft, pose.KneeLeft, pose.FootLeft, ShinThickness);
-            _footLeft.localPosition = pose.FootLeft + new Vector3(0f, -0.05f, 0.12f);
+            PlaceFoot(_footLeft, pose.FootLeft, pose.Turned ? pose.FootRotationLeft : Quaternion.identity);
             ProceduralRig.PlaceCapsule(_thighRight, pose.HipRight, pose.KneeRight, ThighThickness);
             ProceduralRig.PlaceCapsule(_shinRight, pose.KneeRight, pose.FootRight, ShinThickness);
-            _footRight.localPosition = pose.FootRight + new Vector3(0f, -0.05f, 0.12f);
+            PlaceFoot(_footRight, pose.FootRight, pose.Turned ? pose.FootRotationRight : Quaternion.identity);
+
+            _handLeft.localRotation = pose.Turned ? pose.HandRotationLeft : Quaternion.identity;
+            _handRight.localRotation = pose.Turned ? pose.HandRotationRight : Quaternion.identity;
+        }
+
+        private static void PlaceFoot(Transform foot, Vector3 ankle, Quaternion turn)
+        {
+            foot.localRotation = turn;
+            foot.localPosition = ankle + turn * FootOffset;
+        }
+
+        /// <summary>
+        /// For a camera behind its eyes: the head, its face and the torso cast their shadows and are not drawn,
+        /// and the arms, legs and feet stay in view.
+        /// </summary>
+        public void SetHeadShadowOnly(bool shadowOnly)
+        {
+            EnsureModel();
+            ShadowCastingMode mode = shadowOnly ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.On;
+            SetShadows(_head, mode);
+            SetShadows(_torso, mode);
+            SetShadows(_eyeLeft, mode);
+            SetShadows(_eyeRight, mode);
+        }
+
+        private static void SetShadows(Transform part, ShadowCastingMode mode)
+        {
+            foreach (Renderer renderer in part.GetComponentsInChildren<Renderer>(true)) renderer.shadowCastingMode = mode;
+        }
+
+        /// <summary>What the pose is in: metres, the ground under the hips, +Z ahead. Things it wears or stands on hang here.</summary>
+        public Transform Model
+        {
+            get
+            {
+                EnsureModel();
+                return _model;
+            }
         }
     }
 }
