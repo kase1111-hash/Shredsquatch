@@ -3,7 +3,6 @@ using UnityEngine;
 using Shredsquatch.Art;
 using Shredsquatch.Core;
 using Shredsquatch.Player;
-using Shredsquatch.Procedural;
 using Shredsquatch.Rendering;
 using Shredsquatch.Terrain;
 using Shredsquatch.Town;

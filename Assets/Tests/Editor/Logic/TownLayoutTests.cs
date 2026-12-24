@@ -601,7 +601,7 @@ namespace Shredsquatch.Tests.Editor
             int worstShops = 0, worstCars = 0, worstBenches = 0, worstColliders = 0;
             foreach (int seed in Seeds)
             {
-                for (int cz = 36; cz <= 38; cz++)
+                for (int cz = 36; cz <= 39; cz++)
                 {
                     for (int cx = -4; cx <= 4; cx++)
                     {
@@ -613,10 +613,12 @@ namespace Shredsquatch.Tests.Editor
                     }
                 }
             }
-            Assert.LessOrEqual(worstShops, 64);
-            Assert.LessOrEqual(worstCars, 75);
-            Assert.LessOrEqual(worstBenches, 55);
-            Assert.LessOrEqual(worstColliders, 560);
+            // The last row (39) is the fullest: two ends of blocks and no plaza
+            Assert.LessOrEqual(worstShops, 84);
+            string worst = $"cars {worstCars} benches {worstBenches} colliders {worstColliders}";
+            Assert.LessOrEqual(worstCars, 75, worst);
+            Assert.LessOrEqual(worstBenches, 55, worst);
+            Assert.LessOrEqual(worstColliders, 560, worst);
             Assert.Greater(worstShops, 30, "a full town chunk is a town");
         }
     }

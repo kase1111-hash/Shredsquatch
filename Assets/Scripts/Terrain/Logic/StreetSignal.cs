@@ -77,7 +77,7 @@ namespace Shredsquatch.Terrain
         public const int Count = 4;
 
         // ---- The post (StreetSignalArt draws it, StreetSignalLamps lights it): heights over its snow, metres
-        /// <summary>The arm, the housing's middle on the end of it, and how far that is from the post towards the street.</summary>
+        /// <summary>The arm, the housing's middle on the end of it, and how far that is from the post.</summary>
         public const float ArmHeight = 5.9f, HeadHeight = 5.0f, ArmReach = 2.0f;
         /// <summary>The housing with its light edge: width, height, depth; and between the middles of two lamps.</summary>
         public const float HeadWidth = 1.2f, HeadTall = 3.1f, HeadDeep = 0.4f, LampPitch = 0.92f;
@@ -91,8 +91,9 @@ namespace Shredsquatch.Terrain
 
         /// <summary>True for the two that tell the hill street what to do.</summary>
         public bool ForHill => Way == Down || Way == Up;
-        /// <summary>x of the housing, on its arm over the street.</summary>
-        public double HeadX => PostX - Side * ArmReach;
+        /// <summary>The housing's place, on the end of its arm.</summary>
+        public double HeadX { get { Arm(Way, out int x, out _); return PostX + x * ArmReach; } }
+        public double HeadZ { get { Arm(Way, out _, out int z); return Z + z * ArmReach; } }
 
         /// <summary>The middle of one of a head's three lamps over the snow at its post (m): red on top, green at the bottom, in every signal.</summary>
         public static float LampHeight(StreetLight light) => HeadHeight + ((int)light - 1) * LampPitch;
@@ -102,6 +103,19 @@ namespace Shredsquatch.Terrain
         {
             side = way == Down || way == ToPlusX ? 1 : -1;
             below = way == Down || way == ToMinusX;
+        }
+
+        /// <summary>
+        /// Which way a post's arm points: over the lane its head is for, so the hill's over the street and the
+        /// others along it, over the road across. That also keeps those out of the way of the hill's own heads,
+        /// which are read from far off.
+        /// </summary>
+        public static void Arm(int way, out int x, out int z)
+        {
+            Post(way, out int side, out bool below);
+            bool hill = way == Down || way == Up;
+            x = hill ? -side : 0;
+            z = hill ? 0 : below ? -1 : 1;
         }
 
         public static void Facing(int way, out int faceX, out int faceZ)

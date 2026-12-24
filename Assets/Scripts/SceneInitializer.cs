@@ -58,6 +58,7 @@ namespace Shredsquatch.Core
         private Tracks.SnowTrackSystem _tracks;
         private Modes.TownTraffic _townTraffic;
         private Town.TownFires _townFires;
+        private Modes.StreetSignalLamps _signalLamps;
         private Lifts.LiftDirector _lifts;
         private Slalom.SlalomDirector _slalom;
         private Lake.Curling.CurlingDirector _curling;
@@ -280,6 +281,7 @@ namespace Shredsquatch.Core
             _courseAnnouncer = modes.AddComponent<CourseAnnouncer>();      // the course's section banners, in every mode
             _townTraffic = modes.AddComponent<TownTraffic>();              // Hollypine's cars and plows, in every mode
             _townFires = modes.AddComponent<Town.TownFires>();             // and the fires in its alleys
+            _signalLamps = modes.AddComponent<StreetSignalLamps>();        // and the lamps of its traffic signals
             _ghost = modes.AddComponent<GhostRace>();                      // the rider's best run, ridden beside them
             _rescue = modes.AddComponent<RescueDirector>();                // hurt skiers, and the sled to bring them down on
             _sweat = modes.AddComponent<SweatBonus>();                     // the bonus every ten kilometres, in every mode
@@ -680,6 +682,7 @@ namespace Shredsquatch.Core
                 if (_tracks != null) _tracks.SetPlayer(_playerInstance);
                 if (_townTraffic != null) _townTraffic.SetPlayer(_playerInstance);
                 if (_townFires != null) _townFires.SetPlayer(_playerInstance);
+                if (_signalLamps != null) _signalLamps.SetPlayer(_playerInstance);
                 if (_lifts != null) _lifts.SetPlayer(_playerInstance);
                 if (_slalom != null) _slalom.SetPlayer(_playerInstance);
                 if (_curling != null) _curling.SetPlayer(_playerInstance);
@@ -694,6 +697,7 @@ namespace Shredsquatch.Core
             if (_tracks != null) _tracks.SetTerrain(_terrainGenerator);
             if (_townTraffic != null) _townTraffic.SetTerrain(_terrainGenerator);
             if (_townFires != null) _townFires.SetTerrain(_terrainGenerator);
+            if (_signalLamps != null) _signalLamps.SetTerrain(_terrainGenerator);
             if (_ghost != null)
             {
                 _ghost.SetTerrain(_terrainGenerator);

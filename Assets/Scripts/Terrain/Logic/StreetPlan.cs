@@ -6,7 +6,7 @@ namespace Shredsquatch.Terrain
     /// <summary>
     /// A place with streets, as the traffic needs to know it: where it lies, its streets straight down the
     /// fall line, the roads that cross them all, the signals there and how much drives. TrafficSim,
-    /// CrossTraffic, TownTraffic and StreetSignalGlow (the lit lamps) know a place only through this, and
+    /// CrossTraffic, TownTraffic and StreetSignalLamps know a place only through this, and
     /// ask StreetPlans which one the rider is in; so one fleet serves them all.
     ///
     /// To give another place traffic (a mountain resort, say):

@@ -19,7 +19,7 @@ namespace Shredsquatch.Art
         public const string GlowPart = "Glow";
         public const string TailGlowPart = "TailGlow";
 
-        /// <summary>The plow's two amber beacons, flashed in turn (TownTraffic turns their renderers on and off).</summary>
+        /// <summary>The plow's two amber beacons, flashed in turn (a row of CarPalette each).</summary>
         public const string BeaconAPart = "BeaconA";
         public const string BeaconBPart = "BeaconB";
 

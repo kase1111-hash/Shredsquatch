@@ -221,7 +221,7 @@ namespace Shredsquatch.Tests.PlayMode
             {
                 Assert.AreEqual(1, body.GetComponentsInChildren<Renderer>(true).Length, body.name + " is one draw");
                 Assert.AreEqual(1, body.GetComponent<MeshRenderer>().sharedMaterials.Length);
-                Assert.Greater(body.GetComponent<MeshFilter>().sharedMesh.triangles.Length, 300);
+                Assert.Greater(body.GetComponent<MeshFilter>().sharedMesh.GetIndexCount(0), 300);
             }
         }
 

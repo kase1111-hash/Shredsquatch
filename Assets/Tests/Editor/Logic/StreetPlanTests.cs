@@ -180,10 +180,25 @@ namespace Shredsquatch.Tests.Editor
                     Assert.Greater((head.PostX - cx) * fromX * -1 + (head.Z - middle) * fromZ * -1, 0, "way " + way + " looks across the crossing");
                     // On their right: right of a way (dx, dz) down this mountain's axes is (dz, -dx)
                     Assert.Greater((head.PostX - cx) * -fromZ + (head.Z - middle) * fromX, 0, "way " + way + " has it on the right");
-                    Assert.Less(Math.Abs(head.HeadX - cx), Math.Abs(head.PostX - cx), "the arm reaches over the street");
+                    if (head.ForHill) Assert.Less(Math.Abs(head.HeadX - cx), Math.Abs(head.PostX - cx), "the arm reaches over the street");
+                    else Assert.Less(Math.Abs(head.HeadZ - middle), Math.Abs(head.Z - middle), "the arm reaches over the road across");
                     Assert.AreEqual(way < 2, head.ForHill);
                 }
                 Assert.AreEqual(4, posts.Count, "a post each");
+
+                // The riders' own, from anywhere in the lanes: none of the others is in front of it
+                StreetSignalHead own = plan.Head(Seed, 0, 1, 2, StreetSignalHead.Down);
+                for (double away = 20; away <= 100; away += 10)
+                {
+                    for (double x = -plan.LaneOuter; x <= plan.LaneOuter; x += 0.5)
+                    {
+                        double Across(StreetSignalHead h, double edge) => (h.HeadX + edge - cx - x) / (h.HeadZ - (top - away));
+                        const double Wide = StreetSignalHead.HeadWidth / 2, Deep = StreetSignalHead.HeadDeep / 2;
+                        StreetSignalHead right = plan.Head(Seed, 0, 1, 2, StreetSignalHead.ToPlusX), left = plan.Head(Seed, 0, 1, 2, StreetSignalHead.Up);
+                        Assert.Less(Across(own, Wide), Across(right, -Deep), "at " + away + " m, " + x);
+                        Assert.Greater(Across(own, -Wide), Across(left, Wide), "at " + away + " m, " + x);
+                    }
+                }
             }
             Assert.Greater(StreetSignalHead.LampHeight(StreetLight.Red), StreetSignalHead.LampHeight(StreetLight.Yellow));
             Assert.Greater(StreetSignalHead.LampHeight(StreetLight.Yellow), StreetSignalHead.LampHeight(StreetLight.Green));
