@@ -346,8 +346,10 @@ namespace Shredsquatch.Tests.PlayMode
                     Assert.AreEqual(upper.SampleSurfaceHeight(x, 128f), lower.SampleSurfaceHeight(x, -128f), 1e-4f, "the seam between them, x " + x);
                 }
 
-                // Every coin on the bumps stands CoinLift over the snow as it is drawn. Each of the six
-                // chunks has two seeded coin lines, each there by a 40 % chance.
+                // Every coin on the bumps stands CoinLift over the snow as it is drawn, or over the deck of a rock
+                // that is ridden there (seed 42 has a slab at x 237). Each of the six chunks has two seeded coin
+                // lines, each there by a 40 % chance.
+                FinishRocks();
                 var bumpCoins = new List<Transform>();
                 foreach (TerrainChunk chunk in Object.FindObjectsOfType<TerrainChunk>())
                 {
@@ -420,12 +422,32 @@ namespace Shredsquatch.Tests.PlayMode
             return coins;
         }
 
+        // The loaded chunks' crags and great rocks, which the frames of a run would build one by one
+        private void FinishRocks()
+        {
+            const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
+            System.Type type = typeof(TerrainGenerator);
+            foreach (string kind in new[] { "crag", "greatRock" })
+            {
+                var work = (ICollection)type.GetField("_" + kind + "Work", Private).GetValue(_terrainGenerator);
+                MethodInfo carryOn = type.GetMethod(kind == "crag" ? "Crags_Continue" : "GreatRocks_Continue", Private);
+                for (int i = 0; i < 400 && work.Count > 0; i++) carryOn.Invoke(_terrainGenerator, null);
+                Assert.AreEqual(0, work.Count, "every " + kind + " is built");
+            }
+            Physics.SyncTransforms();
+        }
+
+        // CoinLift over the snow as it is drawn, and on a rock that is ridden over its deck, whose flat faces follow it to a few centimetres
         private void AssertCoinsOnTheSnow(List<Transform> coins)
         {
             foreach (Transform c in coins)
             {
                 Vector3 p = c.position;
-                Assert.AreEqual(Constants.Powerup.CoinLift, p.y - Surface(p.x, p.z), 0.01, "a coin's height over the snow at " + p);
+                float floor = Surface(p.x, p.z);
+                bool onRock = Physics.Raycast(p + 20f * Vector3.up, Vector3.down, out RaycastHit deck, 40f, LayerMask.GetMask("Ground"), QueryTriggerInteraction.Ignore)
+                    && deck.collider.name == RockFaceBuilder.CapName && deck.point.y > floor;
+                if (onRock) Assert.AreEqual(Constants.Powerup.CoinLift, p.y - deck.point.y, 0.1, "a coin's height over the rock's deck at " + p);
+                else Assert.AreEqual(Constants.Powerup.CoinLift, p.y - floor, 0.01, "a coin's height over the snow at " + p);
             }
         }
 

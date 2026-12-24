@@ -106,23 +106,40 @@ namespace Shredsquatch.Tests.PlayMode
             return method;
         }
 
-        // The chunks from 90 m above the crag to 40 m below it, and their crags finished
-        private IEnumerator Build(Crag c)
+        private void Set(string field, object value)
+        {
+            FieldInfo f = typeof(TerrainGenerator).GetField(field, BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.IsNotNull(f, "TerrainGenerator." + field);
+            f.SetValue(_terrain, value);
+        }
+
+        // The chunks from 90 m above the crag to 40 m below it, and their crags finished. scene: on the game scene's own mountain. A
+        // TerrainGenerator with nothing set makes a far rougher one, whose bumps bury a deck by up to 11 m, and its snow is not on the Ground layer
+        private IEnumerator Build(Crag c, bool scene = false)
         {
             _terrain = Make("TerrainGenerator").AddComponent<TerrainGenerator>();
+            if (scene)
+            {
+                Set("_chunkResolution", 65);
+                Set("_heightMultiplier", 50f);
+                Set("_noiseScale", 200f);
+            }
             _terrain.SetSeed(Seed);
             yield return null;
 
             GameObject coin = Make(CoinName);
             coin.transform.position = new Vector3(0f, -500f, 0f);
-            FieldInfo prefab = typeof(TerrainGenerator).GetField("_coinPrefab", BindingFlags.Instance | BindingFlags.NonPublic);
-            Assert.IsNotNull(prefab, "TerrainGenerator._coinPrefab");
-            prefab.SetValue(_terrain, coin);
+            Set("_coinPrefab", coin);
 
             MethodInfo generate = Hidden("GenerateChunk", typeof(Vector2Int));
             int cx = Mathf.RoundToInt((float)c.X / ChunkSize);
             int first = Mathf.RoundToInt(((float)c.Z - 90f) / ChunkSize), last = Mathf.RoundToInt((float)(c.Z + c.Down + 40) / ChunkSize);
             for (int cz = first; cz <= last; cz++) generate.Invoke(_terrain, new object[] { new Vector2Int(cx, cz) });
+            if (scene)
+            {
+                // As the scene's chunk prefab has it
+                foreach (TerrainChunk chunk in Object.FindObjectsByType<TerrainChunk>(FindObjectsSortMode.None)) chunk.gameObject.layer = LayerMask.NameToLayer("Ground");
+            }
             yield return Finish();
         }
 
@@ -362,7 +379,7 @@ namespace Shredsquatch.Tests.PlayMode
             }
         }
 
-        // The coins on a rock, each lying over its deck
+        // The coins on a rock, each lying over what is ridden there: its deck, or the snow where that is higher. Seen from above, so that none is under it
         private int CoinsOnTheDeck(Crag c)
         {
             int coins = 0;
@@ -370,8 +387,8 @@ namespace Shredsquatch.Tests.PlayMode
             {
                 if (!t.name.StartsWith(CoinName) || !c.Covers(t.position.x, t.position.z, 0)) continue;
                 coins++;
-                Assert.IsTrue(Physics.Raycast(t.position, Vector3.down, out RaycastHit under, 20f, LayerMask.GetMask("Ground"), QueryTriggerInteraction.Ignore), "nothing under a coin");
-                Assert.AreEqual(Constants.Powerup.CoinLift, under.distance, 0.2f, "over what is ridden there, " + under.collider.name);
+                Assert.IsTrue(Physics.Raycast(t.position + 20f * Vector3.up, Vector3.down, out RaycastHit under, 40f, LayerMask.GetMask("Ground"), QueryTriggerInteraction.Ignore), "nothing under a coin");
+                Assert.AreEqual(Constants.Powerup.CoinLift, t.position.y - under.point.y, 0.2f, "over what is ridden there, " + under.collider.name);
             }
             return coins;
         }
@@ -380,7 +397,7 @@ namespace Shredsquatch.Tests.PlayMode
         public IEnumerator OverALedge_TheRiderIsCarriedToItsEnd_AndComesDownOnTheirFeet([Values(40f, 100f)] float kmh)
         {
             Crag c = OneLedge();
-            yield return Build(c);
+            yield return Build(c, true);
 
             Assert.Greater(CoinsOnTheDeck(c), 4, "coins that lead over it");
             Collider deck = null;
@@ -406,7 +423,7 @@ namespace Shredsquatch.Tests.PlayMode
         {
             GreatRock rock = OneGreatRock(GreatRockKind.Table);
             Crag c = rock.Shape;
-            yield return Build(c);
+            yield return Build(c, true);
 
             Assert.Greater(CoinsOnTheDeck(c), 8, "coins from step to step");
             yield return SetOff((float)c.X, (float)c.Z - 14f, kmh);
