@@ -17,7 +17,7 @@ namespace Shredsquatch.Modes
     [DefaultExecutionOrder(950)]   // after the camera is placed: the glow faces it
     public sealed class LightShowLamps : MonoBehaviour
     {
-        /// <summary>Seconds between two pictures of the lights.</summary>
+        /// <summary>Seconds between two pictures of the lights, on the clock they show.</summary>
         public const float PictureEvery = 0.05f;
 
         // Seconds between two looks for the next trees; how much of the slope's width is looked at, in lanes to either side
@@ -29,7 +29,8 @@ namespace Shredsquatch.Modes
 
         private readonly Vector3[] _trees = new Vector3[2 * LanesBeside + 1];
         private int _treeCount;
-        private float _nextLook, _nextPicture;
+        private float _nextLook;
+        private double _nextPicture;
 
         // Where there are more lamps than may be drawn, those furthest off are left out: a share of every lamp's reach
         private float _reach = 1f;
@@ -102,11 +103,12 @@ namespace Shredsquatch.Modes
                     return;
                 }
 
-                // The run's clock: a game that is paused has its lights stand still
+                // The run's clock, for when to write as for what: a game that is paused has its lights stand still, and they
+                // blink as they should however fast its frames are made
                 double now = Time.timeAsDouble;
-                if (sources.Count > 0 && Time.unscaledTime >= _nextPicture)
+                if (sources.Count > 0 && now >= _nextPicture)
                 {
-                    _nextPicture = Time.unscaledTime + PictureEvery;
+                    _nextPicture = now + PictureEvery;
                     LightShowBodies.WriteLights(now);
                 }
                 Draw(sources, now);

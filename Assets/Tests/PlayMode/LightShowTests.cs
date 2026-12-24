@@ -35,6 +35,7 @@ namespace Shredsquatch.Tests.PlayMode
         private float _savedCaptureDeltaTime;
         private GameManager _manager;
         private TerrainGenerator _terrain;
+        private RenderTexture _picture;
 
         [SetUp]
         public override void Setup()
@@ -58,6 +59,8 @@ namespace Shredsquatch.Tests.PlayMode
                 if (_made[i] != null) Object.DestroyImmediate(_made[i]);
             }
             _made.Clear();
+            if (_picture != null) Object.DestroyImmediate(_picture);
+            _picture = null;
             Time.captureDeltaTime = _savedCaptureDeltaTime;
             Time.timeScale = 1f;
             ControlScheme.SetTouch(false);
@@ -176,13 +179,16 @@ namespace Shredsquatch.Tests.PlayMode
             Assert.AreSame(LightShowBodies.Shared(LightShowKind.Workshop, TerrainGenerator.LightTreeLine), houseMesh);
             Assert.IsNotNull(house.GetComponent<LightShowMill>());
             Camera eye = Make("Camera").AddComponent<Camera>();
+            eye.enabled = false;    // Watch has it draw
+            _picture = new RenderTexture(128, 72, 24);
+            eye.targetTexture = _picture;
             eye.farClipPlane = 1000f;
             eye.transform.position = house.position + house.rotation * new Vector3(0f, 6f, 40f);
             eye.transform.LookAt(house.position + Vector3.up * 5f);
-            yield return null;
-            yield return null;
+            yield return Watch(eye, 3);
+            Assert.IsTrue(house.GetComponent<Renderer>().isVisible, "the workshop is on the picture");
             Quaternion before = house.Find("Cog").localRotation;
-            for (int i = 0; i < 20; i++) yield return null;
+            yield return Watch(eye, 20);
             Assert.Greater(Quaternion.Angle(before, house.Find("Cog").localRotation), 3f, "the cog turns");
 
             // Gone with the last chunk, meshes and all; the glow has no lamps left
@@ -193,6 +199,16 @@ namespace Shredsquatch.Tests.PlayMode
             Assert.IsTrue(houseMesh == null, "the workshop's mesh outlived the show");
             Assert.IsTrue(firMesh == null, "the tree's mesh outlived the show");
             Assert.AreEqual(0, LightShowGlowSource.All.Count);
+        }
+
+        // Frames that are really drawn. In batch mode no camera draws by itself, and what nobody draws is not visible
+        private static IEnumerator Watch(Camera eye, int frames)
+        {
+            for (int i = 0; i < frames; i++)
+            {
+                eye.Render();
+                yield return null;
+            }
         }
 
         private SnowboardPhysics Rider(Vector3 feet, Vector3 heading, out CrashHandler crash)
