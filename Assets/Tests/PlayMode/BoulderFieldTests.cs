@@ -105,6 +105,9 @@ namespace Shredsquatch.Tests.PlayMode
             Physics.SyncTransforms();
         }
 
+        // The row of chunks in the middle of the first boulder field
+        private static int Middle => Mathf.RoundToInt((float)(CourseMap.SectionStart(CourseSection.Boulders, 0) + 0.5 * CourseMap.BouldersLength) / ChunkSize);
+
         private static TerrainChunk ChunkAt(int cx, int cz)
         {
             foreach (TerrainChunk chunk in Object.FindObjectsByType<TerrainChunk>(FindObjectsSortMode.None))
@@ -125,7 +128,7 @@ namespace Shredsquatch.Tests.PlayMode
         [UnityTest]
         public IEnumerator AChunk_GetsItsBouldersRampsAndIce_AndLetsThemGo()
         {
-            const int cz = 47;
+            int cz = Middle;
             yield return Build(0, cz, cz);
             TerrainChunk chunk = ChunkAt(0, cz);
             double minZ = cz * ChunkSize - 128.0;
@@ -272,7 +275,7 @@ namespace Shredsquatch.Tests.PlayMode
         [UnityTest]
         public IEnumerator AThroughCreek_IsIceFromBankToBank_WithNothingInTheWay()
         {
-            yield return Build(0, 46, 48);
+            yield return Build(0, Middle - 1, Middle + 1);
             double start = CourseMap.SectionStart(CourseSection.Boulders, 0);
             for (double z = start + 120; z < start + 700; z += 6)
             {

@@ -50,7 +50,9 @@ namespace Shredsquatch.Tests.Editor
             return items;
         }
 
-        // The first park's chunk rows are 70 to 73
+        // The first of the first park's four rows of chunks
+        private static int Top => (int)Math.Floor(CourseMap.SectionStart(CourseSection.TrickPark, 0) / ChunkSize + 0.5);
+
         private GameObject Build(int row, out List<TrickParkItem> items)
         {
             items = Items(row);
@@ -75,8 +77,9 @@ namespace Shredsquatch.Tests.Editor
         private static List<TrickParkItem> Of(List<TrickParkItem> items, TrickParkItemKind kind) => items.Where(i => i.Kind == kind).ToList();
 
         [Test]
-        public void EveryChunk_KeepsToItsColliders_OnItsLayersAndTags([Values(70, 71, 72, 73)] int row)
+        public void EveryChunk_KeepsToItsColliders_OnItsLayersAndTags([Values(0, 1, 2, 3)] int down)
         {
+            int row = Top + down;
             GameObject parent = Build(row, out List<TrickParkItem> items);
             Collider[] all = parent.GetComponentsInChildren<Collider>(true);
             Assert.LessOrEqual(all.Length, 200);
@@ -112,7 +115,7 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void Kickers_AreGround_WithATakeoffAtTheLip()
         {
-            const int row = 71;
+            int row = Top + 1;
             GameObject parent = Build(row, out List<TrickParkItem> items);
             List<TrickParkItem> kickers = Of(items, TrickParkItemKind.Kicker);
             Assert.GreaterOrEqual(kickers.Count, 2);
@@ -150,7 +153,7 @@ namespace Shredsquatch.Tests.Editor
         public void Banks_PullLikeSnow_AndHaveTakeoffsAlongTheirTops()
         {
             int faces = 0;
-            foreach (int row in new[] { 71, 72, 73 })
+            foreach (int row in new[] { Top + 1, Top + 2, Top + 3 })
             {
                 GameObject parent = Build(row, out List<TrickParkItem> items);
                 foreach (TrickParkItem item in items)
@@ -188,7 +191,7 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void TheFences_AreOneFlatFace_OnTheirLine()
         {
-            const int row = 72;
+            int row = Top + 2;
             Build(row, out List<TrickParkItem> items);
             double start = CourseMap.SectionStart(CourseSection.TrickPark, 0);
             Assert.Greater(Of(items, TrickParkItemKind.Fence).Count, 30);

@@ -10,7 +10,8 @@ namespace Shredsquatch.Npc
     /// clear row of its glades), the couloir (down the middle of a gully), the boulder field (down
     /// a frozen creek), the frozen lake (one, down its safe line) and the trick park (the two lanes of
     /// plain snow either side of the jumps).
-    /// Never on the glacier (crevasses), at the cliffs (drops), in the town or at the lodge.
+    /// Never on the glacier (crevasses), at the cliffs (drops), at the lodge, or in the town, the
+    /// light show or the resort.
     ///
     /// Pure functions of the seed and the course position. Engine-free.
     /// </summary>

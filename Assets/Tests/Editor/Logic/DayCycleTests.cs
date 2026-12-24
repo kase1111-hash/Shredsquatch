@@ -2,16 +2,19 @@ using System;
 using NUnit.Framework;
 using Shredsquatch.Core;
 using Shredsquatch.Rendering;
+using Shredsquatch.Terrain;
 
 namespace Shredsquatch.Tests.Editor
 {
     /// <summary>
     /// The looping day (DayCycle) and the time of day a run has reached (DayProgress): dawn,
-    /// midday, dusk and night every 12 km, and a reached time of day that never goes back.
+    /// midday, dusk and night in every lap of the course, and a reached time of day that never goes back.
     /// </summary>
     [TestFixture]
     public class DayCycleTests
     {
+        private const float Day = DayCycle.DayKm;
+
         [Test]
         public void ThePhases_FallWhereTheDecisionsPutThem()
         {
@@ -22,21 +25,22 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(TimeOfDay.Dusk, DayCycle.PhaseAt(6f));
             Assert.AreEqual(TimeOfDay.Dusk, DayCycle.PhaseAt(9.999f));
             Assert.AreEqual(TimeOfDay.Night, DayCycle.PhaseAt(10f));
-            Assert.AreEqual(TimeOfDay.Night, DayCycle.PhaseAt(11.999f));
+            Assert.AreEqual(TimeOfDay.Night, DayCycle.PhaseAt(Day - 0.001f));
 
-            // A day is 12 km: then it all starts again
-            Assert.AreEqual(TimeOfDay.Dawn, DayCycle.PhaseAt(12f));
-            Assert.AreEqual(TimeOfDay.Midday, DayCycle.PhaseAt(15f));
-            Assert.AreEqual(TimeOfDay.Dusk, DayCycle.PhaseAt(18f));
-            Assert.AreEqual(TimeOfDay.Night, DayCycle.PhaseAt(22f));
-            Assert.AreEqual(TimeOfDay.Dawn, DayCycle.PhaseAt(24f));
-            Assert.AreEqual(TimeOfDay.Night, DayCycle.PhaseAt(1210.5f));
+            // A day is one lap of the course (13.432 km): then it all starts again
+            Assert.AreEqual(CourseMap.CycleLength / 1000.0, Day, 1e-6);
+            Assert.AreEqual(TimeOfDay.Dawn, DayCycle.PhaseAt(Day));
+            Assert.AreEqual(TimeOfDay.Midday, DayCycle.PhaseAt(Day + 3.001f));
+            Assert.AreEqual(TimeOfDay.Dusk, DayCycle.PhaseAt(Day + 6.001f));
+            Assert.AreEqual(TimeOfDay.Night, DayCycle.PhaseAt(Day + 10.001f));
+            Assert.AreEqual(TimeOfDay.Dawn, DayCycle.PhaseAt(2f * Day));
+            Assert.AreEqual(TimeOfDay.Night, DayCycle.PhaseAt(100f * Day + 10.5f));
 
             Assert.AreEqual(1, DayCycle.DayAt(0f));
-            Assert.AreEqual(1, DayCycle.DayAt(11.999f));
-            Assert.AreEqual(2, DayCycle.DayAt(12f));
-            Assert.AreEqual(3, DayCycle.DayAt(24.5f));
-            Assert.AreEqual(0.5f, DayCycle.DayKmAt(24.5f), 1e-5f);
+            Assert.AreEqual(1, DayCycle.DayAt(Day - 0.001f));
+            Assert.AreEqual(2, DayCycle.DayAt(Day));
+            Assert.AreEqual(3, DayCycle.DayAt(2f * Day + 0.5f));
+            Assert.AreEqual(0.5f, DayCycle.DayKmAt(2f * Day + 0.5f), 1e-5f);
         }
 
         [Test]
@@ -66,8 +70,8 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(1, DayCycle.PhasesBegunAt(3f));
             Assert.AreEqual(2, DayCycle.PhasesBegunAt(6f));
             Assert.AreEqual(3, DayCycle.PhasesBegunAt(10f));
-            Assert.AreEqual(4, DayCycle.PhasesBegunAt(12f));
-            Assert.AreEqual(7, DayCycle.PhasesBegunAt(23f));
+            Assert.AreEqual(4, DayCycle.PhasesBegunAt(Day));
+            Assert.AreEqual(7, DayCycle.PhasesBegunAt(2f * Day - 1f));
 
             // Fine steps over a long run, and either side of every dawn: never back, never two at once
             int previous = 0;
@@ -80,8 +84,9 @@ namespace Shredsquatch.Tests.Editor
             }
             for (int day = 1; day <= 50; day++)
             {
-                float dawn = day * DayCycle.DayKm;
-                Assert.AreEqual(4 * day - 1, DayCycle.PhasesBegunAt(dawn - 0.0005f), $"just before dawn {day}");
+                // Half a metre either side of it: the product itself is not always the first distance of the day
+                float dawn = day * DayCycle.DayKm + 0.0005f;
+                Assert.AreEqual(4 * day - 1, DayCycle.PhasesBegunAt(dawn - 0.001f), $"just before dawn {day}");
                 Assert.AreEqual(4 * day, DayCycle.PhasesBegunAt(dawn), $"dawn {day}");
                 Assert.AreEqual(day + 1, DayCycle.DayAt(dawn), $"dawn {day}");
             }
@@ -113,14 +118,14 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(TimeOfDay.Dusk, day.Phase);
             Assert.IsTrue(day.Reach(10.2f));
             Assert.AreEqual(TimeOfDay.Night, day.Phase);
-            Assert.IsTrue(day.Reach(12.05f), "a new dawn");
+            Assert.IsTrue(day.Reach(Day + 0.05f), "a new dawn");
             Assert.AreEqual(TimeOfDay.Dawn, day.Phase);
             Assert.AreEqual(2, day.Day);
             Assert.AreEqual(4, day.PhasesBegun);
 
             Assert.IsFalse(day.Reach(float.NaN));
             Assert.IsFalse(day.Reach(float.PositiveInfinity));
-            Assert.AreEqual(12.05f, day.FurthestKm, 1e-6f);
+            Assert.AreEqual(Day + 0.05f, day.FurthestKm, 1e-6f);
 
             day.Reset();
             Assert.AreEqual(TimeOfDay.Dawn, day.Phase);

@@ -66,10 +66,15 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void Trails_AreTheSameEveryTime_AndChunksAgreeWithOneBigArea()
         {
+            // From the light show's first chunks to the resort's last, two rows at a time, in the first two cycles
+            var places = new List<double>();
+            for (int cycle = 0; cycle < 2; cycle++)
+            {
+                for (int row = CourseRows.First(CourseSection.LightShow, cycle); row <= CourseRows.Last(CourseSection.Resort, cycle); row += 2) places.Add((row - 0.5) * Chunk);
+            }
             foreach (int seed in Seeds)
             {
-                // The couloir and the tree line of the first two cycles, and the hand-overs between them
-                foreach (double z0 in new[] { 13824.0, 14336, 14848, 15360, 15872, 16384, 25472, 26496, 27008, 27520 })
+                foreach (double z0 in places)
                 {
                     List<TerrainFeatures.TrailCoin> whole = Coins(seed, -640, z0, 640, z0 + 512);
                     List<TerrainFeatures.TrailCoin> again = Coins(seed, -640, z0, 640, z0 + 512);
@@ -209,23 +214,25 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
-        public void Trails_OnlyOnTheLake_InTheCouloirAndTheTreeLine()
+        public void Trails_OnlyInTheCouloirAndTheTreeLine_AndWhereASectionLaysItsOwn()
         {
             foreach (int seed in Seeds)
             {
+                double couloirAt = CourseMap.SectionStart(CourseSection.Couloir, 0) + 360;
+
                 // Nothing above the high country, whatever the rectangle
                 Assert.AreEqual(0, Coins(seed, -2000, -500, 2000, CourseMap.HighCountryZ).Count);
-                Assert.AreEqual(0, Coins(seed, 100, 14280, 100, 15280).Count, "an empty rectangle");
-                Assert.AreEqual(0, TerrainFeatures.CoinTrailsInRect(seed, -100, 14280, 100, 14780, null), "nowhere to put them");
+                Assert.AreEqual(0, Coins(seed, 100, couloirAt, 100, couloirAt + 1000).Count, "an empty rectangle");
+                Assert.AreEqual(0, TerrainFeatures.CoinTrailsInRect(seed, -100, couloirAt, 100, couloirAt + 500, null), "nowhere to put them");
 
                 int lake = 0, couloir = 0, treeLine = 0;
-                foreach (TerrainFeatures.TrailCoin c in Coins(seed, -1000, 0, 1000, 40000))
+                foreach (TerrainFeatures.TrailCoin c in Coins(seed, -1000, 0, 1000, CourseMap.CycleStart(2) + 9000))
                 {
                     CourseSection section = CourseMap.SectionAt(c.Z);
                     if (section == CourseSection.Couloir) couloir++;
                     else if (section == CourseSection.TreeLine) treeLine++;
                     else if (section == CourseSection.Lake) lake++;
-                    else Assert.Fail($"seed {seed}: a trail coin in the {section} at ({c.X:F1}, {c.Z:F1})");
+                    else if (!TerrainFeatures.LaysOwnCoins(section)) Assert.Fail($"seed {seed}: a trail coin in the {section} at ({c.X:F1}, {c.Z:F1})");
                 }
                 Assert.Greater(couloir, 100, $"seed {seed}: couloir coins");
                 Assert.Greater(lake, 100, $"seed {seed}: coins on the lake");

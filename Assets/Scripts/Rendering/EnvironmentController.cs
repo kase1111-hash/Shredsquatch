@@ -8,7 +8,7 @@ namespace Shredsquatch.Rendering
     /// Turns the mountain's day into light, fog and weather: applies SkyModel to the sun, the
     /// ambient light, the fog and the sky as the rider descends, switches on the headlamp at
     /// night, and has snow falling (Snowfall, a blizzard in Storm mode). The day
-    /// repeats every 12 km (DayCycle); each part of it is announced once, the first time the
+    /// repeats every DayCycle.DayKm; each part of it is announced once, the first time the
     /// rider gets there in a run. The sky's backdrop and the headlamp follow the slope's grade.
     /// </summary>
     public class EnvironmentController : MonoBehaviour
@@ -227,6 +227,12 @@ namespace Shredsquatch.Rendering
             bool inMenu = gm.CurrentState == GameState.MainMenu;
             float distance = inMenu ? 0f : gm.CurrentRun.Distance;
             SkyState state = SkyModel.Evaluate(distance, gm.Progress.NightModeUnlocked);
+
+            // The air is clear over the light show, headlamp or not (but not in a storm)
+            if (!inMenu && _camera != null)
+            {
+                state.Visibility = LightShowSight.Over(state.Visibility, CourseOrigin.CourseZ(_camera.transform.position.z));
+            }
 
             if (!inMenu && gm.CurrentMode == GameMode.Storm)
             {

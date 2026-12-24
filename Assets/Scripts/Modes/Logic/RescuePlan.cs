@@ -23,8 +23,8 @@ namespace Shredsquatch.Modes
     /// <summary>
     /// Where the rescues of a run are, down the whole course (course metres): four on the upper mountain,
     /// then three on every lap of the high country, which are the runs a sled can be towed down. Nobody
-    /// is picked up on the glacier, out on the frozen lake or in the tree line. Also where a
-    /// spot for a skier is looked for. Engine-free.
+    /// is picked up on the glacier, in the light show, out on the frozen lake, in the tree line or in the
+    /// resort. Also where a spot for a skier is looked for. Engine-free.
     /// </summary>
     public static class RescuePlan
     {
@@ -92,7 +92,8 @@ namespace Shredsquatch.Modes
 
         /// <summary>
         /// Whether a skier may lie at a course z: not among crevasses, out on the frozen lake, in a gully (which
-        /// the rider may be in the wrong one of), between close trees or on the lodge's own ground.
+        /// the rider may be in the wrong one of), between close trees, on the lodge's own ground, among the light
+        /// show's crowd or in the resort's streets.
         /// </summary>
         public static bool MayWaitAt(double z)
         {
@@ -103,7 +104,9 @@ namespace Shredsquatch.Modes
                 case CourseSection.Lake: return z <= span.Start + LakeBankTo || z >= span.Start + LakeFootFrom;
                 case CourseSection.Couloir:
                 case CourseSection.TreeLine:
-                case CourseSection.Lodge: return false;
+                case CourseSection.LightShow:
+                case CourseSection.Lodge:
+                case CourseSection.Resort: return false;
                 default: return true;
             }
         }

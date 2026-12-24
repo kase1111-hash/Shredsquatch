@@ -48,8 +48,10 @@ namespace Shredsquatch.Modes
             switch (section)
             {
                 case CourseSection.Town:
-                case CourseSection.Couloir: return 0.6f;    // walls on both sides, and cars in the one
+                case CourseSection.Resort:
+                case CourseSection.Couloir: return 0.6f;    // walls on both sides, and cars in two of them
                 case CourseSection.Glacier: return 0.7f;    // the board slides wide there, and a crevasse ends the run
+                case CourseSection.LightShow:               // arches and hedges
                 case CourseSection.TreeLine:
                 case CourseSection.TrickPark: return 0.8f;
                 default: return 1f;

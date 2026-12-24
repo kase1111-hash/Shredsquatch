@@ -40,7 +40,7 @@ namespace Shredsquatch.Tests.Editor
         {
             foreach (int seed in Seeds)
             {
-                for (int cz = 45; cz <= 49; cz++)
+                for (int cz = CourseRows.First(CourseSection.Boulders); cz <= CourseRows.Last(CourseSection.Boulders); cz++)
                 {
                     for (int cx = -2; cx <= 2; cx++)
                     {
@@ -127,11 +127,12 @@ namespace Shredsquatch.Tests.Editor
             foreach (int seed in Seeds)
             {
                 var ramps = new List<BoulderRamp>();
-                BoulderFieldLayout.RampsInRect(seed, Settings(), -200, 11640, 200, 12640, ramps);
+                double start = CourseMap.SectionStart(CourseSection.Boulders, 0);
+                BoulderFieldLayout.RampsInRect(seed, Settings(), -200, start, 200, start + CourseMap.BouldersLength, ramps);
                 Assert.Greater(ramps.Count, 2);
                 foreach (BoulderRamp ramp in ramps)
                 {
-                    double ox = 0, oz = 12000;
+                    double ox = 0, oz = start + 360;
                     ArtPart solid = BoulderRampArt.Solid(in ramp, ox, oz, Ground);
                     Vec3 lip = BoulderRampArt.Lip(in ramp, ox, oz, Ground, out float angle);
                     Assert.AreEqual(ramp.LipX, lip.X, 1e-3);
@@ -179,7 +180,7 @@ namespace Shredsquatch.Tests.Editor
             {
                 foreach (int cells in new[] { 64, 128 })
                 {
-                    double ox = 0, oz = 47 * Size, cell = Size / cells;
+                    double ox = 0, oz = (CourseRows.First(CourseSection.Boulders) + 2) * Size, cell = Size / cells;
                     var b = new ModelBuilder("E");
                     for (int k = 0; k < 4; k++) BoulderCreekArt.AddEdges(b, seed, ox, oz, Size, cells, cells * k / 4, cells * (k + 1) / 4, Ground);
                     var whole = new ModelBuilder("W");
@@ -216,12 +217,13 @@ namespace Shredsquatch.Tests.Editor
         {
             var b = new ModelBuilder("E");
             BoulderCreekArt.AddEdges(b, 42, 0, 5120, Size, 64, 0, 64, Ground);
-            BoulderCreekArt.AddEdges(b, 42, 0, 13056, Size, 64, 0, 64, Ground);
+            BoulderCreekArt.AddEdges(b, 42, 0, (CourseRows.Last(CourseSection.Boulders) + 2) * Size, Size, 64, 0, 64, Ground);
             Assert.AreEqual(0, b.Build().TriangleCount);
             Assert.AreEqual(0, RocksOf(42, 0, 20).Count);
             Assert.IsFalse(BoulderFieldLayout.Reaches(5000, 5256));
-            Assert.IsFalse(BoulderFieldLayout.Reaches(12640, 12900));
-            Assert.IsTrue(BoulderFieldLayout.Reaches(12600, 12900));
+            double end = CourseMap.SectionEnd(CourseSection.Boulders, 0);
+            Assert.IsFalse(BoulderFieldLayout.Reaches(end, end + 260));
+            Assert.IsTrue(BoulderFieldLayout.Reaches(end - 40, end + 260));
         }
     }
 }

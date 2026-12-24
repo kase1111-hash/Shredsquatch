@@ -158,7 +158,7 @@ namespace Shredsquatch.Tests.Editor
                 }
             }
             Assert.AreEqual(9000.0, TownLayout.TownStart(0));
-            Assert.AreEqual(9000.0 + 11640.0, TownLayout.TownStart(1));
+            Assert.AreEqual(9000.0 + CourseMap.CycleLength, TownLayout.TownStart(1));
         }
     }
 }

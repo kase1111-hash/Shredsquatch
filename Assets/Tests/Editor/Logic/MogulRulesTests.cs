@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using NUnit.Framework;
 using Shredsquatch.Npc;
 using Shredsquatch.Rendering;
+using Shredsquatch.Terrain;
 
 namespace Shredsquatch.Tests.Editor
 {
@@ -13,8 +14,9 @@ namespace Shredsquatch.Tests.Editor
     [TestFixture]
     public class MogulRulesTests
     {
-        private const float Start = 19440f;
-        private const float End = 20640f;
+        private const float Start = (float)(CourseMap.HighCountryZ + CourseMap.MogulsOffset);
+        private const float End = Start + (float)CourseMap.MogulsLength;
+        private const float Lap = (float)CourseMap.CycleLength;
 
         [Test]
         public void EveryMogulSection_OfTheCourse_IsFound_WithItsCycle()
@@ -22,7 +24,7 @@ namespace Shredsquatch.Tests.Editor
             // Walk the course: each mogul section is found once, in order, a cycle apart
             int found = 0;
             float lastStart = float.NaN;
-            for (float z = 0f; z < 68000f; z += 10f)
+            for (float z = 0f; z < CourseMap.CycleStart(5); z += 10f)
             {
                 if (!MogulRules.TryGetSection(z, out float start, out float end, out int cycle)) continue;
                 Assert.That(z, Is.InRange(start, end), "z is inside its section");
@@ -50,7 +52,7 @@ namespace Shredsquatch.Tests.Editor
 
             Assert.IsFalse(MogulRules.Due(Start + 10f, Start, End, 0, 0), "this section has had him");
             Assert.IsFalse(MogulRules.Due(Start + 10f, Start, End, 0, 3), "a teleport back does not bring him again");
-            Assert.IsTrue(MogulRules.Due(Start + 11640f + 10f, Start + 11640f, End + 11640f, 1, 0), "the next section does");
+            Assert.IsTrue(MogulRules.Due(Start + Lap + 10f, Start + Lap, End + Lap, 1, 0), "the next section does");
             Assert.IsFalse(MogulRules.Due(float.NaN, Start, End, 0, -1));
         }
 

@@ -375,19 +375,21 @@ namespace Shredsquatch.Tests.Editor
             void Number(double v) { Mix((ulong)BitConverter.DoubleToInt64Bits(v)); }
 
             var lines = new List<RailLineSpec>();
-            RailLineLayout.LinesInRect(seed, s, -700, 0, 700, 19000, lines);
+            double end = CourseMap.SectionStart(CourseSection.Lodge, 0) + 280;
+            RailLineLayout.LinesInRect(seed, s, -700, 0, 700, end, lines);
             foreach (RailLineSpec line in lines)
             {
                 for (int i = 0; i < line.X.Length; i++) { Number(line.X[i]); Number(line.Z[i]); }
             }
             var lifts = new List<LiftLine>();
-            LiftLayout.LinesInRect(seed, s, -700, 0, 700, 19000, lifts);
+            LiftLayout.LinesInRect(seed, s, -700, 0, 700, end, lifts);
             foreach (LiftLine lift in lifts) { Number(lift.X); Number(lift.TopZ); Number(lift.BottomZ); }
             var rocks = new List<BoulderRock>();
-            BoulderFieldLayout.RocksInRect(seed, s, -100, 11700, 100, 12000, rocks);
+            double boulders = CourseMap.SectionStart(CourseSection.Boulders, 0) + 60;
+            BoulderFieldLayout.RocksInRect(seed, s, -100, boulders, 100, boulders + 300, rocks);
             foreach (BoulderRock rock in rocks) { Number(rock.X); Number(rock.Z); Number(rock.Radius); }
 
-            for (double z = 300 + seed; z < 19000; z += 83)
+            for (double z = 300 + seed; z < end; z += 83)
             {
                 for (double x = -640 + seed; x < 640; x += 91)
                 {

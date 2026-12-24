@@ -1,18 +1,23 @@
 using System;
 using Shredsquatch.Core;
+using Shredsquatch.Terrain;
 
 namespace Shredsquatch.Rendering
 {
     /// <summary>
     /// The day the mountain lives through as the rider descends, over and over: dawn for the
-    /// first 3 km of every 12, midday to 6, dusk to 10, night to 12, and then a new dawn. Pure
-    /// functions of the distance down the mountain (km), so the sky, the music and the phase
-    /// banners agree on the time of day without a scene.
+    /// first 3 km of every day, midday to 6, dusk to 10, night to the end of it, and then a new dawn. A
+    /// day is as long as a lap of the high country, so every section keeps its hour for ever: the
+    /// light show is always ridden in full night. Pure functions of the distance down the mountain
+    /// (km), so the sky, the music and the phase banners agree on the time of day without a scene.
     /// </summary>
     public static class DayCycle
     {
-        /// <summary>A whole day, in km of descent: every this many km a new dawn begins.</summary>
-        public const float DayKm = 12f;
+        /// <summary>
+        /// A whole day, in km of descent: every this many km a new dawn begins. One lap of the course
+        /// (CourseMap.CycleLength, 13.432 km); on any other length the sections would drift through the hours.
+        /// </summary>
+        public const float DayKm = (float)(CourseMap.CycleLength / 1000.0);
 
         // Where midday, dusk and night begin, in km from each day's dawn
         public const float MiddayStartKm = 3f;
@@ -29,7 +34,7 @@ namespace Shredsquatch.Rendering
             return distanceKm % DayKm;
         }
 
-        /// <summary>Which day a distance falls in: 1 from the start line, 2 from the first new dawn (12 km), and so on.</summary>
+        /// <summary>Which day a distance falls in: 1 from the start line, 2 from the first new dawn (DayKm), and so on.</summary>
         public static int DayAt(float distanceKm)
         {
             if (!(distanceKm > 0f) || float.IsInfinity(distanceKm)) return 1;

@@ -86,10 +86,10 @@ namespace Shredsquatch.Core
 
     public enum TimeOfDay
     {
-        Dawn,      // 0-3 km of every 12 (DayCycle)
+        Dawn,      // 0-3 km of every day (DayCycle)
         Midday,    // 3-6 km
         Dusk,      // 6-10 km
-        Night      // 10-12 km, then a new dawn
+        Night      // from 10 km to the day's end (DayCycle.DayKm), then a new dawn
     }
 
     [System.Serializable]

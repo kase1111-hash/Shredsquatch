@@ -260,6 +260,25 @@ namespace Shredsquatch.Tests.PlayMode
             const int seed = 42;
             System.Type type = typeof(TerrainGenerator);
 
+            // The couloir's fourth row of chunks, and a place across it 720 m in; and the mogul field's third row
+            int couloirRow = RowOf(CourseMap.SectionStart(CourseSection.Couloir, 0)) + 3;
+            float across = (float)CourseMap.SectionStart(CourseSection.Couloir, 0) + 720f;
+            int mogulRow = RowOf(CourseMap.SectionStart(CourseSection.Moguls, 0)) + 2;
+
+            // A row of crests in the field, looked for on the vertices
+            float bumpsAt = 0f;
+            double crest = 0.0;
+            for (float z = (float)CourseMap.SectionStart(CourseSection.Moguls, 0) + 460f, end = z + 24f; z < end; z += 4f)
+            {
+                for (float x = -32f; x <= 32f; x += 4f)
+                {
+                    double bump = CourseMap.MogulHeight(seed, x, z);
+                    if (bump <= crest) continue;
+                    crest = bump;
+                    bumpsAt = z;
+                }
+            }
+
             // A plain stand-in for the coin, so every coin the chunks place can be found and measured.
             // It is inactive, so its copies do nothing.
             var coin = new GameObject("TestCoin");
@@ -272,16 +291,16 @@ namespace Shredsquatch.Tests.PlayMode
                 _terrainGenerator.SetSeed(seed);
                 TerrainFeatureSettings features = _terrainGenerator.Features;
 
-                // The middle of the first couloir: chunk (0, 57) and its neighbours
-                _playerObj.transform.position = new Vector3(0f, 0f, 57 * 256f);
+                // The middle of the first couloir: chunk (0, couloirRow) and its neighbours
+                _playerObj.transform.position = new Vector3(0f, 0f, couloirRow * 256f);
                 SetCourse(features, true);
                 _terrainGenerator.RebuildForNewRun();
                 yield return null; // the chunks from before go at the end of the frame
 
                 // Its coins are a trail's (the seeded coin lines keep out of the couloir), down the
                 // middle of a gully's floor and CoinLift over the snow
-                List<Transform> trail = CoinsOf(FindChunk(0, 58));
-                Assert.GreaterOrEqual(trail.Count, TerrainFeatures.CoinTrailLength, "chunk (0, 58) holds a coin trail");
+                List<Transform> trail = CoinsOf(FindChunk(0, couloirRow + 1));
+                Assert.GreaterOrEqual(trail.Count, TerrainFeatures.CoinTrailLength, "the next chunk down holds a coin trail");
                 foreach (Transform c in trail)
                 {
                     Vector3 p = c.position;
@@ -292,39 +311,39 @@ namespace Shredsquatch.Tests.PlayMode
 
                 // The ledge over the wall right of the gully at x 0, over the gully's floor (at a vertex of the
                 // snow's grid with only ledge either side of it)...
-                Assert.IsTrue(CourseMap.TryGetGully(seed, 0, 14640, out CouloirGully gully), "x 0, z 14640 is in the couloir");
-                float floorWith = Surface((float)gully.CentreX, 14640f);
+                Assert.IsTrue(CourseMap.TryGetGully(seed, 0, across, out CouloirGully gully), "x 0 is in the couloir there");
+                float floorWith = Surface((float)gully.CentreX, across);
                 float ledge = float.NaN;
                 for (float x = Mathf.Ceil((float)gully.RockRightX / 4f) * 4f; x < gully.RightRidgeX - 8 && float.IsNaN(ledge); x += 4f)
                 {
-                    if (CourseMap.CouloirRock(seed, x - 4f, 14640) > 0 || CourseMap.CouloirRock(seed, x, 14640) > 0) continue;
+                    if (CourseMap.CouloirRock(seed, x - 4f, across) > 0 || CourseMap.CouloirRock(seed, x, across) > 0) continue;
                     ledge = x;
                 }
                 Assert.IsFalse(float.IsNaN(ledge), "a ledge over the right wall");
-                float wall = (float)CourseMap.CouloirWall(seed, ledge, 14640);
+                float wall = (float)CourseMap.CouloirWall(seed, ledge, across);
                 Assert.Greater(wall, 12f, "over the whole first face");
-                float ledgeWith = Surface(ledge, 14640f);
+                float ledgeWith = Surface(ledge, across);
 
                 // ...less the same two points built without the course, which takes away the mountain's
                 // own noise between them (75 m apart, it often differs by more than 8 m)
                 SetCourse(features, false);
                 _terrainGenerator.RebuildForNewRun();
                 yield return null;
-                float plain = Surface(ledge, 14640f) - Surface((float)gully.CentreX, 14640f);
-                Assert.AreEqual(wall, (ledgeWith - floorWith) - plain, 1.0, "the couloir's ledge over its floor at z 14640");
+                float plain = Surface(ledge, across) - Surface((float)gully.CentreX, across);
+                Assert.AreEqual(wall, (ledgeWith - floorWith) - plain, 1.0, "the couloir's ledge over its floor at z " + across);
 
-                // The mogul field: chunks (0, 78) and (0, 79) either side of the rider, and their neighbours
-                _playerObj.transform.position = new Vector3(0f, 0f, 78.5f * 256f);
+                // The mogul field: the chunks of mogulRow and the one below it, either side of the rider, and their neighbours
+                _playerObj.transform.position = new Vector3(0f, 0f, (mogulRow + 0.5f) * 256f);
                 SetCourse(features, true);
                 _terrainGenerator.RebuildForNewRun();
                 yield return null;
 
-                // No seam: the two chunks draw their shared edge, z 20096, at the same heights
-                TerrainChunk upper = FindChunk(0, 78);
-                TerrainChunk lower = FindChunk(0, 79);
+                // No seam: the two chunks draw their shared edge at the same heights
+                TerrainChunk upper = FindChunk(0, mogulRow);
+                TerrainChunk lower = FindChunk(0, mogulRow + 1);
                 for (float x = -128f; x <= 128f; x += 3.25f)
                 {
-                    Assert.AreEqual(upper.SampleSurfaceHeight(x, 128f), lower.SampleSurfaceHeight(x, -128f), 1e-4f, "the seam at z 20096, x " + x);
+                    Assert.AreEqual(upper.SampleSurfaceHeight(x, 128f), lower.SampleSurfaceHeight(x, -128f), 1e-4f, "the seam between them, x " + x);
                 }
 
                 // Every coin on the bumps stands CoinLift over the snow as it is drawn. Each of the six
@@ -337,11 +356,11 @@ namespace Shredsquatch.Tests.PlayMode
                 Assert.Greater(bumpCoins.Count, 0, "no coin in the mogul field to measure");
                 AssertCoinsOnTheSnow(bumpCoins);
 
-                // Crest over trough along z 19900, again less the mountain built without the course
+                // Crest over trough along one line across them, again less the mountain built without the course
                 var bumps = new float[129];
                 for (int i = 0; i < bumps.Length; i++)
                 {
-                    bumps[i] = Surface(-32f + 0.5f * i, 19900f);
+                    bumps[i] = Surface(-32f + 0.5f * i, bumpsAt);
                 }
                 SetCourse(features, false);
                 _terrainGenerator.RebuildForNewRun();
@@ -350,17 +369,20 @@ namespace Shredsquatch.Tests.PlayMode
                 float highest = float.MinValue;
                 for (int i = 0; i < bumps.Length; i++)
                 {
-                    float share = bumps[i] - Surface(-32f + 0.5f * i, 19900f);
+                    float share = bumps[i] - Surface(-32f + 0.5f * i, bumpsAt);
                     lowest = Mathf.Min(lowest, share);
                     highest = Mathf.Max(highest, share);
                 }
-                Assert.That(highest - lowest, Is.InRange(0.6f, 2.4f), "the moguls' crest over trough along z 19900");
+                Assert.That(highest - lowest, Is.InRange(0.6f, 2.4f), "the moguls' crest over trough");
             }
             finally
             {
                 Object.Destroy(coin);
             }
         }
+
+        // The row of the 256 m chunks that course z is in
+        private static int RowOf(double z) => (int)System.Math.Floor(z / 256.0 + 0.5);
 
         // The course's shapes on or off. The rollers go with them: they are faded out where the
         // shapes are (CourseMap.RollerRoom), and without the shapes they would come back in their place.

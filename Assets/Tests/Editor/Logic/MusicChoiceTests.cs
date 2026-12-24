@@ -50,7 +50,7 @@ namespace Shredsquatch.Tests.Editor
             day.Reach(10.1f);
             Assert.AreEqual(MusicTrack.Night, MusicChoice.ForRide(day.Phase, false));
             Assert.AreEqual(MusicTrack.Chase, MusicChoice.ForRide(day.Phase, true));
-            day.Reach(12.1f);
+            day.Reach(DayCycle.DayKm + 0.1f);
             Assert.AreEqual(MusicTrack.Morning, MusicChoice.ForRide(day.Phase, false), "the next dawn");
         }
 

@@ -58,8 +58,9 @@ namespace Shredsquatch.Tests.Editor
         public void ASteppedBuild_IsTheWholeOne()
         {
             var scene = new TrickParkScene(42);
-            List<TrickParkItem> items = scene.InChunk(0, 71);
-            double oz = 71 * TrickParkScene.Chunk;
+            int row = CourseRows.First(CourseSection.TrickPark) + 1;
+            List<TrickParkItem> items = scene.InChunk(0, row);
+            double oz = row * TrickParkScene.Chunk;
             var build = new TrickParkArt.ChunkBuild(items, 0, oz, scene.Snow, false);
             int steps = 0;
             while (!build.Done && steps < 100)

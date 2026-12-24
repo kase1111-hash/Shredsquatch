@@ -18,9 +18,9 @@ namespace Shredsquatch.Tests.Editor
         private static readonly int[] Seeds = { 1, 42, 2026 };
         private const double Chunk = 256;
 
-        // The test mountain: seven chunks across, 88 down (to beyond 22 km: the first two cycles' ice fields)
+        // The test mountain: seven chunks across, and down to the end of the second cycle's ice field
         private const int ColumnsEachSide = 3;
-        private const int Rows = 88;
+        private static readonly int Rows = CourseRows.Last(CourseSection.Glacier, 1) + 1;
 
         private static readonly Dictionary<int, List<PropPlan>> _mountains = new Dictionary<int, List<PropPlan>>();
         private static readonly TerrainFeatureSettings Settings = new TerrainFeatureSettings();
@@ -54,8 +54,8 @@ namespace Shredsquatch.Tests.Editor
         // The sections with a row of signs before them
         private static readonly CourseSection[] SignedSections =
         {
-            CourseSection.Town, CourseSection.Boulders, CourseSection.Lake, CourseSection.Couloir, CourseSection.TreeLine,
-            CourseSection.Cliffs, CourseSection.TrickPark, CourseSection.Lodge, CourseSection.Moguls
+            CourseSection.Town, CourseSection.LightShow, CourseSection.Boulders, CourseSection.Lake, CourseSection.Couloir,
+            CourseSection.TreeLine, CourseSection.Cliffs, CourseSection.TrickPark, CourseSection.Lodge, CourseSection.Resort, CourseSection.Moguls
         };
 
         // A warning of the course's sign rows (PropLayout.SectionRowZ)
@@ -88,9 +88,12 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void Plan_ChunksAgreeWithOneBigArea()
         {
+            // On the mountain, and round the head of every section, where its signs are
+            var places = new List<double> { -128, 1920, 4992 };
+            for (int order = 0; order < CourseMap.SectionsPerCycle; order++) places.Add((CourseRows.First(CourseMap.SectionInOrder(order)) - 1.5) * Chunk);
             foreach (int seed in Seeds)
             {
-                foreach (double z0 in new[] { -128.0, 1920, 4992, 8832, 9856, 11392, 12416, 13696, 15104, 16512, 17664, 18432, 19200 })
+                foreach (double z0 in places)
                 {
                     var whole = new List<PropPlan>();
                     PropLayout.Plan(seed, Settings, -384, z0, 384, z0 + 512, null, null, whole);
@@ -410,9 +413,9 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void NoScatteredProps_WhereASectionKeepsThemOff()
         {
-            // The town, the couloir, the tree line, the cliffs, the trick park and the Alpine Lodge have no
-            // room for scattered props, while the boulder field and the mogul field keep their share
-            for (double z = CourseMap.HighCountryZ; z < 30000; z += 13)
+            // The town, the light show, the frozen lake, the couloir, the tree line, the cliffs, the trick park, the
+            // Alpine Lodge and the resort have no room for scattered props, while the boulder field and the mogul field keep their share
+            for (double z = CourseMap.HighCountryZ; z < CourseMap.CycleStart(2); z += 13)
             {
                 CourseSection section = CourseMap.SectionAt(z);
                 if (section != CourseSection.Glacier && section != CourseSection.Boulders && section != CourseSection.Moguls)
@@ -434,7 +437,8 @@ namespace Shredsquatch.Tests.Editor
                     if (section == CourseSection.Moguls && !IsSign(p.Kind)) moguls++;
                     if (section == CourseSection.Boulders && !IsSign(p.Kind)) boulders++;
                     if (section != CourseSection.Couloir && section != CourseSection.TreeLine && section != CourseSection.Cliffs
-                        && section != CourseSection.TrickPark && section != CourseSection.Lodge) continue;
+                        && section != CourseSection.TrickPark && section != CourseSection.Lodge
+                        && section != CourseSection.LightShow && section != CourseSection.Resort) continue;
 
                     string what = "seed " + seed + ": " + p.Kind + " " + p.Text + " at (" + p.X.ToString("F0") + ", " + p.Z.ToString("F0") + ")";
                     Assert.AreEqual(PropKind.WarningSign, p.Kind, what);

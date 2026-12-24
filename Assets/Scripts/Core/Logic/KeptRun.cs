@@ -10,8 +10,9 @@ namespace Shredsquatch.Core
     [Serializable]
     public sealed class KeptRun
     {
-        /// <summary>Raise it when an older one can no longer be ridden on. One of another version is only banked.</summary>
-        public const int CurrentVersion = 1;
+        /// <summary>Raise it when an older one can no longer be ridden on. One of another version is only banked.
+        /// 2: the light show and the resort moved every section below the first glacier.</summary>
+        public const int CurrentVersion = 2;
 
         public int Version = CurrentVersion;
 

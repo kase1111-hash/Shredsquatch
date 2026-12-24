@@ -57,7 +57,7 @@ namespace Shredsquatch.Player
         }
 
         // The x riders belong at down there (a gully's floor, a line between the trunks, a sidewalk, a creek,
-        // a gate through the thin ice).
+        // a gate through the thin ice, clear of what stands in the light show and the resort).
         // only: nowhere but round it will do, the gully having walls
         private static bool Line(TerrainGenerator terrain, float x, double fromZ, double z, out float line, out bool only)
         {
@@ -87,6 +87,14 @@ namespace Shredsquatch.Player
                 case CourseSection.Lake:
                     if (!LakeLayout.On(terrain.Features)) return false;
                     line = (float)LakeLayout.NearestOpenX(seed, x, z);
+                    return true;
+                case CourseSection.LightShow:
+                    if (!LightShowLayout.On(terrain.Features)) return false;
+                    line = (float)LightShowLayout.NearestOpenX(seed, x, z);
+                    return true;
+                case CourseSection.Resort:
+                    if (!ResortLayout.On(terrain.Features)) return false;
+                    line = (float)ResortLayout.NearestOpenX(seed, x, z);
                     return true;
                 default:
                     return false;

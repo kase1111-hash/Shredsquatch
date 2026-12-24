@@ -10,7 +10,7 @@ namespace Shredsquatch.Tests.Editor
     /// SkyDome is shapes and colours as plain data, so what is drawn behind the mountain can be
     /// checked without a scene: the sky meets the fogged snow in the fog's colour, the sun is
     /// where its light comes from, and the ridges and stars are the same every time. The day
-    /// repeats every 12 km, so the sweeps run over three days, and the backdrop, built for the
+    /// repeats with every lap of the course, so the sweeps run over three days, and the backdrop, built for the
     /// bunny slope, is pitched to lie on whatever slope the rider is on.
     /// </summary>
     [TestFixture]
@@ -19,7 +19,11 @@ namespace Shredsquatch.Tests.Editor
         private const float MaxKm = 3f * DayCycle.DayKm;
 
         // The first day, its night, the moonset, the sunrise, and the second day
-        private static readonly float[] SampleKm = { 0f, 1f, 2.5f, 4.5f, 6.5f, 8f, 9.5f, 10f, 10.2f, 11f, 11.5f, 12f, 12.2f, 13f, 22f, 24.5f };
+        private static readonly float[] SampleKm =
+        {
+            0f, 1f, 2.5f, 4.5f, 6.5f, 8f, 9.5f, 10f, 10.2f, 11f, DayCycle.DayKm - 0.5f, DayCycle.DayKm, DayCycle.DayKm + 0.2f, DayCycle.DayKm + 1f,
+            DayCycle.DayKm + 10f, 2f * DayCycle.DayKm + 0.5f
+        };
 
         // Grades the backdrop is pitched for: a gentle stretch, the main slope, and the couloir's floor
         private static readonly float[] Grades = { 0.19f, SkyModel.MainGrade, 0.30f };
@@ -383,7 +387,7 @@ namespace Shredsquatch.Tests.Editor
 
             // Where the light swings from the setting sun to the moon, and from the moon to the
             // rising sun, there is nothing to see swing
-            foreach (float km in new[] { SkyModel.NightStartKm - 0.001f, SkyModel.NightStartKm, SkyModel.NightStartKm + 0.04f, 11.45f, 11.5f })
+            foreach (float km in new[] { SkyModel.NightStartKm - 0.001f, SkyModel.NightStartKm, SkyModel.NightStartKm + 0.04f, DayCycle.DayKm - 0.55f, DayCycle.DayKm - 0.5f })
             {
                 Assert.AreEqual(0f, SkyDome.DiscAlpha(SkyModel.Evaluate(km, true), 1f), 1e-4f, $"at {km} km");
             }
@@ -414,7 +418,7 @@ namespace Shredsquatch.Tests.Editor
             {
                 Assert.AreEqual(0f, SkyDome.StarAlpha(SkyModel.Evaluate(km, true), 1f), 1e-5f, $"at {km} km");
             }
-            Assert.AreEqual(1f, SkyDome.StarAlpha(SkyModel.Evaluate(23f, true), 1f), 1e-5f);
+            Assert.AreEqual(1f, SkyDome.StarAlpha(SkyModel.Evaluate(DayCycle.DayKm + 11f, true), 1f), 1e-5f);
         }
 
         #endregion

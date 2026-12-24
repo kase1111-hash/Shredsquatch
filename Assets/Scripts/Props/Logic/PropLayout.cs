@@ -84,13 +84,15 @@ namespace Shredsquatch.Props
 
         // The rows of signs before the course's sections (SectionRowZ), spaced as the GLACIER rows
         public const double TownSignBefore = 60;       // HOLLYPINE row: this far above the town's first street
-        public const double BouldersSignBefore = 60;   // BOULDER FIELD row: on the glacier's snow tail, past the end of its ice
+        public const double LightShowSignBefore = 60;  // LIGHT SHOW row: on the glacier's snow tail, past the end of its ice
+        public const double BouldersSignBefore = 30;   // BOULDER FIELD row: on the light show's last, open snow
         public const double LakeSignBefore = 30;       // FROZEN LAKE row: on the boulder field's open snow, below the last of its creeks
         public const double CouloirWarning = 60;       // THE COULOIR row: on the lake's far bank
         public const double TreeLineSignBefore = 30;   // TREE LINE row: on the couloir's last, lowest walls
         public const double CliffsSignAfter = 10;      // THE CLIFFS row: just below the tree line's last trunks, well above the first lip
         public const double TrickParkSignBefore = 30;  // TRICK PARK row: where the cliff section runs out
         public const double LodgeSignBefore = 30;      // ALPINE LODGE row: at the park's foot
+        public const double ResortSignAfter = 10;      // THE RESORT row: before the first street, past the lodge's terrace
         public const double MogulsSignAfter = 10;      // MOGULS row: where the first bumps are 4 % high
         public const double SignWallLimit = 2;         // m of couloir wall a sign may stand on
         public const double SignTrunkClear = 4;        // m from any tree-line trunk
@@ -689,8 +691,10 @@ namespace Shredsquatch.Props
             {
                 case CourseSection.Town:
                     return CourseMap.SectionStart(section, cycle) - TownSignBefore;
+                case CourseSection.LightShow:
+                    return Math.Max(CourseMap.SectionStart(section, cycle) - LightShowSignBefore, GlacierLayout.FieldEnd(seed, cycle) + 16);
                 case CourseSection.Boulders:
-                    return Math.Max(CourseMap.SectionStart(section, cycle) - BouldersSignBefore, GlacierLayout.FieldEnd(seed, cycle) + 16);
+                    return CourseMap.SectionStart(section, cycle) - BouldersSignBefore;
                 case CourseSection.Lake:
                     return CourseMap.SectionStart(section, cycle) - LakeSignBefore;
                 case CourseSection.Couloir:
@@ -703,6 +707,8 @@ namespace Shredsquatch.Props
                     return CourseMap.SectionStart(section, cycle) - TrickParkSignBefore;
                 case CourseSection.Lodge:
                     return CourseMap.SectionStart(section, cycle) - LodgeSignBefore;
+                case CourseSection.Resort:
+                    return CourseMap.SectionStart(section, cycle) + ResortSignAfter;
                 case CourseSection.Moguls:
                     return CourseMap.SectionStart(section, cycle) + MogulsSignAfter;
                 default:

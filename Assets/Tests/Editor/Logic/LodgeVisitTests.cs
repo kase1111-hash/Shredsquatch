@@ -2,6 +2,7 @@ using System;
 using NUnit.Framework;
 using Shredsquatch.Player;
 using Shredsquatch.Sasquatch;
+using Shredsquatch.Terrain;
 
 namespace Shredsquatch.Tests.Editor
 {
@@ -14,7 +15,7 @@ namespace Shredsquatch.Tests.Editor
     public class LodgeVisitTests
     {
         private const float Dt = 1f / 60f;
-        private const double LodgeStart = 18720.0, LodgeEnd = LodgeStart + 720.0;
+        private const double LodgeStart = CourseMap.HighCountryZ + CourseMap.LodgeOffset, LodgeEnd = LodgeStart + CourseMap.LodgeLength;
 
         [Test]
         public void SevenHundredSeconds_And720Metres_ChangeNothing()

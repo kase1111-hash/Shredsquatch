@@ -806,7 +806,7 @@ namespace Shredsquatch.Tests.Editor
             {
                 for (int cx = -4; cx <= 4; cx++)
                 {
-                    for (int cz = 40; cz <= 80; cz++)
+                    for (int cz = CourseRows.First(CourseSection.Glacier); cz <= CourseRows.Last(CourseSection.Moguls); cz++)
                     {
                         foreach (GroundItemsLayout.Item item in PlanChunk(seed, s, cx, cz))
                         {
@@ -840,7 +840,7 @@ namespace Shredsquatch.Tests.Editor
                 var seen = new HashSet<string>();
                 for (int cx = -4; cx <= 4; cx++)
                 {
-                    for (int cz = 54; cz <= 60; cz++)
+                    for (int cz = CourseRows.First(CourseSection.Couloir); cz <= CourseRows.Last(CourseSection.Couloir); cz++)
                     {
                         double minX = (cx - 0.5) * ChunkSize, maxX = (cx + 0.5) * ChunkSize;
                         double minZ = (cz - 0.5) * ChunkSize, maxZ = (cz + 0.5) * ChunkSize;

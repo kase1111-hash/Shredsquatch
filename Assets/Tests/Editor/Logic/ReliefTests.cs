@@ -169,11 +169,11 @@ namespace Shredsquatch.Tests.Editor
                         if (with != Bits(TerrainFeatures.HeightOffset(seed, off, x, z))) Assert.Fail($"seed {seed}: height changed at ({x}, {z})");
                     }
 
-                    // Nothing where the chutes have filled in above the glacier, nor on it
-                    for (double z = 8900; z < 13000; z += 11)
+                    // Nothing where the chutes have filled in above the town, nor from there to the end of the lap
+                    for (double z = 8900; z < CourseMap.CycleStart(1); z += 11)
                     {
                         double relief = TerrainFeatures.Relief(seed, s, x, z);
-                        if (relief != 0) Assert.Fail($"seed {seed}: relief {relief} on the glacier at ({x}, {z})");
+                        if (relief != 0) Assert.Fail($"seed {seed}: relief {relief} down the course at ({x}, {z})");
                     }
                 }
             }

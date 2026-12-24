@@ -577,9 +577,9 @@ namespace Shredsquatch.Progression
 
             GameMode mode = GameManager.Instance.CurrentMode;
 
-            // The night is 10-12 km of every 12-km day (DayCycle): at 12 km the rider has ridden
+            // The night is the last of every day (DayCycle): a whole day down, the rider has ridden
             // through it, by the headlamp, to the next dawn
-            if (GameManager.Instance.Progress.NightModeUnlocked && distance >= 12f)
+            if (GameManager.Instance.Progress.NightModeUnlocked && distance >= Shredsquatch.Rendering.DayCycle.DayKm)
             {
                 TryUnlock(AchievementId.NightOwl);
             }

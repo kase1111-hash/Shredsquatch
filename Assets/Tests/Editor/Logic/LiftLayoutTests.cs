@@ -520,7 +520,7 @@ namespace Shredsquatch.Tests.Editor
             for (int seed = 20260200; seed < 20260240; seed++)
             {
                 lines.Clear();
-                LiftLayout.LinesInRect(seed, settings, -900, 0, 900, 21000, lines);
+                LiftLayout.LinesInRect(seed, settings, -900, 0, 900, CourseMap.CycleStart(1) + 360, lines);
                 foreach (LiftLine line in lines)
                 {
                     double half = (line.Kind == LiftKind.Chairlift ? LiftLayout.ChairGauge : LiftLayout.GondolaGauge) + StructureLayout.CabinRoofHalfWidth;

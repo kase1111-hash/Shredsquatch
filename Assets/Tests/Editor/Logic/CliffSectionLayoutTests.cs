@@ -83,15 +83,16 @@ namespace Shredsquatch.Tests.Editor
             var trees = new List<TreeLineTree>();
             var boulders = new List<CliffBoulder>();
             var cabins = new List<CliffCabin>();
-            CliffSectionLayout.MarkersInRect(42, On, -384, 65 * 256 - 128, 384, 71 * 256 - 128, poles, coins);
-            CliffSectionLayout.PiecesInRect(42, On, -384, 65 * 256 - 128, 384, 71 * 256 - 128, trees, boulders, cabins);
+            int first = CourseRows.First(CourseSection.Cliffs), last = CourseRows.Last(CourseSection.Cliffs);
+            CliffSectionLayout.MarkersInRect(42, On, -384, first * 256 - 128, 384, last * 256 + 128, poles, coins);
+            CliffSectionLayout.PiecesInRect(42, On, -384, first * 256 - 128, 384, last * 256 + 128, trees, boulders, cabins);
 
             var allPoles = new List<CliffPole>();
             var allCoins = new List<TerrainFeatures.TrailCoin>();
             var allTrees = new List<TreeLineTree>();
             var allBoulders = new List<CliffBoulder>();
             var allCabins = new List<CliffCabin>();
-            for (int cz = 65; cz < 71; cz++)
+            for (int cz = first; cz <= last; cz++)
             {
                 for (int cx = -1; cx <= 1; cx++)
                 {

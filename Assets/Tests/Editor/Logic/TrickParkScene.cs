@@ -64,7 +64,7 @@ namespace Shredsquatch.Tests.Editor
             return items;
         }
 
-        /// <summary>A park's chunks across two lanes: the first park's rows are 70 to 73.</summary>
+        /// <summary>A park's chunks across two lanes: four rows of them.</summary>
         public static IEnumerable<(int cx, int cz)> Chunks(int cycle = 0)
         {
             int first = (int)Math.Floor(Start(cycle) / Chunk + 0.5), last = (int)Math.Floor((Start(cycle) + CourseMap.TrickParkLength) / Chunk + 0.5);

@@ -42,7 +42,7 @@ namespace Shredsquatch.Rendering
 
     /// <summary>
     /// The day the mountain lives through as the rider descends (DayCycle): dawn at the top,
-    /// midday from 3 km, dusk from 6 km, night from 10 km, and a new dawn every 12 km, the moon
+    /// midday from 3 km, dusk from 6 km, night from 10 km, and a new dawn every DayCycle.DayKm, the moon
     /// going down and the sun coming up again across the turn of the day. Pure functions of
     /// distance, so the curves can be tested and tuned without a scene. EnvironmentController
     /// applies the result.
@@ -174,7 +174,8 @@ namespace Shredsquatch.Rendering
 
         // The night and the turn of the day, from the first sunset (NightStartKm) to a kilometre
         // into the next day, where the day's own keys take over again (the second of SunKeys,
-        // a day later). The light can only swing round while it is too dim to see it move: just
+        // a day later). The moon's rise is measured from the sunset and its setting back from the
+        // dawn (DayCycle.DayKm), so a longer day only holds the moon longer. The light can only swing round while it is too dim to see it move: just
         // after sunset, to where the moon will show, and between the moonset and first light, to
         // where the sun will come up, ahead and to the left like the moon. Every other change is
         // slow enough that 10 m of riding moves nothing by more than SkyModelTests allows.
@@ -195,14 +196,14 @@ namespace Shredsquatch.Rendering
 
             // The moon shows, and holds
             Moon,
-            At(Moon, NightStartKm + 1.0f),
+            At(Moon, DayCycle.DayKm - 1.0f),
 
             // It goes down ahead of the rider and fades: the darkest of the night
-            new Key(NightStartKm + 1.4f, 5f, 150f, new SkyColor(0.70f, 0.66f, 0.80f), 0.04f, new SkyColor(0.17f, 0.20f, 0.36f), new SkyColor(0.07f, 0.07f, 0.15f), new SkyColor(0.014f, 0.022f, 0.065f),
+            new Key(DayCycle.DayKm - 0.6f, 5f, 150f, new SkyColor(0.70f, 0.66f, 0.80f), 0.04f, new SkyColor(0.17f, 0.20f, 0.36f), new SkyColor(0.07f, 0.07f, 0.15f), new SkyColor(0.014f, 0.022f, 0.065f),
                 new SkyColor(0.12f, 0.13f, 0.21f), new SkyColor(0.15f, 0.18f, 0.31f)),
 
             // First light: a dim glow low ahead and to the left, the haze turning violet
-            new Key(NightStartKm + 1.55f, 2f, 140f, new SkyColor(0.78f, 0.60f, 0.68f), 0.045f, new SkyColor(0.18f, 0.21f, 0.37f), new SkyColor(0.16f, 0.12f, 0.22f), new SkyColor(0.025f, 0.035f, 0.11f),
+            new Key(DayCycle.DayKm - 0.45f, 2f, 140f, new SkyColor(0.78f, 0.60f, 0.68f), 0.045f, new SkyColor(0.18f, 0.21f, 0.37f), new SkyColor(0.16f, 0.12f, 0.22f), new SkyColor(0.025f, 0.035f, 0.11f),
                 new SkyColor(0.14f, 0.14f, 0.22f), new SkyColor(0.16f, 0.18f, 0.31f)),
 
             // Sunrise: a red sun climbing out of a rose haze

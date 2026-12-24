@@ -107,7 +107,7 @@ namespace Shredsquatch.Tests.Editor
         {
             var trees = new List<LodgeLayout.CrestTree>();
             int worst = 0;
-            for (int cz = 60; cz < 80; cz++)
+            for (int cz = CourseRows.First(CourseSection.Lodge) - 2; cz <= CourseRows.Last(CourseSection.Lodge) + 2; cz++)
             {
                 trees.Clear();
                 LodgeLayout.CrestTrees(Seed, new TerrainFeatureSettings(), 128, cz * 256 - 128, 384, cz * 256 + 128, trees);

@@ -13,8 +13,8 @@ using Shredsquatch.Tricks;
 namespace Shredsquatch.Npc
 {
     /// <summary>
-    /// The people of the town, the lodge and the frozen lake's fishers, in every mode: TownPeopleLayout, LodgePeopleLayout and LakeLayout.Fishers say who
-    /// belongs where, this gives a body to those nearest the rider (PersonRules.Pool of them, LightPool with the
+    /// The people of the town, the lodge, the light show and the resort, and the frozen lake's fishers, in every mode:
+    /// TownPeopleLayout, LodgePeopleLayout, PeopleInRect of the two layouts and LakeLayout.Fishers say who belongs where, this gives a body to those nearest the rider (PersonRules.Pool of them, LightPool with the
     /// light tree line) and takes it back once they are behind. Each is one draw (PersonBodyCache), casts a
     /// shadow on the High quality level only, and is hidden while the snow under them is not loaded. They share
     /// the riders' line gate, so the slope and the street never talk over each other. A fault takes them all
@@ -364,6 +364,10 @@ namespace Shredsquatch.Npc
 
             // The fishers of the frozen lake, by their holes
             if (LakeLayout.Reaches(from, to)) LakeLayout.Fishers(_askedSeed, x - across, from, x + across, to, _light, _spots);
+
+            // Those of the light show and of the resort
+            if (LightShowLayout.Reaches(from, to)) LightShowLayout.PeopleInRect(_askedSeed, x - across, from, x + across, to, _light, _spots);
+            if (ResortLayout.Reaches(from, to)) ResortLayout.PeopleInRect(_askedSeed, x - across, from, x + across, to, _light, _spots);
 
             int cycle = CourseMap.CycleOf(z);
             if (cycle < 0) return;

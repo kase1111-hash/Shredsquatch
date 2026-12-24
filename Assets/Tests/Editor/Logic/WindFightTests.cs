@@ -193,6 +193,8 @@ namespace Shredsquatch.Tests.Editor
                 Assert.That(WindShelter.SectionShare(section), Is.InRange(0.6f, 1f), section.ToString());
             Assert.Less(WindShelter.SectionShare(CourseSection.Town), 1f);
             Assert.Less(WindShelter.SectionShare(CourseSection.Couloir), 1f);
+            Assert.AreEqual(WindShelter.SectionShare(CourseSection.Town), WindShelter.SectionShare(CourseSection.Resort), "streets are streets");
+            Assert.Less(WindShelter.SectionShare(CourseSection.LightShow), 1f);
             Assert.Less(WindShelter.SectionShare(CourseSection.Glacier), 1f, "a crevasse ends the run");
 
             // By degrees, over the border

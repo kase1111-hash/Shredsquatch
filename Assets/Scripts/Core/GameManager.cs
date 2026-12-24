@@ -583,8 +583,8 @@ namespace Shredsquatch.Core
         }
 
         /// <summary>
-        /// The time of day where the rider is now. The day repeats every 12 km (DayCycle): dawn
-        /// for the first 3 km of each, midday to 6, dusk to 10 and night to 12.
+        /// The time of day where the rider is now. The day repeats every lap (DayCycle.DayKm): dawn
+        /// for the first 3 km of each, midday to 6, dusk to 10 and night to its end.
         /// </summary>
         public TimeOfDay GetTimeOfDay()
         {

@@ -101,6 +101,9 @@ namespace Shredsquatch.Tests.PlayMode
             return null;
         }
 
+        // The first row of the 256 m chunks that has some of the first cycle's section in it
+        private static int RowOf(CourseSection section) => (int)System.Math.Floor(CourseMap.SectionStart(section, 0) / 256.0 + 0.5);
+
         // How many trees a chunk's canopy holds: each shape has its own needles, in their own part.
         // On the Low quality level the edge trees take the glade trees' shape, and the glade trees the far one.
         private static int TreesDrawn(Transform canopy)
@@ -132,7 +135,7 @@ namespace Shredsquatch.Tests.PlayMode
         [UnityTest]
         public IEnumerator TreeLine_ChunkGetsItsTrunksOverFrames()
         {
-            TerrainChunk chunk = Generate(0, 62);
+            TerrainChunk chunk = Generate(0, RowOf(CourseSection.TreeLine) + 2);
             Assert.IsNull(Child(chunk, "TreeLineCanopy"), "the tree line is drawn on a frame of its own");
             Assert.IsNull(Child(chunk, "TreeLineTrunks"), "the trunks come on frames of their own");
 
@@ -204,7 +207,7 @@ namespace Shredsquatch.Tests.PlayMode
             Bounds still = default, moved = default;
             for (int pass = 0; pass < 2; pass++)
             {
-                TerrainChunk chunk = Generate(0, 57);
+                TerrainChunk chunk = Generate(0, RowOf(CourseSection.Couloir) + 3);
                 for (int frame = 0; frame < 40; frame++)
                 {
                     if (pass == 1 && frame == facesBefore) CourseOrigin.Shift(4096.0, -896.0);
@@ -223,7 +226,7 @@ namespace Shredsquatch.Tests.PlayMode
                 if (pass == 0) still = rock;
                 else moved = rock;
                 typeof(TerrainGenerator).GetMethod("UnloadChunk", BindingFlags.Instance | BindingFlags.NonPublic)
-                    .Invoke(_terrain, new object[] { new Vector2Int(0, 57) });
+                    .Invoke(_terrain, new object[] { new Vector2Int(0, RowOf(CourseSection.Couloir) + 3) });
                 yield return null;
             }
             CourseOrigin.Reset();
@@ -234,7 +237,7 @@ namespace Shredsquatch.Tests.PlayMode
         [UnityTest]
         public IEnumerator Couloir_ChunkGetsItsRock()
         {
-            TerrainChunk chunk = Generate(0, 57);
+            TerrainChunk chunk = Generate(0, RowOf(CourseSection.Couloir) + 3);
             Assert.AreEqual(0, chunk.GetComponentsInChildren<RockFaceBuilder>(true).Length, "the rock is built on frames of its own");
 
             var gullies = new List<CouloirGully>();
