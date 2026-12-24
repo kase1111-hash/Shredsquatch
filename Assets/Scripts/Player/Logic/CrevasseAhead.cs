@@ -32,7 +32,7 @@ namespace Shredsquatch.Player
 
     /// <summary>
     /// Looks along the rider's line of travel for open crevasses: dead ahead, or close beside
-    /// the line, within Range metres. Pure: the glacier layout, the rider's position and the way
+    /// the line, within Range metres, or further ahead at speed (RangeAt). Pure: the glacier layout, the rider's position and the way
     /// they are moving are all it needs.
     /// </summary>
     public static class CrevasseAhead

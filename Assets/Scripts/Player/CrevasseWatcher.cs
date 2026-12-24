@@ -25,6 +25,12 @@ namespace Shredsquatch.Player
         // ...or below the rim just beside the slot (dropped in and carried under its edge)
         private const double UnderRimMargin = 3;
 
+        // Skimming over a gap too short to fall into (CrevasseCarry): the board is held this far over the rim, clear of
+        // the far lip, and comes down at this much more than the slope falls, so it touches down there
+        private const float SkimHeight = 0.15f;
+        private const float SkimFall = 1f;
+        private const float SkimDepth = 0.5f;        // nobody is hauled up from further under the rim than this (m)
+
         // The fall
         private const float SquashDepth = 12f;       // the bottom of the drop, below the rim
         private const float SquashTime = 1.3f;       // the bottom comes by this long after the drop at the latest
@@ -240,6 +246,7 @@ namespace Shredsquatch.Player
             }
             if (over) rim -= (float)GlacierLayout.LipRise(seed, features, p.x, CourseOrigin.CourseZ(p.z));
             float depth = rim - p.y;
+            if (over && depth > LipHangDepth && depth < SkimDepth && Skims(terrain, seed, features, p, rim)) return false;
 
             bool drop;
             if (over)
@@ -258,6 +265,23 @@ namespace Shredsquatch.Player
             if (!drop) return false;
 
             BeginFall(seed, features, p, rim);
+            return true;
+        }
+
+        /// <summary>
+        /// True while the board skims over a gap in the ice too short, at its speed, to fall into: it
+        /// is held at the rim's height, or the far lip's edge would stop it dead.
+        /// </summary>
+        private bool Skims(TerrainGenerator terrain, int seed, TerrainFeatureSettings features, Vector3 p, float rim)
+        {
+            if (_physics.IsGrounded || _physics.MovementLocked) return false;
+            Vector3 v = _physics.Velocity;
+            if (!CrevasseCarry.Carries(seed, features, p.x, CourseOrigin.CourseZ(p.z), v.x, v.z)) return false;
+
+            const float look = 0.1f;     // seconds
+            float falls = terrain.TryGetGroundHeight(p.x + v.x * look, p.z + v.z * look, out float next) ? (rim - next) / look : 0f;
+            _physics.SkimOver(rim + SkimHeight, Mathf.Max(0f, falls) + SkimFall);
+            _overHoleTime = 0f;
             return true;
         }
 

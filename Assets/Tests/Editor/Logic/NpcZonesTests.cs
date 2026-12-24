@@ -80,6 +80,7 @@ namespace Shredsquatch.Tests.Editor
                     {
                         Assert.IsFalse(NpcZones.TryGetZone(z, out _), c.Kind + " at " + z);
                         Assert.AreEqual(0, NpcSpawnRules.DesiredCount((float)z), c.Kind + " at " + z);
+                        Assert.IsFalse(Modes.RescuePlan.MayWaitAt(z), "nor lies waiting for the toboggan: " + c.Kind + " at " + z);
                     }
                 }
                 Assert.AreEqual(31, kinds, "every kind");

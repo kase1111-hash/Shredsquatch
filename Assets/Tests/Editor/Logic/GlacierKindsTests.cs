@@ -172,6 +172,7 @@ namespace Shredsquatch.Tests.Editor
                     seen++;
                     int left = cell[0].Column * GlacierLayout.ColumnQuads + GlacierLayout.SideQuads;
                     int right = left + GlacierLayout.ColumnQuads - 2 * GlacierLayout.SideQuads;
+                    int swung = 0;
                     for (int k = 0; k < cell.Length; k++)
                     {
                         Crevasse c = cell[k];
@@ -188,7 +189,10 @@ namespace Shredsquatch.Tests.Editor
                         // A way beside it within the cell, 16 m or more (and a column's 24 m past that)
                         Assert.GreaterOrEqual(Math.Max(c.Left - left, right - c.Right), 4, where);
                         if (k == 0) continue;
-                        Assert.IsTrue(c.Left + c.Right > cell[k - 1].Left + cell[k - 1].Right == (k % 2 == 1) == (cell[1].Left + cell[1].Right > cell[0].Left + cell[0].Right), where + ": by turns");
+                        int across = c.Left + c.Right - cell[k - 1].Left - cell[k - 1].Right;
+                        Assert.GreaterOrEqual(Math.Abs(across), 8, where + ": it lies to the other side of the last one");
+                        Assert.AreNotEqual(Math.Sign(across), swung, where + ": by turns");
+                        swung = Math.Sign(across);
                         Assert.GreaterOrEqual(c.MinZ - cell[k - 1].MaxZ, 32.0, where + ": room to turn, 1.15 s at 100 km/h");
                     }
                 }
