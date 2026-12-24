@@ -141,13 +141,29 @@ namespace Shredsquatch.Tests.Editor
         public void Reach_PutsAHandOnThePoint_IfItCan()
         {
             var board = new SasquatchBoardPose();
-            var point = new Vector3(1.33f, 1.72f, 0.1f);
+            var point = new Vector3(1.25f, 1.84f, 0.2f);
             var input = Riding;
             input.Reach = point;
             input.ReachWeight = 1f;
             input.ReachRight = true;
             for (int i = 0; i < 60; i++) board.Step(input, Dt);
             Assert.Less((board.Pose.HandRight - point).magnitude, 0.12f);
+        }
+
+        [Test]
+        public void FromBehindItsEyes_BothItsHandsShow()
+        {
+            var board = new SasquatchBoardPose();
+            var input = Riding;
+            input.BehindEyes = 1f;
+            SasquatchPose pose = Run(board, input, 2f);
+            foreach (Vector3 hand in new[] { pose.HandLeft, pose.HandRight })
+            {
+                Vector3 from = hand - board.Eyes;
+                Assert.Greater(from.z, 0.35f);
+                Assert.Less(Mathf.Abs(from.x) / from.z, 1.35f, "inside a wide picture");
+                Assert.Less(-from.y / from.z, 1.4f);
+            }
         }
 
         [Test]

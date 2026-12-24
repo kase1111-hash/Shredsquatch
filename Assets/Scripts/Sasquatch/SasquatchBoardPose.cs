@@ -52,6 +52,7 @@ namespace Shredsquatch.Sasquatch
         public float Wobble;            // 0..1: about to go
         public SasquatchBoardFall Fall;
         public float FallProgress;      // 0..1 through the fall's phase
+        public float BehindEyes;        // 0..1: seen from its own eyes, its hands are held out where they show
     }
 
     /// <summary>
@@ -73,6 +74,7 @@ namespace Shredsquatch.Sasquatch
         private const float Duck = 14f;                     // degrees each foot is turned out towards its end
         private const float LongestLeg = 1.42f;             // of 1.47, or a knee snaps straight
 
+        private static readonly Vector3 EyesFromHead = new Vector3(0f, 0.06f, 0.38f);
         private const float ChestYaw = 52f, HipsYaw = 78f;  // from the way it goes round towards the toe edge
         private const float MaxNeck = 82f;
         private const float MaxLean = 46f;
@@ -116,7 +118,7 @@ namespace Shredsquatch.Sasquatch
         }
 
         private Channels _now;
-        private float _lean, _lookYaw, _lookPitch, _drag, _reach, _down, _grabShare;
+        private float _lean, _lookYaw, _lookPitch, _drag, _reach, _down, _grabShare, _shown;
         private SasquatchBoardGrab _grab;
         private bool _reachedRight;
         private Vector3 _reachAt;
@@ -131,7 +133,7 @@ namespace Shredsquatch.Sasquatch
 
         /// <summary>Its hand that throws, and its eyes (for the camera behind them).</summary>
         public Vector3 ThrowingHand => Pose.HandRight;
-        public Vector3 Eyes => Pose.Head + Pose.HeadRotation * new Vector3(0f, 0.06f, 0.38f);
+        public Vector3 Eyes => Pose.Head + Pose.HeadRotation * EyesFromHead;
 
         public SasquatchBoardPose()
         {
@@ -143,7 +145,7 @@ namespace Shredsquatch.Sasquatch
         {
             var still = new SasquatchBoardInput { Grounded = true, SpeedMs = 12f };
             _time = 0f;
-            _lean = _lookYaw = _lookPitch = _drag = _reach = _down = _grabShare = 0f;
+            _lean = _lookYaw = _lookPitch = _drag = _reach = _down = _grabShare = _shown = 0f;
             _grab = SasquatchBoardGrab.None;
             _reachedRight = false;
             _reachAt = new Vector3(1.4f, 1.6f, 0f);
@@ -188,6 +190,9 @@ namespace Shredsquatch.Sasquatch
                 _reachedRight = input.ReachRight;
             }
 
+            // Nothing else to do with them, they are held where its own eyes see them
+            _shown = ProceduralAnimation.Damp(_shown, free ? Mathf.Clamp01(input.BehindEyes) : 0f, 6f, dt);
+
             Look(input.Look, dt);
             Build(input);
             return Pose;
@@ -231,6 +236,7 @@ namespace Shredsquatch.Sasquatch
                 HandRight = new Vector3(1.05f, -0.05f - flap + 0.3f * turn, 0.05f)
             };
 
+            if (input.BehindEyes > 0f) c.ChestYaw = Mathf.Lerp(c.ChestYaw, 26f - 10f * turn, input.BehindEyes);
             if (input.Tucking)
             {
                 c.PelvisUp = 0.86f;
@@ -485,6 +491,14 @@ namespace Shredsquatch.Sasquatch
             pose.ShoulderLeft = pose.Pelvis + chest * new Vector3(-SasquatchGait.ShoulderHalfWidth, SasquatchGait.SpineLength - 0.08f, 0f);
             pose.ShoulderRight = pose.Pelvis + chest * new Vector3(SasquatchGait.ShoulderHalfWidth, SasquatchGait.SpineLength - 0.08f, 0f);
             Vector3 left = pose.ShoulderLeft + chest * _now.HandLeft, right = pose.ShoulderRight + chest * _now.HandRight;
+
+            if (_shown > 0.001f)
+            {
+                Vector3 eyes = pose.Head + pose.HeadRotation * EyesFromHead;
+                float sway = 0.05f * Mathf.Sin(_time * 2.6f);
+                left = Vector3.Lerp(left, eyes + lean * new Vector3(-0.72f, -0.6f + sway, 0.95f), _shown);
+                right = Vector3.Lerp(right, eyes + lean * new Vector3(0.72f, -0.62f - sway, 0.85f), _shown);
+            }
 
             // The inside hand in the snow: the rear one on its toes, the lead one on its heels
             if (_lean > 0f) right = Vector3.Lerp(right, Flat(pose.ShoulderRight + new Vector3(0.75f, 0f, -0.25f)), _drag);

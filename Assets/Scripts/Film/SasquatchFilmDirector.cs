@@ -45,7 +45,8 @@ namespace Shredsquatch.Film
         private const float WarmUp = 0.6f;                  // seconds they have been riding when the card lifts
 
         // Hands meet this far from the friend's middle and this high, if their feet are about level
-        private const float ClapFromFriend = 0.42f, ClapHeight = 1.72f, ClapLevel = 0.9f, ClapReach = 2.6f;
+        private const float ClapFromFriend = 0.36f, ClapHeight = 1.84f, ClapAhead = 0.2f, ClapLevel = 0.9f, ClapReach = 2.6f;
+        private const float Palm = 0.14f;                   // the big hand is this deep
 
         private const float SwitchAt = 0.7f;                // metres across to the other side before it changes its stance
         private const float MostTilt = 48f, FlipAbout = 1.05f;
@@ -488,7 +489,7 @@ namespace Shredsquatch.Film
             _clapShare = Mathf.MoveTowards(_clapShare, wanted, 6f * dt);
 
             across.y = 0f;
-            Vector3 at = other + across.normalized * ClapFromFriend + Vector3.up * (ClapHeight + 0.5f * (mine.y - other.y)) + Vector3.forward * 0.12f;
+            Vector3 at = other + across.normalized * ClapFromFriend + Vector3.up * (ClapHeight + 0.5f * (mine.y - other.y)) + Vector3.forward * ClapAhead;
             if (_riders.Clapped && _clapShare > 0.8f && !_fresh)
             {
                 _sounds.Clap(at);
@@ -515,11 +516,13 @@ namespace Shredsquatch.Film
                 Act = (SasquatchBoardAct)big.Act,
                 ActTime = (float)big.ActTime,
                 Look = back * Way(big.Look, myFace, otherFace),
-                Reach = back * (clap - mine),
+                Reach = back * (clap + Vector3.ProjectOnPlane(mine - other, Vector3.up).normalized * Palm - mine),
                 ReachWeight = _clapShare,
+                ReachRight = true,      // the shoulder on that side
                 Wobble = (float)big.Wobble,
                 Fall = (SasquatchBoardFall)big.Fall,
-                FallProgress = (float)big.FallProgress
+                FallProgress = (float)big.FallProgress,
+                BehindEyes = (float)_hand.Glide
             };
             _sasquatch.Step(mine + slope * Flipped((float)big.Flip, out Quaternion flip), slope * flip * Quaternion.Euler(0f, (float)big.Spin, 0f), input, dt);
 
@@ -604,7 +607,7 @@ namespace Shredsquatch.Film
             Camera view = _camera.ViewCamera;
             int me = SasquatchFilmRiders.Sasquatch;
             _view.Step(_hand, _feet[me], _slope[me], _sasquatch.Eyes, _feet[SasquatchFilmRiders.Friend], _heading[me], (float)big.Lean,
-                _terrain, _player, view != null ? view.aspect : 1.78f, dt);
+                Way(big.Look, _feet[me] + Vector3.up * 2.1f, _feet[SasquatchFilmRiders.Friend] + Vector3.up * 1.6f), _terrain, _player, view != null ? view.aspect : 1.78f, dt);
             _sasquatch.SetBehindEyes(_hand.Glide > 0.7);
             _camera.SetStage(_view.Position, _view.Rotation, _view.FieldOfView);
         }

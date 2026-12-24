@@ -6,6 +6,7 @@ using UnityEngine;
 using UnityEngine.TestTools;
 using Shredsquatch.Art;
 using Shredsquatch.Core;
+using Shredsquatch.Film;
 using Shredsquatch.Modes;
 using Shredsquatch.Player;
 using Shredsquatch.Sasquatch;
@@ -496,6 +497,38 @@ namespace Shredsquatch.Tests.PlayMode
             drawn.GetVertices(_vertices);
             Assert.Less((lamp + delta - _vertices[0]).magnitude, 0.05f, "the crossing is found again where it is now");
             _manager.ResumeGame();
+        }
+
+        [UnityTest]
+        [Timeout(300000)]
+        public IEnumerator TheClosingFilm_RidesOnWhereItWas()
+        {
+            yield return BuildRide(true);
+            _rider.AddComponent<RiderAnimator>();
+            yield return null;
+            _manager.StartRun(GameMode.Standard, Difficulty.Extreme);
+            yield return null;
+            _manager.EndRun(RunEndReason.Coffee);
+            Assert.IsTrue(SasquatchFilmDirector.Play(_manager));
+            SasquatchFilmDirector film = SasquatchFilmDirector.Instance;
+            for (int i = 0; i < 60 * 60 && !film.IsRolling; i++) yield return null;
+            Assert.IsTrue(film.IsRolling, "it began");
+            for (int i = 0; i < 60; i++) yield return null;
+            Vector3 feet = film.Feet;
+            Vector3 eye = _camera.position;
+            int reels = film.Reels;
+
+            double dz = CourseOriginMath.Step, dy = CourseOriginMath.OffsetYFor(CourseOrigin.OffsetZ + dz) - CourseOrigin.OffsetY;
+            var delta = new Vector3(0f, -(float)dy, -(float)dz);
+            CourseOrigin.Shift(dz, dy);
+            Physics.SyncTransforms();
+            AssertNear(feet + delta, film.Feet, "the Sasquatch");
+            yield return null;
+            Assert.Less((feet + delta - film.Feet).magnitude, 1f, "and a frame later it is a frame further");
+            Assert.Less((eye + delta - _camera.position).magnitude, 1f, "with the camera on it");
+            Assert.AreEqual(reels, film.Reels, "without a cut");
+            _manager.EndFilm();
+            Assert.AreEqual(GameState.GameOver, _manager.CurrentState);
         }
 
         // The top of the snow's collider under a point (the chunks only, not the rider)
