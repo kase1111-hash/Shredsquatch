@@ -661,7 +661,8 @@ namespace Shredsquatch.Player
 
             // Destroy waits for the end of the frame: hide them now
             _goldSkis.SetActive(false);
-            Object.Destroy(_goldSkis);
+            if (Application.isPlaying) Object.Destroy(_goldSkis);
+            else Object.DestroyImmediate(_goldSkis);
             _goldSkis = null;
             if (_cape != null) _cape.SetVisible(true);
         }

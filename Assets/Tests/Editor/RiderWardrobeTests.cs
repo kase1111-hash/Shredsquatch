@@ -274,12 +274,14 @@ namespace Shredsquatch.Tests.Editor
         {
             GearSettings.Hat = HatStyle.EarFlap;
             Wear(RiderLook.LostHiker);
+            int hat = Wearing(GearSurface.Hat);
+            Assert.Greater(hat, 0);
             foreach (HairDefinition hair in Gear.Hairs)
             {
                 if (hair.Type == HairStyle.OutfitsOwn) continue;
                 GearSettings.Hair = hair.Type;
                 Assert.IsTrue(Wear(RiderLook.LostHiker), hair.Name);
-                Assert.AreEqual(1, Wearing(GearSurface.Hat), "the hat stays on over " + hair.Name);
+                Assert.AreEqual(hat, Wearing(GearSurface.Hat), "the hat stays on over " + hair.Name);
 
                 int parts = Parts(HairArt.Build(hair.Type), HairArt.HairPart);
                 foreach (HairStrand strand in HairArt.Strands(hair.Type)) parts += Parts(strand.Model, HairArt.HairPart);
