@@ -27,6 +27,9 @@ namespace Shredsquatch.Toys
         public const float AnimalSeconds = 0.7f, CarSeconds = 1.4f, SasquatchSeconds = 1.1f;
         public const int SasquatchTurns = 2;
 
+        /// <summary>The Sasquatch's skid, seconds: over with its daze, however short that is, so it never jumps round at the end.</summary>
+        public static float SasquatchSkid(float daze) => Math.Min(SasquatchSeconds, daze);
+
         /// <summary>How far down in the snow a rider is (0 on the board, 1 on the seat), seconds after the slip.</summary>
         public static float Down(float seconds)
         {

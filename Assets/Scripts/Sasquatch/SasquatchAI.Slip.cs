@@ -23,8 +23,6 @@ namespace Shredsquatch.Sasquatch
         }
 
         /// <summary>Degrees its body has spun round on the spot beyond the way it faces, + clockwise from above; 0 but for a moment after a slip.</summary>
-        public float SlipYaw => IsStunned
-            ? SlipRules.Skid(Time.time - _slippedAt, SlipRules.SasquatchSeconds, SlipRules.SasquatchTurns, _slipSide)
-            : 0f;
+        public float SlipYaw => SlipRules.Skid(Time.time - _slippedAt, SlipRules.SasquatchSkid(StunSeconds), SlipRules.SasquatchTurns, _slipSide);
     }
 }

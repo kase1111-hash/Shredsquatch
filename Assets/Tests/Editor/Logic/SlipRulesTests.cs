@@ -1,5 +1,6 @@
 using System;
 using NUnit.Framework;
+using Shredsquatch.Sasquatch;
 using Shredsquatch.Npc;
 using Shredsquatch.Toys;
 
@@ -29,6 +30,18 @@ namespace Shredsquatch.Tests.Editor
             {
                 Assert.Less(Math.Abs(SlipRules.Down(t) - before), 0.2f, "no jerk");
                 before = SlipRules.Down(t);
+            }
+        }
+
+        [Test]
+        public void TheSasquatch_IsRoundBeforeItsDazeIsOver_OnEveryDifficulty()
+        {
+            foreach (float daze in new[] { ChaseTuning.Easy.StunSeconds, ChaseTuning.Normal.StunSeconds, ChaseTuning.Hard.StunSeconds, ChaseTuning.Extreme.StunSeconds })
+            {
+                float length = SlipRules.SasquatchSkid(daze);
+                Assert.LessOrEqual(length, daze);
+                float turned = SlipRules.Skid(daze - 0.01f, length, SlipRules.SasquatchTurns, 1);
+                Assert.IsTrue(turned == 0f || turned > 360f * SlipRules.SasquatchTurns - 15f, $"{turned} degrees at the end of {daze} s");
             }
         }
 

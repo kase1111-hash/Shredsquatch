@@ -231,6 +231,10 @@ namespace Shredsquatch.Sasquatch
                     // Caught or not, it stops where it stands behind the results
                     _isActive = false;
                     Hush();
+                    // Nothing counts these down any more: it would swat, or see stars, for as long as the results are up
+                    _isRepelled = false;
+                    _repelTimer = 0f;
+                    _stun.Reset();
                     break;
 
                 case GameState.Paused:
@@ -247,7 +251,11 @@ namespace Shredsquatch.Sasquatch
 
         private void Update()
         {
-            if (!_isActive) return;
+            if (!_isActive)
+            {
+                ComeDown();
+                return;
+            }
 
             // Frozen while paused: it must not close in, or keep reporting its distance (which
             // drives the rumble and the camera shake), under the pause menu
@@ -271,6 +279,19 @@ namespace Shredsquatch.Sasquatch
             UpdateVisuals();
             UpdateRepellent();
             _stun.Tick(Time.deltaTime);
+        }
+
+        /// <summary>
+        /// The run ended while it was in a leap, off a cliff and onto the rider often enough: it still falls (or climbs)
+        /// to the snow, or it would sit down to its meal in the air.
+        /// </summary>
+        private void ComeDown()
+        {
+            if (!_leap.InAir || GameManager.Instance == null || GameManager.Instance.CurrentState != GameState.GameOver) return;
+
+            Vector3 at = transform.position;
+            float ground = GroundY(at.x, at.z, at.y);
+            PlaceAt(at.x, _leap.Tick(Time.deltaTime, at.y, ground, ground, ground, 0f), CourseZHere());
         }
 
         /// <summary>The hunt is over: no more breath, and no more snow thrown up behind it.</summary>

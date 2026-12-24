@@ -178,7 +178,9 @@ namespace Shredsquatch.Sasquatch
             bool repelled = _ai != null && _ai.IsRepelled;
             float phase = _gait.Phase;
             UpdateFury(dt);
-            SasquatchPose pose = _gait.Step(_speed, repelled, SasquatchFury.Hurried(dt, _fury));
+            // At its meal it keeps time with the crunching, however angry it still looks
+            bool hunting = _ai == null || _ai.IsActive;
+            SasquatchPose pose = _gait.Step(_speed, repelled, hunting ? SasquatchFury.Hurried(dt, _fury) : dt);
             LeavePrints(phase, _gait.Phase, pose);
 
             _leap = ProceduralAnimation.Damp(_leap, _ai != null && _ai.IsLeaping ? 1f : 0f, LeapFollowRate, dt);

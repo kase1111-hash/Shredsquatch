@@ -366,7 +366,7 @@ namespace Shredsquatch.Tests.PlayMode
 
             for (int i = 0; i < 60 * 6 && beast.IsStunned; i++) yield return null;
             Assert.IsFalse(beast.IsStunned, "and on again");
-            Assert.AreEqual(0f, beast.SlipYaw);
+            Assert.AreEqual(0f, Mathf.DeltaAngle(0f, beast.SlipYaw), 3f, "facing the way it runs");
             Assert.IsFalse(beast.Slip(), "not again so soon: it is still shaking it off");
         }
     }

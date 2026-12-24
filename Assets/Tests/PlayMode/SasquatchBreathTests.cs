@@ -27,6 +27,7 @@ namespace Shredsquatch.Tests.PlayMode
         private CrevasseWatcher _crevasse;
         private GameObject _audioObj;
         private GameObject _directorObj;
+        private GameObject _floorObj;
 
         [UnitySetUp]
         public IEnumerator SetUp()
@@ -53,6 +54,7 @@ namespace Shredsquatch.Tests.PlayMode
         [UnityTearDown]
         public IEnumerator TearDown()
         {
+            if (_floorObj != null) Object.Destroy(_floorObj);
             if (_directorObj != null) Object.Destroy(_directorObj);
             if (_audioObj != null) Object.Destroy(_audioObj);
             if (_sasquatchObj != null) Object.Destroy(_sasquatchObj);
@@ -107,6 +109,27 @@ namespace Shredsquatch.Tests.PlayMode
                 Assert.IsFalse(trail.emission.enabled, "No snow flies up behind a Sasquatch at its meal");
                 yield return null;
             }
+        }
+
+        [UnityTest]
+        public IEnumerator ACatchInMidLeap_BringsItDownToTheSnow_ToEat()
+        {
+            yield return BeHunted();
+
+            _floorObj = new GameObject("Snow");
+            Vector3 rider = _playerObj.transform.position;
+            _floorObj.transform.position = rider + Vector3.down * 0.5f;
+            _floorObj.AddComponent<BoxCollider>().size = new Vector3(40f, 1f, 40f);
+            Physics.SyncTransforms();
+
+            // Dropping onto the rider from over their head, as off the edge of a cliff
+            _sasquatchObj.transform.position = rider + new Vector3(0f, 2.5f, -1f);
+            for (int frame = 0; frame < 10 && _gameManager.CurrentState != GameState.GameOver; frame++) yield return null;
+            Assert.AreEqual(GameState.GameOver, _gameManager.CurrentState, "It should have caught the rider");
+            Assert.Greater(_sasquatchObj.transform.position.y, rider.y + 1f, "in the air still");
+
+            yield return new WaitForSeconds(CatchMeal.StartsAt);
+            Assert.AreEqual(rider.y, _sasquatchObj.transform.position.y, 0.05f, "It should be on the snow to eat");
         }
 
         [UnityTest]

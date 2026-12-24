@@ -284,7 +284,7 @@ namespace Shredsquatch.Toys
             _pile.Use(i);
             body.Way = new Vector3(way.x, 0f, way.z).normalized;
             if (player) ToyAudio.Play(ToyCue.PeelSlip);
-            else ToyAudio.PlayAt(ToyCue.PeelSlip, body.At);
+            else if (_playing) ToyAudio.PlayAt(ToyCue.PeelSlip, body.At);     // not behind the results
             if (!player && SnowDust.Instance != null) SnowDust.Instance.Puff(body.At, way * 0.4f, 6, 0.7f, 2.2f);
         }
 
