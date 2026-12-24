@@ -44,5 +44,18 @@ namespace Shredsquatch.Tests.Editor
                 StringAssert.Contains("green band", jump, "the takeoff zone is drawn as a lime band at the lip");
             }
         }
+
+        [Test]
+        public void ARunTakenUpFarDown_SkipsTheStepsItHasPassed()
+        {
+            float[] from = TutorialText.StepsFromKm;
+            for (int i = 1; i < from.Length; i++) Assert.Less(from[i - 1], from[i], "in order");
+
+            Assert.AreEqual(1, TutorialText.FirstStepAhead(0.05f), "steering has been told");
+            Assert.AreEqual(1, TutorialText.FirstStepAhead(0.119f));
+            Assert.AreEqual(2, TutorialText.FirstStepAhead(0.12f));
+            Assert.AreEqual(4, TutorialText.FirstStepAhead(1f));
+            Assert.AreEqual(from.Length, TutorialText.FirstStepAhead(8.2f), "nothing left to tell");
+        }
     }
 }

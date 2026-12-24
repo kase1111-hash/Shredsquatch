@@ -130,7 +130,8 @@ namespace Shredsquatch.Tests.Editor
                 MenuLayout.BuildGear(format), MenuLayout.BuildHat(format),
                 MenuLayout.BuildTint(format), MenuLayout.BuildPicture(format),
                 MenuLayout.BuildClothes(format), MenuLayout.BuildCurling(format),
-                MenuLayout.BuildRide(format), MenuLayout.BuildShop(format)
+                MenuLayout.BuildRide(format), MenuLayout.BuildShop(format),
+                MenuLayout.BuildTitle(format, false, true)
             };
         }
 
@@ -146,24 +147,36 @@ namespace Shredsquatch.Tests.Editor
                 MenuLayout.BuildGear(format, phone), MenuLayout.BuildHat(format, phone),
                 MenuLayout.BuildTint(format, phone), MenuLayout.BuildPicture(format, phone),
                 MenuLayout.BuildClothes(format, phone), MenuLayout.BuildCurling(format, phone),
-                MenuLayout.BuildRide(format, phone), MenuLayout.BuildShop(format, phone)
+                MenuLayout.BuildRide(format, phone), MenuLayout.BuildShop(format, phone),
+                MenuLayout.BuildTitle(format, phone, true)
             };
         }
 
         // Each format's pages come in two versions: the standard one and the phone's
         private static readonly bool[] Versions = { false, true };
 
+        // The title with a run to ride on, last of Menus
+        private const int CutOffTitle = 15;
+
+        /// <summary>The title in its version with the CONTINUE row (the other has the row too, hidden).</summary>
+        private static bool HasContinue(UiScreen menu)
+        {
+            UiNode row = menu.Find(MenuLayout.TitleContinue);
+            return row != null && !row.Hidden;
+        }
+
         /// <summary>A page's name in a message: "Pause", or "Pause (phone)" for its phone version.</summary>
         private static string Named(UiScreen menu, bool phone)
         {
-            return phone ? menu.Name + " (phone)" : menu.Name;
+            string name = HasContinue(menu) ? menu.Name + " with CONTINUE" : menu.Name;
+            return phone ? name + " (phone)" : name;
         }
 
         private static string[] MenuItems(UiScreen menu)
         {
             switch (menu.Name)
             {
-                case "Title": return MenuLayout.TitleItems;
+                case "Title": return HasContinue(menu) ? MenuLayout.TitleItemsCutOff : MenuLayout.TitleItems;
                 case "Pause": return MenuLayout.PauseItems;
                 case "GameOver": return MenuLayout.OverItems;
                 case "Display": return MenuLayout.DisplayItems;
@@ -352,6 +365,17 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(Placement(MenuLayout.BuildCurling()), Placement(wideMenus[12]));
             Assert.AreEqual(Placement(MenuLayout.BuildRide()), Placement(wideMenus[13]));
             Assert.AreEqual(Placement(MenuLayout.BuildShop()), Placement(wideMenus[14]));
+
+            // The title goes from four rows to five and back where it stands as well
+            foreach (UiFormat format in new[] { UiFormat.Wide, UiFormat.Tall })
+            foreach (bool phone in Versions)
+            {
+                UiScreen five = MenuLayout.BuildTitle(format, phone, true);
+                Assert.IsFalse(five.Find(MenuLayout.TitleContinue).Hidden);
+                five.Find(MenuLayout.TitleContinue).Hide();
+                AssertSameNodes(wideMenus[0], five, "with CONTINUE, " + format + (phone ? " on a phone" : ""));
+                Assert.AreEqual(Placement(MenuLayout.BuildTitle(format, phone)), Placement(MenuLayout.BuildTitle(format, phone, false)));
+            }
 
             // ...and the HUD's format builders are its versions for anything but a phone
             Assert.AreEqual(Placement(HudLayout.Build(UiFormat.Wide)), Placement(HudLayout.Build(UiFormat.Wide, false)));
@@ -769,13 +793,16 @@ namespace Shredsquatch.Tests.Editor
                     string at = c.Name + version;
 
                     // Title: the records and the top runs side by side under the menu and its mode line
-                    Dictionary<string, UiRect> title = Solve(tall[0], c);
-                    foreach (string panel in new[] { "titleRecordsPanel", "titleBoardPanel" })
+                    foreach (int page in new[] { 0, CutOffTitle })
                     {
-                        Assert.LessOrEqual(title[panel].Top, title[MenuLayout.TitleModeHint].Y, $"{panel} at {at}");
-                        Assert.LessOrEqual(title[MenuLayout.TitleModeHint].Top, title["titleMenu"].Y, $"mode line at {at}");
+                        Dictionary<string, UiRect> title = Solve(tall[page], c);
+                        foreach (string panel in new[] { "titleRecordsPanel", "titleBoardPanel" })
+                        {
+                            Assert.LessOrEqual(title[panel].Top, title[MenuLayout.TitleModeHint].Y, $"{panel} at {at}");
+                            Assert.LessOrEqual(title[MenuLayout.TitleModeHint].Top, title["titleMenu"].Y, $"mode line at {at}");
+                        }
+                        Assert.LessOrEqual(title["titleRecordsPanel"].Right, title["titleBoardPanel"].X, at);
                     }
-                    Assert.LessOrEqual(title["titleRecordsPanel"].Right, title["titleBoardPanel"].X, at);
 
                     // Pause: the title over the run so far over the menu
                     Dictionary<string, UiRect> pause = Solve(tall[1], c);
@@ -800,6 +827,49 @@ namespace Shredsquatch.Tests.Editor
                     Assert.GreaterOrEqual(settings[MenuLayout.SetHint].Y, settings[MenuLayout.SetNavHint].Top, at);
                 }
             }
+        }
+
+        [Test]
+        public void Title_PutsContinueOverDropIn_AcrossTheWholeMenu()
+        {
+            foreach (Case c in AllCases())
+            {
+                foreach (bool phone in Versions)
+                {
+                    UiScreen title = MenuLayout.BuildTitle(c.Format, phone, true);
+                    string at = Named(title, phone) + " at " + c;
+                    Dictionary<string, UiRect> r = Solve(title, c);
+                    UiRect row = r[MenuLayout.TitleContinue];
+                    Assert.AreEqual(r["titleMenu"].W, row.W, 0.01f, at);
+                    Assert.AreEqual(r[MenuLayout.TitlePlay].H, row.H, 0.01f, at + ": a row like the others");
+                    foreach (string id in MenuLayout.TitleItems) Assert.Less(r[id].Top, row.Y, $"{id} in {at}");
+                    Assert.Greater(r[MenuLayout.TitleNextUnlock].Y, row.Top, at);
+
+                    // On the web QUIT's half goes to the ride in this version too, whose rows lie elsewhere
+                    UiScreen web = MenuLayout.WithoutQuit(MenuLayout.BuildTitle(c.Format, phone, true));
+                    Assert.AreEqual(row.W, Solve(web, c)[MenuLayout.TitleRide].W, 0.01f, at);
+
+                    // What the line under the rows says there, at the widest: a rescue on Hard
+                    int lines = c.Format == UiFormat.Tall ? 2 : 1;
+                    UiNode hint = title.Find(MenuLayout.TitleModeHint);
+                    foreach (string line in CutOffLines())
+                    {
+                        Assert.LessOrEqual(line.Length * hint.FontSize * 0.5f, lines * r[hint.Id].W, $"\"{line}\" in {at}");
+                    }
+                }
+            }
+        }
+
+        /// <summary>What the line under the title's rows can say of a run that was cut off.</summary>
+        private static List<string> CutOffLines()
+        {
+            var lines = new List<string> { CutOffText.DropInHint };
+            foreach (GameMode mode in System.Enum.GetValues(typeof(GameMode)))
+            foreach (Difficulty difficulty in Difficulties.Order)
+            {
+                lines.Add(CutOffText.RowHint(new KeptRun { Mode = mode, Difficulty = difficulty }, new PlayerProgress { GhostModeUnlocked = true }));
+            }
+            return lines;
         }
 
         [Test]
@@ -937,26 +1007,30 @@ namespace Shredsquatch.Tests.Editor
             {
                 UiScreen[] menus = Menus(c.Format, true);
 
-                // Title: the records and the top runs (five of them, under the panel's title) in
-                // their seven lines; the next unlock and the line about the mode
-                UiScreen title = menus[0];
-                Dictionary<string, UiRect> t = Solve(title, c);
-                foreach (string id in new[] { "titleRecordLabels", MenuLayout.TitleRecordValues, MenuLayout.TitleBoardRuns, MenuLayout.TitleBoardModes })
+                // Title, with CONTINUE and without: the records and the top runs (five of them, under the
+                // panel's title) in their seven lines; the next unlock and the line about the mode
+                foreach (int page in new[] { 0, CutOffTitle })
                 {
-                    AssertHoldsLines(title, t, id, 7, c);
-                }
-                foreach (DistanceUnlock unlock in PlayerProgress.Unlocks)
-                {
-                    // As GameFlowUI.RefreshTitle words it
-                    string line = "NEXT UNLOCK: " + unlock.Description + " at " + UiText.Whole(unlock.DistanceKm) + " km";
-                    AssertFits(title, t, MenuLayout.TitleNextUnlock, line, c);
-                }
-                AssertFits(title, t, MenuLayout.TitleModeHint, ModeLine, c);
-                foreach (bool hasRun in new[] { true, false }) AssertFits(title, t, MenuLayout.TitleModeHint, GhostText.Hint(hasRun), c);
-                foreach (Difficulty difficulty in Difficulties.Order)
-                {
-                    AssertFits(title, t, MenuLayout.TitleModeHint, Difficulties.Hint(difficulty), c);
-                    AssertFitsBold(title, t, MenuLayout.TitleBoardTitle, DifficultyText.Board(difficulty), c);
+                    UiScreen title = menus[page];
+                    Dictionary<string, UiRect> t = Solve(title, c);
+                    foreach (string id in new[] { "titleRecordLabels", MenuLayout.TitleRecordValues, MenuLayout.TitleBoardRuns, MenuLayout.TitleBoardModes })
+                    {
+                        AssertHoldsLines(title, t, id, 7, c);
+                    }
+                    foreach (DistanceUnlock unlock in PlayerProgress.Unlocks)
+                    {
+                        // As GameFlowUI.RefreshTitle words it
+                        string line = "NEXT UNLOCK: " + unlock.Description + " at " + UiText.Whole(unlock.DistanceKm) + " km";
+                        AssertFits(title, t, MenuLayout.TitleNextUnlock, line, c);
+                    }
+                    AssertFits(title, t, MenuLayout.TitleModeHint, ModeLine, c);
+                    foreach (bool hasRun in new[] { true, false }) AssertFits(title, t, MenuLayout.TitleModeHint, GhostText.Hint(hasRun), c);
+                    foreach (Difficulty difficulty in Difficulties.Order)
+                    {
+                        AssertFits(title, t, MenuLayout.TitleModeHint, Difficulties.Hint(difficulty), c);
+                        AssertFitsBold(title, t, MenuLayout.TitleBoardTitle, DifficultyText.Board(difficulty), c);
+                    }
+                    foreach (string line in CutOffLines()) AssertFits(title, t, MenuLayout.TitleModeHint, line, c);
                 }
 
                 // Pause: the run so far, with long numbers and the longest mode's name
@@ -1207,6 +1281,9 @@ namespace Shredsquatch.Tests.Editor
             {
                 case MenuLayout.TitleDifficulty:
                     foreach (Difficulty difficulty in Difficulties.Order) labels.Add(DifficultyText.Row(difficulty));
+                    break;
+                case MenuLayout.TitleContinue:
+                    labels.Add(CutOffText.Row(999.99f));
                     break;
                 case MenuLayout.TitleMode:
                     // As GameFlowUI.RefreshMode writes it for a mode still locked

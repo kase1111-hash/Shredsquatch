@@ -141,6 +141,9 @@ namespace Shredsquatch.UI
                 gm.OnTargetScored += HandleTargetScored;
                 gm.OnCoffeeSale += HandleCoffeeSale;
                 gm.OnBikeShop += HandleBikeShop;
+                gm.OnRunKept += HandleRunKept;
+                gm.OnRunContinued += HandleRunContinued;
+                gm.OnProgressReplaced += HandleProgressReplaced;
                 gm.MenuOwnsPause = true;
 
                 int saved = PlayerPrefs.GetInt(LastModeKey, 0);
@@ -185,6 +188,9 @@ namespace Shredsquatch.UI
                 gm.OnTargetScored -= HandleTargetScored;
                 gm.OnCoffeeSale -= HandleCoffeeSale;
                 gm.OnBikeShop -= HandleBikeShop;
+                gm.OnRunKept -= HandleRunKept;
+                gm.OnRunContinued -= HandleRunContinued;
+                gm.OnProgressReplaced -= HandleProgressReplaced;
                 gm.MenuOwnsPause = false;
             }
 
@@ -274,7 +280,8 @@ namespace Shredsquatch.UI
             // whether this is a phone; LateUpdate follows both from then on
             _format = UiFormats.ForScreen(Screen.width, Screen.height);
             _phone = false;
-            AddScreen(Page.Title, PageLayout(Page.Title, _format, _phone), MenuLayout.TitleItems);
+            AddScreen(Page.Title, PageLayout(Page.Title, _format, _phone), MenuLayout.TitleItemsCutOff);
+            _items[Page.Title].Remove(MenuLayout.TitleContinue);    // until there is a run to ride on (PlaceContinueRow)
             AddScreen(Page.Pause, PageLayout(Page.Pause, _format, _phone), MenuLayout.PauseItems);
             AddScreen(Page.GameOver, PageLayout(Page.GameOver, _format, _phone), MenuLayout.OverItems);
             AddScreen(Page.Settings, PageLayout(Page.Settings, _format, _phone), MenuLayout.SettingsItems);
@@ -425,14 +432,14 @@ namespace Shredsquatch.UI
             if (title.fontSize != size) title.fontSize = size;
         }
 
-        private static UiScreen PageLayout(Page page, UiFormat format, bool phone)
+        private UiScreen PageLayout(Page page, UiFormat format, bool phone)
         {
             switch (page)
             {
 #if UNITY_WEBGL && !UNITY_EDITOR
-                case Page.Title: return MenuLayout.WithoutQuit(MenuLayout.BuildTitle(format, phone));
+                case Page.Title: return MenuLayout.WithoutQuit(MenuLayout.BuildTitle(format, phone, _continueShown));
 #else
-                case Page.Title: return MenuLayout.BuildTitle(format, phone);
+                case Page.Title: return MenuLayout.BuildTitle(format, phone, _continueShown);
 #endif
                 case Page.Pause: return MenuLayout.BuildPause(format, phone);
                 case Page.GameOver: return MenuLayout.BuildGameOver(format, phone);
@@ -503,6 +510,8 @@ namespace Shredsquatch.UI
             SetPreviewActive(PreviewBoxOf(screen) != null);
             if (screen == Page.None) return;
 
+            // Its rows are in order before the cursor is put on one
+            if (screen == Page.Title) PlaceContinueRow();
             if (selectedItem != null) _selected = Mathf.Max(0, _items[screen].IndexOf(selectedItem));
 
             bool ending = screen == Page.GameOver || screen == Page.Credits;
@@ -569,8 +578,8 @@ namespace Shredsquatch.UI
                 view.SetColor(items[i], UiFactory.ToColor(i == _selected ? UiColors.ButtonSelected : UiColors.Button));
             }
 
-            // The line under the title's rows is about the difficulty while the cursor is on it, and
-            // about the mode anywhere else
+            // The line under the title's rows is about the difficulty while the cursor is on it, about a
+            // run that was cut off on CONTINUE and DROP IN, and about the mode anywhere else
             if (_screen == Page.Title)
             {
                 _hintFlash = 0f;
@@ -695,6 +704,13 @@ namespace Shredsquatch.UI
             bool aboutMode = CurrentItem() != MenuLayout.TitleDifficulty;
             bool unlocked = gm.Progress.IsModeUnlocked(_mode);
             UiView view = _views[Page.Title];
+            string cutOff = CutOffHint(gm, unlocked);
+            if (cutOff != null)
+            {
+                view.SetText(MenuLayout.TitleModeHint, cutOff);
+                view.SetTextColor(MenuLayout.TitleModeHint, UiFactory.ToColor(UiColors.Dim));
+                return;
+            }
             view.SetText(MenuLayout.TitleModeHint, aboutMode ? ModeDescription(_mode, gm, unlocked) : Difficulties.Hint(_difficulty));
             view.SetTextColor(MenuLayout.TitleModeHint, UiFactory.ToColor(aboutMode && !unlocked ? UiColors.Warning : UiColors.Dim));
         }
@@ -1675,6 +1691,9 @@ namespace Shredsquatch.UI
 
             switch (id)
             {
+                case MenuLayout.TitleContinue:
+                    ContinueCutOffRun(gm);
+                    break;
                 case MenuLayout.TitlePlay:
                     StartSelectedMode(gm);
                     break;

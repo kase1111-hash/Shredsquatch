@@ -668,9 +668,9 @@ namespace Shredsquatch.UI.Layout
         }
 
         /// <summary>Rows that share the height of their group (ShareRow).</summary>
-        private static void ShareRows(UiScreen s, string[][] rows, int fontSize)
+        private static void ShareRows(UiScreen s, string[][] rows, int fontSize, float gap = TallPhoneGap)
         {
-            for (int i = 0; i < rows.Length; i++) PlaceRow(s, rows[i], ShareRow(i, rows.Length), TallPhoneGap, fontSize);
+            for (int i = 0; i < rows.Length; i++) PlaceRow(s, rows[i], ShareRow(i, rows.Length, gap), gap, fontSize);
         }
 
         /// <summary>BACK a size over the settings above it.</summary>

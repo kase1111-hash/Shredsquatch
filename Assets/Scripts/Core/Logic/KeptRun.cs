@@ -80,5 +80,6 @@ namespace Shredsquatch.Core
         public int MogulsMugged;
         public int Escapes;
         public int GiveUps;
+        public string[] Achievements = Array.Empty<string>();   // the names of those unlocked on this run
     }
 }

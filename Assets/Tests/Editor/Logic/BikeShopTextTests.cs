@@ -94,10 +94,11 @@ namespace Shredsquatch.Tests.Editor
         {
             foreach (UiFormat format in new[] { UiFormat.Wide, UiFormat.Tall })
             foreach (bool phone in new[] { false, true })
+            foreach (bool cutOff in new[] { false, true })
             {
                 float w = format == UiFormat.Wide ? 1920f : 900f, h = format == UiFormat.Wide ? 1080f : 1950f;
-                var before = UiLayoutSolver.Solve(MenuLayout.BuildTitle(format, phone), w, h);
-                var after = UiLayoutSolver.Solve(MenuLayout.WithoutQuit(MenuLayout.BuildTitle(format, phone)), w, h);
+                var before = UiLayoutSolver.Solve(MenuLayout.BuildTitle(format, phone, cutOff), w, h);
+                var after = UiLayoutSolver.Solve(MenuLayout.WithoutQuit(MenuLayout.BuildTitle(format, phone, cutOff)), w, h);
                 Assert.AreEqual(before[MenuLayout.TitleMode].X, after[MenuLayout.TitleRide].X, 0.01f);
                 Assert.AreEqual(before[MenuLayout.TitleMode].W, after[MenuLayout.TitleRide].W, 0.01f);
                 Assert.AreEqual(before[MenuLayout.TitleRide].Y, after[MenuLayout.TitleRide].Y, 0.01f);

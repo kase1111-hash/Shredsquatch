@@ -94,6 +94,23 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void Relayout_MakesRoomForContinue_AndTakesItBack()
+        {
+            foreach (UiFormat format in new[] { UiFormat.Wide, UiFormat.Tall })
+            foreach (bool phone in new[] { false, true })
+            {
+                UiView view = UiFactory.Build(MenuLayout.BuildTitle(format, phone), _root.transform);
+                Assert.IsFalse(view.IsActive(MenuLayout.TitleContinue), "hidden until there is a run to ride on");
+                foreach (bool cutOff in new[] { true, false })
+                {
+                    UiScreen screen = MenuLayout.BuildTitle(format, phone, cutOff);
+                    UiFactory.Relayout(view, screen);
+                    AssertPlacedAlike(view, UiFactory.Build(MenuLayout.BuildTitle(format, phone, cutOff), _root.transform), screen);
+                }
+            }
+        }
+
+        [Test]
         public void Relayout_KeepsWhatTheGameSet()
         {
             UiView view = UiFactory.Build(HudLayout.Build(UiFormat.Wide), _root.transform);
