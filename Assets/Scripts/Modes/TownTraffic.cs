@@ -202,6 +202,7 @@ namespace Shredsquatch.Modes
             {
                 _nextGlow = Time.unscaledTime + GlowInterval;
                 TownBuilder.SetGlow(TownArt.GlowAt(km));
+                ResortLook.SetGlow(ResortArt.GlowAt(km));
             }
 
             Vector3 position = _rider.position;

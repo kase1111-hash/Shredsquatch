@@ -761,8 +761,8 @@ namespace Shredsquatch.Player
         /// </summary>
         private static float CeilingOver(Vector3 lens, float chestY, out bool indoors)
         {
-            IndoorZone rider = IndoorZone.Current;
-            IndoorZone behind = IndoorZone.At(new Vector3(lens.x, chestY, lens.z));
+            IndoorZone rider = IndoorZone.Overhead;
+            IndoorZone behind = IndoorZone.Over(new Vector3(lens.x, chestY, lens.z));
             indoors = rider != null || behind != null;
             float ceiling = rider != null ? rider.RoofOver : float.PositiveInfinity;
             return behind != null ? Mathf.Min(ceiling, behind.RoofOver) : ceiling;
