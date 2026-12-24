@@ -56,7 +56,8 @@ namespace Shredsquatch.Art
         private const float House = (float)ResortLayout.HouseLength, Step = House / ResortLayout.WingSteps, BarHalf = (float)ResortLayout.BarLength * 0.5f;
 
         /// <summary>The ceiling of the way through, over the snow in the middle of the house (m): PassHeight over the snow where the way goes in.</summary>
-        public static readonly float PassCeiling = (float)ResortLayout.PassHeight + Slope * BarHalf + 0.35f;
+        // Worked out when asked: Slope is set in another file, and a field here can be filled in before it
+        public static float PassCeiling => (float)ResortLayout.PassHeight + Slope * BarHalf + 0.35f;
 
         /// <summary>The top of the walls over the snow in the middle of the house (m), for a look.</summary>
         public static float EavesOf(int look) => Shop + (Dresses[look & 3].Floors - 1) * Storey;

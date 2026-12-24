@@ -30,7 +30,7 @@ namespace Shredsquatch.Rendering
         public const float SightShare = 0.8f;
 
         /// <summary>How thick a puff is at its thickest, 0 to 1.</summary>
-        public const float Strength = 0.42f;
+        public const float Strength = 0.6f;
 
         /// <summary>How long and how tall a puff is (m).</summary>
         public const float MinLong = 9f, MaxLong = 14f, MinTall = 2.2f, MaxTall = 3.4f;
