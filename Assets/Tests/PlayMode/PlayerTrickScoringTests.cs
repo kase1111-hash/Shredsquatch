@@ -74,6 +74,21 @@ namespace Shredsquatch.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator GameManager_Destroyed_IsNotAskedAnyMore()
+        {
+            _gameManager.StartRun(GameMode.Standard);
+            yield return null;
+            Assert.AreSame(_gameManager, GameManager.Instance);
+
+            Object.Destroy(_gameManagerObj);
+            yield return null;
+
+            // As the game asks: "?." only sees a real null, not a destroyed object
+            GameState? state = GameManager.Instance?.CurrentState;
+            Assert.IsFalse(state.HasValue, "a manager that is gone still says a run is on");
+        }
+
+        [UnityTest]
         public IEnumerator GameManager_StartRun_ResetsRunStats()
         {
             // Arrange - add some score first

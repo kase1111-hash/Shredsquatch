@@ -189,6 +189,9 @@ namespace Shredsquatch.Core
             {
                 ErrorRecoveryManager.Instance.UnregisterRecoverable(this);
             }
+
+            // "Instance?." does not see that an object is destroyed: it would go on asking this one, and hear of a run
+            if (Instance == this) Instance = null;
         }
 
         private void Update()

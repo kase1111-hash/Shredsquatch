@@ -61,9 +61,16 @@ namespace Shredsquatch.Tests.PlayMode
             Physics.SyncTransforms();
         }
 
-        private static GameObject Find(string name)
+        // On this chunk: every other one with plants has an object of the same name
+        private static GameObject Find(Vector2Int coord, string name)
         {
-            foreach (Transform t in Object.FindObjectsByType<Transform>(FindObjectsSortMode.None)) if (t.name == name) return t.gameObject;
+            foreach (TerrainChunk chunk in Object.FindObjectsByType<TerrainChunk>(FindObjectsSortMode.None))
+            {
+                if (chunk.ChunkCoord != coord) continue;
+                Transform found = chunk.transform.Find(name);
+                return found != null ? found.gameObject : null;
+            }
+            Assert.Fail("no chunk " + coord);
             return null;
         }
 
@@ -72,25 +79,32 @@ namespace Shredsquatch.Tests.PlayMode
         {
             var coord = new Vector2Int(1, 21);
             yield return Build(coord);
+            Assert.AreEqual(1, _terrain.LoadedChunkCount, "no run is on: only the chunk asked for");
 
-            GameObject plants = Find("Plants");
+            GameObject plants = Find(coord, "Plants");
             Assert.IsNotNull(plants);
             MeshRenderer[] renderers = plants.GetComponentsInChildren<MeshRenderer>(true);
             Assert.That(renderers.Length, Is.InRange(2, 6));
             foreach (MeshRenderer r in renderers) Assert.AreEqual(UnityEngine.Rendering.ShadowCastingMode.Off, r.shadowCastingMode);
             Assert.AreEqual(0, plants.GetComponentsInChildren<Collider>(true).Length, "ridden straight through");
 
-            GameObject trunks = Find("PlantTrunks");
+            GameObject trunks = Find(coord, "PlantTrunks");
             if (trunks != null)
             {
                 Assert.AreEqual(LayerMask.NameToLayer("Obstacles"), trunks.layer);
                 foreach (CapsuleCollider trunk in trunks.GetComponents<CapsuleCollider>()) Assert.That(trunk.height, Is.InRange(0.8f, 1.6f));
             }
 
+            var meshes = new List<Mesh>();
+            foreach (MeshFilter part in plants.GetComponentsInChildren<MeshFilter>(true)) meshes.Add(part.sharedMesh);
+            Assert.AreEqual(renderers.Length, meshes.Count);
+            foreach (Mesh mesh in meshes) Assert.IsTrue(mesh != null);
+
             Call("UnloadChunk", coord);
             yield return null;
             yield return null;
             Assert.IsTrue(plants == null && trunks == null, "they go with their chunk");
+            foreach (Mesh mesh in meshes) Assert.IsTrue(mesh == null, "and so do their meshes");
         }
 
         [UnityTest]
@@ -98,7 +112,7 @@ namespace Shredsquatch.Tests.PlayMode
         {
             var coord = new Vector2Int(0, 6);
             yield return Build(coord);
-            var brush = Find("Plants").GetComponent<PlantBrush>();
+            var brush = Find(coord, "Plants").GetComponent<PlantBrush>();
             Assert.IsNotNull(brush);
 
             var plants = new List<PlantLayout.Plant> { new PlantLayout.Plant { X = 10, Z = 10, Kind = PlantLayout.Kind.Holly, Scale = 1f } };
