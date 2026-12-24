@@ -7,6 +7,7 @@ using UnityEngine.EventSystems;
 using UnityEngine.TestTools;
 using Shredsquatch.Core;
 using Shredsquatch.Film;
+using Shredsquatch.Modes;
 using Shredsquatch.Player;
 using Shredsquatch.Rendering;
 using Shredsquatch.Terrain;
@@ -199,6 +200,11 @@ namespace Shredsquatch.Tests.PlayMode
             Assert.IsNotNull(EnvironmentController.Instance.DayKm);
             Assert.IsFalse(_controller.enabled);
             foreach (Renderer part in _rider.GetComponentsInChildren<Renderer>(true)) Assert.IsTrue(part.forceRenderingOff, part.name);
+
+            // What shines on the mountain goes by the film's hour, not by the run's
+            TownBuilder.SetGlow(1f);
+            for (float until = Time.unscaledTime + TownTraffic.GlowInterval + 0.2f; Time.unscaledTime < until;) yield return null;
+            Assert.AreEqual(Shredsquatch.Art.TownArt.GlowAt(EnvironmentController.Instance.DayKm.Value), TownBuilder.GlowLevel, 0.03f);
 
             // Out of its own eyes, and back
             Click(MenuLayout.FilmView);

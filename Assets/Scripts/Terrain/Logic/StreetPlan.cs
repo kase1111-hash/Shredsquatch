@@ -170,6 +170,15 @@ namespace Shredsquatch.Terrain
             return false;
         }
 
+        /// <summary>How far above a place its signals are lit and its cross traffic runs (m).</summary>
+        public const double Approach = 150;
+
+        /// <summary>TryAt, and also for a rider who comes down to a place and is within Approach of its first street.</summary>
+        public static bool TryNear(TerrainFeatureSettings s, double z, out StreetPlan plan, out int cycle)
+        {
+            return TryAt(s, z, out plan, out cycle) || TryAt(s, z + Approach, out plan, out cycle);
+        }
+
         /// <summary>True on a road across the slope anywhere on the course, or within margin m of one up or down the hill.</summary>
         public static bool OnCrossRoad(TerrainFeatureSettings s, double z, double margin)
         {

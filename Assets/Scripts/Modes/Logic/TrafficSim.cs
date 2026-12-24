@@ -148,6 +148,9 @@ namespace Shredsquatch.Modes
         // Ranks kept over the cap, so that one at the edge of it does not come and go
         private const int CrossSpare = 4;
 
+        /// <summary>How far past either end of the streets a car drives before it is gone (m).</summary>
+        public const float PastTheEnd = 5f;
+
         private readonly List<TownVehicle> _vehicles = new List<TownVehicle>();
         private readonly List<VehicleEvent> _events = new List<VehicleEvent>();
         private readonly Dictionary<long, float> _laneNext = new Dictionary<long, float>();
@@ -264,14 +267,16 @@ namespace Shredsquatch.Modes
             _hillHorn += dt;
             _crossHorn += dt;
             bool here = TryPlan(rider.Z + OriginZ, out StreetPlan plan, out int cycle);
-            if (here && plan != _plan)
+            // From above the first crossing is seen before its street begins: what crosses is there by then, not made in sight
+            bool near = here || TryPlan(rider.Z + OriginZ + StreetPlans.Approach, out plan, out cycle);
+            if (near && plan != _plan)
             {
                 Clear();
                 _plan = plan;
             }
             if (here) Schedule(dt, rider, cycle);
             Drive(dt);
-            CrossCars(dt, rider, here, cycle);
+            CrossCars(dt, rider, near, cycle);
 
             float ahead = SpawnAhead;
             for (int i = _vehicles.Count - 1; i >= 0; i--)
@@ -292,7 +297,7 @@ namespace Shredsquatch.Modes
         {
             double v = b.Z + OriginZ - _plan.Start(b.Cycle);
             return b.Z < rider.Z - DespawnBehind || b.Z > rider.Z + ahead + 60f || b.Age > MaxAge
-                || v < -5 || v > _plan.RoadEnd + 5 || Math.Abs(b.X - rider.X) > (float)_plan.LiveReach + 60f;
+                || v < -PastTheEnd || v > _plan.RoadEnd + PastTheEnd || Math.Abs(b.X - rider.X) > (float)_plan.LiveReach + 60f;
         }
 
         /// <summary>

@@ -552,7 +552,7 @@ namespace Shredsquatch.Tests.Editor
                 gone += before.Count - after.Count;
                 foreach (Crag c in All(seed, s))
                 {
-                    foreach (BoulderRock rock in after) Assert.That(c.Covers(rock.X, rock.Z, rock.Radius + CragLayout.RockGap), Is.False);
+                    foreach (BoulderRock rock in after) Assert.That(c.Covers(rock.X, rock.Z, rock.Radius + CragLayout.RockGap) || c.OnRide(rock.X, rock.Z, rock.Radius), Is.False);
                 }
 
                 var untouched = new List<BoulderRock>(before);

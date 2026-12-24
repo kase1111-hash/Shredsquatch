@@ -89,7 +89,7 @@ namespace Shredsquatch.Film
 
         private SasquatchFilmReel _reel;
         private int _tries, _settled;
-        private double _setUpAt;
+        private double _setUpAt, _searchFrom;
         private bool _playing, _restored;
         private bool _reelSet, _fresh;                      // they are on a reel; and it has not begun yet
         private bool _started;                              // a frame of it has been ridden
@@ -298,7 +298,7 @@ namespace Shredsquatch.Film
                 if (_scout.IsReady) SetUp(_scout.Take());
 
                 // Nowhere on this whole mountain: nobody is kept in front of an empty page
-                else if (_cut.HeldFor > LongestSearch) _game.EndFilm();
+                else if (_cut.HeldFor - _searchFrom > LongestSearch) _game.EndFilm();
                 return;
             }
 
@@ -306,6 +306,7 @@ namespace Shredsquatch.Film
             if (!_fresh)
             {
                 _reelSet = false;
+                _searchFrom = _cut.HeldFor;
                 _tries = 0;
                 return;
             }
@@ -322,6 +323,7 @@ namespace Shredsquatch.Film
                 // The last few are kept whatever is found on them today: there has to be something to ride
                 if (snow && _scout.Alive > FewestSpots) _scout.Drop(_reel.Spot);
                 _reelSet = false;
+                _searchFrom = _cut.HeldFor;
                 return;
             }
             Roll(System.Math.Max(end, _reel.StartZ + LastMetres));

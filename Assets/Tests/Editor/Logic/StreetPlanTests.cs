@@ -55,6 +55,28 @@ namespace Shredsquatch.Tests.Editor
         private static AvalancheRider Rider(double x, double z, float speed) => new AvalancheRider { X = (float)x, Z = (float)z, Speed = speed, Vulnerable = true };
 
         [Test]
+        public void WhatCrosses_IsThereBeforeTheRiderIs()
+        {
+            // Hollypine's first road lies far enough into the town to be out of sight from above it
+            foreach (StreetPlan plan in Plans.Where(p => p.CrossingV(0) < 130))
+            {
+                int seen = 0;
+                for (int seed = 1; seed <= 12; seed++)
+                {
+                    TrafficSim sim = SimOn(plan, seed);
+                    double x = plan.CentreX(Seed, 0, 0), clock = seed * 3.7;
+                    for (double v = -140; v < 0; v += 0.5)
+                    {
+                        sim.Step(Dt, clock += Dt, Rider(x, plan.Start(0) + v, 30f));
+                        Assert.IsFalse(sim.Vehicles.Any(c => c.Axis == 0), "nothing drives the hill streets before the rider is on them");
+                    }
+                    if (sim.Vehicles.Any(c => c.Axis == 1)) seen++;
+                }
+                Assert.Greater(seen, 8, plan.GetType().Name + ": cars on its first road across, seen from above");
+            }
+        }
+
+        [Test]
         public void ThePlans_KeepTheirPromises()
         {
             Assert.AreEqual(Plans.Count(), Plans.Select(p => p.Dice).Distinct().Count(), "each its own dice");
@@ -100,6 +122,9 @@ namespace Shredsquatch.Tests.Editor
             Assert.IsTrue(StreetPlans.TryAt(settings, TownLayout.TownStart(0) + 300, out StreetPlan at, out _));
             Assert.AreSame(plan, at);
             Assert.IsFalse(StreetPlans.TryAt(settings, TownLayout.TownStart(0) - 300, out _, out _));
+            Assert.IsFalse(StreetPlans.TryNear(settings, StreetPlans.Town.Start(0) - StreetPlans.Approach - 1, out _, out _));
+            Assert.IsTrue(StreetPlans.TryNear(settings, StreetPlans.Town.Start(0) - StreetPlans.Approach + 1, out at, out _));
+            Assert.AreSame(StreetPlans.Town, at);
             settings.Sections = false;
             Assert.IsFalse(StreetPlans.TryAt(settings, TownLayout.TownStart(0) + 300, out _, out _), "no streets on a mountain built without them");
 

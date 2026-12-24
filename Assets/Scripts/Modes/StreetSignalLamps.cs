@@ -122,7 +122,7 @@ namespace Shredsquatch.Modes
             cycle = -1;
             GameManager gm = GameManager.Instance;
             if (gm == null || gm.CurrentState == GameState.MainMenu || _player == null || _terrain == null) return false;
-            return StreetPlans.TryAt(_terrain.Features, CourseOrigin.CourseZ(_player.transform.position.z), out plan, out cycle);
+            return StreetPlans.TryNear(_terrain.Features, CourseOrigin.CourseZ(_player.transform.position.z), out plan, out cycle);
         }
 
         // The heads of the nearest crossings before the camera whose snow is there

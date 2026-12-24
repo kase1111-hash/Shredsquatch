@@ -5,6 +5,7 @@ using Shredsquatch.Art;
 using Shredsquatch.Core;
 using Shredsquatch.Player;
 using Shredsquatch.Procedural;
+using Shredsquatch.Rendering;
 using Shredsquatch.Terrain;
 using Shredsquatch.Tricks;
 
@@ -883,7 +884,9 @@ namespace Shredsquatch.Lifts
         // From dusk the beacons blink (half a second on, half off) and the lamps glow; set only on a change
         private void UpdateNight()
         {
-            TimeOfDay phase = _gameManager != null ? _gameManager.GetTimeOfDay() : TimeOfDay.Midday;
+            EnvironmentController sky = EnvironmentController.Instance;
+            TimeOfDay phase = sky != null && sky.DayKm.HasValue ? DayCycle.PhaseAt(sky.DayKm.Value)
+                : _gameManager != null ? _gameManager.GetTimeOfDay() : TimeOfDay.Midday;
             bool dark = phase == TimeOfDay.Dusk || phase == TimeOfDay.Night;
 
             int beacon = dark && Mathf.Repeat(Time.time, 1f) < 0.5f ? 1 : 0;

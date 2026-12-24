@@ -38,6 +38,8 @@ namespace Shredsquatch.Modes
         public const float PlowScrapeRange = 80f, PlowScrapeInterval = 1.5f;
         /// <summary>Seconds between two settings of the town's glow.</summary>
         public const float GlowInterval = 0.5f;
+        // The last metres of a street's end over which a car down it is drawn smaller and smaller
+        private const float Dwindle = 15f;
         /// <summary>A plow's beacons swap this many times a second.</summary>
         public const float BeaconRate = 4f;
 
@@ -179,6 +181,7 @@ namespace Shredsquatch.Modes
         private void Update()
         {
             GameManager gm = GameManager.Instance;
+            if (gm != null && gm.CurrentState != GameState.MainMenu) Glow(gm.CurrentRun.Distance);
             bool run = gm != null && _rider != null && _physics != null && EnsureSim();
             if (!run || gm.CurrentState == GameState.MainMenu || gm.CurrentState == GameState.Film)
             {
@@ -198,15 +201,8 @@ namespace Shredsquatch.Modes
 
             float km = gm.CurrentRun.Distance;
             bool headlamp = gm.Progress.NightModeUnlocked;
-            if (Time.unscaledTime >= _nextGlow)
-            {
-                _nextGlow = Time.unscaledTime + GlowInterval;
-                TownBuilder.SetGlow(TownArt.GlowAt(km));
-                ResortLook.SetGlow(ResortArt.GlowAt(km));
-            }
-
             Vector3 position = _rider.position;
-            if (!StreetPlans.TryAt(_terrain.Features, CourseOrigin.CourseZ(position.z), out _, out _))
+            if (!StreetPlans.TryNear(_terrain.Features, CourseOrigin.CourseZ(position.z), out _, out _))
             {
                 if (_inTown)
                 {
@@ -245,6 +241,17 @@ namespace Shredsquatch.Modes
             Scrape(position);
             SyncBodies();
             _nearest = _sim.NearestDistance(position.x, position.z);
+        }
+
+        // What shines there by the hour of the run, or of the film while it is on
+        private void Glow(float km)
+        {
+            if (Time.unscaledTime < _nextGlow) return;
+            _nextGlow = Time.unscaledTime + GlowInterval;
+            EnvironmentController sky = EnvironmentController.Instance;
+            if (sky != null && sky.DayKm.HasValue) km = sky.DayKm.Value;
+            TownBuilder.SetGlow(TownArt.GlowAt(km));
+            ResortLook.SetGlow(ResortArt.GlowAt(km));
         }
 
         // The rider's height over the snow as the terrain draws it (a terrace or a car roof is not the ground)
@@ -444,6 +451,10 @@ namespace Shredsquatch.Modes
                     if (up.y < 0f) up = -up;
                 }
                 body.Root.SetPositionAndRotation(new Vector3(v.X, (front + back) * 0.5f, v.Z), Quaternion.LookRotation(forward, up));
+
+                // Down the hill the street ends in open snow, in sight of who rides behind: it dwindles there rather than going out like a lamp
+                double left = v.Axis == 0 && v.Lane > 0 ? _sim.Plan.Start(v.Cycle) + _sim.Plan.RoadEnd + TrafficSim.PastTheEnd - CourseOrigin.CourseZ(v.Z) : Dwindle;
+                body.Root.localScale = Vector3.one * Mathf.Clamp((float)left / Dwindle, 0.02f, 1f);
 
                 int row = CarPalette.Row(v.Braking, beaconB && v.Kind == VehicleKind.Plow);
                 if (row != body.Row) Light(body, row);

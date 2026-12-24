@@ -122,13 +122,13 @@ namespace Shredsquatch.Terrain
             return GreatRockLayout.BlocksWithGap(seed, s, x, z, margin) || Blocks(seed, s, x, z, margin, true, false);
         }
 
-        private static bool Blocks(int seed, TerrainFeatureSettings s, double x, double z, double margin, bool gap, bool landing)
+        private static bool Blocks(int seed, TerrainFeatureSettings s, double x, double z, double margin, bool gap, bool landing, double rideMargin = 0)
         {
             if (!Enabled(s) || !(z > FirstZ - 50) || !(Math.Abs(x) < 1e7) || !(z < 1e7)) return false;
 
             margin = Math.Max(0, Math.Min(40, margin));
             double side = MaxReach + margin;
-            int i0 = CellOf(x - side), i1 = CellOf(x + side), j0 = CellOf(z - (landing ? MaxDown : MaxLength) - margin), j1 = CellOf(z + (landing ? Math.Max(margin, Crag.Approach) : margin));
+            int i0 = CellOf(x - side), i1 = CellOf(x + side), j0 = CellOf(z - (landing ? MaxDown : MaxLength) - margin), j1 = CellOf(z + (landing ? Math.Max(margin, Crag.Approach + rideMargin) : margin));
             lock (Gate)
             {
                 Memo memo = MemoFor(seed, s);
@@ -137,7 +137,7 @@ namespace Shredsquatch.Terrain
                     for (int i = i0; i <= i1; i++)
                     {
                         Crag c = At(memo, seed, s, i, j);
-                        if (c.Length > 0 && (c.Covers(x, z, margin) || gap && c.InGap(x, z, margin) || landing && c.OnRide(x, z, 0))) return true;
+                        if (c.Length > 0 && (c.Covers(x, z, margin) || gap && c.InGap(x, z, margin) || landing && c.OnRide(x, z, rideMargin))) return true;
                     }
                 }
             }
@@ -194,7 +194,7 @@ namespace Shredsquatch.Terrain
             if (rocks == null || !Enabled(s)) return;
             for (int k = rocks.Count - 1; k >= 0; k--)
             {
-                if (Blocks(seed, s, rocks[k].X, rocks[k].Z, rocks[k].Radius + RockGap, false, true)) rocks.RemoveAt(k);
+                if (Blocks(seed, s, rocks[k].X, rocks[k].Z, rocks[k].Radius + RockGap, false, true, rocks[k].Radius)) rocks.RemoveAt(k);
             }
         }
 
