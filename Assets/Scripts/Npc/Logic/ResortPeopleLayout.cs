@@ -177,8 +177,8 @@ namespace Shredsquatch.Npc
             }
         }
 
-        // They sit on a ledge of stones under the water, chest deep
-        private const float BathLift = 0f;
+        // They sit on a ledge of stones under the water, only their shoulders out of it
+        private const float BathLift = -0.42f;
 
         // Somebody by the gate, facing up the hill: the first people a rider meets
         private static void Welcome(in Area area, in ResortItem gate)

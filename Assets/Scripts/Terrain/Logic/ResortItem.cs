@@ -5,7 +5,7 @@ namespace Shredsquatch.Terrain
     {
         /// <summary>One of the tall H-shaped apartment houses: two wings down the slope and a bar between them with the breezeway under it. Look: 0 to ResortLayout.Looks - 1.</summary>
         Apartments,
-        /// <summary>A low house with one shop. Look: its colours.</summary>
+        /// <summary>A row of three low houses, a shop in each. Look: as the apartments' beside it.</summary>
         Chalet,
         /// <summary>The changing rooms by the hot springs, whose snowy roof is ridden from a snow bank at its uphill end.</summary>
         BathHouse,

@@ -183,6 +183,12 @@ namespace Shredsquatch.Art
             return true;
         }
 
+        /// <summary>Is this cell of a character lit? Three columns from the left, five rows from the top: for letters painted into a picture.</summary>
+        public static bool IsLit(char c, int column, int row)
+        {
+            return Glyphs.TryGetValue(char.ToUpperInvariant(c), out string rows) && rows[row * 3 + column] == '1';
+        }
+
         /// <summary>How wide text is in the block font: four cells per character, less the last gap.</summary>
         public static float TextWidth(string text, float cell)
         {

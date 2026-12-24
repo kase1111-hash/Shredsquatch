@@ -76,8 +76,12 @@ namespace Shredsquatch.Terrain
         /// <summary>The halfway line between two boulevards, where the springs are, from either.</summary>
         public const double SpringD = StreetPitch * 0.5;
 
-        /// <summary>The changing rooms (m): a snow bank up to the eaves, then the house. Its middle stands BathOff from the middle of the court.</summary>
-        public const double BathWidth = 8, BathRamp = 13, BathBody = 15, BathOff = 5.8, BathRoof = 3.2;
+        /// <summary>
+        /// The changing rooms (m), dug into the slope: a snow bank up to the eaves, which are BathLow over the snow
+        /// there, then the house under a level roof, whose far end is so much further over it. Its middle stands BathOff
+        /// from the middle of the court.
+        /// </summary>
+        public const double BathWidth = 8, BathRamp = 13, BathBody = 15, BathOff = 5.8, BathLow = 1.2;
         private const double BathChance = 0.55, BathFrom = 6;
 
         /// <summary>A planter kicker (m).</summary>
@@ -130,8 +134,15 @@ namespace Shredsquatch.Terrain
             return Roll(seed, SideKey(street, side), BlockKey(cycle, block), SaltOrder) < 0.42;
         }
 
+        /// <summary>How far down a block the apartments begin and the low houses do (m).</summary>
+        public static void RowsOf(bool apartmentsFirst, out double house, out double low)
+        {
+            house = RowInset + (apartmentsFirst ? 0 : ChaletLength + RowGap);
+            low = RowInset + (apartmentsFirst ? HouseLength + RowGap : 0);
+        }
+
         // Neighbours across the street, down it and over the springs never look the same
-        private static int LookOf(int seed, int cycle, int street, int side, int block)
+        public static int LookOf(int seed, int cycle, int street, int side, int block)
         {
             int first = (int)(Roll(seed, cycle, 0, SaltLook) * Looks);
             return (((first + block + SideKey(street, side)) % Looks) + Looks) % Looks;
@@ -237,9 +248,11 @@ namespace Shredsquatch.Terrain
             {
                 o.Side = side;
                 bool high = ApartmentsFirst(seed, cycle, k, side, b);
-                double house = top + RowInset + (high ? 0 : ChaletLength + RowGap), low = top + RowInset + (high ? HouseLength + RowGap : 0);
+                RowsOf(high, out double house, out double low);
+                house += top;
+                low += top;
                 area.Add(Put(o, ResortItemKind.Apartments, cx + side * CourtD, house + HouseLength * 0.5, HouseOuterD - HouseD, HouseLength, LookOf(seed, cycle, k, side, b)));
-                area.Add(Put(o, ResortItemKind.Chalet, cx + side * (HouseD + ChaletOuterD) * 0.5, low + ChaletLength * 0.5, ChaletOuterD - HouseD, ChaletLength, (b + SideKey(k, side)) & 3));
+                area.Add(Put(o, ResortItemKind.Chalet, cx + side * (HouseD + ChaletOuterD) * 0.5, low + ChaletLength * 0.5, ChaletOuterD - HouseD, ChaletLength, LookOf(seed, cycle, k, side, b)));
 
                 // Between the two houses: a tree by the pavement
                 double gap = (high ? house + HouseLength : low + ChaletLength) + RowGap * 0.5;
@@ -451,7 +464,8 @@ namespace Shredsquatch.Terrain
                         int turn = b + k + cycle;
                         int side = (turn & 1) == 0 ? 1 : -1;
                         bool high = ApartmentsFirst(seed, cycle, k, side, b);
-                        double house = top + RowInset + (high ? 0 : ChaletLength + RowGap);
+                        RowsOf(high, out double house, out _);
+                        house += top;
                         for (int i = 0; i < 6; i++) Coin(cx + side * CourtD, house + 5 + i * CoinStep, minX, minZ, maxX, maxZ, output);
 
                         // On the other pavement, round its signs: always on the free row

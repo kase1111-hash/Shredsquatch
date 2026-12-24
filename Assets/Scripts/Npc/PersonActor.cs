@@ -187,10 +187,10 @@ namespace Shredsquatch.Npc
         private const float DiveRange = 3.2f, DiveDepth = 0.95f;
         private float _dive;
 
-        // In a pool nobody can hop aside: they hold their hat and duck under until the board has gone over
+        // In a hot spring nobody can hop aside: they hold their hat and duck under until the board has gone over
         private float Dive(float dt)
         {
-            bool under = _mind.Spot.Activity == PersonActivity.Soak && _riderDistance < DiveRange && !_director.Quiet;
+            bool under = _mind.Spot.Resort && _mind.Spot.Activity == PersonActivity.Soak && _riderDistance < DiveRange && !_director.Quiet;
             if (under && _dive <= 0f)
             {
                 _director.Sound(ToyCue.WaterBob, transform.position, 0.5f * Loudness);
