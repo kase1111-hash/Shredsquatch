@@ -308,21 +308,33 @@ namespace Shredsquatch.Tests.Editor
                     foreach (PropPlan p in row) Assert.AreEqual(0.0, GlacierLayout.IceAmount(seed, Settings, p.X, p.Z), "on the snow");
                 }
 
-                // A CREVASSE warning beside the top of each crevasse, never at its lip
+                // A CREVASSE warning beside the top of each crevasse, never at its lip: one for all the holes of a cell
                 var crevasses = new List<Crevasse>();
                 GlacierLayout.CrevassesInRect(seed, Settings, MinX + 40, GlacierLayout.StartZ, MaxX - 40, MaxZ - 40, crevasses);
                 Assert.Greater(crevasses.Count, 10, "the test area has crevasses");
 
-                int signed = 0;
+                int kinds = 0, ladders = 0, hardSide = 0;
                 foreach (Crevasse c in crevasses)
                 {
-                    if (plans.Exists(p => p.Text == PropLayout.CrevasseWord && Math.Abs(p.Z - (c.MinZ + 6)) < 0.01
-                        && c.Distance(p.X, p.Z) >= PropLayout.CrevasseClear && c.Distance(p.X, p.Z) < 16))
+                    if (c.Piece > 0) continue;
+                    kinds |= 1 << (int)c.Kind;
+                    Crevasse[] cell = GlacierLayout.PiecesOf(seed, Settings, c.Column, c.Row);
+                    List<PropPlan> boards = plans.FindAll(p => p.Text == PropLayout.CrevasseWord && Math.Abs(p.Z - (c.MinZ + 6)) < 0.01
+                        && Array.TrueForAll(cell, h => h.Distance(p.X, p.Z) >= PropLayout.CrevasseClear)
+                        && Array.Exists(cell, h => h.Distance(p.X, p.Z) < 16));
+                    string where = "seed " + seed + ": the " + c.Kind + " at (" + c.MinX + ", " + c.MinZ + ")";
+                    Assert.GreaterOrEqual(boards.Count, 1, where + " is not signed");
+
+                    // Beside the way a ladder's first rung leaves open, not in it, unless something else stands there
+                    if (c.Kind == CrevasseKind.Ladder)
                     {
-                        signed++;
+                        double middle = (c.Column + 0.5) * GlacierLayout.ColumnQuads * GlacierLayout.Quad;
+                        ladders++;
+                        if (boards.Exists(p => c.MinX + c.MaxX < 2 * middle == p.X < middle)) hardSide++;
                     }
                 }
-                Assert.AreEqual(crevasses.Count, signed, "seed " + seed + ": every crevasse is signed");
+                Assert.GreaterOrEqual(hardSide, ladders * 0.75, "seed " + seed + ": the boards stand out of the way");
+                Assert.AreEqual(31, kinds, "every kind of crevasse is about");
             }
         }
 

@@ -27,18 +27,22 @@ namespace Shredsquatch.Player
         public bool Found => OnLine || Left || Right;
 
         /// <summary>The same number for the same crevasse every time, so it creaks once.</summary>
-        public long Id => ((long)Crevasse.Column << 32) ^ (uint)Crevasse.Row;
+        public long Id => ((long)Crevasse.Column << 32) ^ (uint)(Crevasse.Row * GlacierLayout.MostPieces + Crevasse.Piece);
     }
 
     /// <summary>
     /// Looks along the rider's line of travel for open crevasses: dead ahead, or close beside
-    /// the line, within Range metres. Pure: the glacier layout, the rider's position and the way
+    /// the line, within Range metres, or further ahead at speed (RangeAt). Pure: the glacier layout, the rider's position and the way
     /// they are moving are all it needs.
     /// </summary>
     public static class CrevasseAhead
     {
-        /// <summary>How far ahead along the line of travel crevasses are warned about, metres.</summary>
+        /// <summary>How far ahead along the line of travel crevasses are warned about, metres, at an easy pace...</summary>
         public const double Range = 25;
+
+        /// <summary>... and when riding faster this many seconds ahead, up to MostRange (one beside the line within Range as ever).</summary>
+        public const double Notice = 1.25;
+        public const double MostRange = 45;
 
         /// <summary>Half the width of the rider's line: the board plus a little slide.</summary>
         public const double LineHalfWidth = 2.5;
@@ -49,12 +53,15 @@ namespace Shredsquatch.Player
         private const double Step = 1;
         private const double SideStep = 1.5;
 
+        /// <summary>How far ahead a rider at this speed (m/s) is warned: Range, or Notice seconds of riding.</summary>
+        public static double RangeAt(double speed) => Math.Max(Range, Math.Min(MostRange, speed * Notice));
+
         /// <summary>
-        /// Scan the line from (x, z) heading (dirX, dirZ) (any length; +Z when zero). scratch is
-        /// used for the crevasse lookup and cleared first.
+        /// Scan the line from (x, z) heading (dirX, dirZ) (any length; +Z when zero), range metres ahead (RangeAt).
+        /// scratch is used for the crevasse lookup and cleared first.
         /// </summary>
         public static CrevasseWarning Scan(int seed, TerrainFeatureSettings s, double x, double z,
-            double dirX, double dirZ, List<Crevasse> scratch)
+            double dirX, double dirZ, List<Crevasse> scratch, double range = Range)
         {
             var warning = new CrevasseWarning();
             if (scratch == null || !GlacierLayout.Enabled(s)) return warning;
@@ -75,8 +82,8 @@ namespace Shredsquatch.Player
             double rightX = dirZ;
             double rightZ = -dirX;
 
-            double endX = x + dirX * Range;
-            double endZ = z + dirZ * Range;
+            double endX = x + dirX * range;
+            double endZ = z + dirZ * range;
             if (Math.Max(z, endZ) + SideReach < GlacierLayout.StartZ + GlacierLayout.CrevasseInset) return warning;
 
             scratch.Clear();
@@ -85,7 +92,7 @@ namespace Shredsquatch.Player
                 Math.Max(x, endX) + SideReach + 1, Math.Max(z, endZ) + SideReach + 1, scratch);
 
             double nearestBeside = double.MaxValue;
-            int steps = (int)Math.Round(Range / Step);
+            int steps = (int)Math.Round(range / Step);
 
             for (int k = 0; k < scratch.Count; k++)
             {
@@ -114,6 +121,7 @@ namespace Shredsquatch.Player
                         }
                     }
                     if (onLine) break;
+                    if (d > Range) continue;
 
                     for (double o = LineHalfWidth + SideStep; o <= SideReach + 1e-9; o += SideStep)
                     {

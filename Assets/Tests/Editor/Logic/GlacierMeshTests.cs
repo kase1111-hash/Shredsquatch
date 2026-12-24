@@ -288,6 +288,11 @@ namespace Shredsquatch.Tests.Editor
 
                                 Assert.AreEqual(GlacierMesh.IsIce(seed, s, x, z), cell == GlacierCell.Ice,
                                     $"seed {seed} res {resolution} at ({x},{z})");
+                                if (GlacierLayout.OnBridge(seed, s, x, z))
+                                {
+                                    Assert.AreEqual(GlacierCell.Snow, cell, "a bridge over a crevasse is snow");
+                                    continue;
+                                }
                                 if (amount >= 1) Assert.AreEqual(GlacierCell.Ice, cell);
                                 if (amount <= 0) Assert.AreEqual(GlacierCell.Snow, cell);
                             }

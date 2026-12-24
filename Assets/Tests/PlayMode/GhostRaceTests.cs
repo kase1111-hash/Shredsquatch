@@ -1,9 +1,11 @@
 using System.Collections;
+using System.Collections.Generic;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
 using Shredsquatch.Core;
 using Shredsquatch.Modes;
+using Shredsquatch.Terrain;
 using Shredsquatch.UI;
 
 namespace Shredsquatch.Tests.PlayMode
@@ -41,6 +43,7 @@ namespace Shredsquatch.Tests.PlayMode
         private GhostRace _race;
         private GameObject _hudObj;
         private GameObject _wall;
+        private GameObject _snow;
 
         [UnitySetUp]
         public IEnumerator SetUp()
@@ -69,6 +72,7 @@ namespace Shredsquatch.Tests.PlayMode
             Time.timeScale = 1f;
             if (_hudObj != null) Object.Destroy(_hudObj);
             if (_wall != null) Object.Destroy(_wall);     // here, so that a failure does not leave it in the next test's way
+            if (_snow != null) Object.Destroy(_snow);
             Object.Destroy(_race.gameObject);
             Object.Destroy(_manager.gameObject);
             Object.Destroy(_rider);
@@ -391,6 +395,45 @@ namespace Shredsquatch.Tests.PlayMode
             for (int i = 0; i < 10; i++) yield return null;
             Assert.IsTrue(_race.IsShown);
             Assert.AreEqual(at, _race.Position);
+        }
+
+        [UnityTest]
+        public IEnumerator OverEveryKindOfCrevasse_ItGoesAsIfTheIceWereWhole([Values] CrevasseKind kind)
+        {
+            const int seed = 42;
+            yield return Record(4f);
+
+            // The rider stands above a hole that lies wide enough across the slope for the ghost, 3 m or so beside them, to meet it
+            var settings = new TerrainFeatureSettings();
+            var found = new List<Crevasse>();
+            GlacierLayout.CrevassesInRect(seed, settings, -700, GlacierLayout.FieldStart(0), 700, GlacierLayout.FieldEnd(seed, 0), found);
+            Crevasse hole = found.Find(c => c.Kind == kind && c.Piece == 0);
+            Assert.Greater(hole.Width, 0, "seed " + seed + " has a " + kind);
+            hole.TryGetSpan((hole.Top + hole.Bottom) / 2, out int first, out int end);
+            float x = (first + end) * 2f, z = (float)hole.MinZ - 8f;
+
+            _snow = new GameObject("TerrainGenerator");
+            var terrain = _snow.AddComponent<TerrainGenerator>();
+            terrain.SetSeed(seed);
+            _rider.transform.position = new Vector3(x, 0f, z);
+            terrain.SetPlayerReference(_rider.transform);
+            terrain.GenerateInitialChunks();
+            Assert.IsTrue(terrain.TryGetSurfaceHeight(x, z, out float snow));
+            _race.SetTerrain(terrain);
+
+            _rider.transform.position = new Vector3(x, snow, z);
+            _manager.StartRun(GameMode.Ghost);
+            int over = 0;
+            for (int i = 0; i < 210; i++)
+            {
+                yield return null;
+                if (!_race.IsShown) continue;
+                Vector3 at = _race.Position;
+                if (!GlacierLayout.IsCrevasse(seed, settings, at.x, at.z)) continue;
+                over++;
+                Assert.Greater(at.y, terrain.ModelledGroundHeight(at.x, at.z) - 1.6f, "gone down the " + kind + " " + (at.z - hole.MinZ) + " m on");
+            }
+            Assert.Greater(over, 5, "it went over one");
         }
 
         private IEnumerator Record(float seconds)

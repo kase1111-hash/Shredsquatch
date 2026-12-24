@@ -62,6 +62,33 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void NobodyRides_OverACrevasseOfAnyKind_NorAtTheFootOfTheIce()
+        {
+            // The holes at the foot of the field come nearer to the next section than the others: its riders must not wait there
+            var crevasses = new List<Crevasse>();
+            foreach (int seed in new[] { 1, 42, 2026 })
+            {
+                crevasses.Clear();
+                GlacierLayout.CrevassesInRect(seed, new TerrainFeatureSettings(), -600, GlacierLayout.StartZ, 600,
+                    GlacierLayout.StartZ + CourseMap.CycleLength + 1400, crevasses);
+                int kinds = 0, foot = 0;
+                foreach (Crevasse c in crevasses)
+                {
+                    kinds |= 1 << (int)c.Kind;
+                    if (c.Row >= GlacierLayout.FootRow) foot++;
+                    for (double z = c.MinZ; z <= c.MaxZ; z += 4)
+                    {
+                        Assert.IsFalse(NpcZones.TryGetZone(z, out _), c.Kind + " at " + z);
+                        Assert.AreEqual(0, NpcSpawnRules.DesiredCount((float)z), c.Kind + " at " + z);
+                        Assert.IsFalse(Modes.RescuePlan.MayWaitAt(z), "nor lies waiting for the toboggan: " + c.Kind + " at " + z);
+                    }
+                }
+                Assert.AreEqual(31, kinds, "every kind");
+                Assert.Greater(foot, 5);
+            }
+        }
+
+        [Test]
         public void TheTreeLine_IsRiddenClean()
         {
             var trees = new List<TreeLineTree>();

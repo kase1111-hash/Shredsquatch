@@ -3,11 +3,12 @@ using System;
 namespace Shredsquatch.Terrain
 {
     /// <summary>
-    /// One crevasse: a long hole torn in the ice down the fall line, on the course grid of 4 m quads.
-    /// Quad (qa, qb) covers x in [4 qa, 4 qa + 4) and z in [4 qb, 4 qb + 4). Every row of it is open
-    /// from one edge to the other; the edges wander down the slope, and the rows at each end close to
-    /// a single quad, so it runs out like a crack. Each row shares at least a quad with the next.
-    /// On some, one lip stands higher than the other (LipRise, on HighSide).
+    /// One crevasse: a hole torn in the ice, on the course grid of 4 m quads. Quad (qa, qb) covers x in
+    /// [4 qa, 4 qa + 4) and z in [4 qb, 4 qb + 4). Every row of it is open from one edge to the other, and
+    /// each row shares at least a quad with the next. The most common, a slot, runs down the fall line: its
+    /// edges wander, and the rows at each end close to a quad or two, so it runs out like a crack. Some kinds
+    /// (Kind) are torn open in several of these, side by side or one below the other (Piece).
+    /// On some slots, one lip stands higher than the other (LipRise, on HighSide).
     /// </summary>
     public struct Crevasse
     {
@@ -22,10 +23,10 @@ namespace Shredsquatch.Terrain
         private const double ShoulderReach = 16;
 
         public int Column;      // 96 m column of the grid it belongs to
-        public int Row;         // row of the grid it belongs to, counted down every ice field in turn
+        public int Row;         // row of the grid it belongs to, counted down every ice field in turn (GlacierLayout.PiecesOf)
         public int Left;        // the first quad across (x) of any of its rows
         public int Right;       // one past the last quad across of any of its rows
-        public int Width;       // quads across at its widest: 3 to 6 (12 to 24 m)
+        public int Width;       // quads across at its widest: a slot's is 3 to 6 (12 to 24 m), a rung's up to 13
         public int Top;         // first quad down the slope (z)
         public int Bottom;      // one past the last quad down the slope
 
@@ -35,11 +36,18 @@ namespace Shredsquatch.Terrain
         /// <summary>The side the higher lip is on: 1 for the right (+x), -1 for the left, 0 for neither.</summary>
         public int HighSide;
 
+        /// <summary>Which hole of its cell it is: some cells are torn open in several (GlacierLayout.PiecesOf).</summary>
+        public int Piece;
+
+        /// <summary>What it is, or is part of.</summary>
+        public CrevasseKind Kind;
+
         // The open quads of each row, first and end by turns. Shared by every copy of this crevasse: never written to
         private readonly int[] _spans;
 
         /// <summary>spans holds the open quads [first, end) of every row from top down, two numbers a row. It is kept, not copied.</summary>
-        public Crevasse(int column, int row, int top, int[] spans, double lipRise, int highSide)
+        public Crevasse(int column, int row, int top, int[] spans, double lipRise, int highSide,
+            CrevasseKind kind = CrevasseKind.Slot, int piece = 0)
         {
             if (spans == null || spans.Length < 2 || (spans.Length & 1) != 0)
                 throw new ArgumentException("Two numbers for every row, and at least one row.", nameof(spans));
@@ -50,6 +58,8 @@ namespace Shredsquatch.Terrain
             Bottom = top + spans.Length / 2;
             LipRise = lipRise;
             HighSide = highSide;
+            Kind = kind;
+            Piece = piece;
             _spans = spans;
 
             Left = int.MaxValue;

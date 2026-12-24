@@ -100,14 +100,14 @@ namespace Shredsquatch.Terrain
 
         /// <summary>
         /// True when the cell centred on world (x, z) is drawn as ice. Where the ice is full, or
-        /// there is none, that is IceAmount alone. Across the fades at the ends of a field the
-        /// edge is a ragged line: it wanders across the slope in long waves around IceAmount 0.5,
+        /// there is none, that is IceAmount alone, but for the snow of a bridge over a crevasse
+        /// (GlacierLayout.OnBridge). Across the fades at the ends of a field the edge is a ragged line: it wanders across the slope in long waves around IceAmount 0.5,
         /// and is decided quad by quad, so the snow gives way to the ice in bites, not along a ruler.
         /// A creek and the lake have no fade: their cells are ice or they are not.
         /// </summary>
         public static bool IsIce(int seed, TerrainFeatureSettings s, double x, double z)
         {
-            double ice = GlacierLayout.IceAmount(seed, s, x, z);
+            double ice = GlacierLayout.IceUnderfoot(seed, s, x, z);
             if (ice <= 0) return false;
             if (ice >= 1) return true;
             return ice >= EdgeThreshold(seed, x, z);
@@ -170,6 +170,8 @@ namespace Shredsquatch.Terrain
             var crevasses = new List<Crevasse>(8);
             GlacierLayout.CrevassesInRect(seed, s, minX, minZ, maxX, maxZ, crevasses);
 
+            bool bridges = GlacierLayout.CrevassesNear(seed, s, 0.5 * (minZ + maxZ), 0.5 * (maxZ - minZ));
+
             var cells = new GlacierCell[n * n];
             bool any = false;
 
@@ -196,7 +198,7 @@ namespace Shredsquatch.Terrain
                     {
                         cell = GlacierCell.Hole;
                     }
-                    else if (ice >= 1 || (ice > 0 && ice >= EdgeThreshold(seed, x, z)))
+                    else if ((ice >= 1 || (ice > 0 && ice >= EdgeThreshold(seed, x, z))) && !(bridges && GlacierLayout.OnBridge(seed, s, x, z)))
                     {
                         cell = lake && LakeLayout.ThinAt(seed, x, z) ? GlacierCell.Thin : GlacierCell.Ice;
                     }

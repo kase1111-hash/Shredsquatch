@@ -776,7 +776,7 @@ namespace Shredsquatch.Player
 
             TerrainGenerator terrain = FindTerrain();
             if (terrain == null) return 0f;
-            return (float)GlacierLayout.IceAmount(terrain.Seed, terrain.Features, transform.position.x, z);
+            return (float)GlacierLayout.IceUnderfoot(terrain.Seed, terrain.Features, transform.position.x, z);
         }
 
         /// <summary>The terrain is looked for once (and again after a reset if it was missing).</summary>
@@ -1145,6 +1145,20 @@ namespace Shredsquatch.Player
             _travel.x = x / length;
             _travel.y = 0f;
             _travel.z = z / length;
+        }
+
+        /// <summary>
+        /// Off the lip of a gap too short, at this speed, to fall into (CrevasseWatcher): the board is no lower than
+        /// height and comes down at no more than fall m/s, until it is on the snow across it. Nothing on the snow or in a wipeout.
+        /// </summary>
+        public void SkimOver(float height, float fall)
+        {
+            if (_isGrounded || InCrevasse || MovementLocked) return;
+            if (_velocity.y < -fall) _velocity.y = -fall;
+            float up = height - transform.position.y;
+            if (up <= 0f) return;
+            if (_controller != null && _controller.enabled) _controller.Move(new Vector3(0f, up, 0f));
+            else transform.position += new Vector3(0f, up, 0f);
         }
 
         /// <summary>Down between the crevasse walls: gravity and the drift, nothing to hit, until the bottom.</summary>

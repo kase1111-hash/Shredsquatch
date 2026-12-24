@@ -229,10 +229,18 @@ namespace Shredsquatch.Tests.Editor
             {
                 var crevasses = new List<Crevasse>();
                 GlacierLayout.CrevassesInRect(seed, s, -3000, GlacierLayout.StartZ, 3000, GlacierLayout.StartZ + 2700, crevasses);
-                int with = 0;
+                int with = 0, may = 0;
                 foreach (Crevasse c in crevasses)
                 {
                     int count = CrevasseArt.BridgeRows(seed, c, rows);
+
+                    // None in the short kinds: a bowl's own bridge still stands
+                    if (c.Kind == CrevasseKind.Ladder || c.Kind == CrevasseKind.Bowl || c.Piece > 0)
+                    {
+                        Assert.AreEqual(0, count, c.Kind.ToString());
+                        continue;
+                    }
+                    may++;
                     Assert.LessOrEqual(count, 2);
                     if (count > 0) with++;
                     for (int k = 0; k < count; k++)
@@ -242,7 +250,7 @@ namespace Shredsquatch.Tests.Editor
                     }
                     if (count == 2) Assert.GreaterOrEqual(rows[1] - rows[0], 3, "room between the two");
                 }
-                Assert.That(with / (double)crevasses.Count, Is.InRange(0.4, 0.7));
+                Assert.That(with / (double)may, Is.InRange(0.4, 0.7));
             }
         }
 
@@ -263,15 +271,24 @@ namespace Shredsquatch.Tests.Editor
                         if (part == null) continue;
                         foreach (Vec3 v in part.Vertices)
                         {
+                            // Two metres out or more, but on a snow bridge, whose middle is kept clear instead
                             double x = v.X + ox, z = v.Z + oz;
-                            Assert.IsFalse(GlacierLayout.NearCrevasse(seed, s, x, z, 2.0),
-                                $"seed {seed} chunk ({cx},{cz}): a wand at ({x},{z}) within 2 m of a crevasse");
-                            Assert.IsTrue(GlacierLayout.NearCrevasse(seed, s, x, z, 4.9),
+                            double least = GlacierLayout.OnBridge(seed, s, x, z) ? 0.9 : 2.0;
+                            Assert.IsFalse(GlacierLayout.NearCrevasse(seed, s, x, z, least),
+                                $"seed {seed} chunk ({cx},{cz}): a wand at ({x},{z}) within {least} m of a crevasse");
+                            Assert.IsTrue(GlacierLayout.NearCrevasse(seed, s, x, z, 5.3),
                                 $"seed {seed} chunk ({cx},{cz}): a wand at ({x},{z}) far from any crevasse");
                         }
                     }
                 }
             }
+        }
+
+        private static List<CrevasseArt.WandFoot> WandsOf(int seed, TerrainFeatureSettings s, Crevasse c)
+        {
+            var feet = new List<CrevasseArt.WandFoot>();
+            CrevasseArt.WandFeet(c, GlacierLayout.PiecesOf(seed, s, c.Column, c.Row), feet);
+            return feet;
         }
 
         [Test]
@@ -281,34 +298,86 @@ namespace Shredsquatch.Tests.Editor
             foreach (int seed in Seeds)
             {
                 var crevasses = new List<Crevasse>();
-                GlacierLayout.CrevassesInRect(seed, s, -300, GlacierLayout.StartZ, 300, GlacierLayout.StartZ + 2600, crevasses);
+                GlacierLayout.CrevassesInRect(seed, s, -600, GlacierLayout.StartZ, 600, GlacierLayout.StartZ + 2600, crevasses);
                 Assert.Greater(crevasses.Count, 0);
 
                 foreach (Crevasse c in crevasses)
                 {
-                    var xs = new List<double>();
-                    var zs = new List<double>();
-                    CrevasseArt.WandFeet(c, xs, zs);
+                    if (c.Kind != CrevasseKind.Slot && c.Kind != CrevasseKind.Snake) continue;
+                    List<CrevasseArt.WandFoot> feet = WandsOf(seed, s, c);
 
-                    Assert.AreEqual(0, xs.Count % 2);
-                    int perSide = xs.Count / 2;
+                    Assert.AreEqual(0, feet.Count % 2);
+                    int perSide = feet.Count / 2;
                     Assert.GreaterOrEqual(perSide, 2);
-                    for (int k = 0; k < xs.Count; k++)
+                    for (int k = 0; k < feet.Count; k++)
                     {
-                        // Out from the edge beside it, which wanders
+                        // Out from the edge beside it, which wanders: a snake's by up to a quad a row
                         int side = k < perSide ? -1 : 1;
-                        Assert.AreEqual(c.EdgeX(side, zs[k], 2.4) + side * CrevasseArt.WandOffset, xs[k], 1e-9);
-                        Assert.That(c.Distance(xs[k], zs[k]), Is.InRange(CrevasseArt.WandOffset - 1e-9, 4.0));
-                        Assert.GreaterOrEqual(zs[k], c.MinZ);
-                        Assert.LessOrEqual(zs[k], c.MaxZ);
-                        if (k % perSide > 0) Assert.AreEqual(CrevasseArt.WandSpacing, zs[k] - zs[k - 1], 1e-9);
+                        CrevasseArt.WandFoot foot = feet[k];
+                        bool snake = c.Kind == CrevasseKind.Snake;
+                        Assert.AreEqual(c.EdgeX(side, foot.Z, snake ? 3 : 2.4) + side * CrevasseArt.WandOffset, foot.X, 1e-9);
+                        Assert.AreEqual(side, foot.AwayX, "its pennant flies away from the hole");
+                        Assert.AreEqual(0, foot.AwayZ);
+                        Assert.That(c.Distance(foot.X, foot.Z), Is.InRange(CrevasseArt.WandOffset - 1e-9, snake ? 4.3 : 4.0));
+                        Assert.GreaterOrEqual(foot.Z, c.MinZ);
+                        Assert.LessOrEqual(foot.Z, c.MaxZ);
+                        if (k % perSide > 0) Assert.AreEqual(CrevasseArt.WandSpacing, foot.Z - feet[k - 1].Z, 1e-9);
                     }
 
                     // From one end of the slot nearly to the other: none of it unmarked for long
-                    Assert.Less(zs[0] - c.MinZ, CrevasseArt.WandSpacing);
-                    Assert.Less(c.MaxZ - zs[perSide - 1], CrevasseArt.WandSpacing);
+                    Assert.Less(feet[0].Z - c.MinZ, CrevasseArt.WandSpacing);
+                    Assert.Less(c.MaxZ - feet[perSide - 1].Z, CrevasseArt.WandSpacing);
                 }
             }
+        }
+
+        [Test]
+        public void WandFeet_MarkEveryKind_AsARiderComesToIt()
+        {
+            var s = DefaultSettings();
+            int kinds = 0;
+            foreach (int seed in Seeds)
+            {
+                var crevasses = new List<Crevasse>();
+                GlacierLayout.CrevassesInRect(seed, s, -900, GlacierLayout.StartZ, 900, GlacierLayout.StartZ + 2600, crevasses);
+                foreach (Crevasse c in crevasses)
+                {
+                    kinds |= 1 << (int)c.Kind;
+                    Crevasse[] cell = GlacierLayout.PiecesOf(seed, s, c.Column, c.Row);
+                    List<CrevasseArt.WandFoot> feet = WandsOf(seed, s, c);
+                    string where = $"seed {seed}: {c.Kind} {c.Piece} at ({c.MinX}, {c.MinZ})";
+                    int above = 0, bridge = 0;
+                    var across = new List<double> { c.MinX, c.MaxX };
+                    foreach (CrevasseArt.WandFoot foot in feet)
+                    {
+                        // Out from every hole of the cell, on its own or not
+                        bool on = GlacierLayout.OnBridge(seed, s, foot.X, foot.Z) && c.Kind == CrevasseKind.Bowl;
+                        foreach (Crevasse hole in cell)
+                        {
+                            Assert.GreaterOrEqual(hole.Distance(foot.X, foot.Z), on ? CrevasseArt.BridgeWandOffset - 1e-6 : 2.4 - 1e-6, where);
+                        }
+                        Assert.LessOrEqual(c.Distance(foot.X, foot.Z), 4.3, where);
+                        Assert.AreEqual(1, Math.Abs(foot.AwayX) + Math.Abs(foot.AwayZ), where);
+                        if (on) bridge++;
+                        if (foot.Z < c.MinZ + 24) across.Add(foot.X);     // a bowl is round: it opens later out at its side
+                        if (foot.AwayZ == 0) continue;
+                        above++;
+                        Assert.AreEqual(-1, foot.AwayZ, where);
+                        Assert.IsFalse(GlacierLayout.IsCrevasse(seed, s, foot.X, foot.Z - 3), where + ": above it");
+                    }
+
+                    // What lies across the slope has a row of them above it, close enough to be seen as one
+                    bool wide = c.Kind == CrevasseKind.Ladder || c.Kind == CrevasseKind.Bowl;
+                    Assert.AreEqual(wide, above >= 1, where);
+                    if (wide)
+                    {
+                        across.Sort();
+                        for (int k = 1; k < across.Count; k++) Assert.LessOrEqual(across[k] - across[k - 1], CrevasseArt.WandSpacing, where);
+                    }
+                    if (c.Kind == CrevasseKind.Bowl) Assert.GreaterOrEqual(bridge, 5, where + ": the bridge's edge");
+                }
+            }
+            Assert.AreEqual(31, kinds, "every kind");
         }
 
         [Test]
@@ -330,12 +399,9 @@ namespace Shredsquatch.Tests.Editor
                 var feet = new List<(double x, double z)>();
                 foreach (Crevasse c in crevasses)
                 {
-                    var xs = new List<double>();
-                    var zs = new List<double>();
-                    CrevasseArt.WandFeet(c, xs, zs);
-                    for (int k = 0; k < xs.Count; k++)
+                    foreach (CrevasseArt.WandFoot foot in WandsOf(seed, s, c))
                     {
-                        if (xs[k] >= minX && xs[k] < maxX && zs[k] >= minZ && zs[k] < maxZ) feet.Add((xs[k], zs[k]));
+                        if (foot.X >= minX && foot.X < maxX && foot.Z >= minZ && foot.Z < maxZ) feet.Add((foot.X, foot.Z));
                     }
                 }
                 Assert.Greater(feet.Count, 0, $"seed {seed}: no wands in the block");
