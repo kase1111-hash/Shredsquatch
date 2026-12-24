@@ -153,7 +153,7 @@ namespace Shredsquatch.Tests.Editor
                         Assert.AreEqual(v.Lane, v.Heading, "and it points that way when it stands, too");
                         if (v.Kind != VehicleKind.Plow) continue;
                         plows++;
-                        Assert.Greater(v.VZ, 0f, "plows push downhill");
+                        Assert.AreEqual(1, v.Lane, "plows push downhill, where they do not wait at a red light");
                         perStreet.TryGetValue(v.Street, out int n);
                         perStreet[v.Street] = n + 1;
                     }

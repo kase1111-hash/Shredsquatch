@@ -448,6 +448,7 @@ namespace Shredsquatch.Tests.PlayMode
             AddRider(new Vector3(x, snow + 0.05f, z));
             _manager.SetPlayerReference(_rider.transform);
             Transform eye = Make(new GameObject("MainCamera") { tag = "MainCamera" }).AddComponent<Camera>().transform;
+            eye.position = new Vector3(x - 10f, snow + 6f, z - 10f);    // from the start: the lamps look for their crossings now and then
 
             GameObject modes = Make(new GameObject("GameModes"));
             TownTraffic traffic = modes.AddComponent<TownTraffic>();
@@ -460,7 +461,6 @@ namespace Shredsquatch.Tests.PlayMode
             _manager.StartRun(GameMode.Standard);
             yield return null;
             _player.TeleportTo(new Vector3(x, snow + 0.05f, z), Quaternion.identity);
-            eye.position = new Vector3(x - 10f, snow + 6f, z - 10f);
             eye.SetParent(_rider.transform, true);
             yield return null;
             traffic.Sim.Launch(0, 0, 1, VehicleKind.Car, z + 20f, 8f);
@@ -494,7 +494,9 @@ namespace Shredsquatch.Tests.PlayMode
             yield return null;
             Assert.IsTrue(lamps.Renderer.enabled);
             drawn.GetVertices(_vertices);
-            Assert.Less((lamp + delta - _vertices[0]).magnitude, 0.05f, "the crossing is found again where it is now");
+            float nearest = float.MaxValue;     // not always the first: more snow, and with it a farther crossing, may be there by now
+            foreach (Vector3 vertex in _vertices) nearest = Mathf.Min(nearest, (lamp + delta - vertex).magnitude);
+            Assert.Less(nearest, 0.05f, "the crossing is found again where it is now");
             _manager.ResumeGame();
         }
 

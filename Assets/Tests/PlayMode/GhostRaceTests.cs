@@ -403,13 +403,18 @@ namespace Shredsquatch.Tests.PlayMode
             const int seed = 42;
             yield return Record(4f);
 
-            // The rider stands above a hole that lies wide enough across the slope for the ghost, 3 m or so beside them, to meet it
+            // The rider stands above a hole, over the widest it gets in its first 40 m (a snake is somewhere else by its middle),
+            // so that the ghost, 3 m or so beside them, meets it
             var settings = new TerrainFeatureSettings();
             var found = new List<Crevasse>();
             GlacierLayout.CrevassesInRect(seed, settings, -700, GlacierLayout.FieldStart(0), 700, GlacierLayout.FieldEnd(seed, 0), found);
             Crevasse hole = found.Find(c => c.Kind == kind && c.Piece == 0);
             Assert.Greater(hole.Width, 0, "seed " + seed + " has a " + kind);
-            hole.TryGetSpan((hole.Top + hole.Bottom) / 2, out int first, out int end);
+            int first = 0, end = 0;
+            for (int row = hole.Top; row < hole.Bottom && (row - hole.Top) * GlacierLayout.Quad <= 40; row++)
+            {
+                if (hole.TryGetSpan(row, out int left, out int right) && right - left > end - first) { first = left; end = right; }
+            }
             float x = (first + end) * 2f, z = (float)hole.MinZ - 8f;
 
             _snow = new GameObject("TerrainGenerator");

@@ -345,7 +345,7 @@ namespace Shredsquatch.Tests.PlayMode
             TrickParkItem stump = stumps.Find(s => s.Size == snag && s.X > 200 && s.X < 250 && s.Z > Start + 135 && s.Z < Start + 170
                 && !stumps.Exists(o => o.Z < s.Z - 0.1 && o.Z > s.Z - 15.5 && Mathf.Abs((float)(o.X - s.X)) < 1.9f));
             Assert.Greater(stump.Half, 0, "one to ride into");
-            yield return Build(130f, 200f, 1);
+            yield return Build(100f, 200f, 1);
 
             float x = (float)stump.X, z = (float)stump.Z;
             Assert.AreEqual((float)stump.Height, Down(x, z).point.y - Snow(x, z), 0.05f, "it stands there");
@@ -389,7 +389,7 @@ namespace Shredsquatch.Tests.PlayMode
             Assert.IsNotNull(barrel);
 
             yield return Ride(x + 0.6f, z - 10f, 0f, 50f, true);
-            float before = _manager.CurrentRun.CalculateTotalScore();
+            float before = _manager.CurrentRun.TrickScore;
             bool tapped = false;
             for (int i = 0; i < 120 && !barrel.Tapped && !barrel.Over; i++)
             {
@@ -404,7 +404,7 @@ namespace Shredsquatch.Tests.PlayMode
             }
             Assert.AreEqual(hop, barrel.Tapped, "a tap in the air");
             Assert.AreEqual(!hop, barrel.Over, "ridden down on the snow");
-            if (hop) Assert.GreaterOrEqual(_manager.CurrentRun.CalculateTotalScore(), before + BonkBarrel.Points);
+            if (hop) Assert.GreaterOrEqual(_manager.CurrentRun.TrickScore, before + BonkBarrel.Points);
             for (int i = 0; i < 60; i++)
             {
                 yield return null;

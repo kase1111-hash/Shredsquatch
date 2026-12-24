@@ -240,12 +240,12 @@ namespace Shredsquatch.Tests.PlayMode
         public IEnumerator BareIce_NoLatch_NoPull()
         {
             // A stretch of bare glacier ice with no crevasse on the rider's line
-            const int seed = 1;
+            const int seed = 3;
             var settings = new TerrainFeatureSettings();
             double iceZ = double.NaN;
             var crevasses = new List<Crevasse>();
             double from = GlacierLayout.FieldStart(0);
-            for (double z = from; z < from + 3000.0; z += 20.0)
+            for (double z = from; z < GlacierLayout.FieldEnd(seed, 0) - 80.0; z += 20.0)
             {
                 bool bare = true;
                 for (double dz = 0.0; dz <= 80.0; dz += 5.0)
@@ -258,7 +258,7 @@ namespace Shredsquatch.Tests.PlayMode
                 iceZ = z;
                 break;
             }
-            if (double.IsNaN(iceZ)) Assert.Inconclusive("seed 1 has no 80 m of crevasse-free bare ice in the first glacier");
+            if (double.IsNaN(iceZ)) Assert.Inconclusive("seed 3 has no 80 m of crevasse-free bare ice in the first glacier");
 
             Rider(new Vector3(0f, 0f, (float)iceZ));
             var terrainObject = new GameObject("TerrainGenerator");

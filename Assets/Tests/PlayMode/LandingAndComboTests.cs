@@ -237,6 +237,7 @@ namespace Shredsquatch.Tests.PlayMode
             Assert.IsTrue(_tricks.IsRodeo, "E in the air rodeos");
             Assert.IsTrue(_tricks.IsFlipping);
             Release(_keyboard[Key.E], queueEventOnly: true);
+            yield return null;      // a key pressed in the same frame would be sent with E still down
 
             // The stick adds nothing to it
             Press(_keyboard.dKey, queueEventOnly: true);
@@ -248,7 +249,7 @@ namespace Shredsquatch.Tests.PlayMode
 
             Assert.AreEqual(1, _landings, "one landing");
             Assert.AreEqual("Backside Rodeo 360", _trickName);
-            Assert.AreEqual(LandingGrade.Stomp, _landing.Grade, "it finishes upright on a whole half turn");
+            Assert.AreEqual(LandingGrade.Stomp, _landing.Grade, $"it finishes upright on a whole half turn: tilt off by {_landing.TiltError}, yaw by {_landing.YawError}");
             Assert.AreEqual(9500, _trickPoints, "(2000 + 750 a half turn) x 2 as a flip with a spin, x 1.25 + 750");
             Assert.IsFalse(_physics.RidingSwitch, "a whole turn lands as it left");
         }
