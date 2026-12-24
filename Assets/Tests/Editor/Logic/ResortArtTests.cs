@@ -70,6 +70,25 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void ItIsDrawnUpInSmallSteps()
+        {
+            var block = new ResortArt.BlockBuild(new ResortArt.Style(1, true, 2, false, false));
+            for (int before = 0; !block.Done; before = block.Model.TriangleCount)
+            {
+                block.Step();
+                Assert.That(block.Model.TriangleCount - before, Is.InRange(1, 2000), "a step of a block");
+            }
+            (int seed, double x, double z, List<ResortItem> items) = Chunks().First(c => c.items.Count(i => i.Kind == ResortItemKind.Pool) > 4);
+            var props = new ResortArt.PropsBuild(seed, items, x, z, Snow, false);
+            for (int before = 0; !props.Done; before = props.Model.TriangleCount)
+            {
+                props.Step();
+                Assert.Less(props.Model.TriangleCount - before, 1700, "a step of the small things");
+            }
+            Assert.Greater(props.Model.TriangleCount, 2000);
+        }
+
+        [Test]
         public void EverythingIsOnTheOnePicture()
         {
             var models = new List<ArtModel> { ResortArt.BuildSign(0), ResortArt.BuildBlock(new ResortArt.Style(0, true, 1, false, false)), ResortArt.BuildBlock(new ResortArt.Style(2, false, 3, true, true)) };

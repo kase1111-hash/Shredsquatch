@@ -14,33 +14,75 @@ namespace Shredsquatch.Art
         private const float KickHalf = (float)ResortLayout.KickerWidth * 0.5f, KickLong = (float)ResortLayout.KickerLength, KickTall = (float)ResortLayout.KickerHeight, KickToe = 1.5f;
 
         /// <summary>
-        /// All of items but the blocks (BuildBlock), in the space of a chunk whose middle is at course (originX,
-        /// originZ); ground gives the snow's height there at a course x and z.
+        /// All of a chunk's items but the blocks (BlockBuild) on their way, some a frame, in the space of a chunk whose middle is at course
+        /// (originX, originZ); ground gives the snow's height there at a course x and z.
         /// </summary>
+        public sealed class PropsBuild
+        {
+            // A step goes on to the next thing until it has made this many triangles
+            private const int StepTriangles = 700;
+
+            private readonly int _seed;
+            private readonly List<ResortItem> _items;
+            private readonly double _originX, _originZ;
+            private readonly Func<double, double, float> _ground;
+            private readonly bool _light;
+            private int _next;
+
+            public readonly ArtModel Model = new ArtModel { Name = "Resort/Props" };
+
+            public PropsBuild(int seed, List<ResortItem> items, double originX, double originZ, Func<double, double, float> ground, bool light)
+            {
+                _seed = seed;
+                _items = items;
+                _originX = originX;
+                _originZ = originZ;
+                _ground = ground;
+                _light = light;
+            }
+
+            public bool Done => _next >= _items.Count;
+
+            public void Step()
+            {
+                for (int made = 0; made < StepTriangles && !Done;)
+                {
+                    ResortItem o = _items[_next++];
+                    if (o.Kind == ResortItemKind.Street || o.Kind == ResortItemKind.Signal) continue;
+                    var k = new ResortKit(Model.Name);
+                    k.B.Push().Translate((float)(o.X - _originX), _ground(o.X, o.Z), (float)(o.Z - _originZ));
+                    Draw(k, _seed, o, _light);
+                    k.B.Pop();
+                    ArtModel piece = k.Build();
+                    made += piece.TriangleCount;
+                    ResortSheet.Append(Model, piece);
+                }
+            }
+        }
+
+        /// <summary>All of them at once (PropsBuild).</summary>
         public static ArtModel BuildProps(int seed, List<ResortItem> items, double originX, double originZ, Func<double, double, float> ground, bool light)
         {
-            var k = new ResortKit("Resort/Props");
-            for (int i = 0; i < items.Count; i++)
+            var build = new PropsBuild(seed, items, originX, originZ, ground, light);
+            while (!build.Done) build.Step();
+            return build.Model;
+        }
+
+        private static void Draw(ResortKit k, int seed, in ResortItem o, bool light)
+        {
+            switch (o.Kind)
             {
-                ResortItem o = items[i];
-                if (o.Kind == ResortItemKind.Street || o.Kind == ResortItemKind.Signal) continue;
-                k.B.Push().Translate((float)(o.X - originX), ground(o.X, o.Z), (float)(o.Z - originZ));
-                switch (o.Kind)
-                {
-                    case ResortItemKind.Apartments: NameBoards(k, seed, o, ResortLayout.WingSteps, 2); break;
-                    case ResortItemKind.Chalet: NameBoards(k, seed, o, ResortLayout.ChaletShops, 1); break;
-                    case ResortItemKind.Pool: Pool(k, o, light); break;
-                    case ResortItemKind.BathHouse: BathHouse(k, light); break;
-                    case ResortItemKind.FirePit: FirePit(k, light); break;
-                    case ResortItemKind.Tree: Fir(k, o.Look, light); break;
-                    case ResortItemKind.Flags: Flags(k, o, light); break;
-                    case ResortItemKind.Gate: Gate(k, light); break;
-                    case ResortItemKind.Kicker: Kicker(k, light); break;
-                    case ResortItemKind.HandRail: HandRail(k, light); break;
-                }
-                k.B.Pop();
+                case ResortItemKind.Apartments: NameBoards(k, seed, o, ResortLayout.WingSteps, 2); break;
+                case ResortItemKind.Chalet: NameBoards(k, seed, o, ResortLayout.ChaletShops, 1); break;
+                case ResortItemKind.Pool: Pool(k, o, light); break;
+                case ResortItemKind.BathHouse: BathHouse(k, light); break;
+                case ResortItemKind.FirePit: FirePit(k, light); break;
+                case ResortItemKind.Tree: Fir(k, o.Look, light); break;
+                case ResortItemKind.Flags: Flags(k, o, light); break;
+                case ResortItemKind.Gate: Gate(k, light); break;
+                case ResortItemKind.Kicker: Kicker(k, light); break;
+                case ResortItemKind.HandRail: HandRail(k, light); break;
             }
-            return k.Build();
         }
 
         // The names of a house's shops on boards square to the street, to be read from up the hill (and from below it)

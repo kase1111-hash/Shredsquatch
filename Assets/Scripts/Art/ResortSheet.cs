@@ -131,6 +131,17 @@ namespace Shredsquatch.Art
             return folded;
         }
 
+        /// <summary>Puts a folded piece behind what is in to already: for a model built a piece at a time.</summary>
+        public static void Append(ArtModel to, ArtModel piece)
+        {
+            ArtPart from = piece.Parts[0];
+            if (to.Parts.Count == 0) to.Parts.Add(new ArtPart { Name = SheetPart, Color = from.Color, Smoothness = from.Smoothness });
+            ArtPart sheet = to.Parts[0];
+            sheet.Vertices.AddRange(from.Vertices);
+            sheet.Normals.AddRange(from.Normals);
+            sheet.Uvs.AddRange(from.Uvs);
+        }
+
         #endregion
 
         #region Colours

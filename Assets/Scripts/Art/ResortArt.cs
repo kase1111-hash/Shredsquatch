@@ -66,29 +66,59 @@ namespace Shredsquatch.Art
         }
 
         /// <summary>
-        /// One block (ResortItemKind.Street): its origin on the snow in the middle of the boulevard at the top of
-        /// the crossing, +Z down the hill, +X across.
+        /// One block (ResortItemKind.Street) on its way, a step a frame: its origin on the snow in the middle of the boulevard at the
+        /// top of the crossing, +Z down the hill, +X across.
         /// </summary>
+        public sealed class BlockBuild
+        {
+            private const int Steps = 5;
+            private int _step;
+
+            public readonly Style Style;
+            public readonly ArtModel Model;
+
+            public BlockBuild(in Style style)
+            {
+                Style = style;
+                Model = new ArtModel { Name = "Resort/Block" + style.GetHashCode() };
+            }
+
+            public bool Done => _step >= Steps;
+
+            /// <summary>The next piece: the street, then either side's apartments, then its low houses.</summary>
+            public void Step()
+            {
+                if (Done) return;
+                int step = _step++;
+                var k = new ResortKit(Model.Name);
+                if (step == 0)
+                {
+                    Road(k, Style.Light);
+                }
+                else
+                {
+                    int side = (step - 1) / 2;
+                    bool tall = step % 2 == 1;
+                    int look = side == 0 ? Style.Look0 : Style.Look1;
+                    ResortLayout.RowsOf(side == 0 ? Style.High0 : Style.High1, out double house, out double low);
+                    double length = tall ? ResortLayout.HouseLength : ResortLayout.ChaletLength, off = tall ? ResortLayout.CourtD : (ResortLayout.HouseD + ResortLayout.ChaletOuterD) * 0.5;
+                    float z = (float)(ResortLayout.CrossWidth + (tall ? house : low) + length * 0.5);
+                    // The street is on the -x side of each house; the other side of the street is its mirror image
+                    k.B.Push().Scale(side == 0 ? -1f : 1f, 1f, 1f).Translate((float)off, Ground(z), z);
+                    if (tall) Apartments(k, look, Style.Light);
+                    else Chalets(k, look, Style.Light);
+                    k.B.Pop();
+                }
+                ResortSheet.Append(Model, k.Build());
+            }
+        }
+
+        /// <summary>A whole block at once (BlockBuild).</summary>
         public static ArtModel BuildBlock(in Style style)
         {
-            var k = new ResortKit("Resort/Block" + style.GetHashCode());
-            Road(k, style.Light);
-            for (int side = 0; side < 2; side++)
-            {
-                bool high = side == 0 ? style.High0 : style.High1;
-                int look = side == 0 ? style.Look0 : style.Look1;
-                ResortLayout.RowsOf(high, out double house, out double low);
-                // The street is on the -x side of each house; the other side of the street is its mirror image
-                float z = (float)(ResortLayout.CrossWidth + house + ResortLayout.HouseLength * 0.5);
-                k.B.Push().Scale(side == 0 ? -1f : 1f, 1f, 1f).Translate((float)ResortLayout.CourtD, Ground(z), z);
-                Apartments(k, look, style.Light);
-                k.B.Pop();
-                z = (float)(ResortLayout.CrossWidth + low + ResortLayout.ChaletLength * 0.5);
-                k.B.Push().Scale(side == 0 ? -1f : 1f, 1f, 1f).Translate((float)(ResortLayout.HouseD + ResortLayout.ChaletOuterD) * 0.5f, Ground(z), z);
-                Chalets(k, look, style.Light);
-                k.B.Pop();
-            }
-            return k.Build();
+            var build = new BlockBuild(style);
+            while (!build.Done) build.Step();
+            return build.Model;
         }
 
         // The boulevard, the road across, the walk painted over it, the kerbs and the pavements, the bulbs overhead

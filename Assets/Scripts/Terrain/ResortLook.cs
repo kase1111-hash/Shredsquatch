@@ -22,6 +22,7 @@ namespace Shredsquatch.Terrain
         }
 
         private static readonly Dictionary<ResortArt.Style, Block> _blocks = new Dictionary<ResortArt.Style, Block>();
+        private static ResortArt.BlockBuild _build;
         private static Material _material;
         private static Texture2D _colors, _lights;
         private static float _glow = 1f;
@@ -64,12 +65,27 @@ namespace Shredsquatch.Terrain
             if (_material != null) ProceduralRig.SetEmission(_material, Color.white * glow);
         }
 
+        /// <summary>
+        /// Is there a block standing whose mesh this one can share, or is its own drawn up? If not, that goes on a step: call it on the next
+        /// frame again, until Take costs little.
+        /// </summary>
+        public static bool Ready(in ResortArt.Style style)
+        {
+            if (_blocks.TryGetValue(style, out Block block) && block.Mesh != null) return true;
+            if (_build == null || !_build.Style.Equals(style)) _build = new ResortArt.BlockBuild(style);
+            if (_build.Done) return true;
+            _build.Step();
+            return false;
+        }
+
         /// <summary>A block's mesh, built if no block standing has it. Give it back with Release.</summary>
         public static Mesh Take(in ResortArt.Style style)
         {
             if (!_blocks.TryGetValue(style, out Block block) || block.Mesh == null)
             {
-                block = new Block { Mesh = BuildMesh(ResortArt.BuildBlock(style)) };
+                bool drawn = _build != null && _build.Done && _build.Style.Equals(style);
+                block = new Block { Mesh = BuildMesh(drawn ? _build.Model : ResortArt.BuildBlock(style)) };
+                _build = null;
                 _blocks[style] = block;
             }
             block.Users++;
@@ -168,6 +184,7 @@ namespace Shredsquatch.Terrain
         private static void ResetStatics()
         {
             _blocks.Clear();
+            _build = null;
             _material = null;
             _colors = _lights = null;
             _glow = 1f;

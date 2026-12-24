@@ -183,7 +183,7 @@ namespace Shredsquatch.Tests.PlayMode
         }
 
         // A run with the resort's snow round courseZ loaded and the rider on it at (x, courseZ), going down at speed (m/s)
-        private IEnumerator Begin(float x, double courseZ, float speed, int frames = 90)
+        private IEnumerator Begin(float x, double courseZ, float speed, int frames = 160)
         {
             _manager.StartRun(GameMode.Standard, Difficulty.Normal);
             yield return null;
@@ -222,7 +222,7 @@ namespace Shredsquatch.Tests.PlayMode
         [UnityTest]
         public IEnumerator TheResort_IsPutUpAroundTheRider_AndGoesWithItsChunks()
         {
-            yield return Begin(0f, Top + 260, 0f, 150);
+            yield return Begin(0f, Top + 260, 0f, 600);
 
             int blocks = 0, props = 0;
             foreach (ResortPiece piece in Object.FindObjectsByType<ResortPiece>(FindObjectsSortMode.None))

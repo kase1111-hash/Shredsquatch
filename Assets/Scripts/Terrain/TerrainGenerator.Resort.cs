@@ -11,8 +11,8 @@ namespace Shredsquatch.Terrain
     /// with everyone's.
     ///
     /// The chunk's own frame only notes the work. It waits for frames that built no chunk, one piece a frame: first what there is
-    /// to hit and to ride, then a block a frame (most of them share a mesh that is there already), then the chunk's small
-    /// things. Chunks load 2 km ahead and the resort is drawn to 300 m, so only chunks within TownNear of the rider are begun, the
+    /// to hit and to ride, then the blocks (many share a mesh that is there already; another is drawn up over some frames), then the
+    /// chunk's small things. Chunks load 2 km ahead and the resort is drawn to 300 m, so only chunks within TownNear of the rider are begun, the
     /// nearest first.
     /// </summary>
     public partial class TerrainGenerator
@@ -32,6 +32,8 @@ namespace Shredsquatch.Terrain
             public bool Light, Solid;
             /// <summary>The item to look at next for a block.</summary>
             public int Next;
+            /// <summary>The small things, once the blocks stand.</summary>
+            public ResortArt.PropsBuild Props;
         }
 
         partial void Resort_AddChunk(TerrainChunk chunk, Vector2Int coord)
@@ -69,15 +71,20 @@ namespace Shredsquatch.Terrain
             Material material = ResortLook.GetMaterial(PlainMaterial);
             while (work.Next < work.Items.Count)
             {
-                ResortItem item = work.Items[work.Next++];
-                if (item.Kind != ResortItemKind.Street) continue;
-                ResortBlock(work, item, material);
+                ResortItem item = work.Items[work.Next];
+                if (item.Kind != ResortItemKind.Street || ResortBlock(work, item, material)) work.Next++;
+                if (item.Kind == ResortItemKind.Street) return;
+            }
+
+            if (work.Props == null) work.Props = new ResortArt.PropsBuild(_seed, work.Items, work.OriginX, work.OriginZ, work.Ground, work.Light);
+            if (!work.Props.Done)
+            {
+                work.Props.Step();
                 return;
             }
 
             _resortWork.RemoveAt(at);
-            ArtModel props = ResortArt.BuildProps(_seed, work.Items, work.OriginX, work.OriginZ, work.Ground, work.Light);
-            ResortPiece piece = ResortPiece.Own(props, material, work.Chunk.gameObject.layer, work.Light);
+            ResortPiece piece = ResortPiece.Own(work.Props.Model, material, work.Chunk.gameObject.layer, work.Light);
             if (piece != null) work.Chunk.AdoptObject(piece.gameObject, Vector3.zero, Quaternion.identity);
             for (int i = 0; i < work.Items.Count; i++)
             {
@@ -89,17 +96,19 @@ namespace Shredsquatch.Terrain
         }
 
         // One block, its origin on the snow in the middle of the boulevard at the top of the crossing; set by the snow further down
-        // it, because over the first one the slope is still easing off
-        private void ResortBlock(ResortWork work, in ResortItem street, Material material)
+        // it, because over the first one the slope is still easing off. False while it is still being drawn up
+        private bool ResortBlock(ResortWork work, in ResortItem street, Material material)
         {
             const double Down = 60;
             var style = new ResortArt.Style(
                 ResortLayout.LookOf(_seed, street.Cycle, street.Street, -1, street.Block), ResortLayout.ApartmentsFirst(_seed, street.Cycle, street.Street, -1, street.Block),
                 ResortLayout.LookOf(_seed, street.Cycle, street.Street, 1, street.Block), ResortLayout.ApartmentsFirst(_seed, street.Cycle, street.Street, 1, street.Block),
                 work.Light);
+            if (!ResortLook.Ready(style)) return false;
             float y = work.Ground(street.X, street.MinZ + Down) + ResortArt.Slope * (float)Down;
             ResortPiece piece = ResortPiece.Block(style, material, work.Chunk.gameObject.layer);
             work.Chunk.AdoptObject(piece.gameObject, new Vector3((float)(street.X - work.OriginX), y, (float)(street.MinZ - work.OriginZ)), Quaternion.identity);
+            return true;
         }
 
         // The chunk to go on with: the one that is begun, else the nearest to the rider within TownNear; -1 for none
