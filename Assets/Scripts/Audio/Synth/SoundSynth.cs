@@ -152,6 +152,7 @@ namespace Shredsquatch.Audio.Synth
                 case SoundId.IceCrack: return IceCrack(ref rng);
                 case SoundId.IceBreak: return IceBreak(ref rng);
                 case SoundId.WaterBob: return WaterBob(ref rng);
+                case SoundId.SpringSplash: return SpringSplash(ref rng);
 
                 case SoundId.WindLoop: return WindLoop(ref rng);
                 case SoundId.SnowLoop: return SnowLoop(ref rng);

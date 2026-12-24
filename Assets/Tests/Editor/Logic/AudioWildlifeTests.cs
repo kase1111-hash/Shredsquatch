@@ -96,10 +96,11 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual((int)SoundId.GoalHorn + 1, (int)SoundId.StoneClack);
             Assert.AreEqual((int)SoundId.StonePush + 1, (int)SoundId.BikeBell);
             Assert.AreEqual((int)SoundId.BikeClatter + 1, (int)SoundId.BeltOn);
-            // The rabbits' two are the last one-shots before the loops
             Assert.AreEqual((int)SoundId.BeltOn + 1, (int)SoundId.RabbitThump);
             Assert.AreEqual((int)SoundId.RabbitThump + 1, (int)SoundId.RabbitDash);
-            Assert.AreEqual((int)SoundId.RabbitDash + 1, (int)SoundId.WindLoop);
+            // The hot springs' splash is the last one-shot before the loops
+            Assert.AreEqual((int)SoundId.RabbitDash + 1, (int)SoundId.SpringSplash);
+            Assert.AreEqual((int)SoundId.SpringSplash + 1, (int)SoundId.WindLoop);
         }
 
         // ------------------------------------------------------------------ the news -> sound table

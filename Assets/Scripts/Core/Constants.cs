@@ -202,6 +202,7 @@ namespace Shredsquatch.Core
             public const int Balloon = 100;
             public const int WarningSign = 150;
             public const int InfoSign = 200;
+            public const int FoldingSign = 150;     // the resort's little ones: there are many
             public const int Snowman = 250;
             public const int ChristmasTree = 300;   // its lights go out
             public const int SasquatchStun = 500;   // only when the stun takes (not while immune)

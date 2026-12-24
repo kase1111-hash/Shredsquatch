@@ -36,6 +36,8 @@ namespace Shredsquatch.Tests.Editor
         public void TheAppendedSlots_HaveTheirValues()
         {
             Assert.AreEqual(2, (int)SpeedSource.Stomp);
+            Assert.AreEqual(3, (int)SpeedSource.Tow);
+            Assert.AreEqual(4, (int)SpeedSource.Water);
             Assert.AreEqual(22, (int)AchievementId.EscapeArtist);
             Assert.AreEqual(23, (int)AchievementId.SlalomAce);
             Assert.AreEqual(5, (int)CourseSection.Town);

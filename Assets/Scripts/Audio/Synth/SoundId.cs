@@ -156,6 +156,9 @@ namespace Shredsquatch.Audio.Synth
         RabbitThump,        // a hind foot drumming twice on the snow: it has heard the board
         RabbitDash,         // little feet scurrying off
 
+        // The resort's hot springs
+        SpringSplash,       // a board into knee-deep water: a slap, a sheet of water and its drops
+
         // Loops (seamless)
         WindLoop,
         SnowLoop,
