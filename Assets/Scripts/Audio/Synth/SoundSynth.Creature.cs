@@ -1,3 +1,5 @@
+using System;
+
 namespace Shredsquatch.Audio.Synth
 {
     // The Sasquatch's voice: a crude source-filter model of a very large throat.
@@ -125,6 +127,82 @@ namespace Shredsquatch.Audio.Synth
             Punch(sound, 2f);
             AddReverb(sound, 0.8f, 3000f, 0.16f);
             return Finish(sound, 0.98f, 0.15f);
+        }
+
+        // Something crisp and hard giving way between the teeth: higher and drier than the board's knock
+        private static readonly ModeSet Splinter = new ModeSet(
+            new[] { 1f, 1.83f, 3.17f, 4.6f },
+            new[] { 1f, 0.8f, 0.55f, 0.35f },
+            new[] { 1f, 0.75f, 0.5f, 0.35f });
+
+        /// <summary>
+        /// The Sasquatch at its meal (CatchMeal says when it bites and how hard). A bite is a handful
+        /// of sharp snaps, never two alike, on a crunch that breaks up as it dies; between the bites
+        /// there is next to nothing, so it can be taken neither for breath nor for steps in the snow.
+        /// </summary>
+        private static float[] SasquatchMunch(ref Rng rng)
+        {
+            var sound = new float[Samples(CatchMeal.Seconds)];
+
+            for (int i = 0; i < CatchMeal.BiteCount; i++)
+            {
+                MealBite bite = CatchMeal.Bite(i);
+
+                // The teeth meeting
+                float[] jaws = Tone(0.09f, 210f, 95f, 0.014f, Pure);
+                Perc(jaws, 0.001f, 0.02f);
+                Mix(sound, jaws, bite.At, 0.4f * bite.Force);
+
+                // The snaps: the first with the teeth, the rest tumbling after it at no even step
+                float at = 0f;
+                int snaps = 2 + (int)(4.99f * bite.Crack);
+                for (int s = 0; s < snaps; s++)
+                {
+                    float level = bite.Crack * (s == 0 ? 1f : rng.Range(0.35f, 0.8f)) * (1f - 0.5f * s / snaps);
+
+                    float[] snap = NoiseBand(0.012f, ref rng, Pass.High, 2600f, 2600f, 0.8f);
+                    Perc(snap, 0.0002f, rng.Range(0.0012f, 0.003f));
+                    Mix(sound, snap, bite.At + at, 1.5f * level);
+
+                    float[] ring = Modes(0.05f, rng.Range(720f, 1500f), rng.Range(0.006f, 0.013f), Splinter);
+                    Mix(sound, ring, bite.At + at, 0.9f * level);
+
+                    at += rng.Range(0.009f, 0.036f);
+                }
+
+                // The crunch: grains thinning out as it is ground down
+                float length = 0.11f + 0.1f * bite.Crunch;
+                float[] crunch = NoiseBand(length, ref rng, Pass.Band, 3200f, 1500f, 0.7f);
+                Granulate(crunch, ref rng, 190f, 0.0035f);
+                Perc(crunch, 0.002f, length * 0.38f);
+                Mix(sound, crunch, bite.At + 0.004f, 1.1f * bite.Crunch);
+
+                // And ground between the teeth: bits of every size, thick at first and then fewer. Each
+                // is a crack of its own, with quiet between them: a smooth hiss here would be a breath
+                float chew = 0.17f + 0.25f * bite.Crunch;
+                int bits = 10 + (int)(24f * bite.Crunch);
+                for (int b = 0; b < bits; b++)
+                {
+                    float when = rng.NextFloat();
+                    when = 0.02f + chew * when * MathF.Sqrt(when);
+                    float hz = rng.Range(1000f, 3600f);
+                    float[] bit = NoiseBand(0.016f, ref rng, Pass.Band, hz, hz * 0.7f, 1.1f);
+                    Perc(bit, 0.0005f, rng.Range(0.002f, 0.0045f));
+                    Mix(sound, bit, bite.At + when, rng.Range(0.35f, 1f) * (1f - 0.5f * when / chew) * (0.45f + 0.55f * bite.Crunch));
+                }
+            }
+
+            // A last few crumbs, and then it is over
+            float crumb = CatchMeal.Bite(CatchMeal.BiteCount - 1).At + 0.31f;
+            for (int i = 0; i < 4; i++)
+            {
+                float[] tick = Modes(0.03f, rng.Range(1500f, 2600f), 0.004f, Splinter);
+                Mix(sound, tick, crumb, 0.13f - 0.025f * i);
+                crumb += rng.Range(0.03f, 0.07f);
+            }
+
+            Punch(sound, 2.6f);
+            return Finish(sound, 0.85f, 0.06f);
         }
 
         // Dazed: a slack, confused groan that wanders down, with little of the growl's rattle

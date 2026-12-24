@@ -98,10 +98,15 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual((int)SoundId.BikeClatter + 1, (int)SoundId.BeltOn);
             Assert.AreEqual((int)SoundId.BeltOn + 1, (int)SoundId.RabbitThump);
             Assert.AreEqual((int)SoundId.RabbitThump + 1, (int)SoundId.RabbitDash);
-            // The plants' rustle and the hot springs' splash are the last one-shots before the loops
+            // Then the plants' rustle and the hot springs' splash
             Assert.AreEqual((int)SoundId.RabbitDash + 1, (int)SoundId.PlantRustle);
             Assert.AreEqual((int)SoundId.PlantRustle + 1, (int)SoundId.SpringSplash);
-            Assert.AreEqual((int)SoundId.SpringSplash + 1, (int)SoundId.WindLoop);
+            // The Sasquatch's meal, the jingle, the splat and the slip are the last one-shots before the loops
+            Assert.AreEqual((int)SoundId.SpringSplash + 1, (int)SoundId.SasquatchMunch);
+            Assert.AreEqual((int)SoundId.SasquatchMunch + 1, (int)SoundId.SecretJingle);
+            Assert.AreEqual((int)SoundId.SecretJingle + 1, (int)SoundId.BananaSplat);
+            Assert.AreEqual((int)SoundId.BananaSplat + 1, (int)SoundId.PeelSlip);
+            Assert.AreEqual((int)SoundId.PeelSlip + 1, (int)SoundId.WindLoop);
         }
 
         // ------------------------------------------------------------------ the news -> sound table

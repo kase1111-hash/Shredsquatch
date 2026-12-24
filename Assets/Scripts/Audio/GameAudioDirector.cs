@@ -99,6 +99,7 @@ namespace Shredsquatch.Audio
 
         // The howl is heard this far over on the side the wind comes from
         private const float StormPan = 0.5f;
+        private bool _mealIsOn;         // the Sasquatch has caught the rider and eats before the sting
         private GameState _lastState = GameState.MainMenu;
         private bool _subscribed;
 
@@ -666,6 +667,8 @@ namespace Shredsquatch.Audio
         private void ResetRun()
         {
             CancelInvoke(nameof(PlayGameOverSting));
+            CancelInvoke(nameof(PlayMeal));
+            _mealIsOn = false;
 
             _coinStreak = 0;
             _lastCoinTime = -10f;
@@ -711,8 +714,8 @@ namespace Shredsquatch.Audio
             // The credits have music of their own
             if (reason == RunEndReason.Coffee) return;
 
-            // Let the catch roar ring before the sting
-            if (reason == RunEndReason.Caught) Invoke(nameof(PlayGameOverSting), 1.1f);
+            // After the Sasquatch has eaten; without one there is only the end of the run to wait out
+            if (reason == RunEndReason.Caught) Invoke(nameof(PlayGameOverSting), _mealIsOn ? CatchMeal.StingAt : 1.1f);
             else PlayGameOverSting();
         }
 
@@ -942,7 +945,31 @@ namespace Shredsquatch.Audio
             _mood.SasquatchDazed(Time.time, _sasquatch.DistanceToPlayer);
         }
 
-        private void HandleSasquatchCatch() => Play(SoundId.SasquatchCatch);
+        /// <summary>
+        /// The rider is caught: its roar, then its meal, then (HandleGameOver) the sting, one after the
+        /// other, and then silence.
+        /// </summary>
+        private void HandleSasquatchCatch()
+        {
+            Play(SoundId.SasquatchCatch);
+
+            // A snarl begun a moment before would run on under the roar
+            if (_sasquatchVoice != null) _sasquatchVoice.Stop();
+
+            _mealIsOn = true;
+            Invoke(nameof(PlayMeal), CatchMeal.StartsAt);
+        }
+
+        private void PlayMeal()
+        {
+            // The player may already have hit "ride again"
+            GameManager gm = GameManager.Instance;
+            if (gm == null || gm.CurrentState != GameState.GameOver) return;
+
+            // On the channel for one long sound at a time, which never repeats and which a new run cuts
+            AudioManager audio = AudioManager.Instance;
+            if (audio != null) audio.PlayMoment(SoundId.SasquatchMunch, 0.95f);
+        }
 
         #endregion
     }

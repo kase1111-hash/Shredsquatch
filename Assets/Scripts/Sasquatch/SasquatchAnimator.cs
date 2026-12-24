@@ -399,7 +399,7 @@ namespace Shredsquatch.Sasquatch
 
         private void HandleCatch()
         {
-            _gait.Lunge();
+            _gait.Munch();
         }
 
         /// <summary>

@@ -230,7 +230,7 @@ namespace Shredsquatch.Sasquatch
                 case GameState.GameOver:
                     // Caught or not, it stops where it stands behind the results
                     _isActive = false;
-                    if (_proximityAudio != null && _proximityAudio.isPlaying) _proximityAudio.Pause();
+                    Hush();
                     break;
 
                 case GameState.Paused:
@@ -264,10 +264,27 @@ namespace Shredsquatch.Sasquatch
 
             // A catch comes first: a catch at the escape frame ends the run, and pays nothing
             if (_isActive) UpdateCycle(dt);
-            if (_isActive) UpdateStuck(dt, transform.position.z - startZ);
+            if (!_isActive) return;     // nothing may start its breath again: no later frame would stop it
+
+            UpdateStuck(dt, transform.position.z - startZ);
             UpdateVisuals();
             UpdateRepellent();
             _stun.Tick(Time.deltaTime);
+        }
+
+        /// <summary>The hunt is over: no more breath, and no more snow thrown up behind it.</summary>
+        private void Hush()
+        {
+            if (_proximityAudio != null)
+            {
+                _proximityAudio.volume = 0f;
+                _proximityAudio.Stop();
+            }
+            if (_snowTrail != null)
+            {
+                var emission = _snowTrail.emission;
+                emission.enabled = false;
+            }
         }
 
         private void CheckSpawnCondition(float distanceKm)
@@ -384,11 +401,7 @@ namespace Shredsquatch.Sasquatch
             _velocity = Vector3.zero;
             _currentSpeed = 0f;
             _currentDistance = float.MaxValue;   // nowhere near while it is gone
-            if (_proximityAudio != null)
-            {
-                _proximityAudio.volume = 0f;
-                if (_proximityAudio.isPlaying) _proximityAudio.Pause();
-            }
+            Hush();
             gameObject.SetActive(false);
         }
 
@@ -564,6 +577,7 @@ namespace Shredsquatch.Sasquatch
         private void CatchPlayer()
         {
             _isActive = false;
+            _isRepelled = false;    // nothing counts it down any more: it would swat at its head for good
 
             // Play catch animation/sound
             if (_animator != null)
@@ -714,6 +728,7 @@ namespace Shredsquatch.Sasquatch
             _lodge = new LodgeVisit(_tuning);
             _stun = new StunWindow(_tuning.StunRest);
             _currentDistance = float.MaxValue;   // nowhere near, until it spawns again
+            Hush();
             gameObject.SetActive(false);
         }
 

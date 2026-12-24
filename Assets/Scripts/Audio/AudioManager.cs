@@ -135,6 +135,7 @@ namespace Shredsquatch.Audio
             }
             CreateSources();
             CourseOrigin.Shifted += HandleShifted;
+            SecretCode.Changed += PrepareSecretClips;
         }
 
         // The world moved: a sound with a place in it goes with that place
@@ -157,6 +158,7 @@ namespace Shredsquatch.Audio
         private void OnDestroy()
         {
             CourseOrigin.Shifted -= HandleShifted;
+            SecretCode.Changed -= PrepareSecretClips;
             GameSettings.Changed -= ApplyVolumes;
             if (Instance == this) Instance = null;
 
@@ -253,11 +255,11 @@ namespace Shredsquatch.Audio
 
             // Every one-shot but the town's, which wait for the rider to reach the town
             // (PrepareTownClips), so a phone that never gets there never pays for them; and the
-            // frozen lake's likewise (PrepareLakeClips)
+            // frozen lake's likewise (PrepareLakeClips); nor SecretCode's (PrepareSecretClips)
             for (int i = 0; i < SoundSynth.Count; i++)
             {
                 var id = (SoundId)i;
-                if (SoundSynth.IsLoop(id) || TownSounds.IsTownClip(id) || LakeSounds.IsLakeClip(id) || LakeLifeSounds.IsLakeLifeClip(id)) continue;
+                if (SoundSynth.IsLoop(id) || TownSounds.IsTownClip(id) || LakeSounds.IsLakeClip(id) || LakeLifeSounds.IsLakeLifeClip(id) || SecretSounds.IsSecretClip(id)) continue;
                 EnsureClip(id);
                 if (OverBudget(watch))
                 {
@@ -413,6 +415,26 @@ namespace Shredsquatch.Audio
                 if (!LakeLifeSounds.IsLakeLifeClip((SoundId)i)) continue;
                 EnsureClip((SoundId)i);
                 yield return null;
+            }
+        }
+
+        // SecretCode has come on: its clips, one a frame. The jingle is asked for at once and made on the spot
+        private void PrepareSecretClips()
+        {
+            if (_preparedSecrets || !SecretCode.On || !isActiveAndEnabled) return;
+            _preparedSecrets = true;
+            StartCoroutine(GenerateSecretClips());
+        }
+
+        private bool _preparedSecrets;
+
+        private IEnumerator GenerateSecretClips()
+        {
+            for (int i = 0; i < SoundSynth.Count; i++)
+            {
+                if (!SecretSounds.IsSecretClip((SoundId)i)) continue;
+                yield return null;
+                EnsureClip((SoundId)i);
             }
         }
 

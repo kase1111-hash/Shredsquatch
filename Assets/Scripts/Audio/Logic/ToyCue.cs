@@ -27,6 +27,8 @@ namespace Shredsquatch.Audio
         IceCrack,           // ... it cracks round the board
         IceBreak,           // ... and gives way: into the water
         WaterBob,           // the rider bobbing in it
-        SpringSplash        // a board through the water of a hot spring
+        SpringSplash,       // a board through the water of a hot spring
+        BananaSplat,        // a banana bursts on anything
+        PeelSlip            // somebody's feet go from under them on a peel
     }
 }
