@@ -29,6 +29,12 @@ namespace Shredsquatch.Toys
         /// <summary>Not on the first instant: whoever it bounced off is not on it yet.</summary>
         public const float LiesAfter = 0.25f;
 
+        /// <summary>
+        /// And not under the rider until this many seconds after it landed. A light throw that misses comes down on their own
+        /// way and is under the board at once; a full one is far enough out to be seen and steered round.
+        /// </summary>
+        public const float RiderAfter = 1.2f;
+
         /// <summary>Seconds it takes to pop up, to shrink away and to fly off.</summary>
         public const float PopSeconds = 0.18f, ShrinkSeconds = 0.35f, FlySeconds = 0.9f;
 

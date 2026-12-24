@@ -71,7 +71,7 @@ namespace Shredsquatch.Tests.PlayMode
         {
             yield return Riding(60f);
             SecretCode.Set(hastened);
-            Drop(9f);
+            Drop(27f);
             Assert.AreEqual(1, _peels.Lying);
 
             yield return Until(() => _crash.IsDown, 2f);
@@ -90,10 +90,22 @@ namespace Shredsquatch.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator OverOneThatOnlyJustLanded_TheRiderRidesOn()
+        {
+            yield return Riding(60f);
+            Drop(9f);
+            float peelZ = Lying().z;
+            yield return Until(() => _rider.transform.position.z > peelZ + 2f, 2f);
+            Assert.Greater(_rider.transform.position.z, peelZ, "over it");
+            Assert.IsFalse(_crash.IsDown, "a light throw that misses is no trap for whoever threw it");
+            Assert.AreEqual(1, _peels.Lying, "it lies there for the next one");
+        }
+
+        [UnityTest]
         public IEnumerator InTheAir_ThePeelIsCleared()
         {
             yield return Riding(60f);
-            Drop(10f);
+            Drop(27f);
             float peelZ = Lying().z;
 
             // A hop's worth of height from just before it until past it

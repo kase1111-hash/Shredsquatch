@@ -339,7 +339,7 @@ namespace Shredsquatch.Toys
             player = false;
 
             _playing = playing;
-            if (playing && _crash != null && _physics != null && _physics.IsGrounded)
+            if (playing && _crash != null && _physics != null && _physics.IsGrounded && _pile.AgeOf(i) >= PeelRules.RiderAfter)
             {
                 Vector3 a = _last - _at, b = rider - _at;
                 if (PeelRules.Crossed(a.x, a.y, a.z, b.x, b.y, b.z, PeelRules.RiderHalf))
