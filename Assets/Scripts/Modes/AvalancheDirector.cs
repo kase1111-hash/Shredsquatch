@@ -154,9 +154,9 @@ namespace Shredsquatch.Modes
             if (gm.CurrentState != GameState.Playing) return;
             _active = true;
 
-            // In a building, and for a moment after: none is sent, and those on their way are gone
+            // In a building or a narrow tunnel, and for a moment after: none is sent, and those on their way are gone
             // (they know nothing of walls and would roll straight through the halls)
-            if (_indoors.Step(IndoorZone.Current != null, Time.deltaTime))
+            if (_indoors.Step(IndoorZone.Current != null || IndoorZone.Sheltered, Time.deltaTime))
             {
                 _sim.Clear();
                 _bodies.Clear();

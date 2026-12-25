@@ -107,7 +107,10 @@ namespace Shredsquatch.Tracks
             return true;
         }
 
-        /// <summary>The loose snow at a place in the world: none under a roof or where no snow is loaded, or on the glacier's bare ice.</summary>
+        /// <summary>
+        /// The loose snow at a place in the world: none in a building or where no snow is loaded, or on the glacier's bare ice. A
+        /// tunnel's floor is the mountain's own snow, and its dust has the tunnel's light (EnvironmentController.SnowLightNow).
+        /// </summary>
         public static DustSurface SurfaceAt(Vector3 at)
         {
             SnowTrackSystem tracks = SnowTrackSystem.Instance;

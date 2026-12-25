@@ -36,6 +36,7 @@ namespace Shredsquatch.Modes
 
         private RockfallSim _sim;
         private RollingRockBodies _bodies;
+        private readonly IndoorHold _sheltered = new IndoorHold(1f);
         private readonly Collider[] _solids = new Collider[8];
         private float _lastImpact = -10f;
         private bool _oddTurn;
@@ -105,6 +106,7 @@ namespace Shredsquatch.Modes
         private void HandleRunStarted()
         {
             _terrainSought = false;
+            _sheltered.Reset();
             _bodies.Clear();
             SetDifficulty();
             if (_sim != null) _sim.Reset();
@@ -162,6 +164,15 @@ namespace Shredsquatch.Modes
             // Paused or on the results screen: leave the rocks where they are
             if (gm.CurrentState != GameState.Playing) return;
             _active = true;
+
+            // In a tunnel, and for a moment after: none break loose, and those on their way are gone (they would
+            // roll straight through its walls)
+            if (_sheltered.Step(IndoorZone.Sheltered, Time.deltaTime))
+            {
+                _sim.Clear();
+                _bodies.Clear();
+                return;
+            }
 
             Vector3 riderPosition = _rider.position;
             Vector3 velocity = _physics.Velocity;

@@ -172,6 +172,21 @@ namespace Shredsquatch.Modes
             _nextGroup = 1;
         }
 
+        /// <summary>
+        /// The rider is in a tunnel: every rock out is gone, with nothing to pay and nothing to warn of, and the clock of the next
+        /// group stands still until Step is called again.
+        /// </summary>
+        public void Clear()
+        {
+            _boulders.Clear();
+            _groups.Clear();
+            _events.Clear();
+            _spawned.Clear();
+            _spawnedGroups.Clear();
+            _landed.Clear();
+            Warning = default;
+        }
+
         /// <summary>Groups of extra rocks more than the cycle's own number, but of at most most: for the groups still to come. Reset keeps it.</summary>
         public void SetGroupSize(int most, int extra = 0)
         {

@@ -20,7 +20,15 @@ namespace Shredsquatch.Player
         /// <summary>...and from this far over it out on the mountain, where nothing is overhead.</summary>
         public const float ProbeOutdoors = 30f;
 
+        /// <summary>A tunnel's mouth is seen this far ahead of the rider (m): the lens comes down to its roof on the way there...</summary>
+        public const float MouthAhead = 12f;
+        /// <summary>...with this much more room over it for every metre still to go.</summary>
+        public const float MouthSlack = 0.35f;
+        /// <summary>m/s the lens comes up again once the roof is behind it.</summary>
+        public const float RiseSpeed = 4f;
+
         private float _since = HoldSeconds;
+        private float _duck;            // m the lens is held under the height it would have in the open
 
         /// <summary>The eyes' view is forced: the rider is (or has just been) under a low roof.</summary>
         public bool Forced { get; private set; }
@@ -40,6 +48,18 @@ namespace Shredsquatch.Player
         {
             Forced = false;
             _since = HoldSeconds;
+            _duck = 0f;
+        }
+
+        /// <summary>
+        /// One frame of a lens that wants to be at a height, under a ceiling (+infinity for none): at once under it, and gently
+        /// up again when it is gone. snap: the view was cut to somewhere else.
+        /// </summary>
+        public float Duck(float want, float ceilingY, bool snap, float dt)
+        {
+            float need = Math.Max(0f, want - (ceilingY - UnderRoof));
+            _duck = snap || need >= _duck ? need : Math.Max(need, _duck - RiseSpeed * Math.Max(0f, dt));
+            return want - _duck;
         }
 
         /// <summary>A lens height kept under a ceiling (+infinity for none).</summary>

@@ -360,7 +360,8 @@ namespace Shredsquatch.Player
         /// move them to the nearest open snow downhill or beside them (OpenSnow.TryFind: the gully floor in
         /// the couloir, a clear line in the tree line), facing straight downhill. Failing that, to the last
         /// open snow ridden over, then the last safe position. In a building, or on a deck that pulls like snow
-        /// (a roof, wherever it is), to that floor instead (StandIndoors). True when the rider was moved.
+        /// (a roof, wherever it is), to that floor instead (StandIndoors), and in a tunnel to the tunnel's own floor
+        /// (StandInTunnel). True when the rider was moved.
         /// </summary>
         public bool StandOnOpenSnow() => StandOnOpenSnow(false);
 
@@ -368,7 +369,9 @@ namespace Shredsquatch.Player
         private bool StandOnOpenSnow(bool held)
         {
             if (_physics == null || _physics.InCrevasse) return false;
-            if (IndoorZone.Current != null || OnSignedFloor) return StandIndoors();
+            if (IndoorZone.Current != null) return StandIndoors();
+            if (InTunnel && StandInTunnel(out bool moved)) return moved;
+            if (OnSignedFloor) return StandIndoors();
 
             Vector3 at = transform.position;
             TerrainGenerator terrain = _physics.Terrain;
@@ -383,6 +386,7 @@ namespace Shredsquatch.Player
                 RelocateTo(feet, 0f);
                 return true;
             }
+            if (IndoorZone.Over(at + Vector3.up * IndoorWatcher.BodyMiddle) != null && StandInTunnel(out moved)) return moved;
             if (held && SnowAhead.TryFind(_physics, transform, _overlap, _trees, radius, skin, 0f, out feet))
             {
                 RelocateTo(feet, 0f);
@@ -430,12 +434,40 @@ namespace Shredsquatch.Player
             return false;
         }
 
+        // In a tunnel just now (looked up afresh: the rider may have been put here this frame)
+        private bool InTunnel => IndoorZone.InTunnel(transform.position);
+
+        /// <summary>
+        /// StandOnOpenSnow in a tunnel, or under the house whose passage they fell in: up where they are on its clear floor,
+        /// else on the nearest clear bit of it, else on the next one ahead. False when there is none at all: then as
+        /// out on the mountain.
+        /// </summary>
+        private bool StandInTunnel(out bool moved)
+        {
+            moved = false;
+            bool onFloor = OnSignedFloor || (_physics.IsGrounded && _physics.GroundIsTerrain
+                && _physics.GroundNormal.y >= RiderRelocation.MinSnowUp);
+            if (onFloor && IndoorFloor.IsClear(transform.position, transform, _overlap)) return true;
+
+            float radius = _controller != null ? _controller.radius : RiderRelocation.BodyRadius;
+            float skin = _controller != null ? _controller.skinWidth : 0.08f;
+            if (IndoorFloor.TryFind(_physics, transform.position, transform, _overlap, radius, skin, onFloor ? MostCarried : AnyDistance, false, out Vector3 feet, true)
+                || (!onFloor && IndoorFloor.TryFindAhead(_physics, transform, _overlap, radius, skin, 0f, out feet, true)))
+            {
+                RelocateTo(feet, 0f);
+                moved = true;
+                return true;
+            }
+            return onFloor;
+        }
+
         /// <summary>
         /// Feet on open snow near from: from itself when it is open, else the nearest open snow downhill
         /// or beside it (OpenSnow.TryFind: the couloir's floor, a clear line in the tree line, off the
         /// town's traffic lanes; never uphill). False when nothing within 20 m is open. A wipeout's slide
         /// is steered to end here (CrashHandler). In a building only its own floor counts, on this side of its
-        /// walls (IndoorFloor).
+        /// walls (IndoorFloor); in a tunnel its own, or the snow past its end; and on a deck over one, the near side of
+        /// any hole (IndoorFloor.SlideEnd).
         /// </summary>
         public bool TryFindOpenSnow(Vector3 from, out Vector3 feet)
         {
@@ -449,8 +481,16 @@ namespace Shredsquatch.Player
                 return IndoorFloor.TryFind(_physics, from, transform, _overlap, radius, skin, AnyDistance, false, out feet)
                     || IndoorFloor.TryFind(_physics, transform.position, transform, _overlap, radius, skin, AnyDistance, false, out feet);
             }
+            Vector3 end = IndoorFloor.SlideEnd(transform.position, from, _physics.GroundMask, out bool cut);
+            if ((InTunnel || IndoorZone.InTunnel(end)) && TryFindInTunnel(end, radius, skin, out feet)) return true;
+            if (cut) from = end;
             if (OnSignedFloor && IndoorFloor.TryFind(_physics, from, transform, _overlap, radius, skin, MostCarried, false, out feet))
                 return true;
+            if (cut)
+            {
+                feet = end + Vector3.up * RiderRelocation.Lift;
+                return true;
+            }
             if (OpenSnow.TrySnowAt(from.x, from.z, from.y, _physics.GroundMask, out RaycastHit hit)
                 && OpenSnow.IsOpen(_physics.Terrain, hit.point, transform, _overlap, _trees, true))
             {
@@ -460,9 +500,29 @@ namespace Shredsquatch.Player
             return OpenSnow.TryFind(_physics, from, transform, _overlap, _trees, radius, skin, out feet);
         }
 
+        // The part of TryFindOpenSnow for a rider in a tunnel, or one who slides into it: from on the ground there. False when no
+        // floor will do
+        private bool TryFindInTunnel(Vector3 from, float radius, float skin, out Vector3 feet)
+        {
+            feet = from;
+            Vector3 here = transform.position;
+            TerrainGenerator terrain = _physics.Terrain;
+            bool ends = IndoorZone.InTunnel(from);
+
+            // Out at the far end: on the open snow there
+            if (!ends && OpenSnow.TrySnowAt(from.x, from.z, from.y, _physics.GroundMask, out RaycastHit hit)
+                && OpenSnow.IsOpen(terrain, hit.point, transform, _overlap, _trees, true) && !IndoorFloor.WallBetween(here, hit.point))
+            {
+                feet = IndoorFloor.Feet(hit, radius, skin);
+                return true;
+            }
+            return IndoorFloor.TryFind(_physics, from, transform, _overlap, radius, skin, AnyDistance, false, out feet, true)
+                || (InTunnel && IndoorFloor.TryFind(_physics, here, transform, _overlap, radius, skin, AnyDistance, false, out feet, true));
+        }
+
         /// <summary>
         /// Where a run that is kept should be ridden on from (world): the last open snow ridden over. Where there
-        /// is none for a long way (down the middle of the town's street), the snow the rider is on now: open snow
+        /// is none for a long way (down the middle of the town's street, on the river's ice), where the rider is now: open snow
         /// is looked for near it when it comes to that. False when there is neither.
         /// </summary>
         public bool TryPlaceToRideOnFrom(out Vector3 at)
@@ -470,7 +530,7 @@ namespace Shredsquatch.Player
             at = _lastOpenSnow;
             Vector3 here = transform.position;
             if (_hasOpenSnow && here.z - _lastOpenSnow.z < LongWithoutOpenSnow) return true;
-            if (_physics == null || !_physics.IsGrounded || !_physics.GroundIsTerrain || _physics.InCrevasse) return _hasOpenSnow;
+            if (_physics == null || !_physics.IsGrounded || !(_physics.GroundIsTerrain || OnSignedFloor) || _physics.InCrevasse) return _hasOpenSnow;
             if (IndoorZone.Current != null || (_crashHandler != null && _crashHandler.IsDown)) return _hasOpenSnow;
             at = here;
             return true;
@@ -554,7 +614,7 @@ namespace Shredsquatch.Player
         /// <summary>
         /// The watchdog on the mountain (OutdoorRescue): the board shows speed or pushes on something and the
         /// rider gets nowhere, whatever it is that holds them. They are put on open snow a little further down
-        /// (SnowAhead), or on the deck they are on past what stands on it. Never back up the mountain.
+        /// (SnowAhead), or on the deck or in the tunnel they are in past what stands there. Never back up the mountain.
         /// </summary>
         private void CheckHeldOutdoors()
         {
@@ -571,7 +631,8 @@ namespace Shredsquatch.Player
             float skin = _controller != null ? _controller.skinWidth : 0.08f;
             float atLeast = _outdoorRescue.Again ? OutdoorRescue.FurtherMetres : 0f;
             Vector3 feet = at;
-            bool found = OnSignedFloor && IndoorFloor.TryFindAhead(_physics, transform, _overlap, radius, skin, atLeast, out feet);
+            bool tunnel = InTunnel;
+            bool found = (tunnel || OnSignedFloor) && IndoorFloor.TryFindAhead(_physics, transform, _overlap, radius, skin, atLeast, out feet, tunnel);
             if (!found && !SnowAhead.TryFind(_physics, transform, _overlap, _trees, radius, skin, atLeast, out feet))
             {
                 _outdoorRescue.TryLater();

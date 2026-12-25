@@ -120,7 +120,7 @@ namespace Shredsquatch.Rendering
                     _slid = FogWispRules.Slid(_slid, Time.deltaTime, wind);
                 }
 
-                bool roofed = IndoorZone.Current != null && IndoorZone.Current.Kind != IndoorKind.OpenAir;
+                bool roofed = IndoorZone.Overhead != null && IndoorZone.Overhead.Kind != IndoorKind.OpenAir;
                 _open = Mathf.MoveTowards(_open, roofed ? 0f : 1f, Time.deltaTime / RoofedOver);
                 float km = sky != null && sky.DayKm.HasValue ? sky.DayKm.Value : gm != null && gm.CurrentState != GameState.MainMenu ? gm.CurrentRun.Distance : 0f;
                 float amount = _open * FogWispRules.Hour(km) * (1f - storm);

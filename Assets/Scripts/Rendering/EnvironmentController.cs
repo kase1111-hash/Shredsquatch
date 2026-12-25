@@ -1,5 +1,6 @@
 using UnityEngine;
 using Shredsquatch.Core;
+using Shredsquatch.Player;
 using Shredsquatch.UI;
 
 namespace Shredsquatch.Rendering
@@ -9,7 +10,8 @@ namespace Shredsquatch.Rendering
     /// ambient light, the fog and the sky as the rider descends, switches on the headlamp at
     /// night, and has snow falling (Snowfall, a blizzard in Storm mode). The day
     /// repeats every DayCycle.DayKm; each part of it is announced once, the first time the
-    /// rider gets there in a run. The sky's backdrop and the headlamp follow the slope's grade.
+    /// rider gets there in a run. In a tunnel it is dimmer, in the tunnel's own colour (TunnelShade).
+    /// The sky's backdrop and the headlamp follow the slope's grade.
     /// </summary>
     public class EnvironmentController : MonoBehaviour
     {
@@ -64,6 +66,7 @@ namespace Shredsquatch.Rendering
         private SkyState _applied;
         private bool _hasApplied;
         private float _appliedStorm;
+        private readonly TunnelShade _tunnel = new TunnelShade();
         private bool _announcePhases;
 
         // The slope the sky's backdrop lies on and the slope the headlamp is aimed at (metres
@@ -97,6 +100,9 @@ namespace Shredsquatch.Rendering
         /// <summary>How much of a storm the sky shows right now, 0-1.</summary>
         public float StormShare => _appliedStorm;
 
+        /// <summary>How far the light has gone over to that of the tunnel the rider is in (TunnelShadeRules), 0 (outside) to 1.</summary>
+        public float TunnelDepth => _tunnel.Depth;
+
         /// <summary>How bright the headlamp burns, 0 (off) to 1, and where it points.</summary>
         public float HeadlampShare => _headlamp != null && _headlamp.enabled ? _applied.Night : 0f;
         public Vector3 HeadlampForward => _headlamp != null ? _headlamp.transform.forward : Vector3.forward;
@@ -111,7 +117,7 @@ namespace Shredsquatch.Rendering
             Shade = new Color(0.4f, 0.45f, 0.55f, 1f)
         };
 
-        /// <summary>How far the rider can see right now, in metres (after storm and night).</summary>
+        /// <summary>How far the rider can see out on the mountain right now, in metres (after storm and night; a tunnel's own haze is not in it).</summary>
         public float Visibility => _hasApplied ? _applied.Visibility : SkyModel.DawnVisibility;
 
         private void Awake()
@@ -218,11 +224,20 @@ namespace Shredsquatch.Rendering
 
             // Unscaled: the sky keeps settling behind the pause and title screens
             float k = _snapSky ? 1f : 1f - Mathf.Exp(-_blendSpeed * Time.unscaledDeltaTime);
+            StepTunnel(_snapSky);
             _snapSky = false;
             FollowTheSlope(k);
             Apply(target, storm, k);
 
             AnnouncePhaseChanges();
+        }
+
+        // The film has a day of its own and its rider is nobody's: no tunnel there
+        private void StepTunnel(bool snap)
+        {
+            IndoorZone over = DayKm.HasValue ? null : IndoorZone.Overhead;
+            _tunnel.Step(over != null ? over.Under : UnderKind.None, over != null ? over.Shade : 0f,
+                Mathf.Min(Time.unscaledDeltaTime, 0.1f), snap);
         }
 
         /// <summary>The sky the model asks for right now, and how stormy it is (0-1).</summary>
@@ -336,11 +351,26 @@ namespace Shredsquatch.Rendering
             equator = Color.Lerp(equator, equator * 0.85f, _appliedStorm);
             ground = Color.Lerp(ground, ground * 0.85f, _appliedStorm);
 
+            // In a tunnel all of that is pulled down to its own light. The sky keeps the hour's: it is seen through the
+            // mouths and through the holes in the ice, bright
+            float depth = _tunnel.Depth;
+            Color haze = horizon;
+            float sight = _applied.Visibility;
+            if (depth > 0f)
+            {
+                ref readonly TunnelLook look = ref _tunnel.Look;
+                ambient = ToColor(TunnelShadeRules.Ambient(FromColor(ambient), look, depth));
+                equator = ToColor(TunnelShadeRules.Ambient(FromColor(equator), look, depth));
+                ground = ToColor(TunnelShadeRules.Ambient(FromColor(ground), look, depth));
+                haze = ToColor(TunnelShadeRules.Haze(FromColor(horizon), look, depth));
+                sight = TunnelShadeRules.Sight(sight, look, depth);
+            }
+
             if (_sun != null)
             {
                 _sun.transform.rotation = Quaternion.Euler(_applied.LightElevation, _applied.LightAzimuth, 0f);
                 _sun.color = ToColor(_applied.LightColor);
-                _sun.intensity = _applied.LightIntensity * Mathf.Lerp(1f, 0.55f, _appliedStorm);
+                _sun.intensity = _applied.LightIntensity * Mathf.Lerp(1f, 0.55f, _appliedStorm) * TunnelShadeRules.Left(_tunnel.Look.Sun, depth);
             }
 
             ApplyAmbient(ambient, equator, ground);
@@ -351,12 +381,12 @@ namespace Shredsquatch.Rendering
 
             if (_driveFog)
             {
-                RenderSettings.fogColor = horizon;
-                RenderSettings.fogDensity = SkyModel.FogDensity(_applied.Visibility);
+                RenderSettings.fogColor = haze;
+                RenderSettings.fogDensity = SkyModel.FogDensity(sight);
 
                 // In case the scene is switched to linear fog later
-                RenderSettings.fogStartDistance = _applied.Visibility * 0.3f;
-                RenderSettings.fogEndDistance = _applied.Visibility * 2f;
+                RenderSettings.fogStartDistance = sight * 0.3f;
+                RenderSettings.fogEndDistance = sight * 2f;
             }
 
             if (_camera != null)
@@ -367,7 +397,7 @@ namespace Shredsquatch.Rendering
             if (_sky != null)
             {
                 // The sky meets the land in the fog's own colour, storm and all
-                var fog = new SkyColor(horizon.r, horizon.g, horizon.b);
+                SkyColor fog = FromColor(horizon);
                 _sky.Blow(Time.deltaTime, WindX);
                 _sky.Show(SkyDome.Overcast(_applied, fog, _appliedStorm), 1f - _appliedStorm, _appliedGrade);
             }
@@ -375,7 +405,8 @@ namespace Shredsquatch.Rendering
             // The scene's default reflection is its daytime sky. Left at full strength the snow
             // keeps a daylight-blue sheen at grazing angles at night and in a storm
             RenderSettings.reflectionIntensity =
-                Mathf.Lerp(DayReflections, NightReflections, _applied.Night) * Mathf.Lerp(1f, 0.5f, _appliedStorm);
+                Mathf.Lerp(DayReflections, NightReflections, _applied.Night) * Mathf.Lerp(1f, 0.5f, _appliedStorm)
+                * TunnelShadeRules.Left(_tunnel.Look.Sheen, depth);
 
             if (_headlamp != null)
             {
@@ -459,6 +490,8 @@ namespace Shredsquatch.Rendering
         {
             return new Color(c.R, c.G, c.B, 1f);
         }
+
+        private static SkyColor FromColor(Color c) => new SkyColor(c.r, c.g, c.b);
 
         private void BuildHeadlamp()
         {

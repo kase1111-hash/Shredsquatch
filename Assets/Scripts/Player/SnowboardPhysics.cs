@@ -647,6 +647,7 @@ namespace Shredsquatch.Player
 
             // A cliff's face is a wall, not ground (boxes, decks and ramps are whatever angle they are)
             if (hitSnow && CrestPop.TooSteep(hit.normal.y) && hit.collider.GetComponent<TerrainChunk>() != null) hitSnow = false;
+            if (hitSnow && hit.normal.y < WallRules.SoftUp && SoftWall.Is(hit.collider)) hitSnow = false;
 
             bool grounded = false;
             if (hitSnow)
@@ -1487,6 +1488,24 @@ namespace Shredsquatch.Player
 
             float heading = Mathf.DeltaAngle(0f, transform.eulerAngles.y);
             TurnAlongFace(heading, n, WallRules.Turn(heading, n.x, n.z, open.x, open.z, Time.deltaTime));
+        }
+
+        /// <summary>
+        /// The rider meets a soft wall (SoftWall): on the snow the nose swings round to run along it, as along any wall, and
+        /// the board keeps its speed; in the air the flight banks along it (WallRules.Bank) and a rise ends under it. normal:
+        /// the wall's, toward the rider. open: as SlideAlongWall. Nothing in a wipeout.
+        /// </summary>
+        public void SlideAlongSoftWall(Vector3 normal, Vector3 open)
+        {
+            if (MovementLocked) return;
+            if (_isGrounded)
+            {
+                if (normal.y > -WallRules.FaceUp) SlideAlongWall(normal, open);
+                return;
+            }
+            float rise = _velocity.y;
+            if (WallRules.Bank(ref _velocity.x, ref _velocity.y, ref _velocity.z, normal.x, normal.y, normal.z)
+                && normal.y < 0f && rise > 0f && _velocity.y <= 0f) _launchFall = 0f;
         }
 
         /// <summary>

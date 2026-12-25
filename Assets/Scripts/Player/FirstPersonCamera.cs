@@ -740,8 +740,8 @@ namespace Shredsquatch.Player
 
             Vector3 position = anchor + direction * Mathf.Min(_boomLength, length);
 
-            float ceiling = CeilingOver(position, anchor.y, out bool indoors);
-            position.y = IndoorView.UnderCeiling(position.y, ceiling);
+            float ceiling = CeilingOver(position, anchor, out bool indoors, out float want);
+            position.y = _indoorView.Duck(position.y, want, _chaseSnap, dt);
 
             float top = IndoorView.ProbeTop(Mathf.Max(position.y, anchor.y), indoors, ceiling);
             Vector3 probe = new Vector3(position.x, top, position.z);
@@ -757,15 +757,44 @@ namespace Shredsquatch.Player
 
         /// <summary>
         /// The lowest ceiling the lens must stay under: the one over the rider, and the one over the lens
-        /// itself, which trails a few metres behind through a doorway. +infinity under the open sky.
+        /// itself, which trails a few metres behind through a doorway. +infinity under the open sky. In a tunnel, which
+        /// falls with the slope, only the piece the lens is in counts. want: the ceiling the view is to be under
+        /// of its own accord, the same or lower: a tunnel's the lens has yet to come into, and a mouth ahead of
+        /// the rider, so the view comes down to it on the way.
         /// </summary>
-        private static float CeilingOver(Vector3 lens, float chestY, out bool indoors)
+        private float CeilingOver(Vector3 lens, Vector3 chest, out bool indoors, out float want)
         {
             IndoorZone rider = IndoorZone.Overhead;
-            IndoorZone behind = IndoorZone.Over(new Vector3(lens.x, chestY, lens.z));
-            indoors = rider != null || behind != null;
-            float ceiling = rider != null ? rider.RoofOver : float.PositiveInfinity;
-            return behind != null ? Mathf.Min(ceiling, behind.RoofOver) : ceiling;
+            bool tunnel = rider != null && rider.Under != UnderKind.None;
+            IndoorZone behind = IndoorZone.Over(new Vector3(lens.x, chest.y, lens.z));
+
+            // Up a steep slope the floor under the lens may be higher than the rider's chest: right under the roof it is not
+            float yaw = _chaseYaw * Mathf.Deg2Rad, slope = Mathf.Tan(Mathf.Clamp(_chaseSlope, -60f, 60f) * Mathf.Deg2Rad);
+            bool known = !float.IsNaN(yaw) && !float.IsNaN(slope);
+            Vector3 way = known ? new Vector3(Mathf.Sin(yaw), 0f, Mathf.Cos(yaw)) : Vector3.forward;
+            if (behind == null && (tunnel || known))
+            {
+                float y = tunnel ? rider.RoofAt(lens) - 1f : chest.y - Vector3.Dot(lens - chest, way) * slope;
+                behind = IndoorZone.Over(new Vector3(lens.x, y, lens.z));
+                if (behind != null && behind.Under == UnderKind.None) behind = null;
+            }
+
+            indoors = behind != null || (rider != null && !tunnel);
+            float ceiling = behind != null ? behind.RoofAt(lens) : float.PositiveInfinity;
+            if (rider != null && !(tunnel && (behind == null || behind.Under != UnderKind.None))) ceiling = Mathf.Min(ceiling, rider.RoofAt(lens));
+            want = ceiling;
+            if (tunnel && behind == null) want = rider.RoofAt(lens);
+            if (rider != null || !known) return ceiling;
+
+            for (int i = 1; i <= 3; i++)
+            {
+                float ahead = IndoorView.MouthAhead * i / 3f;
+                IndoorZone mouth = IndoorZone.Over(chest + (way + Vector3.down * slope) * ahead);
+                if (mouth == null || mouth.Under == UnderKind.None) continue;
+                want = Mathf.Min(want, mouth.RoofAt(lens) + IndoorView.MouthSlack * Mathf.Min(mouth.Ahead(chest, way), ahead));
+                break;
+            }
+            return ceiling;
         }
 
         /// <summary>
@@ -879,7 +908,7 @@ namespace Shredsquatch.Player
             Vector3 position = Vector3.Lerp(RootPosition() + _blendFromPosition, targetPosition, t);
 
             // The way in or out of a view must not pass through a ceiling either
-            position.y = IndoorView.UnderCeiling(position.y, CeilingOver(position, RootPosition().y + ChaseAnchorHeight, out _));
+            position.y = IndoorView.UnderCeiling(position.y, CeilingOver(position, RootPosition() + Vector3.up * ChaseAnchorHeight, out _, out _));
             _cameraTransform.SetPositionAndRotation(position,
                 Quaternion.Slerp(_blendFromRotation, targetRotation, t));
         }

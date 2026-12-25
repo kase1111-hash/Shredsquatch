@@ -158,6 +158,70 @@ namespace Shredsquatch.Tests.Editor
             Assert.That(WallRules.Turn(10f, -1f, 0f, 0f, 0f, 0f), Is.EqualTo(0f));
             Assert.That(WallRules.Turn(10f, float.NaN, 0f, 0f, 0f, Dt), Is.EqualTo(0f));
             Assert.That(WallRules.Into(1f, 1f, float.NaN, 0f), Is.EqualTo(0f));
+
+            float vx = 10f, vy = 0f, vz = 10f;
+            Assert.That(WallRules.Bank(ref vx, ref vy, ref vz, 0f, 0f, 0f), Is.False);
+            Assert.That(WallRules.Bank(ref vx, ref vy, ref vz, float.NaN, 0f, 1f), Is.False);
+            Assert.That(vx, Is.EqualTo(10f));
+        }
+
+        [Test]
+        public void AWallMayAskForLessThanTheRide()
+        {
+            Assert.That(WallRules.Limit(40f, 0f), Is.EqualTo(40f), "nothing set: the ride's own");
+            Assert.That(WallRules.Limit(40f, 25f), Is.EqualTo(25f));
+            Assert.That(WallRules.Limit(20f, 25f), Is.EqualTo(20f), "never kinder than the ride");
+        }
+
+        [Test]
+        public void AFlightBanksAlongASoftWall_AndLosesNoSpeed()
+        {
+            // Every way into every wall of a tube, from upright to leaning well over, from the left and the right and down it
+            for (int turn = 0; turn < 360; turn += 15)
+            foreach (float lean in new[] { -0.8f, -0.4f, 0f, 0.4f, 0.65f })
+            for (int heading = -90; heading <= 90; heading += 15)
+            foreach (float rise in new[] { -12f, 0f, 9f })
+            {
+                double a = turn * Math.PI / 180.0, h = heading * Math.PI / 180.0;
+                float flat = (float)Math.Sqrt(1f - lean * lean);
+                float nx = flat * (float)Math.Sin(a), nz = flat * (float)Math.Cos(a);
+                float vx = 30f * (float)Math.Sin(h), vy = rise, vz = 30f * (float)Math.Cos(h);
+                float into = -(vx * nx + vy * lean + vz * nz);
+                if (Math.Abs(into) < 1e-3f) continue;       // along it, to the last digit
+                string at = $"wall {turn}, lean {lean}, heading {heading}, rise {rise}";
+                bool banked = WallRules.Bank(ref vx, ref vy, ref vz, nx, lean, nz);
+                Assert.That(banked, Is.EqualTo(into > 0f), at);
+                if (!banked) continue;
+
+                Assert.That(Math.Sqrt(vx * vx + vz * vz), Is.InRange(29.99, 30.1), at + ": no speed lost or won");
+                Assert.That(vy, Is.LessThanOrEqualTo(Math.Max(0f, rise) + 1e-3f), at + ": never thrown up");
+                float left = lean < -0.6f ? vx * nx + vy * lean + vz * nz : vx * nx + vz * nz;
+                Assert.That(left > -1e-3f || vy <= -13.99f, Is.True, at + ": none of it into the wall");
+            }
+        }
+
+        [Test]
+        public void SquareIntoASoftWall_IsDownTheMountain_AndAVaultLeavesTheWayAsItIs()
+        {
+            // Across the slope into a wall that runs down it
+            float vx = 25f, vy = 2f, vz = -0.5f;
+            Assert.That(WallRules.Bank(ref vx, ref vy, ref vz, -1f, 0f, 0f), Is.True);
+            Assert.That(vz, Is.GreaterThan(24f), "never back up the mountain for so little");
+
+            vx = 3f;
+            vy = 8f;
+            vz = 28f;
+            Assert.That(WallRules.Bank(ref vx, ref vy, ref vz, 0f, -1f, 0f), Is.True);
+            Assert.That(vy, Is.EqualTo(0f).Within(1e-3f));
+            Assert.That(vx, Is.EqualTo(3f));
+            Assert.That(vz, Is.EqualTo(28f));
+
+            // The vault of a tunnel down a slope of 0.42: along under it, and no turn to the side
+            vy = 2f;
+            Assert.That(WallRules.Bank(ref vx, ref vy, ref vz, 0f, -1f, -0.42f), Is.True);
+            Assert.That(vy, Is.EqualTo(-0.42f * 28f).Within(1e-2f));
+            Assert.That(vx, Is.EqualTo(3f));
+            Assert.That(vz, Is.EqualTo(28f));
         }
 
         // The speed into a wall on the right, riding degrees into it

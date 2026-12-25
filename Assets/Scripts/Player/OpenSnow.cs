@@ -67,6 +67,9 @@ namespace Shredsquatch.Player
                 }
             }
 
+            // Snow with a tunnel's roof over it is seen from above only through a hole: nobody out in the open is put down there
+            if (onFloorOnly && IndoorZone.Tunnel == UnderKind.None && IndoorZone.InTunnel(snow)) return false;
+
             Vector3 centre = snow + Vector3.up * RiderRelocation.ProbeHeight;
             int count = Physics.OverlapSphereNonAlloc(centre, RiderRelocation.Reach, buffer, SolidMask, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < count; i++)

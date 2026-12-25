@@ -388,6 +388,24 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void InATunnel_NoRockIsLeft_AndTheRockfallGoesOnAfterIt()
+        {
+            var sim = new RockfallSim(42, CourseSeed);
+            float z = (float)(CouloirStart + 20);
+            float x = (float)CourseMap.GullyCentreX(CourseSeed, 0, 0, z);
+            sim.Launch(x, z + 10f, 0f, 12f, 1.0f);
+            sim.Step(Dt, new AvalancheRider { X = x, Z = z, Speed = RiderSpeed, Vulnerable = true });
+            Assert.AreEqual(1, sim.Boulders.Count);
+
+            sim.Clear();
+            Assert.AreEqual(0, sim.Boulders.Count);
+            Assert.AreEqual(0, sim.Groups.Count);
+            Assert.AreEqual(0, sim.Events.Count);
+            Assert.IsFalse(sim.Warning.Any);
+            Assert.Greater(RideGully(sim, 0).Spawns.Count, 0, "rocks fall again once the rider is out");
+        }
+
+        [Test]
         public void TheSameSeeds_GiveTheSameRockfall()
         {
             Ride a = RideGully(new RockfallSim(7, CourseSeed), 0);
