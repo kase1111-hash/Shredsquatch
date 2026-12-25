@@ -230,6 +230,12 @@ namespace Shredsquatch.Tests.PlayMode
             Assert.IsNotNull(rock, "TerrainGenerator.Couloir_Continue");
             for (int i = 0; i < 2000 && (bool)rock.Invoke(terrain, null); i++) { }
             for (int i = 0; i < 40; i++) step.Invoke(terrain, null);
+            // The scene's chunk prefab is on the ground's layer; one made without it is not
+            foreach (TerrainChunk chunk in Object.FindObjectsByType<TerrainChunk>(FindObjectsSortMode.None)) 
+            {
+                foreach (Transform part in chunk.transform) if (part.name == "SnowTunnelLid") part.gameObject.layer = Ground;
+                chunk.gameObject.layer = Ground;
+            }
             Physics.SyncTransforms();
 
             const int Solid = (1 << 0) | (1 << 10);
@@ -248,10 +254,22 @@ namespace Shredsquatch.Tests.PlayMode
             // From above there is the ridge as it ever was, and whoever asks for the mountain finds the floor
             float cut = (float)SnowTunnelThrough.CutAt(42, terrain.Features, x, middle), low = terrain.GroundHeightAt(x, middle);
             Assert.Greater(cut, 10f);
-            var above = new Vector3(x, low + cut + 5f, middle);
-            Assert.IsTrue(Physics.Raycast(above, Vector3.down, out RaycastHit ridge, 40f, 1 << Ground, QueryTriggerInteraction.Ignore));
-            Assert.AreEqual(low + cut, ridge.point.y, 1.5f, "the snow of the ridge");
-            Assert.IsNull(ridge.collider.GetComponent<TerrainChunk>(), "the tunnel's lid");
+            var above = new Vector3(x, low + cut + 12f, middle);
+            // The rock may stand higher still
+            RaycastHit ridge = default;
+            foreach (RaycastHit hit in Physics.RaycastAll(above, Vector3.down, 60f, 1 << Ground, QueryTriggerInteraction.Ignore))
+                if (hit.collider.name == "SnowTunnelLid") ridge = hit;
+            Assert.IsNotNull(ridge.collider, "the tunnel's lid");
+            // Between the corners of the snow's square there: a ridge is steep, and a square of it is 4 m
+            float least = float.MaxValue, most = float.MinValue;
+            for (int corner = 0; corner < 4; corner++)
+            {
+                float gx = 4f * (Mathf.Floor(x / 4f) + (corner & 1)), gz = 4f * (Mathf.Floor(middle / 4f) + (corner >> 1));
+                float whole = terrain.GroundHeightAt(gx, gz) + (float)SnowTunnelThrough.CutAt(42, terrain.Features, gx, gz);
+                least = Mathf.Min(least, whole);
+                most = Mathf.Max(most, whole);
+            }
+            Assert.That(ridge.point.y, Is.InRange(least - 0.3f, most + 0.3f), "the snow of the ridge");
         }
 
         #region Rig

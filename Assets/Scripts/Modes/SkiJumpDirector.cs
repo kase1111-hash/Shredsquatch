@@ -10,6 +10,7 @@ namespace Shredsquatch.Modes
     /// <summary>
     /// Follows the rider over the ski jumps of the cliffs (SkiJumpLayout) and writes their board: the metres while they fly, then
     /// what the jump paid and what it was (SkiJumpLog, SkiJumpWords), as TrickController scored it. It gives no points itself.
+    /// Their tracks are ice: it brings a board in them up to a jumper's speed (SkiJumpLayout.TracksPush), but not one that brakes, and it keeps to them.
     /// On "GameModes", in every mode, and on the title's slope, where the board invites. A fault costs the board, never the run.
     /// </summary>
     public sealed class SkiJumpDirector : MonoBehaviour
@@ -24,6 +25,7 @@ namespace Shredsquatch.Modes
         private readonly SkiJumpLog _log = new SkiJumpLog();
         private Transform _rider;
         private SnowboardPhysics _physics;
+        private PlayerInput _input;
         private TrickController _tricks;
         private TerrainGenerator _terrain;
         private GameManager _manager;
@@ -43,6 +45,7 @@ namespace Shredsquatch.Modes
             if (_tricks != null) _tricks.OnTrickScored -= HandleTrick;
             _rider = player != null ? player.transform : null;
             _physics = player != null ? player.GetComponent<SnowboardPhysics>() : null;
+            _input = player != null ? player.GetComponent<PlayerInput>() : null;
             _tricks = player != null ? player.GetComponent<TrickController>() : null;
             if (_tricks != null) _tricks.OnTrickScored += HandleTrick;
         }
@@ -93,7 +96,13 @@ namespace Shredsquatch.Modes
             double z = CourseOrigin.CourseZ(at.z);
             if (SkiJumpLayout.TryNear(_terrain.Seed, _terrain.Features, at.x, z, out SkiJumpPlace place))
             {
-                _log.Step(in place, at.x, z, _physics != null && _physics.IsGrounded, Time.deltaTime);
+                bool grounded = _physics != null && _physics.IsGrounded;
+                _log.Step(in place, at.x, z, grounded, Time.deltaTime);
+                if (!grounded || !SkiJumpLayout.InTracks(in place, at.x, z)) return;
+                _physics.HoldTrack();
+                if (_input == null || _input.IsBraking || _physics.CurrentSpeed < 1f) return;
+                double push = SkiJumpLayout.TracksPush(in place, at.x, z, _physics.CurrentSpeed, Time.deltaTime);
+                if (push > 0) _physics.ApplyBoost((float)push);
             }
             else
             {

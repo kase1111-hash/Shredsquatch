@@ -179,6 +179,33 @@ namespace Shredsquatch.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator TheTracks_BringASlowBoardUpToAJumpersSpeed_AndItFliesFar()
+        {
+            yield return Build();
+            SnowboardPhysics physics = MakeRider(_place.GateZ + 4, 50f, out _);
+            var director = Make("SkiJumpDirector").AddComponent<SkiJumpDirector>();
+            director.SetTerrain(_terrain);
+            director.SetPlayer(physics.gameObject);
+
+            float atEdge = 0f, landed = float.NaN;
+            bool flew = false;
+            for (int i = 0; i < 1200 && float.IsNaN(landed); i++)
+            {
+                yield return null;
+                float past = physics.transform.position.z - (float)_place.LipZ;
+                if (past < 0f)
+                {
+                    atEdge = physics.CurrentSpeedKmh;
+                    Assert.Less(Mathf.Abs(physics.transform.position.x - (float)_place.X), 1f, "it keeps to them");
+                }
+                if (!physics.IsGrounded && past > 4f) flew = true;
+                else if (flew && physics.IsGrounded) landed = past;
+            }
+            Assert.That(atEdge, Is.InRange(105f, 125f));
+            Assert.Greater(landed, 50f, "without so much as a jump at the edge");
+        }
+
+        [UnityTest]
         public IEnumerator TheRails_KeepTheRiderOnTheTable_AndCostNothing()
         {
             yield return Build();

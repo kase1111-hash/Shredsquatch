@@ -70,6 +70,9 @@ namespace Shredsquatch.Terrain
         /// <summary>The lines and twigs either side of the in-run, and the rails that take over from them above the edge (m).</summary>
         public const double RailAcross = 6.75, RailLength = 32, RailHalf = 0.32;
         public const float RailHigh = 1.0f;
+
+        /// <summary>What is solid of a rail goes on up over it (m): nobody rides or hops over its side by mistake.</summary>
+        public const float RailWall = 2.6f;
         public const double InRunPiece = 8, TrackAcross = 0.62, TrackHalf = 0.2;
 
         // ---- The hill ---------------------------------------------------------------------------
@@ -257,18 +260,27 @@ namespace Shredsquatch.Terrain
                 }
             }
 
-            // A rail beside the last of the in-run and the table: a narrow roof, so that nobody stands on it, with a point at its head
+            // A rail beside the last of the in-run and the table: upright, for on a side that leans a rider hangs while the hill falls away under
+            // them, and is over it. A narrow roof on top, so that nobody stands on it, and a point at its head
             void Rail(SkiJumpPlace place, int side)
             {
                 Vec3[][] cuts = RailCuts(in place, side, originX, originZ, ground);
                 for (int i = 0; i + 1 < cuts.Length; i++)
                 {
                     Vec3[] a = cuts[i], b = cuts[i + 1];
-                    Quad(triangles, a[0], b[0], b[1], a[1], new Vec3(-1f, 0f, 0f));
-                    Quad(triangles, a[2], b[2], b[1], a[1], new Vec3(1f, 0f, 0f));
+                    for (int out_ = -1; out_ <= 1; out_ += 2)
+                    {
+                        Quad(triangles, Foot(a, out_), Foot(b, out_), Top(b, out_), Top(a, out_), new Vec3(out_, 0f, 0f));
+                        Quad(triangles, Top(a, out_), Top(b, out_), Ridge(b), Ridge(a), new Vec3(out_, 0.5f, 0f));
+                    }
                 }
                 Vec3[] end = cuts[cuts.Length - 1];
-                Triangle(triangles, end[0], end[2], end[1], new Vec3(0f, 0f, 1f));
+                Quad(triangles, Foot(end, -1), Foot(end, 1), Top(end, 1), Top(end, -1), new Vec3(0f, 0f, 1f));
+                Triangle(triangles, Top(end, -1), Top(end, 1), Ridge(end), new Vec3(0f, 0f, 1f));
+
+                Vec3 Foot(Vec3[] cut, int out_) => cut[1 + out_];
+                Vec3 Top(Vec3[] cut, int out_) => new Vec3(cut[1 + out_].X, cut[1].Y + RailWall - 0.4f, cut[1].Z);
+                Vec3 Ridge(Vec3[] cut) => new Vec3(cut[1].X, cut[1].Y + RailWall, cut[1].Z);
             }
         }
 

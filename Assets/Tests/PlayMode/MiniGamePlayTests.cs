@@ -258,7 +258,7 @@ namespace Shredsquatch.Tests.PlayMode
         [UnityTest]
         public IEnumerator TheMarshmallows_SayWhatToDo_AndTheArrowsWork()
         {
-            yield return Ride(0f);
+            yield return Ride(0f, true);
             yield return Until(() => _director.IsPlaying);
             int picked = -1;
             for (int i = 0; i < _director.Session.Offered.Count; i++) if (_director.Session.Offered[i].Kind == MiniGameKind.Marshmallow) picked = i;
@@ -277,16 +277,14 @@ namespace Shredsquatch.Tests.PlayMode
             // D brings it nearer, let go it stands, and the button turns it
             float near = game.Near;
             Press(_keyboard.dKey, queueEventOnly: true);
-            yield return Frames(20);
+            yield return Until(() => game.Near > near + 0.03f);      // real seconds: the game's own clock stands
             Release(_keyboard.dKey, queueEventOnly: true);
             yield return Frames(3);
-            Assert.Greater(game.Near, near + 0.03f);
             near = game.Near;
             Press(_keyboard.spaceKey, queueEventOnly: true);
-            yield return Frames(20);
+            yield return Until(() => game.Angle > 0.2f);
             Assert.AreEqual(near, game.Near, 1e-5f);
             Assert.AreEqual(near, ((RectTransform)Node(MenuLayout.MiniNeedle)).anchorMin.x, 1e-4f);
-            Assert.Greater(game.Angle, 0.2f);
             Release(_keyboard.spaceKey, queueEventOnly: true);
             yield return Frames(3);
 
@@ -294,10 +292,9 @@ namespace Shredsquatch.Tests.PlayMode
             var finger = new PointerEventData(EventSystem.current) { pointerId = 1, position = new Vector2(200f, 300f) };
             var arrow = Node(MenuLayout.MiniArrowLow).GetComponent<UiDraggable>();
             arrow.OnPointerDown(finger);
-            yield return Frames(20);
+            yield return Until(() => game.Near < near - 0.03f);
             arrow.OnPointerUp(finger);
             yield return Frames(2);
-            Assert.Less(game.Near, near - 0.03f);
             near = game.Near;
             yield return Frames(5);
             Assert.AreEqual(near, game.Near, 1e-5f);
@@ -372,7 +369,7 @@ namespace Shredsquatch.Tests.PlayMode
         private Vector3 OnTheMat => new Vector3(0.5f * (_place.MatFromX + _place.MatToX), 0.05f, (float)_place.MatFromZ + 3f);
 
         // A run with a rider put down on the mat at this speed, the menus and the Sasquatch behind
-        private IEnumerator Ride(float kmh)
+        private IEnumerator Ride(float kmh, bool allSets = false)
         {
             GameObject deck = GameObject.CreatePrimitive(PrimitiveType.Cube);
             _made.Add(deck);
@@ -404,6 +401,13 @@ namespace Shredsquatch.Tests.PlayMode
             _rider.transform.position = OnTheMat - new Vector3(0f, 0f, 300f);
             Physics.SyncTransforms();
             yield return Until(() => _hunter.IsActive);
+            if (allSets)
+            {
+                // The corner's sets come one a look (half a second) while a rider is on the way down to them
+                _rider.transform.position = OnTheMat - new Vector3(0f, 0f, 100f);
+                Physics.SyncTransforms();
+                yield return Frames(200);
+            }
             Stand(kmh);
             yield return null;
         }

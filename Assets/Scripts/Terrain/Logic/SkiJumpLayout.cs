@@ -71,6 +71,25 @@ namespace Shredsquatch.Terrain
         /// <summary>The fall a metre of the straight end: nearly level, as the real ones are.</summary>
         public const double TableGrade = 0.105;
 
+        // ---- The tracks: ice, and faster than any snow --------------------------------------------
+
+        /// <summary>The tracks bring a board up to this speed (m/s; 118 km/h), and so many m/s a second faster than the snow would.</summary>
+        public const double TracksSpeed = 118 / 3.6, TracksPull = 9;
+
+        /// <summary>A board this near their middle is in them (m).</summary>
+        public const double TracksReach = 2.5;
+
+        /// <summary>True in the tracks, from the start gate to the edge.</summary>
+        public static bool InTracks(in SkiJumpPlace place, double x, double z)
+            => z >= place.GateZ && z < place.LipZ && Math.Abs(place.Across(x)) <= TracksReach;
+
+        /// <summary>What the tracks add to a board's speed (m/s) in dt seconds, from the start gate to the edge: nothing beside them, nor above their speed.</summary>
+        public static double TracksPush(in SkiJumpPlace place, double x, double z, double speed, double dt)
+        {
+            if (!InTracks(in place, x, z) || !(speed < TracksSpeed) || !(dt > 0)) return 0;
+            return Math.Min(TracksSpeed - speed, TracksPull * dt);
+        }
+
         // ---- The hill: metres below the row's own line (RowV), whatever the lip's own jog ----------
 
         private const double Knoll = 60, KnollEase = 16, Bend = 60;

@@ -41,6 +41,19 @@ namespace Shredsquatch.Tests.Editor
         // ---- Where -------------------------------------------------------------------------------
 
         [Test]
+        public void TheTracks_PullOnlyInThem_AndOnlyUpToTheirSpeed()
+        {
+            SkiJumpPlace p = SkiJumpLayout.At(42, 0, 0);
+            double z = p.GateZ + 40, fast = SkiJumpLayout.TracksSpeed;
+            Assert.AreEqual(SkiJumpLayout.TracksPull * 0.02, SkiJumpLayout.TracksPush(in p, p.X + 1, z, 15, 0.02), 1e-9);
+            Assert.AreEqual(0.01, SkiJumpLayout.TracksPush(in p, p.X, z, fast - 0.01, 0.02), 1e-9, "never past it");
+            Assert.AreEqual(0, SkiJumpLayout.TracksPush(in p, p.X, z, fast + 3, 0.02), "nor back to it");
+            Assert.AreEqual(0, SkiJumpLayout.TracksPush(in p, p.X + 3, z, 15, 0.02), "beside them");
+            Assert.AreEqual(0, SkiJumpLayout.TracksPush(in p, p.X, p.GateZ - 0.1, 15, 0.02), "above the gate");
+            Assert.AreEqual(0, SkiJumpLayout.TracksPush(in p, p.X, p.LipZ, 15, 0.02), "over the edge");
+        }
+
+        [Test]
         public void EveryLane_HasOne_OnAJumpLaneOfTheLastLip_InsideOneColumnOfChunks()
         {
             foreach ((int seed, SkiJumpPlace p) in Jumps())

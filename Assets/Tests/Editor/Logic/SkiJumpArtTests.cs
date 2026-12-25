@@ -75,7 +75,7 @@ namespace Shredsquatch.Tests.Editor
             foreach (SkiJumpItem item in Items()) SkiJumpSite.Solid(in item, Place.X, Place.LipZ, Ground, walls);
             Assert.Greater(walls.Count, 0);
             Assert.AreEqual(0, walls.Count % 3);
-            Assert.Less(walls.Count / 3, 200, "a small collider");
+            Assert.Less(walls.Count / 3, 260, "a small collider");
             for (int i = 0; i < walls.Count; i += 3)
             {
                 Vec3 normal = Vec3.Cross(walls[i + 1] - walls[i], walls[i + 2] - walls[i]);

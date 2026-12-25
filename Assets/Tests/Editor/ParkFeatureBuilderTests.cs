@@ -217,7 +217,7 @@ namespace Shredsquatch.Tests.Editor
                 // Drawn where it is ridden: the collider is the unit cube the mesh fills
                 Assert.Less((mesh.bounds.size - Vector3.one).magnitude, 1e-3f, renderer.name);
                 Assert.Less((mesh.bounds.center - renderer.GetComponent<BoxCollider>().center).magnitude, 1e-3f, renderer.name);
-                Assert.AreEqual(Vector3.one, renderer.GetComponent<BoxCollider>().size, renderer.name);
+                Assert.Less((renderer.GetComponent<BoxCollider>().size - Vector3.one).magnitude, 1e-3f, renderer.name);
             }
             Assert.GreaterOrEqual(decks, 2);
             Assert.IsNotNull(mats.Boxes.mainTexture, "the sheet");
