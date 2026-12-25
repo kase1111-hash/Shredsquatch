@@ -96,7 +96,7 @@ namespace Shredsquatch.Tests.Editor
                 Assert.AreEqual(SaveTextKind.Good, SaveText.Read(text, shelf.FromJson, out SaveFile back));
                 Assert.AreEqual(SaveProbe.Dump(SaveMerge.Normal(file)), SaveProbe.Dump(back));
             }
-            Assert.AreEqual(SaveTextKind.Damaged, SaveText.Read("SQ2." + Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes("{\"Devices\":[}")),
+            Assert.AreEqual(SaveTextKind.Damaged, SaveText.Read("SQ" + SaveText.Version + "." + Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes("{\"Devices\":[}")),
                 shelf.FromJson, out _));
         }
 
