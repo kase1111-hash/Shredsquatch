@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The Sasquatch's breathing no longer goes on for ever after it catches you. It
+  is heard cracking and crunching for three seconds instead, and then it is quiet
+  (`SasquatchAI`, `CatchMeal`)
 - The four legs of a lift station can be ridden between. An unseen wall used to
   stand across them (`LiftArt`, `LiftDirector`)
 - The controller rumbles in the browser too, in Chrome and Edge, and in Safari on
@@ -276,6 +279,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A new Sasquatch**: smooth limbs under shaggy fur, hands with fingers, bare
+  feet, a face, a mouth that opens, and a painted coat for each of its four skins
+  (`SasquatchBodyArt`, `SasquatchCoat`)
+- **Goggles, gloves and hair** to pick on MY GEAR, with a page and colours each: six
+  choices of goggles (NONE among them), five of gloves, and a ponytail, pigtails or
+  long hair that stream back with speed, lift in the air and bounce on landings. The
+  Classic, Lost Hiker and Neon Rad outfits wear them (`GoggleArt`, `GloveArt`,
+  `HairArt`, `HairSwing`)
+- Six more board tops (KOI, DRAGON, TROPIC, YETI, STAINED, COMET) and six more bases
+  (SWIRL, SUNBURST, SCALES, TIGER, SHARK, DONUTS)
+- **Two outfits**, both free: Yule Grump, a mossy grouch in a red coat, and Scrooge,
+  with a top hat, a cane and a cape that flies out behind him. At speed he holds on
+  to his hat, on the board and on the snow bike (`RiderCape`, `HatHold`)
 - **The mountain resort**, between the Alpine Lodge and the moguls: tall
   apartment houses in four looks with a way straight through the middle, 44
   shops, busy streets with signals, wide pavements with little folding signs to
@@ -1364,8 +1380,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Ground cover (`GroundScatter`, `GroundDetail`): snow drifts, grass tufts,
   pebbles and twigs on every chunk, kept off the park lines, chute floors
   and drop landings, and drawn only near the camera
-- The Sasquatch has a face, a crest and beard, a shoulder mane and claws
-  (`SasquatchArt`), worn by its animated body and recoloured by its skin
 - A total run score with its multipliers: the longest stretch without a
   crash (x1.1 per whole kilometre, up to x2), an average speed of 100 km/h
   or more on a run of at least a kilometre (x1.5), and ten coins doubling
@@ -1490,6 +1504,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Boots, bindings and straps have a page of their own in MY GEAR. A board nobody
+  has picked is SUNRISE on top and RACING on the base
+- The voices of the Toy Soldier, Spiky Merc, Lost Hiker and Neon Rad moved a
+  little apart to make room for two more (`RiderVoices`)
 - A lap of the course is 13,432 m with twelve sections, and the day is one lap
   long, so every section keeps its hour. Night Owl unlocks at 13.4 km. A run
   saved before this update is counted but cannot be ridden on

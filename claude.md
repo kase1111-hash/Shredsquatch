@@ -24,14 +24,14 @@ Assets/
 │   │                  # What the snow bike costs (BikeShopRules)
 │   ├── Player/        # PlayerController, physics, input, camera, rider body and outfits, CrevasseWatcher,
 │   │                  # OpenSnow (where a fallen rider can stand), IndoorZone, IndoorFloor and IndoorWatcher (what
-│   │                  # building the rider is in), LodgeWall, SignedDeck, IceDeck, RoofDeck, RidableTop, BounceFence (markers on colliders); GearLook, GearPictures, HatBounce, BoardTrail, TrailFx;
+│   │                  # building the rider is in), LodgeWall, SignedDeck, IceDeck, RoofDeck, RidableTop, BounceFence (markers on colliders); GearLook, GearPictures, HatBounce, HairSwing, RiderCape, BoardTrail, GlitterTrail, TrailFx;
 │   │                  # RideSwitcher, BikePose and BikeRig (the snow bike), ThinIceWatcher and ThinIceWater (the lake)
 │   │   └── Logic/     # Engine-free ice grip, crevasse warning and fall to black, chase-view slope,
 │   │                  # the wider view upright (ViewFov), what touch asks of the rider (TouchCommands),
 │   │                  # top speed by grade (BoardSpeed), crest pops (CrestPop), the mouse's spin
 │   │                  # (MouseSpin), getting up on open snow (RiderRelocation), FOV by speed (SpeedFov), walls to slide along
 │   │                  # (WallRules), riders held or fallen through (IndoorRescue, FallGuard), a visit
-│   │                  # indoors (IndoorKind, IndoorHold, IndoorView), a hat's springs (HatSpring, HatSwing), the trails
+│   │                  # indoors (IndoorKind, IndoorHold, IndoorView), a hat's springs (HatSpring, HatSwing), hair's (HairSpring), a cape's (CapeSwing), holding the hat on (HatHold), the trails
 │   │                  # (TrailPath, TrailPainter, TrailLooks), mouse travel (MouseTravel), how high a jump goes
 │   │                  # (JumpRules), a car's bounce (BounceRules), Easy's soft touches (AirMercy), how each ride rides (RideProfile),
 │   │                  # a thrown bike (BikeThrow), running into a fence (BounceFenceRules), a belt's push (SnowBeltRules)
@@ -111,12 +111,13 @@ Assets/
 │   ├── Progression/   # Achievements, leaderboards, saves
 │   │   └── Logic/     # Engine-free achievement ids, the animals' achievements, the mogul's, the rescue's and curling's, the top runs (LeaderboardRules)
 │   ├── Configuration/ # PrefabRegistry, configs
-│   ├── Art/           # Engine-free low-poly models (ModelBuilder, ArtLibrary, SasquatchArt, GroundScatter,
+│   ├── Art/           # Engine-free low-poly models (ModelBuilder, ArtLibrary, SasquatchBodyArt, SasquatchCoat, GroundScatter,
 │   │                  # RiderBodyArt, RiderGearArt, TreeLineArt, PropArt, NpcArt, ProjectileArt, RunLiningArt, CliffArt, CrevasseArt,
 │   │                  # WildlifeArt, BirdArt, CabinArt, LodgeArt, LogRampArt, ForestArt, OutcropArt,
 │   │                  # MarginWoodArt, RailFenceArt, TownArt, CarArt, LiftArt, RailArt, SlalomArt, RockFaceArt, RailLineArt,
 │   │                  # BoulderArt, BoulderCreekArt, BoulderRampArt, CouloirCragArt, CliffFieldArt, TrickParkArt, LodgeHallArt,
-│   │                  # CragArt, BoardArt, BindingArt, BootArt, HatArt, BoardGraphics (board faces), ArtTextureArt (textures),
+│   │                  # CragArt, BoardArt, BindingArt, BootArt, HatArt, GoggleArt, GloveArt, HairArt, CapeArt, SoftSweep (bent lofts), BoardGraphics (board faces),
+│   │                  # ArtTextureArt (textures), RiderExtras (goggles, gloves and hair worn), PeelArt,
 │   │                  # RiderClothes, ClothesArt and ClothesPaint (jackets and pants), CarDeck, RollingRockArt, RescueArt, NpcKit,
 │   │                  # CragParts and Crag*Art (the crags' styles), AFrameArt, Lake*Art, RinkArt, CurlingArt, RabbitArt,
 │   │                  # RailGateArt, SnowBeltArt, SnowBikeArt)
@@ -259,7 +260,8 @@ Key test files:
 - `ChaseViewTests.cs` - The chase boom pulls in before a solid trunk on Default but not for a trigger or the rider; the head and torso hide exactly while the camera is at the head, through each glide
 - `HudHazardTests.cs` - A crevasse warning keeps its side of the HUD against a gust called after it, takes the side from a gust, and gives it up once it lapses
 - `RiderPreviewLightingTests.cs` - At night the settings turntable is lit by its own stage, and around its draw the world's lighting is exactly as it was; under a trilight ambient or the runs' ambient probe the preview is filled from every side, and the world gets its three colours or its probe back
-- `SasquatchBreathTests.cs` - The Sasquatch's breathing fades out once the rider drops into a crevasse
+- `SasquatchBreathTests.cs` - The Sasquatch's breathing fades out once the rider drops into a crevasse, and stops for good at a catch, which is followed by one meal (`CatchMealTests.cs`, engine-free: the bites)
+- `ButtonSequenceTests.cs`, `SecretSoundsTests.cs`, `SecretsSecrecyTests.cs`, `PeelRulesTests.cs`, `SlipRulesTests.cs` (Edit Mode, engine-free), `SecretCodeInputTests.cs`, `SecretThrowTests.cs`, `PeelTests.cs` (Play Mode) - What the sequence brings, and that no text a player reads tells of it
 - `SasquatchChaseTests.cs` - Chase AI behavior
 - `RescuePlanTests.cs`, `RescueRunTests.cs`, `SledTowTests.cs`, `RescueTextTests.cs`, `RescueProgressTests.cs`, `RescueArtTests.cs` (Edit Mode, engine-free), `RescueModeTests.cs` (Play Mode) - Ski Rescue: where each skier lies and is taken, the rules of a run, the sled's path, the words, the bests, the models; a run in a scene
 - `NpcZonesTests.cs`, `PatrolRulesTests.cs`, `PersonLooksTests.cs`, `PersonMindTests.cs`, `TownPeopleLayoutTests.cs`, `LodgePeopleLayoutTests.cs` (Edit Mode, engine-free), `SkiPatrolTests.cs`, `PeopleTests.cs` (Play Mode) - The riders in the high country, the patrol, and the people in town and in the lodge
@@ -282,7 +284,7 @@ Key test files:
 - `StructureBuilderTests.cs` (Edit Mode) - A cabin is a drift to ride and boxes to crash into, a lodge only boxes to crash into, a log ramp a kicker with logs drawn on its deck; a lodge's plinth reaches the snow on a cross-fall and a cabin's over a dip under its eave, and a cabin whose eave reaches into the next chunk is seated from the height carried over the rollers
 - `EnvironmentAmbientTests.cs` (Edit Mode) - The ambient probe gives each direction its colour, Unity's own `Evaluate` reads it as `AmbientGradient` does, and the flat probe is one colour from every side
 - `ToyEventsTests.cs` (Edit Mode) - Every listener hears a landed shot even when one before it throws, one that unsubscribed hears no more, and raising `ShotLandedAt` and `Shouted` makes no garbage
-- `GearLookTests.cs`, `GearPicturesTests.cs`, `GearSettingsTests.cs`, `RiderWardrobeTests.cs`, `HatBounceTests.cs` (Edit Mode) - One material a surface, changed in place; pictures kept, and held in memory where they cannot be; every outfit in every hat, and the Classic rider in all 64 pairs of jacket and pants, within 43 renderers and 10,200 triangles (`ClothesArtTests.cs`, `ClothesPaintTests.cs` have the clothes themselves); a hat still after a relocation
+- `GearLookTests.cs`, `GearPicturesTests.cs`, `GearSettingsTests.cs`, `RiderWardrobeTests.cs`, `HatBounceTests.cs` (Edit Mode) - One material a surface, changed in place; pictures kept, and held in memory where they cannot be; every outfit in every hat, and the Classic rider in all 64 pairs of jacket and pants, within 54 renderers and 11,700 triangles, goggles, gloves and hair included (`ClothesArtTests.cs`, `ClothesPaintTests.cs` have the clothes themselves); a hat still after a relocation
 - `UiGearPageTests.cs`, `RiderPreviewViewsTests.cs` - The gear pages by keys, pad and finger, the picture button's arming, fingers lost with the focus / the preview's views
 - `IncludedShadersTests.cs`, `SnowGroundTests.cs`, `SnowLightTests.cs`, `RunClockOrderTests.cs`, `GhostRiderTests.cs` (Edit Mode); `ViewSurfaceTests.cs`, `SnowDustTests.cs`, `CragTests.cs`, `GhostRaceTests.cs` - The shaders only code asks for are in the build with one variant; the snow's material and its light; the clock runs after the rider; the ghost's mesh and the light over it; the view's surface, the dust, the crags and the race in a scene
 - `CritterCamouflageTests.cs` (Edit Mode) - A bear built in code takes on the snow in every part but its dark eyes, nose and claws (half-way, then swapped to the snow's material), and its renderer keeps no property block at rest or fully hidden
@@ -333,14 +335,14 @@ Tricks), which per-feature assemblies cannot express.
 | `AirMercy` / `RoofDeck` / `RidableTop` | What is met in the air on Easy brushes past instead of crashing (`SnowboardPhysics.GlancePast`) / marks a collider as a roof to land on, with its bounce / marks the solid under one, whose top is a landing and whose sides crash |
 | `RiderAnimator` | Builds the rider's body, dresses it in the chosen outfit (again on `GameSettings.Changed`) and poses it every frame, aiming and throwing included (owns the board's pose); while the camera is in or right by the head (`FirstPersonCamera.CameraAtHead`), the head and torso only cast shadows. Hangs the gold skis on the back while the run holds them (`PowerupManager.OnGoldSkis`, `HasGoldSkis`; in first person only their shadow) |
 | `RiderPoseSolver` | Pure pose math for every movement and trick (`RiderPose.cs`). The rider stands side-on: regular with the left foot forward, the chest turned 60° and the hips 80° toward the toe edge, boots in bindings turned 12°; switch, after a landed half turn, is the mirror image. After a heading snap the body and board keep their place and the first-person view glides round in about 0.5 s |
-| `RiderBody` / `RiderOutfit` | Plain classes: the rider's body, built from `RiderBodyArt`, with a socket for each piece of gear / dresses it in a `RiderGearArt` outfit and the player's board, bindings, boots and hat, by layer (`RiderLayer`: Body, Face, Hat, Clothes); the Classic outfit also wears the picked jacket and pants (`RiderBody.SetGarment`, `RiderOutfit.ClothesChanged`); shared by `RiderAnimator` and `RiderPreview` |
+| `RiderBody` / `RiderOutfit` | Plain classes: the rider's body, built from `RiderBodyArt`, with a socket for each piece of gear / dresses it in a `RiderGearArt` outfit and the player's board, bindings, boots and hat, by layer (`RiderLayer`: Body, Face, Hat, Clothes, Eyewear, Hair); picked goggles, gloves and hair (`RiderExtras`) go on where `TakesExtras`, and gloves hide the body's mittens (`SetHandsVisible`); the Classic outfit also wears the picked jacket and pants (`RiderBody.SetGarment`). `RiderOutfit.GearChanged` says whether there is something to put on; shared by `RiderAnimator` and `RiderPreview` |
 | `RideProfile` / `RideSwitcher` | What sets one ride apart from the other, as shares of the board's numbers. The board is 1 everywhere; the snow bike turns at 0.88, leans less, jumps 0.88 as high (a tap's hop is the same), spins 210° and flips 260° a second, forgives more in a landing, a bump (14 km/h) and against a wall (45 km/h), has no switch, and is never faster / puts the rider on it: `Swap()` before a run, at the title and in the shop. `GearSettings.Ride` is only what the player picked, which `Gear.ResolveRide` checks against what is owned: ask `SnowboardPhysics.Ride` |
 | `SnowBikeArt` / `BikePoseSolver` / `BikeRig` / `BikeThrow` | The bike's model (`BikeRig` turns its bars and skis) / the rider's pose on it, in `BikePose.cs`, where + leans right and a rail's `Balance` is + to the left / how it is thrown in a wipeout and comes back. `BoardTracks` draws its narrow line and a second stroke for the boot's little ski (`TrackProfile.Bike`, `FootSki`), and `PreviewView.Bike` shows it on the RIDE page |
 | `BikeMat` / `BikeShopRules` / `BikeShopVisit` | The bike shop's mat in the lodge's court, which asks `GameManager.VisitBikeShop` / the price (1,000 coins) and who can pay it / when it speaks up: once a visit to a rider without the bike, and to an owner only when they stop on the mat. See What Is Ridden |
 | `RiderBodyArt` | Engine-free smooth, rounded rider body: 6,032 triangles in the same 14 parts and sockets as before (`RiderBodyArtTests`). Every outfit's gear is fitted to it; outfits are matte except lenses, helmets, metal and the board, and the toy plastic's smoothness is 0.35 |
 | `RiderGearArt` | Engine-free outfits, one per `RiderLook` (the same names and order as `RiderSkinType`): body colours and gear models |
 | `RiderClothes` / `ClothesArt` / `ClothesPaint` | Engine-free jackets and pants of the Classic rider: which body parts a `RiderGarment` replaces / their shapes (at most 4,700 triangles for a jacket and pants together) / their patterns, a mask that is dyed with the two picked colours |
-| `RiderPreview` | The settings and gear pages' turntable of the chosen outfit (`PreviewView`: Rider, Board, Feet, Head, Face, Clothes, Bike; the close views show Classic for the Toy Soldier, and Clothes always does), rendered to a texture only while the page shows it; its stage is lit by its own lamps alone at any hour, with a key light that every quality level draws. For its draw it swaps the runs' ambient probe for a flat one of its own (`EnvironmentController.FlatProbe`) and then puts the world's back |
+| `RiderPreview` | The settings and gear pages' turntable of the chosen outfit (`PreviewView`: Rider, Board, Feet, Head, Face, Clothes, Bike, Hair, Hands; the close views show Classic for the Toy Soldier, and Clothes always does), rendered to a texture only while the page shows it; its stage is lit by its own lamps alone at any hour, with a key light that every quality level draws. For its draw it swaps the runs' ambient probe for a flat one of its own (`EnvironmentController.FlatProbe`) and then puts the world's back |
 | `StageLighting` | Plain class: the light of a small stage far under the world (key, rim, daylight fill) for its own camera's draws only; shared by `RiderPreview` and `CastStage` |
 | `CastStage` | Takes the snapshots of the credits' cast, one figure at a time, with a camera, bodies and textures of its own that go with it |
 | `FirstPersonCamera` | The rider's view: from their eyes, or the chase view behind them (the view key; kept in `GameSettings.ThirdPerson`); aiming narrows it, and in the chase view moves it over the right shoulder. `SetTowing` goes to the chase view for as long as a sled is behind the rider and leaves the saved setting alone; the view key still works. `SetStage` and `ClearStage` lend the camera to a scene of its own (the curling). The chase view leans with the slope of the line ridden (`ChaseSlope`), and its boom keeps out of the snow, trees, rocks and ramps. The look drifts back to straight ahead after `FirstPersonRecentreDelay` (1.5 s) without look input in first person, 1.2 s in the chase view and 0.5 s on touch, at the same rate, never while aiming (`LookYaw`, `SetLook`). The view widens with speed up to 180 km/h and no further, 82.5° (`SpeedFov`) |
@@ -355,16 +357,22 @@ Tricks), which per-feature assemblies cannot express.
 | `LiftLayout` / `LiftDirector` / `LiftPath` / `LiftArt` | Chairlifts and gondolas: placement, building tower by tower near the rider (from the first tower in reach), the cable's curve, the models; news on `LiftEvents`. A chairlift is 500 m to 2.6 km long, in run segments 2 to 17, in pieces of up to 7 segments with spans of at most 150 m and never over a snowed-in cabin; a gondola comes down up to 2,000 m to the first town and 1,200 m to the others. The director takes down, a few at a time, what is over 600 m behind |
 | `SlalomLayout` / `SlalomDirector` / `SlalomJudge` | Slalom courses: placement, gates, scoring; news on `SlalomEvents` |
 | `SasquatchAnimator` / `SasquatchGait` | Sasquatch body, run cycle, roar, lunge; a print in the snow at each footfall (`SasquatchGait.Phase`) |
-| `SasquatchArt` | Engine-free models the Sasquatch's body wears: head and face, mane, claws |
+| `SasquatchBodyArt` / `SasquatchCoat` | Engine-free: the Sasquatch's body (16 pieces, at most 11,000 triangles) and a painted coat for each skin. `SasquatchLook` caches them, `SasquatchStance` places the pieces, `SasquatchFury` is how its anger looks |
 | `ModelBuilder` / `ArtLibrary` | Engine-free low-poly model building / the models for every prefab kind |
 | `ArtMeshFactory` / `ModelArt` | Turn a model into shared meshes and materials / swap a prefab's placeholder shapes for its model |
 | `GroundScatter` / `GroundDetail` | Where drifts, grass, pebbles and twigs go in a chunk / the objects that show them near the camera |
 | `Cosmetics` | Engine-free table of Sasquatch skins, board trails, rider outfits and toy colours: names, colours, unlock distances (outfits and toy colours are free), stepping through the unlocked ones |
-| `SasquatchSkinManager` | Recolours the Sasquatch's fur and eyes to the skin chosen in Settings |
-| `Gear` / `GearSettings` / `GearLook` | The table of board designs, hats and colours / what is picked, saved by number, with its own `Changed` (raised every frame of a colour drag, so do no work there that dresses anybody) / one owned material a surface, shared by the rider and the preview and changed in place. `TryGetSurface` finds the surface from a part's name, and only for `BoardArt`, `BindingArt`, `BootArt`, `HatArt` and `ClothesArt` |
+| `SasquatchSkinManager` | Has the Sasquatch wear the skin chosen in Settings (`SasquatchAnimator.Wear`) |
+| `Gear` / `GearSettings` / `GearLook` | The table of board designs, hats and colours / what is picked, saved by number, with its own `Changed` (raised every frame of a colour drag, so do no work there that dresses anybody) / one owned material a surface, shared by the rider and the preview and changed in place. `TryGetSurface` finds the surface from a part's name, and only for `BoardArt`, `BindingArt`, `BootArt`, `HatArt`, `ClothesArt`, `GoggleArt`, `GloveArt` and `HairArt`; `SetCloth` gives the last three the cloth of the model worn. Boards are stepped with `Gear.Step` (ALIBI is out of sight: the third left in a row at the first design), everything else with `Next` |
 | `BoardGraphics` / `BoardPicture` / `GearPictures` / `BoardFit` | Paints a design on a face, 256 x 1280, no image files / decodes the player's picture / keeps it (`GearFiles`: `Boards/Mine/top.jpg`, `base.jpg`) / how it lies on the face |
 | `PicturePicker` / `PicturePicker.jslib` | Finds a picture (`IPictureSource`: the browser; the `Boards` folder in other builds; a file window in the Editor). A browser opens its file window only inside the press itself, so the page is told beforehand where the button is (`PictureArm`); re-arm it when the layout moves, and disarm it on leaving the page |
 | `HatArt` / `HatBounce` / `HatSpring` | The hats / swings the pom and the braids after the pose; reset it when the rider is put down elsewhere, or it whips / the spring |
+| `GoggleArt` / `GloveArt` / `HairArt` | 320, 420 (a hand) and 640 triangles; hair has at most 6 strands, parents first, one list a style |
+| `HairSwing` / `HairSpring` | Swings the strands / the springs. Step it after the pose with head and torso; call `OverTheBack` when clothes or skis change; reset it when the rider is put down elsewhere |
+| `CapeArt` / `RiderCape` / `CapeSwing` | Scrooge's cape: the cloth / the one skinned mesh and where legs, seat and snow are / its four hinged panels |
+| `HatHold` | When a rider whose hat would blow off holds it: from 75 km/h, until under 65 |
+| `SecretCode` / `ButtonSequence` | The old button sequence is on until the game is closed, never saved / the matcher, fed by `GameFlowUI.Sequence.cs` before a page reads its own presses. While it is on `ProjectileThrower` throws `AmmoKind.Banana`, one on the snow calls `ToyEvents.DropPeel`, `SasquatchAI.Anger()` takes the daze's place, `BoardTrail` draws `GlitterTrail` (type 100, not in `Cosmetics.Trails`) and `WipeoutRules.Hasten` halves every wipeout. Nothing a player reads may tell of any of it: name objects neutrally |
+| `PeelDirector` / `PeelRules` / `SlipRules` | Peels on the snow, three at most: whoever goes over one is sent into a `Slip` of their own (`CrashHandler`, `NpcDirector`, `LakeLifeDirector`, `TownTraffic`, `SasquatchAI`, the animals), which returns false when it does nothing to them, and the peel stays. The rider is let over one for `RiderAfter` (1.2 s), as a light throw that misses lands on their own way |
 | `BoardTrail` / `TrailFx` / `TrailPath` / `TrailPainter` | Which trail, laid from under the board's nose while it is on the snow in a run above 10 km/h (added to the rider by `SceneInitializer`) / draws it, one mesh in one draw / where the board has been, never bridged over a jump / paints fire, bands or bolts along it. Lightning changes shape 12 times a second and its brightness by 12% at most: nothing may flash. The groove the board cuts in the snow is `BoardTracks` |
 | `SnowDust` / `DustCloud` / `SnowDustRules` | The snow in the air, one mesh of 96 puffs (56 light) / their flight / the numbers. Raised by `BoardTracks` and `CrashHandler`; 60% while a trail is laid, and shrunk where it would cover too much of the view |
 | `SoftTrailMaterial` / `SoftMeshView` | The material and the mesh the trails and the dust share (`Shredsquatch/Soft Trail`: covers and adds in one draw; without it they fall back to Sprites/Default) |
@@ -1025,17 +1033,16 @@ actions (Throw, Aim, Crosshair, View, SpinMouse, LookStick); if it is ever assig
    `AudioLoop`, and `AudioManager.LoopCount` (9) goes up with it
 2. Add its row to the table in `AudioSynthTests`. `AudioWildlifeTests` pins the animals'
    sounds as one block (`BirdFlush` right after `CrevasseSquash`, `FoxHide` right
-   before `EscapeRoar`) and checks that the last one-shot of all, `RabbitDash`, stands right before
-   `WindLoop`: a new one-shot goes after `RabbitDash` and takes its place in that check. After `ChargeFull` come the lake's (from
+   before `EscapeRoar`) and checks that the last one-shot of all, `PeelSlip`, stands right before
+   `WindLoop`: a new one-shot goes after `PeelSlip` and takes its place in that check. After `ChargeFull` come the lake's (from
    `IceGroan`), the skaters' and the hockey game's (from `SkateScrape`), curling's (`StoneClack`, `StonePush`), the bike's (`BikeBell`,
-   `BikeClatter`), `BeltOn` and the rabbits' two. The loops are Wind, Snow, Grind, Breath, Rumble, Ice, Stone, Sweep, Belt, Storm
+   `BikeClatter`), `BeltOn`, the rabbits' two, `PlantRustle`, `SpringSplash`, `SasquatchMunch` (its bites are `CatchMeal`'s table, which the gait reads too) and the three of `SecretSounds`, made only once `SecretCode` is on. The loops are Wind, Snow, Grind, Breath, Rumble, Ice, Stone, Sweep, Belt, Storm
 3. Play it from `GameAudioDirector` (`AudioManager.Play`, `PlayPitched`, `PlayUi`, or
    `SetLoop` for a bed)
 
 ### Animation
 Characters are animated procedurally; there are no Animator controllers or clips.
-`RiderAnimator` and `SasquatchAnimator` build primitive bodies at runtime (the Sasquatch's
-is then dressed with the `SasquatchArt` models, parented to its bones) and pose
+`RiderAnimator` and `SasquatchAnimator` build their bodies at runtime (`RiderBodyArt`, `SasquatchBodyArt`) and pose
 them from pure solvers (`RiderPoseSolver`, `SasquatchGait`) using the shared
 two-bone IK and damping in `Procedural/ProceduralAnimation.cs`. NPC riders are posed by
 the engine-free `NpcPose` (`Npc/Logic`), with its own two-bone IK (`NpcMath` in
@@ -1156,8 +1163,8 @@ with `ModelBuilder`; a prefab shows one through its `ModelArt` component.
    `PropFactory`
 
 ### Adding an Outfit or Toy Colour
-The outfits are Classic, Toy Soldier, Spiky Merc, Snow Bunny, Lost Hiker and Neon Rad; the
-toy colours (the toy soldier's plastic and pellets) are Green, Tan, Blue, Grey, Red and Black.
+The outfits are Classic, Toy Soldier, Spiky Merc, Snow Bunny, Lost Hiker, Neon Rad, Yule Grump and
+Scrooge; the toy colours (the toy soldier's plastic and pellets) are Green, Tan, Blue, Grey, Red and Black.
 Outfits and toy colours are saved by number, so their enums only grow at the END.
 1. Append the outfit to `RiderSkinType` (`Core/Cosmetics.cs`) and to `RiderLook`
    (`Art/RiderGearArt.cs`) under the same name (`RiderOutfit.LookOf` matches them by
@@ -1165,13 +1172,16 @@ Outfits and toy colours are saved by number, so their enums only grow at the END
    blurb, and only the toy soldier shoots pellets. Names in the game are original: the
    homages are in the look, never in the words
 2. Build its look in `RiderGearArt.Outfit`: a colour for every `RiderSlot`, gear on the
-   sockets within `TriangleBudget` (1500, the hat not counted), a cloth for each slot that has one
+   sockets within `TriangleBudget` (2500, the hat not counted, a cape and a cane counted; 2,900 triangles and 22 renderers with the hat), a cloth for each slot that has one
    (`ArtTexture`), and for a thrower a snowball
    (`RiderGearShow.Snowball`) on `HandRight`. A pellet shooter's rifle is `RiderGearShow.Drawn`
    gear on `Weapon`: the rider poses by the rifle it wears (`RiderOutfit.HasRifle`), while the
-   thrower picks pellets by `ShootsPellets`
+   thrower picks pellets by `ShootsPellets`. `RiderGearShow.InHand` gear is in the right hand while
+   `RiderPose.RightHandFree`, and the same thing as `Slung` on `Torso` is on the back otherwise. `HoldsHat` makes the
+   left hand hold the brim at speed (`HatHold.Grip` must lie on it). `HasCape` hangs `CapeArt`'s cloth from the torso
    Head gear goes in `RiderLayer.Face` or `RiderLayer.Hat` (`RiderGearArt.Heads.cs`), and `TakesHat` says
-   whether the player's hat may take the place of its own. Model no board and no boots: `BoardArt`, `BindingArt`
+   whether the player's hat may take the place of its own; `TakesExtras` follows it, for goggles, gloves and hair: eyewear and
+   hair are then gear in `RiderLayer.Eyewear` and `RiderLayer.Hair`, and the face needs eyes. Model no board and no boots: `BoardArt`, `BindingArt`
    and `BootArt` are every outfit's, and `BootColor` is the boots' colour until the player picks one
 3. Give it a voice: a `RiderVoices.Profiles` row in outfit order (pitch, small and big
    cheer); a cheer of its own is a new `SoundId` rendered in `SoundSynth.Voices.cs` (see
@@ -1190,7 +1200,8 @@ Outfits and toy colours are saved by number, so their enums only grow at the END
    the table there, with a name of at most 10 letters
 3. A hat is a `HatStyle` with its shape in `HatArt.Styles.cs`, within `HatArt.TriangleBudget` (900, pom and braids
    included), and its row in `Gear`
-4. `BoardGraphicsTests`, `HatArtTests`, `GearTests` and `GearTextTests` check the rest. No brands and no real
+4. Goggles, gloves and hair go the same way, in `GoggleArt`, `GloveArt` and `HairArt` (a name of at most 12 letters)
+5. `BoardGraphicsTests`, `HatArtTests`, `GearTests` and `GearTextTests` check the rest. No brands and no real
    people in a design or a name, but for ALIBI, which the owner asked for
 
 ### Adding a Jacket or Pants
