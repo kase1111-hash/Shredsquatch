@@ -627,7 +627,7 @@ namespace Shredsquatch.Npc
                 || AFrameLayout.Blocks(Seed, _terrain.Features, point.x, courseZ, 1.0);
         }
 
-        /// <summary>Heading change that keeps a rider off the riders ahead of it.</summary>
+        /// <summary>Heading change that keeps a rider off the riders ahead of it, and off a sleigh.</summary>
         internal float Separation(NpcRider self, float preferSide)
         {
             float bias = 0f;
@@ -637,7 +637,8 @@ namespace Shredsquatch.Npc
                 if (other == null || other == self || !other.IsActive) continue;
                 bias += NpcSteering.GiveWay(other.X - self.X, other.Z - self.Z, 3f, 12f, preferSide);
             }
-            return bias;
+            // A sleigh is longer and slower than a rider: seen from further off
+            return bias + Sleighs.SleighDirector.GiveWay(self.X, self.Z, preferSide);
         }
 
         /// <summary>A roll in [0, 1) from the run's seed, the next of the run's sequence.</summary>

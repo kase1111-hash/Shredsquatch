@@ -5,7 +5,7 @@ using Shredsquatch.Art;
 namespace Shredsquatch.Terrain
 {
     /// <summary>
-    /// The lamps of one object of the light show, in its own space (which is moved, never turned): what LightShowLamps draws a glow
+    /// The lamps of one object of the light show, in its own space (which is moved, never turned: what turns writes its lamps anew, Turn): what LightShowLamps draws a glow
     /// round. Switch it off and they are dark.
     /// </summary>
     public sealed class LightShowGlowSource : MonoBehaviour
@@ -44,6 +44,18 @@ namespace Shredsquatch.Terrain
             Centre = box.center;
             Radius = box.extents.magnitude;
         }
+
+        /// <summary>The lamps of something that goes about (a sleigh), to be given their places each frame (Turn).</summary>
+        internal static LightShowGlowSource Add(GameObject to, int lamps, float radius)
+        {
+            LightShowGlowSource source = to.AddComponent<LightShowGlowSource>();
+            source._lamps = new ShowLamp[lamps];
+            source.Radius = radius;
+            return source;
+        }
+
+        /// <summary>Where one of them is now, and how the snow under it leans, in this object's space.</summary>
+        internal void Turn(int i, in ShowLamp lamp) => _lamps[i] = lamp;
 
         private Vector3 At(int i) => new Vector3(_lamps[i].At.X, _lamps[i].At.Y, _lamps[i].At.Z);
 

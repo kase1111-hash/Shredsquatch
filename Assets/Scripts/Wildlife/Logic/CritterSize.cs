@@ -51,6 +51,7 @@ namespace Shredsquatch.Wildlife
         private static readonly CritterSize ElkCow = new CritterSize(1.3f, 2.05f, 2.2f, 0.56f, 1.05f, 0.5f, 2.4f, 0.11f, 0.1f, 0.2f);
         private static readonly CritterSize Bear = new CritterSize(1.1f, 1.45f, 2f, 0.85f, 0.75f, 0.6f, 2.3f, 0.3f, 0.18f, 0.26f);
         private static readonly CritterSize Fox = new CritterSize(0.36f, 0.62f, 0.72f, 0.24f, 0.3f, 0.35f, 0.95f, 0.08f, 0.06f, 0.07f);
+        private static readonly CritterSize Reindeer = new CritterSize(1.25f, 2.2f, 2.1f, 0.54f, 1f, 0.5f, 2.3f, 0.13f, 0.12f, 0.17f);
 
         public static CritterSize Of(CritterKind kind)
         {
@@ -59,6 +60,7 @@ namespace Shredsquatch.Wildlife
                 CritterKind.ElkBull => ElkBull,
                 CritterKind.ElkCow => ElkCow,
                 CritterKind.Bear => Bear,
+                CritterKind.Reindeer => Reindeer,
                 _ => Fox
             };
         }

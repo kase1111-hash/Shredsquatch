@@ -112,7 +112,7 @@ namespace Shredsquatch.Terrain
 
         /// <summary>
         /// The people who belong in the rectangle, added to output, fewer when light: families who look at the lights, elves at
-        /// work, and Santa in his sleigh. PeopleDirector asks this near the light show and gives the nearest a body.
+        /// work, and one of the elves on the standing sleigh. PeopleDirector asks this near the light show and gives the nearest a body.
         /// </summary>
         public static void PeopleInRect(int seed, double minX, double minZ, double maxX, double maxZ, bool light, List<PersonSpot> output)
         {

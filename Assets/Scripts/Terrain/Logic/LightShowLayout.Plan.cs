@@ -337,12 +337,13 @@ namespace Shredsquatch.Terrain
                 Person(StripedPoleV + 3.2, shop * 10.4, StripedPoleV + 6, shop * 12.7, PersonActivity.Chat, Elf(21));
                 Person(StripedPoleV + 2.6, shop * 11.7, StripedPoleV + 6, shop * 12.7, PersonActivity.Chat, Elf(22), true);
 
-                // Santa in his sleigh, its team toward the drive and up the hill: he sees everybody come, and waves
+                // The old sleigh, its team toward the drive and up the hill, for pictures. Santa is out with the new one (SleighLayout): an
+                // elf has the bench, sees everybody come, and waves
                 double turned = Math.PI + shop * 0.62;
                 LightShowItem sleigh = Put(LightShowKind.Sleigh, SleighV, -shop * 18, -turned, 1f);
                 Solid(sleigh, 0, 0, 1.15f, 2.5f, 2.4f);
                 Solid(sleigh, 0, 6.1, 1.35f, 2.6f, 2f);
-                Santa(sleigh);
+                OnTheBench(sleigh, Elf(26));
                 Pile(SleighV + 8, -shop * 12.7, 2);
                 Person(SleighV + 5.2, -shop * 10.6, SleighV + 8, -shop * 12.7, PersonActivity.Stand, Elf(23));
 
@@ -368,12 +369,11 @@ namespace Shredsquatch.Terrain
 
             private void Fence(double v, int side) => Put(LightShowKind.CaneFence, v, side * 9.6, extra: true);
 
-            // He stands on his bench, over his team's heads, where all the drive can see him. Not Raised, which would wait for a deck one can ride on
-            private void Santa(in LightShowItem sleigh)
+            // They stand on the bench, over the team's heads, where all the drive can see them. Not Raised, which would wait for a deck one can ride on
+            private void OnTheBench(in LightShowItem sleigh, int look)
             {
                 const double ahead = 0.1;
                 double sin = Math.Sin(sleigh.Yaw), cos = Math.Cos(sleigh.Yaw);
-                int look = PersonLooks.Santa;
                 People.Add(new PersonSpot
                 {
                     X = sleigh.X + ahead * sin, Z = sleigh.Z + ahead * cos, Yaw = (float)sleigh.Yaw, Activity = PersonActivity.Keeper, WalkToX = sleigh.X + ahead * sin, WalkToZ = sleigh.Z + ahead * cos,
@@ -442,7 +442,7 @@ namespace Shredsquatch.Terrain
             }
         }
 
-        /// <summary>The seat of Santa's sleigh, on which he stands, over the snow (m).</summary>
+        /// <summary>The seat of the standing sleigh, on which an elf stands, over the snow (m).</summary>
         public const float SleighSeat = 1.65f;
 
         #endregion

@@ -179,7 +179,7 @@ namespace Shredsquatch.Npc
         /// <summary>The first of those who are only ever in a hot spring, after the hiker, and how many there are.</summary>
         public const int FirstSoaker = Hiker + 1, Soakers = 4;
 
-        /// <summary>Santa: never picked, he is only in his sleigh (LightShowLayout).</summary>
+        /// <summary>Santa: never picked, he is only in his sleigh (Sleighs.SleighDirector).</summary>
         public const int Santa = FirstSoaker + Soakers;
 
         private const int ElfFrom = Santa + 1, ElfTo = ElfFrom + 4;

@@ -15,7 +15,7 @@ namespace Shredsquatch.Tests.Editor
     [TestFixture]
     public class CritterRigTests
     {
-        private static readonly CritterKind[] Kinds = { CritterKind.ElkBull, CritterKind.ElkCow, CritterKind.Bear, CritterKind.Fox };
+        private static readonly CritterKind[] Kinds = { CritterKind.ElkBull, CritterKind.ElkCow, CritterKind.Bear, CritterKind.Fox, CritterKind.Reindeer };
 
         [Test]
         public void TheRig_HasABoneForEveryName_AndEveryLegItsOwnBones()
@@ -231,6 +231,8 @@ namespace Shredsquatch.Tests.Editor
             AssertBudget(CritterKind.ElkCow, 1400);
             AssertBudget(CritterKind.Bear, 1300);
             AssertBudget(CritterKind.Fox, 1100);
+            // Up to four of them and their harness go out in one skin
+            AssertBudget(CritterKind.Reindeer, 850);
         }
 
         private static void AssertBudget(CritterKind kind, int most)

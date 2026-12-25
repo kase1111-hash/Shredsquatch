@@ -362,7 +362,7 @@ namespace Shredsquatch.Art
                 foreach (float s in new[] { -1f, 1f })
                 {
                     k.B.Push().Translate(s * 0.85f, 0f, 4.6f + row * 2.9f);
-                    TeamDeer(k, row == 1 && s > 0f, (row * 2 + (s > 0f ? 1 : 0)) * 2);
+                    TeamDeer(k, (row * 2 + (s > 0f ? 1 : 0)) * 2);
                     k.B.Pop();
                 }
                 // The trace between the pair, with bells
@@ -372,8 +372,8 @@ namespace Shredsquatch.Art
             k.Pool(0f, 6f, 5f, ShowLight.Red, LightShowPalette.Breathe);
         }
 
-        // A reindeer of flesh and fur, standing ready; red has the nose for foggy nights
-        private static void TeamDeer(LightShowKit k, bool red, int turn)
+        // A reindeer of flesh and fur, standing ready
+        private static void TeamDeer(LightShowKit k, int turn)
         {
             k.Blob(ShowPaint.Fur, 0f, 1.35f, 0f, 0.42f, 0.44f, 0.88f, 1);
             k.Limb(ShowPaint.Fur, V(0f, 1.5f, 0.6f), V(0f, 2.15f, 1.0f), 0.26f, 0.17f, 6);
@@ -398,14 +398,7 @@ namespace Shredsquatch.Art
                 float a = MathF.PI * (0.1f + 0.2f * i);
                 k.Bulb(V(0.27f * MathF.Cos(a), 1.72f - 0.14f * MathF.Sin(a), 0.8f + 0.14f * MathF.Sin(a)), V(MathF.Cos(a), 0f, MathF.Sin(a)), 0.07f, ShowLight.Gold, (turn + i) % LightShowPalette.Chase);
             }
-            if (red)
-            {
-                k.Shine(ShowLight.Red, LightShowPalette.Breathe);
-                k.B.Push().Translate(0f, 2.22f, 1.56f).Ball(0.12f, 1);
-                k.B.Pop();
-                k.Lamp(V(0f, 2.22f, 1.6f), 1.9f, ShowLight.Red, LightShowPalette.Breathe);
-            }
-            else k.Blob(ShowPaint.Black, 0f, 2.22f, 1.54f, 0.07f, 0.06f, 0.06f, 0);
+            k.Blob(ShowPaint.Black, 0f, 2.22f, 1.54f, 0.07f, 0.06f, 0.06f, 0);
         }
 
         private static void PoleStable(LightShowKit k)

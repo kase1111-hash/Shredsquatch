@@ -46,10 +46,7 @@ namespace Shredsquatch.Art
                 k.Limb(ShowPaint.HedgePale, V(s * 0.3f, 2.3f, 2.1f), V(s * 0.95f, 2.45f, 1.85f), 0.16f, 0.03f, 4);
                 k.Blob(ShowPaint.Black, s * 0.36f, 2.22f, 2.75f, 0.10f, 0.13f, 0.10f, 0);
             }
-            k.Shine(ShowLight.Red, LightShowPalette.Breathe);
-            k.B.Push().Translate(0f, 2.05f, 3.2f).Ball(0.27f, 1);
-            k.B.Pop();
-            k.Lamp(V(0f, 2.05f, 3.3f), 1.8f, ShowLight.Red, LightShowPalette.Breathe);
+            k.Blob(ShowPaint.Black, 0f, 2.05f, 3.2f, 0.24f, 0.22f, 0.22f, 1);
             k.Limb(ShowPaint.Red, V(0f, 0.92f, 1.55f), V(0f, 1.16f, 1.68f), 0.62f, 0.58f, 8);
             k.Blob(ShowPaint.Snow, 0f, 0.35f, -1.75f, 0.26f, 0.3f, 0.3f, 0);
             k.B.Pop();

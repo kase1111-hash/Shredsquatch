@@ -294,19 +294,19 @@ namespace Shredsquatch.Tests.Editor
                     Assert.IsTrue(keys.Add(p.Key), "two with one key");
                     double off = Math.Abs(p.X - LightShowLayout.DriveX(seed, x, p.Z));
                     Assert.Greater(off, LightShowLayout.DriveHalf + 1.5, $"{who}: somebody on the drive at {p.Z - top:0}");
-                    if (p.Look != PersonLooks.Santa) Assert.IsFalse(Solids(seed, cycle, lane).Any(s => s.Distance(p.X, p.Z) < 0.3), $"{who}: in a wall at {p.Z - top:0}");
+                    if (p.Lift < 1f) Assert.IsFalse(Solids(seed, cycle, lane).Any(s => s.Distance(p.X, p.Z) < 0.3), $"{who}: in a wall at {p.Z - top:0}");
                 }
 
-                // Santa stands in his sleigh, on its seat, and looks up the hill
-                PersonSpot santa = people.Single(p => p.Look == PersonLooks.Santa);
-                Assert.IsTrue(few.Any(p => p.Look == PersonLooks.Santa), who);
+                // Santa is out with his team (SleighLayout). An elf stands on the old sleigh's seat and looks up the hill
+                Assert.IsFalse(people.Any(p => p.Look == PersonLooks.Santa), $"{who}: two Santas in one show");
+                PersonSpot elf = people.Single(p => p.Lift == LightShowLayout.SleighSeat);
+                Assert.IsTrue(few.Any(p => p.Key == elf.Key), who);
                 LightShowItem sleigh = Items(seed, cycle, lane).Single(i => i.Kind == LightShowKind.Sleigh);
-                Assert.Less(Math.Sqrt((santa.X - sleigh.X) * (santa.X - sleigh.X) + (santa.Z - sleigh.Z) * (santa.Z - sleigh.Z)), 1.5);
-                Assert.IsFalse(santa.Raised, "the sleigh is no deck to look for: he would never come");
-                Assert.AreEqual(LightShowLayout.SleighSeat, santa.Lift);
-                Assert.Less(Math.Cos(santa.Yaw), -0.5, "he sees who comes");
-                Assert.AreEqual(PersonActivity.Keeper, santa.Activity, "he waves");
-                Assert.AreEqual(PersonLines.Santa, PersonLines.SpeakerOf(santa));
+                Assert.Less(Math.Sqrt((elf.X - sleigh.X) * (elf.X - sleigh.X) + (elf.Z - sleigh.Z) * (elf.Z - sleigh.Z)), 1.5);
+                Assert.IsFalse(elf.Raised, "the sleigh is no deck to look for: nobody would ever come");
+                Assert.Less(Math.Cos(elf.Yaw), -0.5, "sees who comes");
+                Assert.AreEqual(PersonActivity.Keeper, elf.Activity, "waves");
+                Assert.AreEqual(PersonLines.Elves, PersonLines.SpeakerOf(elf));
             }
         }
 

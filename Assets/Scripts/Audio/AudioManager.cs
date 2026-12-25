@@ -453,6 +453,23 @@ namespace Shredsquatch.Audio
             }
         }
 
+        /// <summary>The sleighs' clips, made one a frame as the first of them comes out far ahead of the rider.</summary>
+        public void PrepareSleighClips()
+        {
+            if (_preparedSleighs || !isActiveAndEnabled) return;
+            _preparedSleighs = true;
+            StartCoroutine(GenerateSleighClips());
+        }
+
+        private bool _preparedSleighs;
+
+        private IEnumerator GenerateSleighClips()
+        {
+            EnsureClip(SoundId.SleighBells);
+            yield return null;
+            EnsureClip(SoundId.ElkSnort);
+        }
+
         // SecretCode has come on: its clips, one a frame. The jingle is asked for at once and made on the spot
         private void PrepareSecretClips()
         {

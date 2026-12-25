@@ -53,6 +53,7 @@ namespace Shredsquatch.Core
         private Npc.NpcDirector _npcs;
         private Npc.PeopleDirector _people;
         private Lake.LakeLifeDirector _lakeLife;
+        private Sleighs.SleighDirector _sleighs;
         private Props.PropDirector _props;
         private Wildlife.WildlifeDirector _wildlife;
         private Tracks.SnowTrackSystem _tracks;
@@ -332,6 +333,13 @@ namespace Shredsquatch.Core
             if (_lakeLife == null)
             {
                 _lakeLife = new GameObject("LakeLife").AddComponent<Lake.LakeLifeDirector>();
+            }
+
+            // Sleigh rides on the groomed runs, and Santa's down the light show
+            _sleighs = Sleighs.SleighDirector.Instance;
+            if (_sleighs == null)
+            {
+                _sleighs = new GameObject("Sleighs").AddComponent<Sleighs.SleighDirector>();
             }
 
             // Snowmen, signs, decorated trees and balloons near the rider
@@ -700,6 +708,7 @@ namespace Shredsquatch.Core
                 if (_npcs != null) _npcs.SetPlayer(_playerInstance);
                 if (_people != null) _people.SetPlayer(_playerInstance);
                 if (_lakeLife != null) _lakeLife.SetPlayer(_playerInstance);
+                if (_sleighs != null) _sleighs.SetPlayer(_playerInstance);
                 if (_props != null) _props.SetPlayer(_playerInstance);
                 if (_wildlife != null) _wildlife.SetPlayer(_playerInstance);
                 if (_tracks != null) _tracks.SetPlayer(_playerInstance);
@@ -718,6 +727,7 @@ namespace Shredsquatch.Core
             if (_npcs != null) _npcs.SetTerrain(_terrainGenerator);
             if (_people != null) _people.SetTerrain(_terrainGenerator);
             if (_lakeLife != null) _lakeLife.SetTerrain(_terrainGenerator);
+            if (_sleighs != null) _sleighs.SetTerrain(_terrainGenerator);
             if (_wildlife != null) _wildlife.SetTerrain(_terrainGenerator);
             if (_tracks != null) _tracks.SetTerrain(_terrainGenerator);
             if (_townTraffic != null) _townTraffic.SetTerrain(_terrainGenerator);

@@ -306,7 +306,7 @@ namespace Shredsquatch.Npc
             }
         };
 
-        // Santa, standing up in his sleigh: [moment][line]
+        // Santa, driving his sleigh: [moment][line]
         private static readonly string[][] SantaTable =
         {
             new[]
