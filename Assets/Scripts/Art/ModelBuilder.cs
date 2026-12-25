@@ -92,6 +92,13 @@ namespace Shredsquatch.Art
             return this;
         }
 
+        /// <summary>Colour the current paint out of the needles' picture (NeedleColours).</summary>
+        public ModelBuilder Needles()
+        {
+            Current().Needles = true;
+            return this;
+        }
+
         /// <summary>
         /// Until the next Paint, whatever is drawn without places of its own shows this one place of its paint's
         /// picture: a plain colour out of a sheet that holds several.

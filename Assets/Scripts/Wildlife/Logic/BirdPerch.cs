@@ -25,7 +25,8 @@ namespace Shredsquatch.Wildlife
 
     /// <summary>
     /// The places on a tree's crown where birds can sit, shaped like the tree the Art kit
-    /// builds: the snowy tops of a pine's middle tiers of boughs, the upper sides of a birch's
+    /// builds: the snowy tops of a pine's middle tiers of boughs, the snow on a
+    /// blue spruce's boughs and a ponderosa's tufts, the upper sides of a birch's
     /// bare branches and the snow in their forks, a dead snag's limbs and broken top. Other
     /// trees (no art) are taken as a plain cone of the given height. Every spot is out on the
     /// crown, where the bird can be seen.
@@ -43,7 +44,7 @@ namespace Shredsquatch.Wildlife
         public const float BandHigh = 0.97f;
 
         // A pine's tiers, as ArtLibrary builds them (its own numbers, which the tests hold it to)
-        private const int PineVariants = 6;
+        private const int PineVariants = ArtLibrary.TieredPines;
         private const float TierOverlap = 0.56f;
         private const float SnowFrom = ArtLibrary.PineSnowLine;
         private static readonly float[] PineRows = { SnowFrom + 0.01f, SnowFrom + 0.02f };
@@ -83,7 +84,10 @@ namespace Shredsquatch.Wildlife
         /// <summary>The height of pine variant (the tip of its leader), metres before the tree's scale.</summary>
         public static float PineHeight(int variant)
         {
-            variant = Wrap(variant, PineVariants);
+            variant = Wrap(variant, ArtLibrary.VariantCount(ArtKind.Pine));
+            if (variant == ArtLibrary.BlueSprucePine) return ArtLibrary.BlueSpruceHeight;
+            if (variant == ArtLibrary.PonderosaPine) return ArtLibrary.PonderosaHeight;
+
             var random = new ArtRandom(101 + variant * 17);
             return 7.6f + 0.45f * variant + random.Range(-0.3f, 0.3f);
         }
@@ -103,7 +107,7 @@ namespace Shredsquatch.Wildlife
             }
         }
 
-        /// <summary>How many tiers of boughs pine variant has.</summary>
+        /// <summary>How many tiers of boughs pine variant has (one of the art kit's TieredPines, as below).</summary>
         public static int PineTiers(int variant)
         {
             return 5 + Wrap(variant, PineVariants) % 3;
@@ -243,12 +247,57 @@ namespace Shredsquatch.Wildlife
             x = tippedX;
         }
 
+        // How far in along a bough's snow the birds sit
+        private static readonly float[] BoughRows = { 0.22f, 0.62f };
+
+        // On a blue spruce: along the ridges of the snow on its boughs. Each load is two triangles that meet
+        // in its ridge (EvergreenArt), so the ridge is the two corners they share
+        private static int BoughSpots(int variant, BirdPerchSpot[] output)
+        {
+            ArtModel model = ArtLibrary.Build(ArtKind.Pine, variant);
+            float height = PineHeight(variant);
+            int count = 0;
+            for (int p = 0; p < model.Parts.Count; p++)
+            {
+                ArtPart part = model.Parts[p];
+                if (part.Name != "snow") continue;
+
+                for (int i = 0; i + 5 < part.Vertices.Count; i += 6)
+                {
+                    Vec3 outer = default, inner = default;
+                    int shared = 0;
+                    for (int k = 0; k < 3; k++)
+                    {
+                        Vec3 corner = part.Vertices[i + k];
+                        for (int n = 3; n < 6; n++)
+                        {
+                            if ((part.Vertices[i + n] - corner).Length > 1e-4f) continue;
+                            if (shared++ == 0) outer = corner;
+                            else inner = corner;
+                            break;
+                        }
+                    }
+                    if (shared != 2) continue;
+                    if (outer.Y > inner.Y) (outer, inner) = (inner, outer);
+
+                    Vec3 up = (part.Normals[i] + part.Normals[i + 3]).Normalized();
+                    for (int row = 0; row < BoughRows.Length && count < output.Length; row++)
+                    {
+                        Vec3 at = Vec3.Lerp(outer, inner, BoughRows[row]) + up * BirdRig.PerchHeight;
+                        if (at.Y < height * BandLow || at.Y > height * BandHigh || !Clear(model, at, Clearance)) continue;
+                        output[count++] = new BirdPerchSpot(at.X, at.Y, at.Z, MathF.Atan2(at.X, at.Z));
+                    }
+                }
+            }
+            return count;
+        }
+
         #endregion
 
         #region Other trees
 
         // Birches and snags: the upper faces of their branches, limbs and snow lumps, and a
-        // snag's broken top
+        // snag's broken top; and the snow on a ponderosa's tufts
         private static int ModelSpots(ArtKind kind, int variant, BirdPerchSpot[] output)
         {
             ArtModel model = ArtLibrary.Build(kind, variant);
@@ -434,7 +483,12 @@ namespace Shredsquatch.Wildlife
         {
             switch (kind)
             {
-                case ArtKind.Pine: return PineSpots(variant, output);
+                case ArtKind.Pine:
+                    // Two of the pines are not built of plain tiers: birds sit on the snow of the blue
+                    // spruce's boughs, and on the flat tops of the ponderosa's tufts
+                    variant = Wrap(variant, ArtLibrary.VariantCount(kind));
+                    if (variant == ArtLibrary.BlueSprucePine) return BoughSpots(variant, output);
+                    return variant == ArtLibrary.PonderosaPine ? ModelSpots(kind, variant, output) : PineSpots(variant, output);
                 case ArtKind.Birch:
                 case ArtKind.DeadTree: return ModelSpots(kind, variant, output);
                 default: return ConeCandidates(otherHeight, output);

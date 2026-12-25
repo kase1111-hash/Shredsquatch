@@ -24,6 +24,7 @@ namespace Shredsquatch.Tests.Editor
                 else if (field.FieldType == typeof(ArtColor)) field.SetValue(part, new ArtColor(0.1f, 0.2f, 0.3f));
                 else if (field.FieldType == typeof(ArtTexture)) field.SetValue(part, ArtTexture.Rock);
                 else if (field.FieldType == typeof(SprayKind)) field.SetValue(part, SprayKind.Park);
+                else if (field.FieldType == typeof(bool)) field.SetValue(part, true);
                 else Assert.Fail("a new kind of field: " + field.Name);
             }
             part.Vertices.Add(Vec3.Zero);

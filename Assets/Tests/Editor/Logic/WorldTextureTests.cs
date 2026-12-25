@@ -193,7 +193,7 @@ namespace Shredsquatch.Tests.Editor
         private static readonly string[] Models =
         {
             "Pine", "Birch", "DeadTree", "FallenLog", "Rock", "RockLarge", "ChairliftTower", "Lodge", "LodgePlinth", "Cabin", "CabinPlinth",
-            "CliffCabin", "CliffBoulder", "LogRamp", "RailFence", "LiftTerminal", "InfoSign", "Tree0", "Tree1", "Tree2", "Tree3", "TownStreet", "TownFlat"
+            "CliffCabin", "CliffBoulder", "LogRamp", "RailFence", "LiftTerminal", "InfoSign", "Tree0", "Tree1", "Tree2", "Tree3", "Tree5", "Tree6", "TownStreet", "TownFlat"
         };
 
         private static ArtModel Build(string name)

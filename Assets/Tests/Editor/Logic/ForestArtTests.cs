@@ -9,9 +9,10 @@ namespace Shredsquatch.Tests.Editor
     /// <summary>
     /// The forest's trees as the art builds them: small sound models that stay inside the reach
     /// the layout keeps clear for them, saplings too short to have a trunk to hit and every other
-    /// tree tall enough to have one; a chunk's forest in at most six parts (three of them casting
+    /// tree tall enough to have one; a chunk's forest in at most five parts (two of them casting
     /// shadows) and 12,500 triangles however dense it is, the front rows kept first; the needles
-    /// in yellow greens, the snow drawn as the terrain's own snow; the same every time.
+    /// all in one part with their colours out of one picture, yellow greens but for the blue
+    /// spruce's; the snow drawn as the terrain's own snow; the same every time.
     /// </summary>
     [TestFixture]
     public class ForestArtTests
@@ -21,7 +22,8 @@ namespace Shredsquatch.Tests.Editor
         private static readonly ForestLayout.Species[] AllSpecies =
         {
             ForestLayout.Species.Pine, ForestLayout.Species.Spruce, ForestLayout.Species.Fir,
-            ForestLayout.Species.Sapling, ForestLayout.Species.Broadleaf
+            ForestLayout.Species.Sapling, ForestLayout.Species.Broadleaf,
+            ForestLayout.Species.BlueSpruce, ForestLayout.Species.Ponderosa
         };
 
         private static float Ground(float x, float z)
@@ -33,13 +35,31 @@ namespace Shredsquatch.Tests.Editor
         {
             switch (species)
             {
-                case ForestLayout.Species.Spruce: return ForestArt.SprucePart;
-                case ForestLayout.Species.Fir: return ForestArt.FirPart;
                 case ForestLayout.Species.Sapling: return ForestArt.SaplingPart;
                 case ForestLayout.Species.Broadleaf: return null;
-                default: return ForestArt.PinePart;
+                default: return ForestArt.NeedlesPart;
             }
         }
+
+        private static string BarkOf(ForestLayout.Species species)
+        {
+            return species == ForestLayout.Species.Ponderosa ? ForestArt.OrangeBarkPart : ForestArt.BarkPart;
+        }
+
+        // The kinds of needles a species may show, by the column of the picture its corners lie in
+        private static NeedleTone[] TonesOf(ForestLayout.Species species)
+        {
+            switch (species)
+            {
+                case ForestLayout.Species.Spruce: return new[] { NeedleTone.Spruce };
+                case ForestLayout.Species.Fir: return new[] { NeedleTone.Fir };
+                case ForestLayout.Species.BlueSpruce: return new[] { NeedleTone.BlueSilver, NeedleTone.BlueDeep, NeedleTone.BlueGreen };
+                case ForestLayout.Species.Ponderosa: return new[] { NeedleTone.Ponderosa };
+                default: return new[] { NeedleTone.Pine };
+            }
+        }
+
+        private static NeedleTone ToneAt(Vec2 uv) => (NeedleTone)(int)(uv.X * NeedleColours.Width / NeedleColours.Column);
 
         private static ArtPart Part(ArtModel model, string name)
         {
@@ -141,11 +161,11 @@ namespace Shredsquatch.Tests.Editor
 
                     foreach (ArtPart part in model.Parts)
                     {
-                        Assert.IsTrue(part.Name == ForestArt.BarkPart || part.Name == GroundScatter.SnowPart || part.Name == NeedlesOf(species),
+                        Assert.IsTrue(part.Name == BarkOf(species) || part.Name == GroundScatter.SnowPart || part.Name == NeedlesOf(species),
                             where + " has a part " + part.Name);
                         Assert.Greater(part.TriangleCount, 0, where + "/" + part.Name);
                     }
-                    Assert.IsNotNull(Part(model, ForestArt.BarkPart), where + " has no wood");
+                    Assert.IsNotNull(Part(model, BarkOf(species)), where + " has no wood");
                     Assert.IsNotNull(Part(model, GroundScatter.SnowPart), where + " has no snow");
                     if (NeedlesOf(species) != null) Assert.IsNotNull(Part(model, NeedlesOf(species)), where + " has no needles");
                 }
@@ -197,7 +217,61 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
-        public void AChunksForest_IsSixPartsAtMost_ThreeCasting_InTheForestsColours()
+        public void Needles_AreColouredOutOfOnePicture_EachSpeciesFromItsOwnColumn()
+        {
+            foreach (ForestLayout.Species species in AllSpecies)
+            {
+                var seen = new HashSet<NeedleTone>();
+                for (int variant = 0; variant < ForestLayout.Variants; variant++)
+                {
+                    ArtPart needles = Part(ForestArt.Model(species, variant), ForestArt.NeedlesPart);
+                    if (NeedlesOf(species) != ForestArt.NeedlesPart)
+                    {
+                        Assert.IsNull(needles, species + " has tall needles");
+                        continue;
+                    }
+
+                    Assert.IsTrue(needles.Needles, species + ": the picture");
+                    Assert.AreEqual(needles.Vertices.Count, needles.Uvs.Count, species + ": every corner has its place");
+                    for (int i = 0; i < needles.Uvs.Count; i++)
+                    {
+                        NeedleTone tone = ToneAt(needles.Uvs[i]);
+                        Assert.Contains(tone, TonesOf(species), species + " " + variant);
+                        Assert.AreEqual(ToneAt(needles.Uvs[i / 3 * 3]), tone, "one kind a triangle");
+                        seen.Add(tone);
+                    }
+                }
+                if (NeedlesOf(species) == ForestArt.NeedlesPart) Assert.AreEqual(TonesOf(species).Length, seen.Count, species + ": all of its tones");
+            }
+        }
+
+        [Test]
+        public void ABlueSpruce_IsWholeToTheSnow_AndAPonderosaBareForItsLowerHalf()
+        {
+            for (int variant = 0; variant < ForestLayout.Variants; variant++)
+            {
+                float Lowest(ForestLayout.Species species)
+                {
+                    float low = float.MaxValue;
+                    foreach (Vec3 v in Part(ForestArt.Model(species, variant), ForestArt.NeedlesPart).Vertices) low = MathF.Min(low, v.Y);
+                    return low;
+                }
+
+                Assert.Less(Lowest(ForestLayout.Species.BlueSpruce), 0.5f, "blue spruce " + variant);
+                float tall = ForestArt.Height(ForestLayout.Species.Ponderosa, variant);
+                Assert.Greater(Lowest(ForestLayout.Species.Ponderosa), 0.44f * tall, "ponderosa " + variant);
+                Assert.Greater(tall, ForestArt.Height(ForestLayout.Species.Spruce, 2), "the ponderosa stands over the others");
+
+                // Under its crown there is nothing but the trunk and a stub: the capsule covers what is seen of it
+                foreach (Vec3 v in Part(ForestArt.Model(ForestLayout.Species.Ponderosa, variant), ForestArt.OrangeBarkPart).Vertices)
+                {
+                    if (v.Y < 0.3f * tall) Assert.LessOrEqual(MathF.Sqrt(v.X * v.X + v.Z * v.Z), ForestArt.TrunkRadius, "the trunk is no thicker than what one hits");
+                }
+            }
+        }
+
+        [Test]
+        public void AChunksForest_IsFivePartsAtMost_TwoCasting_InTheForestsColours()
         {
             ForestArt.ChunkForest forest = ForestArt.Build(OneOfEach(), 1024, 3072, Ground);
             AssertSound(forest.Canopy);
@@ -206,11 +280,20 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(0, forest.LeftOut);
             Assert.AreEqual(-1f, forest.HighestKeepLeftOut);
 
-            // The canopy casts shadows: the needles of the tall trees, one part per green
-            Assert.AreEqual(3, forest.Canopy.Parts.Count);
-            AssertColor(new ArtColor(0.20f, 0.42f, 0.18f), Part(forest.Canopy, ForestArt.PinePart).Color, "forest pine");
-            AssertColor(new ArtColor(0.26f, 0.46f, 0.17f), Part(forest.Canopy, ForestArt.FirPart).Color, "fir");
-            AssertColor(new ArtColor(0.13f, 0.33f, 0.18f), Part(forest.Canopy, ForestArt.SprucePart).Color, "spruce");
+            // The canopy casts shadows: the needles of all the tall trees as one part, and the ponderosas' trunks
+            Assert.AreEqual(2, forest.Canopy.Parts.Count);
+            ArtPart needles = Part(forest.Canopy, ForestArt.NeedlesPart), orange = Part(forest.Canopy, ForestArt.OrangeBarkPart);
+            Assert.IsTrue(needles.Needles);
+            Assert.AreEqual(needles.Vertices.Count, needles.Uvs.Count);
+            var tones = new HashSet<NeedleTone>();
+            foreach (Vec2 uv in needles.Uvs) tones.Add(ToneAt(uv));
+            Assert.AreEqual(NeedleColours.Count, tones.Count, "every kind of needles there is stands here");
+            Assert.AreEqual(ArtTexture.Bark, orange.Texture, "plates");
+            Assert.AreEqual(orange.Vertices.Count, orange.Uvs.Count);
+            Assert.That(Hue(orange.Color), Is.InRange(15.0, 32.0), "a ponderosa's trunk is orange");
+            AssertColor(new ArtColor(0.20f, 0.42f, 0.18f), NeedleColours.Of(NeedleTone.Pine), "forest pine");
+            AssertColor(new ArtColor(0.26f, 0.46f, 0.17f), NeedleColours.Of(NeedleTone.Fir), "fir");
+            AssertColor(new ArtColor(0.13f, 0.33f, 0.18f), NeedleColours.Of(NeedleTone.Spruce), "spruce");
 
             // The understorey does not: trunks and branches, saplings and the snow
             Assert.AreEqual(3, forest.Understorey.Parts.Count);
@@ -222,20 +305,20 @@ namespace Shredsquatch.Tests.Editor
             foreach (ArtPart part in forest.Understorey.Parts) Assert.Greater(part.TriangleCount, 0, part.Name);
 
             // Every green a yellow green, as the art kit's needles are now
-            foreach (ArtPart part in new[] { Part(forest.Canopy, ForestArt.PinePart), Part(forest.Canopy, ForestArt.FirPart),
-                Part(forest.Canopy, ForestArt.SprucePart), Part(forest.Understorey, ForestArt.SaplingPart) })
+            foreach (NeedleTone tone in new[] { NeedleTone.Pine, NeedleTone.Fir, NeedleTone.Spruce })
             {
-                Assert.That(Hue(part.Color), Is.InRange(100.0, 140.0), part.Name);
+                Assert.That(Hue(NeedleColours.Of(tone)), Is.InRange(100.0, 140.0), tone.ToString());
             }
+            Assert.That(Hue(Part(forest.Understorey, ForestArt.SaplingPart).Color), Is.InRange(100.0, 140.0), "saplings");
             for (int variant = 0; variant < 3; variant++)
             {
-                ArtPart needles = Part(ArtLibrary.Build(ArtKind.Pine, variant), "needles");
-                Assert.That(Hue(needles.Color), Is.InRange(100.0, 140.0), "the art kit's pine " + variant);
+                ArtPart kit = Part(ArtLibrary.Build(ArtKind.Pine, variant), "needles");
+                Assert.That(Hue(kit.Color), Is.InRange(100.0, 140.0), "the art kit's pine " + variant);
             }
 
-            // The forest pine and fir wear two of the art kit's greens, so they share its materials
-            AssertColor(Part(ArtLibrary.Build(ArtKind.Pine, 0), "needles").Color, Part(forest.Canopy, ForestArt.PinePart).Color, "pine as the art kit's");
-            AssertColor(Part(ArtLibrary.Build(ArtKind.Pine, 1), "needles").Color, Part(forest.Canopy, ForestArt.FirPart).Color, "fir as the art kit's");
+            // The forest pine and fir wear two of the art kit's greens, and all but the ponderosas its bark
+            AssertColor(Part(ArtLibrary.Build(ArtKind.Pine, 0), "needles").Color, NeedleColours.Of(NeedleTone.Pine), "pine as the art kit's");
+            AssertColor(Part(ArtLibrary.Build(ArtKind.Pine, 1), "needles").Color, NeedleColours.Of(NeedleTone.Fir), "fir as the art kit's");
             AssertColor(Part(ArtLibrary.Build(ArtKind.Pine, 0), "bark").Color, Part(forest.Understorey, ForestArt.BarkPart).Color, "bark as the art kit's");
         }
 
@@ -272,8 +355,8 @@ namespace Shredsquatch.Tests.Editor
 
                 Assert.Greater(densest, 200, where + ": not a dense chunk");
                 Assert.LessOrEqual(forest.TriangleCount, ForestArt.MaxTriangles, where);
-                Assert.LessOrEqual(forest.Canopy.Parts.Count, 3, where + ": casting parts");
-                Assert.LessOrEqual(forest.Canopy.Parts.Count + forest.Understorey.Parts.Count, 6, where + ": parts");
+                Assert.LessOrEqual(forest.Canopy.Parts.Count, 2, where + ": casting parts");
+                Assert.LessOrEqual(forest.Canopy.Parts.Count + forest.Understorey.Parts.Count, 5, where + ": parts");
                 foreach (ArtPart part in forest.Canopy.Parts) Assert.Less(part.TriangleCount, 21845, where + " " + part.Name);
                 foreach (ArtPart part in forest.Understorey.Parts) Assert.Less(part.TriangleCount, 21845, where + " " + part.Name);
 
@@ -371,7 +454,7 @@ namespace Shredsquatch.Tests.Editor
             ForestArt.ChunkForest b = ForestArt.Build(trees, 128, 2176, Ground);
             Assert.AreEqual(a.Trees, b.Trees);
             Assert.AreEqual(a.Trunks.Count, b.Trunks.Count);
-            foreach (string name in new[] { ForestArt.PinePart, ForestArt.SprucePart, ForestArt.FirPart })
+            foreach (string name in new[] { ForestArt.NeedlesPart, ForestArt.OrangeBarkPart })
             {
                 CollectionAssert.AreEqual(Part(a.Canopy, name).Vertices, Part(b.Canopy, name).Vertices, name);
             }
