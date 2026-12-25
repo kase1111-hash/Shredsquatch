@@ -120,7 +120,11 @@ namespace Shredsquatch.UI
                 || (gamepad != null && gamepad.buttonSouth.wasPressedThisFrame));
             bool back = !locked && (pausePressed || (gamepad != null && gamepad.buttonEast.wasPressedThisFrame));
 
-            var input = new MiniGameInput();
+            // Said on every page: the press that chose PLAY, or answered a question, is held on into the game and is no throw till it was let go
+            var input = new MiniGameInput
+            {
+                Button = _miniPressed || (keyboard != null && keyboard.spaceKey.isPressed) || (gamepad != null && gamepad.buttonSouth.isPressed)
+            };
             if (session.Waiting)
             {
                 if (confirm || back) session.Wait(false);
@@ -137,7 +141,6 @@ namespace Shredsquatch.UI
                 float height = Mathf.Max(1, Screen.height);
                 input.DragX = _miniDrag.x / height;
                 input.DragY = _miniDrag.y / height;
-                input.Button = _miniPressed || (keyboard != null && keyboard.spaceKey.isPressed) || (gamepad != null && gamepad.buttonSouth.isPressed);
             }
             else
             {

@@ -97,7 +97,7 @@ namespace Shredsquatch.Tests.PlayMode
 
             // What is seen
             int hanging = 0, glass = 0;
-            foreach (MeshRenderer part in _terrain.GetComponentsInChildren<MeshRenderer>(true))
+            foreach (MeshRenderer part in Object.FindObjectsByType<MeshRenderer>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             {
                 if (part.name == IcicleArt.PalePart || part.name == IcicleArt.DeepPart)
                 {

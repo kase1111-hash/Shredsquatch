@@ -141,7 +141,7 @@ namespace Shredsquatch.Tests.PlayMode
             // The Sasquatch gets up on it by this (RideLevels.TryMound)
             Lay();
             yield return null;
-            for (float z = 6f; z < 100f; z += 7f)
+            for (float z = 13f; z < 100f; z += 7f)     // past the rim of its mouth, which stands higher
             {
                 _tunnel.NearestHole(_tunnel.StartZ + z, out double hole);
                 foreach (float x in new[] { -10f, -7f, -4f, 0f, 4f, 7f, 10f })

@@ -98,7 +98,7 @@ namespace Shredsquatch.Terrain
             // A chunk that is as long as this never has two rivers in it, but the end of one cycle and the head of the next may both come near
             for (int cycle = Math.Max(0, CourseMap.CycleOf(minZ)); cycle <= CourseMap.CycleOf(maxZ); cycle++)
             {
-                var stretch = new RiverStretch(_seed, cycle, lane, minZ, maxZ, LightTreeLine);
+                var stretch = new RiverStretch(_seed, cycle, lane, minZ, maxZ, LightTreeLine, SettledHeight);
                 if (stretch.To <= stretch.From) continue;
                 var work = new RiverWork { Chunk = chunk, Stretch = stretch };
                 _riverWork.Add(work);
@@ -115,7 +115,7 @@ namespace Shredsquatch.Terrain
             for (int i = 0; i < _riverCoins.Count; i++)
             {
                 RiverCoin coin = _riverCoins[i];
-                var at = new Vector3((float)(coin.X - originX), (float)(coin.Over - CourseMap.Drop(coin.Z)) + Constants.Powerup.CoinLift, (float)(coin.Z - originZ));
+                var at = new Vector3((float)(coin.X - originX), (float)(coin.Over + SettledHeight - CourseMap.Drop(coin.Z)) + Constants.Powerup.CoinLift, (float)(coin.Z - originZ));
                 chunk.SpawnObject(_coinPrefab, at, Quaternion.identity, Vector3.one);
                 ReserveCoin(chunk, at);
             }

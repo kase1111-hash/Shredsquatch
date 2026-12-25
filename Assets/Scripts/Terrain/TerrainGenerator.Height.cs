@@ -77,6 +77,12 @@ namespace Shredsquatch.Terrain
             return float.IsNaN(result) || float.IsInfinity(result) ? 0f : result;
         }
 
+        /// <summary>
+        /// How high over the course's own line (-CourseMap.Drop) the snow lies where its hills are settled (CourseMap.SettleNoise)
+        /// and nothing is added to it: what is built from the layout alone, as the river's ice, stands on this.
+        /// </summary>
+        public double SettledHeight => CourseMap.NoiseMid * _heightMultiplier;
+
         private void EnsureOctaves()
         {
             int octaves = Mathf.Max(0, _octaves);

@@ -49,7 +49,7 @@ namespace Shredsquatch.Tests
             foreach (string line in lines)
             {
                 Assert.That(line.Length, Is.InRange(1, most), line);
-                foreach (char c in line) Assert.That(c, Is.InRange(' ', '~'), line);
+                foreach (char c in line) Assert.IsTrue(c >= ' ' && c <= '~', line);
             }
         }
 

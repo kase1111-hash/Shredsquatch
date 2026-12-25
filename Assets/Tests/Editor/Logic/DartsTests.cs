@@ -448,7 +448,7 @@ namespace Shredsquatch.Tests.Editor
             }
             foreach (string line in said)
             {
-                foreach (char c in line) Assert.That(c, Is.InRange(' ', '~'), line);
+                foreach (char c in line) Assert.IsTrue(c >= ' ' && c <= '~', line);
                 Assert.LessOrEqual(line.Length, 26, line);
             }
         }

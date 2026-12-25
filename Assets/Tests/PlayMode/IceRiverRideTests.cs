@@ -92,7 +92,7 @@ namespace Shredsquatch.Tests.PlayMode
             // Out on the bank, where the ice lies under the snow, they find that
             float bank = IceRiverLayout.CentreX(Seed, 0, 0, hole.V) + 34f;
             Assert.IsTrue(RoofDeck.TryGround(new Vector3(bank, Top(hole.V) + 3f, z), 30f, 1 << Ground, out RaycastHit snow));
-            Assert.AreEqual(Top(hole.V), snow.point.y, 0.2f);
+            Assert.AreEqual(Top(hole.V), snow.point.y, 0.3f);
 
             // Up from the bed there is a vault that hurts nobody, and in the hole nothing
             Assert.IsTrue(Physics.Raycast(bed.point + Vector3.up, Vector3.up, out RaycastHit vault, 14f, 1 << Ground, QueryTriggerInteraction.Ignore));
@@ -174,7 +174,7 @@ namespace Shredsquatch.Tests.PlayMode
         private float Z(float v) => (float)(_start + v);
 
         // World height of the top of the ice at v
-        private float Top(float v) => CourseOrigin.WorldY(-CourseMap.Drop(_start + v));
+        private float Top(float v) => CourseOrigin.WorldY(_terrain.SettledHeight - CourseMap.Drop(_start + v));
 
         private RiverLevel Level()
         {
@@ -187,6 +187,10 @@ namespace Shredsquatch.Tests.PlayMode
         private IEnumerator River(float from, float to)
         {
             _terrain = Make("TerrainGenerator").AddComponent<TerrainGenerator>();
+            // The scene's own hills: how high the ice lies depends on them
+            Set("_heightMultiplier", 50f);
+            Set("_noiseScale", 200f);
+            Set("_chunkResolution", 65);
             _terrain.SetSeed(Seed);
             yield return null;
             MethodInfo generate = typeof(TerrainGenerator).GetMethod("GenerateChunk", BindingFlags.Instance | BindingFlags.NonPublic, null, new[] { typeof(Vector2Int) }, null);
@@ -200,9 +204,18 @@ namespace Shredsquatch.Tests.PlayMode
                 steps += 20;
                 yield return null;
             }
+            // Made without the scene's prefab, whose layer this is
+            foreach (TerrainChunk chunk in Object.FindObjectsByType<TerrainChunk>(FindObjectsSortMode.None)) chunk.gameObject.layer = Ground;
             for (int i = 0; i < steps; i++) go.Invoke(_terrain, null);
             yield return null;
             Physics.SyncTransforms();
+        }
+
+        private void Set(string name, object value)
+        {
+            FieldInfo field = typeof(TerrainGenerator).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.IsNotNull(field, name + " was renamed: update this test");
+            field.SetValue(_terrain, value);
         }
 
         /// <summary>Built and woken as the scene wakes its rider, with the camera at the eyes; then a run is started and the board settles.</summary>

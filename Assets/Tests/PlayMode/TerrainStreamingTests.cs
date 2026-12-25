@@ -301,13 +301,21 @@ namespace Shredsquatch.Tests.PlayMode
                 // middle of a gully's floor and CoinLift over the snow
                 List<Transform> trail = CoinsOf(FindChunk(0, couloirRow + 1));
                 Assert.GreaterOrEqual(trail.Count, TerrainFeatures.CoinTrailLength, "the next chunk down holds a coin trail");
+                var onTheFloor = new List<Transform>();
                 foreach (Transform c in trail)
                 {
                     Vector3 p = c.position;
                     Assert.IsTrue(CourseMap.TryGetGully(seed, p.x, p.z, out CouloirGully floor), "a trail coin outside the couloir at " + p);
+                    // A snow tunnel in the gully has the trail wind up both its walls
+                    if (SnowTunnelLayout.TryLine(seed, p.x, p.z, out SnowTunnel tunnel) && p.z > tunnel.TopZ && p.z < tunnel.FootZ)
+                    {
+                        Assert.AreEqual(tunnel.CentreX(p.z), p.x, tunnel.Shape.Half, "a coin outside its snow tunnel at " + p);
+                        continue;
+                    }
                     Assert.AreEqual(floor.CentreX, p.x, 0.5, "a trail coin off its gully's middle at " + p);
+                    onTheFloor.Add(c);
                 }
-                AssertCoinsOnTheSnow(trail);
+                AssertCoinsOnTheSnow(onTheFloor);
 
                 // The ledge over the wall right of the gully at x 0, over the gully's floor (at a vertex of the
                 // snow's grid with only ledge either side of it)...

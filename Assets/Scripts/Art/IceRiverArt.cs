@@ -13,10 +13,12 @@ namespace Shredsquatch.Art
         public readonly int Seed, Cycle, Lane;
         public readonly double From, To, Middle;
         public readonly bool Light;
-        private readonly double _start, _drop;
+        private readonly double _start, _drop, _plain;
 
-        public RiverStretch(int seed, int cycle, int lane, double fromZ, double toZ, bool light)
+        /// <summary>plain: how high over the course's own line the mountain lies where its hills are settled (TerrainGenerator.SettledHeight).</summary>
+        public RiverStretch(int seed, int cycle, int lane, double fromZ, double toZ, bool light, double plain = 0)
         {
+            _plain = plain;
             Seed = seed;
             Cycle = cycle;
             Lane = lane;
@@ -29,7 +31,7 @@ namespace Shredsquatch.Art
         }
 
         /// <summary>The course height of y = 0.</summary>
-        public double Base => -_drop;
+        public double Base => _plain - _drop;
 
         /// <summary>The river's middle and its own line at v, from the lane's middle (m).</summary>
         public float Mid(double v) => IceRiverLayout.CentreX(Seed, Cycle, Lane, (float)v) - Lane * (float)IceRiverLayout.LanePitch;

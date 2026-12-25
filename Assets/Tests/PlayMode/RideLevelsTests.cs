@@ -63,6 +63,8 @@ namespace Shredsquatch.Tests.PlayMode
             yield return null;
             Hold(X(0f, 660f), 0f, 660f);
             _terrain.GenerateInitialChunks();
+            // Made without the scene's prefab, whose layer this is
+            foreach (TerrainChunk chunk in Object.FindObjectsByType<TerrainChunk>(FindObjectsSortMode.None)) chunk.gameObject.layer = GroundLayer;
             BuildDeck();
             yield return null;
             Physics.SyncTransforms();

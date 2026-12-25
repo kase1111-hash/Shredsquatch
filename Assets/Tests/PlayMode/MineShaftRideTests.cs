@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.TestTools;
 using Shredsquatch.Core;
 using Shredsquatch.Player;
@@ -78,6 +79,7 @@ namespace Shredsquatch.Tests.PlayMode
         [UnityTest]
         public IEnumerator ASlipTowardTheOtherRail_LandsOnIt_AndIsTheSameGrind([Values(-1, 1)] int side)
         {
+            Random.InitState(7);
             Shaft(true);
             yield return SetOff(new Vector3(side * (float)MineShaftShape.RailAcross, 0f, 20f), Difficulty.Normal);
             _physics.ApplyBoost(12f);
@@ -134,7 +136,8 @@ namespace Shredsquatch.Tests.PlayMode
         {
             Shaft(false);
             yield return SetOff(new Vector3(1.4f, 0f, 100f), Difficulty.Normal);
-            Go(fast ? 80f : 25f, 15f);
+            if (fast) Go(80f, 15f);
+            else Go(20f, 10f);
             float furthest = 0f;
             for (int i = 0; i < 50 && !_crash.IsDown; i++)
             {
@@ -260,8 +263,9 @@ namespace Shredsquatch.Tests.PlayMode
         private void Steer(Key key)
         {
             if (key == _held) return;
-            if (_held != Key.None) Release(_keyboard[_held]);
-            if (key != Key.None) Press(_keyboard[key]);
+            // The whole keyboard at once: a key let go by itself can stay down, and the next one only cancels it out
+            InputSystem.QueueStateEvent(_keyboard, key == Key.None ? new KeyboardState() : new KeyboardState(key));
+            InputSystem.Update();
             _held = key;
         }
 
