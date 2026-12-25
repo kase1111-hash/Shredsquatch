@@ -279,6 +279,46 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Snow tunnels, about 500 m long, on the glacier, in the couloir and in the tree
+  line: banked walls that nobody wrecks on, skylights to drop in through, ice
+  ribs, lanterns, coins up both walls, and a hump to ride over
+  (`SnowTunnelLayout`, `SnowTunnelRide`)
+- The ice river, a thirteenth section between the boulder field and the lake,
+  2,304 m long: ice with holes to ride on, a wide glowing tunnel under it, logs
+  that lead up and down between the two, signs for both ways, and coins on both
+  (`IceRiverLayout`)
+- The ice tunnel's hanging and falling icicles, icicle showers, and clear blue
+  ice to dodge (`IcicleDirector`, `ClearIceLayout`)
+- A snow gauntlet on the ice river: a snowball fight between two gates, scored
+  and paid at the finish (`YukigassenDirector`, `YukigassenSim`)
+- Canyons on the open mountain, the first between 1.3 and 2.5 km down in or
+  beside the start's lane, and way-boards to canyons and mine shafts
+  (`CanyonShape`, `BigRideSigns`)
+- Mine shafts: twin rails through a lantern-lit tunnel, a second chance between
+  the rails, walls that wreck at speed, a hillock and winding tower to ride over
+  and under (`MineShaft`, `TwinRailRules`)
+- A game corner in every Alpine Lodge with darts against the regular, marshmallow
+  toasting at the hearth and table shuffleboard, and ice fishing on the frozen
+  lake, by keys, gamepad, mouse or touch. The run waits meanwhile
+  (`MiniGameDirector`)
+- Four more giant rocks: the Spire, up to 130 m high with a snowy path wound up
+  it; the Eye, a gate that watches you come; the Organ, a hall of basalt pipes to
+  ride through; and the Toadstool, with lit windows and room to ride under its
+  brim (`GreatRockLayout`)
+- Three sledders among the other riders: a kid on a wooden sled, someone in an
+  inflatable tube, and a parent and child on a toboggan
+- Sleigh rides with passengers on the groomed runs, and Santa's moving sleigh on
+  the light show's drive, behind reindeer (`SleighDirector`)
+- Old tracks on every groomed run, from everybody who came before (`OldTracks`)
+- The sides of the light show are filled: fifteen new kinds of lit things from
+  the drive's bulbs out to the next lane (`LightShowArt.Edges`)
+- A skin tone for the rider: eight of them, on MY GEAR's HAIR & SKIN page.
+  Classic, Lost Hiker and Neon Rad wear it (`Gear.SkinTones`)
+- Six achievements, and records for the gauntlet and the mini games. Saves from
+  before still load
+- The title is drawn in letters of its own: hairy, snowed on, with something
+  living in the Q (`TitleArt`). Menu buttons and panels are snow-topped slabs, and
+  the row you are on grows hair (`RowDress`)
 - **A new Sasquatch**: smooth limbs under shaggy fur, hands with fingers, bare
   feet, a face, a mouth that opens, and a painted coat for each of its four skins
   (`SasquatchBodyArt`, `SasquatchCoat`)
@@ -1504,6 +1544,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- A lap of the course, and a day, are 15,736 m long. A run kept from before cannot
+  be ridden on from; its coins and distance count all the same
+- The Sasquatch follows a rider down a canyon's floor, through a snow tunnel, and
+  over or under the ice of the river, and changes over through a hole
+- In a tunnel the view stays under the roof, the light turns blue in snow and ice
+  and warm in a mine, and whoever falls gets up inside
+- The hearth's flames in the Alpine Lodge stay in their niche
 - Boots, bindings and straps have a page of their own in MY GEAR. A board nobody
   has picked is SUNRISE on top and RACING on the base
 - The voices of the Toy Soldier, Spiky Merc, Lost Hiker and Neon Rad moved a
