@@ -809,10 +809,11 @@ namespace Shredsquatch.Tests.Editor
                     foreach (UiNode node in menu.Nodes) Assert.IsFalse(node.Wrap, $"{Named(menu, phone)}/{node.Id}");
                 }
             }
-            // (the gold skis' tag aside: its two short words stack in the speed panel's corner)
+            // (the gold skis' tag aside: its two short words stack in the speed panel's corner; and what an
+            // achievement was for, two lines of small print beside the pop-up's medal)
             foreach (UiNode node in HudLayout.Build(UiFormat.Wide).Nodes)
             {
-                if (node.Id != HudLayout.GoldSkis) Assert.IsFalse(node.Wrap, node.Id);
+                if (node.Id != HudLayout.GoldSkis && node.Id != HudLayout.ToastSub) Assert.IsFalse(node.Wrap, node.Id);
             }
         }
 
@@ -1414,7 +1415,11 @@ namespace Shredsquatch.Tests.Editor
             { HudLayout.Distance, ("999.99 km", 5.070f) },
             { HudLayout.Best, ("BEST 999.99 km", 7.742f) },
             { HudLayout.ModeLabel, ("AVALANCHE EXTREME", 12.200f) },   // 11.88 by the bold Arial metrics, which come 2 % short on "AVALANCHE MODE" (10.116), plus a margin
-            { HudLayout.Coins, ("9999 COINS", 6.287f) },
+            { HudLayout.Coins, ("9999", 2.600f) },
+            { HudLayout.LastTrick, ("+99,999", 4.200f) },   // six figures are "+999K", 3.31 (LastTrickLine)
+            { HudLayout.RideNote, ("OVER THE COVERED WAGON  +600", 19.850f) },   // as long as a line of RideNews gets
+            { HudLayout.ToastTitle, (HudLayout.UnlockTitleShort, 6.330f) },
+            { HudLayout.ToastSub, ("1,000,000 points", 7.900f) },   // the widest short goal (AchievementGoals); "best 999,999" is 6.6
             { HudLayout.ScoreLabel, (HudLayout.ScoreCaption + " x4", 8.397f) },
             { HudLayout.Score, ("12,345,678", 5.600f) },
             { HudLayout.Speed, ("188", 1.844f) },
@@ -1445,7 +1450,6 @@ namespace Shredsquatch.Tests.Editor
         // The toast's name is the longest achievement's (AchievementManager, not in reach here)
         private static readonly Dictionary<string, (string Text, float Em)[]> PhoneLines = new Dictionary<string, (string, float)[]>
         {
-            { HudLayout.ToastTitle, new[] { ("ACHIEVEMENT", 7.889f), ("UNLOCKED", 6.092f) } },
             { HudLayout.ToastText, new[] { ("Get Me Off This", 7.925f), ("Mountain!", 4.975f) } }
         };
 
@@ -1457,7 +1461,7 @@ namespace Shredsquatch.Tests.Editor
         public void PhoneHud_HoldsItsLongestTexts()
         {
             // The tables measured what the game shows: the touch tutorial's line, the coin bonus
-            // line, and the longest achievement's name as the menus know it (the toast's rows)
+            // line, and the longest achievement's name as the menus know it (the pop-up's rows)
             CollectionAssert.Contains(TouchText.Prompts, WidestTouchPrompt + "\nPull the stick down to brake");
             Assert.AreEqual(PhoneWidest[HudLayout.TrickPoints].Text, LandingText.Points(1234567, Shredsquatch.Tricks.LandingGrade.Stomp, true));
             Assert.AreEqual("10 coins: double trick points for the rest of the run", HudLayout.CoinBonusLine(Constants.Score.CoinBonusCoins));

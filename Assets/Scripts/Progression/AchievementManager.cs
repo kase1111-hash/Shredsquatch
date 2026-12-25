@@ -807,6 +807,84 @@ namespace Shredsquatch.Progression
             return _achievements.Values;
         }
 
+        /// <summary>How many are unlocked, of how many: a hidden one only counts once found.</summary>
+        public void CountUnlocked(out int unlocked, out int total)
+        {
+            unlocked = total = 0;
+            foreach (Achievement achievement in _achievements.Values)
+            {
+                if (achievement.IsUnlocked) unlocked++;
+                if (achievement.IsUnlocked || achievement.Type != AchievementType.Hidden) total++;
+            }
+        }
+
+        /// <summary>
+        /// What there is toward one that is not unlocked yet. The lifetime counts and the bests know it from the
+        /// first moment; CurrentProgress only once something has been added in this session.
+        /// </summary>
+        public float ProgressOf(AchievementId id)
+        {
+            if (!_achievements.TryGetValue(id, out Achievement achievement)) return 0f;
+
+            GameManager game = GameManager.Instance;
+            switch (id)
+            {
+                case AchievementId.TrickNovice:
+                case AchievementId.TrickMaster: return _saveData != null ? _saveData.TotalTricksLanded : 0f;
+                case AchievementId.RailRider: return _saveData != null ? _saveData.TotalRailMeters : 0f;
+                case AchievementId.BearTracker: return _saveData != null ? _saveData.TotalBearsTagged : 0f;
+                case AchievementId.Birdwatcher: return _saveData != null ? _saveData.TotalFlocksFlushed : 0f;
+                case AchievementId.Score100K:
+                case AchievementId.Score500K:
+                case AchievementId.Score1M: return Math.Max(achievement.CurrentProgress, game != null ? game.Progress.BestTrickScore : 0);
+                case AchievementId.Distance5K:
+                case AchievementId.Distance10K:
+                case AchievementId.Distance20K:
+                case AchievementId.Distance30K:
+                    return game != null ? Math.Max(game.Progress.BestDistance, DistanceCounts ? game.CurrentRun.Distance : 0f) : 0f;
+                default: return achievement.Type == AchievementType.Cumulative ? achievement.CurrentProgress : 0f;
+            }
+        }
+
+        /// <summary>
+        /// What to go for now that this one is unlocked (AchievementGoals), and its progress in words or null.
+        /// False with none left to name.
+        /// </summary>
+        public bool TryNextGoal(AchievementId unlocked, out Achievement next, out AchievementGoals.Goal goal, out string progress)
+        {
+            next = null;
+            progress = null;
+            if (!AchievementGoals.TryNext(unlocked, IsOpen, ShareOf, out goal)) return false;
+            next = _achievements[goal.Id];
+            progress = AchievementGoals.Progress(goal.Measure, ProgressOf(goal.Id), TargetOf(next));
+            return true;
+        }
+
+        private bool IsOpen(AchievementId id)
+        {
+            return _achievements.TryGetValue(id, out Achievement achievement) && !achievement.IsUnlocked
+                && achievement.Type != AchievementType.Hidden;
+        }
+
+        private float ShareOf(AchievementId id)
+        {
+            float target = _achievements.TryGetValue(id, out Achievement achievement) ? TargetOf(achievement) : 0f;
+            return target > 0f ? Mathf.Clamp01(ProgressOf(id) / target) : 0f;
+        }
+
+        /// <summary>The distances unlock in one go and carry no target of their own: theirs are kilometres.</summary>
+        private static float TargetOf(Achievement achievement)
+        {
+            switch (achievement.Id)
+            {
+                case AchievementId.Distance5K: return 5f;
+                case AchievementId.Distance10K: return 10f;
+                case AchievementId.Distance20K: return 20f;
+                case AchievementId.Distance30K: return 30f;
+                default: return achievement.TargetValue;
+            }
+        }
+
         /// <summary>
         /// Get unlock percentage.
         /// </summary>

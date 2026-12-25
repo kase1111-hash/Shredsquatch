@@ -41,7 +41,7 @@ namespace Shredsquatch.UI
             return Pixels[(y * Width + x) * 4 + 3];
         }
 
-        /// <summary>How white a pixel is (its red channel; the sprites are grey scale).</summary>
+        /// <summary>How white a pixel is (its red channel; all but the Sasquatch's head are grey scale).</summary>
         public byte White(int x, int y)
         {
             return Pixels[(y * Width + x) * 4];
@@ -55,6 +55,18 @@ namespace Shredsquatch.UI
             Pixels[i + 1] = w;
             Pixels[i + 2] = w;
             Pixels[i + 3] = ToByte(alpha);
+        }
+
+        /// <summary>Lay a colour over the pixel as it is.</summary>
+        internal void Over(int x, int y, float r, float g, float b, float alpha)
+        {
+            int i = (y * Width + x) * 4;
+            float under = Pixels[i + 3] / 255f * (1f - alpha), all = alpha + under;
+            if (all <= 0f) return;
+            Pixels[i] = ToByte((r * alpha + Pixels[i] / 255f * under) / all);
+            Pixels[i + 1] = ToByte((g * alpha + Pixels[i + 1] / 255f * under) / all);
+            Pixels[i + 2] = ToByte((b * alpha + Pixels[i + 2] / 255f * under) / all);
+            Pixels[i + 3] = ToByte(all);
         }
 
         private static byte ToByte(float value)
@@ -72,7 +84,7 @@ namespace Shredsquatch.UI
     /// and disc. Engine-free, so the shapes can be checked without Unity; UiFactory turns them
     /// into textures once.
     /// </summary>
-    public static class ToySprites
+    public static partial class ToySprites
     {
         public const string CrossRing = "crossRing";
         public const string CrossArc = "crossArc";
@@ -112,7 +124,8 @@ namespace Shredsquatch.UI
         public static readonly string[] All =
         {
             CrossRing, CrossArc, CrossDot, CrossHit, Bubble, Tail, Arrow, Chip, ChipShine, Glow, TouchRing, TouchDisc, RetroSun, Glint,
-            Slab, SlabRim, SnowStrip, HairStrip
+            Slab, SlabRim, SnowStrip, HairStrip,
+            HudPlate, HudRim, Pill, PillLeft, PillRight, Coin, Medal, Spin, SquatchHead, RiderMark
         };
 
         /// <summary>The crosshair sprites are drawn into this many pixels for the HUD's 36 px box.</summary>
@@ -198,7 +211,7 @@ namespace Shredsquatch.UI
                 case HairStrip:
                     return HairBelow(name, 128);
                 default:
-                    return null;
+                    return RenderHud(name);
             }
         }
 

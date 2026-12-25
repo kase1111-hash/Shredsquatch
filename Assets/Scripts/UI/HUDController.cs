@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
+using Shredsquatch.Audio;
+using Shredsquatch.Audio.Synth;
 using Shredsquatch.Core;
 using Shredsquatch.Lifts;
 using Shredsquatch.Modes;
@@ -21,11 +23,11 @@ namespace Shredsquatch.UI
 {
     /// <summary>
     /// The in-run HUD. Builds itself from HudLayout on its own canvas, so nothing needs wiring in
-    /// the scene: distance and best, trick score and coins, speed (gold while a stomp's boost
+    /// the scene: distance and best, trick score, last trick and coins, speed (gold while a stomp's boost
     /// runs), the Sasquatch chase meter with a danger tint, the bear meter under it while the rider
     /// chases a bear (the slalom row in its place on a slalom course), trick and combo popups with
     /// the landing's grade, callouts, the grind balance meter, the kicker's "JUMP!", powerup
-    /// timers, announcements, unlock toasts, how-to prompts, hazard warnings, and the throwing
+    /// timers, announcements, the unlock pop-up, the ride's own line (RideNews), how-to prompts, hazard warnings, and the throwing
     /// crosshair with its reload arc and hit marker.
     /// </summary>
     public class HUDController : MonoBehaviour
@@ -51,7 +53,6 @@ namespace Shredsquatch.UI
 
         private const float SpeedBarMax = 130f;         // km/h at a full speed bar
         private const float FastSpeed = 100f;           // km/h where the speed bar turns hot
-        private const float ToastTime = 3.5f;
         private const int SortingOrder = 10;
 
         // Crosshair: the ring draws in while aim is held; a hit shows four ticks for a moment,
@@ -79,6 +80,8 @@ namespace Shredsquatch.UI
         private static readonly Color TeeterColor = UiFactory.ToColor(UiColors.Danger), TeeterDark = new Color(0.25f, 0.02f, 0.02f, 0.9f);
         private static readonly Color AccentColor = UiFactory.ToColor(UiColors.Accent);
         private static readonly Color IceColor = UiFactory.ToColor(UiColors.Ice);
+        private static readonly Color DimColor = UiFactory.ToColor(UiColors.Dim);
+        private static readonly Color FallenColor = new Color(DimColor.r, DimColor.g, DimColor.b, 0.6f);
         private static readonly Color BearBarColor = UiFactory.ToColor(LabelStyle.BearColor);
 
         // Runtime HUD, the screen shape it is laid out for, and whether in its version for a phone
@@ -145,9 +148,37 @@ namespace Shredsquatch.UI
         private AnnounceSource _announceSource;
         private int _announceFont;          // the layout's own size for the title, before FitAnnouncement
         private float _promptTimer;
-        private float _toastTimer;
-        private readonly Queue<string> _toastTitles = new Queue<string>();
-        private readonly Queue<string> _toastTexts = new Queue<string>();
+
+        // The unlock pop-up: what waits for it, with the moment each was unlocked, and the one it is on. Its
+        // place as laid out is kept, since it slides in from beside the screen
+        private const float LateSeconds = 0.5f;     // shown this long after its sound, it says so again
+        private const float LateVolume = 0.55f;
+        private const float ToastBeyond = 24f;      // units past the edge when out of sight
+        private const float GlintAcross = 13f;
+        private readonly UnlockPopup _unlock = new UnlockPopup();
+        private readonly Queue<UnlockedAt> _unlocked = new Queue<UnlockedAt>();
+        private Achievement _unlockShown;
+        private RectTransform _toastRect, _medalRect, _glintRect;
+        private Vector2 _toastPlace;
+
+        private readonly struct UnlockedAt
+        {
+            public readonly Achievement Achievement;
+            public readonly float Time;
+
+            public UnlockedAt(Achievement achievement, float time)
+            {
+                Achievement = achievement;
+                Time = time;
+            }
+        }
+
+        // The score's last row, the score's jump, and the line for what is no trick
+        private readonly LastTrickLine _lastTrick = new LastTrickLine();
+        private readonly ScorePulse _scorePulse = new ScorePulse();
+        private readonly RideNoteLine _rideNote = new RideNoteLine();
+        private RectTransform _scoreRect, _lastTrickRect, _chaseHeadRect;
+        private Color _rideNoteColor = Color.white;
 
         // Chase
         private readonly ChaseMeter _chaseMeter = new ChaseMeter();
@@ -270,6 +301,7 @@ namespace Shredsquatch.UI
             ChaseEvents.Happened += HandleChase;
             SlalomEvents.OnNews += HandleSlalom;
             RescueEvents.OnNews += HandleRescue;
+            RideNews.OnNote += HandleRideNote;
             TrafficEvents.OnNews += HandleTraffic;
             LiftEvents.OnNews += HandleLift;
 
@@ -296,6 +328,7 @@ namespace Shredsquatch.UI
             ChaseEvents.Happened -= HandleChase;
             SlalomEvents.OnNews -= HandleSlalom;
             RescueEvents.OnNews -= HandleRescue;
+            RideNews.OnNote -= HandleRideNote;
             TrafficEvents.OnNews -= HandleTraffic;
             LiftEvents.OnNews -= HandleLift;
 
@@ -356,6 +389,13 @@ namespace Shredsquatch.UI
                 }
                 _ringRect = _view.Rect(HudLayout.CrosshairRing);
                 _hitRect = _view.Rect(HudLayout.CrosshairHit);
+                _toastRect = _view.Rect(HudLayout.Toast);
+                _medalRect = _view.Rect(HudLayout.ToastMedal);
+                _glintRect = _view.Rect(HudLayout.ToastGlint);
+                _scoreRect = _view.Rect(HudLayout.Score);
+                _lastTrickRect = _view.Rect(HudLayout.LastTrick);
+                _chaseHeadRect = _view.Rect(HudLayout.ChaseHead);
+                KeepPlaces();
             }
             catch (System.Exception ex)
             {
@@ -388,6 +428,22 @@ namespace Shredsquatch.UI
             UiFactory.Relayout(_view, HudLayout.Build(format, phone));
             KeepAnnouncementSize();
             FitAnnouncement();
+            KeepPlaces();
+        }
+
+        /// <summary>
+        /// After every layout: where the unlock pop-up belongs, as it stands off that while it moves; the marks on
+        /// the chase bar, which are the difficulty's; and what a phone says in fewer words.
+        /// </summary>
+        private void KeepPlaces()
+        {
+            if (_toastRect != null) _toastPlace = _toastRect.anchoredPosition;
+            PlaceChaseMarks();
+            _view.SetActive(HudLayout.LastLabel, !_phone);
+            ShowLastTrick();
+            if (!_unlock.Visible) return;
+            WriteUnlock();
+            MoveUnlock();
         }
 
         /// <summary>
@@ -431,7 +487,8 @@ namespace Shredsquatch.UI
             UpdatePowerups();
             UpdateChase(dt);
             UpdateEventRow(dt);
-            UpdateToast(dt);
+            UpdateUnlock(dt);
+            UpdateRideNote(dt);
             UpdatePrompt(dt);
             UpdateHazards(dt);
             UpdateCrosshair(dt);
@@ -467,16 +524,20 @@ namespace Shredsquatch.UI
 
             if (run.TrickScore != _shownScore)
             {
+                _scorePulse.On(_shownScore, run.TrickScore);
                 _shownScore = run.TrickScore;
                 _view.SetText(HudLayout.Score, UiText.Number(run.TrickScore));
             }
+            float dt = Time.deltaTime;
+            if (_scorePulse.Update(dt)) SetScale(_scoreRect, _scorePulse.Scale);
+            if (_lastTrick.Update(dt)) ColourLastTrick();
 
             // The coins still held: a coffee is paid from them
             int coins = run.CoinsHeld;
             if (coins != _shownCoins)
             {
                 _shownCoins = coins;
-                _view.SetText(HudLayout.Coins, coins == 1 ? "1 COIN" : coins + " COINS");
+                _view.SetText(HudLayout.Coins, UiText.Whole(coins));
             }
 
             // What a trick landed right now would be multiplied by: the Golden Board while it
@@ -491,6 +552,35 @@ namespace Shredsquatch.UI
                     boosted ? HudLayout.ScoreCaption + " " + UiText.Times(multiplier) : HudLayout.ScoreCaption);
                 _view.SetTextColor(HudLayout.ScoreLabel, UiFactory.ToColor(boosted ? UiColors.Gold : UiColors.Dim));
             }
+        }
+
+        /// <summary>A trick, or a fall, paid in full: the score's last row.</summary>
+        private void HandleTrickScored(LastTrick trick)
+        {
+            if (_view != null && _lastTrick.On(trick)) ShowLastTrick();
+        }
+
+        private void ShowLastTrick()
+        {
+            _view.SetText(HudLayout.LastTrick, LastTrickLine.Text(_lastTrick.Points, _phone));
+
+            // The mark, and its caption where there is one, in the ice a smooth trick is told in
+            Color mark = _lastTrick.Smooth && !_lastTrick.Dimmed ? IceColor : DimColor;
+            _view.SetColor(HudLayout.LastIcon, mark);
+            _view.SetTextColor(HudLayout.LastLabel, mark);
+            ColourLastTrick();
+        }
+
+        private void ColourLastTrick()
+        {
+            Color plain = _lastTrick.Points <= 0 ? DimColor : _lastTrick.Dimmed ? FallenColor : WhiteColor;
+            _view.SetTextColor(HudLayout.LastTrick, Color.Lerp(plain, RewardColor, _lastTrick.Gold));
+            SetScale(_lastTrickRect, _lastTrick.Scale);
+        }
+
+        private static void SetScale(RectTransform rect, float scale)
+        {
+            if (rect != null) rect.localScale = new Vector3(scale, scale, 1f);
         }
 
         /// <summary>
@@ -609,7 +699,7 @@ namespace Shredsquatch.UI
 
             _shownDistance = _shownSpeed = _shownScore = _shownCoins = _shownChase = _shownMultiplierTenths = -1;
 
-            // Toasts are deliberately left alone: a run ended by RESTART has no results screen,
+            // The unlock pop-up is deliberately left alone: a run ended by RESTART has no results screen,
             // so what it unlocked is shown as the next run begins (see HandleStateChanged)
 
             Difficulty difficulty = gm != null ? gm.CurrentDifficulty : Difficulty.Normal;
@@ -633,6 +723,9 @@ namespace Shredsquatch.UI
             _shownRescueMetres = -1;
             _rescueIn = RescueText.RefreshSeconds;
             _chaseMeter.Gaps = ChaseGaps.For(difficulty);
+            PlaceChaseMarks();
+            _lastTrick.Reset();
+            ShowLastTrick();
 
             ResetTransients();
         }
@@ -641,6 +734,8 @@ namespace Shredsquatch.UI
         private void HandleRunContinued(KeptRun run)
         {
             _coinBonusTold = _gameManager.CurrentRun.CoinBonusActive;
+            _lastTrick.Reset(_gameManager.CurrentRun.BestTrick);
+            ShowLastTrick();
             if (run.BestBeaten) ShowBestBeaten();
         }
 
@@ -662,6 +757,10 @@ namespace Shredsquatch.UI
             _announceTimer = 0f;
             _view.SetActive(HudLayout.Announce, false);
             _view.SetActive(HudLayout.AnnounceSub, false);
+            _rideNote.Clear();
+            _view.SetActive(HudLayout.RideNote, false);
+            _scorePulse.Reset();
+            SetScale(_scoreRect, 1f);
             _promptTimer = 0f;
             _view.SetActive(HudLayout.Prompt, false);
             _view.SetActive(HudLayout.Balance, false);
@@ -778,9 +877,9 @@ namespace Shredsquatch.UI
             if (state == GameState.GameOver)
             {
                 // The results screen lists what the run unlocked; don't repeat it next run
-                _toastTitles.Clear();
-                _toastTexts.Clear();
-                _toastTimer = 0f;
+                _unlocked.Clear();
+                _unlock.Clear();
+                _unlockShown = null;
                 _view.SetActive(HudLayout.Toast, false);
             }
         }
@@ -1127,30 +1226,133 @@ namespace Shredsquatch.UI
         }
 
         /// <summary>
-        /// Queue a small notice under the distance panel (achievements, unlocks).
+        /// An achievement was unlocked: it waits for the pop-up, which comes at once on the slope, and with the
+        /// ride again after whatever it was unlocked in (a mini game, a shop).
         /// </summary>
-        public void ShowToast(string title, string text)
+        private void HandleAchievementUnlocked(Achievement achievement)
         {
-            if (string.IsNullOrEmpty(text)) return;
-            _toastTitles.Enqueue(title ?? string.Empty);
-            _toastTexts.Enqueue(text);
+            if (achievement == null || _view == null) return;
+
+            // The coffee that ends the run says nothing of what it unlocks: the results page does
+            GameManager gm = GameManager.Instance;
+            if (gm != null && gm.LastSale == CoffeeSale.SoldAndDone) return;
+
+            _unlocked.Enqueue(new UnlockedAt(achievement, Time.unscaledTime));
+            _unlock.Add();
         }
 
-        private void UpdateToast(float dt)
+        private void UpdateUnlock(float dt)
         {
-            if (_toastTimer > 0f)
+            switch (_unlock.Update(dt))
             {
-                _toastTimer -= dt;
-                if (_toastTimer > 0f) return;
-                _view.SetActive(HudLayout.Toast, false);
+                case UnlockStep.Shown:
+                {
+                    if (_unlocked.Count == 0) break;
+                    UnlockedAt next = _unlocked.Dequeue();
+                    _unlockShown = next.Achievement;
+                    WriteUnlock();
+                    _view.SetActive(HudLayout.Toast, true);
+
+                    // Its sound was played as it was unlocked; one that had to wait gets a quieter one with it
+                    if (Time.unscaledTime - next.Time > LateSeconds && AudioManager.Instance != null)
+                    {
+                        AudioManager.Instance.Play(SoundId.Achievement, LateVolume);
+                    }
+                    break;
+                }
+
+                case UnlockStep.Turned:
+                    WriteUnlock();
+                    break;
+
+                case UnlockStep.Hidden:
+                    _view.SetActive(HudLayout.Toast, false);
+                    _unlockShown = null;
+                    break;
             }
+            if (_unlock.Visible) MoveUnlock();
+        }
 
-            if (_toastTexts.Count == 0) return;
+        /// <summary>
+        /// The side of the pop-up that is up: the achievement and what it was for, or how many there are and the one
+        /// to go for next, with how far along it is.
+        /// </summary>
+        private void WriteUnlock()
+        {
+            if (_unlockShown == null) return;
 
-            _view.SetText(HudLayout.ToastTitle, _toastTitles.Dequeue());
-            _view.SetText(HudLayout.ToastText, _toastTexts.Dequeue());
-            _view.SetActive(HudLayout.Toast, true);
-            _toastTimer = ToastTime;
+            string title, name, sub;
+            if (!_unlock.ShowsNext || _achievements == null)
+            {
+                title = _phone ? HudLayout.UnlockTitleShort : HudLayout.UnlockTitle;
+                name = _unlockShown.Name;
+                sub = _phone && AchievementGoals.TryFind(_unlockShown.Id, out AchievementGoals.Goal done) ? done.Short : _unlockShown.Description;
+            }
+            else
+            {
+                _achievements.CountUnlocked(out int unlocked, out int total);
+                title = HudLayout.UnlockCount(unlocked, total, _phone);
+                if (_achievements.TryNextGoal(_unlockShown.Id, out Achievement next, out AchievementGoals.Goal goal, out string progress))
+                {
+                    name = HudLayout.UnlockNext + next.Name;
+                    sub = _phone ? progress ?? goal.Short : AchievementGoals.Line(next.Description, progress);
+                }
+                else
+                {
+                    name = HudLayout.UnlockAll;
+                    sub = HudLayout.UnlockAllSub;
+                }
+            }
+            _view.SetText(HudLayout.ToastTitle, title);
+            _view.SetText(HudLayout.ToastText, name);
+            _view.SetText(HudLayout.ToastSub, sub);
+        }
+
+        /// <summary>
+        /// In from the screen's edge it stands at, and turned over about its own middle, though it hangs from a corner.
+        /// </summary>
+        private void MoveUnlock()
+        {
+            if (_toastRect == null) return;
+
+            Vector2 size = _toastRect.sizeDelta, pivot = _toastRect.pivot;
+            float away = (1f - _unlock.Slide) * (size.x + Mathf.Abs(_toastPlace.x) + ToastBeyond);
+            _toastRect.anchoredPosition = _toastPlace
+                + new Vector2(pivot.x < 0.5f ? -away : away, (0.5f - pivot.y) * size.y * (1f - _unlock.Turn));
+            _toastRect.localScale = new Vector3(1f, _unlock.Turn, 1f);
+            SetScale(_medalRect, _unlock.Medal);
+
+            float glint = _unlock.Glint;
+            bool gleams = glint >= 0f;
+            _view.SetActive(HudLayout.ToastGlint, gleams);
+            if (!gleams || _glintRect == null) return;
+            _glintRect.anchoredPosition = new Vector2(Mathf.Lerp(-GlintAcross, GlintAcross, glint), Mathf.Lerp(GlintAcross, -GlintAcross, glint));
+            SetScale(_glintRect, Mathf.Sin(Mathf.PI * glint));
+        }
+
+        /// <summary>A gap cleared, a moose dodged, an animal seen for the first time: a line of its own under the trick's.</summary>
+        private void HandleRideNote(RideNote note)
+        {
+            if (_gameManager != null && _gameManager.CurrentState == GameState.Playing) _rideNote.Add(note);
+        }
+
+        private void UpdateRideNote(float dt)
+        {
+            if (_rideNote.Update(dt))
+            {
+                _view.SetActive(HudLayout.RideNote, _rideNote.Visible);
+                if (_rideNote.Visible)
+                {
+                    RideNote note = _rideNote.Current;
+                    _view.SetText(HudLayout.RideNote, RideNoteLine.Text(note));
+                    _rideNoteColor = UiFactory.ToColor(RideNoteLine.Colour(note.Kind));
+                }
+            }
+            if (!_rideNote.Visible) return;
+
+            Color color = _rideNoteColor;
+            color.a = _rideNote.Alpha;
+            _view.SetTextColor(HudLayout.RideNote, color);
         }
 
         /// <summary>
@@ -1199,14 +1401,6 @@ namespace Shredsquatch.UI
             if (_promptTimer <= 0f)
             {
                 _view.SetActive(HudLayout.Prompt, false);
-            }
-        }
-
-        private void HandleAchievementUnlocked(Achievement achievement)
-        {
-            if (achievement != null)
-            {
-                ShowToast("ACHIEVEMENT UNLOCKED", achievement.Name);
             }
         }
 
@@ -1425,6 +1619,27 @@ namespace Shredsquatch.UI
             _view.SetTextColor(HudLayout.ChaseLabel, WhiteColor);
         }
 
+        /// <summary>The ticks where this difficulty's meter turns amber and red (ChaseGaps), and the head where the bar ends.</summary>
+        private void PlaceChaseMarks()
+        {
+            ChaseGaps gaps = _chaseMeter.Gaps;
+            SetAlong(_view.Rect(HudLayout.ChaseTickWarn), gaps.FillOf(gaps.Warn));
+            SetAlong(_view.Rect(HudLayout.ChaseTickDanger), gaps.FillOf(gaps.Danger));
+            RideChaseBar();
+        }
+
+        private void RideChaseBar()
+        {
+            SetAlong(_chaseHeadRect, _chaseMeter.Fill);
+        }
+
+        private static void SetAlong(RectTransform rect, float along)
+        {
+            if (rect == null || Mathf.Approximately(rect.anchorMin.x, along)) return;
+            rect.anchorMin = new Vector2(along, 0.5f);
+            rect.anchorMax = new Vector2(along, 0.5f);
+        }
+
         /// <summary>Write the chase meter to the view, touching the texts only when they change.</summary>
         private void ShowChase(float dt)
         {
@@ -1468,6 +1683,11 @@ namespace Shredsquatch.UI
                 : caption == ChaseCaption.Dazed ? DazedColor
                 : (metres > _chaseMeter.Gaps.Warn ? SafeColor : (metres > _chaseMeter.Gaps.Danger ? WarningColor : DangerColor));
             _view.SetFillColor(HudLayout.ChaseBar, barColor);
+
+            // ...and its head on the bar's end, in its own colours unless the bar has the news
+            RideChaseBar();
+            _view.SetColor(HudLayout.ChaseHead,
+                caption == ChaseCaption.Lost ? RewardColor : caption == ChaseCaption.Dazed ? DazedColor : WhiteColor);
 
             Danger = _chaseMeter.Danger;
 
@@ -2052,11 +2272,13 @@ namespace Shredsquatch.UI
             tricks.OnComboUpdated -= UpdateCombo;
             tricks.OnComboEnded -= HandleComboEnded;
             tricks.OnLanded -= HandleLanded;
+            tricks.OnTrickScored -= HandleTrickScored;
 
             tricks.OnTrickCompleted += ShowTrick;
             tricks.OnComboUpdated += UpdateCombo;
             tricks.OnComboEnded += HandleComboEnded;
             tricks.OnLanded += HandleLanded;
+            tricks.OnTrickScored += HandleTrickScored;
         }
 
         private void UnsubscribeTricks()
@@ -2066,6 +2288,7 @@ namespace Shredsquatch.UI
             _trickController.OnComboUpdated -= UpdateCombo;
             _trickController.OnComboEnded -= HandleComboEnded;
             _trickController.OnLanded -= HandleLanded;
+            _trickController.OnTrickScored -= HandleTrickScored;
         }
 
         /// <summary>
@@ -2130,7 +2353,7 @@ namespace Shredsquatch.UI
         }
 
         /// <summary>
-        /// Show a toast for every achievement the manager unlocks.
+        /// Show the pop-up for every achievement the manager unlocks.
         /// </summary>
         public void SetAchievementManager(AchievementManager achievements)
         {
