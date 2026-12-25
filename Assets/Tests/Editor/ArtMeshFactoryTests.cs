@@ -32,6 +32,27 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void ASmallMeshAfterABigOne_HasNothingOfItsLeft()
+        {
+            Mesh big = ArtMeshFactory.BuildMesh("Big", new ModelBuilder("Ball").Ball(40f, 3).Build().Parts[0]);
+            Mesh small = ArtMeshFactory.BuildMesh("Small", new ModelBuilder("Box").Box(2f, 4f, 6f).Build().Parts[0], forCollider: true);
+            try
+            {
+                Assert.AreEqual(20 * 64 * 3, big.vertexCount);
+                Assert.AreEqual(36, small.vertexCount);
+                Assert.AreEqual(36, small.triangles.Length);
+                Assert.AreEqual(36, small.normals.Length);
+                Assert.AreEqual(0, small.uv.Length);
+                Assert.AreEqual(new Vector3(2f, 4f, 6f), small.bounds.size);
+            }
+            finally
+            {
+                Object.DestroyImmediate(big);
+                Object.DestroyImmediate(small);
+            }
+        }
+
+        [Test]
         public void Meshes_HaveUvsWhereATextureNeedsThem()
         {
             Assert.IsFalse(HasUvs(Box(ArtTexture.None)), "a plain part costs what it always did");

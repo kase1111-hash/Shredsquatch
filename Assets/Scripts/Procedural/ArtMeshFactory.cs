@@ -25,6 +25,13 @@ namespace Shredsquatch.Procedural
         // Kept between meshes, so that a chunk's worth of them does not leave a list each behind
         private static readonly List<Vec2> _projected = new List<Vec2>();
 
+        // The same for the arrays a mesh is copied through: they stay as roomy as the biggest mesh yet, up to
+        // KeptRoom vertices. A mesh bigger than that gets its own.
+        private const int KeptRoom = 1 << 16;
+        private static Vector3[] _vertices = new Vector3[0], _normals = new Vector3[0];
+        private static Vector2[] _uvs = new Vector2[0];
+        private static int[] _triangles = new int[0];
+
         // With domain reload off in the editor, statics outlive the objects they point at
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()
@@ -124,9 +131,9 @@ namespace Shredsquatch.Procedural
         public static Mesh BuildMesh(string name, ArtPart part, bool forCollider = false)
         {
             int count = part.Vertices.Count;
-            var vertices = new Vector3[count];
-            var normals = new Vector3[count];
-            var triangles = new int[count];
+            MakeRoom(count);
+            Vector3[] vertices = _vertices, normals = _normals;
+            int[] triangles = _triangles;
 
             for (int i = 0; i < count; i++)
             {
@@ -139,31 +146,49 @@ namespace Shredsquatch.Procedural
 
             var mesh = new Mesh { name = name };
             if (count > 65535) mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
-            mesh.vertices = vertices;
-            mesh.normals = normals;
-            Vector2[] uvs = UvsOf(part);
-            if (uvs != null) mesh.uv = uvs;
-            mesh.triangles = triangles;
+            mesh.SetVertices(vertices, 0, count);
+            mesh.SetNormals(normals, 0, count);
+            if (LayUvs(part)) mesh.SetUVs(0, _uvs, 0, count);
+            mesh.SetTriangles(triangles, 0, count, 0, false);
             mesh.RecalculateBounds();
+            if (count > KeptRoom) LetGo();
             if (!forCollider) mesh.UploadMeshData(true);
             return mesh;
         }
 
-        // The part's own UVs, or the ones its texture is projected with; null when it needs none
-        private static Vector2[] UvsOf(ArtPart part)
+        // Room for a mesh of this many vertices in the arrays every mesh is copied through
+        private static void MakeRoom(int count)
+        {
+            if (_vertices.Length >= count) return;
+
+            int room = Mathf.Max(count, Mathf.Min(KeptRoom, Mathf.NextPowerOfTwo(Mathf.Max(count, 1024))));
+            _vertices = new Vector3[room];
+            _normals = new Vector3[room];
+            _uvs = new Vector2[room];
+            _triangles = new int[room];
+        }
+
+        private static void LetGo()
+        {
+            _vertices = _normals = new Vector3[0];
+            _uvs = new Vector2[0];
+            _triangles = new int[0];
+        }
+
+        // Puts the part's own UVs, or the ones its texture is projected with, into _uvs; false when it needs none
+        private static bool LayUvs(ArtPart part)
         {
             List<Vec2> from = part.Uvs;
             if (from.Count != part.Vertices.Count || from.Count == 0)
             {
-                if (part.Texture == ArtTexture.None) return null;
+                if (part.Texture == ArtTexture.None) return false;
                 from = _projected;
                 ArtProjection.Box(part, ArtTextureArt.Metres(part.Texture), from);
             }
 
-            var uvs = new Vector2[from.Count];
-            for (int i = 0; i < uvs.Length; i++) uvs[i] = new Vector2(from[i].X, from[i].Y);
+            for (int i = 0; i < from.Count; i++) _uvs[i] = new Vector2(from[i].X, from[i].Y);
             _projected.Clear();
-            return uvs;
+            return true;
         }
 
         /// <summary>

@@ -46,6 +46,7 @@ namespace Shredsquatch.Terrain
                     light ? PlantArt.LightTriangles : PlantArt.MaxTriangles, light);
                 GroundDetail detail = GroundDetail.Build(built.Model, SnowMaterial, PlainMaterial, chunk.gameObject.layer,
                     light ? PlantArt.LightShowDistance : PlantArt.ShowDistance, false);
+                built.Model.Release();
                 if (detail == null) return;
 
                 drawn = detail.gameObject;

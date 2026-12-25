@@ -670,6 +670,7 @@ namespace Shredsquatch.Terrain
                 // Nothing in the scatter is tall enough for a shadow that reads: they only shimmer
                 GroundDetail detail = GroundDetail.Build(model, SnowMaterial, PlainMaterial, chunk.gameObject.layer,
                     GroundDetail.DefaultShowDistance, castShadows: false);
+                model.Release();
                 if (detail != null) chunk.AdoptObject(detail.gameObject, Vector3.zero, Quaternion.identity);
             }
             catch (System.Exception ex)

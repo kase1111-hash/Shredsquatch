@@ -163,7 +163,7 @@ namespace Shredsquatch.Art
 
         private static ArtPart AddPart(ArtModel model, string name, ArtColor color, float smoothness = 0.1f)
         {
-            var part = new ArtPart { Name = name, Color = color, Emission = ArtColor.Black, Smoothness = smoothness, Metallic = 0f };
+            var part = new ArtPart { Name = name, Color = color, Emission = ArtColor.Black, Smoothness = smoothness, Metallic = 0f }.Borrow();
             model.Parts.Add(part);
             return part;
         }

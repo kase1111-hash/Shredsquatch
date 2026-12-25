@@ -244,6 +244,7 @@ Key test files:
 - `SkyDomeTests.cs` (Edit Mode, engine-free) - The sky: fog colour at the horizon, the disc where the light comes from, stars only at night, ridges standing clear of the haze, a storm closing it all
 - `ArtLibraryTests.cs` (Edit Mode, engine-free) - Every model and variant: sound triangles facing outward, sizes that match the prefab's collider, grind lines kept, pickups inside their triggers, the pinned `ArtKind` order
 - `GroundScatterTests.cs` (Edit Mode, engine-free) - Ground cover: the same chunk is the same every time, everything sits on the snow, reserved ground is left bare, triangle budget per chunk
+- `Logic/ArtListsTests.cs` (Edit Mode, engine-free) - The lists a chunk's models borrow: the same ground comes out of used lists, two models never share one, and what waits stays within its limits
 - `GameModeSimTests.cs` (Edit Mode, engine-free) - Avalanche boulders and Storm gusts: fairness, warnings, determinism
 - `ProgressTests.cs` (Edit Mode, engine-free) - Bests, totals and unlocks recorded for a run; `DifficultyTests.cs`, `DifficultyTextTests.cs`, `LeaderboardRulesTests.cs`, `GameModesTests.cs` - what is kept for each difficulty and what a mode has
 - `RunScoreTests.cs` (Edit Mode, engine-free) - Total run score and its multipliers: no-crash streak, average speed, ten coins
@@ -950,6 +951,9 @@ actions (Throw, Aim, Crosshair, View, SpinMouse, LookStick); if it is ever assig
 - Allocate nothing per frame while riding: throws and their splats, prop bits, NPC riders,
   world labels and the animals come from fixed pools, and physics queries that return several
   hits use the `NonAlloc` calls with buffers made once
+- In a browser garbage is cleared only when a frame is over, and the managed heap never shrinks: whatever one frame
+  makes is memory the page keeps. So a model that is only made into a mesh draws into borrowed lists
+  (`new ModelBuilder(name, true)`, `ArtPart.Borrow`) and is given back (`ArtModel.Release`) once it is one
 - Physics auto-sync is off, so a ray or sweep meets what moves by its transform (the
   Sasquatch, NPC riders, the animals) where the last physics step left it. A query that must
   hit them calls `Physics.SyncTransforms` first, once a frame (`ProjectileThrower.SyncPhysics`)

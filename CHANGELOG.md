@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The game needs far less memory in the browser: about 50 MB less on the title
+  screen and in a ride. The pieces of the mountain are now built in buffers used
+  over and over, where each used to leave megabytes behind (`ArtLists`,
+  `ArtMeshFactory`)
 - The Sasquatch's breathing no longer goes on for ever after it catches you. It
   is heard cracking and crunching for three seconds instead, and then it is quiet
   (`SasquatchAI`, `CatchMeal`)

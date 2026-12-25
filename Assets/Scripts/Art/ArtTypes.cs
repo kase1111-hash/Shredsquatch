@@ -142,13 +142,44 @@ namespace Shredsquatch.Art
         /// <summary>Faces that meet at a smaller angle than this are shaded as one round surface; 0 leaves every face flat.</summary>
         public float CreaseDegrees;
 
-        public readonly List<Vec3> Vertices = new List<Vec3>();
-        public readonly List<Vec3> Normals = new List<Vec3>();
+        public List<Vec3> Vertices { get; private set; } = new List<Vec3>();
+        public List<Vec3> Normals { get; private set; } = new List<Vec3>();
 
         /// <summary>Empty, or one a vertex. Left empty, a part with a Texture is projected from its shape (ArtProjection).</summary>
-        public readonly List<Vec2> Uvs = new List<Vec2>();
+        public List<Vec2> Uvs { get; private set; } = new List<Vec2>();
+
+        private bool _borrowed;
 
         public int TriangleCount => Vertices.Count / 3;
+
+        /// <summary>
+        /// Draw this still empty part into lists that are used over and over (ArtLists), for a model that is only
+        /// made into a mesh: its maker calls ArtModel.Release once it is one.
+        /// </summary>
+        public ArtPart Borrow()
+        {
+            if (_borrowed || Vertices.Count > 0) return this;
+
+            _borrowed = true;
+            Vertices = ArtLists<Vec3>.Take();
+            Normals = ArtLists<Vec3>.Take();
+            Uvs = ArtLists<Vec2>.Take();
+            return this;
+        }
+
+        /// <summary>Give the borrowed lists back: the part is empty afterwards. Does nothing to a part that has its own.</summary>
+        public void Release()
+        {
+            if (!_borrowed) return;
+
+            _borrowed = false;
+            ArtLists<Vec3>.Give(Vertices);
+            ArtLists<Vec3>.Give(Normals);
+            ArtLists<Vec2>.Give(Uvs);
+            Vertices = new List<Vec3>();
+            Normals = new List<Vec3>();
+            Uvs = new List<Vec2>();
+        }
 
         /// <summary>An empty part with everything of this one but its triangles: what a copy starts from.</summary>
         public ArtPart CopyFinish()
@@ -197,6 +228,12 @@ namespace Shredsquatch.Art
                 for (int i = 0; i < Parts.Count; i++) count += Parts[i].TriangleCount;
                 return count;
             }
+        }
+
+        /// <summary>Give back the lists its parts borrowed (ArtPart.Borrow), which are empty from then on. The others stay as they are.</summary>
+        public void Release()
+        {
+            for (int i = 0; i < Parts.Count; i++) Parts[i].Release();
         }
 
         /// <summary>The box the model fits in. False when it has no triangles.</summary>
