@@ -126,6 +126,12 @@ namespace Shredsquatch.Modes
         /// </summary>
         public Func<float, float, float, bool> Blocked { get; set; }
 
+        /// <summary>
+        /// Whether a boulder at (x, z) rolls through a snow tunnel, under its roof: a rider who is on the hump there, however low on
+        /// its side, never meets it. Null: there are no tunnels.
+        /// </summary>
+        public Func<float, float, bool> Covered { get; set; }
+
         /// <summary>Seconds until the next wave, once the avalanche has started.</summary>
         public float NextWaveIn => _nextWaveIn;
 
@@ -139,6 +145,12 @@ namespace Shredsquatch.Modes
         {
             float closing = Math.Max(1f, Math.Max(MinSpeed, rider.Speed + boulder.Closing) - rider.Speed);
             return (rider.Z - boulder.Z) / closing;
+        }
+
+        /// <summary>True when a boulder goes through the snow tunnel's hump the rider is on, below them or out of their sight.</summary>
+        public bool PassesBelow(in Boulder b, in AvalancheRider rider)
+        {
+            return rider.IsOver(b.Radius) || (rider.Heap > 0f && Covered != null && Covered(b.X, b.Z));
         }
 
         /// <summary>The world has moved by dz along the slope: every boulder with it.</summary>
@@ -269,7 +281,7 @@ namespace Shredsquatch.Modes
                         if (offset * offset + along * along < reach * reach)
                         {
                             b.Resolved = true;
-                            if (rider.Under || rider.IsOver(b.Radius))
+                            if (rider.Under || PassesBelow(b, rider))
                             {
                                 // Over their heads, or under the hump they are on: nothing was hopped, and nothing was close
                             }
@@ -286,7 +298,7 @@ namespace Shredsquatch.Modes
                         {
                             // Level without touching: decide once whether it was close
                             b.Resolved = true;
-                            if (Math.Abs(offset) - reach < NearMissMargin && rider.Vulnerable && !rider.Under && !rider.IsOver(b.Radius))
+                            if (Math.Abs(offset) - reach < NearMissMargin && rider.Vulnerable && !rider.Under && !PassesBelow(b, rider))
                             {
                                 Emit(b.Id, BoulderOutcome.NearMiss, offset);
                             }

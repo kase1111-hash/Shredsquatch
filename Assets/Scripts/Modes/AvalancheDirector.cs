@@ -51,7 +51,7 @@ namespace Shredsquatch.Modes
 
         private void Awake()
         {
-            _sim = new AvalancheSim(_seed) { Blocked = OnCrag };
+            _sim = new AvalancheSim(_seed) { Blocked = OnCrag, Covered = InATunnel };
             _bodies = new RollingRockBodies(transform, RockTone.Dark, "Boulder");
             _groundMask = LayerMask.GetMask("Ground");
             if (_groundMask == 0) _groundMask = ~0;
@@ -304,7 +304,7 @@ namespace Shredsquatch.Modes
             for (int i = 0; i < boulders.Count; i++)
             {
                 Boulder b = boulders[i];
-                if (b.Resolved || rider.IsOver(b.Radius)) continue;
+                if (b.Resolved || _sim.PassesBelow(b, rider)) continue;
 
                 float offset = b.X - rider.X;
                 float reach = b.Radius + AvalancheSim.RiderRadius;
@@ -410,6 +410,14 @@ namespace Shredsquatch.Modes
             if (!SnowTunnelLayout.TryLine(_terrain.Seed, position.x, z, out SnowTunnel tunnel)) return 0f;
             float heap = (float)tunnel.HeapAt(position.x, z);
             return heap > 0f && HeightAboveGround(position) > heap - HeapSlack ? heap : 0f;
+        }
+
+        // A boulder in line with a snow tunnel rolls in at the mouth, under the hump (SnowAt)
+        private bool InATunnel(float x, float z)
+        {
+            if (_terrain == null || !SnowTunnelLayout.On(_terrain.Features)) return false;
+            double courseZ = CourseOrigin.CourseZ(z);
+            return SnowTunnelLayout.TryLine(_terrain.Seed, x, courseZ, out SnowTunnel tunnel) && tunnel.Covers(x, courseZ);
         }
 
         private static void Play(SoundId sound, float volume = 1f)

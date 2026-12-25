@@ -144,5 +144,21 @@ namespace Shredsquatch.Tests.Editor
             }
             Assert.AreEqual(met, told > 0);
         }
+
+        [TestCase(1.5f, true, false)]
+        [TestCase(1.5f, false, true)]
+        [TestCase(0f, true, true)]
+        public void LowOnATunnelsSide_ABoulderUnderItsRoof_IsNotMet(float heap, bool covered, bool met)
+        {
+            // It rolls out of sight a few metres to their side. One that is not under the roof is met, and so is any by a rider beside the tunnel
+            var sim = new AvalancheSim(11) { Covered = (x, z) => covered };
+            int told = 0;
+            for (int i = 0; i < 60 * 120; i++)
+            {
+                sim.Step(1f / 60f, new AvalancheRider { X = 0f, Z = 0f, Speed = 0f, Vulnerable = true, Heap = heap }, 5f);
+                told += sim.Events.Count;
+            }
+            Assert.AreEqual(met, told > 0);
+        }
     }
 }
