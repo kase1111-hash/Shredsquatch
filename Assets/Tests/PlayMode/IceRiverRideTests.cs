@@ -23,6 +23,7 @@ namespace Shredsquatch.Tests.PlayMode
         private const float Frame = 1f / 60f;
         private const int Seed = 42, Ground = 8, Player = 9;
         private const float ChunkSize = 256f;
+        private const int Empty = 3;        // a hole of this river with no log in it
 
         private readonly List<GameObject> _made = new List<GameObject>();
         private float _savedCaptureDeltaTime;
@@ -74,7 +75,7 @@ namespace Shredsquatch.Tests.PlayMode
         [UnityTest]
         public IEnumerator TheIce_IsADeckOverTheBed_WithHolesInIt()
         {
-            RiverHole hole = IceRiverLayout.Hole(Seed, 0, 0, 1);
+            RiverHole hole = IceRiverLayout.Hole(Seed, 0, 0, Empty);
             yield return River(hole.V - 60f, hole.V + 60f);
 
             float beside = IceRiverLayout.CentreX(Seed, 0, 0, hole.V) - Mathf.Sign(hole.U) * 14f, z = Z(hole.V);
@@ -96,7 +97,7 @@ namespace Shredsquatch.Tests.PlayMode
             // Up from the bed there is a vault that hurts nobody, and in the hole nothing
             Assert.IsTrue(Physics.Raycast(bed.point + Vector3.up, Vector3.up, out RaycastHit vault, 14f, 1 << Ground, QueryTriggerInteraction.Ignore));
             Assert.IsTrue(SoftWall.Is(vault.collider));
-            float open = IceRiverLayout.CentreX(Seed, 0, 0, hole.V) + hole.U + (hole.Log >= 0 || hole.Slide >= 0 ? 4f : 0f);
+            float open = IceRiverLayout.CentreX(Seed, 0, 0, hole.V) + hole.U;
             Assert.IsTrue(Physics.Raycast(new Vector3(open, Top(hole.V) + 3f, z), Vector3.down, out RaycastHit through, 30f, 1 << Ground, QueryTriggerInteraction.Ignore));
             Assert.Less(through.point.y, Top(hole.V) - 10f, "open");
             Assert.IsNotNull(through.collider.GetComponent<TerrainChunk>());
@@ -119,8 +120,9 @@ namespace Shredsquatch.Tests.PlayMode
         [UnityTest]
         public IEnumerator RidingIntoAHole_LandsOnTheBed_OnTheirFeet()
         {
-            RiverHole hole = IceRiverLayout.Hole(Seed, 0, 0, 1);
-            float lip = hole.V - hole.HalfLong, x = IceRiverLayout.CentreX(Seed, 0, 0, lip) + hole.U + 4f;
+            RiverHole hole = IceRiverLayout.Hole(Seed, 0, 0, Empty);
+            Assert.IsTrue(hole.Log < 0 && hole.Slide < 0, "nothing in it to land on");
+            float lip = hole.V - hole.HalfLong, x = IceRiverLayout.CentreX(Seed, 0, 0, lip) + hole.U;
             yield return River(lip - 60f, hole.V + 160f);
             yield return SetOff(x, lip - 14f, Top(lip - 14f));
             Go(60f);
