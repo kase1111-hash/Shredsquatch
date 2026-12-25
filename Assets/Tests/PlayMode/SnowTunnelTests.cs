@@ -101,7 +101,7 @@ namespace Shredsquatch.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator PastTheMouth_UpTheRidge_AndOverTheHump([Values(6.5f, 9f)] float x)
+        public IEnumerator PastTheMouth_UpTheRidge_AndOverTheHump([Values(8f, 9.5f)] float x)
         {
             Lay();
             float from = -(float)SnowTunnel.Lead - 15f;
