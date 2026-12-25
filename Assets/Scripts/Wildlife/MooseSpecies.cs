@@ -81,6 +81,14 @@ namespace Shredsquatch.Wildlife
             }
         }
 
+        internal override void Show(WildlifeSpotting eyes)
+        {
+            for (int i = 0; i < _active.Count; i++)
+            {
+                if (_active[i].Body != null) eyes.Look(AnimalKind.Moose, _active[i].Body.TopOfHead);
+            }
+        }
+
         internal override void DespawnAll()
         {
             for (int i = _active.Count - 1; i >= 0; i--)
