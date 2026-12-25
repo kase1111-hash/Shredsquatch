@@ -186,6 +186,12 @@ namespace Shredsquatch.Terrain
             return TryLine(seed, x, z, out SnowTunnel t) && z >= t.TopZ - KeepAbove && z <= t.FootZ + KeepBelow && Math.Abs(t.Across(x, z)) <= t.Shape.Outer + KeepOff;
         }
 
+        /// <summary>True beside a tunnel, where its wall and its hump stand between the place and its floor.</summary>
+        public static bool IsBeside(int seed, TerrainFeatureSettings s, double x, double z)
+        {
+            return On(s) && TryLine(seed, x, z, out SnowTunnel t) && z >= t.StartZ && z <= t.EndZ && Math.Abs(t.Across(x, z)) >= t.Shape.Half;
+        }
+
         /// <summary>
         /// The nearest x at z where a rider can be put back on the snow: x itself but at a tunnel. There it is the middle of
         /// the floor for one who is in it (inside), and past the foot of the hump for one who is not.
@@ -265,8 +271,8 @@ namespace Shredsquatch.Terrain
                 }
                 else if (!toIn && !told && toZ < t.FootZ && from * to > 0)
                 {
-                    // Off its foot first, which the straight way would cut, or a bend of it
-                    if (Math.Abs(from) >= t.Shape.Outer + 0.5) return false;
+                    // Off its foot first, which the straight way would cut, or a bend of it. But not once it is near a rider who is on the foot
+                    if (Math.Abs(from) >= t.Shape.Outer + 0.5 || Math.Abs(to) < t.Shape.Outer && Math.Abs(down) <= Climb) return false;
                     u = side * wall;
                     z = fromZ + Math.Max(-Further, Math.Min(Further, down));
                 }
@@ -290,12 +296,20 @@ namespace Shredsquatch.Terrain
             }
             else
             {
-                if (toIn && (fromUnder || fromZ < t.StartZ || fromZ > t.EndZ)) return false;
+                if (toIn && (fromUnder || fromZ < t.StartZ || fromZ > t.EndZ))
+                {
+                    // Both in it. Back up to a rider who is a good way behind by its own line: the straight way may cut a bend
+                    if (fromZ - toZ <= 2 * Further) return false;
+                    z = fromZ - Further;
+                    x = t.CentreX(z);
+                    return true;
+                }
 
                 // In it, or on top of it with the rider below: down its line to its end, or through the next hole. But between the ridges above its mouth
-                // there is still a way out to the side
-                bool out_ = !toIn && fromZ < t.StartZ && toZ < t.FootZ;
-                u = !out_ ? 0 : (Math.Abs(to) > half ? to : from) < 0 ? -wall : wall;
+                // there is still a way out to the side. And on top, past the last hole and the rider, down over the flank: off the end of the hump it would only turn
+                // round and be up on it again
+                bool out_ = !toIn && fromZ < t.StartZ && toZ < t.FootZ, off = fromOver && toZ < fromZ && fromZ > t.HoleAt(t.Holes - 1).Z + SnowTunnel.HoleLong;
+                u = off ? (from < 0 ? -wall : wall) : !out_ ? 0 : (Math.Abs(to) > half ? to : from) < 0 ? -wall : wall;
                 z = out_ ? Math.Min(fromZ + 0.5 * Further, t.StartZ - 1) : Math.Min(fromZ + Further, t.FootZ + 2);
             }
             x = t.CentreX(z) + u * SnowTunnel.Widen(t.Drift(z));

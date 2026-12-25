@@ -58,7 +58,7 @@ namespace Shredsquatch.Tests.Editor
         private sealed class Beast
         {
             public SnowTunnel T;
-            public double X, Z, Up;
+            public double X, Z, Up, Dt = SnowTunnelChaseTests.Dt;
             public bool In;
             private readonly SasquatchLeap _leap = new SasquatchLeap();
             private double _mound;
@@ -66,20 +66,22 @@ namespace Shredsquatch.Tests.Editor
             // SasquatchAI.FloorOnTheTerrain, and RideLevels.TryMound
             private double Floor(double x, double z)
             {
-                if (double.IsNaN(_mound) || Under(in T, x, Up, z)) return 0;
+                double from = Up + SasquatchLeap.Climb;
+                if (double.IsNaN(_mound) || Under(in T, x, from, z)) return 0;
                 double hump = Hump(in T, x, z);
-                return hump <= Up + _mound && hump >= Up - 4 ? hump : 0;
+                return hump <= from + _mound && hump >= from - 4 ? hump : 0;
             }
 
             public void Step(double riderX, double riderZ, double riderUp, double pace)
             {
                 bool riderIn = Under(in T, riderX, riderUp, riderZ);
                 In = Under(in T, X, Up, Z);
-                bool up = !riderIn && riderUp > SasquatchLeap.Step && riderZ > T.StartZ && riderZ < T.EndZ;
-                _mound = In || Z < T.StartZ - 24 || Z > T.EndZ + 24 ? double.NaN : Up > SasquatchLeap.Step ? 2.5 : up ? 20 : double.NaN;
+                bool near = riderZ > T.StartZ - 24 && riderZ < T.EndZ + 24;
+                _mound = In || Z < T.StartZ - 24 || Z > T.EndZ + 24 ? double.NaN : SasquatchLeap.MoundReach((float)Up, near ? (float)riderUp : 0f, riderIn);
 
                 double toX = riderX, toZ = riderZ;
-                if (riderIn && riderZ - Z >= GullyChase.Close && Z + GullyChase.Ahead > T.StartZ && Z + GullyChase.Ahead < T.EndZ)
+                bool beside = Up <= SasquatchLeap.Step && SnowTunnelLayout.IsBeside(T.Seed, S, X, Z);
+                if (riderIn && !beside && riderZ - Z >= GullyChase.Close && Z + GullyChase.Ahead > T.StartZ && Z + GullyChase.Ahead < T.EndZ)
                 {
                     toZ = Z + GullyChase.Ahead;
                     toX = T.CentreX(toZ);
@@ -198,6 +200,95 @@ namespace Shredsquatch.Tests.Editor
                 }
                 Assert.IsTrue(caught, $"{t.Place} {t.Seed}: it {t.Across(beast.X, beast.Z):F1} at {beast.Z - t.StartZ:F0}, {beast.Up:F1} up");
             }
+        }
+
+        [Test]
+        public void AtFewFramesASecond_ItStillGetsUp_AndNotInThroughTheFlank([Values(-14.0, 14.0)] double beastU, [Values(15, 20, 30)] int frames, [Values(22.0, 29.0)] double pace)
+        {
+            foreach (SnowTunnel t in Tunnels())
+            {
+                for (double at = 40; at < t.EndZ - t.StartZ - 90; at += 13)
+                {
+                    double z = t.StartZ + at, riderZ = z + 17;
+                    var beast = new Beast { T = t, Z = z, X = X(in t, beastU, z), Dt = 1.0 / frames };
+                    bool caught = false;
+                    for (int i = 0; i < frames * 10 && !caught; i++, riderZ += 5 * beast.Dt)
+                    {
+                        double u = Math.Sign(beastU) * 6, x = X(in t, u, riderZ), up = t.Shape.HumpAt(u);
+                        beast.Step(x, riderZ, up, pace);
+                        Assert.IsFalse(beast.In, $"{t.Place} {t.Seed}: in it at {beast.Z - t.StartZ:F0}");
+                        caught = beast.Off(x, riderZ, up) <= Catch;
+                    }
+                    Assert.IsTrue(caught, $"{t.Place} {t.Seed}: it {t.Across(beast.X, beast.Z):F1} at {beast.Z - t.StartZ:F0}, {beast.Up:F1} up");
+                }
+            }
+        }
+
+        [Test]
+        public void ARiderOnItsFoot_IsReached([Values(0.4, 1.2, 1.9)] double up, [Values(-14.0, 14.0)] double beastU, [Values(-40.0, 0.0, 15.0)] double gap)
+        {
+            // Low on the flank too there is no spot where nobody can get at them
+            foreach (SnowTunnel t in Tunnels())
+            {
+                SnowTunnelShape.Point(t.Shape.OuterU, t.Shape.OuterY, t.Shape.OuterAt(up), out double u, out _);
+                double riderZ = t.StartZ + 200, x = X(in t, Math.Sign(beastU) * u, riderZ), z = riderZ + gap;
+                var beast = new Beast { T = t, Z = z, X = X(in t, beastU, z) };
+                bool caught = false;
+                for (int i = 0; i < 60 * 8 && !caught; i++)
+                {
+                    beast.Step(x, riderZ, up, 22);
+                    caught = beast.Off(x, riderZ, up) <= Catch;
+                }
+                Assert.IsTrue(caught, $"{t.Place} {t.Seed}: it {t.Across(beast.X, beast.Z):F1} at {beast.Z - t.StartZ:F0}");
+            }
+        }
+
+        [Test]
+        public void BothInIt_WithTheRiderFarBehind_ItComesBackRoundTheBends([Values(60.0, 180.0, 300.0)] double behind)
+        {
+            foreach (SnowTunnel t in Tunnels())
+            {
+                double z = t.EndZ - 30, riderZ = z - behind, x = X(in t, 2, riderZ);
+                var beast = new Beast { T = t, Z = z, X = t.CentreX(z) };
+                bool caught = false;
+                for (int i = 0; i < 60 * 20 && !caught; i++)
+                {
+                    beast.Step(x, riderZ, 0, 22);
+                    Assert.IsTrue(beast.In, $"{t.Place} {t.Seed}: out of it at {beast.Z - t.StartZ:F0}");
+                    caught = beast.Off(x, riderZ, 0) <= Catch;
+                }
+                Assert.IsTrue(caught, $"{t.Place} {t.Seed}: it {t.Across(beast.X, beast.Z):F1} at {beast.Z - t.StartZ:F0}");
+            }
+        }
+
+        [Test]
+        public void OutsideIt_WithTheRiderIn_ItComesInByAnEnd([Values(-14.0, 0.0, 14.0)] double u, [Values(-30.0, 60.0)] double ahead)
+        {
+            // Beside it, or on top past its last hole: the rider has dropped through one
+            foreach (SnowTunnel t in Tunnels())
+            {
+                double z = u == 0 ? t.EndZ - 20 : t.StartZ + 340, riderZ = u == 0 ? z - 60 : z + ahead, x = t.CentreX(riderZ);
+                var beast = new Beast { T = t, Z = z, X = X(in t, u, z), Up = Hump(in t, X(in t, u, z), z) };
+                bool caught = false;
+                for (int i = 0; i < 60 * 40 && !caught; i++)
+                {
+                    beast.Step(x, riderZ, 0, 22);
+                    caught = beast.Off(x, riderZ, 0) <= Catch;
+                }
+                Assert.IsTrue(caught, $"{t.Place} {t.Seed}: it {t.Across(beast.X, beast.Z):F1} at {beast.Z - t.StartZ:F0}, {beast.Up:F1} up");
+            }
+        }
+
+        [Test]
+        public void TheHumpIsLookedFor_ForWhoIsOnIt_AndAfterARiderWhoIs()
+        {
+            Assert.IsNaN(SasquatchLeap.MoundReach(0f, 0f, false), "both on the snow: past it");
+            Assert.IsNaN(SasquatchLeap.MoundReach(0f, 1.5f, true), "the rider on the bank inside: in at the mouth");
+            Assert.Greater(SasquatchLeap.MoundReach(0f, 7f, false), 8.5f, "up to its top");
+            Assert.Greater(SasquatchLeap.MoundReach(0f, 1f, false), 8.5f, "after a rider low on its flank too");
+            Assert.Greater(SasquatchLeap.MoundReach(0f, 13f, false), 8.5f, "and one in a jump over it");
+            Assert.Greater(SasquatchLeap.MoundReach(6f, 0f, true), 0f, "up there it stays up there");
+            Assert.Greater(SasquatchLeap.MoundReach(1f, 0f, false), 0f, "down to the foot");
         }
 
         [Test]

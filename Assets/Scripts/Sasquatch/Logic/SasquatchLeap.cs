@@ -39,6 +39,27 @@ namespace Shredsquatch.Sasquatch
         /// </summary>
         public const float EdgeBreak = 0.35f;
 
+        // Snow heaped over a tunnel is looked for from this far over its feet when the rider is up there: it leaps up on to it. Whose feet are
+        // further than OnAHeap over the mountain's own snow is on it, or over it (m)
+        private const float MoundUp = 20f, MoundStep = 2.5f, OnAHeap = 0.3f;
+
+        /// <summary>
+        /// m: the heap under its next step is looked for from this much higher up than its feet are now, or on a steep flank that step would seem to lead into the tunnel.
+        /// </summary>
+        public const float Climb = 1.5f;
+
+        /// <summary>
+        /// From how far over its feet the snow heaped over a tunnel beside it or under it is looked for (m), NaN when not at all: a rider up on it (or over it, in a
+        /// jump) is followed up there, and whoever is on it already stays on it down to its foot. After a rider in the tunnel it runs on the mountain's own snow, in
+        /// at the mouth. over, riderOver: how far its feet and the rider's are over that snow. For one who is not in the tunnel itself.
+        /// </summary>
+        public static float MoundReach(float over, float riderOver, bool riderUnder)
+        {
+            if (over > Step) return MoundStep;
+            if (!riderUnder && riderOver > OnAHeap) return MoundUp;
+            return over > OnAHeap ? MoundStep : float.NaN;
+        }
+
         private float _up;          // m/s while in the air
         private float _ran;         // m/s its height last changed by while it ran, for the throws' lead
         private float _ranBefore;   // and in the step before, in case the last one had begun down a face

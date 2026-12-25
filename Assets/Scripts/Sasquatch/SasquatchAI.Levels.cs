@@ -11,8 +11,8 @@ namespace Shredsquatch.Sasquatch
     /// </summary>
     public partial class SasquatchAI
     {
-        // Snow heaped over a tunnel is looked for from this far over its feet when the rider is up there: it leaps up on to it (m)
-        private const float MoundUp = 20f, MoundStep = 2.5f;
+        // So near a tunnel there may be snow heaped up under one's feet (m)
+        private const float MoundBeside = 24f;
 
         // From the line down a snow tunnel, how far off one counts as the rider's (m)
         private const float TunnelReach = 60f, TunnelRoom = 3f;
@@ -39,17 +39,19 @@ namespace Shredsquatch.Sasquatch
             return RideLevels.WayAt(_terrain, rider.x, rider.y, rider.z);
         }
 
-        // A rider up on a tunnel's back is followed up there; whoever is on it already stays on it to its end. After one in the
-        // tunnel it runs on the mountain's own snow, in at the mouth
+        // Up on a tunnel's back after a rider who is up there (SasquatchLeap.MoundReach)
         private float MoundReach(Vector3 at)
         {
-            if (_terrain == null || _own != RiverLevel.None || !IndoorZone.NearTunnel(at, 24f) || IndoorZone.InTunnel(at)) return float.NaN;
-            if (at.y - _terrain.GroundHeightAt(at.x, at.z) > SasquatchLeap.Step) return MoundStep;
-            if (_player == null) return float.NaN;
-            Vector3 rider = _player.position;
-            bool up = !IndoorZone.InTunnel(rider) && IndoorZone.NearTunnel(rider, 0f) && RideLevels.TryMound(rider.x, rider.y, rider.z, MoundStep, out float top)
-                && top - _terrain.GroundHeightAt(rider.x, rider.z) > SasquatchLeap.Step;
-            return up ? MoundUp : float.NaN;
+            if (_terrain == null || _own != RiverLevel.None || !IndoorZone.NearTunnel(at, MoundBeside) || IndoorZone.InTunnel(at)) return float.NaN;
+            float riderOver = 0f;
+            bool riderUnder = false;
+            if (_player != null)
+            {
+                Vector3 rider = _player.position;
+                if (IndoorZone.NearTunnel(rider, MoundBeside)) riderOver = rider.y - _terrain.GroundHeightAt(rider.x, rider.z);
+                riderUnder = IndoorZone.InTunnel(rider);
+            }
+            return SasquatchLeap.MoundReach(at.y - _terrain.GroundHeightAt(at.x, at.z), riderOver, riderUnder);
         }
 
         /// <summary>The floor of its way at (x, z): the snow, the river's ice, or what is heaped over a tunnel.</summary>
@@ -58,7 +60,7 @@ namespace Shredsquatch.Sasquatch
             float snow = _terrain.GroundHeightAt(x, z);
             if (_own != RiverLevel.None || _want != RiverLevel.None)
                 return snow + RiverChase.Rise(_terrain.Seed, _terrain.Features, _own, _want, x, CourseOrigin.CourseZ(z));
-            if (!float.IsNaN(_mound) && RideLevels.TryMound(x, feet, z, _mound, out float top) && top > snow) return top;
+            if (!float.IsNaN(_mound) && RideLevels.TryMound(x, feet + SasquatchLeap.Climb, z, _mound, out float top) && top > snow) return top;
             return snow;
         }
 
@@ -93,8 +95,10 @@ namespace Shredsquatch.Sasquatch
                 return true;
             }
 
-            // Down the tunnel's own line, whose walls would be in the straight way. Close to them it goes for the rider
+            // Down the tunnel's own line, whose walls would be in the straight way. Close to them it goes for the rider, and from beside the tunnel not in
+            // through its wall
             if (rider.z - from.z < GullyChase.Close || IndoorZone.Tunnel != UnderKind.SnowTunnel) return false;
+            if (from.y - _terrain.GroundHeightAt(from.x, from.z) <= SasquatchLeap.Step && SnowTunnelLayout.IsBeside(_terrain.Seed, _terrain.Features, from.x, CourseOrigin.CourseZ(from.z))) return false;
             float ahead = from.z + (float)GullyChase.Ahead;
             if (!IndoorZone.TryTunnelLine(from.x, ahead, TunnelReach, out float line)) return false;
             to = new Vector3(line + Mathf.Clamp(rider.x - line, -TunnelRoom, TunnelRoom), from.y, ahead);
