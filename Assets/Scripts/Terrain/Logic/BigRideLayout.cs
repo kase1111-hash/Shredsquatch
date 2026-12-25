@@ -32,10 +32,10 @@ namespace Shredsquatch.Terrain
         public const double CanyonLength = 560, CanyonHalf = 36, ShaftLength = 330, ShaftStripHalf = 16;
 
         /// <summary>
-        /// Inside a mine shaft's strip, the box that everything solid of it stands in: from so far down the strip to so far, and this
-        /// far to either side of the middle (m). What comes before is its approach, what comes after its run-out.
+        /// Inside a mine shaft's strip, the box that everything solid of it stands in, its hillock (MineShaftShape): from so far down
+        /// the strip to so far, and this far to either side of the middle (m). What comes before is its approach, what comes after its run-out.
         /// </summary>
-        public const double ShaftFrom = 44, ShaftTo = 300, ShaftHalf = 7;
+        public const double ShaftFrom = MineShaftShape.From, ShaftTo = MineShaftShape.To, ShaftHalf = MineShaftShape.Foot;
 
         /// <summary>The middle line lies no further than this from its lane's (m): the strip and the fades beside it stay off the runs either side.</summary>
         public const double MostOffset = 16;
@@ -358,7 +358,8 @@ namespace Shredsquatch.Terrain
 
         /// <summary>
         /// Adds the coins of the big rides that lie in the course rectangle [minX, maxX) x [minZ, maxZ) to output: a line down the
-        /// middle of the first metres of each strip, and those on a canyon's floor (CanyonLayout.CoinsInRect). They lie on the snow.
+        /// first metres of each strip, to the middle of a canyon and to one rail of a mine shaft, and those on a canyon's floor
+        /// (CanyonLayout.CoinsInRect). They lie on the snow.
         /// </summary>
         public static void CoinsInRect(int seed, TerrainFeatureSettings s, double minX, double minZ, double maxX, double maxZ, List<TerrainFeatures.TrailCoin> output)
         {
@@ -369,12 +370,17 @@ namespace Shredsquatch.Terrain
                 for (int i = TerrainFeatures.LaneOf(minX); i <= TerrainFeatures.LaneOf(maxX); i++)
                 {
                     if (!TryGet(seed, s, i, j, out BigRide r)) continue;
-                    if (r.Kind == BigRideKind.Canyon) CanyonLayout.CoinsInRect(in r, minX, minZ, maxX, maxZ, output);
-                    if (r.X < minX || r.X >= maxX) continue;
+
+                    // Down the middle of a canyon; a shaft's lead onto one of its two rails, and stop where the ramp begins
+                    bool canyon = r.Kind == BigRideKind.Canyon;
+                    if (canyon) CanyonLayout.CoinsInRect(in r, minX, minZ, maxX, maxZ, output);
+                    double x = canyon ? r.X : r.X + r.Side * MineShaftShape.RailAcross;
+                    if (x < minX || x >= maxX) continue;
                     for (int n = 0; n < LeadCoins; n++)
                     {
                         double z = r.Z + n * LeadCoinSpacing;
-                        if (z >= minZ && z < maxZ) output.Add(new TerrainFeatures.TrailCoin { X = r.X, Z = z });
+                        if (!canyon && z > r.Z + MineShaftShape.RailFrom - 3) break;
+                        if (z >= minZ && z < maxZ) output.Add(new TerrainFeatures.TrailCoin { X = x, Z = z });
                     }
                 }
             }

@@ -73,6 +73,8 @@ namespace Shredsquatch.Player
         private float _launchFall;            // m/s the slope falls away under a launch that follows it (ApplyJumpForce)
         private bool _poppedFlight;           // a crest threw the board off: falls at CrestPop.PopGravity
         private bool _settleOnBand = true;    // after a reset or a relocation the band grounds the rider at once
+        private GrindSurface _crossTo;        // thrown across onto this rail (HopAcross), until down...
+        private float _crossSeconds;          // ...within this long of leaving the other
         private bool _supported;              // CollisionFlags.Below from the last Move
         private bool _leftSnowThisFrame;      // rolled or popped off this frame (not launched)
 
@@ -265,9 +267,12 @@ namespace Shredsquatch.Player
         /// <summary>
         /// In the air for tricks: off the snow after any launch, or once off it for SpinRules.AirGrace
         /// (0.12 s), so rolling off a lip that would not launch, a drop, a cliff, a roller or a mogul's
-        /// crest counts. Never in a crevasse or a wipeout.
+        /// crest counts. Never in a crevasse or a wipeout, nor while a second rail catches the rider (HopAcross).
         /// </summary>
-        public bool InTrickAir => !_isGrounded && !InCrevasse && !MovementLocked && (_launched || AirTime >= SpinRules.AirGrace);
+        public bool InTrickAir => !_isGrounded && !InCrevasse && !MovementLocked && !Crossing && (_launched || AirTime >= SpinRules.AirGrace);
+
+        /// <summary>Thrown across from one rail to the one beside it (HopAcross), and not down on it yet.</summary>
+        public bool Crossing => _crossTo != null && !_isGrounded;
 
         /// <summary>
         /// The controller stood on something at the end of its last move (its Below flag), snow or
@@ -436,6 +441,7 @@ namespace Shredsquatch.Player
             _isJumping = false;
             _launched = false;
             _poppedFlight = false;
+            _crossTo = null;
 
             if (MovementLocked && TryFlat(slideDirection, out Vector3 dir) && slideSpeed > SlideStopSpeed)
             {
@@ -707,6 +713,7 @@ namespace Shredsquatch.Player
                 AirTime = 0f;
                 _launched = false;
                 _poppedFlight = false;
+                _crossTo = null;
             }
             else
             {
@@ -1126,6 +1133,8 @@ namespace Shredsquatch.Player
                 float gravity = _poppedFlight && !_slideActive ? _gravity * CrestPop.PopGravity : _gravity;
                 _velocity.y -= gravity * Time.deltaTime;
 
+                if (_crossTo != null) SteerAcross();
+
                 // Held up by something that is not snow (the ray misses, the controller stands on it): no fall builds up
                 if (_supported && _velocity.y < -_groundStickSpeed) _velocity.y = -_groundStickSpeed;
             }
@@ -1368,6 +1377,42 @@ namespace Shredsquatch.Player
             ClearGroundSurface();
         }
 
+        /// <summary>
+        /// Off one rail and onto the one beside it (TwinRailRules): a small hop on along the rails that comes down on
+        /// to in seconds, climb metres higher than here (below 0 down a slope), at no cost of speed. No jump and no trick of
+        /// its own. False, doing nothing, in a wipeout or a crevasse.
+        /// </summary>
+        public bool HopAcross(GrindSurface to, float climb, float seconds)
+        {
+            if (MovementLocked || InCrevasse || to == null) return false;
+            EndCarve(CarveEnd.Air, true);
+            EndBounce();
+            _velocity = to.AxisFlat * _currentSpeed;
+            _velocity.y = TwinRailRules.Rise(climb, seconds, _gravity);
+            _launchFall = Mathf.Max(0f, -climb / Mathf.Max(seconds, 0.01f));
+            _isGrounded = false;
+            _isJumping = true;
+            _launched = false;
+            _supported = false;
+            _poppedFlight = false;
+            _leftSnowThisFrame = false;
+            AirTime = 0f;
+            _crossTo = to;
+            _crossSeconds = seconds;
+            ClearGroundSurface();
+            return true;
+        }
+
+        // On the way across: along the rails at the board's speed, and sideways whatever is left to go in the time left,
+        // this frame's (which AirTime counts already) with it
+        private void SteerAcross()
+        {
+            float side = TwinRailRules.Sideways(-_crossTo.LateralOffset(transform.position), _crossSeconds * TwinRailRules.OverBy - AirTime + Time.deltaTime, Time.deltaTime);
+            Vector3 flat = _crossTo.AxisFlat * _currentSpeed + _crossTo.RightFlat * side;
+            _velocity.x = flat.x;
+            _velocity.z = flat.z;
+        }
+
         // This frame's share of a bounce: the nose swings on toward its new heading, and what is left of the push
         private Vector3 StepBounce(float dt)
         {
@@ -1413,6 +1458,7 @@ namespace Shredsquatch.Player
             _launchFall = Mathf.Max(0f, slopeFall);
             _supported = false;        // the last move stood on the snow; this one leaves it
             _poppedFlight = false;
+            _crossTo = null;
             AirTime = 0f;
             _leftSnowThisFrame = false;
 
@@ -1596,6 +1642,7 @@ namespace Shredsquatch.Player
 
             _launched = false;
             _poppedFlight = false;
+            _crossTo = null;
             AirTime = 0f;
             _settleOnBand = true;
             _supported = false;
@@ -1644,6 +1691,7 @@ namespace Shredsquatch.Player
 
             _launched = false;
             _poppedFlight = false;
+            _crossTo = null;
             AirTime = 0f;
             _settleOnBand = true;
             _supported = false;

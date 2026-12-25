@@ -54,6 +54,12 @@ namespace Shredsquatch.Tricks
         public GrindSurface Next;
 
         /// <summary>
+        /// The piece of the other rail beside this one (a mine shaft's two): a fall toward it is caught by it
+        /// (TwinRailRules). Both rails share one LineGroup. Null = none.
+        /// </summary>
+        public GrindSurface Twin;
+
+        /// <summary>
         /// The whole length (m) of the line this one is a piece of (its LineGroup): over
         /// GrindLineRules.LongLine it rides as a long line. 0 = not known, a short one.
         /// </summary>

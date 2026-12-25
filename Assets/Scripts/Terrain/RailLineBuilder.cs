@@ -58,6 +58,9 @@ namespace Shredsquatch.Terrain
             /// <summary>The line's object: null before it is drawn, and when the spec makes no line.</summary>
             public GameObject Root { get; private set; }
 
+            /// <summary>The grind surfaces so far, the uphill one first: whoever lays two lines side by side joins them (GrindSurface.Twin).</summary>
+            public readonly List<GrindSurface> Pieces = new List<GrindSurface>();
+
             /// <summary>Where the line runs, once planned.</summary>
             public RailLinePlan Plan => _plan;
 
@@ -170,6 +173,7 @@ namespace Shredsquatch.Terrain
                 GrindSurface surface = GrindLineBuilder.Build(Root.transform, in line);
                 if (_last != null) _last.Next = surface;
                 _last = surface;
+                Pieces.Add(surface);
             }
 
             // The line every SideStep metres with the snow under it, for its solid side

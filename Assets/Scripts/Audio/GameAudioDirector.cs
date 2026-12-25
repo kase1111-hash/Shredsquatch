@@ -180,6 +180,7 @@ namespace Shredsquatch.Audio
                 _rails.OnGrindStart -= HandleGrindStart;
                 _rails.OnGrindComplete -= HandleGrindComplete;
                 _rails.OnGrindFail -= HandleGrindFail;
+                _rails.OnSecondRail -= HandleSecondRail;
                 _rails.OnTeeterKnock -= HandleTeeterKnock;
                 _rails.OnBendAhead -= HandleBendAhead;
             }
@@ -225,6 +226,7 @@ namespace Shredsquatch.Audio
                 _rails.OnGrindStart += HandleGrindStart;
                 _rails.OnGrindComplete += HandleGrindComplete;
                 _rails.OnGrindFail += HandleGrindFail;
+                _rails.OnSecondRail += HandleSecondRail;
                 _rails.OnTeeterKnock += HandleTeeterKnock;
                 _rails.OnBendAhead += HandleBendAhead;
             }
@@ -890,6 +892,13 @@ namespace Shredsquatch.Audio
         }
 
         private void HandleGrindFail() => Play(SoundId.GrindFail);
+
+        // Caught by the other rail: the board bites on it, and the catch rings
+        private void HandleSecondRail(int points)
+        {
+            Play(SoundId.GrindStart);
+            Play(SoundId.TrickSmall, 0.8f);
+        }
 
         // Teetering on a rail: a knock over and over, louder and higher as the time to steer back runs out
         private void HandleTeeterKnock(float left) => PlayPitched(SoundId.SignKnock, 1.35f - 0.3f * left, 0.75f - 0.2f * left);

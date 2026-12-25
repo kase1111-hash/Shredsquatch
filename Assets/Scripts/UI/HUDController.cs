@@ -916,6 +916,12 @@ namespace Shredsquatch.UI
             _lastGrindName = "WHOLE RAIL!";
         }
 
+        // Off one rail and caught by the other: said at once, while the grind goes on
+        private void ShowSecondRail(int points)
+        {
+            ShowTrick("SECOND RAIL!", points);
+        }
+
         private void ShowGrindScore(int points)
         {
             // Rail grinds and box slides score outside TrickController, so pop them up here
@@ -2019,11 +2025,13 @@ namespace Shredsquatch.UI
             rails.OnWholeRail -= NameWholeRail;
             rails.OnGrindComplete -= ShowGrindScore;
             rails.OnGrindFail -= ShowGrindFail;
+            rails.OnSecondRail -= ShowSecondRail;
 
             rails.OnGrindStart += CacheGrindName;
             rails.OnWholeRail += NameWholeRail;
             rails.OnGrindComplete += ShowGrindScore;
             rails.OnGrindFail += ShowGrindFail;
+            rails.OnSecondRail += ShowSecondRail;
         }
 
         private void UnsubscribeRails()
@@ -2033,6 +2041,7 @@ namespace Shredsquatch.UI
             _railController.OnWholeRail -= NameWholeRail;
             _railController.OnGrindComplete -= ShowGrindScore;
             _railController.OnGrindFail -= ShowGrindFail;
+            _railController.OnSecondRail -= ShowSecondRail;
         }
 
         /// <summary>
