@@ -22,6 +22,9 @@ namespace Shredsquatch.Terrain
         /// <summary>The longest one is, the longest with its landing, and the furthest it reaches across from its middle (m).</summary>
         public const double MaxLength = 124, MaxDown = 168, MaxReach = 34;
 
+        /// <summary>The widest brim (GreatRock.Brim), which MaxReach counts in (m).</summary>
+        public const double MaxBrim = 13;
+
         /// <summary>The least open snow between two of them (m). The crags keep CragLayout.Apart off.</summary>
         public const double Apart = 60;
 
@@ -63,13 +66,13 @@ namespace Shredsquatch.Terrain
         }
 
         /// <summary>
-        /// The kind that a cell's rock is: the four in turn down the hill, and two on from one column to the next, so that all eight
+        /// The kind that a cell's rock is: all of them in turn down the hill, and three on from one column to the next, so that all eight
         /// cells round one hold other kinds.
         /// </summary>
         public static GreatRockKind KindOf(int seed, int i, int j)
         {
-            int first = (int)(TerrainFeatures.U01(seed, 0, 0, SaltGreatRockKind) * 4);
-            return (GreatRockKind)((((first + 2 * i + j) % 4) + 4) % 4);
+            int first = (int)(TerrainFeatures.U01(seed, 0, 0, SaltGreatRockKind) * GreatRock.Kinds);
+            return (GreatRockKind)((((first + 3 * i + j) % GreatRock.Kinds) + GreatRock.Kinds) % GreatRock.Kinds);
         }
 
         /// <summary>The great rock whose uphill point lies in cell (i, j), which holds x from i to i + 1 times Cell and z likewise. False where it has none.</summary>
@@ -123,7 +126,7 @@ namespace Shredsquatch.Terrain
             if (!Enabled(s) || !(z > CragLayout.FirstZ - 50) || !(Math.Abs(x) < 1e7) || !(z < 1e7)) return false;
 
             margin = Math.Max(0, Math.Min(40, margin));
-            double side = MaxReach + margin, above = Math.Max(margin, Crag.Approach);
+            double side = MaxReach + margin, above = Math.Max(margin + MaxBrim, Crag.Approach);
             int i0 = CellOf(x - side), i1 = CellOf(x + side), j0 = CellOf(z - (ground ? MaxDown : MaxLength) - margin), j1 = CellOf(z + above);
             lock (Gate)
             {
@@ -133,8 +136,9 @@ namespace Shredsquatch.Terrain
                     for (int i = i0; i <= i1; i++)
                     {
                         if (!InReach(i, j)) continue;
-                        Crag c = At(memo, seed, s, i, j).Shape;
-                        if (c.Length > 0 && (c.Covers(x, z, margin) || gap && c.InGap(x, z, margin) || ground && c.OnRide(x, z, 0))) return true;
+                        GreatRock rock = At(memo, seed, s, i, j);
+                        Crag c = rock.Shape;
+                        if (c.Length > 0 && (c.Covers(x, z, ground ? margin + rock.Brim : margin) || gap && c.InGap(x, z, margin) || ground && c.OnRide(x, z, 0))) return true;
                     }
                 }
             }
@@ -157,11 +161,11 @@ namespace Shredsquatch.Terrain
             if (!(maxX - minX < 2000) || !(maxZ - minZ < 2000) || !(Math.Abs(minX) < 1e7) || !(Math.Abs(minZ) < 1e7)) return false;
 
             double side = MaxReach + margin;
-            for (int j = CellOf(minZ - MaxLength - margin); j <= CellOf(maxZ + margin); j++)
+            for (int j = CellOf(minZ - MaxLength - margin); j <= CellOf(maxZ + MaxBrim + margin); j++)
             {
                 for (int i = CellOf(minX - side); i <= CellOf(maxX + side); i++)
                 {
-                    if (TryGet(seed, s, i, j, out GreatRock rock) && rock.Shape.Meets(polygon, margin)) return true;
+                    if (TryGet(seed, s, i, j, out GreatRock rock) && rock.Shape.Meets(polygon, margin + rock.Brim)) return true;
                 }
             }
             return false;
@@ -209,8 +213,9 @@ namespace Shredsquatch.Terrain
                 {
                     int ni = k == 3 ? i - 1 : i - 1 + k, nj = k == 3 ? j : j - 1;
                     if (!InReach(ni, nj)) continue;
-                    Crag a = built.Shape, b = Raw(memo, seed, s, ni, nj).Shape;
-                    if (b.Length <= 0 || Math.Abs(a.X - b.X) >= a.Side + b.Side + Apart || a.Z >= b.Z + b.Down + Apart || b.Z >= a.Z + a.Down + Apart) continue;
+                    GreatRock other = Raw(memo, seed, s, ni, nj);
+                    Crag a = built.Shape, b = other.Shape;
+                    if (b.Length <= 0 || Math.Abs(a.X - b.X) >= a.Side + built.Brim + b.Side + other.Brim + Apart || a.Z >= b.Z + b.Down + Apart || b.Z >= a.Z + a.Down + Apart) continue;
                     built = default;
                     break;
                 }
@@ -253,13 +258,13 @@ namespace Shredsquatch.Terrain
                 }
 
                 // A look at the corners and the middle first: most places fail there
-                if (Fits(seed, s, in c, 32, 2) && Fits(seed, s, in c, 4, (int)Math.Ceiling(c.Reach / 4))) return rock;
+                if (Fits(seed, s, in c, rock.Brim, 32, 2) && Fits(seed, s, in c, rock.Brim, 4, (int)Math.Ceiling((c.Reach + rock.Brim) / 4))) return rock;
             }
             return default;
         }
 
         // Is all the ground it needs free? Asked every step metres down it, and at so many places to each side
-        private static bool Fits(int seed, TerrainFeatureSettings s, in Crag c, double step, int columns)
+        private static bool Fits(int seed, TerrainFeatureSettings s, in Crag c, double brim, double step, int columns)
         {
             double top = c.Z - RoomAbove, end = c.Z + c.Length + RoomBelow, last = Math.Max(end, c.Z + c.Down), start = 0;
             if (c.Place == CragPlace.Mountain)
@@ -273,7 +278,7 @@ namespace Shredsquatch.Terrain
                 if (top < span.Start + CragLayout.SectionStart || last > span.End - CragLayout.SectionEnd) return false;
             }
 
-            if (!Free(seed, s, c.Place, c.X, top, end, start, step, columns, c.Reach + RoomAcross, 0)) return false;
+            if (!Free(seed, s, c.Place, c.X, top, end, start, step, columns, c.Reach + brim + RoomAcross, 0)) return false;
             return !(c.Landing > 0) || Free(seed, s, c.Place, c.X + c.LandingX, c.Z + c.LandingFrom, last, start, step, columns, c.LandingHalf, Crag.LandingFan);
         }
 

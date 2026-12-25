@@ -6,7 +6,7 @@ using Shredsquatch.Terrain;
 
 namespace Shredsquatch.Tests.Editor
 {
-    /// <summary>Where the four huge rocks stand: in the bare country, off all that was there before them, far apart, never two of a kind next to each other, and known to everything that asks about rock.</summary>
+    /// <summary>Where the eight huge rocks stand: in the bare country, off all that was there before them, far apart, never two of a kind next to each other, and known to everything that asks about rock.</summary>
     [TestFixture]
     public class GreatRockLayoutTests
     {
@@ -28,7 +28,7 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void TheBareCountryHasThem_OfEveryKind_AndNowhereElseDoes()
         {
-            const int seeds = 10;
+            const int seeds = 14;
             var places = new int[Enum.GetValues(typeof(CragPlace)).Length];
             var kinds = new int[Enum.GetValues(typeof(GreatRockKind)).Length];
             for (int seed = 1; seed <= seeds; seed++)
@@ -53,7 +53,7 @@ namespace Shredsquatch.Tests.Editor
                 all += places[k];
                 if (k != (int)CragPlace.Mountain && k != (int)CragPlace.Glacier && k != (int)CragPlace.Moguls) Assert.That(places[k], Is.Zero, ((CragPlace)k).ToString());
             }
-            foreach (int n in kinds) Assert.That((double)n / all, Is.GreaterThan(0.17), "each a fair share");
+            foreach (int n in kinds) Assert.That((double)n / all, Is.GreaterThan(0.08), "each a fair share");
         }
 
         [Test]
@@ -104,8 +104,14 @@ namespace Shredsquatch.Tests.Editor
                     Crag g = r.Shape;
                     foreach (Crag c in crags)
                     {
-                        double across = Math.Abs(g.X - c.X) - g.Reach - c.Reach, along = Math.Max(g.Z - c.Z - c.Length, c.Z - g.Z - g.Length);
-                        double open = Math.Sqrt(Math.Pow(Math.Max(0, across), 2) + Math.Pow(Math.Max(0, along), 2));
+                        // From the great rock's own outline, which is narrow at its ends, to the ground the crag stands on
+                        double open = double.MaxValue;
+                        if (Math.Abs(g.X - c.X) > 120 || c.Z - g.Z > 250 || g.Z - c.Z > 250) continue;
+                        for (double u = 0; u <= g.Length; u += 0.5)
+                        {
+                            double across = Math.Max(0, Math.Abs(g.X - c.X) - g.LegOffset - g.HalfWidthAt(u) - c.Reach), along = Math.Max(0, Math.Max(g.Z + u - c.Z - c.Length, c.Z - g.Z - u));
+                            open = Math.Min(open, Math.Sqrt(across * across + along * along));
+                        }
                         Assert.That(open, Is.GreaterThan(0.9 * CragLayout.Apart), Where(seed, in r) + " and the " + c.Style + " at " + c.X.ToString("F0") + ", " + c.Z.ToString("F0"));
                     }
                 }
@@ -138,6 +144,25 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void ARunMeetsSeveralKinds_AndAFewRunsMeetThemAll()
+        {
+            // Down the middle of the first lap: what stands no more than 200 m to a side is seen from the way down
+            var s = On();
+            int most = 0, least = int.MaxValue, total = 0;
+            for (int seed = 1; seed <= 20; seed++)
+            {
+                var near = new HashSet<GreatRockKind>();
+                foreach (GreatRock r in All(seed, s)) if (Math.Abs(r.Shape.X) < 200) near.Add(r.Kind);
+                most = Math.Max(most, near.Count);
+                least = Math.Min(least, near.Count);
+                total += near.Count;
+            }
+            TestContext.WriteLine("Kinds on one lap: " + least + " to " + most + ", " + (total / 20.0).ToString("F1") + " on the average");
+            Assert.That(least, Is.GreaterThanOrEqualTo(3));
+            Assert.That(total / 20.0, Is.GreaterThan(4.5));
+        }
+
+        [Test]
         public void EveryRock_IsAsBigAsItsKind_AndInsideTheLimitsThatFindIt()
         {
             for (int seed = 1; seed <= 12; seed++)
@@ -151,7 +176,9 @@ namespace Shredsquatch.Tests.Editor
                     Assert.That(c.Side, Is.LessThanOrEqualTo(GreatRockLayout.MaxReach), where);
                     Assert.That(c.Shoulder, Is.LessThan(c.Hip), where + " opens and closes within its length");
                     Assert.That(c.Landing > 0, Is.EqualTo(GreatRock.IsRidden(r.Kind)), where);
-                    Assert.That(c.Legs, Is.EqualTo(r.Kind == GreatRockKind.Bridge || r.Kind == GreatRockKind.Narrows ? 2 : 1), where);
+                    Assert.That(c.Legs, Is.EqualTo(r.Kind == GreatRockKind.Bridge || r.Kind == GreatRockKind.Narrows || r.Kind == GreatRockKind.Eye || r.Kind == GreatRockKind.Organ ? 2 : 1), where);
+                    Assert.That(r.Brim, Is.EqualTo(r.Kind == GreatRockKind.Toadstool ? GreatRockLayout.MaxBrim : 0), where);
+                    Assert.That(c.Reach + r.Brim, Is.LessThanOrEqualTo(GreatRockLayout.MaxReach), where);
                     if (c.Legs > 1) Assert.That(2 * c.GapHalf, Is.GreaterThanOrEqualTo(14 - 1e-9), where + ": wide enough at any speed");
                     if (r.Kind == GreatRockKind.Prow) Assert.That(Math.Abs(r.Side), Is.EqualTo(1), where);
                 }
@@ -183,6 +210,13 @@ namespace Shredsquatch.Tests.Editor
                         Assert.That(CragLayout.Blocks(seed, s, c.X, z, 2), Is.False, where + ": the way through is open");
                         Assert.That(CragLayout.BlocksWithGap(seed, s, c.X, z, 0), Is.True, where);
                         Assert.That(TerrainFeatures.IsReserved(seed, s, c.X, z), Is.True, where + ": a tree could stand in the way");
+                    }
+                    if (r.Brim > 0)
+                    {
+                        double under = c.X + c.HalfWidth + r.Brim - 1;
+                        Assert.That(CragLayout.Blocks(seed, s, under, z, 0), Is.False, where + ": the snow under the brim is free to ride");
+                        Assert.That(TerrainFeatures.IsReserved(seed, s, under, z), Is.True, where + ": a tree could grow through the brim");
+                        Assert.That(TerrainFeatures.IsReserved(seed, s, c.X, c.Z - r.Brim + 1), Is.True, where + ": or at its upper end");
                     }
                     if (!(c.Landing > 0)) continue;
                     for (double u = c.LandingFrom + 1; u < c.Down; u += 6)
@@ -282,7 +316,12 @@ namespace Shredsquatch.Tests.Editor
                     foreach ((double across, double down) in places)
                     {
                         if (Math.Abs(c.X + across) < Side) Assert.That(coins.Exists(o => Math.Abs(o.X - c.X - across) < 1e-6 && Math.Abs(o.Z - c.Z - down) < 1e-6), Where(seed, in r));
-                        if (deck == null) Assert.That(Math.Abs(across), Is.LessThan(c.GapHalf - 3), Where(seed, in r) + ": near a wall");
+                        if (deck == null && c.Legs > 1) Assert.That(Math.Abs(across), Is.LessThan(c.GapHalf - 3), Where(seed, in r) + ": near a wall");
+                        else if (deck == null)
+                        {
+                            Assert.That(c.Covers(c.X + across, c.Z + down, 1.5), Is.False, Where(seed, in r) + ": a coin in the rock, " + down + " m down it");
+                            Assert.That(GreatRockLayout.Takes(seed, s, c.X + across, c.Z + down, GreatRockLayout.KeepOff), Is.True, Where(seed, in r) + ": where a tree could stand");
+                        }
                         else Assert.That(deck.TryAt(across - 1, down, out _) && deck.TryAt(across + 1, down, out _), Where(seed, in r) + ": a coin beside the deck at " + across + ", " + down);
                     }
                 }

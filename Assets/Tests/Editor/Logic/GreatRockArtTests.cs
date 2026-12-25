@@ -8,7 +8,7 @@ using Shredsquatch.Terrain;
 
 namespace Shredsquatch.Tests.Editor
 {
-    /// <summary>What the four huge rocks, and the crags that are ridden, are drawn, ridden and hit as: under, through, over and past every one at any speed, and nobody held.</summary>
+    /// <summary>What the eight huge rocks, and the crags that are ridden, are drawn, ridden and hit as: under, through, over and past every one at any speed, and nobody held.</summary>
     [TestFixture]
     public class GreatRockArtTests
     {
@@ -16,15 +16,16 @@ namespace Shredsquatch.Tests.Editor
         private static List<(GreatRock Rock, CliffScene Scene)> Some(int each)
         {
             var some = new List<(GreatRock, CliffScene)>();
-            var left = new[] { each, each, each, each };
-            for (int seed = 1; seed <= 6; seed++)
+            var left = new int[GreatRock.Kinds];
+            for (int k = 0; k < left.Length; k++) left[k] = each;
+            for (int seed = 1; seed <= 12 && some.Count < each * left.Length; seed++)
             {
                 var scene = new CliffScene(seed);
                 var all = new List<GreatRock>();
                 GreatRockLayout.InRect(seed, scene.Settings, -1024, 0, 1024, CourseMap.CycleStart(1), all);
                 foreach (GreatRock r in all) if (left[(int)r.Kind]-- > 0) some.Add((r, scene));
             }
-            Assert.That(some.Count, Is.EqualTo(4 * each));
+            Assert.That(some.Count, Is.EqualTo(GreatRock.Kinds * each));
             return some;
         }
 
@@ -46,7 +47,7 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void ARock_StaysInsideItsBudget_AndIsTwoPartsOnAPhone()
         {
-            var most = new int[4];
+            var most = new int[GreatRock.Kinds];
             foreach (var (r, scene) in Some(4))
             {
                 RockFaceArt.Built full = Build(in r, scene), light = Build(in r, scene, true);
@@ -63,7 +64,7 @@ namespace Shredsquatch.Tests.Editor
                 foreach (List<Vec3> body in Solids(full)) solid += body.Count / 3;
                 Assert.That(solid, Is.InRange(100, 900), r.Kind.ToString());
             }
-            TestContext.WriteLine("Most triangles, Table, Bridge, Narrows, Prow: " + string.Join(", ", most));
+            TestContext.WriteLine("Most triangles, in the order of the kinds: " + string.Join(", ", most));
         }
 
         [Test]
@@ -77,7 +78,7 @@ namespace Shredsquatch.Tests.Editor
                     if (part.Name != GroundScatter.SnowPart) Assert.That(seen.Add(part.Name), Is.True, part.Name + " is on two kinds");
                 }
             }
-            Assert.That(seen.Count, Is.GreaterThanOrEqualTo(10));
+            Assert.That(seen.Count, Is.GreaterThanOrEqualTo(22));
         }
 
         [Test]
@@ -125,7 +126,7 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void TheWayThrough_IsOpenFarOverhead()
         {
-            foreach (GreatRockKind kind in new[] { GreatRockKind.Bridge, GreatRockKind.Narrows })
+            foreach (GreatRockKind kind in new[] { GreatRockKind.Bridge, GreatRockKind.Narrows, GreatRockKind.Eye, GreatRockKind.Organ })
             {
                 double lowest = double.MaxValue;
                 foreach (var (r, scene) in Some(5))
@@ -151,6 +152,48 @@ namespace Shredsquatch.Tests.Editor
                 TestContext.WriteLine("Lowest over the middle of a " + kind + ": " + lowest.ToString("F1") + " m");
                 Assert.That(lowest, Is.GreaterThan(10), kind + ": a rider in the air has room");
             }
+        }
+
+        [Test]
+        public void UnderTheBrim_ThereIsRoomToRide_AndNothingReachesOverIt()
+        {
+            foreach (var (r, scene) in Some(4))
+            {
+                if (r.Kind != GreatRockKind.Toadstool) continue;
+                Crag c = r.Shape;
+                Func<double, double, double> snow = Snow(in c, scene);
+                RockFaceArt.Built built = Build(in r, scene);
+                var bodies = new List<List<Vec3>>(Solids(built));
+                foreach (ArtPart part in built.Model.Parts) bodies.Add(part.Vertices);
+                double lowest = double.MaxValue, widest = 0;
+                foreach (List<Vec3> body in bodies)
+                {
+                    foreach (Vec3 v in body)
+                    {
+                        widest = Math.Max(widest, Math.Abs(v.X) - c.HalfWidth);
+                        if (Math.Abs(v.X) > c.HalfWidth + 0.5) lowest = Math.Min(lowest, v.Y - snow(c.X + v.X, c.Z + v.Z));
+                    }
+                }
+                TestContext.WriteLine("The brim is " + lowest.ToString("F1") + " m up and " + widest.ToString("F1") + " m wide");
+                Assert.That(lowest, Is.GreaterThan(9), "a rider in the air has room");
+                Assert.That(widest, Is.InRange(0.8 * r.Brim, r.Brim + 0.3), "as wide as the ground it keeps clear");
+            }
+        }
+
+        [Test]
+        public void TheSpire_IsTheHighestThingThereIs_AndEachStandsAsHighAsItSays()
+        {
+            var highest = new double[GreatRock.Kinds];
+            foreach (var (r, scene) in Some(3))
+            {
+                double top = double.MinValue;
+                foreach (ArtPart part in Build(in r, scene).Model.Parts) foreach (Vec3 v in part.Vertices) top = Math.Max(top, v.Y);
+                top -= scene.Snow(r.Shape.X, r.Shape.Z + 0.5 * r.Shape.Length) - scene.Snow(r.Shape.X, r.Shape.Z);
+                highest[(int)r.Kind] = Math.Max(highest[(int)r.Kind], top);
+                if (r.Kind != GreatRockKind.Table) Assert.That(top, Is.InRange(0.85 * r.Shape.Height, 1.35 * r.Shape.Height + 6), r.Kind.ToString());
+            }
+            TestContext.WriteLine("Highest over the snow at their middles: " + string.Join(", ", Array.ConvertAll(highest, h => h.ToString("F0"))));
+            for (int k = 0; k < highest.Length; k++) if (k != (int)GreatRockKind.Spire) Assert.That(highest[(int)GreatRockKind.Spire], Is.GreaterThan(1.4 * highest[k]), ((GreatRockKind)k).ToString());
         }
 
         [Test]
@@ -262,7 +305,9 @@ namespace Shredsquatch.Tests.Editor
                 CragDeck deck = r.DeckOn(snow);
                 if (deck == null)
                 {
-                    foreach (double from in new[] { -0.5 * c.GapHalf, 0.0, 0.5 * c.GapHalf })
+                    // One of a single body is ridden past, close by: under its brim, if it has one
+                    double beside = c.HalfWidth + GreatRock.FlankCoins;
+                    foreach (double from in c.Legs > 1 ? new[] { -0.5 * c.GapHalf, 0.0, 0.5 * c.GapHalf } : new[] { -beside, beside })
                     {
                         Assert.That(rider.GoesOver(from, 1, 0f, 40f, c.Length + 2, t => 0f, 60), Is.True, r.Kind.ToString());
                         Assert.That(rider.X, Is.EqualTo(from).Within(0.01), r.Kind + ": straight down touches nothing");

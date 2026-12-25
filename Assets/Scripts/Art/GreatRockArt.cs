@@ -7,14 +7,15 @@ namespace Shredsquatch.Art
 {
     /// <summary>
     /// The great rocks (GreatRock), each as unlike the others in outline and in colour as can be: the Table's red and cream steps and the Bridge's golden bow here,
-    /// the Narrows' striped walls in GreatRockNarrowsArt and the Prow's stone head in GreatRockProwArt. Made of the crags' parts (CragParts, CragDeckArt, CragBowArt), and in two halves, so
+    /// the Narrows' striped walls in GreatRockNarrowsArt, the Prow's stone head in GreatRockProwArt, and the Spire, the Eye, the Organ and the Toadstool each in a file of
+    /// its own, with GreatRockParts between them. Made of the crags' parts (CragParts, CragDeckArt, CragBowArt), and in two halves, so
     /// that they can be spread over frames: what is ridden on and against first (Body), then what is seen (Look).
     /// </summary>
     public static class GreatRockArt
     {
         public const int SaltGreatRockTable = 546, SaltGreatRockBridge = 547;
 
-        /// <summary>What a great rock is drawn in besides the crags' three kinds of face: the Bridge's icicles, the Narrows' crystals, the Prow's eyes.</summary>
+        /// <summary>What a great rock is drawn in besides the crags' three kinds of face: the Bridge's icicles, the Narrows' crystals, the Prow's eyes, the Spire's flag, the Eye's blue disc, the Organ's mouths, the Toadstool's windows.</summary>
         internal const int Extra = 3;
 
         /// <summary>The whole rock. As CragArt.Build: in a space whose origin stands at course (originX, originZ), on the drawn snow in that space. light: under half the faces, in two colours.</summary>
@@ -39,6 +40,10 @@ namespace Shredsquatch.Art
                 case GreatRockKind.Table: CragDeckArt.AddDeckSolid(w, deck, built.Solid); break;
                 case GreatRockKind.Bridge: CragBowArt.AddSolids(w, built, BridgeForm(in rock)); break;
                 case GreatRockKind.Narrows: GreatRockNarrowsArt.AddSolids(w, built); break;
+                case GreatRockKind.Spire: GreatRockSpireArt.AddSolids(w, built); break;
+                case GreatRockKind.Eye: GreatRockEyeArt.AddSolids(w, built); break;
+                case GreatRockKind.Organ: GreatRockOrganArt.AddSolids(w, built); break;
+                case GreatRockKind.Toadstool: GreatRockToadstoolArt.AddSolids(w, built); break;
                 default: GreatRockProwArt.AddSolids(w, built, in rock, deck); break;
             }
             return built;
@@ -63,6 +68,10 @@ namespace Shredsquatch.Art
                 case GreatRockKind.Table: AddTable(w, rock.DeckOn(snow)); break;
                 case GreatRockKind.Bridge: AddBridge(w, BridgeForm(in rock)); break;
                 case GreatRockKind.Narrows: GreatRockNarrowsArt.AddLook(w); break;
+                case GreatRockKind.Spire: GreatRockSpireArt.AddLook(w); break;
+                case GreatRockKind.Eye: GreatRockEyeArt.AddLook(w); break;
+                case GreatRockKind.Organ: GreatRockOrganArt.AddLook(w); break;
+                case GreatRockKind.Toadstool: GreatRockToadstoolArt.AddLook(w); break;
                 default: GreatRockProwArt.AddLook(w, in rock, rock.DeckOn(snow)); break;
             }
         }
@@ -90,6 +99,26 @@ namespace Shredsquatch.Art
                     rock = new Finish("GreatRose", 0.95f, 0.50f, 0.42f);
                     other = new Finish("GreatViolet", 0.50f, 0.32f, 0.66f);
                     extra = new Finish("GreatCrystal", 0.36f, 0.96f, 0.90f) { Glow = new ArtColor(0.10f, 0.62f, 0.58f), Ice = true };
+                    break;
+                case GreatRockKind.Spire:
+                    rock = new Finish("GreatSoot", 0.27f, 0.20f, 0.24f);
+                    other = new Finish("GreatEmber", 0.98f, 0.50f, 0.14f);
+                    extra = new Finish("GreatFlag", 1.00f, 0.16f, 0.30f) { Glow = new ArtColor(0.28f, 0.02f, 0.05f), Ice = true };
+                    break;
+                case GreatRockKind.Eye:
+                    rock = new Finish("GreatJade", 0.24f, 0.60f, 0.42f);
+                    other = new Finish("GreatBottle", 0.07f, 0.24f, 0.26f);
+                    extra = new Finish("GreatIris", 0.20f, 0.58f, 1.00f) { Glow = new ArtColor(0.06f, 0.30f, 0.66f), Ice = true };
+                    break;
+                case GreatRockKind.Organ:
+                    rock = new Finish("GreatBasalt", 0.24f, 0.26f, 0.44f);
+                    other = new Finish("GreatPewter", 0.48f, 0.53f, 0.76f);
+                    extra = new Finish("GreatPipeGlow", 1.00f, 0.66f, 0.22f) { Glow = new ArtColor(0.90f, 0.42f, 0.06f), Ice = true };
+                    break;
+                case GreatRockKind.Toadstool:
+                    rock = new Finish("GreatScarlet", 0.86f, 0.13f, 0.13f);
+                    other = new Finish("GreatStalk", 0.95f, 0.85f, 0.68f);
+                    extra = new Finish("GreatWindow", 1.00f, 0.80f, 0.34f) { Glow = new ArtColor(0.95f, 0.58f, 0.14f), Ice = true };
                     break;
                 default:
                     rock = new Finish("GreatSlate", 0.31f, 0.36f, 0.46f);

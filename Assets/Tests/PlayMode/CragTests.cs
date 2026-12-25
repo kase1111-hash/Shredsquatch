@@ -436,9 +436,9 @@ namespace Shredsquatch.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator UnderTheBridge_TheWayIsOpen_AndTheRockGoesWithItsChunk()
+        public IEnumerator UnderTheBridge_AndThroughTheOthers_TheWayIsOpen_AndTheRockGoesWithItsChunk([Values(GreatRockKind.Bridge, GreatRockKind.Eye, GreatRockKind.Organ)] GreatRockKind kind)
         {
-            GreatRock rock = OneGreatRock(GreatRockKind.Bridge);
+            GreatRock rock = OneGreatRock(kind);
             Crag c = rock.Shape;
             yield return Build(c);
 
@@ -460,6 +460,26 @@ namespace Shredsquatch.Tests.PlayMode
             yield return null;
             yield return null;
             Assert.IsTrue(built == null, "the rock goes with the chunk its point is in");
+        }
+
+        [UnityTest]
+        public IEnumerator PastTheSpire_AndUnderTheToadstoolsBrim_TheWayIsOpen([Values(GreatRockKind.Spire, GreatRockKind.Toadstool)] GreatRockKind kind)
+        {
+            GreatRock rock = OneGreatRock(kind);
+            Crag c = rock.Shape;
+            yield return Build(c);
+
+            float x = (float)(c.X + rock.Side * (c.HalfWidth + (rock.Brim > 0 ? GreatRock.BrimCoins : GreatRock.FlankCoins))), z = (float)(c.Z + 0.5 * c.Length);
+            Assert.IsTrue(_terrain.TryGetGroundHeight(x, z, out float y));
+            bool under = Physics.Raycast(new Vector3(x, y + 1f, z), Vector3.up, out RaycastHit brim, 60f, ~0, QueryTriggerInteraction.Ignore);
+            Assert.AreEqual(rock.Brim > 0, under, "a brim overhead, or open sky");
+            if (under) Assert.Greater(brim.distance, 9f, "room for a jump");
+
+            yield return SetOff(x, (float)c.Z - 22f, 80f);
+            float past = (float)(c.Z + c.Length) + 5f;
+            yield return RideOver(past);
+            Assert.IsFalse(_fell, "a wipeout beside it");
+            Assert.GreaterOrEqual(_rider.position.z, past, "held beside it");
         }
     }
 }
