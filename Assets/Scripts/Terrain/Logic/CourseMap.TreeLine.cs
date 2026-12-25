@@ -213,6 +213,13 @@ namespace Shredsquatch.Terrain
                 k = Math.Max(-3, Math.Min(3, k));
                 lane.ClearX = centre + k * GladeColumn + shift;
             }
+
+            // At a snow tunnel: down its middle, or down the lane's edge past its side
+            if (SnowTunnelLayout.TryGet(seed, SnowTunnelPlace.TreeLine, cycle, module, out SnowTunnel tunnel) && z > tunnel.TopZ && z < tunnel.FootZ)
+            {
+                double across = lattice - centre, past = 3 * GladeColumn;
+                lane.ClearX = lane.CentreX + (Math.Abs(across) < tunnel.Shape.Half ? 0 : across < 0 ? -past : past);
+            }
             return true;
         }
 
@@ -224,6 +231,18 @@ namespace Shredsquatch.Terrain
         public static double NearestClearX(int seed, double x, double z)
         {
             return TryGetLane(seed, x, z, out TreeLineLane lane) ? lane.ClearX : x;
+        }
+
+        /// <summary>Course x of the middle line of a cycle's lane number module at z. Valid at any z; it only means something inside that cycle's tree line.</summary>
+        public static double LaneCentreX(int seed, int cycle, int module, double z)
+        {
+            return (module + 0.5) * TreeModuleWidth + TreeShift(seed, cycle, z - CycleStart(cycle) - TreeLineOffset);
+        }
+
+        /// <summary>The number of the lane that course x is in at z, for a cycle's tree line.</summary>
+        public static int LaneAt(int seed, int cycle, double x, double z)
+        {
+            return (int)Math.Floor((x - TreeShift(seed, cycle, z - CycleStart(cycle) - TreeLineOffset)) / TreeModuleWidth);
         }
 
         /// <summary>
@@ -316,7 +335,9 @@ namespace Shredsquatch.Terrain
 
         private static bool IsTunnel(int seed, int cycle, int module, int segment)
         {
-            return TerrainFeatures.U01(seed, module, cycle * SegmentsPerCycle + segment, SaltTreeKind) < TunnelChance;
+            // A lane with a snow tunnel in it is all glade: there are ways past beside the hump, and they run on below it
+            return TerrainFeatures.U01(seed, module, cycle * SegmentsPerCycle + segment, SaltTreeKind) < TunnelChance
+                && !SnowTunnelLayout.TryGet(seed, SnowTunnelPlace.TreeLine, cycle, module, out _);
         }
 
         private static double CorridorHalf(int seed, int cycle, int module, int segment)
@@ -406,6 +427,9 @@ namespace Shredsquatch.Terrain
                 // Thin in over the entry ramp and out over the exit ramp
                 double presence = PresenceOf(v, TreeLineLength, TreeLineEntry, TreeLineExit);
                 if (presence < 1 && TerrainFeatures.U01(seed, module, b, SaltTreeThin) >= presence) continue;
+
+                // Out of a snow tunnel's way, and out of the way past it
+                if (SnowTunnelLayout.ClearsTree(seed, cycle, module, x, z)) continue;
 
                 double height = heightMin + (heightMax - heightMin) * TerrainFeatures.U01(seed, module, b, SaltTreeHeight);
                 uint look = TerrainFeatures.Hash(seed, module, b, SaltTreeLook);

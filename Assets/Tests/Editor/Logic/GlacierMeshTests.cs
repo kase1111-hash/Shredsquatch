@@ -293,6 +293,11 @@ namespace Shredsquatch.Tests.Editor
                                     Assert.AreEqual(GlacierCell.Snow, cell, "a bridge over a crevasse is snow");
                                     continue;
                                 }
+                                if (SnowTunnelLayout.OnSnow(seed, s, x, z))
+                                {
+                                    Assert.AreEqual(GlacierCell.Snow, cell, "so is a snow tunnel's floor");
+                                    continue;
+                                }
                                 if (amount >= 1) Assert.AreEqual(GlacierCell.Ice, cell);
                                 if (amount <= 0) Assert.AreEqual(GlacierCell.Snow, cell);
                             }

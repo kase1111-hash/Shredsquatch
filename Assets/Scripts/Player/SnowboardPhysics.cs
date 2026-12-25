@@ -57,6 +57,7 @@ namespace Shredsquatch.Player
         private bool _groundIsSigned;          // ...or a built deck that pulls like snow (SignedDeck)
         private bool _groundIsIceDeck;         // ...or a built deck of ice (IceDeck)
         private SnowBeltDeck _belt;            // ...or a moving walkway's (SnowBeltRules), and how long the board has been on it
+        private SnowTunnelBank _bank;          // ...or the bank of a snow tunnel, which turns the nose back down
         private float _beltTime;
         private float _beltShare;
         private float _grip = 1f;
@@ -594,6 +595,7 @@ namespace Shredsquatch.Player
                 HandleMovement();
                 HandleCarving();
                 TurnWithBelt();
+                RideTunnelBank();
                 SwingToFallLine();
             }
             else
@@ -685,6 +687,7 @@ namespace Shredsquatch.Player
                     _groundIsSigned = !_groundIsTerrain && hit.collider.GetComponentInParent<SignedDeck>() != null;
                     _groundIsIceDeck = !_groundIsTerrain && hit.collider.GetComponentInParent<IceDeck>() != null;
                     _belt = _groundIsSigned ? hit.collider.GetComponentInParent<SnowBeltDeck>() : null;
+                    _bank = _groundIsSigned ? hit.collider.GetComponent<SnowTunnelBank>() : null;
                 }
 
                 // A crest whose far side falls away faster than the board can follow throws it off
@@ -757,6 +760,7 @@ namespace Shredsquatch.Player
             _groundIsSigned = false;
             _groundIsIceDeck = false;
             _belt = null;
+            _bank = null;
             _boxLocked = false;
             _lockedSurface = null;
         }
@@ -1032,6 +1036,16 @@ namespace Shredsquatch.Player
             {
                 _carveBoostAccumulator = 0f;
             }
+        }
+
+        /// <summary>On the bank of a snow tunnel the nose comes round and back down to the floor, as in a half pipe (SnowTunnelRide); nowhere else does this do anything.</summary>
+        private void RideTunnelBank()
+        {
+            if (_bank == null || !_isGrounded) return;
+            Vector3 way = _bank.WayAt(CourseOrigin.CourseZ(transform.position.z));
+            float turn = SnowTunnelRide.Turn(Mathf.DeltaAngle(0f, transform.eulerAngles.y), _groundNormal.x, _groundNormal.y, _groundNormal.z,
+                way.x, way.z, _currentSpeed, _gravity, Mathf.Abs(_input.SteerInput) > 0.2f, Time.deltaTime);
+            if (turn != 0f) transform.Rotate(0f, turn, 0f, Space.World);
         }
 
         /// <summary>

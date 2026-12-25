@@ -330,18 +330,18 @@ namespace Shredsquatch.Tests.Editor
                         string at = $"seed {seed} at ({x}, {z})";
                         bool reserved = BoulderFieldLayout.IsReserved(seed, s, x, z) || LakeLayout.IsReserved(seed, s, x, z) || CliffSectionLayout.IsReserved(seed, s, x, z)
                             || TrickParkLayout.IsReserved(seed, s, x, z) || LodgeLayout.IsReserved(seed, s, x, z)
-                            || LightShowLayout.IsReserved(seed, s, x, z) || ResortLayout.IsReserved(seed, s, x, z) || IceRiverLayout.IsReserved(seed, s, x, z);
+                            || LightShowLayout.IsReserved(seed, s, x, z) || ResortLayout.IsReserved(seed, s, x, z) || IceRiverLayout.IsReserved(seed, s, x, z) || SnowTunnelLayout.IsReserved(seed, s, x, z);
                         bool park = BoulderFieldLayout.BlocksPark(seed, s, x, z) || LakeLayout.BlocksPark(seed, s, x, z) || CliffSectionLayout.BlocksPark(seed, s, x, z)
                             || TrickParkLayout.BlocksPark(seed, s, x, z) || LodgeLayout.BlocksPark(seed, s, x, z)
-                            || LightShowLayout.BlocksPark(seed, s, x, z) || ResortLayout.BlocksPark(seed, s, x, z) || IceRiverLayout.BlocksPark(seed, s, x, z);
+                            || LightShowLayout.BlocksPark(seed, s, x, z) || ResortLayout.BlocksPark(seed, s, x, z) || IceRiverLayout.BlocksPark(seed, s, x, z) || SnowTunnelLayout.BlocksPark(seed, s, x, z);
                         bool blocks = BoulderFieldLayout.Blocks(seed, s, x, z) || LakeLayout.Blocks(seed, s, x, z) || CliffSectionLayout.Blocks(seed, s, x, z)
                             || TrickParkLayout.Blocks(seed, s, x, z) || LodgeLayout.Blocks(seed, s, x, z)
-                            || LightShowLayout.Blocks(seed, s, x, z) || ResortLayout.Blocks(seed, s, x, z) || IceRiverLayout.Blocks(seed, s, x, z);
+                            || LightShowLayout.Blocks(seed, s, x, z) || ResortLayout.Blocks(seed, s, x, z) || IceRiverLayout.Blocks(seed, s, x, z) || SnowTunnelLayout.Blocks(seed, s, x, z);
                         Assert.AreEqual(reserved, SectionLayouts.IsReserved(seed, s, x, z), at);
                         Assert.AreEqual(park, SectionLayouts.BlocksPark(seed, s, x, z), at);
                         Assert.AreEqual(blocks, SectionLayouts.Blocks(seed, s, x, z), at);
                         if (LakeLayout.BlocksRider(seed, s, x, z) || LightShowLayout.BlocksRider(seed, s, x, z) || ResortLayout.BlocksRider(seed, s, x, z)
-                            || IceRiverLayout.BlocksRider(seed, s, x, z)) Assert.IsTrue(SectionLayouts.BlocksRider(seed, s, x, z), at);
+                            || IceRiverLayout.BlocksRider(seed, s, x, z) || SnowTunnelLayout.BlocksRider(seed, s, x, z)) Assert.IsTrue(SectionLayouts.BlocksRider(seed, s, x, z), at);
                         if (reserved)
                         {
                             Assert.IsTrue(TerrainFeatures.IsReserved(seed, s, x, z), at);

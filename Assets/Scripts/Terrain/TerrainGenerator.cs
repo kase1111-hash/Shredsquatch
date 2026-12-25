@@ -192,6 +192,7 @@ namespace Shredsquatch.Terrain
                     Sections_Continue();
                     RailLines_Continue();
                     BigRides_Continue();
+                    SnowTunnels_Continue();
                     GreatRocks_Continue();
                     Crags_Continue();
                     AFrames_Continue();
@@ -376,6 +377,7 @@ namespace Shredsquatch.Terrain
                 Sections_Add(chunk, coord);
                 RailLines_AddChunk(chunk, coord);
                 BigRides_AddChunk(chunk, coord);
+                SnowTunnels_AddChunk(chunk, coord);
                 GreatRocks_AddChunk(chunk, coord);
                 Crags_AddChunk(chunk, coord);
                 AFrames_AddChunk(chunk, coord);
@@ -1054,6 +1056,7 @@ namespace Shredsquatch.Terrain
                 RailLines_ForgetChunk(chunk);
                 Fences_ForgetChunk(chunk);
                 BigRides_ForgetChunk(chunk);
+                SnowTunnels_ForgetChunk(chunk);
                 GreatRocks_ForgetChunk(chunk);
                 Crags_ForgetChunk(chunk);
                 AFrames_ForgetChunk(chunk);

@@ -1,0 +1,220 @@
+using System.Collections;
+using System.Collections.Generic;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.TestTools;
+using Shredsquatch.Core;
+using Shredsquatch.Player;
+using Shredsquatch.Terrain;
+using Shredsquatch.Tricks;
+using PlayerInput = Shredsquatch.Player.PlayerInput;
+
+namespace Shredsquatch.Tests.PlayMode
+{
+    /// <summary>
+    /// A real snow tunnel of the glacier (SnowTunnelBodies) on an even slope: it is ridden through and up its banks, over its
+    /// hump and in at a hole in its roof, and nobody is hurt. Nothing is pressed. Every frame is 1/60 s of game time.
+    /// </summary>
+    [TestFixture]
+    public class SnowTunnelTests : InputTestFixture
+    {
+        private const float Frame = 1f / 60f;
+        private const int Ground = 8, Player = 9;
+        private const float Grade = 0.3f;
+
+        // The tunnel's own z of its mouth is the world's 0, and its middle the world's x 0
+        private SnowTunnel _tunnel;
+
+        private readonly List<GameObject> _made = new List<GameObject>();
+        private float _savedCaptureDeltaTime;
+        private bool _savedThirdPerson;
+
+        private GameObject _managerObject;
+        private GameManager _manager;
+        private GameObject _rider;
+        private SnowboardPhysics _physics;
+        private CrashHandler _crash;
+
+        [SetUp]
+        public override void Setup()
+        {
+            base.Setup();
+            InputClock.PastPlayModeEntry(this);     // or a press can vanish (InputClock)
+            InputSystem.AddDevice<Keyboard>();
+            InputSystem.AddDevice<Mouse>();
+            ControlScheme.SetTouch(false);
+
+            _savedCaptureDeltaTime = Time.captureDeltaTime;
+            Time.captureDeltaTime = Frame;
+            _savedThirdPerson = GameSettings.ThirdPerson;
+            GameSettings.ThirdPerson = false;
+
+            _managerObject = new GameObject("GameManager");
+            _manager = _managerObject.AddComponent<GameManager>();
+        }
+
+        [TearDown]
+        public override void TearDown()
+        {
+            // Gone before the Input System is put back, so the rider's actions let go of the devices
+            if (_rider != null) Object.DestroyImmediate(_rider);
+            for (int i = 0; i < _made.Count; i++)
+            {
+                if (_made[i] != null) Object.DestroyImmediate(_made[i]);
+            }
+            _made.Clear();
+            if (_managerObject != null) Object.DestroyImmediate(_managerObject);
+
+            CourseOrigin.Reset();
+            GameSettings.ThirdPerson = _savedThirdPerson;
+            Time.captureDeltaTime = _savedCaptureDeltaTime;
+            Time.timeScale = 1f;
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+            ControlScheme.SetTouch(false);
+            base.TearDown();
+        }
+
+        [UnityTest]
+        public IEnumerator Through_FastAndCrooked_UpTheBanks_AndOutAtTheEnd([Values(60f, 130f)] float kmh, [Values(-30f, 30f)] float degrees)
+        {
+            Lay();
+            yield return SetOff(0f, 4f, FloorY(4f));
+            Go(kmh, degrees);
+
+            float widest = 0f, late = 0f, end = (float)(_tunnel.EndZ - _tunnel.StartZ), until = Time.time + 60f;
+            while (_rider.transform.position.z < end && Time.time < until)
+            {
+                yield return null;
+                Vector3 at = _rider.transform.position;
+                Assert.IsFalse(_crash.IsDown, "nobody is hurt in there");
+                Assert.Less(Mathf.Abs(at.x), (float)_tunnel.Shape.Half, "nor goes through the wall at " + at.z);
+                Assert.Less(at.y, FloorY(at.z) + (float)_tunnel.Shape.High, "nor through the roof at " + at.z);
+                if (at.z > 12f && at.z < end - 12f) Assert.AreEqual(UnderKind.SnowTunnel, IndoorZone.Tunnel, "in the tunnel at " + at.z + ", " + at.x);
+                widest = Mathf.Max(widest, Mathf.Abs(at.x));
+                if (at.z > end - 120f) late = Mathf.Max(late, Mathf.Abs(at.x));
+            }
+            Assert.GreaterOrEqual(_rider.transform.position.z, end, "out at the other end");
+            Assert.Greater(widest, (float)_tunnel.Shape.BankU - 1f, "up the bank");
+            Assert.Less(late, (float)_tunnel.Shape.BankU - 0.5f, "and down again");
+        }
+
+        [UnityTest]
+        public IEnumerator PastTheMouth_UpTheRidge_AndOverTheHump([Values(6.5f, 9f)] float x)
+        {
+            Lay();
+            float from = -(float)SnowTunnel.Lead - 15f;
+            yield return SetOff(x, from, FloorY(from));
+            Go(90f, 0f);
+            float highest = 0f, until = Time.time + 6f;
+            while (_rider.transform.position.z < 100f && Time.time < until)
+            {
+                yield return null;
+                Vector3 at = _rider.transform.position;
+                Assert.IsFalse(_crash.IsDown, "its uphill end is no wall");
+                highest = Mathf.Max(highest, at.y - FloorY(at.z));
+                if (at.y - FloorY(at.z) > (float)_tunnel.Shape.HumpAt(at.x) - 0.3f && at.z > 5f) Assert.AreEqual(UnderKind.None, IndoorZone.Tunnel, "on it is not in it");
+            }
+            Assert.GreaterOrEqual(_rider.transform.position.z, 60f, "on down the mountain");
+            Assert.Greater(highest, 1f, "up on the snow of it");
+        }
+
+        [UnityTest]
+        public IEnumerator InAtAHole_IsADropIn_NotAWipeout()
+        {
+            Lay();
+            SnowTunnelHole hole = _tunnel.HoleAt(1);
+            float middle = (float)(hole.Z - _tunnel.StartZ);
+            yield return SetOff(0f, middle, FloorY(middle) + (float)_tunnel.Shape.Top + 1f);
+            float until = Time.time + 4f;
+            while (!_physics.IsGrounded && Time.time < until) yield return null;
+            yield return Frames(3);
+            Assert.IsFalse(_crash.IsDown);
+            Assert.IsTrue(IndoorZone.InTunnel(_rider.transform.position), "down on its floor");
+        }
+
+        #region Rig
+
+        private static float FloorY(float z) => -Grade * z;
+
+        private void Lay()
+        {
+            double start = CourseMap.SectionStart(CourseSection.Glacier, 0) + 200;
+            _tunnel = new SnowTunnel(42, SnowTunnelPlace.Glacier, 0, 1, start, start + 500);
+            double middle = _tunnel.CentreX(start);
+
+            GameObject floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            _made.Add(floor);
+            floor.name = "Floor";
+            floor.layer = Ground;
+            Quaternion turn = Quaternion.Euler(Mathf.Atan(Grade) * Mathf.Rad2Deg, 0f, 0f);
+            floor.transform.SetPositionAndRotation(new Vector3(0f, FloorY(250f), 250f) + turn * new Vector3(0f, -0.5f, 0f), turn);
+            floor.transform.localScale = new Vector3(80f, 1f, 760f);
+            floor.AddComponent<SignedDeck>();
+
+            var ground = new GameObject("Chunk");
+            _made.Add(ground);
+            TerrainChunk chunk = ground.AddComponent<TerrainChunk>();
+            for (double z = _tunnel.TopZ; z < _tunnel.FootZ; z += 48)
+            {
+                SnowTunnelBodies.Build(in _tunnel, z, System.Math.Min(z + 48, _tunnel.FootZ), chunk, middle, start, (x, courseZ) => -Grade * (courseZ - start));
+            }
+            Physics.SyncTransforms();
+        }
+
+        /// <summary>Built and woken as the scene wakes its rider, with the camera at the eyes; then a run is started and the board settles.</summary>
+        private IEnumerator SetOff(float x, float z, float y)
+        {
+            _rider = new GameObject("Player");
+            _rider.SetActive(false);
+            _rider.tag = "Player";
+            _rider.layer = Player;
+            Physics.SyncTransforms();
+            _rider.transform.SetPositionAndRotation(new Vector3(x, y + 0.1f, z), Quaternion.identity);
+
+            var controller = _rider.AddComponent<CharacterController>();
+            controller.height = 1.8f;
+            controller.radius = 0.5f;
+            controller.center = new Vector3(0f, 0.9f, 0f);
+            controller.stepOffset = 0.3f;
+            controller.skinWidth = 0.08f;
+            _rider.AddComponent<PlayerInput>();
+            _physics = _rider.AddComponent<SnowboardPhysics>();
+            _physics.GroundMask = 1 << Ground;
+            _rider.AddComponent<JumpController>();
+            _crash = _rider.AddComponent<CrashHandler>();
+            _rider.AddComponent<TrickController>();
+            _rider.AddComponent<RailGrindController>();
+            _rider.AddComponent<PlayerController>();
+
+            var holder = new GameObject("CameraHolder");
+            holder.transform.SetParent(_rider.transform, false);
+            holder.transform.localPosition = new Vector3(0f, 1.6f, 0f);
+            var eye = new GameObject("MainCamera");
+            eye.transform.SetParent(holder.transform, false);
+            eye.AddComponent<Camera>();
+            holder.AddComponent<FirstPersonCamera>();
+
+            _rider.SetActive(true);
+            _manager.SetPlayerReference(_rider.transform);
+            yield return null;
+            _manager.StartRun(GameMode.Standard);
+            yield return Frames(3);
+        }
+
+        /// <summary>Riding at kmh, the nose degrees to the right of straight downhill.</summary>
+        private void Go(float kmh, float degrees)
+        {
+            _rider.transform.rotation = Quaternion.Euler(0f, degrees, 0f);
+            _physics.ApplyBoost(kmh / 3.6f - _physics.CurrentSpeed);
+        }
+
+        private static IEnumerator Frames(int count)
+        {
+            for (int i = 0; i < count; i++) yield return null;
+        }
+
+        #endregion
+    }
+}

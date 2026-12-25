@@ -107,7 +107,7 @@ namespace Shredsquatch.Sasquatch
             return new Vector3(RoundTheLodge(from.x, from.z), from.y, from.z + RoundLookAhead);
         }
 
-        /// <summary>The rider, or beside the crag, the mine shaft, the A-frame cabin, the fishing shack, the trick park's stump or whatever else a section built that stands between (TryWayRound of each layout): it does not run through rock or walls.</summary>
+        /// <summary>The rider, or beside the crag, the mine shaft, the A-frame cabin, the snow tunnel (or in at its mouth, after them), the fishing shack, the trick park's stump or whatever else a section built that stands between (TryWayRound of each layout): it does not run through rock or walls.</summary>
         private Vector3 RoundWhatStands(Vector3 from, Vector3 rider)
         {
             if (_terrain == null) return rider;
@@ -115,6 +115,7 @@ namespace Shredsquatch.Sasquatch
             if (!CragLayout.TryWayRound(_terrain.Seed, _terrain.Features, from.x, fromZ, rider.x, riderZ, out double x, out double z)
                 && !BigRideLayout.TryWayRound(_terrain.Seed, _terrain.Features, from.x, fromZ, rider.x, riderZ, false, out x, out z)
                 && !AFrameLayout.TryWayRound(_terrain.Seed, _terrain.Features, from.x, fromZ, rider.x, riderZ, out x, out z)
+                && !SnowTunnelLayout.TryWayRound(_terrain.Seed, _terrain.Features, from.x, fromZ, rider.x, riderZ, out x, out z)
                 && !LakeLayout.TryWayRound(_terrain.Seed, _terrain.Features, from.x, fromZ, rider.x, riderZ, out x, out z)
                 && !LightShowLayout.TryWayRound(_terrain.Seed, _terrain.Features, from.x, fromZ, rider.x, riderZ, out x, out z)
                 && !ResortLayout.TryWayRound(_terrain.Seed, _terrain.Features, from.x, fromZ, rider.x, riderZ, out x, out z)

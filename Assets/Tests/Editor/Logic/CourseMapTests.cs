@@ -1039,7 +1039,10 @@ namespace Shredsquatch.Tests.Editor
                         {
                             trees.Clear();
                             int n = CourseMap.TreesInRect(seed, x, z, x + 256, z + 256, trees);
-                            Assert.That(n, Is.InRange(600, 1000), $"trees in the chunk at ({x}, {z})");
+                            // A snow tunnel takes the trees of one lane in the chunk
+                            var tunnels = new List<SnowTunnel>();
+                            SnowTunnelLayout.InRect(seed, new TerrainFeatureSettings(), x, z, x + 256, z + 256, tunnels);
+                            Assert.That(n, Is.InRange(tunnels.Count > 0 ? 450 : 600, 1000), $"trees in the chunk at ({x}, {z})");
                         }
                     }
                 }

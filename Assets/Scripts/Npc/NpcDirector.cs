@@ -541,13 +541,16 @@ namespace Shredsquatch.Npc
 
             // A snow belt lies on the snow, and they ride over it
             height += (float)SnowBeltLayout.RiseAt(Seed, _terrain.Features, x, CourseOrigin.CourseZ(z));
+
+            // And up a snow tunnel's banks
+            height += (float)SnowTunnelLayout.BankAt(Seed, _terrain.Features, x, CourseOrigin.CourseZ(z));
             return true;
         }
 
         /// <summary>A terrain chunk's own collider, or a snow belt's deck: what the riders ride on, never something to steer round.</summary>
         internal static bool IsSnow(Collider collider)
         {
-            return collider.TryGetComponent(out TerrainChunk _) || collider.TryGetComponent(out SnowBeltDeck _);
+            return collider.TryGetComponent(out TerrainChunk _) || collider.TryGetComponent(out SnowBeltDeck _) || collider.TryGetComponent(out SnowTunnelBank _);
         }
 
         /// <summary>

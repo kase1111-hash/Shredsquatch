@@ -317,11 +317,11 @@ namespace Shredsquatch.Terrain
                 && qa >= left && qa < left + BridgeWidth && qb >= top && qb < bottom;
         }
 
-        /// <summary>How slippery it is to ride at (x, z): IceAmount, but 0 on a bridge.</summary>
+        /// <summary>How slippery it is to ride at (x, z): IceAmount, but 0 on a bridge and on the way through a snow tunnel.</summary>
         public static double IceUnderfoot(int seed, TerrainFeatureSettings s, double x, double z)
         {
             double ice = IceAmount(seed, s, x, z);
-            return ice > 0 && OnBridge(seed, s, x, z) ? 0 : ice;
+            return ice > 0 && (OnBridge(seed, s, x, z) || SnowTunnelLayout.OnSnow(seed, s, x, z)) ? 0 : ice;
         }
 
         /// <summary>

@@ -563,7 +563,7 @@ namespace Shredsquatch.Terrain
                 f._seed = seed;
                 f._flags = (s.Rollers ? 1 : 0) | (s.Chutes ? 2 : 0) | (s.Drops ? 4 : 0) | (s.ParkLines ? 8 : 0) | (s.Cliffs ? 16 : 0)
                     | (s.Runs ? 32 : 0) | (s.Glacier ? 64 : 0) | (s.Structures ? 128 : 0) | (s.Relief ? 256 : 0) | (s.Sections ? 512 : 0)
-                    | (s.RollerGrowth ? 1024 : 0) | (s.Lifts ? 2048 : 0) | (s.Slalom ? 4096 : 0) | (s.BigRides ? 8192 : 0);
+                    | (s.RollerGrowth ? 1024 : 0) | (s.Lifts ? 2048 : 0) | (s.Slalom ? 4096 : 0) | (s.BigRides ? 8192 : 0) | (s.SnowTunnels ? 16384 : 0);
                 f._chute = BitConverter.SingleToInt32Bits(s.ChuteLaneChance);
                 f._dropForest = BitConverter.SingleToInt32Bits(s.DropChanceForest);
                 f._dropExtreme = BitConverter.SingleToInt32Bits(s.DropChanceExtreme);

@@ -66,6 +66,12 @@ namespace Shredsquatch.Player
             only = false;
             if (terrain == null) return false;
             int seed = terrain.Seed;
+            double beside = SnowTunnelLayout.NearestOpenX(seed, terrain.Features, x, z, IndoorZone.Tunnel == UnderKind.SnowTunnel);
+            if (beside != x)
+            {
+                line = (float)beside;
+                return true;
+            }
             switch (CourseMap.SectionAt(z))
             {
                 case CourseSection.Couloir:

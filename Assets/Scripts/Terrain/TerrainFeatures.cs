@@ -50,6 +50,9 @@ namespace Shredsquatch.Terrain
         /// <summary>The canyons cut into the open mountain and the mine shafts with rails through them (BigRideLayout).</summary>
         public bool BigRides = true;
 
+        /// <summary>The snow tunnels on the glacier, in the couloir and in the tree line (SnowTunnelLayout).</summary>
+        public bool SnowTunnels = true;
+
         public float ChuteLaneChance = 0.55f;
         public float DropChanceForest = 0.35f;
         public float DropChanceExtreme = 0.5f;

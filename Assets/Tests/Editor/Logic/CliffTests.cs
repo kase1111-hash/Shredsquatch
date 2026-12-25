@@ -240,7 +240,7 @@ namespace Shredsquatch.Tests.Editor
             // drop's lip and CliffClearEnd past a cliff's, straight down the fall line; off it,
             // less. The reserved fan reaches that far from the lip's ends at every angle up to 45
             // degrees, and no further. Only the drops and cliffs reserve ground here.
-            var s = new TerrainFeatureSettings { Chutes = false, Glacier = false, Structures = false, Sections = false, BigRides = false };
+            var s = new TerrainFeatureSettings { Chutes = false, Glacier = false, Structures = false, Sections = false, BigRides = false, SnowTunnels = false };
             int inside = 0, outside = 0;
             foreach (int seed in Seeds)
             {

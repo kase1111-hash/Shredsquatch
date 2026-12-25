@@ -108,7 +108,7 @@ namespace Shredsquatch.Terrain
 
                         double x = CourseMap.GullyCentreX(seed, cycle, gully, z);
                         if (x < minX || x >= maxX) continue;
-                        output.Add(new TrailCoin { X = x, Z = z });
+                        if (!SnowTunnelLayout.ClearsCoin(seed, x, z)) output.Add(new TrailCoin { X = x, Z = z });
                     }
                 }
             }

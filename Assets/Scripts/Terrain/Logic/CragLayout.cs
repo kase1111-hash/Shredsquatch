@@ -586,7 +586,7 @@ namespace Shredsquatch.Terrain
                         && !NearTreeRun(seed, s, x, z);
 
                 case CragPlace.Glacier:
-                    return !GlacierLayout.NearCrevasse(seed, s, x, z, CrevasseClear);
+                    return !GlacierLayout.NearCrevasse(seed, s, x, z, CrevasseClear) && !SnowTunnelLayout.IsReserved(seed, s, x, z);
 
                 case CragPlace.Boulders:
                     // The creeks, ramps and lines of logs; the boulders where a crag stands are left out as they are built

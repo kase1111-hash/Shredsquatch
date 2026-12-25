@@ -119,6 +119,10 @@ namespace Shredsquatch.Player
                     centreX = IceRiverLayout.NearestOpenX(terrain.Seed, from.x, courseZ);
                 else if (courseZ < CourseMap.HighCountryZ)
                     centreX = BigRideLayout.NearestOpenX(terrain.Seed, terrain.Features, from.x, courseZ);
+
+                // At a snow tunnel: its floor for one who is in it, past the foot of its side for one who is not
+                double beside = SnowTunnelLayout.NearestOpenX(terrain.Seed, terrain.Features, from.x, courseZ, IndoorZone.Tunnel == UnderKind.SnowTunnel);
+                if (beside != from.x) centreX = beside;
             }
 
             int groundMask = physics.GroundMask;

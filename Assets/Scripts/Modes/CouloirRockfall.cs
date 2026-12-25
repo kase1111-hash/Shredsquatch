@@ -330,7 +330,13 @@ namespace Shredsquatch.Modes
             normal = Vector3.up;
             if (_terrain == null || !_terrain.TryGetSurfaceHeight(x, z, out height)) return false;
             float step = Mathf.Max(1f, radius);
-            if (_terrain.TryGetSurfaceHeight(x, z + step, out float further)) normal = new Vector3(0f, step, height - further).normalized;
+            if (_terrain.TryGetSurfaceHeight(x, z + step, out float further))
+            {
+                // Over the side of a snow tunnel, not through it. Down the middle it rolls in at the mouth and out below
+                height += (float)SnowTunnelLayout.FlankAt(_terrain.Seed, _terrain.Features, x, CourseOrigin.CourseZ(z));
+                further += (float)SnowTunnelLayout.FlankAt(_terrain.Seed, _terrain.Features, x, CourseOrigin.CourseZ(z + step));
+                normal = new Vector3(0f, step, height - further).normalized;
+            }
             return true;
         }
 

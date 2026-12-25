@@ -26,6 +26,9 @@ namespace Shredsquatch.Terrain
         // Between the end of a row's cables and the next row
         private const double RowGap = 40;
 
+        // Between a cable and the ridges at a snow tunnel's ends
+        private const double TunnelGap = 24;
+
         public const int SaltCouloirRail = 315;
         public const int SaltCouloirRailSpot = 316;
 
@@ -49,7 +52,7 @@ namespace Shredsquatch.Terrain
                 {
                     for (int gully = g0; gully <= g1; gully++)
                     {
-                        RailLineSpec line = Line(seed, cycle, gully, row);
+                        RailLineSpec line = Line(seed, s, cycle, gully, row);
                         double x = line.X[0], z = line.Z[0];
                         if (x >= minX && x < maxX && z >= minZ && z < maxZ) output.Add(line);
                     }
@@ -57,16 +60,25 @@ namespace Shredsquatch.Terrain
             }
         }
 
-        private static RailLineSpec Line(int seed, int cycle, int gully, int row)
+        private static RailLineSpec Line(int seed, TerrainFeatureSettings s, int cycle, int gully, int row)
         {
             int b = cycle * 16 + row;
             double run = MinRun + (MaxRun - MinRun) * TerrainFeatures.U01(seed, gully, b, SaltCouloirRail);
             double from = Math.Max(From, row * RowLength + RowGap);
             double to = Math.Min(CourseMap.CouloirLength - Until, (row + 1) * RowLength) - run;
+
+            // A gully with a snow tunnel has its cables above and below it
+            double start = CourseMap.SectionStart(CourseSection.Couloir, cycle);
+            if (SnowTunnelLayout.On(s) && SnowTunnelLayout.TryGet(seed, SnowTunnelPlace.Couloir, cycle, gully, out SnowTunnel tunnel))
+            {
+                double above = tunnel.TopZ - start - TunnelGap - run, below = tunnel.FootZ - start + TunnelGap;
+                if (row == 0) to = Math.Min(to, above);
+                else from = Math.Max(from, below);
+            }
             double top = from + (to - from) * TerrainFeatures.U01(seed, gully, b, SaltCouloirRailSpot);
             double side = (TerrainFeatures.Hash(seed, gully, b, SaltCouloirRail) & 0x10000) == 0 ? -Offset : Offset;
 
-            double z0 = CourseMap.SectionStart(CourseSection.Couloir, cycle) + top;
+            double z0 = start + top;
             RailLineSpec line = RailLineSpec.Along(RailLineLook.SteelCable, z0, z0 + run, z => CourseMap.GullyCentreX(seed, cycle, gully, z) + side);
             line.Variant = (int)(TerrainFeatures.Hash(seed, gully, b, SaltCouloirRailSpot) & 0x7FFF);
             return line;

@@ -101,7 +101,7 @@ namespace Shredsquatch.Terrain
         /// <summary>
         /// True when the cell centred on world (x, z) is drawn as ice. Where the ice is full, or
         /// there is none, that is IceAmount alone, but for the snow of a bridge over a crevasse
-        /// (GlacierLayout.OnBridge). Across the fades at the ends of a field the edge is a ragged line: it wanders across the slope in long waves around IceAmount 0.5,
+        /// (GlacierLayout.OnBridge) and of a snow tunnel's floor (SnowTunnelLayout.OnSnow). Across the fades at the ends of a field the edge is a ragged line: it wanders across the slope in long waves around IceAmount 0.5,
         /// and is decided quad by quad, so the snow gives way to the ice in bites, not along a ruler.
         /// A creek and the lake have no fade: their cells are ice or they are not.
         /// </summary>
@@ -198,7 +198,7 @@ namespace Shredsquatch.Terrain
                     {
                         cell = GlacierCell.Hole;
                     }
-                    else if ((ice >= 1 || (ice > 0 && ice >= EdgeThreshold(seed, x, z))) && !(bridges && GlacierLayout.OnBridge(seed, s, x, z)))
+                    else if ((ice >= 1 || (ice > 0 && ice >= EdgeThreshold(seed, x, z))) && !(bridges && GlacierLayout.OnBridge(seed, s, x, z)) && !(!across && SnowTunnelLayout.OnSnow(seed, s, x, z)))
                     {
                         cell = lake && LakeLayout.ThinAt(seed, x, z) ? GlacierCell.Thin : GlacierCell.Ice;
                     }

@@ -53,6 +53,7 @@ namespace Shredsquatch.Tests.Editor
             {
                 var scene = new CliffScene(seed);
                 scene.Settings.BigRides = false;
+                scene.Settings.SnowTunnels = false;
                 foreach (DropFeature d in scene.Drops())
                 {
                     if (Math.Abs(d.Height - height) > 1e-6) continue;

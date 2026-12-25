@@ -602,7 +602,8 @@ namespace Shredsquatch.Tests.Editor
                 AFrames = false,
                 SnowBelts = false,
                 GreatRocks = false,
-                BigRides = false
+                BigRides = false,
+                SnowTunnels = false
             };
         }
 
