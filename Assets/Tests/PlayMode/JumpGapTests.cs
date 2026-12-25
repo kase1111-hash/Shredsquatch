@@ -81,6 +81,8 @@ namespace Shredsquatch.Tests.PlayMode
         // The chunks from a little above the ramp to well below its landing, with their ramps
         private IEnumerator Build()
         {
+            // The run first: a new one clears the mountain
+            _manager.StartRun(GameMode.Standard);
             _terrain = Make("TerrainGenerator").AddComponent<TerrainGenerator>();
             _terrain.SetSeed(Seed);
             yield return null;
@@ -115,7 +117,6 @@ namespace Shredsquatch.Tests.PlayMode
             Quaternion way = Quaternion.LookRotation(new Vector3((float)_lip.DirX, 0f, (float)_lip.DirZ));
             rider.transform.SetPositionAndRotation(Down(along).point + Vector3.up * 0.1f, way);
             rider.SetActive(true);
-            _manager.StartRun(GameMode.Standard);
             controller.enabled = false;
             rider.transform.SetPositionAndRotation(Down(along).point + Vector3.up * 0.1f, way);
             controller.enabled = true;

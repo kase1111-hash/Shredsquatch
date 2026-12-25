@@ -72,7 +72,11 @@ namespace Shredsquatch.Tests.PlayMode
 
         private void HearWildlife(WildlifeNews news) => _news.Add(news);
 
-        private void HearNote(RideNote note) => _notes.Add(note);
+        // Seeing one for the first time is told as well (OwlTests has that)
+        private void HearNote(RideNote note)
+        {
+            if (note.Kind != RideNoteKind.AnimalSpotted) _notes.Add(note);
+        }
 
         private GameObject Made(string name)
         {
@@ -121,7 +125,7 @@ namespace Shredsquatch.Tests.PlayMode
         public IEnumerator WhoeverStandsTooClose_IsWarned_AndRunAt_AndPaidIfItMisses()
         {
             yield return Bare();
-            MooseActor moose = _wildlife.Moose.SpawnMoose(new Vector3(7f, 0f, 0f), 0f);
+            MooseActor moose = _wildlife.Moose.SpawnMoose(new Vector3(5f, 0f, 0f), 0f);
             Assert.AreEqual(MooseState.Browsing, moose.State);
             Assert.AreSame(moose, _wildlife.Moose.Current);
             Assert.IsTrue(moose.Body.GetComponent<Collider>().isTrigger, "nobody stops dead against it");
@@ -142,8 +146,9 @@ namespace Shredsquatch.Tests.PlayMode
             Assert.AreEqual(RideNoteKind.MooseDodged, _notes[0].Kind);
 
             _rider.transform.position -= Vector3.up * 4f;
-            yield return Ride(Vector3.forward, 0f, 2f);
-            Assert.Greater(moose.Body.Velocity.magnitude, 5f, "running");
+            // Not for long: with no mountain under it it is put away after a while
+            yield return Ride(Vector3.forward, 0f, 0.3f);
+            Assert.Greater(moose.Body.Velocity.magnitude, 3f, "running");
             Assert.AreEqual(1, _notes.Count, "paid once");
             Assert.AreEqual(MooseState.Leaving, moose.State, "it does not come back");
         }

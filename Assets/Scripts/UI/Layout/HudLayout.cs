@@ -601,7 +601,7 @@ namespace Shredsquatch.UI.Layout
             s.Move(HazardRightLabel, UiPlace.BottomStretch(0f, 6f, 36f)).Sized(31);
 
             // The column, closed up and a size down, 2 apart, the chase panel one line and a bar
-            s.Move(RideNote, Column(90f, 640f, 35f)).Sized(30);
+            s.Move(RideNote, Column(90f, 640f, 34.9f)).Sized(30);
             s.Move(Combo, Column(125f, 420f, 36f)).Sized(31);
             s.Move(TrickPoints, Column(161f, 560f, 36f)).Sized(31);
             s.Move(TrickName, Column(197f, 640f, 35f)).Sized(30);
