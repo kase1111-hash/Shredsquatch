@@ -30,7 +30,7 @@ namespace Shredsquatch.Tests.Editor
                 Distance = 1234.56f, RunSeconds = 59999.999, CoinsCollected = 123456, MaxSpeed = 141f, MaxCombo = 88,
                 TrickCount = 12345, Wipeouts = 1234, Throws = 12345, Hits = 12345, BestAir = 12.34f, Grabs = 9999,
                 BestTrick = 123456, NearMisses = 1234, Slaloms = 123, CleanSlaloms = 99, Flocks = 999, Herds = 999,
-                Foxes = 999, Powerups = 999
+                Foxes = 999, Powerups = 999, GauntletGames = 99, GauntletWins = 99, GauntletTaken = 999, MiniGameWins = 99, BiggestFish = 12340
             };
             run.RecordGrind(12345f);
             foreach (ScoreSource source in Enum.GetValues(typeof(ScoreSource)))
@@ -176,7 +176,8 @@ namespace Shredsquatch.Tests.Editor
                 { nameof(RunStats.Hits), "a share of the throws" },
                 { nameof(RunStats.Rescued), "skiers go by their source, as tricks do" },
                 { nameof(RunStats.RescueMetresLeft), "said while somebody is on the sled (Towing)" },
-                { nameof(RunStats.CurlingGames), "games of curling go by their source, as tricks do" }
+                { nameof(RunStats.CurlingGames), "games of curling go by their source, as tricks do" },
+                { nameof(RunStats.GauntletGames), "snow gauntlets go by theirs" }
             };
             var plain = new RunStats { CoinsCollected = 500 };
             string without = Text(Receipt(plain));

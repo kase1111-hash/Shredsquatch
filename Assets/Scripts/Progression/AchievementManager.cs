@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using Shredsquatch.Core;
 using Shredsquatch.Lake.Curling;
+using Shredsquatch.MiniGames;
 using Shredsquatch.Modes;
 using Shredsquatch.Npc;
 using Shredsquatch.Player;
@@ -10,6 +11,7 @@ using Shredsquatch.Tricks;
 using Shredsquatch.Sasquatch;
 using Shredsquatch.Slalom;
 using Shredsquatch.Wildlife;
+using Shredsquatch.Yukigassen;
 
 namespace Shredsquatch.Progression
 {
@@ -278,6 +280,48 @@ namespace Shredsquatch.Progression
                     "You're not Waldo!",
                     "Tag the hiker in red and white stripes",
                     AchievementType.Single
+                ),
+
+                // The ice river
+                [AchievementId.SnowGauntlet] = new Achievement(
+                    AchievementId.SnowGauntlet,
+                    "Snowball Champion",
+                    "Win a snow gauntlet on the ice river",
+                    AchievementType.Single
+                ),
+                [AchievementId.UnderTheIce] = new Achievement(
+                    AchievementId.UnderTheIce,
+                    "Under the Ice",
+                    "Ride the ice river's tunnel from its head to its foot",
+                    AchievementType.Single
+                ),
+
+                // The mine shafts
+                [AchievementId.SecondRail] = new Achievement(
+                    AchievementId.SecondRail,
+                    "Second Chance",
+                    "Fall off one rail in a mine shaft and land on the other",
+                    AchievementType.Single
+                ),
+
+                // The games on the lake and in the lodge
+                [AchievementId.GoneFishing] = new Achievement(
+                    AchievementId.GoneFishing,
+                    "Gone Fishing",
+                    "Land a fish of " + MiniGameAchievements.BigFish / 1000 + " kg or more on the lake",
+                    AchievementType.Single
+                ),
+                [AchievementId.Bullseye] = new Achievement(
+                    AchievementId.Bullseye,
+                    "Bullseye!",
+                    "Hit the middle of the dartboard at the lodge",
+                    AchievementType.Single
+                ),
+                [AchievementId.HouseChampion] = new Achievement(
+                    AchievementId.HouseChampion,
+                    "House Champion",
+                    "Win all three games in one lodge",
+                    AchievementType.Single
                 )
             };
         }
@@ -293,6 +337,9 @@ namespace Shredsquatch.Progression
                 GameManager.Instance.OnRunStarted += OnRunStarted;
                 GameManager.Instance.OnTargetScored += OnTargetScored;
                 GameManager.Instance.OnCurlingFinished += OnCurling;
+                GameManager.Instance.OnMiniGameNoted += OnMiniGameNoted;
+                GameManager.Instance.OnMiniGameFinished += OnMiniGameFinished;
+                GameManager.Instance.OnYukigassenFinished += OnGauntlet;
                 GameManager.Instance.OnSnowBikeBought += OnSnowBikeBought;
             }
 
@@ -302,6 +349,7 @@ namespace Shredsquatch.Progression
             SlalomEvents.OnNews += OnSlalom;
             RescueEvents.OnNews += OnRescue;
             HikerEvents.OnTagged += OnHikerTagged;
+            RideFeats.OnDone += OnFeat;
         }
 
         /// <summary>
@@ -375,6 +423,9 @@ namespace Shredsquatch.Progression
                 GameManager.Instance.OnRunStarted -= OnRunStarted;
                 GameManager.Instance.OnTargetScored -= OnTargetScored;
                 GameManager.Instance.OnCurlingFinished -= OnCurling;
+                GameManager.Instance.OnMiniGameNoted -= OnMiniGameNoted;
+                GameManager.Instance.OnMiniGameFinished -= OnMiniGameFinished;
+                GameManager.Instance.OnYukigassenFinished -= OnGauntlet;
                 GameManager.Instance.OnSnowBikeBought -= OnSnowBikeBought;
             }
 
@@ -383,6 +434,7 @@ namespace Shredsquatch.Progression
             SlalomEvents.OnNews -= OnSlalom;
             RescueEvents.OnNews -= OnRescue;
             HikerEvents.OnTagged -= OnHikerTagged;
+            RideFeats.OnDone -= OnFeat;
 
             if (_trickController != null)
             {
@@ -547,6 +599,37 @@ namespace Shredsquatch.Progression
             if (_saveData == null) return;
 
             CurlingAchievements.OnFinished(result, this);
+        }
+
+        /// <summary>A big fish and a bullseye count as they happen, whether the game is played out or not.</summary>
+        private void OnMiniGameNoted(MiniGameResult soFar)
+        {
+            if (_saveData == null) return;
+
+            MiniGameAchievements.OnNoted(in soFar, this);
+        }
+
+        /// <summary>The last of one lodge's three games won unlocks House Champion.</summary>
+        private void OnMiniGameFinished(MiniGameResult result)
+        {
+            if (_saveData == null) return;
+
+            MiniGameAchievements.OnFinished(in result, GameManager.Instance.GameVisit.SweptTheLodge, this);
+        }
+
+        private void OnGauntlet(YukigassenScore score)
+        {
+            if (_saveData == null) return;
+
+            RideAchievements.OnGauntlet(score.Result, this);
+        }
+
+        /// <summary>The ice river's tunnel ridden through, and the second rail of a mine shaft.</summary>
+        private void OnFeat(RideFeat feat)
+        {
+            if (_saveData == null) return;
+
+            RideAchievements.OnFeat(feat, this);
         }
 
         /// <summary>The snow bike bought at the lodge unlocks No Wheels Needed.</summary>

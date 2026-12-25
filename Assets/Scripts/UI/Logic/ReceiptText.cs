@@ -91,6 +91,21 @@ namespace Shredsquatch.UI
             Count(labels, values, "Curling games", run.TimesFrom(ScoreSource.Curling));
             Count(labels, values, "Curling wins", run.CurlingWins);
 
+            Count(labels, values, "Snow gauntlets", run.TimesFrom(ScoreSource.SnowGauntlet));
+            Count(labels, values, "Gauntlets won", run.GauntletWins);
+            Count(labels, values, "Gauntlet hits", run.TimesFrom(ScoreSource.GauntletHit));
+            Count(labels, values, "Gauntlet hits taken", run.GauntletTaken);
+
+            Count(labels, values, "Fishing trips", run.TimesFrom(ScoreSource.IceFishing));
+            if (run.BiggestFish > 0) Add(labels, values, "Biggest fish", UiText.Kilos(run.BiggestFish));
+            Count(labels, values, "Darts games", run.TimesFrom(ScoreSource.Darts));
+            Count(labels, values, "Marshmallow roasts", run.TimesFrom(ScoreSource.Toasting));
+            Count(labels, values, "Shuffleboard games", run.TimesFrom(ScoreSource.Shuffleboard));
+            Count(labels, values, "Mini games won", run.MiniGameWins);
+
+            Count(labels, values, "Second rails caught", run.TimesFrom(ScoreSource.SecondRail));
+            Count(labels, values, "Sleighs passed", run.TimesFrom(ScoreSource.SleighPass));
+
             Count(labels, values, "Cars jumped", run.TimesFrom(ScoreSource.CarHop));
             Count(labels, values, "Plows jumped", run.TimesFrom(ScoreSource.PlowHop));
             Count(labels, values, "Chairs hopped", run.TimesFrom(ScoreSource.ChairHop));

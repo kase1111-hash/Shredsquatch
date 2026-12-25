@@ -160,6 +160,20 @@ namespace Shredsquatch.Audio.Synth
                 case SoundId.BananaSplat: return BananaSplat(ref rng);
                 case SoundId.PeelSlip: return PeelSlip(ref rng);
 
+                case SoundId.SleighBells: return SleighBells(ref rng);
+                case SoundId.IcicleCrack: return IcicleCrack(ref rng);
+                case SoundId.IcicleShatter: return IcicleShatter(ref rng);
+                case SoundId.DartThrow: return DartThrow(ref rng);
+                case SoundId.DartThud: return DartThud(ref rng);
+                case SoundId.FishBite: return FishBite(ref rng);
+                case SoundId.ReelClick: return ReelClick(ref rng);
+                case SoundId.FishSplash: return FishSplash(ref rng);
+                case SoundId.LineSnap: return LineSnap(ref rng);
+                case SoundId.ToastFlare: return ToastFlare(ref rng);
+                case SoundId.PuckSlide: return PuckSlide(ref rng);
+                case SoundId.PuckKnock: return PuckKnock(ref rng);
+                case SoundId.GauntletHorn: return GauntletHorn(ref rng);
+
                 case SoundId.WindLoop: return WindLoop(ref rng);
                 case SoundId.SnowLoop: return SnowLoop(ref rng);
                 case SoundId.GrindLoop: return GrindLoop(ref rng);

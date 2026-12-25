@@ -4,6 +4,7 @@ using UnityEngine.InputSystem;
 using UnityEngine.UI;
 using Shredsquatch.Audio.Synth;
 using Shredsquatch.Core;
+using Shredsquatch.MiniGames;
 using Shredsquatch.UI.Layout;
 
 namespace Shredsquatch.UI
@@ -60,13 +61,15 @@ namespace Shredsquatch.UI
         }
 
         /// <summary>
-        /// The page for a paused run: the curling it stopped for, the receipt of the coffee just sold, the bike
+        /// The page for a paused run: the curling or the mini game it stopped for, the receipt of the coffee just sold, the bike
         /// shop, or the pause menu.
         /// </summary>
         private Page PausedPage()
         {
             GameManager gm = GameManager.Instance;
             if (gm != null && gm.AtCurling) return Page.Curling;
+            // The mini games' own page belongs here. Without it the pause menu's RESUME takes the ride up again
+            if (gm != null && gm.AtGame != MiniGameKind.None) return Page.Pause;
 
             bool sold = _saleToPrint, shop = _shopToOpen;
             _saleToPrint = false;

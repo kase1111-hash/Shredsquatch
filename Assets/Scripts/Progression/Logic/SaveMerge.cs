@@ -109,15 +109,23 @@ namespace Shredsquatch.Progression
                 BeatenNormal = a.BeatenNormal || b.BeatenNormal,
                 BeatenHard = a.BeatenHard || b.BeatenHard,
                 BeatenExtreme = a.BeatenExtreme || b.BeatenExtreme,
+                BestFishGrams = Higher(a.BestFishGrams, b.BestFishGrams),
+                BestDarts = Higher(a.BestDarts, b.BestDarts),
+                BestToast = Higher(a.BestToast, b.BestToast),
+                BestShuffle = Higher(a.BestShuffle, b.BestShuffle),
                 UnlockedSkins = Words(a.UnlockedSkins, b.UnlockedSkins).ToArray(),
                 UnlockedTrails = Words(a.UnlockedTrails, b.UnlockedTrails).ToArray()
             };
+            // The kind goes with its fish: of two as heavy the higher number, and of no fish none
+            best.BestFishKind = best.BestFishGrams > 0 ? Higher(KindOf(a, best.BestFishGrams), KindOf(b, best.BestFishGrams)) : 0;
             best.BestDistance = Longer(Longer(a.BestDistance, b.BestDistance),
                 Longer(Longer(best.BestDistanceNormal, best.BestDistanceEasy), Longer(best.BestDistanceHard, best.BestDistanceExtreme)));
             best.BestTrickScore = Higher(Higher(a.BestTrickScore, b.BestTrickScore),
                 Higher(Higher(best.BestTrickScoreNormal, best.BestTrickScoreEasy), Higher(best.BestTrickScoreHard, best.BestTrickScoreExtreme)));
             return best;
         }
+
+        private static int KindOf(PlayerProgress of, int grams) => of.BestFishGrams == grams ? of.BestFishKind : 0;
 
         private static float Longer(float a, float b) => Math.Max(Length(a), Length(b));
 

@@ -5,9 +5,11 @@ using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
 using Shredsquatch.Core;
+using Shredsquatch.MiniGames;
 using Shredsquatch.Player;
 using Shredsquatch.Terrain;
 using Shredsquatch.Tricks;
+using Shredsquatch.Yukigassen;
 
 namespace Shredsquatch.Tests.PlayMode
 {
@@ -166,6 +168,29 @@ namespace Shredsquatch.Tests.PlayMode
             GhostTape tape = _manager.BestTapeFor(Difficulty.Hard);
             Assert.That(tape == null ? 0.0 : tape.Metres, Is.LessThan(5.0), "nobody rode down to where the test began, so the tape does not say so");
             yield return NothingIsLeft(1, 23);
+        }
+
+        [UnityTest]
+        public IEnumerator WhatHasBeenPlayed_AndTheGauntletThatHasPaid_AreKept()
+        {
+            yield return RideFrom(Mountain, GameMode.Standard, Difficulty.Normal);
+            long river = YukigassenPay.River(0, 1);
+            Assert.IsTrue(_manager.FinishYukigassen(river, new YukigassenScore(2, 1)));
+            Assert.IsTrue(_manager.StartMiniGame(MiniGameKind.Darts, 0, 1));
+            _manager.FinishMiniGame(new MiniGameResult { Kind = MiniGameKind.Darts, Outcome = MiniGameOutcome.Won, Score = 200 });
+
+            // The page closes on the score
+            yield return Close();
+            yield return Open();
+            Assert.IsTrue(_manager.ContinueRun());
+            Assert.AreEqual(MiniGameKind.None, _manager.AtGame);
+            Assert.AreEqual(1, _manager.CurrentRun.MiniGameWins);
+            Assert.AreEqual(1, _manager.CurrentRun.GauntletWins);
+            Assert.AreEqual(1000, _manager.CurrentRun.PointsFrom(ScoreSource.Darts));
+            Assert.IsFalse(_manager.StartMiniGame(MiniGameKind.Darts, 0, 1), "it has had its game");
+            Assert.IsFalse(_manager.FinishYukigassen(river, new YukigassenScore(5, 0)), "and the river has paid");
+            Assert.IsTrue(_manager.StartMiniGame(MiniGameKind.Shuffleboard, 0, 1));
+            _manager.ResumeGame();
         }
 
         [UnityTest]

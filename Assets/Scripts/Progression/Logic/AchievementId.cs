@@ -63,6 +63,18 @@ namespace Shredsquatch.Progression
         WholeRail = 27, // ride a 250 m rail from one end to the other
 
         // Somebody who hides
-        NotWaldo = 28   // tag the hiker in red and white stripes
+        NotWaldo = 28,  // tag the hiker in red and white stripes
+
+        // The ice river
+        SnowGauntlet = 29, // win a snow gauntlet
+
+        // The games on the lake and in the lodge
+        GoneFishing = 30,  // land a fish of 5 kg or more
+        Bullseye = 31,     // hit the middle of the dartboard
+        HouseChampion = 32, // win all three games in one lodge
+
+        // Under the mountain
+        UnderTheIce = 33,  // ride the ice river's tunnel from its head to its foot
+        SecondRail = 34    // be caught by the second rail in a mine shaft
     }
 }

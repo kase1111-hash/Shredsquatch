@@ -199,6 +199,8 @@ namespace Shredsquatch.Core
             };
             run.Stats.CopyFrom(CurrentRun);
             run.Stats.CopySources(out run.Points, out run.Times);
+            GameVisit.Keep(run);
+            run.YukigassenRiver = GauntletPaid;
             return run;
         }
 
@@ -281,6 +283,8 @@ namespace Shredsquatch.Core
             // Another device can have brought in a longer one since
             run.BestBeaten = run.BestBeaten && run.Metres / 1000.0 > Progress.BestDistanceOn(CurrentDifficulty);
             _bestBeaten = run.BestBeaten;
+            GameVisit.Restore(run);
+            GauntletPaid = run.YukigassenRiver;
             if (_player != null)
             {
                 RunMetres = Math.Max(0.0, CourseOrigin.CourseZ(_player.position.z) - _startCourseZ);

@@ -136,6 +136,10 @@ namespace Shredsquatch.UI
                 Tally("Slaloms finished", run.Slaloms);
                 Tally("Slaloms ridden clean", run.CleanSlaloms);
                 Tally("Curling games won", run.CurlingWins);
+                Tally("Snow gauntlets won", run.GauntletWins);
+                Tally("Gauntlet snowballs taken", run.GauntletTaken);
+                Tally("Mini games won", run.MiniGameWins);
+                if (run.BiggestFish > 0) Row("Biggest fish", UiText.Kilos(run.BiggestFish));
                 Tally("Flocks put up", run.Flocks);
                 Tally("Elk herds scattered", run.Herds);
                 Tally("Foxes found", run.Foxes);
@@ -202,6 +206,14 @@ namespace Shredsquatch.UI
                 case ScoreSource.HockeyPass: return "Hockey games crossed";
                 case ScoreSource.HockeyGoal: return "Hockey goals";
                 case ScoreSource.Curling: return "Curling games";
+                case ScoreSource.SnowGauntlet: return "Snow gauntlets";
+                case ScoreSource.GauntletHit: return "Gauntlet hits";
+                case ScoreSource.IceFishing: return "Fishing trips";
+                case ScoreSource.Darts: return "Darts games";
+                case ScoreSource.Toasting: return "Marshmallow roasts";
+                case ScoreSource.Shuffleboard: return "Shuffleboard games";
+                case ScoreSource.SecondRail: return "Second rails caught";
+                case ScoreSource.SleighPass: return "Sleighs passed";
                 default: return source.ToString();
             }
         }

@@ -255,11 +255,13 @@ namespace Shredsquatch.Audio
 
             // Every one-shot but the town's, which wait for the rider to reach the town
             // (PrepareTownClips), so a phone that never gets there never pays for them; and the
-            // frozen lake's likewise (PrepareLakeClips); nor SecretCode's (PrepareSecretClips)
+            // frozen lake's likewise (PrepareLakeClips); nor SecretCode's (PrepareSecretClips), the mini games'
+            // (PrepareMiniGameClips) or the ice river's (PrepareIceRiverClips)
             for (int i = 0; i < SoundSynth.Count; i++)
             {
                 var id = (SoundId)i;
-                if (SoundSynth.IsLoop(id) || TownSounds.IsTownClip(id) || LakeSounds.IsLakeClip(id) || LakeLifeSounds.IsLakeLifeClip(id) || SecretSounds.IsSecretClip(id)) continue;
+                if (SoundSynth.IsLoop(id) || TownSounds.IsTownClip(id) || LakeSounds.IsLakeClip(id) || LakeLifeSounds.IsLakeLifeClip(id) || SecretSounds.IsSecretClip(id)
+                    || MiniGameClips.IsMiniGameClip(id) || IceRiverSounds.IsIceRiverClip(id)) continue;
                 EnsureClip(id);
                 if (OverBudget(watch))
                 {
@@ -413,6 +415,39 @@ namespace Shredsquatch.Audio
             for (int i = 0; i < SoundSynth.Count; i++)
             {
                 if (!LakeLifeSounds.IsLakeLifeClip((SoundId)i)) continue;
+                EnsureClip((SoundId)i);
+                yield return null;
+            }
+        }
+
+        /// <summary>
+        /// Render the mini games' clips, one a frame, if they are not made yet: called on the way to the first of them,
+        /// or as its card comes up. One asked for before then is simply rendered on the spot.
+        /// </summary>
+        public void PrepareMiniGameClips()
+        {
+            if (_preparedMiniGames || !isActiveAndEnabled) return;
+            _preparedMiniGames = true;
+            StartCoroutine(GenerateClips(MiniGameClips.IsMiniGameClip));
+        }
+
+        private bool _preparedMiniGames;
+
+        /// <summary>The same for the ice river's (its icicles and the snow gauntlet's horn), as the rider comes to it.</summary>
+        public void PrepareIceRiverClips()
+        {
+            if (_preparedIceRiver || !isActiveAndEnabled) return;
+            _preparedIceRiver = true;
+            StartCoroutine(GenerateClips(IceRiverSounds.IsIceRiverClip));
+        }
+
+        private bool _preparedIceRiver;
+
+        private IEnumerator GenerateClips(System.Func<SoundId, bool> wanted)
+        {
+            for (int i = 0; i < SoundSynth.Count; i++)
+            {
+                if (!wanted((SoundId)i) || _clips[i] != null) continue;
                 EnsureClip((SoundId)i);
                 yield return null;
             }

@@ -78,6 +78,12 @@ namespace Shredsquatch.Core
         public int MogulCycle = -1;             // the business mogul mugged there
         public long HockeyPassLake = -1;        // LakeLifeDirector's own numbers of the lakes
         public long HockeyGoalLake = -1;
+        public long YukigassenRiver = -1;       // YukigassenPay.River's number of the ice river whose gauntlet has paid
+        public int FishedCycle = -1;            // the lake that has been fished on, and the lodge whose games have been played (MiniGameVisit)
+        public int FishedLane;
+        public int LodgeGameCycle = -1;
+        public int LodgeGameLane;
+        public int LodgeGameMask;
 
         // The lifetime counts as they stood (AchievementSaveData), which can be ahead of the file by some seconds of riding
         public int LifeTricks;

@@ -168,6 +168,27 @@ namespace Shredsquatch.Audio.Synth
         BananaSplat,        // a banana that has hit something: a wet slap
         PeelSlip,           // somebody on a peel: a slide whistle going up, and a squeak
 
+        // The sleighs, heard where they are
+        SleighBells,        // four steps of a trot in bells: played end to end it runs on (SoundSynth.TrotSeconds)
+
+        // Under the ice river's ceiling
+        IcicleCrack,        // an icicle about to let go: ticks running up to a snap, up in the vault
+        IcicleShatter,      // it has hit the floor: a thump, and splinters ringing away
+
+        // The mini games on the lake and in the lodge
+        DartThrow,          // a dart leaving the hand: a short flick of air
+        DartThud,           // it sticks: a tight knock in a bristle board
+        FishBite,           // the float goes under and the little bell on the rod rings
+        ReelClick,          // one click of the reel, played in a run
+        FishSplash,         // a fish comes up through the hole, flapping
+        LineSnap,           // the line breaks: a twang that falls and whips away
+        ToastFlare,         // a marshmallow catches fire: "fwoomp"
+        PuckSlide,          // a puck let go on the long table: a hiss over sand and wood
+        PuckKnock,          // two steel pucks meet
+
+        // The snow gauntlet
+        GauntletHorn,       // it is on: a shell horn, low and then a fifth up
+
         // Loops (seamless)
         WindLoop,
         SnowLoop,

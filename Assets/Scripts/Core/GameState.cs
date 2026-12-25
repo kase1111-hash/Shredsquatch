@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Shredsquatch.MiniGames;
 
 namespace Shredsquatch.Core
 {
@@ -82,7 +83,15 @@ namespace Shredsquatch.Core
         SlalomGate,       // the last of the target kinds
         Curling = 26,     // a game of curling played to its end
         HockeyPass = 27,  // ridden right through a hockey game without touching anybody
-        HockeyGoal = 28   // the puck in a goal off the rider's board
+        HockeyGoal = 28,  // the puck in a goal off the rider's board
+        SnowGauntlet = 29, // a snow gauntlet on the ice river ridden to its end
+        GauntletHit = 30, // a snowball of the rider's that found one of its throwers
+        IceFishing = 31,  // the mini games (MiniGamePay.SourceOf), each played to its end
+        Darts = 32,
+        Toasting = 33,
+        Shuffleboard = 34,
+        SecondRail = 35,  // off one rail of a mine shaft and on to the other
+        SleighPass = 36   // past a sleigh on the slope, close
     }
 
     public enum TimeOfDay
@@ -133,6 +142,11 @@ namespace Shredsquatch.Core
         public float RescueMetresLeft;   // ...and this is how far short of the lodge
         public int CurlingGames;         // games of curling played to the last stone
         public int CurlingWins;          // ...of them, the ones won
+        public int GauntletGames;        // snow gauntlets ridden to their end
+        public int GauntletWins;         // ...of them, the ones won
+        public int GauntletTaken;        // snowballs the rider was hit by in them
+        public int MiniGameWins;         // ice fishing, darts, marshmallows and shuffleboard won
+        public int BiggestFish;          // grams: the heaviest one landed
 
         // Points and how often they came, by ScoreSource
         private readonly int[] _points = new int[SourceCount];
@@ -193,6 +207,11 @@ namespace Shredsquatch.Core
             RescueMetresLeft = 0f;
             CurlingGames = 0;
             CurlingWins = 0;
+            GauntletGames = 0;
+            GauntletWins = 0;
+            GauntletTaken = 0;
+            MiniGameWins = 0;
+            BiggestFish = 0;
             System.Array.Clear(_points, 0, _points.Length);
             System.Array.Clear(_times, 0, _times.Length);
         }
@@ -261,6 +280,11 @@ namespace Shredsquatch.Core
             RescueMetresLeft = other.RescueMetresLeft;
             CurlingGames = other.CurlingGames;
             CurlingWins = other.CurlingWins;
+            GauntletGames = other.GauntletGames;
+            GauntletWins = other.GauntletWins;
+            GauntletTaken = other.GauntletTaken;
+            MiniGameWins = other.MiniGameWins;
+            BiggestFish = other.BiggestFish;
             SetSources(other._points, other._times);
         }
 
@@ -524,6 +548,13 @@ namespace Shredsquatch.Core
         public bool BeatenNormal;
         public bool BeatenHard;
         public bool BeatenExtreme;
+
+        // The mini games' records, of any difficulty: 0 is none yet
+        public int BestFishGrams;           // the heaviest fish ever landed...
+        public int BestFishKind;            // ...and what it was, by the fishing's own numbers
+        public int BestDarts;
+        public int BestToast;
+        public int BestShuffle;
         public string[] UnlockedSkins = System.Array.Empty<string>();
         public string[] UnlockedTrails = System.Array.Empty<string>();
 
@@ -691,6 +722,54 @@ namespace Shredsquatch.Core
                 case Difficulty.Extreme: return BestRescuedExtreme;
                 default: return BestRescuedNormal;
             }
+        }
+
+        /// <summary>
+        /// A fish was landed. True when it is the heaviest yet. Two of a weight are the one of the higher number,
+        /// as SaveMerge has it, so that it does not matter which came first.
+        /// </summary>
+        public bool KeepFish(int grams, int kind)
+        {
+            if (grams <= 0 || grams < BestFishGrams || (grams == BestFishGrams && kind <= BestFishKind)) return false;
+            bool heavier = grams > BestFishGrams;
+            BestFishGrams = grams;
+            BestFishKind = kind;
+            return heavier;
+        }
+
+        /// <summary>
+        /// A mini game was played to its end with this score. True when it is the best yet. The fishing's record is its
+        /// heaviest fish (KeepFish), and the curling has none.
+        /// </summary>
+        public bool KeepMiniGame(MiniGameKind kind, int score)
+        {
+            switch (kind)
+            {
+                case MiniGameKind.Darts: return Raise(ref BestDarts, score);
+                case MiniGameKind.Marshmallow: return Raise(ref BestToast, score);
+                case MiniGameKind.Shuffleboard: return Raise(ref BestShuffle, score);
+                default: return false;
+            }
+        }
+
+        /// <summary>The best score of a mini game, in grams for the fishing; 0 for one without a record.</summary>
+        public int BestOf(MiniGameKind kind)
+        {
+            switch (kind)
+            {
+                case MiniGameKind.IceFishing: return BestFishGrams;
+                case MiniGameKind.Darts: return BestDarts;
+                case MiniGameKind.Marshmallow: return BestToast;
+                case MiniGameKind.Shuffleboard: return BestShuffle;
+                default: return 0;
+            }
+        }
+
+        private static bool Raise(ref int best, int score)
+        {
+            if (score <= best) return false;
+            best = score;
+            return true;
         }
 
         private void KeepRescueBests(RunStats run, Difficulty difficulty)

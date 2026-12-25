@@ -152,7 +152,7 @@ namespace Shredsquatch.Tests.Editor
                     Tricks = random.Next(900), Bears = random.Next(4), Flocks = random.Next(20), RailMm = random.Next(900000), Bike = random.Next(3) == 0
                 });
             }
-            for (int i = random.Next(8); i > 0; i--) file.Achievements.Add(random.Next(30));
+            for (int i = random.Next(8); i > 0; i--) file.Achievements.Add(random.Next(36));
             for (int i = random.Next(3); i > 0; i--) file.Hints.Add(Word(random));
             foreach (List<LeaderboardEntry> board in new[] { file.Board.DistanceEntries, file.Board.TrickScoreEntries, file.Board.DailyEntries })
             {

@@ -1,6 +1,8 @@
 using UnityEngine;
 using System;
 using Shredsquatch.Lake.Curling;
+using Shredsquatch.MiniGames;
+using Shredsquatch.Yukigassen;
 
 namespace Shredsquatch.Core
 {
@@ -42,8 +44,17 @@ namespace Shredsquatch.Core
         /// </summary>
         public CoffeeSale LastSale { get; private set; } = CoffeeSale.None;
 
-        /// <summary>The run is paused for a game of curling on the lake (StartCurling), not for the pause menu.</summary>
-        public bool AtCurling { get; private set; }
+        /// <summary>The game the run is paused for (StartCurling, StartMiniGame); None while it is ridden, or paused for anything else.</summary>
+        public MiniGameKind AtGame { get; private set; }
+
+        /// <summary>...the curling on the lake, which has a director and a page of its own.</summary>
+        public bool AtCurling => AtGame == MiniGameKind.Curling;
+
+        /// <summary>Which mini games have been played on this run's last lake and in its last lodge.</summary>
+        public MiniGameVisit GameVisit { get; } = new MiniGameVisit();
+
+        /// <summary>The ice river whose gauntlet was the last to pay on this run (YukigassenPay.River), or -1.</summary>
+        public long GauntletPaid { get; private set; } = -1;
 
         /// <summary>
         /// How far down the run is (m), taken in the same moment as its clock (CurrentRun.RunSeconds).
@@ -125,6 +136,18 @@ namespace Shredsquatch.Core
         public event Action<CurlingResult> OnCurlingFinished;
 
         /// <summary>
+        /// Something counted in a mini game (NoteMiniGame), and how it stands: a heavy fish or a bullseye is worth
+        /// telling of whether the game is played out or not. The run is still paused for it.
+        /// </summary>
+        public event Action<MiniGameResult> OnMiniGameNoted;
+
+        /// <summary>A mini game was played to its end, and paid for. The run is still paused for it.</summary>
+        public event Action<MiniGameResult> OnMiniGameFinished;
+
+        /// <summary>A snow gauntlet was ridden to its end, and paid for.</summary>
+        public event Action<YukigassenScore> OnYukigassenFinished;
+
+        /// <summary>
         /// The rider came on to the bike shop's mat: TooPoor (the ride goes on), or CanBuy or Owned, raised
         /// before the run pauses, so the menu knows to put the shop up in place of the pause page.
         /// </summary>
@@ -140,6 +163,10 @@ namespace Shredsquatch.Core
         private const float MinBestToCelebrateKm = 0.5f;
 
         private bool _bestBeaten;
+
+        // Where the mini game that is on is played, and whether it has paid
+        private int _gameCycle, _gameLane;
+        private bool _gamePaid;
 
         // The run's pace, kept in case it turns out the best one
         private readonly GhostRecorder _recorder = new GhostRecorder();
@@ -236,7 +263,9 @@ namespace Shredsquatch.Core
             _runRecorded = false;
             _bestBeaten = false;
             LastSale = CoffeeSale.None;
-            AtCurling = false;
+            AtGame = MiniGameKind.None;
+            GameVisit.Forget();
+            GauntletPaid = -1;
             RunCutShort = false;
             FilmSeen = false;
             ForgetKept();
@@ -268,7 +297,7 @@ namespace Shredsquatch.Core
         {
             if (_currentState == GameState.Paused)
             {
-                AtCurling = false;
+                AtGame = MiniGameKind.None;
                 SetState(GameState.Playing);
                 Time.timeScale = 1f;
             }
@@ -302,7 +331,7 @@ namespace Shredsquatch.Core
         {
             if (_currentState != GameState.Playing) return false;
 
-            AtCurling = true;
+            AtGame = MiniGameKind.Curling;
             PauseGame();
             return true;
         }
@@ -321,6 +350,106 @@ namespace Shredsquatch.Core
             CurrentRun.AddCoins(CurlingPay.Coins(result));
             SafeExecution.TryInvoke(OnCurlingFinished, result, "OnCurlingFinished");
             KeepRun();
+        }
+
+        /// <summary>
+        /// The rider stopped for a mini game on this lake or in this lodge (its cycle and lane): pause the run for it.
+        /// While it is paused for one already, another at the same stop takes its place: from the card, or after the
+        /// score. ResumeGame takes the run up where it was. False when no run is being ridden, when this place has had
+        /// that game (GameVisit), and for the curling, which has StartCurling.
+        /// </summary>
+        public bool StartMiniGame(MiniGameKind kind, int cycle, int lane)
+        {
+            bool another = _currentState == GameState.Paused && AtGame != MiniGameKind.None && !AtCurling;
+            if (_currentState != GameState.Playing && !another) return false;
+            if (!GameVisit.MayPlay(kind, cycle, lane)) return false;
+
+            AtGame = kind;
+            _gameCycle = cycle;
+            _gameLane = lane;
+            _gamePaid = false;
+            if (!another) PauseGame();
+            return true;
+        }
+
+        /// <summary>
+        /// Something counted in the mini game that is on (MiniGameNews.Scored): this place has had it from now on, and
+        /// a fish that was landed or a bullseye stays the player's even if they leave before the end. It pays nothing.
+        /// </summary>
+        public void NoteMiniGame(in MiniGameResult soFar)
+        {
+            if (AtGame == MiniGameKind.None || AtCurling || soFar.Kind != AtGame) return;
+
+            bool first = GameVisit.MayPlay(AtGame, _gameCycle, _gameLane);
+            GameVisit.Note(AtGame, _gameCycle, _gameLane);
+            bool heaviest = false;
+            if (soFar.Kind == MiniGameKind.IceFishing)
+            {
+                CurrentRun.BiggestFish = Math.Max(CurrentRun.BiggestFish, soFar.BestGrams);
+                heaviest = Progress.KeepFish(soFar.BestGrams, soFar.BestKind);
+            }
+            SafeExecution.TryInvoke(OnMiniGameNoted, soFar, "OnMiniGameNoted");
+
+            if (first) KeepRun();
+            if (heaviest) SaveRecord();
+        }
+
+        /// <summary>
+        /// The mini game that is on was played to its end: its points and coins (MiniGamePay), the run's counts, the
+        /// record and the achievements. Once for each game started; one that is left early never comes here. True when
+        /// its score is the player's best yet.
+        /// </summary>
+        public bool FinishMiniGame(in MiniGameResult result)
+        {
+            if (AtGame == MiniGameKind.None || AtCurling || result.Kind != AtGame || _gamePaid) return false;
+            _gamePaid = true;
+
+            int heaviest = Progress.BestFishGrams;
+            NoteMiniGame(result);
+            bool won = result.Outcome == MiniGameOutcome.Won;
+            GameVisit.Note(AtGame, _gameCycle, _gameLane, won);
+            if (won) CurrentRun.MiniGameWins++;
+            AddBonusScore(MiniGamePay.Points(result.Outcome), MiniGamePay.SourceOf(AtGame));
+            CurrentRun.AddCoins(MiniGamePay.Coins(result.Outcome));
+            bool best = Progress.KeepMiniGame(AtGame, result.Score);
+            SafeExecution.TryInvoke(OnMiniGameFinished, result, "OnMiniGameFinished");
+            KeepRun();
+            if (best) SaveRecord();
+            return best || Progress.BestFishGrams > heaviest;
+        }
+
+        // A record is the player's from this moment, however the run ends
+        private void SaveRecord()
+        {
+            try
+            {
+                SaveProgress();
+            }
+            catch (System.Exception ex)
+            {
+                Debug.LogError($"[GameManager] SaveProgress failed — a record may be lost: {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// The rider came to the end of a snow gauntlet: its points and coins (YukigassenPay), the run's counts and the
+        /// achievement. The ride goes on meanwhile. river is YukigassenPay.River: each pays once, also after a run was
+        /// kept and taken up again. False, and nothing is paid, outside a ride or for a river that has.
+        /// </summary>
+        public bool FinishYukigassen(long river, YukigassenScore score)
+        {
+            if (_currentState != GameState.Playing || river < 0 || river == GauntletPaid) return false;
+            GauntletPaid = river;
+
+            YukigassenResult result = score.Result;
+            CurrentRun.GauntletGames++;
+            if (result == YukigassenResult.Won) CurrentRun.GauntletWins++;
+            CurrentRun.GauntletTaken += Math.Max(0, score.Taken);
+            AddBonusScore(YukigassenPay.Points(result), ScoreSource.SnowGauntlet);
+            CurrentRun.AddCoins(YukigassenPay.Coins(result));
+            SafeExecution.TryInvoke(OnYukigassenFinished, score, "OnYukigassenFinished");
+            KeepRun();
+            return true;
         }
 
         /// <summary>Another for every run started since the game was: tells one run from the next.</summary>
@@ -380,7 +509,7 @@ namespace Shredsquatch.Core
             if (_currentState != GameState.Playing && _currentState != GameState.Paused) return;
 
             Time.timeScale = 1f;
-            AtCurling = false;
+            AtGame = MiniGameKind.None;
             RecordRun(reason);
 
             SetState(GameState.GameOver);
@@ -472,7 +601,7 @@ namespace Shredsquatch.Core
             CourseOrigin.Reset();
 
             Time.timeScale = 1f;
-            AtCurling = false;
+            AtGame = MiniGameKind.None;
             SetState(GameState.MainMenu);
 
             // Not a run start: nothing here resets the stats, starts the clock or records again
@@ -710,7 +839,7 @@ namespace Shredsquatch.Core
             _lastDistanceUpdate = 0f;
             _runRecorded = true;
             LastSale = CoffeeSale.None;
-            AtCurling = false;
+            AtGame = MiniGameKind.None;
 
             Debug.Log("[GameManager] Recovery complete - returned to safe state");
         }

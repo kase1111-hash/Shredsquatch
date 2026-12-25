@@ -54,12 +54,42 @@ namespace Shredsquatch.Tests.Editor
                 object value = field.FieldType == typeof(int) ? 7 : field.FieldType == typeof(float) ? 7.5f
                     : field.FieldType == typeof(bool) ? true : (object)new[] { "red" };
                 field.SetValue(file.Progress, value);
+                // What a fish was goes with its weight, and is nothing without
+                if (field.Name == nameof(PlayerProgress.BestFishKind)) file.Progress.BestFishGrams = 900;
                 foreach (SaveFile merged in new[] { SaveMerge.Merge(file, new SaveFile()), SaveMerge.Merge(new SaveFile(), file) })
                 {
                     object found = field.GetValue(merged.Progress);
                     if (totals.Contains(field.Name)) Assert.AreEqual(0.0, Convert.ToDouble(found), field.Name + " is the devices' sum");
                     else Assert.AreEqual(value, found, field.Name);
                 }
+            }
+        }
+
+        [Test]
+        public void TheHeaviestFish_KeepsWhatItWas_AndTheGamesTheirBestScores()
+        {
+            var a = new SaveFile { Progress = { BestFishGrams = 5200, BestFishKind = 1, BestDarts = 301, BestToast = 12, BestShuffle = 9 } };
+            var b = new SaveFile { Progress = { BestFishGrams = 900, BestFishKind = 4, BestDarts = 180, BestToast = 27, BestShuffle = 9 } };
+            var c = new SaveFile { Progress = { BestFishGrams = 5200, BestFishKind = 3 } };
+            foreach (SaveFile merged in new[] { SaveMerge.Merge(a, b), SaveMerge.Merge(b, a) })
+            {
+                Assert.AreEqual(5200, merged.Progress.BestFishGrams);
+                Assert.AreEqual(1, merged.Progress.BestFishKind, "not the lighter one's");
+                Assert.AreEqual(301, merged.Progress.BestDarts);
+                Assert.AreEqual(27, merged.Progress.BestToast);
+                Assert.AreEqual(9, merged.Progress.BestShuffle);
+            }
+
+            // Two as heavy: the same one, whichever device asks, and the one KeepFish keeps
+            Assert.AreEqual(3, SaveMerge.Merge(a, c).Progress.BestFishKind);
+            Assert.AreEqual(3, SaveMerge.Merge(c, a).Progress.BestFishKind);
+            foreach (int[] order in new[] { new[] { 1, 3 }, new[] { 3, 1 } })
+            {
+                var progress = new PlayerProgress();
+                Assert.IsTrue(progress.KeepFish(5200, order[0]));
+                Assert.IsFalse(progress.KeepFish(5200, order[1]), "no heavier");
+                Assert.AreEqual(3, progress.BestFishKind);
+                Assert.IsFalse(progress.KeepFish(0, 9));
             }
         }
 

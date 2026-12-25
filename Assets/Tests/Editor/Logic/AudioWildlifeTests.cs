@@ -101,12 +101,26 @@ namespace Shredsquatch.Tests.Editor
             // Then the plants' rustle and the hot springs' splash
             Assert.AreEqual((int)SoundId.RabbitDash + 1, (int)SoundId.PlantRustle);
             Assert.AreEqual((int)SoundId.PlantRustle + 1, (int)SoundId.SpringSplash);
-            // The Sasquatch's meal, the jingle, the splat and the slip are the last one-shots before the loops
+            // The Sasquatch's meal, the jingle, the splat and the slip
             Assert.AreEqual((int)SoundId.SpringSplash + 1, (int)SoundId.SasquatchMunch);
             Assert.AreEqual((int)SoundId.SasquatchMunch + 1, (int)SoundId.SecretJingle);
             Assert.AreEqual((int)SoundId.SecretJingle + 1, (int)SoundId.BananaSplat);
             Assert.AreEqual((int)SoundId.BananaSplat + 1, (int)SoundId.PeelSlip);
-            Assert.AreEqual((int)SoundId.PeelSlip + 1, (int)SoundId.WindLoop);
+            // The sleighs, the icicles, the mini games and the horn are the last one-shots before the loops
+            Assert.AreEqual((int)SoundId.PeelSlip + 1, (int)SoundId.SleighBells);
+            Assert.AreEqual((int)SoundId.SleighBells + 1, (int)SoundId.IcicleCrack);
+            Assert.AreEqual((int)SoundId.IcicleCrack + 1, (int)SoundId.IcicleShatter);
+            Assert.AreEqual((int)SoundId.IcicleShatter + 1, (int)SoundId.DartThrow);
+            Assert.AreEqual((int)SoundId.DartThrow + 1, (int)SoundId.DartThud);
+            Assert.AreEqual((int)SoundId.DartThud + 1, (int)SoundId.FishBite);
+            Assert.AreEqual((int)SoundId.FishBite + 1, (int)SoundId.ReelClick);
+            Assert.AreEqual((int)SoundId.ReelClick + 1, (int)SoundId.FishSplash);
+            Assert.AreEqual((int)SoundId.FishSplash + 1, (int)SoundId.LineSnap);
+            Assert.AreEqual((int)SoundId.LineSnap + 1, (int)SoundId.ToastFlare);
+            Assert.AreEqual((int)SoundId.ToastFlare + 1, (int)SoundId.PuckSlide);
+            Assert.AreEqual((int)SoundId.PuckSlide + 1, (int)SoundId.PuckKnock);
+            Assert.AreEqual((int)SoundId.PuckKnock + 1, (int)SoundId.GauntletHorn);
+            Assert.AreEqual((int)SoundId.GauntletHorn + 1, (int)SoundId.WindLoop);
         }
 
         // ------------------------------------------------------------------ the news -> sound table

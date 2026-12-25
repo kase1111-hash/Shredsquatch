@@ -3,6 +3,7 @@ using Shredsquatch.Audio.Synth;
 using Shredsquatch.Core;
 using Shredsquatch.Film;
 using Shredsquatch.Lake.Curling;
+using Shredsquatch.MiniGames;
 using Shredsquatch.Player;
 using Shredsquatch.Powerups;
 using Shredsquatch.Progression;
@@ -545,8 +546,8 @@ namespace Shredsquatch.Audio
                     audio.SetMusicDuck(_squashed ? 0f : (_falling ? FallMusicDuck : 1f));
                     break;
                 case GameState.Paused:
-                    // Nobody gives chase during a game of curling: the day has its music back, and the chase's rests
-                    if (gm.AtCurling)
+                    // Nobody gives chase during a game of curling or in the lodge: the day has its music back, and the chase's rests
+                    if (gm.AtGame != MiniGameKind.None)
                     {
                         _chaseMusic.Tick(Time.unscaledDeltaTime, false, float.MaxValue);
                         AskForMusic(audio, MusicChoice.ForRide(_day.Phase, _chaseMusic.On, _inLightShow));
