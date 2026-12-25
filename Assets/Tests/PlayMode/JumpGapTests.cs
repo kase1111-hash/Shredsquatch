@@ -92,6 +92,8 @@ namespace Shredsquatch.Tests.PlayMode
             MethodInfo generate = Private("GenerateChunk", typeof(Vector2Int)), carryOn = Private("JumpGaps_Continue");
             for (int row = first; row <= last; row++) generate.Invoke(_terrain, new object[] { new Vector2Int(column, row) });
             for (int i = 0; i < 60; i++) carryOn.Invoke(_terrain, null);
+            // Without the scene's prefab a chunk is on no layer of its own
+            foreach (TerrainChunk chunk in Object.FindObjectsByType<TerrainChunk>(FindObjectsInactive.Include, FindObjectsSortMode.None)) chunk.gameObject.layer = ParkFeatureBuilder.GroundLayer;
             Physics.SyncTransforms();
             yield return null;
         }

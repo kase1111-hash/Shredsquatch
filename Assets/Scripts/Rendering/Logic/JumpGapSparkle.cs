@@ -11,7 +11,7 @@ namespace Shredsquatch.Rendering
     public static class JumpGapSparkle
     {
         /// <summary>The stars of one take-off, and on a phone.</summary>
-        public const int Flecks = 7, LightFlecks = 5;
+        public const int Flecks = 12, LightFlecks = 9;
 
         /// <summary>The most one star takes: the blue round it, and itself.</summary>
         public const int Vertices = 8, Indices = 12;
@@ -23,10 +23,10 @@ namespace Shredsquatch.Rendering
         public const float SeenFrom = 96f, FullFrom = 74f, OutFrom = 7f, OutBy = 2.5f;
 
         /// <summary>One star is lit for this share of its round, which takes about so long (s), and stays under this height (m).</summary>
-        public const float LitShare = 0.5f, Round = 2.4f, Low = 0.12f, High = 0.85f;
+        public const float LitShare = 0.6f, Round = 2f, Low = 0.12f, High = 0.85f;
 
         /// <summary>A star is this large close by (half of it, m), and so much larger for every metre it is away: to the eye it stays the same small dot.</summary>
-        public const float Size = 0.13f, SizePerMetre = 0.0068f;
+        public const float Size = 0.16f, SizePerMetre = 0.009f;
 
         /// <summary>The fog between leaves this much of them, as far as it can be made up for.</summary>
         public const float FogShare = 0.75f;
@@ -90,8 +90,8 @@ namespace Shredsquatch.Rendering
                 float glow = MathF.Sin(MathF.PI * t);
                 glow *= glow * shown;
                 float half = size * (0.7f + 0.5f * Unit(dice >> 21));
-                if (!light) Sprite(mesh, in eye, at, half * 1.7f, 0f, SoftCell.Dot, patch.Plain ? PlainIce : Ice, (patch.Plain ? 0.35f : 0.8f) * glow, add, through);
-                Sprite(mesh, in eye, at, half * (light ? 1.4f : 1.55f) * (0.6f + 0.4f * glow), 0.5f * Unit(dice >> 4) - 0.25f, SoftCell.Glint, light && !patch.Plain ? PlainIce : White, glow, add, through);
+                if (!light) Sprite(mesh, in eye, at, half * 2.2f, 0f, SoftCell.Dot, patch.Plain ? PlainIce : Ice, (patch.Plain ? 0.35f : 1f) * glow, add, through);
+                Sprite(mesh, in eye, at, half * (light ? 1.4f : 1.55f) * (0.6f + 0.4f * glow), 0.5f * Unit(dice >> 4) - 0.25f, SoftCell.Glint, light && !patch.Plain ? Ice : White, glow, add, through);
             }
         }
 
