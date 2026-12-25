@@ -246,6 +246,17 @@ namespace Shredsquatch.Tests.PlayMode
             yield return Wait(30);
             Assert.AreEqual(0, Out().Count);
             Assert.AreEqual(YukigassenPhase.Off, _gauntlet.Sim.Phase);
+
+            // Empty, but no ghosts: whoever rides into a wall rides it down
+            YukigassenFort fort = _gauntlet.Sim.Layout.Fort[0];
+            for (float w = fort.W - 6f; w < fort.W + 6f; w += 20f / 60f)
+            {
+                Stand(fort.U, w);
+                yield return null;
+            }
+            Assert.IsTrue(_gauntlet.Sim.Broken[0]);
+            Assert.AreEqual(0, _gauntlet.Sim.Thrown);
+            Assert.AreEqual(YukigassenPhase.Off, _gauntlet.Sim.Phase);
         }
     }
 }

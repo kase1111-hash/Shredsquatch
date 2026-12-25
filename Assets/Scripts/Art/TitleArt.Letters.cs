@@ -107,10 +107,25 @@ namespace Shredsquatch.Art
         private static readonly float[] Lean = { -3f, 1.4f, -1.2f, 1.6f, -1.4f, 2.4f, 0f, 1.4f, -1.2f, 1.8f, -2.2f, 2.4f };
         private const float Gap = 12f;
 
+        // Letters that lean away from each other stand closer, or the word falls apart there
+        private static float Kern(char left, char right)
+        {
+            if (left == 'A' && right == 'T') return -24f;
+            if (left == 'U' && right == 'A') return -9f;
+            return 0f;
+        }
+
+        /// <summary>From where a letter of the word begins to where the next one does, or to the word's end.</summary>
+        private static float Step(int index)
+        {
+            float wide = Cut(Word[index]).Wide;
+            return index + 1 < Word.Length ? wide + Gap + Kern(Word[index], Word[index + 1]) : wide;
+        }
+
         private static float WordWide()
         {
-            float wide = Gap * (Word.Length - 1);
-            foreach (char letter in Word) wide += Cut(letter).Wide;
+            float wide = 0f;
+            for (int i = 0; i < Word.Length; i++) wide += Step(i);
             return wide;
         }
 

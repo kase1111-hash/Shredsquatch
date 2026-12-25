@@ -242,7 +242,8 @@ namespace Shredsquatch.Yukigassen
             }
             if (_layout == null || !Prepare()) return;
 
-            if (!_quiet && !_empty) Play(dt, now);
+            // With nobody there too: a wall is ridden down all the same
+            if (!_quiet) Play(dt, now);
             BringOut();
             ShowTeams(dt, now);
             if (_quiet) _field.HideBalls();

@@ -323,6 +323,8 @@ namespace Shredsquatch.UI
             if (layer == MiniLayer.Card) ShowMiniCard(view, session);
             else if (layer == MiniLayer.Game) ShowMiniPlay(view, session);
             else if (layer == MiniLayer.Count) view.SetText(MenuLayout.MiniCount, MiniGameText.Count(session.CountShown));
+            // One who left the pause after the last throw is here a frame before the director has counted the score
+            else if (layer == MiniLayer.End) view.SetActive(MenuLayout.MiniEndBest, director.NewBest);
             else if (layer == MiniLayer.Wait) view.SetText(MenuLayout.MiniWaitText, ControlScheme.Touch ? MiniGameText.LookedAway : MiniGameText.LookedAwayKeys);
         }
 

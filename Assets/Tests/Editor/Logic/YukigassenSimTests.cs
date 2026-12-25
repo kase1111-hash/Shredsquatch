@@ -482,6 +482,34 @@ namespace Shredsquatch.Tests.Editor
             Assert.AreEqual(0, sim.Score.Landed, "riding somebody's wall down is no hit");
         }
 
+        // As the forts stand in Avalanche: the game is left before it begins
+        [Test]
+        public void EveryWall_FallsWithNobodyBehindIt_AndNothingElseHappens()
+        {
+            for (int f = 0; f < YukigassenLayout.Forts; f++)
+            {
+                var sim = new YukigassenSim();
+                sim.Begin(new YukigassenLayout(42, 0, 0), Difficulty.Extreme, false);
+                sim.Leave();
+                var rider = new YukigassenRider { U = sim.Layout.Fort[f].U, W = -30f, VW = 25f, On = true, Vulnerable = true };
+                bool broke = false;
+                for (; rider.W < YukigassenLayout.Length + 10f; rider.W += 25f * Dt)
+                {
+                    sim.Step(Dt, rider, false, false);
+                    foreach (YukigassenBeat beat in sim.Beats)
+                    {
+                        Assert.AreEqual(YukigassenMoment.WallBroken, beat.Moment);
+                        broke |= beat.Who == f;
+                    }
+                    Assert.IsFalse(sim.Counts);
+                    Assert.AreEqual(0, sim.Escape);
+                }
+                Assert.IsTrue(broke, "fort " + f);
+                Assert.AreEqual(0, sim.Thrown);
+                Assert.AreEqual(YukigassenPhase.Off, sim.Phase);
+            }
+        }
+
         [Test]
         public void WhoeverRidesUnderTheIce_IsNoPartOfIt()
         {

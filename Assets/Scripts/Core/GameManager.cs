@@ -168,6 +168,9 @@ namespace Shredsquatch.Core
         private int _gameCycle, _gameLane;
         private bool _gamePaid;
 
+        // The heaviest fish before this game: one is kept as it is landed, so at the end the record is this game's already (g)
+        private int _fishToBeat;
+
         // The run's pace, kept in case it turns out the best one
         private readonly GhostRecorder _recorder = new GhostRecorder();
         private readonly GhostTape[] _bestTapes = new GhostTape[Difficulties.Order.Length];     // by Difficulty
@@ -368,6 +371,7 @@ namespace Shredsquatch.Core
             _gameCycle = cycle;
             _gameLane = lane;
             _gamePaid = false;
+            _fishToBeat = Progress.BestFishGrams;
             if (!another) PauseGame();
             return true;
         }
@@ -404,7 +408,6 @@ namespace Shredsquatch.Core
             if (AtGame == MiniGameKind.None || AtCurling || result.Kind != AtGame || _gamePaid) return false;
             _gamePaid = true;
 
-            int heaviest = Progress.BestFishGrams;
             NoteMiniGame(result);
             bool won = result.Outcome == MiniGameOutcome.Won;
             GameVisit.Note(AtGame, _gameCycle, _gameLane, won);
@@ -415,7 +418,7 @@ namespace Shredsquatch.Core
             SafeExecution.TryInvoke(OnMiniGameFinished, result, "OnMiniGameFinished");
             KeepRun();
             if (best) SaveRecord();
-            return best || Progress.BestFishGrams > heaviest;
+            return best || (AtGame == MiniGameKind.IceFishing && Progress.BestFishGrams > _fishToBeat);
         }
 
         // A record is the player's from this moment, however the run ends

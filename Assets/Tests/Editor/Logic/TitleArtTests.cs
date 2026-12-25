@@ -88,6 +88,41 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
+        public void NoLetterStandsApart_AndNoneOverItsNeighbour()
+        {
+            // The rim has the outside of each letter in the order of the word, and the holes in it after it
+            var letters = new List<float[]>();
+            foreach (float[] line in TitleArt.Layers().First(l => l.Name == "rim").Lines)
+            {
+                if (letters.Count == 0 || Reach(line, 1) > Reach(letters[letters.Count - 1], 1)) letters.Add(line);
+            }
+            Assert.AreEqual(TitleArt.Word.Length, letters.Count);
+
+            for (int i = 0; i + 1 < letters.Count; i++)
+            {
+                // Where the two come nearest to each other, band by band down the picture
+                float nearest = float.MaxValue;
+                for (int y = 0; y < TitleArt.Height; y += Band) nearest = Math.Min(nearest, -Reach(letters[i + 1], -1, y) - Reach(letters[i], 1, y));
+                string pair = TitleArt.Word.Substring(i, 2);
+                Assert.Less(nearest, 14f, pair + " fall apart");
+                Assert.Greater(nearest, -14f, pair + " are grown into each other");
+            }
+        }
+
+        private const int Band = 16;
+
+        /// <summary>How far a line goes to the right (side 1) or to the left (-1), in all or in one band; next to nothing where it is not.</summary>
+        private static float Reach(float[] line, int side, int from = -1)
+        {
+            float far = -1e6f;
+            for (int i = 0; i < line.Length; i += 2)
+            {
+                if (from < 0 || (line[i + 1] >= from && line[i + 1] < from + Band)) far = Math.Max(far, side * line[i]);
+            }
+            return far;
+        }
+
+        [Test]
         public void TheHollowsStayOpen()
         {
             // The middle of the D and of the R's head, in shares of the picture's width and height
@@ -97,8 +132,8 @@ namespace Shredsquatch.Tests.Editor
             for (int i = 3; i < pixels.Length; i += 4)
             {
                 int x = i / 4 % width, y = i / 4 / width;
-                bool d = x > 364 && x < 377 && y > 57 && y < 76;
-                bool r = x > 206 && x < 218 && y > 53 && y < 60;
+                bool d = x > 374 && x < 387 && y > 55 && y < 75;
+                bool r = x > 211 && x < 223 && y > 51 && y < 59;
                 if (!d && !r) continue;
                 Assert.Less(pixels[i], 160, $"{x}, {y}");     // the shadow may fall there
                 open++;

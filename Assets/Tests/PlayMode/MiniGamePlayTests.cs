@@ -299,6 +299,22 @@ namespace Shredsquatch.Tests.PlayMode
             Assert.IsFalse(_manager.GameVisit.MayPlay(MiniGameKind.Darts, _place.Cycle, _place.Lane));
         }
 
+        [UnityTest]
+        public IEnumerator LeavingThePauseAfterTheLastDart_StillSaysItIsTheBestYet()
+        {
+            yield return Ride(0f);
+            yield return Until(() => _director.IsPlaying);
+            _manager.Progress.BestDarts = 0;
+            yield return PressPlay();
+            FastForward(toTheEnd: true);
+            Assert.Greater(_director.Session.Game.Result.Score, 0);
+
+            yield return Tap(_keyboard.escapeKey);
+            Assert.AreEqual(MiniGamePhase.Result, _director.Session.Phase, "well before the pause was over");
+            Assert.IsTrue(IsUp(MenuLayout.MiniDone));
+            Assert.IsTrue(IsUp(MenuLayout.MiniEndBest));
+        }
+
         #endregion
 
         #region Building

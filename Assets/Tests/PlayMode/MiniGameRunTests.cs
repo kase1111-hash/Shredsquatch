@@ -144,6 +144,30 @@ namespace Shredsquatch.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator ARecordFish_IsTheBestYet_ThoughItWasKeptAsItWasLanded()
+        {
+            MiniGameResult Fish(int grams) => new MiniGameResult { Kind = MiniGameKind.IceFishing, Outcome = MiniGameOutcome.Won, Score = grams, BestGrams = grams, BestKind = 2 };
+
+            Assert.IsTrue(_manager.StartMiniGame(MiniGameKind.IceFishing, 0, 0));
+            _manager.NoteMiniGame(Fish(3000));
+            Assert.IsTrue(_manager.FinishMiniGame(Fish(3000)), "the first");
+            _manager.ResumeGame();
+
+            Assert.IsTrue(_manager.StartMiniGame(MiniGameKind.IceFishing, 1, 0), "the next lake");
+            _manager.NoteMiniGame(Fish(2000));
+            Assert.IsFalse(_manager.FinishMiniGame(Fish(2000)), "a smaller one");
+            _manager.ResumeGame();
+
+            Assert.IsTrue(_manager.StartMiniGame(MiniGameKind.IceFishing, 2, 0));
+            _manager.NoteMiniGame(Fish(1000));
+            _manager.NoteMiniGame(Fish(4000));
+            Assert.IsTrue(_manager.FinishMiniGame(Fish(4000)), "the heaviest yet");
+            Assert.AreEqual(4000, _manager.Progress.BestFishGrams);
+            _manager.ResumeGame();
+            yield return null;
+        }
+
+        [UnityTest]
         public IEnumerator AGauntlet_PaysOnceToARiver_WhileItIsRidden()
         {
             long river = YukigassenPay.River(0, 0);

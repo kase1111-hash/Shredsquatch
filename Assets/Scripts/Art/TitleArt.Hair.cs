@@ -88,7 +88,7 @@ namespace Shredsquatch.Art
                     if (!hole || Word[i] == 'D') Settle(body[k], hole, ref random, snow, snowShade, snowRim, chill);
                 }
                 Comb(body, 1f, ref random, roots, shine);
-                x += (glyph.Wide + Gap) * unit;
+                x += Step(i) * unit;
             }
 
             var layers = new List<Layer> { shadow, rim, hair, roots, shine, chill, snowRim, snowShade, snow };
@@ -307,7 +307,7 @@ namespace Shredsquatch.Art
         {
             int q = Word.IndexOf('Q');
             float x = SideRoom;
-            for (int i = 0; i < q; i++) x += (Cut(Word[i]).Wide + Gap) * unit;
+            for (int i = 0; i < q; i++) x += Step(i) * unit;
             Glyph glyph = Cut('Q');
 
             // The hollow goes under the hair, which hangs into it
