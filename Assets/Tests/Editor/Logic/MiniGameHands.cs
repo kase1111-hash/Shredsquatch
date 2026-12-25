@@ -110,7 +110,7 @@ namespace Shredsquatch.Tests
 
         #region Toasting
 
-        private float _near, _dodge, _pause, _sure;
+        private float _near, _dodge, _pause, _sure, _way;
         private ToastPhase _toast = ToastPhase.Over;
 
         /// <summary>One game of toasting to its end.</summary>
@@ -128,14 +128,16 @@ namespace Shredsquatch.Tests
             var input = new MiniGameInput();
             bool began = game.Phase != _toast;
             _toast = game.Phase;
-            float hot = Late(game.Hot, Of(0.42f, 0.28f, 0.16f));
+            // How far the needle is from the middle of the green, in halves of the green
+            float from = game.GreenFrom, to = game.GreenTo;
+            float off = Late((game.Near - 0.5f * (from + to)) / (0.5f * (to - from)), Of(0.42f, 0.28f, 0.16f));
             if (game.Phase != ToastPhase.Toast) return input;
 
-            ToastLevel level = game.Level;
             if (began)
             {
-                // Where on the bar each takes the right heat to be, and how soon it looks done to them
-                _near = 0.5f * (level.GreenFrom + level.GreenTo) + About(0f, Of(0.13f, 0.07f, 0.02f));
+                // Where in the green each likes to be, and how soon it looks done to them
+                _near = About(0f, Of(0.7f, 0.4f, 0.1f));
+                _way = 0f;
                 _sure = About(Of(0.9f, 0.4f, 0.2f), Of(0.9f, 0.4f, 0.1f));
                 _dodge = _pause = 0f;
             }
@@ -149,7 +151,7 @@ namespace Shredsquatch.Tests
             }
             _next = About(Of(0.9f, 0.6f, 0.4f), 0.2f);
 
-            // Back a little when the fire crackles: who hears it
+            // To the green's near side when the fire crackles: who sees it draw in
             if (game.Crackle > 0f && _dodge == 0f) _dodge = Chance(Of(0.35f, 0.70f, 0.97f)) ? 1f : -1f;
             if (game.Crackle <= 0f && game.Flare < 0.2f) _dodge = 0f;
             bool back = _dodge > 0f && (game.Crackle > Of(0.7f, 0.5f, 0.4f) || game.Flare > 0.2f);
@@ -162,13 +164,80 @@ namespace Shredsquatch.Tests
                 return input;
             }
 
-            // The stick after the bar, a tap at a time, and turned on and on with a stop now and then
-            float off = hot - (back ? 0.72f * level.GreenFrom : _near), loose = Of(0.09f, 0.055f, 0.03f);
-            if (Math.Abs(off) > loose) input.Y = -Math.Sign(off) * Math.Min(1f, Math.Abs(off) * Of(1.5f, 2.4f, 4f));
+            // A key held till it looks right again, and turned on and on with a stop now and then
+            off -= back ? -0.6f : _near;
+            if (Math.Abs(off) > Of(0.9f, 0.6f, 0.4f)) _way = -Math.Sign(off);
+            else if (off * _way >= 0f || Math.Abs(off) < 0.2f) _way = 0f;
+            input.X = _way;
             _pause -= Frame;
             if (_pause < -About(1.6f, 0.8f)) _pause = About(Of(1.2f, 0.6f, 0.25f), Of(1.2f, 0.5f, 0.2f));
             input.Button = _pause <= 0f;
             return input;
+        }
+
+        /// <summary>
+        /// Somebody at the keys, all or nothing, who sees the bar and reads the line a third of a second late: a key is held (or tapped)
+        /// till the needle is in the green, and the button is another matter.
+        /// </summary>
+        public enum Turns
+        {
+            /// <summary>Has understood it: turns all the time.</summary>
+            Always,
+            /// <summary>Turns while the line says so, to the letter: lets go when it speaks of something else.</summary>
+            WhenTold,
+            /// <summary>Turns once told to, but does one thing at a time: not while going nearer or back.</summary>
+            BetweenMoves,
+            Never
+        }
+
+        public static ToastGame ToastOnKeys(Difficulty difficulty, Turns turns, bool taps, int seed, Action<ToastGame, MiniGameView> look = null)
+        {
+            var game = new ToastGame();
+            game.Begin(difficulty, seed);
+            var hand = new Hand(Fair, seed);
+            int late = (int)((0.25f + 0.10f * hand._random.Next()) / Frame), reads = late + (int)(0.25f / Frame);
+            var seen = new MiniGameView[64];
+            float key = 0f, down = 0f, rest = 0f;
+            bool told = false;
+            for (int i = 0; i < 60 * 120 && !game.Over; i++)
+            {
+                var view = new MiniGameView();
+                game.Tell(ref view);
+                look?.Invoke(game, view);
+                seen[i & 63] = view;
+                MiniGameView bar = seen[Math.Max(0, i - late) & 63];
+                string line = seen[Math.Max(0, i - reads) & 63].Headline;
+                var input = new MiniGameInput();
+                if (game.Phase == ToastPhase.Toast && line == ToastText.Burns)
+                {
+                    input.Button = i / 12 % 2 == 0;
+                    input.X = -1f;
+                }
+                else if (game.Phase == ToastPhase.Toast && game.AllGolden && (line == ToastText.PullOut || line == ToastText.Finished))
+                {
+                    input.X = -1f;
+                }
+                else if (game.Phase == ToastPhase.Toast)
+                {
+                    float way = !bar.HasBar ? 0f : bar.Bar < bar.GreenFrom ? 1f : bar.Bar > bar.GreenTo ? -1f : 0f;
+                    if (!taps) input.X = way;
+                    else if (down > 0f) input.X = key;
+                    else if (rest <= 0f && way != 0f)
+                    {
+                        input.X = key = way;
+                        down = hand.About(0.14f, 0.06f);
+                        rest = hand.About(0.16f, 0.06f);
+                    }
+                    if (down > 0f) down -= Frame;
+                    else rest -= Frame;
+
+                    bool now = line == ToastText.HoldTheButton || line == ToastText.JustRight;
+                    told |= now;
+                    input.Button = turns == Turns.Always || turns == Turns.WhenTold && now || turns == Turns.BetweenMoves && told && input.X == 0f;
+                }
+                game.Step(Frame, input);
+            }
+            return game;
         }
 
         #endregion

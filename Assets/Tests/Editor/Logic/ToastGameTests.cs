@@ -12,6 +12,15 @@ namespace Shredsquatch.Tests.Editor
         private const float Frame = 1f / 60f;
         private static readonly MiniGameInput Held = new MiniGameInput { Button = true };
 
+        private static readonly Difficulty[] Difficulties = { Difficulty.Easy, Difficulty.Normal, Difficulty.Hard, Difficulty.Extreme };
+
+        private static MiniGameView View(ToastGame game)
+        {
+            var view = new MiniGameView();
+            game.Tell(ref view);
+            return view;
+        }
+
         private static ToastGame New(int seed = 1, Difficulty difficulty = Difficulty.Normal)
         {
             var game = new ToastGame();
@@ -51,7 +60,7 @@ namespace Shredsquatch.Tests.Editor
                 // From where it starts, all the way back and then in so far
                 for (float t = 0f; t < 1f; t += Frame) game.Step(Frame, new MiniGameInput { Y = -0.5f });
                 if (game.Phase != ToastPhase.Toast) Assert.Fail("a raw one does not come off by itself");
-                for (int i = 0; i < 200 && game.Near < up; i++) game.Step(Frame, new MiniGameInput { Y = 1f });
+                for (int i = 0; i < 400 && game.Near < up; i++) game.Step(Frame, new MiniGameInput { Y = 1f });
                 Run(game, 1.5f);
                 float now = Most(game, 0);
                 if (up == 0f) Assert.Less(now, 0.02f);
@@ -110,7 +119,7 @@ namespace Shredsquatch.Tests.Editor
                     }
                     was = flares1;
                 }
-                Assert.GreaterOrEqual(flares, 4);
+                Assert.GreaterOrEqual(flares, 3);
             }
         }
 
@@ -133,30 +142,100 @@ namespace Shredsquatch.Tests.Editor
         }
 
         [Test]
-        public void GoldenAllRound_IsAHundred_AndTheBarIsGreenJustThere()
+        public void GoldenAllRound_IsAHundred()
         {
-            foreach (Difficulty difficulty in new[] { Difficulty.Easy, Difficulty.Normal, Difficulty.Hard, Difficulty.Extreme })
+            foreach (Difficulty difficulty in Difficulties)
             {
                 ToastLevel level = ToastLevel.For(difficulty);
                 Assert.Less(level.GoldFrom, level.GoldTo);
                 Assert.Less(level.GoldTo, ToastGame.BurnsAt - 0.2f, "golden is a good way from burning");
                 Assert.Less(level.Target, 3 * 90, "three good ones will do");
-                ToastGame game = New(1, difficulty);
-                var view = new MiniGameView();
-                game.Tell(ref view);
-                Assert.IsTrue(view.HasBar);
-                Assert.AreEqual(level.GreenFrom / ToastGame.BarTo, view.GreenFrom, 1e-5f);
-                Assert.AreEqual(level.GreenTo / ToastGame.BarTo, view.GreenTo, 1e-5f);
             }
         }
 
-        // The stick wherever it takes to have the heat just so
+        [Test]
+        public void TheNeedle_IsTheHand_AndTheGreen_IsTheFire()
+        {
+            foreach (Difficulty difficulty in Difficulties)
+            {
+                ToastGame game = New(1, difficulty);
+                for (int i = 0; i < 60; i++) game.Step(Frame, new MiniGameInput { X = 1f });
+                float at = game.Near, from = 1f, to = 0f, last = View(game).GreenFrom;
+                bool inTheGreen = false, out_ = false;
+                while (game.Phase == ToastPhase.Toast)
+                {
+                    game.Step(Frame, default);
+                    if (game.Phase != ToastPhase.Toast) break;
+                    MiniGameView view = View(game);
+                    Assert.IsTrue(view.HasBar);
+                    Assert.AreEqual(at, view.Bar, 1e-6f, "nobody touches it, and it stays");
+                    Assert.That(view.GreenFrom, Is.InRange(ToastGame.Safe, view.GreenTo - 0.07f), "wide enough to be seen");
+                    Assert.LessOrEqual(view.GreenTo, 1f);
+                    Assert.AreEqual(last, view.GreenFrom, 0.02f, "it glides");
+                    if (!OnTheEdge(view)) Assert.AreEqual(view.Bar > view.GreenFrom && view.Bar < view.GreenTo, game.InGreen, "in the green is just right");
+                    last = view.GreenFrom;
+                    from = Math.Min(from, view.GreenFrom);
+                    to = Math.Max(to, view.GreenFrom);
+                    inTheGreen |= game.InGreen;
+                    out_ |= !game.InGreen;
+                }
+                Assert.Greater(to - from, 0.05f, difficulty + ": the green goes with the fire");
+                Assert.IsTrue(inTheGreen && out_ || difficulty == Difficulty.Easy, difficulty.ToString());
+            }
+        }
+
+        private static bool OnTheEdge(in MiniGameView view) => Math.Abs(view.Bar - view.GreenFrom) < 2e-4f || Math.Abs(view.Bar - view.GreenTo) < 2e-4f;
+
+        [Test]
+        public void RightAndUp_AreNearer_LeftAndDown_FurtherBack_WhicheverHandDoesIt()
+        {
+            MiniGameInput[] nearer =
+            {
+                new MiniGameInput { X = 1f }, new MiniGameInput { Y = 1f }, new MiniGameInput { X = 1f, Y = 1f }, new MiniGameInput { DragX = 0.002f }, new MiniGameInput { DragY = 0.002f }
+            };
+            foreach (MiniGameInput push in nearer)
+            {
+                ToastGame game = New();
+                Run(game, 0.5f, push);
+                float near = game.Near;
+                Assert.Greater(near, 0.25f);
+                Run(game, 0.3f, new MiniGameInput { X = -push.X, Y = -push.Y, DragX = -push.DragX, DragY = -push.DragY });
+                Assert.Less(game.Near, near - 0.03f);
+            }
+            ToastGame x = New(), y = New(), both = New();
+            Run(x, 0.5f, new MiniGameInput { X = 1f });
+            Run(y, 0.5f, new MiniGameInput { Y = 1f });
+            Run(both, 0.5f, new MiniGameInput { X = 1f, Y = 1f });
+            Assert.AreEqual(x.Near, y.Near, 1e-6f);
+            Assert.AreEqual(x.Near, both.Near, 1e-6f, "both at once are no quicker");
+        }
+
+        [Test]
+        public void ATap_IsASmallStep_AndAPush_NeverBolts()
+        {
+            ToastGame game = New();
+            float near = game.Near;
+            Run(game, 0.09f, new MiniGameInput { X = 1f });
+            Assert.That(game.Near - near, Is.InRange(0.01f, 0.035f), "a fifth of the narrowest green");
+
+            float last = game.Near;
+            for (int i = 0; i < 90; i++)
+            {
+                game.Step(Frame, new MiniGameInput { X = 1f });
+                Assert.LessOrEqual((game.Near - last) / Frame, 0.45f, "of the bar in a second");
+                last = game.Near;
+            }
+            Run(game, 0.3f);
+            Assert.AreEqual(last, game.Near, 1e-6f, "let go, it stands");
+        }
+
+        // The stick wherever it takes to have the heat just so, till it is golden all round: a step back from there takes it home
         private static void Keep(ToastGame game, float hot, float seconds, bool turn)
         {
-            for (float t = 0f; t < seconds && game.Phase == ToastPhase.Toast; t += Frame)
+            for (float t = 0f; t < seconds && game.Phase == ToastPhase.Toast && !game.AllGolden; t += Frame)
             {
                 float off = hot - game.Hot;
-                game.Step(Frame, new MiniGameInput { Button = turn, DragY = Math.Clamp(off * 0.25f, -0.03f, 0.03f) });
+                game.Step(Frame, new MiniGameInput { Button = turn, DragY = Math.Clamp(off * 0.35f, -0.05f, 0.05f) });
                 if (t < 1f) continue;
                 Assert.AreEqual(hot, game.Hot, 0.06f, "the stick can follow the fire");
             }
@@ -165,7 +244,7 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void KeptInTheGreen_ItNeverBurns_HoweverLong()
         {
-            foreach (Difficulty difficulty in new[] { Difficulty.Easy, Difficulty.Normal, Difficulty.Hard, Difficulty.Extreme })
+            foreach (Difficulty difficulty in Difficulties)
             {
                 foreach (float share in new[] { 0f, 0.5f, 1f })
                 {
@@ -185,7 +264,7 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void KeptInTheGreen_AndTurned_ThereIsTimeForThree()
         {
-            foreach (Difficulty difficulty in new[] { Difficulty.Easy, Difficulty.Normal, Difficulty.Hard, Difficulty.Extreme })
+            foreach (Difficulty difficulty in Difficulties)
             {
                 ToastGame game = New(3, difficulty);
                 Keep(game, 0.5f * (game.Level.GreenFrom + game.Level.GreenTo), 0.31f * ToastGame.PlaySeconds, true);
@@ -197,7 +276,7 @@ namespace Shredsquatch.Tests.Editor
         [Test]
         public void BelowTheGreen_ItStaysPale_AndAboveIt_ItGoesDark()
         {
-            foreach (Difficulty difficulty in new[] { Difficulty.Easy, Difficulty.Normal, Difficulty.Hard, Difficulty.Extreme })
+            foreach (Difficulty difficulty in Difficulties)
             {
                 var game = new ToastGameAt(difficulty);
                 ToastLevel level = ToastLevel.For(difficulty);
@@ -215,39 +294,182 @@ namespace Shredsquatch.Tests.Editor
             }
         }
 
-        private static string Says(ToastGame game)
+        private static string Says(ToastGame game) => View(game).Headline;
+
+        [Test]
+        public void WhatItSays_IsOneThingAtATime_InOrder()
         {
-            var view = new MiniGameView();
-            game.Tell(ref view);
-            return view.Headline;
+            ToastGame game = new ToastGame();
+            game.Begin(Difficulty.Easy, 3);
+            game.Step(Frame, default);
+            Assert.AreEqual(ToastText.HoldTheButton, Says(game), "the first thing there is to do, and it can be done at once");
+            Assert.AreEqual(ToastText.HoldTheKey, View(game).HeadlineKeys);
+            Assert.AreEqual(MiniGameButton.Wanted, View(game).ButtonLit);
+            Run(game, 1.5f);
+            Assert.AreEqual(ToastText.HoldTheButton, Says(game), "too far back, but one thing at a time");
+            Assert.AreEqual(1, View(game).Lean, "the arrow says the rest");
+
+            Run(game, 0.8f, Held);
+            Assert.AreEqual(ToastText.Nearer, Says(game));
+            Assert.IsNull(View(game).HeadlineKeys);
+            Assert.AreEqual(MiniGameButton.Held, View(game).ButtonLit);
+
+            var middle = new MiniGameInput { Button = true };
+            for (int i = 0; i < 60; i++)
+            {
+                middle.X = game.Near < 0.5f * (game.GreenFrom + game.GreenTo) ? 1f : 0f;
+                game.Step(Frame, middle);
+            }
+            Run(game, 0.8f, Held);
+            Assert.AreEqual(ToastText.JustRight, Says(game));
+            Assert.AreEqual(0, View(game).Lean);
+
+            Run(game, 0.9f, new MiniGameInput { X = 1f, Button = true });
+            Assert.AreEqual(ToastText.Back, Says(game));
+            Assert.AreEqual(-1, View(game).Lean);
+            Run(game, 1f);
+            Assert.AreEqual(ToastText.HoldTheButton, Says(game), "let go of, and the turning comes first again");
+
+            game = New(3);
+            Keep(game, 0.5f * (game.Level.GreenFrom + game.Level.GreenTo), 13f, true);
+            Assert.IsTrue(game.AllGolden);
+            Assert.AreEqual(ToastText.PullOut, Says(game));
+            Assert.AreEqual(-1, View(game).Lean);
+            Assert.AreEqual(MiniGameButton.Idle, View(game).ButtonLit);
         }
 
         [Test]
-        public void WhatItSays_NeverLeadsOutOfTheGreen()
+        public void WhatItSays_StandsStill_AndIsTrue()
         {
-            foreach (Difficulty difficulty in new[] { Difficulty.Easy, Difficulty.Normal, Difficulty.Hard, Difficulty.Extreme })
+            foreach (Difficulty difficulty in Difficulties)
             {
-                for (int seed = 1; seed <= 6; seed++)
+                foreach (Hand.Turns turns in new[] { Hand.Turns.Always, Hand.Turns.WhenTold, Hand.Turns.BetweenMoves })
                 {
-                    ToastGame game = New(seed, difficulty);
-                    for (int i = 0; i < 60 * 40 && !game.Over; i++)
+                    for (int seed = 1; seed <= 12; seed++)
                     {
-                        // In and out of the fire all the time
-                        game.Step(Frame, new MiniGameInput { Y = MathF.Sin(i * 0.021f) * 0.5f, Button = i % 90 < 45 });
-                        if (game.Phase != ToastPhase.Toast || game.Burning || game.AllGolden) continue;
-                        string says = Says(game);
-                        bool back = says == ToastText.Hot || says == ToastText.TooHot, on = says == ToastText.Closer;
-                        Assert.AreEqual(game.Hot > game.Level.GreenTo, back, says);
-                        Assert.AreEqual(game.Hot < game.Level.GreenFrom, on, says);
+                        string line = null;
+                        float stands = 0f, still = 0f, turned = 0f, off = 0f;
+                        bool toasting = false;
+                        Hand.ToastOnKeys(difficulty, turns, seed % 2 == 0, seed, (game, view) =>
+                        {
+                            bool now = game.Phase == ToastPhase.Toast;
+                            if (now && toasting && view.Headline != line && line != ToastText.Burns && view.Headline != ToastText.Burns)
+                                Assert.GreaterOrEqual(stands, 0.6f, line + " > " + view.Headline);
+                            stands = view.Headline == line ? stands + Frame : 0f;
+                            line = view.Headline;
+                            toasting = now || game.Phase == ToastPhase.Skewer && toasting;
+                            if (!now)
+                            {
+                                still = turned = off = 0f;
+                                return;
+                            }
+                            still = game.Turning ? 0f : still + Frame;
+                            turned = game.Turning ? turned + Frame : 0f;
+                            off = game.InGreen ? 0f : off + Frame;
+                            // A line may be a moment late, for it has to stand; never longer
+                            if (line == ToastText.JustRight)
+                            {
+                                Assert.Less(still, 0.95f, "never that it turns when it does not");
+                                Assert.Less(off, 0.95f);
+                            }
+                            if (line == ToastText.HoldTheButton) Assert.Less(turned, 0.95f, "nor to begin what is being done");
+                            Assert.IsFalse(view.Lean < 0 && !game.AllGolden && game.Hot < game.Level.GreenFrom || view.Lean > 0 && game.Hot > game.Level.GreenTo, "the arrows never lead out of the green");
+                        });
                     }
                 }
             }
         }
 
         [Test]
+        public void TheMarks_GoRoundWithTheStick_AndTellHowGoldenItIs()
+        {
+            ToastGame game = New(3);
+            MiniGameView view = View(game);
+            for (int i = 0; i < ToastGame.Sides; i++) Assert.AreEqual(MiniGamePip.Pale, view.Pip(i));
+            Assert.AreEqual(0, view.PipNow);
+
+            // The next one comes to the fire, and the next: from the left to the right
+            int at = 0;
+            for (int i = 0; i < 60 * 4; i++)
+            {
+                game.Step(Frame, Held);
+                int now = View(game).PipNow;
+                if (now == at) continue;
+                Assert.AreEqual((at + 1) % ToastGame.Sides, now);
+                at = now;
+            }
+            Assert.GreaterOrEqual(game.Angle, 0f);
+
+            // Held still where it is right, just that one becomes golden
+            game = New(3);
+            Keep(game, 0.5f * (game.Level.GreenFrom + game.Level.GreenTo), 6f, false);
+            view = View(game);
+            Assert.AreEqual(MiniGamePip.Golden, view.Pip(view.PipNow));
+            Assert.AreEqual(MiniGamePip.Pale, view.Pip((view.PipNow + 4) % ToastGame.Sides));
+
+            // All of them golden is all golden, and no sooner
+            game = New(3);
+            for (int i = 0; i < 60 * 14 && !game.AllGolden; i++)
+            {
+                bool all = true;
+                view = View(game);
+                for (int k = 0; k < ToastGame.Sides; k++) all &= view.Pip(k) == MiniGamePip.Golden;
+                Assert.IsFalse(all);
+                Keep(game, 0.5f * (game.Level.GreenFrom + game.Level.GreenTo), Frame, true);
+            }
+            view = View(game);
+            for (int k = 0; k < ToastGame.Sides; k++) Assert.AreEqual(MiniGamePip.Golden, view.Pip(k));
+            Assert.GreaterOrEqual(game.Worth(0, out _), 95, "who is told it is golden gets what golden is worth");
+
+            // In the flames they go dark
+            game = New(3);
+            for (int i = 0; i < 60 * 20 && !game.Burning; i++) game.Step(Frame, new MiniGameInput { X = 1f });
+            view = View(game);
+            Assert.AreEqual(MiniGamePip.Dark, view.Pip(view.PipNow));
+        }
+
+        [Test]
+        public void AllGolden_AShortPull_BringsItHome_AndAPaleOne_StaysWhereItIsPulled()
+        {
+            foreach (MiniGameInput pull in new[] { new MiniGameInput { X = -1f }, new MiniGameInput { Y = -1f }, new MiniGameInput { DragX = -0.004f } })
+            {
+                ToastGame game = New(3);
+                Run(game, 1f, new MiniGameInput { X = 1f });
+                float near = game.Near;
+                Run(game, 0.25f, pull);
+                Run(game, 1f);
+                Assert.AreEqual(ToastPhase.Toast, game.Phase);
+                Assert.Greater(game.Near, near - 0.2f, "a raw one waits");
+
+                Keep(game, 0.5f * (game.Level.GreenFrom + game.Level.GreenTo), 13f, true);
+                Assert.IsTrue(game.AllGolden);
+                Assert.AreEqual(ToastPhase.Toast, game.Phase);
+                Run(game, 0.25f, pull);
+                Run(game, 0.7f);
+                Assert.AreEqual(ToastPhase.Away, game.Phase, "home by itself");
+                Assert.GreaterOrEqual(game.Points(0), 95);
+            }
+        }
+
+        [Test]
+        public void AButton_HeldFromBeforeTheGame_TurnsItAfterAMoment_AndBlowsNothingOut()
+        {
+            var game = new ToastGame();
+            game.Begin(Difficulty.Normal, 1);
+            Run(game, 0.3f, new MiniGameInput { HeldOver = true });
+            Assert.IsFalse(game.Turning);
+            Run(game, 1f, new MiniGameInput { HeldOver = true });
+            Assert.IsTrue(game.Turning, "nobody is told to hold what is being held");
+            for (int i = 0; i < 60 * 20 && !game.Burning; i++) game.Step(Frame, new MiniGameInput { X = 1f, HeldOver = true });
+            Assert.IsTrue(game.Burning);
+            Run(game, 0.5f, new MiniGameInput { HeldOver = true });
+            Assert.IsTrue(game.Burning, "that wants a press");
+        }
+
+        [Test]
         public void ABurntOne_DoesNotCatchFireAgain_AtTheEdgeOfTheGreen_AndIsNotCalledGolden()
         {
-            foreach (Difficulty difficulty in new[] { Difficulty.Easy, Difficulty.Normal, Difficulty.Hard, Difficulty.Extreme })
+            foreach (Difficulty difficulty in Difficulties)
             {
                 ToastGame game = New(2, difficulty);
                 for (int i = 0; i < 60 * 20 && !game.Burning; i++) game.Step(Frame, new MiniGameInput { Y = 1f });
@@ -261,53 +483,67 @@ namespace Shredsquatch.Tests.Editor
                     if (i > 60) Assert.IsFalse(game.Burning, difficulty.ToString());
                 }
                 for (int i = 0; i < 60; i++) game.Step(Frame, new MiniGameInput { DragY = Math.Clamp((0.5f * (game.Level.GreenFrom + game.Level.GreenTo) - game.Hot) * 0.25f, -0.03f, 0.03f) });
-                string says = Says(game);
-                Assert.IsFalse(says == ToastText.Turn || says == ToastText.PullOut, says);
+                Assert.AreNotEqual(ToastText.PullOut, Says(game));
+                Assert.AreEqual(MiniGamePip.Dark, View(game).Pip(0));
             }
         }
 
-        // Somebody at the keys: all or nothing, and late by a fifth of a second
-        private static float InTheGreenOnKeys(Difficulty difficulty, out int won)
+        // The share of games won by somebody at the keys, and of the time the needle was in the green once it had been there
+        private static float OnKeys(Difficulty difficulty, Hand.Turns turns, bool taps, out float green)
         {
-            float green = 0f, all = 0f;
-            won = 0;
-            for (int seed = 1; seed <= 30; seed++)
+            const int games = 100;
+            int won = 0, all = 0, right = 0;
+            for (int seed = 1; seed <= games; seed++)
             {
-                ToastGame game = New(seed, difficulty);
-                var hand = new Hand(Hand.Fair, seed);
-                float y = 0f, middle = 0.5f * (game.Level.GreenFrom + game.Level.GreenTo), loose = 0.3f * (game.Level.GreenTo - game.Level.GreenFrom), golden = 0f;
                 bool there = false;
-                while (!game.Over)
+                ToastGame game = Hand.ToastOnKeys(difficulty, turns, taps, seed * 7919, (g, view) =>
                 {
-                    float hot = hand.Late(game.Hot, 0.2f);
-                    if (game.Phase != ToastPhase.Toast) there = false;
-                    golden = game.Phase == ToastPhase.Toast && game.AllGolden ? golden + Frame : 0f;
-                    y = golden > 0.3f ? -1f : hot < middle - loose ? 1f : hot > middle + loose ? -1f : 0f;
-                    game.Step(Frame, new MiniGameInput { Y = y, Button = true });
-                    if (game.Phase != ToastPhase.Toast || golden > 0f) continue;
-                    there |= game.Hot > game.Level.GreenFrom;
-                    if (!there) continue;
-                    all += Frame;
-                    if (game.Hot >= game.Level.GreenFrom && game.Hot <= game.Level.GreenTo) green += Frame;
-                }
+                    if (g.Phase != ToastPhase.Toast) there = false;
+                    else if (!g.AllGolden && (there |= g.InGreen))
+                    {
+                        all++;
+                        if (g.InGreen) right++;
+                    }
+                });
+                Assert.IsTrue(game.Over);
                 if (game.Result.Outcome == MiniGameOutcome.Won) won++;
             }
-            return green / all;
+            green = right / (float)all;
+            return won / (float)games;
         }
 
         [Test]
-        public void OnKeys_TheBarCanBeKeptInTheGreen()
+        public void WhoTurnsWhenTold_CanWinIt_AndWhoNeverTurns_NeverDoes()
         {
-            var least = new[] { (Difficulty.Easy, 0.9f), (Difficulty.Normal, 0.75f), (Difficulty.Hard, 0.55f), (Difficulty.Extreme, 0.4f) };
-            string told = string.Empty;
-            foreach ((Difficulty difficulty, float share) in least) told += $"{difficulty} {InTheGreenOnKeys(difficulty, out int won):0.00}, {won} of 30 won; ";
-            foreach ((Difficulty difficulty, float share) in least) Assert.Greater(InTheGreenOnKeys(difficulty, out int _), share, told);
+            // Of the two ways of doing as one is told and the two of working a key; and the least share of the time in the green
+            var fair = new[] { (0.95f, 1f, 0.75f), (0.85f, 1f, 0.70f), (0.60f, 0.88f, 0.62f), (0.30f, 0.60f, 0.52f) };
+            for (int d = 0; d < Difficulties.Length; d++)
+            {
+                float told = 0f, always = 0f, least = 1f;
+                string how = Difficulties[d] + ": ";
+                foreach (bool taps in new[] { false, true })
+                {
+                    foreach (Hand.Turns turns in new[] { Hand.Turns.Always, Hand.Turns.WhenTold, Hand.Turns.BetweenMoves })
+                    {
+                        float won = OnKeys(Difficulties[d], turns, taps, out float green);
+                        if (turns == Hand.Turns.Always) always += won / 2f;
+                        else told += won / 4f;
+                        least = Math.Min(least, green);
+                        how += $"{turns}{(taps ? " tapping" : string.Empty)} {won:0.00} (green {green:0.00}); ";
+                    }
+                    Assert.AreEqual(0f, OnKeys(Difficulties[d], Hand.Turns.Never, taps, out _), how);
+                }
+                Assert.That(told, Is.InRange(fair[d].Item1, fair[d].Item2), how);
+                Assert.GreaterOrEqual(always, told, how);
+                Assert.LessOrEqual(always, told + 0.25f, how + "being told is nearly as good as knowing");
+                Assert.Greater(least, fair[d].Item3, how);
+            }
         }
 
         [Test]
         public void TheFireBreathes_AndTheStickCanAlwaysMakeUpForIt()
         {
-            foreach (Difficulty difficulty in new[] { Difficulty.Easy, Difficulty.Normal, Difficulty.Hard, Difficulty.Extreme })
+            foreach (Difficulty difficulty in Difficulties)
             {
                 ToastGame game = New(5, difficulty);
                 float least = 9f, most = -9f;
@@ -349,9 +585,9 @@ namespace Shredsquatch.Tests.Editor
             ToastGame game = New();
             Run(game, 1f, Held);
             game.Drop();
-            Run(game, 0.6f, Held);
-            float angle = game.Angle;
             Run(game, 0.3f, Held);
+            float angle = game.Angle;
+            Run(game, 0.15f, Held);
             Assert.AreEqual(angle, game.Angle, 0.01f);
             game.Step(Frame, default);
             Run(game, 0.5f, Held);
@@ -372,13 +608,13 @@ namespace Shredsquatch.Tests.Editor
         public void EveryDifficulty_IsHarderThanTheLast_AndNoneIsHopeless()
         {
             MiniGameOdds.Holds((difficulty, skill, seed) => Hand.Toast(difficulty, skill, seed), 80,
-                clumsyOnEasy: 0.75f, fair: new[] { (0.90f, 1f), (0.85f, 1f), (0.80f, 1f), (0.55f, 0.95f) }, goodOnHardest: 0.85f);
+                clumsyOnEasy: 0.85f, fair: new[] { (0.95f, 1f), (0.85f, 1f), (0.60f, 0.90f), (0.20f, 0.60f) }, goodOnHardest: 0.85f);
         }
 
         [Test]
         public void EverythingItSays_IsInTheFont_AndFitsItsLine()
         {
-            MiniGameOdds.Fit(25, ToastText.Closer, ToastText.Toasting, ToastText.Turn, ToastText.TooHot, ToastText.Dark, ToastText.Finished, ToastText.PullOut, ToastText.Crackles, ToastText.Hot, ToastText.Burns,
+            MiniGameOdds.Fit(25, ToastText.HoldTheButton, ToastText.HoldTheKey, ToastText.Nearer, ToastText.Back, ToastText.JustRight, ToastText.Finished, ToastText.PullOut, ToastText.Burns,
                 ToastText.Next, ToastText.TimeUp, ToastText.Done);
             MiniGameOdds.Fit(17, ToastText.HoldToTurn, ToastText.Blow);
             for (int i = 0; i <= 100; i += 5) MiniGameOdds.Fit(25, ToastText.Out(i, 0.2f, 0.7f), ToastText.Out(i, 0.9f, 0.7f));

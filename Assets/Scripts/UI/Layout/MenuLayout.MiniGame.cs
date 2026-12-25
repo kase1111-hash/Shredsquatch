@@ -30,6 +30,13 @@ namespace Shredsquatch.UI.Layout
         public const string MiniBar = "miniBar";
         public const string MiniGreen = "miniGreen";
         public const string MiniNeedle = "miniNeedle";
+        // ...what is over it (what its ends are, and a row of small marks between), and the arrows beside it: for a game that says so (MiniGameView.LowLabel)
+        public const string MiniScale = "miniScale";
+        public const string MiniLow = "miniLow";
+        public const string MiniHigh = "miniHigh";
+        public const string MiniPip = "miniPip";            // + 0..7
+        public const string MiniArrowLow = "miniArrowLow";
+        public const string MiniArrowHigh = "miniArrowHigh";
         public const string MiniHold = "miniHold";
         public const string MiniLeave = "miniLeave";
         public const string MiniNavHint = "miniNavHint";
@@ -77,6 +84,16 @@ namespace Shredsquatch.UI.Layout
         public const float MiniTabGap = 14f, MiniEndGap = 26f;
 
         private const float MiniMark = 26f, MiniMarkApart = 34f;
+
+        /// <summary>The marks over the bar, how big the one it is about just now is drawn, and the bar with its arrows for a game that has them.</summary>
+        public const int MiniPips = 8;
+        public const float MiniPipSwell = 1.3f;
+
+        /// <summary>A mark's colour: a marshmallow's side, from raw to black. By MiniGamePip.</summary>
+        public static readonly uint[] MiniPipColours = { UiColors.Clear, 0xF4ECDCFF, 0xE4C693FF, 0xFFB01FFF, 0x7E4A2DFF };
+
+        /// <summary>An arrow beside the bar: the way to go, and as long as there is none.</summary>
+        public const uint MiniArrowLit = UiColors.Gold, MiniArrowIdle = 0xFFFFFF4D;
 
         /// <summary>The landscape page (UiFormat.Wide).</summary>
         public static UiScreen BuildMiniGame()
@@ -126,6 +143,12 @@ namespace Shredsquatch.UI.Layout
             s.Panel(MiniBar, MiniGame, UiPlace.BottomCenter(0f, 232f, 720f, 52f), UiColors.PanelStrong).Hide();
             s.Panel(MiniGreen, MiniBar, UiPlace.Span(0.4f, 0f, 0.7f, 1f), CurlGreenColour);
             s.Panel(MiniNeedle, MiniBar, NeedleAt(0f), UiColors.White);
+            s.Panel(MiniScale, MiniGame, UiPlace.BottomCenter(0f, 298f, 720f, 46f), UiColors.PanelStrong).Hide();
+            s.Text(MiniLow, MiniScale, UiPlace.Stretch(14f, 2f, 14f, 2f), "", 28, UiColors.Ice, UiAlign.Left, true);
+            s.Text(MiniHigh, MiniScale, UiPlace.Stretch(14f, 2f, 14f, 2f), "", 28, UiColors.Accent, UiAlign.Right, true);
+            for (int i = 0; i < MiniPips; i++) s.Image(MiniPip + i, MiniScale, MiniPipAt(i, 40f, 28f), ToySprites.Chip, UiColors.White);
+            s.Image(MiniArrowLow, MiniGame, UiPlace.BottomCenter(-404f, 226f, 64f, 64f), ToySprites.Arrow, MiniArrowIdle).Hide();
+            s.Image(MiniArrowHigh, MiniGame, UiPlace.BottomCenter(404f, 226f, 64f, 64f), ToySprites.Arrow, MiniArrowIdle).Hide();
             s.Button(MiniHold, MiniGame, UiPlace.BottomCenter(0f, 84f, 560f, 116f), "", 48, UiColors.ButtonSelected, UiColors.White);
             s.Panel("miniFoot", MiniGame, UiPlace.BottomStretch(0f, 0f, 60f), UiColors.Panel);
             s.Text(MiniNavHint, "miniFoot", UiPlace.Stretch(20f, 6f, 20f, 6f),
@@ -184,6 +207,22 @@ namespace Shredsquatch.UI.Layout
         /// <summary>Where mark i of so many lies, from the panel's middle.</summary>
         public static float MiniMarkX(int i, int of) => (i - 0.5f * (of - 1)) * MiniMarkApart;
 
+        // Mark i of the row over the bar, so far from the next and so big
+        private static UiPlace MiniPipAt(int i, float apart, float size) => UiPlace.Center((i - 0.5f * (MiniPips - 1)) * apart, 0f, size, size);
+
+        // The bar, the row over it and an arrow at each end: over the button, all in the one place
+        private static void PlaceMiniBar(UiScreen s, float up, float wide, float high, float row, int font, float pip, float arrow, float gap)
+        {
+            s.Move(MiniBar, UiPlace.BottomCenter(0f, up, wide, high));
+            s.Move(MiniScale, UiPlace.BottomCenter(0f, up + high + 14f, wide, row));
+            s.Find(MiniLow).Sized(font);
+            s.Find(MiniHigh).Sized(font);
+            for (int i = 0; i < MiniPips; i++) s.Move(MiniPip + i, MiniPipAt(i, pip * 1.42f, pip));
+            float beside = 0.5f * (wide + arrow) + gap, foot = up + 0.5f * (high - arrow);
+            s.Move(MiniArrowLow, UiPlace.BottomCenter(-beside, foot, arrow, arrow));
+            s.Move(MiniArrowHigh, UiPlace.BottomCenter(beside, foot, arrow, arrow));
+        }
+
         /// <summary>Upright: the two sides next to each other under the headline, the button at the foot.</summary>
         private static void PlaceTallMiniGame(UiScreen s)
         {
@@ -193,7 +232,7 @@ namespace Shredsquatch.UI.Layout
             s.Move(MiniOther, UiPlace.TopRight(30f, 300f, 230f, 152f));
             s.Move(MiniLeave, UiPlace.TopRight(30f, 36f, 240f, 78f));
 
-            s.Move(MiniBar, UiPlace.BottomCenter(0f, 300f, 760f, 58f));
+            PlaceMiniBar(s, 300f, 700f, 58f, 50f, 30, 30f, 72f, 12f);
             s.Move(MiniHold, UiPlace.BottomCenter(0f, 118f, 640f, 140f)).Sized(52);
             s.Move("miniFoot", UiPlace.BottomStretch(0f, 0f, 92f));
             s.Find(MiniNavHint).Wrapped();
@@ -216,7 +255,7 @@ namespace Shredsquatch.UI.Layout
             s.Move(MiniHintPanel, UiPlace.TopCenter(0f, 140f, 660f, 62f));
             s.Find(MiniHint).Sized(WidePhoneText);
             s.Move(MiniLeave, UiPlace.TopRight(30f, 24f, 270f, 122f)).Sized(40);
-            s.Move(MiniBar, UiPlace.BottomCenter(0f, 246f, 760f, 64f));
+            PlaceMiniBar(s, 246f, 760f, 64f, 48f, WidePhoneText, 32f, 88f, 14f);
             s.Move(MiniHold, UiPlace.BottomCenter(0f, 76f, 600f, 150f)).Sized(54);
             s.Find(MiniNavHint).Sized(WidePhoneText);
             // Under the corner where a phone has its frame counter
@@ -257,7 +296,7 @@ namespace Shredsquatch.UI.Layout
             s.Find(MiniYou + MiniSideName).Sized(TallPhoneText);
             s.Find(MiniOther + MiniSideName).Sized(TallPhoneText);
 
-            s.Move(MiniBar, UiPlace.BottomCenter(0f, 340f, 820f, 72f));
+            PlaceMiniBar(s, 340f, 680f, 72f, 58f, 34, 34f, 92f, 10f);
             s.Move(MiniHold, UiPlace.BottomCenter(0f, 122f, 720f, 180f)).Sized(60);
             s.Move("miniFoot", UiPlace.BottomStretch(0f, 0f, 100f));
             s.Move(MiniNavHint, UiPlace.Stretch(20f, 6f, 20f, 6f)).Sized(TallPhoneText);

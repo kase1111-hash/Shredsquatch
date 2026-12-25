@@ -191,6 +191,8 @@ namespace Shredsquatch.Tests.PlayMode
             Press(_keyboard.spaceKey, queueEventOnly: true);
             yield return Until(() => Darts.IsSteady);
             Assert.IsTrue(IsUp(MenuLayout.MiniNeedle));
+            Assert.IsFalse(IsUp(MenuLayout.MiniScale), "the marshmallows' own");
+            Assert.IsFalse(IsUp(MenuLayout.MiniArrowHigh));
             Assert.AreEqual(DartsText.LetGo, Node(MenuLayout.MiniHold).GetComponentInChildren<Text>().text);
             Release(_keyboard.spaceKey, queueEventOnly: true);
             yield return Until(() => Darts.Thrown == 1);
@@ -251,6 +253,54 @@ namespace Shredsquatch.Tests.PlayMode
             Assert.Less(Darts.AimX, x - 0.05f);
             hold.OnPointerUp(finger);
             yield return Until(() => Darts.Thrown == 1);
+        }
+
+        [UnityTest]
+        public IEnumerator TheMarshmallows_SayWhatToDo_AndTheArrowsWork()
+        {
+            yield return Ride(0f);
+            yield return Until(() => _director.IsPlaying);
+            int picked = -1;
+            for (int i = 0; i < _director.Session.Offered.Count; i++) if (_director.Session.Offered[i].Kind == MiniGameKind.Marshmallow) picked = i;
+            Assert.GreaterOrEqual(picked, 0, "it is one of the corner's games");
+            _director.Pick(picked);
+            yield return PressPlay();
+            var game = (ToastGame)_director.Session.Game;
+            yield return Until(() => game.Phase == ToastPhase.Toast);
+            yield return Frames(3);
+            Assert.IsTrue(IsUp(MenuLayout.MiniScale));
+            Assert.IsTrue(IsUp(MenuLayout.MiniPip + "7"));
+            Assert.AreEqual(ToastText.HoldTheKey, Node(MenuLayout.MiniHeadline).GetComponent<Text>().text);
+            Assert.Greater(Node(MenuLayout.MiniArrowHigh).localScale.x, 0f);
+            Assert.Less(Node(MenuLayout.MiniArrowLow).localScale.x, 0f, "the left one is the same picture turned round");
+
+            // D brings it nearer, let go it stands, and the button turns it
+            float near = game.Near;
+            Press(_keyboard.dKey, queueEventOnly: true);
+            yield return Frames(20);
+            Release(_keyboard.dKey, queueEventOnly: true);
+            yield return Frames(3);
+            Assert.Greater(game.Near, near + 0.03f);
+            near = game.Near;
+            Press(_keyboard.spaceKey, queueEventOnly: true);
+            yield return Frames(20);
+            Assert.AreEqual(near, game.Near, 1e-5f);
+            Assert.AreEqual(near, ((RectTransform)Node(MenuLayout.MiniNeedle)).anchorMin.x, 1e-4f);
+            Assert.Greater(game.Angle, 0.2f);
+            Release(_keyboard.spaceKey, queueEventOnly: true);
+            yield return Frames(3);
+
+            // A finger on the left arrow brings it back
+            var finger = new PointerEventData(EventSystem.current) { pointerId = 1, position = new Vector2(200f, 300f) };
+            var arrow = Node(MenuLayout.MiniArrowLow).GetComponent<UiDraggable>();
+            arrow.OnPointerDown(finger);
+            yield return Frames(20);
+            arrow.OnPointerUp(finger);
+            yield return Frames(2);
+            Assert.Less(game.Near, near - 0.03f);
+            near = game.Near;
+            yield return Frames(5);
+            Assert.AreEqual(near, game.Near, 1e-5f);
         }
 
         [UnityTest]

@@ -42,8 +42,18 @@ namespace Shredsquatch.UI
         private MiniLayer _miniLayer;
         private bool _miniPressed;              // a finger or the mouse is on the big button
         private Vector2 _miniDrag;              // pixels since the last frame
+        private int _miniArrow;                 // ...or on an arrow beside the bar: -1 the left one, 1 the right one
         private MiniGameKind _miniShown;        // the game on the card, and of how many
         private int _miniOffered;
+
+        private static readonly string[] MiniPipIds = MiniRowIds(MenuLayout.MiniPip, MenuLayout.MiniPips);
+
+        private static string[] MiniRowIds(string id, int count)
+        {
+            var ids = new string[count];
+            for (int i = 0; i < count; i++) ids[i] = id + i;
+            return ids;
+        }
 
         private static string[] MiniSideIds(string side)
         {
@@ -77,6 +87,10 @@ namespace Shredsquatch.UI
             var pad = view.Rect(MenuLayout.MiniPad).gameObject.AddComponent<UiDraggable>();
             pad.Dragged = (at, was) => _miniDrag += at - was;
 
+            // The arrows only point; but who puts a finger on one means that way
+            MiniArrow(view, MenuLayout.MiniArrowLow, -1);
+            MiniArrow(view, MenuLayout.MiniArrowHigh, 1);
+
             view.Graphic(MenuLayout.MiniAsk).raycastTarget = true;
             view.Graphic(MenuLayout.MiniWait).raycastTarget = true;
             var wait = view.Rect(MenuLayout.MiniWait).gameObject.AddComponent<UiDraggable>();
@@ -95,9 +109,24 @@ namespace Shredsquatch.UI
             }
         }
 
+        private void MiniArrow(UiView view, string id, int way)
+        {
+            // The picture points to the right
+            view.Rect(id).localScale = new Vector3(way, 1f, 1f);
+            view.Graphic(id).raycastTarget = true;
+            var arrow = view.Rect(id).gameObject.AddComponent<UiDraggable>();
+            arrow.Begun = at =>
+            {
+                _miniArrow = way;
+                return true;
+            };
+            arrow.Ended = () => _miniArrow = 0;
+        }
+
         private void RefreshMiniGame()
         {
             _miniPressed = false;
+            _miniArrow = 0;
             _miniDrag = Vector2.zero;
             _miniLayer = MiniLayer.None;
             ShowMiniLayer(MiniGameNow != null ? MiniLayerOf(MiniGameNow) : MiniLayer.None);
@@ -136,7 +165,7 @@ namespace Shredsquatch.UI
             else if (_miniLayer == MiniLayer.Game)
             {
                 Vector2 held = MiniDirectionHeld(keyboard, gamepad);
-                input.X = held.x;
+                input.X = Mathf.Clamp(held.x + _miniArrow, -1f, 1f);
                 input.Y = held.y;
                 float height = Mathf.Max(1, Screen.height);
                 input.DragX = _miniDrag.x / height;
@@ -272,6 +301,7 @@ namespace Shredsquatch.UI
         {
             _miniLayer = layer;
             _miniPressed = false;
+            _miniArrow = 0;
             _miniShown = MiniGameKind.None;
 
             UiView view = _views[Page.MiniGame];
@@ -358,7 +388,7 @@ namespace Shredsquatch.UI
         private void ShowMiniPlay(UiView view, MiniGameSession session)
         {
             session.Tell(out MiniGameView shown);
-            view.SetText(MenuLayout.MiniHeadline, shown.Headline ?? string.Empty);
+            view.SetText(MenuLayout.MiniHeadline, (ControlScheme.Touch ? shown.Headline : shown.HeadlineKeys ?? shown.Headline) ?? string.Empty);
             view.SetActive(MenuLayout.MiniHintPanel, !string.IsNullOrEmpty(shown.Hint));
             if (!string.IsNullOrEmpty(shown.Hint)) view.SetText(MenuLayout.MiniHint, shown.Hint);
             ShowMiniSide(view, MenuLayout.MiniYou, MiniYouIds, shown.Player);
@@ -375,6 +405,8 @@ namespace Shredsquatch.UI
                 green.anchorMax = new Vector2(Mathf.Clamp01(shown.GreenTo), 1f);
             }
 
+            ShowMiniScale(view, shown);
+
             view.SetActive(MenuLayout.MiniHold, shown.Button != null);
             if (shown.Button == null)
             {
@@ -383,7 +415,46 @@ namespace Shredsquatch.UI
             }
             view.SetText(MenuLayout.MiniHold, shown.Button);
             bool good = shown.HasBar && shown.Bar >= shown.GreenFrom && shown.Bar <= shown.GreenTo && shown.GreenTo > shown.GreenFrom;
-            view.SetColor(MenuLayout.MiniHold, UiFactory.ToColor(good ? MenuLayout.CurlGreenColour : UiColors.ButtonSelected));
+            view.SetColor(MenuLayout.MiniHold, UiFactory.ToColor(MiniHoldColour(shown.ButtonLit, good)));
+        }
+
+        private static uint MiniHoldColour(MiniGameButton lit, bool good)
+        {
+            switch (lit)
+            {
+                case MiniGameButton.Wanted: return UiColors.ButtonSelected;
+                case MiniGameButton.Held: return good ? MenuLayout.CurlGreenColour : UiColors.Button;
+                case MiniGameButton.Idle: return UiColors.Button;
+                default: return good ? MenuLayout.CurlGreenColour : UiColors.ButtonSelected;
+            }
+        }
+
+        // Over and beside the bar: what its ends are, which way to go, and the row of marks
+        private void ShowMiniScale(UiView view, in MiniGameView shown)
+        {
+            bool there = shown.HasBar && shown.LowLabel != null;
+            view.SetActive(MenuLayout.MiniScale, there);
+            view.SetActive(MenuLayout.MiniArrowLow, there);
+            view.SetActive(MenuLayout.MiniArrowHigh, there);
+            if (!there)
+            {
+                _miniArrow = 0;
+                return;
+            }
+            view.SetText(MenuLayout.MiniLow, shown.LowLabel);
+            view.SetText(MenuLayout.MiniHigh, shown.HighLabel ?? string.Empty);
+            view.SetColor(MenuLayout.MiniArrowLow, UiFactory.ToColor(shown.Lean < 0 ? MenuLayout.MiniArrowLit : MenuLayout.MiniArrowIdle));
+            view.SetColor(MenuLayout.MiniArrowHigh, UiFactory.ToColor(shown.Lean > 0 ? MenuLayout.MiniArrowLit : MenuLayout.MiniArrowIdle));
+            for (int i = 0; i < MenuLayout.MiniPips; i++)
+            {
+                MiniGamePip pip = shown.Pip(i);
+                view.SetActive(MiniPipIds[i], pip != MiniGamePip.None);
+                if (pip == MiniGamePip.None) continue;
+                view.SetColor(MiniPipIds[i], UiFactory.ToColor(MenuLayout.MiniPipColours[(int)pip]));
+                float size = i == shown.PipNow ? MenuLayout.MiniPipSwell : 1f;
+                RectTransform rect = view.Rect(MiniPipIds[i]);
+                if (rect.localScale.x != size) rect.localScale = new Vector3(size, size, 1f);
+            }
         }
 
         private static void ShowMiniSide(UiView view, string side, string[] ids, in MiniGameTally tally)

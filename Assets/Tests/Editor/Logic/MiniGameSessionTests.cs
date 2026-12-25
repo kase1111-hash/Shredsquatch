@@ -118,7 +118,9 @@ namespace Shredsquatch.Tests.Editor
             Run(session, 0.5f, true);
             Assert.AreEqual(0, game.Seen);
             Assert.AreEqual(0.5f, game.Last.X);
+            Assert.IsTrue(game.Last.HeldOver, "but it is told of it");
             Run(session, Frame);
+            Assert.IsFalse(game.Last.HeldOver);
             Assert.AreEqual(MiniGameNews.Throw, Run(session, 0.1f, true));
             Run(session, Frame);
             Assert.AreEqual(MiniGameNews.Throw, Run(session, 0.1f, true));
